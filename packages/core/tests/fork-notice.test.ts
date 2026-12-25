@@ -7,7 +7,7 @@ import { deletedIn, deleteApplication } from "../src/delete.ts";
 import { chooseCv, dueTurn, recordedJob } from "../src/fit.ts";
 import { forkHold } from "../src/fork-hold.ts";
 import { chooseAnother, goOnPast, HoldChanged, listKin } from "../src/forks.ts";
-import { noteHeld, noteHeldEnded, noteLetGo } from "../src/held-forms.ts";
+import { noteHeld, noteHeldEnded, noteLetGo, noteNotApplication } from "../src/held-forms.ts";
 import { askSite, endRun, proposeRoute, startRun, waitingAsk } from "../src/runs.ts";
 import { noteMaybeSent } from "../src/sent-forms.ts";
 import { keepTailoring } from "../src/tailor.ts";
@@ -37,6 +37,18 @@ const told = async (folder: string, id: number) =>
   (await inStore(folder, forkHold(id)))?.sent ?? [];
 const goesOn = async (folder: string, id: number) =>
   atTime(folder, NOW, goOnPast(id, await holdKey(folder, id)));
+
+/** An application whose Send it let the forms `forms` go, and its copy. */
+async function letGo(folder: string, forms: readonly string[]) {
+  const id = await tailored(folder);
+  const made = await fork(folder, id);
+  for (const form of forms) {
+    await atTime(folder, NOW, noteHeld(id, { form, site: HOST }));
+    await atTime(folder, NOW, noteLetGo(id, form));
+  }
+  assert.deepEqual(await told(folder, made), [{ id, state: "maybe" }]);
+  return { id, made };
+}
 
 void test("a new fork tells of a sent one that was deleted, whoever knew of it before", () =>
   inFolder(async (folder) => {
@@ -97,18 +109,54 @@ void test("a form whose site gave no answer counts, though no line ever asks abo
     assert.deepEqual(await told(folder, made), [{ id, state: "maybe" }]);
   }));
 
-void test("a form sent before the application was archived counts, also when its answer comes after", () =>
+void test("a form Send it let go before the application was archived counts", () =>
+  inFolder(async (folder) => {
+    const { id, made } = await letGo(folder, ["a"]);
+    await atTime(folder, NOW, moveApplication(id, "archived"));
+    assert.deepEqual(await told(folder, made), [{ id, state: "maybe" }]);
+  }));
+
+void test("a form the person sent in the page counts when its answer comes after the archive", () =>
   inFolder(async (folder) => {
     const id = await tailored(folder);
     const made = await fork(folder, id);
-    await atTime(folder, NOW, noteHeld(id, { form: "a", site: HOST }));
-    await atTime(folder, NOW, noteLetGo(id, "a"));
     await atTime(folder, NOW, moveApplication(id, "archived"));
-    assert.deepEqual(await told(folder, made), [{ id, state: "maybe" }]);
-    await atTime(folder, NOW, noteHeldEnded(id, { form: "a", sent: true }));
+    assert.deepEqual(await told(folder, made), []);
     await atTime(folder, NOW, noteMaybeSent(id, HOST));
     assert.deepEqual(await told(folder, made), [{ id, state: "maybe" }]);
     assert.equal(await inStore(folder, statusOf(id)), "archived");
+  }));
+
+void test("a form that was not the application counts no more, and one beside it still does", () =>
+  inFolder(async (folder) => {
+    const { id, made } = await letGo(folder, ["a", "b"]);
+    await atTime(folder, NOW, noteNotApplication(id, ["a"]));
+    assert.deepEqual(await told(folder, made), [{ id, state: "maybe" }]);
+    await atTime(folder, NOW, noteNotApplication(id, ["b"]));
+    assert.deepEqual(await told(folder, made), []);
+    // The end of the form can be written after what the app made of it.
+    await atTime(folder, NOW, noteHeldEnded(id, { form: "b", sent: true }));
+    assert.deepEqual(await told(folder, made), []);
+  }));
+
+void test("an application moved back from Applied counts no more, until its next form leaves", () =>
+  inFolder(async (folder) => {
+    const { id, made } = await letGo(folder, ["a"]);
+    await atTime(folder, NOW, moveApplication(id, "applied"));
+    assert.deepEqual(await told(folder, made), [{ id, state: "sent" }]);
+    await atTime(folder, NOW, moveApplication(id, "in_progress"));
+    assert.deepEqual(await told(folder, made), []);
+    await atTime(folder, NOW, noteHeld(id, { form: "b", site: HOST }));
+    await atTime(folder, NOW, noteLetGo(id, "b"));
+    assert.deepEqual(await told(folder, made), [{ id, state: "maybe" }]);
+  }));
+
+void test("a move between statuses at work says nothing of a form on its way", () =>
+  inFolder(async (folder) => {
+    const { id, made } = await letGo(folder, ["a"]);
+    await atTime(folder, NOW, moveApplication(id, "ready"));
+    await atTime(folder, NOW, moveApplication(id, "in_progress"));
+    assert.deepEqual(await told(folder, made), [{ id, state: "maybe" }]);
   }));
 
 void test("a yes to words that did not offer the form asks for none once they do", () =>

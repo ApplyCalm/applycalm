@@ -4,9 +4,9 @@ import { Effect } from "effect";
 import { AT_WORK, statusOf } from "./applications.ts";
 import { waitingFit } from "./fit.ts";
 import { helpersOf } from "./helpers.ts";
-import { forkHold } from "./fork-hold.ts";
+import { familyOf, holdOf, isShown, noticeOf } from "./fork-hold.ts";
 import { closedBeforeApplying } from "./postings.ts";
-import { byHand, cvStep, saidByHand, waitingApprovals } from "./page-waits.ts";
+import { byHand, countedRuns, cvStep, saidByHand, waitingApprovals } from "./page-waits.ts";
 import { waitingQuestions } from "./questions.ts";
 import type { RunEndReason, RunEvent } from "./run-events.ts";
 import { runsOf, type StoredRun, waitingAsk } from "./runs.ts";
@@ -81,7 +81,8 @@ function corrected(runs: readonly StoredRun[]): string | undefined {
  * with what they last said, or is about to.
  */
 function ofRuns(runs: readonly StoredRun[], due: boolean) {
-  const run = runs.at(-1);
+  const counted = countedRuns(runs);
+  const run = counted.at(-1);
   if (run === undefined) return undefined;
   const held = heldForm(run.events);
   if (held !== undefined) return { kind: "form" as const, key: `held:${held}` };
@@ -94,8 +95,9 @@ function ofRuns(runs: readonly StoredRun[], due: boolean) {
     };
   // Back to by hand, the pack an earlier run made is what they send, whatever came late after that,
   // such as a phone's answer to a question of this run.
-  const back = hands && run.events.some((event) => event.kind === "siteAnswer");
-  const made = back ? runs.findLast(madeIn) : [run].find(madeIn);
+  const since = runs.slice(runs.indexOf(run)).flatMap(({ events }) => events);
+  const back = hands && since.some((event) => event.kind === "siteAnswer");
+  const made = back ? counted.findLast(madeIn) : [run].find(madeIn);
   const filled = hands ? undefined : corrected(runs);
   if (filled !== undefined)
     return due
@@ -115,8 +117,11 @@ const heldBack = (application: number, runs: readonly StoredRun[]) =>
   Effect.gen(function* () {
     if (cvStep(runs) !== "approved" || runs.some(({ state }) => state === "working"))
       return undefined;
-    const hold = yield* forkHold(application);
-    return hold && { kind: "agent" as const, key: `hold:${hold.key}` };
+    const family = yield* familyOf(application);
+    const hold = holdOf(family, application);
+    const notice = noticeOf(family, application, runs, false);
+    if (hold === undefined || notice === undefined || !isShown(notice)) return undefined;
+    return { kind: "agent" as const, key: `hold:${hold.key}` };
   });
 
 /** The first thing that waits on the person in `application` beside its agent's own requests. */

@@ -1,0 +1,121 @@
+// What a fork starts with where the person fills the form by hand, on a government portal (owner,
+// 2026-12-25), and where they set messages aside with "Edit from here".
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { listApplications } from "../src/applications.ts";
+import { shownMessages, toldAfterSite } from "../src/attachments.ts";
+import { dueTurn } from "../src/fit.ts";
+import { buildHandoverBrief } from "../src/helpers.ts";
+import { clearsOf } from "../src/message-clear.ts";
+import { rewindTo } from "../src/message-rewind.ts";
+import { keepMessage, takeMessages, toldMessages } from "../src/messages.ts";
+import { handOffPortal, keepSiteAnswer } from "../src/portal.ts";
+import { addRunEvent, confirmedHosts, endRun, runsOf, startRun } from "../src/runs.ts";
+import { waitsForHandBack } from "../src/fill.ts";
+import {
+  approve,
+  atTime,
+  fork,
+  HOST,
+  inStore,
+  MINUTE,
+  NOW,
+  ON_SITE,
+  tailored,
+  yes,
+} from "./family.ts";
+import { iso } from "./filling.ts";
+import { inFolder } from "./folder.ts";
+import { answerCard } from "./site-card.ts";
+
+// Made-up data only (AGENTS.md, rule 8).
+const PORTAL = { kind: "site", address: ON_SITE.url, domain: HOST, board: true, portal: true };
+
+/** An application whose fill met a government portal, which its card asks about. */
+async function met(folder: string): Promise<number> {
+  const id = await tailored(folder);
+  const run = await atTime(folder, NOW, startRun(id, "codex"));
+  await atTime(folder, NOW, handOffPortal(run, "Sign in with your national account."));
+  await atTime(folder, NOW, endRun(run, "ended"));
+  return id;
+}
+
+/** The site cards and the words on them in the feed `application` started with. */
+const siteOf = async (folder: string, application: number) =>
+  (await inStore(folder, runsOf(application)))
+    .flatMap(({ events }) => events)
+    .filter(({ kind }) => kind === "site" || kind === "siteAnswer");
+
+const routes = async (folder: string) =>
+  new Map((await inStore(folder, listApplications)).map(({ id, route }) => [id, route]));
+
+void test("a fork of one on a government portal asks about the portal, and never as about a job board", () =>
+  inFolder(async (folder) => {
+    const made = await fork(folder, await met(folder));
+    assert.deepEqual(await siteOf(folder, made), [{ ...PORTAL, at: iso(NOW + MINUTE) }]);
+    await atTime(folder, NOW, answerCard(made, { domain: HOST, confirmed: false }));
+    await approve(folder, made, [0]);
+    assert.equal((await routes(folder)).get(made), "board_only");
+    assert.equal(await inStore(folder, dueTurn(made)), "pack");
+  }));
+
+void test("a fork of one the person fills by hand is by hand too, until they say it is no portal", () =>
+  inFolder(async (folder) => {
+    const id = await met(folder);
+    await atTime(folder, NOW, answerCard(id, { domain: HOST, confirmed: false }));
+    const made = await fork(folder, id);
+    const at = iso(NOW + MINUTE);
+    const word = { kind: "siteAnswer", confirmed: false, at };
+    assert.deepEqual(await siteOf(folder, made), [{ ...PORTAL, at }, word]);
+    await approve(folder, made, [0]);
+    assert.equal(await inStore(folder, dueTurn(made)), "pack");
+    assert.equal(await inStore(folder, waitsForHandBack(made)), false);
+    const change = { domain: HOST, asked: at, confirmed: true, change: true as const };
+    await atTime(folder, NOW + 2 * MINUTE, keepSiteAnswer(made, change));
+    assert.equal((await routes(folder)).get(made), "employer_site");
+    // The person asks for a fork's form first, as on any site.
+    assert.equal(await inStore(folder, dueTurn(made)), "none");
+  }));
+
+void test("a site the person said is no portal is asked about in a fork as any other site", () =>
+  inFolder(async (folder) => {
+    const id = await met(folder);
+    await atTime(folder, NOW, answerCard(id, { domain: HOST, confirmed: true }));
+    const made = await fork(folder, id);
+    const card = { kind: "site", address: ON_SITE.url, domain: HOST, at: iso(NOW + MINUTE) };
+    assert.deepEqual(await siteOf(folder, made), [card]);
+    assert.deepEqual(await inStore(folder, confirmedHosts(made)), []);
+    await yes(folder, made);
+    assert.deepEqual(await inStore(folder, confirmedHosts(made)), [HOST]);
+  }));
+
+void test("a fork holds no message, so what the person set aside is neither shown nor told there", () =>
+  inFolder(async (folder) => {
+    const id = await tailored(folder);
+    const text = "Lead with the checkout work at Lumen Atlas.";
+    const message = await atTime(folder, NOW, keepMessage(id, text));
+    const run = await atTime(folder, NOW, startRun(id, "codex"));
+    await atTime(folder, NOW, takeMessages(id));
+    await atTime(
+      folder,
+      NOW,
+      addRunEvent(run, { kind: "agent", text: "I lead with Lumen Atlas." }),
+    );
+    await atTime(folder, NOW, endRun(run, "ended"));
+    assert.equal(await atTime(folder, NOW, rewindTo(id, { message, sentAt: iso(NOW) })), true);
+    const made = await fork(folder, id);
+    await yes(folder, made);
+    assert.deepEqual(await inStore(folder, shownMessages(made)), []);
+    assert.deepEqual(await inStore(folder, clearsOf(made)), []);
+    const none = { messages: [], newMessages: [] };
+    assert.deepEqual(await inStore(folder, toldMessages(made)), none);
+    const told = JSON.stringify([
+      await inStore(folder, toldAfterSite(folder, made)),
+      await inStore(folder, buildHandoverBrief(made)),
+      await inStore(folder, runsOf(made)),
+    ]);
+    assert.equal(told.includes("Lumen Atlas"), false);
+    // The first one keeps what it set aside, still told to no turn of its own.
+    assert.deepEqual(await inStore(folder, toldMessages(id)), none);
+    assert.equal((await inStore(folder, shownMessages(id))).length, 1);
+  }));

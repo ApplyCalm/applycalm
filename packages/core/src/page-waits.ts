@@ -115,6 +115,13 @@ export function waitingApprovals(run: ShownRun | undefined): readonly number[] {
 export const approvalWaits = (runs: readonly (ShownRun & { readonly state: string })[]) =>
   runs.some((run) => run.state === "working" && waitingApprovals(run).length > 0);
 
+/**
+ * The runs that still count for what comes next. One whose turn only answered comments on a CV the
+ * person gave up since (bring-back.ts) is as good as never run.
+ */
+export const countedRuns = <R extends ShownRun>(runs: readonly R[]): readonly R[] =>
+  runs.filter((run) => !run.events.some((event) => event.kind === "cvGivenUp"));
+
 const ON_CARD: readonly RunEvent["kind"][] = ["fit", "cvChoice", "skip"];
 
 /** The events of `runs` since the last word on the CV card, that word first, or all with no card. */
@@ -147,3 +154,7 @@ export function cvStep(runs: readonly ShownRun[]): CvStep {
   );
   return steps.at(-1) ?? "tailoring";
 }
+
+/** Whether the card of the CV waits on the person. */
+export const cvCardWaits = (runs: readonly ShownRun[]): boolean =>
+  ["choice", "changes"].includes(cvStep(runs));

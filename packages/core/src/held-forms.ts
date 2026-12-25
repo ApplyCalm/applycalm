@@ -34,6 +34,10 @@ const notesForm = (form: string) => (event: RunEvent) =>
 const letGoOf = (form: string, pressed: string) => (event: RunEvent) =>
   event.kind === "heldLetGo" && event.form === form && event.at === pressed;
 
+/** Whether an event notes that one of `forms`, or any form when none is named, was let go. */
+const letGoAny = (forms: readonly string[] | undefined) => (event: RunEvent) =>
+  event.kind === "heldLetGo" && (forms === undefined || forms.includes(event.form));
+
 /** The run of `runs` that noted the form `form` held. */
 const runThatHeld = (runs: readonly StoredRun[], form: string) =>
   runs.find((run) => run.events.some((event) => event.kind === "held" && event.form === form));
@@ -143,6 +147,23 @@ export const takeBackLetGo = (application: number, form: string, pressed: string
     const writing = Effect.gen(function* () {
       for (const run of (yield* runsOf(application)).filter((each) => each.events.some(letGo)))
         yield* rewriteEvents(run.id, (event) => (letGo(event) ? undefined : event));
+    });
+    yield* sql.withTransaction(writing);
+  });
+
+/**
+ * Notes that the forms `forms` Send it or the person let go, or every one so far when none is
+ * named, were not the application, so its other copies count them as sent no more (fork-hold.ts).
+ */
+export const noteNotApplication = (application: number, forms?: readonly string[]) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const noted = letGoAny(forms);
+    const writing = Effect.gen(function* () {
+      for (const run of (yield* runsOf(application)).filter((each) => each.events.some(noted)))
+        yield* rewriteEvents(run.id, (event) =>
+          noted(event) ? { ...event, notApplication: true } : event,
+        );
     });
     yield* sql.withTransaction(writing);
   });

@@ -194,6 +194,8 @@ export interface ServedBrowser {
   readonly lookAll: (look: Look) => void;
   /** Adds a new application in the browser profile its pages open in. */
   readonly adds: ServedProfiles["adds"];
+  /** Makes a copy of an application, in the browser profile of that one. */
+  readonly copies: ServedProfiles["copies"];
 }
 
 /** Calls `placeAt` with where the page puts the tab, and with nothing once it shows none. */
@@ -477,5 +479,6 @@ export function serveBrowser(
       for (const one of tabs.all()) void one.lookAll(chosen);
     },
     adds: options.profiles.adds,
+    copies: options.profiles.copies,
   };
 }

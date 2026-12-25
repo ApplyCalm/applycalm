@@ -26,6 +26,6 @@ export function serveForks(
   );
   handle(window, FORK_CHANNELS.bringCvBack, ApplicationIdSchema, steps.bringBack);
   handle(window, FORK_CHANNELS.keepOwnCv, ApplicationIdSchema, (id) =>
-    ordered(id, () => steps.keepOwn(id)),
+    ordered(id, (current) => steps.keepOwn(id, current)),
   );
 }

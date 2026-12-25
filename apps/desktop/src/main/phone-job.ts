@@ -3,6 +3,7 @@
 // asks it.
 import { cvFileShown, filesHeld, heldCvFile, isOwnCv } from "@applycalm/core/approved-files";
 import { type Attention, attentionOf } from "@applycalm/core/attention";
+import { listKin } from "@applycalm/core/forks";
 import { waitingFit } from "@applycalm/core/fit";
 import type { PhoneJob } from "@applycalm/core/phone-link/job";
 import { waitingQuestions } from "@applycalm/core/questions";
@@ -169,13 +170,14 @@ export async function phoneJob(
 ): Promise<PhoneJob> {
   const { application, runs, turnId } = view;
   const cards = await workspace(cardsOf(Number(application.id), tab.locked));
+  const kin = await workspace(listKin);
   const events = runs.flatMap((run) => run.events);
   const inLine = view.waitsInLine === true;
   const busy = view.working || view.goingOn || inLine;
   return {
     application: application.id,
     company: application.company,
-    role: application.role,
+    role: kin.get(Number(application.id))?.name ?? application.role,
     waits: cards.waits,
     ...cards.pack,
     ...cards.answered,

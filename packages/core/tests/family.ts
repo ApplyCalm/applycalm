@@ -7,13 +7,13 @@ import { forkApplication } from "../src/forks.ts";
 import { familyOf, noticeOf } from "../src/fork-hold.ts";
 import { addEntry } from "../src/profile.ts";
 import type { KeptPatch } from "../src/run-events.ts";
-import { endRun, runsOf, startRun } from "../src/runs.ts";
+import { endRun, type RouteProposal, runsOf, startRun } from "../src/runs.ts";
 import { approveTailoring, keepTailoring } from "../src/tailor.ts";
-import { approved, atTime, HOST, inStore, MINUTE, NOW, ON_SITE } from "./filling.ts";
+import { approved, atTime, BOARD, HOST, inStore, MINUTE, NOW, ON_SITE } from "./filling.ts";
 import { answerCard } from "./site-card.ts";
 import { ROLE } from "./fit-job.ts";
 
-export { approved, atTime, HOST, inStore, MINUTE, NOW, ON_SITE };
+export { approved, atTime, BOARD, HOST, inStore, MINUTE, NOW, ON_SITE };
 
 export const CHANGES: readonly KeptPatch[] = [
   { kind: "replace_summary", text: "Draws maps couriers read on their phones.", cites: [1] },
@@ -21,8 +21,8 @@ export const CHANGES: readonly KeptPatch[] = [
 ];
 
 /** An application whose CV has two changes, of which its person kept the second, and no turn at work. */
-export async function tailored(folder: string): Promise<number> {
-  const id = await approved(folder);
+export async function tailored(folder: string, route: RouteProposal = ON_SITE): Promise<number> {
+  const id = await approved(folder, route);
   await endAll(folder, id);
   await atTime(folder, NOW, proposeAgain(id));
   return id;

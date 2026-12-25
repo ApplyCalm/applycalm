@@ -66,7 +66,7 @@ async function after(
   const tell = watch.begins(3);
   await reads[0];
   await chooses(meanwhile);
-  tell?.({ outcome: "applied", site: SITE, from: [FORM], shownAt: [FORM], ...end });
+  tell?.({ outcome: "applied", site: SITE, from: [FORM], shownAt: [FORM], held: [], ...end });
   const kept = async () => ({
     status: await workspace(statusOf(application)),
     noted: (await workspace(runsOf(application)))

@@ -8,7 +8,7 @@ import { dueByAnswers, recordedJob } from "./fit.ts";
 import { copyAnswerFiles, type Made, takeBack, writeMade } from "./fork-files.ts";
 import { familyOf, knownNow, type Member, noticeOf, siteWaits, siteWords } from "./fork-hold.ts";
 import { forkFeed } from "./fork-start.ts";
-import { cvStep } from "./page-waits.ts";
+import { countedRuns, cvStep } from "./page-waits.ts";
 import { closedBeforeApplying } from "./postings.ts";
 import { givenAnswers } from "./questions.ts";
 import { append, changeStatus, leftUndone, runsOf, type StoredRun } from "./runs.ts";
@@ -32,6 +32,8 @@ const Kin = Schema.Struct({
   cameFrom: Schema.NullOr(Schema.Int),
   /** Whether it began as a fork, also once the one it came from is deleted. */
   fork: Schema.Int,
+  /** The name that tells it from the others of its family, once it has one. */
+  name: Schema.NullOr(Schema.String),
 });
 
 /** Whether each application can be forked, and which others it belongs with. */
@@ -44,8 +46,10 @@ export const listKin = Effect.gen(function* () {
       SELECT id, ${forkable(sql)} AS forkable, f.came_from AS cameFrom,
         COALESCE(f.family <> f.application_id, 0) AS fork,
         CASE WHEN (SELECT count(*) FROM forks o WHERE o.family = f.family) > 1
-          THEN f.family END AS family
-      FROM applications LEFT JOIN forks f ON f.application_id = id
+          THEN f.family END AS family,
+        CASE WHEN f.family IS NOT NULL THEN s.name END AS name
+      FROM applications a LEFT JOIN forks f ON f.application_id = a.id
+        LEFT JOIN thread_state s ON s.application_id = a.id
     `,
   });
   return new Map((yield* findAll(undefined)).map((kin) => [kin.id, kin]));
@@ -99,7 +103,12 @@ const copyRow = (from: number, to: number) =>
       INSERT INTO thread_state (application_id, search_id)
       SELECT ${to}, search_id FROM thread_state WHERE application_id = ${from}
     `;
-    // Its tabs open where the person signed in for the first one.
+  });
+
+/** Has the tabs of `to` open where the person signed in for `from`. */
+const copyProfile = (from: number, to: number) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
     yield* sql`
       INSERT INTO application_profiles (application_id, profile)
       SELECT ${to}, profile FROM application_profiles WHERE application_id = ${from}
@@ -147,7 +156,8 @@ const addFeed = (from: number, to: number, events: ReturnType<typeof forkFeed>["
 
 /**
  * Makes a fork of application `id` in `workspace`, and answers its number. It asks about its site
- * again, holds no messages, and is made all or none.
+ * again, holds no messages, and is made all or none. It reads a file before its own transaction, so
+ * run it in no other: what else writes would then stand still until that read is over (storage.ts).
  */
 export const forkApplication = (workspace: string, id: number) =>
   Effect.gen(function* () {
@@ -171,6 +181,7 @@ export const forkApplication = (workspace: string, id: number) =>
       yield* copyAnswerFiles(workspace, { from: id, to: fork }, numbers, made);
       const answers = Buffer.from(answersText(yield* givenAnswers(fork)));
       yield* Effect.sync(() => writeMade(made, join(dir, "answers.json"), answers));
+      yield* copyProfile(id, fork);
       return fork;
     });
     return yield* sql.withTransaction(forking).pipe(
@@ -191,8 +202,23 @@ const decided = ({ events }: StoredRun) =>
 /** Whether a turn began since the last such word of the person in `runs`. */
 const turnedSince = (runs: readonly StoredRun[]) => {
   const last = runs.findLast(decided);
-  return last === undefined || runs.at(-1) !== last || leftUndone(last);
+  return last === undefined || countedRuns(runs).at(-1) !== last || leftUndone(last);
 };
+
+/**
+ * Puts `application`, whose `runs` these are, at work when the step after its approved CV is due and
+ * never began, as nothing holds it any more. Answers whether it did, so that turn starts. One that
+ * began and stopped has its own Try again or Hand back.
+ */
+export const startsNext = (application: number, runs: readonly StoredRun[]) =>
+  Effect.gen(function* () {
+    const waited = cvStep(runs) === "approved" && !siteWaits(runs) && !turnedSince(runs);
+    const due = waited ? yield* dueByAnswers(application) : "none";
+    // The look for the site, when due, is not what was held back.
+    const starts = due !== "none" && due !== "job";
+    if (starts) yield* changeStatus(application, "in_progress");
+    return starts;
+  });
 
 /**
  * Keeps that the person goes on with `application` past what its notice, of key `key`, said: that
@@ -213,13 +239,7 @@ export const goOnPast = (application: number, key: string, busy = false) =>
           form_asked = MAX(form_asked, ${notice.form ? 1 : 0})
         WHERE application_id = ${application}
       `;
-      // A turn that began and stopped has its own Try again or Hand back, which this frees.
-      const waited = cvStep(runs) === "approved" && !siteWaits(runs) && !turnedSince(runs);
-      const due = waited ? yield* dueByAnswers(application) : "none";
-      // The look for the site, when due, is not what the notice held.
-      const starts = due !== "none" && due !== "job";
-      if (starts) yield* changeStatus(application, "in_progress");
-      return starts;
+      return yield* startsNext(application, runs);
     });
     return yield* sql.withTransaction(going);
   });

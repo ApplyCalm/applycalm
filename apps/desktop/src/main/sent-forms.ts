@@ -4,6 +4,7 @@
 import { onConfirmedSite } from "@applycalm/browser-engine/guard/site";
 import type { SendEnd, SendWatch } from "@applycalm/browser-engine/send-watch";
 import { ApplicationNotFound, AT_WORK, statusOf } from "@applycalm/core/applications";
+import { noteNotApplication } from "@applycalm/core/held-forms";
 import { confirmedSite } from "@applycalm/core/runs";
 import { appliedByItself, lastMoveOf, noteMaybeSent } from "@applycalm/core/sent-forms";
 import { Effect } from "effect";
@@ -92,8 +93,13 @@ async function settle(
   const { sites } = await workspace(confirmedSite(application));
   const onSite = end.from.some((address) => onConfirmedSite(address, sites));
   const arrived = end.outcome === "applied";
-  // A form on some other site, with no word that an application arrived, is not worth a line.
-  if (!onSite && !arrived) return;
+  // A step the person went on from, or a form on some other site with no word that an application
+  // arrived, is not worth a line, and no other application for the job counts it (fork-hold.ts).
+  if (end.outcome === "step" || (!onSite && !arrived)) {
+    if (end.held.length === 0) return;
+    await workspace(noteNotApplication(application, end.held));
+    return options.changed(application);
+  }
   const own = onSite && !otherPosting([...end.from, ...end.shownAt], sites);
   const stands = since !== undefined && (await workspace(lastMoveOf(application))) === since;
   if (atWork && arrived && own && stands)

@@ -24,7 +24,7 @@ import {
 } from "./run-events.ts";
 import {
   approvalWaits,
-  cvStep,
+  cvCardWaits,
   needsHandBack,
   pageWaitsAfter,
   questionWaits,
@@ -299,14 +299,6 @@ export const changeStatus = (
     `;
   });
 
-/** Keeps a status the person chose for `application` at `at`, which its record lists (tracking.ts). */
-export const keepMove = (application: number, status: ApplicationStatus, at: string) =>
-  Effect.gen(function* () {
-    const sql = yield* SqlClient.SqlClient;
-    const move = { application_id: application, status, moved_at: at };
-    yield* sql`INSERT INTO status_moves ${sql.insert(move)}`;
-  });
-
 /**
  * Keeps the route run `id` found for its application. The feed shows the form's page it found,
  * if any, and the agent's evidence in its own words. While a site ask waits, the route stays.
@@ -329,8 +321,7 @@ export const proposeRoute = (id: number, route: RouteProposal) =>
       const application = yield* append(id, [...(yield* found), said]);
       yield* changeApplication(application, routeColumns(route.kind, route.url));
       // A fork has its CV card already, and with no form no site card comes before it.
-      const step = cvStep(yield* runsOf(application));
-      if (!fillsForm(route.kind) && (step === "choice" || step === "changes"))
+      if (!fillsForm(route.kind) && cvCardWaits(yield* runsOf(application)))
         yield* changeStatus(application, "needs_you");
     });
     yield* sql.withTransaction(proposing);

@@ -1,6 +1,6 @@
 // Which browser profile each application is in, and what becomes of its folder (ARCHITECTURE §4.1).
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { profileFolder } from "@applycalm/browser-engine/browser-profiles";
@@ -9,7 +9,9 @@ import {
   type ApplicationStatus,
   listApplications,
 } from "@applycalm/core/applications";
+import { renameApplication } from "@applycalm/core/threads";
 import { Effect } from "effect";
+import { SqlClient } from "effect/sql";
 import { browserProfiles } from "../../src/main/browser-profiles.ts";
 import { forkSteps } from "../../src/main/fork-steps.ts";
 import { settingsKeeper } from "../../src/main/settings-store.ts";
@@ -108,26 +110,66 @@ void test("one saved from the page of another begins in its profile, and leaves 
   assert.deepEqual([profiles.of(other), profiles.of(undefined)], ["1", WORK]);
 });
 
-void test("a copy of an application opens in its profile at once, which then can't be removed", async () => {
-  const { data, profiles, workspace } = await started(work);
+/** An application whose CV is approved, in an app started with `work`, and the press that copies it. */
+async function copied() {
+  const app = await started(work);
+  const { data, profiles, workspace } = app;
   const folder = join(data, "workspace");
   const first = await approvedFill(workspace, folder, [ORCHARD]);
-  await profiles.give(first, WORK);
   const now = Object.assign(() => true, { unsent: () => true });
   const { fork } = forkSteps(
     {
       workspace,
-      adds: profiles.adds,
+      copies: profiles.copies,
       changed: () => undefined,
       files: { folder },
       runs: { goingOn: () => false, working: () => false, stillCurrent: () => now },
     },
     () => assert.fail("nothing starts"),
   );
-  const made = Number(await fork(String(first)));
-  assert.equal(profiles.of(made), WORK);
+  return { ...app, folder, first, copy: async () => Number(await fork(String(first))) };
+}
+
+void test("a copy of an application opens in its profile at once, which then can't be removed", async () => {
+  const { profiles, first, copy } = await copied();
+  await profiles.give(first, WORK);
+  assert.equal(profiles.of(await copy()), WORK);
   await profiles.give(first, "1");
   assert.equal(await profiles.remove(WORK, () => Promise.resolve()), "busy");
+});
+
+void test("the agent's tools write on a connection of their own while a copy is made", async () => {
+  const { folder, first, copy } = await copied();
+  const tools = openWorkspace(folder);
+  await tools(listApplications);
+  const seen = { over: false };
+  const making = copy().finally(() => (seen.over = true));
+  let written = 0;
+  while (!seen.over) {
+    written += 1;
+    await tools(renameApplication(first, `Name ${String(written)}`));
+    // The file a copy reads comes in between two writes.
+    await new Promise((done) => setImmediate(done));
+  }
+  assert.ok(written > 0);
+  assert.equal((await tools(listApplications)).length, 2);
+  await making;
+});
+
+void test("a copy whose profile can't be kept leaves no file, and the next one is made", async () => {
+  const { profiles, workspace, folder, first, copy } = await copied();
+  await profiles.give(first, WORK);
+  const run = (made: string) =>
+    workspace(Effect.flatMap(SqlClient.SqlClient, (sql) => sql.unsafe(made)));
+  // Its feed is written before its files, so what comes after them is refused.
+  await run(`CREATE TRIGGER refuse BEFORE INSERT ON application_profiles
+    WHEN EXISTS (SELECT 1 FROM agent_runs WHERE application_id = NEW.application_id)
+    BEGIN SELECT RAISE(ABORT, 'made-up refusal'); END`);
+  await assert.rejects(copy());
+  assert.equal(readdirSync(join(folder, "applications")).length, 1);
+  assert.equal((await workspace(listApplications)).length, 1);
+  await run("DROP TRIGGER refuse");
+  assert.equal(profiles.of(await copy()), WORK);
 });
 
 void test("a new application that could not be kept keeps the pick, and leaves no other", async () => {

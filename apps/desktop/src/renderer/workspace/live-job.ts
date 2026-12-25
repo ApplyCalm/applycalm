@@ -28,6 +28,7 @@ import { forkName } from "./fork-item.ts";
 import { forkedLine, isForkStart, withCopies } from "./live-forks.ts";
 import { heldLine } from "./live-held.ts";
 import { withLook } from "./live-looks.ts";
+import { madeWithCv, onCard } from "./live-pack.ts";
 import { helperNote, helperWaits, placedAt, withHelpers } from "./live-helpers.ts";
 import {
   type EntryPlace,
@@ -162,13 +163,7 @@ function noteOf(event: FeedEvent, feeding: Feeding): FeedItem[] {
         : { kind: "download", at, file, kept, why },
     ];
   }
-  if (event.kind === "pack")
-    return [{ kind: "pack", at, file: event.file, answers: event.answers, note: event.note }];
-  if (event.kind === "emailDraft") {
-    const { to, subject, body, file } = event;
-    const draft = { kind: "emailDraft", at, to, subject, body, file } as const;
-    return [beforeCard(event, view) ? { ...draft, earlier: true } : draft];
-  }
+  if (event.kind === "pack" || event.kind === "emailDraft") return [madeWithCv(event, view)];
   return [];
 }
 
@@ -176,14 +171,6 @@ type FitAnswer =
   | { readonly cv: string; readonly chosen: true }
   | { readonly skipped: true }
   | { readonly reopened: true };
-
-const onCard = (event: FeedEvent) => ["fit", "cvChoice", "skip"].includes(event.kind);
-
-/** Whether the application was given another CV after `event`. */
-function beforeCard(event: FeedEvent, view: JobView): boolean {
-  const events = view.runs.flatMap((run) => run.events);
-  return events.indexOf(event) < events.findLastIndex(onCard);
-}
 
 /**
  * Whether the person's Skip leaves its card waiting: Skip archives the application, so an
@@ -356,6 +343,7 @@ function feedOf(
   const upTo = (at: string, place?: EntryPlace) =>
     closing !== undefined && closing < at ? { at: closing } : { at, place };
   const clears = view.clears ?? [];
+  const line = (run: JobRun) => lineOf(run, now, detailed, view.stopping);
   const start = startOf(view);
   const places = placesOf(view, start.words);
   const placed = view.runs.reduce<Placed>(
@@ -376,9 +364,7 @@ function feedOf(
           items: [
             ...before.items,
             ...tookOverLine(view.runs, index),
-            ...(isForkStart(run)
-              ? []
-              : [{ ...lineOf(run, now, detailed, view.stopping), ...runAside(view, run) }]),
+            ...(isForkStart(run) ? [] : [{ ...line(run), ...runAside(view, run) }]),
           ],
           shown: before.shown,
         },

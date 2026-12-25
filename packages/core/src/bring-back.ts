@@ -7,6 +7,7 @@ import { applicationLanguage, AT_WORK, statusOf } from "./applications.ts";
 import { closedBeforeApplying } from "./postings.ts";
 import { familyOf, type Member } from "./fork-hold.ts";
 import { tailoredOf } from "./fork-start.ts";
+import { startsNext } from "./forks.ts";
 import { endYes } from "./limit-yes.ts";
 import { cvStep, sinceCard } from "./page-waits.ts";
 import { isKnownEvent, type RunEvent, WorkStatus } from "./run-events.ts";
@@ -23,6 +24,8 @@ export type NoBringBack = typeof NoBringBack.Type;
 export class BringBackRefused extends Data.TaggedError("BringBackRefused")<{
   readonly reason: NoBringBack | "none";
 }> {}
+
+const now = Effect.map(Clock.currentTimeMillis, (millis) => new Date(millis).toISOString());
 
 /** The application holds no CV brought back that its person could still give up. */
 export class NothingBrought extends Data.TaggedError("NothingBrought")<{ readonly id: number }> {}
@@ -111,9 +114,12 @@ export const broughtTo = (application: number, runs: readonly StoredRun[]) =>
 /** Takes the CV brought to `application` last out again, with the CV it had before back in place. */
 const giveUp = (application: number) =>
   Effect.gen(function* () {
-    const brought = yield* broughtTo(application, yield* runsOf(application));
+    const at = yield* now;
+    const runs = yield* runsOf(application);
+    const brought = yield* broughtTo(application, runs);
     if (brought === undefined) return yield* new NothingBrought({ id: application });
     const { cv, language, status, wrote } = brought;
+    const [first] = wrote;
     // The turn on the comments is due no more, so none goes on at the reset of a usage limit.
     yield* endYes(application);
     for (const run of new Set(wrote.map((one) => one.run)))
@@ -125,14 +131,25 @@ const giveUp = (application: number) =>
         );
         return saved.filter((event) => !gone.has(event));
       });
+    // The turns since then worked on that CV alone.
+    for (const run of runs)
+      if (first !== undefined && run.id > first.run)
+        yield* append(run.id, [{ kind: "cvGivenUp", at }]);
     return yield* changeApplication(application, { cv_id: cv, language, status });
   });
 
-/** Keeps the CV `application` had, in place of the one brought to it. */
+/**
+ * Keeps the CV `application` had, in place of the one brought to it. Answers whether the step after
+ * that CV starts, as when the person went on past a notice while the other one waited.
+ */
 export const keepOwnCv = (application: number) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
-    yield* sql.withTransaction(giveUp(application));
+    const keeping = Effect.gen(function* () {
+      yield* giveUp(application);
+      return yield* startsNext(application, yield* runsOf(application));
+    });
+    return yield* sql.withTransaction(keeping);
   });
 
 /**
@@ -143,7 +160,7 @@ export const keepOwnCv = (application: number) =>
 export const bringBack = (fork: number) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
-    const at = new Date(yield* Clock.currentTimeMillis).toISOString();
+    const at = yield* now;
     const bringing = Effect.gen(function* () {
       const found = yield* bringBackOf(fork);
       if (found === undefined) return yield* new BringBackRefused({ reason: "none" });

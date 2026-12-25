@@ -295,6 +295,8 @@ export const NewRunEvent = Schema.Union([
   }),
   /** The CV the person chose on the fit card. */
   Schema.Struct({ kind: Schema.Literal("cvChoice"), cv: Schema.Int, ...at }),
+  /** The person gave up the CV that this run's turn worked on, which came from a copy (bring-back.ts). */
+  Schema.Struct({ kind: Schema.Literal("cvGivenUp"), ...at }),
   /** The person skipped the job on the fit card. */
   Schema.Struct({ kind: Schema.Literal("skip"), ...at }),
   /** The person has no CV, so no turn could propose one. */
@@ -462,7 +464,13 @@ export const NewRunEvent = Schema.Union([
    * Send it let the held form `form` go, noted before it went, so a form whose site had not answered
    * when the app quit says it had no answer.
    */
-  Schema.Struct({ kind: Schema.Literal("heldLetGo"), form: Schema.String, ...at }),
+  Schema.Struct({
+    kind: Schema.Literal("heldLetGo"),
+    form: Schema.String,
+    /** The app or the person found since that this form was not the application (fork-hold.ts). */
+    notApplication: Schema.optionalKey(Schema.Literal(true)),
+    ...at,
+  }),
   /**
    * The page at `site` said the application the person sent arrived, so it moved to Applied by
    * itself, from the status `from` (sent-forms.ts).

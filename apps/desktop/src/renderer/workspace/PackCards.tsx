@@ -14,10 +14,8 @@ type EmailItem = Extract<FeedItem, { kind: "emailDraft" }>;
 function DraftedAnswerRow({
   question,
   answer,
-}: {
-  readonly question: string;
-  readonly answer: string;
-}) {
+  earlier,
+}: PackItem["answers"][number] & Pick<PackItem, "earlier">) {
   const { t } = useTranslation();
   const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
   const copy = async () => {
@@ -32,9 +30,11 @@ function DraftedAnswerRow({
     <li className="border-t border-line pt-3 first:border-t-0 first:pt-0">
       <div className="flex items-start justify-between gap-2">
         <ContentText className="pt-1.5 text-small font-medium">{question}</ContentText>
-        <Button size="small" icon={state === "copied" ? Check : Copy} onClick={() => void copy()}>
-          {state === "copied" ? t("pack.copied") : t("pack.copy")}
-        </Button>
+        {earlier ? null : (
+          <Button size="small" icon={state === "copied" ? Check : Copy} onClick={() => void copy()}>
+            {state === "copied" ? t("pack.copied") : t("pack.copy")}
+          </Button>
+        )}
       </div>
       <ContentText className="mt-1 whitespace-pre-wrap text-small text-ink-muted">
         {answer}
@@ -48,8 +48,7 @@ function DraftedAnswerRow({
   );
 }
 
-/** Prepared pack card for a job-board-only application (PRD, Journey C1). */
-export function PackCard({ item }: { readonly item: PackItem }) {
+function ShowPackCv() {
   const { t } = useTranslation();
   const actions = useRunActions();
   const [failed, setFailed] = useState(false);
@@ -65,6 +64,28 @@ export function PackCard({ item }: { readonly item: PackItem }) {
       setFailed(true);
     }
   };
+  return (
+    <>
+      {failed ? (
+        <p role="alert" className="mt-3 text-small text-danger">
+          {t("pack.showCvFailed")}
+        </p>
+      ) : null}
+      <div className="mt-4 flex flex-wrap gap-2">
+        <Button kind="main" icon={FolderOpen} onClick={() => void reveal()}>
+          {t("record.showCvFile")}
+        </Button>
+      </div>
+    </>
+  );
+}
+
+/**
+ * Prepared pack card for a job-board-only application (PRD, Journey C1). One made for a CV the
+ * application has no more says so and has no buttons, as they would act on the CV of now.
+ */
+export function PackCard({ item }: { readonly item: PackItem }) {
+  const { t } = useTranslation();
   return (
     <article className={CARD} data-part="pack-card">
       <h2 className={HEADING}>{t("pack.heading")}</h2>
@@ -85,21 +106,17 @@ export function PackCard({ item }: { readonly item: PackItem }) {
                 key={`${entry.question}-${index}`}
                 question={entry.question}
                 answer={entry.answer}
+                {...(item.earlier ? { earlier: item.earlier } : {})}
               />
             ))}
           </ul>
         </div>
       ) : null}
-      {failed ? (
-        <p role="alert" className="mt-3 text-small text-danger">
-          {t("pack.showCvFailed")}
-        </p>
-      ) : null}
-      <div className="mt-4 flex flex-wrap gap-2">
-        <Button kind="main" icon={FolderOpen} onClick={() => void reveal()}>
-          {t("record.showCvFile")}
-        </Button>
-      </div>
+      {item.earlier ? (
+        <p className="mt-3 text-small text-ink-muted">{t("pack.earlier")}</p>
+      ) : (
+        <ShowPackCv />
+      )}
     </article>
   );
 }

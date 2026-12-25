@@ -1533,7 +1533,8 @@
     "copy": "Copy",
     "copied": "Copied",
     "copyFailed": "Could not copy this answer.",
-    "showCvFailed": "Could not open the saved CV file."
+    "showCvFailed": "Could not open the saved CV file.",
+    "earlier": "This pack was made for an earlier CV, so there is nothing to copy from it. A new one is made once you approve the CV you have now."
   },
   "emailDraft": {
     "heading": "Drafted application email",

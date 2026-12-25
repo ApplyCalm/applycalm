@@ -2,7 +2,7 @@
 // one back beside them, and whether its CV can go back to the one it came from.
 import { AT_WORK } from "@applycalm/core/applications";
 import { bringBackOf, broughtTo } from "@applycalm/core/bring-back";
-import { familyOf, type Member, noticeOf } from "@applycalm/core/fork-hold";
+import { familyOf, isShown, type Member, noticeOf } from "@applycalm/core/fork-hold";
 import { canChooseAnother } from "@applycalm/core/forks";
 import { closedBeforeApplying } from "@applycalm/core/postings";
 import { runsOf, type StoredRun } from "@applycalm/core/runs";
@@ -51,8 +51,7 @@ const shownNotice = (
     const notice = noticeOf(family, own.id, runs, busy(own.id));
     if (notice === undefined || !AT_WORK.includes(own.status)) return undefined;
     if (yield* closedBeforeApplying(own.id)) return undefined;
-    // The form is asked for once nothing else waits, so the question comes at its own time.
-    if (notice.sent.length === 0 && !notice.form) return undefined;
+    if (!isShown(notice)) return undefined;
     const sent = notice.sent.map(({ id: of, state }) => ({
       id: of === null ? null : String(of),
       state,

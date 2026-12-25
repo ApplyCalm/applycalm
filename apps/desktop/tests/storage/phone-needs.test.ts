@@ -7,6 +7,7 @@ import { recordJob } from "@applycalm/core/applications";
 import { askApproval } from "@applycalm/core/approvals";
 import { handOff } from "@applycalm/core/fill";
 import { askFrame } from "@applycalm/core/frame-ask";
+import { forkApplication } from "@applycalm/core/forks";
 import { noteHeld } from "@applycalm/core/held-forms";
 import { startHelperRun } from "@applycalm/core/helpers";
 import { leaveLine } from "@applycalm/core/leave-line";
@@ -91,6 +92,20 @@ void test("a phone hears the list again while nothing changes, so it knows the c
     mock.timers.reset();
   }
 });
+
+void test("the list names a copy of an application as the computer does, so the two are told apart", () =>
+  withPhones(async (desk) => {
+    const { phone } = await paired(desk, "Rana’s phone");
+    const { application } = await asked(desk);
+    const made = await desk.workspace(forkApplication(desk.data, application));
+    desk.access.jobChanged(made);
+    assert.deepEqual(await phone.next(), changed(made));
+    const heard = await phone.next();
+    assert.ok(heard.type === "needsYou");
+    const named = new Map(heard.waiting.map((one) => [one.application, one.role]));
+    assert.equal(named.get(String(application)), "Support Engineer");
+    assert.equal(named.get(String(made)), "Support Engineer (2)");
+  }));
 
 const SITE = "apply.orchard-lane.example";
 const PROVIDER = { kind: "provider", provider: "Orchard proxy" } as const;
