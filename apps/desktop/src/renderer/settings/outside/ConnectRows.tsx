@@ -1,6 +1,6 @@
 // How an agent outside ApplyCalm connects: the text to copy, the address and the key.
 import { Check, Copy, TriangleAlert } from "lucide-react";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useEffectEvent, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, ConfirmDialog } from "@applycalm/ui";
 import { SettingsRow } from "../providers/SettingsRow.tsx";
@@ -8,6 +8,16 @@ import { connectText, type OutsideOn } from "./connect-text.ts";
 
 const COPIED_MS = 2000;
 const ICONS = { idle: Copy, copied: Check, failed: TriangleAlert } as const;
+
+/** Tells `onLeft` that the person left the page. Settings keeps a section alive while another shows. */
+function useLeft(onLeft: () => void) {
+  const left = useEffectEvent(onLeft);
+  useEffect(() => {
+    const leave = () => left();
+    addEventListener("hashchange", leave);
+    return () => removeEventListener("hashchange", leave);
+  }, []);
+}
 
 interface CopyProps {
   readonly text: string;
@@ -30,14 +40,24 @@ function useCopy({ text, words, name, kind = "quiet", onFailed }: CopyProps) {
     const timer = setTimeout(() => setCame(undefined), COPIED_MS);
     return () => clearTimeout(timer);
   }, [state]);
-  const copy = () =>
+  // A copy that fails after the person left would show the key as they come back.
+  const latest = useRef(0);
+  useLeft(() => {
+    latest.current += 1;
+    setCame(undefined);
+  });
+  const copy = () => {
+    const mine = (latest.current += 1);
+    const end = (how: "copied" | "failed") => {
+      if (mine !== latest.current) return;
+      setCame({ text, how });
+      if (how === "failed") onFailed?.();
+    };
     void window.applycalm.copyText(text).then(
-      () => setCame({ text, how: "copied" }),
-      () => {
-        setCame({ text, how: "failed" });
-        onFailed?.();
-      },
+      () => end("copied"),
+      () => end("failed"),
     );
+  };
   const copied = state === "copied" ? t("pack.copied") : undefined;
   const button = (
     <>
@@ -75,17 +95,10 @@ const Code = ({ children, part }: { readonly children: string; readonly part: st
   </p>
 );
 
-/**
- * What the person asked to see, which goes again as they leave the page. Settings keeps a section
- * alive while another one shows.
- */
+/** What the person asked to see, which goes again as they leave the page. */
 function useAsked() {
   const [asked, setAsked] = useState<string>();
-  useEffect(() => {
-    const left = () => setAsked(undefined);
-    addEventListener("hashchange", left);
-    return () => removeEventListener("hashchange", left);
-  }, []);
+  useLeft(() => setAsked(undefined));
   return [asked, setAsked] as const;
 }
 

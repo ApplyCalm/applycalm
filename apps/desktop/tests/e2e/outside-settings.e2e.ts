@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import type { Locator, Page } from "playwright-core";
 import { outsideAgent } from "../outside-agent.ts";
-import { freshFolder, LIMIT, openSettings, shown, startApp, watchFront } from "./app.ts";
+import { freshFolder, LIMIT, openSettings, shown, shownWhen, startApp, watchFront } from "./app.ts";
 import { messagesOf, type Say } from "./messages.ts";
 import {
   BOTH,
@@ -18,6 +18,8 @@ import {
   connected,
   dismissError,
   type Look,
+  notedStatus,
+  noteStatus,
   type Shot,
   shotsOf,
 } from "./outside-steps.ts";
@@ -100,7 +102,10 @@ for (const language of ["en", "ar"] as const)
 
 async function showsKeyAndText({ look, page, say, userData, shot }: Open) {
   await choice(page, say, "on").click();
+  await shown(button(page, say("settings.outside.copyText")));
+  await noteStatus(page, say("pack.copied"), "[data-part=outside-text]");
   const { key, text } = await connected(page, say, userData);
+  assert.equal(await notedStatus(page), "without", "the button says so");
   await shown(button(page, say("settings.outside.copyText")));
   const body = page.locator("body");
   assert.ok(!(await body.innerText()).includes(key), "the key is hidden");
@@ -143,6 +148,17 @@ inBoth("a copy that fails says so and shows the text", async ({ page, say, userD
   await shown(page.getByRole("alert").getByText(say("settings.outside.copyFailed")));
   await shown(page.locator("[data-part=outside-text]"));
   await shot("copy-failed");
+  // The person leaves before this copy has failed, so nothing of it waits for them.
+  await button(page, say("settings.outside.hideText")).click();
+  await button(page, say("settings.outside.copyText")).evaluate((copy) => {
+    if (copy instanceof HTMLElement) copy.click();
+    location.hash = "#settings/data";
+  });
+  await shownWhen(page, () => location.hash === "#settings/data", {});
+  await openSettings(page, "outside");
+  await shown(button(page, say("settings.outside.showText")));
+  assert.equal(await page.locator("[data-part=outside-text]").count(), 0);
+  assert.equal(await page.getByText(say("settings.outside.copyFailed")).count(), 0);
   rmdirSync(copied);
 });
 
@@ -164,6 +180,7 @@ inBoth("an address another program took can be tried again or left", async (open
     const said = page.getByText(say("settings.outside.portTaken"));
     await shown(said);
     await shown(page.getByText(say("settings.outside.portTakenHelp")));
+    await shown(page.getByText(say("settings.outside.portTakenUnknown")));
     await focusByKeys(page, say("settings.outside.tryAgain"));
     await shot("port-taken");
     await left();
@@ -189,9 +206,11 @@ inBoth("a damaged key says that it did not start, and Revoke makes a new one", a
   writeFileSync(join(userData, "outside-agents.json"), "{");
   await choice(page, say, "on").click();
   await shown(page.getByText(say("settings.outside.notStarted")));
-  await button(page, say("settings.outside.tryAgain")).click();
-  await shown(page.getByText(say("settings.outside.notStarted")));
   await dismissError(page, say);
+  // The error comes back only when the button tried again.
+  await button(page, say("settings.outside.tryAgain")).click();
+  await dismissError(page, say);
+  await shown(page.getByText(say("settings.outside.notStarted")));
   await shot("not-started");
   await revoke(page, say);
   const now = await connected(page, say, userData);
@@ -239,6 +258,51 @@ inBoth("Revoke cuts off every agent, and says so when the old key stays", async 
   await revoke(page, say);
   assert.notEqual((await connected(page, say, userData)).key, now.key);
   await assert.rejects(outsideAgent(now), /answered 401/);
+});
+
+inBoth("the word of a Revoke comes with the new key", async ({ page, say, userData }) => {
+  await choice(page, say, "on").click();
+  const old = await connected(page, say, userData);
+  await button(page, say("settings.outside.showKey")).click();
+  await shown(page.locator("[data-part=outside-key]"));
+  await noteStatus(page, say("settings.outside.revoked"), "[data-part=outside-key]");
+  await revoke(page, say);
+  assert.equal(await notedStatus(page), "without", "the old key still showed");
+  assert.notEqual((await connected(page, say, userData)).key, old.key);
+});
+
+inBoth("an Off can be tried again beside a key that can't be deleted", async (open) => {
+  const { page, say, userData, shot } = open;
+  await choice(page, say, "on").click();
+  const { key: old } = await connected(page, say, userData);
+  const [file, inTheWay] = [
+    join(userData, "outside-agents.json"),
+    join(userData, "settings.json.next"),
+  ];
+  rmSync(file);
+  mkdirSync(file);
+  mkdirSync(inTheWay);
+  await revoke(page, say);
+  const [key, off] = [
+    page.getByText(say("settings.outside.revokeNotSaved")),
+    page.getByText(say("settings.outside.offNotSaved")),
+  ];
+  await shown(key);
+  await choice(page, say, "off").click();
+  await shown(off);
+  await shown(key);
+  assert.equal(await isChosen(page, say, "off"), true);
+  await dismissError(page, say);
+  await shot("off-and-key-not-saved");
+  rmdirSync(inTheWay);
+  await button(page, say("settings.outside.tryAgain")).click();
+  await shown(off, { state: "detached" });
+  await shown(key);
+  rmdirSync(file);
+  await revoke(page, say);
+  await shown(key, { state: "detached" });
+  assert.equal(await isChosen(page, say, "off"), true);
+  brokeOnPurpose(userData, /EISDIR|EPERM|EACCES/, old);
 });
 
 inBoth("an Off that can't be saved shows as Off and can be tried again", async (open) => {

@@ -145,6 +145,54 @@ void test("no agent can count its way to another one's proposal", LIMIT, () =>
   }),
 );
 
+void test("a number stays with the posting it was given for", LIMIT, () =>
+  inWorkspace(async (workspace) => {
+    let onDisk = newKept();
+    const save = async (kept: OutsideKept) => {
+      onDisk = kept;
+    };
+    const given: number[] = [];
+    for (const job of [{ ...GRID, link: LINK }, GRID, { ...GRID, link: OTHER_LINK }]) {
+      const { book, propose } = bookOn(workspace, onDisk, save);
+      given.push(waits(await propose(job)));
+      await book.close();
+    }
+    assert.equal(new Set(given).size, 3, given.join());
+    const { book, propose, answer } = bookOn(workspace, onDisk, save);
+    const [first = 0, second = 0, third = 0] = given;
+    assert.equal(waits(await propose({ ...GRID, link: OTHER_LINK })), third, "it comes again");
+    await answer(true);
+    for (const proposal of [first, second])
+      assert.deepEqual(await book.stateOf(proposal), { proposal, state: "notAdded" });
+    assert.deepEqual(await book.stateOf(third), { proposal: third, state: "needs_you" });
+  }),
+);
+
+void test("a no that can't be saved says so, and holds while the app runs", LIMIT, () =>
+  inWorkspace(async (workspace) => {
+    let onDisk = newKept();
+    const full = { is: false };
+    const save = async (next: OutsideKept) => {
+      if (full.is) throw new Error("The disk is full.");
+      onDisk = next;
+    };
+    const { propose, answer, failed } = bookOn(workspace, onDisk, save);
+    waits(await propose(GRID));
+    full.is = true;
+    assert.deepEqual(await answer(false), { ended: "refusedNotSaved" });
+    assert.equal(failed.length, 1);
+    assert.match(wordsOf(await propose(GRID)), /said no/);
+    assert.ok(onDisk.proposals.every(({ refused }) => refused === undefined));
+    full.is = false;
+    waits(await propose({ ...GRID, role: "Engineer" }));
+    assert.ok(
+      onDisk.proposals.some(({ refused }) => refused === true),
+      "it goes out with the next",
+    );
+    assert.deepEqual(await answer(false), { ended: "refused" });
+  }),
+);
+
 /** Leaves a card of `job` unanswered, as Off does, then answers one of `next` with a no. */
 async function refusedAfter(workspace: Workspace, job: ProposedJob, next: ProposedJob) {
   let onDisk = newKept();
@@ -155,7 +203,7 @@ async function refusedAfter(workspace: Workspace, job: ProposedJob, next: Propos
   const first = waits(await before.propose(job));
   await before.book.close();
   const later = bookOn(workspace, onDisk, save);
-  assert.equal(waits(await later.propose(next)), first, "the same proposal");
+  assert.notEqual(waits(await later.propose(next)), first, "another posting");
   await later.answer(false);
   return later;
 }

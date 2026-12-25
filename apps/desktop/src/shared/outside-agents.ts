@@ -5,7 +5,12 @@ import { Schema } from "effect";
 const OutsideAgentsSchema = Schema.Union([
   Schema.Struct({ state: Schema.Literals(["off", "offNotSaved", "portTaken", "failed"]) }),
   /** The old key is still on the disk, where the next start would find it. */
-  Schema.Struct({ state: Schema.Literal("revokeNotSaved"), chosen: Schema.Boolean }),
+  Schema.Struct({
+    state: Schema.Literal("revokeNotSaved"),
+    chosen: Schema.Boolean,
+    /** The settings refused the Off too, so the next start would listen with that key. */
+    offNotSaved: Schema.optionalKey(Schema.Literal(true)),
+  }),
   Schema.Struct({
     state: Schema.Literal("on"),
     /** Where an agent of this computer finds ApplyCalm. */
@@ -39,7 +44,7 @@ export type AnswerOutside = typeof AnswerOutsideSchema.Type;
 /** How the person's answer ended: the application it added, or that it added none. */
 const OutsideAnsweredSchema = Schema.Union([
   Schema.Struct({ added: Schema.String }),
-  Schema.Struct({ ended: Schema.Literals(["refused", "failed", "gone"]) }),
+  Schema.Struct({ ended: Schema.Literals(["refused", "refusedNotSaved", "failed", "gone"]) }),
 ]);
 export type OutsideAnswered = typeof OutsideAnsweredSchema.Type;
 export const parseOutsideAnswered = Schema.decodeUnknownSync(OutsideAnsweredSchema);

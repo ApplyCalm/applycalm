@@ -45,6 +45,7 @@ function OverLine({
     );
   const says = {
     refused: t("outsideJob.refused", { name }),
+    refusedNotSaved: t("outsideJob.refusedNotSaved", { name }),
     failed: t("outsideJob.failed", { name }),
     gone: t("outsideJob.gone", { name }),
   };

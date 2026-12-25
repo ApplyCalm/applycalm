@@ -44,10 +44,12 @@ const JOBS = {
   en: {
     first: { company: "Harbor Grid", role: "Product Designer" },
     second: { company: "Tern Instruments", role: "Interface Designer" },
+    third: { company: "Cedar Loom", role: "Visual Designer" },
   },
   ar: {
     first: { company: "شبكة الميناء", role: "مصممة منتجات" },
     second: { company: "أجهزة الخرشنة", role: "مصممة واجهات" },
+    third: { company: "نول الأرز", role: "مصممة بصرية" },
   },
 } as const;
 const LINK = "https://harbor-grid.example/jobs/7";
@@ -177,22 +179,29 @@ for (const look of LOOKS)
     },
   );
 
-/** Waits until the app has kept what it knows of the jobs. */
-const kept = (userData: string) =>
+/** Waits until the app has kept what it knows of `jobs` jobs. */
+const kept = (userData: string, jobs: number) =>
   until("the suggestion is kept", () => {
     const file = join(userData, "outside-agents.json");
-    return (
-      (!existsSync(`${file}.next`) && readFileSync(file, "utf8").includes('"proposal":')) ||
-      undefined
-    );
+    const count = readFileSync(file, "utf8").split('"proposal":').length - 1;
+    return (!existsSync(`${file}.next`) && count === jobs) || undefined;
   });
+
+/** Says no while the file can't be written, which the line in the card's place tells. */
+async function refusesUnsaved(page: Page, say: Say, inTheWay: string, name: string) {
+  mkdirSync(inTheWay);
+  await press(cardOf(page), say("approval.addNothing"));
+  await shown(page.getByText(say("outsideJob.refusedNotSaved", { name }), { exact: true }));
+  await dismissError(page, say);
+  rmdirSync(inTheWay);
+}
 
 for (const look of BOTH)
   void test(
-    `in ${look.language}, a yes that can't be kept, a suggestion that ended and an added job each say so`,
+    `in ${look.language}, an answer that can't be kept, a suggestion that ended and an added job each say so`,
     LIMIT,
     async () => {
-      const { first, second } = JOBS[look.language];
+      const { first, second, third } = JOBS[look.language];
       const userData = freshFolder(`outside-lines-${look.language}`);
       const { page, close } = await startApp(userData, look);
       const say = messagesOf(look.language);
@@ -207,7 +216,7 @@ for (const look of BOTH)
 
         const failing = under(agent.propose({ ...first, link: LINK }));
         await on(card, say("approval.addApplication"));
-        await kept(userData);
+        await kept(userData, 1);
         const inTheWay = join(userData, "outside-agents.json.next");
         mkdirSync(inTheWay);
         await press(card, say("approval.addApplication"));
@@ -228,6 +237,14 @@ for (const look of BOTH)
         await adding;
         await added.focus();
         await shot("added");
+
+        const refusing = under(agent.propose(third));
+        await on(card, say("approval.addNothing"));
+        await kept(userData, 2);
+        await refusesUnsaved(page, say, inTheWay, nameOf(say, third));
+        assert.match(await refusalOf(refusing), /said no to this job/);
+        await shot("refused-not-saved");
+        brokeOnPurpose(userData, /EISDIR|EPERM|EACCES/, key);
 
         const ending = agent.propose(second).catch(() => "cut off");
         await on(card, say("approval.addApplication"));

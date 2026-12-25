@@ -565,6 +565,7 @@
       "tryAgain": "Try again",
       "otherPort": "Use another address",
       "portTakenHelp": "Close the other program and try again to keep your agents as they are. With another address, each agent needs the new text.",
+      "portTakenUnknown": "If you don’t know that program, use another address, because it may have your agents’ key.",
       "connect": "Connect an agent",
       "connectDescription": "Copy the setup text, paste it into a chat with your agent, then start the agent again. The text holds your key, so the agent’s AI provider gets the key too. To avoid that, follow the steps in the text yourself.",
       "copyText": "Copy text",
@@ -2541,7 +2542,8 @@
     "adds": "If added, it joins your list. ApplyCalm checks the link to see if the job is open. Your agent in ApplyCalm starts only when you open the application and press Continue.",
     "addsNoLink": "If added, it joins your list. Your agent in ApplyCalm looks for the job’s page only when you open the application and press Continue.",
     "added": "Added to your list:",
-    "refused": "Not added: {{name}}. ApplyCalm won’t show this suggestion again unless you revoke the key.",
+    "refused": "Not added: {{name}}. ApplyCalm won’t show this suggestion again unless you revoke the key or use another address.",
+    "refusedNotSaved": "Not added: {{name}}. ApplyCalm could not save your answer, so it may show this suggestion again after you restart it.",
     "failed": "You said yes, but ApplyCalm could not add {{name}}. You can add it yourself in the message box below.",
     "gone": "This suggestion ended before your answer, so nothing was added: {{name}}"
   },

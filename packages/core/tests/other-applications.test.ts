@@ -9,7 +9,14 @@ import { deleteApplication } from "../src/delete.ts";
 import { dueTurn } from "../src/fit.ts";
 import { shownMessages } from "../src/attachments.ts";
 import { searchWords, suggestedAt, suggestedOutside } from "../src/message-reads.ts";
-import { keepMessage, messagesOf, startFromWords, toldMessages } from "../src/messages.ts";
+import { rewindTo } from "../src/message-rewind.ts";
+import {
+  keepMessage,
+  messagesOf,
+  startFromWords,
+  takeMessages,
+  toldMessages,
+} from "../src/messages.ts";
 import {
   addProposed,
   otherApplication,
@@ -18,10 +25,10 @@ import {
 } from "../src/other-applications.ts";
 import { answerQuestion, askQuestion } from "../src/questions.ts";
 import { goesOn, leftOver } from "../src/resume.ts";
-import { addRunEvent, startRun } from "../src/runs.ts";
+import { addRunEvent, endRun, startRun } from "../src/runs.ts";
 import { renameApplication } from "../src/threads.ts";
 import { moveApplication } from "../src/tracking.ts";
-import { inStore } from "./filling.ts";
+import { atTime, inStore, iso, NOW } from "./filling.ts";
 import { inFolder } from "./folder.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
@@ -144,6 +151,22 @@ void test("a job an agent outside ApplyCalm suggested says so, and its words are
       assert.equal(await inStore(folder, searchWords(id)), "Orchard Lane, Designer");
       assert.equal(await inStore(folder, dueTurn(id)), "search");
     }
+  }));
+
+void test("words the person set aside are no agent's suggestion", () =>
+  inFolder(async (folder) => {
+    const id = await inStore(folder, addApplication(saved("Lumen Atlas", "Map designer")));
+    const text = "Lead with the map work.";
+    const message = await atTime(folder, NOW, keepMessage(id, text));
+    const run = await inStore(folder, startRun(id, "codex"));
+    await inStore(folder, takeMessages(id));
+    await inStore(folder, endRun(run, "ended"));
+    // This one is still queued, so no turn read it.
+    await inStore(folder, keepMessage(id, "Keep it short."));
+    assert.equal(await inStore(folder, rewindTo(id, { message, sentAt: iso(NOW) })), true);
+    assert.equal(await inStore(folder, suggestedOutside(id)), false);
+    assert.equal(await inStore(folder, suggestedAt(id)), undefined);
+    assert.equal((await inStore(folder, shownMessages(id))).length, 2, "the feed keeps both");
   }));
 
 const look = (applications: readonly number[]) =>

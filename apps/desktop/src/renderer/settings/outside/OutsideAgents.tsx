@@ -29,6 +29,12 @@ const chosenOf = (view: OutsideAgentsView) => {
   return view.state === "off" || view.state === "offNotSaved" ? "off" : "on";
 };
 
+/** The Off that was not saved comes first, as pressing it again also tries to delete the key. */
+const notesOf = (view: OutsideAgentsView) =>
+  view.state === "revokeNotSaved" && view.offNotSaved === true
+    ? (["offNotSaved", view.state] as const)
+    : [view.state];
+
 interface AccessProps {
   readonly view: OutsideAgentsView;
   /** A press is still on its way. */
@@ -38,7 +44,12 @@ interface AccessProps {
 }
 
 /** Why no agent can connect though the person let them, or why an Off may not last. */
-function AccessNote({ view: { state }, busy, onTurn, onOtherPort }: AccessProps): ReactNode {
+function AccessNote({
+  state,
+  busy,
+  onTurn,
+  onOtherPort,
+}: Omit<AccessProps, "view"> & Pick<OutsideAgentsView, "state">): ReactNode {
   const { t } = useTranslation();
   if (state === "off" || state === "on") return null;
   const says = {
@@ -54,9 +65,10 @@ function AccessNote({ view: { state }, busy, onTurn, onOtherPort }: AccessProps)
         {says[state]}
       </p>
       {taken ? (
-        <p className="text-small text-pretty text-ink-muted">
-          {t("settings.outside.portTakenHelp")}
-        </p>
+        <div className="flex flex-col gap-1 text-small text-pretty text-ink-muted">
+          <p>{t("settings.outside.portTakenHelp")}</p>
+          <p>{t("settings.outside.portTakenUnknown")}</p>
+        </div>
       ) : null}
       {state === "revokeNotSaved" ? null : (
         <div className="flex flex-wrap gap-2">
@@ -74,7 +86,7 @@ function AccessNote({ view: { state }, busy, onTurn, onOtherPort }: AccessProps)
   );
 }
 
-function AccessRow(props: AccessProps) {
+function AccessRow({ view, ...props }: AccessProps) {
   const { t } = useTranslation();
   const locale = useLocale();
   return (
@@ -86,7 +98,7 @@ function AccessRow(props: AccessProps) {
         <ChoiceGroup<"on" | "off">
           hideLabel
           label={t("settings.outside.access")}
-          value={chosenOf(props.view)}
+          value={chosenOf(view)}
           choices={[
             { value: "on", label: t("settings.outside.on") },
             { value: "off", label: t("settings.outside.off") },
@@ -95,7 +107,9 @@ function AccessRow(props: AccessProps) {
         />
       }
     >
-      <AccessNote {...props} />
+      {notesOf(view).map((state) => (
+        <AccessNote key={state} state={state} {...props} />
+      ))}
       <p className="text-small text-ink-muted">
         {t("settings.outside.limits", { number: count(OUTSIDE_AN_HOUR, locale) })}
       </p>
@@ -125,7 +139,14 @@ function usePresses() {
 export function OutsideAgents({ view, actions }: OutsideAgentsProps) {
   const { t } = useTranslation();
   const { last, run } = usePresses();
-  const onRevoke = () => run(actions.revokeOutsideKey(), "revoked");
+  const key = view.state === "on" ? view.key : undefined;
+  const [revokedKey, setRevokedKey] = useState<string>();
+  const onRevoke = () => {
+    setRevokedKey(key);
+    run(actions.revokeOutsideKey(), "revoked");
+  };
+  // The new key is read after the press ended, and Copy holds the old one until then.
+  const revoked = last === "revoked" && key !== revokedKey;
   // The row says why an Off or a Revoke was not saved.
   const said = view.state === "offNotSaved" || view.state === "revokeNotSaved";
   const trouble =
@@ -147,7 +168,7 @@ export function OutsideAgents({ view, actions }: OutsideAgentsProps) {
         onOtherPort={() => run(actions.otherOutsidePort())}
       />
       {view.state === "on" ? (
-        <ConnectRows view={view} revoked={last === "revoked"} onRevoke={onRevoke} />
+        <ConnectRows view={view} revoked={revoked} onRevoke={onRevoke} />
       ) : null}
       {view.state === "failed" ? (
         <RevokeRow description={t("settings.outside.keyFailed")} onRevoke={onRevoke} />
