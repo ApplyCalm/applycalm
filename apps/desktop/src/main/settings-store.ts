@@ -82,8 +82,11 @@ export interface SettingsKeeper {
   /** Which time recordings are on, a new number each time they go off, or nothing while they are. */
   readonly recordsTab: () => number | undefined;
   readonly change: (change: SettingsChange) => Promise<Settings>;
-  /** Saves what `apply` makes of the settings, in turn with the changes. The same settings, unsaved. */
-  readonly edit: (apply: (current: Settings) => Settings) => Promise<Settings>;
+  /**
+   * Saves what `apply` makes of the settings, in turn with the changes. The same settings, unsaved.
+   * `stand` runs in the step in which the saved ones become the current ones.
+   */
+  readonly edit: (apply: (current: Settings) => Settings, stand?: () => void) => Promise<Settings>;
 }
 
 function trimmedOptional(
@@ -173,9 +176,12 @@ export function settingsKeeper(file: string, initial: Settings): SettingsKeeper 
   let revision = 0;
   let recordingsOff = 0;
   let last: Promise<unknown> = Promise.resolve();
-  const save = async (apply: (current: Settings) => Settings): Promise<Settings> => {
+  const save: SettingsKeeper["edit"] = async (apply, stand = () => {}) => {
     const next = apply(settings);
-    if (next === settings) return settings;
+    if (next === settings) {
+      stand();
+      return settings;
+    }
     // Settings the schema refuses would be set aside at the next start, with all the rest.
     if (!isSettings(next))
       throw new Error("The settings do not fit their schema, so they were not saved.");
@@ -191,10 +197,11 @@ export function settingsKeeper(file: string, initial: Settings): SettingsKeeper 
     // Switching back on must not go on with a recording the person had ended.
     if (choicesOf(settings).recordTab && !choicesOf(next).recordTab) recordingsOff += 1;
     settings = next;
+    stand();
     return next;
   };
-  const inTurn = (apply: (current: Settings) => Settings): Promise<Settings> => {
-    const run = () => save(apply);
+  const inTurn: SettingsKeeper["edit"] = (apply, stand) => {
+    const run = () => save(apply, stand);
     const result = last.then(run, run);
     last = result;
     return result;

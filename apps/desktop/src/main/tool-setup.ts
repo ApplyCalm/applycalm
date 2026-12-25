@@ -3,7 +3,7 @@ import { statSync } from "node:fs";
 import { isCliProvider } from "@applycalm/harness-bridge/cli/provider";
 import type { ProviderId } from "../shared/providers.ts";
 import type { ToolCheck, ToolSaved } from "../shared/tool-calls.ts";
-import { type ToolChange, withTool } from "../shared/tool-setup.ts";
+import { type SavedVariable, type ToolChange, withTool } from "../shared/tool-setup.ts";
 import type { CliCatalogs } from "./cli-catalog.ts";
 import { forgetDetails } from "./codex-sessions.ts";
 import { isFileError } from "./file-errors.ts";
@@ -27,55 +27,87 @@ export interface ToolSetupServices {
 
 type Sealed = Readonly<Record<string, string>>;
 
-/** The encrypted values after `change`, or undefined where the system encrypts nothing. */
-function sealedAfter(secrets: ToolSecrets, change: ToolChange): Sealed | undefined {
-  const before = secrets.of(change.provider);
-  if (change.variables === undefined) return before;
+type Variables = NonNullable<ToolChange["variables"]>;
+
+/**
+ * The encrypted values once `variables` are saved in place of the `saved` ones, or undefined where
+ * the system encrypts nothing.
+ */
+function sealedAfter(
+  { secrets }: ToolSetupServices,
+  provider: ProviderId,
+  variables: Variables,
+  saved: readonly SavedVariable[],
+): Sealed | undefined {
+  const before = secrets.of(provider) ?? {};
   const after: Record<string, string> = {};
-  for (const { name, sensitive, value } of change.variables) {
+  for (const { name, sensitive, value } of variables) {
     if (!sensitive) continue;
-    const kept = value === undefined ? before[name] : undefined;
     if (value !== undefined) {
       if (!secrets.available()) return undefined;
       after[name] = secrets.encrypt(value);
-    } else if (kept !== undefined) after[name] = kept;
+      continue;
+    }
+    // The page sent the name before it heard that a save took it away.
+    if (!saved.some((one) => one.sensitive && one.name === name))
+      throw new Error("No value is saved for a locked variable that was sent without one.");
+    const kept = before[name];
+    if (kept !== undefined) after[name] = kept;
   }
   return after;
 }
 
 /** What of the saved fields the account behind the provider can hang on. */
-const accountOf = ({ settings, secrets }: ToolSetupServices, provider: ProviderId): string => {
-  const { home, variables } = settings().tools?.[provider] ?? {};
-  return JSON.stringify([home, variables, secrets.of(provider)]);
+const accountOf = ({ settings, secrets }: ToolSetupServices, provider: ProviderId) => {
+  const { home, args, variables } = settings().tools?.[provider] ?? {};
+  return { home, typed: JSON.stringify([args, variables, secrets.of(provider)]) };
 };
 
-/** Another folder or another key can put another account behind the provider. */
-async function otherAccount(services: ToolSetupServices, provider: ProviderId): Promise<void> {
-  if (provider === "codex") await forgetDetails(services, null);
-  if (provider === "codex" || isCliProvider(provider)) await services.signInChanged(provider);
+/**
+ * Another folder, key or argument can put another account behind the provider. The folder is the
+ * person's own Codex's alone, and what is `typed` goes to each account that was added too.
+ */
+async function otherAccount(
+  services: ToolSetupServices,
+  provider: ProviderId,
+  typed: boolean,
+): Promise<void> {
+  if (isCliProvider(provider)) await services.signInChanged(provider);
+  if (provider !== "codex") return;
+  const added = typed ? (services.settings().codexAccounts ?? []) : [];
+  for (const account of [null, ...added.map(({ id }) => id)]) {
+    await forgetDetails(services, account);
+    await services.signInChanged("codex", ...(account === null ? [] : [account]));
+  }
 }
 
-/** Saves `change`. The values go first, so the settings never name one that was not kept. */
+/**
+ * Saves `change`. The values go first, so the settings never name one that was not kept. A provider
+ * with no locked value leaves the file of all the values alone.
+ */
 export async function saveTool(
   services: ToolSetupServices,
   change: ToolChange,
 ): Promise<ToolSaved> {
   const { secrets, settings, editSettings, cliCatalog, searchRoots } = services;
   const { provider } = change;
-  const before = secrets.of(provider);
+  const saved = settings().tools?.[provider]?.variables ?? [];
   const was = accountOf(services, provider);
-  const after = sealedAfter(secrets, change);
-  if (after === undefined) return { kind: "noEncryption" };
-  await secrets.set(provider, { ...before, ...after });
-  try {
-    await editSettings((current) => withTool(current, change, searchRoots.home));
-  } catch (error) {
-    await secrets.set(provider, before);
-    throw error;
+  const save = (stand?: () => void) =>
+    editSettings((current) => withTool(current, change, searchRoots.home), stand);
+  const { variables } = change;
+  if (variables !== undefined && [...saved, ...variables].some(({ sensitive }) => sensitive)) {
+    const after = sealedAfter(services, provider, variables, saved);
+    if (after === undefined) return { kind: "noEncryption" };
+    await secrets.set(provider, after, save);
+  } else {
+    await save();
+    await secrets.settle();
   }
-  await secrets.set(provider, after);
   if (isCliProvider(provider)) cliCatalog.setAnew(provider);
-  if (accountOf(services, provider) !== was) await otherAccount(services, provider);
+  const now = accountOf(services, provider);
+  const typed = now.typed !== was.typed;
+  if (typed || now.home !== was.home) await otherAccount(services, provider, typed);
   return { kind: "saved", settings: settings() };
 }
 

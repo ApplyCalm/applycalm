@@ -1,6 +1,6 @@
 // What the person sets for a provider's own tool: where it is, the folder it keeps itself in, its
 // launch arguments and its variables, as T3 Code's provider settings (ARCHITECTURE §3.3).
-import { isVariableName, splitArguments } from "@applycalm/harness-bridge/typed";
+import { isSameName, isVariableName, splitArguments } from "@applycalm/harness-bridge/typed";
 import { Schema } from "effect";
 import { type ProviderId, ProviderIdSchema } from "./providers.ts";
 import type { Settings } from "./settings.ts";
@@ -17,10 +17,14 @@ interface NamedVariable {
   readonly sensitive: boolean;
   readonly value?: string;
 }
-const onceEach = Schema.makeFilter(
-  (variables: readonly NamedVariable[]) =>
-    new Set(variables.map(({ name }) => name)).size === variables.length,
-);
+/** Names no two of which are one variable on `platform`. */
+const onceEach = (platform: NodeJS.Platform) =>
+  Schema.makeFilter((variables: readonly NamedVariable[]) =>
+    variables.every(
+      ({ name }, index) =>
+        variables.findIndex((other) => isSameName(other.name, name, platform)) === index,
+    ),
+  );
 const variable = { name: Name, sensitive: Schema.Boolean, value: Schema.optionalKey(Value) };
 /** A sensitive variable has no value here. Its value is in provider-secrets.json, encrypted. */
 const SavedVariable = Schema.Struct(variable).check(
@@ -35,7 +39,10 @@ const ToolSetupSchema = Schema.Struct({
   home: Schema.optionalKey(Path),
   /** The arguments as the person typed them, on one line. */
   args: Schema.optionalKey(Arguments),
-  variables: Schema.optionalKey(Schema.Array(SavedVariable).check(MOST_VARIABLES, onceEach)),
+  // Any spelling counts as its own name here. Settings no build takes would all be set aside.
+  variables: Schema.optionalKey(
+    Schema.Array(SavedVariable).check(MOST_VARIABLES, onceEach("linux")),
+  ),
 });
 export type ToolSetup = typeof ToolSetupSchema.Type;
 
@@ -59,25 +66,26 @@ export const HOME_VARIABLES: Partial<Readonly<Record<ProviderId, string>>> = {
 };
 
 /** One provider's fields to save, each whole. An empty one takes the saved one away. */
-export const ToolChangeSchema = Schema.Struct({
-  provider: ProviderIdSchema,
-  path: Schema.optionalKey(Path),
-  home: Schema.optionalKey(Path),
-  args: Schema.optionalKey(
-    Arguments.check(Schema.makeFilter((line) => splitArguments(line) !== null)),
-  ),
-  /** A sensitive one with no value keeps the value saved before. */
-  variables: Schema.optionalKey(
-    Schema.Array(
-      Schema.Struct(variable).check(
-        Schema.makeFilter(
-          ({ sensitive, value }: NamedVariable) => sensitive || value !== undefined,
+export const toolChangeOn = (platform: NodeJS.Platform) =>
+  Schema.Struct({
+    provider: ProviderIdSchema,
+    path: Schema.optionalKey(Path),
+    home: Schema.optionalKey(Path),
+    args: Schema.optionalKey(
+      Arguments.check(Schema.makeFilter((line) => splitArguments(line) !== null)),
+    ),
+    /** A sensitive one with no value keeps the value saved before. */
+    variables: Schema.optionalKey(
+      Schema.Array(
+        Schema.Struct(variable).check(
+          Schema.makeFilter(
+            ({ sensitive, value }: NamedVariable) => sensitive || value !== undefined,
+          ),
         ),
-      ),
-    ).check(MOST_VARIABLES, onceEach),
-  ),
-});
-export type ToolChange = typeof ToolChangeSchema.Type;
+      ).check(MOST_VARIABLES, onceEach(platform)),
+    ),
+  });
+export type ToolChange = ReturnType<typeof toolChangeOn>["Type"];
 
 /** `path` with the person's home folder in place of a `~` at its start. */
 function expanded(path: string, home: string): string {
@@ -103,7 +111,9 @@ export function withTool(settings: Settings, change: ToolChange, home: string): 
     path === undefined ? undefined : expanded(path.trim(), home);
   const path = after(whole(change.path), codex ? codexPath : saved.path);
   const folder = after(whole(change.home), saved.home);
-  const args = after(change.args, saved.args);
+  // A space at the end can belong to the last argument, so the line stays as typed.
+  const args =
+    change.args === undefined ? saved.args : change.args.trim() === "" ? undefined : change.args;
   const variables = change.variables?.map(withoutSecret) ?? saved.variables ?? [];
   const next: ToolSetup = {
     ...(path === undefined || codex ? {} : { path }),
