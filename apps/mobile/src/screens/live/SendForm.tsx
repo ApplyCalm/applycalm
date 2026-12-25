@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { ScrollView, View } from "react-native";
 import { Button } from "../../parts/Button.tsx";
 import { Said } from "../../parts/Said.tsx";
+import { SheetTitle } from "../../parts/SheetTitle.tsx";
 import { Words } from "../../parts/Words.tsx";
 import { useBeside } from "../../theme/look.tsx";
 import { SPACE } from "../../theme/tokens.ts";
@@ -36,9 +37,7 @@ export function SendForm({ form: { site, ready }, onSend, onClose }: SendFormPro
     <>
       <ScrollView alwaysBounceVertical={false} style={{ flexGrow: 0, flexShrink: 1 }}>
         <View style={{ gap: SPACE.m, padding: SPACE.xl, paddingBottom: SPACE.s }}>
-          <Words size="heading" weight="medium" heading>
-            {t("live.heldTitle", { site })}
-          </Words>
+          <SheetTitle>{t("live.heldTitle", { site })}</SheetTitle>
           <Words>{t("live.heldBody")}</Words>
           <Words>{t("live.heldWhole")}</Words>
           {ready ? null : <Said>{t("feed.heldWaits")}</Said>}

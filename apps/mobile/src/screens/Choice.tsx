@@ -11,11 +11,14 @@ interface ChoiceProps {
   readonly note?: string | undefined;
   readonly chosen: boolean;
   readonly disabled?: boolean;
+  /** The room at its sides, where its heading does not stand at a card's. */
+  readonly inset?: number;
   readonly onChoose: () => void;
 }
 
 /** One of several choices in a card. The chosen one carries a tick. */
-export function Choice({ label, note, chosen, disabled = false, onChoose }: ChoiceProps) {
+export function Choice(props: ChoiceProps) {
+  const { label, note, chosen, disabled = false, inset = SPACE.l, onChoose } = props;
   const colours = useColours();
   return (
     <Pressable
@@ -28,7 +31,7 @@ export function Choice({ label, note, chosen, disabled = false, onChoose }: Choi
         flexDirection: "row",
         alignItems: "center",
         gap: SPACE.m,
-        paddingHorizontal: SPACE.l,
+        paddingHorizontal: inset,
         paddingVertical: SPACE.m,
         backgroundColor: pressed ? colours.lit : colours.raised,
         opacity: disabled ? OFF : 1,

@@ -3,7 +3,7 @@ import { ScrollView, View } from "react-native";
 import type { Box } from "../../live/page-shown.ts";
 import { Button } from "../../parts/Button.tsx";
 import { Said } from "../../parts/Said.tsx";
-import { Words } from "../../parts/Words.tsx";
+import { SheetTitle } from "../../parts/SheetTitle.tsx";
 import { useBeside } from "../../theme/look.tsx";
 import { SPACE } from "../../theme/tokens.ts";
 
@@ -32,9 +32,9 @@ export function PageMessage({ box, ready, onAnswer }: PageMessageProps) {
     <>
       <ScrollView alwaysBounceVertical={false} style={{ flexGrow: 0, flexShrink: 1 }}>
         <View style={{ gap: SPACE.m, padding: SPACE.xl, paddingBottom: SPACE.s }}>
-          <Words size="heading" weight="medium" heading>
+          <SheetTitle>
             {box.site === undefined ? t("live.messageHere") : t("live.message", { site: box.site })}
-          </Words>
+          </SheetTitle>
           <Said>{box.message}</Said>
         </View>
         {roomy ? null : buttons}
