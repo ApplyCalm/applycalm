@@ -179,6 +179,10 @@ export const keptRecord = (workspace: string, application: number) =>
     };
   });
 
+/** The text of answers.json for `answers`. */
+export const answersText = (answers: Effect.Success<ReturnType<typeof givenAnswers>>) =>
+  `${JSON.stringify(answers, null, 2)}\n`;
+
 /**
  * Writes answers.json in the folder of `application` in `workspace` (ARCHITECTURE §6.1): each
  * answer the person gave on a question card so far, in the order asked. A card never takes a
@@ -190,7 +194,7 @@ export const keepAnswersFile = (workspace: string, application: number) =>
     if (dir === null)
       return yield* Effect.die(new Error(`Application ${application} has no folder.`));
     const answers = yield* givenAnswers(application);
-    const text = `${JSON.stringify(answers, null, 2)}\n`;
+    const text = answersText(answers);
     return yield* Effect.promise(() =>
       writePrivateFile(join(workspace, dir, "answers.json"), text),
     );

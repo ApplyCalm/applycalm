@@ -14,7 +14,7 @@ export type PostingAnswer = "open" | "closed" | "other";
 export type PostingChange = "settled" | "closed" | "kept";
 
 /** The statuses of an application the person sent, as the Applications list marks them. */
-const SENT: readonly ApplicationStatus[] = ["applied", "interview", "offer"];
+export const SENT: readonly ApplicationStatus[] = ["applied", "interview", "offer"];
 
 /** An application whose posting is checked, and the job's address the request goes to. */
 export const Posting = Schema.Struct({ application: Schema.Int, address: Schema.String });

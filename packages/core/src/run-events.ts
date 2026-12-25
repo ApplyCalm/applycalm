@@ -284,6 +284,8 @@ export const NewRunEvent = Schema.Union([
     ...at,
   }),
   Schema.Struct({ kind: Schema.Literal("siteAnswer"), confirmed: Schema.Boolean, ...at }),
+  /** The application began as a fork of another, whose job, CV and answers it holds (forks.ts). */
+  Schema.Struct({ kind: Schema.Literal("forked"), ...at }),
   /** The CV the agent proposes for the job, and why, which the fit card shows (fit.ts). */
   Schema.Struct({
     kind: Schema.Literal("fit"),
@@ -308,6 +310,15 @@ export const NewRunEvent = Schema.Union([
     kind: Schema.Literal("tailor"),
     cv: Schema.Int,
     patches: Schema.Array(KeptPatch),
+    /** They came from the fork `fork`, and what the application had before them (bring-back.ts). */
+    brought: Schema.optionalKey(
+      Schema.Struct({
+        fork: Schema.Int,
+        cv: Schema.NullOr(Schema.Int),
+        language: Schema.NullOr(Schema.String),
+        status: WorkStatus,
+      }),
+    ),
     ...at,
   }),
   /**
