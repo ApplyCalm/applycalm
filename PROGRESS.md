@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-25 A sentence that names two documents keeps the fields of the one it asks for with the person, also after a short yes and in languages that put no space between words. An answer that a list button shows for an ID stays hidden when the page gives the button another name.
 - 2026-12-25 Kept paid usage in mind once the limit that told of it resets, so an earlier full limit of that account stays cleared.
 - 2026-12-25 Paid usage told of with one limit of an account ends what was told of its other limits before it, and no fallback agent stands in for a job search whose Codex account was just removed.
 - 2026-12-25 A job board the app took for a government portal gets the board's own card with its warning once the person says it is no portal. The portal's card opens at its heading in the smallest window, and its answered line names the whole host. A pack made by hand stays ready when an answer comes late from the phone.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-25 Settings' Providers, each provider's page and the agent picker show what was last known at once, after a restart too. Each row changes as its own check ends, and one tool that never answers holds up no other.
 - 2026-12-25 The app keeps the last answer of each provider's check in `provider-status.json`, each for one program file, version and home. The file holds no key, email or plan.
 - 2026-12-25 The score of the world's forms counts a field only when it holds its whole answer, and reads a form's words more strictly. A name, an amount and a CV each have to go where the form asks for them. It is 192 of 215.
-- 2026-12-25 The score has 38 more public forms: Oracle Recruiting Cloud 19 of 19, SAP SuccessFactors 51 of 51 and nineteen countries 192 of 215. Oracle and SAP show a visitor their first page alone.

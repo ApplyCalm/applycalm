@@ -3,6 +3,7 @@
 // (AGENTS.md, rule 8).
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { onlyMentions } from "../../src/guard/mentions.ts";
 import { block, drawn, field, heading, heldIn, label, title, yesNo } from "../read-lines.ts";
 
 /** What a form shows, its lines, and the names of the fields and choices only the person fills. */
@@ -67,6 +68,58 @@ const CASES: readonly (readonly [string, readonly string[], readonly string[]])[
     "one document that is needed and one that isn't",
     [label("Passport required and visa not required."), field("Number")],
     ["Number"],
+  ],
+  [
+    "one document that isn't needed and a yes to the other",
+    [label("Visado no es necesario y pasaporte sí."), field("Número")],
+    ["Número"],
+  ],
+  [
+    "the same with a yes that is an and in another language",
+    [label("Visum krävs inte och körkort ja."), field("Nummer")],
+    ["Nummer"],
+  ],
+  [
+    "a document to use beside one that isn't needed",
+    [label("Visa not required and use passport."), field("Number")],
+    ["Number"],
+  ],
+  [
+    "two documents that aren't needed, each with its article",
+    [label("El pasaporte y la visa no son necesarios."), ...drawn("Calle", "Número")],
+    [],
+  ],
+  [
+    "one document that is needed and one that isn't, with no space between words",
+    [label("护照必须提交和签证不需要。"), field("号码")],
+    ["号码"],
+  ],
+  ["the same with no word for and", [label("签证不需要护照需要。"), field("号码")], ["号码"]],
+  [
+    "something else that isn't needed and a document that is, with no space between words",
+    [label("写真は不要ですがパスポートは必要です。"), field("番号")],
+    ["番号"],
+  ],
+  [
+    "two documents that aren't needed, with no space between words",
+    [label("我们不需要您的护照和签证。"), ...drawn("地址", "号码")],
+    [],
+  ],
+  [
+    "the same in a language that says so at the end",
+    [label("パスポートとビザは不要です。"), ...drawn("住所", "番号")],
+    [],
+  ],
+  ["the same in Korean", [label("여권과 비자는 필요하지 않습니다."), ...drawn("주소", "번호")], []],
+  [
+    "a name as in the passport and a number, with no space between words",
+    [field("氏名"), label("パスポートと同じ氏名と番号"), field("番号")],
+    ["番号"],
+  ],
+  [
+    "a name as in the passport and a part whose name has a space in Korean",
+    [field("이름"), label("여권과 같은 이름과 발급 일자"), field("날짜")],
+    ["날짜"],
   ],
   [
     "a request beside a denial that comes before what it denies",
@@ -140,3 +193,75 @@ for (const [name, lines, held] of CASES)
   void test(`${name}: ${held.length === 0 ? "nothing is" : held.join(", ")} the person's`, () => {
     assert.deepEqual(heldIn(lines), held);
   });
+
+/** Sentences that name a document, and whether they do no more than mention it. */
+const SENTENCES: Readonly<Record<string, boolean>> = {
+  "Visa not required and passport yes.": false,
+  "Visum krävs inte och körkort ja.": false,
+  "El visado no es necesario y el pasaporte sí.": false,
+  "Visa not required and use passport.": false,
+  "Visa not required and your passport is.": false,
+  "Photo not required and passport yes.": false,
+  "Виза не нужна и паспорт да.": false,
+  "التأشيرة غير مطلوبة وجواز السفر نعم.": false,
+  "护照必填和签证不需要。": false,
+  "签证不需要护照需要。": false,
+  "不需要签证和护照必填。": false,
+  "ビザは不要でパスポートは必要です。": false,
+  "사진은 필요하지 않고 여권은 필요합니다.": false,
+  パスポートと同じ氏名と番号: false,
+  "姓名 与护照一致并填写号码": false,
+  "여권과 같은 이름과 번호": false,
+  "ชื่อ ตามหนังสือเดินทางและเลขที่": false,
+  "여권과 같은 이름과 발급 일자": false,
+  "여권과 같은 이름과 유효 기간": false,
+  "여권에 기재된 유효 기간": false,
+  "ชื่อ ตามหนังสือเดินทางและวันหมดอายุ": false,
+  "ชื่อ ตามหนังสือเดินทางและหน่วยงานที่ออก": false,
+  "不需要签证提交护照。": false,
+  "必须携带 护照 和 签证不需要。": false,
+  "必须提交护照和签证不需要。": false,
+  "需要护照和签证不需要。": false,
+  "签证不需要 护照号码。": false,
+  "签证不需要提交护照。": false,
+  "不需要签证 护照。": false,
+  "ビザは不要です パスポート。": false,
+  "ビザ不要パスポート。": false,
+  "필수서류 여권 및 비자는 필요하지 않습니다.": false,
+  "Your passport is required and 签证不需要。": false,
+  "Your passport is required (签证不需要).": false,
+  "签证不需要 and passport.": false,
+  "Visum ist nicht erforderlich und noch ein Reisepass.": false,
+  "ชื่อ ตามหนังสือเดินทางและหมดอายุ": false,
+  "ชื่อ ตามหนังสือเดินทางและสถานที่ออก": false,
+  "护照复印件必填签证不需要。": false,
+  "Vízum není potřeba a cestovní pas ano.": false,
+  "Viza nije potrebna i pasoš da.": false,
+  "El pasaporte y la visa no son necesarios.": true,
+  "Der Reisepass ist nicht erforderlich.": true,
+  "Паспорт и виза не нужны.": true,
+  "جواز السفر غير مطلوب.": true,
+  "我们不需要您的护照和签证。": true,
+  "パスポートとビザは不要です。": true,
+  "パスポートの情報は不要です。": true,
+  "여권과 비자는 필요하지 않습니다.": true,
+  "不需要护照复印件。": true,
+  "护照和签证都不需要提交。": true,
+  "我们不需要提交护照。": true,
+  "照片不需要，护照也不需要。": true,
+  "当社ではパスポートの情報は不要です。": true,
+  "運転免許証は不要です。": true,
+  "身分証明書は不要です。": true,
+  "パスポートのコピーは不要です。": true,
+  "여권 사본은 필요하지 않습니다.": true,
+  パスポートと同じ氏名: true,
+  "姓名 与护照一致": true,
+  "여권과 같은 이름": true,
+  "ชื่อ ตามที่ปรากฏในหนังสือเดินทาง": true,
+  "ชื่อ ตามหนังสือเดินทาง": true,
+};
+
+void test("a sentence only mentions a document when it asks for none it names", () => {
+  const read = Object.keys(SENTENCES).map((words) => [words, onlyMentions(words)]);
+  assert.deepEqual(Object.fromEntries(read), SENTENCES);
+});

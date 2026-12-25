@@ -215,3 +215,45 @@ export const RUN_BOUNDS = [
   "場合, ただし, 但し, のみ, だけ, 以外, なら, れば",
   "경우, 하지만, 지만, 제외",
 ];
+
+// The articles and the short words for whose a thing is that stand before a document and say nothing
+// more of it. "Your" and its like are with the words of asking (languages/shape.ts).
+export const OWNERS = [
+  "a, an, any, the, of, or, nor, his, her, their",
+  "el, la, los, las, un, una, su, sus, tu, tus, de, del, ni, o",
+  "o, a, os, as, um, uma, seu, sua, seus, suas, do, da, dos, das, nem, ou",
+  "il, lo, i, gli, le, l, uno, suo, sua, tuo, tua, di, della, né",
+  "le, les, une, votre, vos, ton, ta, tes, du, des, ou",
+  "der, die, das, den, dem, des, ein, eine, einen, kein, keine, keinen, ihr, ihre, ihren, dein, deine, deinen, oder",
+  "de, het, een, uw, je, jouw, geen, of",
+  "en, et, ett, din, dit, ditt, dine, dina, deres, eller",
+  "ο, η, το, οι, τα, τον, την, ένα, μια, σας, σου",
+  "az, egy",
+  "ваш, ваша, ваше, ваши, або, или",
+];
+
+// In a language that puts no spaces between words, a sentence that denies a document may hold these
+// beside it. Each list has a line for Chinese, Japanese and Korean.
+export const RUN_JOINS = [
+  "和, 与, 與, 及, 以及, 或",
+  "と, や, および, 及び, または, かつ",
+  "과, 와, 및, 나, 이나, 또는, 하고",
+];
+// The documents the guard leaves to the agent.
+export const RUN_VISAS = ["签证, 簽證", "ビザ, 査証", "비자"];
+// What says nothing more of a document: whose it is, a copy of it, its number, and the end of a longer
+// name for it, as "証" is.
+export const RUN_BESIDE = [
+  "的, 您的, 您, 你的, 均, 都, 也, 号码, 號碼, 复印件, 複印件, 影印件, 影本, 副本, 扫描件, 掃描件",
+  "の, も, は, を, が, 番号, コピー, 写し, 証, 明書, 証明書",
+  "은, 는, 이, 가, 을, 를, 도, 의, 번호, 사본, 복사본, 스캔본",
+];
+// Who says that they need none.
+export const RUN_WHO = [
+  "我们, 我們, 本公司",
+  "当社は, 当社では, 弊社は, 弊社では, 私たちは",
+  "저희는, 당사는, 우리는",
+];
+// Handing one in, which counts only right after the denial, and the endings of a denial.
+export const RUN_HANDS_IN = ["提交, 上传, 上傳, 出示, 携带, 攜帶"];
+export const RUN_ENDINGS = ["습니다, 합니다, 아요, 어요"];

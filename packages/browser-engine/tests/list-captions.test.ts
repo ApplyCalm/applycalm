@@ -85,14 +85,17 @@ void test("a short code that reads as a part's name in some language is an answe
 
 void test("a label that holds the answer in other words is hidden with it", () => {
   const born = "Date of birth 17 May 1990";
-  assert.deepEqual(answerIn(born, marks("17/05/1990", born)), [born]);
+  assert.deepEqual(answerIn(born, marks("17/05/1990", born)), [born, "17/05/1990"]);
   assert.deepEqual(answerIn(`${born} 17/05/1990`, marks("17/05/1990", born)), [
     `${born} 17/05/1990`,
   ]);
   const issued = "Issued by Town Hall";
-  assert.deepEqual(answerIn(issued, marks("TH", issued)), [issued]);
+  assert.deepEqual(answerIn(issued, marks("TH", issued)), [issued, "TH"]);
+  for (const asked of ["Date of birth May?", "Issued by Town Hall?"])
+    assert.deepEqual(answerIn(asked, marks("05", asked)), [asked, "05"], asked);
   // A label that only asks stays, though the button shows an answer beside it.
-  for (const asks of ["Issued by", "Date of birth", "Where was it issued?"])
+  const questions = ["Where was it issued?", "Date of birth?", "Select the office it is from?"];
+  for (const asks of ["Issued by", "Date of birth", ...questions])
     assert.deepEqual(answerIn(asks, marks("Town Hall", asks)), ["Town Hall"], asks);
 });
 

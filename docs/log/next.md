@@ -678,3 +678,8 @@ The number 675 is not used.
 793. Let a linked phone change what the person said about a portal, and name a portal in its header and list, which say "Confirm the site".
 794. Show both buttons of a portal's card in the smallest window without scrolling, and give a portal its own icon in Applications.
 795. Try the signs of a government portal with a real AI on made-up pages in several languages, and then on a real portal with the owner.
+
+## Left by the reviews of 25 December
+
+796. Tell the person when a pasted job link already belongs to another application.
+797. Read a Japanese sentence that says a document need not be handed in, as "の提出は不要", as asking for none. The fields under it stay with the person now.

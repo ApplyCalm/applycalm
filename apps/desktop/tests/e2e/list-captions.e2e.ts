@@ -74,6 +74,31 @@ void test(
   },
 );
 
+void test(
+  "a button that now asks something else, or another one with the same answer, is the agent's",
+  LIMIT,
+  async () => {
+    const { tree } = await actsReadInHost(
+      freshFolder("list-captions-next"),
+      `${forms.pageUrl("list-captions")}#next`,
+      [{ kind: "select", role: "button", name: "[hidden]", option: "Mill Office" }],
+    );
+    for (const shown of ["Country Select", "Select a language", "Orchard Lane", "Next"])
+      assert.ok(tree.includes(`button "${shown}"`), `${shown} in ${tree}`);
+  },
+);
+
+void test("an answer stays hidden once its button is named by the label alone", LIMIT, async () => {
+  const { tree } = await actsReadInHost(
+    freshFolder("list-captions-labels"),
+    `${forms.pageUrl("list-captions")}#labels`,
+    [{ kind: "select", role: "button", name: "[hidden]", option: "Mill Office" }],
+  );
+  for (const picked of ["Town Hall", "Ferry Desk"])
+    assert.ok(!tree.includes(picked), `${picked} in ${tree}`);
+  assert.ok(tree.includes('button "Add another"'), tree);
+});
+
 void test("a button drawn anew while its answer is judged is read again", LIMIT, async () => {
   const { names } = await buttonsIn("list-captions-redraws", "#redraws");
   assert.deepEqual(names, [...HIDDEN, ...ORDINARY, REFUSED, "[hidden]", ...LAST]);

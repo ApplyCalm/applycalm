@@ -1,10 +1,11 @@
 // What a button that opens a list shows, which is the answer picked in it, hidden from a read as a
 // field's value is where only the person gives it (README; ARCHITECTURE §4.4). A change here is the
 // owner's to read line by line (AGENTS.md, rule 28).
-import type { Frame, Page } from "playwright-core";
+import type { ElementHandle, Frame, Page } from "playwright-core";
 import { elementLinesOf, type Seen, tellsHow, withLists } from "./elements.ts";
 import { type Element as Control, onlyTheirs } from "./guard/act.ts";
 import { asksForOne, isPartOfId } from "./guard/id-parts.ts";
+import { UNSPACED } from "./guard/private-words.ts";
 import { controlOfRef } from "./labelled-control.ts";
 import type { Labelled } from "./labelled.ts";
 import { ofPage } from "./labelled-found.ts";
@@ -18,6 +19,7 @@ import {
   marksOnPage,
   readEachMarks,
 } from "./opens-list.ts";
+import { asksToChoose } from "./question.ts";
 import { cutName, endsOf, type Field, keyOf } from "./values.ts";
 import { kitOnPage } from "./written.ts";
 
@@ -111,13 +113,24 @@ const DIGIT = /\p{N}/u;
 // offers, as "AN" is, though it names a part of an ID in some language.
 const CODE = /^[\p{Lu}\p{Ll}]{1,2}$|(?:^| )\p{Lu}{1,4}$/u;
 const namesPart = (words: string): boolean => isPartOfId(words) && !CODE.test(words);
+const isAsked = (words: string): boolean =>
+  !DIGIT.test(words) && (namesPart(words) || onlyAsks(words));
 /** Whether `words` on a button are no answer: how to choose one, or only what is asked. */
-const isUnpicked = (words: string): boolean =>
-  tellsHow(words) || (!DIGIT.test(words) && (namesPart(words) || onlyAsks(words)));
+const isUnpicked = (words: string): boolean => tellsHow(words) || isAsked(words);
+
+/** Whether `words` start with what is asked and go on, as "Date of birth May" does. */
+function asksAndGoesOn(words: string): boolean {
+  const each = words.split(" ");
+  return each.some((_, at) => at > 0 && isAsked(each.slice(0, at).join(" ")));
+}
 
 /** Whether `label`, all of a button's name, only asks, so it holds no answer in other words. */
-const isQuestion = (label: string): boolean =>
-  isUnpicked(label) || (!DIGIT.test(label) && /[?？؟]\s*$/u.test(label));
+function isQuestion(label: string): boolean {
+  if (isUnpicked(label)) return true;
+  const asked = label.replace(/\s*[?？؟]\s*$/u, "");
+  if (asked === label || DIGIT.test(label)) return false;
+  return isUnpicked(asked) || !asksAndGoesOn(asked);
+}
 
 /**
  * What of `name`, the name of a button that opens a list, the read hides: the answer it shows, all
@@ -136,7 +149,7 @@ export function answerIn(name: string, marks: Marks | undefined): readonly strin
     return !WORDS.test(more) || isUnpicked(more) ? [] : [name];
   }
   // A label may hold the answer in other words than the button shows it in.
-  if (label === name) return isQuestion(name) ? [value] : [name];
+  if (label === name) return isQuestion(name) ? [value] : [name, value];
   if (label !== undefined && DIGIT.test(label)) return [name];
   const rest = name.slice(label?.length ?? 0).replace(/^[^\p{L}\p{M}\p{N}]+/u, "");
   const hides = label === undefined ? [value] : [rest, value];
@@ -144,6 +157,33 @@ export function answerIn(name: string, marks: Marks | undefined): readonly strin
   // Words before the answer that no label holds may be of the answer too.
   const isTold = kept !== undefined && (label !== undefined || isUnpicked(kept.trim()));
   return isTold ? hides : [name];
+}
+
+/** Whether `words` hold a word of `was`, in a script without spaces anywhere in them. */
+function sharesWord(words: string, was: readonly string[]): boolean {
+  const now = new Set(wordsOf(words));
+  const all = words.toLowerCase();
+  return was
+    .flatMap(wordsOf)
+    .some((word) => now.has(word) || (UNSPACED.test(word) && all.includes(word)));
+}
+
+/**
+ * Whether the button `element`, which had the names `was` as it showed an answer and is named
+ * `name` now, may show one still, rather than ask for something else or take the form on.
+ */
+export async function stillAnswers(
+  element: ElementHandle,
+  name: string,
+  was: readonly string[],
+): Promise<boolean> {
+  const frame = await element.ownerFrame();
+  const marks = frame === null ? undefined : await ofPage(frame, marksOf(element), undefined);
+  if (marks === undefined || marks.unread) return answerIn(name, undefined).length > 0;
+  const { opens, shown } = marks;
+  const isNew = !sharesWord(`${name} ${shown}`, was);
+  if (isNew && (!opens || asksToChoose(WORDS.test(shown) ? shown : name))) return false;
+  return answerIn(name, marks).length > 0;
 }
 
 /** The words `name` starts with that name a part of an ID, as "Issued by" does before an issuer. */
