@@ -119,7 +119,7 @@ function mergeSettings(current: Settings, change: SettingsChange): Settings {
   const keepAwake = change.keepAwake ?? current.keepAwake;
   const settleAfterDays = change.settleAfterDays ?? current.settleAfterDays;
   const followUpAfterDays = change.followUpAfterDays ?? current.followUpAfterDays;
-  const { codexAccounts, codexAccount, ownCodex, phones, toldItStays, signedIn } = current;
+  const { codexAccounts, codexAccount, ownCodex, phones, toldItStays, signedIn, tools } = current;
   const fallback = change.fallback === undefined ? current.fallback : change.fallback;
   const menuModels = withMenuModels(current.menuModels, change.menuModels);
   const offMenu = offMenuAfter(current, change);
@@ -146,6 +146,7 @@ function mergeSettings(current: Settings, change: SettingsChange): Settings {
     ...(codexAccount === undefined ? {} : { codexAccount }),
     ...(offMenu.length > 0 ? { offMenu } : {}),
     ...(ownCodex === undefined ? {} : { ownCodex }),
+    ...(tools === undefined ? {} : { tools }),
     ...((change.piInPicker ?? current.piInPicker) ? { piInPicker: true } : {}),
     ...((change.directInPicker ?? current.directInPicker) ? { directInPicker: true } : {}),
     ...(piModel === undefined ? {} : { piModel }),

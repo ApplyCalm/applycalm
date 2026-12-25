@@ -8,13 +8,14 @@ import { codexConfig } from "./codex-overview.ts";
 import { homePath, UnusableHome } from "./codex-sessions.ts";
 import { isFileError } from "./file-errors.ts";
 import type { Stamp } from "./known-providers.ts";
+import type { OwnTools } from "./own-tools.ts";
 import { PROVIDERS } from "./provider-catalog.ts";
 import { findTool, piInstallation, type SearchRoots } from "./provider-find.ts";
 
 export interface Place {
   readonly data: string;
   readonly searchRoots: SearchRoots;
-  readonly codexEnv: Readonly<Record<string, string>>;
+  readonly tools: Pick<OwnTools, "path" | "home" | "placed" | "mark">;
   readonly settings: () => Settings;
 }
 
@@ -46,11 +47,12 @@ function realHome(path: string): string {
 }
 
 /** The home Codex takes by itself, or the name of one that Codex cannot use. */
-function ownHome({ searchRoots, codexEnv }: Place): string {
+function ownHome({ searchRoots, tools }: Place): string {
+  const env = tools.placed("codex");
   try {
-    return homePath(codexEnv, searchRoots.platform);
+    return homePath(env, searchRoots.platform);
   } catch (error) {
-    if (error instanceof UnusableHome) return codexEnv["CODEX_HOME"] ?? "";
+    if (error instanceof UnusableHome) return env["CODEX_HOME"] ?? "";
     throw error;
   }
 }
@@ -70,13 +72,15 @@ const FOLDERS: Record<Exclude<ProviderId, "codex">, readonly string[]> = {
 
 /** The home a provider's tool runs in, or undefined for a Codex account no longer in Settings. */
 function homeOf(place: Place, provider: ProviderId, account: CodexAccountRef) {
-  const { searchRoots: roots, codexEnv, data } = place;
-  if (provider !== "codex")
+  const { searchRoots: roots, tools, data } = place;
+  if (provider !== "codex") {
+    const env = tools.placed(provider);
     return [
       roots.home,
-      roots.dataHome ?? "",
-      ...FOLDERS[provider].flatMap((name) => (codexEnv[name] ? [`${name}=${codexEnv[name]}`] : [])),
+      (provider === "opencode" ? tools.home(provider) : undefined) ?? roots.dataHome ?? "",
+      ...FOLDERS[provider].flatMap((name) => (env[name] ? [`${name}=${env[name]}`] : [])),
     ].join("\n");
+  }
   if (account === null) return realHome(ownHome(place));
   const settings = place.settings();
   if (!settings.codexAccounts?.some(({ id }) => id === account)) return undefined;
@@ -87,9 +91,10 @@ function homeOf(place: Place, provider: ProviderId, account: CodexAccountRef) {
 /** The file that says which version of the tool runs. */
 function programOf(place: Place, provider: ProviderId): string | null | undefined {
   if (provider === "codex") return codexConfig(place).binaryPath;
-  if (provider !== "pi") return findTool(PROVIDERS[provider], place.searchRoots, null)?.path;
+  const found = findTool(PROVIDERS[provider], place.searchRoots, place.tools.path(provider));
+  if (provider !== "pi") return found?.path;
   // On Windows Node runs a file of Pi's package, and an update can leave the command file as it was.
-  const pi = piInstallation(PROVIDERS.pi, place.searchRoots);
+  const pi = piInstallation(PROVIDERS.pi, place.searchRoots, found);
   return pi?.cli ?? pi?.program;
 }
 
@@ -98,5 +103,9 @@ export const stampIn =
   (provider: ProviderId, account: CodexAccountRef): Stamp | undefined => {
     const home = homeOf(place, provider, account);
     if (home === undefined) return undefined;
-    return { ...fileAt(programOf(place, provider)), home };
+    const mark = place.tools.mark(provider);
+    return {
+      ...fileAt(programOf(place, provider)),
+      home: mark === "" ? home : `${home}\n${mark}`,
+    };
   };

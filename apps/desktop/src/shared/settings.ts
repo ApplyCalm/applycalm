@@ -6,6 +6,7 @@ import { LookSchema } from "./browser.ts";
 import { browserProfileFields } from "./browser-profiles.ts";
 import { choiceFields } from "./choices.ts";
 import { MenuModelsSchema } from "./menu-models.ts";
+import { ToolSetupsSchema } from "./tool-setup.ts";
 import { type Language, LANGUAGES, languageOfTag, SOURCE_LANGUAGE } from "./languages.ts";
 
 export const LanguageSchema = Schema.Literals(LANGUAGES);
@@ -275,6 +276,8 @@ export const SettingsSchema = Schema.Struct({
   codexAccount: Schema.optionalKey(CodexAccountIdSchema),
   /** The colour and the shown details of the Codex in the person's own home. */
   ownCodex: Schema.optionalKey(OwnCodexSchema),
+  /** What the person set for each provider's own tool. Only tool-setup-ipc.ts changes it. */
+  tools: Schema.optionalKey(ToolSetupsSchema),
 }).check(oneAgent);
 
 /** The settings the app runs with, and where it set aside a settings file it could not read. */

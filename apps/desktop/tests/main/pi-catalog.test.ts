@@ -7,6 +7,7 @@ import { waitForCue } from "../../../../packages/harness-bridge/tests/opencode/i
 import { plantPi } from "../../../../packages/harness-bridge/tests/pi/installation.ts";
 import { knownProviders } from "../../src/main/known-providers.ts";
 import { piCatalog } from "../../src/main/pi-catalog.ts";
+import { toolsOf } from "./tools-of.ts";
 
 void test(
   "a retired Pi read cannot finish a newer catalog check",
@@ -17,6 +18,7 @@ void test(
     const stop = new AbortController();
     const services = {
       searchRoots: { home, platform: process.platform, appDirs: [], pathDirs: [home] },
+      tools: toolsOf({}),
       runsDir: home,
       piKeys: { OPENAI_API_KEY: "synthetic" },
     };
@@ -49,6 +51,7 @@ void test(
     const stop = new AbortController();
     const services = {
       searchRoots: { home, platform: process.platform, appDirs: [], pathDirs: [home] },
+      tools: toolsOf({}),
       runsDir: home,
       piKeys: { OPENAI_API_KEY: "synthetic" },
     };
@@ -85,6 +88,7 @@ void test(
     const stop = new AbortController();
     const services = {
       searchRoots: { home, platform: process.platform, appDirs: [], pathDirs: [home] },
+      tools: toolsOf({}),
       runsDir: home,
       piKeys: { OPENAI_API_KEY: "synthetic" },
     };
@@ -120,6 +124,7 @@ void test(
     const catalog = piCatalog(known);
     const services = {
       searchRoots: { home, platform: process.platform, appDirs: [], pathDirs: [home] },
+      tools: toolsOf({}),
       runsDir: home,
       piKeys: { OPENAI_API_KEY: "synthetic" },
     };

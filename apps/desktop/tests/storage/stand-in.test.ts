@@ -27,6 +27,7 @@ import type { Workspace } from "../../src/main/workspace.ts";
 import type { Agent } from "../../src/shared/job.ts";
 import type { StandIn } from "../../src/shared/limits.ts";
 import type { Settings } from "../../src/shared/settings.ts";
+import { toolsOf } from "../main/tools-of.ts";
 import { inWorkspace, setup } from "./job-run-setup.ts";
 
 const HOUR = 3_600_000;
@@ -63,7 +64,7 @@ const servicesOf = (
   settings: () => settings,
   agentOf: (pick) => runAgent("", settings, pick),
   heard: () => [],
-  providers: { data, codexEnv: { CODEX_HOME: codexHome } },
+  providers: { data, tools: toolsOf({ CODEX_HOME: codexHome }) },
   ...more,
 });
 

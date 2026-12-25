@@ -221,7 +221,8 @@ export function findTool(
   const chosen = configured?.trim() ?? "";
   if (chosen !== "") {
     // Windows starts any other file, such as a .cmd, only through a shell.
-    const starts = roots.platform !== "win32" || isProgram(chosen);
+    const starts =
+      roots.platform !== "win32" || isProgram(chosen) || spec.startsCommandFile === true;
     const absolute = isAbsoluteOn(roots.platform, chosen);
     const runs = starts && absolute && isRunnable(chosen, roots.platform);
     return runs ? { path: chosen, foundIn: "configured" } : null;

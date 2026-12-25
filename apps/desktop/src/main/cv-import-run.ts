@@ -25,6 +25,7 @@ import { UnusableHome } from "./codex-sessions.ts";
 import { AccountFolderChanged, CodexHomeChanged } from "./codex-accounts.ts";
 import { InvalidProviderFile } from "./codex-provider.ts";
 import { SignInLocked } from "./sign-in-file.ts";
+import { SecretUnreadable } from "./tool-secrets.ts";
 
 export type FindOutcome =
   | { readonly kind: "found"; readonly proposal: ImportProposal }
@@ -88,6 +89,7 @@ const REASONS: readonly (readonly [new (...args: never[]) => object, RefusedReas
   [InvalidProviderFile, "stopped"],
   [ConfigUnread, "stopped"],
   [UnusableHome, "folderUnusable"],
+  [SecretUnreadable, "stopped"],
   [CodexGone, "stopped"],
   [CodexRefused, "stopped"],
   [CodexTurnFailed, "stopped"],

@@ -1,0 +1,224 @@
+// Each start of a provider's tool with what the person set for it, on stand-ins for the tools.
+import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { after, test } from "node:test";
+import { Effect, Result } from "effect";
+import type { CliProvider } from "@applycalm/harness-bridge/cli/provider";
+import { plantCli } from "../../../../packages/harness-bridge/tests/cli/tool.ts";
+import { cliCatalog, cliSetup } from "../../src/main/cli-catalog.ts";
+import { runCounts } from "../../src/main/cli-runs.ts";
+import { reasonOf } from "../../src/main/cv-import-run.ts";
+import { importHarness } from "../../src/main/import-harness.ts";
+import { ownSetupAsks } from "../../src/main/own-setup.ts";
+import { PROVIDERS } from "../../src/main/provider-catalog.ts";
+import { checkProvider } from "../../src/main/provider-check.ts";
+import { searchRoots } from "../../src/main/provider-find.ts";
+import { providerSignIns } from "../../src/main/provider-sign-ins.ts";
+import { runAgent } from "../../src/main/run-agent.ts";
+import { SecretUnreadable } from "../../src/main/tool-secrets.ts";
+import type { ToolSetup } from "../../src/shared/tool-setup.ts";
+import { toolsOf } from "./tools-of.ts";
+
+const root = mkdtempSync(join(tmpdir(), "own-tool-starts-"));
+after(() => rmSync(root, { recursive: true, force: true }));
+
+const GONE = [{ name: "GONE", sensitive: true }];
+const NOTE = [{ name: "MADE_UP_NOTE", sensitive: false, value: "from the person" }];
+
+/** A computer whose only `provider` is where the person's path leads. It notes each start. */
+function computer(name: string, provider: CliProvider) {
+  const folder = join(root, name);
+  const [bin, runsDir, program] = [join(folder, "own"), join(folder, "runs"), join(folder, "mine")];
+  mkdirSync(bin, { recursive: true });
+  mkdirSync(runsDir);
+  plantCli(bin, provider, "tool");
+  const seen = join(folder, "seen");
+  writeFileSync(
+    program,
+    `#!/bin/sh\necho "$1 $MADE_UP_NOTE" >> '${seen}'\nexec '${bin}/tool' "$@"\n`,
+    {
+      mode: 0o700,
+    },
+  );
+  let setup: ToolSetup = { path: program };
+  const settings = () =>
+    ({ language: "en", appearance: "system", tools: { [provider]: setup } }) as const;
+  return {
+    bin,
+    services: {
+      searchRoots: searchRoots({
+        path: "",
+        home: folder,
+        providerRoot: folder,
+        platform: "darwin",
+      }),
+      tools: toolsOf({ PATH: process.env["PATH"] ?? "" }, settings),
+      runsDir,
+    },
+    seen: () => readFileSync(seen, "utf8").trim().split("\n"),
+    type: (fields: ToolSetup) => {
+      setup = { path: program, ...fields };
+    },
+  };
+}
+
+const signInsOn = (services: ReturnType<typeof computer>["services"]) =>
+  providerSignIns({
+    ...services,
+    cliCatalog: cliCatalog(),
+    runs: runCounts(),
+    closed: signal,
+    open: () => Promise.resolve(true),
+    tell: () => undefined,
+    signInChanged: () => Promise.resolve(),
+  });
+
+const TURN = {
+  cwd: root,
+  prompt: "",
+  compactPrompt: "",
+  task: "Read this job.",
+  server: { url: "http://127.0.0.1:9/mcp", authorization: "Bearer none", toolTimeoutSec: 60 },
+};
+const unreadable = () => {
+  throw new SecretUnreadable("GONE");
+};
+const { signal } = new AbortController();
+
+void test("the model list comes from the tool at the person's path, with their variables", async () => {
+  const { services, seen, type } = computer("models", "grok");
+  type({ variables: NOTE });
+  const catalogs = cliCatalog();
+  assert.deepEqual(catalogs.found(services), ["grok"]);
+  const { state } = await catalogs.read(services, signal, { provider: "grok" });
+  assert.equal(state, "models");
+  assert.ok(seen().every((line) => line.endsWith("from the person")));
+});
+
+void test("a tool set up anew is asked again, and no old answer takes the new one's place", async () => {
+  const { services, seen } = computer("anew", "grok");
+  const catalogs = cliCatalog();
+  const read = () => catalogs.read(services, signal, { provider: "grok" });
+  const old = read();
+  catalogs.setAnew("grok");
+  const anew = await read();
+  assert.notEqual(await old, anew);
+  assert.equal(await read(), anew);
+  assert.ok(seen().length >= 2);
+  catalogs.setAnew("grok");
+  assert.equal(catalogs.listed("grok/grok-two"), true, "a pick of its models holds meanwhile");
+  assert.notEqual(await read(), anew);
+});
+
+void test("a list whose saved value can't be read has failed, and starts nothing", async () => {
+  const { services, seen, type } = computer("list-gone", "grok");
+  type({ variables: GONE });
+  const { state } = await cliCatalog().read(services, signal, { provider: "grok" });
+  assert.equal(state, "failed");
+  assert.throws(seen);
+});
+
+void test("the version check runs the person's path with their variables", async () => {
+  const { services, seen, type } = computer("version", "grok");
+  const { tools, searchRoots: roots } = services;
+  const check = () =>
+    checkProvider(PROVIDERS.grok, roots, tools.placed("grok"), {
+      path: tools.path("grok"),
+      variables: () => tools.typed("grok").variables,
+    });
+  type({ variables: NOTE });
+  const found = await check();
+  assert.deepEqual([found.state, found.foundIn], ["found", "configured"]);
+  assert.deepEqual(seen(), ["--version from the person"]);
+  type({ variables: GONE });
+  assert.equal((await check()).state, "error");
+  assert.equal(seen().length, 1);
+  type({ path: join(root, "nowhere") });
+  assert.equal((await check()).state, "missing");
+});
+
+void test("a sign-out reaches the tool with the person's variables", async () => {
+  const { services, seen, type } = computer("sign-out", "grok");
+  type({ variables: NOTE });
+  assert.equal(await signInsOn(services).signOut("grok"), "signedOut");
+  assert.equal(seen()[0], "logout from the person");
+});
+
+// Pressing Sign in or Sign out right after typing leaves the field, which saves it, at that moment.
+void test("a sign-in and a sign-out wait for a field still being saved", async () => {
+  const actions = {
+    login: (signIns: ReturnType<typeof signInsOn>) => signIns.run({ provider: "grok" }),
+    logout: (signIns: ReturnType<typeof signInsOn>) => signIns.signOut("grok"),
+  };
+  for (const [name, start] of Object.entries(actions)) {
+    const { services, bin, seen, type } = computer(`saving-${name}`, "grok");
+    writeFileSync(join(bin, "let-in"), "");
+    const { promise: held, resolve: save } = Promise.withResolvers<void>();
+    const saved = services.tools.saving.inTurn(async () => {
+      await held;
+      type({ variables: NOTE });
+    });
+    const answer = start(signInsOn(services));
+    await new Promise((done) => setImmediate(done));
+    save();
+    await Promise.all([saved, answer]);
+    assert.equal(seen()[0], `${name} from the person`);
+  }
+});
+
+void test("a turn whose saved value can't be read ends as a stopped one, for every provider", async () => {
+  const { services, type } = computer("turn-gone", "grok");
+  type({ variables: GONE });
+  const harnessFor = importHarness(
+    undefined,
+    {},
+    {
+      cli: (id) => cliSetup(id, services),
+      pi: unreadable,
+      openCode: unreadable,
+      codex: unreadable,
+    },
+  );
+  const openCode = { source: "direct", model: "openai/sample" } as const;
+  for (const picked of [
+    { cliModel: "grok/grok-one" },
+    { piModel: "openai/sample" },
+    { openCode },
+    undefined,
+  ]) {
+    const ended = await Effect.runPromise(
+      Effect.result(harnessFor(undefined, false, picked).runTurn(TURN)),
+    );
+    assert.ok(Result.isFailure(ended) && ended.failure instanceof SecretUnreadable);
+    assert.equal(reasonOf(ended.failure), "stopped");
+  }
+});
+
+void test("a run whose tool has typed settings counts as one with the person's own tools", async () => {
+  const agent = runAgent(
+    root,
+    { language: "en", appearance: "system", cliModel: "claude/sample" },
+    undefined,
+  );
+  const asked = async (typed: boolean) => {
+    const ownSetups = new Set<number>();
+    const runs = {
+      ownSetups,
+      options: {
+        anyTyped: (provider: string) => typed && provider === "claude",
+        workspace: () => assert.fail("a Claude Code turn reads no route"),
+      },
+      approvals: { asking: () => assert.fail("and asks by no card") },
+    };
+    const asks = await ownSetupAsks(
+      runs,
+      { application: 1, link: "", turn: () => assert.fail() },
+      { run: 7, agent, ended: signal },
+    );
+    return { asks, noted: [...ownSetups] };
+  };
+  assert.deepEqual(await asked(true), { asks: undefined, noted: [7] });
+  assert.deepEqual(await asked(false), { asks: undefined, noted: [] });
+});

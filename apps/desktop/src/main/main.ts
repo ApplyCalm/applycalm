@@ -28,11 +28,11 @@ import { serveApplications } from "./applications-ipc.ts";
 import { runIfCommand } from "./command/program.ts";
 import { serveBrowser, type ServedBrowser } from "./browser.ts";
 import { askedByBrowser } from "./browser-asks.ts";
-import { homeHolds } from "./codex-accounts.ts";
 import { serveCodexAccounts } from "./codex-accounts-ipc.ts";
 import { codexSignIns } from "./codex-sign-ins.ts";
 import { runAgent } from "./run-agent.ts";
-import { codexChosen, runSettings } from "./run-settings.ts";
+import { runHarness, toolsHere } from "./run-harness.ts";
+import { runSettings } from "./run-settings.ts";
 import { facesIn } from "./cv-fonts.ts";
 import { importFlow } from "./cv-import-flow.ts";
 import { serveCvImport } from "./cv-import-ipc.ts";
@@ -45,13 +45,7 @@ import { formWatches } from "./form-watches.ts";
 import { type HeardLimits, hearing } from "./heard-limits.ts";
 import type { HeldLines } from "./held-lines.ts";
 import { heldJournal } from "./held-journal.ts";
-import {
-  desktopCodexEnv,
-  fakeReplyLog,
-  fakeTaskLog,
-  fakeTurns,
-  importHarness,
-} from "./import-harness.ts";
+import { desktopCodexEnv } from "./import-harness.ts";
 import { handle } from "./ipc.ts";
 import { folderAtStart, goOnAtStart } from "./command/at-start.ts";
 import { hearJobLinks } from "./job-links.ts";
@@ -69,10 +63,7 @@ import { keepPrivate } from "./private-folder.ts";
 import { needSandbox } from "./sandbox.ts";
 import { settleStart } from "./last-quit.ts";
 import { serveProfile } from "./profile-ipc.ts";
-import { PROVIDERS } from "./provider-catalog.ts";
-import { cliSetup } from "./cli-catalog.ts";
-import { openCodeInstallation } from "./opencode.ts";
-import { environmentRoots, piInstallation } from "./provider-find.ts";
+import { environmentRoots } from "./provider-find.ts";
 import { runsFolder } from "./provider-sign-ins.ts";
 import { quitAfter } from "./quit.ts";
 import { showMenu } from "./show-menu.ts";
@@ -226,25 +217,23 @@ async function runSetup(
   const userHome = env["HOME"] ?? homedir();
   const roots = environmentRoots(env, process.platform, userHome, providerRoot);
   const { sessions } = signIns;
-  const turns = await fakeTurns(process.env, APPLYCALM_TEST_BUILD);
-  const place = { data, searchRoots: roots, codexEnv: env, settings: currentSettings };
+  const { secrets, tools } = toolsHere(data, env, currentSettings, inBackground);
+  const place = { data, searchRoots: roots, tools, settings: currentSettings };
+  const harness = await runHarness(place, {
+    env,
+    piKeys: keys,
+    sessions,
+    quitting: quitting.signal,
+    deletionFailed: caught.deletionFailed,
+  });
   return {
-    harness: importHarness(turns, env, {
-      sessions,
-      told: fakeTaskLog(process.env, APPLYCALM_TEST_BUILD),
-      heard: fakeReplyLog(process.env, APPLYCALM_TEST_BUILD),
-      quitting: quitting.signal,
-      homeHolds: (home) => homeHolds(data, currentSettings(), home),
-      pi: () => ({ setup: piInstallation(PROVIDERS.pi, roots), keys }),
-      openCode: () => openCodeInstallation(roots),
-      cli: (id) => cliSetup(id, { searchRoots: roots, codexEnv: env }),
-      deletionFailed: caught.deletionFailed,
-      codex: () => codexChosen(data, currentSettings(), roots),
-    }),
+    harness,
     runs,
     providers: {
       quitting: quitting.signal,
       ...place,
+      secrets,
+      installEnv: env,
       piKeys: keys,
       directModels: {},
       ...providerAnswers(place, {
@@ -254,7 +243,8 @@ async function runSetup(
       }),
     },
     agentOf: (picked: AgentChoice | undefined) => runAgent(data, currentSettings(), picked),
-    signedInSince: signedInSince(env, currentSettings),
+    signedInSince: signedInSince(tools, currentSettings),
+    anyTyped: tools.anyTyped,
     settings: currentSettings,
     editSettings,
     ...kept,

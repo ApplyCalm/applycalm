@@ -8,6 +8,7 @@ import { plantCli } from "../../../../packages/harness-bridge/tests/cli/tool.ts"
 import { cliCatalog, type CliServices } from "../../src/main/cli-catalog.ts";
 import { knownProviders } from "../../src/main/known-providers.ts";
 import { searchRoots } from "../../src/main/provider-find.ts";
+import { toolsOf } from "./tools-of.ts";
 
 const root = mkdtempSync(join(tmpdir(), "applycalm-cli-catalog-"));
 after(() => rmSync(root, { recursive: true, force: true }));
@@ -20,7 +21,7 @@ function computer(name: string) {
   mkdirSync(runsDir);
   const services: CliServices = {
     searchRoots: searchRoots({ path: "", home: "", providerRoot: folder, platform: "darwin" }),
-    codexEnv: { PATH: process.env["PATH"] ?? "" },
+    tools: toolsOf({ PATH: process.env["PATH"] ?? "" }),
     runsDir,
   };
   return {

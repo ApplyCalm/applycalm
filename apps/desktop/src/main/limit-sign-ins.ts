@@ -7,6 +7,7 @@ import { onSameSignIn } from "./codex-sessions.ts";
 import type { HeardLimits } from "./heard-limits.ts";
 import type { PersonActs } from "./job-approvals.ts";
 import type { LimitWatch } from "./limit-watch.ts";
+import type { OwnTools } from "./own-tools.ts";
 import type { SettingsKeeper } from "./settings-store.ts";
 import { signInKey } from "./signed-in-since.ts";
 
@@ -25,7 +26,7 @@ export interface SignInAccounts extends Pick<HeardLimits, "forgetsLimits"> {
   readonly runs: Pick<PersonActs, "accountChanged">;
   readonly providers: {
     readonly data: string;
-    readonly codexEnv: Readonly<Record<string, string>>;
+    readonly tools: Pick<OwnTools, "placed">;
   };
 }
 

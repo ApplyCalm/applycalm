@@ -17,6 +17,7 @@ import { test } from "node:test";
 import { CodexNotFound } from "@applycalm/harness-bridge/codex/probe";
 import { codexDestination } from "../../src/main/codex-destination.ts";
 import { codexSessions, UnusableHome } from "../../src/main/codex-sessions.ts";
+import { toolsOf } from "./tools-of.ts";
 
 const CODEX = join(import.meta.dirname, "..", "key-codex.ts");
 
@@ -26,7 +27,7 @@ function servicesIn(root: string, home: string, codexPath: string) {
     data: root,
     runsDir: join(root, "runs"),
     quitting: new AbortController().signal,
-    codexEnv: { PATH: process.env["PATH"] ?? "", CODEX_HOME: home },
+    tools: toolsOf({ PATH: process.env["PATH"] ?? "", CODEX_HOME: home }),
     searchRoots: { pathDirs: [], home: root, appDirs: [], platform: process.platform },
     settings: () => ({ language: "en", appearance: "system", codexPath }) as const,
     signIns: { sessions: codexSessions() },
@@ -83,7 +84,7 @@ void test(
   ({ signal }) =>
     inRoot(async (root) => {
       const env = { PATH: process.env["PATH"] ?? "", HOME: root };
-      const fresh = { ...servicesIn(root, "", CODEX), codexEnv: env };
+      const fresh = { ...servicesIn(root, "", CODEX), tools: toolsOf(env) };
       const own = await codexDestination(fresh, null, signal);
       assert.deepEqual([own.name, own.address], [null, null]);
       assert.equal(existsSync(join(root, ".codex")), false, "the read made no folder");
@@ -115,7 +116,7 @@ void test(
         },
       };
       await assert.rejects(
-        codexDestination({ ...named, codexEnv: env }, "work", signal),
+        codexDestination({ ...named, tools: toolsOf(env) }, "work", signal),
         UnusableHome,
       );
     }),

@@ -27,11 +27,12 @@ import { defaultHolderOf, forgetDetails } from "./codex-sessions.ts";
 import type { CodexSignIns } from "./codex-sign-ins.ts";
 import { handle } from "./ipc.ts";
 import type { KnownStore } from "./known-providers.ts";
+import type { OwnTools } from "./own-tools.ts";
 import type { SettingsKeeper } from "./settings-store.ts";
 
 interface AccountsPlace {
   readonly data: string;
-  readonly codexEnv: Readonly<Record<string, string>>;
+  readonly tools: Pick<OwnTools, "placed">;
   readonly known: Pick<KnownStore, "accountGone">;
 }
 

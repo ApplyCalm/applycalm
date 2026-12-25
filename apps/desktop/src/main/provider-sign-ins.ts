@@ -1,8 +1,9 @@
 // The sign-ins and sign-outs of the providers whose own tool ApplyCalm runs, one at a time for each.
 import { mkdir, mkdtemp, readdir, rm } from "node:fs/promises";
 import { join } from "node:path";
-import type { CliProvider } from "@applycalm/harness-bridge/cli/provider";
+import type { CliProvider, CliSetup } from "@applycalm/harness-bridge/cli/provider";
 import { signInArgs, signInEnv, signOutArgs } from "@applycalm/harness-bridge/cli/sign-in";
+import { withVariables } from "@applycalm/harness-bridge/typed";
 import type {
   ProviderSignIn,
   ProviderSignInPage,
@@ -12,6 +13,7 @@ import type {
 import { type CliCatalogs, type CliServices, cliSetup } from "./cli-catalog.ts";
 import type { RunCounts } from "./cli-runs.ts";
 import type { SignInChanged } from "./limit-sign-ins.ts";
+import type { OwnTools } from "./own-tools.ts";
 import {
   catchesLink,
   CLOSED,
@@ -30,6 +32,7 @@ const SIGN_OUT_MS = 30_000;
 const QUIT_MS = 5_000;
 
 export interface SignInServices extends CliServices {
+  readonly tools: CliServices["tools"] & Pick<OwnTools, "saving">;
   readonly cliCatalog: CliCatalogs;
   readonly runs: RunCounts;
   readonly signInChanged: SignInChanged;
@@ -69,6 +72,10 @@ async function inFolder<T>(runsDir: string, work: (cwd: string) => Promise<T>): 
   }
 }
 
+/** The few variables a sign-in starts with, and over them each one the person typed. */
+const envOf = (provider: CliProvider, { env, typed }: CliSetup, platform: NodeJS.Platform) =>
+  withVariables(signInEnv(provider, env), typed?.variables ?? {}, platform);
+
 interface Checking extends SignInServices {
   /** Aborts as the window closes, or once the quit has waited long enough. */
   readonly checking: AbortSignal;
@@ -80,6 +87,8 @@ async function signIn(
   stop: AbortSignal,
   page: (page: VendorPage) => void,
 ): Promise<ProviderSignInResult> {
+  // Pressing Sign in leaves the field typed in last, which saves it.
+  await services.tools.saving.idle();
   if (services.closed.aborted) return "failed";
   const setup = cliSetup(provider, services);
   if (!setup) return "missing";
@@ -89,7 +98,7 @@ async function signIn(
       provider,
       program: setup.program,
       args: signInArgs(provider, method),
-      env: signInEnv(provider, setup.env),
+      env: envOf(provider, setup, services.searchRoots.platform),
       cwd,
       platform: services.searchRoots.platform,
       signal: AbortSignal.any([services.closed, stop, limit]),
@@ -109,13 +118,14 @@ async function signOut(
   provider: CliProvider,
   giveUp: AbortSignal,
 ): Promise<ProviderSignOutResult> {
+  await services.tools.saving.idle();
   const setup = cliSetup(provider, services);
   if (!setup || services.closed.aborted) return "failed";
   await inFolder(services.runsDir, (cwd) =>
     runVendor({
       program: setup.program,
       args: signOutArgs(provider),
-      env: signInEnv(provider, setup.env),
+      env: envOf(provider, setup, services.searchRoots.platform),
       cwd,
       platform: services.searchRoots.platform,
       signal: AbortSignal.any([giveUp, AbortSignal.timeout(SIGN_OUT_MS)]),
