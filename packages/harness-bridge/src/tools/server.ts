@@ -36,6 +36,7 @@ export interface ToolServer {
   readonly authorization: string;
   /** Has `heard` told of each call before its answer goes out, such as for the run's record. */
   readonly onCall: (heard: CallHeard) => void;
+  /** Closes the server once its tools have opened. Fails when they could not open. */
   readonly stop: () => Promise<void>;
 }
 
@@ -86,6 +87,24 @@ async function send(response: Response, res: ServerResponse): Promise<void> {
 }
 
 /**
+ * How long a stop waits for tools still opening. SQLite waits up to 5 s for a file in use, and the
+ * app ends a turn by force 9.5 s after its stop.
+ */
+const OPENING_MS = 8_000;
+
+/** Ends as `opening` does, or fails once that takes too long. */
+async function opened(opening: Promise<void>): Promise<void> {
+  const late = Promise.withResolvers<never>();
+  const tooLong = new Error(`The tools had not opened ${OPENING_MS / 1000} s after their stop.`);
+  const timer = setTimeout(() => late.reject(tooLong), OPENING_MS);
+  try {
+    await Promise.race([opening, late.promise]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
  * Serves `registrations` on a free loopback port, refusing a request without the new token. Once
  * it has sent each answer, it calls `answered`, so the app can show what a call changed at once.
  */
@@ -94,7 +113,7 @@ export function serveTools(
   answered?: () => void,
 ): Promise<ToolServer> {
   let hears: CallHeard | undefined;
-  const { handler, dispose } = HttpRouter.toWebHandler(
+  const { handler, dispose, ready } = HttpRouter.toWebHandler(
     McpServer.layerHttp({
       name: "applycalm",
       version: "0.0.1",
@@ -135,8 +154,13 @@ export function serveTools(
         },
         stop: async () => {
           server.closeAllConnections();
-          await new Promise<void>((done) => server.close(() => done()));
+          const closed = new Promise<void>((done) => server.close(() => done()));
+          // The store opens as the server is made, and would make its file after a stop that did
+          // not wait for it.
+          const opening = opened(ready());
+          await Promise.allSettled([closed, opening]);
           await dispose();
+          await opening;
         },
       });
     });
