@@ -6,12 +6,20 @@ import type { PickedCodex } from "./import-harness.ts";
 import type { ToolReading } from "./own-tools.ts";
 import { harnessOf } from "./run-agent.ts";
 
-/** The harness of one turn, which starts with what `tools` says, or with what is set as it is made. */
+/** What a turn starts with and works on. */
+export interface TurnOf {
+  /** The tools as they stood, or nothing for what is set as the harness is made. */
+  readonly tools?: ToolReading | undefined;
+  /** The application, or nothing for a reading of the person's CVs. */
+  readonly application?: number;
+}
+
+/** The harness of one turn, locked down unless `ownSetup` is true. */
 export type HarnessFor<Confirmed> = (
   confirmed: Confirmed,
   ownSetup?: boolean,
   picked?: PickedCodex,
-  tools?: ToolReading,
+  of?: TurnOf,
 ) => Harness<unknown>;
 
 export function typedTurns() {
@@ -27,8 +35,9 @@ export function typedTurns() {
     /** The same harnesses, whose turns count where their own reading of the tools has any typed. */
     counting:
       <Confirmed>(harness: HarnessFor<Confirmed>, now: () => ToolReading): HarnessFor<Confirmed> =>
-      (confirmed, ownSetup, picked, tools = now()) => {
-        const made = harness(confirmed, ownSetup, picked, tools);
+      (confirmed, ownSetup, picked, of) => {
+        const tools = of?.tools ?? now();
+        const made = harness(confirmed, ownSetup, picked, { ...of, tools });
         if (!tools.anyTyped(harnessOf(picked ?? {}))) return made;
         return {
           runTurn: (turn) => counted(made.runTurn(turn)),

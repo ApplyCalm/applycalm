@@ -21,6 +21,7 @@ import { piHarness, type PiSetup, withoutPiKeys } from "@applycalm/harness-bridg
 import { openCodeHarness } from "@applycalm/harness-bridge/opencode/harness";
 import type { Installation } from "@applycalm/harness-bridge/opencode/probe";
 import type { Harness } from "@applycalm/harness-bridge/harness";
+import { ModelUseSchema } from "@applycalm/harness-bridge/token-usage";
 import { Effect, Schema } from "effect";
 import { LimitWindowSchema } from "../shared/limits.ts";
 import { cliOf, type OpenCodeChoice } from "../shared/settings.ts";
@@ -67,6 +68,8 @@ const FakeTurnSchema = Schema.Struct({
   failsWith: Schema.optionalKey(Schema.String),
   /** The usage limits the turn tells of, and the one it ends at after its calls. */
   limits: Schema.optionalKey(Schema.Array(LimitWindowSchema)),
+  /** What the turn tells it used, as it starts. */
+  usage: Schema.optionalKey(Schema.Array(ModelUseSchema)),
   limitAt: Schema.optionalKey(
     Schema.Struct({ said: Schema.String, resetsAt: Schema.optionalKey(Schema.String) }),
   ),
@@ -435,6 +438,6 @@ export function importHarness(
     const checked = () => sessionChecked(make(), own, callbacks.sessions, choice?.home);
     return homeChecked(checked, choice?.home, callbacks.homeHolds);
   };
-  return (confirmed, ownSetup = false, picked, tools) =>
-    unlessUnreadable(() => harnessFor(confirmed, ownSetup, picked, tools));
+  return (confirmed, ownSetup = false, picked, of) =>
+    unlessUnreadable(() => harnessFor(confirmed, ownSetup, picked, of?.tools));
 }

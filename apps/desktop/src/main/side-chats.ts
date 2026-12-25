@@ -89,7 +89,7 @@ async function answered(sides: Sides, asked: Asked, live: Live, id: number): Pro
     return text;
   };
   const session = {
-    options: sessionsFor(options),
+    options: sessionsFor(options, application),
     agent,
     prompt: SIDE_PROMPT,
     compactPrompt: SIDE_COMPACT_PROMPT,

@@ -229,7 +229,9 @@ void test("a turn's tool starts with what was set as the turn began, whatever is
       ),
       tools.now,
     );
-    const turn = harness(undefined, false, { cliModel: "grok/grok-one" }, own.tools).runTurn(TURN);
+    const { tools: read } = own;
+    const made = harness(undefined, false, { cliModel: "grok/grok-one" }, { tools: read });
+    const turn = made.runTurn(TURN);
     const running = Effect.runPromise(Effect.result(turn));
     const counts = turns.works();
     await running;

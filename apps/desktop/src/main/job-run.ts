@@ -26,8 +26,8 @@ import type { ToolServer } from "@applycalm/harness-bridge/tools/server";
 import type { WebContents } from "electron";
 import { Effect, Fiber } from "effect";
 import type { SiteAnswer } from "../shared/job.ts";
-import type { Moved } from "./tab-driver.ts";
 import type { ConfirmedProvider } from "./cv-import-run.ts";
+import type { Moved } from "./tab-driver.ts";
 import type { HelperOptions } from "./helper-runs.ts";
 import {
   closedOn,

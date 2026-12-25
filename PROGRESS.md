@@ -27,6 +27,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-26 What the agents are told was checked for stale and contradicting lines. A playbook no longer hands the tab over for a question a card can ask, Greenhouse's no longer says that every button is refused, and a helper that checks something is asked for every problem it finds. AGENTS.md, the README and DEVELOPERS.md say what is there now.
 - 2026-12-26 ApplyCalm's tools keep an agent's connection open between two calls. A call that came after a long step could fail before. A stop still closes the connection at once, and so does a request without the turn's key.
 - 2026-12-25 Each AI tool's client hands on what the tool itself says a turn used: tokens by kind and model, Kiro's credits, and a cost only where the tool names one. Nothing is reckoned or guessed. The first step of the Usage page.
+- 2026-12-25 The app counts what each AI tool says it used as the agent works, a helper, a side chat and a CV import among them. No screen shows it yet.
 - 2026-12-25 The workspace keeps what each turn of an AI used, as numbers alone, for 92 days or as long as the person says. A deleted application's counts stay without saying whose they were.
 - 2026-12-25 A phone lists a job an outside agent suggested once you added it on the computer, and never shows its card. A test holds that.
 - 2026-12-25 A job an outside agent suggests stays apart from the copies you keep for the same job. It starts and sends none of them, and the agent hears nothing of them.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-25 A desktop notification of a failure goes once the application's next try waits in the line, and nothing tells of that failure again after a restart (council on `phone-line`).
 - 2026-12-25 Mark as applied stands on the phone for each form whose site did not say that it arrived, also one handed over at a code. The exit test goes on through the screens' own rules.
 - 2026-12-25 The phone's list, an application's screen and its Continue say the same of a next step that has not started. One whose page the person has waits there for their Hand back, and the list asks anew after a snooze, a settle and their end.
-- 2026-12-25 A phone the person removes starts nothing that its Continue or Start now still had waiting, and Start now on a phone ends the yes for a usage limit's reset, as at the computer.

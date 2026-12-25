@@ -71,7 +71,8 @@ export function heardLimits(now: () => number = Date.now) {
   };
 }
 
-const providerOf = (picked: PickedCodex | undefined): HarnessId => {
+/** The provider a run with this pick uses. */
+export const providerOf = (picked: PickedCodex | undefined): HarnessId => {
   if (picked?.piModel) return "pi";
   return picked?.openCode ? "opencode" : (cliOf(picked?.cliModel) ?? "codex");
 };
@@ -93,8 +94,8 @@ interface Hearable extends Pick<JobRunOptions, "harness"> {
 export function hearing<T extends Hearable>(setup: T, now?: () => number): T & HeardLimits {
   const { settings, providers } = setup;
   const heard = heardLimits(now);
-  const harness: JobRunOptions["harness"] = (confirmed, ownSetup, picked, tools) => {
-    const made = setup.harness(confirmed, ownSetup, picked, tools);
+  const harness: JobRunOptions["harness"] = (confirmed, ownSetup, picked, of) => {
+    const made = setup.harness(confirmed, ownSetup, picked, of);
     const home = picked === undefined ? runAccount(providers.data, settings()).home : picked.home;
     const by = { provider: providerOf(picked), home };
     const limits: HearsLimits = (windows) => heard.hears(by, windows);
