@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-25 Row 31 of the checks takes a corrected document as an answer to a finding, and the phone's Start now holds while a tab is free, as on the desktop.
 - 2026-12-25 The roadmap says that SAP forms are copied only where one opens without an account, as the known ones stand behind one.
 - 2026-12-25 Every document says that the council reads each pull request, and Next has the route by hand for government portals.
 - 2026-12-25 Tests hold what a yes to a job board covers: the site of the board's form alone. A form on another site or another host of the board is filled only once the person confirms it too.
@@ -53,7 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-24 The browser's tabs can open in more than one profile, each with its own sign-ins. A test compares every setting a new profile's session gets with the first one's.
 - 2026-12-24 A command line tool for developers, `applycalm-cli`, comes with the app. It lists and shows applications, puts a job link in the app's box, waits for the application, and sends a message to its agent. It cannot submit, confirm or answer anything.
 - 2026-12-24 The core can read a workspace without changing it, with the app open or closed. It refuses one that another build of ApplyCalm wrote.
-- 2026-12-24 A mention in the box that sends nothing has a warning icon and says why. The "@" menu searches each group by itself, lists the profile over the models, and lists no model once the message holds a mention.
-- 2026-12-24 Deleting an application or a profile entry takes its name out of the messages and drafts that mention it. Their chips say it was deleted, and a new entry never gets a removed one's number.
-- 2026-12-24 What a message mentions is read again as the last step before the agent gets its task, and none of it goes once the person took the site back. The private check now reads every line of an entry with its title, and a saved answer's own words.
-- 2026-12-24 “@” in the message box lists the other applications and the entries of the profile beside the models. A pick stands over the box as a chip, a press on it shows what the agent gets, and drafts and the feed keep it (PRD §7, T3_FEATURES §3).
