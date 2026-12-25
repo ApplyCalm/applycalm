@@ -7,11 +7,13 @@ import { test } from "node:test";
 import { chooseAgent } from "@applycalm/core/agent-choices";
 import { addApplication, statusOf } from "@applycalm/core/applications";
 import { deleteApplication } from "@applycalm/core/delete";
+import { forkApplication } from "@applycalm/core/forks";
 import { limitLapsed, limitWaitOf, waitForReset } from "@applycalm/core/limit-waits";
 import { limitYesOf, startAtReset } from "@applycalm/core/limit-yes";
 import { addRunEvent, endRun, startRun } from "@applycalm/core/runs";
 import { storageLayer } from "@applycalm/core/storage";
 import { setSnoozed } from "@applycalm/core/threads";
+import { moveApplication } from "@applycalm/core/tracking";
 import { Layer, ManagedRuntime } from "effect";
 import { TestClock } from "effect/testing";
 import { limitWatch, type LimitWatchOptions } from "../../src/main/limit-watch.ts";
@@ -362,6 +364,20 @@ void test("a fill takes no page the person has at the reset", () =>
   desk("persons-tab", async (at) => {
     const id = await waitingFill(at);
     at.state.persons = [id];
+    await at.setTime(RESET + MARGIN);
+    await at.ring();
+    assert.deepEqual(at.state.went, []);
+    await leftToPerson(at, id);
+  }));
+
+void test("nothing goes on at the reset once another application for the same job was sent", () =>
+  desk("fork-sent", async (at) => {
+    const id = await waitingFill(at);
+    const made = await at.run(forkApplication(at.folder, id));
+    await at.watch.look();
+    assert.notEqual(await at.run(limitWaitOf(id)), undefined, "a fork alone ends no wait");
+    assert.equal(await at.run(limitYesOf(made)), undefined, "a fork has no yes of its own");
+    await at.run(moveApplication(made, "applied"));
     await at.setTime(RESET + MARGIN);
     await at.ring();
     assert.deepEqual(at.state.went, []);
