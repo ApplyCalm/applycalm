@@ -1,7 +1,7 @@
 // What the last checks said of each provider, which the page shows until its own check answers, as
 // T3 Code keeps its providers' status (providerStatusCache.ts).
 import { Schema } from "effect";
-import { ProviderOverviewSchema } from "./providers.ts";
+import { ProviderOverviewSchema, SetupIdSchema } from "./providers.ts";
 import {
   CliCatalogSchema,
   CliProviderSchema,
@@ -13,6 +13,9 @@ import { CodexOverviewSchema } from "./settings-info.ts";
 
 // The email and the plan stay in memory, and the id of a sign-in counts for one run of the app.
 const { details: _details, defaultId: _defaultId, ...kept } = CodexOverviewSchema.fields;
+
+/** The setup the person added that an answer is of, or the provider's own. */
+const ofSetup = { account: Schema.optionalKey(SetupIdSchema) };
 
 /** One answer of one check: a tool's own, a Codex account's, or a tool's list of models. */
 export const KnownEntrySchema = Schema.Union([
@@ -29,10 +32,11 @@ export const KnownEntrySchema = Schema.Union([
   Schema.Struct({
     kind: Schema.Literal("cli"),
     provider: CliProviderSchema,
+    ...ofSetup,
     catalog: CliCatalogSchema,
   }),
-  Schema.Struct({ kind: Schema.Literal("pi"), models: PiModels }),
-  Schema.Struct({ kind: Schema.Literal("openCode"), models: OpenCodeModels }),
+  Schema.Struct({ kind: Schema.Literal("pi"), ...ofSetup, models: PiModels }),
+  Schema.Struct({ kind: Schema.Literal("openCode"), ...ofSetup, models: OpenCodeModels }),
 ]);
 export type KnownEntry = typeof KnownEntrySchema.Type;
 

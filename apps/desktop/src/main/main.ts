@@ -240,7 +240,7 @@ async function runSetup(
       secrets,
       installEnv: env,
       piKeys: keys,
-      directModels: {},
+      directModels: new Map(),
       ...providerAnswers(place, {
         failed: caught.actionFailed,
         quitting: quitting.signal,

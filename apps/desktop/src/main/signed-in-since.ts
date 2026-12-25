@@ -9,7 +9,7 @@ import type { Settings } from "../shared/settings.ts";
 import type { OwnTools } from "./own-tools.ts";
 import { type HarnessId, harnessOf, type RunAgent } from "./run-agent.ts";
 
-/** What Settings keeps the time of a sign-in under: the tool, or the Codex account it was for. */
+/** What Settings keeps the time of a sign-in under: the tool, or the setup it was for. */
 export const signInKey = (provider: HarnessId, account: string | null): string =>
   account ?? provider;
 
@@ -18,7 +18,7 @@ export const signInKey = (provider: HarnessId, account: string | null): string =
  * which counts as a change too, as no time tells the two apart.
  */
 export const signedInSince =
-  (tools: Pick<OwnTools, "placed">, settings: () => Settings) =>
+  (tools: Pick<OwnTools, "for">, settings: () => Settings) =>
   async (
     agent: Pick<RunAgent, "account" | "home" | "piModel" | "openCode" | "cliModel">,
     at: string,
@@ -28,7 +28,7 @@ export const signedInSince =
     if (signedIn !== undefined && Date.parse(signedIn) > Date.parse(at)) return true;
     if (harness !== "codex") return false;
     try {
-      const env = tools.placed("codex");
+      const env = tools.for(agent.account).placed("codex");
       const home = homePath(agent.home === undefined ? env : { ...env, CODEX_HOME: agent.home });
       return (await stat(join(home, "auth.json"))).mtimeMs > Date.parse(at);
     } catch (error) {

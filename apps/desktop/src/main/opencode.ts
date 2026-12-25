@@ -11,7 +11,8 @@ import {
 } from "../shared/settings.ts";
 import { isMissing } from "./file-errors.ts";
 import type { KnownStore } from "./known-providers.ts";
-import type { OwnTools } from "./own-tools.ts";
+import type { ToolKey } from "../shared/providers.ts";
+import type { ToolReading } from "./own-tools.ts";
 import { PROVIDERS } from "./provider-catalog.ts";
 import { findTool, type SearchRoots } from "./provider-find.ts";
 
@@ -44,7 +45,8 @@ function managed(path: string) {
 
 interface OpenCodePlace {
   readonly searchRoots: SearchRoots;
-  readonly tools: Pick<OwnTools, "path" | "home" | "typed">;
+  /** Read through the setup that is meant. */
+  readonly tools: Pick<ToolReading, "path" | "home" | "typed">;
 }
 
 /** The OpenCode each start runs, with what the person typed for it. */
@@ -66,17 +68,22 @@ export function openCodeInstallation(
     : undefined;
 }
 
-interface OpenCodeServices extends OpenCodePlace {
+/** The direct models of a setup's last list, each with its levels. */
+type DirectModels = ReadonlyMap<string, readonly string[] | undefined>;
+
+interface OpenCodeServices {
+  readonly searchRoots: SearchRoots;
+  readonly tools: Pick<ToolReading, "for">;
   readonly runsDir: string;
   readonly deletionFailed: () => void;
-  /** The direct models of the last list, each with its levels, or undefined when none were read. */
-  readonly directModels: { ids?: ReadonlyMap<string, readonly string[] | undefined> };
+  /** Those of each setup by its key, and none for one whose list was not read. */
+  readonly directModels: Map<ToolKey, DirectModels>;
   readonly known: KnownStore;
 }
 
 /** Asks OpenCode for the models of `source` now. */
 export async function openCodeModels(
-  services: Pick<OpenCodeServices, "searchRoots" | "tools" | "runsDir" | "deletionFailed">,
+  services: OpenCodePlace & Pick<OpenCodeServices, "runsDir" | "deletionFailed">,
   source: ModelSource,
   signal: AbortSignal,
 ) {
@@ -87,28 +94,31 @@ export async function openCodeModels(
   return parseOpenCodeModels(await Effect.runPromise(check, { signal }));
 }
 
-export function openCodeReads(services: OpenCodeServices, signal: AbortSignal) {
+function readsOf(services: OpenCodeServices, signal: AbortSignal, account: string | null) {
+  const { directModels, known } = services;
+  const key = account ?? "opencode";
   const pending = new Map<ModelSource, Promise<OpenCodeModels>>();
   const stale = new Set<ModelSource>();
   let detached = false;
   const invalidate = (reason?: "navigation") => {
-    if (services.directModels.ids) services.directModels.ids = new Map();
+    if (directModels.has(key)) directModels.set(key, new Map());
     for (const source of pending.keys()) stale.add(source);
     // After reload the old page no longer hears focus events. Only the new page can
     // authorize a job choice, even if the previous page's check finishes successfully.
     if (reason === "navigation" && pending.has("direct")) detached = true;
   };
-  const inspect = (source: ModelSource) => openCodeModels(services, source, signal);
+  const inspect = (source: ModelSource) =>
+    openCodeModels({ ...services, tools: services.tools.for(account) }, source, signal);
 
   // Interrupting session/new can strand an OpenCode session. Let it finish, then recheck
   // before showing the list or allowing a job to save a model from it.
   const discover = async (source: ModelSource) => {
     const direct = source === "direct";
-    if (direct) services.directModels.ids = new Map();
+    if (direct) directModels.set(key, new Map());
     try {
       while (true) {
         stale.delete(source);
-        const told = services.known.asking("opencode");
+        const told = known.asking("opencode", account);
         const result = await inspect(source).then(
           (models) => ({ models }),
           (error: unknown) => ({ error }),
@@ -116,22 +126,24 @@ export function openCodeReads(services: OpenCodeServices, signal: AbortSignal) {
         signal.throwIfAborted();
         if (stale.has(source)) continue;
         if ("error" in result) throw result.error;
-        if (direct) told({ kind: "openCode", models: result.models });
+        const { models } = result;
+        if (direct) told({ kind: "openCode", ...(account === null ? {} : { account }), models });
         if (direct && !detached)
-          services.directModels.ids = new Map(
-            result.models.map(({ id, reasoningEfforts }) => [id, reasoningEfforts]),
+          directModels.set(
+            key,
+            new Map(models.map(({ id, reasoningEfforts }) => [id, reasoningEfforts])),
           );
-        return result.models;
+        return models;
       }
     } catch (error) {
-      if (direct) delete services.directModels.ids;
-      if (direct && !signal.aborted) services.known.forget("opencode", "openCode");
+      if (direct) directModels.delete(key);
+      if (direct && !signal.aborted) known.forget(key, "openCode");
       throw error;
     } finally {
       pending.delete(source);
     }
   };
-  const read = (request: OpenCodeRead) => {
+  const read = (request: Exclude<OpenCodeRead, object>) => {
     const source = request === "refreshDirect" ? "direct" : request;
     const current = pending.get(source);
     if (source === "direct") {
@@ -144,4 +156,23 @@ export function openCodeReads(services: OpenCodeServices, signal: AbortSignal) {
     return next;
   };
   return { read, invalidate };
+}
+
+/** The lists of OpenCode's setups, each its own. */
+export function openCodeReads(services: OpenCodeServices, signal: AbortSignal) {
+  const lists = new Map<string | null, ReturnType<typeof readsOf>>();
+  const of = (account: string | null) => {
+    const list = lists.get(account) ?? readsOf(services, signal, account);
+    lists.set(account, list);
+    return list;
+  };
+  return {
+    read: (request: OpenCodeRead) =>
+      typeof request === "object" ? of(request.account).read(request.read) : of(null).read(request),
+    invalidate: (reason?: "navigation") => {
+      // A list no page of this window asked for yet can stand from the window before it.
+      of(null);
+      for (const list of lists.values()) list.invalidate(reason);
+    },
+  };
 }

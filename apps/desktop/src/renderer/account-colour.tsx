@@ -2,7 +2,7 @@
 // adds to the account's name, which stands beside it or is its button's.
 import type { TFunction } from "i18next";
 import type { ReactNode } from "react";
-import type { AccountColour } from "../shared/settings.ts";
+import type { AccountColour } from "../shared/account-look.ts";
 
 /** Each colour's fill. The classes are written out, so Tailwind finds them. */
 export const FILLS: Readonly<Record<AccountColour, string>> = {

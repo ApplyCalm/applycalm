@@ -16,11 +16,14 @@ import {
 } from "./helper-targets.ts";
 import { offeredModels } from "./offered-models.ts";
 import { openCodeModels } from "./opencode.ts";
+import type { ToolReading } from "./own-tools.ts";
 import { piSetup } from "./pi-catalog.ts";
 import { harnessOf } from "./run-agent.ts";
 import { serveSettingsInfo, type SettingsInfoServices } from "./settings-ipc.ts";
 
 type Services = SettingsInfoServices;
+/** The services with the tools read through one setup. */
+type Through = Omit<Services, "tools"> & { readonly tools: ToolReading };
 
 async function codexModels(services: Services, account: string | null): Promise<HelperModel[]> {
   const { inspecting } = services.signIns;
@@ -29,7 +32,7 @@ async function codexModels(services: Services, account: string | null): Promise<
   return found.models.map(({ id, efforts }) => ({ id, efforts, own: id === found.ownModel }));
 }
 
-async function piModels(services: Services): Promise<HelperModel[]> {
+async function piModels(services: Through): Promise<HelperModel[]> {
   const setup = piSetup(services);
   if (setup === undefined) throw new Error("Pi is missing");
   const check = inspectPi(setup, services.piKeys, services.runsDir);
@@ -57,16 +60,20 @@ function helperCatalogs(services: Services): Catalogs {
       harnessOf(agent) === "codex"
         ? codexRecipient(agent, await codexDestination(services, agent.account, stopped))
         : { to: recipientOf(agent) },
-    cliFound: () => cliCatalog.found(services),
+    cliFound: () => cliCatalog.found(services, services.settings()),
     models: async (provider, account) => {
       if (provider === "codex") return codexModels(services, account);
-      if (provider === "pi") return piModels(services);
+      const through = { ...services, tools: services.tools.for(account) };
+      if (provider === "pi") return piModels(through);
       if (isCliProvider(provider)) {
-        const { state, models } = await cliCatalog.read(services, quitting, { provider });
+        const { state, models } = await cliCatalog.read(services, quitting, {
+          provider,
+          ...(account === null ? {} : { account }),
+        });
         if (state !== "models") throw new Error(`${provider} is ${state}`);
         return models.map(levelsOf);
       }
-      return (await openCodeModels(services, "direct", quitting)).map(levelsOf);
+      return (await openCodeModels(through, "direct", quitting)).map(levelsOf);
     },
   };
 }

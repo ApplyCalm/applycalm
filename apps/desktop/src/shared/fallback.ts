@@ -1,9 +1,15 @@
 // The fallback agent of Settings: what a pick in its menu makes of it (T3_FEATURES §3).
 import type { Agent } from "./job.ts";
+import type { ProviderId } from "./providers.ts";
 import { cliOf, type Settings } from "./settings.ts";
+import { settingsSetup } from "./setups.ts";
 
 const OWN_CODEX: Agent = { account: null, model: null, effort: null, serviceTier: null };
 const onCodex = ({ pi, openCode, cli }: Partial<Agent>) => !pi && !openCode && !cli;
+
+/** The provider new applications start on. */
+const startsOn = ({ piModel, openCode, cliModel }: Settings): ProviderId =>
+  piModel ? "pi" : openCode ? "opencode" : (cliOf(cliModel) ?? "codex");
 
 /** The agent of Settings, which new applications start with. */
 export function defaultAgent(settings: Settings): Agent {
@@ -11,7 +17,7 @@ export function defaultAgent(settings: Settings): Agent {
   const cli = cliOf(cliModel);
   // Settings keep one agent, so only the level of its own model can be saved.
   const effort = settings.piEffort ?? openCode?.effort ?? settings.cliEffort ?? null;
-  const tool = { account: null, effort, serviceTier: null };
+  const tool = { account: settingsSetup(settings, startsOn(settings)), effort, serviceTier: null };
   if (piModel) return { ...tool, pi: true, model: piModel };
   if (openCode) return { ...tool, openCode: true, model: openCode.model };
   if (cli && cliModel) return { ...tool, cli, model: cliModel };

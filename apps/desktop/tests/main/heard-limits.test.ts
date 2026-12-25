@@ -127,7 +127,11 @@ void test("a limit is forgotten once it reset, and one of a removed account is n
 
 void test("a new sign-in forgets the limits of the account it took the place of alone", async () => {
   const data = mkdtempSync(join(tmpdir(), "applycalm-sign-in-"));
-  const providers = { data, tools: toolsOf({ CODEX_HOME: join(data, "main") }) };
+  const providers = {
+    data,
+    searchRoots: { pathDirs: [], home: data, appDirs: [], platform: "darwin" },
+    tools: toolsOf({ CODEX_HOME: join(data, "main") }),
+  } as const;
   const setup = { harness: tellsWeek, providers, settings: () => SETTINGS };
   const app = hearing(setup, () => NOON);
   const turn = (picked: PickedCodex) =>

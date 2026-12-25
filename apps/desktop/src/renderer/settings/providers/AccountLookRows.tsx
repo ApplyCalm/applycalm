@@ -7,7 +7,7 @@ import {
   type AccountColour,
   type AccountLook,
   colourOf,
-} from "../../../shared/settings.ts";
+} from "../../../shared/account-look.ts";
 import type { CodexOverview } from "../../../shared/settings-info.ts";
 import { colourWords, FILLS } from "../../account-colour.tsx";
 import type { CodexView } from "./provider-status.ts";

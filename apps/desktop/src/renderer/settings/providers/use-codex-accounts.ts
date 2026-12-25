@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { type AccountColour, type AccountLook } from "../../../shared/account-look.ts";
 import {
-  type AccountColour,
-  type AccountLook,
   type CodexAccount,
   type CodexAccountAdd,
   type CodexAccountAdded,
@@ -14,7 +13,7 @@ import type { AccountsView } from "./ProvidersSection.tsx";
 import type { CodexView } from "./provider-status.ts";
 import type { useSignOut } from "./use-sign-out.ts";
 
-/** Codex's check in \`account\`'s home, or in the person's own home when null. */
+/** Codex's check in `account`'s home, or in the person's own home when null. */
 export async function readCodex(account: string | null): Promise<CodexView> {
   try {
     return await window.applycalm.getCodexOverview(account);

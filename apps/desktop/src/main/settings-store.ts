@@ -110,6 +110,15 @@ const keptListening = ({ phones, outsideAgents }: Settings) => ({
   ...(outsideAgents === undefined ? {} : { outsideAgents }),
 });
 
+/** The setups the person added and how each one looks, which have calls of their own. */
+const keptSetups = ({ codexAccounts, codexAccount, ownCodex, setups, ownColours }: Settings) => ({
+  ...(codexAccounts === undefined ? {} : { codexAccounts }),
+  ...(codexAccount === undefined ? {} : { codexAccount }),
+  ...(ownCodex === undefined ? {} : { ownCodex }),
+  ...(setups === undefined ? {} : { setups }),
+  ...(ownColours === undefined ? {} : { ownColours }),
+});
+
 function mergeSettings(current: Settings, change: SettingsChange): Settings {
   const codexPath = trimmedOptional(change.codexPath, current.codexPath);
   const codexModel = trimmedOptional(change.codexModel, current.codexModel);
@@ -117,7 +126,7 @@ function mergeSettings(current: Settings, change: SettingsChange): Settings {
   const codexServiceTier = trimmedOptional(change.codexServiceTier, current.codexServiceTier);
   // A new agent takes the place of the one before, whichever provider either is from.
   const agent = change.piModel || change.openCode || change.cliModel ? change : current;
-  const { openCode, piModel, cliModel } = agent;
+  const { openCode, piModel, cliModel, agentSetup } = agent;
   const piEffort = change.piModel ? change.piEffort : current.piEffort;
   const cliEffort = change.cliModel ? change.cliEffort : current.cliEffort;
   const ownSetup = change.ownSetup ?? current.ownSetup;
@@ -128,7 +137,7 @@ function mergeSettings(current: Settings, change: SettingsChange): Settings {
   const keepAwake = change.keepAwake ?? current.keepAwake;
   const settleAfterDays = change.settleAfterDays ?? current.settleAfterDays;
   const followUpAfterDays = change.followUpAfterDays ?? current.followUpAfterDays;
-  const { codexAccounts, codexAccount, ownCodex, toldItStays, signedIn, tools } = current;
+  const { toldItStays, signedIn, tools } = current;
   const fallback = change.fallback === undefined ? current.fallback : change.fallback;
   const menuModels = withMenuModels(current.menuModels, change.menuModels);
   const offMenu = offMenuAfter(current, change);
@@ -151,11 +160,10 @@ function mergeSettings(current: Settings, change: SettingsChange): Settings {
     ...keptListening(current),
     ...(toldItStays === undefined ? {} : { toldItStays }),
     ...(signedIn === undefined ? {} : { signedIn }),
-    ...(codexAccounts === undefined ? {} : { codexAccounts }),
-    ...(codexAccount === undefined ? {} : { codexAccount }),
+    ...keptSetups(current),
     ...(offMenu.length > 0 ? { offMenu } : {}),
-    ...(ownCodex === undefined ? {} : { ownCodex }),
     ...(tools === undefined ? {} : { tools }),
+    ...(agentSetup === undefined ? {} : { agentSetup }),
     ...((change.piInPicker ?? current.piInPicker) ? { piInPicker: true } : {}),
     ...((change.directInPicker ?? current.directInPicker) ? { directInPicker: true } : {}),
     ...(piModel === undefined ? {} : { piModel }),
@@ -195,6 +203,7 @@ export function settingsKeeper(file: string, initial: Settings): SettingsKeeper 
     // Switching back must not revive a question from the previous visit to that account.
     if (
       next.codexAccount !== settings.codexAccount ||
+      next.agentSetup !== settings.agentSetup ||
       next.piModel !== settings.piModel ||
       next.cliModel !== settings.cliModel ||
       next.openCode?.model !== settings.openCode?.model

@@ -19,6 +19,25 @@ export const PROVIDER_IDS = [
 export const ProviderIdSchema = Schema.Literals(PROVIDER_IDS);
 export type ProviderId = typeof ProviderIdSchema.Type;
 
+/** The id of a setup the person added to a provider, which ApplyCalm makes: its name and a UUID. */
+export const SetupIdSchema = Schema.String.check(
+  Schema.isPattern(
+    /^(?:codex|claude|antigravity|opencode|grok|kiro|pi)-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/,
+  ),
+);
+/** What one setup's tool is kept and asked under: the provider's id for its own, or a setup's id. */
+export type ToolKey = string;
+
+export const ToolKeySchema = Schema.Union([ProviderIdSchema, SetupIdSchema]);
+
+/** The setup `key` names, or null for the provider's own. */
+export const accountOfKey = (key: ToolKey): string | null =>
+  PROVIDER_IDS.some((id) => id === key) ? null : key;
+
+/** The provider whose setup `key` names, or undefined for the name of none. */
+export const providerOfKey = (key: ToolKey): ProviderId | undefined =>
+  PROVIDER_IDS.find((id) => key === id || key.startsWith(`${id}-`));
+
 interface RunsOn {
   readonly pi?: true;
   readonly openCode?: true;
@@ -40,6 +59,8 @@ export type FoundIn = typeof FoundInSchema.Type;
 
 export const ProviderOverviewSchema = Schema.Struct({
   id: ProviderIdSchema,
+  /** The setup the person added, whose tool this is. Omitted for the provider's own. */
+  account: Schema.optionalKey(SetupIdSchema),
   // "found" means the tool answered with its version, and ApplyCalm did not read its sign-in.
   state: Schema.Literals(["found", "missing", "error"]),
   version: Schema.String,
@@ -67,9 +88,16 @@ export const ProviderInstallResultSchema = Schema.Union([
 export type ProviderInstallResult = typeof ProviderInstallResultSchema.Type;
 export const parseProviderInstallResult = Schema.decodeUnknownSync(ProviderInstallResultSchema);
 
+const ofSetup = { account: Schema.optionalKey(SetupIdSchema) };
+/** One setup of a provider with a sign-in of its own tool, by its key. */
+export const CliKeySchema = Schema.Union([Schema.Literals(cliProviders), SetupIdSchema]).check(
+  Schema.makeFilter((key) => cliProviders.some((id) => id === providerOfKey(key))),
+);
+
 /** A sign-in with the provider's own tool. A method is Claude Code's, beside its first choice. */
 export const ProviderSignInSchema = Schema.Struct({
   provider: Schema.Literals(cliProviders),
+  ...ofSetup,
   method: Schema.optionalKey(Schema.Literals(signInMethods)),
 });
 export type ProviderSignIn = typeof ProviderSignInSchema.Type;
@@ -80,6 +108,7 @@ export type ProviderSignIn = typeof ProviderSignInSchema.Type;
  */
 export const ProviderSignInPageSchema = Schema.Struct({
   provider: Schema.Literals(cliProviders),
+  ...ofSetup,
   site: Schema.NullOr(Schema.String),
   code: Schema.NullOr(Schema.String),
   opened: Schema.NullOr(Schema.Boolean),

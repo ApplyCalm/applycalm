@@ -119,7 +119,7 @@ void test("a pick of an account the person removed stays that pick, and stops it
   assert.equal(runAgent(data, SETTINGS, { ...picked, account: null }).removed, undefined);
 });
 
-void test("a run records the account it used by id and name, and hands Codex its home and traits", () => {
+void test("a run records the account it used by id and name, and hands Codex the account, its home and traits", () => {
   const agent = runAgent(data, SETTINGS, undefined);
   assert.deepEqual(agentUsed(agent), {
     kind: "agentUsed",
@@ -130,8 +130,8 @@ void test("a run records the account it used by id and name, and hands Codex its
     serviceTier: "fast",
   });
   assert.deepEqual(setupOf(agent), {
-    home: workHome,
     account: WORK.id,
+    home: workHome,
     model: "gpt-settings",
     effort: "medium",
     serviceTier: "fast",

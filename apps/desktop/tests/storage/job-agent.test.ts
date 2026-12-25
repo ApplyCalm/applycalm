@@ -30,7 +30,7 @@ void test("a pick for a search keeps the parts before it, and changes no other s
       piLevels: () => new Map([["openai/sample", ["low", "high"]]]),
       cliListed: (model) => model === "claude/sample",
       cliLevels: () => [],
-      directModels: {},
+      directModels: new Map(),
     };
     const search = await workspace(addSearch("Backend roles, remote"));
     await workspace(addSearch("Maps in Leeds"));
@@ -74,13 +74,16 @@ const searching = (
       piLevels: () => undefined,
       cliListed: (model) => CLI_LEVELS.has(model),
       cliLevels: (model) => CLI_LEVELS.get(model),
-      directModels: {
-        ids: new Map([
-          ["openai/sample", ["low", "high"]],
-          ["mistral/plain", []],
-          ["openai/unread", undefined],
-        ]),
-      },
+      directModels: new Map([
+        [
+          "opencode",
+          new Map([
+            ["openai/sample", ["low", "high"]],
+            ["mistral/plain", []],
+            ["openai/unread", undefined],
+          ]),
+        ],
+      ]),
     };
     const search = await workspace(addSearch("Backend roles, remote"));
     await work({
@@ -165,7 +168,7 @@ void test("an ask on a model or an account that is gone by now says so and asks 
       piLevels: () => undefined,
       cliListed: () => false,
       cliLevels: () => undefined,
-      directModels: { ids: new Map() },
+      directModels: new Map([["opencode", new Map()]]),
       runs: { askHelper: () => assert.fail("asked a helper") },
     };
     const ask = (agent: HelperAsk["agent"], to: string) =>

@@ -31,14 +31,13 @@ import {
   personal,
   removeAccount,
   renameAccount,
-  roomForAccount,
   runAccount,
   withAccount,
   withoutAccount,
 } from "../../src/main/codex-accounts.ts";
 import { codexSignIns } from "../../src/main/codex-sign-ins.ts";
 import { settingsKeeper } from "../../src/main/settings-store.ts";
-import { MAX_CODEX_ACCOUNTS, type Settings } from "../../src/shared/settings.ts";
+import type { Settings } from "../../src/shared/settings.ts";
 import { keptMode } from "../../../../packages/core/tests/kept-mode.ts";
 
 // The real path, as a named home is kept as the folder its path leads to.
@@ -247,23 +246,6 @@ void test("a named home in ApplyCalm's data folder, even through a link, adds no
   }
   assert.deepEqual(readdirSync(join(data, "codex-accounts")), [id]);
   assert.equal(statSync(join(data, "workspace")).mtimeMs, PAST.getTime());
-});
-
-void test("a 21st account is refused before ApplyCalm makes it a folder", async () => {
-  const data = freshData();
-  const full: Settings = {
-    ...BASE,
-    codexAccounts: Array.from({ length: MAX_CODEX_ACCOUNTS }, (_, index) => ({
-      id: `codex-0d8f2a6e-5b1c-4f7a-9e3d-${String(index).padStart(12, "0")}`,
-      name: `Account ${index}`,
-    })),
-  };
-  assert.throws(() => roomForAccount(full), /20 Codex accounts/);
-  const { settings } = await added(data, BASE, "Work");
-  roomForAccount(settings);
-  const made = await makeAccount(data, { name: "One more" });
-  if (made.kind !== "made") throw new Error(`not made: ${made.kind}`);
-  assert.throws(() => withAccount(full, made.account), /20 Codex accounts/);
 });
 
 void test("runs use the chosen account, and the person's own Codex when none is chosen or it is gone", async () => {

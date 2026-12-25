@@ -2,19 +2,20 @@
 // others then, and no yes the person gave for the account before is for it (T3_FEATURES §2).
 import type { CliProvider } from "@applycalm/harness-bridge/cli/provider";
 import type { AgentUsed } from "@applycalm/core/run-events";
-import type { CodexAccountRef, Settings } from "../shared/settings.ts";
+import type { Settings } from "../shared/settings.ts";
 import { onSameSignIn } from "./codex-sessions.ts";
 import type { HeardLimits } from "./heard-limits.ts";
 import type { PersonActs } from "./job-approvals.ts";
+import { onSameTool, type Place } from "./known-stamps.ts";
 import type { LimitWatch } from "./limit-watch.ts";
 import type { OwnTools } from "./own-tools.ts";
 import type { SettingsKeeper } from "./settings-store.ts";
 import { signInKey } from "./signed-in-since.ts";
 
-/** Tells that someone signed in to or out of `provider`, with a Codex `account` where it is one. */
+/** Tells that someone signed in to or out of `provider`'s setup `account`, its own for null. */
 export type SignInChanged = (
   provider: "codex" | CliProvider,
-  account?: CodexAccountRef,
+  account?: string | null,
 ) => Promise<void>;
 
 const providerOf = ({ cli, pi, openCode }: AgentUsed) =>
@@ -24,9 +25,8 @@ export interface SignInAccounts extends Pick<HeardLimits, "forgetsLimits"> {
   readonly settings: () => Settings;
   readonly editSettings: SettingsKeeper["edit"];
   readonly runs: Pick<PersonActs, "accountChanged">;
-  readonly providers: {
-    readonly data: string;
-    readonly tools: Pick<OwnTools, "placed">;
+  readonly providers: Pick<Place, "data" | "searchRoots"> & {
+    readonly tools: Pick<OwnTools, "placed" | "for">;
   };
 }
 
@@ -41,8 +41,11 @@ export const signInChanged =
     watch: Pick<LimitWatch, "signInChanged">,
   ): SignInChanged =>
   async (provider, account = null) => {
+    const place = { ...providers, settings };
     const accounts =
-      provider === "codex" ? await onSameSignIn({ ...providers, settings }, account) : [null];
+      provider === "codex"
+        ? await onSameSignIn(place, account)
+        : onSameTool(place, provider, account);
     forgetsLimits(provider, accounts);
     const ofAccount = (used: AgentUsed) =>
       providerOf(used) === provider && accounts.includes(used.account);

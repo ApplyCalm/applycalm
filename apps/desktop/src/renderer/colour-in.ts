@@ -1,5 +1,6 @@
 // Which colour marks each Codex in the agent's picker.
-import { type AccountColour, type CodexAccount, colourOf } from "../shared/settings.ts";
+import { type AccountColour, colourOf } from "../shared/account-look.ts";
+import { type CodexAccount } from "../shared/settings.ts";
 
 export interface Coloured {
   readonly accounts: readonly CodexAccount[];

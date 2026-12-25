@@ -6,7 +6,8 @@ import {
   hideAccountDetails,
   showAccountDetails,
 } from "../../src/main/codex-accounts.ts";
-import { colourOf, parseSettings, type Settings, showsDetails } from "../../src/shared/settings.ts";
+import { colourOf } from "../../src/shared/account-look.ts";
+import { parseSettings, type Settings, showsDetails } from "../../src/shared/settings.ts";
 
 const ID = "codex-5e2b7c1a-3f4d-4a6b-9c8e-1d2f3a4b5c6d";
 const BASE: Settings = {

@@ -18,18 +18,24 @@ import { PROVIDERS } from "./provider-catalog.ts";
 import { findTool } from "./provider-find.ts";
 import type { SettingsInfoServices } from "./settings-ipc.ts";
 import { SecretUnreadable } from "./tool-secrets.ts";
+import type { ToolReading } from "./own-tools.ts";
 
 /** Codex's environment in `account`'s home, the person's own when null, checked just before use. */
 export const envOf = (
   services: Pick<SettingsInfoServices, "data" | "settings" | "tools">,
   account: CodexAccountRef,
-) => accountEnv(services.data, services.settings(), account, services.tools.codexEnv());
+) =>
+  accountEnv(services.data, services.settings(), account, services.tools.for(account).codexEnv());
 
-/** The Codex Settings and the runs use: the path the person set, or the one ApplyCalm finds. */
-export function codexConfig(services: Pick<SettingsInfoServices, "settings" | "searchRoots">) {
-  const current = services.settings();
-  const configuredPath = current.codexPath?.trim() || null;
-  const selectedModel = current.codexModel?.trim() || null;
+/** The Codex Settings and the runs of `account` use: the path the person set, or one ApplyCalm finds. */
+export function codexConfig(
+  services: Pick<SettingsInfoServices, "settings" | "searchRoots"> & {
+    readonly tools: Pick<ToolReading, "for">;
+  },
+  account: CodexAccountRef,
+) {
+  const configuredPath = services.tools.for(account).path("codex");
+  const selectedModel = services.settings().codexModel?.trim() || null;
   const found = findTool(PROVIDERS.codex, services.searchRoots, configuredPath);
   return { binaryPath: found?.path ?? null, configuredPath, selectedModel };
 }
@@ -37,9 +43,10 @@ export function codexConfig(services: Pick<SettingsInfoServices, "settings" | "s
 /** What each start of Codex from Settings takes. It throws `SecretUnreadable`. */
 export const startOf = (
   services: Pick<SettingsInfoServices, "settings" | "searchRoots" | "tools" | "runsDir">,
+  account: CodexAccountRef,
 ) => ({
-  binaryPath: codexConfig(services).binaryPath,
-  args: services.tools.typed("codex").args,
+  binaryPath: codexConfig(services, account).binaryPath,
+  args: services.tools.for(account).typed("codex").args,
   runsDir: services.runsDir,
 });
 
@@ -78,9 +85,9 @@ async function checkedOverview(
   account: CodexAccountRef,
   verification?: Verification,
 ) {
-  const cfg = codexConfig(services);
+  const cfg = codexConfig(services, account);
   // One reading for the whole check, so its folder, variables and arguments belong together.
-  const now = services.tools.now();
+  const now = services.tools.now().for(account);
   const env = await accountEnv(services.data, services.settings(), account, now.codexEnv());
   const signingOut = verification?.signingOut === true;
   const usable = env && !signingOut ? await folderOf(env) : undefined;
@@ -133,7 +140,7 @@ export async function overviewOf(
   const { details, ...overview } = await checkedOverview(...asked).catch((error: unknown) => {
     // The page says which value it is, and nothing read before holds for a Codex that can't start.
     if (error instanceof SecretUnreadable)
-      return { ...unavailableOverview(codexConfig(services)), details: undefined };
+      return { ...unavailableOverview(codexConfig(services, account)), details: undefined };
     throw error;
   });
   // A check takes seconds, and its email and plan go only while the person's yes still stands.
@@ -148,7 +155,7 @@ export async function signOutOf(
   try {
     return await services.signIns.signOut(async (signal): Promise<CodexSignOutResult> => {
       await services.tools.saving.idle();
-      const cfg = codexConfig(services);
+      const cfg = codexConfig(services, account);
       const env = await envOf(services, account);
       if (env === undefined) return { kind: "homeChanged", overview: homeChangedOverview(cfg) };
       const folder = await signOutFolderOf(env);
@@ -168,7 +175,7 @@ export async function signOutOf(
           await Promise.allSettled([forgetDetails(services, account)]);
           const confirmed = await runCodexSignOut(
             {
-              ...startOf(services),
+              ...startOf(services, account),
               env: { ...env, CODEX_HOME: home },
               signal,
             },

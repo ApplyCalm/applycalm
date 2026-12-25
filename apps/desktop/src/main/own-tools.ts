@@ -8,9 +8,15 @@ import {
   type Typed,
   withVariables,
 } from "@applycalm/harness-bridge/typed";
-import type { ProviderId } from "../shared/providers.ts";
+import { type ProviderId, providerOfKey, type ToolKey } from "../shared/providers.ts";
 import type { Settings } from "../shared/settings.ts";
-import { HOME_VARIABLES, type SavedVariable, type ToolSetup } from "../shared/tool-setup.ts";
+import {
+  heldBy,
+  HOME_VARIABLES,
+  type SavedVariable,
+  type ToolSetup,
+  toolSetupOf,
+} from "../shared/tool-setup.ts";
 import { oneAtATime } from "./one-at-a-time.ts";
 import { type SecretValues, SecretUnreadable, type ToolSecrets } from "./tool-secrets.ts";
 
@@ -31,14 +37,52 @@ const FOLDERS = ["HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA"];
 const asRecord = (variables: readonly SavedVariable[], valueOf: (saved: SavedVariable) => string) =>
   Object.fromEntries(variables.map((saved) => [saved.name, valueOf(saved)]));
 
-function readingOf({ env, settings, secrets, platform = process.platform }: Sources) {
+/** What is set for the tools: as it is at each call, or as it was at one moment. */
+export interface ToolReading {
+  /** The tool the person named, or null to look for it. */
+  readonly path: (provider: ProviderId) => string | null;
+  /** The tool's own folder, where the person named one. */
+  readonly home: (provider: ProviderId) => string | undefined;
+  /** The environment that says where the tool keeps itself. No other secret is opened for it. */
+  readonly placed: (provider: ProviderId) => Env;
+  /** The arguments and variables typed for the tool. It throws `SecretUnreadable`. */
+  readonly typed: (provider: ProviderId) => Typed;
+  /** All the person set that reaches the tool as a variable. It throws `SecretUnreadable`. */
+  readonly variables: (provider: ProviderId) => Env;
+  /** Whether any are, which opens no secret. */
+  readonly anyTyped: (provider: ProviderId) => boolean;
+  /** Changes with what is typed for the tool, as its answers may. "" while nothing is. */
+  readonly mark: (provider: ProviderId) => string;
+  /** Codex's whole environment, before an account's own home. It throws `SecretUnreadable`. */
+  readonly codexEnv: () => Env;
+  /**
+   * The same through the setup `account` of its provider, or the provider's own for null. Every
+   * other provider reads as its own.
+   */
+  readonly for: (account: string | null) => ToolReading;
+}
+
+/** The saved fields of the setup `account` of a provider, or of its own for null. */
+function fieldsOf({ settings }: Pick<Sources, "settings">, account: string | null) {
+  const keyOf = (provider: ProviderId): ToolKey =>
+    account !== null && providerOfKey(account) === provider ? account : provider;
+  return {
+    of: (provider: ProviderId): ToolSetup => toolSetupOf(settings(), keyOf(provider)),
+    /** The key the encrypted values of its variables are kept under. */
+    held: (provider: ProviderId) => heldBy(settings(), keyOf(provider)),
+  };
+}
+
+function readingOf(sources: Sources, account: string | null = null): ToolReading {
+  const { env, settings, secrets, platform = process.platform } = sources;
+  const { of, held } = fieldsOf(sources, account);
   const over = (base: Env, variables: Env) => withVariables(base, variables, platform);
   const isOneOf = (name: string, names: readonly (string | undefined)[]) =>
     names.some((one) => one !== undefined && isSameName(one, name, platform));
-  const of = (provider: ProviderId): ToolSetup => settings().tools?.[provider] ?? {};
 
+  // A setup with no path of its own runs the tool of its provider.
   const path = (provider: ProviderId): string | null =>
-    (provider === "codex" ? settings().codexPath?.trim() : of(provider).path) || null;
+    of(provider).path?.trim() || toolSetupOf(settings(), provider).path?.trim() || null;
   const home = (provider: ProviderId) => of(provider).home;
 
   /** The variables that go to the tool. The field for its folder takes the place of a variable. */
@@ -53,7 +97,7 @@ function readingOf({ env, settings, secrets, platform = process.platform }: Sour
     if (!sensitive) return value;
     if (!isOneOf(name, [HOME_VARIABLES[provider], ...FOLDERS])) return undefined;
     try {
-      return secrets.open(provider, name);
+      return secrets.open(held(provider), name);
     } catch (error) {
       if (error instanceof SecretUnreadable) return undefined;
       throw error;
@@ -68,45 +112,34 @@ function readingOf({ env, settings, secrets, platform = process.platform }: Sour
   const typed = (provider: ProviderId): Typed => {
     const args = splitArguments(of(provider).args ?? "");
     if (args === null) throw new Error("The launch arguments leave a quote open.");
-    const valueOf = ({ name, value }: SavedVariable) => value ?? secrets.open(provider, name);
+    const valueOf = ({ name, value }: SavedVariable) => value ?? secrets.open(held(provider), name);
     return { args, variables: asRecord(variablesOf(provider), valueOf) };
   };
 
   return {
-    /** The tool the person named, or null to look for it. */
     path,
-    /** The tool's own folder, where the person named one. */
     home,
-    /** The environment that says where the tool keeps itself. No other secret is opened for it. */
-    placed: (provider: ProviderId): Env => {
+    placed: (provider) => {
       const said = variablesOf(provider).flatMap((saved) => {
         const value = folderIn(provider, saved);
         return value === undefined ? [] : [[saved.name, value] as const];
       });
       return inHome(provider, over(env, Object.fromEntries(said)));
     },
-    /** The arguments and variables typed for the tool. It throws `SecretUnreadable`. */
     typed,
-    /** All the person set that reaches the tool as a variable. It throws `SecretUnreadable`. */
-    variables: (provider: ProviderId): Env => inHome(provider, typed(provider).variables),
-    /** Whether any are, which opens no secret. */
-    anyTyped: (provider: ProviderId) =>
-      of(provider).args !== undefined || of(provider).variables !== undefined,
-    /** Changes with what is typed for the tool, as its answers may. "" while nothing is. */
-    mark: (provider: ProviderId): string => {
+    variables: (provider) => inHome(provider, typed(provider).variables),
+    anyTyped: (provider) => of(provider).args !== undefined || of(provider).variables !== undefined,
+    mark: (provider) => {
       const { args, variables } = of(provider);
       if (args === undefined && variables === undefined) return "";
       const locked = variables?.some(({ sensitive }) => sensitive) === true;
-      const typedNow = JSON.stringify([args, variables, locked ? secrets.of(provider) : {}]);
+      const typedNow = JSON.stringify([args, variables, locked ? secrets.of(held(provider)) : {}]);
       return createHash("sha256").update(typedNow).digest("hex");
     },
-    /** The whole environment of the Codex in the person's own home. It throws `SecretUnreadable`. */
-    codexEnv: (): Env => inHome("codex", over(env, typed("codex").variables)),
+    codexEnv: () => inHome("codex", over(env, typed("codex").variables)),
+    for: (other) => readingOf(sources, other),
   };
 }
-
-/** What is set for the tools: as it is at each call, or as it was at one moment. */
-export type ToolReading = ReturnType<typeof readingOf>;
 
 export function ownTools(
   sources: Sources & { readonly secrets: SecretValues & Pick<ToolSecrets, "now"> },

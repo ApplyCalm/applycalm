@@ -23,13 +23,14 @@ const CODEX = join(import.meta.dirname, "..", "key-codex.ts");
 
 /** The services of an app whose own Codex is the stand-in at `codexPath`, in the folder `home`. */
 function servicesIn(root: string, home: string, codexPath: string) {
+  const settings = () => ({ language: "en", appearance: "system", codexPath }) as const;
   return {
     data: root,
     runsDir: join(root, "runs"),
     quitting: new AbortController().signal,
-    tools: toolsOf({ PATH: process.env["PATH"] ?? "", CODEX_HOME: home }),
+    tools: toolsOf({ PATH: process.env["PATH"] ?? "", CODEX_HOME: home }, settings),
     searchRoots: { pathDirs: [], home: root, appDirs: [], platform: process.platform },
-    settings: () => ({ language: "en", appearance: "system", codexPath }) as const,
+    settings,
     signIns: { sessions: codexSessions() },
   };
 }
@@ -84,7 +85,8 @@ void test(
   ({ signal }) =>
     inRoot(async (root) => {
       const env = { PATH: process.env["PATH"] ?? "", HOME: root };
-      const fresh = { ...servicesIn(root, "", CODEX), tools: toolsOf(env) };
+      const services = servicesIn(root, "", CODEX);
+      const fresh = { ...services, tools: toolsOf(env, services.settings) };
       const own = await codexDestination(fresh, null, signal);
       assert.deepEqual([own.name, own.address], [null, null]);
       assert.equal(existsSync(join(root, ".codex")), false, "the read made no folder");
@@ -116,7 +118,7 @@ void test(
         },
       };
       await assert.rejects(
-        codexDestination({ ...named, tools: toolsOf(env) }, "work", signal),
+        codexDestination({ ...named, tools: toolsOf(env, named.settings) }, "work", signal),
         UnusableHome,
       );
     }),

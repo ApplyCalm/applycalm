@@ -3,12 +3,16 @@
 import type { HearsLimits, LimitWindow } from "@applycalm/harness-bridge/usage-limits";
 import type { AccountLimits } from "../shared/limits.ts";
 import { cliOf, type Settings } from "../shared/settings.ts";
+import { setupsOf } from "../shared/setups.ts";
 import { accountUse, runAccount } from "./codex-accounts.ts";
 import type { PickedCodex } from "./import-harness.ts";
 import type { JobRunOptions } from "./job-run.ts";
 import type { HarnessId } from "./run-agent.ts";
 
-/** Who told of a limit: the provider and, for Codex, the home of its account. */
+/**
+ * Who told of a limit: the provider with the home of its Codex account, or the setup of any other,
+ * undefined for the own of either.
+ */
 interface Teller {
   readonly provider: HarnessId;
   readonly home: string | undefined;
@@ -33,6 +37,10 @@ function keep(known: Told, window: LimitWindow, heardAt: string) {
   known.windows.set(window.minutes, { ...window, heardAt });
 }
 
+/** What the limits of `provider`'s `account` are kept by. */
+const tellerOf = (data: string, settings: Settings, provider: HarnessId, account: string | null) =>
+  provider === "codex" ? accountUse(data, settings, account).home : (account ?? undefined);
+
 export function heardLimits(now: () => number = Date.now) {
   let heard: Told[] = [];
   const of = ({ provider, home }: Teller) =>
@@ -53,7 +61,6 @@ export function heardLimits(now: () => number = Date.now) {
     },
     /** What each account told of the limits that did not reset since, the shortest first. */
     listed: (data: string, settings: Settings): readonly AccountLimits[] => {
-      const accounts = [null, ...(settings.codexAccounts ?? []).map(({ id }) => id)];
       return heard.flatMap(({ by: { provider, home }, windows, paid }) => {
         const standing = [...windows.values()]
           .filter(stands)
@@ -61,10 +68,8 @@ export function heardLimits(now: () => number = Date.now) {
           .toSorted((one, other) => (one.minutes ?? Infinity) - (other.minutes ?? Infinity));
         if (standing.length === 0 && paid === undefined) return [];
         const paidAt = paid === undefined ? {} : { paidAt: paid.at };
-        const theirs =
-          provider === "codex"
-            ? accounts.filter((id) => accountUse(data, settings, id).home === home)
-            : [null];
+        const accounts = [null, ...setupsOf(settings, provider).map(({ id }) => id)];
+        const theirs = accounts.filter((id) => tellerOf(data, settings, provider, id) === home);
         return theirs.map((account) => ({ provider, account, windows: standing, ...paidAt }));
       });
     },
@@ -99,8 +104,10 @@ export function hearing<T extends Hearable>(setup: T, now?: () => number): T & H
   const listeners: (() => void)[] = [];
   const harness: JobRunOptions["harness"] = (confirmed, ownSetup, picked, of) => {
     const made = setup.harness(confirmed, ownSetup, picked, of);
-    const home = picked === undefined ? runAccount(providers.data, settings()).home : picked.home;
-    const by = { provider: providerOf(picked), home };
+    const provider = providerOf(picked);
+    const own = provider === "codex" ? picked?.home : picked?.account;
+    const home = picked === undefined ? runAccount(providers.data, settings()).home : own;
+    const by = { provider, home };
     const limits: HearsLimits = (windows) => {
       heard.hears(by, windows);
       for (const listener of listeners) listener();
@@ -117,7 +124,7 @@ export function hearing<T extends Hearable>(setup: T, now?: () => number): T & H
     onHeard: (listener) => void listeners.push(listener),
     forgetsLimits: (provider, accounts) =>
       heard.forgets(provider, (home) =>
-        accounts.some((id) => accountUse(providers.data, settings(), id).home === home),
+        accounts.some((id) => tellerOf(providers.data, settings(), provider, id) === home),
       ),
   };
 }

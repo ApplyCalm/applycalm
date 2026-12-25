@@ -29,22 +29,30 @@ import { handle } from "./ipc.ts";
 import type { KnownStore } from "./known-providers.ts";
 import type { OwnTools } from "./own-tools.ts";
 import type { SettingsKeeper } from "./settings-store.ts";
+import { heldBy } from "../shared/tool-setup.ts";
+import { dropValues } from "./setups.ts";
+import type { ToolSecrets } from "./tool-secrets.ts";
 
 interface AccountsPlace {
   readonly data: string;
   readonly tools: Pick<OwnTools, "placed">;
   readonly known: Pick<KnownStore, "accountGone">;
+  readonly secrets: ToolSecrets;
 }
 
 /** Removes an account, with what the last check said of it. */
 async function accountRemoved(
-  { data, known }: AccountsPlace,
+  { data, known, secrets }: AccountsPlace,
   keeper: SettingsKeeper,
   signIns: CodexSignIns,
   id: string,
 ) {
+  const settings = keeper.current();
+  const own = heldBy(settings, id) === id;
   const removed = await removeAccount(data, keeper, signIns, id);
-  if (removed !== "busy") known.accountGone(id);
+  if (removed === "busy") return removed;
+  known.accountGone(id);
+  if (own) await dropValues({ secrets }, { settings, id });
   return removed;
 }
 

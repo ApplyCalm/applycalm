@@ -165,7 +165,7 @@ export const besideIn = (end: FakeEnd, body: (at: Beside) => Promise<void>) =>
       piLevels: () => undefined,
       cliListed: (model) => model === "claude/opus",
       cliLevels: () => ["low", "high"],
-      directModels: {},
+      directModels: new Map(),
     };
     const ask: Beside["ask"] = (text, change) =>
       askSide(services, { application: String(application), text, to: "codex:own", ...change });

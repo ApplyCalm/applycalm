@@ -7,6 +7,8 @@ import {
   parseKnownProviders,
 } from "../shared/known-providers.ts";
 import { parseProvidersOverview } from "../shared/providers.ts";
+import { parseSettings } from "../shared/settings.ts";
+import { parseSetupAdded, SETUP_CHANNELS, type SetupBridge } from "../shared/setup-calls.ts";
 import {
   parseToolCheck,
   parseToolSaved,
@@ -18,6 +20,7 @@ import { parseCollectorAnswer, TEST_COLLECTOR, type TracesBridge } from "../shar
 export const providerCalls: Pick<ApplyCalmBridge, "getProviders"> &
   KnownProvidersBridge &
   ToolSetupBridge &
+  SetupBridge &
   TracesBridge = {
   getProviders: async (only) =>
     parseProvidersOverview(await ipcRenderer.invoke(CHANNELS.getProviders, only)),
@@ -32,4 +35,8 @@ export const providerCalls: Pick<ApplyCalmBridge, "getProviders"> &
   testCollector: async (address) =>
     parseCollectorAnswer(await ipcRenderer.invoke(TEST_COLLECTOR, address)),
   checkTool: async (id) => parseToolCheck(await ipcRenderer.invoke(TOOL_CHANNELS.check, id)),
+  addSetup: async (add) => parseSetupAdded(await ipcRenderer.invoke(SETUP_CHANNELS.add, add)),
+  changeSetupLook: async (look) =>
+    parseSettings(await ipcRenderer.invoke(SETUP_CHANNELS.look, look)),
+  removeSetup: async (id) => parseSettings(await ipcRenderer.invoke(SETUP_CHANNELS.remove, id)),
 };

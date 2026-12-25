@@ -10,7 +10,8 @@ export type Told = Partial<Pick<AgentUsed, "pi" | "openCode" | "cli" | "account"
  */
 export function recipientUsed({ pi, openCode, cli, account, model }: Told): string {
   const maker = model?.split("/")[0] ?? "";
-  if (pi) return `pi:${maker}`;
-  if (openCode) return `opencode:${maker}`;
-  return cli ?? `codex:${account ?? "own"}`;
+  const setup = account ? `:${account}` : "";
+  if (pi) return `pi:${maker}${setup}`;
+  if (openCode) return `opencode:${maker}${setup}`;
+  return cli ? `${cli}${setup}` : `codex:${account ?? "own"}`;
 }

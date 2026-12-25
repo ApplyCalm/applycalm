@@ -3,6 +3,7 @@
 import { type CliProvider, cliSearches } from "@applycalm/harness-bridge/cli/provider";
 import { Schema } from "effect";
 import { type Agent, SentLinkSchema } from "./job.ts";
+import { SetupIdSchema } from "./providers.ts";
 import { type SavedSearch, SearchIdSchema } from "./searches.ts";
 import {
   AgentSchema,
@@ -16,6 +17,8 @@ export const ShownAgentSchema = Schema.Struct({
   provider: Schema.Union([Schema.Literals(["codex", "opencode", "pi"]), CliProviderSchema]),
   /** The model the page names, or null for Codex, whose model it does not name. */
   model: Schema.NullOr(Schema.String.check(Schema.isMaxLength(300))),
+  /** The setup the person added, whose account gets the details. Codex's is not named either. */
+  account: Schema.optionalKey(SetupIdSchema),
 });
 export type ShownAgent = typeof ShownAgentSchema.Type;
 
@@ -42,7 +45,7 @@ export type SaveTabJob = typeof SaveTabJobSchema.Type;
 export type StartJob = typeof StartJobSchema.Type;
 
 /** What names the AI of a new application, in Settings or in a job search's own agent. */
-export type StartsWith = Pick<Settings, "piModel" | "openCode" | "cliModel">;
+export type StartsWith = Pick<Settings, "piModel" | "openCode" | "cliModel" | "agentSetup">;
 
 /** The AI a new application starts with in `search`, which can have its own, or in none. */
 export function startsWith(settings: Settings, search: SavedSearch | undefined): StartsWith {
@@ -50,19 +53,27 @@ export function startsWith(settings: Settings, search: SavedSearch | undefined):
 }
 
 /** What names `agent` as the AI of a new application. */
-export function startsWithAgent({ pi, openCode, cli, model }: Agent): StartsWith {
+export function startsWithAgent({ pi, openCode, cli, model, account }: Agent): StartsWith {
   if (model === null) return {};
-  if (pi) return { piModel: model };
-  if (openCode) return { openCode: { source: "direct", model } };
-  return cli ? { cliModel: model } : {};
+  const setup = account === null ? {} : { agentSetup: account };
+  if (pi) return { piModel: model, ...setup };
+  if (openCode) return { openCode: { source: "direct", model }, ...setup };
+  return cli ? { cliModel: model, ...setup } : {};
 }
 
 /** The AI a new application starts with, as the new-application page names it. */
-export function shownAgentOf({ piModel, openCode, cliModel }: StartsWith): ShownAgent {
+export function shownAgentOf({
+  piModel,
+  openCode,
+  cliModel,
+  agentSetup: account,
+}: StartsWith): ShownAgent {
   const cli = cliOf(cliModel);
-  if (piModel !== undefined) return { provider: "pi", model: piModel };
-  if (openCode !== undefined) return { provider: "opencode", model: openCode.model };
-  if (cli !== undefined && cliModel !== undefined) return { provider: cli, model: cliModel };
+  const setup = account === undefined ? {} : { account };
+  if (piModel !== undefined) return { provider: "pi", model: piModel, ...setup };
+  if (openCode !== undefined) return { provider: "opencode", model: openCode.model, ...setup };
+  if (cli !== undefined && cliModel !== undefined)
+    return { provider: cli, model: cliModel, ...setup };
   return { provider: "codex", model: null };
 }
 
@@ -80,4 +91,4 @@ export const searchModelOf = (
 ): string | null => (sourceUrl === null && (openCode || cli) ? model : null);
 
 export const sameAgent = (one: ShownAgent, other: ShownAgent): boolean =>
-  one.provider === other.provider && one.model === other.model;
+  one.provider === other.provider && one.model === other.model && one.account === other.account;

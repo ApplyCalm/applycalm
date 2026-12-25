@@ -9,8 +9,8 @@ import { PROVIDERS } from "./provider-catalog.ts";
 import { findTool, type SearchRoots } from "./provider-find.ts";
 
 /**
- * The Codex the runs use: the one Settings finds, so Settings never says ready for another one, with
- * the account and traits saved there.
+ * The Codex the runs use: the one Settings finds for the account `tools` reads, so Settings never
+ * says ready for another one, with the account and traits saved there.
  */
 export function codexChosen(
   data: string,

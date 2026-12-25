@@ -1,5 +1,5 @@
 import type { BrowserWindow } from "electron";
-import { ProviderIdSchema } from "../shared/providers.ts";
+import { ToolKeySchema } from "../shared/providers.ts";
 import { TOOL_CHANNELS } from "../shared/tool-calls.ts";
 import { toolChangeOn } from "../shared/tool-setup.ts";
 import { handle } from "./ipc.ts";
@@ -11,5 +11,5 @@ export function serveToolSetups(window: BrowserWindow, services: ToolSetupServic
   handle(window, TOOL_CHANNELS.change, changeHere, (change) =>
     services.tools.saving.inTurn(() => saveTool(services, change)),
   );
-  handle(window, TOOL_CHANNELS.check, ProviderIdSchema, (id) => checkTool(services, id));
+  handle(window, TOOL_CHANNELS.check, ToolKeySchema, (key) => checkTool(services, key));
 }

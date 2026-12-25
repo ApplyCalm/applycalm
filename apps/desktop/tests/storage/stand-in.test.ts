@@ -64,7 +64,11 @@ const servicesOf = (
   settings: () => settings,
   agentOf: (pick) => runAgent("", settings, pick),
   heard: () => [],
-  providers: { data, tools: toolsOf({ CODEX_HOME: codexHome }) },
+  providers: {
+    data,
+    searchRoots: { pathDirs: [], home: data, appDirs: [], platform: "darwin" },
+    tools: toolsOf({ CODEX_HOME: codexHome }),
+  },
   ...more,
 });
 

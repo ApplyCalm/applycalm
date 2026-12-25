@@ -4,7 +4,8 @@ import { type RefObject, useCallback, useEffect, useRef, useState } from "react"
 import { useTranslation } from "react-i18next";
 import { FOCUS, Icon, typesLetter, useInertBehind, useSearch } from "@applycalm/ui";
 import type { Agent } from "../../shared/job.ts";
-import { type AccountColour, type CodexAccount, directionOf } from "../../shared/settings.ts";
+import { type AccountColour } from "../../shared/account-look.ts";
+import { type CodexAccount, directionOf } from "../../shared/settings.ts";
 import { ColouredMark } from "../account-colour.tsx";
 import { colourIn } from "../colour-in.ts";
 import { useLanguage } from "../i18n.ts";
