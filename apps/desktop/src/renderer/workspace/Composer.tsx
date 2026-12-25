@@ -40,6 +40,7 @@ import { useDraftFiles } from "./use-draft-files.ts";
 import type { PictureDraft } from "./use-picture-draft.ts";
 import { useSavedLine } from "./use-saved-line.ts";
 import { type BoxMenus, useBoxMenus } from "./use-box-menus.ts";
+import { useNoRoom } from "./use-no-room.ts";
 import type { Asking } from "./use-model-menu.ts";
 import type { RecallOf } from "./use-recall.ts";
 import type { Aside, Clearing } from "./use-slash-menu.ts";
@@ -108,7 +109,9 @@ function fieldHeight(documents: number, pictures: number, warning: boolean) {
 /** The line that says the last message was not kept, over the box its words came back to. */
 function UnsentNote({ unsent, editing }: Pick<BoxDraft, "unsent"> & { readonly editing: boolean }) {
   const { t } = useTranslation();
+  const noRoom = useNoRoom();
   const says = () => {
+    if (typeof unsent === "object") return noRoom(unsent.noRoom);
     if (unsent === "agentChanged") return t("composer.agentChanged");
     if (unsent === "alreadyRead") return t("composer.alreadyRead");
     if (unsent === "notCleared") return t("composer.notCleared");

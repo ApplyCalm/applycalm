@@ -22,6 +22,7 @@ import {
   withUnanswered,
 } from "./live-cv.ts";
 import { fitCard } from "./live-fit.ts";
+import { runAside, wordAside } from "./live-asides.ts";
 import { heldLine } from "./live-held.ts";
 import { withLook } from "./live-looks.ts";
 import { helperNote, helperWaits, placedAt, withHelpers } from "./live-helpers.ts";
@@ -131,8 +132,11 @@ function noteOf(event: FeedEvent, feeding: Feeding): FeedItem[] {
   if (event.kind === "tailor") return tailoredNotes(event, feeding);
   if (event.kind === "tailorAsked") return [askedNote(event)];
   if (event.kind === "noCv") return [{ kind: "ended", at, reason: "noCv" }];
-  if (event.kind === "agent")
-    return [{ kind: "agent", at, text: { en: event.text, ar: event.text } }];
+  if (event.kind === "agent") {
+    const run = view.runs.find(({ id }) => id === feeding.run);
+    const aside = run && wordAside(view, run, event);
+    return [{ kind: "agent", at, text: { en: event.text, ar: event.text }, ...aside }];
+  }
   if (event.kind === "site") return [{ ...event, at, address: withoutScheme(event.address) }];
   if (event.kind === "ended") return endOf(event, feeding);
   if (event.kind === "provider") return [{ ...event, at }];
@@ -361,7 +365,7 @@ function feedOf(
           items: [
             ...before.items,
             ...tookOverLine(view.runs, index),
-            lineOf(run, now, detailed, view.stopping),
+            { ...lineOf(run, now, detailed, view.stopping), ...runAside(view, run) },
           ],
           shown: before.shown,
         },

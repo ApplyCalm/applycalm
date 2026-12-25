@@ -25,7 +25,10 @@ export interface BoxDraft {
   readonly text: string;
   /** The model the person named with "@", so the message asks a helper on it. */
   readonly asks?: AskedModel | undefined;
-  /** The words are on their way to a helper, and stay as they are until the app says it started. */
+  /**
+   * The words are on their way to a helper, or a message is on its way back (edit-from.ts), and
+   * they stay as they are until the app answers.
+   */
   readonly held?: boolean;
   readonly pictures: readonly DraftAttachment[];
   /** The fields of the page the person pointed at for the message. */
@@ -39,10 +42,10 @@ export interface BoxDraft {
   /**
    * The last message was not kept, until the next send. "alreadyRead" is a change to a queued
    * message that came after a turn read it, and "notCleared" a /clear the app did not keep.
-   * "notRewound" is an "Edit from here" the app did not take. The
-   * helper ones say why a message that named a model started no helper. Of the side chat's,
-   * "sideBusy" is a question that came while one was at work, and "sideDeleting" one that came while
-   * the side chat was being deleted.
+   * "notRewound" is an "Edit from here" the app did not take, and `noRoom` what the message it
+   * brought back names past the most a message holds. The helper ones say why a message that named
+   * a model started no helper. Of the side chat's, "sideBusy" is a question that came while one was
+   * at work, and "sideDeleting" one that came while the side chat was being deleted.
    */
   readonly unsent:
     | boolean
@@ -50,6 +53,7 @@ export interface BoxDraft {
     | "alreadyRead"
     | "notCleared"
     | "notRewound"
+    | { readonly noRoom: Pick<BoxDraft, "fields" | "mentions"> }
     | "helperLimit"
     | "helperNoRun"
     | "helperChanged"
@@ -83,6 +87,7 @@ export const boxes = keptStore(
     box.fields.length === 0 &&
     box.mentions.length === 0 &&
     box.interrupted.length === 0 &&
+    !box.held &&
     !box.sending &&
     !box.preparing &&
     box.refused === undefined &&

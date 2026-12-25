@@ -108,14 +108,34 @@ export function joinsOf(items: readonly FeedItem[]): ReadonlyMap<number, Join> {
   return joins;
 }
 
-/** The places of the entries each "Edit from here" set aside, from its message to its line. */
-export function asidesOf(items: readonly FeedItem[]): ReadonlySet<number> {
-  const asides = new Set<number>();
+/** Where an entry stands among those set aside around it. */
+export interface Aside {
+  /** It is the first of them. */
+  readonly first: boolean;
+  /** The next entry is set aside too. */
+  readonly on: boolean;
+}
+
+/**
+ * The entries an "Edit from here" set aside, by their place in the feed, and how each stands among
+ * its neighbours on screen, so without the `hidden` ones.
+ */
+export function asidesOf(
+  items: readonly FeedItem[],
+  hidden: ReadonlySet<number>,
+): ReadonlyMap<number, Aside> {
+  const asides = new Map<number, Aside>();
+  let before: number | undefined;
   for (const [index, item] of items.entries()) {
-    if (item.kind !== "cleared" || item.rewind === undefined) continue;
-    const { rewind } = item;
-    const from = items.findIndex((other) => other.kind === "person" && other.aside === rewind);
-    for (let at = from === -1 ? index : from; at < index; at += 1) asides.add(at);
+    if (hidden.has(index)) continue;
+    if (!("aside" in item) || item.aside === undefined) {
+      before = undefined;
+      continue;
+    }
+    if (before !== undefined)
+      asides.set(before, { first: asides.get(before)?.first === true, on: true });
+    asides.set(index, { first: before === undefined, on: false });
+    before = index;
   }
   return asides;
 }

@@ -185,7 +185,7 @@ export function PersonText({ item, join }: PersonTextProps) {
             </span>
             <Words item={item} />
           </div>
-          <div className="absolute end-full bottom-2 flex pe-1">
+          <div className="absolute end-full bottom-2 flex gap-1 pe-1">
             <RewindMessage item={item} />
             <CopyMessage text={item.text} />
           </div>
