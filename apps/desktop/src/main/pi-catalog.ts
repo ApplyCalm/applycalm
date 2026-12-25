@@ -5,6 +5,7 @@ import type { KnownStore } from "./known-providers.ts";
 import type { OwnTools } from "./own-tools.ts";
 import { PROVIDERS } from "./provider-catalog.ts";
 import { findTool, piInstallation, type SearchRoots } from "./provider-find.ts";
+import { SecretUnreadable } from "./tool-secrets.ts";
 
 interface PiPlace {
   readonly searchRoots: SearchRoots;
@@ -21,6 +22,17 @@ export function piSetup({ searchRoots, tools }: PiPlace): PiSetup | undefined {
   const found = findTool(PROVIDERS.pi, searchRoots, tools.path("pi"));
   const pi = piInstallation(PROVIDERS.pi, searchRoots, found);
   return pi && { ...pi, typed: tools.typed("pi") };
+}
+
+/** The Pi to ask. One whose saved value can't be read starts for nobody, so its last list goes. */
+function readable(place: PiPlace, known?: KnownStore) {
+  try {
+    return piSetup(place);
+  } catch (error) {
+    if (!(error instanceof SecretUnreadable)) throw error;
+    known?.forget("pi", "pi");
+    return "unreadable";
+  }
 }
 
 /** Why a read ended that the page still waits for. */
@@ -68,11 +80,11 @@ export function piCatalog(known?: KnownStore) {
   }
 
   async function ask(services: PiServices, closed: AbortSignal, refresh: boolean) {
-    const setup = piSetup(services);
-    if (!setup) {
+    const setup = readable(services, known);
+    if (!setup || setup === "unreadable") {
       // A standalone probe can miss Pi while a job still uses its warm menu.
-      if (refresh) levels = new Map();
-      throw new Error("Pi is missing");
+      if (refresh || setup) levels = new Map();
+      throw new Error(setup ? "A saved value of Pi can't be read" : "Pi is missing");
     }
     levels = undefined;
     pending = new AbortController();

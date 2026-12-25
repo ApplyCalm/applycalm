@@ -10,10 +10,10 @@ import type {
   ProviderSignInResult,
   ProviderSignOutResult,
 } from "../shared/providers.ts";
-import { type CliCatalogs, type CliServices, cliSetup } from "./cli-catalog.ts";
+import { askedOnce, type CliCatalogs, type CliServices, cliSetup } from "./cli-catalog.ts";
 import type { RunCounts } from "./cli-runs.ts";
 import type { SignInChanged } from "./limit-sign-ins.ts";
-import type { OwnTools } from "./own-tools.ts";
+import type { OwnTools, ToolReading } from "./own-tools.ts";
 import {
   catchesLink,
   CLOSED,
@@ -32,7 +32,7 @@ const SIGN_OUT_MS = 30_000;
 const QUIT_MS = 5_000;
 
 export interface SignInServices extends CliServices {
-  readonly tools: CliServices["tools"] & Pick<OwnTools, "saving">;
+  readonly tools: OwnTools;
   readonly cliCatalog: CliCatalogs;
   readonly runs: RunCounts;
   readonly signInChanged: SignInChanged;
@@ -81,6 +81,20 @@ interface Checking extends SignInServices {
   readonly checking: AbortSignal;
 }
 
+const setAs = ({ path, home, mark }: ToolReading, provider: CliProvider) =>
+  JSON.stringify([path(provider), home(provider), mark(provider)]);
+
+/**
+ * What the tool says of the account now, asked of the tool as it was set when its sign-in or
+ * sign-out began. An answer about settings that were saved over since is nobody's list of models.
+ */
+function accountNow(services: Checking, provider: CliProvider, began: ToolReading) {
+  const { tools, cliCatalog, checking } = services;
+  return setAs(began, provider) === setAs(tools.now(), provider)
+    ? cliCatalog.recheck(services, checking, provider)
+    : askedOnce(provider, { ...services, tools: began }, checking);
+}
+
 async function signIn(
   services: Checking,
   { provider, method }: ProviderSignIn,
@@ -90,7 +104,8 @@ async function signIn(
   // Pressing Sign in leaves the field typed in last, which saves it.
   await services.tools.saving.idle();
   if (services.closed.aborted) return "failed";
-  const setup = cliSetup(provider, services);
+  const tools = services.tools.now();
+  const setup = cliSetup(provider, { ...services, tools });
   if (!setup) return "missing";
   const limit = AbortSignal.timeout(services.limitMs ?? SIGN_IN_MS);
   const ended = await inFolder(services.runsDir, (cwd) =>
@@ -108,8 +123,8 @@ async function signIn(
   if (!ended) return stop.aborted ? "cancelled" : limit.aborted ? "expired" : "failed";
   await services.signInChanged(provider);
   // The tool's word is not enough. Only a tool that answers for the account counts as signed in.
-  const { state } = await services.cliCatalog.recheck(services, services.checking, provider);
-  if (state === "models") return "signedIn";
+  const { state, models } = await accountNow(services, provider, tools);
+  if (models.length > 0) return "signedIn";
   return state === "failed" ? "unconfirmed" : "failed";
 }
 
@@ -119,7 +134,8 @@ async function signOut(
   giveUp: AbortSignal,
 ): Promise<ProviderSignOutResult> {
   await services.tools.saving.idle();
-  const setup = cliSetup(provider, services);
+  const tools = services.tools.now();
+  const setup = cliSetup(provider, { ...services, tools });
   if (!setup || services.closed.aborted) return "failed";
   await inFolder(services.runsDir, (cwd) =>
     runVendor({
@@ -133,7 +149,7 @@ async function signOut(
   );
   await services.signInChanged(provider);
   if (services.closed.aborted) return "failed";
-  const { state } = await services.cliCatalog.recheck(services, services.checking, provider);
+  const { state } = await accountNow(services, provider, tools);
   return state === "signedOut" ? "signedOut" : "failed";
 }
 

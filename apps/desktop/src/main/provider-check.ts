@@ -8,6 +8,7 @@ import { type Typed, withVariables } from "@applycalm/harness-bridge/typed";
 import type { ProviderId, ProviderInstallResult, ProviderOverview } from "../shared/providers.ts";
 import { scriptEnv, toolPaths } from "./provider-install-env.ts";
 import { oneAtATime } from "./one-at-a-time.ts";
+import type { ToolReading } from "./own-tools.ts";
 import { endGroup } from "./program-group.ts";
 import type { ProviderEntry } from "./provider-catalog.ts";
 import {
@@ -59,6 +60,12 @@ export interface OwnTool {
   readonly variables: () => Typed["variables"];
 }
 const NOTHING_SET: OwnTool = { path: null, variables: () => ({}) };
+
+/** Provider `id`'s tool as it is saved now, with the folder the person set for it. */
+export const savedTool = (
+  tools: Pick<ToolReading, "path" | "variables">,
+  id: ProviderId,
+): OwnTool => ({ path: tools.path(id), variables: () => tools.variables(id) });
 
 interface Checked {
   readonly entry: ProviderEntry;

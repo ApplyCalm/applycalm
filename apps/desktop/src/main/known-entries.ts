@@ -4,12 +4,28 @@ import type { ProviderId, ProviderOverview } from "../shared/providers.ts";
 import type { CodexAccountRef } from "../shared/settings.ts";
 import type { CodexOverview, CodexSignOutResult } from "../shared/settings-info.ts";
 import type { KnownStore } from "./known-providers.ts";
+import type { ToolReading } from "./own-tools.ts";
+import { SecretUnreadable } from "./tool-secrets.ts";
 
 /** Takes the answer of `id`'s own check, which begins now. */
 export function toolTold(known: KnownStore, id: ProviderId) {
   const told = known.asking(id);
   return (overview: ProviderOverview) =>
     told({ kind: "tool", overview, checkedAt: new Date().toISOString() });
+}
+
+/** A tool with a saved value that can't be read starts for nobody, so its last answers go. */
+export function forgetUnreadable(
+  known: Pick<KnownStore, "forget">,
+  tools: Pick<ToolReading, "variables">,
+  id: ProviderId,
+): void {
+  try {
+    tools.variables(id);
+  } catch (error) {
+    if (!(error instanceof SecretUnreadable)) throw error;
+    known.forget(id);
+  }
 }
 
 /**

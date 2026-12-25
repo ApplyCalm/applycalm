@@ -17,6 +17,7 @@ import {
 import { PROVIDERS } from "./provider-catalog.ts";
 import { findTool } from "./provider-find.ts";
 import type { SettingsInfoServices } from "./settings-ipc.ts";
+import { SecretUnreadable } from "./tool-secrets.ts";
 
 /** Codex's environment in `account`'s home, the person's own when null, checked just before use. */
 export const envOf = (
@@ -60,13 +61,27 @@ function folderUnusable(
   };
 }
 
+interface Verification {
+  readonly signal?: AbortSignal;
+  readonly home?: string | undefined;
+  readonly signingOut?: boolean;
+}
+
+/** What a check of a Codex needs of the app. */
+export type CheckServices = Pick<
+  SettingsInfoServices,
+  "data" | "settings" | "tools" | "searchRoots" | "runsDir" | "quitting"
+> & { readonly signIns: Pick<SettingsInfoServices["signIns"], "sessions"> };
+
 async function checkedOverview(
-  services: SettingsInfoServices,
+  services: CheckServices,
   account: CodexAccountRef,
-  verification?: { signal?: AbortSignal; home?: string | undefined; signingOut?: boolean },
+  verification?: Verification,
 ) {
   const cfg = codexConfig(services);
-  const env = await envOf(services, account);
+  // One reading for the whole check, so its folder, variables and arguments belong together.
+  const now = services.tools.now();
+  const env = await accountEnv(services.data, services.settings(), account, now.codexEnv());
   const signingOut = verification?.signingOut === true;
   const usable = env && !signingOut ? await folderOf(env) : undefined;
   // Codex's own read confirms a sign-out, and finds a sign-in to clear from a default folder that
@@ -91,7 +106,7 @@ async function checkedOverview(
     homeStillMatches,
     ...cfg,
     env: folder.missing ? profile : { ...env, CODEX_HOME: folder.home },
-    args: services.tools.typed("codex").args,
+    args: now.typed("codex").args,
     runsDir: services.runsDir,
     details: showsDetails(services.settings(), account),
     signal: verification?.signal ?? services.quitting,
@@ -114,8 +129,13 @@ async function checkedOverview(
 export async function overviewOf(
   ...asked: Parameters<typeof checkedOverview>
 ): Promise<CodexOverview> {
-  const { details, ...overview } = await checkedOverview(...asked);
   const [services, account] = asked;
+  const { details, ...overview } = await checkedOverview(...asked).catch((error: unknown) => {
+    // The page says which value it is, and nothing read before holds for a Codex that can't start.
+    if (error instanceof SecretUnreadable)
+      return { ...unavailableOverview(codexConfig(services)), details: undefined };
+    throw error;
+  });
   // A check takes seconds, and its email and plan go only while the person's yes still stands.
   if (details === undefined || !showsDetails(services.settings(), account)) return overview;
   return { ...overview, details };

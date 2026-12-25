@@ -147,3 +147,35 @@ void test(
     }
   },
 );
+
+void test("Pi's last list goes once a saved value can no longer be read", async () => {
+  const home = mkdtempSync(join(tmpdir(), "pi-locked-"));
+  const stop = new AbortController();
+  const known = knownProviders({
+    file: join(home, "known.json"),
+    stampOf: () => ({ tool: null, changed: 0, size: 0, home }),
+    failed: (error) => assert.fail(String(error)),
+    quitting: stop.signal,
+  });
+  try {
+    plantPi(home);
+    known.asking("pi")({ kind: "pi", models: [] });
+    const variables = [{ name: "OPENAI_API_KEY", sensitive: true }];
+    const services = {
+      searchRoots: { home, platform: process.platform, appDirs: [], pathDirs: [home] },
+      tools: toolsOf({}, () => ({
+        language: "en",
+        appearance: "system",
+        tools: { pi: { variables } },
+      })),
+      runsDir: home,
+      piKeys: {},
+    };
+    const catalog = piCatalog(known);
+    await assert.rejects(catalog.read(services, stop.signal, "refresh"), /can't be read/);
+    assert.deepEqual(known.now(), []);
+    assert.deepEqual([...(catalog.levels() ?? [["none", []]])], []);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});

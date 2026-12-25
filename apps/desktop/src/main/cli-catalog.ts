@@ -43,7 +43,7 @@ const stateOf = (step: string) =>
   step === "missing" || step === "sign-in" ? STATES[step] : ("failed" as const);
 
 /** The models the tool lists, or why it lists none. */
-async function asked(provider: CliProvider, services: CliServices, signal: AbortSignal) {
+export async function askedOnce(provider: CliProvider, services: CliServices, signal: AbortSignal) {
   try {
     const check = inspectCli(provider, cliSetup(provider, services), services.runsDir);
     const answer = await Effect.runPromise(Effect.result(check), { signal });
@@ -75,7 +75,7 @@ export function cliCatalog(now: () => number = Date.now, known?: KnownStore) {
   const ask = async (provider: CliProvider, services: CliServices, signal: AbortSignal) => {
     const told = known?.asking(provider);
     const round = rounds.get(provider);
-    const { state, models } = await asked(provider, services, signal);
+    const { state, models } = await askedOnce(provider, services, signal);
     const catalog: CliCatalog = { state: models.length > 0 ? "models" : state, models };
     // An answer of the tool as it was set before says nothing about it now.
     if (rounds.get(provider) !== round) return catalog;
