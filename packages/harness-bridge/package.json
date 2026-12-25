@@ -40,6 +40,8 @@
     "./tools/browser": "./src/tools/browser.ts",
     "./tools/helpers": "./src/tools/helpers.ts",
     "./tools/threads": "./src/tools/threads.ts",
+    "./tools/outside": "./src/tools/outside.ts",
+    "./tools/outside-server": "./src/tools/outside-server.ts",
     "./tools/server": "./src/tools/server.ts"
   },
   "dependencies": {

@@ -123,7 +123,7 @@ const fail = (message: string) => Effect.fail({ message });
 const OFF =
   "The person switched off looking at their other applications. Go on without them, and don't call this again.";
 const GONE = "The person has no other application with this threadId.";
-const PLAIN_NAMES =
+export const PLAIN_NAMES =
   "Write the company and the role as plain names on one line. A web address goes in link.";
 const NO_MORE_LOOKS = `You looked at other applications ${MAX_LOOKS_PER_TURN} times in this turn, which is the most. Go on with what you have.`;
 
@@ -188,7 +188,7 @@ function looking(run: number, calls: ThreadCalls) {
 }
 
 /** The job's names as the card shows them, or none when the card would not show them whole. */
-function plainJob(company: string, role: string) {
+export function plainJob(company: string, role: string) {
   const names = [toldText(company, NAME_MOST), toldText(role, NAME_MOST)] as const;
   if (names.some(({ text, cut, unsure }) => text === "" || cut || unsure)) return undefined;
   return { company: names[0].text, role: names[1].text };

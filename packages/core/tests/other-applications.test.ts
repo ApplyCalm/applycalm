@@ -8,7 +8,7 @@ import { answerAdding, askApproval } from "../src/approvals.ts";
 import { deleteApplication } from "../src/delete.ts";
 import { dueTurn } from "../src/fit.ts";
 import { shownMessages } from "../src/attachments.ts";
-import { searchWords, suggestedAt } from "../src/message-reads.ts";
+import { searchWords, suggestedAt, suggestedOutside } from "../src/message-reads.ts";
 import { keepMessage, messagesOf, startFromWords, toldMessages } from "../src/messages.ts";
 import {
   addProposed,
@@ -129,6 +129,21 @@ void test("the agent's words for a job it suggested count as no message of the p
     const own = await inStore(folder, startFromWords("Lumen Atlas, Map designer"));
     assert.equal(await inStore(folder, suggestedAt(own)), undefined);
     assert.equal((await inStore(folder, messagesOf(own))).length, 1);
+  }));
+
+void test("a job an agent outside ApplyCalm suggested says so, and its words are no message of the person's either", () =>
+  inFolder(async (folder) => {
+    const job = { company: "Orchard Lane", role: "Designer" };
+    const outside = await inStore(folder, addProposed(job, "outside"));
+    const inside = await inStore(folder, addProposed(job));
+    for (const id of [outside, inside]) {
+      assert.notEqual(await inStore(folder, suggestedAt(id)), undefined);
+      assert.equal(await inStore(folder, suggestedOutside(id)), id === outside);
+      for (const sent of [messagesOf(id), shownMessages(id)])
+        assert.deepEqual(await inStore(folder, sent), []);
+      assert.equal(await inStore(folder, searchWords(id)), "Orchard Lane, Designer");
+      assert.equal(await inStore(folder, dueTurn(id)), "search");
+    }
   }));
 
 const look = (applications: readonly number[]) =>

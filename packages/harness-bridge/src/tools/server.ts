@@ -64,7 +64,7 @@ function telling(registrations: Registrations, heard: CallHeard): Registrations 
 }
 
 // node:http to a web Request, so a closed connection aborts the request's handler.
-function toRequest(req: IncomingMessage, body: Buffer, signal: AbortSignal): Request {
+export function toRequest(req: IncomingMessage, body: Buffer, signal: AbortSignal): Request {
   const headers = new Headers();
   for (const [key, value] of Object.entries(req.headers))
     if (typeof value === "string") headers.set(key, value);
@@ -77,7 +77,7 @@ function toRequest(req: IncomingMessage, body: Buffer, signal: AbortSignal): Req
 }
 
 // Streamed answers go out chunk by chunk as they come.
-async function send(response: Response, res: ServerResponse): Promise<void> {
+export async function send(response: Response, res: ServerResponse): Promise<void> {
   res.writeHead(response.status, Object.fromEntries(response.headers));
   const reader = response.body?.getReader();
   for (
