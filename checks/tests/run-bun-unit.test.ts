@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
-import { findBunUnitFiles, planShards, shardFiles } from "../run-bun-unit.ts";
+import { findBunUnitFiles, planShards, shardFiles, unitTasks } from "../run-bun-unit.ts";
 
 function touch(root: string, file: string): void {
   const full = join(root, file);
@@ -84,4 +84,21 @@ void test("planShards isolates heavy subprocess tests into concurrent shards and
     "checks/tests/pins.test.ts",
     "packages/browser-engine/tests/relay.test.ts",
   ]);
+});
+
+void test("a set number of cores runs the same files, one test at a time in each process", () => {
+  const files = [
+    "apps/desktop/tests/main/codex-settings.test.ts",
+    "apps/desktop/tests/main/import-harness.test.ts",
+    "apps/desktop/tests/main/forms.test.ts",
+    "checks/tests/pins.test.ts",
+  ];
+  const ran = (cores: number | undefined) =>
+    unitTasks(files, cores).flatMap((task) => task.args.filter((arg) => arg.endsWith(".test.ts")));
+  const spreads = (cores: number | undefined) =>
+    unitTasks(files, cores).some((task) => task.args.includes("--concurrent"));
+  assert.deepEqual(ran(undefined).toSorted(), files.toSorted());
+  assert.deepEqual(ran(1).toSorted(), files.toSorted());
+  assert.deepEqual(ran(3).toSorted(), files.toSorted());
+  assert.deepEqual([spreads(undefined), spreads(1), spreads(3)], [true, false, false]);
 });

@@ -256,7 +256,7 @@ These do not depend on any AI.
 
 Agents write most of the code, so commands enforce the rules they work under. A check is a command that fails when a rule of [AGENTS.md](../AGENTS.md) is broken. "Guard" keeps its one meaning in this project, the action guard, so a development check is never called a guard.
 
-- **One command.** `bun run check` runs the format check, the linter, the type check, the tests and the repository rules. The pre-commit hook and CI both run it.
+- **One command.** `bun run check` runs the format check, the linter, the type check, the tests and the repository rules. The pre-commit hook and CI both run it. To go on working while it runs, set `APPLYCALM_CHECK_CORES` to a number such as 3. It then runs the same checks on about that many cores and takes longer.
 - **Commit rules.** A commit that changes code ends with a `Verified:` line that says what was run and what was seen. It updates `PROGRESS.md`. A commit that changes a check changes no other code, so a change cannot rewrite the check that judges it. The commit-msg hook and CI both run these rules.
 - **The list.** [CHECKS.md](./CHECKS.md) names every rule, the check that enforces it, and whether that check is built, by eye or still to build. A check counts as built only after it was seen to fail on a planted violation.
 - **By eye.** A rule no command can express is read against the diff before each commit, by a fresh agent where one can be started.
