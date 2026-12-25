@@ -70,6 +70,8 @@ export const SiteAnswerSchema = Schema.Struct({
   /** When the agent asked, as the run keeps it, so a late press answers no later ask. */
   asked: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(40)),
   confirmed: Schema.Boolean,
+  /** The person changes the answer they gave about a government portal. */
+  change: Schema.optionalKey(Schema.Literal(true)),
 });
 export type SiteAnswer = typeof SiteAnswerSchema.Type;
 
@@ -259,6 +261,8 @@ export const FeedEventSchema = Schema.Union([
     domain: Schema.String,
     /** The form is a job board's own. */
     board: Schema.optionalKey(Schema.Literal(true)),
+    /** It is a government job portal, which the person fills unless they say otherwise. */
+    portal: Schema.optionalKey(Schema.Literal(true)),
     /** The address is a frame's inside the form's page, on another site. */
     framed: Schema.optionalKey(Schema.Literal(true)),
     /** The form is on Ashby, which saves each answer before Submit. */

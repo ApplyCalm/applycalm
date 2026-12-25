@@ -16,7 +16,11 @@ import { CV_PAGE, PhoneCalls } from "../../src/main/phone-calls.ts";
 import type { Workspace } from "../../src/main/workspace.ts";
 import { CHANNELS } from "../../src/shared/bridge.ts";
 import { CvSwitchesSchema } from "../../src/shared/cv-ask.ts";
-import { ApplicationIdSchema, WrittenAnswerSchema } from "../../src/shared/job.ts";
+import {
+  ApplicationIdSchema,
+  SiteAnswerSchema,
+  WrittenAnswerSchema,
+} from "../../src/shared/job.ts";
 import { StopJobSchema } from "../../src/shared/stop-job.ts";
 import { MoveSchema } from "../../src/shared/record.ts";
 import { inTime, scriptedPhone, type ScriptedPhone } from "../scripted-phone.ts";
@@ -92,7 +96,8 @@ void test("a phone that holds no tab reaches the other calls of the list alone",
       });
     const approval = { revision: "a".repeat(64), kept: [], own: false, dropped: [] };
     const held = { tab: 4, form: "4f0c1a52-9d3e-4b7a-8c60-2e5d9b1f7a34" };
-    const input = { application: String(failed), status: "applied", ...held, ...approval };
+    const site = { domain: "jobs.orchard.example", asked: "2026-12-25T08:00:00Z", confirmed: true };
+    const input = { application: String(failed), status: "applied", ...held, ...approval, ...site };
     const tried = await Promise.allSettled(
       CallName.literals.map((name) => calls.make({ name, input }, CALLER, workspace)),
     );
@@ -144,6 +149,25 @@ void test("a phone marks an application as applied and moves it nowhere else", (
       await assert.rejects(move({ application: "1", status }));
     assert.equal(await move({ application: "1", status: "applied", fromRow: true }), true);
     assert.deepEqual(moves, [{ application: "1", status: "applied" }]);
+  }));
+
+void test("a phone answers a site card, and changes no answer about a government portal", () =>
+  withPhones(async ({ workspace }) => {
+    const calls = new PhoneCalls();
+    const answers: unknown[] = [];
+    serve(calls, CHANNELS.answerSite, SiteAnswerSchema, (answer) => {
+      answers.push(answer);
+    });
+    const first = {
+      application: "1",
+      domain: "vacancies.gov.qz",
+      asked: "2026-12-25T08:00:00.000Z",
+      confirmed: true,
+    };
+    const input = { ...first, change: true };
+    await calls.make({ name: "answerSite", input }, CALLER, workspace);
+    // As a first answer it finds no card waiting, so the workspace refuses it (runs.ts).
+    assert.deepEqual(answers, [first]);
   }));
 
 void test("a phone's switches name the changes they are of, and ones that name none are refused", () =>

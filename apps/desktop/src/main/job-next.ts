@@ -140,24 +140,26 @@ async function tailor(
 
 /**
  * Runs the fill turn with `run`. One that ends well after asking the person, whose answers came
- * while it was still ending, goes on with the fill once they are all in (Questions 15).
+ * while it was still ending, goes on with the fill once they are all in (Questions 15). Answers
+ * whether the last one ended well, with none it made way for.
  */
 async function fill(
   next: NextTurns,
   application: number,
   link: string,
   run: NextTurns["runTurn"],
-): Promise<void> {
+): Promise<boolean> {
   const sequence: FillSequence = {};
   let start = run;
   try {
     while (await start({ ...(await fillingTurn(next, application, link)), sequence })) {
-      if (sequence.afterHold && !sequence.afterHold()) return;
-      if (!(await next.workspace(lastRunAsked(application)))) return;
+      if (sequence.afterHold && !sequence.afterHold()) return false;
+      if (!(await next.workspace(lastRunAsked(application)))) return true;
       // A message alone leaves the tab the person's until their Hand back (council on #210).
-      if ((await next.workspace(dueByAnswers(application))) !== "fill") return;
+      if ((await next.workspace(dueByAnswers(application))) !== "fill") return true;
       start = next.runIfIdle;
     }
+    return false;
   } finally {
     sequence.waiting?.release();
   }
@@ -232,8 +234,9 @@ async function tellNoCv(next: NextTurns, application: number): Promise<void> {
  * The turn due once the route is settled, run by `given`: the fit turn, or, with no CV, the note
  * that says so, or tailoring, or filling. A fit turn that ends well goes on to tailoring when the
  * person chose a CV while it worked, or to that note when they removed their last one, a fill turn
- * to filling when the person answered its questions while it ended, and a pack or email turn to
- * another when the person wrote while it worked. No other turn starts itself again.
+ * to filling when the person answered its questions while it ended, or to the pack when they took a
+ * portal by hand, and a pack or email turn to another when the person wrote while it worked. No
+ * other turn starts itself again.
  */
 async function fitAfter(
   given: NextTurns,
@@ -251,9 +254,13 @@ async function fitAfter(
   const due = await next.workspace(dueTurn(application));
   if (due === "noCv") await tellNoCv(next, application);
   if (due === "tailor") await tailor(next, application, link, run);
-  if (due === "fill") await fill(next, application, link, run);
-  if (due === "pack")
-    await runDeliverable(next, run, {
+  // The person can take a portal by hand while the turn that met its sign-in still ends.
+  const byHand =
+    due === "fill" &&
+    (await fill(next, application, link, run)) &&
+    (await next.workspace(dueByAnswers(application))) === "pack";
+  if (due === "pack" || byHand)
+    await runDeliverable(next, byHand ? next.runIfIdle : run, {
       expected: "pack",
       scope: () => packTurnScope(next, application, link),
     });

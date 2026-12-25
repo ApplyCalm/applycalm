@@ -24,6 +24,7 @@ const PLAIN: ReadonlyMap<FeedEvent["kind"], PastStep> = new Map([
 
 const siteAnswer = (confirmed: boolean, site: Of<"site"> | undefined): Step => {
   const about = site === undefined ? {} : { about: site.domain };
+  if (site?.portal && confirmed) return { what: "portalConfirmed", ...about };
   if (site?.board) return { what: confirmed ? "boardConfirmed" : "boardRefused", ...about };
   if (site?.framed) return { what: confirmed ? "framedConfirmed" : "framedRefused", ...about };
   return { what: confirmed ? "siteConfirmed" : "siteRefused", ...about };

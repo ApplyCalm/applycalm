@@ -49,6 +49,16 @@ void test("a job board's mark asks about filling the form there, and says the an
   ]);
 });
 
+void test("a government portal's mark says the person fills it, or that the agent may", async () => {
+  const address = "https://work.gov.qz/view/4";
+  const site = { kind: "site", at, address, board: true, portal: true } as const;
+  assert.deepEqual(await titlesOf([site, { ...site, answer: "yes" }, { ...site, answer: "no" }]), [
+    en.site.portalQuestion,
+    en.site.portalConfirmed,
+    en.site.boardRefused,
+  ]);
+});
+
 void test("a held form's mark says what became of the form, as its line in the feed does", async () => {
   const held = { kind: "held", at, site: "careers.example", form: "f1" } as const;
   assert.deepEqual(

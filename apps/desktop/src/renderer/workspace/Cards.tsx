@@ -10,9 +10,6 @@ import {
   Minus,
   Plus,
   ScanSearch,
-  ShieldCheck,
-  TriangleAlert,
-  X,
 } from "lucide-react";
 import { Fragment, useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -28,89 +25,12 @@ import { lineDirection } from "@applycalm/resume-engine/line-direction";
 import { ChosenLanguage, LanguagePick } from "./ApplicationLanguage.tsx";
 import { FormPicture } from "./FormPicture.tsx";
 import { useRunActions } from "./run-actions.ts";
-import { When } from "./When.tsx";
-import { siteWords } from "./words.ts";
 
 export const CARD = "rounded-card border border-line bg-raised p-4";
 export const HEADING = "text-heading font-medium";
 const SUBHEADING = "text-small font-medium text-ink-muted";
 
 type Item<K extends FeedItem["kind"]> = Extract<FeedItem, { kind: K }>;
-
-/** What a job board's card asks the person to check, and what a yes can cost them there. */
-function BoardWords() {
-  const { t } = useTranslation();
-  return (
-    <>
-      <p className="mt-3 text-body text-pretty">{t("site.board")}</p>
-      <p className="mt-3 flex gap-2 text-body">
-        <Icon icon={TriangleAlert} className="mt-1 text-attention" />
-        <span className="min-w-0 text-pretty">{t("site.boardRisk")}</span>
-      </p>
-    </>
-  );
-}
-
-/** The site of the form the agent is about to fill, which the person confirms once per application. */
-export function SiteCard({ item }: { readonly item: Item<"site"> }) {
-  const { t } = useTranslation();
-  const actions = useRunActions();
-  const { domain } = item;
-  const words = siteWords(t, item);
-  const answer = (confirmed: boolean) =>
-    actions === undefined || domain === undefined
-      ? undefined
-      : () => actions.answerSite({ domain, asked: item.at.toISOString(), confirmed });
-  if (item.answer !== undefined) {
-    const yes = item.answer === "yes";
-    return (
-      <p className="flex items-baseline gap-2 text-small">
-        <When at={item.at} />
-        <Icon
-          icon={yes ? Check : X}
-          className={`mt-0.5 self-start ${yes ? "text-success" : "text-ink-muted"}`}
-        />
-        {/* A site that does not fit beside the words takes the next line. */}
-        <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
-          <span>{yes ? words.confirmed : words.refused}</span>
-          <bdi className="min-w-0 truncate text-ink-muted">{item.address}</bdi>
-        </span>
-      </p>
-    );
-  }
-  return (
-    <article className={CARD}>
-      <h2 className={HEADING}>{words.question}</h2>
-      {/* The host the person confirms shows whole, where no scroll hides its end. */}
-      <p className="mt-3 text-body font-medium break-all">
-        <bdi>{domain}</bdi>
-      </p>
-      {/* A long address scrolls inside, so the buttons stay close under the host. */}
-      <div
-        role="region"
-        aria-label={t("site.address")}
-        tabIndex={0}
-        dir="ltr"
-        className={`mt-2 max-h-32 overflow-y-auto rounded-control bg-sunken px-3 py-2 text-small break-all ${FOCUS}`}
-      >
-        {item.address}
-      </div>
-      {item.board ? <BoardWords /> : null}
-      {item.framed ? <p className="mt-3 text-body text-pretty">{t("site.framed")}</p> : null}
-      {item.ashby ? <p className="mt-3 text-body text-pretty">{t("site.ashby")}</p> : null}
-      <div className="mt-4 flex flex-wrap gap-2">
-        <Button
-          kind="main"
-          icon={item.board || item.framed ? FilePen : ShieldCheck}
-          onClick={answer(true)}
-        >
-          {words.confirm}
-        </Button>
-        <Button onClick={answer(false)}>{words.reject}</Button>
-      </div>
-    </article>
-  );
-}
 
 /**
  * A line the agent writes on the card. It is asked to write in the person's language, so a line all

@@ -5,7 +5,7 @@ import { pickAgent } from "./job-agent.ts";
 import { pickStepMode } from "./job-step-mode.ts";
 import type { AgentChoice } from "@applycalm/core/agent-choices";
 import { ApplicationNotFound } from "@applycalm/core/applications";
-import { handBack } from "@applycalm/core/fill";
+import { handBack, waitsForHandBack } from "@applycalm/core/fill";
 import { dueByAnswers, NoFitProposed } from "@applycalm/core/fit";
 import { lastQueued } from "@applycalm/core/message-steer";
 import { keepMessageStarts, startsOnMessage } from "@applycalm/core/messages";
@@ -289,7 +289,8 @@ async function goesOnFilling(services: JobServices, id: number, current: Current
  * Keeps the person's answer. A yes goes on to the turn that is due, the fit turn, unless a turn is
  * at work: that one goes on to it when it ends well. A no to a job board goes on the same way, to
  * the CV of the pack the person sends. After "Not this site" the agent looks again (ARCHITECTURE §5).
- * An answer about a frame of the form's page goes on with the fill, as a question's does.
+ * An answer about a frame of the form's page goes on with the fill, as a question's does. A yes to
+ * a portal whose sign-in gave them the tab waits for their Hand back, which a change does not.
  */
 async function answer(
   services: JobServices,
@@ -299,10 +300,13 @@ async function answer(
 ) {
   const id = Number(application);
   const { link, asked } = await linkOf(services, id);
+  const { change = false } = given;
   checkStill(asker);
   await services.runs.answerSite(id, given);
-  if (asked?.framed === true) return goesOnFilling(services, id, current);
-  if (given.confirmed || asked?.board === true) {
+  if (asked?.framed === true && !change) return goesOnFilling(services, id, current);
+  if (asked?.portal && given.confirmed && !change)
+    if (await services.workspace(waitsForHandBack(id))) return;
+  if (change || given.confirmed || asked?.board === true) {
     const now = askedBy(asker, services.runs.stillCurrent(id));
     if (!services.runs.working(id)) void services.runs.goOn(id, link, undefined, now);
   } else if (asked !== undefined) {

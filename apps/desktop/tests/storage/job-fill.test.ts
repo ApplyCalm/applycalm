@@ -7,10 +7,19 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { decideNavigate } from "@applycalm/browser-engine/guard/navigate";
-import { append, listConfirmedSites, revokeConfirmedSite, startRun } from "@applycalm/core/runs";
+import { handOffPortal } from "@applycalm/core/portal";
+import {
+  append,
+  endRun,
+  listConfirmedSites,
+  revokeConfirmedSite,
+  runsOf,
+  startRun,
+} from "@applycalm/core/runs";
 import { fillingTurn } from "../../src/main/job-fill.ts";
-import type { NextTurns } from "../../src/main/job-next.ts";
+import { goOn, type NextTurns } from "../../src/main/job-next.ts";
 import { openWorkspace } from "../../src/main/workspace.ts";
+import { answerCard } from "../../../../packages/core/tests/site-card.ts";
 import { approvedFill, LINK, ORCHARD } from "./approved-fill.ts";
 
 /** What the turns of an application read, with no turn at work. */
@@ -71,4 +80,62 @@ void test("a fill turn is told of ApplyCalm's own files beside the person's CV, 
   } finally {
     rmSync(folder, { recursive: true, force: true });
   }
+});
+
+/** The tasks of the turns that run once the agent met a portal's sign-in and the person answered. */
+async function afterPortal(confirmed: boolean, endedWell = true) {
+  const folder = mkdtempSync(join(tmpdir(), "applycalm-job-fill-"));
+  try {
+    const workspace = openWorkspace(folder);
+    const application = await approvedFill(workspace, folder, [ORCHARD]);
+    const ran: string[] = [];
+    const next: NextTurns = {
+      ...nextOf(folder, workspace),
+      // The fill meets the sign-in, and the person answers its card before the turn is over.
+      runTurn: async () => {
+        ran.push("fill");
+        const run = await workspace(startRun(application, "codex"));
+        await workspace(handOffPortal(run, "This portal wants a national sign-in."));
+        const domain = new URL(ORCHARD).hostname;
+        await workspace(answerCard(application, { domain, confirmed }));
+        await workspace(endRun(run, "ended"));
+        return endedWell;
+      },
+      runIfIdle: async (scope) => {
+        const turn = "turn" in scope ? scope.turn : undefined;
+        assert.ok(turn);
+        const made = typeof turn === "function" ? await turn(new AbortController().signal) : turn;
+        ran.push(made.task.includes("application pack") ? "pack" : "another");
+        const run = await workspace(startRun(application, "codex"));
+        const at = "2026-12-25T09:00:00.000Z";
+        const pack = {
+          kind: "pack",
+          file: "resume.pdf",
+          answers: [],
+          note: "Attach it.",
+          at,
+        } as const;
+        await workspace(append(run, [pack]));
+        await workspace(endRun(run, "ended"));
+        return true;
+      },
+    };
+    await goOn(next, application, LINK);
+    const events = (await workspace(runsOf(application))).flatMap(({ events: of }) => of);
+    return { ran, last: events.at(-1)?.kind };
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+}
+
+void test("a portal the person takes by hand while the fill still ends goes on to the pack", async () => {
+  assert.deepEqual(await afterPortal(false), { ran: ["fill", "pack"], last: "pack" });
+});
+
+void test("a fill the person stopped goes on to no pack, though they took the portal by hand", async () => {
+  assert.deepEqual(await afterPortal(false, false), { ran: ["fill"], last: "siteAnswer" });
+});
+
+void test("a portal the person lets the agent fill waits for their Hand back after its sign-in", async () => {
+  assert.deepEqual(await afterPortal(true), { ran: ["fill"], last: "siteAnswer" });
 });

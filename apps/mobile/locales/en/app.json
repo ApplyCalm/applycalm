@@ -116,6 +116,9 @@
     "boardRisk": "Some job boards, LinkedIn and Indeed among them, do not allow automated tools and may limit your account.",
     "boardConfirm": "Fill it for me",
     "boardReject": "I'll apply myself",
+    "portalQuestion": "Will you fill this government portal yourself?",
+    "portal": "This looks like a government job portal. It's best to fill it yourself, as the agent never types a national sign-in or an ID number. It prepares your CV and answers either way, and you can change this later on your computer.",
+    "portalCheck": "Before you choose “Fill it for me”, check that the address above is the portal you know.",
     "framedQuestion": "Let the agent fill the form from this site?",
     "framed": "The page you confirmed takes some or all of its form from this other site. Many employers use an outside service for job forms. If you agree, the agent types your details there. If the address looks wrong to you, choose “I'll fill it myself”. ApplyCalm asks about this site only once for this application.",
     "framedConfirm": "Fill it for me",
@@ -260,6 +263,7 @@
       "siteRefused": "You said this is not the employer's site",
       "boardConfirmed": "You let the agent fill the job board's form",
       "boardRefused": "You chose to apply yourself",
+      "portalConfirmed": "You let the agent fill the government portal's form",
       "framedConfirmed": "You let the agent fill the form",
       "framedRefused": "You chose to fill the form yourself"
     },

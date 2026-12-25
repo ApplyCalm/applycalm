@@ -15,6 +15,7 @@ export function pastWords(t: TFunction, what: string): string | undefined {
     siteRefused: t("job.past.siteRefused"),
     boardConfirmed: t("job.past.boardConfirmed"),
     boardRefused: t("job.past.boardRefused"),
+    portalConfirmed: t("job.past.portalConfirmed"),
     framedConfirmed: t("job.past.framedConfirmed"),
     framedRefused: t("job.past.framedRefused"),
     choseCv: t("job.past.choseCv"),

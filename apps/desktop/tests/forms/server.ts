@@ -61,6 +61,7 @@ const PAGES = {
   "employer-nested": {},
   "board-frames": {},
   "board-posting": { action: "/applications" },
+  portal: { action: "/applications" },
   slow: {},
   links: {},
   "footer-link": { action: "/applications" },
