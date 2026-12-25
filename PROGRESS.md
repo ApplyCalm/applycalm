@@ -25,6 +25,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 ## Log
 
 - 2026-12-25 Making a copy of an application never clears or removes a folder of files that was there before it, also when a file cannot be copied.
+- 2026-12-25 A form the person sent counts for the other copies of the application from the moment it leaves, also before its line is written and when its site gave no answer.
 - 2026-12-25 Two applications for one job are held apart on every path: before an email or a pack is written, after a handover, while a turn starts, and when one was archived as its form was on its way. A CV that was brought back can be given up without losing a change, and an application by email goes on after it.
 - 2026-12-25 The question that comes before a fork's CV goes back is no longer covered by the page of the built-in browser, and a quit waits for what the person asked of a fork.
 - 2026-12-25 A phone's Send it on a form the guard held is refused, as on the computer, while the person was not told that another application for the same job was sent. A test now holds that whole path, from the phone's call to the form
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-25 What a list button shows for an ID stays hidden where the button takes no press, where the page later changes its question and where its label holds the answer in other words. A sentence that needs one ID and not another keeps the first one's fields for the person.
 - 2026-12-25 A read hides an answer an ID's list button holds in its name also while it shows "Select", takes no press or is drawn anew, and the agent can pick in no such list before an answer stands there. The guard reads a page of plain words a third faster.
 - 2026-12-25 A sentence that names an ID, as "Your passport details are required.", keeps all the parts of it under it for the person, in every language of the word lists, unless it says that no ID is asked for. So do "Details as in your passport", a title such as "Passport officer details" and a longer line that asks for the details.
-- 2026-12-25 The agent no longer reads the answer a person picked for an ID in a list that a button opens. A job's title, a note that only mentions an ID and a Yes or No keep fewer of the fields after them, and all the word lists ask for an ID's parts as English does.
