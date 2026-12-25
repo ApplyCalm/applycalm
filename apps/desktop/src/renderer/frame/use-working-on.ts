@@ -1,7 +1,7 @@
 // The sidebar's Working on from the workspace's own applications (DESIGN.md, The frame).
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { listedOf, settledIn } from "../applications/live-record.ts";
+import { kinOf, listedOf, settledIn } from "../applications/live-record.ts";
 import { useLanguage } from "../i18n.ts";
 import { latestReads } from "../latest.ts";
 import { applicationOf } from "../workspace/live-job.ts";
@@ -50,8 +50,11 @@ async function readWorkingOn(words: Words): Promise<Working> {
     }),
   );
   const now = new Date();
+  const kin = new Map(working.map((row) => [row.id, kinOf(row)]));
   const workingOn = views.map((view) =>
-    "application" in view ? applicationOf(view, words, now) : view,
+    "application" in view
+      ? { ...applicationOf(view, words, now), ...kin.get(view.application.id) }
+      : view,
   );
   // A settled row says no next step, so it needs only what the list holds.
   return {

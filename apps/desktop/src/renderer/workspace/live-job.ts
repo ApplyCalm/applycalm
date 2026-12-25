@@ -16,6 +16,7 @@ import { endOf, type EndingRun, withLeftOver } from "./live-end.ts";
 import {
   approvedCv,
   askedNote,
+  goAheadWaits,
   lastOnTailoring,
   revising,
   tailoredNotes,
@@ -23,6 +24,7 @@ import {
 } from "./live-cv.ts";
 import { fitCard } from "./live-fit.ts";
 import { runAside, wordAside } from "./live-asides.ts";
+import { forkedLine, isForkStart } from "./live-forks.ts";
 import { heldLine } from "./live-held.ts";
 import { withLook } from "./live-looks.ts";
 import { helperNote, helperWaits, placedAt, withHelpers } from "./live-helpers.ts";
@@ -123,12 +125,15 @@ interface Feeding extends EndingRun {
   readonly retryRefusal: boolean;
   readonly unanswered: ReadonlySet<number>;
   readonly language: Language;
+  /** The name of a job not read yet. */
+  readonly untitled: string;
 }
 
 /** What one event adds to the feed, besides the run's line. An answer changes its card instead. */
 function noteOf(event: FeedEvent, feeding: Feeding): FeedItem[] {
   const { view } = feeding;
   const at = date(event.at);
+  if (event.kind === "forked") return [forkedLine(event, view, feeding.untitled)];
   if (event.kind === "fit") return [fitCard(event, view, closingOf(view) !== undefined)];
   if (event.kind === "tailor") return tailoredNotes(event, feeding);
   if (event.kind === "tailorAsked") return [askedNote(event)];
@@ -291,8 +296,10 @@ const startedWith = (words: JobView["messages"][number], clears: JobView["clears
 /**
  * What the person started the application with, which the feed opens with: the link they sent, or
  * the words they named the job in, their first message. A link a search found is the agent's step.
+ * A fork begins with a line of its own.
  */
 function startOf(view: JobView): { readonly items: FeedItem[]; readonly words: number } {
+  if (isForkStart(view.runs[0])) return { items: [], words: 0 };
   const { sourceUrl, changedAt } = view.application;
   const { suggestedAt } = view;
   const searched = view.runs.some((run) =>
@@ -328,7 +335,7 @@ function withClosing(places: readonly MessageAt[], placed: Placed, closing: stri
  */
 function feedOf(
   view: JobView,
-  { language, detailed = false }: FeedWords,
+  { language, detailed = false, newApplication: untitled }: FeedWords,
   now: Date | null,
   unanswered: ReadonlySet<number>,
 ): FeedItem[] {
@@ -352,7 +359,8 @@ function feedOf(
   const places = placesOf(view, start.words);
   const placed = view.runs.reduce<Placed>(
     (kept, run, index) => {
-      const feeding = { view, language, last, unanswered, retryRefusal, ...ranWith(run), workOn };
+      const told = { view, language, untitled, last, unanswered, retryRefusal, workOn };
+      const feeding = { ...told, ...ranWith(run) };
       const before = withMessages(places, kept, upTo(run.startedAt, lineAt(clears, run)));
       const entries = withHelpers(view, run);
       const at = entriesAt(clears, run, entries);
@@ -367,7 +375,9 @@ function feedOf(
           items: [
             ...before.items,
             ...tookOverLine(view.runs, index),
-            { ...lineOf(run, now, detailed, view.stopping), ...runAside(view, run) },
+            ...(isForkStart(run)
+              ? []
+              : [{ ...lineOf(run, now, detailed, view.stopping), ...runAside(view, run) }]),
           ],
           shown: before.shown,
         },
@@ -455,12 +465,14 @@ export function applicationOf(view: JobView, words: FeedWords, now: Date | null)
     ...(fitWaits(view) ? { waiting: "fit" as const } : {}),
     ...(cvWaits(view) ? { waiting: "cvChanges" as const } : {}),
     ...drivingOf(view),
+    ...(goAheadWaits(view) && site.waiting === undefined ? { waiting: "goAhead" as const } : {}),
     ...(site.waiting === "frameSite" ? { waiting: site.waiting } : {}),
     ...(readyByPack(view) ? { waiting: "ready" as const } : {}),
     ...helperWaits(view),
     ...(unanswered.size > 0 ? { waiting: "question" as const } : {}),
     ...approvalWaits(view),
     ...(ranWithOwnSetup(view) ? { ownSetup: true as const } : {}),
+    ...(view.family === undefined ? {} : { forks: view.family }),
     ...(application.location === null ? {} : { location: application.location }),
     status: application.status,
     changed: date(application.changedAt),

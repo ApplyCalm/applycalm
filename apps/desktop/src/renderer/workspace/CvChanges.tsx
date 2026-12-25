@@ -10,6 +10,7 @@ import type { CvLine, FeedItem } from "../preview/model.ts";
 import { CommentButton, LineComment } from "./CvComment.tsx";
 import { ApprovedFile, CvFile } from "./CvFile.tsx";
 import { type CvKeep, useCvKeep } from "./cv-keep.ts";
+import { ForkCvRow } from "./ForkCvRow.tsx";
 import { lineDirection } from "@applycalm/resume-engine/line-direction";
 import { Button, FOCUS } from "@applycalm/ui";
 
@@ -307,6 +308,7 @@ export function CvChanges({ item }: { readonly item: CvItem }) {
       ) : null}
       {item.file === undefined ? null : <ApprovedFile {...item.file} />}
       {settled === undefined ? <CvApproval item={item} unchanged={unchanged} /> : null}
+      {item.fork === undefined ? null : <ForkCvRow fork={item.fork} approved={approved} />}
     </section>
   );
 }

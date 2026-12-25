@@ -12,6 +12,7 @@ import type { Looks } from "../workspace/live-looks.ts";
 import type { LimitEnd } from "../workspace/limit-end.ts";
 import type { NamedCvFile, SentCv, UsedCv } from "./cv-model.ts";
 import type { RunEnd } from "./run-end.ts";
+import type { ForkCv, ForkedItem, Kin, Relatives } from "../workspace/fork-item.ts";
 
 /** Text the agent wrote, in the person's language. */
 export interface Local extends Partial<Readonly<Record<Language, string>>> {
@@ -52,6 +53,8 @@ export type Waiting =
   | "page"
   | "form"
   | "ready"
+  /** Another application for its job was sent, or its form waits for the person to ask for it. */
+  | "goAhead"
   | "savedStatus";
 
 export type Step =
@@ -234,6 +237,8 @@ export type FeedItem =
       readonly saveFailed?: true;
       /** The agent is at work on the person's comments, and its next changes replace these. */
       readonly revising?: true;
+      /** What the card of a fork, or of one its CV came back to, offers beside its approval. */
+      readonly fork?: ForkCv;
       /** The agent has not answered the person's comments, and what goes on with them, if a press does. */
       readonly unanswered?: "tryAgain" | "goOn" | "later";
     }
@@ -296,6 +301,7 @@ export type FeedItem =
    * where it gave one.
    */
   | { readonly kind: "suggested"; readonly at: Date; readonly link?: string }
+  | ForkedItem
   /** The run holds events a newer build saved that this build can't show, kept as saved. */
   | { readonly kind: "hidden"; readonly at: Date }
   /** A helper the agent asked for a part of its work, from its start (ARCHITECTURE §3.7). */
@@ -357,6 +363,8 @@ export type FeedItem =
       readonly noAnswer?: Date;
       /** Another application's turn has the form's tab now, so Send it waits (Next 340). */
       readonly waits?: true;
+      /** Another application for the job was sent, and the person has not said to go on. */
+      readonly otherSent?: true;
       /** The form is gone and its end is not noted yet, so Send it is off, with no reason (Next 344). */
       readonly ending?: true;
     }
@@ -418,7 +426,7 @@ export interface Tab {
 }
 
 /** What a row of the Applications list shows. Every application in progress is one too. */
-export interface Listed {
+export interface Listed extends Kin {
   readonly id: string;
   readonly role: string;
   readonly company: string;
@@ -448,7 +456,7 @@ export type RecordEvent =
  * An application that is not in progress, as its record keeps it: what was sent, the answers
  * given, the job description as it was saved, and what happened (PRD, Journey B step 9).
  */
-export interface Kept extends Listed {
+export interface Kept extends Listed, Relatives {
   /** The employer's site, when the application goes through one. */
   readonly site?: string;
   readonly siteConfirmed: boolean;
@@ -467,7 +475,7 @@ export interface Kept extends Listed {
   readonly activeMinutes?: number;
 }
 
-export interface Application {
+export interface Application extends Kin, Relatives {
   readonly id: string;
   readonly role: string;
   readonly company: string;

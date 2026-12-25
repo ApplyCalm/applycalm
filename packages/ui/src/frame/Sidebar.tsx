@@ -11,6 +11,7 @@ import {
 import { IconButton } from "../Button.tsx";
 import { CutText } from "../CutText.tsx";
 import { type Folder, FolderGroup, shownRows } from "./FolderGroup.tsx";
+import { ForkMark } from "./ForkMark.tsx";
 import { HideSidebarButton } from "./Frame.tsx";
 import { JobRow, type RowMenu } from "./JobRow.tsx";
 import { type Navigation, NavigationList } from "./NavigationList.tsx";
@@ -36,6 +37,8 @@ interface WorkingRow {
   readonly snoozed: boolean;
   /** The word for a row that holds news the person has not seen, which its dot stands for. */
   readonly unread?: string;
+  /** The application this one is a fork of, in words. */
+  readonly fork?: string;
   readonly id: string;
   readonly href: string;
   readonly role: string;
@@ -111,6 +114,7 @@ function Row({ row }: { readonly row: WorkingRow }) {
         )}
         {row.pinned ? <Icon icon={Pin} className="text-ink-muted" /> : null}
         {row.snoozed ? <Icon icon={Clock} className="text-ink-muted" /> : null}
+        <ForkMark words={row.fork} />
         <RowName id={row.id} name={row.role} className="font-medium text-ink" />
         {row.unread === undefined ? null : <span className="sr-only">{row.unread}</span>}
         <span className="min-w-5 shrink-0 text-end text-meta text-ink-muted tabular-nums group-hover:invisible group-focus-within:invisible">

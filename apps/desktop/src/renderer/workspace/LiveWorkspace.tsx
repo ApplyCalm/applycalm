@@ -19,6 +19,8 @@ import { COMPOSER_FIELD } from "./composer-send.ts";
 import { CvKeepContext, useCvKeepOf } from "./cv-keep.ts";
 import { DraftOwnerContext, useKept } from "./kept.ts";
 import { Feed } from "./Feed.tsx";
+import { ForkNotice } from "./ForkNotice.tsx";
+import { actionsFor } from "./live-actions.ts";
 import { LiveBrowserPane } from "./LiveBrowser.tsx";
 import { proposalsIn, turnedOff } from "./live-cv.ts";
 import { StashControl } from "./StashControl.tsx";
@@ -256,6 +258,7 @@ function LiveAgentPane({ id, state, job, application, preview }: PaneProps) {
           <Feed key={id} application={application} />
         )}
         <WaitingNotice application={id} />
+        <ForkNotice application={application} />
         <QueuedComposer
           application={id}
           view={view}

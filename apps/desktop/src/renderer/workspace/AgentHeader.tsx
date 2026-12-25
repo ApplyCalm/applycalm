@@ -8,7 +8,7 @@ import { pickerWords } from "../picker-words.ts";
 import { closedBeforeApplying } from "../applications/closed-posting.ts";
 import { atWork } from "../applications/live-record.ts";
 import { PostingMark } from "../applications/PostingMark.tsx";
-import { ApplicationCrumb } from "../applications/SearchCrumb.tsx";
+import { Crumbs } from "../applications/Crumbs.tsx";
 import { Facts } from "./Facts.tsx";
 import { focusAnswer } from "./QuestionCard.tsx";
 import { useRunActions } from "./run-actions.ts";
@@ -111,7 +111,7 @@ export function AgentHeader({
       <div className="flex items-start gap-2">
         <SidebarButton />
         <div className="min-w-0 flex-1">
-          <ApplicationCrumb application={application.id} />
+          <Crumbs {...application} />
           {/* One line, cut with an ellipsis and told whole by its tooltip, in the direction of
               its own words, as T3 Code's title. The row keeps its start on the header's line. */}
           <div className="flex">

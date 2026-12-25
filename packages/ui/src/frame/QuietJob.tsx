@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { CutText } from "../CutText.tsx";
+import { ForkMark } from "./ForkMark.tsx";
 import { RowName } from "./RowName.tsx";
 
 /** One application in a quiet list of the sidebar: what the search found, or what settled. */
@@ -13,6 +14,8 @@ export interface QuietRow {
   readonly company: string;
   /** Done with, as a settled thread is in T3 Code, so its row is greyed. */
   readonly settled: boolean;
+  /** The application this one is a fork of, in words. */
+  readonly fork?: string;
   /** What it asks of the person now, such as a follow-up that is due. */
   readonly step?: ReactNode;
 }
@@ -27,6 +30,7 @@ export function QuietJob({ row }: { readonly row: QuietRow }) {
   return (
     <span className="flex min-w-0 flex-1 flex-col text-small">
       <span className="flex items-baseline gap-2">
+        <ForkMark words={row.fork} />
         <RowName id={row.id} name={row.role} className={row.settled ? ROLE.settled : ROLE.open} />
         <span className="min-w-5 shrink-0 text-end text-meta text-ink-muted tabular-nums group-hover:invisible group-focus-within:invisible">
           {row.when}
