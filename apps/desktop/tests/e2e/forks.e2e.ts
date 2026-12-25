@@ -26,6 +26,7 @@ import {
 } from "./fork-steps.ts";
 import { JOB, runsShown, shownId, toldTasks } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
+import { opens as opensPage } from "./profile-steps.ts";
 
 const neverInFront = watchFront();
 const forms = await startFormServer();
@@ -242,6 +243,37 @@ async function outlivesFirst(page: Page, say: Say, origin: string, fork: string)
   await shown(page.locator("[data-part=fork-crumb]"), { state: "detached" });
   await shown(page.getByText(OTHER_SUMMARY));
 }
+
+void test(
+  "the question about the CV hides the page in the tab, which would draw over it",
+  LIMIT,
+  async () => {
+    const app = await appWith("forks-over-page", "en", turnsWith("en", FORM, []));
+    const { page } = app;
+    const say = messagesOf("en");
+    try {
+      await setPageSize(page, WIDE);
+      await toCv(page, say, FORM);
+      await forks(page, say, JOB.role);
+      await opensPage(page, say, FORM);
+      const tab = page.locator("[data-part=browser] [data-part=page]");
+      await shown(tab, { timeout: STEP_MS });
+      const ask = cvCard(page, say).getByRole("button", { name: say("fork.bringBack") });
+      for (const leave of [say("commands.cancel"), "Escape"]) {
+        await ask.click();
+        const dialog = page.getByRole("alertdialog");
+        await shown(dialog);
+        await shown(tab, { state: "detached" });
+        if (leave === "Escape") await page.keyboard.press("Escape");
+        else await dialog.getByRole("button", { name: leave }).click();
+        await shown(dialog, { state: "detached" });
+        await shown(tab);
+      }
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 const sent = () => forms.requests.filter((request) => request.submit).length;
 

@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-25 The question that comes before a fork's CV goes back is no longer covered by the page of the built-in browser, and a quit waits for what the person asked of a fork.
 - 2026-12-25 A phone's Send it on a form the guard held is refused, as on the computer, while the person was not told that another application for the same job was sent. A test now holds that whole path, from the phone's call to the form
 - 2026-12-25 Bringing a CV back ends the wait for a usage limit's reset in the application that gets it, so giving the CV up again never leaves it looking at work with nothing running.
 - 2026-12-25 Changes to a CV with no CV card before them that this build can read are read again, as they were before forks. The end-to-end test of unreadable CVs found it.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-25 The agent no longer reads the answer a person picked for an ID in a list that a button opens. A job's title, a note that only mentions an ID and a Yes or No keep fewer of the fields after them, and all the word lists ask for an ID's parts as English does.
 - 2026-12-25 The agent also leaves an ID's parts to the person where no label is linked to their fields, in a named section, in a frame and on a button that opens a list. A question about an ID, a list of steps or a tab no longer keeps the dates of later groups from the agent.
 - 2026-12-25 The agent leaves the series, the number, the dates and the issuer of an ID to the person wherever a heading over their group names the ID, in every language of the word lists.
-- 2026-12-25 An application whose Codex account was removed starts on no other one, also from the waiting line, and its page says so. Before OpenCode takes over a search, the page names TinyFish. The fallback agent also counts a Codex sign-out, paid usage and a change made in Settings meanwhile.

@@ -2,6 +2,7 @@
 // turn and the next, and what the page asked the app to keep, also when it asks as the app waits.
 import { CHANNELS } from "../shared/bridge.ts";
 import { FOLLOW_UP_CHANNELS } from "../shared/follow-ups.ts";
+import { FORK_CHANNELS } from "../shared/forks.ts";
 import { STASH_CHANNELS } from "../shared/message-stash.ts";
 import { SCOUT_CHANNELS } from "../shared/scout.ts";
 import { SIDE_CHANNELS } from "../shared/side-chat.ts";
@@ -69,6 +70,11 @@ const KEEPS: ReadonlySet<string> = new Set([
   CHANNELS.answerHelper,
   SIDE_CHANNELS.ask,
   SIDE_CHANNELS.clear,
+  FORK_CHANNELS.forkApplication,
+  FORK_CHANNELS.goOnPast,
+  FORK_CHANNELS.chooseAnotherCv,
+  FORK_CHANNELS.bringCvBack,
+  FORK_CHANNELS.keepOwnCv,
   CHANNELS.setPinned,
   CHANNELS.setSnoozed,
   CHANNELS.setSettled,

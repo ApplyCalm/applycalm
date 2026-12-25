@@ -1,4 +1,4 @@
-import { createContext, useEffect, useState } from "react";
+import { createContext, use, useCallback, useEffect, useState } from "react";
 import { HOLD_MS, pressed } from "../workspace/more-menu.ts";
 
 /**
@@ -26,4 +26,24 @@ export function useCommandCover() {
       if (pressed(event)) setPress((value) => value + 1);
     },
   };
+}
+
+/** Tells the Workspace that a dialog of its feed is open, until what this answers is called. */
+export const DialogOpenContext = createContext<() => () => void>(() => () => undefined);
+
+/** Whether a dialog of the feed is open, and how one says so. */
+export function useOpenDialogs() {
+  const [open, setOpen] = useState(0);
+  const opens = useCallback(() => {
+    setOpen((count) => count + 1);
+    return () => setOpen((count) => count - 1);
+  }, []);
+  return { covered: open > 0, opens };
+}
+
+/** Stands in an open dialog of the feed, which the browser's native view would paint over. */
+export function CoversPage() {
+  const opens = use(DialogOpenContext);
+  useEffect(() => opens(), [opens]);
+  return null;
 }

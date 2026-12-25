@@ -5,7 +5,7 @@ import { Button } from "@applycalm/ui";
 import { choicesOf } from "../../shared/choices.ts";
 import { type JobActivity, type JobView, MESSAGE_MAX } from "../../shared/job.ts";
 import { AppFrame } from "../frame/AppFrame.tsx";
-import { CoveredContext } from "../frame/covered.ts";
+import { CoveredContext, DialogOpenContext, useOpenDialogs } from "../frame/covered.ts";
 import { useLanguage } from "../i18n.ts";
 import { latestReads } from "../latest.ts";
 import { useShownAgent } from "../menu-models.ts";
@@ -288,6 +288,7 @@ export function LiveWorkspace({ route, id, state }: LiveWorkspaceProps) {
   const application = useLiveApplication(job, state.settings);
   const covered = useContext(CoveredContext);
   const preview = useAttachmentDialogs();
+  const dialogs = useOpenDialogs();
   const questions = useSideChat(id);
   const [{ deleting = false }] = useKept(sides, id);
   const handBack = activity === undefined && application?.handBack === true;
@@ -299,10 +300,12 @@ export function LiveWorkspace({ route, id, state }: LiveWorkspaceProps) {
     <RunActionsContext value={actions}>
       <CvKeepContext value={keep}>
         <DraftOwnerContext value={id}>
-          <CoveredContext value={covered || preview.covered || deleting}>
+          <CoveredContext value={covered || preview.covered || dialogs.covered || deleting}>
             <AppFrame screen={route} current="workspace" openId={id} state={state}>
               <SideChatContext value={questions}>
-                <LiveAgentPane {...{ id, state, job, application, preview }} />
+                <DialogOpenContext value={dialogs.opens}>
+                  <LiveAgentPane {...{ id, state, job, application, preview }} />
+                </DialogOpenContext>
               </SideChatContext>
               <LiveBrowserPane
                 settings={state.settings}

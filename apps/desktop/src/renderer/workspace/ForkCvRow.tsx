@@ -3,10 +3,11 @@
 import { Button, ConfirmDialog } from "@applycalm/ui";
 import type { TFunction } from "i18next";
 import { CornerUpLeft, FileStack, Undo2 } from "lucide-react";
-import { useState } from "react";
+import { use, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { NoBringBack } from "../../shared/forks.ts";
 import { isolated } from "../format.ts";
+import { CommandDismissed, CoversPage } from "../frame/covered.ts";
 import type { ForkCv } from "./fork-item.ts";
 import { useRunActions } from "./run-actions.ts";
 
@@ -50,6 +51,12 @@ interface BringBackProps {
 function BringBack({ name, approved, busy, onConfirm }: BringBackProps) {
   const { t } = useTranslation();
   const [asked, setAsked] = useState(false);
+  const dismissed = use(CommandDismissed);
+  // The second press of a double click must not reach the employer's page.
+  const close = (event: Event) => {
+    dismissed?.(event);
+    setAsked(false);
+  };
   return (
     <>
       <Button
@@ -69,12 +76,15 @@ function BringBack({ name, approved, busy, onConfirm }: BringBackProps) {
         confirm={t("fork.bringConfirm")}
         confirmKind="main"
         cancel={t("commands.cancel")}
-        onOpenChange={(open) => setAsked(open)}
-        onConfirm={() => {
-          setAsked(false);
+        onOpenChange={(open, event) => {
+          if (!open) close(event);
+        }}
+        onConfirm={(event) => {
+          close(event);
           onConfirm();
         }}
       >
+        <CoversPage />
         <p>{t("fork.bringWhere", { name: isolated(name) })}</p>
         <p>{t("fork.bringStays")}</p>
         {approved ? null : <p>{t("fork.bringAll")}</p>}
