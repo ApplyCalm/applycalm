@@ -4,9 +4,11 @@ import { test } from "node:test";
 import { Effect } from "effect";
 import { addedWith, agentChoiceOf } from "../src/agent-choices.ts";
 import { addApplication, listApplications, type NewApplication } from "../src/applications.ts";
-import { limitEnds } from "../src/limit-ends.ts";
-import type { RunEndNote } from "../src/run-events.ts";
-import { addRunEvent, endRun, startRun } from "../src/runs.ts";
+import { lastLimitEnd } from "../src/limit-ends.ts";
+import { noteDownload } from "../src/downloads.ts";
+import { limitEnd } from "../src/limit-waits.ts";
+import type { AgentUsed, RunEndNote } from "../src/run-events.ts";
+import { addRunEvent, endRun, runsOf, startRun } from "../src/runs.ts";
 import { storageLayer } from "../src/storage.ts";
 import { inFolder, run } from "./folder.ts";
 
@@ -37,31 +39,60 @@ const ran = (application: number, agent?: typeof codex | typeof claude, note?: R
     yield* endRun(id, note === undefined ? "ended" : "failed", note);
   });
 
-void test("the runs that reached a limit or did their work are read, the newest first", () =>
+const isCodex = ({ cli }: AgentUsed) => cli === undefined;
+const isClaude = ({ cli }: AgentUsed) => cli === "claude";
+const lastOf = (by: (used: AgentUsed) => boolean) =>
+  Effect.map(lastLimitEnd(by), (end) => end && [end.used.model, end.resetsAt]);
+
+void test("the newest run of an agent that met its limit or did its work is read", () =>
   inFolder(async (folder) => {
-    const ends = await run(
+    const seen = await run(
       storageLayer(folder),
       Effect.gen(function* () {
         const id = yield* addApplication(job);
+        const none = yield* lastOf(isCodex);
         yield* ran(id, codex, limit(RESET));
-        yield* ran(id, claude);
         yield* ran(id, claude, limit(LATER));
+        yield* ran(id, claude);
         // None of these says whether the account has some of its limit left.
         yield* ran(id, codex, { kind: "ended", reason: "stopped" });
         yield* ran(id, codex, limit());
         yield* ran(id);
         yield* addRunEvent(yield* startRun(id, "codex"), codex);
-        return yield* limitEnds;
+        return [none, yield* lastOf(isCodex), yield* lastOf(isClaude)];
       }),
     );
-    assert.deepEqual(
-      ends.map(({ used, resetsAt }) => [used.cli ?? "codex", used.model, resetsAt]),
-      [
-        ["claude", "claude/opus", LATER],
-        ["claude", "claude/opus", null],
-        ["codex", null, RESET],
-      ],
+    assert.deepEqual(seen, [undefined, [null, RESET], ["claude/opus", null]]);
+  }));
+
+void test("a download that came after the end leaves the limit the run met", () =>
+  inFolder(async (folder) => {
+    const [end, runs] = await run(
+      storageLayer(folder),
+      Effect.gen(function* () {
+        const id = yield* addApplication(job);
+        yield* ran(id, codex, limit(RESET));
+        yield* noteDownload(id, { file: "offer.pdf", kept: true });
+        return [yield* lastOf(isCodex), yield* runsOf(id)] as const;
+      }),
     );
+    assert.deepEqual(end, [null, RESET]);
+    assert.equal(runs.at(-1)?.events.at(-1)?.kind, "download");
+    assert.equal(limitEnd(runs)?.resetsAt, RESET);
+  }));
+
+void test("the runs of other accounts never hide an agent's own, however many came since", () =>
+  inFolder(async (folder) => {
+    const end = await run(
+      storageLayer(folder),
+      Effect.gen(function* () {
+        const id = yield* addApplication(job);
+        yield* ran(id, codex, limit(RESET));
+        yield* Effect.replicateEffect(ran(id, claude), 120, { discard: true });
+        return yield* lastOf(isCodex);
+      }),
+    );
+    assert.deepEqual(end, [null, RESET]);
   }));
 
 void test("an application is added with its agent, or not at all", () =>

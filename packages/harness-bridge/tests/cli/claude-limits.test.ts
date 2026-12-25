@@ -80,8 +80,15 @@ void test("a limit the turn went on past, or that no longer holds, is not why it
     { ...full, isUsingOverage: true },
     { ...full, overageStatus: "allowed_warning" },
     { ...full, overageInUse: true },
-  ])
-    assert.deepEqual(heard(limit(past), ends()).at(-1), plain);
+  ]) {
+    const [told, end] = heard(limit(past), ends());
+    // The person pays for more, so what is told of the full limit says that work goes on.
+    assert.deepEqual(told, {
+      kind: "limits",
+      windows: [{ minutes: 300, usedPercent: 100, resetsAt: AT, goesOn: true }],
+    });
+    assert.deepEqual(end, plain);
+  }
   const again = limit({ ...full, status: "allowed", utilization: 0 });
   assert.deepEqual(heard(limit(full), again, ends()).at(-1), plain);
   assert.deepEqual(heard(limit(full), ends({ terminal_reason: "max_turns" })).at(-1), plain);

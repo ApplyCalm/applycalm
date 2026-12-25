@@ -1,7 +1,10 @@
 // When the fallback agent of Settings stands in for one at its usage limit, and that it gets an
 // application only by the person's press. Made-up data only (AGENTS.md, rule 8).
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { after, test } from "node:test";
 import { agentChoiceOf } from "@applycalm/core/agent-choices";
 import { addRunEvent, endRun, startRun } from "@applycalm/core/runs";
 import { changeSearchAgent } from "@applycalm/core/search-agents";
@@ -19,6 +22,7 @@ import {
 import { storedJob } from "../../src/main/stored-job.ts";
 import type { Workspace } from "../../src/main/workspace.ts";
 import type { Agent } from "../../src/shared/job.ts";
+import type { StandIn } from "../../src/shared/limits.ts";
 import type { Settings } from "../../src/shared/settings.ts";
 import { inWorkspace, setup } from "./job-run-setup.ts";
 
@@ -42,6 +46,11 @@ async function ran(workspace: Workspace, application: number, agent: Agent, rese
   return run;
 }
 
+const data = realpathSync(mkdtempSync(join(tmpdir(), "applycalm-stand-in-")));
+after(() => rmSync(data, { recursive: true, force: true }));
+const codexHome = join(data, "codex");
+mkdirSync(codexHome);
+
 const servicesOf = (
   workspace: Workspace,
   settings: Settings,
@@ -51,6 +60,7 @@ const servicesOf = (
   settings: () => settings,
   agentOf: (pick) => runAgent("", settings, pick),
   heard: () => [],
+  providers: { data, codexEnv: { CODEX_HOME: codexHome } },
   ...more,
 });
 
@@ -96,34 +106,93 @@ void test("the fallback agent stands in until the reset of the limit a run met",
     assert.equal(await standInOf(services, null), null);
   }));
 
-const signedInSince = async () => true;
+/** What an account told of a full limit, `ago` hours before now. */
+const full = (provider: "codex" | "claude", resetsAt: string, ago = 0, more: object = {}) => [
+  {
+    provider,
+    account: null,
+    windows: [{ minutes: 300, usedPercent: 100, resetsAt, heardAt: inHours(-ago), ...more }],
+  },
+];
 
-void test("a new sign-in ends what is known of the limit", () =>
-  limited(async ({ workspace }) => {
-    assert.equal(
-      await standInOf(servicesOf(workspace, WITH_CLAUDE, { signedInSince }), null),
-      null,
-    );
+const heardOf =
+  (provider: "codex" | "claude", ago = 0) =>
+  () =>
+    full(provider, inHours(2), ago);
+
+const CLAUDE_FIRST: Settings = { ...CODEX, cliModel: "claude/opus", fallback: GROK };
+const OF_EACH = [
+  ["codex", { ...CODEX, fallback: GROK }],
+  ["claude", CLAUDE_FIRST],
+] as const;
+
+void test("a new sign-in ends what is known of the limit, from a run or as the agent worked", () =>
+  limited(async ({ workspace, application }) => {
+    await ran(workspace, application, CLAUDE, inHours(1));
+    for (const [provider, settings] of OF_EACH) {
+      const stands = (signedIn: boolean) => {
+        const more = { signedInSince: async () => signedIn, heard: heardOf(provider) };
+        return standInOf(servicesOf(workspace, settings, more), null);
+      };
+      assert.notEqual(await stands(false), null, provider);
+      assert.equal(await stands(true), null, provider);
+    }
+  }));
+
+const anHourAgo: StandIns["signedInSince"] = async (_agent, at) => at < inHours(-1);
+
+void test("what an agent told of its limit after the sign-in is of the new account", () =>
+  inWorkspace(async (workspace) => {
+    for (const [provider, settings] of OF_EACH) {
+      const told = (ago: number): Promise<StandIn | null> => {
+        const more = { signedInSince: anHourAgo, heard: heardOf(provider, ago) };
+        return standInOf(servicesOf(workspace, settings, more), null);
+      };
+      assert.equal(await told(2), null, provider);
+      assert.notEqual(await told(0), null, provider);
+    }
   }));
 
 void test("a limit the agent told of as it worked counts, and one with some left does not", () =>
   inWorkspace(async (workspace) => {
     const resetsAt = inHours(2);
-    const told = (usedPercent: number) =>
+    const told = (more: object) =>
       standInOf(
-        servicesOf(workspace, WITH_CLAUDE, {
-          heard: () => [
-            {
-              provider: "codex",
-              account: null,
-              windows: [{ minutes: 300, usedPercent, resetsAt, heardAt: inHours(0) }],
-            },
-          ],
-        }),
+        servicesOf(workspace, WITH_CLAUDE, { heard: () => full("codex", resetsAt, 0, more) }),
         null,
       );
-    assert.equal((await told(100))?.resetsAt, resetsAt);
-    assert.equal(await told(99.6), null);
+    assert.equal((await told({}))?.resetsAt, resetsAt);
+    assert.equal(await told({ usedPercent: 99.6 }), null);
+    // The person pays for usage on top, which goes on past the limit.
+    assert.equal(await told({ goesOn: true }), null);
+  }));
+
+void test("a run that began after the agent told of its limit and did its work shows some is left", () =>
+  inWorkspace(async (workspace, folder) => {
+    const { application } = await setup(workspace, folder, () => assert.fail("no turn runs here"));
+    const at = (ago: number) =>
+      standInOf(
+        servicesOf(workspace, WITH_CLAUDE, { heard: () => full("codex", inHours(2), ago) }),
+        null,
+      );
+    await ran(workspace, application, OWN);
+    assert.equal(await at(1), null);
+    // A run that was already at work then used the last of it.
+    assert.notEqual(await at(-1), null);
+  }));
+
+void test("a Codex account in the person's own Codex folder is at the same limit", () =>
+  limited(async ({ workspace }) => {
+    const SAME = { ...WORK, home: codexHome };
+    const fallback = { ...OWN, account: WORK.id };
+    const settings: Settings = { ...CODEX, codexAccounts: [SAME], fallback };
+    assert.equal(await standInOf(servicesOf(workspace, settings), null), null);
+    const services = servicesOf(workspace, { ...WITH_CLAUDE, codexAccounts: [SAME] });
+    const asWork: StandIns = {
+      ...services,
+      agentOf: (pick) => runAgent("", services.settings(), pick ?? choiceOfFallback(fallback)),
+    };
+    assert.equal((await standInOf(asWork, null))?.agent.account, WORK.id);
   }));
 
 void test("a fallback agent at a limit of its own, on the same one or on a removed account does not stand in", () =>
@@ -206,7 +275,7 @@ void test("a new application goes to the fallback agent the page named whole, an
 const naming = (settings: Settings) => ({ settings: () => settings });
 
 void test("a job saved from the browser's bar is refused once the fallback agent has changed", () => {
-  assert.equal(chosenFallback(naming(CODEX), null), undefined);
+  assert.equal(chosenFallback(naming(CODEX), undefined), undefined);
   assert.deepEqual(
     chosenFallback(naming(WITH_CLAUDE), { fallback: CLAUDE }),
     choiceOfFallback(CLAUDE),
