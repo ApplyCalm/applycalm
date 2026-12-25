@@ -2077,6 +2077,7 @@
     "usedEvery": "Every {{length}}: {{used}} used.",
     "windowResets": "Resets {{when}}.",
     "asOf": "As of {{point}}, when the agent last worked.",
+    "asOfEach": "As of {{point}}.",
     "noneYet": "No current limits to show. They appear here after {{name}} next works.",
     "untold": "{{name}} doesn’t share your limits. If you reach one, the application will say so.",
     "readFailed": "ApplyCalm couldn’t read your limits. Open this page again."

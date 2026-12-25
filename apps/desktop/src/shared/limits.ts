@@ -18,9 +18,13 @@ const AccountLimitsSchema = Schema.Struct({
   provider: ShownAgentSchema.fields.provider,
   /** The Codex account, or null for the person's own and for every other provider. */
   account: Schema.NullOr(Schema.String),
-  windows: Schema.Array(LimitWindowSchema),
-  /** When it told of them last. */
-  heardAt: Schema.String,
+  windows: Schema.Array(
+    Schema.Struct({
+      ...LimitWindowSchema.fields,
+      /** When it told of this one last, as a tool can tell of one at a time. */
+      heardAt: Schema.String,
+    }),
+  ),
 });
 export type AccountLimits = typeof AccountLimitsSchema.Type;
 export const parseLimits = Schema.decodeUnknownSync(Schema.Array(AccountLimitsSchema));

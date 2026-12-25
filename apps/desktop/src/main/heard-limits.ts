@@ -16,8 +16,8 @@ interface Teller {
 
 interface Told {
   readonly by: Teller;
-  readonly windows: Map<number | null, LimitWindow>;
-  at: number;
+  /** Each limit by its length, with the time it was told of last. */
+  readonly windows: Map<number | null, AccountLimits["windows"][number]>;
 }
 
 export function heardLimits(now: () => number = Date.now) {
@@ -29,10 +29,10 @@ export function heardLimits(now: () => number = Date.now) {
   return {
     /** Keeps the limits `by` told of. A tool can tell of one at a time, so the others stay. */
     hears: (by: Teller, windows: readonly LimitWindow[]): void => {
-      const known: Told = of(by) ?? { by, windows: new Map(), at: now() };
+      const known: Told = of(by) ?? { by, windows: new Map() };
       if (of(by) === undefined) heard.push(known);
-      for (const window of windows) known.windows.set(window.minutes, window);
-      known.at = now();
+      const heardAt = new Date(now()).toISOString();
+      for (const window of windows) known.windows.set(window.minutes, { ...window, heardAt });
     },
     /** Forgets what the accounts of `provider` told of, as `home` picks them by their home. */
     forgets: (provider: HarnessId, home: (of: string | undefined) => boolean): void => {
@@ -41,7 +41,7 @@ export function heardLimits(now: () => number = Date.now) {
     /** What each account told of the limits that did not reset since, the shortest first. */
     listed: (data: string, settings: Settings): readonly AccountLimits[] => {
       const accounts = [null, ...(settings.codexAccounts ?? []).map(({ id }) => id)];
-      return heard.flatMap(({ by: { provider, home }, windows, at }) => {
+      return heard.flatMap(({ by: { provider, home }, windows }) => {
         const standing = [...windows.values()]
           .filter(stands)
           .toSorted((one, other) => (one.minutes ?? Infinity) - (other.minutes ?? Infinity));
@@ -50,8 +50,7 @@ export function heardLimits(now: () => number = Date.now) {
           provider === "codex"
             ? accounts.filter((id) => accountUse(data, settings, id).home === home)
             : [null];
-        const heardAt = new Date(at).toISOString();
-        return theirs.map((account) => ({ provider, account, windows: standing, heardAt }));
+        return theirs.map((account) => ({ provider, account, windows: standing }));
       });
     },
   };
