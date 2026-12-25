@@ -53,7 +53,7 @@ export async function quitRuns(runs: Runs, starting: OneAtATime): Promise<void> 
   for (const [id, driven] of runs.driven) stopDriving(runs, id, driven);
   try {
     const turns = [...runs.working.values()].map((fiber) => runs.ends.stop(fiber, "alone"));
-    await Promise.all([...turns, runs.beside.stop()]);
+    await Promise.all([...turns, runs.beside.stop(), runs.side.stop()]);
   } finally {
     // Even if a tool server fails to close, each turn must save its end and remove its folder.
     await allOver(runs.quitting.turns);

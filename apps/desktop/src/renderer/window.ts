@@ -7,6 +7,7 @@ import type { ProfilesBridge } from "../shared/profile-calls.ts";
 import type { RecordingBridge } from "../shared/recording-calls.ts";
 import type { StashCalls } from "../shared/message-stash.ts";
 import type { ScoutBridge } from "../shared/scout.ts";
+import type { SideChatCalls } from "../shared/side-chat.ts";
 import type { LineBridge } from "../shared/waiting-line.ts";
 
 declare global {
@@ -21,6 +22,7 @@ declare global {
       FloatingBridge &
       RecordingBridge &
       StashCalls &
-      MentionCalls;
+      MentionCalls &
+      SideChatCalls;
   }
 }

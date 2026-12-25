@@ -14,6 +14,7 @@ import type { TurnRun } from "./job-browser.ts";
 import type { Confirmed } from "./job-next.ts";
 import type { JobRunOptions } from "./job-run.ts";
 import type { Made, Runs } from "./job-tools.ts";
+import type { LockedSessions } from "./locked-session.ts";
 import { harnessOf, type RunAgent, setupOf } from "./run-agent.ts";
 import { jobUnderWay, type Quitting } from "./turn-ends.ts";
 
@@ -23,18 +24,13 @@ export interface HelperOptions {
     Pick<HelperRunnerOptions["providers"], "recipient">;
 }
 
-/** What every helper of `application` runs from, whoever asks it. */
-function sessionsOf(
-  options: JobRunOptions,
-  quitting: Quitting,
-  application: number,
-): Omit<HelperRunnerOptions, "agent" | "parentRun" | "ended" | "target"> {
+/** What each session beside the turns runs from: a helper's, and a question's of a side chat. */
+export function sessionsFor(options: JobRunOptions): LockedSessions {
   return {
     workspace: options.workspace,
     folder: options.folder,
     runs: options.runs,
-    application,
-    // Locked down whatever the person's own setup says, as a helper reads their profile.
+    // Locked down whatever the person's own setup says, as the session reads their profile.
     harness: (agent, confirmed) => options.harness(confirmed, false, setupOf(agent)),
     providers: {
       read: async (agent) =>
@@ -42,6 +38,18 @@ function sessionsOf(
       recipient: options.targets.recipient,
     },
     cleanupFailed: options.cleanupFailed,
+  };
+}
+
+/** What every helper of `application` runs from, whoever asks it. */
+function sessionsOf(
+  options: JobRunOptions,
+  quitting: Quitting,
+  application: number,
+): Omit<HelperRunnerOptions, "agent" | "parentRun" | "ended" | "target"> {
+  return {
+    ...sessionsFor(options),
+    application,
     onChanged: () => options.changed(application),
     quitting: () => quitting.now,
   };

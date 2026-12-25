@@ -4,6 +4,7 @@ import { dirname } from "node:path";
 import { sweepOriginals } from "@applycalm/core/cv-originals";
 import { putBackKept, wipeDeleted } from "@applycalm/core/delete";
 import { endWorkingRuns, type GoesOn, goesOn } from "@applycalm/core/resume";
+import { endSideQuestions } from "@applycalm/core/side-chat";
 import { recoverApprovals } from "./cv-recover.ts";
 import { downloadingIn, keepWhole } from "./downloads.ts";
 import { fileWriters } from "./file-writers.ts";
@@ -48,6 +49,7 @@ export async function settleLastQuit({
   const back = await putsBack({ workspace, folder, failed });
   // A run the app left at work when it last quit has no turn any more.
   await workspace(endWorkingRuns);
+  await workspace(endSideQuestions("appClosed"));
   // How a form ended that the database would not take. It follows its run's end.
   await journal.replay(workspace, failed);
   // An approval a lost power cut off leaves the CV files of before it set aside.

@@ -17,7 +17,7 @@ import { type Approvals, approvals } from "./job-approvals.ts";
 import { browserRun, sentToLink, stoppedBySend, type TurnRun } from "./job-browser.ts";
 import { browserCalls, toolCalls } from "./job-calls.ts";
 import { goingTurns } from "./job-going.ts";
-import { type PersonHelpers, personHelpers, turnHelpers } from "./helper-runs.ts";
+import { turnHelpers } from "./helper-runs.ts";
 import type { ManagedHelperRunner } from "./job-helpers.ts";
 import { type FieldReads, fieldsNow } from "./job-pointed.ts";
 import type { ReaderManager } from "./job-readers.ts";
@@ -28,6 +28,7 @@ import { type SearchRun, searchWork } from "./job-search.ts";
 import { type StoppedBy, stoppedFor } from "./job-turn-end.ts";
 import { confirmedFor, setupOf, harnessOf, stopFor } from "./run-agent.ts";
 import type { ProviderQuestion } from "./provider-answer.ts";
+import { type Asides, asides } from "./side-chats.ts";
 import { agentTakes, endedByCrash, type Moved, takesTurn } from "./tab-driver.ts";
 import { recordedTurn } from "./tab-recorder.ts";
 import { endedByTools, offTheWeb, type Stops } from "./tools-end.ts";
@@ -55,7 +56,7 @@ export interface Driven {
 }
 
 /** What every turn of the runs shares. */
-export interface Runs {
+export interface Runs extends Asides {
   readonly options: JobRunOptions;
   /** The fiber of each application's turn at work. */
   readonly working: Map<number, Fiber.Fiber<string, unknown>>;
@@ -65,8 +66,6 @@ export interface Runs {
   readonly tailoring: Set<number>;
   /** The helpers of each application's turn at work that can ask any, for the person's Stop. */
   readonly helpers: Map<number, ManagedHelperRunner>;
-  /** The helpers the person asked, which no turn's end stops. */
-  readonly beside: PersonHelpers;
   /** What the agents of turns with the person's own setup ask them before they act. */
   readonly approvals: Approvals;
   /** The runs at work whose agent has the person's own tools, a shell among them. */
@@ -106,7 +105,7 @@ export function sharedRuns(options: JobRunOptions, readers: ReaderManager): Runs
     latestRun: new Map(),
     tailoring: new Set(),
     helpers: new Map(),
-    beside: personHelpers(options, quitting),
+    ...asides(options, quitting),
     approvals: approvals(options),
     ownSetups: new Set(),
     asked: new Map(),

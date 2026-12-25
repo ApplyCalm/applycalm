@@ -4,6 +4,7 @@ import { CHANNELS } from "../shared/bridge.ts";
 import { FOLLOW_UP_CHANNELS } from "../shared/follow-ups.ts";
 import { STASH_CHANNELS } from "../shared/message-stash.ts";
 import { SCOUT_CHANNELS } from "../shared/scout.ts";
+import { SIDE_CHANNELS } from "../shared/side-chat.ts";
 import { PHONE_CHANNELS } from "../shared/phones.ts";
 import { PROFILE_CHANNELS } from "../shared/profile-calls.ts";
 import { RECORDING_CHANNELS } from "../shared/recording-calls.ts";
@@ -65,6 +66,8 @@ const KEEPS: ReadonlySet<string> = new Set([
   CHANNELS.confirmJobProvider,
   CHANNELS.askHelper,
   CHANNELS.answerHelper,
+  SIDE_CHANNELS.ask,
+  SIDE_CHANNELS.clear,
   CHANNELS.setPinned,
   CHANNELS.setSnoozed,
   CHANNELS.setSettled,

@@ -4,7 +4,7 @@ import { HelperSends } from "@applycalm/core/helper-events";
 import { Schema } from "effect";
 import { CliProviderSchema } from "./settings.ts";
 
-const AgentSchema = Schema.Struct({
+export const AgentSchema = Schema.Struct({
   pi: Schema.optionalKey(Schema.Literal(true)),
   openCode: Schema.optionalKey(Schema.Literal(true)),
   cli: Schema.optionalKey(CliProviderSchema),

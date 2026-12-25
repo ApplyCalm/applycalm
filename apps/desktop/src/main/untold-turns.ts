@@ -100,7 +100,8 @@ async function siteTakenBack(runs: Runs): Promise<void> {
     await stopTurn(runs, application, "siteTakenBack");
   };
   // All at once, as an agent can get its task while another turn takes seconds to end.
-  const begun = [...[...runs.untold].map(ends), runs.approvals.siteTakenBack()];
+  const others = [runs.approvals.siteTakenBack(), runs.side.siteTakenBack()];
+  const begun = [...[...runs.untold].map(ends), ...others];
   await Promise.allSettled(begun);
   await cleanup(begun.map((each) => () => each));
 }
@@ -121,6 +122,7 @@ function accountChanged(runs: Runs, ofAccount: (used: AgentUsed) => boolean): vo
 export const personActs = (runs: Runs): PersonActs => ({
   ...helperActs(runs),
   ...runs.approvals,
+  sideChats: runs.side,
   siteTakenBack: () => siteTakenBack(runs),
   accountChanged: (ofAccount) => accountChanged(runs, ofAccount),
 });
