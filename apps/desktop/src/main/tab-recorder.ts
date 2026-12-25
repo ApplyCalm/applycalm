@@ -11,7 +11,8 @@ import type { PageReader } from "@applycalm/browser-engine/snapshot";
 import { keepRecorded } from "@applycalm/core/recordings";
 import type { WebContents } from "electron";
 import { fileWriters } from "./file-writers.ts";
-import type { TabRun } from "./job-browser.ts";
+import type { TabRun, TurnRun } from "./job-browser.ts";
+import type { JobRunOptions } from "./job-run.ts";
 
 /** A turn at work in the tab `page`. */
 export interface RecordedTurn {
@@ -259,9 +260,24 @@ const looksNow = (reader: RecordedTurn["reader"], stateNow: StateNow, ended: Abo
   });
 
 /** Keeps the pictures of run `run` in the files of `application`, unless it was deleted. */
-export const keptIn =
+const keptIn =
   (folder: string, application: number, run: number): RecordedTurn["keep"] =>
   async (shots) => {
     const pictures = shots.map(({ at, jpeg }) => ({ run, at, jpeg }));
     await fileWriters.write(application, () => keepRecorded(folder, application, pictures));
   };
+
+/** `browser`, the tab's tools of the turn `scope`, with the recording of its application. */
+export const recordedTurn = (
+  { folder, recordsTab, cleanupFailed }: JobRunOptions,
+  { application, run, ended }: Pick<TurnRun, "application" | "run" | "ended">,
+  tab: Pick<RecordedTurn, "page" | "reader" | "isPersons">,
+  browser: TabRun,
+): TabRun =>
+  recorded(browser, {
+    ...tab,
+    ended,
+    on: () => recordsTab?.() === true,
+    keep: keptIn(folder, application, run),
+    failed: cleanupFailed,
+  });
