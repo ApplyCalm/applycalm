@@ -593,3 +593,10 @@ The numbers from 586 to 589 are left for other branches.
 664. End `applycalm-cli start --wait` after a crash of the app that nobody opens again. The workspace still says that the agent works until the next start, so the wait goes on.
 665. Tell two `applycalm-cli` commands apart that give the same link or the same text at the same moment. Both then report the first application or message as theirs, and nothing is lost.
 666. Run `applycalm-cli` once on Windows and on Linux from an installed package. The script and the messages are tested, the program there is not.
+
+## Browser profiles
+
+610. Offer "Clear sign-ins and site data" for each browser profile in Settings. Today the first profile's sign-ins go only with the whole data folder, and another's only with the profile. T3 Code has "Clear cookies and cache" in the same place.
+611. Name in the Remove dialog of a browser profile also the sites that kept something without a cookie.
+612. Give the two questions of a change of browser profile an Arabic picture: the one about a page that answers a form, and the one that closes other tabs beside another application's page.
+613. Make the waits of `phone-live.e2e.ts` and `phone-calls.e2e.ts` that give `shownWhen` an async test ask again from Node. A promise counts as a yes there, so they pass at once. Add a check that refuses an async test in `shownWhen` and `waitForFunction`.
