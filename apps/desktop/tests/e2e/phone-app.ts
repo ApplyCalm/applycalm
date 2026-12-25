@@ -57,19 +57,23 @@ function handOn(page: LivePage, became: readonly Became[]) {
     fingers.touches([finger], now());
     fingers.touches([], now());
   };
+  /** Taps `target` once, and gives what the computer says of it. */
+  const answerTo = async (target: Locator) => {
+    const before = became.length;
+    await tapsOnce(target);
+    return until("the word of the tap", () => became[before]);
+  };
   return {
     sized: (size: typeof room) => {
       room = size;
       page.sized(size);
     },
     tapsOnce,
+    answerTo,
     /** Taps `target` until `done`, as a person does who reads that a tap did not go in. */
     taps: (target: Locator, done: () => Promise<boolean>) =>
       until("the tap to go in", async () => {
-        const before = became.length;
-        await tapsOnce(target);
-        const answer = await until("the word of the tap", () => became[before]);
-        if (answer !== "sent") return undefined;
+        if ((await answerTo(target)) !== "sent") return undefined;
         await until("what the tap did", async () => ((await done()) ? true : undefined));
         return true;
       }),

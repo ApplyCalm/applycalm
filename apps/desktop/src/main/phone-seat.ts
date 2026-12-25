@@ -70,8 +70,9 @@ interface Watched extends WatchedTab {
   readonly marks: Map<number, Picture>;
   /** The picture on its way, by its number here and there. */
   sent: { readonly number: number; readonly theirs: number } | undefined;
-  /** How many documents the tab had, by the last picture. */
+  /** How many documents the tab had and the page's size, by the last picture. */
   document: number;
+  size: string | undefined;
   /** The drop-down list on the phone, and the page's message there. */
   list: OpenList | undefined;
   box: number | undefined;
@@ -232,7 +233,7 @@ export class PhoneSeat {
       },
     });
     const stopBoxes = phoneHearsBoxes(found.page, () => this.#tellBox(mine()));
-    const none = { sent: undefined, list: undefined, box: undefined };
+    const none = { size: undefined, sent: undefined, list: undefined, box: undefined };
     this.#watched = { ...found, viewer, stopBoxes, marks: new Map(), document: 0, ...none };
     this.look();
     this.#tellBox(this.#watched);
@@ -267,6 +268,10 @@ export class PhoneSeat {
       watched.marks.set(number, mark);
     }
     watched.marks.delete(number - MARKS_KEPT);
+    const size = `${width} ${height}`;
+    // This one's mark can have the size before, on which no tap goes in, so another picture follows.
+    if (watched.size !== undefined && watched.size !== size) watched.viewer.renew();
+    watched.size = size;
     const { tab, document } = watched;
     this.#options.tell({ type: "picture", number, width, height, tab, document, jpeg });
   }
