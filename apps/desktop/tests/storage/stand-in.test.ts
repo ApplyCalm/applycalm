@@ -108,13 +108,14 @@ void test("the fallback agent stands in until the reset of the limit a run met",
   }));
 
 /** What an account told of a full limit, `ago` hours before now. */
-const full = (provider: "codex" | "claude", resetsAt: string, ago = 0, more: object = {}) => [
-  {
-    provider,
-    account: null,
-    windows: [{ minutes: 300, usedPercent: 100, resetsAt, heardAt: inHours(-ago), ...more }],
-  },
-];
+const full = (provider: "codex" | "claude", resetsAt: string, ago = 0, more: object = {}) =>
+  [
+    {
+      provider,
+      account: null,
+      windows: [{ minutes: 300, usedPercent: 100, resetsAt, heardAt: inHours(-ago), ...more }],
+    },
+  ] as const;
 
 const heardOf =
   (provider: "codex" | "claude", ago = 0) =>
@@ -183,6 +184,19 @@ void test("paid usage told of after a run met the limit ends it, though the next
     assert.equal(await stands(-1, { goesOn: true }), null);
     // It was told before the run met the limit, so what was paid for is used up too.
     assert.notEqual(await stands(1, { goesOn: true }), null);
+  }));
+
+void test("paid usage told of with one limit ends what was told of another before it", () =>
+  inWorkspace(async (workspace) => {
+    const [{ windows, ...claude }] = full("claude", inHours(48), 1, { minutes: 10_080 });
+    const stands = (ago: number) => {
+      const paid = { minutes: 300, usedPercent: 40, heardAt: inHours(-ago), goesOn: true as const };
+      const heard = () => [{ ...claude, windows: [...windows, paid] }];
+      return standInOf(servicesOf(workspace, CLAUDE_FIRST, { heard }), null);
+    };
+    assert.equal(await stands(0), null);
+    // The week's limit was told of after it, so what was paid for is used up too.
+    assert.notEqual(await stands(2), null);
   }));
 
 void test("a run that began after the agent told of its limit and did its work shows some is left", () =>
@@ -339,4 +353,16 @@ void test("a fallback agent whose account is removed while its search is read is
     };
     const to = { fallback: work, instead: { ...CLAUDE, effort: null, accountName: null } };
     await assert.rejects(chosenFallback(services, { search, to }));
+  }));
+
+void test("nothing stands in for a search whose account was removed as the person pressed Send", () =>
+  inWorkspace(async (workspace) => {
+    const work: Agent = { ...OWN, account: WORK.id };
+    const search = await workspace(addSearch("Backend roles, remote"));
+    await workspace(changeSearchAgent(search, {}, () => choiceOfFallback(work)));
+    const to = { fallback: CLAUDE, instead: { ...work, accountName: WORK.name } };
+    const chosen = (settings: Settings) =>
+      chosenFallback(servicesOf(workspace, settings), { search: String(search), to });
+    assert.deepEqual(await chosen(WITH_CLAUDE), choiceOfFallback(CLAUDE));
+    await assert.rejects(chosen({ ...WITH_CLAUDE, codexAccounts: [] }), /has changed/);
   }));

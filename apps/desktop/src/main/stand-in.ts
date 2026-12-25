@@ -55,6 +55,8 @@ export async function agentIn({ workspace, agentOf }: NewIn, search: string | nu
 export async function stillStandsIn(services: NewIn, to: ToFallback, search: string | null) {
   // Read first, as Settings can change while the search is read.
   const agent = await agentIn(services, search);
+  // Nothing starts in place of a removed account, as its work stops and asks the person.
+  if (agent.removed) return false;
   return stillFallback(services, to.fallback) && sameLimit(namedAgent(agent), to.instead);
 }
 
@@ -97,11 +99,13 @@ async function reachedUntil(services: StandIns, agent: RunAgent): Promise<string
     .flatMap((one) => one.windows);
   // Usage paid for on top goes on past a full limit, as a run that worked after it was told does.
   const worked = (since: string) => last?.resetsAt === null && last.startedAt > since;
-  const told = windows
-    .filter((one) => one.usedPercent >= 100 && !one.goesOn && !worked(one.heardAt))
-    .map(({ resetsAt, heardAt }) => ({ resetsAt, at: heardAt }));
-  // A run can end at the limit and the account go on later, once the person pays for more.
+  // An account at its limit can go on later, once the person pays for more. One limit of it says so
+  // for all of them.
   const paid = (since: string) => windows.some((one) => one.goesOn && one.heardAt > since);
+  const past = (since: string) => worked(since) || paid(since);
+  const told = windows
+    .filter((one) => one.usedPercent >= 100 && !one.goesOn && !past(one.heardAt))
+    .map(({ resetsAt, heardAt }) => ({ resetsAt, at: heardAt }));
   if (last && !paid(last.endedAt))
     told.push({ resetsAt: last.resetsAt ?? undefined, at: last.endedAt });
   const now = await workspace(Clock.currentTimeMillis);
