@@ -189,31 +189,32 @@ interface Was {
 }
 
 /**
- * Whether the button of `marks`, which showed an answer as `was` tells and is named `name` now, may
- * show one still, rather than ask for something else or take the form on.
+ * What a button that showed an answer is now: one that may show it still, one that asks for
+ * something else or takes the form on, or one that shows no answer and tells of nothing new, as
+ * "Loading" does before the answer comes back.
  */
-export function mayAnswer(name: string, marks: Marks | undefined, was: Was): boolean {
+export type Now = "answers" | "asksAnew" | "pauses";
+
+/** What the button of `marks`, named `name`, is now, where it showed an answer as `was` tells. */
+export function nowOf(name: string, marks: Marks | undefined, was: Was): Now {
   // Its page tells nothing of what it shows, so it may show the same.
-  if (marks === undefined || marks.unread) return true;
+  if (marks === undefined || marks.unread) return "answers";
   const { opens, shown } = marks;
   const words = `${name} ${shown}`;
   const says = WORDS.test(shown) ? shown : name;
   // "Next" is a word of "Next Office" too.
-  if (!opens && namesStep(says) && !holdsOne(words, was.answers)) return false;
+  if (!opens && namesStep(says) && !holdsOne(words, was.answers)) return "asksAnew";
   const isNew = !sharesWord(words, [...was.names, ...was.answers]);
-  if (isNew && (!opens || asksToChoose(says))) return false;
-  return answerIn(name, marks).length > 0;
+  if (isNew && asksToChoose(says)) return "asksAnew";
+  if (isNew && !opens) return "pauses";
+  return answerIn(name, marks).length > 0 ? "answers" : "asksAnew";
 }
 
-/** `mayAnswer` of the button `element`. */
-export async function stillAnswers(
-  element: ElementHandle,
-  name: string,
-  was: Was,
-): Promise<boolean> {
+/** `nowOf` the button `element`. */
+export async function nowOn(element: ElementHandle, name: string, was: Was): Promise<Now> {
   const frame = await element.ownerFrame();
   const marks = frame === null ? undefined : await ofPage(frame, marksOf(element), undefined);
-  return mayAnswer(name, marks, was);
+  return nowOf(name, marks, was);
 }
 
 /** The words `name` starts with that name a part of an ID, as "Issued by" does before an issuer. */

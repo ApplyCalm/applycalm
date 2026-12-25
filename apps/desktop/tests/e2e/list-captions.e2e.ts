@@ -105,6 +105,27 @@ void test("an answer stays hidden once its button is named by the label alone", 
   assert.ok(tree.includes('button "Add another"'), tree);
 });
 
+void test(
+  "an answer stays hidden after its button showed something else for a moment or was away",
+  LIMIT,
+  async () => {
+    const { kept, tree } = await actsReadInHost(
+      freshFolder("list-captions-pauses"),
+      `${forms.pageUrl("list-captions")}#pauses`,
+      [
+        { kind: "click", role: "button", name: "Add another" },
+        { kind: "click", role: "button", name: "Add another" },
+      ],
+    );
+    assert.deepEqual(kept, { presses: 2 });
+    // The read shows both buttons, the first still in its place and the second at the form's end.
+    const names = [...tree.matchAll(/- '?button "([^"]*)"/g)].map(([, shown]) => shown);
+    assert.deepEqual([names[1], names.at(-1)], ["[hidden]", "[hidden]"], tree);
+    for (const picked of ["Town Hall", "Mill Office", "Grove Hall"])
+      assert.ok(!tree.includes(picked), `${picked} in ${tree}`);
+  },
+);
+
 void test("a button drawn anew while its answer is judged is read again", LIMIT, async () => {
   const { names } = await buttonsIn("list-captions-redraws", "#redraws");
   assert.deepEqual(names, [...HIDDEN, ...ORDINARY, REFUSED, "[hidden]", ...LAST]);
