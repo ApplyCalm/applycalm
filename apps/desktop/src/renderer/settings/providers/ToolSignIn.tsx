@@ -115,13 +115,33 @@ export function SignInWords({ provider, view: { state }, told = false }: WordsPr
   );
 }
 
+/** A held button keeps the keyboard's place and looks held, as the page's others do. */
+export const HELD =
+  "aria-disabled:bg-sunken aria-disabled:text-ink-muted aria-disabled:hover:bg-lit";
+
+interface ButtonsProps {
+  readonly view: ProviderSignInView;
+  /** The tool's account is being read anew, so Sign in waits for the answer. */
+  readonly waiting?: boolean;
+}
+
 /** Sign in, or the running sign-in's page, its link and its Cancel. */
-export function ToolSignInButtons({ view }: { readonly view: ProviderSignInView }) {
+export function ToolSignInButtons({ view, waiting = false }: ButtonsProps) {
   const { t } = useTranslation();
   const { state } = view;
   if (state.kind === "idle")
     return (
-      <Button size="small" kind="main" icon={LogIn} pointing onClick={() => view.signIn()}>
+      <Button
+        size="small"
+        kind="main"
+        icon={LogIn}
+        pointing
+        aria-disabled={waiting}
+        className={HELD}
+        onClick={() => {
+          if (!waiting) view.signIn();
+        }}
+      >
         {t("settings.providers.signIn")}
       </Button>
     );

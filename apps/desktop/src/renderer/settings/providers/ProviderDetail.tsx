@@ -7,13 +7,14 @@ import { Button } from "@applycalm/ui";
 import type { ProviderId, ProviderOverview } from "../../../shared/providers.ts";
 import { cliOf } from "../../../shared/settings.ts";
 import { StatusLine, Version } from "./ProvidersPanel.tsx";
-import { type CheckPhase, providerStatus } from "./provider-status.ts";
+import type { CheckPhase } from "./provider-status.ts";
 import { foundInWords, type ProviderStatus, providerName } from "./provider-words.ts";
 import { CliRows, type CliProps } from "./CliRows.tsx";
 import { LimitRow } from "./LimitRow.tsx";
 import { PiRows, type PiProps } from "./PiRows.tsx";
 import { OpenCodeRows, type OpenCodeProps } from "./OpenCodeRows.tsx";
 import { SettingsRow } from "./SettingsRow.tsx";
+import { useRowsFocus } from "./use-kept-focus.ts";
 
 /** What the last install or sign-in said, under the status row. */
 export type ProviderNotice =
@@ -94,6 +95,8 @@ interface DetailHeaderProps {
   readonly title?: string | undefined;
   readonly version: string;
   readonly status: ProviderStatus;
+  /** Whether the status is an old one, with a new check over a second on its way. */
+  readonly slow?: boolean | undefined;
   /** A control for the whole provider, at the header's end. */
   readonly action?: ReactNode;
   /** Given, the heading can take the focus, as after a reset that took its control away. */
@@ -102,7 +105,7 @@ interface DetailHeaderProps {
 
 /** The selected provider's name, version and status, over its rows. */
 export function DetailHeader(props: DetailHeaderProps) {
-  const { id, title, version, status, action, headingRef } = props;
+  const { id, title, version, status, slow, action, headingRef } = props;
   const { t } = useTranslation();
   return (
     <div className="flex min-h-14 flex-wrap items-center gap-x-3 gap-y-1 border-b border-line px-4 py-3">
@@ -115,7 +118,7 @@ export function DetailHeader(props: DetailHeaderProps) {
       </h3>
       <Version version={version} />
       <span className="ms-auto flex items-center gap-2">
-        <StatusLine status={status} />
+        <StatusLine status={status} slow={slow} />
         {action}
       </span>
     </div>
@@ -225,6 +228,10 @@ export function InstallButtons(props: InstallButtonsProps) {
 interface ProviderDetailProps extends OpenCodeProps, PiProps, CliProps {
   readonly provider: ProviderOverview;
   readonly phase: CheckPhase;
+  readonly status: ProviderStatus;
+  readonly slow?: boolean | undefined;
+  /** Counts the checks of every tool, each of which asks this one for its models again. */
+  readonly generation?: number | undefined;
   readonly refreshing?: boolean;
   /** Whether a scan runs that any tool has yet to answer. No install starts meanwhile. */
   readonly scanning?: boolean;
@@ -235,15 +242,12 @@ interface ProviderDetailProps extends OpenCodeProps, PiProps, CliProps {
   readonly onGuide: () => void;
 }
 
-/** A tool that was missing may be there now, as people come back from installing one. */
-const phaseShown = (provider: ProviderOverview, phase: CheckPhase, refreshing?: boolean) =>
-  refreshing && provider.state === "missing" ? "checking" : phase;
-
 function statusWords(
   t: TFunction,
   { provider, phase, piModel, openCode, cliModel, refreshing }: ProviderDetailProps,
 ) {
-  if (phaseShown(provider, phase, refreshing) === "checking")
+  // A tool that was missing may be there now, as people come back from installing one.
+  if (phase === "checking" || (refreshing && provider.state === "missing"))
     return t("settings.providers.checking");
   if (provider.id === "pi" && piModel && provider.state === "found")
     return t("settings.providers.pi.saved", { model: piModel });
@@ -295,6 +299,7 @@ function ModelRows(props: ProviderDetailProps & { readonly openCodeKey: string |
     <OpenCodeRows
       key={openCodeKey}
       refreshing={!!refreshing}
+      generation={props.generation}
       pickerState={props.pickerState}
       available={provider.state === "found"}
       openCode={props.openCode}
@@ -304,6 +309,7 @@ function ModelRows(props: ProviderDetailProps & { readonly openCodeKey: string |
     <CliRows
       key={provider.id}
       provider={provider.id}
+      generation={props.generation}
       installed={provider.state === "found"}
       pickerState={props.pickerState}
       cliModel={props.cliModel}
@@ -318,6 +324,7 @@ export function ProviderDetail(props: ProviderDetailProps) {
   const { provider, phase, refreshing } = props;
   const openCodeKey = useOpenCodeKey(provider, phase);
   const { t } = useTranslation();
+  const rows = useRowsFocus(props.pickerState?.headingRef);
   // A tool that is there but does not answer keeps the guide, which says how to set it up again.
   // A running install keeps its Cancel through a check, whatever the check finds.
   const missing = provider.state === "missing";
@@ -337,10 +344,11 @@ export function ProviderDetail(props: ProviderDetailProps) {
       <DetailHeader
         id={provider.id}
         version={provider.version}
-        status={providerStatus(provider, phaseShown(provider, phase, refreshing))}
+        status={props.status}
+        slow={props.slow}
         headingRef={props.pickerState?.headingRef}
       />
-      <div className="flex flex-col divide-y divide-line">
+      <div {...rows} className="flex flex-col divide-y divide-line">
         <SettingsRow
           title={t("settings.providers.statusRow")}
           description={<StatusDescription {...props} />}

@@ -16,11 +16,17 @@ export interface PiProps extends PickerAccess {
   readonly onPi?: ((model: string, effort?: PiEffort) => void) | undefined;
 }
 
-export function PiRows(props: PiProps & { installed: boolean; checking: boolean }) {
+interface PiRowsProps extends PiProps {
+  readonly installed: boolean;
+  readonly checking: boolean;
+  readonly generation?: number | undefined;
+}
+
+export function PiRows(props: PiRowsProps) {
   const { t } = useTranslation();
   const [draft, setDraft] = useState<PiDraft>();
   const ready = props.installed && !props.checking;
-  const { models, previous, retry } = usePiModels(ready, undefined, !ready);
+  const { models, previous, retry } = usePiModels(ready, undefined, !ready, props.generation);
   const checking = models === "checking";
   const listed = checking ? previous : models === "failed" ? undefined : models;
   const title = t("settings.providers.modelRow");

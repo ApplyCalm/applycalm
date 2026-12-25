@@ -51,18 +51,22 @@ export function useInstallations(
   const active = generation === scan.generation && visit > scan.visit ? visit : 0;
   const pi = useScan(read, visible, active, "pi");
   const others = useScan(read, visible, active, "others");
-  // When each tool had answered as this return began. A tool with a newer answer waits for no other.
-  const [begun, begin] = useState({ active, at: new Map<ProviderId, string>() });
-  if (begun.active !== active)
-    begin({ active, at: new Map(PROVIDER_IDS.map((id) => [id, toolOf(id)?.checkedAt ?? ""])) });
+  // When each tool had answered as this check began. A tool with a newer answer waits for no other.
+  const check = `${generation} ${active}`;
+  const answers = () => new Map(PROVIDER_IDS.map((id) => [id, toolOf(id)?.checkedAt ?? ""]));
+  const [begun, begin] = useState(() => ({ check, at: answers() }));
+  if (begun.check !== check) begin({ check, at: answers() });
   return (id: ProviderId) => {
     if (id === "codex") return undefined;
     const latest = id === "pi" ? pi : others;
     const last = toolOf(id);
-    const answered = latest.refreshing && !!last && last.checkedAt !== begun.at.get(id);
+    const newer = !!last && last.checkedAt !== begun.at.get(id);
+    const answered = latest.refreshing && newer;
     return {
       read: latest.read,
       refreshing: latest.refreshing && !answered,
+      /** Whether this tool's own check has yet to answer, of a return or of them all. */
+      asking: !newer && (latest.refreshing || read === "checking"),
       /** Whether any of the tools asked with this one has yet to answer. */
       scanning: latest.refreshing,
       returned: latest.returned || answered,

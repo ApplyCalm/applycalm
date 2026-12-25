@@ -9,18 +9,20 @@ import { ChoicePicker } from "./CodexControls.tsx";
 import { asksSignIn, type ProviderSignInView, useProviderSignIn } from "./provider-sign-in.ts";
 import { providerName } from "./provider-words.ts";
 import { SettingsRow } from "./SettingsRow.tsx";
-import { SignInEndLine, SignInWords, ToolSignInButtons } from "./ToolSignIn.tsx";
+import { HELD, SignInEndLine, SignInWords, ToolSignInButtons } from "./ToolSignIn.tsx";
 import { useKeptFocus } from "./use-kept-focus.ts";
 
 interface AccountProps {
   readonly provider: CliProvider;
   readonly view: CliView;
+  /** The view is an old answer, so nothing here acts on it yet. */
+  readonly waiting?: boolean;
   /** The set-up leaves Sign out to Settings. */
   readonly signOut?: boolean;
 }
 
 /** The account the provider's own tool is signed in to, with Sign in or Sign out for it. */
-export function CliAccount({ provider, view, signOut = true }: AccountProps) {
+export function CliAccount({ provider, view, waiting = false, signOut = true }: AccountProps) {
   const { t } = useTranslation();
   const signIn = useProviderSignIn(provider);
   const { words, part } = useKeptFocus();
@@ -46,9 +48,12 @@ export function CliAccount({ provider, view, signOut = true }: AccountProps) {
         }
         control={
           signedOut ? (
-            <ToolSignInButtons view={{ ...signIn, signIn: () => signIn.signIn(method) }} />
+            <ToolSignInButtons
+              view={{ ...signIn, signIn: () => signIn.signIn(method) }}
+              waiting={waiting}
+            />
           ) : answer === "models" && signOut ? (
-            <ToolSignOut provider={provider} signIn={signIn} words={words} />
+            <ToolSignOut provider={provider} signIn={signIn} words={words} waiting={waiting} />
           ) : undefined
         }
       >
@@ -107,11 +112,12 @@ function SignedInWords({ provider, signIn: { state } }: SignedInProps) {
   );
 }
 
-function ToolSignOut({
-  provider,
-  signIn,
-  words,
-}: SignedInProps & { readonly words: RefObject<HTMLDivElement | null> }) {
+interface SignOutProps extends SignedInProps {
+  readonly words: RefObject<HTMLDivElement | null>;
+  readonly waiting: boolean;
+}
+
+function ToolSignOut({ provider, signIn, words, waiting }: SignOutProps) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const confirmed = useRef(false);
@@ -122,7 +128,10 @@ function ToolSignOut({
         size="small"
         icon={LogOut}
         pointing
+        aria-disabled={waiting}
+        className={HELD}
         onClick={() => {
+          if (waiting) return;
           confirmed.current = false;
           setOpen(true);
         }}

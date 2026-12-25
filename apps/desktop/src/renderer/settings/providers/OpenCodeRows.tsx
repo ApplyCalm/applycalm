@@ -11,6 +11,7 @@ import { SettingsRow } from "./SettingsRow.tsx";
 import { ToolReasoning } from "./ToolReasoning.tsx";
 
 export interface OpenCodeProps extends PickerAccess {
+  readonly generation?: number | undefined;
   readonly openCode?: OpenCodeChoice | undefined;
   readonly onOpenCode?: ((choice: OpenCodeChoice) => void) | undefined;
 }
@@ -81,7 +82,7 @@ function UseModel({
 function Models(props: ModelProps) {
   const { t } = useTranslation();
   const { source } = props;
-  const { catalog, direct, retry } = useOpenCodeModels(source);
+  const { catalog, direct, retry } = useOpenCodeModels(source, props.generation);
   const checking = props.refreshing || catalog === "checking";
   const list = catalog === "checking" ? direct : catalog === "failed" ? undefined : catalog;
   const available = source === "direct" && !!list?.length;

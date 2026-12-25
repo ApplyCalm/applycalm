@@ -5,11 +5,11 @@ import { useTranslation } from "react-i18next";
 import { Button, IconButton } from "@applycalm/ui";
 import type { ProviderOverview } from "../../../shared/providers.ts";
 import type { AccountColour, AccountLook, CodexAccount } from "../../../shared/settings.ts";
-import type { CodexOverview } from "../../../shared/settings-info.ts";
 import { HomeRow, NameRow, RemoveRow, UseRow } from "./AccountRows.tsx";
 import { ColourRow, DetailsRow } from "./AccountLookRows.tsx";
 import { AccountsRow } from "./AddAccountRow.tsx";
-import { ModelPicker, PathField } from "./CodexControls.tsx";
+import { PathField } from "./CodexControls.tsx";
+import { ModelRows } from "./CodexModelRows.tsx";
 import {
   KeyForm,
   type KeySignInState,
@@ -17,7 +17,6 @@ import {
   SignInButtons,
   useKeySignIn,
 } from "./KeySignIn.tsx";
-import { traitRows } from "./codex-traits.ts";
 import {
   DetailHeader,
   InstallButtons,
@@ -32,9 +31,7 @@ import { LimitRow } from "./LimitRow.tsx";
 import { ResetCodex } from "./ResetCodex.tsx";
 import { useFocusAfterReset } from "./reset-focus.ts";
 import { SignOut, offersSignOut } from "./SignOut.tsx";
-import { MenuModels } from "./MenuModels.tsx";
 import { SettingsRow } from "./SettingsRow.tsx";
-import { EffortPicker, SpeedPicker } from "./TraitPickers.tsx";
 
 export type CodexBusy = "none" | "signingIn" | "otherSignIn" | "installing";
 
@@ -129,6 +126,8 @@ export interface CodexDetailProps extends PickerAccess {
   readonly codex: CodexView;
   /** Whether `codex` is the last check's answer, with a new one on its way. */
   readonly checking?: boolean | undefined;
+  /** Whether that new one takes over a second. */
+  readonly slow?: boolean | undefined;
   readonly savedPath: string;
   readonly savedModel: string;
   readonly savedEffort: string;
@@ -208,69 +207,6 @@ function statusControl(
       disabled={busy !== "none" || props.checking === true}
       onSignIn={actions.onSignIn}
     />
-  );
-}
-
-const saved = (value: string) => (value === "" ? undefined : value);
-
-/** The Model row, and the model's Reasoning and Speed rows, each shown when the model offers it. */
-function ModelRows({
-  overview,
-  props,
-}: {
-  readonly overview: CodexOverview;
-  readonly props: CodexDetailProps;
-}) {
-  const { t } = useTranslation();
-  const disabled = props.busy !== "none";
-  const rows = traitRows(overview, {
-    effort: saved(props.savedEffort),
-    serviceTier: saved(props.savedSpeed),
-  });
-  return (
-    <>
-      {overview.models.length === 0 ? null : (
-        <SettingsRow
-          title={t("settings.providers.modelRow")}
-          description={t("settings.providers.modelHelp")}
-          control={
-            <ModelPicker
-              overview={overview}
-              selected={props.savedModel}
-              onPick={props.actions.onPickModel}
-              disabled={disabled}
-            />
-          }
-        />
-      )}
-      <MenuModels
-        source="codex"
-        models={overview.models.map(({ id, displayName }) => ({ id, name: displayName }))}
-        own={overview.ownModel}
-      />
-      {rows.effort === null ? null : (
-        <SettingsRow
-          title={t("settings.providers.reasoningRow")}
-          description={t("settings.providers.reasoningHelp")}
-          control={
-            <EffortPicker
-              row={rows.effort}
-              onPick={props.actions.onPickEffort}
-              disabled={disabled}
-            />
-          }
-        />
-      )}
-      {rows.speed === null ? null : (
-        <SettingsRow
-          title={t("settings.providers.speedRow")}
-          description={t("settings.providers.speedHelp")}
-          control={
-            <SpeedPicker row={rows.speed} onPick={props.actions.onPickSpeed} disabled={disabled} />
-          }
-        />
-      )}
-    </>
   );
 }
 
@@ -417,6 +353,7 @@ export function CodexDetail(props: CodexDetailProps) {
         title={account?.name}
         version={loaded?.version ?? provider.version}
         status={codexStatus(codex)}
+        slow={props.slow}
         action={reset}
         headingRef={account === undefined ? heading : props.headingRef}
       />

@@ -1,35 +1,32 @@
 import { RefreshCw } from "lucide-react";
-import { type ReactNode, useEffect, useId, useRef } from "react";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { Button, Icon } from "@applycalm/ui";
-import type { ProviderId } from "../../../shared/providers.ts";
-import type { AccountColour } from "../../../shared/settings.ts";
 import { ColourDot } from "../../account-colour.tsx";
 import { useFrameData } from "../../frame/frame-data.ts";
 import { placeOf } from "./other-agent.ts";
+import { type ProviderRow, rowKey } from "./provider-rows.ts";
 import { type ProviderStatus, providerName, STATUS_MARKS, statusWord } from "./provider-words.ts";
-
-/** What the list says about one provider, or about one of the Codex accounts the person added. */
-export interface ProviderRow {
-  readonly id: ProviderId;
-  readonly account?: { readonly id: string; readonly name: string } | undefined;
-  /** The colour the person gave this Codex, to tell it from the others. */
-  readonly colour?: AccountColour | undefined;
-  readonly version: string;
-  readonly status: ProviderStatus;
-}
-
-/** The row's own key: the account's id, or the provider's. */
-export const rowKey = (row: ProviderRow) => row.account?.id ?? row.id;
+import { newsAfter, NO_NEWS } from "./row-news.ts";
 
 // The rows run to the card's edge, which clips a ring drawn outside them.
 const RING = "outline-accent focus-visible:outline-2 focus-visible:-outline-offset-2";
 
-export function StatusLine({ status }: { readonly status: ProviderStatus }) {
+interface StatusProps {
+  readonly status: ProviderStatus;
+  /** The status is an old one, and its new check takes over a second. */
+  readonly slow?: boolean | undefined;
+}
+
+export function StatusLine({ status, slow = false }: StatusProps) {
   const { t } = useTranslation();
-  const mark = STATUS_MARKS[status];
+  const mark = STATUS_MARKS[slow ? "checking" : status];
   return (
-    <span className="flex min-w-0 items-center gap-1.5 text-small text-ink-muted">
+    <span
+      data-slow={slow ? "" : undefined}
+      className="flex min-w-0 items-center gap-1.5 text-small text-ink-muted"
+    >
       <Icon icon={mark.icon} className={mark.tone} />
       <span className="truncate">{statusWord(t, status)}</span>
     </span>
@@ -46,16 +43,19 @@ export function Version({ version }: { readonly version: string }) {
   );
 }
 
-function Row({ row, selected }: { readonly row: ProviderRow; readonly selected: boolean }) {
+const nameOf = (t: TFunction, { id, account }: ProviderRow) =>
+  account === undefined
+    ? providerName(t, id)
+    : t("settings.providers.accountTitle", { provider: providerName(t, id), name: account.name });
+
+interface RowProps extends Pick<StatusProps, "slow"> {
+  readonly row: ProviderRow;
+  readonly selected: boolean;
+}
+
+function Row({ row, selected, slow }: RowProps) {
   const { t } = useTranslation();
   const { base } = useFrameData();
-  const name =
-    row.account === undefined
-      ? providerName(t, row.id)
-      : t("settings.providers.accountTitle", {
-          provider: providerName(t, row.id),
-          name: row.account.name,
-        });
   return (
     <a
       href={`${base}settings/${placeOf(row)}`}
@@ -65,24 +65,53 @@ function Row({ row, selected }: { readonly row: ProviderRow; readonly selected: 
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="flex items-baseline gap-3">
           <span className="flex min-w-0 flex-1 items-center gap-2">
-            <span className="truncate text-body font-medium text-ink">{name}</span>
+            <span className="truncate text-body font-medium text-ink">{nameOf(t, row)}</span>
             <ColourDot colour={row.colour} />
           </span>
           <Version version={row.version} />
         </span>
-        <StatusLine status={row.status} />
+        <StatusLine status={row.status} slow={slow} />
       </span>
     </a>
   );
 }
 
+/** Tells a screen reader of the rows whose status a check changed, and of no other. */
+function News({ rows }: Pick<ProvidersPanelProps, "rows">) {
+  const { t } = useTranslation();
+  const [news, tell] = useState(NO_NEWS);
+  const next = newsAfter(
+    news,
+    rows.map((row) => ({ key: rowKey(row), status: row.status, last: row.last })),
+  );
+  if (next !== news) tell(next);
+  return (
+    <div role="status" data-part="row-news" className="sr-only">
+      {rows.map((row) => {
+        const status = news.changed.get(rowKey(row));
+        return status === undefined ? null : (
+          <p key={rowKey(row)}>
+            {t("settings.providers.changed", {
+              name: nameOf(t, row),
+              status: statusWord(t, status),
+            })}
+          </p>
+        );
+      })}
+    </div>
+  );
+}
+
 interface ProvidersPanelProps {
   readonly rows: readonly ProviderRow[];
+  /** The keys of the rows that show an old answer and have waited over a second for a new one. */
+  readonly slow: ReadonlySet<string>;
   /** The key of the row whose settings show, if one is open. */
   readonly selected: string | undefined;
-  /** How long ago the providers were checked, in words, or undefined when no check answered. */
+  /** That a check runs, or how long ago the last one was, or undefined when none answered. */
   readonly checked: string | undefined;
-  readonly checking: boolean;
+  /** A check of every row runs, so another one waits. */
+  readonly full: boolean;
   readonly onRefresh: () => void;
   /** The selected provider's settings. */
   readonly children: ReactNode;
@@ -98,11 +127,11 @@ export function ProvidersPanel(props: ProvidersPanelProps) {
   // The button is off while its check runs, which takes the keyboard's place away. It comes back.
   const pressed = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    if (props.checking || pressed.current === null) return;
+    if (props.full || pressed.current === null) return;
     if (document.activeElement === document.body) pressed.current.focus({ preventScroll: true });
     pressed.current = null;
-  }, [props.checking]);
-  const checked = props.checking ? t("settings.providers.checking") : props.checked;
+  }, [props.full]);
+  const { checked } = props;
   return (
     <section
       aria-labelledby={heading}
@@ -119,7 +148,7 @@ export function ProvidersPanel(props: ProvidersPanelProps) {
             size="small"
             icon={RefreshCw}
             className="disabled:text-line-strong disabled:hover:bg-raised"
-            disabled={props.checking}
+            disabled={props.full}
             onClick={(event) => {
               pressed.current = event.currentTarget;
               props.onRefresh();
@@ -136,10 +165,15 @@ export function ProvidersPanel(props: ProvidersPanelProps) {
         >
           {props.rows.map((row) => (
             <li key={rowKey(row)}>
-              <Row row={row} selected={rowKey(row) === props.selected} />
+              <Row
+                row={row}
+                selected={rowKey(row) === props.selected}
+                slow={props.slow.has(rowKey(row))}
+              />
             </li>
           ))}
         </ul>
+        <News rows={props.rows} />
         <div data-part="provider-detail" className="flex min-w-0 flex-1 flex-col">
           {props.children}
         </div>

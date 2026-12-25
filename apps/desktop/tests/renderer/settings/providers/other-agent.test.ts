@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { otherReady } from "../../../../src/renderer/settings/providers/other-agent.ts";
-import type { ProviderRow } from "../../../../src/renderer/settings/providers/ProvidersPanel.tsx";
+import type { ProviderRow } from "../../../../src/renderer/settings/providers/provider-rows.ts";
 
 const row = (id: ProviderRow["id"], status: ProviderRow["status"]): ProviderRow => ({
   id,

@@ -146,6 +146,7 @@ interface CliSetupProps {
 
 interface CliModelProps {
   readonly view: CliView;
+  readonly waiting: boolean;
   readonly retry: () => void;
   readonly model: string | undefined;
   readonly onModel: (model: string) => void;
@@ -159,7 +160,7 @@ export function CliSetup(props: CliSetupProps & CliModelProps) {
     return <InstallRow live={live} tool={tool} />;
   return (
     <>
-      <CliAccount provider={tool} view={view} signOut={false} />
+      <CliAccount provider={tool} view={view} waiting={props.waiting} signOut={false} />
       {view === "loading" || view.state === "signedOut" ? null : (
         <ModelRow {...props} view={view} />
       )}
