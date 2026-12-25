@@ -3,6 +3,7 @@ import { setImmediate } from "node:timers/promises";
 import { test } from "node:test";
 import { CHANNELS } from "../../src/shared/bridge.ts";
 import { FOLLOW_UP_CHANNELS } from "../../src/shared/follow-ups.ts";
+import { FORK_CHANNELS } from "../../src/shared/forks.ts";
 import { PROFILE_CHANNELS } from "../../src/shared/profile-calls.ts";
 import { SCOUT_CHANNELS } from "../../src/shared/scout.ts";
 import { PHONE_CHANNELS } from "../../src/shared/phones.ts";
@@ -45,6 +46,7 @@ void test("a call that keeps the person's words is waited for, and a read is not
     PROFILE_CHANNELS.remove,
     PROFILE_CHANNELS.give,
     FOLLOW_UP_CHANNELS.set,
+    ...Object.values(FORK_CHANNELS),
     SCOUT_CHANNELS.follow,
     SCOUT_CHANNELS.followFrom,
     SCOUT_CHANNELS.changeWords,

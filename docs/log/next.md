@@ -700,7 +700,7 @@ The number 675 is not used.
 803. Forget the list buttons that left the page first, once more than 20 with an ID answer are away. The ones first seen go now.
 ## Forks of an application
 
-The numbers from 648 to 694 are left for other branches.
+The numbers from 648 to 684 and from 687 to 694 are left for other branches.
 
 695. Let the phone show that an application is a fork, and let the person fork one or go on past the notice there. Today it sends them to the computer, and a tap on the live page from a phone shows no notice.
 696. Mark forks in the sidebar's search results and in the rows of the waiting line.
