@@ -4,8 +4,7 @@
 import type { WebContents } from "electron";
 import type { ElementHandle, Frame, Page } from "playwright-core";
 import { resolveFile } from "./act-file.ts";
-import { talksBySocket } from "./agent-press.ts";
-import { listOpens } from "./agent-press.ts";
+import { listOpens, talksBySocket } from "./agent-press.ts";
 import { agentUses } from "./box-owner.ts";
 import { boxCame } from "./boxes.ts";
 import { chooseCombobox } from "./combobox.ts";
@@ -16,7 +15,14 @@ import { drawnAtFile } from "./drawn-file.ts";
 import type { Seen } from "./elements.ts";
 import { giveFocus } from "./focus.ts";
 import { addressOf, handedOver } from "./frame-site.ts";
-import { heldChange, holdOnFile, leaveLast, leftChange, typedChange } from "./held-step.ts";
+import {
+  heldChange,
+  holdOnFile,
+  leaveForList,
+  leaveLast,
+  leftChange,
+  typedChange,
+} from "./held-step.ts";
 import {
   type Act,
   answerButton,
@@ -28,6 +34,7 @@ import {
   onlyTheirs,
   pressedByBrowser,
 } from "./guard/act.ts";
+import { keyPicks, leavesFirst } from "./leaves-first.ts";
 import { controlOfRef } from "./labelled-control.ts";
 import { withElement } from "./links.ts";
 import { mark } from "./marks.ts";
@@ -148,10 +155,10 @@ async function choose(
   state: PerformState,
 ): Promise<ActResult> {
   if (state.option === undefined) {
-    const working = workingOf(state);
-    await leaveLast(working, element);
     const byWords = state.before !== undefined;
-    return chooseCombobox(element, control, named, { ...working, timeout: ACT_MS, byWords });
+    const working = { ...workingOf(state), timeout: ACT_MS, byWords };
+    await leaveForList(working, element);
+    return chooseCombobox(element, control, named, working);
   }
   const { value, label, place: index } = state.option;
   await heldChange(element, workingOf(state), async () => {
@@ -164,24 +171,8 @@ async function choose(
 // The refusals of an act that picked nothing, though its page may have sent something meanwhile.
 const UNPICKED = new Set("sensitive_field bank_number no_such_option focus_taken".split(" "));
 
-// Inputs whose answer an arrow key changes, as it goes to the next choice, number or day.
-const STEPPED = new Set("radio number date time datetime-local month week".split(" "));
-// Fields that Home and End set to their least and most too.
-const MEASURED = new Set(["slider", "spinbutton"]);
 // Keys that can take the focus from the field they are pressed in.
 const LEAVES = new Set(["Tab", "Escape"]);
-
-/**
- * Whether `key` can choose in `control` while its list asks its site for nothing: any key in a
- * <select>, on a slider or a number, an arrow key on a choice or a date, and Tab in a combobox, as many
- * lists pick the option their keys stand on.
- */
-const keyPicks = ({ role, tag, type }: Control, key: string): boolean =>
-  tag.toLowerCase() === "select" ||
-  type?.toLowerCase() === "range" ||
-  MEASURED.has(role) ||
-  (STEPPED.has(type?.toLowerCase() ?? "") && key.startsWith("Arrow")) ||
-  (role === "combobox" && key === "Tab");
 
 /** Presses `key` on `element` itself, or says why nothing was pressed. */
 async function pressKey(
@@ -275,6 +266,16 @@ interface OnElement {
   readonly playbookFor?: ((url: string) => GuardPlaybook | undefined) | undefined;
   readonly before?: ActScope["before"];
   readonly shownNow: PageReader["shownNow"];
+  /** The act left the field typed in last, and the page was read again since. */
+  readonly left?: boolean;
+}
+
+/** `on` as the page shows it now, or nothing when its element is gone or has another name. */
+async function onNow(on: OnElement): Promise<OnElement | undefined> {
+  const all = await on.shownNow(on.tab);
+  const seen = all?.get(on.act.ref);
+  if (all === undefined || seen === undefined || keyOf(seen) !== keyOf(on.seen)) return undefined;
+  return { ...on, seen, all };
 }
 
 /** What the guard reads of `element`, with the words beside and over a button that opens a list. */
@@ -334,17 +335,29 @@ async function stoppedNow(
   option: OptionAt | undefined,
 ): Promise<ActResult | undefined> {
   if (on.before === undefined) return undefined;
-  const all = await on.shownNow(on.tab);
-  const seen = all?.get(on.act.ref);
-  if (all === undefined || seen === undefined || keyOf(seen) !== keyOf(on.seen))
-    return { refused: "unknown_element" };
-  const control = await readControl(element, { ...on, seen, all });
+  const now = await onNow(on);
+  if (now === undefined) return { refused: "unknown_element" };
+  const control = await readControl(element, now);
   const refused = await notAllowed(on, control, at);
   if (refused !== undefined) return refused;
   stillAtWork(on.ended, on.mayDrive);
   const { address } = at;
   const stopped = on.before({ address, control, ...(option === undefined ? {} : { option }) });
   return stopped === undefined ? undefined : { refused: stopped };
+}
+
+/**
+ * Leaves the field typed in last before the act of `on`, and then takes that act from its first check
+ * on, as the page may show or ask something else since. Nothing when no field had to be left.
+ */
+async function leftLast(element: ElementHandle, on: OnElement): Promise<ActResult | undefined> {
+  const left = await leaveLast(workingOf(on), element);
+  if (left === undefined) return undefined;
+  // What the page then sent waits for the person, and so does the act.
+  if (left === "stopped") return { refused: "answer_not_kept" };
+  const now = await onNow(on);
+  if (now === undefined) return { refused: "unknown_element" };
+  return actOnElement(element, { ...now, left: true });
 }
 
 async function actOnElement(
@@ -390,6 +403,11 @@ async function actOnElement(
   if ("refused" in chosen) return chosen;
   const stopped = await stoppedNow(element, on, at, chosen.option);
   if (stopped !== undefined) return stopped;
+  // The page may send as the field is left, so not before the person's yes.
+  if (on.left !== true && leavesFirst(on.act, control)) {
+    const left = await leftLast(element, on);
+    if (left !== undefined) return left;
+  }
   stillAtWork(on.ended, on.mayDrive);
   // The person may take the tab while a press or a tick waits for its page.
   if (on.act.kind === "check" && ticks) return tick(element, on.act.checked, workingOf(on));

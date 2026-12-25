@@ -3,7 +3,7 @@
 // change here is the owner's to read line by line (AGENTS.md, rule 28).
 
 import type { Body } from "./fields.ts";
-import { carries } from "./given.ts";
+import { carries, givesAlone, longOf, mentions, shapeOf } from "./given.ts";
 import { opensIt, showsPersons } from "./opening.ts";
 import type { FormAnswers } from "./pressed-form.ts";
 
@@ -53,6 +53,16 @@ export interface PressKind {
    * page its scripts reach sends then waits only when it carries that form.
    */
   readonly typed?: boolean;
+  /**
+   * What the page holds beside the answer the agent gives now. An address that took an answer typed
+   * may take this one too, but nothing with any of these. While they are unread it takes nothing.
+   */
+  readonly answered?: FormAnswers | null | undefined;
+  /**
+   * What the field answers that the agent leaves before an act of another kind. Of all a page sends
+   * then, only what is shown to be that answer alone, with nothing of `file`, passes.
+   */
+  readonly leaves?: string | undefined;
 }
 
 interface Press extends PressKind {
@@ -88,9 +98,14 @@ const owed = new Map<object, Set<string>>();
 const runs = new Map<number, readonly Press[]>();
 // The addresses each page saved to by itself, as a form that keeps each field as it is filled does.
 const saves = new WeakMap<object, Set<string>>();
-// The addresses that took something as the agent typed the last answer a form requires. They may
-// take the whole form too, so what carries it still waits there.
-const heard = new WeakMap<object, Set<string>>();
+/** How the requests an address took were built, and the long values they held (given.ts). */
+interface Taken {
+  readonly shapes: Set<string>;
+  readonly longs: Set<string>;
+}
+// The addresses that took something as the agent typed the last answer a form requires, or left one
+// it typed. They may take the whole form too, so what carries it still waits there.
+const heard = new WeakMap<object, Map<string, Taken>>();
 // The addresses each page was ever stopped from sending to, which are never such a save.
 const stopped = new WeakMap<object, Set<string>>();
 // The pages with a list the agent opens, until its next act. An address first used then may only
@@ -99,12 +114,32 @@ const listing = new WeakSet<object>();
 // When the person last let go what each page held. What it sends just after is no such save either.
 const letGo = new WeakMap<object, number>();
 
-/** Whether what `press` led `page` to send to `url` is a save, as the page made there before. */
-const saving = ({ answers, typed }: Press, page: object, url: string): boolean =>
-  answers === true &&
-  (saves.get(page)?.has(url) === true || (typed !== true && heard.get(page)?.has(url) === true));
+/** Whether `sent`, which `press` led `page` to send, is a save, as the page made there before. */
+function saving(press: Press, page: object, sent: Sent): boolean {
+  if (press.answers !== true) return false;
+  if (saves.get(page)?.has(sent.url) === true) return true;
+  // Only the page the agent answers in was read, and none of the others its scripts reach.
+  return press.page === page && takesOne(page, sent, press.answered);
+}
 
-const noted = (url: string, set: Set<string> = new Set()): Set<string> => set.add(url);
+/**
+ * Whether `sent` is shown to carry one answer and none of those `answered` before, to an address
+ * that took one typed: it has a single field, or is built as the request that took that one, and
+ * each long value in it came there before.
+ */
+function takesOne(page: object, sent: Sent, answered: PressKind["answered"]): boolean {
+  const taken = heard.get(page)?.get(sent.url);
+  const shape = shapeOf(sent);
+  if (taken === undefined || shape === undefined || !answered) return false;
+  if (shape !== "one" && !taken.shapes.has(shape)) return false;
+  if (!longOf(sent).every((one) => taken.longs.has(one))) return false;
+  return !carries(sent, answered) && !mentions(sent, answered.values);
+}
+
+/** Whether an address took an answer the agent typed in `page`, and may take the next. */
+export const keepsTyped = (page: object): boolean => (heard.get(page)?.size ?? 0) > 0;
+
+const noted = (one: string, set: Set<string> = new Set()): Set<string> => set.add(one);
 
 /** `page` was stopped from sending to `url`, so whatever it sends later is held too. */
 function stopIn(page: object, url: string): void {
@@ -191,6 +226,9 @@ export function stands(page: object): boolean {
   const count = countOf.get(page);
   return count !== undefined && (count.tried || count.lasts);
 }
+
+/** Whether something the agent's last press in `page` led to was stopped, and nothing before it. */
+export const triedIn = (page: object): boolean => countOf.get(page)?.tried === true;
 
 /** What the step of a pick before this one still asks in `page`, whose answer can make it send. */
 function stillRunning(page: object, { picks }: PressKind): Set<number> {
@@ -369,7 +407,8 @@ const reports = ({ type, url }: Sent): boolean => REPORTS.has(type) || counts(ur
 
 /**
  * Whether `sent` waits for the person while `count` counts for its page. After a file only what
- * carries the form does, by the fields `file` read, until the page tried to send that.
+ * carries the form does, by the fields `file` read, until the page tried to send that. As a field is
+ * left, all does but its answer.
  */
 function waits(
   sent: Sent,
@@ -378,8 +417,13 @@ function waits(
 ): boolean {
   if (carriesFields(sent, press.form)) return true;
   if (file === undefined || file === null || tried || lasts) return sends(sent);
+  if (press.leaves !== undefined && sends(sent)) return !givesAlone(sent, press.leaves, file);
   return (sends(sent) || NAVIGATIONS.has(sent.type)) && carries(sent, file);
 }
+
+/** What `press` read of `page`. As a field is left, no other page its scripts reach was read. */
+const readIn = (press: Press, page: object): FormAnswers | null | undefined =>
+  press.leaves !== undefined && press.page !== page ? null : press.file;
 
 /** The pages of `on` wait for the request `id` from `at`, so they may send once it ends. */
 function waitFor(id: number, at: number, on: Iterable<Press>): void {
@@ -410,8 +454,15 @@ export function noteSaved(page: object, sent: Sent, at: number): void {
   if (press !== undefined && press.typed !== true) return;
   const theirs = sent.pressed === true || at - (letGo.get(page) ?? -Infinity) <= QUIET_MS;
   const own = !theirs && !listing.has(page) && stopped.get(page)?.has(sent.url) !== true;
-  const kept = press === undefined ? saves : heard;
-  if (sends(sent) && own) kept.set(page, noted(sent.url, kept.get(page)));
+  if (!sends(sent) || !own) return;
+  if (press === undefined) return void saves.set(page, noted(sent.url, saves.get(page)));
+  const shape = shapeOf(sent);
+  if (shape === undefined) return;
+  const all = heard.get(page) ?? new Map<string, Taken>();
+  const taken = all.get(sent.url) ?? { shapes: new Set(), longs: new Set() };
+  taken.shapes.add(shape);
+  for (const one of longOf(sent)) taken.longs.add(one);
+  heard.set(page, all.set(sent.url, taken));
 }
 
 /** A worker that only `pages` may use sent `sent`, which tells of a save when that is one page. */
@@ -437,9 +488,9 @@ export function weighSent(page: object, sent: Sent, at: number): "pass" | "drop"
   const { press } = count;
   // Only the page of the file itself was read, and none of the others its scripts reach.
   const unread = press.file !== undefined && press.page !== page && press.typed !== true;
-  const file = unread ? null : press.file;
+  const file = unread ? null : readIn(press, page);
   if (sends(sent) && reports(sent)) return "drop";
-  const goes = opens || saving(press, page, sent.url) || goesOnWith(press, sent, at);
+  const goes = opens || saving(press, page, sent) || goesOnWith(press, sent, at);
   if (goes || !waits(sent, count, file)) {
     if (!goes) noteSaved(page, sent, at);
     waitFor(sent.id, at, [press]);
@@ -468,7 +519,7 @@ export function weighNobodys(
   if (sends(sent) && on.length > 0 && reports(sent)) return "drop";
   const held = counting.filter(
     ({ page, count }) =>
-      !saving(count.press, page, sent.url) && waits(sent, count, count.press.file),
+      !saving(count.press, page, sent) && waits(sent, count, readIn(count.press, page)),
   );
   if (sends(sent) && again && held.length === 0) return "hold";
   if (!sends(sent) || held.length === 0) {

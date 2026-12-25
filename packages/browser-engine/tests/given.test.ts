@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { carries } from "../src/given.ts";
+import { carries, gives, givesAlone, longOf, mentions, shapeOf } from "../src/given.ts";
 import type { Body } from "../src/fields.ts";
 
 // Made-up answers of one form, as the read of its fields gives them.
@@ -77,4 +77,67 @@ void test("the name of a file and its address in a site's storage carry no answe
   assert.equal(sends("Samira\nsamira@example.com\nI keep bees."), false);
   const file = '--b\r\nContent-Disposition: form-data; name="f"; filename="Samira"\r\n\r\n';
   assert.equal(carries({ url: URL, body: [...body(file), {}, ...body("\r\n--b--")] }, FORM), false);
+});
+
+void test("two requests are built alike when they have the same fields, whatever each holds", () => {
+  const shape = (text: string) => shapeOf({ url: URL, body: body(text) });
+  assert.equal(shape('{"field":"a","value":"Samira"}'), shape('{"value":true,"field":"b"}'));
+  assert.notEqual(shape('{"answers":["a","b"]}'), shape('{"answers":["a","b","c"]}'));
+  assert.equal(shape('{"value":"Samira"}'), shape('{"agree":true}'));
+  // A JSON text in the one field holds more of them.
+  assert.notEqual(shape(new URLSearchParams({ all: '{"a":1,"b":2}' }).toString()), "one");
+  assert.equal(shape("words that are no form"), undefined);
+  assert.equal(shapeOf({ url: URL }), undefined);
+  assert.equal(shapeOf({ url: `${URL}?id=1`, body: body("words that are no form") }), undefined);
+});
+
+void test("a request with a file or words that did not come has no shape that is known", () => {
+  const file = part('cv"; filename="cv.pdf', "words");
+  assert.equal(shapeOf({ url: URL, body: body(`${file}--b--`) }), undefined);
+  assert.equal(shapeOf({ url: URL, body: [...body('{"value":"Samira"}'), {}] }), undefined);
+});
+
+const given = (text: string, answer = "Samira") => gives({ url: URL, body: body(text) }, answer);
+
+void test("an answer is given when a field holds that alone, in whichever case", () => {
+  assert.equal(given('{"value":" SAMIRA "}'), true);
+  assert.equal(given('{"value":"Samira of Aswan"}'), false);
+  assert.equal(given('{"value":""}', " "), false);
+});
+
+void test("a long value is told with its name, as it may hold a form in a code", () => {
+  const long = "a".repeat(41);
+  const both = body(JSON.stringify({ code: long, value: "a".repeat(40) }));
+  assert.deepEqual(longOf({ url: URL, body: both }), [`code=${long}`]);
+});
+
+// What a page asks its server with each answer it saves: a text of its own, the same every time.
+const ASKS =
+  "mutation KeepAnswer($form: String!, $path: String!) {\n  keep(form: $form) { path }\n}";
+const longIn = (value: string) =>
+  longOf({ url: URL, body: body(JSON.stringify({ value })) }).length;
+
+const savesWith = (query: string) =>
+  givesAlone(
+    { url: URL, body: body(JSON.stringify({ query, value: "Mira Haddad" })) },
+    "Mira Haddad",
+    holding("Orchard Lane"),
+  );
+
+void test("a long value is no code when it is plain words, which are compared as they stand", () => {
+  assert.equal(longIn(ASKS), 0);
+  assert.equal(longIn(`${ASKS} ${"a".repeat(41)}`), 1);
+  // Words written as numbers or signs are not read, however short each of them is.
+  for (const coded of [String.raw`\u0633\u0645`, "%D8%B3%D9%85", "&#1587;&#1605;", "77 105 114 97"])
+    assert.equal(longIn(`${ASKS} ${coded}`), 1);
+  assert.equal(savesWith(ASKS), true);
+  assert.equal(savesWith(`${ASKS} for one who lives at Orchard Lane`), false);
+});
+
+const mentioned = (text: string) => mentions({ url: URL, body: body(text) }, ["Samira", " "]);
+
+void test("an answer is found among the other words of a field, in whichever case", () => {
+  assert.equal(mentioned('{"all":"name: SAMIRA; town: Aswan"}'), true);
+  assert.equal(mentioned(`${part("all", "name: Samira")}--b--`), true);
+  assert.equal(mentioned('{"all":"town: Aswan"}'), false);
 });

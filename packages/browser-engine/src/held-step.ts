@@ -4,7 +4,14 @@
 import { setTimeout } from "node:timers/promises";
 import type { WebContents } from "electron";
 import type { ElementHandle } from "playwright-core";
-import { agentPressed, type PressedForm, type PressKind, pressSettled } from "./agent-press.ts";
+import {
+  agentPressed,
+  keepsTyped,
+  type PressedForm,
+  type PressKind,
+  pressSettled,
+  triedIn,
+} from "./agent-press.ts";
 import { waitNodeSlice, type WaitState } from "./combobox-probe.ts";
 import { loadHeld } from "./held.ts";
 import { PersonsTab } from "./owner.ts";
@@ -12,7 +19,8 @@ import { answersIn, type FormAnswers, formOf } from "./pressed-form.ts";
 import { asAgent } from "./presses.ts";
 import { reachedFrom } from "./reach.ts";
 import { personsNow, pressEnded } from "./step.ts";
-import { wholeForm } from "./whole-form.ts";
+import { type FormRead, formRead, holdsOf, tellsOf } from "./whole-form.ts";
+import { type Kit, kitOnPage } from "./written.ts";
 
 // A request reaches the hold a moment after the press, and the agent's next act ends the hold.
 const HEARD_MS = 250;
@@ -29,6 +37,10 @@ export interface HeldOn {
   readonly file?: PressKind["file"];
   /** Whether `file` is what the form the agent types in holds, and no file was given. */
   readonly typed?: boolean;
+  /** What the page holds beside the answer the step gives (agent-press.ts). */
+  readonly answered?: PressKind["answered"];
+  /** What the field answers that the step leaves (agent-press.ts). */
+  readonly leaves?: PressKind["leaves"];
 }
 
 /**
@@ -37,10 +49,11 @@ export interface HeldOn {
  */
 export async function holdOn(page: WebContents, field: ElementHandle): Promise<HeldOn> {
   agentPressed(page, Date.now(), { answers: true, picks: true, form: null }, reachedFrom(page));
-  const left = await wholeLast(page, field);
+  const last = await lastForm(page, field);
+  const answered = await answeredBeside(page, field);
   const own = await formOf(field, false);
-  if (left === undefined || own === null) return { page, form: own };
-  return { page, form: left && { ...own, names: [...own.names, ...left.names] } };
+  if (last === undefined || own === null) return { page, form: own, answered };
+  return { page, form: last && { ...own, names: [...own.names, ...last.names] }, answered };
 }
 
 /**
@@ -49,8 +62,9 @@ export async function holdOn(page: WebContents, field: ElementHandle): Promise<H
  */
 export async function holdOnFile(page: WebContents, field: ElementHandle): Promise<HeldOn> {
   agentPressed(page, Date.now(), { answers: true, form: null, file: null }, reachedFrom(page));
+  const answered = await answeredBeside(page, field);
   const file = await answersIn(field);
-  return { page, form: file && { names: file.names }, file };
+  return { page, form: file && { names: file.names }, file, answered };
 }
 
 /**
@@ -58,11 +72,11 @@ export async function holdOnFile(page: WebContents, field: ElementHandle): Promi
  * again, as it ends on a page that was quiet for long, such as one that keeps an option covered.
  */
 export async function heldStep<A>(
-  { page, form, file, typed = false }: HeldOn,
+  { page, form, file, typed = false, answered, leaves }: HeldOn,
   step: () => Promise<A>,
 ): Promise<A> {
-  const kind = file === undefined ? { picks: true, form } : { form, file, typed };
-  agentPressed(page, Date.now(), { answers: true, ...kind }, reachedFrom(page));
+  const kind = file === undefined ? { picks: true, form } : { form, file, typed, leaves };
+  agentPressed(page, Date.now(), { answers: true, ...kind, answered }, reachedFrom(page));
   // Playwright waits for the load a step led to, whose form takes the draft its page sent with it.
   return pressEnded(page, step(), (from) => loadHeld(page, from));
 }
@@ -131,8 +145,24 @@ interface TypedIn {
 
 // The field the agent typed in last on each page. Its page may hear of the answer only once the
 // focus leaves the field, which a later act does.
-const typedLast = new WeakMap<WebContents, TypedIn>();
+const typedLastOn = new WeakMap<WebContents, TypedIn>();
+// What the agent typed on each page that tells a form from another, also where the page has since
+// taken the field away.
+const typedOn = new WeakMap<WebContents, Set<string>>();
+// The pages where the agent chose in a list the page draws, whose pick may show in no field.
+const drawnOn = new WeakSet<WebContents>();
 const followed = new WeakSet<WebContents>();
+
+/** Forgets what the agent typed on `page` once it shows another document. */
+function followTyped(page: WebContents): void {
+  if (followed.has(page)) return;
+  followed.add(page);
+  page.on("did-navigate", () => {
+    typedLastOn.delete(page);
+    typedOn.delete(page);
+    drawnOn.delete(page);
+  });
+}
 
 async function typedIn(field: ElementHandle): Promise<TypedIn | undefined> {
   const kept = (await field.evaluateHandle((node) => node)).asElement();
@@ -144,12 +174,8 @@ async function typedIn(field: ElementHandle): Promise<TypedIn | undefined> {
 
 /** Keeps `typed` as the field typed in last on `page`, until the page shows another document. */
 async function keepTyped(page: WebContents, typed: TypedIn): Promise<void> {
-  const before = typedLast.get(page);
-  typedLast.set(page, typed);
-  if (!followed.has(page)) {
-    followed.add(page);
-    page.on("did-navigate", () => typedLast.delete(page));
-  }
+  const before = typedLastOn.get(page);
+  typedLastOn.set(page, typed);
   await before?.field.dispose();
 }
 
@@ -158,11 +184,11 @@ async function keepTyped(page: WebContents, typed: TypedIn): Promise<void> {
  * `connected` any more: such a form may be whole. A page that is gone hears of no answer, so its form
  * is undefined.
  */
-export const unlessGone = (
-  read: () => Promise<FormAnswers | null | undefined>,
+export const unlessGone = <A>(
+  read: () => Promise<A | null>,
   answers: () => Promise<unknown>,
   connected: () => boolean,
-): Promise<FormAnswers | null | undefined> =>
+): Promise<A | null | undefined> =>
   read().catch(() =>
     answers().then(
       () => null,
@@ -170,15 +196,12 @@ export const unlessGone = (
     ),
   );
 
-/**
- * What the form typed in last on `page` holds, once it has all it requires (whole-form.ts), when an
- * act on `next` can take the focus from its field.
- */
-async function wholeLast(
+/** The form typed in last on `page`, when an act on `next` can take the focus from its field. */
+async function lastForm(
   page: WebContents,
   next?: ElementHandle,
-): Promise<FormAnswers | null | undefined> {
-  const last = typedLast.get(page);
+): Promise<FormRead | null | undefined> {
+  const last = typedLastOn.get(page);
   if (last === undefined) return undefined;
   const { field, connected } = last;
   // A field of another frame can't be compared with this one, so it is another.
@@ -186,14 +209,69 @@ async function wholeLast(
     .evaluate((node, other) => node === other, next ?? null)
     .catch(() => false);
   if (same) return undefined;
-  const whole = await unlessGone(
-    () => wholeForm(field, null),
+  const read = await unlessGone(
+    () => formRead(field, null),
     () => field.evaluate(() => true),
     connected,
   );
   // Nothing reads this field any more, and the act it is asked for takes the focus from it.
-  if (!connected()) typedLast.delete(page);
-  return whole;
+  if (!connected()) typedLastOn.delete(page);
+  return read;
+}
+
+/** What `read` tells of a form that has all it requires (whole-form.ts), or null when unread. */
+const wholeOf = (read: FormRead | null | undefined): FormAnswers | null | undefined =>
+  read && (read.whole ? tellsOf(read) : undefined);
+
+const wholeLast = async (page: WebContents, next?: ElementHandle) =>
+  wholeOf(await lastForm(page, next));
+
+/** What the page of `field`, whose form is `read`, holds beside what `field` answers, or null. */
+async function besideOf(
+  page: WebContents,
+  field: ElementHandle,
+  read: FormRead,
+): Promise<FormAnswers | null> {
+  const all = await answersIn(field).catch(() => null);
+  if (all === null) return null;
+  const values = [...all.values, ...read.others, ...(typedOn.get(page) ?? [])];
+  return {
+    names: [...new Set([...all.names, ...read.names])],
+    values: [...new Set(values)].filter((one) => one.trim() !== read.text),
+  };
+}
+
+/**
+ * What `page` holds beside the answer the agent gives in `next` (agent-press.ts), or null when any
+ * of it is unread or nothing but that answer tells of the form. It is asked of no page whose site
+ * took no answer typed, as nothing there is weighed by it.
+ */
+export async function answeredBeside(
+  page: WebContents,
+  next: ElementHandle,
+): Promise<FormAnswers | null> {
+  if (!keepsTyped(page)) return null;
+  const last = await lastForm(page, next);
+  const own = await formRead(next, null).catch(() => null);
+  if (last === null || own === null || own.others.length === 0) return null;
+  const beside = await besideOf(page, next, own);
+  return last === undefined ? beside : both(beside, holdsOf(last));
+}
+
+/**
+ * What tells a page's form, `read`, from the one answer typed in `field` as the agent leaves it, or
+ * null when nothing does. The answer may go alone while the form shows another in words, or shows
+ * none at all and marks one it misses. In any other form it may be all that can be read of it.
+ */
+async function toldOnLeaving(
+  page: WebContents,
+  field: ElementHandle,
+  read: FormRead,
+): Promise<FormAnswers | null> {
+  const alone = read.open && !read.answered && !drawnOn.has(page);
+  if (read.others.length === 0 && !alone) return null;
+  const beside = await besideOf(page, field, read);
+  return beside && { ...beside, values: [...beside.values, ...read.unpicked] };
 }
 
 /** The hold of a form with all it requires, whose `file` was read. */
@@ -212,6 +290,13 @@ const both = (one: FormAnswers | null, other: FormAnswers | null): FormAnswers |
     values: [...one.values, ...other.values],
   };
 
+/** Whether `field` holds `text`, also when it can't be read. */
+const mayHold = (field: ElementHandle, text: string): Promise<boolean> =>
+  field.inputValue({ timeout: HEARD_MS }).then(
+    (value) => value === text,
+    () => true,
+  );
+
 /**
  * Runs `change`, the agent's typing of `text` in `field`. A page may send its form by itself once
  * it has all it requires, so a request that carries the form then waits. Until then the page may
@@ -224,30 +309,36 @@ export async function typedChange<A>(
   change: () => Promise<A>,
 ): Promise<A> {
   const { page } = working;
-  const [left, own] = [await wholeLast(page, field), await wholeForm(field, text)];
+  const [last, read] = [await wholeLast(page, field), await formRead(field, text)];
+  const own = wholeOf(read);
   const typed = await typedIn(field);
+  followTyped(page);
+  const holds = () =>
+    typedOn.set(page, new Set([...(typedOn.get(page) ?? []), ...(read?.own ?? [])]));
   // A field that took no text leaves the focus where it was.
   const types = async () => {
-    const done = await change();
-    if (typed !== undefined) await keepTyped(page, typed);
-    return done;
+    try {
+      const done = await change();
+      if (typed !== undefined) await keepTyped(page, typed);
+      holds();
+      return done;
+    } catch (cause) {
+      if (await mayHold(field, text)) holds();
+      throw cause;
+    }
   };
-  const file = left === undefined ? own : own === undefined ? left : both(left, own);
+  const file = last === undefined ? own : own === undefined ? last : both(last, own);
   if (file !== undefined) return heldChange(field, working, types, async () => wholeOn(page, file));
   working.stillAtWork();
   return asAgent(page, types);
 }
 
-/** Runs `leave`, which takes the focus from a form that holds `file`, while what carries it waits. */
-async function heldLeave<A>(
-  working: Working & { readonly page: WebContents },
-  file: FormAnswers | null,
-  leave: () => Promise<A>,
-): Promise<A> {
+/** Runs `leave`, which takes the focus from a field, while what `on` tells of waits. */
+async function heldLeave<A>(on: HeldOn, working: Working, leave: () => Promise<A>): Promise<A> {
   try {
-    return await heldStep(wholeOn(working.page, file), leave);
+    return await heldStep(on, leave);
   } finally {
-    await stepHeard(working.page, working);
+    await stepHeard(on.page, working);
   }
 }
 
@@ -263,26 +354,90 @@ export async function leftChange<A>(
 ): Promise<A> {
   const file = await wholeLast(working.page, stays);
   working.stillAtWork();
-  return file === undefined ? act() : heldLeave(working, file, act);
+  return file === undefined ? act() : heldLeave(wholeOn(working.page, file), working, act);
 }
 
-const blurs = (node: unknown): void => {
-  if (typeof node !== "object" || node === null || !("blur" in node)) return;
-  if (typeof node.blur === "function") Reflect.apply(node.blur, node, []);
-};
+/** Whether the focus of the page of `node` is on it or in it, or can't be told. */
+function focusOnPage(node: unknown, { call, state }: Kit): boolean {
+  let active = call("Document", "activeElement", call("Node", "ownerDocument", node));
+  for (let steps = 0; steps < 64 && active !== null && active !== undefined; steps += 1) {
+    if (active === node) return true;
+    active = call("ShadowRoot", "activeElement", call("Element", "shadowRoot", active));
+  }
+  return state.unread;
+}
+
+/** Whether `field` may have the focus of its page, also when it can't be read. */
+async function mayHaveFocus(field: ElementHandle): Promise<boolean> {
+  try {
+    const kit = await field.evaluateHandle(kitOnPage);
+    try {
+      return await field.evaluate(focusOnPage, kit);
+    } finally {
+      await kit.dispose();
+    }
+  } catch {
+    // What can't be asked may still hold it.
+    return true;
+  }
+}
+
+/** Takes the focus from `field`, by the browser's own call. */
+async function blur(field: ElementHandle): Promise<void> {
+  const kit = await field.evaluateHandle(kitOnPage);
+  await field.evaluate((node, { call }: Kit) => void call("HTMLElement", "blur", node), kit);
+  await kit.dispose();
+}
+
+/** Takes the focus from the field `last`, or gives it to `next` once nothing reaches that field. */
+const leaves = (page: WebContents, last: TypedIn, next: ElementHandle) => () =>
+  asAgent(page, () => (last.connected() ? blur(last.field) : next.focus()));
 
 /**
- * Takes the focus from the field the agent typed in last, for an act on `next` that lasts too long
- * to hold as one step, as a choice in a list the page draws does.
+ * Takes the focus from the field the agent typed in last, for a choice in the list `next` that the page
+ * draws, which lasts too long to hold as one step.
+ */
+export async function leaveForList(
+  working: Working & { readonly page: WebContents },
+  next: ElementHandle,
+): Promise<void> {
+  const { page } = working;
+  followTyped(page);
+  drawnOn.add(page);
+  const last = typedLastOn.get(page);
+  const file = await wholeLast(page, next);
+  working.stillAtWork();
+  if (last === undefined || file === undefined) return;
+  await heldLeave(wholeOn(page, file), working, leaves(page, last, next));
+}
+
+/**
+ * Takes the focus from the field the agent typed in last, before an act on `next` of another kind. A
+ * page may save an answer only once its field is left, which is no doing of the act. All but that
+ * answer waits meanwhile. Gives whether something was stopped, or nothing when no field was left.
  */
 export async function leaveLast(
   working: Working & { readonly page: WebContents },
   next: ElementHandle,
-): Promise<void> {
-  const last = typedLast.get(working.page);
-  const file = await wholeLast(working.page, next);
+): Promise<"goesOn" | "stopped" | undefined> {
+  const { page } = working;
+  const last = typedLastOn.get(page);
+  if (last === undefined) return undefined;
   working.stillAtWork();
-  if (last === undefined || file === undefined) return;
-  const leave = () => (last.connected() ? last.field.evaluate(blurs) : next.focus());
-  await heldLeave(working, file, () => asAgent(working.page, leave));
+  // Reading the form runs in the page, which can send as it is read, so the hold starts before.
+  agentPressed(page, Date.now(), { answers: true, form: null }, reachedFrom(page));
+  const read = await lastForm(page, next);
+  // A field left before has nothing more to tell.
+  if (read === undefined || !(await mayHaveFocus(last.field))) return undefined;
+  const tells = read && (await toldOnLeaving(page, last.field, read));
+  // The person may have taken the tab while the page was read.
+  working.stillAtWork();
+  const tried = triedIn(page);
+  const from = Date.now();
+  const on = { ...wholeOn(page, tells), leaves: read?.text ?? "" };
+  await heldLeave(on, working, leaves(page, last, next));
+  // A page that goes away with its form answers nothing more until the person says what becomes of it.
+  if (loadHeld(page, from)) throw new PersonsTab();
+  working.stillAtWork();
+  return tried || triedIn(page) ? "stopped" : "goesOn";
 }

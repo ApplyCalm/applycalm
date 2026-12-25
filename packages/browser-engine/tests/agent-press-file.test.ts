@@ -158,8 +158,83 @@ void test("an address that took each answer as it was typed takes the next tick'
   const page = {};
   agentPressed(page, 0, TYPED);
   assert.equal(weighSent(page, saying('{"value":"Orchard Lane"}'), 10), "pass");
-  agentPressed(page, 1000, { answers: true, form: null });
+  agentPressed(page, 1000, { answers: true, form: null, answered: ANSWERS });
   assert.equal(weighSent(page, saying('{"agree":true}'), 1010), "pass");
+});
+
+/** A page that kept an answer typed at its address, and in which the agent then answers. */
+const kept = (more: Parameters<typeof agentPressed>[2], body = '{"value":"Orchard Lane"}') => {
+  const page = {};
+  agentPressed(page, 0, TYPED);
+  assert.equal(weighSent(page, saying(body), 10), "pass");
+  agentPressed(page, 1000, { answers: true, form: null, ...more });
+  return page;
+};
+
+void test("an address that took an answer typed takes no other while the page's answers are unread", () => {
+  for (const answered of [undefined, null])
+    assert.equal(weighSent(kept({ answered }), saying('{"agree":true}'), 1010), "hold");
+});
+
+void test("an address that took an answer typed takes one answer at a time, as it took that one", () => {
+  const answered = ANSWERS;
+  const alike = '{"field":"town","value":"Orchard Lane"}';
+  const pass = (body: string, first?: string) =>
+    assert.equal(weighSent(kept({ answered }, first), saying(body), 1010), "pass", body);
+  const hold = (body: string, first?: string) =>
+    assert.equal(weighSent(kept({ answered }, first), saying(body), 1010), "hold", body);
+  pass('{"field":"agree","value":true}', alike);
+  // Several answers tell of a form by their number, whatever each of them says.
+  hold('{"answers":["Al",true]}');
+  hold('{"field":"agree","value":true,"more":1}', alike);
+  hold('{"answers":[true,"EG"]}', alike);
+  hold("words that are no form");
+  // One field may hold several answers written together, in whichever case.
+  hold('{"value":"MIRA HADDAD, Orchard Lane"}');
+});
+
+const long = (letter: string) => `{"value":"true","query":"${letter.repeat(41)}"}`;
+const after = (first: string, then: Sent) =>
+  weighSent(kept({ answered: ANSWERS }, first), then, 1010);
+
+void test("an address that took an answer typed takes no file and no long words new to it", () => {
+  assert.equal(after(long("a"), saying(long("a"))), "pass");
+  assert.equal(after(long("a"), saying(long("b"))), "hold");
+  // What a file holds comes with no words to read.
+  const value = { bytes: Buffer.from('{"value":true}') };
+  assert.equal(after('{"value":"Orchard Lane"}', sent({ body: [value, {}] })), "hold");
+});
+
+void test("an address that took an answer in words that can't be read takes no later one", () => {
+  const page = {};
+  agentPressed(page, 0, TYPED);
+  // Its address holds a field, and its body is no form.
+  const url = `${SITE}/api/step?id=1`;
+  assert.equal(weighSent(page, saying("Al and more", { url }), 10), "pass");
+  agentPressed(page, 1000, { answers: true, form: null, answered: ANSWERS });
+  assert.equal(weighSent(page, saying("Al and more", { url }), 1010), "hold");
+});
+
+void test("an address one tab took an answer at takes none for an answer in another tab", () => {
+  const other = kept({ answered: ANSWERS });
+  agentPressed({}, 2000, { answers: true, form: null, answered: ANSWERS }, [other]);
+  assert.equal(weighSent(other, saying('{"agree":true}'), 2010), "hold");
+});
+
+void test("an address that took the answer just left takes the next tick's, and not the form", () => {
+  const page = {};
+  agentPressed(page, 0, TYPED);
+  assert.equal(weighSent(page, saying('{"value":"Orchard Lane"}'), 10), "pass");
+  agentPressed(page, 1000, { answers: true, form: null, answered: ANSWERS });
+  assert.equal(weighSent(page, saying('{"agree":true}'), 1010), "pass");
+  assert.equal(weighSent(page, saying(FORM), 1020), "hold");
+});
+
+void test("an address the page saved to by itself takes what an answer's press sends", () => {
+  const page = {};
+  noteSaved(page, sent(), 0);
+  agentPressed(page, 100, { answers: true, form: null, answered: ANSWERS });
+  assert.equal(weighSent(page, saying(FORM), 110), "pass");
 });
 
 void test("a worker's save counts for its page only while no other page may use the worker", () => {
