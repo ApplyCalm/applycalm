@@ -7,6 +7,7 @@ import { applicationLanguage, AT_WORK, statusOf } from "./applications.ts";
 import { closedBeforeApplying } from "./postings.ts";
 import { familyOf, type Member } from "./fork-hold.ts";
 import { tailoredOf } from "./fork-start.ts";
+import { endYes } from "./limit-yes.ts";
 import { cvStep, sinceCard } from "./page-waits.ts";
 import { type RunEvent, WorkStatus } from "./run-events.ts";
 import { append, changeApplication, rewriteEvents, runsOf, type StoredRun } from "./runs.ts";
@@ -128,6 +129,8 @@ export const bringBack = (fork: number) =>
       const { origin, tailored, refused } = found;
       if (refused !== undefined) return yield* new BringBackRefused({ reason: refused });
       if (broughtIn(yield* runsOf(origin.id)) !== undefined) yield* giveUp(origin.id);
+      // Its turn is due no more, so nothing goes on at the reset of a usage limit.
+      yield* endYes(origin.id);
       const last = (yield* runsOf(origin.id)).at(-1);
       const status = yield* statusOf(origin.id);
       if (last === undefined || !isWork(status))

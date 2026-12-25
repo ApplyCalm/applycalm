@@ -13,6 +13,7 @@ import { deletedIn, deleteApplication } from "../src/delete.ts";
 import { statusOf } from "../src/applications.ts";
 import { chooseCv, dueTurn } from "../src/fit.ts";
 import { chooseAnother } from "../src/forks.ts";
+import { limitWaitOf, waitForReset } from "../src/limit-waits.ts";
 import { keepPostingAnswer } from "../src/postings.ts";
 import { endRun, runsOf, startRun } from "../src/runs.ts";
 import { keepFilled } from "../src/fill.ts";
@@ -91,6 +92,25 @@ void test("the person can keep the CV they had, and nothing of the other stays",
     assert.equal(await inStore(folder, statusOf(id)), "in_progress");
     assert.equal(await inStore(folder, dueTurn(id)), "fill");
     assert.ok((await failure(folder, keepOwnCv(id))) instanceof NothingBrought);
+  }));
+
+void test("a CV brought back ends the wait for a usage limit's reset, which giving it up leaves over", () =>
+  inFolder(async (folder) => {
+    const { id, made } = await pair(folder);
+    const run = await atTime(folder, NOW, startRun(id, "codex"));
+    const resetsAt = new Date(LATER + 60 * MINUTE).toISOString();
+    await atTime(
+      folder,
+      NOW,
+      endRun(run, "failed", { kind: "ended", reason: "usageLimit", resetsAt }),
+    );
+    assert.equal(await atTime(folder, NOW, waitForReset(id, run)), true);
+    await atTime(folder, LATER, bringBack(made));
+    assert.equal(await inStore(folder, limitWaitOf(id)), undefined);
+    await atTime(folder, LATER, keepOwnCv(id));
+    // Nothing works on it, so it must not say that it is at work.
+    assert.equal(await inStore(folder, statusOf(id)), "needs_you");
+    assert.equal(await inStore(folder, dueTurn(id)), "fill");
   }));
 
 void test("once the person commented on the CV brought back or approved it, it is theirs", () =>
