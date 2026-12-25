@@ -194,6 +194,9 @@ function haltMove(place: ReturnType<typeof placeIn>, sent: ReturnType<typeof pre
   place.read();
 }
 
+// The cards that ask for a yes: a permission, and the site of the form.
+const ASKS = '[data-part="approval"], [data-part="site-ask"]';
+
 /**
  * Opens a card that asks for a yes at its start when it is taller than the feed, where following
  * would hide its heading. The card stays at its start as sizes change, until the person scrolls
@@ -204,7 +207,7 @@ function cardsOf(feed: HTMLElement, place: ReturnType<typeof placeIn>) {
   return {
     /** Gives whether the feed now stands at the start of a card. */
     open: () => {
-      const card = [...feed.querySelectorAll('[data-part="approval"]')].at(-1);
+      const card = [...feed.querySelectorAll(ASKS)].at(-1);
       if (card !== last?.card) last = card && { card };
       if (last === undefined) return false;
       const start = placeOf(feed, last.card);

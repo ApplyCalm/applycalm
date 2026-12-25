@@ -8,7 +8,7 @@ import type { FakeAsk } from "@applycalm/harness-bridge/fake-asks";
 import type { Locator, Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
 import { fakeHarnessFile, freshFolder, setPageSize, shown, startApp, STEP_MS } from "./app.ts";
-import { attachmentShot, FIT_TURN, IMPORT_TURN, importCvs } from "./fit-steps.ts";
+import { assertFromStart, attachmentShot, FIT_TURN, IMPORT_TURN, importCvs } from "./fit-steps.ts";
 import { firstTurnCalls, runsShown, send, siteCard } from "./job-steps.ts";
 import { messagesOf } from "./messages.ts";
 
@@ -97,20 +97,6 @@ export interface Look {
 }
 /** Takes a card's picture. One the person pressed in has left its start. */
 export type Shot = (name: string, pressed?: "pressed") => Promise<void>;
-
-/** Fails unless the person sees what a new card asks from its start. */
-async function assertFromStart(card: Locator) {
-  const seen = await card.evaluate((article) => {
-    const pane = article.closest('[data-part="feed"]')?.getBoundingClientRect();
-    const [heading, asked] = [article.querySelector("h2"), article.querySelector("h2 ~ *")];
-    if (!pane || !heading || !asked) return "no card in the feed";
-    if (heading.getBoundingClientRect().top < pane.top - 1) return "the heading is above the feed";
-    // The label of the first part, and a line under it.
-    const start = asked.getBoundingClientRect().top + 48;
-    return start > pane.bottom ? "the request is below the feed" : "from its start";
-  });
-  assert.equal(seen, "from its start");
-}
 
 /** Fails unless the person can scroll the feed to the card's last button. */
 async function assertReach(card: Locator) {

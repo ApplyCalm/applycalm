@@ -31,6 +31,8 @@ export interface Attention {
   readonly request?: true;
   /** The site to confirm is a job board's or a frame's, so no card calls it the employer's own. */
   readonly otherSite?: true;
+  /** What is ready is the pack for a form the person fills, and no form. */
+  readonly pack?: true;
   /** The request is about a new application the agent suggested, so its words ask for no permission. */
   readonly suggestion?: true;
 }
@@ -72,10 +74,15 @@ function ofRuns(runs: readonly StoredRun[]) {
       kind: handoff.reason === "ready_to_submit" ? ("ready" as const) : ("form" as const),
       key: `handoff:${String(run.id)}:${handoff.at}`,
     };
-  // Back to by hand, the pack an earlier run made is what they send.
-  const back = hands && run.events.at(-1)?.kind === "siteAnswer";
+  // Back to by hand, the pack an earlier run made is what they send, whatever came late after that,
+  // such as a phone's answer to a question of this run.
+  const back = hands && run.events.some((event) => event.kind === "siteAnswer");
   const made = back ? runs.findLast(madeIn) : [run].find(madeIn);
-  if (made !== undefined) return { kind: "ready" as const, key: `made:${String(made.id)}` };
+  if (made !== undefined) {
+    const pack = made.events.some((event) => event.kind === "pack");
+    const key = `made:${String(made.id)}`;
+    return { kind: "ready" as const, key, ...(pack ? { pack } : {}) };
+  }
   const kind = run.state === "working" ? undefined : endKind(run.events.at(-1));
   return kind === undefined ? undefined : { kind, key: `ended:${String(run.id)}` };
 }

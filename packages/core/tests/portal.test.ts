@@ -10,9 +10,9 @@ import { dueTurn } from "../src/fit.ts";
 import { preparePack } from "../src/pack.ts";
 import {
   askSiteSeen,
-  changePortalAnswer,
   handOffPortal,
   isPortal,
+  keepSiteAnswer,
   type PortalSign,
 } from "../src/portal.ts";
 import { answerQuestion, askQuestion, waitingQuestions } from "../src/questions.ts";
@@ -137,7 +137,7 @@ void test("a portal's sign-in met while filling gives the person the tab, and as
     const application = await met(folder);
     const at = iso(LATER);
     assert.deepEqual(await lastEvents(folder, application, 2), [
-      { kind: "handoff", reason: "login_required", message: SIGN_IN, at },
+      { kind: "handoff", reason: "site_not_confirmed", message: SIGN_IN, portal: true, at },
       { kind: "site", address: ON_SITE.url, domain: HOST, board: true, portal: true, at },
     ]);
     assert.deepEqual(await status(folder), [{ status: "needs_you" }]);
@@ -164,7 +164,13 @@ void test("a site said to be no portal at that sign-in waits for Hand back, and 
     const again = await atTime(folder, LATER, startRun(application, "codex"));
     await atTime(folder, LATER, handOffPortal(again, SIGN_IN));
     const at = iso(LATER);
-    const handoff = { kind: "handoff", reason: "login_required", message: SIGN_IN, at };
+    const handoff = {
+      kind: "handoff",
+      reason: "site_not_confirmed",
+      message: SIGN_IN,
+      portal: true,
+      at,
+    };
     assert.deepEqual(await lastEvents(folder, application, 2), [handoff]);
     assert.equal(await inStore(folder, dueTurn(application)), "fill");
   }));
@@ -179,7 +185,7 @@ const shownCard = async (folder: string, application: number) => {
 /** Changes at `at` what the person said about the portal of `application`. */
 const change = async (folder: string, application: number, confirmed: boolean, at: number) => {
   const card = await shownCard(folder, application);
-  await atTime(folder, at, changePortalAnswer(application, { ...card, confirmed }));
+  await atTime(folder, at, keepSiteAnswer(application, { ...card, confirmed, change: true }));
 };
 
 void test("the person can say it is no portal and that it is one again, and the turn that is due follows", () =>
@@ -203,7 +209,11 @@ void test("a change before the CV is chosen leads to the same CV proposal", () =
     await atTime(folder, LATER, answered(application, false));
     await atTime(folder, LATER, endRun(runId, "ended"));
     const card = await shownCard(folder, application);
-    await atTime(folder, LATER, changePortalAnswer(application, { ...card, confirmed: true }));
+    await atTime(
+      folder,
+      LATER,
+      keepSiteAnswer(application, { ...card, confirmed: true, change: true }),
+    );
     assert.deepEqual(await routeOf(folder), ["employer_site"]);
     assert.equal(await inStore(folder, dueTurn(application)), "fit");
   }));
@@ -211,8 +221,8 @@ void test("a change before the CV is chosen leads to the same CV proposal", () =
 void test("a change is refused where the card is another, unanswered, no portal's, or its turn works", () =>
   inFolder(async (folder) => {
     const refused = async (application: number, given: object) => {
-      const shown = { ...(await shownCard(folder, application)), confirmed: true, ...given };
-      const error = await failure(folder, changePortalAnswer(application, shown));
+      const card = { ...(await shownCard(folder, application)), confirmed: true, ...given };
+      const error = await failure(folder, keepSiteAnswer(application, { ...card, change: true }));
       assert.ok(error instanceof AskChanged, JSON.stringify(given));
     };
     const { application, runId } = await asked(folder, ["national_sign_in"]);

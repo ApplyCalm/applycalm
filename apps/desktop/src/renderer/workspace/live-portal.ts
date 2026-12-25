@@ -1,8 +1,32 @@
-// What the feed shows of a government job portal the person fills by hand (PRD, Journey C1): the
-// last card about one offers to say that the app was wrong about the site, or right after all.
+// What the page shows of the form's site, and of a government job portal the person fills by hand
+// (PRD, Journey C1): the last card about one offers to say that the app was wrong about the site,
+// or right after all.
 import { byHand } from "@applycalm/core/page-waits";
 import type { JobView } from "../../shared/job.ts";
-import type { FeedItem } from "../preview/model.ts";
+import type { Application, FeedItem } from "../preview/model.ts";
+
+/**
+ * The site of the form, which the latest card but a frame's asked about, and whether the person
+ * confirmed it, if they did. A portal is no site to confirm, and is the route until they say that
+ * it is none. A frame's card waits on them too.
+ */
+export function siteOf(
+  view: JobView,
+): Pick<Application, "site" | "siteConfirmed" | "waiting" | "route"> {
+  const events = view.runs.flatMap((run) => run.events);
+  const last = events.findLast((event) => event.kind === "site" || event.kind === "siteAnswer");
+  const waits = last?.kind === "site" && last.framed ? { waiting: "frameSite" as const } : {};
+  const at = events.findLastIndex((event) => event.kind === "site" && !event.framed);
+  const ask = events[at];
+  if (ask?.kind !== "site") return { siteConfirmed: false };
+  const reply = events.slice(at + 1).find((event) => event.kind === "siteAnswer");
+  const confirmed = reply?.kind === "siteAnswer" ? reply.confirmed : undefined;
+  if (confirmed === true) return { site: ask.domain, siteConfirmed: true, ...waits };
+  const route = ask.portal ? { route: "portal" as const } : {};
+  if (confirmed === false) return { siteConfirmed: false, ...route, ...waits };
+  if (ask.portal) return { siteConfirmed: false, ...route, waiting: "portal" };
+  return { site: ask.domain, siteConfirmed: false, waiting: "site" };
+}
 
 /**
  * `feed` with the last site card marked when the person can still say what kind of site it is:

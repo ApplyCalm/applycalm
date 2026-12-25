@@ -42,7 +42,7 @@ function useEntryWords() {
     return start === undefined ? text : t("announce.long", { text: start });
   };
   const calls = (item: FeedItem): string | undefined => {
-    if (item.kind === "site") return t("waiting.site");
+    if (item.kind === "site") return item.portal ? t("waiting.portal") : t("waiting.site");
     if (item.kind === "fit") return t("waiting.fit");
     if (item.kind === "cv") return t("waiting.cvChanges");
     if (item.kind === "ready") return t("status.ready");

@@ -91,6 +91,7 @@ function Head({ job }: { readonly job: PhoneJob }) {
 
 function pageWords(t: TFunction, here: NonNullable<ReturnType<typeof inPage>>): string {
   if (here === "held") return t("job.heldHere");
+  if (here === "pack") return t("job.packReady");
   return here === "ready" ? t("job.readyHere") : t("job.formHere");
 }
 
@@ -201,14 +202,15 @@ function FormCard({ job, hasPage, onOpen }: Pick<CardsProps, "job" | "hasPage" |
       </GoOn>
     );
   const ready = job.waits === "ready";
+  const atPack = ready && job.pack === true ? t("job.packReady") : undefined;
   if (looksOnly(job, hasPage))
     return (
       <>
-        <GoOn text={ready ? t("job.readyLook") : t("job.onComputerLook")} />
+        <GoOn text={atPack ?? (ready ? t("job.readyLook") : t("job.onComputerLook"))} />
         <OpenPage onOpen={onOpen} />
       </>
     );
-  if (ready) return <GoOn text={t("job.ready")} />;
+  if (ready) return <GoOn text={atPack ?? t("job.ready")} />;
   const atWork = job.busy && job.inLine !== true;
   if (!onComputerOnly(job, hasPage) || (atWork && workOf(job, hasPage) === "onComputer"))
     return null;

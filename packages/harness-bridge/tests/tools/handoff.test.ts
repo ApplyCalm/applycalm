@@ -57,6 +57,21 @@ void test("a handoff for another reason makes the application wait on the person
     assert.deepEqual(await statuses(folder), ["needs_you", "in_progress"]);
   }));
 
+void test("ac_handoff names a state's portal for many employers, and leaves out one public employer's page", () =>
+  withFill(async ({ server }) => {
+    const words = await wordsOf(server, "ac_handoff");
+    const portal = words.slice(
+      words.indexOf("government_portal:"),
+      words.indexOf("unknown_question:"),
+    );
+    assert.match(portal, /national digital identity/);
+    assert.match(portal, /on a government's own address/);
+    assert.match(portal, /state's, a ministry's or the public employment service's portal/);
+    assert.match(portal, /careers page of one public employer, [^;.]*, is no such portal/);
+    assert.match(portal, /before you type anything/);
+    assert.match(portal, /notPortal/);
+  }));
+
 void test("a handoff at a government portal's sign-in gives the tab over and asks how to go on", () =>
   withFill(async ({ server, folder, application, run, handed }) => {
     const url = "https://vacancies.qz.example/jobs/4821";
@@ -69,10 +84,11 @@ void test("a handoff at a government portal's sign-in gives the tab over and ask
     assert.equal(handed(), 1);
     const events = (await store(folder, runsOf(application))).flatMap((one) => one.events);
     const [handoff, card] = events.slice(-2);
-    assert.deepEqual(handoff?.kind === "handoff" ? [handoff.reason, handoff.message] : [], [
-      "login_required",
-      message,
-    ]);
+    // The card asks about the site. A portal known by its own words may ask for no sign-in.
+    assert.deepEqual(
+      handoff?.kind === "handoff" ? [handoff.reason, handoff.message, handoff.portal] : [],
+      ["site_not_confirmed", message, true],
+    );
     assert.deepEqual(card?.kind === "site" ? [card.address, card.portal] : [], [url, true]);
     assert.deepEqual(await statuses(folder), ["needs_you", "in_progress"]);
   }));

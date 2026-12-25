@@ -2,7 +2,7 @@
 
 ## Now
 
-Finish the [roadmap](./docs/ROADMAP.md) (the owner, 2026-12-22). Until the app is built the agent merges everything, rule 31 too. In work: `forks`, `looks`, `portals-by-hand`, `outside-agents`, `edit-from-here`, `providers` and `phone-line`. The roadmap says under each open item what is missing. Next action: merge each as it finishes, then start the next set in `dist/finish/STATE.md`.
+Finish the [roadmap](./docs/ROADMAP.md) (the owner, 2026-12-22). Until the app is built the agent merges everything, rule 31 too. In work: `forks`, `looks`, `outside-agents`, `edit-from-here`, `providers` and `phone-line`. The roadmap says under each open item what is missing. Next action: merge each as it finishes, then start the next set in `dist/finish/STATE.md`.
 
 The [score](./docs/ENGINEERING.md) on twenty forms without a playbook is 257 of 263, as [ENGINEERING §2.4](./docs/ENGINEERING.md) says why.
 
@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-25 A job board the app took for a government portal gets the board's own card with its warning once the person says it is no portal. The portal's card opens at its heading in the smallest window, and its answered line names the whole host. A pack made by hand stays ready when an answer comes late from the phone.
 - 2026-12-25 A government portal is always the person's to fill for now. The second button says that a site is no such portal, for an ordinary one the app took for a portal, which Claude added. The person's last word on it counts for old questions, sign-ins and forms too, on the phone as well.
 - 2026-12-25 An answer given as the fill ends makes the pack once. Two turns could start for it before.
 - 2026-12-25 A government job portal is the person's to fill: a card says why, and ApplyCalm prepares the CV and answers. Next 589 is done.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-25 The score has 38 more public forms: Oracle Recruiting Cloud 19 of 19, SAP SuccessFactors 51 of 51 and nineteen countries 192 of 215. Oracle and SAP show a visitor their first page alone.
 - 2026-12-25 The copier of public forms passes on the language Oracle's page asks in, without which its form came empty.
 - 2026-12-25 The side chat stays open where the person writes as its delete ends, and a delete that fails gives the draft back.
-- 2026-12-25 One read decides what a side question's agent is told, and a side chat takes no question until its delete is over.

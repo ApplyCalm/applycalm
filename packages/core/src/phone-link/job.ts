@@ -30,6 +30,8 @@ const Site = Schema.Struct({
   board: Schema.optionalKey(Schema.Literal(true)),
   /** It is a government job portal, which an older app asks about as a board. */
   portal: Schema.optionalKey(Schema.Literal(true)),
+  /** On a portal's card, the form is a job board's own if the site is no portal. */
+  onBoard: Schema.optionalKey(Schema.Literal(true)),
   /** The address is a frame's inside the form's page, on another site. */
   framed: Schema.optionalKey(Schema.Literal(true)),
   /** The form is on Ashby, which saves each answer before Submit. */
@@ -217,6 +219,8 @@ export const PhoneJob = Schema.Struct({
   role: Schema.NullOr(Schema.String),
   /** What it waits on the person for, as the "Needs you" list names it. */
   waits: Schema.NullOr(NeedKind),
+  /** What is ready is the pack for a form the person fills, and no form. An older computer sends none. */
+  pack: Schema.optionalKey(Schema.Literal(true)),
   /** No call of a phone answers what waits, as the "Needs you" list says. */
   onComputer: Schema.optionalKey(Schema.Literal(true)),
   /** Whether the agent works on it now, is about to, or has it in the line. */

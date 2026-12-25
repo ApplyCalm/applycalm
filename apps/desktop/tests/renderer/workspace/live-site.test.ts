@@ -97,6 +97,33 @@ void test("the answer about a portal cannot change while the agent works, nor on
   assert.deepEqual(portals(answered, { status: "applied" }), [[true, undefined]]);
 });
 
+/** What the header and the row in the list say of `events`, on a form the app keeps as a board's. */
+const facts = (...events: readonly FeedEvent[]) => {
+  const live = view([run(events)], { fillDue: false });
+  const kept = { ...live, application: { ...live.application, route: "board" as const } };
+  const { route, site, siteConfirmed, waiting } = applicationOf(kept, WORDS, NOW);
+  return { route, site, siteConfirmed, waiting };
+};
+
+void test("a portal is named as one, with no site to confirm, until the person says that it is none", () => {
+  const asked = { ...PORTAL, at: at(20) };
+  const portal = { route: "portal", site: undefined, siteConfirmed: false };
+  assert.deepEqual(facts(asked), { ...portal, waiting: "portal" });
+  assert.deepEqual(facts(asked, byHand), { ...portal, waiting: undefined });
+  const none: FeedEvent = { ...byHand, confirmed: true };
+  const site = { route: "board", site: PORTAL.domain, siteConfirmed: true, waiting: undefined };
+  assert.deepEqual(facts(asked, none), site);
+  const { portal: _portal, ...board } = asked;
+  const card = { route: "board", site: PORTAL.domain, siteConfirmed: false, waiting: "site" };
+  assert.deepEqual(facts(asked, none, board), card);
+});
+
+void test("a frame's card on a portal's page still waits as a second site", () => {
+  const frame = { kind: "site", address: FORM, domain: "forms.example", framed: true } as const;
+  const { route, waiting } = facts({ ...PORTAL, at: at(20) }, byHand, { ...frame, at: at(24) });
+  assert.deepEqual([route, waiting], ["portal", "frameSite"]);
+});
+
 void test("an answer about a job board offers no change", () => {
   const { portal: _portal, ...board } = PORTAL;
   assert.deepEqual(portals([{ ...board, at: at(20) }, byHand]), [[undefined, undefined]]);

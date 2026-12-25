@@ -22,7 +22,8 @@ export function SiteCard({ job, open, off, site }: CardOf & { readonly site: Sit
       input: { application: job.application, domain, asked, confirmed },
     });
   const yes = () => answer(true);
-  const hint = t("site.portalNotOneHint");
+  // A job board that is no portal gets the board's own card first, which says what follows.
+  const hint = site.onBoard === true ? undefined : t("site.portalNotOneHint");
   const byHand = { label: words.reject, disabled: off, onPress: () => answer(false) };
   return (
     <Card>
@@ -41,10 +42,17 @@ export function SiteCard({ job, open, off, site }: CardOf & { readonly site: Sit
           {site.portal === true ? (
             <>
               <Button kind="main" icon={UserPen} {...byHand} />
-              <Button label={words.confirm} hint={hint} disabled={off} onPress={yes} />
-              <Words size="small" tone="inkMuted">
-                {hint}
-              </Words>
+              <Button
+                label={words.confirm}
+                {...(hint === undefined ? {} : { hint })}
+                disabled={off}
+                onPress={yes}
+              />
+              {hint === undefined ? null : (
+                <Words size="small" tone="inkMuted">
+                  {hint}
+                </Words>
+              )}
             </>
           ) : (
             <>

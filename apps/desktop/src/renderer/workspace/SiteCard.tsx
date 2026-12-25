@@ -44,43 +44,58 @@ function useAnswer({ domain, at }: SiteProps["item"]) {
           });
 }
 
+type NotPortalProps = SiteProps & Pick<ButtonProps, "kind" | "size" | "className" | "onClick">;
+
 /** Says that the site is no portal, with what ApplyCalm then does as the button's description. */
-function NotPortal({ hint, ...button }: Pick<ButtonProps, "size" | "onClick"> & { hint: string }) {
+function NotPortal({ item, ...button }: NotPortalProps) {
   const { t } = useTranslation();
+  const id = useId();
   return (
-    <Button {...button} aria-describedby={hint}>
-      {t("site.portalNotOne")}
-    </Button>
+    <>
+      <Button {...button} {...(item.onBoard ? {} : { "aria-describedby": id })}>
+        {t("site.portalNotOne")}
+      </Button>
+      {/* A job board that is no portal gets the board's own card first, which says what follows. */}
+      {item.onBoard ? null : (
+        <p id={id} className="basis-full text-small text-pretty text-ink-muted">
+          {t("site.portalNotOneHint")}
+        </p>
+      )}
+    </>
   );
 }
 
-/** What ApplyCalm does once the person says that the site is no portal. */
-function NotPortalHint({ id, className = "" }: { id: string; className?: string }) {
+/** Takes back what the person said of a portal, on a line of its own under it. */
+function TakeBack({ item }: SiteProps) {
   const { t } = useTranslation();
+  const answer = useAnswer(item);
+  const button = { kind: "plain", size: "small", className: "-ms-2" } as const;
   return (
-    <p id={id} className={`text-small text-pretty text-ink-muted ${className}`}>
-      {t("site.portalNotOneHint")}
-    </p>
+    <span className="flex basis-full flex-wrap items-center gap-x-2 gap-y-1 pt-2">
+      {item.answer === "yes" ? (
+        <Button {...button} icon={UserPen} onClick={answer(false, true)}>
+          {t("site.boardReject")}
+        </Button>
+      ) : (
+        <NotPortal {...button} item={item} onClick={answer(true, true)} />
+      )}
+    </span>
   );
 }
 
 /** The two answers. On a portal the person applies by hand, or says that the site is none. */
 function Answers({ item }: SiteProps) {
   const { t } = useTranslation();
-  const hint = useId();
   const words = siteWords(t, item);
   const answer = useAnswer(item);
   if (item.portal)
     return (
-      <>
-        <div className="mt-4 flex flex-wrap gap-2">
-          <Button kind="main" icon={UserPen} onClick={answer(false)}>
-            {words.reject}
-          </Button>
-          <NotPortal hint={hint} onClick={answer(true)} />
-        </div>
-        <NotPortalHint id={hint} className="mt-3" />
-      </>
+      <div className="mt-4 flex flex-wrap gap-x-2 gap-y-3">
+        <Button kind="main" icon={UserPen} onClick={answer(false)}>
+          {words.reject}
+        </Button>
+        <NotPortal item={item} onClick={answer(true)} />
+      </div>
     );
   return (
     <div className="mt-4 flex flex-wrap gap-2">
@@ -96,35 +111,30 @@ function Answers({ item }: SiteProps) {
   );
 }
 
-/** What the person said, and while they can take it back, whether the site is a portal beside it. */
+/** The icon of the answered line. Neither answer about a portal is a success or a refusal. */
+function answerIcon({ portal, answer }: SiteProps["item"]) {
+  const yes = answer === "yes";
+  if (portal) return { icon: yes ? Check : UserPen, tone: "text-ink-muted" };
+  return yes ? { icon: Check, tone: "text-success" } : { icon: X, tone: "text-ink-muted" };
+}
+
+/** What the person said, and for a portal, while they can, the button that takes it back. */
 function Answered({ item }: SiteProps) {
   const { t } = useTranslation();
-  const hint = useId();
   const words = siteWords(t, item);
-  const answer = useAnswer(item);
-  const yes = item.answer === "yes";
+  const { icon, tone } = answerIcon(item);
   return (
     <div className="flex min-w-0 items-baseline gap-2 text-small">
       <When at={item.at} />
-      <Icon
-        icon={yes ? Check : X}
-        className={`mt-0.5 self-start ${yes ? "text-success" : "text-ink-muted"}`}
-      />
-      {/* A site or a button that does not fit beside the words takes the next line. */}
+      <Icon icon={icon} className={`mt-0.5 self-start ${tone}`} />
+      {/* A site that does not fit beside the words takes the next line. */}
       <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
-        <span>{yes ? words.confirmed : words.refused}</span>
-        <bdi className="min-w-0 truncate text-ink-muted">{item.address}</bdi>
-        {item.change && yes ? (
-          <Button size="small" className="mt-1" onClick={answer(false, true)}>
-            {t("site.portalIsOne")}
-          </Button>
-        ) : null}
-        {item.change && !yes ? (
-          <span className="flex basis-full flex-wrap items-center gap-x-2 gap-y-1 pt-1">
-            <NotPortal size="small" hint={hint} onClick={answer(true, true)} />
-            <NotPortalHint id={hint} />
-          </span>
-        ) : null}
+        <span>{item.answer === "yes" ? words.confirmed : words.refused}</span>
+        {/* A portal's line has a button that lets the agent in, so its host shows whole there too. */}
+        <bdi className={`min-w-0 text-ink-muted ${item.portal ? "break-all" : "truncate"}`}>
+          {item.portal ? (item.domain ?? item.address) : item.address}
+        </bdi>
+        {item.change ? <TakeBack item={item} /> : null}
       </span>
     </div>
   );
@@ -135,7 +145,7 @@ export function SiteCard({ item }: SiteProps) {
   const { t } = useTranslation();
   if (item.answer !== undefined) return <Answered item={item} />;
   return (
-    <article className={CARD}>
+    <article className={CARD} data-part="site-ask">
       <h2 className={HEADING}>{siteWords(t, item).question}</h2>
       {/* The host the person confirms shows whole, where no scroll hides its end. */}
       <p className="mt-3 text-body font-medium break-all">

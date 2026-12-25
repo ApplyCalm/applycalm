@@ -13,6 +13,7 @@ import { keepAttached, keepFilled } from "@applycalm/core/fill";
 import { recordedJob } from "@applycalm/core/fit";
 import { askFrame } from "@applycalm/core/frame-ask";
 import { type FormPictureKey, keepFormPicture } from "@applycalm/core/form-pictures";
+import { saidNone } from "@applycalm/core/portal";
 import { toldAnswers } from "@applycalm/core/questions";
 import { confirmedSite, runsOf } from "@applycalm/core/runs";
 import type { ActResult } from "@applycalm/browser-engine/act";
@@ -49,11 +50,13 @@ const fillData = (folder: string, application: number) =>
     const { form } = yield* fillSite(application);
     const asked = events.findLast((event) => event.kind === "site" && !event.framed);
     // A form is filled on a portal's card only once the person said that the site is none.
-    const onBoard = asked?.kind === "site" && asked.board === true && !asked.portal;
+    const onBoard =
+      asked?.kind === "site" && asked.board === true && (!asked.portal || asked.onBoard);
     const board = onBoard ? { board: true as const } : {};
+    const none = saidNone(events, new URL(form).hostname) ? { notPortal: true as const } : {};
     const others = otherCvFiles(approved.file);
     const inPlace = others.length === 0 ? {} : { otherCvs: others };
-    return { job, form, ...board, cv: approved.file, ...inPlace, answers };
+    return { job, form, ...board, ...none, cv: approved.file, ...inPlace, answers };
   });
 
 /** The fill turn's site, in one read: the cards the person confirmed, and the form it starts on. */

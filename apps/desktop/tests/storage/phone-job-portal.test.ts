@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { preparePack } from "@applycalm/core/pack";
-import { changePortalAnswer, handOffPortal } from "@applycalm/core/portal";
+import { handOffPortal, keepSiteAnswer } from "@applycalm/core/portal";
 import { askQuestion } from "@applycalm/core/questions";
 import { endRun, runsOf, startRun } from "@applycalm/core/runs";
 import { answerCard } from "../../../../packages/core/tests/site-card.ts";
@@ -20,7 +20,7 @@ void test("a phone sees the pack ready again once the person goes back to fillin
     const change = async (confirmed: boolean) => {
       const events = (await workspace(runsOf(application))).flatMap((run) => run.events);
       const asked = events.findLast((event) => event.kind === "site")?.at ?? "";
-      await workspace(changePortalAnswer(application, { domain, asked, confirmed }));
+      await workspace(keepSiteAnswer(application, { domain, asked, confirmed, change: true }));
     };
     const meets = async () => {
       const run = await workspace(startRun(application, "codex"));
@@ -34,11 +34,13 @@ void test("a phone sees the pack ready again once the person goes back to fillin
     const pack = await workspace(startRun(application, "codex"));
     await workspace(preparePack(folder, pack, { answers: [], note: "Attach your CV." }));
     await workspace(endRun(pack, "ended"));
-    assert.deepEqual([(await seen()).waits, (await seen()).questions], ["ready", []]);
+    const first = await seen();
+    assert.deepEqual([first.waits, first.pack, first.questions], ["ready", true, []]);
     await change(true);
     await workspace(endRun(await meets(), "ended"));
-    assert.notEqual((await seen()).waits, "ready");
+    const between = await seen();
+    assert.deepEqual([between.waits, between.pack], ["question", undefined]);
     await change(false);
     const last = await seen();
-    assert.deepEqual([last.waits, last.questions, last.site], ["ready", [], null]);
+    assert.deepEqual(last, { ...first, history: last.history });
   }));

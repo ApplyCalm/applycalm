@@ -7,11 +7,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { decideNavigate } from "@applycalm/browser-engine/guard/navigate";
-import { handOffPortal } from "@applycalm/core/portal";
+import { askSiteSeen, handOffPortal } from "@applycalm/core/portal";
 import {
   append,
   endRun,
   listConfirmedSites,
+  proposeRoute,
   revokeConfirmedSite,
   runsOf,
   startRun,
@@ -140,21 +141,34 @@ void test("a site the person says is no portal waits for their Hand back after i
   assert.deepEqual(await afterPortal(true), { ran: ["fill"], last: "siteAnswer" });
 });
 
-void test("the fill of a site the person says is no portal is told of no portal and no job board", async () => {
+/** What the fill reads once the person said that the form is on no portal, and on a board or not. */
+async function toldAfterNone(board: boolean) {
   const folder = mkdtempSync(join(tmpdir(), "applycalm-job-fill-"));
   try {
     const workspace = openWorkspace(folder);
     const application = await approvedFill(workspace, folder, [ORCHARD]);
     const run = await workspace(startRun(application, "codex"));
+    const domain = new URL(ORCHARD).hostname;
+    const allow = () => workspace(answerCard(application, { domain, confirmed: true }));
+    if (board) {
+      const evidence = "The board takes it.";
+      await workspace(proposeRoute(run, { kind: "board_form", url: ORCHARD, evidence }));
+      await workspace(askSiteSeen(run, domain, []));
+      await allow();
+    }
     await workspace(handOffPortal(run, "This portal wants a national sign-in."));
     await workspace(endRun(run, "ended"));
-    const domain = new URL(ORCHARD).hostname;
-    await workspace(answerCard(application, { domain, confirmed: true }));
+    await allow();
     const { turn } = await fillingTurn(nextOf(folder, workspace), application, LINK);
     const { task } = typeof turn === "function" ? await turn(new AbortController().signal) : turn;
     const data = JSON.parse(task.slice(task.lastIndexOf("\n") + 1));
-    assert.deepEqual([data.form, data.board, data.portal], [ORCHARD, undefined, undefined]);
+    return [data.form, data.board, data.notPortal];
   } finally {
     rmSync(folder, { recursive: true, force: true });
   }
+}
+
+void test("the fill of a site the person says is no portal hears so, and of a job board where it is one", async () => {
+  assert.deepEqual(await toldAfterNone(false), [ORCHARD, undefined, true]);
+  assert.deepEqual(await toldAfterNone(true), [ORCHARD, true, true]);
 });

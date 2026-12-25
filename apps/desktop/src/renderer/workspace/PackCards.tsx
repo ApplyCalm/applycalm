@@ -31,8 +31,8 @@ function DraftedAnswerRow({
   return (
     <li className="border-t border-line pt-3 first:border-t-0 first:pt-0">
       <div className="flex items-start justify-between gap-2">
-        <ContentText className="text-small font-medium">{question}</ContentText>
-        <Button icon={state === "copied" ? Check : Copy} onClick={() => void copy()}>
+        <ContentText className="pt-1.5 text-small font-medium">{question}</ContentText>
+        <Button size="small" icon={state === "copied" ? Check : Copy} onClick={() => void copy()}>
           {state === "copied" ? t("pack.copied") : t("pack.copy")}
         </Button>
       </div>

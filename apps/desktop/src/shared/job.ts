@@ -263,6 +263,8 @@ export const FeedEventSchema = Schema.Union([
     board: Schema.optionalKey(Schema.Literal(true)),
     /** It looks like a government job portal, which the person fills by hand. */
     portal: Schema.optionalKey(Schema.Literal(true)),
+    /** On a portal's card, the form is a job board's own if the site is no portal. */
+    onBoard: Schema.optionalKey(Schema.Literal(true)),
     /** The address is a frame's inside the form's page, on another site. */
     framed: Schema.optionalKey(Schema.Literal(true)),
     /** The form is on Ashby, which saves each answer before Submit. */

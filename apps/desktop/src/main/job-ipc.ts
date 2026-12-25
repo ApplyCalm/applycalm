@@ -290,8 +290,8 @@ async function goesOnFilling(services: JobServices, id: number, current: Current
  * at work: that one goes on to it when it ends well. A no to a job board goes on the same way, to
  * the CV of the pack the person sends. After "Not this site" the agent looks again (ARCHITECTURE §5).
  * An answer about a frame of the form's page goes on with the fill, as a question's does. A site
- * the person says is no portal, whose sign-in gave them the tab, waits for their Hand back. One
- * they filled by hand until then does not.
+ * the person says is no portal, where the agent gave them the tab, waits for their Hand back, and
+ * so does the job board's card that can follow. One they filled by hand until then does not.
  */
 async function answer(
   services: JobServices,
@@ -301,13 +301,12 @@ async function answer(
 ) {
   const id = Number(application);
   const { link, asked } = await linkOf(services, id);
-  const { change = false } = given;
   checkStill(asker);
   await services.runs.answerSite(id, given);
-  if (asked?.framed === true && !change) return goesOnFilling(services, id, current);
-  if (asked?.portal && given.confirmed && !change)
+  if (asked?.framed === true && !given.change) return goesOnFilling(services, id, current);
+  if (asked?.board && given.confirmed && !given.change)
     if (await services.workspace(waitsForHandBack(id))) return;
-  if (change || given.confirmed || asked?.board === true) {
+  if (given.change || given.confirmed || asked?.board === true) {
     const now = askedBy(asker, services.runs.stillCurrent(id));
     if (!services.runs.working(id)) void services.runs.goOn(id, link, undefined, now);
   } else if (asked !== undefined) {

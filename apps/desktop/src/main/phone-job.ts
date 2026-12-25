@@ -2,7 +2,7 @@
 // phone's cards need. Which card waits is asked of the workspace, as every other part of the app
 // asks it.
 import { cvFileShown, filesHeld, heldCvFile, isOwnCv } from "@applycalm/core/approved-files";
-import { attentionOf } from "@applycalm/core/attention";
+import { type Attention, attentionOf } from "@applycalm/core/attention";
 import { waitingFit } from "@applycalm/core/fit";
 import type { PhoneJob } from "@applycalm/core/phone-link/job";
 import { waitingQuestions } from "@applycalm/core/questions";
@@ -18,6 +18,7 @@ import type { Workspace } from "./workspace.ts";
 
 const NO_CARDS = {
   waits: null,
+  pack: {},
   answered: {},
   questions: [],
   site: undefined,
@@ -29,10 +30,11 @@ const NO_CARDS = {
 /** The cards of `application` that wait on the person now. One out of work has none. */
 const cardsOf = (application: number, tabLocked: boolean) =>
   Effect.gen(function* () {
-    const attention = yield* attentionOf(application);
+    const attention: Attention | undefined = yield* attentionOf(application);
     if (attention === undefined) return NO_CARDS;
     return {
       waits: attention.kind,
+      pack: attention.pack === true ? { pack: true as const } : {},
       answered: onComputer(attention, tabLocked),
       questions: yield* waitingQuestions(application),
       site: (yield* waitingAsk(application))?.ask,
@@ -54,13 +56,14 @@ function siteCard(events: readonly FeedEvent[], waiting: Cards["site"]): PhoneJo
   // The page's view says which form is on Ashby, which the stored question does not.
   const ask = events.findLast(isOf("site"));
   if (waiting === undefined || ask?.at !== waiting.at) return null;
-  const { address, domain, at, board, portal, framed, ashby } = ask;
+  const { address, domain, at, board, portal, onBoard, framed, ashby } = ask;
   return {
     address,
     domain,
     asked: at,
     ...(board ? { board } : {}),
     ...(portal ? { portal } : {}),
+    ...(onBoard ? { onBoard } : {}),
     ...(framed ? { framed } : {}),
     ...(ashby ? { ashby } : {}),
   };
@@ -173,6 +176,7 @@ export async function phoneJob(
     company: application.company,
     role: application.role,
     waits: cards.waits,
+    ...cards.pack,
     ...cards.answered,
     busy,
     ...(inLine ? { inLine } : {}),

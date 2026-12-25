@@ -35,7 +35,7 @@ import {
   withMessages,
   withWordsWanted,
 } from "./live-messages.ts";
-import { withChange, withClosed } from "./live-portal.ts";
+import { siteOf, withChange, withClosed } from "./live-portal.ts";
 import { isSent, isWord, sentLine } from "./live-sent.ts";
 import { isCodexSource, sourceOf } from "./pending-picks.ts";
 import {
@@ -401,25 +401,6 @@ function fitWaits(view: JobView): boolean {
 const cvWaits = (view: JobView): boolean =>
   view.tailored !== null && lastOnTailoring(view)?.kind !== "tailorApproved" && !revising(view);
 
-/**
- * The site of the form, which the latest card but a frame's asked about, and whether the person
- * confirmed it, if they did. A frame's card waits on them too.
- */
-function siteOf(view: JobView): Pick<Application, "site" | "siteConfirmed" | "waiting"> {
-  const events = view.runs.flatMap((run) => run.events);
-  const last = events.findLast((event) => event.kind === "site" || event.kind === "siteAnswer");
-  const waits = last?.kind === "site" && last.framed ? { waiting: "frameSite" as const } : {};
-  const at = events.findLastIndex((event) => event.kind === "site" && !event.framed);
-  const ask = events[at];
-  if (ask?.kind !== "site") return { siteConfirmed: false };
-  const reply = events.slice(at + 1).find((event) => event.kind === "siteAnswer");
-  if (reply?.kind !== "siteAnswer")
-    return { site: ask.domain, siteConfirmed: false, waiting: "site" };
-  return reply.confirmed
-    ? { site: ask.domain, siteConfirmed: true, ...waits }
-    : { siteConfirmed: false, ...waits };
-}
-
 /** Whether a prepared pack or email draft is ready for the person to mark as applied. */
 const readyByPack = (view: JobView): boolean =>
   view.application.status === "ready" &&
@@ -453,6 +434,7 @@ export function applicationOf(view: JobView, words: FeedWords, now: Date | null)
     id: application.id,
     role: application.role ?? words.newApplication,
     company: application.company ?? "",
+    ...(application.route === null ? {} : { route: application.route }),
     ...site,
     ...(fitWaits(view) ? { waiting: "fit" as const } : {}),
     ...(cvWaits(view) ? { waiting: "cvChanges" as const } : {}),
@@ -463,7 +445,6 @@ export function applicationOf(view: JobView, words: FeedWords, now: Date | null)
     ...(unanswered.size > 0 ? { waiting: "question" as const } : {}),
     ...approvalWaits(view),
     ...(ranWithOwnSetup(view) ? { ownSetup: true as const } : {}),
-    ...(application.route === null ? {} : { route: application.route }),
     ...(application.location === null ? {} : { location: application.location }),
     status: application.status,
     changed: date(application.changedAt),
