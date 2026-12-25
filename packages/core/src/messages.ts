@@ -35,7 +35,7 @@ export const whole = <A, E, R>(step: Effect.Effect<A, E, R>) =>
 
 /**
  * When a message of `application` is sent. One sent in the moment of a clear counts as sent just
- * after it: the times alone tell a search which words are cleared (message-reads.ts).
+ * after it: only the times tell a search that a queued one came before (message-reads.ts).
  */
 const sentNow = (application: number) =>
   Effect.gen(function* () {
@@ -247,7 +247,8 @@ export const giveBackMessages = (run: number) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     yield* sql`
-      UPDATE messages SET read_run = NULL, steered_at = NULL, clear_id = NULL
+      UPDATE messages SET read_run = NULL, steered_at = NULL, steered_words = NULL,
+        steered_nth = NULL, clear_id = NULL
       WHERE read_run = ${run}
     `;
   });

@@ -282,5 +282,7 @@ void test("the migrations make the messages table, which keeps what the person w
       "steered_at",
       "clear_id",
       "fields",
+      "steered_words",
+      "steered_nth",
     ]);
   }));
