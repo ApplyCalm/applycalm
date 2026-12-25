@@ -153,7 +153,10 @@ export const joinLine = (application: number, { front, handedBack, ...asked }: J
     yield* sql.withTransaction(joining);
   });
 
-/** Moves `application` to right before the entry `before`, or to the end when it is null. */
+/**
+ * Moves `application` to right before the entry `before`, or to the end when it is null. False means
+ * that one of the two is not in the line any more, and nothing moved.
+ */
 export const moveInLine = (application: number, before: number | null) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
@@ -161,11 +164,12 @@ export const moveInLine = (application: number, before: number | null) =>
       const line = (yield* waitingLine).map((one) => one.application);
       const others = line.filter((one) => one !== application);
       const at = before === null ? others.length : others.indexOf(before);
-      if (others.length === line.length || at === -1) return;
+      if (others.length === line.length || at === -1) return false;
       for (const [position, one] of others.toSpliced(at, 0, application).entries())
         yield* sql`UPDATE waiting_line SET position = ${position} WHERE application_id = ${one}`;
+      return true;
     });
-    yield* sql.withTransaction(moving);
+    return yield* sql.withTransaction(moving);
   });
 
 /** Whether `application` waits, which changes nothing, so a read-only workspace answers it too. */

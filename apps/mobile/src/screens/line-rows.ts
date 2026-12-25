@@ -57,10 +57,15 @@ export function lineRows(line: Line): LineRow[] {
   });
 }
 
-/** Whether the line stands still until the person presses Continue, as after a restart. */
+/** Whether any of the line waits for the person's Continue, as after a restart. */
 export const waitsUntilContinue = ({ entries }: Line): boolean =>
   entries.some(({ why }) => why === "restart");
 
 /** The applications at work that the line does not name already. */
 export const atWorkBeside = (atWork: AtWork | undefined, line: Line | undefined): AtWork =>
   (atWork ?? []).filter(({ application }) => application !== line?.running?.application);
+
+/** The application whose menu is `open`, while it stands in the line. Once it left, its menu stays
+ * closed, also when it comes back. */
+export const stillOpen = ({ entries }: Line, open: string | undefined): string | undefined =>
+  entries.find(({ application }) => application === open)?.application;

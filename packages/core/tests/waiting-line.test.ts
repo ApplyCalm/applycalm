@@ -114,13 +114,13 @@ void test("an entry moves before another one or to the end, and leaves alone", (
       storageLayer(folder),
       Effect.gen(function* () {
         const [first, second, third] = yield* three;
-        yield* moveInLine(third, first);
+        assert.equal(yield* moveInLine(third, first), true);
         assert.deepEqual(yield* order, [third, first, second]);
         yield* moveInLine(third, null);
         assert.deepEqual(yield* order, [first, second, third]);
         // A place that left the line meanwhile, and an entry that is not in it, change nothing.
-        yield* moveInLine(second, 999);
-        yield* moveInLine(999, first);
+        assert.equal(yield* moveInLine(second, 999), false);
+        assert.equal(yield* moveInLine(999, first), false);
         assert.deepEqual(yield* order, [first, second, third]);
         yield* leaveLine(second);
         assert.deepEqual(yield* order, [first, third]);

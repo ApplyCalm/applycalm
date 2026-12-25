@@ -2,7 +2,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { NeedsYou } from "@applycalm/core/phone-link/messages";
-import { atWorkBeside, lineRows, waitsUntilContinue } from "../../src/screens/line-rows.ts";
+import ar from "../../locales/ar/app.json" with { type: "json" };
+import en from "../../locales/en/app.json" with { type: "json" };
+import {
+  atWorkBeside,
+  lineRows,
+  stillOpen,
+  waitsUntilContinue,
+} from "../../src/screens/line-rows.ts";
 
 type Line = NonNullable<NeedsYou["line"]>;
 const at = (application: string, company: string | null, role: string | null) => ({
@@ -74,6 +81,21 @@ void test("the line waits for Continue while one of its entries is from before a
   const after = { ...MAPS, why: "restart", room: true } as const;
   assert.equal(waitsUntilContinue(line(null, after)), true);
   assert.equal(waitsUntilContinue(line(BOOKS, { ...MAPS, ...turn })), false);
+});
+
+void test("the words over Continue speak of the rows that wait for it, as others start without it", () => {
+  const entries = [{ ...MAPS, why: "restart", room: true } as const, { ...BAKERY, ...turn }];
+  assert.equal(waitsUntilContinue(line(BOOKS, ...entries)), true);
+  for (const { line: words } of [en, ar])
+    assert.ok(words.afterRestart.includes(words.notStarted), words.afterRestart);
+});
+
+void test("the menu of a row that left the line is closed, and stays closed once it is back", () => {
+  const [both, one] = [line(null, { ...MAPS, ...turn }, { ...BAKERY, ...turn }), line(null)];
+  assert.equal(stillOpen(both, "3"), "3");
+  const after = stillOpen(one, "3");
+  assert.equal(after, undefined);
+  assert.equal(stillOpen(both, after), undefined);
 });
 
 void test("the one the line names as at work is not listed a second time", () => {

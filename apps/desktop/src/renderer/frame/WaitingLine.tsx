@@ -168,7 +168,7 @@ function Row({ row, open, steps, menu, onPick }: RowProps) {
   );
 }
 
-/** Says why nothing of the line starts after a restart, with the way on. */
+/** Says why entries from before a restart do not start, with the way on. */
 function AfterRestart() {
   const { t } = useTranslation();
   return (
