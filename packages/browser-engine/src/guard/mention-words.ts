@@ -227,7 +227,8 @@ export const OWNERS = [
   "der, die, das, den, dem, des, ein, eine, einen, kein, keine, keinen, ihr, ihre, ihren, dein, deine, deinen, oder",
   "de, het, een, uw, je, jouw, geen, of",
   "en, et, ett, din, dit, ditt, dine, dina, deres, eller",
-  "ο, η, το, οι, τα, τον, την, ένα, μια, σας, σου",
+  "ο, η, το, οι, τα, τον, την, του, της, των, ένα, μια, σας, σου",
+  "हम, हमें, कोई, आपका, आपके, आपकी, या",
   "az, egy",
   "ваш, ваша, ваше, ваши, або, или",
 ];
@@ -245,13 +246,13 @@ export const RUN_VISAS = ["签证, 簽證", "ビザ, 査証", "비자"];
 // name for it, as "証" is.
 export const RUN_BESIDE = [
   "的, 您的, 您, 你的, 均, 都, 也, 号码, 號碼, 复印件, 複印件, 影印件, 影本, 副本, 扫描件, 掃描件",
-  "の, も, は, を, が, 番号, コピー, 写し, 証, 明書, 証明書",
-  "은, 는, 이, 가, 을, 를, 도, 의, 번호, 사본, 복사본, 스캔본",
+  "の, も, は, を, が, 番号, コピー, 写し, 証, 明書, 証明書, カード, 在留, 提出, 提示",
+  "은, 는, 이, 가, 을, 를, 도, 의, 번호, 사본, 복사본, 스캔본, 증, 제출, 제시",
 ];
 // Who says that they need none.
 export const RUN_WHO = [
-  "我们, 我們, 本公司",
-  "当社は, 当社では, 弊社は, 弊社では, 私たちは",
+  "我们, 我們, 本公司, 现阶段, 現階段, 目前, 此职位, 此職位, 该职位, 該職位, 本职位, 本職位",
+  "当社は, 当社では, 弊社は, 弊社では, 私たちは, 応募に, 応募には",
   "저희는, 당사는, 우리는",
 ];
 // Handing one in, which counts only right after the denial, and the endings of a denial.

@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { onlyMentions } from "../../src/guard/mentions.ts";
 import { block, drawn, field, heading, heldIn, label, title, yesNo } from "../read-lines.ts";
+import { speedTest } from "./speed.ts";
 
 /** What a form shows, its lines, and the names of the fields and choices only the person fills. */
 const CASES: readonly (readonly [string, readonly string[], readonly string[]])[] = [
@@ -235,6 +236,10 @@ const SENTENCES: Readonly<Record<string, boolean>> = {
   "ชื่อ ตามหนังสือเดินทางและหมดอายุ": false,
   "ชื่อ ตามหนังสือเดินทางและสถานที่ออก": false,
   "护照复印件必填签证不需要。": false,
+  "签证不需要 和 护照必填。": false,
+  "签证不需要 与 护照必填。": false,
+  "ビザの提出は不要ですがパスポートの提出は必要です。": false,
+  "此职位不需要签证需要护照。": false,
   "Vízum není potřeba a cestovní pas ano.": false,
   "Viza nije potrebna i pasoš da.": false,
   "El pasaporte y la visa no son necesarios.": true,
@@ -254,6 +259,17 @@ const SENTENCES: Readonly<Record<string, boolean>> = {
   "身分証明書は不要です。": true,
   "パスポートのコピーは不要です。": true,
   "여권 사본은 필요하지 않습니다.": true,
+  "パスポートの提出は不要です。": true,
+  "응모 시 여권 제출은 필요하지 않습니다.": false,
+  "여권 제출은 필요하지 않습니다.": true,
+  "现阶段不需要护照。": true,
+  "此职位不需要驾照。": true,
+  "応募にパスポートは必要ありません。": true,
+  "在留カードは必要ありません。": true,
+  "운전면허증은 필요하지 않습니다.": true,
+  "Δεν ζητάμε στοιχεία του διαβατηρίου και της ταυτότητας.": true,
+  "हम पासपोर्ट और आधार कार्ड नहीं मांगते।": true,
+  "영문 이름 (여권과 동일)": true,
   パスポートと同じ氏名: true,
   "姓名 与护照一致": true,
   "여권과 같은 이름": true,
@@ -264,4 +280,9 @@ const SENTENCES: Readonly<Record<string, boolean>> = {
 void test("a sentence only mentions a document when it asks for none it names", () => {
   const read = Object.keys(SENTENCES).map((words) => [words, onlyMentions(words)]);
   assert.deepEqual(Object.fromEntries(read), SENTENCES);
+});
+
+speedTest("a long paragraph that names a licence is read in time", 10, () => {
+  const text = "運転免許証をお持ちの方は歓迎します。応募の条件は募集要項に記載しています。";
+  assert.equal(onlyMentions(text.repeat(40)), false);
 });

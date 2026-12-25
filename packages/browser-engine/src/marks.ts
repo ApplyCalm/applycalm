@@ -25,10 +25,11 @@ interface Mark {
    */
   told: boolean;
   /**
-   * Whether it is a button showing an answer. Its element alone is followed, and only while it shows
-   * one, as another question may have the same answer, and the page may ask one anew on the button.
+   * The answers it showed, for a button that shows one, or nothing for a field. Its element alone is
+   * followed, and only while it shows one, as another question may have the same answer, and the
+   * page may ask one anew on the button.
    */
-  readonly isCaption: boolean;
+  readonly answers: Set<string> | undefined;
 }
 
 /** The fields found the person's in a document. */
@@ -86,25 +87,28 @@ export async function mark(
   element: ElementHandle,
 ): Promise<void> {
   const told = toldBy(read);
-  if (found.marked.marks.some((one) => one.refs.has(ref) && (told || !one.told))) return;
-  await add(found, [ref, seen], element, { told, isCaption: false });
+  // A button showing an answer is followed in another way, so its mark stands for no field's.
+  const has = (one: Mark) => one.answers === undefined && one.refs.has(ref) && (told || !one.told);
+  if (found.marked.marks.some(has)) return;
+  await add(found, [ref, seen], element, { told, answers: undefined });
 }
 
-/** Marks the button `element`, which the read showed as `seen` with `ref` and an answer of theirs. */
+/** Marks the button `element`, which the read showed as `seen` with `ref` and `answers` of theirs. */
 export async function markCaption(
   found: Found,
-  at: readonly [ref: string, seen: Seen],
+  { ref, seen, answers }: Pick<Mark, "answers"> & { readonly ref: string; readonly seen: Seen },
   element: ElementHandle,
 ): Promise<void> {
-  if (found.marked.marks.some((one) => one.isCaption && one.refs.has(at[0]))) return;
-  await add(found, at, element, { told: false, isCaption: true });
+  const known = found.marked.marks.find((one) => one.answers !== undefined && one.refs.has(ref));
+  if (known === undefined) await add(found, [ref, seen], element, { told: false, answers });
+  else for (const answer of answers ?? []) known.answers?.add(answer);
 }
 
 async function add(
   { marked }: Found,
   [ref, seen]: readonly [ref: string, seen: Seen],
   element: ElementHandle,
-  how: Pick<Mark, "told" | "isCaption">,
+  how: Pick<Mark, "told" | "answers">,
 ): Promise<void> {
   const kept = (await element.evaluateHandle((node) => node)).asElement();
   if (kept !== null)
@@ -142,6 +146,8 @@ const readSame = Schema.decodeUnknownSync(
   Schema.Struct({ same: Schema.Boolean, holds: Schema.Boolean }),
 );
 
+const readStands = Schema.decodeUnknownSync(Schema.Boolean);
+
 /** Whether `element` is the one `held` holds, and whether it holds a value. */
 async function compare(held: ElementHandle, element: ElementHandle) {
   const answer = await held
@@ -161,7 +167,7 @@ async function compare(held: ElementHandle, element: ElementHandle) {
 function follow(found: Found, one: Mark, [ref, seen]: readonly [string, Seen]): void {
   one.refs.add(ref);
   one.shown.push(seen);
-  const captions = one.isCaption ? [found.captions] : [];
+  const captions = one.answers === undefined ? [] : [found.captions];
   for (const refs of [found.theirs, found.guarded, ...captions]) refs.set(ref, keyOf(seen));
 }
 
@@ -177,9 +183,9 @@ async function followElement(
     Promise.all(
       gone.map(async (one) => {
         const { same, holds } = await compare(one.element, element);
-        const was = one.shown.map(({ name }) => name);
-        const answers = same && one.isCaption && (await stillAnswers(element, at[1].name, was));
-        return { one, same, holds: one.isCaption ? answers : holds };
+        if (one.answers === undefined || !same) return { one, same, holds };
+        const was = { names: one.shown.map(({ name }) => name), answers: [...one.answers] };
+        return { one, same, holds: await stillAnswers(element, at[1].name, was) };
       }),
     ),
   );
@@ -187,12 +193,27 @@ async function followElement(
   marked.compared.add(at[0]);
   for (const { one, same, holds } of lookup.value) {
     if (!same) continue;
-    const isEmptied = (one.told || one.isCaption) && !holds;
+    const isEmptied = (one.told || one.answers !== undefined) && !holds;
     if (isEmptied) marked.marks = marked.marks.filter((each) => each !== one);
     else follow(found, one, at);
     // Its new name may tell nothing of whose it is.
     one.told = false;
   }
+}
+
+/** Forgets the buttons of `gone` their page took away, as a form in one page draws many. */
+async function forgetTaken({ marked }: Found, gone: readonly Mark[]): Promise<void> {
+  const taken = await Promise.all(
+    gone.map(async (one) => {
+      const stands = await one.element
+        .evaluate((node: { readonly isConnected?: unknown }) => node.isConnected === true)
+        // Its frame went with it.
+        .catch(() => false);
+      return readStands(stands) ? [] : [one];
+    }),
+  );
+  const drops = new Set(taken.flat());
+  marked.marks = marked.marks.filter((one) => !drops.has(one));
 }
 
 // The roles a field may have, also one whose page gives it a button's or a group's.
@@ -227,7 +248,12 @@ export async function followMarks(
     const batch = news.slice(start, start + BATCH);
     await Promise.all(batch.map((at) => followElement(tab, found, gone, at)));
   }
-  for (const one of missing().filter(({ told, isCaption }) => !told && !isCaption))
+  if (news.length > 0)
+    await forgetTaken(
+      found,
+      missing().filter(({ answers }) => answers !== undefined),
+    );
+  for (const one of missing().filter(({ told, answers }) => !told && answers === undefined))
     for (const at of others())
       if (one.shown.some((before) => isDrawnAgain(before, at[1]))) follow(found, one, at);
 }

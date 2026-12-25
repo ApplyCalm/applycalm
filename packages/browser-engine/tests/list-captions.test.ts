@@ -2,7 +2,7 @@
 // (ARCHITECTURE §4.4).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { answerIn, partAtStart } from "../src/list-captions.ts";
+import { answerIn, hiddenOn, mayAnswer, partAtStart } from "../src/list-captions.ts";
 import { askedBy, type Marks } from "../src/opens-list.ts";
 
 const marks = (shown: string, ...labels: readonly string[]): Marks => ({
@@ -12,6 +12,9 @@ const marks = (shown: string, ...labels: readonly string[]): Marks => ({
   shown,
   labels,
 });
+
+/** The marks of a button that opens a list no more, or does. */
+const now = (shown: string, opens = false): Marks => ({ ...marks(shown), opens });
 
 void test("a button named by its answer alone hides all of it", () => {
   assert.deepEqual(answerIn("Town Hall", marks("Town Hall")), ["Town Hall"]);
@@ -109,6 +112,37 @@ void test("a button the page tells nothing of hides all it shows", () => {
     assert.deepEqual(answerIn(name, undefined), [name], name);
     assert.deepEqual(answerIn(name, marks("")), [name], name);
   }
+});
+
+void test("an answer the name holds nothing of is kept with what the read hides", () => {
+  const said = { ...marks("Grove Hall"), named: true };
+  assert.deepEqual(hiddenOn("Passport number", said), ["Passport number", "Grove Hall"]);
+  assert.deepEqual(hiddenOn("Town Hall", marks("Town Hall")), ["Town Hall"]);
+  assert.deepEqual(hiddenOn("Passport number", marks("Select")), []);
+});
+
+void test("a button that showed an answer may show it still, whatever its page names it", () => {
+  const was = { names: ["Passport number"], answers: ["Passport number", "Next Office"] };
+  for (const [name, said] of [
+    ["Office", now("Next Office")],
+    ["Checked: Next Office", now("Checked: Next Office")],
+    ["Passport number", now("Next Office")],
+    ["Mill Lane", now("Mill Lane", true)],
+    ["Next", undefined],
+  ] as const)
+    assert.equal(mayAnswer(name, said, was), true, name);
+  for (const [name, said] of [
+    ["Next", now("Next")],
+    ["Save", now("Save")],
+    ["Select a language", now("Select a language", true)],
+  ] as const)
+    assert.equal(mayAnswer(name, said, was), false, name);
+  // Named by its question alone at first, and by its answer once the page is done with it.
+  const place = { names: ["签发机关北京市公安局"], answers: ["北京市公安局"] };
+  const checked = "已核验：北京市公安局";
+  assert.equal(mayAnswer(checked, now(checked), place), true);
+  // A page that keeps its own code from telling anything leaves it hidden.
+  assert.equal(mayAnswer("Place of issue", { ...now("Town Hall"), unread: true }, was), true);
 });
 
 void test("the start of such a name still tells which part of an ID it is", () => {

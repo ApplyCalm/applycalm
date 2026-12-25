@@ -24,7 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-25 A sentence that names two documents keeps the fields of the one it asks for with the person, also after a short yes and in languages that put no space between words. An answer that a list button shows for an ID stays hidden when the page gives the button another name.
+- 2026-12-25 A sentence that names two documents keeps the fields of the one it asks for with the person, also after a short yes and in languages that put no space between words. An answer that a list button shows for an ID stays hidden when the page gives the button another name, and the button goes back to the agent once it asks for something else or takes the form to its next step.
 - 2026-12-25 Kept paid usage in mind once the limit that told of it resets, so an earlier full limit of that account stays cleared.
 - 2026-12-25 Paid usage told of with one limit of an account ends what was told of its other limits before it, and no fallback agent stands in for a job search whose Codex account was just removed.
 - 2026-12-25 A job board the app took for a government portal gets the board's own card with its warning once the person says it is no portal. The portal's card opens at its heading in the smallest window, and its answered line names the whole host. A pack made by hand stays ready when an answer comes late from the phone.

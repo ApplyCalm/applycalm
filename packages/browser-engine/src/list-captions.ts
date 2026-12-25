@@ -6,6 +6,7 @@ import { elementLinesOf, type Seen, tellsHow, withLists } from "./elements.ts";
 import { type Element as Control, onlyTheirs } from "./guard/act.ts";
 import { asksForOne, isPartOfId } from "./guard/id-parts.ts";
 import { UNSPACED } from "./guard/private-words.ts";
+import { namesStep } from "./guard/steps.ts";
 import { controlOfRef } from "./labelled-control.ts";
 import type { Labelled } from "./labelled.ts";
 import { ofPage } from "./labelled-found.ts";
@@ -73,11 +74,18 @@ function mayOpenIn(frames: readonly (readonly Marks[] | undefined)[]): (name: st
   };
 }
 
-/** A button of the read that opens a list, or may, with no marks when the page didn't tell. */
+/** A button of the read that opens a list, or did or may, with no marks when the page didn't tell. */
 type Opening = readonly [ref: string, marks: Marks | undefined];
 
-/** Those of the buttons `refs` name that open a list, or nothing when one of them is gone. */
-async function openingOf(tab: Page, refs: readonly string[]): Promise<Opening[] | undefined> {
+/**
+ * Those of the buttons `refs` name that open a list, or that `known` tells hid an answer before, or
+ * nothing when one of them is gone.
+ */
+async function openingOf(
+  tab: Page,
+  refs: readonly string[],
+  known: ReadonlySet<string>,
+): Promise<Opening[] | undefined> {
   const found: Opening[] = [];
   for (let start = 0; start < refs.length; start += BATCH) {
     const batch = refs.slice(start, start + BATCH);
@@ -89,7 +97,7 @@ async function openingOf(tab: Page, refs: readonly string[]): Promise<Opening[] 
       if (lookup.gone) return undefined;
       const marks = lookup.value;
       if (marks === undefined || marks.unread) return [[ref, undefined]];
-      return marks.opens ? [[ref, marks]] : [];
+      return marks.opens || known.has(ref) ? [[ref, marks]] : [];
     });
     for (const each of await Promise.all(asked)) {
       if (each === undefined) return undefined;
@@ -168,22 +176,44 @@ function sharesWord(words: string, was: readonly string[]): boolean {
     .some((word) => now.has(word) || (UNSPACED.test(word) && all.includes(word)));
 }
 
+/** Whether `words` hold every word of one of `was`. */
+function holdsOne(words: string, was: readonly string[]): boolean {
+  const now = new Set(wordsOf(words));
+  return was.map(wordsOf).some((one) => one.length > 0 && one.every((word) => now.has(word)));
+}
+
+/** What a button was named and what it showed, in the reads that showed an answer on it. */
+interface Was {
+  readonly names: readonly string[];
+  readonly answers: readonly string[];
+}
+
 /**
- * Whether the button `element`, which had the names `was` as it showed an answer and is named
- * `name` now, may show one still, rather than ask for something else or take the form on.
+ * Whether the button of `marks`, which showed an answer as `was` tells and is named `name` now, may
+ * show one still, rather than ask for something else or take the form on.
  */
+export function mayAnswer(name: string, marks: Marks | undefined, was: Was): boolean {
+  // Its page tells nothing of what it shows, so it may show the same.
+  if (marks === undefined || marks.unread) return true;
+  const { opens, shown } = marks;
+  const words = `${name} ${shown}`;
+  const says = WORDS.test(shown) ? shown : name;
+  // "Next" is a word of "Next Office" too.
+  if (!opens && namesStep(says) && !holdsOne(words, was.answers)) return false;
+  const isNew = !sharesWord(words, [...was.names, ...was.answers]);
+  if (isNew && (!opens || asksToChoose(says))) return false;
+  return answerIn(name, marks).length > 0;
+}
+
+/** `mayAnswer` of the button `element`. */
 export async function stillAnswers(
   element: ElementHandle,
   name: string,
-  was: readonly string[],
+  was: Was,
 ): Promise<boolean> {
   const frame = await element.ownerFrame();
   const marks = frame === null ? undefined : await ofPage(frame, marksOf(element), undefined);
-  if (marks === undefined || marks.unread) return answerIn(name, undefined).length > 0;
-  const { opens, shown } = marks;
-  const isNew = !sharesWord(`${name} ${shown}`, was);
-  if (isNew && (!opens || asksToChoose(WORDS.test(shown) ? shown : name))) return false;
-  return answerIn(name, marks).length > 0;
+  return mayAnswer(name, marks, was);
 }
 
 /** The words `name` starts with that name a part of an ID, as "Issued by" does before an issuer. */
@@ -216,10 +246,22 @@ async function isTheirs(
   return lookup.gone ? undefined : lookup.value;
 }
 
-/** What the read hides of each button of `opening` that is the person's, or nothing when one went. */
+/** What the read hides of a button that shows an answer of the person's, or nothing where none is. */
+export function hiddenOn(name: string, marks: Marks | undefined): readonly string[] {
+  const hides = answerIn(name, marks);
+  const value = asName(marks?.shown ?? "");
+  // The page may name it by the question alone, so its name holds nothing of the answer.
+  const isShown = hides.length > 0 && WORDS.test(value) && !isUnpicked(value);
+  return isShown && !hides.includes(value) ? [...hides, value] : hides;
+}
+
+/**
+ * What the read hides of each button of `opening` that is the person's, as each of `known` is, or
+ * nothing when one went.
+ */
 async function hidesOf(
   tab: Page,
-  seen: ReadonlyMap<string, Seen>,
+  { seen, known }: { seen: ReadonlyMap<string, Seen>; known: ReadonlySet<string> },
   opening: readonly Opening[],
 ): Promise<ReadonlyMap<string, readonly string[]> | undefined> {
   if (opening.length === 0) return new Map();
@@ -237,9 +279,11 @@ async function hidesOf(
   for (const button of opening) {
     const [ref, marks] = button;
     const [own, by] = [seen.get(ref), asked.get(ref)];
-    const hides = answerIn(nameOf(ref), marks);
+    // One that hid an answer hides all of its name once its page tells nothing of it.
+    const isUntold = marks === undefined && known.has(ref);
+    const hides = isUntold ? [nameOf(ref)] : hiddenOn(nameOf(ref), marks);
     if (own === undefined || by === undefined || hides.length === 0) continue;
-    const persons = await isTheirs(tab, button, { seen: own, asked: by });
+    const persons = known.has(ref) || (await isTheirs(tab, button, { seen: own, asked: by }));
     if (persons === undefined) return undefined;
     if (persons) theirs.set(ref, hides);
   }
@@ -260,22 +304,21 @@ export async function captionsOf(
   const lines = elementLinesOf(tree).filter((line) => line.seen.role === "button");
   if (lines.length === 0) return [];
   const mayOpen = mayOpenIn(await Promise.all(tab.frames().map(buttonsOf)));
-  const isKnown = ({ ref, seen: shown }: (typeof lines)[number]) =>
-    ref !== undefined && known.get(ref) === keyOf(shown);
-  const buttons = lines.filter((line) => isKnown(line) || mayOpen(line.seen.name));
-  const opening = await openingOf(
-    tab,
-    buttons.flatMap(({ ref }) => (ref === undefined ? [] : [ref])),
+  const kept = new Set(
+    lines.flatMap(({ ref, seen: shown }) =>
+      ref !== undefined && known.get(ref) === keyOf(shown) ? [ref] : [],
+    ),
   );
-  const theirs = opening && (await hidesOf(tab, seen, opening));
+  const buttons = lines.filter(({ ref = "", seen: own }) => kept.has(ref) || mayOpen(own.name));
+  const refs = buttons.flatMap(({ ref }) => (ref === undefined ? [] : [ref]));
+  const opening = await openingOf(tab, refs, kept);
+  const theirs = opening && (await hidesOf(tab, { seen, known: kept }, opening));
   if (theirs === undefined) return undefined;
   const ends = endsOf(tree.split("\n"));
   return buttons.flatMap((element): Field[] => {
     const { index, ref, seen: shown } = element;
-    const found = ref === undefined ? undefined : theirs.get(ref);
-    const isHidden = ref === undefined || isKnown(element);
-    const hides = found ?? (isHidden ? answerIn(shown.name, undefined) : []);
-    if (hides.length === 0) return [];
+    const hides = ref === undefined ? answerIn(shown.name, undefined) : theirs.get(ref);
+    if (hides === undefined || hides.length === 0) return [];
     return [{ ...element, end: ends[index] ?? index + 1, holds: "value", choices: [], hides }];
   });
 }

@@ -78,11 +78,17 @@ void test(
   "a button that now asks something else, or another one with the same answer, is the agent's",
   LIMIT,
   async () => {
-    const { tree } = await actsReadInHost(
+    const { answers, kept, tree } = await actsReadInHost(
       freshFolder("list-captions-next"),
       `${forms.pageUrl("list-captions")}#next`,
-      [{ kind: "select", role: "button", name: "[hidden]", option: "Mill Office" }],
+      [
+        { kind: "select", role: "button", name: "[hidden]", option: "Mill Office" },
+        { kind: "click", role: "button", name: "Add another" },
+        { kind: "click", role: "button", name: "Next" },
+      ],
     );
+    assert.deepEqual(answers[0], { refused: "sensitive_field" });
+    assert.deepEqual(kept, { pressed: "yes" }, JSON.stringify(answers));
     for (const shown of ["Country Select", "Select a language", "Orchard Lane", "Next"])
       assert.ok(tree.includes(`button "${shown}"`), `${shown} in ${tree}`);
   },
@@ -94,7 +100,7 @@ void test("an answer stays hidden once its button is named by the label alone", 
     `${forms.pageUrl("list-captions")}#labels`,
     [{ kind: "select", role: "button", name: "[hidden]", option: "Mill Office" }],
   );
-  for (const picked of ["Town Hall", "Ferry Desk"])
+  for (const picked of ["Town Hall", "Next Desk", "Grove Hall", "Quay House"])
     assert.ok(!tree.includes(picked), `${picked} in ${tree}`);
   assert.ok(tree.includes('button "Add another"'), tree);
 });
