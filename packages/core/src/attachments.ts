@@ -24,7 +24,7 @@ import { statusOf } from "./applications.ts";
 import { withoutCameraNotes } from "./camera-notes.ts";
 import { readyForCv } from "./fit.ts";
 import { fromColumn, type Written } from "./message-fields.ts";
-import { isPersons, MessageRead, readColumns } from "./message-reads.ts";
+import { isKept, isPersons, MessageRead, readColumns, shownRead } from "./message-reads.ts";
 import { keepMessage, type QueuedMessage, MessageRow, readerOf, takeMessages } from "./messages.ts";
 import {
   DOCUMENT_TEXT_MAX,
@@ -105,18 +105,21 @@ const checked = (file: SentAttachment) =>
     return { name, size: bytes.length, bytes, kind, characters: 0 };
   });
 
-/** Every file of `application`: those of the person's messages, and those of their answers. */
-const filesOf = (sql: SqlClient.SqlClient, application: number) => sql`
+/** Every file of `application`: those of the person's messages `among` all, and of their answers. */
+const filesOf = (sql: SqlClient.SqlClient, application: number, among = sql`TRUE`) => sql`
   SELECT a.id, a.name, a.kind, a.bytes, a.characters
   FROM attachments a JOIN messages m ON m.id = a.message_id
-  WHERE m.application_id = ${application}
+  WHERE m.application_id = ${application} AND ${among}
   UNION ALL
   SELECT id, name, kind, bytes, characters FROM answer_files WHERE application_id = ${application}
 `;
 
 const Held = Schema.Struct({ count: Schema.Int, bytes: Schema.Int, characters: Schema.Int });
 
-/** Fails when `application` would hold too many files, or too much, with `more`. */
+/**
+ * Fails when `application` would hold too many files, or too much, with `more`. Those of a message
+ * the person edits from take no room, as they come back into the box (message-rewind.ts).
+ */
 const room = (
   application: number,
   more: readonly { readonly size: number; readonly characters: number }[],
@@ -129,7 +132,7 @@ const room = (
       execute: (key) => sql`
         SELECT COUNT(*) AS count, COALESCE(SUM(bytes), 0) AS bytes,
                COALESCE(SUM(characters), 0) AS characters
-        FROM (${filesOf(sql, key)})
+        FROM (${filesOf(sql, key, isKept(sql))})
       `,
     });
     const held = yield* find(application);
@@ -387,8 +390,7 @@ const Named = Schema.Struct({ message: Schema.Int, ...AttachedRow.fields });
 
 /**
  * The messages the person sent about `application` as its feed shows them, the first first, each
- * with file names and sizes. The feed needs no document text. A queued one gives the number it is
- * changed or taken back by, and one read gives its run, with when, if it was sent into it.
+ * with file names and sizes, and what became of it. The feed needs no document text.
  */
 export const shownMessages = (application: number) =>
   Effect.gen(function* () {
@@ -412,15 +414,12 @@ export const shownMessages = (application: number) =>
       `,
     });
     const files = yield* named(application);
-    return (yield* sent(application)).map(({ id: message, text, sentAt, run, ...read }) => ({
+    return (yield* sent(application)).map(({ id: message, text, sentAt, ...read }) => ({
       text,
       sentAt,
       ...fromColumn(read.fields),
       ...shownFiles(files.filter((file) => file.message === message)),
-      ...(run === null ? { queued: message } : {}),
-      ...(run ? { run } : {}),
-      ...(read.steeredAt === null ? {} : { steeredAt: read.steeredAt }),
-      ...(read.clear === null ? {} : { clear: read.clear }),
+      ...shownRead(message, read),
     }));
   });
 

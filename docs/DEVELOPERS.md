@@ -86,6 +86,8 @@ Before trying a build with OpenCode, quit ApplyCalm and back up the entire Apply
 
 An older build cannot read a run that ended with an OpenCode-specific error. It also cannot honor an application's saved OpenCode choice. To keep working on those applications, reopen the folder with a build that supports OpenCode. Switching the default to Codex does not rewrite past runs.
 
+A build from before “Edit from here” cannot open a data folder that a newer build has opened. Restore a backup from before the update.
+
 A build from before mentions cannot read a message that mentions another application or an entry of the profile. Open that folder with a build that knows them, or restore a backup from before the update.
 
 If you must run the older build, quit ApplyCalm, move the entire newer data folder aside and restore a copy of the pre-upgrade backup in its place. Work saved since that backup stays in the newer folder. To resume it, quit the old build, set its folder aside and put the newer folder back before launching the compatible build. Never combine the databases or edit individual events. OpenCode keeps its own database separately.
