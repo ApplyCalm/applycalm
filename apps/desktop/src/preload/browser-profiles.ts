@@ -1,9 +1,9 @@
 // The page's calls for the browser's profiles, which preload.ts gives it with the rest.
 import { ipcRenderer } from "electron";
 import {
+  parseProfileChange,
   parseProfileGiven,
   parseProfileId,
-  parseProfileKept,
   parseProfileRemoved,
   parseProfileUse,
   PROFILE_CHANNELS,
@@ -23,8 +23,8 @@ export const profilesBridge: ProfilesBridge = {
     parseProfileRemoved(await ipcRenderer.invoke(PROFILE_CHANNELS.remove, id)),
   getProfileOf: async (application) =>
     parseProfileId(await ipcRenderer.invoke(PROFILE_CHANNELS.of, application)),
-  getProfileKept: async (application) =>
-    parseProfileKept(await ipcRenderer.invoke(PROFILE_CHANNELS.kept, application)),
+  getProfileChange: async (application) =>
+    parseProfileChange(await ipcRenderer.invoke(PROFILE_CHANNELS.change, application)),
   giveProfile: async (given) =>
     parseProfileGiven(await ipcRenderer.invoke(PROFILE_CHANNELS.give, given)),
 };

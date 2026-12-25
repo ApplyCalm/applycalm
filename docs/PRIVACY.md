@@ -39,7 +39,7 @@ On macOS and Linux, other users of the computer cannot open the folder. On Windo
 
 Windows encrypts the browser's cookies with a key tied to your Windows account. A signed Mac build keeps such a key in your keychain. An unsigned Mac build and the Linux build do not encrypt them. Once you have used a signed build on a Mac, an unsigned one refuses to open, because it would delete your sign-ins.
 
-You can add browser profiles under **Settings**, then **Browser**, to stay signed in to one site with two accounts. ApplyCalm keeps the cookies and sign-ins of each apart. A site can still tell that both come from your internet address. Your AI provider is never told which profile an application is in, though the agent reads the pages open in it. **Remove** beside a profile lists the sites that saved cookies there, then closes its open pages and deletes its cookies, its sign-ins and everything else sites kept there. Your accounts on those sites stay. The profile ApplyCalm starts with can't be removed.
+You can add browser profiles under **Settings**, then **Browser**, to stay signed in to one site with two accounts. ApplyCalm keeps the cookies and sign-ins of each apart. A site can still tell that both come from your internet address. Your AI provider is never told which profile an application is in, though the agent reads the pages open in it. **Remove** beside a profile lists the sites that saved cookies there, then closes its open pages and deletes its cookies, its sign-ins and everything else sites kept there, such as drafts. Your accounts on those sites stay. The profile ApplyCalm starts with can't be removed.
 
 ## What goes to your AI provider
 

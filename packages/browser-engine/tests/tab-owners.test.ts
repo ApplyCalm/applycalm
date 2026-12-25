@@ -54,6 +54,22 @@ void test("an application whose posting closed has no tab to come back to", () =
   assert.deepEqual([10, 11, 12].map(owners.ownerOf), [undefined, undefined, undefined]);
 });
 
+void test("a tab still tells who had it last once its application left work or its posting closed", () => {
+  const owners = createTabOwners();
+  owners.bindPrimary(10, 1);
+  owners.inheritChild(10, 11);
+  owners.inheritChild(10, 12);
+  assert.equal(owners.lastOwnerOf(11), 1);
+  owners.leaveOwner(1);
+  owners.bindPrimary(10, 2);
+  owners.inheritChild(10, 13);
+  assert.deepEqual([10, 11, 12, 13].map(owners.lastOwnerOf), [2, 1, 1, 2]);
+  owners.forgetOwner(1);
+  assert.deepEqual([owners.ownerOf(11), owners.lastOwnerOf(11)], [undefined, 1]);
+  owners.forget(11);
+  assert.equal(owners.lastOwnerOf(11), undefined);
+});
+
 void test("a tab the person opened for an application had no turn of it until one takes it", () => {
   const owners = createTabOwners();
   const heard: number[] = [];

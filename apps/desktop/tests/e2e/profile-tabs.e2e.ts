@@ -18,12 +18,22 @@ import {
   STEP_MS,
   watchFront,
 } from "./app.ts";
-import { browserBar, read, tabPage, tabsAt, toFill, turnsIn, type } from "./fill-steps.ts";
+import {
+  browserBar,
+  read,
+  tabPage,
+  tabsAt,
+  toFill,
+  turnsIn,
+  type,
+  untilEnded,
+} from "./fill-steps.ts";
 import { appWith, attachmentShot } from "./fit-steps.ts";
-import { firstTurnCalls, send, shownId, siteCard } from "./job-steps.ts";
+import { firstTurnCalls, JOB, send, shownId, siteCard } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 import {
   addsProfile,
+  changes,
   mark,
   newWorkspace,
   opens,
@@ -31,6 +41,8 @@ import {
   profileOf,
   rowOf,
   siteTab,
+  untilSending,
+  untilTabs,
 } from "./profile-steps.ts";
 
 const neverInFront = watchFront();
@@ -57,26 +69,6 @@ const signsIn = (page: Page) =>
   page.evaluate((session) => {
     document.cookie = `${session}; max-age=3600`;
   }, SIGNED_IN);
-
-/** Presses Change profile in the question, which names the other tabs when there are some. */
-async function changes(page: Page, say: Say, { others }: { readonly others: boolean }) {
-  const asks = page.getByRole("alertdialog");
-  await shown(asks.getByText(say("browser.profileReloads")));
-  assert.equal(await asks.getByText(say("browser.profileOthers")).count(), others ? 1 : 0);
-  return asks.getByRole("button", { name: say("browser.profileYes"), exact: true }).click();
-}
-
-/** Waits until the pane has these tabs alone. A first one that waits for a page has no address. */
-const untilTabs = (page: Page, addresses: readonly string[]) =>
-  shownWhen(
-    page,
-    async ({ wanted }) => {
-      const state = await window.applycalm.getTabState();
-      return JSON.stringify(state?.tabs.map(({ address }) => address)) === wanted;
-    },
-    { wanted: JSON.stringify(addresses) },
-    { timeout: STEP_MS },
-  );
 
 /** Makes the profile called `name` the one new applications open in, as Settings' row offers it. */
 async function makesDefault(page: Page, say: Say, name: string) {
@@ -138,7 +130,7 @@ void test(
       await picks(page, say, WORK);
       await shown(page.getByRole("alertdialog"));
       await attachmentShot(page, join(shots, "others-en-light.png"));
-      await changes(page, say, { others: true });
+      await changes(page, say, ["profileReloads", "profileOthers"]);
       await untilTabs(page, [FORM]);
       await shown(mark(page, WORK));
       assert.equal(await cookies(await siteTab(app, FORM)), "", "the page is in the other profile");
@@ -165,12 +157,7 @@ void test("a form on its way to its site keeps the profile until it ends", LIMIT
     const site = await siteTab(app, form);
     await site.getByRole("textbox", { name: "Full name" }).fill("Rana Example");
     await site.getByRole("button", { name: "Submit application" }).click({ noWaitAfter: true });
-    await shownWhen(
-      page,
-      async () => (await window.applycalm.getProfileKept(null)) === "sending",
-      {},
-      { timeout: STEP_MS },
-    );
+    await untilSending(page);
     await picks(page, say, WORK);
     await shown(why);
     assert.equal(await page.getByRole("alertdialog").count(), 0, "it is refused, not asked");
@@ -180,13 +167,113 @@ void test("a form on its way to its site keeps the profile until it ends", LIMIT
     await opens(page, say, LINK);
     await untilTabs(page, [LINK]);
     await picks(page, say, WORK);
-    await changes(page, say, { others: false });
+    await changes(page, say);
     await shown(mark(page, WORK), { timeout: STEP_MS });
     await shown(why, { state: "detached" });
   } finally {
     await app.close();
   }
 });
+
+/** How often the site was asked for the results of the form that carries its fields in its address. */
+const found = () => forms.requests.filter(({ path }) => path === "/sent/results").length;
+const RESULTS = `${new URL(SENDS).origin}/sent/results?title=Rana`;
+
+/**
+ * Opens the page at `form` in the tab, and sends its form with a made-up name. Each form has an
+ * address of its own before the "#", as the page reads its kind only as it loads.
+ */
+async function finds(app: RunningApp, say: Say, form: string) {
+  await opens(app.page, say, form);
+  await untilTabs(app.page, [form]);
+  const site = await siteTab(app, form);
+  await site.getByRole("textbox", { name: "Full name" }).fill("Rana");
+  await site.getByRole("button", { name: "Find my application" }).click({ noWaitAfter: true });
+}
+
+void test("the page a form led to is not asked for again in the other profile", LIMIT, async () => {
+  const app = await appWith("profile-answer", "en", [FIRST_TURN]);
+  const { page } = app;
+  const say = messagesOf("en");
+  const MAIN = say("settings.profiles.first");
+  try {
+    await addsProfile(page, say, WORK);
+    await newWorkspace(page);
+    for (const [form, profile] of [
+      [`${SENDS}?plain#finds`, WORK],
+      [`${SENDS}?shadow#finds=shadow`, MAIN],
+    ] as const) {
+      const before = found();
+      await finds(app, say, form);
+      await untilTabs(page, [RESULTS]);
+      await picks(page, say, profile);
+      await shown(page.getByRole("alertdialog"));
+      await attachmentShot(page, join(shots, "answer-en-light.png"));
+      await changes(page, say, ["profileAnswer", "profileBefore"]);
+      await untilTabs(page, [form]);
+      await shown(mark(page, profile));
+      assert.equal(found() - before, 1, "the site had the form once");
+    }
+    // The tab the form opened for its answer showed no page before, so nothing opens for it.
+    const before = found();
+    const tab = `${SENDS}?tab#finds=tab`;
+    await finds(app, say, tab);
+    await untilTabs(page, [tab, RESULTS]);
+    await picks(page, say, WORK);
+    await changes(page, say, ["profileAnswer", "profileOthers"]);
+    await shown(mark(page, WORK));
+    await shown(page.getByText(say("browser.noPage"), { exact: true }));
+    assert.equal(found() - before, 1);
+    // It is on its way until its site answers, as any other form is.
+    await finds(app, say, `${SENDS}?silent#finds=/silent`);
+    await untilSending(page);
+  } finally {
+    await app.close();
+  }
+});
+
+const SECOND_TURN = {
+  calls: firstTurnCalls(FORM).map((call) =>
+    call.name === "ac_job_record" ? { ...call, arguments: { ...JOB, role: "Map Designer" } } : call,
+  ),
+};
+
+void test(
+  "a tab left beside the page of another application is asked about too",
+  LIMIT,
+  async () => {
+    const app = await appWith("profile-beside", "en", [FIRST_TURN, SECOND_TURN]);
+    const { page } = app;
+    const say = messagesOf("en");
+    try {
+      await addsProfile(page, say, WORK);
+      await newWorkspace(page);
+      await send(page, say, LINK);
+      await siteCard(page, say, FORM);
+      await untilEnded(page, "ended");
+      const first = shownId(page);
+      await (await siteTab(app, LINK)).evaluate((address) => void window.open(address), POPUPS);
+      await untilTabs(page, [LINK, POPUPS]);
+      // The next application's agent works in the same tabs, as no page there waits.
+      await newWorkspace(page);
+      await send(page, say, LINK);
+      await siteCard(page, say, FORM);
+      await untilTabs(page, [LINK, POPUPS]);
+      await page.goto(`applycalm://app/index.html#workspace/${first}`);
+      await shown(mark(page, say("settings.profiles.first")), { timeout: STEP_MS });
+      await picks(page, say, WORK);
+      const title = say("browser.profileInstead", { name: isolated(WORK) });
+      await shown(page.getByRole("alertdialog", { name: title }));
+      await attachmentShot(page, join(shots, "beside-en-light.png"));
+      await changes(page, say, ["profileTabs"]);
+      await shown(mark(page, WORK));
+      assert.deepEqual([tabsAt(page, POPUPS), tabsAt(page, LINK)], [0, 1]);
+      assert.notEqual(await profileOf(page, first), "1");
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 /** Opens the search result of an application that waits, and moves the two to the other profile. */
 async function movesResult(app: RunningApp, say: Say) {
@@ -201,7 +288,7 @@ async function movesResult(app: RunningApp, say: Say) {
   await untilTabs(page, [LINK, LINK]);
   await signsIn(tabPage(app, LINK));
   await picks(page, say, WORK);
-  await changes(page, say, { others: true });
+  await changes(page, say, ["profileReloads", "profileOthers"]);
   await untilTabs(page, ["", LINK]);
   await shown(mark(page, WORK));
   // One tab alone shows it, so none of the application stays in the first profile.

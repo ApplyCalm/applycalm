@@ -62,8 +62,11 @@ export type AddsApplication = <E>(
 export interface BrowserProfiles {
   /** The profile the pages of `application` open in, or, with none, those of a new one. */
   readonly of: (application: number | undefined) => string;
-  /** Gives `application`, or with none the next new one, the profile `profile`. */
-  readonly give: (application: number | undefined, profile: string) => Promise<void>;
+  /**
+   * Gives `application`, or with none the next new one, the profile `profile`. Answers with what
+   * takes that back.
+   */
+  readonly give: (application: number | undefined, profile: string) => Promise<() => Promise<void>>;
   /** Both are kept, or neither, so a try that failed leaves the pick for the next one. */
   readonly adds: AddsApplication;
   readonly add: (name: string) => Promise<Settings>;
@@ -122,18 +125,59 @@ const nameOf = ({ name, company, roleTitle }: AtWork): string | null => {
   return name ?? (job === "" ? null : job);
 };
 
+/** What the person gave the next new application, until one begins. */
+function nextPick() {
+  let pick: string | undefined;
+  let picks = 0;
+  /** Puts `profile` there, and gives what puts the one before back while no newer one is there. */
+  const put = (profile: string | undefined): (() => void) => {
+    const [before, at] = [pick, (picks += 1)];
+    pick = profile;
+    return () => {
+      if (picks === at) pick = before;
+    };
+  };
+  return { now: () => pick, put };
+}
+
+interface AddsWith extends Pick<BrowserProfiles, "of"> {
+  readonly next: ReturnType<typeof nextPick>;
+  readonly kept: (application: number, profile: string) => void;
+}
+
+/** Adds an application with the profile picked for it, or with that of the one it comes from. */
+function addsWith(
+  { workspace, settings }: ProfilesOptions,
+  { of, next, kept }: AddsWith,
+): AddsApplication {
+  return async (adding, from) => {
+    if (from === undefined && next.now() === undefined) return workspace(adding);
+    const profile = of(from);
+    // Taken at once, so another that begins meanwhile finds no pick.
+    const back = from === undefined ? next.put(undefined) : undefined;
+    try {
+      const application = await workspace(addedIn(profile, adding));
+      kept(application, profile);
+      return application;
+    } catch (error) {
+      // The person may have removed that profile meanwhile.
+      if (profileOr(settings.current(), profile) === profile) back?.();
+      throw error;
+    }
+  };
+}
+
 /** The profiles of the settings, once those removed before are off the disk. */
 export async function browserProfiles(options: ProfilesOptions): Promise<BrowserProfiles> {
   const { data, workspace, settings, failed } = options;
   await settle(options);
   let own = await workspace(applicationProfiles);
-  /** What the person gave the next new application, until there is one. */
-  let next: string | undefined;
+  const next = nextPick();
   const changed = async () => {
     own = await workspace(applicationProfiles);
   };
   const of = (application: number | undefined) =>
-    profileOr(settings.current(), application === undefined ? next : own.get(application));
+    profileOr(settings.current(), application === undefined ? next.now() : own.get(application));
   const atWork = async (id: string) =>
     (await workspace(applicationsAtWork))
       .filter((application) => of(application.id) === id)
@@ -144,20 +188,19 @@ export async function browserProfiles(options: ProfilesOptions): Promise<Browser
     give: async (application, profile) => {
       if (profileOr(settings.current(), profile) !== profile)
         throw new Error("There is no such browser profile.");
-      if (application === undefined) next = profile;
-      else await workspace(giveProfile(application, profile));
-      await changed();
+      if (application === undefined) {
+        const back = next.put(profile);
+        return () => Promise.resolve(back());
+      }
+      const before = of(application);
+      const gives = async (to: string) => {
+        await workspace(giveProfile(application, to));
+        await changed();
+      };
+      await gives(profile);
+      return () => gives(before);
     },
-    adds: async (adding, from) => {
-      const pick = next;
-      if (from === undefined && pick === undefined) return workspace(adding);
-      const profile = of(from);
-      const application = await workspace(addedIn(profile, adding));
-      own.set(application, profile);
-      // The person may have picked another for the next one meanwhile.
-      if (from === undefined && next === pick) next = undefined;
-      return application;
-    },
+    adds: addsWith(options, { of, next, kept: (id, profile) => void own.set(id, profile) }),
     add: (name) => settings.edit((current) => withProfile(current, name)),
     rename: (profile) => settings.edit((current) => withName(current, profile)),
     choose: async (id, isOpen) => {
@@ -165,18 +208,19 @@ export async function browserProfiles(options: ProfilesOptions): Promise<Browser
       const known = profilesOf(settings.current()).map((profile) => profile.id);
       await workspace(keepDefault(before, known));
       await changed();
-      const pick = next;
-      if (isOpen) next ??= before;
+      const back = isOpen && next.now() === undefined ? next.put(before) : undefined;
       try {
         return await settings.edit((current) => withDefault(current, id));
       } catch (error) {
-        next = pick;
+        back?.();
         throw error;
       }
     },
     remove: async (id, erase) => {
       if ((await atWork(id)).length > 0) return "busy";
       const saved = await settings.edit((current) => withoutProfile(current, id));
+      // The page open on New application goes with it, so the next new one follows the default.
+      if (next.now() === id) next.put(undefined);
       // It is gone for the person now. What fails here is reported, and the next start ends it.
       const steps = [() => workspace(forgetProfile(id)), changed, erase, () => removed(data, id)];
       for (const step of steps) await step().catch(failed);

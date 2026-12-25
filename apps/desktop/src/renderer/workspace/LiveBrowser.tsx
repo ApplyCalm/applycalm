@@ -18,7 +18,7 @@ import { ProfileMark, ProfileRow, usePaneProfile, useProfileGroup } from "./Pane
 import { PageFindBar, usePageFind } from "./PageFindBar.tsx";
 import { PointButton, PointRow } from "./PointBar.tsx";
 import { SaveJobButton } from "./SaveJobButton.tsx";
-import { tabsOpen, tabWithPage } from "./tab-with-page.ts";
+import { tabWithPage } from "./tab-with-page.ts";
 import { useBrowserControl } from "./use-browser-control.ts";
 import { usePointing } from "./use-pointing.ts";
 
@@ -375,7 +375,7 @@ export function LiveBrowserPane(props: PaneProps) {
   const find = usePageFind(placed);
   const pointing = usePointing(application, placed, onTrouble);
   const waits = useWaits(application);
-  const profile = usePaneProfile(application, settings, tabsOpen(tabs));
+  const profile = usePaneProfile(application, settings);
   const profiles = useProfileGroup(profile);
   const covered = use(CoveredContext);
   const area = { more, tab, onTrouble, waits, refills: refills && offersBack(control) };

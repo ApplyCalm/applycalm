@@ -16,7 +16,9 @@ export interface TabOwners {
   readonly sourceOf: (tabId: number) => number | undefined;
   /** The application bound to `tabId`, or undefined when none is bound. */
   readonly ownerOf: (tabId: number) => number | undefined;
-  /** The same, or undefined while the person alone used the tab: what they open is not read there. */
+  /** The one bound to `tabId` last, also once that one left work or its posting closed. */
+  readonly lastOwnerOf: (tabId: number) => number | undefined;
+  /** The same as `ownerOf`, or undefined while the person alone used the tab: what they open is not read there. */
   readonly turnOf: (tabId: number) => number | undefined;
   /** Whether `tabId` is a child (popup) tab rather than the primary tab. */
   readonly isChild: (tabId: number) => boolean;
@@ -80,10 +82,15 @@ export function createTabOwners(): TabOwners {
   const children = new Set<number>();
   // The tabs of each application that left work, until another has them.
   const left = new Map<number, number>();
+  const last = new Map<number, number>();
+  const own = (tabId: number, application: number) => {
+    owners.set(tabId, application);
+    last.set(tabId, application);
+  };
   const { persons, ...binds } = bindings((tabId, application) => {
     children.delete(tabId);
     left.delete(tabId);
-    owners.set(tabId, application);
+    own(tabId, application);
   });
   return {
     ...binds,
@@ -98,26 +105,19 @@ export function createTabOwners(): TabOwners {
       const source = sources.get(openerTabId);
       if (source !== undefined) sources.set(childTabId, source);
       const openerOwner = owners.get(openerTabId);
-      if (openerOwner !== undefined) owners.set(childTabId, openerOwner);
+      if (openerOwner !== undefined) own(childTabId, openerOwner);
     },
     ownerOf: (tabId) => owners.get(tabId),
+    lastOwnerOf: (tabId) => last.get(tabId),
     turnOf: (tabId) => (persons.has(tabId) ? undefined : owners.get(tabId)),
     isChild: (tabId) => children.has(tabId),
-    childOwners: () => {
-      const found = new Set<number>();
-      for (const tabId of children) {
-        const owner = owners.get(tabId);
-        if (owner !== undefined) found.add(owner);
-      }
-      return found;
-    },
-    tabsOfOwner: (application) => {
-      const matched = new Set<number>();
-      for (const [tabId, owner] of owners) if (owner === application) matched.add(tabId);
-      return matched;
-    },
+    childOwners: () =>
+      new Set([...owners].flatMap(([tabId, owner]) => (children.has(tabId) ? [owner] : []))),
+    tabsOfOwner: (application) =>
+      new Set([...owners].flatMap(([tabId, owner]) => (owner === application ? [tabId] : []))),
     forget: (tabId) => {
       owners.delete(tabId);
+      last.delete(tabId);
       sources.delete(tabId);
       children.delete(tabId);
       left.delete(tabId);

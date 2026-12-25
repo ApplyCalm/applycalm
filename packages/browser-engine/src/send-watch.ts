@@ -2,6 +2,7 @@
 // the page says after, so the application can move to Applied by itself on any site (PRD, Journey B
 // step 9). It lets nothing go and holds nothing: the guard has decided before it is told.
 import type { WebContents } from "electron";
+import { carryForm, followAnswers, formPosts, loadsForm } from "./form-answers.ts";
 import { frameLoads } from "./frame-loads.ts";
 import { framesOf } from "./frames.ts";
 import { onTheirWay, sendsNothing } from "./on-their-way.ts";
@@ -117,6 +118,7 @@ const answered = ({ open, until }: Sending): boolean => until !== undefined && o
 export function watchSends(page: WebContents, watch: SendWatch, holds: Holds): void {
   watches.set(page, { ...watch, holds });
   keepPresses(page);
+  followAnswers(page);
   const loading = frameLoads();
   loadsIn.set(page, loading);
   // What the page shows after a newer press may be what that press opened, with no request to tell.
@@ -157,6 +159,7 @@ export function watchSends(page: WebContents, watch: SendWatch, holds: Holds): v
  * tab, and the person's press there when it `carries` one.
  */
 export function carrySend(opener: WebContents, page: WebContents, carries: boolean): void {
+  carryForm(opener, page);
   if (!carries) return lookAtOpener(opener, page);
   carryPress(opener, page);
   carryLook(opener, page);
@@ -281,7 +284,7 @@ async function follow(sending: Sending): Promise<void> {
   return endAs(sending, "unclear");
 }
 
-/** Whether one of the tabs `tabs` sent a form on the person's press that no site answered yet. */
+/** Whether one of the tabs `tabs` sent something of the person's press that no site answered yet. */
 export const stillSending = (tabs: Iterable<number>): boolean => way.anyOf(tabs);
 
 function joins(sending: Sending, page: WebContents, { id, frame }: Left, how: Leaving): void {
@@ -307,8 +310,12 @@ function joins(sending: Sending, page: WebContents, { id, frame }: Left, how: Le
 
 /** The guard let the request `left` of `page` go. */
 export function sendLeft(page: WebContents, left: Left, leaving: Leaving): void {
-  if (sendsNothing(left)) return;
-  if (leaving.pressed) way.left(left.id, page.id);
+  const nothing = sendsNothing(left);
+  if (nothing && !loadsForm(page, left)) return;
+  if (!nothing && left.type === "mainFrame") formPosts(page);
+  way.left({ id: left.id, tab: page.id, pressed: leaving.pressed, at: Date.now() });
+  // A form that carries its fields in its address is a search, which no watch of an end follows.
+  if (nothing) return;
   // A site that moves a request on has it asked about again.
   if (byRequest.has(left.id)) return;
   const known = sendings.get(page);
@@ -351,7 +358,8 @@ export function heldLeft(
 ): void {
   lookLetGo(page, named);
   for (const left of lefts) {
-    way.left(left.id, page.id);
+    // Whatever its method, the person said yes to sending it.
+    way.left({ id: left.id, tab: page.id, pressed: true, at: Date.now() });
     sendLeft(page, left, { loads: loads && left.id === named, pressed: true, letGo: true });
   }
 }

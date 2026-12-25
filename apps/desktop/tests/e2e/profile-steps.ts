@@ -1,4 +1,5 @@
 // What the tests of the browser's profiles share: adding one in Settings, and the pick in the pane.
+import assert from "node:assert/strict";
 import type { Page } from "playwright-core";
 import { openSettings, type RunningApp, shown, STEP_MS } from "./app.ts";
 import { browserBar, tabPage, tabsAt } from "./fill-steps.ts";
@@ -68,3 +69,49 @@ export async function addsProfile(page: Page, say: Say, name: string): Promise<v
 
 export const profileOf = (page: Page, application: string | null) =>
   page.evaluate((asked) => window.applycalm.getProfileOf(asked), application);
+
+const ASKS = ["profileReloads", "profileAnswer", "profileBefore", "profileTabs", "profileOthers"];
+
+/** Presses Change profile in the question, which says these things of the tabs and no other. */
+export async function changes(
+  page: Page,
+  say: Say,
+  asked: readonly string[] = ["profileReloads"],
+): Promise<void> {
+  const asks = page.getByRole("alertdialog");
+  await shown(asks);
+  const count = (key: string) => asks.getByText(say(`browser.${key}`), { exact: true }).count();
+  const said = await Promise.all(ASKS.map(count));
+  assert.deepEqual(
+    ASKS.filter((_, at) => said[at] === 1),
+    asked,
+  );
+  await asks.getByRole("button", { name: say("browser.profileYes"), exact: true }).click();
+}
+
+/** Asks the page `read` until it gives `wanted`. A `waitForFunction` takes a promise for a yes. */
+async function untilRead(page: Page, read: () => Promise<string>, wanted: string): Promise<void> {
+  const deadline = Date.now() + STEP_MS;
+  for (let now = await read(); now !== wanted; now = await read()) {
+    if (Date.now() > deadline) throw new Error(`It is ${now}, and never ${wanted}`);
+    await page.evaluate(() => new Promise(requestAnimationFrame));
+  }
+}
+
+/** Waits until the pane has these tabs alone. A first one that waits for a page has no address. */
+export function untilTabs(page: Page, addresses: readonly string[]): Promise<void> {
+  const read = () =>
+    page.evaluate(async () => {
+      const state = await window.applycalm.getTabState();
+      return JSON.stringify(state?.tabs.map(({ address }) => address) ?? []);
+    });
+  return untilRead(page, read, JSON.stringify(addresses));
+}
+
+/** Waits until a form on its way keeps the pages of the next new application in their profile. */
+export const untilSending = (page: Page): Promise<void> =>
+  untilRead(
+    page,
+    () => page.evaluate(async () => JSON.stringify(await window.applycalm.getProfileChange(null))),
+    '"sending"',
+  );

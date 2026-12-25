@@ -34,7 +34,7 @@ function serveProfiles(window: BrowserWindow, { profiles, pages, runs }: Served)
   handle(window, PROFILE_CHANNELS.add, ProfileAddSchema, ({ name }) => profiles.add(name));
   handle(window, PROFILE_CHANNELS.rename, ProfileSchema, profiles.rename);
   handle(window, PROFILE_CHANNELS.choose, ProfileIdSchema, (id) =>
-    runs.betweenTurns(() => profiles.choose(id, pages.isOpen())),
+    runs.betweenTurns(() => profiles.choose(id, pages.closes(undefined).pages > 0)),
   );
   handle(window, PROFILE_CHANNELS.use, MadeProfileSchema, async (id) => ({
     sites: await sitesIn(id),
@@ -51,9 +51,9 @@ function serveProfiles(window: BrowserWindow, { profiles, pages, runs }: Served)
   handle(window, PROFILE_CHANNELS.of, ProfileOfSchema, (application) =>
     profiles.of(numberOf(application)),
   );
-  handle(window, PROFILE_CHANNELS.kept, ProfileOfSchema, (application) => {
+  handle(window, PROFILE_CHANNELS.change, ProfileOfSchema, (application) => {
     const id = numberOf(application);
-    return runs.keepsTabs(id, () => pages.sending(id));
+    return runs.keepsTabs(id, () => pages.sending(id)) ?? pages.closes(id);
   });
   handle(window, PROFILE_CHANNELS.give, ProfileGiveSchema, async ({ application, profile }) => {
     const id = numberOf(application);
@@ -61,10 +61,10 @@ function serveProfiles(window: BrowserWindow, { profiles, pages, runs }: Served)
     const given = await runs.movesTabs(id, {
       sending: () => pages.sending(id),
       move: async (givesUp) => {
-        reopen = await pages.move(id, async () => {
-          await profiles.give(id, profile);
-          givesUp();
-        });
+        const moved = await pages.move(id, () => profiles.give(id, profile), givesUp);
+        if (typeof moved === "string") return moved;
+        reopen = moved;
+        return "given";
       },
     });
     await reopen?.();

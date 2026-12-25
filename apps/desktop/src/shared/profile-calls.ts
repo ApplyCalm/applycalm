@@ -34,7 +34,23 @@ export const parseProfileUse = Schema.decodeUnknownSync(ProfileUseSchema);
  */
 const ProfileKeptSchema = Schema.Literals(["working", "held", "sending"]);
 export type ProfileKept = typeof ProfileKeptSchema.Type;
-export const parseProfileKept = Schema.decodeUnknownSync(Schema.NullOr(ProfileKeptSchema));
+
+/** What a change of an application's profile does to its open pages. */
+const ProfileClosesSchema = Schema.Struct({
+  /** How many pages close. */
+  pages: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
+  /** Whether others close than the page the person looks at. */
+  others: Schema.Boolean,
+  /**
+   * What opens in the other profile: that page "again", or, where it answers a form, the one
+   * "before" it, or nothing in place of that "answer". "none" says there is nothing to open.
+   */
+  opens: Schema.Literals(["again", "before", "answer", "none"]),
+});
+export type ProfileCloses = typeof ProfileClosesSchema.Type;
+const ProfileChangeSchema = Schema.Union([ProfileKeptSchema, ProfileClosesSchema]);
+export type ProfileChange = typeof ProfileChangeSchema.Type;
+export const parseProfileChange = Schema.decodeUnknownSync(ProfileChangeSchema);
 
 /** How the change of an application's profile went, or what kept it as it is. */
 const ProfileGivenSchema = Schema.Union([Schema.Literal("given"), ProfileKeptSchema]);
@@ -55,7 +71,7 @@ export const PROFILE_CHANNELS = {
   use: "browser-profiles:use",
   remove: "browser-profiles:remove",
   of: "browser-profiles:of",
-  kept: "browser-profiles:kept",
+  change: "browser-profiles:change",
   give: "browser-profiles:give",
 } as const;
 
@@ -70,8 +86,8 @@ export interface ProfilesBridge {
   readonly removeBrowserProfile: (id: string) => Promise<Settings | "busy">;
   /** The profile the pages of `application` open in, or, with none, those of a new one. */
   readonly getProfileOf: (application: string | null) => Promise<string>;
-  /** What keeps an application, or a new one's page, in its profile now, or nothing. */
-  readonly getProfileKept: (application: string | null) => Promise<ProfileKept | null>;
+  /** What keeps an application, or a new one's page, in its profile now, or what a change closes. */
+  readonly getProfileChange: (application: string | null) => Promise<ProfileChange>;
   /** Gives an application, or the next new one, another profile, and opens its page again there. */
   readonly giveProfile: (given: typeof ProfileGiveSchema.Type) => Promise<ProfileGiven>;
 }

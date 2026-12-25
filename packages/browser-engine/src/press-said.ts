@@ -5,7 +5,7 @@ import { Schema } from "effect";
 import type { WebContents } from "electron";
 import type { PageSaid } from "./outcome.ts";
 
-export { PRESS_SAID } from "./said-page.ts";
+export { FORM_READ, PRESS_SAID } from "./said-page.ts";
 
 /** What each frame shows, by the frame's id. */
 export type Said = ReadonlyMap<number, PageSaid>;
