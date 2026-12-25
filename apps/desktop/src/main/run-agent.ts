@@ -6,6 +6,8 @@ import {
 } from "@applycalm/harness-bridge/cli/provider";
 import type { AgentChoice } from "@applycalm/core/agent-choices";
 import { cliOf, type Settings, type OpenCodeChoice } from "../shared/settings.ts";
+import { setupNamed } from "../shared/setups.ts";
+import { providerOfKey } from "../shared/providers.ts";
 import {
   AccountFolderChanged,
   AccountRemoved,
@@ -23,11 +25,11 @@ export interface RunAgent {
   readonly openCode?: OpenCodeChoice;
   /** The provider with its own command line tool and the model, such as `claude/opus`. */
   readonly cliModel?: string;
-  /** The account, or null for the person's own Codex. */
+  /** The account or setup the person added, or null for the provider's own. */
   readonly account: string | null;
   /** Whether the person removed the picked account. No turn starts with it, or with another. */
   readonly removed?: true;
-  /** The account's name as the person last saved it, or null for their own Codex. */
+  /** The account's name as the person last saved it, or null for the provider's own. */
   readonly name: string | null;
   readonly home: string | undefined;
   /** Where the provider confirmed for this account is kept. */
@@ -50,6 +52,17 @@ const settingsPick = (settings: Settings): AgentChoice => ({
   effort: settings.codexEffort ?? null,
   serviceTier: settings.codexServiceTier ?? null,
 });
+
+/** The setup of `provider` a turn runs with, `picked`'s or Settings', and what the person named it. */
+function setupFor(settings: Settings, provider: HarnessId, picked: AgentChoice | undefined) {
+  const asked = (picked === undefined ? settings.agentSetup : picked.account) ?? null;
+  const setup =
+    asked !== null && providerOfKey(asked) === provider ? setupNamed(settings, asked) : undefined;
+  if (setup) return { account: setup.id, name: setup.name };
+  // Settings lose a removed setup with it, and only a pick still names one.
+  const gone = picked !== undefined && asked !== null;
+  return { account: gone ? asked : null, name: null, ...(gone ? { removed: true as const } : {}) };
+}
 
 /**
  * The agent a turn runs with: `picked`, or Settings' while there is no pick. A picked account the
@@ -75,8 +88,7 @@ export function runAgent(
       ...(piModel ? { piModel } : {}),
       ...(openCode ? { openCode: { source: openCode.source, model: openCode.model } } : {}),
       ...(cliModel ? { cliModel } : {}),
-      account: null,
-      name: null,
+      ...setupFor(settings, harnessOf({ piModel, openCode, cliModel }), picked),
       home: undefined,
       providerFile: accountUse(data, settings, null).providerFile,
       model: piModel ?? openCode?.model ?? cliModel ?? null,
@@ -114,7 +126,13 @@ export const choiceOf = (agent: RunAgent): AgentChoice => ({
 
 export type HarnessId = "codex" | "opencode" | "pi" | CliProvider;
 
-export const harnessOf = (agent: Pick<RunAgent, "piModel" | "openCode" | "cliModel">): HarnessId =>
+interface Named {
+  readonly piModel?: string | undefined;
+  readonly openCode?: OpenCodeChoice | undefined;
+  readonly cliModel?: string | undefined;
+}
+
+export const harnessOf = (agent: Named): HarnessId =>
   agent.piModel ? "pi" : agent.openCode ? "opencode" : (cliOf(agent.cliModel) ?? "codex");
 
 export const shownAgent = (agent: RunAgent) => {
@@ -145,17 +163,19 @@ export const agentUsed = (agent: RunAgent) => ({
   ...namedAgent(agent),
 });
 
-/** What the harness takes from the agent: its home, undefined for the person's own, and traits. */
+/** What the harness takes from the agent: its setup, its home, undefined for the person's own, and traits. */
 export function setupOf(agent: RunAgent): PickedCodex {
-  const effort = agent.effort === null ? {} : { effort: agent.effort };
-  if (agent.piModel) return { piModel: agent.piModel, ...effort };
-  if (agent.openCode) return { openCode: agent.openCode, ...effort };
-  if (agent.cliModel) return { cliModel: agent.cliModel, ...effort };
+  const own = {
+    ...(agent.account === null ? {} : { account: agent.account }),
+    ...(agent.effort === null ? {} : { effort: agent.effort }),
+  };
+  if (agent.piModel) return { piModel: agent.piModel, ...own };
+  if (agent.openCode) return { openCode: agent.openCode, ...own };
+  if (agent.cliModel) return { cliModel: agent.cliModel, ...own };
   return {
     home: agent.home,
-    ...(agent.account === null ? {} : { account: agent.account }),
     ...(agent.model === null ? {} : { model: agent.model }),
-    ...effort,
+    ...own,
     ...(agent.serviceTier === null ? {} : { serviceTier: agent.serviceTier }),
   };
 }
@@ -216,13 +236,13 @@ export function acceptsConfirmation(agent: RunAgent, recipient: Recipient | unde
   return (agent.openCode?.model ?? agent.cliModel ?? null) === recipient.searchModel;
 }
 
-/** What is known to stop a Codex turn: its account that was removed, or its provider's failed save. */
+/** What is known to stop a turn: its account that was removed, or its Codex provider's failed save. */
 export function knownStop(agent: RunAgent, unsaved: TurnStop | undefined): TurnStop | undefined {
-  if (harnessOf(agent) !== "codex") return undefined;
-  return agent.removed ? new AccountRemoved() : stopFor(agent, unsaved);
+  if (agent.removed) return new AccountRemoved();
+  return harnessOf(agent) === "codex" ? stopFor(agent, unsaved) : undefined;
 }
 
-/** What stops a Codex turn before it starts: what is known by then, or a read that fails now. */
+/** What stops a turn before it starts: what is known by then, or a read that fails now. */
 export async function providerStop(agent: RunAgent, unsaved: TurnStop | undefined) {
   const known = knownStop(agent, unsaved);
   if (known || harnessOf(agent) !== "codex") return known;

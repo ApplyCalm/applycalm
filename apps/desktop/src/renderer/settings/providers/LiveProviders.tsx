@@ -1,11 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ProviderId, ProviderInstallResult } from "../../../shared/providers.ts";
-import type {
-  AccountLook,
-  CodexAccount,
-  OpenCodeChoice,
-  PiEffort,
-} from "../../../shared/settings.ts";
+import type { AccountLook } from "../../../shared/account-look.ts";
+import type { CodexAccount, OpenCodeChoice, PiEffort } from "../../../shared/settings.ts";
 import type { CodexSignInResult } from "../../../shared/settings-info.ts";
 import { latestReads } from "../../latest.ts";
 import type { SettingsState } from "../../use-settings.ts";

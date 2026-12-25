@@ -3,6 +3,7 @@ import type { FloatingBridge } from "../shared/floating-tab.ts";
 import type { FollowUpBridge } from "../shared/follow-ups.ts";
 import type { ForkCalls } from "../shared/forks.ts";
 import type { KnownProvidersBridge } from "../shared/known-providers.ts";
+import type { SetupBridge } from "../shared/setup-calls.ts";
 import type { ToolSetupBridge } from "../shared/tool-calls.ts";
 import type { LimitBridge } from "../shared/limits.ts";
 import type { MentionCalls } from "../shared/mentions.ts";
@@ -32,6 +33,7 @@ declare global {
       ProfilesBridge &
       KnownProvidersBridge &
       ToolSetupBridge &
+      SetupBridge &
       TracesBridge &
       FloatingBridge &
       RecordingBridge &

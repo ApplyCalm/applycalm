@@ -7,9 +7,17 @@ import {
   type CliSetup,
 } from "@applycalm/harness-bridge/cli/provider";
 import { Effect, Result } from "effect";
-import { type CliCatalog, type CliRead, cliOf, isCliModel } from "../shared/settings.ts";
+import { providerOfKey, type ToolKey } from "../shared/providers.ts";
+import {
+  type CliCatalog,
+  type CliRead,
+  cliOf,
+  isCliModel,
+  type Settings,
+} from "../shared/settings.ts";
+import { setupsOf } from "../shared/setups.ts";
 import type { KnownStore } from "./known-providers.ts";
-import type { OwnTools } from "./own-tools.ts";
+import type { ToolReading } from "./own-tools.ts";
 import { PROVIDERS } from "./provider-catalog.ts";
 import { findTool, type SearchRoots } from "./provider-find.ts";
 import { SecretUnreadable } from "./tool-secrets.ts";
@@ -17,13 +25,16 @@ import { SecretUnreadable } from "./tool-secrets.ts";
 /** How long a list of models is good for, as T3 Code checks its providers every five minutes. */
 const GOOD_MS = 5 * 60_000;
 
+interface Place {
+  readonly searchRoots: SearchRoots;
+  /** Read through the setup that is meant. */
+  readonly tools: Pick<ToolReading, "path" | "placed" | "typed">;
+}
 export interface CliServices {
   readonly searchRoots: SearchRoots;
-  readonly tools: Pick<OwnTools, "path" | "placed" | "typed">;
+  readonly tools: Pick<ToolReading, "for">;
   readonly runsDir: string;
 }
-
-type Place = Pick<CliServices, "searchRoots" | "tools">;
 
 const programOf = (provider: CliProvider, { searchRoots, tools }: Place) =>
   findTool(PROVIDERS[provider], searchRoots, tools.path(provider))?.path;
@@ -43,7 +54,11 @@ const stateOf = (step: string) =>
   step === "missing" || step === "sign-in" ? STATES[step] : ("failed" as const);
 
 /** The models the tool lists, or why it lists none. */
-export async function askedOnce(provider: CliProvider, services: CliServices, signal: AbortSignal) {
+export async function askedOnce(
+  provider: CliProvider,
+  services: Place & Pick<CliServices, "runsDir">,
+  signal: AbortSignal,
+) {
   try {
     const check = inspectCli(provider, cliSetup(provider, services), services.runsDir);
     const answer = await Effect.runPromise(Effect.result(check), { signal });
@@ -63,78 +78,116 @@ const aborted = (signal: AbortSignal) =>
     signal.addEventListener("abort", () => resolve(), { once: true });
   });
 
-export function cliCatalog(now: () => number = Date.now, known?: KnownStore) {
-  const kept = new Map<CliProvider, { readonly at: number; readonly catalog: CliCatalog }>();
+/** Whose list is asked for: a provider's own, or that of a setup the person added. */
+interface Asked {
+  readonly provider: CliProvider;
+  readonly account?: string | null | undefined;
+}
+const keyIn = ({ provider, account }: Asked): ToolKey => account ?? provider;
+
+/** The providers one of whose setups has its tool on this computer. */
+const found = ({ searchRoots, tools }: CliServices, settings: Settings) =>
+  cliProviders.filter((provider) =>
+    [null, ...setupsOf(settings, provider).map(({ id }) => id)].some(
+      (account) => programOf(provider, { searchRoots, tools: tools.for(account) }) !== undefined,
+    ),
+  );
+
+type Kept = Map<ToolKey, { readonly at: number; readonly catalog: CliCatalog }>;
+
+/** The last answers, each by the key of its setup. */
+function firstKept(known: KnownStore | undefined): Kept {
+  const kept: Kept = new Map();
   // The page lists these from its first frame, so a pick from them holds. The next read asks anew.
   for (const entry of known?.now() ?? [])
     if (entry.kind === "cli")
-      kept.set(entry.provider, { at: Number.NEGATIVE_INFINITY, catalog: entry.catalog });
-  const pending = new Map<CliProvider, Promise<CliCatalog>>();
-  const rounds = new Map<CliProvider, number>();
+      kept.set(keyIn(entry), { at: Number.NEGATIVE_INFINITY, catalog: entry.catalog });
+  return kept;
+}
 
-  const ask = async (provider: CliProvider, services: CliServices, signal: AbortSignal) => {
-    const told = known?.asking(provider);
-    const round = rounds.get(provider);
-    const { state, models } = await askedOnce(provider, services, signal);
+/** What the last answers say of a model. */
+function lastIn(kept: Kept) {
+  /** `model` in the last answer of its provider's setup `account`, or of its own for null. */
+  const last = (model: string, account: string | null) => {
+    const provider = cliOf(model);
+    const models = provider && kept.get(account ?? provider)?.catalog.models;
+    return models?.find(({ id }) => id === model);
+  };
+  return {
+    /** Whether the last answer of that setup of its provider lists `model`. */
+    listed: (model: string, account: string | null = null) => last(model, account) !== undefined,
+    /** The reasoning levels it says `model` takes, or undefined while nothing has said. */
+    levels: (model: string, account: string | null = null) =>
+      last(model, account)?.reasoningEfforts,
+  };
+}
+
+export function cliCatalog(now: () => number = Date.now, known?: KnownStore) {
+  const kept = firstKept(known);
+  const pending = new Map<ToolKey, Promise<CliCatalog>>();
+  const rounds = new Map<ToolKey, number>();
+
+  const ask = async (asked: Asked, services: CliServices, signal: AbortSignal) => {
+    const { provider, account = null } = asked;
+    const key = keyIn(asked);
+    const told = known?.asking(provider, account);
+    const round = rounds.get(key);
+    const through = { ...services, tools: services.tools.for(account) };
+    const { state, models } = await askedOnce(provider, through, signal);
     const catalog: CliCatalog = { state: models.length > 0 ? "models" : state, models };
     // An answer of the tool as it was set before says nothing about it now.
-    if (rounds.get(provider) !== round) return catalog;
-    kept.set(provider, { at: now(), catalog });
+    if (rounds.get(key) !== round) return catalog;
+    kept.set(key, { at: now(), catalog });
     // A failed list says nothing at the next start, as Pi's and OpenCode's.
-    if (catalog.state === "failed") known?.forget(provider, "cli");
-    else told?.({ kind: "cli", provider, catalog });
+    if (catalog.state === "failed") known?.forget(key, "cli");
+    else told?.({ kind: "cli", provider, ...(account === null ? {} : { account }), catalog });
     return catalog;
   };
 
   /** The answer on its way, or a new one. */
-  const joined = (services: CliServices, signal: AbortSignal, provider: CliProvider) => {
-    const running = pending.get(provider);
+  const joined = (services: CliServices, signal: AbortSignal, asked: Asked) => {
+    const key = keyIn(asked);
+    const running = pending.get(key);
     if (running) return running;
-    const next = ask(provider, services, signal).finally(() => {
-      if (pending.get(provider) === next) pending.delete(provider);
+    const next = ask(asked, services, signal).finally(() => {
+      if (pending.get(key) === next) pending.delete(key);
     });
-    pending.set(provider, next);
+    pending.set(key, next);
     return next;
   };
 
   /** Asks the tool now, after any answer still on its way, which may be from before a sign-in. */
-  const recheck = async (services: CliServices, signal: AbortSignal, provider: CliProvider) => {
-    await Promise.race([Promise.allSettled([pending.get(provider)]), aborted(signal)]);
+  const recheck = async (services: CliServices, signal: AbortSignal, asked: Asked) => {
+    await Promise.race([Promise.allSettled([pending.get(keyIn(asked))]), aborted(signal)]);
     signal.throwIfAborted();
-    return joined(services, signal, provider);
+    return joined(services, signal, asked);
   };
 
-  const read = (services: CliServices, signal: AbortSignal, { provider, fresh }: CliRead) => {
-    if (fresh) return recheck(services, signal, provider);
-    const last = kept.get(provider);
+  const read = (services: CliServices, signal: AbortSignal, { fresh, ...asked }: CliRead) => {
+    if (fresh) return recheck(services, signal, asked);
+    const last = kept.get(keyIn(asked));
     return last?.catalog.state === "models" && now() - last.at < GOOD_MS
       ? Promise.resolve(last.catalog)
-      : joined(services, signal, provider);
-  };
-
-  /** `model` in the last answer of its provider. */
-  const last = (model: string) => {
-    const provider = cliOf(model);
-    const models = provider && kept.get(provider)?.catalog.models;
-    return models?.find(({ id }) => id === model);
+      : joined(services, signal, asked);
   };
 
   return {
     read,
     recheck,
     /** The person set the tool up anew, so the next read asks it, and not one still on its way. */
-    setAnew: (provider: CliProvider) => {
-      rounds.set(provider, (rounds.get(provider) ?? 0) + 1);
-      pending.delete(provider);
-      const before = kept.get(provider);
-      if (before) kept.set(provider, { ...before, at: Number.NEGATIVE_INFINITY });
+    setAnew: (changed: ToolKey) => {
+      // A setup with no path of its own runs its provider's tool.
+      const others = [...kept.keys(), ...pending.keys()];
+      const following = others.filter((key) => providerOfKey(key) === changed);
+      for (const key of new Set([changed, ...following])) {
+        rounds.set(key, (rounds.get(key) ?? 0) + 1);
+        pending.delete(key);
+        const before = kept.get(key);
+        if (before) kept.set(key, { ...before, at: Number.NEGATIVE_INFINITY });
+      }
     },
-    found: (services: CliServices) =>
-      cliProviders.filter((provider) => programOf(provider, services) !== undefined),
-    /** Whether the last answer of its provider lists `model`. */
-    listed: (model: string) => last(model) !== undefined,
-    /** The reasoning levels it says `model` takes, or undefined while nothing has said. */
-    levels: (model: string) => last(model)?.reasoningEfforts,
+    found,
+    ...lastIn(kept),
   };
 }
 

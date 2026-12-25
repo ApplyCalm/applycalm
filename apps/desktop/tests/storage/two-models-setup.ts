@@ -71,7 +71,7 @@ export async function dueCv(name: string, given: Given = {}) {
     piLevels: () => undefined,
     cliListed: () => false,
     cliLevels: () => undefined,
-    directModels: {},
+    directModels: new Map(),
     ...given.read,
     offered: given.lists ?? (async (provider: HarnessId) => LISTED[provider] ?? []),
     changed: (one: number) => void told.push(one),

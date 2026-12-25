@@ -93,7 +93,7 @@ void test("the model list comes from the tool at the person's path, with their v
   const { services, seen, type } = computer("models", "grok");
   type({ variables: NOTE });
   const catalogs = cliCatalog();
-  assert.deepEqual(catalogs.found(services), ["grok"]);
+  assert.deepEqual(catalogs.found(services, PLAIN), ["grok"]);
   const { state } = await catalogs.read(services, signal, { provider: "grok" });
   assert.equal(state, "models");
   assert.ok(seen().every((line) => line.endsWith("from the person")));

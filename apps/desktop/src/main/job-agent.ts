@@ -3,13 +3,17 @@ import { changeSearchAgent } from "@applycalm/core/search-agents";
 import type { HelperAsk, HelperAsked } from "../shared/helper-calls.ts";
 import type { AgentPick } from "../shared/job.ts";
 import type { SearchAgentPick } from "../shared/searches.ts";
+import { type ProviderId, providerOfKey } from "../shared/providers.ts";
 import { cliOf } from "../shared/settings.ts";
+import { settingsSetup, setupNamed } from "../shared/setups.ts";
 import { recipientOf } from "./helper-targets.ts";
 import type { JobServices } from "./job-ipc.ts";
 import { harnessOf, type RunAgent } from "./run-agent.ts";
 import { storedJob } from "./stored-job.ts";
 
 const OWN_CODEX: AgentChoice = { account: null, model: null, effort: null, serviceTier: null };
+/** A choice of another provider's setup `account`, its own for null, before its model. */
+const onTool = (account: string | null): AgentChoice => ({ ...OWN_CODEX, account });
 
 class StalePick extends Error {}
 /** The list a pick was made from no longer holds the model, its level or the account. */
@@ -27,32 +31,78 @@ type Keep = (
   base: (stored: AgentChoice | undefined) => AgentChoice,
 ) => Promise<void>;
 
+/** The setup a pick names, null for the provider's own. One the person removed is no longer there. */
+function setupIn(services: PickServices, provider: ProviderId, { account = null }: Picked) {
+  if (account === null) return null;
+  if (providerOfKey(account) !== provider) throw new Error("The setup is another provider's.");
+  if (!setupNamed(services.settings(), account))
+    throw new GonePick(`The setup ${account} is not in the settings.`);
+  return account;
+}
+
 function piSelection(services: PickServices, pick: Picked, stored: AgentChoice | undefined) {
   const { model, effort } = pick;
-  const current = services.agentOf(stored);
+  const now = services.agentOf(stored);
   const settings = services.settings();
-  if (!model || pick.openCode || pick.account !== undefined || pick.serviceTier !== undefined)
+  if (!model || pick.openCode || pick.serviceTier !== undefined)
     throw new Error("Invalid Pi choice.");
-  const catalog = services.piLevels();
+  const account = setupIn(services, "pi", pick);
+  const current = now.account === account ? now : undefined;
+  const catalog = services.piLevels(account);
   const levels = catalog?.get(model);
   if (effort !== undefined) {
     // An effort click from the old column must never switch models or providers.
-    if (current.piModel !== model) throw new StalePick();
+    if (current?.piModel !== model) throw new StalePick();
     if (effort !== null && !levels?.includes(effort)) throw new GonePick("Unknown Pi effort.");
-    return { ...OWN_CODEX, piModel: model, effort };
+    return { ...onTool(account), piModel: model, effort };
   }
-  if (model === settings.piModel) {
+  if (model === settings.piModel && account === settingsSetup(settings, "pi")) {
     const saved = settings.piEffort;
     if (saved && !catalog) throw new StalePick();
     return {
-      ...OWN_CODEX,
+      ...onTool(account),
       piModel: model,
       effort: saved && levels?.includes(saved) ? saved : null,
     };
   }
-  if (!levels || (!settings.piInPicker && !settings.piModel && !current.piModel))
+  if (!levels || (!settings.piInPicker && !settings.piModel && !now.piModel))
     throw new GonePick("Unknown Pi model.");
-  return { ...OWN_CODEX, piModel: model };
+  return { ...onTool(account), piModel: model };
+}
+
+function cliSelection(services: PickServices, pick: Picked, stored: AgentChoice | undefined) {
+  const { cli, model, effort, serviceTier } = pick;
+  if (!cli || !model || cliOf(model) !== cli || serviceTier !== undefined)
+    throw new Error("Invalid provider choice.");
+  const account = setupIn(services, cli, pick);
+  const { settings, agentOf, cliListed, cliLevels } = services;
+  const { cliModel, cliEffort } = settings();
+  const now = agentOf(stored);
+  const current = now.account === account ? now.cliModel : undefined;
+  const own = account === settingsSetup(settings(), cli) ? cliModel : undefined;
+  if (![own, current].includes(model) && !cliListed(model, account))
+    throw new GonePick("Unknown provider model.");
+  const saved = model === own ? cliEffort : undefined;
+  const levels = cliLevels(model, account);
+  const level = levelOf({ model, effort, current, saved, levels });
+  return { ...onTool(account), cliModel: model, effort: level };
+}
+
+function openCodeSelection(services: PickServices, pick: Picked, stored: AgentChoice | undefined) {
+  const { model, effort, serviceTier } = pick;
+  if (!model || serviceTier !== undefined) throw new Error("Invalid OpenCode choice.");
+  const account = setupIn(services, "opencode", pick);
+  const { openCode: configured, directInPicker } = services.settings();
+  const now = services.agentOf(stored);
+  const current = now.account === account ? now.openCode?.model : undefined;
+  const ids = services.directModels.get(account ?? "opencode");
+  if (!(directInPicker || configured || now.openCode) || !ids?.has(model))
+    throw new GonePick("Unknown OpenCode direct model.");
+  const levels = ids.get(model);
+  const own = account === settingsSetup(services.settings(), "opencode") ? configured : undefined;
+  const saved = model === own?.model ? own.effort : undefined;
+  const level = levelOf({ model, effort, current, saved, levels });
+  return { ...onTool(account), openCodeModel: model, effort: level };
 }
 
 interface LevelFrom {
@@ -149,36 +199,11 @@ async function savePick(services: PickServices, change: Picked, keep: Keep) {
     return;
   }
   if (change.cli) {
-    const { cli, model, account, effort, serviceTier } = change;
-    if (!model || cliOf(model) !== cli || [account, serviceTier].some((part) => part !== undefined))
-      throw new Error("Invalid provider choice.");
-    await keep({}, (stored) => {
-      const { cliModel, cliEffort } = services.settings();
-      const current = services.agentOf(stored).cliModel;
-      if (![cliModel, current].includes(model) && !services.cliListed(model))
-        throw new GonePick("Unknown provider model.");
-      const saved = model === cliModel ? cliEffort : undefined;
-      const levels = services.cliLevels(model);
-      const level = levelOf({ model, effort, current, saved, levels });
-      return { ...OWN_CODEX, cliModel: model, effort: level };
-    });
+    await keep({}, (stored) => cliSelection(services, change, stored));
     return;
   }
   if (change.openCode) {
-    const { model, account, effort, serviceTier } = change;
-    if (!model || account !== undefined || serviceTier !== undefined)
-      throw new Error("Invalid OpenCode choice.");
-    await keep({}, (stored) => {
-      const { openCode: configured, directInPicker } = services.settings();
-      const current = services.agentOf(stored).openCode?.model;
-      const { ids } = services.directModels;
-      if (!(directInPicker || configured || current) || !ids?.has(model))
-        throw new GonePick("Unknown OpenCode direct model.");
-      const levels = ids.get(model);
-      const saved = model === configured?.model ? configured.effort : undefined;
-      const level = levelOf({ model, effort, current, saved, levels });
-      return { ...OWN_CODEX, openCodeModel: model, effort: level };
-    });
+    await keep({}, (stored) => openCodeSelection(services, change, stored));
     return;
   }
   const { account } = change;

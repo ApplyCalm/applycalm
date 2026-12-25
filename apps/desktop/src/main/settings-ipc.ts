@@ -9,14 +9,17 @@ import {
   type ProvidersOverview,
   type ReturnScan,
   ReturnScanSchema,
+  type ToolKey,
 } from "../shared/providers.ts";
 import {
   CliReadSchema,
   OpenCodeReadSchema,
+  PiReadSchema,
   type CodexAccountRef,
   CodexAccountRefSchema,
   type Settings,
 } from "../shared/settings.ts";
+import { setupsOf } from "../shared/setups.ts";
 import {
   type CodexBinaryChoice,
   CodexKeySignInSchema,
@@ -45,6 +48,7 @@ import { openCodeReads } from "./opencode.ts";
 import { handle } from "./ipc.ts";
 import { copied, opened } from "./open-link.ts";
 import type { OwnTools } from "./own-tools.ts";
+import { serveSetups } from "./setups-ipc.ts";
 import { serveToolSetups } from "./tool-setup-ipc.ts";
 import type { ToolSecrets } from "./tool-secrets.ts";
 import { CODEX_DATA_CONTROLS, PROVIDERS } from "./provider-catalog.ts";
@@ -75,7 +79,7 @@ export interface SettingsInfoServices {
   readonly secrets: ToolSecrets;
   /** The environment a vendor's install script starts from. */
   readonly installEnv: Readonly<Record<string, string>>;
-  readonly directModels: { ids?: ReadonlyMap<string, readonly string[] | undefined> };
+  readonly directModels: Map<ToolKey, ReadonlyMap<string, readonly string[] | undefined>>;
   readonly piCatalog: PiCatalog;
   readonly cliCatalog: CliCatalogs;
   /** The last answer of each check, for the page's first frame. */
@@ -158,7 +162,7 @@ function serveCodexSignIn(
         // The next sign-in may be another person's, so none starts while an old yes stands.
         forget: () => forgetDetails(services, account),
         env: () => loginEnv(services, target, signal),
-        changed: () => homeChangedOverview(codexConfig(services)),
+        changed: () => homeChangedOverview(codexConfig(services, account)),
         recheck:
           account !== null
             ? undefined
@@ -179,7 +183,7 @@ function serveCodexSignIn(
               tell: (wasOpened) => tell({ account, opened: wasOpened }),
             });
           return signInTold(services, account, {
-            ...startOf(services),
+            ...startOf(services, account),
             env,
             login:
               apiKey === undefined
@@ -233,17 +237,21 @@ function serveCodexSetup(window: BrowserWindow, services: SettingsInfoServices):
 function providerScans(services: SettingsInfoServices, closed: AbortSignal) {
   const checking = oneAtATime();
   const { searchRoots, installEnv, tools, known } = services;
-  const check = async (id: ProviderId) => {
-    const tell = toolTold(known, id);
-    const now = tools.now();
+  const check = async (id: ProviderId, account: string | null = null) => {
+    const tell = toolTold(known, id, account);
+    const now = tools.now().for(account);
     const env = id === "codex" ? now.placed(id) : installEnv;
-    const overview = await checkProvider(PROVIDERS[id], searchRoots, env, savedTool(now, id));
+    const found = await checkProvider(PROVIDERS[id], searchRoots, env, savedTool(now, id));
+    const overview = account === null ? found : { ...found, account };
     // Codex's own check says what is left of its answers.
-    if (id !== "codex") forgetUnreadable(known, now, id);
+    if (id !== "codex") forgetUnreadable(known, now, id, account ?? id);
     // Each row of the page changes as its own check ends, and waits for no other.
     tell(overview);
     return overview;
   };
+  /** The checks of the setups the person added. Those of Codex are its accounts, checked apart. */
+  const added = (id: ProviderId) =>
+    id === "codex" ? [] : setupsOf(services.settings(), id).map((setup) => check(id, setup.id));
   const others = PROVIDER_IDS.filter((id) => id !== "codex" && id !== "pi");
   const queued = new Map<ReturnScan, Promise<ProvidersOverview>>();
   return (only: ReturnScan | undefined) => {
@@ -253,7 +261,7 @@ function providerScans(services: SettingsInfoServices, closed: AbortSignal) {
       if (only && queued.get(only) === scan) queued.delete(only);
       closed.throwIfAborted();
       const ids = only === "others" ? others : only ? [only] : PROVIDER_IDS;
-      const providers = await Promise.all(ids.map((id) => check(id)));
+      const providers = await Promise.all(ids.flatMap((id) => [check(id), ...added(id)]));
       return { providers, checkedAt: new Date().toISOString() };
     });
     // Returns can share a scan until it starts reading the installation.
@@ -273,9 +281,9 @@ function serveProviders(window: BrowserWindow, services: SettingsInfoServices) {
   const installs = providerInstalls(searchRoots, installEnv, closed.signal);
   const scan = providerScans(services, closed.signal);
   const { piCatalog } = services;
-  const mode = Schema.UndefinedOr(Schema.Literals(["refresh", "retire"]));
-  handle(window, CHANNELS.getPiModels, mode, (request) =>
-    piCatalog.read(services, closed.signal, request),
+  const piRequest = Schema.UndefinedOr(Schema.Union([PiReadSchema, Schema.Literal("retire")]));
+  handle(window, CHANNELS.getPiModels, piRequest, (ask) =>
+    piCatalog.read(services, closed.signal, ask),
   );
   const models = openCodeReads(services, closed.signal);
   const request = Schema.Union([OpenCodeReadSchema, Schema.Literal("retire")]);
@@ -285,7 +293,9 @@ function serveProviders(window: BrowserWindow, services: SettingsInfoServices) {
     return [];
   });
   const { cliCatalog } = services;
-  handle(window, CHANNELS.getCliProviders, Schema.Undefined, () => cliCatalog.found(services));
+  handle(window, CHANNELS.getCliProviders, Schema.Undefined, () =>
+    cliCatalog.found(services, services.settings()),
+  );
   handle(window, CHANNELS.getCliModels, CliReadSchema, (ask) =>
     cliCatalog.read(services, closed.signal, ask),
   );
@@ -311,7 +321,9 @@ function serveProviders(window: BrowserWindow, services: SettingsInfoServices) {
   handle(window, CHANNELS.openDataControls, Schema.Undefined, async () => {
     await shell.openExternal(CODEX_DATA_CONTROLS);
   });
-  return serveProviderSignIns(window, services);
+  const { quit, cancel } = serveProviderSignIns(window, services);
+  serveSetups(window, services, cancel);
+  return quit;
 }
 
 /**
@@ -322,7 +334,7 @@ export function serveSettingsInfo(window: BrowserWindow, services: SettingsInfoS
   const [probing, exporting] = [oneAtATime(), oneAtATime()];
   const probe = () =>
     probing.inTurn(async (): Promise<CodexStatus> => {
-      const found = codexConfig(services).binaryPath;
+      const found = codexConfig(services, null).binaryPath;
       if (found === null) return { kind: "missing" };
       return readCodexStatus(async () => defaultCodexVersion(services.tools.codexEnv(), found));
     });

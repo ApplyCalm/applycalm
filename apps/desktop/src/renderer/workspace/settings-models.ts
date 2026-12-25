@@ -1,5 +1,6 @@
 import type { Agent } from "../../shared/job.ts";
-import { type CodexAccount, colourOf, type Settings } from "../../shared/settings.ts";
+import { colourOf } from "../../shared/account-look.ts";
+import { type CodexAccount, type Settings } from "../../shared/settings.ts";
 import { isSettings } from "../settings/sections.ts";
 import type { ModelProps } from "./picker-models.ts";
 

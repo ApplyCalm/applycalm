@@ -2,9 +2,8 @@ import type { TFunction } from "i18next";
 import { type RefObject, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ProviderId } from "../../../shared/providers.ts";
+import { type AccountColour, type AccountLook } from "../../../shared/account-look.ts";
 import {
-  type AccountColour,
-  type AccountLook,
   cliOf,
   type OpenCodeChoice,
   type CodexAccount,

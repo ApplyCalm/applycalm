@@ -43,7 +43,7 @@ void test("a list of models is asked for once, kept five minutes and asked again
   const { signal } = new AbortController();
   const read = (fresh = false) =>
     catalogs.read(services, signal, fresh ? { provider: "grok", fresh } : { provider: "grok" });
-  assert.deepEqual(catalogs.found(services), ["grok"]);
+  assert.deepEqual(catalogs.found(services, { language: "en", appearance: "system" }), ["grok"]);
   assert.equal(catalogs.listed("grok/grok-two"), false);
   const [first, second] = await Promise.all([read(), read()]);
   assert.equal(first, second);

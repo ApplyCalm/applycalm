@@ -5,7 +5,7 @@ import { rename } from "node:fs/promises";
 import { isMissing, writePrivateFile } from "@applycalm/core/private-file";
 import { Option, Schema } from "effect";
 import type { SafeStorage } from "electron";
-import type { ProviderId } from "../shared/providers.ts";
+import type { ToolKey } from "../shared/providers.ts";
 import { isFileError } from "./file-errors.ts";
 
 /** Electron's `safeStorage`, or a test's stand-in. Encrypted text is base64. */
@@ -64,15 +64,15 @@ const same = (one: Values, other: Values) =>
 
 /** The values of one reading of the file, or null where it can't be read. */
 const valuesIn = (kept: () => Kept | null, { decrypt }: Pick<Encryption, "decrypt">) => ({
-  /** The encrypted values of `provider`, by the variable's name, or null where nothing reads them. */
-  of: (provider: ProviderId): Values | null => {
+  /** The encrypted values of `key`, by the variable's name, or null where nothing reads them. */
+  of: (key: ToolKey): Values | null => {
     const all = kept();
-    return all && (all[provider] ?? {});
+    return all && (all[key] ?? {});
   },
   /** The value of one variable, for a start of the tool. */
-  open: (provider: ProviderId, name: string): string => {
+  open: (key: ToolKey, name: string): string => {
     try {
-      const value = kept()?.[provider]?.[name];
+      const value = kept()?.[key]?.[name];
       if (value === undefined) throw new Error("No value is saved");
       return decrypt(value);
     } catch (cause) {
@@ -125,25 +125,25 @@ export function toolSecrets(file: string, encryption: Encryption) {
       return valuesIn(() => kept, encryption);
     },
     /**
-     * Keeps `values`, already encrypted, as all that `provider` has, once `save` has saved the
+     * Keeps `values`, already encrypted, as all that `key` has, once `save` has saved the
      * settings that name them. Both are in the file by then, and a reader gets the new ones from
      * the moment the settings `stand`. When `save` fails, the ones before stay.
      */
     set: async (
-      provider: ProviderId,
+      key: ToolKey,
       values: Values,
       save: (stand: () => void) => Promise<unknown> = (stand) => Promise.resolve(stand()),
     ): Promise<void> => {
-      const { [provider]: before = {}, ...others } = all();
+      const { [key]: before = {}, ...others } = all();
       if (same(before, values)) {
         await save(() => {});
         await settle();
         return;
       }
-      await write({ ...others, [provider]: { ...before, ...values } });
+      await write({ ...others, [key]: { ...before, ...values } });
       try {
         await save(() => {
-          read = Object.keys(values).length === 0 ? others : { ...others, [provider]: values };
+          read = Object.keys(values).length === 0 ? others : { ...others, [key]: values };
         });
       } finally {
         owed = true;

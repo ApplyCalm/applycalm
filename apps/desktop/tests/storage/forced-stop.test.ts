@@ -219,7 +219,7 @@ void test("a helper that ignores its stop is ended by force", () =>
       piLevels: () => undefined,
       cliListed: () => true,
       cliLevels: () => ["low"],
-      directModels: {},
+      directModels: new Map(),
     };
     await workspace(endRun(await workspace(startRun(application, "codex")), "ended"));
     await askHelper(services, {

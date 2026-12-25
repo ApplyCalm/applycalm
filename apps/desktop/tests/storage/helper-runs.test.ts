@@ -74,7 +74,7 @@ const asking = (end: FakeEnd, body: (asked: Asked) => Promise<void>, runs = 1) =
       piLevels: () => undefined,
       cliListed: (model) => model === "claude/opus",
       cliLevels: () => ["low", "high"],
-      directModels: {},
+      directModels: new Map(),
     };
     const helpers = async () => (await workspace(helpersOf(application))).map(({ state }) => state);
     await body({

@@ -2,11 +2,20 @@
 import { type CliProvider, cliModelOf, cliProviders } from "@applycalm/harness-bridge/cli/provider";
 import { piLevels } from "@applycalm/harness-bridge/pi/model-options";
 import { Schema } from "effect";
+import {
+  AccountColourSchema,
+  type AccountLook,
+  accountLook,
+  OwnCodexSchema,
+  SetupNameSchema,
+} from "./account-look.ts";
 import { LookSchema } from "./browser.ts";
 import { browserProfileFields } from "./browser-profiles.ts";
 import { choiceFields } from "./choices.ts";
 import { MenuModelsSchema } from "./menu-models.ts";
-import { ToolSetupsSchema } from "./tool-setup.ts";
+import { providerOf, providerOfKey, SetupIdSchema } from "./providers.ts";
+import { MAX_SETUPS, setupFields } from "./setups.ts";
+import { ToolSetupSchema, ToolSetupsSchema } from "./tool-setup.ts";
 import { type Language, LANGUAGES, languageOfTag, SOURCE_LANGUAGE } from "./languages.ts";
 
 export const LanguageSchema = Schema.Literals(LANGUAGES);
@@ -18,48 +27,31 @@ export const AppearanceSchema = Schema.Literals(["light", "dark", "system"]);
 export const SafeSingleLine = (max: number) =>
   Schema.String.check(Schema.isMaxLength(max), Schema.isPattern(/^[^\0\r\n]*$/));
 
-/** The most Codex accounts Settings keeps. */
-export const MAX_CODEX_ACCOUNTS = 20;
-
 /** A Codex account's id, which ApplyCalm makes: `codex-` and a UUID. */
 export const CodexAccountIdSchema = Schema.String.check(
   Schema.isPattern(/^codex-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/),
 );
-const AccountNameSchema = SafeSingleLine(60).check(Schema.isPattern(/\S/));
 const HomeSchema = SafeSingleLine(1024);
-
-/** The colours that tell Codex accounts apart, by name. The style sheet holds their values. */
-export const ACCOUNT_COLOURS = ["blue", "teal", "green", "amber", "red", "pink", "purple"] as const;
-const AccountColourSchema = Schema.Literals(ACCOUNT_COLOURS);
-export type AccountColour = typeof AccountColourSchema.Type;
-const isAccountColour = Schema.is(AccountColourSchema);
-/** What the person chose for the look of a Codex account's page and mark. */
-const accountLook = {
-  // Any word, so a colour a newer build saved never makes the settings unreadable here.
-  colour: Schema.optionalKey(Schema.String.check(Schema.isPattern(/^[a-z]{1,20}$/))),
-  /** The person asked to see the account's email and plan, which are never saved themselves. */
-  showDetails: Schema.optionalKey(Schema.Literal(true)),
-};
-const OwnCodexSchema = Schema.Struct(accountLook);
-export type AccountLook = typeof OwnCodexSchema.Type;
 
 /** A Codex account beside the Codex in the person's own home (ARCHITECTURE §3.4). */
 export const CodexAccountSchema = Schema.Struct({
   ...accountLook,
   id: CodexAccountIdSchema,
-  name: AccountNameSchema,
+  name: SetupNameSchema,
   /** A Codex home the person named. Omitted, the account's home is in ApplyCalm's data folder. */
   home: Schema.optionalKey(HomeSchema),
+  /** What the person typed for its own starts. Omitted, it starts with what Codex has. */
+  tool: Schema.optionalKey(ToolSetupSchema),
 });
 
 /** What Add account asks for: a name, and a Codex home the person already has, or none. */
 export const CodexAccountAddSchema = Schema.Struct({
-  name: AccountNameSchema,
+  name: SetupNameSchema,
   home: Schema.optionalKey(HomeSchema),
 });
 export const CodexAccountRenameSchema = Schema.Struct({
   id: CodexAccountIdSchema,
-  name: AccountNameSchema,
+  name: SetupNameSchema,
 });
 /** An account, or null for the Codex in the person's own home. */
 export const CodexAccountRefSchema = Schema.NullOr(CodexAccountIdSchema);
@@ -78,6 +70,8 @@ export const ModelSourceSchema = Schema.Literals(["free", "direct"]);
 export const OpenCodeReadSchema = Schema.Union([
   ModelSourceSchema,
   Schema.Literal("refreshDirect"),
+  /** The direct models of a setup the person added. */
+  Schema.Struct({ account: SetupIdSchema, read: Schema.Literals(["direct", "refreshDirect"]) }),
 ]);
 export type OpenCodeRead = typeof OpenCodeReadSchema.Type;
 export const OpenCodeModelId = Schema.String.check(
@@ -105,6 +99,12 @@ export const PiModels = Schema.Array(
   }),
 );
 export type PiModels = typeof PiModels.Type;
+/** Asks Pi's own setup, anew with "refresh", or one the person added. */
+export const PiReadSchema = Schema.Union([
+  Schema.Literal("refresh"),
+  Schema.Struct({ account: SetupIdSchema, refresh: Schema.optionalKey(Schema.Literal(true)) }),
+]);
+export type PiRead = typeof PiReadSchema.Type;
 export const parsePiModels = Schema.decodeUnknownSync(PiModels);
 export const CliProviderSchema = Schema.Literals(cliProviders);
 /** A provider with its own command line tool and one of its models, such as `claude/opus`. */
@@ -125,6 +125,8 @@ export type CliCatalog = typeof CliCatalogSchema.Type;
 export const parseCliCatalog = Schema.decodeUnknownSync(CliCatalogSchema);
 export const CliReadSchema = Schema.Struct({
   provider: CliProviderSchema,
+  /** The setup the person added, or the provider's own. */
+  account: Schema.optionalKey(SetupIdSchema),
   /** Asks the tool again, whatever it answered before. */
   fresh: Schema.optionalKey(Schema.Literal(true)),
 });
@@ -201,25 +203,37 @@ export type FollowUpDays = typeof FollowUpDaysSchema.Type;
 const followingUp = { followUpAfterDays: Schema.optionalKey(FollowUpDaysSchema) };
 
 /**
- * The agent an application's next turns run with (T3_FEATURES row 68): a Codex account, null for
- * the person's own, and its model, effort and speed, each null for Codex's own.
+ * The agent an application's next turns run with (T3_FEATURES row 68): a setup the person added,
+ * null for the provider's own, and its model, effort and speed, each null for the provider's own.
  */
 export const AgentSchema = Schema.Struct({
   pi: Schema.optionalKey(Schema.Literal(true)),
   openCode: Schema.optionalKey(Schema.Literal(true)),
   cli: Schema.optionalKey(CliProviderSchema),
-  account: Schema.NullOr(CodexAccountIdSchema),
+  account: Schema.NullOr(SetupIdSchema),
   model: Schema.NullOr(SafeSingleLine(200)),
   effort: Schema.NullOr(Effort),
   serviceTier: Schema.NullOr(Effort),
 });
 /** The agent new applications start with while the default one is at its usage limit. */
 export const FallbackSchema = AgentSchema.check(
-  Schema.makeFilter(({ pi, openCode, cli, model, account }) => {
-    if (cli) return !pi && !openCode && account === null && cliOf(model) === cli;
-    if (openCode) return !pi && account === null && isOpenCodeChoice({ source: "direct", model });
-    return !pi || (account === null && isPiModelId(model));
+  Schema.makeFilter((agent) => {
+    const { pi, openCode, cli, model, account } = agent;
+    if (account !== null && providerOfKey(account) !== providerOf(agent)) return false;
+    if (cli) return !pi && !openCode && cliOf(model) === cli;
+    if (openCode) return !pi && isOpenCodeChoice({ source: "direct", model });
+    return !pi || isPiModelId(model);
   }),
+);
+
+/** A setup is one of the provider whose model the same change names. */
+const setupOfItsModel = Schema.makeFilter(
+  (change: NamedAgents & { readonly agentSetup?: string }) => {
+    if (change.agentSetup === undefined) return true;
+    const { piModel, openCode, cliModel } = change;
+    const named = piModel ? "pi" : openCode ? "opencode" : cliOf(cliModel);
+    return named !== undefined && providerOfKey(change.agentSetup) === named;
+  },
 );
 
 /** Whether the app listens for others, and the port they find it on. */
@@ -273,7 +287,7 @@ export const SettingsSchema = Schema.Struct({
   codexEffort: Schema.optionalKey(SafeSingleLine(40)),
   codexServiceTier: Schema.optionalKey(SafeSingleLine(40)),
   codexAccounts: Schema.optionalKey(
-    Schema.Array(CodexAccountSchema).check(Schema.isMaxLength(MAX_CODEX_ACCOUNTS)),
+    Schema.Array(CodexAccountSchema).check(Schema.isMaxLength(MAX_SETUPS)),
   ),
   /** The account runs use. Omitted, they use the Codex in the person's own home. */
   codexAccount: Schema.optionalKey(CodexAccountIdSchema),
@@ -281,6 +295,7 @@ export const SettingsSchema = Schema.Struct({
   ownCodex: Schema.optionalKey(OwnCodexSchema),
   /** What the person set for each provider's own tool. Only tool-setup-ipc.ts changes it. */
   tools: Schema.optionalKey(ToolSetupsSchema),
+  ...setupFields,
 }).check(oneAgent);
 
 /** The settings the app runs with, and where it set aside a settings file it could not read. */
@@ -332,7 +347,8 @@ export const SettingsChangeSchema = Schema.Struct({
   codexModel: Schema.optionalKey(SafeSingleLine(200)),
   codexEffort: Schema.optionalKey(SafeSingleLine(40)),
   codexServiceTier: Schema.optionalKey(SafeSingleLine(40)),
-}).check(oneAgent);
+  agentSetup: setupFields.agentSetup,
+}).check(oneAgent, setupOfItsModel);
 
 export type { Language };
 export type Digits = typeof DigitsSchema.Type;
@@ -367,10 +383,6 @@ const lookOf = (settings: Settings, account: CodexAccountRef): AccountLook =>
   (account === null
     ? settings.ownCodex
     : settings.codexAccounts?.find(({ id }) => id === account)) ?? {};
-
-/** The colour `look` names, or undefined for none and for one this build does not have. */
-export const colourOf = (look: AccountLook | undefined): AccountColour | undefined =>
-  isAccountColour(look?.colour) ? look.colour : undefined;
 
 /** Whether the person asked to see the email and plan of `account`, or of their own Codex. */
 export const showsDetails = (settings: Settings, account: CodexAccountRef): boolean =>

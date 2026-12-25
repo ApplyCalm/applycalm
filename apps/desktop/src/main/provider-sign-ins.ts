@@ -1,9 +1,14 @@
 // The sign-ins and sign-outs of the providers whose own tool ApplyCalm runs, one at a time for each.
 import { mkdir, mkdtemp, readdir, rm } from "node:fs/promises";
 import { join } from "node:path";
-import type { CliProvider, CliSetup } from "@applycalm/harness-bridge/cli/provider";
+import {
+  type CliProvider,
+  type CliSetup,
+  isCliProvider,
+} from "@applycalm/harness-bridge/cli/provider";
 import { signInArgs, signInEnv, signOutArgs } from "@applycalm/harness-bridge/cli/sign-in";
 import { withVariables } from "@applycalm/harness-bridge/typed";
+import { accountOfKey, providerOfKey, type ToolKey } from "../shared/providers.ts";
 import type {
   ProviderSignIn,
   ProviderSignInPage,
@@ -89,23 +94,30 @@ const setAs = ({ path, home, mark }: ToolReading, provider: CliProvider) =>
  * What the tool says of the account now, asked of the tool as it was set when its sign-in or
  * sign-out began. An answer about settings that were saved over since is nobody's list of models.
  */
-function accountNow(services: Checking, provider: CliProvider, began: ToolReading) {
+function accountNow(services: Checking, { provider, account }: SignInOf, began: ToolReading) {
   const { tools, cliCatalog, checking } = services;
-  return setAs(began, provider) === setAs(tools.now(), provider)
-    ? cliCatalog.recheck(services, checking, provider)
+  return setAs(began, provider) === setAs(tools.now().for(account), provider)
+    ? cliCatalog.recheck(services, checking, { provider, account })
     : askedOnce(provider, { ...services, tools: began }, checking);
+}
+
+/** Whose sign-in it is: a provider's own, or that of a setup the person added. */
+interface SignInOf {
+  readonly provider: CliProvider;
+  readonly account: string | null;
 }
 
 async function signIn(
   services: Checking,
-  { provider, method }: ProviderSignIn,
+  { provider, account: setupId, method }: ProviderSignIn,
   stop: AbortSignal,
   page: (page: VendorPage) => void,
 ): Promise<ProviderSignInResult> {
+  const account = setupId ?? null;
   // Pressing Sign in leaves the field typed in last, which saves it.
   await services.tools.saving.idle();
   if (services.closed.aborted) return "failed";
-  const tools = services.tools.now();
+  const tools = services.tools.now().for(account);
   const setup = cliSetup(provider, { ...services, tools });
   if (!setup) return "missing";
   const limit = AbortSignal.timeout(services.limitMs ?? SIGN_IN_MS);
@@ -123,20 +135,20 @@ async function signIn(
     }),
   );
   if (!ended) return stop.aborted ? "cancelled" : limit.aborted ? "expired" : "failed";
-  await services.signInChanged(provider);
+  await services.signInChanged(provider, account);
   // The tool's word is not enough. Only a tool that answers for the account counts as signed in.
-  const { state, models } = await accountNow(services, provider, tools);
+  const { state, models } = await accountNow(services, { provider, account }, tools);
   if (models.length > 0) return "signedIn";
   return state === "failed" ? "unconfirmed" : "failed";
 }
 
 async function signOut(
   services: Checking,
-  provider: CliProvider,
+  { provider, account }: SignInOf,
   giveUp: AbortSignal,
 ): Promise<ProviderSignOutResult> {
   await services.tools.saving.idle();
-  const tools = services.tools.now();
+  const tools = services.tools.now().for(account);
   const setup = cliSetup(provider, { ...services, tools });
   if (!setup || services.closed.aborted) return "failed";
   await inFolder(services.runsDir, (cwd) =>
@@ -149,9 +161,9 @@ async function signOut(
       signal: AbortSignal.any([giveUp, AbortSignal.timeout(SIGN_OUT_MS)]),
     }),
   );
-  await services.signInChanged(provider);
+  await services.signInChanged(provider, account);
   if (services.closed.aborted) return "failed";
-  const { state } = await accountNow(services, provider, tools);
+  const { state } = await accountNow(services, { provider, account }, tools);
   return state === "signedOut" ? "signedOut" : "failed";
 }
 
@@ -169,19 +181,30 @@ function tracked() {
   };
 }
 
+/** Whose sign-out it is, from the key of its setup. */
+function signInOf(key: ToolKey): SignInOf {
+  const provider = providerOfKey(key);
+  if (provider === undefined || !isCliProvider(provider))
+    throw new Error("No provider with a sign-in of its own is behind this setup.");
+  return { provider, account: accountOfKey(key) };
+}
+
 export function providerSignIns(given: SignInServices) {
-  const running = new Map<CliProvider, Running>();
+  // Each by the key of its setup.
+  const running = new Map<ToolKey, Running>();
   const { track, ended } = tracked();
   const giveUp = new AbortController();
   const services = { ...given, checking: AbortSignal.any([given.closed, giveUp.signal]) };
   const appOpens = (provider: CliProvider) => catchesLink(provider, services.searchRoots.platform);
 
-  const show = async (provider: CliProvider, mine: Running, { link, code }: VendorPage) => {
+  const show = async (of: ProviderSignIn, mine: Running, { link, code }: VendorPage) => {
+    const { provider, account } = of;
+    const whose = { provider, ...(account === undefined ? {} : { account }) };
     const first = mine.link === undefined && link !== undefined;
     mine.link = link;
     const site = link === undefined ? null : new URL(link).hostname;
     const tell = (opened: boolean | null) =>
-      services.tell({ provider, site, code: code ?? null, opened });
+      services.tell({ ...whose, site, code: code ?? null, opened });
     if (!first || link === undefined || !appOpens(provider)) return tell(null);
     const opened = await services.open(link);
     if (!mine.stop.signal.aborted) tell(opened);
@@ -191,7 +214,8 @@ export function providerSignIns(given: SignInServices) {
     /** Starts a sign-in, or joins the one already running for the provider. */
     run: (request: ProviderSignIn): Promise<ProviderSignInResult> => {
       const { provider } = request;
-      const last = running.get(provider);
+      const key = request.account ?? provider;
+      const last = running.get(key);
       if (last && !last.stop.signal.aborted) return last.answer;
       if (services.runs.leaving(provider)) return Promise.resolve("failed");
       const stop = new AbortController();
@@ -200,26 +224,27 @@ export function providerSignIns(given: SignInServices) {
       const answer = track(
         Promise.allSettled([before])
           .then(() =>
-            signIn(services, request, stop.signal, (page) => void show(provider, mine, page)),
+            signIn(services, request, stop.signal, (page) => void show(request, mine, page)),
           )
           .finally(() => {
-            if (running.get(provider) === mine) running.delete(provider);
+            if (running.get(key) === mine) running.delete(key);
           }),
       );
       const mine: Running = { stop, answer };
-      running.set(provider, mine);
+      running.set(key, mine);
       return answer;
     },
-    cancel: (provider: CliProvider) => running.get(provider)?.stop.abort(),
+    cancel: (key: ToolKey) => running.get(key)?.stop.abort(),
     /** The page of the running sign-in, for the person to open again or copy. None once cancelled. */
-    link: (provider: CliProvider) => {
-      const now = running.get(provider);
+    link: (key: ToolKey) => {
+      const now = running.get(key);
       return now?.stop.signal.aborted === false ? now.link : undefined;
     },
-    signOut: async (provider: CliProvider): Promise<ProviderSignOutResult> => {
-      if (running.has(provider)) return "busy";
-      const out = services.runs.whileIdle(provider, () =>
-        signOut(services, provider, giveUp.signal),
+    signOut: async (key: ToolKey): Promise<ProviderSignOutResult> => {
+      const whose = signInOf(key);
+      if (running.has(key)) return "busy";
+      const out = services.runs.whileIdle(whose.provider, () =>
+        signOut(services, whose, giveUp.signal),
       );
       return (await track(out)) ?? "busy";
     },

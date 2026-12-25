@@ -43,7 +43,7 @@ export async function codexDestination(
   account: string | null,
   stopped: AbortSignal,
 ): Promise<Provider> {
-  const { binaryPath } = codexConfig(services);
+  const { binaryPath } = codexConfig(services, account);
   if (binaryPath === null) throw new CodexNotFound({ message: "No Codex on this computer." });
   const env = await envOf(services, account);
   const folder = env && (await folderOf(env));
@@ -57,7 +57,7 @@ export async function codexDestination(
   try {
     const signal = AbortSignal.any([services.quitting, stopped]);
     const home = folder.missing ? {} : { CODEX_HOME: folder.home };
-    const { args } = services.tools.typed("codex");
+    const { args } = services.tools.for(account).typed("codex");
     const read = readAt({ program: binaryPath, args, cwd, env: { ...profile, ...home } });
     const { sessions } = services.signIns;
     return await Effect.runPromise(sessions.during(folder.home, read), { signal });

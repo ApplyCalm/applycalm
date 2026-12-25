@@ -32,11 +32,14 @@ export function typedTurns() {
     );
   return {
     works: () => atWork > 0,
-    /** The same harnesses, whose turns count where their own reading of the tools has any typed. */
+    /**
+     * The same harnesses, each starting with the fields of the setup it was picked with. Their turns
+     * count where that reading of the tools has any typed.
+     */
     counting:
       <Confirmed>(harness: HarnessFor<Confirmed>, now: () => ToolReading): HarnessFor<Confirmed> =>
       (confirmed, ownSetup, picked, of) => {
-        const tools = of?.tools ?? now();
+        const tools = (of?.tools ?? now()).for(picked?.account ?? null);
         const made = harness(confirmed, ownSetup, picked, { ...of, tools });
         if (!tools.anyTyped(harnessOf(picked ?? {}))) return made;
         return {

@@ -4,13 +4,13 @@ import { randomUUID } from "node:crypto";
 import { access, chmod, constants, lstat, mkdir, realpath, rm, stat } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, relative, sep } from "node:path";
 import { Data } from "effect";
+import { type AccountLook } from "../shared/account-look.ts";
+import { MAX_SETUPS } from "../shared/setups.ts";
 import {
   type CodexAccount,
-  type AccountLook,
   type CodexAccountAdd,
   type CodexAccountColour,
   type CodexAccountDetails,
-  MAX_CODEX_ACCOUNTS,
   type Settings,
   showsDetails,
 } from "../shared/settings.ts";
@@ -305,8 +305,8 @@ export async function makeAccount(data: string, request: CodexAccountAdd): Promi
 
 /** Refuses another account once Settings holds as many as it keeps. */
 export function roomForAccount(settings: Settings): void {
-  if (accountsOf(settings).length >= MAX_CODEX_ACCOUNTS)
-    throw new Error(`Settings keep at most ${MAX_CODEX_ACCOUNTS} Codex accounts.`);
+  if (accountsOf(settings).length >= MAX_SETUPS)
+    throw new Error(`Settings keep at most ${MAX_SETUPS} Codex accounts.`);
 }
 
 export function withAccount(settings: Settings, account: CodexAccount): Settings {
@@ -397,6 +397,7 @@ export function chooseAccount(settings: Settings, id: string | null): Settings {
     cliModel: _cli,
     piEffort: _effort,
     cliEffort: _level,
+    agentSetup: _setup,
     ...rest
   } = settings;
   if (id === null) return rest;

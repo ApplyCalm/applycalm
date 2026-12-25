@@ -48,7 +48,7 @@ const listing = (services: PickServices, list: readonly HelperModel[]): PickServ
     piLevels: () => levels,
     cliListed: (model) => levels.has(model),
     cliLevels: (model) => levels.get(model),
-    directModels: { ids: levels },
+    directModels: new Map([["opencode", levels]]),
   };
 };
 

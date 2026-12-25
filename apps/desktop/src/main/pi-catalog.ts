@@ -1,18 +1,21 @@
 import { Effect } from "effect";
 import { inspectPi, type PiSetup } from "@applycalm/harness-bridge/pi/harness";
-import { parsePiModels, type PiModels } from "../shared/settings.ts";
+import { parsePiModels, type PiModels, type PiRead } from "../shared/settings.ts";
 import type { KnownStore } from "./known-providers.ts";
-import type { OwnTools } from "./own-tools.ts";
+import type { OwnTools, ToolReading } from "./own-tools.ts";
 import { PROVIDERS } from "./provider-catalog.ts";
 import { findTool, piInstallation, type SearchRoots } from "./provider-find.ts";
 import { SecretUnreadable } from "./tool-secrets.ts";
 
 interface PiPlace {
   readonly searchRoots: SearchRoots;
-  readonly tools: Pick<OwnTools, "path" | "typed">;
+  /** Read through the setup that is meant. */
+  readonly tools: Pick<ToolReading, "path" | "typed">;
 }
 
-interface PiServices extends PiPlace {
+interface PiServices {
+  readonly searchRoots: SearchRoots;
+  readonly tools: Pick<OwnTools, "for">;
   readonly piKeys: Readonly<Record<string, string>>;
   readonly runsDir: string;
 }
@@ -25,12 +28,12 @@ export function piSetup({ searchRoots, tools }: PiPlace): PiSetup | undefined {
 }
 
 /** The Pi to ask. One whose saved value can't be read starts for nobody, so its last list goes. */
-function readable(place: PiPlace, known?: KnownStore) {
+function readable(place: PiPlace, forget: () => void) {
   try {
     return piSetup(place);
   } catch (error) {
     if (!(error instanceof SecretUnreadable)) throw error;
-    known?.forget("pi", "pi");
+    forget();
     return "unreadable";
   }
 }
@@ -61,7 +64,9 @@ function newestRead() {
   };
 }
 
-export function piCatalog(known?: KnownStore) {
+/** The list of one setup of Pi, its own for null. */
+function catalogOf(account: string | null, known?: KnownStore) {
+  const forget = () => known?.forget(account ?? "pi", "pi");
   let pending: AbortController | undefined;
   // Counts the pages that went, whose reads must not begin again.
   let gone = 0;
@@ -80,7 +85,8 @@ export function piCatalog(known?: KnownStore) {
   }
 
   async function ask(services: PiServices, closed: AbortSignal, refresh: boolean) {
-    const setup = readable(services, known);
+    const place = { ...services, tools: services.tools.for(account) };
+    const setup = readable(place, forget);
     if (!setup || setup === "unreadable") {
       // A standalone probe can miss Pi while a job still uses its warm menu.
       if (refresh || setup) levels = new Map();
@@ -89,17 +95,17 @@ export function piCatalog(known?: KnownStore) {
     levels = undefined;
     pending = new AbortController();
     const signal = AbortSignal.any([closed, pending.signal]);
-    const told = known?.asking("pi");
+    const told = known?.asking("pi", account);
     try {
       const check = inspectPi(setup, services.piKeys, services.runsDir);
       const models = parsePiModels(await Effect.runPromise(check, { signal }));
       signal.throwIfAborted();
       levels = new Map(models.map((model) => [model.id, model.reasoningEfforts]));
-      told?.({ kind: "pi", models });
+      told?.({ kind: "pi", ...(account === null ? {} : { account }), models });
       return models;
     } catch (error) {
       // A check a newer one replaced says nothing about the last list.
-      if (!signal.aborted) known?.forget("pi", "pi");
+      if (!signal.aborted) forget();
       throw signal.reason === REPLACED ? REPLACED : error;
     } finally {
       if (!signal.aborted) {
@@ -109,16 +115,12 @@ export function piCatalog(known?: KnownStore) {
     }
   }
 
-  function read(services: PiServices, closed: AbortSignal, mode?: "refresh" | "retire") {
-    if (mode === "retire") {
-      retire();
-      return Promise.resolve([]);
-    }
-    if (mode === "refresh") end(REPLACED);
+  function read(services: PiServices, closed: AbortSignal, refresh: boolean) {
+    if (refresh) end(REPLACED);
     else pending?.abort(REPLACED);
     const page = gone;
     return newest(() =>
-      page === gone ? ask(services, closed, mode === "refresh") : Promise.reject(PAGE_GONE),
+      page === gone ? ask(services, closed, refresh) : Promise.reject(PAGE_GONE),
     );
   }
 
@@ -129,6 +131,31 @@ export function piCatalog(known?: KnownStore) {
     /** Begins a read under way again, as the tools are looked for anew. */
     renew: () => end(REPLACED),
     levels: () => levels,
+  };
+}
+
+/** The lists of Pi's setups, each its own. */
+export function piCatalog(known?: KnownStore) {
+  const lists = new Map<string | null, ReturnType<typeof catalogOf>>();
+  const of = (account: string | null) => {
+    const list = lists.get(account) ?? catalogOf(account, known);
+    lists.set(account, list);
+    return list;
+  };
+  const retire = () => lists.forEach((list) => list.retire());
+  return {
+    read: (services: PiServices, closed: AbortSignal, request?: PiRead | "retire") => {
+      if (request === "retire") {
+        retire();
+        return Promise.resolve([]);
+      }
+      const { account = null, refresh = false } =
+        typeof request === "object" ? request : { refresh: request === "refresh" };
+      return of(account).read(services, closed, refresh);
+    },
+    retire,
+    renew: () => lists.forEach((list) => list.renew()),
+    levels: (account: string | null = null) => of(account).levels(),
   };
 }
 

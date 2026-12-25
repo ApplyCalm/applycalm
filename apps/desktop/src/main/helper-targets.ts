@@ -8,6 +8,7 @@ import { recipientUsed } from "../shared/helper-recipient.ts";
 import { providerLabel } from "./cv-import-run.ts";
 import { hiddenOf } from "../shared/menu-models.ts";
 import { cliOf, type Settings } from "../shared/settings.ts";
+import { settingsSetup } from "../shared/setups.ts";
 import { choiceOf, type HarnessId, harnessOf, type RunAgent, shownAgent } from "./run-agent.ts";
 
 /** A model as a pick names it, such as `claude/opus`, and the levels its provider says it takes. */
@@ -122,10 +123,10 @@ export async function helperTarget(
       refused: `${quoted(asked.harness ?? own)} is not a harness you can use. Use one of: ${menu.join(", ")}. Leave it out to use your own, ${own}.`,
     };
   const saved = sources.settings();
-  const account = own === "codex" ? parent.account : (saved.codexAccount ?? null);
+  const account = provider === own ? parent.account : settingsSetup(saved, provider);
   let offered: readonly HelperModel[];
   try {
-    offered = await sources.models(provider, provider === "codex" ? account : null);
+    offered = await sources.models(provider, account);
   } catch {
     return {
       refused: `${provider} is not ready on this computer now. Name another harness, or leave it out to use your own, ${own}.`,
@@ -154,7 +155,5 @@ export async function helperTarget(
     };
   const effort = asked.effort ?? null;
   if (keeps) return sources.agentOf({ ...choiceOf(parent), effort });
-  return sources.agentOf(
-    choiceFor(provider, provider === "codex" ? account : null, { model: id, effort }),
-  );
+  return sources.agentOf(choiceFor(provider, account, { model: id, effort }));
 }

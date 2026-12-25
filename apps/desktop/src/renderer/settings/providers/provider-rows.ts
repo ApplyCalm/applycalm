@@ -1,6 +1,6 @@
 // The list's rows, and the one rule for what a row and its page say while a check runs.
 import { PROVIDER_IDS, type ProviderId } from "../../../shared/providers.ts";
-import { type AccountColour, colourOf } from "../../../shared/settings.ts";
+import { type AccountColour, colourOf } from "../../../shared/account-look.ts";
 import { toolRead } from "./last-answers.ts";
 import {
   type CheckPhase,

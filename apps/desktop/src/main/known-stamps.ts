@@ -3,7 +3,9 @@
 import { createHash } from "node:crypto";
 import { realpathSync, statSync } from "node:fs";
 import type { ProviderId } from "../shared/providers.ts";
-import type { CodexAccountRef, Settings } from "../shared/settings.ts";
+import type { Settings } from "../shared/settings.ts";
+import { setupNamed, setupsOf } from "../shared/setups.ts";
+import { toolSetupOf } from "../shared/tool-setup.ts";
 import { accountUse } from "./codex-accounts.ts";
 import { codexConfig } from "./codex-overview.ts";
 import { homePath, UnusableHome } from "./codex-sessions.ts";
@@ -16,7 +18,7 @@ import { findTool, piInstallation, type SearchRoots } from "./provider-find.ts";
 export interface Place {
   readonly data: string;
   readonly searchRoots: SearchRoots;
-  readonly tools: Pick<ToolReading, "path" | "home" | "placed" | "mark">;
+  readonly tools: Pick<ToolReading, "for">;
   readonly settings: () => Settings;
 }
 
@@ -49,7 +51,7 @@ function realHome(path: string): string {
 
 /** The home Codex takes by itself, or the name of one that Codex cannot use. */
 function ownHome({ searchRoots, tools }: Place): string {
-  const env = tools.placed("codex");
+  const env = tools.for(null).placed("codex");
   try {
     return homePath(env, searchRoots.platform);
   } catch (error) {
@@ -71,10 +73,12 @@ const FOLDERS: Record<Exclude<ProviderId, "codex">, readonly string[]> = {
   pi: [],
 };
 
-/** The home a provider's tool runs in, or undefined for a Codex account no longer in Settings. */
-function homeOf(place: Place, provider: ProviderId, account: CodexAccountRef) {
-  const { searchRoots: roots, tools, data } = place;
+/** The home a setup's tool runs in, or undefined for a setup no longer in Settings. */
+function homeOf(place: Place, provider: ProviderId, account: string | null) {
+  const { searchRoots: roots, data } = place;
+  if (account !== null && !setupNamed(place.settings(), account)) return undefined;
   if (provider !== "codex") {
+    const tools = place.tools.for(account);
     const env = tools.placed(provider);
     return [
       roots.home,
@@ -83,32 +87,47 @@ function homeOf(place: Place, provider: ProviderId, account: CodexAccountRef) {
     ].join("\n");
   }
   if (account === null) return realHome(ownHome(place));
-  const settings = place.settings();
-  if (!settings.codexAccounts?.some(({ id }) => id === account)) return undefined;
-  const { home } = accountUse(data, settings, account);
+  const { home } = accountUse(data, place.settings(), account);
   return home === undefined ? undefined : realHome(home);
 }
 
 /** The file that says which version of the tool runs. */
-function programOf(place: Place, provider: ProviderId): string | null | undefined {
-  if (provider === "codex") return codexConfig(place).binaryPath;
-  const found = findTool(PROVIDERS[provider], place.searchRoots, place.tools.path(provider));
+function programOf(place: Place, provider: ProviderId, account: string | null) {
+  if (provider === "codex") return codexConfig(place, account).binaryPath;
+  const path = place.tools.for(account).path(provider);
+  const found = findTool(PROVIDERS[provider], place.searchRoots, path);
   if (provider !== "pi") return found?.path;
   // On Windows Node runs a file of Pi's package, and an update can leave the command file as it was.
   const pi = piInstallation(PROVIDERS.pi, place.searchRoots, found);
   return pi?.cli ?? pi?.program;
 }
 
+/**
+ * `account` of a `provider` other than Codex, and each other setup of it that runs in the same home
+ * with the same variables, one of which can be a key.
+ */
+export function onSameTool(place: Place, provider: ProviderId, account: string | null) {
+  const signedInAs = (id: string | null) => {
+    const { variables = [] } = toolSetupOf(place.settings(), id ?? provider);
+    // A locked value can't be told from another, so a setup with one stands for itself.
+    const locked = variables.some(({ sensitive }) => sensitive) ? id : null;
+    return JSON.stringify([homeOf(place, provider, id), variables, locked]);
+  };
+  const mine = signedInAs(account);
+  const others = [null, ...setupsOf(place.settings(), provider).map(({ id }) => id)];
+  return [account, ...others.filter((id) => id !== account && signedInAs(id) === mine)];
+}
+
 export const stampIn =
   (place: Place) =>
-  (provider: ProviderId, account: CodexAccountRef): Stamp | undefined => {
+  (provider: ProviderId, account: string | null): Stamp | undefined => {
     const home = homeOf(place, provider, account);
     if (home === undefined) return undefined;
-    const mark = place.tools.mark(provider);
+    const mark = place.tools.for(account).mark(provider);
     // The stamps go to a file, and a folder can be a value the person locked, so only a digest goes.
     const about = () => createHash("sha256").update(`${home}\n${mark}`).digest("hex");
     return {
-      ...fileAt(programOf(place, provider)),
+      ...fileAt(programOf(place, provider, account)),
       home: mark === "" ? home : about(),
     };
   };

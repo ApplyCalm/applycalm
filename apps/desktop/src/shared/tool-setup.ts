@@ -2,7 +2,13 @@
 // launch arguments and its variables, as T3 Code's provider settings (ARCHITECTURE §3.3).
 import { isSameName, isVariableName, splitArguments } from "@applycalm/harness-bridge/typed";
 import { Schema } from "effect";
-import { type ProviderId, ProviderIdSchema } from "./providers.ts";
+import {
+  type ProviderId,
+  ProviderIdSchema,
+  providerOfKey,
+  SetupIdSchema,
+  type ToolKey,
+} from "./providers.ts";
 import type { Settings } from "./settings.ts";
 
 const Line = (max: number) =>
@@ -33,8 +39,8 @@ const SavedVariable = Schema.Struct(variable).check(
 export type SavedVariable = typeof SavedVariable.Type;
 const MOST_VARIABLES = Schema.isMaxLength(100);
 
-const ToolSetupSchema = Schema.Struct({
-  /** Not for Codex, whose path is `codexPath`. */
+export const ToolSetupSchema = Schema.Struct({
+  /** Not for the person's own Codex, whose path is `codexPath`. */
   path: Schema.optionalKey(Path),
   home: Schema.optionalKey(Path),
   /** The arguments as the person typed them, on one line. */
@@ -46,15 +52,15 @@ const ToolSetupSchema = Schema.Struct({
 });
 export type ToolSetup = typeof ToolSetupSchema.Type;
 
-const setup = Schema.optionalKey(ToolSetupSchema);
+const each = Schema.optionalKey(ToolSetupSchema);
 export const ToolSetupsSchema = Schema.Struct({
-  codex: setup,
-  claude: setup,
-  antigravity: setup,
-  opencode: setup,
-  grok: setup,
-  kiro: setup,
-  pi: setup,
+  codex: each,
+  claude: each,
+  antigravity: each,
+  opencode: each,
+  grok: each,
+  kiro: each,
+  pi: each,
 });
 
 /** The variable that names each tool's own folder. The others have none ApplyCalm may move. */
@@ -65,10 +71,20 @@ export const HOME_VARIABLES: Partial<Readonly<Record<ProviderId, string>>> = {
   grok: "GROK_HOME",
 };
 
-/** One provider's fields to save, each whole. An empty one takes the saved one away. */
+interface NamedSetup {
+  readonly provider: ProviderId;
+  readonly setup?: string;
+}
+const ofItsProvider = Schema.makeFilter(
+  ({ provider, setup }: NamedSetup) => setup === undefined || providerOfKey(setup) === provider,
+);
+
+/** One setup's fields to save, each whole. An empty one takes the saved one away. */
 export const toolChangeOn = (platform: NodeJS.Platform) =>
   Schema.Struct({
     provider: ProviderIdSchema,
+    /** The setup the person added, or the provider's own. */
+    setup: Schema.optionalKey(SetupIdSchema),
     path: Schema.optionalKey(Path),
     home: Schema.optionalKey(Path),
     args: Schema.optionalKey(
@@ -84,7 +100,7 @@ export const toolChangeOn = (platform: NodeJS.Platform) =>
         ),
       ).check(MOST_VARIABLES, onceEach(platform)),
     ),
-  });
+  }).check(ofItsProvider);
 export type ToolChange = ReturnType<typeof toolChangeOn>["Type"];
 
 /** `path` with the person's home folder in place of a `~` at its start. */
@@ -101,37 +117,84 @@ const after = (given: string | undefined, saved: string | undefined): string | u
 const withoutSecret = ({ name, sensitive, value = "" }: NamedVariable): SavedVariable =>
   sensitive ? { name, sensitive } : { name, sensitive, value };
 
-/** `settings` after `change`, for a person whose home folder is `home`. */
-export function withTool(settings: Settings, change: ToolChange, home: string): Settings {
-  const { provider } = change;
-  const { tools = {}, codexPath, ...rest } = settings;
-  const { [provider]: saved = {}, ...others } = tools;
-  const codex = provider === "codex";
+/** What `saved` is after `change`, for a person whose home folder is `home`. */
+function toolAfter(saved: ToolSetup, change: ToolChange, home: string): ToolSetup {
   const whole = (path: string | undefined) =>
     path === undefined ? undefined : expanded(path.trim(), home);
-  const path = after(whole(change.path), codex ? codexPath : saved.path);
+  const path = after(whole(change.path), saved.path);
   const folder = after(whole(change.home), saved.home);
   // A space at the end can belong to the last argument, so the line stays as typed.
   const args =
     change.args === undefined ? saved.args : change.args.trim() === "" ? undefined : change.args;
   const variables = change.variables?.map(withoutSecret) ?? saved.variables ?? [];
-  const next: ToolSetup = {
-    ...(path === undefined || codex ? {} : { path }),
+  return {
+    ...(path === undefined ? {} : { path }),
     ...(folder === undefined ? {} : { home: folder }),
     ...(args === undefined ? {} : { args }),
     ...(variables.length === 0 ? {} : { variables }),
   };
-  const all = Object.keys(next).length === 0 ? others : { ...others, [provider]: next };
-  const codexNow = codex ? path : codexPath;
+}
+
+const isEmpty = (fields: object) => Object.keys(fields).length === 0;
+
+/** `settings` with `next` as all that is set for provider `id`'s own tool. */
+function withOwn(settings: Settings, id: ProviderId, next: ToolSetup): Settings {
+  const { tools: { [id]: _saved, ...others } = {}, codexPath: _path, ...rest } = settings;
+  const { path, ...fields } = next;
+  const codexNow = id === "codex" ? path : settings.codexPath;
+  const mine = id === "codex" ? fields : next;
+  const all = isEmpty(mine) ? others : { ...others, [id]: mine };
   return {
     ...rest,
     ...(codexNow === undefined ? {} : { codexPath: codexNow }),
-    ...(Object.keys(all).length === 0 ? {} : { tools: all }),
+    ...(isEmpty(all) ? {} : { tools: all }),
   };
 }
 
-/** What the person set for provider `id`, with the path of Codex, which is saved apart. */
-export function toolSetupOf({ tools, codexPath }: Settings, id: ProviderId): ToolSetup {
-  const saved = tools?.[id] ?? {};
-  return id === "codex" && codexPath ? { ...saved, path: codexPath } : saved;
+/** `settings` with `next` as all that is set for the tool of the setup `id` the person added. */
+function withAdded(settings: Settings, id: string, next: ToolSetup): Settings {
+  const { codexAccounts, setups } = settings;
+  if (codexAccounts?.some((account) => account.id === id)) {
+    const { home: _own, ...tool } = next;
+    return {
+      ...settings,
+      // One with nothing left of its own is still not what Codex has.
+      codexAccounts: codexAccounts.map((one) => (one.id === id ? { ...one, tool } : one)),
+    };
+  }
+  if (!setups?.some((setup) => setup.id === id)) throw new Error("Settings lists no such setup.");
+  const changed = setups.map((setup) => {
+    if (setup.id !== id) return setup;
+    const { tool: _saved, ...rest } = setup;
+    return isEmpty(next) ? rest : { ...rest, tool: next };
+  });
+  return { ...settings, setups: changed };
+}
+
+/** `settings` after `change`, for a person whose home folder is `home`. */
+export function withTool(settings: Settings, change: ToolChange, home: string): Settings {
+  const { provider, setup } = change;
+  const next = toolAfter(toolSetupOf(settings, setup ?? provider), change, home);
+  return setup === undefined ? withOwn(settings, provider, next) : withAdded(settings, setup, next);
+}
+
+/**
+ * The key whose fields the tool of `key` starts with. A Codex account goes with Codex's own until
+ * the person types one for it, as every account did before accounts had fields.
+ */
+export function heldBy({ codexAccounts }: Settings, key: ToolKey): ToolKey {
+  if (key === "codex" || providerOfKey(key) !== "codex") return key;
+  return codexAccounts?.find(({ id }) => id === key)?.tool === undefined ? "codex" : key;
+}
+
+/** What the person set for the tool of `key`, with the path of Codex, which is saved apart. */
+export function toolSetupOf(settings: Settings, key: ToolKey): ToolSetup {
+  const { tools, codexPath, codexAccounts, setups } = settings;
+  if (key === "codex") return { ...tools?.codex, ...(codexPath ? { path: codexPath } : {}) };
+  const provider = providerOfKey(key);
+  if (provider === key) return tools?.[provider] ?? {};
+  if (provider !== "codex") return setups?.find(({ id }) => id === key)?.tool ?? {};
+  if (heldBy(settings, key) === key) return codexAccounts?.find(({ id }) => id === key)?.tool ?? {};
+  const { home: _own, ...followed } = tools?.codex ?? {};
+  return followed;
 }

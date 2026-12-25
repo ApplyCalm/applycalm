@@ -45,6 +45,7 @@ import { givenAnswer } from "./answer-words.ts";
 import { type Asker, checkStill, queueOf, THE_PAGE } from "./asker.ts";
 import { askedBy } from "./fill-control.ts";
 import { MoveSchema } from "../shared/record.ts";
+import type { ToolKey } from "../shared/providers.ts";
 import type { Settings } from "../shared/settings.ts";
 import { recordOf } from "./applications-view.ts";
 import type { CopiesApplication } from "./browser-profiles.ts";
@@ -89,10 +90,10 @@ import type { Workspace } from "./workspace.ts";
 
 export interface JobServices
   extends Pick<StandIns, "signedInSince" | "heard" | "providers">, OffersModels {
-  readonly directModels: { readonly ids?: ReadonlyMap<string, readonly string[] | undefined> };
-  readonly cliListed: (model: string) => boolean;
-  readonly cliLevels: (model: string) => readonly string[] | undefined;
-  readonly piLevels: () => ReadonlyMap<string, readonly string[]> | undefined;
+  readonly directModels: ReadonlyMap<ToolKey, ReadonlyMap<string, readonly string[] | undefined>>;
+  readonly cliListed: (model: string, account: string | null) => boolean;
+  readonly cliLevels: (model: string, account: string | null) => readonly string[] | undefined;
+  readonly piLevels: (account: string | null) => ReadonlyMap<string, readonly string[]> | undefined;
   /** Actions without a reply on the page report failures through the main window's notice. */
   readonly actionFailed: (error: unknown) => void;
   readonly runs: JobRuns;

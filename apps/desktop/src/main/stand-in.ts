@@ -17,6 +17,7 @@ import type { SaveTabJob, ToFallback } from "../shared/shown-agent.ts";
 import { onSameSignIn } from "./codex-sessions.ts";
 import type { HeardLimits } from "./heard-limits.ts";
 import type { JobRunOptions } from "./job-run.ts";
+import { onSameTool } from "./known-stamps.ts";
 import type { SignInAccounts } from "./limit-sign-ins.ts";
 import { harnessOf, namedAgent, type RunAgent } from "./run-agent.ts";
 import type { Workspace } from "./workspace.ts";
@@ -25,7 +26,7 @@ export interface StandIns extends Pick<JobRunOptions, "signedInSince">, Pick<Hea
   readonly workspace: Workspace;
   readonly settings: () => Settings;
   readonly agentOf: (picked: AgentChoice | undefined) => RunAgent;
-  /** The folders of the Codex accounts, two of which can be one. */
+  /** The folders of the accounts, two of which can be one. */
   readonly providers: SignInAccounts["providers"];
 }
 
@@ -71,7 +72,7 @@ export async function chosenFallback(
   return choiceOfFallback(to.fallback);
 }
 
-/** The fallback agent as a turn runs it, or nothing when its Codex account was removed. */
+/** The fallback agent as a turn runs it, or nothing when its account was removed. */
 function fallbackOf({ settings, agentOf }: StandIns): RunAgent | undefined {
   const saved = settings().fallback;
   if (saved === undefined) return undefined;
@@ -79,11 +80,13 @@ function fallbackOf({ settings, agentOf }: StandIns): RunAgent | undefined {
   return agent.removed ? undefined : agent;
 }
 
-/** The accounts that spend the limit of `agent`: each Codex account in the same folder is one. */
-const spending = async ({ providers, settings }: StandIns, agent: RunAgent) =>
-  harnessOf(agent) === "codex"
-    ? await onSameSignIn({ ...providers, settings }, agent.account)
-    : [agent.account];
+/** The accounts that spend the limit of `agent`: those in the same folder are one. */
+async function spending({ providers, settings }: StandIns, agent: RunAgent) {
+  const [place, provider] = [{ ...providers, settings }, harnessOf(agent)];
+  return provider === "codex"
+    ? await onSameSignIn(place, agent.account)
+    : onSameTool(place, provider, agent.account);
+}
 
 /** Whether an agent spends the limit of `agent` too, which one of `accounts` does. */
 const spends = (accounts: readonly (string | null)[], agent: RunAgent) => (used: LimitedAgent) =>

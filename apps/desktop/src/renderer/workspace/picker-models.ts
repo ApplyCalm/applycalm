@@ -4,8 +4,8 @@ import type { Agent } from "../../shared/job.ts";
 import { usePiModels } from "../settings/providers/pi-models.ts";
 import { useWindowReturn } from "../settings/providers/use-installations.ts";
 import { useOpenCodeModels } from "../settings/providers/opencode-models.ts";
+import { type AccountColour } from "../../shared/account-look.ts";
 import {
-  type AccountColour,
   isOpenCodeChoice,
   isPiModelId,
   type OpenCodeModels,

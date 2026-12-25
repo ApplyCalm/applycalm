@@ -65,7 +65,7 @@ void test("machine-wide OpenCode settings outrank the run folder, so discovery s
 function setupChecks() {
   const home = mkdtempSync(join(tmpdir(), "oc-list-"));
   plantOpenCode(home);
-  const directModels: { ids?: ReadonlyMap<string, readonly string[] | undefined> } = {};
+  const directModels = new Map<string, ReadonlyMap<string, readonly string[] | undefined>>();
   const stop = new AbortController();
   const known = knownProviders({
     file: join(home, "provider-status.json"),
@@ -84,7 +84,8 @@ function setupChecks() {
     },
     stop.signal,
   );
-  return { home, directModels, checks, stop, known };
+  const direct = () => directModels.get("opencode");
+  return { home, direct, checks, stop, known };
 }
 
 const discovery = { timeout: 30_000 };
@@ -93,14 +94,14 @@ void test(
   "a provider scan retires a completed list even if OpenCode disappeared",
   discovery,
   async () => {
-    const { home, directModels, checks } = setupChecks();
+    const { home, direct, checks } = setupChecks();
     try {
       writeFileSync(join(home, "mistral"), "");
       await checks.read("direct");
-      assert.ok(directModels.ids?.has("mistral/example"));
+      assert.ok(direct()?.has("mistral/example"));
       renameSync(join(home, "opencode"), join(home, "removed"));
       checks.invalidate();
-      assert.equal(directModels.ids?.size, 0);
+      assert.equal(direct()?.size, 0);
     } finally {
       rmSync(home, { recursive: true, force: true });
     }
@@ -111,7 +112,7 @@ void test(
   "a check left behind by a reload cannot authorize a job selection",
   discovery,
   async () => {
-    const { home, directModels, checks } = setupChecks();
+    const { home, direct, checks } = setupChecks();
     try {
       for (const cue of ["hold-auth", "hold-second", "mistral"]) writeFileSync(join(home, cue), "");
       const old = checks.read("direct");
@@ -122,10 +123,10 @@ void test(
       renameSync(join(home, "mistral"), join(home, "removed"));
       renameSync(join(home, "hold-second"), join(home, "second-released"));
       await old;
-      assert.equal(directModels.ids?.size, 0);
+      assert.equal(direct()?.size, 0);
       writeFileSync(join(home, "connected"), "");
       await checks.read("refreshDirect");
-      assert.deepEqual([...(directModels.ids ?? [])], [["openai/sample", ["low", "high"]]]);
+      assert.deepEqual([...(direct() ?? [])], [["openai/sample", ["low", "high"]]]);
     } finally {
       rmSync(home, { recursive: true, force: true });
     }
@@ -133,18 +134,18 @@ void test(
 );
 
 void test("a model whose levels could not be read counts as unread, and not as one with none", async () => {
-  const { home, directModels, checks } = setupChecks();
+  const { home, direct, checks } = setupChecks();
   try {
     for (const cue of ["connected", "levels-fail"]) writeFileSync(join(home, cue), "");
     await checks.read("direct");
-    assert.deepEqual([...(directModels.ids ?? [])], [["openai/sample", undefined]]);
+    assert.deepEqual([...(direct() ?? [])], [["openai/sample", undefined]]);
   } finally {
     rmSync(home, { recursive: true, force: true });
   }
 });
 
 void test("a scan during a public list check asks the installation again", discovery, async () => {
-  const { home, directModels, checks } = setupChecks();
+  const { home, direct, checks } = setupChecks();
   try {
     const listed = checks.read("free");
     checks.invalidate();
@@ -152,14 +153,14 @@ void test("a scan during a public list check asks the installation again", disco
     const calls = readFileSync(join(home, "calls"), "utf8");
     assert.equal(calls.match(/session\/delete/g)?.length, 2);
     assert.equal(calls.includes("auth"), false);
-    assert.equal(directModels.ids, undefined);
+    assert.equal(direct(), undefined);
   } finally {
     rmSync(home, { recursive: true, force: true });
   }
 });
 
 void test("closing during discovery cannot restore the old list", discovery, async () => {
-  const { home, directModels, checks, stop } = setupChecks();
+  const { home, direct, checks, stop } = setupChecks();
   try {
     writeFileSync(join(home, "hold-auth"), "");
     const pending = checks.read("direct");
@@ -167,7 +168,7 @@ void test("closing during discovery cannot restore the old list", discovery, asy
     checks.invalidate();
     stop.abort();
     await assert.rejects(pending);
-    assert.equal(directModels.ids, undefined);
+    assert.equal(direct(), undefined);
   } finally {
     rmSync(home, { recursive: true, force: true });
   }

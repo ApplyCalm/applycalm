@@ -9,8 +9,7 @@ import {
   KnownEntrySchema,
   type KnownProviders,
 } from "../shared/known-providers.ts";
-import type { ProviderId } from "../shared/providers.ts";
-import type { CodexAccountRef } from "../shared/settings.ts";
+import type { ProviderId, ToolKey } from "../shared/providers.ts";
 
 /** Which tool in which home an answer is about. Another one there now makes the answer stale. */
 export const StampSchema = Schema.Struct({
@@ -34,8 +33,8 @@ const readFileJson = Schema.decodeUnknownOption(Schema.fromJsonString(FileSchema
 
 interface KnownOptions {
   readonly file: string;
-  /** What is there now for a provider, in a Codex account's home, or undefined for no such account. */
-  readonly stampOf: (provider: ProviderId, account: CodexAccountRef) => Stamp | undefined;
+  /** What is there now for a provider's setup, its own for null, or undefined for no such setup. */
+  readonly stampOf: (provider: ProviderId, account: string | null) => Stamp | undefined;
   /** Reports a file that could not be read or written. The app goes on without it. */
   readonly failed: (error: unknown) => void;
   /** Aborted as the app quits, when a check it cut short says nothing about the tool. */
@@ -49,10 +48,10 @@ function providerOf(entry: KnownEntry): ProviderId {
   return entry.kind === "cli" ? entry.provider : MODEL_PROVIDERS[entry.kind];
 }
 
-const accountIn = (entry: KnownEntry): CodexAccountRef =>
-  entry.kind === "codex" ? entry.account : null;
+const accountIn = (entry: KnownEntry): string | null =>
+  (entry.kind === "tool" ? entry.overview.account : entry.account) ?? null;
 
-const keyFor = (kind: KnownEntry["kind"], provider: ProviderId, account: CodexAccountRef = null) =>
+const keyFor = (kind: KnownEntry["kind"], provider: ProviderId, account: string | null = null) =>
   [kind, provider, account ?? ""].join("\n");
 
 const keyOf = (entry: KnownEntry) => keyFor(entry.kind, providerOf(entry), accountIn(entry));
@@ -94,9 +93,9 @@ function byVersion(all: Map<string, Kept>) {
   let turn = 0;
   const cameAt = new Map<string, number>();
   /** `version` answered a check from turn `began`, so what came since then is that version's. */
-  const found = (tool: ProviderId, version: string, began: number) => {
+  const found = (tool: Stamp, version: string, began: number) => {
     for (const [key, kept] of all) {
-      if (kept.entry.kind === "tool" || providerOf(kept.entry) !== tool) continue;
+      if (kept.entry.kind === "tool" || !sameFile(kept.stamp, tool)) continue;
       const since = (cameAt.get(key) ?? 0) > began;
       if (since || kept.version === undefined) all.set(key, { ...kept, version });
       else if (kept.version !== version) all.delete(key);
@@ -107,10 +106,12 @@ function byVersion(all: Map<string, Kept>) {
     keep: (stamp: Stamp, entry: KnownEntry, began: number) => {
       const own = keyOf(entry);
       const said = "overview" in entry ? entry.overview.version : "";
-      const last = all.get(keyFor("tool", providerOf(entry)));
+      const tool = (account: string | null) => all.get(keyFor("tool", providerOf(entry), account));
+      // A Codex account's tool is checked with Codex's own.
+      const last = tool(accountIn(entry)) ?? tool(null);
       // A check that could not read the version leaves the one from before, of the same file.
       const version = said || (last && sameFile(last.stamp, stamp) ? last.version : undefined);
-      if (said !== "") found(providerOf(entry), said, began);
+      if (said !== "") found(stamp, said, began);
       all.set(own, { stamp, entry, ...(version === undefined ? {} : { version }) });
       cameAt.set(own, ++turn);
     },
@@ -146,7 +147,7 @@ export function knownProviders(options: KnownOptions) {
   return {
     now,
     /** Notes which tool and home a check asks, for what it answers. */
-    asking: (provider: ProviderId, account: CodexAccountRef = null): Told => {
+    asking: (provider: ProviderId, account: string | null = null): Told => {
       const stamp = stampOf(provider, account);
       const began = versions.begin();
       return (entry) => {
@@ -159,20 +160,21 @@ export function knownProviders(options: KnownOptions) {
         changed();
       };
     },
-    /** Drops the answers about `provider`, or only those of one `kind`. */
-    forget: (provider: ProviderId, kind?: KnownEntry["kind"]) => {
+    /** Drops the answers about the setup of `key`, or only those of one `kind`. */
+    forget: (key: ToolKey, kind?: KnownEntry["kind"]) => {
       const about = ({ entry }: Kept) =>
-        providerOf(entry) === provider && (kind === undefined || entry.kind === kind);
+        (accountIn(entry) ?? providerOf(entry)) === key &&
+        (kind === undefined || entry.kind === kind);
       if (drop(about)) changed();
     },
-    /** Drops what was read of the sign-in someone changed, in every Codex account on its home. */
-    signInChanged: (provider: ProviderId, account: CodexAccountRef = null) => {
+    /** Drops what was read of the sign-in someone changed, in every setup on its home. */
+    signInChanged: (provider: ProviderId, account: string | null = null) => {
       const home = stampOf(provider, account)?.home;
       const about = ({ entry, stamp }: Kept) =>
         entry.kind !== "tool" && providerOf(entry) === provider && stamp.home === home;
       if (drop(about)) changed();
     },
-    /** Drops the answers of a Codex account that is no longer in Settings. */
+    /** Drops the answers of a setup that is no longer in Settings. */
     accountGone: (account: string) => {
       if (drop(({ entry }) => accountIn(entry) === account)) changed();
     },

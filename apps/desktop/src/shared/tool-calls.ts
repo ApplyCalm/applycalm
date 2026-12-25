@@ -1,6 +1,6 @@
 // The page's calls for what the person sets for a provider's own tool.
 import { Schema } from "effect";
-import type { ProviderId } from "./providers.ts";
+import type { ToolKey } from "./providers.ts";
 import { SettingsSchema } from "./settings.ts";
 import type { ToolChange } from "./tool-setup.ts";
 
@@ -31,8 +31,8 @@ export const TOOL_CHANNELS = {
 } as const;
 
 export interface ToolSetupBridge {
-  /** Saves the fields given for one provider. Each start of its tool from then on uses them. */
+  /** Saves the fields given for one setup. Each start of its tool from then on uses them. */
   readonly changeTool: (change: ToolChange) => Promise<ToolSaved>;
-  /** Looks at what is saved for provider `id`. It starts nothing. */
-  readonly checkTool: (id: ProviderId) => Promise<ToolCheck>;
+  /** Looks at what is saved for the setup of `key`. It starts nothing. */
+  readonly checkTool: (key: ToolKey) => Promise<ToolCheck>;
 }
