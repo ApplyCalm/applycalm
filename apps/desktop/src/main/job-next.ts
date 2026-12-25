@@ -36,6 +36,11 @@ export interface Asks extends Pick<Joins, "front" | "handedBack" | "chosen" | "l
   /** The paired phone that asks, and whether the person allows it still. */
   readonly phone?: number | undefined;
   readonly allowed?: (() => boolean) | undefined;
+  /**
+   * Whether the person allows the phone still whose Continue or Start now starts what waits. Whoever
+   * asked for the turn before stays the one who did.
+   */
+  readonly pressed?: (() => boolean) | undefined;
   readonly confirmed?: Confirmed;
   /** Whether it is the person's Try again, which starts a fill though the tab is theirs. */
   readonly again?: true;

@@ -71,14 +71,14 @@ function entryStarts(
   const linkOf = async (application: number) =>
     (await workspace(storedJob(application))).application.sourceUrl;
   return async (
-    ...[one, { confirmed, again, allowed }, unused, picked]: [
+    ...[one, { confirmed, again, ...asked }, unused, picked]: [
       ...Parameters<LineOptions["start"]>,
       picked: (next: NextTurns) => NextTurns,
     ]
   ) => {
     const { application, handedBack, chosen, searchModel, phone } = one;
     const asks = currentWhile(stillCurrent(application), unused);
-    const current = await askedInLine(runs, one, asks, allowed);
+    const current = await askedInLine(runs, one, asks, asked);
     if (current === undefined) return;
     if (handedBack && confirmed === undefined) {
       const ready = async () => ({ link: await linkOf(application), current });
@@ -91,8 +91,8 @@ function entryStarts(
       again === true || phone?.again === true || agreed !== undefined
         ? retry(current)
         : unlessAtWork(current);
-    const asked = agreed === undefined ? base : confirmedTurns(base, agreed);
-    const next = picked(chosen === undefined ? asked : firstTurnWith(asked, chosen));
+    const agreedOn = agreed === undefined ? base : confirmedTurns(base, agreed);
+    const next = picked(chosen === undefined ? agreedOn : firstTurnWith(agreedOn, chosen));
     return noted(application, () =>
       whileYesHolds(runs, one, next, (turnsOf) => goOn(turnsOf, application, link, handedBack)),
     );
