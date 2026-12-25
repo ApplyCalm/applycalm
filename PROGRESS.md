@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-25 The roadmap says that SAP forms are copied only where one opens without an account, as the known ones stand behind one.
 - 2026-12-25 Every document says that the council reads each pull request, and Next has the route by hand for government portals.
 - 2026-12-25 On Windows `applycalm-cli` shows a command with a file that works in the command prompt and in PowerShell. `send` refuses a message whose letters arrived as question marks, as Windows PowerShell 5.1 does to Arabic, and no longer says it was sent.
 - 2026-12-25 The owner chose that the council reads every pull request, refused the Ember look for one with more colour, and put job boards' terms off so that work goes to sites of every country.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-24 The core can read a workspace without changing it, with the app open or closed. It refuses one that another build of ApplyCalm wrote.
 - 2026-12-24 A mention in the box that sends nothing has a warning icon and says why. The "@" menu searches each group by itself, lists the profile over the models, and lists no model once the message holds a mention.
 - 2026-12-24 Deleting an application or a profile entry takes its name out of the messages and drafts that mention it. Their chips say it was deleted, and a new entry never gets a removed one's number.
-- 2026-12-24 What a message mentions is read again as the last step before the agent gets its task, and none of it goes once the person took the site back. The private check now reads every line of an entry with its title, and a saved answer's own words.

@@ -272,7 +272,7 @@ The roadmap line also asks for a test of how application systems read an Arabic 
 
 **4. Which employer systems should be tested first for this audience?**
 
-**Answered on 2026-12-25:** Oracle, then SAP, on copies of up to ten public forms each. One visit per form, with no account and nothing sent.
+**Answered on 2026-12-25:** Oracle, then SAP, on copies of up to ten public forms each. One visit per form, with no account and nothing sent. The SAP forms known so far stand behind an account ([ENGINEERING §2.4](../ENGINEERING.md)), so its part holds only for a form that opens without one.
 
 - **Recommended: Oracle Recruiting Cloud, then SAP SuccessFactors.**
 - **Reason:** They run 21 of the 41 identified sites in the Gulf index, and Orascom Construction in Egypt uses Oracle too. Employer sites avoid the question of a board's terms.
