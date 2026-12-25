@@ -14,12 +14,25 @@ import { Schema } from "effect";
 import { listListedApplications, recordOf } from "../../src/main/applications-view.ts";
 import { phoneAsker, Refused, THE_PAGE } from "../../src/main/asker.ts";
 import { sentIt } from "../../src/main/held-send.ts";
+import { type Caller, PhoneCalls } from "../../src/main/phone-calls.ts";
 import { phoneJob } from "../../src/main/phone-job.ts";
 import { exportWorkspace } from "../../src/main/workspace-export.ts";
 import { openWorkspace } from "../../src/main/workspace.ts";
+import { CHANNELS } from "../../src/shared/bridge.ts";
+import { HeldSendSchema } from "../../src/shared/job.ts";
 import { approvedFill, ORCHARD } from "./approved-fill.ts";
 import { testFolder } from "./folder.ts";
 import { NO_TAB, viewOf } from "./phone-view.ts";
+
+/** The seat of a phone that holds the tab it asks about. */
+const HOLDS: Caller["seat"] = {
+  takes: () => Promise.resolve(true),
+  holds: () => true,
+  holdsOneOf: () => true,
+  moves: () => Promise.resolve(true),
+  givesBack: () => undefined,
+  ownSetup: false,
+};
 
 /** An application whose CV is approved, and its fork. */
 async function pair(name: string) {
@@ -52,6 +65,32 @@ void test("Send it sends no held form while the person was not told that another
   await workspace(goOnPast(first, hold?.key ?? ""));
   await press();
   assert.deepEqual(sent, ["one", "one"]);
+});
+
+void test("a phone's Send it is refused as the page's is, until the person was told", async () => {
+  const { workspace, first, made } = await pair("fork-phone-send");
+  const form = "4f0c1a52-9d3e-4b7a-8c60-2e5d9b1f7a34";
+  const sent: string[] = [];
+  const send = (_: number, held: string, holds?: (tab: number) => boolean) => {
+    const went = holds?.(4) === true;
+    if (went) sent.push(held);
+    return Promise.resolve(went);
+  };
+  const services = { workspace, changed: () => undefined, held: { send } };
+  const calls = new PhoneCalls();
+  calls.serve(CHANNELS.sendHeldForm, (input, asker) =>
+    sentIt(services, Schema.decodeUnknownSync(HeldSendSchema)(input), asker),
+  );
+  const caller: Caller = { asker: phoneAsker(() => true, 1), seat: HOLDS };
+  const input = { application: String(first), form };
+  const press = () => calls.make({ name: "sendHeldForm", input }, caller, workspace);
+  await workspace(moveApplication(made, "applied"));
+  await assert.rejects(press(), Refused);
+  assert.deepEqual(sent, []);
+  const hold = await workspace(forkHold(first));
+  await workspace(goOnPast(first, hold?.key ?? ""));
+  await press();
+  assert.deepEqual(sent, [form]);
 });
 
 void test("an application left alone after its fork was deleted belongs with no other", async () => {
