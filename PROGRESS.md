@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-25 A helper's locked-down session stands in a file of its own, which the side chat shares.
 - 2026-12-25 The store keeps the questions of a side chat, each with its agent and its end. No screen shows them yet.
 - 2026-12-25 Clearing text on the phone takes back only what the page's field took of it, and a lost connection or lost control says when typed letters are missing.
 - 2026-12-25 The design and privacy documents and the pictures match the phone's live page after its review.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-25 On an iPhone, the keyboard stays closed once a list or a message of the page closes.
 - 2026-12-25 The end-to-end test of the phone app also types, chooses from a list, answers a page's messages and sends the form.
 - 2026-12-25 Type, choose from a list and answer a page's message on the phone. The keyboard opens when you tap a field, a list and a message come up as sheets, and only Send it is still at the computer.
-- 2026-12-25 The phone app can turn what a person types into the text and the Backspaces a page's field needs, for any language. No screen uses it yet.
