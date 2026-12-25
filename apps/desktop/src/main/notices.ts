@@ -104,7 +104,7 @@ export function notices(options: NoticeOptions): Notices {
   };
   const look = async (application: number) => {
     const waits = await options.waits(application);
-    if (waits === undefined) {
+    if (waits === undefined || waits.theirs === true) {
       close(application);
       return;
     }

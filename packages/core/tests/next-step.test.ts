@@ -7,6 +7,7 @@ import { leaveLine } from "../src/leave-line.ts";
 import { nextStep } from "../src/next-step.ts";
 import { keepPostingAnswer } from "../src/postings.ts";
 import type { RunEndNote } from "../src/run-events.ts";
+import { tabWithPerson } from "../src/resume.ts";
 import { endRun, runsOf, startRun } from "../src/runs.ts";
 import { setSettled } from "../src/settle.ts";
 import { setSnoozed } from "../src/threads.ts";
@@ -45,6 +46,24 @@ void test("the fill of an approved CV waits too", () =>
     await inStore(folder, endRun(last.id, "ended"));
     const waits = { kind: "next", key: `next:${String(last.id)}` };
     assert.deepEqual(await next(folder, application), waits);
+  }));
+
+void test("a form whose page the person has waits for their Hand back, and no notification says so", () =>
+  inFolder(async (folder) => {
+    const application = await approved(folder);
+    const last = (await inStore(folder, runsOf(application))).at(-1);
+    assert.ok(last);
+    await inStore(folder, endRun(last.id, "ended"));
+    const waits = { kind: "form", key: `page:${String(last.id)}`, theirs: true };
+    // They took it after the turn, which the app alone knows.
+    assert.deepEqual(await atTime(folder, NOW, nextStep(application, true)), waits);
+    const refused = await inStore(folder, startRun(application, "codex"));
+    await inStore(folder, tabWithPerson(application));
+    await inStore(folder, endRun(refused, "ended"));
+    assert.deepEqual(await next(folder, application), { ...waits, key: `page:${refused}` });
+    // A step that needs no page takes nothing from them.
+    const { application: chooses, waits: step } = await chosen(folder);
+    assert.deepEqual(await atTime(folder, NOW, nextStep(chooses, true)), step);
   }));
 
 const ENDS: Readonly<Record<string, RunEndNote>> = {

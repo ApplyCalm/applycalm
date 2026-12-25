@@ -13,7 +13,7 @@ import { requestOrder } from "../../src/main/job-request-order.ts";
 import { phoneJob } from "../../src/main/phone-job.ts";
 import { approvedFill, LINK, ORCHARD } from "./approved-fill.ts";
 import { type Desk, deskOn } from "./phone-desk.ts";
-import { NO_TAB, viewOf } from "./phone-view.ts";
+import { NO_TAB, readOf, viewOf } from "./phone-view.ts";
 import {
   readJob,
   SEARCH,
@@ -289,7 +289,7 @@ void test(
           turnDue: true,
           ...(waitsInLine ? { waitsInLine } : {}),
         });
-        const { inLine, busy, retry, turn } = await phoneJob(workspace, view, NO_TAB);
+        const { inLine, busy, retry, turn } = await phoneJob(readOf(workspace), view, NO_TAB);
         return { inLine, busy, turn, tries: retry !== null };
       };
       assert.deepEqual(await seen(), { inLine: true, busy: true, turn: null, tries: false });

@@ -410,7 +410,7 @@ async function start(): Promise<void> {
   const imports = importFlow({ ...setup, workspace, folder });
   serveCvImport(window, text, imports);
   serveCvs(window, { workspace, folder, messages: text, faces, failed: caught.actionFailed });
-  serveApplications(window, workspace, folder, { changed, rested: () => void limits?.look() });
+  serveApplications(window, workspace, folder, tell);
   serveAnswers(window, workspace);
   const going = await settleStart(last, tell, settings.current);
   const { endVendors, targets } = serveProviders(window, {

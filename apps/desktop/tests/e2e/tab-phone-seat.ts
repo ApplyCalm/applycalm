@@ -281,7 +281,8 @@ const holdsForm = (opening: Opening) =>
     };
   });
 
-const noWorkspace = () => Promise.reject(new Error("These calls read nothing"));
+const none = () => Promise.reject(new Error("These calls read nothing"));
+const NOTHING_READ = { workspace: none, waits: none };
 
 /** The calls on a tab, as phone-calls.ts lets a phone make them, with what each then ran. */
 const calls = (opening: Opening) =>
@@ -300,7 +301,7 @@ const calls = (opening: Opening) =>
       ran.length = 0;
       around.moved.length = 0;
       try {
-        await made.make({ name, input }, caller, noWorkspace);
+        await made.make({ name, input }, caller, NOTHING_READ);
         return [name, ...ran, ...around.moved];
       } catch (error) {
         return [

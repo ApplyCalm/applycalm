@@ -2,7 +2,7 @@
 // phone's cards need. Which card waits is asked of the workspace, as every other part of the app
 // asks it.
 import { cvFileShown, filesHeld, heldCvFile, isOwnCv } from "@applycalm/core/approved-files";
-import { type Attention, attentionOf, canWait } from "@applycalm/core/attention";
+import { type Attention, canWait } from "@applycalm/core/attention";
 import { listKin } from "@applycalm/core/forks";
 import { waitingFit } from "@applycalm/core/fit";
 import type { PhoneJob } from "@applycalm/core/phone-link/job";
@@ -16,12 +16,10 @@ import type { FeedEvent, JobView } from "../shared/job.ts";
 import { phoneHistory } from "./phone-history.ts";
 import { onComputer } from "./phone-needs.ts";
 import { phoneRetry, type TabNow } from "./phone-retry.ts";
+import type { WaitsNow } from "./waits-now.ts";
 import type { Workspace } from "./workspace.ts";
 
 const NO_CARDS = {
-  waits: null,
-  pack: {},
-  answered: {},
   questions: [],
   site: undefined,
   fit: false,
@@ -29,15 +27,21 @@ const NO_CARDS = {
   asked: undefined,
 } as const;
 
+/** What waits on the person, as the phone's list of it says. */
+const waitsOf = (waits: Attention | undefined, tabLocked: boolean) =>
+  waits === undefined
+    ? { waits: null }
+    : {
+        waits: waits.kind,
+        ...(waits.pack === true ? { pack: true as const } : {}),
+        ...onComputer(waits, tabLocked),
+      };
+
 /** The cards of `application` that wait on the person now. One out of work has none. */
-const cardsOf = (application: number, tabLocked: boolean) =>
+const cardsOf = (application: number) =>
   Effect.gen(function* () {
     if (!(yield* canWait(application))) return NO_CARDS;
-    const attention: Attention | undefined = yield* attentionOf(application);
     return {
-      waits: attention?.kind ?? null,
-      pack: attention?.pack === true ? { pack: true as const } : {},
-      answered: attention === undefined ? {} : onComputer(attention, tabLocked),
       questions: yield* waitingQuestions(application),
       site: (yield* waitingAsk(application))?.ask,
       fit: (yield* waitingFit(application)) !== undefined,
@@ -162,14 +166,22 @@ function endedOf(last: FeedEvent | undefined): PhoneJob["ended"] {
   return { reason: last.reason, ...(last.said === undefined ? {} : { said: last.said }) };
 }
 
+/** Where what waits on the person is read: the same answer for the phone's list and its cards. */
+export interface JobRead {
+  readonly workspace: Workspace;
+  readonly waits: WaitsNow;
+}
+
 /** What a phone gets of `view`, with `tab` as it is now. */
 export async function phoneJob(
-  workspace: Workspace,
+  { workspace, waits }: JobRead,
   view: JobView,
   tab: TabsNow,
 ): Promise<PhoneJob> {
   const { application, runs, turnId } = view;
-  const cards = await workspace(cardsOf(Number(application.id), tab.locked));
+  const id = Number(application.id);
+  const waiting = waitsOf(await waits(id), tab.locked);
+  const cards = await workspace(cardsOf(id));
   const kin = await workspace(listKin);
   const events = runs.flatMap((run) => run.events);
   const inLine = view.waitsInLine === true;
@@ -177,10 +189,8 @@ export async function phoneJob(
   return {
     application: application.id,
     company: application.company,
-    role: kin.get(Number(application.id))?.name ?? application.role,
-    waits: cards.waits,
-    ...cards.pack,
-    ...cards.answered,
+    role: kin.get(id)?.name ?? application.role,
+    ...waiting,
     busy,
     ...(inLine ? { inLine } : {}),
     turn: (view.working ? turnId : undefined) ?? null,

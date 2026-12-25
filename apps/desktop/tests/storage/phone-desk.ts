@@ -29,6 +29,8 @@ interface Tabs {
 interface Turns {
   line: WaitingLine;
   readonly busy: Set<number>;
+  /** The applications whose tab the person took since its last turn. */
+  readonly persons: Set<number>;
   removed: (phone: number) => Promise<void>;
 }
 
@@ -50,12 +52,18 @@ export const liveWith = (tabs: Tabs) =>
 /** The turns of a test, none of which works until it says so, and the moment a next step stands. */
 function quietTurns(workspace: Workspace, changed: (application: number) => void) {
   const nobody: WaitingLine = { running: null, pages: 0, entries: [] };
-  const turns: Turns = { line: nobody, busy: new Set(), removed: async () => undefined };
+  const turns: Turns = {
+    line: nobody,
+    busy: new Set(),
+    persons: new Set(),
+    removed: async () => undefined,
+  };
   const moments: (() => void)[] = [];
   const options = {
     waits: waitsNow({
       workspace,
       busy: (application) => turns.busy.has(application),
+      persons: (application) => turns.persons.has(application),
       later: (then) => moments.push(then),
       changed,
     }),
@@ -120,7 +128,7 @@ export async function deskOn(data = mkdtempSync(join(root, "data-"))): Promise<D
     ...quiet.options,
     settings: settingsKeeper(file, settings),
     addresses: () => desk.addresses,
-    makeCall: (call, caller) => calls.make(call, caller, workspace),
+    makeCall: (call, caller) => calls.make(call, caller, { workspace, waits: quiet.options.waits }),
     live: liveWith(live),
     changed: () => {
       told += 1;

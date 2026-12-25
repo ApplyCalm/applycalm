@@ -70,6 +70,8 @@ function lineOf(
 export class PhoneNeeds {
   readonly #options: NeedsOptions;
   #known = new Map<number, Attention | undefined>();
+  /** The applications the person had put aside at the last look. */
+  #aside: ReadonlySet<number> = new Set();
 
   constructor(options: NeedsOptions) {
     this.#options = options;
@@ -93,6 +95,9 @@ export class PhoneNeeds {
     const line = (await this.#options.line()) ?? NOBODY;
     const inLine = new Set(line.entries.map(({ application }) => application));
     const aside = await workspace(resting);
+    // A snooze can run out with no change, and what waits is not the same before and after it.
+    for (const id of aside.symmetricDifference(this.#aside)) this.changed(id);
+    this.#aside = aside;
     const applications = (await workspace(listApplications)).filter(
       ({ status, postingClosedAt }) => AT_WORK.includes(status) && postingClosedAt === null,
     );

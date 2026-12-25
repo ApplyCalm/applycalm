@@ -27,7 +27,7 @@ import { MoveSchema } from "../../src/shared/record.ts";
 import { inTime, scriptedPhone, type ScriptedPhone } from "../scripted-phone.ts";
 import { approvedFill, ORCHARD } from "./approved-fill.ts";
 import { type Desk, isAllowed, isRefused, liveWith, paired, withPhones } from "./phone-desk.ts";
-import { viewOf } from "./phone-view.ts";
+import { readOf, viewOf } from "./phone-view.ts";
 
 const WHY = "Why do you want to work at Orchard Lane?";
 const ANSWER = "I run a community garden.";
@@ -103,7 +103,7 @@ void test("a phone that holds no tab reaches the other calls of the list alone",
     const site = { domain: "jobs.orchard.example", asked: "2026-12-25T08:00:00Z", confirmed: true };
     const input = { application: String(failed), status: "applied", ...held, ...approval, ...site };
     const tried = await Promise.allSettled(
-      CallName.literals.map((name) => calls.make({ name, input }, CALLER, workspace)),
+      CallName.literals.map((name) => calls.make({ name, input }, CALLER, readOf(workspace))),
     );
     const refused = CallName.literals.filter((_name, at) => {
       const end = tried[at];
@@ -137,7 +137,7 @@ void test("a phone reads that a form is the computer's while the person's own se
     calls.serve(CHANNELS.getJob, async () => view);
     const get = { name: "getJob", input: String(application) } as const;
     const onComputer = async (ownSetup: boolean) => {
-      const read = readJob(await calls.make(get, callerWith(ownSetup), workspace));
+      const read = readJob(await calls.make(get, callerWith(ownSetup), readOf(workspace)));
       return [read.waits, read.onComputer];
     };
     assert.deepEqual(await onComputer(true), ["form", true]);
@@ -153,7 +153,7 @@ void test("a phone marks an application as applied and moves it nowhere else", (
       return true;
     });
     const move = (input: Schema.Json) =>
-      calls.make({ name: "moveApplication", input }, CALLER, workspace);
+      calls.make({ name: "moveApplication", input }, CALLER, readOf(workspace));
     for (const status of ["archived", "needsYou", "inbox", "offer"])
       await assert.rejects(move({ application: "1", status }));
     assert.equal(await move({ application: "1", status: "applied", fromRow: true }), true);
@@ -174,7 +174,7 @@ void test("a phone answers a site card, and changes no answer about a government
       confirmed: true,
     };
     const input = { ...first, change: true };
-    await calls.make({ name: "answerSite", input }, CALLER, workspace);
+    await calls.make({ name: "answerSite", input }, CALLER, readOf(workspace));
     // As a first answer it finds no card waiting, so the workspace refuses it (runs.ts).
     assert.deepEqual(answers, [first]);
   }));
@@ -187,7 +187,7 @@ void test("a phone's switches name the changes they are of, and ones that name n
       kept.push(switches);
     });
     const keep = (input: Schema.Json) =>
-      calls.make({ name: "keepCvSwitches", input }, CALLER, workspace);
+      calls.make({ name: "keepCvSwitches", input }, CALLER, readOf(workspace));
     await assert.rejects(keep({ application: "1", dropped: [0] }));
     const switches = { application: "1", revision: "a".repeat(64), dropped: [0] };
     await keep(switches);
@@ -201,7 +201,8 @@ void test("a phone's Stop names the turn at work, and one that names none is ref
     serve(calls, CHANNELS.stopJob, StopJobSchema, (stop) => {
       stops.push(stop);
     });
-    const stop = (input: Schema.Json) => calls.make({ name: "stopJob", input }, CALLER, workspace);
+    const stop = (input: Schema.Json) =>
+      calls.make({ name: "stopJob", input }, CALLER, readOf(workspace));
     for (const input of [{ application: "1", turnId: null }, { application: "1" }])
       await assert.rejects(stop(input));
     await stop({ application: "1", turnId: 7 });

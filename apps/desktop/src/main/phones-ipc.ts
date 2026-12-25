@@ -52,7 +52,7 @@ export function servePhones(window: BrowserWindow, options: PhonesOptions): Serv
     workspace,
     settings,
     failed,
-    makeCall: (call, caller) => phoneCalls.make(call, caller, workspace),
+    makeCall: (call, caller) => phoneCalls.make(call, caller, { workspace, waits }),
     live: liveOf(options),
     waits,
     line: async () => line?.view(),

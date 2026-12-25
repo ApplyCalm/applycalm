@@ -19,13 +19,11 @@ import {
 } from "../shared/job.ts";
 import { LINE_CHANNELS } from "../shared/waiting-line.ts";
 import { type Asker, Refused } from "./asker.ts";
-import { phoneJob, type TabsNow } from "./phone-job.ts";
+import { type JobRead, phoneJob, type TabsNow } from "./phone-job.ts";
 import type { PhoneSeat } from "./phone-seat.ts";
-import type { Workspace } from "./workspace.ts";
 
 /** What the phone's view is read from, besides the page's answer. */
-interface Seen {
-  readonly workspace: Workspace;
+interface Seen extends JobRead {
   /** The tab a turn of the application would take. */
   readonly tab: (application: number) => TabsNow;
 }
@@ -119,9 +117,9 @@ const LISTED: ReadonlyMap<CallName, Listed> = new Map<CallName, Listed>([
     "getJob",
     {
       channel: CHANNELS.getJob,
-      told: (answer, { workspace, tab }) => {
+      told: (answer, { tab, ...read }) => {
         const view = parseJobView(answer);
-        return phoneJob(workspace, view, tab(Number(view.application.id)));
+        return phoneJob(read, view, tab(Number(view.application.id)));
       },
     },
   ],
@@ -191,7 +189,7 @@ export class PhoneCalls {
   async make(
     { name, input }: PhoneCall,
     caller: Caller,
-    workspace: Workspace,
+    read: JobRead,
   ): Promise<Schema.Json | undefined> {
     const listed = LISTED.get(name);
     const channel = listed?.channel;
@@ -204,7 +202,7 @@ export class PhoneCalls {
     const answer = await run?.(seated.input, seated.asker);
     const locked = caller.seat.ownSetup;
     const tab = (application: number) => ({ ...this.#tab(application), locked });
-    if (listed.told !== undefined) return listed.told(answer, { workspace, tab });
+    if (listed.told !== undefined) return listed.told(answer, { ...read, tab });
     return answer === undefined ? undefined : asJson(answer);
   }
 }

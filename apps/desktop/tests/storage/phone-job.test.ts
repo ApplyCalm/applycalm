@@ -37,13 +37,13 @@ import type { JobView } from "../../src/shared/job.ts";
 import { shared, waiting } from "./approval-setup.ts";
 import { approvedFill, ORCHARD } from "./approved-fill.ts";
 import { inWorkspace, setup } from "./job-run-setup.ts";
-import { viewOf } from "./phone-view.ts";
+import { readOf, viewOf } from "./phone-view.ts";
 
 /** The phone's view, which its own schema takes as it is. `user` had the tab last. */
 async function phoneViewOf(workspace: Workspace, view: JobView, user?: number, tab = {}) {
   const free = { formHeld: false, persons: () => false, tabOf: () => undefined, locked: false };
   const now = { user, ...free, ...tab };
-  const job = await phoneJob(workspace, view, now);
+  const job = await phoneJob(readOf(workspace, now.persons), view, now);
   assert.deepEqual(Schema.decodeUnknownSync(PhoneJob)(JSON.parse(JSON.stringify(job))), job);
   return job;
 }
@@ -372,7 +372,21 @@ void test("Try again is not there once the guard refused a button and the agent 
     await workspace(tabWithPerson(application));
     await workspace(endRun(fill, "ended"));
     const view = await viewOf(workspace, application);
-    assert.deepEqual([view.fillDue, (await phoneViewOf(workspace, view)).retry], [true, null]);
+    const { retry, waits } = await phoneViewOf(workspace, view);
+    // The page is the person's, who hands it back there.
+    assert.deepEqual([view.fillDue, retry, waits], [true, null, "form"]);
+  }));
+
+void test("a next step that nothing started waits on the person beside its Continue, as in the list", () =>
+  inWorkspace(async (workspace, folder) => {
+    const application = await approvedFill(workspace, folder, [ORCHARD]);
+    await workspace(endRun(await workspace(startRun(application, "codex")), "ended"));
+    const view = await viewOf(workspace, application);
+    const { retry, waits, ended } = await phoneViewOf(workspace, view);
+    assert.deepEqual([retry, waits, ended], [{ searchModel: null }, "next", null]);
+    // They took its tab at the computer since.
+    const taken = await phoneViewOf(workspace, view, undefined, { persons: () => true });
+    assert.deepEqual([taken.retry, taken.waits], [null, "form"]);
   }));
 
 void test("Try again is not there for a form handed over as ready, also after a message", () =>
