@@ -48,30 +48,41 @@ interface Asking extends Pick<Runs, "ownSetups"> {
   readonly approvals: Pick<Runs["approvals"], "asking">;
 }
 
+/** What a turn's agent runs with. */
+export interface OwnSetup {
+  /** Whether it runs with the person's own setup, and not locked down. */
+  readonly ownSetup: boolean;
+  /** How it asks the person before it acts. Without it, each request gets a no. */
+  readonly asks: AskPerson | undefined;
+}
+
 /**
- * How the agent of a turn with the person's own setup asks them, or nothing for a locked turn. Read
- * once for each run, so its badge and the mode its Codex starts in always match. A locked turn runs
- * so for everyone, so it never carries the mark (owner, 2026-12-08, and Questions 72 and 104).
+ * The setup of a turn. Read once for each run, so its badge and the mode its Codex starts in always
+ * match. A locked turn runs so for everyone, so it never carries the mark and asks nothing (owner,
+ * 2026-12-08, and Questions 72 and 104). A Codex with typed settings asks as the own setup does.
  */
-export async function ownSetupAsks(
+export async function turnSetup(
   { options, approvals, ownSetups }: Asking,
   scope: AnyScope,
   { run, agent, ended }: Held,
-): Promise<AskPerson | undefined> {
-  const { workspace, ownSetup, anyTyped } = options;
+): Promise<OwnSetup> {
+  const { workspace, ownSetup: chosen, anyTyped } = options;
+  const typed = anyTyped?.(harnessOf(agent)) === true;
   // What the person typed for the tool can give any turn of it, a locked one too, a tool of its own.
-  if (anyTyped?.(harnessOf(agent)) === true) ownSetups.add(run);
+  if (typed) ownSetups.add(run);
   const { application } = scope;
   const onSite = () => workspace(onEmployerSite(application));
-  if (harnessOf(agent) !== "codex" || runsLocked(scope, await onSite())) return undefined;
-  if (ownSetup?.() !== true) return undefined;
+  const locked = { ownSetup: false, asks: undefined };
+  if (harnessOf(agent) !== "codex" || runsLocked(scope, await onSite())) return locked;
+  const ownSetup = chosen?.() === true;
+  if (!ownSetup && !typed) return locked;
   // Noted before anything is written, so no phone touches the tab as the agent starts.
   ownSetups.add(run);
-  await workspace(addRunEvent(run, { kind: "ownSetup" }));
+  if (ownSetup) await workspace(addRunEvent(run, { kind: "ownSetup" }));
   // A job the person skipped as its turn worked on asks them nothing more.
   const asksOn = async () =>
     AT_WORK.includes(await workspace(statusOf(application))) && (await onSite());
-  return approvals.asking({ application, run, ended, onSite: asksOn });
+  return { ownSetup, asks: approvals.asking({ application, run, ended, onSite: asksOn }) };
 }
 
 /** Whether an agent that may have the person's own tools, a shell among them, is at work. */

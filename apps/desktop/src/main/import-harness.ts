@@ -426,8 +426,9 @@ export function importHarness(
     const choice = choiceOf(callbacks.codex?.(), picked);
     if (!turns && !choice?.program?.trim()) return noCodex;
     const own = choice?.env ?? env;
+    const asks = ownSetup || (choice?.args?.length ?? 0) > 0;
     const make = () =>
-      turns === undefined ? codexOf(own, choice, confirmed, ownSetup) : nextFake(turns, ownSetup);
+      turns === undefined ? codexOf(own, choice, confirmed, ownSetup) : nextFake(turns, asks);
     // A home that no longer holds gets no check file, so its own check comes first.
     const checked = () => sessionChecked(make(), own, callbacks.sessions, choice?.home);
     return homeChecked(checked, choice?.home, callbacks.homeHolds);

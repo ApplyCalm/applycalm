@@ -80,7 +80,7 @@ import { latestRequest } from "./current-request.ts";
 import { type OneAtATime, oneAtATime } from "./one-at-a-time.ts";
 import type { AskedSteps, StepWork } from "./step-asks.ts";
 import type { SettingsRead, TurnLooks } from "./turn-looks.ts";
-import { type OwnSetups, ownSetupAsks, ownSetupsOf } from "./own-setup.ts";
+import { type OwnSetups, ownSetupsOf, turnSetup } from "./own-setup.ts";
 import { answerProvider, closeQuestion, keepQuestion } from "./provider-answer.ts";
 import { agentUsed, type HandoverChecks, type RunAgent } from "./run-agent.ts";
 import type { RunChoices } from "./run-settings.ts";
@@ -294,11 +294,11 @@ async function begin(runs: Runs, scope: AnyScope, agent: RunAgent) {
     changed(scope.application);
     // The run of a removed account uses no agent, so the feed tells of none that took over.
     if (!agent.removed) await workspace(addRunEvent(run, agentUsed(agent)));
-    const asks = await ownSetupAsks(runs, scope, { run, agent, ended: turnOver.signal });
+    const own = await turnSetup(runs, scope, { run, agent, ended: turnOver.signal });
     const cwd = await mkdtemp(join(folder, "job-"));
     made.cwd = cwd;
     const turnRun = { ...scope, run, cwd, ended: turnOver.signal, agent };
-    const fiber = await launchTurn(runs, turnRun, made, { over: turnOver, asks });
+    const fiber = await launchTurn(runs, turnRun, made, { over: turnOver, ...own });
     return { run, fiber, turnOver, made, helpers: made.helpers, agent };
   } catch (error) {
     turnOver.abort();
