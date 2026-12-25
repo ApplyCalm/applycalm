@@ -1,8 +1,8 @@
 import type { TFunction } from "i18next";
 import { Lock, LockOpen, Plus, X } from "lucide-react";
-import { useRef, useState } from "react";
+import { type FocusEvent, type RefObject, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, DraftField, IconButton } from "@applycalm/ui";
+import { Button, ConfirmDialog, DraftField, IconButton } from "@applycalm/ui";
 import type { ToolCheck } from "../../../shared/tool-calls.ts";
 import type { SavedVariable } from "../../../shared/tool-setup.ts";
 import { providerName } from "./provider-words.ts";
@@ -11,14 +11,19 @@ import type { ToolSetupProps } from "./ToolSetupRows.tsx";
 import type { ToolKept } from "./use-tool-setup.ts";
 import {
   changed,
+  hasSavedSecret,
+  following,
   holds,
+  isNewSecret,
   isShut,
-  issueOf,
+  issuesOf,
   kept,
+  leftRow,
   newRow,
+  type RowIssue,
   rowsOf,
   sameVariables,
-  savedBy,
+  toSave,
   type VariableRow,
   waitsForValue,
 } from "./variable-rows.ts";
@@ -31,31 +36,38 @@ const MOST = 100;
  * The rows as the person edits them. What another control saves, as Reset does, takes their place
  * once no change of theirs is still on its way.
  */
-function useRows({ id, setups }: ToolSetupProps) {
+function useRows({ id, setups }: ToolSetupProps, encrypts: boolean) {
   const saved = setups.of(id).variables ?? NONE;
   const [rows, setRows] = useState<Rows>(() => rowsOf(saved));
   const [seen, setSeen] = useState(saved);
   const [saving, count] = useState(0);
   const [answer, setAnswer] = useState<ToolKept>("saved");
+  const insideRef = useRef<string>(undefined);
   if (saving === 0 && !sameVariables(seen, saved)) {
     setSeen(saved);
-    if (!holds(rows, saved)) setRows((before) => rowsOf(saved, before));
+    setRows((before) => following(before, saved));
   }
   const edit = (next: Rows) => {
     setRows(next);
-    const sent = savedBy(next);
-    if (sent === undefined) return;
-    if (saving === 0 && answer === "saved" && holds(next, saved)) return;
+    if (saving === 0 && answer === "saved" && holds(next, saved, { encrypts })) return;
+    const sent = toSave(next, { encrypts });
     const save = async () => {
       count((many) => many + 1);
-      const became = await setups.change({ provider: id, variables: sent });
+      const became = await setups.change({
+        provider: id,
+        variables: sent.map(({ variable }) => variable),
+      });
       setAnswer(became);
-      if (became === "saved") setRows((now) => kept(now, sent));
+      if (became === "saved") setRows((now) => kept(now, sent, insideRef.current));
       count((many) => many - 1);
     };
     void save();
   };
-  return { rows, answer, edit };
+  const moved = (row: string, inside: boolean) => {
+    insideRef.current = inside ? row : undefined;
+    if (!inside) setRows((now) => leftRow(now, row));
+  };
+  return { rows, issues: issuesOf(rows, { encrypts }), answer, edit, moved };
 }
 
 interface VariableItemProps {
@@ -68,39 +80,73 @@ interface VariableItemProps {
   readonly added: boolean;
   readonly disabled: boolean;
   readonly onEdit: (row: VariableRow) => void;
+  /** The focus came into the row, or went out of it. */
+  readonly onMoved: (inside: boolean) => void;
   readonly onRemove: () => void;
 }
 
-interface LockButtonProps {
-  readonly name: string;
-  readonly locked: boolean;
-  readonly disabled: boolean;
-  readonly onTurn: () => void;
+/** What a variable's controls are called: by its name, or by its number until it has one. */
+function namesOf(t: TFunction, name: string, number: number) {
+  return name === ""
+    ? {
+        value: t("settings.providers.own.variableValue", { number }),
+        lock: t("settings.providers.own.lockNumber", { number }),
+        remove: t("settings.providers.own.removeNumber", { number }),
+      }
+    : {
+        value: t("settings.providers.own.valueOf", { name }),
+        lock: t("settings.providers.own.lock", { name }),
+        remove: t("settings.providers.own.removeVariable", { name }),
+      };
 }
 
-/** Whether the value is kept apart, encrypted. A saved one stays so until it is typed again. */
-function LockButton({ name, locked, disabled, onTurn }: LockButtonProps) {
-  const { t } = useTranslation();
+interface LockButtonProps extends Pick<VariableItemProps, "row" | "disabled"> {
+  readonly name: string;
+  readonly shut: boolean;
+  readonly onPress: () => void;
+}
+
+/** Pressed, the value is kept encrypted. A saved one stays so until it is typed again. */
+function LockButton({ row, name, shut, disabled, onPress }: LockButtonProps) {
   return (
     <IconButton
-      icon={locked ? Lock : LockOpen}
-      name={
-        locked
-          ? t("settings.providers.own.locked", { name })
-          : t("settings.providers.own.unlocked", { name })
-      }
-      aria-pressed={locked}
+      icon={row.sensitive ? Lock : LockOpen}
+      name={name}
+      aria-pressed={row.sensitive}
       disabled={disabled}
-      onClick={onTurn}
+      aria-disabled={shut}
+      className="aria-disabled:text-line-strong aria-disabled:hover:bg-transparent"
+      onClick={() => {
+        if (!isShut(row)) onPress();
+      }}
     />
   );
+}
+
+/**
+ * Whether a row's name and lock are shut. They open with the first letter of a new value, which the
+ * field keeps as the focus leaves it, and shut again once the focus leaves the row.
+ */
+function useShut({ row, onMoved }: Pick<VariableItemProps, "row" | "onMoved">) {
+  const [typing, setTyping] = useState(false);
+  const onBlur = (event: FocusEvent<HTMLElement>) => {
+    if (event.currentTarget.contains(event.relatedTarget)) return;
+    setTyping(false);
+    onMoved(false);
+  };
+  return {
+    shut: isShut(row) && !typing,
+    onType: (text: string) => setTyping(text !== ""),
+    focus: { onFocus: () => onMoved(true), onBlur },
+  };
 }
 
 /** One variable: its name with Remove, and its value with the lock, as T3 Code's. */
 function VariableItem(props: VariableItemProps) {
   const { row, number, disabled, onEdit } = props;
   const { t } = useTranslation();
-  const name = row.name || String(number);
+  const { shut, onType, focus } = useShut(props);
+  const names = namesOf(t, row.name, number);
   const edited = (patch: Parameters<typeof changed>[1]) => {
     onEdit(changed(row, patch));
     return Promise.resolve(true);
@@ -109,6 +155,7 @@ function VariableItem(props: VariableItemProps) {
     <li
       className="flex flex-col gap-2 border-t border-line pt-3 first:border-t-0 first:pt-0"
       data-part="variable"
+      {...focus}
     >
       <DraftField
         label={t("settings.providers.own.variableName", { number })}
@@ -117,20 +164,16 @@ function VariableItem(props: VariableItemProps) {
         placeholder={t("settings.providers.own.namePlaceholder")}
         onCommit={(next) => edited({ name: next.trim() })}
         error={props.nameFault}
-        disabled={disabled || isShut(row)}
+        disabled={disabled}
+        fixed={shut}
         focused={props.added}
         maxLength={128}
         beside={
-          <IconButton
-            icon={X}
-            name={t("settings.providers.own.removeVariable", { name })}
-            disabled={disabled}
-            onClick={props.onRemove}
-          />
+          <IconButton icon={X} name={names.remove} disabled={disabled} onClick={props.onRemove} />
         }
       />
       <DraftField
-        label={t("settings.providers.own.variableValue", { number })}
+        label={names.value}
         quietLabel
         secret={row.sensitive}
         value={row.value}
@@ -140,16 +183,18 @@ function VariableItem(props: VariableItemProps) {
             : t("settings.providers.own.valuePlaceholder")
         }
         onCommit={(value) => edited({ value })}
+        onType={onType}
         error={props.valueFault}
         description={props.valueNote}
         disabled={disabled}
         maxLength={32_768}
         beside={
           <LockButton
-            name={name}
-            locked={row.sensitive}
-            disabled={disabled || isShut(row)}
-            onTurn={() => void edited({ sensitive: !row.sensitive })}
+            row={row}
+            shut={shut}
+            name={names.lock}
+            disabled={disabled}
+            onPress={() => void edited({ sensitive: !row.sensitive })}
           />
         }
       />
@@ -157,12 +202,13 @@ function VariableItem(props: VariableItemProps) {
   );
 }
 
-function nameFault(t: TFunction, row: VariableRow, rows: Rows): string | undefined {
-  const issue = issueOf(row, rows);
+function nameFault(t: TFunction, issue: RowIssue | undefined): string | undefined {
   if (issue === undefined) return undefined;
-  return issue === "name"
-    ? t("settings.providers.own.nameIssue")
-    : t("settings.providers.own.nameTwice");
+  return {
+    name: t("settings.providers.own.nameIssue"),
+    twice: t("settings.providers.own.nameTwice"),
+    taken: t("settings.providers.own.nameTaken"),
+  }[issue];
 }
 
 interface FootProps {
@@ -171,7 +217,7 @@ interface FootProps {
   readonly encrypts: boolean;
 }
 
-/** What becomes of a locked value, and whether the last change was kept. */
+/** What becomes of a locked value, and that the last change was not kept. */
 function Foot({ rows, answer, encrypts }: FootProps) {
   const { t } = useTranslation();
   return (
@@ -180,26 +226,81 @@ function Foot({ rows, answer, encrypts }: FootProps) {
         {encrypts ? t("settings.providers.own.lockHelp") : t("settings.providers.own.noEncryption")}
       </p>
       {rows.some(isShut) ? <p>{t("settings.providers.own.keptHelp")}</p> : null}
-      {answer === "saved" ? null : (
+      {answer === "failed" ? (
         <p role="alert" className="text-danger">
-          {answer === "noEncryption"
-            ? t("settings.providers.own.notStored")
-            : t("settings.saveFailed")}
+          {t("settings.saveFailed")}
         </p>
-      )}
+      ) : null}
     </div>
   );
+}
+
+/**
+ * Removes a row, after a question when a locked value that nobody can read back goes with it.
+ * `nextFocus` takes the focus once the row and its button are gone.
+ */
+function useRemoval(
+  onRemove: (row: VariableRow) => void,
+  nextFocus: RefObject<HTMLButtonElement | null>,
+) {
+  const { t } = useTranslation();
+  const [asked, setAsked] = useState<VariableRow>();
+  const [open, setOpen] = useState(false);
+  const goneRef = useRef(false);
+  const ask = (row: VariableRow) => {
+    if (hasSavedSecret(row)) {
+      goneRef.current = false;
+      setAsked(row);
+      return setOpen(true);
+    }
+    onRemove(row);
+    nextFocus.current?.focus();
+  };
+  const question =
+    asked === undefined ? null : (
+      <ConfirmDialog
+        open={open}
+        onOpenChange={setOpen}
+        finalFocus={() => (goneRef.current ? nextFocus.current : null) ?? true}
+        title={t("remove.title", { name: asked.was?.name ?? asked.name })}
+        confirm={t("remove.confirm")}
+        cancel={t("remove.cancel")}
+        onConfirm={() => {
+          goneRef.current = true;
+          setOpen(false);
+          onRemove(asked);
+        }}
+      >
+        <p>{t("settings.providers.own.removeLocked")}</p>
+      </ConfirmDialog>
+    );
+  return { ask, question };
+}
+
+/** What is wrong with the value saved for a row, or keeps the one typed from being saved. */
+function valueFault(
+  t: TFunction,
+  row: VariableRow,
+  check: ToolCheck | undefined,
+  answer: ToolKept,
+): string | undefined {
+  if (isShut(row) && check?.unreadable.includes(row.name) === true)
+    return t("settings.providers.own.unreadable");
+  return isNewSecret(row) && (check?.encrypts === false || answer === "noEncryption")
+    ? t("settings.providers.own.notStored")
+    : undefined;
 }
 
 /** The environment variables the tool starts with, over the computer's own. */
 export function VariablesRow(props: ToolSetupProps & { readonly check: ToolCheck | undefined }) {
   const { id, disabled, check } = props;
   const { t } = useTranslation();
-  const { rows, answer, edit } = useRows(props);
+  const encrypts = check?.encrypts !== false;
+  const { rows, issues, answer, edit, moved } = useRows(props, encrypts);
   const [added, setAdded] = useState<string>();
   const addRef = useRef<HTMLButtonElement>(null);
-  const isUnreadable = (row: VariableRow) =>
-    isShut(row) && check?.unreadable.includes(row.name) === true;
+  const remove = (row: VariableRow) => edit(rows.filter((each) => each.id !== row.id));
+  const removal = useRemoval(remove, addRef);
   const add = () => {
     const row = newRow();
     setAdded(row.id);
@@ -231,25 +332,23 @@ export function VariablesRow(props: ToolSetupProps & { readonly check: ToolCheck
                 key={row.id}
                 row={row}
                 number={index + 1}
-                nameFault={nameFault(t, row, rows)}
-                valueFault={isUnreadable(row) ? t("settings.providers.own.unreadable") : undefined}
+                nameFault={nameFault(t, issues.get(row.id))}
+                valueFault={valueFault(t, row, check, answer)}
                 valueNote={
                   waitsForValue(row) ? t("settings.providers.own.valueMissing") : undefined
                 }
                 added={row.id === added}
                 disabled={disabled}
                 onEdit={(next) => edit(rows.map((each) => (each.id === row.id ? next : each)))}
-                onRemove={() => {
-                  edit(rows.filter((each) => each.id !== row.id));
-                  // Its button goes with the row, and the keyboard keeps its place.
-                  addRef.current?.focus();
-                }}
+                onMoved={(inside) => moved(row.id, inside)}
+                onRemove={() => removal.ask(row)}
               />
             ))}
           </ul>
-          <Foot rows={rows} answer={answer} encrypts={check?.encrypts !== false} />
+          <Foot rows={rows} answer={answer} encrypts={encrypts} />
         </>
       )}
+      {removal.question}
     </SettingsRow>
   );
 }

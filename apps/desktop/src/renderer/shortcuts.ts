@@ -42,6 +42,8 @@ export const chordLabel = (chord: Chord, mac: boolean, words: KeyWords): string 
 /** Whether the app runs on a Mac, where `mod` is Cmd. */
 export const onMac = (): boolean => navigator.platform.startsWith("Mac");
 
+export const onWindows = (): boolean => navigator.platform.startsWith("Win");
+
 /** A control's name with its shortcut, as its hover shows them. */
 export const withShortcut = (t: TFunction, name: string, chord: Chord): string =>
   t("frame.withShortcut", {

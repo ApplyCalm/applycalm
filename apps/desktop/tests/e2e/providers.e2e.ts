@@ -299,8 +299,11 @@ void test("no field of Codex can change while it signs in", LIMIT, async () => {
       assert.equal(await detail.locator(`[data-part=${part}]`).isDisabled(), true, part);
     }
     // The path, the folder and the arguments. Two of them have Browse.
-    const browse = detail.getByRole("button", { name: say("settings.providers.browsePath") });
-    const fields = [...(await detail.getByRole("textbox").all()), ...(await browse.all())];
+    const browse = [
+      say("settings.providers.own.browseBinary"),
+      say("settings.providers.own.browseFolder"),
+    ].map((name) => detail.getByRole("button", { name }));
+    const fields = [...(await detail.getByRole("textbox").all()), ...browse];
     const off = await Promise.all(fields.map((each) => each.isDisabled()));
     assert.deepEqual(off, [true, true, true, true, true]);
   } finally {

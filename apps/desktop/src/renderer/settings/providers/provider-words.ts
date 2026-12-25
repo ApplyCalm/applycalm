@@ -104,12 +104,13 @@ export const STATUS_MARKS: Record<ProviderStatus, { icon: LucideIcon; tone: stri
   checking: { icon: LoaderCircle, tone: "text-ink-muted" },
 };
 
-export function foundInWords(t: TFunction, foundIn: FoundIn, name: string): string {
-  const words: Record<FoundIn, string> = {
+export type FoundByItself = Exclude<FoundIn, "configured">;
+
+export function foundInWords(t: TFunction, foundIn: FoundByItself, name: string): string {
+  const words: Record<FoundByItself, string> = {
     path: t("settings.providers.foundIn.path"),
     vendor: t("settings.providers.foundIn.vendor", { name }),
     desktopApp: t("settings.providers.foundIn.desktopApp", { name }),
-    configured: t("settings.providers.foundIn.configured"),
   };
   return words[foundIn];
 }

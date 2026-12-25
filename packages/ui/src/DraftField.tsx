@@ -1,6 +1,7 @@
 import { Field } from "@base-ui/react/field";
 import { type KeyboardEvent, type ReactNode, useRef, useState } from "react";
 import { FOCUS } from "./Button.tsx";
+import { follow, given, refused, settled, startOf, tried } from "./draft.ts";
 import { inputDirection } from "./input-direction.ts";
 
 interface DraftFieldProps {
@@ -10,13 +11,17 @@ interface DraftFieldProps {
   readonly value: string;
   /** Keeps the text once the person leaves the field or presses Enter. Answers whether it was kept. */
   readonly onCommit: (next: string) => Promise<boolean>;
+  /** Hears of the text at each change, before it is kept. */
+  readonly onType?: (text: string) => void;
   /** What is wrong with a text, which then stays in the field and is not kept. */
   readonly faultOf?: (next: string) => string | undefined;
   readonly description?: string | undefined;
   /** What is wrong with the kept value, shown in place of the description. */
   readonly error?: string | undefined;
-  readonly placeholder?: string;
+  readonly placeholder?: string | undefined;
   readonly disabled?: boolean;
+  /** Shows a text that can't be changed here, and still takes the focus. */
+  readonly fixed?: boolean;
   /** A value that must not be read off the screen. */
   readonly secret?: boolean;
   /** Takes the focus as it appears, as in a row the person just added. */
@@ -27,7 +32,7 @@ interface DraftFieldProps {
   readonly beside?: ReactNode;
 }
 
-const BOX = `h-9 min-w-0 flex-1 rounded-control border border-line-strong bg-surface px-3 text-body placeholder:text-ink-muted data-invalid:border-danger disabled:bg-sunken disabled:text-ink-muted ${FOCUS}`;
+const BOX = `h-9 min-w-0 flex-1 rounded-control border border-line-strong bg-surface px-3 text-body placeholder:text-ink-muted data-invalid:border-danger disabled:bg-sunken disabled:text-ink-muted read-only:bg-sunken read-only:text-ink-muted ${FOCUS}`;
 
 /** The text of the field, what is wrong with it, and how it is kept. */
 function useDraft({
@@ -35,33 +40,27 @@ function useDraft({
   onCommit,
   faultOf,
 }: Pick<DraftFieldProps, "value" | "onCommit" | "faultOf">) {
-  const [draft, setDraft] = useState<string>();
-  const [fault, setFault] = useState<string>();
-  const [last, setLast] = useState(value);
-  // A value kept from elsewhere, or as the app wrote it, takes the place of what was typed.
-  if (last !== value) {
-    setLast(value);
-    setDraft(undefined);
-    setFault(undefined);
-  }
+  const [draft, setDraft] = useState(() => startOf(value));
+  const now = follow(draft, value);
+  if (now !== draft) setDraft(now);
   // Enter keeps the focus, so leaving the field can come while the same text is being kept.
-  const keeping = useRef<string>(undefined);
+  const keeping = useRef<{ readonly text: string }>(undefined);
   const commit = async () => {
-    if (draft === undefined || draft === keeping.current) return;
-    if (draft === value) return setDraft(undefined);
-    const wrong = faultOf?.(draft);
-    setFault(wrong);
+    const { text } = now;
+    if (text === undefined || text === keeping.current?.text) return;
+    // While another text is being kept, going back to the value has to be kept after it.
+    if (text === value && keeping.current === undefined) return setDraft(startOf(value));
+    const wrong = faultOf?.(text);
+    setDraft((before) => tried(before, wrong));
     if (wrong !== undefined) return;
-    keeping.current = draft;
-    const kept = await onCommit(draft);
-    keeping.current = undefined;
-    if (kept) setDraft((now) => (now === draft ? undefined : now));
+    const mine = { text };
+    keeping.current = mine;
+    const kept = await onCommit(text);
+    if (keeping.current === mine) keeping.current = undefined;
+    setDraft((before) => (kept ? settled(before, text) : refused(before, text)));
   };
-  const change = (next: string) => {
-    setDraft(next);
-    setFault(undefined);
-  };
-  return { text: draft ?? value, fault, change, commit };
+  const change = (next: string) => setDraft((before) => given(before, next));
+  return { text: now.text ?? value, fault: now.fault, change, commit };
 }
 
 /**
@@ -89,12 +88,16 @@ export function DraftField(props: DraftFieldProps) {
       </Field.Label>
       <div className="flex min-w-0 items-center gap-2">
         <Field.Control
-          dir={inputDirection(text || (placeholder ?? ""))}
+          dir={inputDirection(text)}
           value={text}
-          onValueChange={change}
+          onValueChange={(next) => {
+            change(next);
+            props.onType?.(next);
+          }}
           onBlur={() => void commit()}
           onKeyDown={onKeyDown}
           placeholder={placeholder}
+          readOnly={props.fixed}
           maxLength={props.maxLength}
           autoFocus={props.focused}
           type={secret ? "password" : "text"}

@@ -72,3 +72,9 @@ export function useToolCheck(setups: ToolSetups, id: ProviderId): ToolCheck | "f
   }, [check, id, look]);
   return found?.id === id ? found.check : undefined;
 }
+
+/** Whether a locked value saved for the tool can't be read, so no start of it works. */
+export function useUnreadable(setups: ToolSetups, id: ProviderId): boolean {
+  const check = useToolCheck(setups, id);
+  return typeof check === "object" && check.unreadable.length > 0;
+}

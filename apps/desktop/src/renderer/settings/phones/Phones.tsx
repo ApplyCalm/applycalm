@@ -5,6 +5,7 @@ import { Button, ChoiceGroup, ConfirmDialog, Icon } from "@applycalm/ui";
 import type { Phone, PhonesBridge, PhonesView } from "../../../shared/phones.ts";
 import { dayAndClock, isolated } from "../../format.ts";
 import { useLocale } from "../../i18n.ts";
+import { onWindows } from "../../shortcuts.ts";
 import { SettingsRow } from "../providers/SettingsRow.tsx";
 import { SettingsSection } from "../SettingsSection.tsx";
 import { AddPhone } from "./AddPhone.tsx";
@@ -27,8 +28,6 @@ type Run = (action: Promise<void>, failed?: Failed) => void;
 /** On as saved. After an Off that was not saved it is neither, and the person can press both. */
 const chosenOf = ({ state }: PhonesView["access"]) =>
   state === "offNotSaved" ? null : state === "off" ? "off" : "on";
-
-const onWindows = (): boolean => navigator.platform.startsWith("Win");
 
 /** Why no phone can connect though Phone access is on, or what the firewall may ask. */
 function AccessNote({
