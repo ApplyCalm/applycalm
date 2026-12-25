@@ -1,6 +1,6 @@
 import { Effect } from "effect";
 import { inspectPi } from "@applycalm/harness-bridge/pi/harness";
-import { parsePiModels } from "../shared/settings.ts";
+import { parsePiModels, type PiModels } from "../shared/settings.ts";
 import type { KnownStore } from "./known-providers.ts";
 import { PROVIDERS } from "./provider-catalog.ts";
 import { piInstallation, type SearchRoots } from "./provider-find.ts";
@@ -11,27 +11,46 @@ interface PiServices {
   readonly runsDir: string;
 }
 
+/** Why a read ended that the page still waits for. */
+const REPLACED = new Error("Another check of Pi took this one's place");
+
+/**
+ * Answers a read with `ask`. One that a scan cuts short asks again, and one that a newer read
+ * replaced waits for that read's answer.
+ */
+function newestRead() {
+  let newest: Promise<PiModels> | undefined;
+  return (ask: () => Promise<PiModels>) => {
+    const answer = async (): Promise<PiModels> => {
+      try {
+        return await ask();
+      } catch (error) {
+        if (error !== REPLACED) throw error;
+        return newest === mine || !newest ? answer() : newest;
+      }
+    };
+    const mine = answer();
+    newest = mine;
+    return mine;
+  };
+}
+
 export function piCatalog(known?: KnownStore) {
   let pending: AbortController | undefined;
+  const newest = newestRead();
   // A finished check can leave no levels. Until it finishes, a pick must not erase saved effort.
   let levels: ReadonlyMap<string, readonly string[]> | undefined;
-  function retire() {
-    pending?.abort();
+  function end(why?: Error) {
+    pending?.abort(why);
     pending = undefined;
     levels = undefined;
   }
 
-  async function read(services: PiServices, closed: AbortSignal, mode?: "refresh" | "retire") {
-    if (mode === "retire") {
-      retire();
-      return [];
-    }
-    // A standalone probe can miss Pi while a job still uses its warm menu.
-    if (mode === "refresh") retire();
-    else pending?.abort();
+  async function ask(services: PiServices, closed: AbortSignal, refresh: boolean) {
     const setup = piInstallation(PROVIDERS.pi, services.searchRoots);
     if (!setup) {
-      if (mode === "refresh") levels = new Map();
+      // A standalone probe can miss Pi while a job still uses its warm menu.
+      if (refresh) levels = new Map();
       throw new Error("Pi is missing");
     }
     levels = undefined;
@@ -48,7 +67,7 @@ export function piCatalog(known?: KnownStore) {
     } catch (error) {
       // A check a newer one replaced says nothing about the last list.
       if (!signal.aborted) known?.forget("pi", "pi");
-      throw error;
+      throw signal.reason === REPLACED ? REPLACED : error;
     } finally {
       if (!signal.aborted) {
         pending = undefined;
@@ -56,7 +75,25 @@ export function piCatalog(known?: KnownStore) {
       }
     }
   }
-  return { read, retire, levels: () => levels };
+
+  function read(services: PiServices, closed: AbortSignal, mode?: "refresh" | "retire") {
+    if (mode === "retire") {
+      end();
+      return Promise.resolve([]);
+    }
+    if (mode === "refresh") end(REPLACED);
+    else pending?.abort(REPLACED);
+    return newest(() => ask(services, closed, mode === "refresh"));
+  }
+
+  return {
+    read,
+    /** Ends the read of a page that is gone. */
+    retire: () => end(),
+    /** Begins a read under way again, as the tools are looked for anew. */
+    renew: () => end(REPLACED),
+    levels: () => levels,
+  };
 }
 
 export type PiCatalog = ReturnType<typeof piCatalog>;

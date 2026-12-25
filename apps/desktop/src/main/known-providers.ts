@@ -81,10 +81,32 @@ function save({ file, failed }: KnownOptions, kept: readonly Kept[]): void {
 /** Takes the answer of a check that began when it was made, or nothing when the check gave none. */
 export type Told = (entry: KnownEntry | undefined) => void;
 
+/**
+ * The keys of what an older version of `entry`'s tool said. A tool behind an unchanged file, such
+ * as a version manager's, can still be another version. `newer` holds what was read since the tool
+ * last said its version, so it may be the new version's.
+ */
+function outdated(all: ReadonlyMap<string, Kept>, newer: Set<string>, entry: KnownEntry) {
+  const own = keyOf(entry);
+  if (entry.kind !== "tool") {
+    newer.add(own);
+    return [];
+  }
+  const last = all.get(own)?.entry;
+  const read = [...all].flatMap(([key, kept]) =>
+    key !== own && providerOf(kept.entry) === entry.overview.id ? key : [],
+  );
+  const old = read.filter((key) => !newer.has(key));
+  for (const key of read) newer.delete(key);
+  const upgraded = last?.kind === "tool" && last.overview.version !== entry.overview.version;
+  return upgraded ? old : [];
+}
+
 export function knownProviders(options: KnownOptions) {
   const { stampOf, quitting } = options;
   const all = new Map(saved(options).map((kept) => [keyOf(kept.entry), kept]));
   const listeners = new Set<(known: KnownProviders) => void>();
+  const newer = new Set<string>();
 
   /** The answers that still hold. The others leave the memory, and the file with its next write. */
   const now = (): KnownProviders => {
@@ -106,15 +128,6 @@ export function knownProviders(options: KnownOptions) {
     return gone.length > 0;
   };
 
-  /** A tool behind an unchanged file, such as a version manager's, can still be another version. */
-  const dropOlder = (entry: KnownEntry) => {
-    const last = all.get(keyOf(entry))?.entry;
-    if (entry.kind !== "tool" || last?.kind !== "tool") return;
-    const { id, version } = entry.overview;
-    if (last.overview.version !== version)
-      drop(({ entry: other }) => other.kind !== "tool" && providerOf(other) === id);
-  };
-
   return {
     now,
     /** Notes which tool and home a check asks, for what it answers. */
@@ -126,7 +139,7 @@ export function knownProviders(options: KnownOptions) {
         // The tool or the account changed while the check ran, so its answer is about neither, and
         // what was known of the old one goes.
         if (!same(stamp, stampOf(provider, account))) return changed();
-        dropOlder(entry);
+        for (const key of outdated(all, newer, entry)) all.delete(key);
         all.set(keyOf(entry), { stamp, entry });
         changed();
       };

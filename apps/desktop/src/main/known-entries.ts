@@ -2,7 +2,7 @@
 import type { KnownEntry } from "../shared/known-providers.ts";
 import type { ProviderId, ProviderOverview } from "../shared/providers.ts";
 import type { CodexAccountRef } from "../shared/settings.ts";
-import type { CodexOverview } from "../shared/settings-info.ts";
+import type { CodexOverview, CodexSignOutResult } from "../shared/settings-info.ts";
 import type { KnownStore } from "./known-providers.ts";
 
 /** Takes the answer of `id`'s own check, which begins now. */
@@ -22,4 +22,16 @@ export function codexEntry(
 ): KnownEntry | undefined {
   // The folder changed since this visit's page was drawn, which the next visit knows nothing of.
   return overview.state === "homeChanged" ? undefined : { kind: "codex", account, overview };
+}
+
+/** Runs a sign-out, and keeps the check that ended it as one of the Codex it began with. */
+export async function signOutTold(
+  known: KnownStore,
+  account: CodexAccountRef,
+  signOut: () => Promise<CodexSignOutResult>,
+) {
+  const told = known.asking("codex", account);
+  const ended = await signOut();
+  if ("overview" in ended && ended.overview) told(codexEntry(account, ended.overview));
+  return ended;
 }
