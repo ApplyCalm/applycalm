@@ -7,6 +7,7 @@ import CircleAlert from "lucide-react-native/icons/circle-alert";
 import CircleCheck from "lucide-react-native/icons/circle-check";
 import Monitor from "lucide-react-native/icons/monitor";
 import Square from "lucide-react-native/icons/square";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 import type { Screens } from "../app.tsx";
@@ -35,6 +36,8 @@ import { ToldBanner } from "./application/Told.tsx";
 import {
   type HasPage,
   inPage,
+  looksOnly,
+  mainInPage,
   onComputerOnly,
   quiet,
   stopped,
@@ -150,15 +153,66 @@ function InLine({ job: { application }, open, off }: CardOf) {
 const atComputer: Mark = { icon: Monitor, tone: "inkMuted" };
 const onPage: Mark = { icon: AppWindow, tone: "inkMuted" };
 
-/** Where the person goes on, for what has no card here. */
-function GoOn({ mark = atComputer, text }: { readonly mark?: Mark; readonly text: string }) {
+interface OpenPageProps {
+  readonly main?: boolean;
+  readonly onOpen: () => void;
+}
+
+function OpenPage({ main = false, onOpen }: OpenPageProps) {
+  const { t } = useTranslation();
+  return (
+    <Button
+      kind={main ? "main" : "plain"}
+      icon={AppWindow}
+      label={t("live.open")}
+      onPress={onOpen}
+    />
+  );
+}
+
+/** Where the person goes on, for what has no card here, with the button that takes them there. */
+function GoOn({
+  mark = atComputer,
+  text,
+  children,
+}: {
+  readonly mark?: Mark;
+  readonly text: string;
+  readonly children?: ReactNode;
+}) {
   return (
     <Card>
-      <View style={{ padding: SPACE.l }}>
+      <View style={{ gap: SPACE.l, padding: SPACE.l }}>
         <Marked {...mark} size="body" text={text} />
+        {children}
       </View>
     </Card>
   );
+}
+
+/** What waits for the form in the page: the person goes on there, or at the computer. */
+function FormCard({ job, hasPage, onOpen }: Pick<CardsProps, "job" | "hasPage" | "onOpen">) {
+  const { t } = useTranslation();
+  const here = inPage(job, hasPage);
+  if (here !== undefined)
+    return (
+      <GoOn mark={onPage} text={pageWords(t, here)}>
+        <OpenPage main={mainInPage(job)} onOpen={onOpen} />
+      </GoOn>
+    );
+  const ready = job.waits === "ready";
+  if (looksOnly(job, hasPage))
+    return (
+      <>
+        <GoOn text={ready ? t("job.readyLook") : t("job.onComputerLook")} />
+        <OpenPage onOpen={onOpen} />
+      </>
+    );
+  if (ready) return <GoOn text={t("job.ready")} />;
+  const atWork = job.busy && job.inLine !== true;
+  if (!onComputerOnly(job, hasPage) || (atWork && workOf(job, hasPage) === "onComputer"))
+    return null;
+  return <GoOn text={t("job.onComputer")} />;
 }
 
 /** What the screen says once nothing of the application waits and no agent works on it. */
@@ -179,14 +233,13 @@ function Quiet({ skipped }: { readonly skipped: boolean }) {
 interface CardsProps extends CardOf, Pick<JobNow, "picked" | "review" | "told"> {
   /** Whether the application has a page open, which the person can go on with here. */
   readonly hasPage: HasPage;
+  readonly onOpen: () => void;
 }
 
 /** A card for each thing the phone can answer, and a line for what only the computer answers. */
-function Cards({ picked, review, told, hasPage, ...props }: CardsProps) {
-  const { t } = useTranslation();
+function Cards({ picked, review, told, hasPage, onOpen, ...props }: CardsProps) {
   const { job } = props;
   const atWork = job.busy && job.inLine !== true;
-  const here = inPage(job, hasPage);
   return (
     <>
       {job.questions.map((asked) => (
@@ -200,11 +253,7 @@ function Cards({ picked, review, told, hasPage, ...props }: CardsProps) {
       {job.cvChanges === null ? null : (
         <CvCard {...props} {...{ review }} changes={job.cvChanges} />
       )}
-      {job.waits === "ready" && here === undefined ? <GoOn text={t("job.ready")} /> : null}
-      {here === undefined ? null : <GoOn mark={onPage} text={pageWords(t, here)} />}
-      {onComputerOnly(job, hasPage) && !(atWork && workOf(job, hasPage) === "onComputer") ? (
-        <GoOn text={t("job.onComputer")} />
-      ) : null}
+      <FormCard {...{ job, hasPage, onOpen }} />
       {quiet(job) ? <Quiet skipped={told === "skipped"} /> : null}
     </>
   );
@@ -253,7 +302,6 @@ function Pinned({ now, connection }: { readonly now: JobNow; readonly connection
 
 /** One application: what waits for the person in it, their answer, and what happened before. */
 export function Application({ route, navigation }: NativeStackScreenProps<Screens, "application">) {
-  const { t } = useTranslation();
   const view = useLink();
   const tabs = useJobTabs(route.params.application)?.tabs;
   const hasPage = tabs === undefined ? "unknown" : tabs.length > 0;
@@ -268,18 +316,16 @@ export function Application({ route, navigation }: NativeStackScreenProps<Screen
   const { job, open, old, missing, sending, picked, review, told } = now;
   if (job === undefined)
     return <Page>{missing ? <Missing /> : connection === "away" ? <Away /> : <Opening />}</Page>;
+  const opens = () => navigation.navigate("live", route.params);
+  // A card that is about the page has the button itself.
+  const inCard = inPage(job, hasPage) !== undefined || looksOnly(job, hasPage);
   return (
     <Page pinned={<Pinned {...{ now, connection }} />}>
       <Head job={job} />
-      {hasPage !== true ? null : (
-        <Button
-          icon={AppWindow}
-          label={t("live.open")}
-          onPress={() => navigation.navigate("live", route.params)}
-        />
-      )}
+      {hasPage !== true || inCard ? null : <OpenPage onOpen={opens} />}
       <Cards
         {...{ job, open, picked, review, told, hasPage }}
+        onOpen={opens}
         off={old || sending !== undefined}
         sending={sending !== undefined}
       />

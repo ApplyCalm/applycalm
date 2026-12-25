@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-25 Open the page stands in the card about the form on the phone, and under the one that sends the person to the computer.
 - 2026-12-25 The phone's Send it sheet says what goes out and when to read it on the computer, and Reload is off while a form waits.
 - 2026-12-25 At large text the bars of the phone's live page leave the page more room, and the keys over the keyboard read Next and Done.
 - 2026-12-25 The picture an iPhone keeps for its app switcher covers an open sheet too.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-25 Settings can record the agent's work, off until the person turns it on. An application's record plays its pictures and deletes them. They stay on the computer, for 30 days and up to 100 MB an application.
 - 2026-12-25 The app can keep pictures of an application's tab while the agent works in it, and leaves out a page that asks for what only the person fills. Nothing turns this on yet.
 - 2026-12-25 Settings says when each usage limit was told of where the times differ, and 99.6% shows as 99% instead of 100%. "Choose another agent" takes no press while another button at a usage limit saves.
-- 2026-12-25 A sign-in, a sign-out or a new key in the app also ends a turn that a yes at a usage limit just started, while its agent has no task yet. The agent then gets none of the person's details under the other account.

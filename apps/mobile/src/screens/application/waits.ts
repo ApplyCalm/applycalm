@@ -39,6 +39,21 @@ export function inPage(job: PhoneJob, hasPage: HasPage): "ready" | "form" | "hel
   return (job.forms ?? []).length > 0 ? "held" : waits;
 }
 
+/** Whether Open the page is the main button of its card, as no other card then has one. */
+export const mainInPage = (job: PhoneJob): boolean =>
+  !stopped(job) &&
+  job.questions.length === 0 &&
+  job.site === null &&
+  job.fit === null &&
+  job.cvChanges === null;
+
+/** Whether the card that sends the person to the computer ends with a look at the page here. */
+export function looksOnly(job: PhoneJob, hasPage: HasPage): boolean {
+  const waits = waitsNow(job);
+  if (hasPage !== true || job.onComputer !== true) return false;
+  return waits === "ready" || (waits === "form" && (!job.busy || job.inLine === true));
+}
+
 /** Whether something waits that has no card here, so the person goes on at the computer. */
 export function onComputerOnly(job: PhoneJob, hasPage: HasPage = false): boolean {
   const { questions, site, fit, cvChanges, retry, onComputer } = job;
