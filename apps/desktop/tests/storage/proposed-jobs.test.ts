@@ -2,6 +2,7 @@
 // nothing made before the person's yes.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { addedIn, applicationProfiles } from "@applycalm/core/application-profiles";
 import { listApplications } from "@applycalm/core/applications";
 import { dueTurn } from "@applycalm/core/fit";
 import { keepMessage, messagesOf } from "@applycalm/core/messages";
@@ -11,6 +12,7 @@ import { Effect } from "effect";
 import { SqlClient } from "effect/sql";
 import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
 import { type AddEnded, approvals } from "../../src/main/job-approvals.ts";
+import type { JobRunOptions } from "../../src/main/job-run.ts";
 import {
   linksIn,
   MOST_PROPOSED,
@@ -180,8 +182,10 @@ async function realTurn(workspace: Workspace, folder: string) {
   const card = Promise.withResolvers<void>();
   const changed: number[] = [];
   const failed: unknown[] = [];
-  const running = {
+  const running: JobRunOptions = {
     ...options,
+    // As the app adds one, in the browser profile of the application it comes from.
+    adds: (adding, from) => workspace(addedIn(`profile of ${from}`, adding)),
     takeFailed: (error: unknown) => failed.push(error),
     changed: (id: number) => {
       changed.push(id);
@@ -218,6 +222,10 @@ void test(
       assert.deepEqual(
         [made?.company, made?.roleTitle, made?.sourceUrl, made?.status],
         [GRID.company, GRID.role, LINK, "needs_you"],
+      );
+      assert.equal(
+        (await workspace(applicationProfiles)).get(added.threadId),
+        `profile of ${application}`,
       );
       assert.deepEqual(await workspace(runsOf(added.threadId)), []);
       assert.equal(await workspace(dueTurn(added.threadId)), "job");

@@ -5,6 +5,7 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { addApplication, ApplicationNotFound } from "@applycalm/core/applications";
+import { askApproval } from "@applycalm/core/approvals";
 import { handOff } from "@applycalm/core/fill";
 import { leaveLine } from "@applycalm/core/leave-line";
 import { keepPostingAnswer } from "@applycalm/core/postings";
@@ -17,7 +18,9 @@ import { joinLine } from "@applycalm/core/waiting-line";
 import { Effect } from "effect";
 import type { SqlClient } from "effect/sql";
 import { listEntries, showEntry } from "../../../src/main/command/entries.ts";
+import { listLines } from "../../../src/main/command/lines.ts";
 import { stageOf, startedFrom } from "../../../src/main/command/stage.ts";
+import { startMainI18n } from "../../../src/main/main-i18n.ts";
 import { testFolder } from "../folder.ts";
 
 const folder = testFolder("command-entries");
@@ -154,6 +157,23 @@ void test("the list keeps its shape for a program", () =>
           changedAt: "",
         },
       );
+    }),
+  ));
+
+void test("a job the agent suggests is no permission it asks for", () =>
+  at(
+    "suggestion",
+    Effect.gen(function* () {
+      const id = yield* adding("Baker");
+      const job = { company: "Tern Bakery", role: "Baker" };
+      yield* askApproval(yield* startRun(id, "codex"), { asks: "application", job });
+      const { needs, steps } = yield* showEntry(id);
+      assert.deepEqual([needs, steps], [{ kind: "approval", suggestion: true }, []]);
+      const { t } = yield* Effect.promise(() => startMainI18n("en"));
+      const [entry] = yield* listEntries;
+      assert.ok(entry);
+      const lines = listLines({ t, language: "en", digits: "latn" }, [entry]).join("\n");
+      assert.ok(lines.includes(t("notice.suggestion")), lines);
     }),
   ));
 

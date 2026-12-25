@@ -79,7 +79,7 @@ import type { KeptPages } from "./kept-tabs.ts";
 import { latestRequest } from "./current-request.ts";
 import { type OneAtATime, oneAtATime } from "./one-at-a-time.ts";
 import type { AskedSteps, StepWork } from "./step-asks.ts";
-import type { LookChoice, TurnLooks } from "./turn-looks.ts";
+import type { SettingsRead, TurnLooks } from "./turn-looks.ts";
 import { type OwnSetups, ownSetupAsks, ownSetupsOf } from "./own-setup.ts";
 import { answerProvider, closeQuestion, keepQuestion } from "./provider-answer.ts";
 import { agentUsed, type HandoverChecks, harnessOf, type RunAgent } from "./run-agent.ts";
@@ -87,8 +87,7 @@ import type { UnderWay } from "./under-way.ts";
 import { type DueOnSite, personActs } from "./untold-turns.ts";
 import type { Workspace } from "./workspace.ts";
 
-export interface JobRunOptions
-  extends HelperOptions, LookChoice, Pick<NextTurns, "adds" | "appLanguage"> {
+export interface JobRunOptions extends HelperOptions, SettingsRead, Pick<NextTurns, "adds"> {
   readonly takeFailed: (error: unknown) => void;
   readonly cleanupFailed: (error: unknown) => void;
   readonly checkActivity?: (() => void) | undefined;

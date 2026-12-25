@@ -54,7 +54,7 @@ export function serveDelete(window: BrowserWindow, services: DeleteServices): vo
   handle(window, CHANNELS.deleteApplication, ApplicationIdSchema, async (given) => {
     const id = Number(given);
     let own: readonly string[] = [];
-    let mentioning: readonly number[] = [];
+    let naming: readonly number[] = [];
     // The next start empties this folder too, and an export of the workspace leaves it out.
     const aside = deletedIn(downloadingIn(folder), id);
     // The next in the line may take its tab, so it waits until its pages are gone from there.
@@ -65,13 +65,13 @@ export function serveDelete(window: BrowserWindow, services: DeleteServices): vo
         own = await workspace(ownAddresses(id));
         await fileWriters.erase(id, () =>
           held.betweenNotes(async () => {
-            mentioning = await workspace(deleteApplication(folder, id, aside));
+            naming = await workspace(deleteApplication(folder, id, aside));
           }),
         );
       });
       // The page reads its drafts again as it hears of the delete, so they are marked by then.
       await markDrafts({ workspace, folder, writers: fileWriters }).catch(failed);
-      for (const application of [id, ...mentioning]) changed(application);
+      for (const application of [id, ...naming]) changed(application);
       await rm(aside, { recursive: true, force: true }).catch(failed);
       await workspace(wipeDeleted).catch(failed);
       // A CV the person removed before goes with the last application that used it, and so its file.

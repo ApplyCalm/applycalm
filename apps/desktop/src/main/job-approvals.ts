@@ -197,7 +197,7 @@ async function told<A>(options: JobRunOptions, turn: AskingTurn, none: A, ask: (
 
 /** Asks about the applications the agent suggests. A yes and what it adds are kept together. */
 function addingFor(options: JobRunOptions, hears: Hears): Approvals["askingToAdd"] {
-  const { workspace } = options;
+  const { workspace, adds = (adding) => workspace(adding) } = options;
   const add = async (turn: AskingTurn, ask: NewApplication, over: AbortSignal) => {
     const heard = await hears(turn, ask, over);
     if (heard === undefined) return { ended: "unanswered" } as const;
@@ -209,7 +209,8 @@ function addingFor(options: JobRunOptions, hears: Hears): Approvals["askingToAdd
       return { ended } as const;
     }
     try {
-      return { added: await workspace(answerAdding(turn.run, number, addProposed(ask))) };
+      const adding = answerAdding(turn.run, number, addProposed(ask));
+      return { added: await adds(adding, turn.application) };
     } catch (error) {
       if (turn.ended.aborted) return { ended: "unanswered" } as const;
       options.takeFailed(error);

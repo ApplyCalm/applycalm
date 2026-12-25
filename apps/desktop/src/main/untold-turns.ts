@@ -34,13 +34,23 @@ export async function startsUntold(
 }
 
 /** The turn's agent never gets its task, or has it. */
-export function leavesUntold(
-  runs: Pick<Runs, "untold">,
-  application: number,
-  { untold }: Made,
-): void {
+function leavesUntold(runs: Pick<Runs, "untold">, application: number, { untold }: Made): void {
   if (untold !== undefined && runs.untold.get(application) === untold)
     runs.untold.delete(application);
+}
+
+/**
+ * A turn whose harness never hands its agent the task leaves the tab to the application that had
+ * it, so a form, a download or a new tab there is that application's again (§4.4). A form on the
+ * turn's own line on that tab, held now or held while it was lent, keeps the tab. Its start is
+ * over either way, so a form in a tab another application's page opened may go.
+ */
+export function leaveTab(runs: Runs, application: number, made: Made): void {
+  leavesUntold(runs, application, made);
+  runs.readers.startEnded(application, false);
+  if (!made.onTab || made.took === true || made.owner?.heldOnTab === true) return;
+  if (runs.options.heldForms(application, made.page?.id).size === 0)
+    runs.readers.giveBack(application);
 }
 
 /** The turn's harness hands its agent the task. */

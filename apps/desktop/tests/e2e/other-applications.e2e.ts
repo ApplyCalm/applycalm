@@ -228,6 +228,18 @@ async function waitsForContinue(app: RunningApp, say: Say, role: string) {
   await shown(feedOf(page).getByText(say("feed.suggested"), { exact: true }));
 }
 
+/** Deletes the application the page shows. The feed of `own`, which suggested it, loses its name. */
+async function goneFromFeed(page: Page, own: string, name: string) {
+  const added = shownId(page);
+  await page.evaluate((id) => {
+    location.hash = `#workspace/${id}`;
+  }, own);
+  const line = feedOf(page).getByText(name, { exact: true });
+  await shown(line);
+  await page.evaluate((id) => window.applycalm.deleteApplication(id), added);
+  await shown(line, { state: "detached" });
+}
+
 const LOOKS = [
   { language: "en", appearance: "light" },
   { language: "ar", appearance: "dark" },
@@ -289,11 +301,13 @@ for (const look of LOOKS)
         assert.match(said(userData, "ac_thread_launch"), /said no to this application/);
         // Opening an application asks its address whether the job is still open, as for any other.
         assert.equal(askedOfNew().length, before, "adding the job asked its site for something");
+        const own = shownId(page);
         await waitsForContinue(app, say, first[1]);
         await shot("added");
         await page.getByRole("button", { name: say("run.continue"), exact: true }).click();
         await untilKind(page, "step");
         assert.equal(await tabPage(app, NEW_LINK).evaluate(() => location.href), NEW_LINK);
+        await goneFromFeed(page, own, nameOf(say, first));
       } finally {
         await app.close();
       }

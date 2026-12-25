@@ -36,7 +36,7 @@ import { hostOf, pageOfTurn } from "./turn-page.ts";
 import { oneReach } from "./turn-reach.ts";
 import { helpersAfterLook, turnLooks } from "./turn-looks.ts";
 import { askedTab, turnSteps } from "./turn-steps.ts";
-import { hears, leavesUntold, startsUntold, type Untold } from "./untold-turns.ts";
+import { hears, leaveTab, startsUntold, type Untold } from "./untold-turns.ts";
 import { barMoved, type FillControl, fillOwner, formHeld, keepPersonsTab } from "./fill-control.ts";
 
 // How long the harness waits for one of ApplyCalm's tools. Reading a slow page takes the longest.
@@ -391,20 +391,6 @@ async function toolsOf(
   }
   const fields: FieldReads["fields"] = (stops) => fieldsNow(reader, stops);
   return scope.tools({ run, ...reach, steps, fields, ...looks });
-}
-
-/**
- * A turn whose harness never hands its agent the task leaves the tab to the application that had
- * it, so a form, a download or a new tab there is that application's again (§4.4). A form on the
- * turn's own line on that tab, held now or held while it was lent, keeps the tab. Its start is
- * over either way, so a form in a tab another application's page opened may go.
- */
-function leaveTab(runs: Runs, application: number, made: Made): void {
-  leavesUntold(runs, application, made);
-  runs.readers.startEnded(application, false);
-  if (!made.onTab || made.took === true || made.owner?.heldOnTab === true) return;
-  if (runs.options.heldForms(application, made.page?.id).size === 0)
-    runs.readers.giveBack(application);
 }
 
 type TurnScope = (TurnRun | (SearchRun & Pick<TurnRun, "agent">)) & Partial<Confirmed>;

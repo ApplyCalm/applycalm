@@ -2,7 +2,7 @@
 // so a field changes its name or its meaning only with VERSION.
 import { ApplicationNotFound, appliedAtOf, listApplications } from "@applycalm/core/applications";
 import type { StoredApplication } from "@applycalm/core/applications";
-import type { Attention, AttentionKind } from "@applycalm/core/attention";
+import type { Attention } from "@applycalm/core/attention";
 import { attentionOf } from "@applycalm/core/attention";
 import { runsOf } from "@applycalm/core/runs";
 import { Effect } from "effect";
@@ -10,6 +10,7 @@ import type { Status } from "../../shared/applications.ts";
 import { listedOf } from "../applications-view.ts";
 import { withAshbyMarked } from "../ashby-form.ts";
 import { cvsOfJob } from "../job-cvs.ts";
+import { withLookedNames } from "../looked-names.ts";
 import { phoneHistory } from "../phone-history.ts";
 import { type Stage, stageOf } from "./stage.ts";
 
@@ -22,7 +23,7 @@ export interface Entry {
   readonly role: string | null;
   readonly status: Status;
   /** What it waits on the person for, or `failed` when its agent did not finish. */
-  readonly needs: { readonly kind: AttentionKind; readonly otherSite?: true } | null;
+  readonly needs: Pick<Attention, "kind" | "otherSite" | "suggestion"> | null;
   readonly link: string | null;
   readonly changedAt: string;
 }
@@ -41,6 +42,8 @@ function entryOf(application: StoredApplication, needs: Attention | undefined): 
   const waits = needs && {
     kind: needs.kind,
     ...(needs.otherSite === true ? { otherSite: needs.otherSite } : {}),
+    // The agent suggests a new application, which is no permission it needs.
+    ...(needs.suggestion === true ? { suggestion: needs.suggestion } : {}),
   };
   const { id: number } = application;
   return { number, company, role, status, needs: waits ?? null, link: sourceUrl, changedAt };
@@ -56,11 +59,15 @@ export const listEntries = Effect.gen(function* () {
 
 export const showEntry = (id: number) =>
   Effect.gen(function* () {
-    const found = (yield* listApplications).find((application) => application.id === id);
+    const all = yield* listApplications;
+    const found = all.find((application) => application.id === id);
     if (found === undefined) return yield* new ApplicationNotFound({ id });
     const { stage, needs } = yield* stageOf(id);
     const runs = yield* runsOf(id);
-    const seen = runs.map((run) => ({ ...run, events: withAshbyMarked([], run.events) }));
+    const seen = runs.map((run) => ({
+      ...run,
+      events: withAshbyMarked([], withLookedNames(run.events, all)),
+    }));
     const shown: ShownEntry = {
       ...entryOf(found, needs),
       location: found.location,

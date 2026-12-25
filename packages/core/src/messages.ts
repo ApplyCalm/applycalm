@@ -86,13 +86,9 @@ const STARTING_WORDS = 0;
 export const startFromWords = (words: string) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
-    const named = { company: null, roleTitle: null, location: null };
+    const named = { company: null, roleTitle: null, location: null, sourceUrl: null };
     const adding = Effect.gen(function* () {
-      const id = yield* addApplication({
-        ...named,
-        status: "in_progress",
-        sourceUrl: null,
-      });
+      const id = yield* addApplication({ ...named, status: "in_progress" });
       const starting = yield* keepMessage(id, words);
       yield* sql`UPDATE messages SET read_run = ${STARTING_WORDS} WHERE id = ${starting}`;
       return id;
