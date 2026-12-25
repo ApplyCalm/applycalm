@@ -1,6 +1,7 @@
 import type { ApplyCalmBridge } from "../shared/bridge.ts";
 import type { FloatingBridge } from "../shared/floating-tab.ts";
 import type { FollowUpBridge } from "../shared/follow-ups.ts";
+import type { ForkCalls } from "../shared/forks.ts";
 import type { KnownProvidersBridge } from "../shared/known-providers.ts";
 import type { LimitBridge } from "../shared/limits.ts";
 import type { MentionCalls } from "../shared/mentions.ts";
@@ -27,6 +28,7 @@ declare global {
       StashCalls &
       MentionCalls &
       SideChatCalls &
-      RewindCalls;
+      RewindCalls &
+      ForkCalls;
   }
 }

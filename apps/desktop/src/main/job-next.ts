@@ -8,6 +8,7 @@ import type { AgentChoice } from "@applycalm/core/agent-choices";
 import { refusedSite, waitsForHandBack } from "@applycalm/core/fill";
 import { dueByAnswers, dueTurn, noteNoCv, recordedJob } from "@applycalm/core/fit";
 import { searchWords } from "@applycalm/core/message-reads";
+import { sinceCard } from "@applycalm/core/page-waits";
 import { queuedMessages, takeSearchWords, toldMessages, whole } from "@applycalm/core/messages";
 import { lastRunAsked } from "@applycalm/core/questions";
 import { append, changeStatus, leftUndone, runsOf } from "@applycalm/core/runs";
@@ -165,11 +166,9 @@ async function fill(
   }
 }
 
-/** Whether `application` keeps its `made` pack or email draft. */
+/** Whether `application` keeps its `made` pack or email draft with the CV it has now. */
 const keeps = (application: number, made: "pack" | "emailDraft") =>
-  Effect.map(runsOf(application), (runs) =>
-    runs.some((run) => run.events.some((event) => event.kind === made)),
-  );
+  Effect.map(runsOf(application), (runs) => sinceCard(runs).some(({ kind }) => kind === made));
 
 /**
  * Notes on the last run why a due turn never started or left it undone, unless a note on it does.

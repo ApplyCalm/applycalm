@@ -4,8 +4,9 @@ import { Effect } from "effect";
 import { AT_WORK, statusOf } from "./applications.ts";
 import { waitingFit } from "./fit.ts";
 import { helpersOf } from "./helpers.ts";
+import { forkHold } from "./fork-hold.ts";
 import { closedBeforeApplying } from "./postings.ts";
-import { byHand, saidByHand, waitingApprovals } from "./page-waits.ts";
+import { byHand, cvStep, saidByHand, waitingApprovals } from "./page-waits.ts";
 import { waitingQuestions } from "./questions.ts";
 import type { RunEndReason, RunEvent } from "./run-events.ts";
 import { runsOf, type StoredRun, waitingAsk } from "./runs.ts";
@@ -109,6 +110,15 @@ function ofRuns(runs: readonly StoredRun[], due: boolean) {
   return kind === undefined ? undefined : { kind, key: `ended:${String(run.id)}` };
 }
 
+/** What holds a fork, or the one it came from, past its approved CV until the person goes on. */
+const heldBack = (application: number, runs: readonly StoredRun[]) =>
+  Effect.gen(function* () {
+    if (cvStep(runs) !== "approved" || runs.some(({ state }) => state === "working"))
+      return undefined;
+    const hold = yield* forkHold(application);
+    return hold && { kind: "agent" as const, key: `hold:${hold.key}` };
+  });
+
 /** The first thing that waits on the person in `application` beside its agent's own requests. */
 const firstWait = (
   application: number,
@@ -132,7 +142,7 @@ const firstWait = (
     if (fit !== undefined) return attention("fit", fit);
     const tailoring = yield* waitingTailoring(application);
     if (tailoring !== undefined) return attention("cvChanges", tailoring.run);
-    return ofRuns(runs, due);
+    return (yield* heldBack(application, runs)) ?? ofRuns(runs, due);
   });
 
 /** What holds the agent of `application` up beside its requests. It works on while a helper asks. */

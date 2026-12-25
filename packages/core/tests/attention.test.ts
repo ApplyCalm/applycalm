@@ -6,6 +6,7 @@ import { attentionOf } from "../src/attention.ts";
 import { handBack, handOff } from "../src/fill.ts";
 import { chooseCv, proposeCv } from "../src/fit.ts";
 import { declineHelper } from "../src/helper-asks.ts";
+import { goOnPast } from "../src/forks.ts";
 import { startHelperRun } from "../src/helpers.ts";
 import { noteHeld, noteHeldEnded } from "../src/held-forms.ts";
 import { keepPostingAnswer } from "../src/postings.ts";
@@ -17,6 +18,7 @@ import { moveApplication } from "../src/tracking.ts";
 import { approved, atTime, inStore, NOW } from "./filling.ts";
 import { FIT, HOST, ON_SITE, REASONS, recorded } from "./fit-job.ts";
 import { inFolder } from "./folder.ts";
+import { holdKey, readyFork, tailored } from "./family.ts";
 import { answerCard } from "./site-card.ts";
 
 const waits = (folder: string, application: number) => inStore(folder, attentionOf(application));
@@ -150,4 +152,21 @@ void test("a turn that fails once its posting closed before the person applied i
     await inStore(folder, keepPostingAnswer(application, "closed"));
     await inStore(folder, endRun(fill, "failed", { kind: "ended", reason: "stopped" }));
     assert.equal(await waits(folder, application), undefined);
+  }));
+
+void test("a fork whose form is not asked for waits on the computer, and one beside a sent one too", () =>
+  inFolder(async (folder) => {
+    const first = await tailored(folder);
+    const made = await readyFork(folder, first);
+    const waitsOnComputer = async (application: number) => ({
+      kind: "agent",
+      key: `hold:${await holdKey(folder, application)}`,
+    });
+    assert.deepEqual(await waits(folder, made), await waitsOnComputer(made));
+    assert.equal(await waits(folder, first), undefined);
+    await inStore(folder, moveApplication(made, "applied"));
+    assert.deepEqual(await waits(folder, first), await waitsOnComputer(first));
+    assert.equal(await waits(folder, made), undefined);
+    await inStore(folder, goOnPast(first, await holdKey(folder, first)));
+    assert.equal(await waits(folder, first), undefined);
   }));

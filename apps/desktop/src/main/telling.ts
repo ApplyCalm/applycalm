@@ -6,6 +6,7 @@ import type { i18n } from "i18next";
 import { CHANNELS } from "../shared/bridge.ts";
 import { FOLLOW_UP_CHANNELS } from "../shared/follow-ups.ts";
 import { keepsAwake, noticesOf, type Settings } from "../shared/settings.ts";
+import { familyTold } from "./family-told.ts";
 import { followUpWatch } from "./follow-up-watch.ts";
 import { keepAwake } from "./keep-awake.ts";
 import { type Banner, type NoticeOptions, notices, type Told } from "./notices.ts";
@@ -104,6 +105,18 @@ const followUpsIn = ({ send, gone }: Page, draw: DrawBanner, options: TellingOpt
     later,
   });
 
+/** Keeps the computer awake while a turn works, where Settings says so, or a phone may call. */
+const awakeFor = ({ phonesOn, settings, working }: TellingOptions) =>
+  keepAwake({
+    hold: {
+      start: () => powerSaveBlocker.start("prevent-app-suspension"),
+      stop: (id) => powerSaveBlocker.stop(id),
+    },
+    wanted: () => phonesOn() || keepsAwake(settings()),
+    working: () => phonesOn() || working(),
+    later,
+  });
+
 /** Tells the page in `window`, and the person when it is not in front, what changed. */
 export function telling(window: BrowserWindow, options: TellingOptions): Telling {
   const { workspace, settings, text, draw = systemBanner } = options;
@@ -111,15 +124,7 @@ export function telling(window: BrowserWindow, options: TellingOptions): Telling
   const send: Page["send"] = (channel, about) => {
     if (!window.isDestroyed()) window.webContents.send(channel, about);
   };
-  const awake = keepAwake({
-    hold: {
-      start: () => powerSaveBlocker.start("prevent-app-suspension"),
-      stop: (id) => powerSaveBlocker.stop(id),
-    },
-    wanted: () => options.phonesOn() || keepsAwake(settings()),
-    working: () => options.phonesOn() || options.working(),
-    later,
-  });
+  const awake = awakeFor(options);
   const banner: NoticeOptions["banner"] = (
     { application, sound, role, company, ...waits }: Told,
     press,
@@ -140,12 +145,17 @@ export function telling(window: BrowserWindow, options: TellingOptions): Telling
     later: (then) => setTimeout(() => void (window.isDestroyed() || then()), AGAIN_MS),
   });
   const followUps = followUpsIn({ send, gone }, draw, options);
+  const tell = (application: number) => {
+    send(CHANNELS.jobChanged, String(application));
+    options.also(application);
+    void told.changed(application);
+  };
+  const family = familyTold(workspace, tell);
   return {
     changed: (application) => {
-      send(CHANNELS.jobChanged, String(application));
-      options.also(application);
+      tell(application);
       awake();
-      void told.changed(application);
+      family.changed(application).catch(options.failed);
       void followUps.look();
     },
     seen: async () => {

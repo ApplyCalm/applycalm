@@ -1,0 +1,26 @@
+// Tells the page and the phones of the other applications for a job when one of them changes in
+// what the others show of it, as when it was sent (forks.ts).
+import { familyOf } from "@applycalm/core/fork-hold";
+import type { Workspace } from "./workspace.ts";
+
+export interface FamilyTold {
+  /** `application` changed, so each other one of its family hears of it if that shows there. */
+  readonly changed: (application: number) => Promise<void>;
+}
+
+export function familyTold(workspace: Workspace, tell: (application: number) => void): FamilyTold {
+  const last = new Map<number, string>();
+  return {
+    changed: async (application) => {
+      const family = await workspace(familyOf(application));
+      const [first] = family;
+      if (first === undefined) return;
+      const shown = JSON.stringify(
+        family.map(({ id, name, role, status, cv, sent }) => [id, name, role, status, cv, sent]),
+      );
+      if (last.get(first.family) === shown) return;
+      last.set(first.family, shown);
+      for (const { id } of family) if (id !== application) tell(id);
+    },
+  };
+}

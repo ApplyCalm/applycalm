@@ -26,6 +26,30 @@ export class NotForkable extends Data.TaggedError("NotForkable")<{ readonly id: 
 export const forkable = (sql: SqlClient.SqlClient) =>
   sql`(fit_summary_json IS NOT NULL AND route IS NOT NULL AND posting_state <> 'closed')`;
 
+const Kin = Schema.Struct({
+  id: Schema.Int,
+  forkable: Schema.Int,
+  /** The first application of its family, while another one is left in it. */
+  family: Schema.NullOr(Schema.Int),
+  cameFrom: Schema.NullOr(Schema.Int),
+});
+
+/** Whether each application can be forked, and which others it belongs with. */
+export const listKin = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  const findAll = SqlSchema.findAll({
+    Request: Schema.Void,
+    Result: Kin,
+    execute: () => sql`
+      SELECT id, ${forkable(sql)} AS forkable, f.came_from AS cameFrom,
+        CASE WHEN (SELECT count(*) FROM forks o WHERE o.family = f.family) > 1
+          THEN f.family END AS family
+      FROM applications LEFT JOIN forks f ON f.application_id = id
+    `,
+  });
+  return new Map((yield* findAll(undefined)).map((kin) => [kin.id, kin]));
+});
+
 const Origin = Schema.Struct({
   company: NewApplication.fields.company,
   roleTitle: NewApplication.fields.roleTitle,

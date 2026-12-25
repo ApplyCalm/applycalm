@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-25 The desktop app can fork an application, go on past the notice that another one was sent, bring a CV back and give it up again. Send it holds a form back while the person was not told of the other one. The screens for it come next.
 - 2026-12-25 The core can fork an application: a second one for the same job, with its CV, answers, agent and browser profile. It asks about its site again, and once one of them is sent, the others wait for the person. A fork's CV can come back to the first one as changes to approve. No screen shows it yet.
 - 2026-12-25 The message box takes no paste while a message comes back to it, and the pencil waits for a file still being read.
 - 2026-12-25 The feed and “Edit from here” go by one order of messages, so what stands below the chosen message is what goes, also for messages from an earlier build and after a clock was set back.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-25 A sign-in to another account, paid usage on top and a run that did its work since each end what ApplyCalm knows of a reached usage limit, also after a restart. Two Codex accounts in one folder count as one.
 - 2026-12-25 A workspace that is busy for a moment gives no error notice any more when an application changes just then. The watch on usage limits counts a second failure only after it waited.
 - 2026-12-25 Settings has a "Fallback agent" row under Providers, with None until the person picks one. While the usual agent is at its limit, a new application says so and who gets the details before Send, and one that ended at the limit offers "Continue with" that agent.
-- 2026-12-25 A fallback agent can start new applications while the usual one is at its usage limit, and can take over an application that ended at one when the person presses that. Settings has none until the person picks it. The app starts it only when the page named it.

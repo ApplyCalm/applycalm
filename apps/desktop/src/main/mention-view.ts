@@ -7,7 +7,7 @@ import { marker } from "@applycalm/core/mention-marks";
 import type { Mention } from "@applycalm/core/mentions";
 import { Effect, Schema } from "effect";
 import type { MentionAsk, ShownFacts } from "../shared/mentions.ts";
-import { listedStatus } from "./applications-view.ts";
+import { listedStatus } from "./listed-status.ts";
 import { offeredMentions, toldMention } from "./job-mentions.ts";
 import type { Workspace } from "./workspace.ts";
 

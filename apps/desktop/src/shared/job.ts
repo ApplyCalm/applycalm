@@ -10,9 +10,10 @@ import type { HelperCalls } from "./helper-calls.ts";
 import { HelperSchema } from "./helpers.ts";
 import { ApprovalEventSchema, askFields } from "./approvals.ts";
 import { DownloadEventSchema } from "./download-event.ts";
+import { FamilySchema } from "./forks.ts";
 import { FormEventSchema } from "./sent-form.ts";
 import { RunEndSchema } from "./run-end.ts";
-import { ClearSchema, MessageNames, ShownFilesSchema, ShownMessageSchema } from "./job-message.ts";
+import { clearFields, MessageNames, ShownFilesSchema, ShownMessageSchema } from "./job-message.ts";
 import { LookedAtSchema } from "./looked-at.ts";
 import { SENT_MAX } from "./sent-job.ts";
 import { AgentSchema, CliModelId, CliProviderSchema, OpenCodeModelId } from "./settings.ts";
@@ -468,6 +469,8 @@ export const JobViewSchema = Schema.Struct({
       original: Schema.optionalKey(CardFileSchema),
     }),
   ),
+  /** The applications for the same job, once one of them is a fork. */
+  family: Schema.optionalKey(FamilySchema),
   /** Whether the fill turn is due, which Hand back starts while no turn works. */
   fillDue: Schema.Boolean,
   /** Whether any turn is due, which Try again starts while no turn works. */
@@ -492,10 +495,7 @@ export const JobViewSchema = Schema.Struct({
    * files they attached to it.
    */
   messages: Schema.Array(ShownMessageSchema),
-  /** Each time the person cleared what was said, the first first. */
-  clears: Schema.optionalKey(Schema.Array(ClearSchema)),
-  /** Whether anything was said since, which /clear keeps from the next turn. */
-  canClear: Schema.optionalKey(Schema.Boolean),
+  ...clearFields,
   /** The files of each question the person answered with any, by the question's number. */
   answerFiles: Schema.optionalKey(
     Schema.Array(Schema.Struct({ question: Schema.Int, ...ShownFilesSchema.fields })),
