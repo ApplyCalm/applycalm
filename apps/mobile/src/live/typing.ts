@@ -31,6 +31,8 @@ export class Typing {
   #round = 0;
   /** What the person types waits for the answer to their tap, and then for the word of its place. */
   #tap: "asked" | "sent" | undefined;
+  /** Whether the person tapped or chose something since the keyboard closed. Nothing else opens it. */
+  #may = false;
 
   constructor(does: Does) {
     this.#does = does;
@@ -48,11 +50,16 @@ export class Typing {
   /** The place the person tapped takes text. */
   opens(): void {
     this.#tap = undefined;
-    if (this.#value === undefined) {
+    if (this.#value === undefined && this.#may) {
       this.#value = START;
       this.#does.changed();
     }
     this.#goes();
+  }
+
+  /** The person chose from a list of the page, which can put the focus in a field. */
+  chose(): void {
+    this.#may = true;
   }
 
   /** The phone's field holds `value` now. */
@@ -78,20 +85,33 @@ export class Typing {
 
   /** The person tapped elsewhere in the page. `goes` sends the tap, once all they typed is in. */
   taps(goes: () => void): void {
+    this.#may = true;
     const idle = this.#value === undefined && this.#way === 0 && this.#steps.length === 0;
-    if (idle) goes();
+    if (idle && this.#tap === undefined) goes();
     else this.#cuts(goes, this.#value && START);
   }
 
-  /** What became of the last tap. The place under one that went wrong is not what it was. */
+  /** What became of the last tap. One that went wrong while the keyboard was open closes it, as the
+   * person would else type on in the field before. */
   tapped(sent: boolean): void {
-    if (!sent) this.ends();
-    else if (this.#tap === "asked") this.#tap = "sent";
+    if (this.#tap !== "asked") return;
+    if (sent) this.#tap = "sent";
+    else this.ends();
   }
 
   /** The person closed the keyboard. */
   closes(): void {
-    if (this.#value !== undefined) this.#cuts("ends", undefined);
+    if (this.#value === undefined) return;
+    this.#may = false;
+    this.#cuts("ends", undefined);
+  }
+
+  /** The focus takes no text. A tap that is on its way can still open the keyboard. */
+  shuts(): boolean {
+    const may = this.#may && this.#value === undefined && this.#tap === undefined;
+    const lost = this.ends();
+    this.#may = may;
+    return lost;
   }
 
   /** Nothing more can go in. Says whether some of what the person typed may not be in the page. */
@@ -103,6 +123,7 @@ export class Typing {
     this.#there = [];
     this.#steps = [];
     this.#tap = undefined;
+    this.#may = false;
     if (this.#value !== undefined) {
       this.#value = undefined;
       this.#does.changed();

@@ -131,11 +131,13 @@ export class LivePage {
 
   /** The phone drew the picture `key`, or could not. The computer then sends the next one. */
   drew(key: number, broken = false): void {
-    const { coming: next } = this.#shown;
+    const { coming: next, drawn } = this.#shown;
     if (next?.key !== key) return;
     if (broken) this.#shows({ coming: undefined });
     else {
       this.fingers.shows(next.picture);
+      // The person tapped a field of the page before, and this one may be another site's.
+      if (drawn?.picture.document !== next.picture.document) this.#stops(this.#typing.ends());
       this.#shows({ drawn: next, coming: undefined, old: false });
     }
     this.#tools.link.tell({ type: "seen", picture: next.picture.number });
@@ -153,6 +155,7 @@ export class LivePage {
     this.#shows({ list: undefined });
     if (option === undefined) return;
     this.#newer = false;
+    this.#typing.chose();
     this.#inputs.asks({ type: "choose", tab: tab.id, list: list.id, option }, (became) =>
       this.#became(became === "gone" ? "listGone" : became),
     );
@@ -299,14 +302,14 @@ export class LivePage {
     if (message.type === "choices") this.#shows({ list: message.list ?? undefined });
     if (message.type === "box") this.#shows({ box: message.box ?? undefined, answering: false });
     if (message.type !== "field" || this.#typing.tapping) return;
-    if (!message.takesText || !this.#shown.yours) return this.#stopsTyping();
+    if (!message.takesText || !this.#shown.yours) return this.#stops(this.#typing.shuts());
     this.#typing.opens();
     this.fingers.keeps(this.#at);
   }
 
-  /** What the person typed has no field any more, and they read when not all of it is in one. */
-  #stopsTyping(): void {
-    if (this.#typing.ends()) this.#shows({ told: "cut" });
+  /** The typing ended by itself, and the person reads when `lost` says that not all of it is in. */
+  #stops(lost: boolean): void {
+    if (lost) this.#shows({ told: "cut" });
   }
 
   /** Sends what the person typed on the picture they see now. */
