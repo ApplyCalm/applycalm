@@ -108,6 +108,12 @@
       "label": "Pages in the browser",
       "description": "A site that has a light and a dark look shows the one you pick."
     },
+    "recordTab": {
+      "label": "Record the agent's work",
+      "description": "Saves pictures of an application's tab on this computer while the agent works in it, for up to 30 days. A page that asks for a password, a code or other details only you fill is left out, and recording stops as soon as you use the tab. Watch or delete the recording in the application's record.",
+      "on": "On",
+      "off": "Off"
+    },
     "jobBookmark": {
       "title": "Open in ApplyCalm",
       "label": "Bookmark for your usual browser",
@@ -691,7 +697,7 @@
     "delete": "Delete",
     "deleteAsk": "Delete…",
     "deleteTitle": "Delete this application?",
-    "deleteGoes": "Its messages, activity, tailored CV, answers for this job, attachments and downloads are removed from your computer. If the agent is working on it, the agent stops. Its page in the browser closes.",
+    "deleteGoes": "Its messages, activity, tailored CV, answers for this job, attachments, downloads and recording are removed from your computer. If the agent is working on it, the agent stops. Its page in the browser closes.",
     "deleteStays": "Your profile, CVs and saved answers stay.",
     "cancel": "Cancel",
     "recent": "Recent applications",
@@ -898,6 +904,23 @@
     "postingClosed": "Posting closed",
     "workers": "Agents and helpers",
     "active": "You were active on this application for {{time}}."
+  },
+  "recording": {
+    "title": "Recording",
+    "place": "Picture {{at}} of {{of}}",
+    "picture": "The application's page, {{time}}",
+    "gone": "This picture can't be shown.",
+    "play": "Play",
+    "pause": "Pause",
+    "previous": "Previous picture",
+    "next": "Next picture",
+    "slider": "Place in the recording",
+    "about": "Pictures of this application's tab, taken while the agent worked in it. They stay on this computer and are deleted after 30 days.",
+    "delete": "Delete recording",
+    "deleteTitle": "Delete this recording?",
+    "deleteWhat": "Its pictures are removed from your computer. The application stays.",
+    "readFailed": "ApplyCalm couldn't read the recording.",
+    "deleteFailed": "ApplyCalm couldn't delete the recording. Try again."
   },
   "pdf": {
     "about": "The CV saved for this application.",

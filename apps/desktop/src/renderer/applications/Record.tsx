@@ -1,6 +1,6 @@
 import type { TFunction } from "i18next";
 import { FileText } from "lucide-react";
-import { type ReactNode, useCallback, useEffect, useId, useState } from "react";
+import { useCallback, useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { PrintableCv } from "@applycalm/resume-engine/print";
 import { CvPdfDialog } from "../cvs/CvPdfDialog.tsx";
@@ -20,7 +20,9 @@ import { FollowUp, type FollowUpActions } from "./FollowUp.tsx";
 import { atWork } from "./live-record.ts";
 import { PostingMark } from "./PostingMark.tsx";
 import { JobSearchPicker, type SearchMoves } from "./JobSearchPicker.tsx";
+import { Recording, type RecordingCalls } from "./Recording.tsx";
 import { ApplicationCrumb } from "./SearchCrumb.tsx";
+import { Section } from "./Section.tsx";
 import { Workers } from "./Workers.tsx";
 import { SnoozePicker } from "./SnoozePicker.tsx";
 
@@ -31,18 +33,6 @@ function eventWord(t: TFunction, event: RecordEvent): string {
       ? t("record.applied")
       : t("record.appliedByItself", { site: event.site });
   return t("record.moved", { status: statusWord(t, event.to) });
-}
-
-function Section({ title, children }: { readonly title: string; readonly children: ReactNode }) {
-  const id = useId();
-  return (
-    <section aria-labelledby={id} className="flex flex-col gap-2">
-      <h3 id={id} className="text-heading font-medium">
-        {title}
-      </h3>
-      {children}
-    </section>
-  );
 }
 
 /** Where a record reads the CV its application sent, and whether it opens with the CV shown. */
@@ -359,6 +349,33 @@ function Organize({ job, actions }: { readonly job: NamedJob; readonly actions: 
   );
 }
 
+interface PartsProps {
+  readonly kept: Kept;
+  /** Where the record reads the CV it sent, which it shows when the person asks. */
+  readonly savedCv?: SavedCv | undefined;
+  /** Where the record reads the recording of its tab (live records only). */
+  readonly recording?: RecordingCalls | undefined;
+}
+
+/** What the record keeps, each part under its title and left out while there is nothing in it. */
+function Parts({ kept, savedCv, recording }: PartsProps) {
+  const { t } = useTranslation();
+  return (
+    <div className="flex max-w-2xl flex-col gap-6 px-6 py-6">
+      <Sent kept={kept} savedCv={savedCv} />
+      <Answers kept={kept} />
+      <Job kept={kept} />
+      <Activity kept={kept} />
+      {recording === undefined ? null : <Recording application={kept.id} calls={recording} />}
+      {kept.workers === undefined ? null : (
+        <Section title={t("record.workers")}>
+          <Workers workers={kept.workers} />
+        </Section>
+      )}
+    </div>
+  );
+}
+
 /**
  * The record of an application that is not in progress, beside the list, as in Linear. It keeps
  * what was sent and offers no action that would change it (DESIGN.md, An open application).
@@ -367,20 +384,17 @@ export function ApplicationRecord({
   kept,
   onMove,
   savedCv,
+  recording,
   threadActions,
   shownSearch,
-}: {
-  readonly kept: Kept;
+}: PartsProps & {
   /** Moves the application to the status the person chose in "Move to". */
   readonly onMove?: ((status: Status) => void) | undefined;
-  /** Where the record reads the CV it sent, which it shows when the person asks. */
-  readonly savedCv?: SavedCv | undefined;
   /** Live-only Pin, Settle, Snooze and Delete controls for this application. */
   readonly threadActions?: ThreadActions | undefined;
   /** The job search the page shows, which its title names. */
   readonly shownSearch?: string | undefined;
 }) {
-  const { t } = useTranslation();
   const id = useId();
   return (
     <section
@@ -413,17 +427,7 @@ export function ApplicationRecord({
         <FollowUp actions={threadActions?.followUp} />
         <Facts application={kept} />
       </header>
-      <div className="flex max-w-2xl flex-col gap-6 px-6 py-6">
-        <Sent kept={kept} savedCv={savedCv} />
-        <Answers kept={kept} />
-        <Job kept={kept} />
-        <Activity kept={kept} />
-        {kept.workers === undefined ? null : (
-          <Section title={t("record.workers")}>
-            <Workers workers={kept.workers} />
-          </Section>
-        )}
-      </div>
+      <Parts kept={kept} savedCv={savedCv} recording={recording} />
     </section>
   );
 }

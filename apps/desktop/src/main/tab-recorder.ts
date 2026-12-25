@@ -6,7 +6,9 @@ import { asksPerson } from "@applycalm/browser-engine/asks-person";
 import { personsUses } from "@applycalm/browser-engine/box-owner";
 import { watchTab } from "@applycalm/browser-engine/pictures";
 import type { PageReader } from "@applycalm/browser-engine/snapshot";
+import { keepRecorded } from "@applycalm/core/recordings";
 import type { WebContents } from "electron";
+import { fileWriters } from "./file-writers.ts";
 import type { TabRun } from "./job-browser.ts";
 
 /** A turn at work in the tab `page`. */
@@ -222,3 +224,11 @@ const looksNow = (reader: RecordedTurn["reader"], ended: AbortSignal) =>
     const asks = await reader.aside((tab, { tree }) => asksPerson(tab, tree), ended);
     return "refused" in asks ? undefined : asks.value;
   });
+
+/** Keeps the pictures of run `run` in the files of `application`, unless it was deleted. */
+export const keptIn =
+  (folder: string, application: number, run: number): RecordedTurn["keep"] =>
+  async (shots) => {
+    const pictures = shots.map(({ at, jpeg }) => ({ run, at, jpeg }));
+    await fileWriters.write(application, () => keepRecorded(folder, application, pictures));
+  };
