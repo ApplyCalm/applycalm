@@ -41,6 +41,8 @@ export async function connect(
         authorization,
         "content-type": "application/json",
         accept: "application/json, text/event-stream",
+        // A connection kept from the call before may be closing by the time this one is sent.
+        connection: "close",
         ...(session === null ? {} : { "mcp-session-id": session }),
       },
       body: JSON.stringify({ jsonrpc: "2.0", ...message }),

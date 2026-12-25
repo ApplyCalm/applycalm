@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-25 The client the tests and the scripted agent call the tools with opens a connection for each request, so a long lookup no longer fails the next call.
 - 2026-12-25 The end-to-end test of held forms could hang because it asked a frame's page for its title while the frame moved to its next page. That cause is gone, and a run that still hangs names the waits it knows of.
 - 2026-12-25 Settings has Background activity: Balanced, Performance or Battery saver say when the daily check of saved jobs waits, and Details holds each rule. Opening an application, the agent, reminders, phones and followed employers never wait.
 - 2026-12-25 Settings has Background activity: Balanced, Performance or Battery saver say how often ApplyCalm checks whether jobs are still open and what that waits for, and "Change the rules" holds each rule. Opening an application, the agent, reminders, phones and followed employers never wait.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-25 What a person types can't cut the connection of Antigravity, Kiro or OpenCode, and an argument that only prints something is left out for every tool. Pi gets the key of the provider that counts at the end, and words after `--` name none. On Windows, names that differ in case alone are one variable.
 - 2026-12-25 README and the documents say that with launch arguments or variables of the person's own, the promise about Submit covers ApplyCalm's browser only.
 - 2026-12-25 Each provider's page in Settings has Binary path with Browse, the tool's folder, Launch arguments and Variables with a lock. A field saves when left, and says when its value can't work.
-- 2026-12-25 What a Codex with typed launch arguments asks before it acts waits on a card for the person, in a locked run on a confirmed site too.
