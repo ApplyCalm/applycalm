@@ -376,6 +376,17 @@ void test("letters still on the phone when the connection ends are said to be mi
   }),
 );
 
+void test("a text with no answer as the connection ends is typing, and no tap", LIMIT, () =>
+  onField(async (now) => {
+    const { guest, page, shown } = now;
+    page.types(`${START}Noor`);
+    await hears(guest, "text");
+    guest.end.end();
+    const { typing, told } = await shown(({ old }) => old);
+    assert.deepEqual([typing, told], [undefined, "cut"]);
+  }),
+);
+
 void test(
   "a person who left before all was in reads so once they are back on that page",
   LIMIT,

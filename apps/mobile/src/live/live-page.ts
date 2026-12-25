@@ -249,13 +249,14 @@ export class LivePage {
 
   #connection(): void {
     if (this.#tools.link.isOpen() || this.#watching === undefined) return;
-    const lost = this.#typing.ends() ? "cut" : undefined;
-    const told = this.#ends() ? "lost" : lost;
+    const typed = this.#typing.ends();
+    const pressed = this.#ends() ? "lost" : undefined;
     this.#shows({
       ...NEW_TAB,
       drawn: this.#shown.drawn,
       old: this.#shown.drawn !== undefined,
-      told,
+      // Letters on their way count as pressed too, and the person has to look at what they typed.
+      told: typed ? "cut" : pressed,
     });
   }
 
