@@ -27,36 +27,37 @@ const DAY = 24 * 60 * 60 * 1000;
 const isoAt = (millis: number) => new Date(millis).toISOString();
 
 /** The postings due: of every application, or of `application` alone. */
-const DueRequest = Schema.Struct({ dayAgo: Schema.String, application: Schema.NullOr(Schema.Int) });
+const DueRequest = Schema.Struct({ since: Schema.String, application: Schema.NullOr(Schema.Int) });
 
 /**
- * The postings the daily check asks about now: one never checked, or last checked a day ago or
+ * The postings the check asks about now: one never checked, or last checked `days` days ago or
  * more. A closed posting is never asked about again, nor one of an archived application or with
  * no job link.
  */
-const dueNow = (application: number | null) =>
+const dueNow = (application: number | null, days: number) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
-    const dayAgo = isoAt((yield* Clock.currentTimeMillis) - DAY);
+    const since = isoAt((yield* Clock.currentTimeMillis) - days * DAY);
     const findAll = SqlSchema.findAll({
       Request: DueRequest,
       Result: Posting,
       execute: (due) => sql`
         SELECT id AS application, source_url AS address FROM applications
         WHERE posting_state <> 'closed' AND status <> 'archived' AND source_url IS NOT NULL
-          AND (posting_checked_at IS NULL OR posting_checked_at <= ${due.dayAgo})
+          AND (posting_checked_at IS NULL OR posting_checked_at <= ${due.since})
           AND (${due.application} IS NULL OR id = ${due.application})
         ORDER BY id
       `,
     });
-    return yield* findAll({ dayAgo, application });
+    return yield* findAll({ since, application });
   });
 
-/** Every posting the daily check asks about now. */
-export const postingsDue = dueNow(null);
+/** Every posting due now, when each is checked every `days` days. */
+export const postingsDue = (days: number) => dueNow(null, days);
 
-/** The posting of `application` when the daily check asks about it now, or undefined. */
-export const postingDue = (application: number) => Effect.map(dueNow(application), (due) => due[0]);
+/** The posting of `application` when it is due now, or undefined. */
+export const postingDue = (application: number, days: number) =>
+  Effect.map(dueNow(application, days), (due) => due[0]);
 
 const Watched = Schema.Struct({
   status: ApplicationStatus,

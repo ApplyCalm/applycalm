@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { SettingsState } from "../use-settings.ts";
+import { BackgroundActivity } from "./BackgroundActivity.tsx";
 import { BrowserSettings } from "./BrowserSettings.tsx";
 import { GeneralSettings, SaveFailed } from "./GeneralSettings.tsx";
 import type { Section } from "./sections.ts";
@@ -46,6 +47,7 @@ export function SettingsContent(props: SettingsContentProps) {
           <GeneralSettings state={state} />
           <SettleAfter state={state} />
           <FollowUpAfter state={state} />
+          <BackgroundActivity state={state} />
           <WhileWorking state={state} />
         </>,
       )}

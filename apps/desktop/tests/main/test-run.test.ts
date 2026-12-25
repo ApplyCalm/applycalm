@@ -10,6 +10,7 @@ import {
   hideSystem,
   iconByFile,
   noticesByFile,
+  powerByFile,
   signInLimit,
   systemsStandIn,
   testRun,
@@ -262,4 +263,15 @@ void test("only a test build shortens how long a sign-in may take", () => {
   assert.deepEqual(signInLimit({ APPLYCALM_SIGN_IN_MS: "1500" }, false), {});
   assert.deepEqual(signInLimit({ APPLYCALM_SIGN_IN_MS: "soon" }, true), {});
   assert.deepEqual(signInLimit({}, true), {});
+});
+
+void test("a test's computer tells what the test wrote, and nothing before", () => {
+  const folder = mkdtempSync(join(tmpdir(), "applycalm-power-"));
+  try {
+    assert.deepEqual(powerByFile(folder), {});
+    writeFileSync(join(folder, "power.json"), '{"locked":true,"lowPower":false}');
+    assert.deepEqual(powerByFile(folder), { locked: true, lowPower: false });
+  } finally {
+    rmSync(folder, { recursive: true });
+  }
 });

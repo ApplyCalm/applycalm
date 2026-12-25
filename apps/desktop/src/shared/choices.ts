@@ -3,6 +3,7 @@
 // made is absent from settings.json, and the app is then as it was before the choices.
 import { StepMode } from "@applycalm/core/step-mode";
 import { Schema } from "effect";
+import { BackgroundChoice } from "./background.ts";
 
 export const THEMES = ["paper", "slate", "pine", "plum"] as const;
 export const TEXT_SIZES = ["standard", "large", "larger"] as const;
@@ -31,6 +32,8 @@ export const choiceFields = {
   recordTab: Schema.optionalKey(Schema.Boolean),
   /** Whether a small view of the tab floats over the other pages as the agent works in it. */
   floatTab: Schema.optionalKey(Schema.Boolean),
+  /** When the work nobody waits for runs (ARCHITECTURE §6.5). */
+  background: Schema.optionalKey(BackgroundChoice),
 };
 
 const Made = Schema.Struct(choiceFields);
@@ -52,6 +55,7 @@ export const DEFAULT_CHOICES: Choices = {
   looksAtOthers: false,
   recordTab: false,
   floatTab: true,
+  background: "balanced",
 };
 
 /** The choices among `settings`, and nothing else of them. */

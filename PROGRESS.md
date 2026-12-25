@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-25 Settings has Background activity: Balanced, Performance or Battery saver say when the daily check of saved jobs waits, and Details holds each rule. Opening an application, the agent, reminders, phones and followed employers never wait.
 - 2026-12-25 The points of the phone design's second review are fixed: the page lifts for the field that is typed in as it grows and as the person goes from one field to another, and an application the person sends by email or by hand shows no steps.
 - 2026-12-25 The points of the phone design's first review are fixed: the large title, the keyboard, sheets over Android's own bar, words that start at their language's side, and what a finished form says about sending.
 - 2026-12-25 The computer tells the phone whether a form, an email or a CV with answers stands ready, and which step an application is at. Until then the phone offered Review and submit where no form was filled in.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-25 What a Codex with typed launch arguments asks before it acts waits on a card for the person, in a locked run on a confirmed site too.
 - 2026-12-25 The app keeps a path, a folder, launch arguments and variables for each of the seven AI tools and starts each with them everywhere. A locked value is encrypted and kept apart. No screen offers them yet.
 - 2026-12-25 The same holds for Pi and OpenCode. A key typed as a variable lists its provider's models there.
-- 2026-12-25 The same holds for Claude Code, Antigravity, Grok Build and Kiro. How ApplyCalm speaks to each tool and its own tool server stay as they are.

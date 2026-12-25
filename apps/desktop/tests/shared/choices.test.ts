@@ -17,6 +17,7 @@ void test("with nothing chosen, the app looks and asks as it did before the choi
     looksAtOthers: false,
     recordTab: false,
     floatTab: true,
+    background: "balanced",
   });
 });
 
