@@ -3,11 +3,13 @@ import { languageGoingOut } from "@applycalm/core/fit";
 import { keptFormPictures } from "@applycalm/core/form-pictures";
 import { limitEnd, limitLapsed } from "@applycalm/core/limit-waits";
 import { limitYesOf } from "@applycalm/core/limit-yes";
+import { sinceCard } from "@applycalm/core/page-waits";
 import type { JobView } from "../shared/job.ts";
 import { linkOnly } from "../shared/shown-agent.ts";
 import { listedOf } from "./applications-view.ts";
 import { withAshbyMarked } from "./ashby-form.ts";
 import { tailoredView } from "./cv-approve.ts";
+import { familyView } from "./family-view.ts";
 import type { JobServices } from "./job-ipc.ts";
 import { agentStands, lastAgent } from "./limit-stands.ts";
 import { dueShown } from "./job-resume.ts";
@@ -62,6 +64,7 @@ export async function jobView(services: JobServices, id: number): Promise<JobVie
   // A job an earlier build recorded keeps no language, and only the fit card shows one.
   const kept = stored.application.language;
   const derives = kept === null && stored.fit !== null;
+  const family = await workspace(familyView(id, (one) => runs.goingOn(one) || runs.working(one)));
   return {
     application: listedOf(stored.application),
     appliedAt: stored.appliedAt,
@@ -78,11 +81,8 @@ export async function jobView(services: JobServices, id: number): Promise<JobVie
     fit: stored.fit,
     language: derives ? await workspace(languageGoingOut(files.folder, id)) : kept,
     cvs: stored.cvs,
-    tailored: await tailoredView(
-      files,
-      id,
-      stored.runs.flatMap((run) => run.events),
-    ),
+    tailored: await tailoredView(files, id, sinceCard(stored.runs)),
+    ...(family === undefined ? {} : { family }),
     ...runs.activity(id),
     ...dueShown(stored, runs.touched(id), place),
     goingOn: runs.goingOn(id),

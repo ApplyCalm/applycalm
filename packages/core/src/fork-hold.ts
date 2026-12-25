@@ -131,7 +131,7 @@ export const noOtherSent = (application: number) =>
   });
 
 /** Whether a site card of `runs` waits on the person. */
-const siteWaits = (runs: readonly ShownRun[]) =>
+export const siteWaits = (runs: readonly ShownRun[]) =>
   runs.flatMap((run) => run.events).findLast(({ kind }) => kind === "site" || kind === "siteAnswer")
     ?.kind === "site";
 

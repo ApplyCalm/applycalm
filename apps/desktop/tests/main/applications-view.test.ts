@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { StoredApplication } from "@applycalm/core/applications";
-import { listedOf, storedStatus } from "../../src/main/applications-view.ts";
+import { listedOf } from "../../src/main/applications-view.ts";
+import { storedStatus } from "../../src/main/listed-status.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
 const KESTREL: StoredApplication = {

@@ -24,7 +24,6 @@ import {
   ApplicationIdSchema,
   type CvChoice,
   CvChoiceSchema,
-  type HeldSend,
   HeldSendSchema,
   QuestionAnswerSchema,
   RetrySchema,
@@ -43,7 +42,7 @@ import {
   PicturedMessageSchema,
 } from "../shared/job-pictures.ts";
 import { givenAnswer } from "./answer-words.ts";
-import { type Asker, checkStill, queueOf, Refused, THE_PAGE } from "./asker.ts";
+import { type Asker, checkStill, queueOf, THE_PAGE } from "./asker.ts";
 import { askedBy } from "./fill-control.ts";
 import { MoveSchema } from "../shared/record.ts";
 import type { Settings } from "../shared/settings.ts";
@@ -52,6 +51,8 @@ import { handovers } from "./command/handover.ts";
 import type { TailoredFiles } from "./cv-approve.ts";
 import { savedPdf, savedPrint, showCvFile } from "./cv-saved.ts";
 import type { HeldLines } from "./held-lines.ts";
+import { sentIt } from "./held-send.ts";
+import { serveForks } from "./fork-ipc.ts";
 import { serveHelpers } from "./helper-ipc.ts";
 import { handle } from "./ipc.ts";
 import { serveLine } from "./line-ipc.ts";
@@ -374,12 +375,6 @@ function serveRecord(window: BrowserWindow, services: JobServices): void {
   );
 }
 
-/** The person's Send it. The page reads what became of the form, and a phone hears it here. */
-async function sentIt({ held }: JobServices, { application, form }: HeldSend, asker: Asker) {
-  const went = await held.send(Number(application), form, asker.holds);
-  if (!went && asker !== THE_PAGE) throw new Refused("This form cannot go now.");
-}
-
 function serveJobActions(window: BrowserWindow, services: JobServices, ordered: Ordered): void {
   const { runs } = services;
   // A press can reach main after an earlier answer closed or replaced the card.
@@ -463,9 +458,9 @@ export function serveJobs(window: BrowserWindow, services: JobServices): void {
   window.webContents.on("render-process-gone", runs.pageGone);
   window.once("closed", runs.pageGone);
   serveJobActions(window, services, ordered);
-  serveTailored(window, services, ordered, (id, current) =>
-    againUnlessAtWork(services, id, current),
-  );
+  const goesOn = (id: number, current: Current) => againUnlessAtWork(services, id, current);
+  serveTailored(window, services, ordered, goesOn);
+  serveForks(window, services, ordered, goesOn);
   const answered = (given: Reply, asker: Asker) =>
     ordered(
       given.application,

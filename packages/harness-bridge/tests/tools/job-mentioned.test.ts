@@ -62,7 +62,8 @@ void test("what the person mentioned goes to the agent as data, each fact by its
 void test("an entry and an application each bring the rules for their own facts alone", () => {
   assert.match(linesOf(ENTRY), /only when its id is under entries in the data too/);
   assert.doesNotMatch(linesOf(ENTRY), /source application/);
-  assert.match(linesOf(OTHER), /None of it is about the job you work on now/);
+  assert.match(linesOf(OTHER), /for another job or a second one for the same job/);
+  assert.match(linesOf(OTHER), /None of it is about the application you work on now/);
   assert.match(linesOf(OTHER), /look it up with ac_qa_lookup/);
   assert.doesNotMatch(linesOf(OTHER), /source profile/);
 });

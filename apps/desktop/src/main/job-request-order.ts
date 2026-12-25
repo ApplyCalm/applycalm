@@ -3,7 +3,7 @@ import { moveApplication, placeOf, undoArchive } from "@applycalm/core/tracking"
 import { Effect } from "effect";
 import { type Asker, queueOf, THE_PAGE } from "./asker.ts";
 import type { Move } from "../shared/record.ts";
-import { storedStatus } from "./applications-view.ts";
+import { storedStatus } from "./listed-status.ts";
 import { firstReminder } from "./follow-up-watch.ts";
 import type { JobServices } from "./job-ipc.ts";
 import type { StopJobSchema } from "../shared/stop-job.ts";

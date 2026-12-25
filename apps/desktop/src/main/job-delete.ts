@@ -5,6 +5,7 @@ import { ownPage } from "@applycalm/browser-engine/page-owners";
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
 import { sweepOriginals } from "@applycalm/core/cv-originals";
 import { deletedIn, deleteApplication, ownAddresses, wipeDeleted } from "@applycalm/core/delete";
+import { familyOf } from "@applycalm/core/fork-hold";
 import { type BrowserWindow, type WebContents, webContents } from "electron";
 import { CHANNELS } from "../shared/bridge.ts";
 import { ApplicationIdSchema } from "../shared/job.ts";
@@ -55,6 +56,7 @@ export function serveDelete(window: BrowserWindow, services: DeleteServices): vo
     const id = Number(given);
     let own: readonly string[] = [];
     let naming: readonly number[] = [];
+    let family: readonly number[] = [];
     // The next start empties this folder too, and an export of the workspace leaves it out.
     const aside = deletedIn(downloadingIn(folder), id);
     // The next in the line may take its tab, so it waits until its pages are gone from there.
@@ -63,6 +65,7 @@ export function serveDelete(window: BrowserWindow, services: DeleteServices): vo
       // A form dropped with the application writes its end first, while its run is still there.
       await runs.remove(id, async () => {
         own = await workspace(ownAddresses(id));
+        family = (await workspace(familyOf(id))).map((member) => member.id);
         await fileWriters.erase(id, () =>
           held.betweenNotes(async () => {
             naming = await workspace(deleteApplication(folder, id, aside));
@@ -71,7 +74,7 @@ export function serveDelete(window: BrowserWindow, services: DeleteServices): vo
       });
       // The page reads its drafts again as it hears of the delete, so they are marked by then.
       await markDrafts({ workspace, folder, writers: fileWriters }).catch(failed);
-      for (const application of [id, ...naming]) changed(application);
+      for (const application of new Set([id, ...naming, ...family])) changed(application);
       await rm(aside, { recursive: true, force: true }).catch(failed);
       await workspace(wipeDeleted).catch(failed);
       // A CV the person removed before goes with the last application that used it, and so its file.

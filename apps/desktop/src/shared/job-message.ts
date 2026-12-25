@@ -50,9 +50,17 @@ const FeedPlaceSchema = { run: Schema.Int, words: Schema.Int };
  * spoken. Its place comes from the runs, as the clock can be set back. One made by "Edit from here"
  * took only what stands `from` a place on.
  */
-export const ClearSchema = Schema.Struct({
+const ClearSchema = Schema.Struct({
   id: Schema.Int,
   at: Schema.String,
   ...FeedPlaceSchema,
   from: Schema.optionalKey(Schema.Struct(FeedPlaceSchema)),
 });
+
+/** What an application's page is told of the person's clears. */
+export const clearFields = {
+  /** Each time the person cleared what was said, the first first. */
+  clears: Schema.optionalKey(Schema.Array(ClearSchema)),
+  /** Whether anything was said since, which /clear keeps from the next turn. */
+  canClear: Schema.optionalKey(Schema.Boolean),
+};

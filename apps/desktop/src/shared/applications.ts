@@ -33,6 +33,12 @@ export const ListedApplicationSchema = Schema.Struct({
   postingClosedAt: Schema.NullOr(Schema.String),
   /** The day of its follow-up reminder. Left out when it has none. */
   followUpOn: Schema.optionalKey(CalendarDay),
+  /** Whether the person can fork it now (docs/T3_FEATURES.md §2). */
+  forkable: Schema.optionalKey(Schema.Literal(true)),
+  /** The applications for one job share this, once one of them is a fork. */
+  family: Schema.optionalKey(Schema.String),
+  /** The application it is a fork of, by its id, while that one is kept. */
+  cameFrom: Schema.optionalKey(Schema.String),
 });
 export type ListedApplication = typeof ListedApplicationSchema.Type;
 

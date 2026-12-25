@@ -3,6 +3,7 @@
 // checks each input with these schemas (rule 26), and the preload each answer.
 import { Schema } from "effect";
 import { ListedApplicationSchema, StatusSchema } from "./applications.ts";
+import { FamilySchema } from "./forks.ts";
 import { WorkerSchema } from "./helpers.ts";
 import { ApplicationIdSchema } from "./job.ts";
 
@@ -40,6 +41,8 @@ export const RecordSchema = Schema.Struct({
   ),
   /** Each agent that worked on it with the helpers it asked, or none where none asked a helper. */
   workers: Schema.Array(WorkerSchema),
+  /** The applications for the same job, once one of them is a fork. */
+  family: Schema.optionalKey(FamilySchema),
   /** How long the person was active in it, in milliseconds. */
   activeMs: Schema.Int,
 });

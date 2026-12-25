@@ -1,0 +1,189 @@
+// The applications kept for one job, as the page shows them and the person steers them
+// (docs/T3_FEATURES.md §2). Made-up data only (AGENTS.md, rule 8).
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { statusOf } from "@applycalm/core/applications";
+import { dueTurn } from "@applycalm/core/fit";
+import { familyOf } from "@applycalm/core/fork-hold";
+import { askSite, endRun, runsOf, startRun } from "@applycalm/core/runs";
+import { approveTailoring } from "@applycalm/core/tailor";
+import { moveApplication } from "@applycalm/core/tracking";
+import { Schema } from "effect";
+import { answerCard } from "../../../../packages/core/tests/site-card.ts";
+import { listListedApplications, recordOf } from "../../src/main/applications-view.ts";
+import { familyTold } from "../../src/main/family-told.ts";
+import { familyView } from "../../src/main/family-view.ts";
+import { forkSteps } from "../../src/main/fork-steps.ts";
+import { openWorkspace } from "../../src/main/workspace.ts";
+import { parseListedApplications } from "../../src/shared/applications.ts";
+import { FamilySchema } from "../../src/shared/forks.ts";
+import { parseRecord } from "../../src/shared/record.ts";
+import { approvedFill, ORCHARD } from "./approved-fill.ts";
+import { testFolder } from "./folder.ts";
+
+const parse = Schema.decodeUnknownSync(FamilySchema);
+const now = Object.assign(() => true, { unsent: () => true });
+const overtaken = Object.assign(() => false, { unsent: () => true });
+
+/** An application whose CV is approved, and its fork, with what the main process told and started. */
+async function forked(name: string) {
+  const folder = testFolder(name);
+  const workspace = openWorkspace(folder);
+  const first = await approvedFill(workspace, folder, [ORCHARD]);
+  const told: number[] = [];
+  const started: number[] = [];
+  const busy = new Set<number>();
+  const steps = forkSteps(
+    {
+      workspace,
+      changed: (id) => void told.push(id),
+      files: { folder },
+      runs: { goingOn: (id) => busy.has(id), working: () => false, stillCurrent: () => now },
+    },
+    (id) => void started.push(id),
+  );
+  const made = Number(await steps.fork(String(first)));
+  const family = async (id: number) =>
+    parse(await workspace(familyView(id, (one) => busy.has(one))));
+  const approve = async () => {
+    const domain = new URL(ORCHARD).hostname;
+    await workspace(answerCard(made, { domain, confirmed: true }));
+    await workspace(approveTailoring(made, [], "resume.pdf"));
+  };
+  return { folder, workspace, first, made, told, started, busy, steps, family, approve };
+}
+
+void test("a fork and the application it came from are shown to belong together", async () => {
+  const { folder, workspace, first, made, told, family } = await forked("forks-shown");
+  assert.deepEqual(told, [first, made]);
+  const own = { company: "Orchard Lane", cv: "Support", sent: null };
+  const members = [
+    { id: String(first), name: "Support Engineer", status: "inProgress", cameFrom: null, ...own },
+    {
+      id: String(made),
+      name: "Support Engineer (2)",
+      status: "needsYou",
+      cameFrom: String(first),
+      ...own,
+    },
+  ];
+  assert.deepEqual(await family(first), { members, fork: false });
+  assert.deepEqual(await family(made), {
+    members,
+    fork: true,
+    bringBack: { to: String(first) },
+    chooseAnother: true,
+  });
+  const rows = parseListedApplications(await workspace(listListedApplications));
+  assert.deepEqual(
+    rows.map(({ id, forkable, family: of, cameFrom }) => [id, forkable, of, cameFrom]).toReversed(),
+    [
+      [String(first), true, String(first), undefined],
+      [String(made), true, String(first), String(first)],
+    ],
+  );
+  const record = parseRecord(await workspace(recordOf(folder, first)));
+  assert.deepEqual(record.family, { members, fork: false });
+});
+
+void test("the form of a fork is asked for once nothing else waits, and starts its turn", async () => {
+  const { workspace, made, started, busy, steps, family, approve } = await forked("forks-form");
+  assert.equal((await family(made)).notice, undefined);
+  await approve();
+  const { notice } = await family(made);
+  assert.ok(notice);
+  assert.deepEqual([notice.sent, notice.form], [[], true]);
+  busy.add(made);
+  assert.equal((await family(made)).notice, undefined);
+  busy.clear();
+  await steps.goOnPast({ application: String(made), key: "[]" }, now);
+  assert.deepEqual(started, []);
+  await steps.goOnPast({ application: String(made), key: notice.key }, now);
+  assert.deepEqual(started, [made]);
+  assert.equal((await family(made)).notice, undefined);
+  assert.equal(await workspace(statusOf(made)), "in_progress");
+});
+
+void test("a yes to the notice that a later press overtook starts nothing, and its turn stays due", async () => {
+  const { workspace, made, started, steps, family, approve } = await forked("forks-late");
+  await approve();
+  const { notice } = await family(made);
+  await steps.goOnPast({ application: String(made), key: notice?.key ?? "" }, overtaken);
+  assert.deepEqual(started, []);
+  assert.equal(await workspace(dueTurn(made)), "fill");
+});
+
+void test("each of the others says that one was sent, until its person goes on", async () => {
+  const { workspace, first, made, steps, family } = await forked("forks-sent");
+  await workspace(moveApplication(made, "applied"));
+  const { notice, members } = await family(first);
+  assert.deepEqual(notice?.sent, [{ id: String(made), state: "sent" }]);
+  assert.deepEqual(
+    members.map(({ sent }) => sent),
+    [null, "sent"],
+  );
+  // The one that was sent says nothing of itself.
+  assert.equal((await family(made)).notice, undefined);
+  await steps.goOnPast({ application: String(first), key: notice?.key ?? "" }, now);
+  assert.equal((await family(first)).notice, undefined);
+});
+
+void test("the CV goes back to the application the fork came from, and can be given up there", async () => {
+  const { workspace, first, made, told, steps, family } = await forked("forks-back");
+  told.length = 0;
+  assert.equal(await steps.bringBack(String(made)), String(first));
+  assert.deepEqual(
+    told.toSorted((a, b) => a - b),
+    [first, made],
+  );
+  assert.deepEqual((await family(first)).brought, { from: String(made) });
+  await steps.keepOwn(String(first));
+  assert.equal((await family(first)).brought, undefined);
+  // A second press finds nothing to give up, and fails no louder than that.
+  await steps.keepOwn(String(first));
+  assert.equal(await workspace(statusOf(first)), "in_progress");
+});
+
+void test("no CV goes back while a turn of that application is about to start", async () => {
+  const { workspace, first, made, busy, steps, family } = await forked("forks-busy");
+  busy.add(first);
+  assert.deepEqual((await family(made)).bringBack, { to: String(first), refused: "working" });
+  const before = await workspace(runsOf(first));
+  assert.equal(await steps.bringBack(String(made)), null);
+  assert.deepEqual(await workspace(runsOf(first)), before);
+});
+
+void test("another CV can be chosen for a fork once, and not while its agent goes on", async () => {
+  const { workspace, made, busy, steps, family } = await forked("forks-another");
+  const kinds = async () =>
+    (await workspace(runsOf(made))).flatMap(({ events }) => events.map(({ kind }) => kind));
+  const before = await kinds();
+  busy.add(made);
+  await steps.chooseAnother(String(made));
+  assert.deepEqual(await kinds(), before);
+  busy.clear();
+  await steps.chooseAnother(String(made));
+  await steps.chooseAnother(String(made));
+  assert.deepEqual(await kinds(), [...before, "fit"]);
+  assert.equal((await family(made)).chooseAnother, undefined);
+});
+
+void test("the others hear of a change that shows in them, once", async () => {
+  const { workspace, first, made } = await forked("forks-told");
+  const heard: number[] = [];
+  const told = familyTold(workspace, (id) => void heard.push(id));
+  await told.changed(first);
+  await told.changed(made);
+  assert.deepEqual(heard, [made]);
+  await workspace(moveApplication(made, "applied"));
+  await told.changed(made);
+  assert.deepEqual(heard, [made, first]);
+  // A run of its own shows nowhere else.
+  const run = await workspace(startRun(first, "codex"));
+  await workspace(askSite(run, "apply.orchard-lane.example"));
+  await workspace(endRun(run, "ended"));
+  heard.length = 0;
+  await told.changed(first);
+  const statuses = (await workspace(familyOf(first))).map(({ status }) => status);
+  assert.deepEqual([statuses, heard], [["needs_you", "applied"], [made]]);
+});
