@@ -3,9 +3,19 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { SETTLES_MS } from "../../src/live/live-page.ts";
 import { START } from "../../src/live/typed.ts";
-import { LIMIT } from "../link/phone-here.ts";
+import { connection, LIMIT, nextCall } from "../link/phone-here.ts";
 import type { Guest } from "../link/test-computer.ts";
-import { hears, holds, onField, pictures, says, taps, type Watching } from "./page-here.ts";
+import {
+  hears,
+  holds,
+  names,
+  onField,
+  pictures,
+  says,
+  TAB,
+  taps,
+  type Watching,
+} from "./page-here.ts";
 
 /** What went into the page, in its order. */
 const typed = ({ heard }: Guest) =>
@@ -251,7 +261,8 @@ void test(
       page.types(`${START}y`);
       await hears(guest, "text", 3);
       await holds(guest, false);
-      await shown(({ typing, yours }) => typing === undefined && !yours);
+      const { told } = await shown(({ typing, yours }) => typing === undefined && !yours);
+      assert.equal(told, "cut");
       // The key after the text that went wrong never left.
       assert.ok(!guest.heard.some(({ type }) => type === "key"));
     }),
@@ -317,6 +328,50 @@ void test("Hand back goes on after a while, and says that not all went in", LIMI
     await holds(guest, false);
     await guest.end.send({ type: "answer", id: call.id, done: true });
     await shown(({ asking, yours }) => asking === undefined && !yours);
+    assert.equal(page.shown().told, "cut");
+  }),
+);
+
+void test("Reload goes to the page it was pressed on, and to none that comes after", LIMIT, () =>
+  onField(async (now) => {
+    const { guest, page, shown } = now;
+    page.presses("Enter");
+    const enter = await hears(guest, "key");
+    void page.reload();
+    assert.equal(page.shown().asking, "reload");
+    await pictures(now, guest, { number: 2, document: 2 });
+    const { told } = await shown(({ asking }) => asking === undefined);
+    assert.equal(told, "cut");
+    await says(guest, enter);
+    // Hand back is for the tab, whatever page it shows.
+    void page.handBack();
+    const call = await hears(guest, "call");
+    assert.equal(call.name, "handBack");
+  }),
+);
+
+void test("letters still on the phone when the connection ends are said to be missing", LIMIT, () =>
+  onField(async (now) => {
+    const { at, guest, page, shown } = now;
+    await pictures(now, guest, { number: 2 });
+    taps(now, 100, 100);
+    page.types(`${START}Noor`);
+    // The page took the tap, and has not said yet what it led to.
+    await says(guest, await hears(guest, "tap", 2));
+    await pictures(now, guest, { number: 3 });
+    guest.end.end();
+    const { typing, told } = await shown(({ old }) => old);
+    assert.deepEqual([typing, told], [undefined, "cut"]);
+    assert.ok(!guest.heard.some(({ type }) => type === "text"));
+    // The person reads it once they can go on.
+    await nextCall(at.clock);
+    const again = await at.computer.guest(2);
+    await again.end.allow(at.computer.place);
+    await connection(at.link, "open");
+    await names(again, 5, TAB);
+    await hears(again, "watch");
+    await holds(again, false);
+    await pictures(now, again);
     assert.equal(page.shown().told, "cut");
   }),
 );

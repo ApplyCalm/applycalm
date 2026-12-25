@@ -50,8 +50,8 @@ void test("a form leaves on the phone's tap or Enter, and never on its text", LI
       enter: LEFT,
       text: HELD,
       tapThenText: HELD,
-      newLine: HELD,
-      // The end of a line in a text sends no form, as Enter would.
+      // The end of a line in a text sends no form, as Enter would, and a field of one line has none.
+      newLine: { ...HELD, gave: "altered" },
       newLineValue: ["ab c", 0],
       whileAgentActs: HELD,
       agentsTab: {

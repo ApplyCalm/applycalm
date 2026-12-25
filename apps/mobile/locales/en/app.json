@@ -345,6 +345,7 @@
     "review": "You have control. Read the form, then press its own button to send it.",
     "notOpened": "This page did not open. Reload it or go back.",
     "takeNotOpened": "This page did not open. Take control to reload it or go back.",
+    "notOpenedThere": "This page did not open. Reload it on your computer.",
     "crashed": "This page stopped working. Reload it.",
     "takeCrashed": "This page stopped working. Take control to reload it.",
     "crashedThere": "This page stopped working. Reload it on your computer.",

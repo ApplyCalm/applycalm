@@ -25,6 +25,7 @@ export const lineLooks = (
   stands: { ...holds, text: t("live.stands") },
   notOpened: { ...looksAgain, text: t("live.notOpened") },
   takeNotOpened: { ...looksAgain, text: t("live.takeNotOpened") },
+  notOpenedThere: { ...looksAgain, text: t("live.notOpenedThere") },
   crashed: { ...looksAgain, text: t("live.crashed") },
   takeCrashed: { ...looksAgain, text: t("live.takeCrashed") },
   crashedThere: { ...looksAgain, text: t("live.crashedThere") },

@@ -34,6 +34,9 @@ const TOLD: { readonly [became in Became]?: Told } = {
   tapFirst: "tapFirst",
 };
 
+/** What a button does to the page before the person, and to no other. */
+const ON_PAGE: ReadonlySet<Asked> = new Set(["reload", "goBack", "goForward"]);
+
 export class LivePage {
   static #frames = 0;
   readonly fingers: Fingers;
@@ -136,13 +139,13 @@ export class LivePage {
 
   /** The phone drew the picture `key`, or could not. The computer then sends the next one. */
   drew(key: number, broken = false): void {
-    const { coming: next, drawn } = this.#shown;
+    const { coming: next } = this.#shown;
     if (next?.key !== key) return;
     if (broken) this.#shows({ coming: undefined });
     else {
       this.fingers.shows(next.picture);
       // The person tapped a field of the page before, and this one may be another site's.
-      if (drawn?.picture.document !== next.picture.document) this.#stops(this.#typing.ends());
+      if (this.#document() !== next.picture.document) this.#stops(this.#typing.ends());
       this.#shows({ drawn: next, coming: undefined, old: false });
     }
     this.#tools.link.tell({ type: "seen", picture: next.picture.number });
@@ -193,8 +196,10 @@ export class LivePage {
     this.#typing.closes();
     this.#shows({ asking: name, told: undefined });
     const round = this.#round;
+    const on = this.#document();
     await this.#settles();
     if (round !== this.#round) return;
+    if (ON_PAGE.has(name) && on !== this.#document()) return this.#shows({ asking: undefined });
     const { id, application } = tab;
     const own = name === "handBack" ? { tab: id, application } : { tab: id };
     const input = name === "sendHeldForm" ? { application, form } : own;
@@ -203,6 +208,10 @@ export class LivePage {
     const failed = state === "refused" ? "refused" : "unsure";
     const done = name === "sendHeldForm" ? ({ told: "formSent" } as const) : {};
     this.#shows({ asking: undefined, ...(state === "done" ? done : { told: failed }) });
+  }
+
+  #document(): number | undefined {
+    return this.#shown.drawn?.picture.document;
   }
 
   /** Waits until the page has all the person typed, or for a while. */
@@ -240,12 +249,13 @@ export class LivePage {
 
   #connection(): void {
     if (this.#tools.link.isOpen() || this.#watching === undefined) return;
-    const tapped = this.#ends();
+    const lost = this.#typing.ends() ? "cut" : undefined;
+    const told = this.#ends() ? "lost" : lost;
     this.#shows({
       ...NEW_TAB,
       drawn: this.#shown.drawn,
       old: this.#shown.drawn !== undefined,
-      ...(tapped ? { told: "lost" } : {}),
+      told,
     });
   }
 
@@ -308,15 +318,17 @@ export class LivePage {
   #controls({ yours: now, locked: lock }: Control): void {
     const { yours: before, told: line, asking: asked } = this.#shown;
     const taken = before && !now && lock === null && asked !== "handBack";
+    const lost = !now && this.#typing.ends();
     if (!now) {
       this.fingers.halt();
-      this.#typing.ends();
       this.#shows({ list: undefined });
     }
-    this.#newer ||= taken;
+    this.#newer ||= taken || lost;
     const stays = line === "took" || line === "cut";
     const gained = now && !before && !stays ? undefined : line;
-    this.#shows({ yours: now, locked: lock, told: taken ? "taken" : gained });
+    const holder = taken ? "taken" : gained;
+    // Take control shows that they lost the page, and nothing else that letters are missing.
+    this.#shows({ yours: now, locked: lock, told: lost ? "cut" : holder });
   }
 
   /** The tab closed or went to another page of the app. The next word of the tabs says which. */

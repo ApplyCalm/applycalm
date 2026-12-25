@@ -52,6 +52,7 @@ void test("a page that did not open or stopped working is named, whoever drives"
   assert.equal(lineOf({ ...NOW, ended: "crashed", working: true }), "takeCrashed");
   // Take control is off without a picture, so only the computer can load the page again.
   assert.equal(lineOf({ ...NOW, ended: "crashed", drawn: false }), "crashedThere");
+  assert.equal(lineOf({ ...NOW, ended: "notOpened", drawn: false }), "notOpenedThere");
   assert.equal(lineOf({ ...NOW, ended: "crashed", drawn: false, yours: true }), "crashed");
   assert.equal(lineOf({ ...NOW, ended: "notOpened", told: "taken" }), "taken");
   // A crash takes the page from the person too, and says why they lost it.

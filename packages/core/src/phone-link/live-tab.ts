@@ -132,7 +132,7 @@ const InputAnswer = Schema.Struct({
   type: Schema.Literal("input"),
   id: Id,
   became: Became,
-  /** A text went in, and the field does not end with it, as one with a longest length does. */
+  /** The field did not take the text as it is, as one with a longest length can do. */
   kept: Schema.optionalKey(Schema.Literal(false)),
 });
 
