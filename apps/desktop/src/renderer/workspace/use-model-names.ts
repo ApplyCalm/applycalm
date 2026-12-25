@@ -3,7 +3,7 @@ import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { knownCodex, useKnownProviders } from "../known-providers.ts";
 import { readCatalog } from "../settings/providers/use-codex-accounts.ts";
-import { accountOf } from "./codex-catalogs.ts";
+import { setupOf } from "./sources.ts";
 import { isTool, modelNamed, modelRan, type Runs, sameModel } from "./two-agents.ts";
 
 /**
@@ -24,7 +24,7 @@ export function useModelNames(agents: readonly Runs[]) {
       if (asked.current.has(source)) continue;
       asked.current.add(source);
       // The answer comes with the other known ones, and one that fails leaves "Default model".
-      void readCatalog(accountOf(source));
+      void readCatalog(setupOf(source));
     }
   }, [unread]);
   return {

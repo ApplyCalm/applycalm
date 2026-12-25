@@ -1,20 +1,19 @@
-import type { TFunction } from "i18next";
 import { FolderOpen } from "lucide-react";
 import { type ReactNode, type RefObject, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, Dialog, TextField } from "@applycalm/ui";
 import type { CodexAccountAdd } from "../../../shared/settings.ts";
+import { type AddOutcome, type AddProblem, problemWords } from "./add-problem.ts";
 
 // A quiet button that is off looks sunken, so it does not read as one the person can press.
 const OFF = "disabled:bg-sunken disabled:text-ink-muted";
-
-/** The account's id once it is added, or what stopped it. */
-export type AddOutcome = { readonly added: string } | "noFolder" | "noAccess" | "inData" | "shared";
 
 interface AddAccountDialogProps {
   readonly open: boolean;
   /** Whether the dialog added its account, and so shows that account's sign-in. */
   readonly added: boolean;
+  /** The added account's name, which is its title. */
+  readonly name: string;
   /** Adds the account. The page then shows it behind the dialog, as T3 Code selects it. */
   readonly onAdd: (request: CodexAccountAdd) => Promise<AddOutcome>;
   readonly onAdded: (id: string) => void;
@@ -26,8 +25,6 @@ interface AddAccountDialogProps {
   readonly focusAfter: RefObject<HTMLElement | null>;
 }
 
-type Problem = "none" | "noFolder" | "noAccess" | "inData" | "shared" | "failed";
-
 /** The form's name, its home folder, what went wrong, and its Continue and Browse. */
 function useAddForm(props: AddAccountDialogProps) {
   const { t } = useTranslation();
@@ -36,7 +33,7 @@ function useAddForm(props: AddAccountDialogProps) {
   const [name, setName] = useState(() => t("settings.providers.accountNameDefault"));
   // `picked` counts the folders Browse filled in, so the field shows each one.
   const [home, setHome] = useState({ text: "", picked: 0 });
-  const [problem, setProblem] = useState<Problem>("none");
+  const [problem, setProblem] = useState<AddProblem>();
   const [adding, setAdding] = useState(false);
   const add = async () => {
     setAdding(true);
@@ -57,27 +54,21 @@ function useAddForm(props: AddAccountDialogProps) {
     const path = await onBrowseHome();
     if (path === undefined) return;
     setHome((current) => ({ text: path, picked: current.picked + 1 }));
-    setProblem("none");
+    setProblem(undefined);
   };
   const typeHome = (typed: string) => {
     setHome((current) => ({ ...current, text: typed }));
-    setProblem("none");
+    setProblem(undefined);
   };
   return { name, setName, home, typeHome, problem, adding, add, browse };
 }
 
 type Form = ReturnType<typeof useAddForm>;
 
-function homeError(t: TFunction, problem: Problem): string | undefined {
-  if (problem === "noFolder") return t("settings.providers.noFolder");
-  if (problem === "noAccess") return t("settings.providers.homeNoAccess");
-  if (problem === "shared") return t("settings.providers.homeShared");
-  return problem === "inData" ? t("settings.providers.homeInData") : undefined;
-}
-
 /** The account's name and its Codex folder, which ApplyCalm makes when it is left empty. */
 function NameStep({ form, id }: { readonly form: Form; readonly id: string }) {
   const { t } = useTranslation();
+  const { problem } = form;
   return (
     <form
       id={id}
@@ -101,7 +92,7 @@ function NameStep({ form, id }: { readonly form: Form; readonly id: string }) {
         description={t("settings.providers.accountHomeHelp")}
         defaultValue={form.home.text}
         name="codex-account-home"
-        error={homeError(t, form.problem)}
+        error={problem === undefined || problem === "failed" ? undefined : problemWords(t, problem)}
         onChange={form.typeHome}
         disabled={form.adding}
       />
@@ -114,9 +105,9 @@ function NameStep({ form, id }: { readonly form: Form; readonly id: string }) {
       >
         {t("settings.providers.browsePath")}
       </Button>
-      {form.problem === "failed" ? (
+      {problem === "failed" ? (
         <p role="alert" className="text-small text-danger">
-          {t("settings.providers.addFailed")}
+          {problemWords(t, problem)}
         </p>
       ) : null}
     </form>
@@ -153,7 +144,7 @@ export function AddAccountDialog(props: AddAccountDialogProps) {
       open={props.open}
       // While the account is added, Escape and a press outside wait, as Cancel does.
       onClose={() => (form.adding ? undefined : props.onClose())}
-      title={props.added ? form.name.trim() : t("settings.providers.addAccountTitle")}
+      title={props.added ? props.name : t("settings.providers.addAccountTitle")}
       description={t("settings.providers.addAccountHelp")}
       footer={footer}
       focusAfter={props.focusAfter}

@@ -69,7 +69,7 @@ interface RunRefusedProps {
   readonly refused: Extract<ImportView, { step: "refused" }>;
   /** The provider with its own command line tool that Settings names, if it names one. */
   readonly cli: CliProvider | undefined;
-  /** The added Codex account Settings names, if it names one. */
+  /** The account the person added that Settings names, if it names one. */
   readonly account: string | undefined;
 }
 
@@ -124,7 +124,7 @@ export function RunRefused({ refused, cli, account }: RunRefusedProps) {
       <p className="text-small text-ink-muted">{words[reason]}</p>
       {reason === "cliSignedOut" && cli ? (
         <div className="mt-2">
-          <ToolSignIn provider={cli} told />
+          <ToolSignIn provider={cli} account={account} told />
         </div>
       ) : null}
       {reason === "signedOut" ? (

@@ -82,7 +82,6 @@ interface PageProps {
 /** Settings over the page that opened it, which Close goes back to. */
 function LiveSettings({ route, state, setAside, back }: PageProps & { readonly back: string }) {
   const { id, rest } = providerInRoute(route);
-  const account = id === "codex" ? rest[0] : undefined;
   const section = sectionInRoute(route);
   return (
     <SettingsWindow
@@ -104,7 +103,7 @@ function LiveSettings({ route, state, setAside, back }: PageProps & { readonly b
                 state={state}
                 selected={id}
                 failed={failedInRoute(route)}
-                selectedAccount={account}
+                selectedAccount={rest[0]}
               />
             </HeardLimits>
             <FallbackAgent visible={section === "providers"} state={state} />

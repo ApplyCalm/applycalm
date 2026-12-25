@@ -1,12 +1,15 @@
 // The sign-ins and sign-outs of the providers whose own tool ApplyCalm runs. The window owns them, so
 // one goes on when Settings, the agent menu or the first run closes, and each shows the same one.
-import { type CliProvider } from "@applycalm/harness-bridge/cli/provider";
+import { cliProviders } from "@applycalm/harness-bridge/cli/provider";
 import type { SignInMethod } from "@applycalm/harness-bridge/cli/sign-in";
 import { useMemo, useSyncExternalStore } from "react";
-import type {
-  ProviderSignInPage,
-  ProviderSignInResult,
-  ProviderSignOutResult,
+import {
+  accountOfKey,
+  providerOfKey,
+  type ProviderSignInPage,
+  type ProviderSignInResult,
+  type ProviderSignOutResult,
+  type ToolKey,
 } from "../../../shared/providers.ts";
 
 type LinkNotice = "copied" | "notCopied" | "notOpened";
@@ -27,91 +30,95 @@ export const asksSignIn = (state: SignInState): boolean =>
   state.kind !== "idle" || TRY_AGAIN.has(state.end);
 
 const IDLE: SignInState = { kind: "idle" };
-const states = new Map<CliProvider, SignInState>();
+// Each by the key of its setup.
+const states = new Map<ToolKey, SignInState>();
 const listeners = new Set<() => void>();
 let ended = 0;
 let hearing = false;
 
-const stateOf = (provider: CliProvider) => states.get(provider) ?? IDLE;
+const stateOf = (key: ToolKey) => states.get(key) ?? IDLE;
 const subscribe = (listener: () => void) => {
   listeners.add(listener);
   return () => listeners.delete(listener);
 };
-function set(provider: CliProvider, state: SignInState) {
-  states.set(provider, state);
+function set(key: ToolKey, state: SignInState) {
+  states.set(key, state);
   if (state.kind === "idle") ended += 1;
   for (const listener of listeners) listener();
 }
 
 /** A page told late, after a Cancel, must not bring the sign-in back. */
 function hear(page: ProviderSignInPage) {
-  const { kind } = stateOf(page.provider);
+  const key = page.account ?? page.provider;
+  const { kind } = stateOf(key);
   if (kind !== "starting" && kind !== "waiting") return;
-  set(page.provider, {
+  set(key, {
     kind: "waiting",
     page,
     ...(page.opened === false ? { link: "notOpened" } : {}),
   });
 }
 
-async function signIn(provider: CliProvider, method?: SignInMethod) {
-  const before = stateOf(provider);
-  if (before.kind !== "idle") return;
+async function signIn(key: ToolKey, method?: SignInMethod) {
+  const before = stateOf(key);
+  const provider = cliProviders.find((id) => id === providerOfKey(key));
+  if (before.kind !== "idle" || provider === undefined) return;
   if (!hearing) window.applycalm.onProviderSignInPage(hear);
   hearing = true;
-  set(provider, { kind: "starting" });
+  set(key, { kind: "starting" });
+  const account = accountOfKey(key);
   const end = await window.applycalm
-    .signInProvider(method ? { provider, method } : { provider })
+    .signInProvider({ provider, ...(account ? { account } : {}), ...(method ? { method } : {}) })
     .catch((): ProviderSignInResult => "failed");
   // A cancelled retry leaves the tool as it was, so the person can still sign in again.
   const again = end === "cancelled" && asksSignIn(before);
-  set(provider, again ? before : { kind: "idle", end });
+  set(key, again ? before : { kind: "idle", end });
 }
 
-function cancel(provider: CliProvider) {
-  set(provider, { kind: "stopping" });
-  void window.applycalm.cancelProviderSignIn(provider);
+function cancel(key: ToolKey) {
+  set(key, { kind: "stopping" });
+  void window.applycalm.cancelProviderSignIn(key);
 }
 
-async function withLink(provider: CliProvider, act: "open" | "copy") {
+async function withLink(key: ToolKey, act: "open" | "copy") {
   const { openProviderSignIn, copyProviderSignInLink } = window.applycalm;
   const failed = act === "open" ? "notOpened" : "notCopied";
-  const asked = act === "open" ? openProviderSignIn(provider) : copyProviderSignInLink(provider);
+  const asked = act === "open" ? openProviderSignIn(key) : copyProviderSignInLink(key);
   const result = await asked.catch(() => failed);
-  const now = stateOf(provider);
+  const now = stateOf(key);
   if (now.kind !== "waiting" || result === "ended") return;
   // Whether the page opened outlives the line about the link, which a copy replaces.
   const opened = result === "opened" ? true : result === "notOpened" ? false : now.page.opened;
   const page = { ...now.page, opened };
   set(
-    provider,
+    key,
     result === "opened" ? { kind: "waiting", page } : { kind: "waiting", page, link: result },
   );
 }
 
-async function signOut(provider: CliProvider) {
-  if (stateOf(provider).kind !== "idle") return;
-  set(provider, { kind: "signingOut" });
+async function signOut(key: ToolKey) {
+  if (stateOf(key).kind !== "idle") return;
+  set(key, { kind: "signingOut" });
   const result = await window.applycalm
-    .signOutProvider(provider)
+    .signOutProvider(key)
     .catch((): ProviderSignOutResult => "failed");
-  if (result === "signedOut") set(provider, IDLE);
-  else set(provider, { kind: "idle", end: result === "busy" ? "busy" : "signOutFailed" });
+  if (result === "signedOut") set(key, IDLE);
+  else set(key, { kind: "idle", end: result === "busy" ? "busy" : "signOutFailed" });
 }
 
-/** The provider's sign-in as it stands, and what the person can do with it. */
-export function useProviderSignIn(provider: CliProvider) {
-  const state = useSyncExternalStore(subscribe, () => stateOf(provider));
+/** The sign-in of the setup of `key` as it stands, and what the person can do with it. */
+export function useProviderSignIn(key: ToolKey) {
+  const state = useSyncExternalStore(subscribe, () => stateOf(key));
   return useMemo(
     () => ({
       state,
-      signIn: (method?: SignInMethod) => void signIn(provider, method),
-      cancel: () => cancel(provider),
-      openPage: () => void withLink(provider, "open"),
-      copyLink: () => void withLink(provider, "copy"),
-      signOut: () => void signOut(provider),
+      signIn: (method?: SignInMethod) => void signIn(key, method),
+      cancel: () => cancel(key),
+      openPage: () => void withLink(key, "open"),
+      copyLink: () => void withLink(key, "copy"),
+      signOut: () => void signOut(key),
     }),
-    [state, provider],
+    [state, key],
   );
 }
 export type ProviderSignInView = ReturnType<typeof useProviderSignIn>;

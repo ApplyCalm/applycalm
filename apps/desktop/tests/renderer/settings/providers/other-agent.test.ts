@@ -30,3 +30,8 @@ void test("no agent opens while an earlier one is still checked, or when none is
   const unknown = [row("opencode", "found"), row("pi", "found"), row("claude", "error")];
   assert.equal(otherReady([failed, ...unknown], "codex"), undefined);
 });
+
+void test("an added setup of another provider that is ready opens on its own page", () => {
+  const added = { ...row("claude", "ready"), account: { id: "claude-1", name: "Work" } };
+  assert.equal(otherReady([row("claude", "signedOut"), added], "codex"), "claude/claude-1");
+});

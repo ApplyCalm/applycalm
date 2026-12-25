@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
-import { PROVIDER_IDS, type ProviderId, type ReturnScan } from "../../../shared/providers.ts";
-import type { ProviderNotice } from "./ProviderDetail.tsx";
+import { providerOfKey, type ReturnScan, type ToolKey } from "../../../shared/providers.ts";
+import type { ProviderNotice } from "./DetailParts.tsx";
 import { type LastAnswers, toolRead } from "./last-answers.ts";
-import type { ProvidersRead } from "./provider-status.ts";
+import { isOverviewOf, type ProvidersRead } from "./provider-status.ts";
 
 export function useWindowReturn(watching: boolean) {
   const [visit, start] = useState(0);
@@ -34,6 +34,7 @@ function useScan(read: ProvidersRead, visible: boolean, active: number, scope: R
   return { read: returned?.read ?? read, refreshing: pending, returned: !!returned };
 }
 
+/** The checks of the page, and the keys of the setups they look at. */
 export interface InstallationChecks {
   readonly read: ProvidersRead;
   readonly generation: number;
@@ -42,6 +43,7 @@ export interface InstallationChecks {
 export function useInstallations(
   { read, generation }: InstallationChecks,
   visible: boolean,
+  keys: readonly ToolKey[],
   toolOf: LastAnswers["toolOf"],
 ) {
   const visit = useWindowReturn(true);
@@ -53,16 +55,18 @@ export function useInstallations(
   const others = useScan(read, visible, active, "others");
   // When each tool had answered as this check began. A tool with a newer answer waits for no other.
   const check = `${generation} ${active}`;
-  const answers = () => new Map(PROVIDER_IDS.map((id) => [id, toolOf(id)?.checkedAt ?? ""]));
+  const answers = () => new Map(keys.map((key) => [key, toolOf(key)?.checkedAt ?? ""]));
   const [begun, begin] = useState(() => ({ check, at: answers() }));
   // `begin` counts from the next render only, and a notice may go on this one.
   const since = begun.check === check ? begun : { check, at: answers() };
   if (since !== begun) begin(since);
-  return (id: ProviderId) => {
-    if (id === "codex") return undefined;
-    const latest = id === "pi" ? pi : others;
-    const last = toolOf(id);
-    const newer = !!last && last.checkedAt !== since.at.get(id);
+  return (key: ToolKey) => {
+    const provider = providerOfKey(key);
+    if (provider === "codex") return undefined;
+    const latest = provider === "pi" ? pi : others;
+    const last = toolOf(key);
+    // One added since this check began has had no other answer.
+    const newer = !!last && last.checkedAt !== (since.at.get(key) ?? "");
     const answered = latest.refreshing && newer;
     return {
       read: latest.read,
@@ -81,18 +85,19 @@ export type Installations = ReturnType<typeof useInstallations>;
 export function currentNotices(
   notices: Partial<Record<string, ProviderNotice>>,
   installations: Installations,
+  keys: readonly ToolKey[],
   toolOf: LastAnswers["toolOf"],
 ) {
   let current = notices;
-  for (const id of PROVIDER_IDS) {
-    const scan = id === "pi" ? undefined : installations(id);
+  for (const key of keys) {
+    const scan = key === "pi" ? undefined : installations(key);
     if (scan === undefined || scan.refreshing) continue;
-    const read = toolRead(scan.read, toolOf(id));
+    const read = toolRead(scan.read, toolOf(key));
     const state =
-      typeof read === "string" ? undefined : read.providers.find((tool) => tool.id === id)?.state;
+      typeof read === "string" ? undefined : read.providers.find(isOverviewOf(key))?.state;
     if (state === undefined) continue;
     const { returned } = scan;
-    const notice = notices[id];
+    const notice = notices[key];
     // A cancelled installer can leave a working tool. Announce Cancel until the next visit.
     const obsolete =
       state === "found"
@@ -100,7 +105,7 @@ export function currentNotices(
         : notice === "installed";
     if (obsolete) {
       if (current === notices) current = { ...notices };
-      delete current[id];
+      delete current[key];
     }
   }
   return current;

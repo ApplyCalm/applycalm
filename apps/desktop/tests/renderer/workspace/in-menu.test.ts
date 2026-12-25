@@ -75,3 +75,20 @@ void test("Codex's own model can be hidden once Settings names another agent for
   assert.equal(claude("claude", "claude/opus"), "default");
   assert.equal(claude("claude", "claude/sonnet"), undefined);
 });
+
+void test("a provider's entry covers each setup the person added to it", () => {
+  const uuid = "00000000-0000-4000-8000-000000000001";
+  for (const [source, id] of [
+    ["claude", `claude-${uuid}`],
+    ["openCode", `opencode-${uuid}`],
+    ["openCode", "openCode"],
+    ["pi", `pi-${uuid}`],
+  ] as const) {
+    const shown = listed(
+      group(id, "cli", ["a", "b"]),
+      [{ source, hidden: ["a"], order: [] }],
+      none,
+    );
+    assert.deepEqual(valuesOf(shown), ["b"]);
+  }
+});

@@ -1,18 +1,12 @@
 // The agent in use when it is not Codex, and what its own tool says of its model's levels.
 import type { ListedModel } from "@applycalm/harness-bridge/harness";
 import type { Agent } from "../../shared/job.ts";
-import type { ProviderId } from "../../shared/providers.ts";
+import { type ProviderId, providerOf } from "../../shared/providers.ts";
 import type { CodexView } from "../settings/providers/provider-status.ts";
 import type { CliPicker } from "./cli-picker.ts";
-
-type Models = readonly ListedModel[] | undefined;
-
-interface DirectLists {
-  readonly pi: Models;
-  readonly piStatus: CodexView | undefined;
-  readonly openCode: Models;
-  readonly openCodeStatus: CodexView | undefined;
-}
+import type { DirectPicker } from "./direct-picker.ts";
+import { sourceOf } from "./pending-picks.ts";
+import { onSetup } from "./sources.ts";
 
 interface ToolInUse {
   readonly provider: ProviderId;
@@ -24,23 +18,30 @@ interface ToolInUse {
 }
 
 export function toolInUse(
-  { cli, pi, openCode, model: id }: Agent,
+  agent: Agent,
   { viewOf }: Pick<CliPicker, "viewOf">,
-  direct: DirectLists,
+  direct: Pick<DirectPicker, "piOf" | "openCodeOf">,
 ): ToolInUse | undefined {
-  const inUse = (models: Models) => models?.find((listed) => listed.id === id);
+  const { cli, pi, openCode } = agent;
+  const inUse = (models: readonly ListedModel[] | undefined) =>
+    models?.find((listed) => listed.id === agent.model);
+  const source = sourceOf(agent);
+  const provider = providerOf(agent);
+  const setup = onSetup(source);
   if (cli) {
-    const view = viewOf(cli);
-    const tool = { provider: cli, source: { cli } };
+    const view = viewOf(source);
+    const tool = { provider, source: { cli, ...setup } };
     return view === "loading"
       ? { ...tool, model: undefined, status: view }
       : { ...tool, model: inUse(view.models), status: undefined };
   }
-  if (pi)
-    return { provider: "pi", source: { pi }, model: inUse(direct.pi), status: direct.piStatus };
+  if (pi) {
+    const { models, status } = direct.piOf(source);
+    return { provider, source: { pi, ...setup }, model: inUse(models), status };
+  }
   if (!openCode) return undefined;
-  const status = direct.openCodeStatus;
+  const { models, status } = direct.openCodeOf(source);
   // The list shown after a failed check is an old one, which no pick may use.
-  const model = status === "failed" ? undefined : inUse(direct.openCode);
-  return { provider: "opencode", source: { openCode }, model, status };
+  const model = status === "failed" ? undefined : inUse(models);
+  return { provider, source: { openCode, ...setup }, model, status };
 }

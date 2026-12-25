@@ -155,3 +155,17 @@ void test("each group of the menu is searched by itself, and one where a word be
     "GPT-5.5",
   ]);
 });
+
+void test("a model of an added setup asks a helper on that setup", () => {
+  const uuid = "00000000-0000-4000-8000-000000000001";
+  const asked = (["claude", "pi", "opencode"] as const).map((provider) => {
+    const kind = provider === "claude" ? "cli" : provider === "pi" ? "pi" : "openCode";
+    const from = source(`${provider}-${uuid}`, "Work", kind);
+    return askable([{ id: from.id, label: "Work", items: [item(from, "a/b", "B")] }])[0]?.agent;
+  });
+  assert.deepEqual(asked, [
+    { cli: "claude", account: `claude-${uuid}`, model: "a/b" },
+    { pi: true, account: `pi-${uuid}`, model: "a/b" },
+    { openCode: true, account: `opencode-${uuid}`, model: "a/b" },
+  ]);
+});

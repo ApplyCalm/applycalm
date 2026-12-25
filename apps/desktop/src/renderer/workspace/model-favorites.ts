@@ -1,11 +1,13 @@
 import { Option, Schema } from "effect";
 import { useCallback, useState } from "react";
+import { SetupIdSchema } from "../../shared/providers.ts";
 import { CliProviderSchema, CodexAccountIdSchema, SafeSingleLine } from "../../shared/settings.ts";
 
 const KEY = "applycalm.model.favorites";
 const Favorite = Schema.Struct({
   source: Schema.Union([
     CodexAccountIdSchema,
+    SetupIdSchema,
     Schema.Literals(["codex", "pi", "openCode"]),
     CliProviderSchema,
   ]),

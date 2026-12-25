@@ -1,44 +1,40 @@
 import type { TFunction } from "i18next";
-import { type RefObject, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { ProviderId } from "../../../shared/providers.ts";
-import { type AccountColour, type AccountLook } from "../../../shared/account-look.ts";
-import {
-  cliOf,
-  type OpenCodeChoice,
-  type CodexAccount,
-  type CodexAccountAdd,
+import type { AccountColour, AccountLook } from "../../../shared/account-look.ts";
+import type { ProviderId, ToolKey } from "../../../shared/providers.ts";
+import type {
+  CodexAccount,
+  CodexAccountAdd,
+  OpenCodeChoice,
+  Settings,
 } from "../../../shared/settings.ts";
+import type { SetupAdd, SetupLook } from "../../../shared/setup-calls.ts";
 import { elapsedShort, type Locale } from "../../format.ts";
 import { useLocale } from "../../i18n.ts";
-import { type AddStage, type AddStep, addStep, CLOSED, opened, shut } from "./add-account-step.ts";
-import { AddAccountDialog, type AddOutcome } from "./AddAccountDialog.tsx";
-import {
-  type CodexActions,
-  type CodexBusy,
-  CodexDetail,
-  type CodexDetailProps,
-  StatusRow,
-} from "./CodexDetail.tsx";
+import { addStep, CLOSED, opened, shut } from "./add-account-step.ts";
+import { AddDialog } from "./AddDialog.tsx";
+import type { AddOutcome } from "./add-problem.ts";
+import { AddProviderDialog } from "./AddProviderDialog.tsx";
+import { type CodexActions, CodexDetail } from "./CodexDetail.tsx";
+import { codexPageProps } from "./codex-page.ts";
 import type { CliProps } from "./CliRows.tsx";
+import type { ProviderNotice } from "./DetailParts.tsx";
 import type { PiProps } from "./PiRows.tsx";
-import { ProviderDetail, type ProviderNotice } from "./ProviderDetail.tsx";
 import {
-  codexState,
+  addedOf,
   headerState,
   newestCheck,
   type ProviderRow,
-  readOf,
   rowKey,
   rowsOf,
-  toolState,
 } from "./provider-rows.ts";
-import { type CodexView, overviewOf, type ProvidersRead } from "./provider-status.ts";
+import type { CodexView, ProvidersRead } from "./provider-status.ts";
 import type { LastAnswers } from "./last-answers.ts";
 import { useOtherAgent } from "./other-agent.ts";
-import { providerName } from "./provider-words.ts";
 import { ProvidersPanel } from "./ProvidersPanel.tsx";
 import { useSlowChecks } from "./slow-checks.ts";
+import { ToolPage } from "./ToolPage.tsx";
 import type { ToolSetups } from "./use-tool-setup.ts";
 
 /** The Codex accounts the person added, the one runs use, and each one's check. */
@@ -89,10 +85,15 @@ export interface ProvidersActions extends Omit<
   readonly onAddAccount: (request: CodexAccountAdd) => Promise<AddOutcome>;
   /** A Codex home folder the person picks, or undefined when they cancel. */
   readonly onBrowseHome: () => Promise<string | undefined>;
+  /** Adds a setup of any provider, Codex's as one more account. */
+  readonly onAddProvider: (add: SetupAdd) => Promise<AddOutcome>;
+  /** A name or a colour of a setup of a provider other than Codex. */
+  readonly onSetupLook: (look: SetupLook) => void;
+  readonly onRemoveSetup: (id: string) => void;
 }
 
 export interface ProvidersSectionProps extends PiProps, CliProps {
-  readonly installations?: (id: ProviderId) =>
+  readonly installations?: (id: ToolKey) =>
     | {
         readonly read: ProvidersRead;
         readonly refreshing: boolean;
@@ -112,7 +113,9 @@ export interface ProvidersSectionProps extends PiProps, CliProps {
   readonly selected: ProviderId;
   /** The agent that could not run, when the address asks for the others and names none to open. */
   readonly failed?: ProviderId | undefined;
-  /** The Codex account the address names, if any. */
+  /** The setups the person added to a provider other than Codex, and the one Settings runs. */
+  readonly added?: Pick<Settings, "setups" | "ownColours" | "agentSetup"> | undefined;
+  /** The Codex account or the added setup the address names, if any. */
   readonly selectedAccount: string | undefined;
   /** The Codex in the person's own home. */
   readonly codex: CodexView;
@@ -155,210 +158,40 @@ function checkedWords(
     : t("settings.providers.checkedAgo", { time });
 }
 
-/**
- * What a Codex page waits on. A sign-in on another page holds this one's controls too, as a new
- * model or path starts every check again, and the running sign-in would lose its Cancel.
- */
-function codexBusy(signingIn: string | undefined, key: string, installing: boolean): CodexBusy {
-  if (signingIn === key) return "signingIn";
-  if (signingIn !== undefined) return "otherSignIn";
-  return installing ? "installing" : "none";
+/** The key of the row whose page shows: a setup the person added, or the provider's own. */
+function pageKey(props: ProvidersSectionProps): ToolKey {
+  const { selected, selectedAccount, accounts } = props;
+  const added = selected === "codex" ? accounts.list : addedOf(props, selected);
+  return added.find(({ id }) => id === selectedAccount)?.id ?? selected;
 }
 
-function sharingHome(
-  accounts: AccountsView,
-  account: CodexAccount | undefined,
-  view: CodexView,
-  t: TFunction,
-) {
-  const aliases = typeof view === "string" ? [] : (view.defaultAliases ?? []);
-  const sharing = accounts.list.filter((other) =>
-    account === undefined
-      ? aliases.includes(other.id)
-      : account.home !== undefined && other.id !== account.id && other.home === account.home,
-  );
-  if (account && aliases.includes(account.id))
-    sharing.unshift({ id: "codex", name: t("settings.providers.names.codex") });
-  return sharing;
-}
-
-/** The agents besides Codex, with the model of the one in use. */
-const choicesOf = (props: ProvidersSectionProps) => ({
-  piModel: props.piModel,
-  piEffort: props.piEffort,
-  onPi: props.onPi,
-  cliModel: props.cliModel,
-  cliEffort: props.cliEffort,
-  onCli: props.onCli,
-  openCode: props.openCode,
-  onOpenCode: props.onOpenCode,
-});
-
-/** The provider new applications start with, when it is not Codex. */
-const otherInUse = ({ piModel, openCode, cliModel }: ProvidersSectionProps) =>
-  piModel ? "pi" : openCode ? "opencode" : cliOf(cliModel);
-
-const INSTALL_NOTICES: ReadonlySet<ProviderNotice | undefined> = new Set<ProviderNotice>([
-  "installingHint",
-  "installed",
-  "installFailed",
-  "installCancelled",
-]);
-
-/** The account's own notice, or what became of the install of Codex, which every account runs. */
-function codexNotice(notices: ProvidersSectionProps["notices"], key: string) {
-  const install = INSTALL_NOTICES.has(notices["codex"]) ? notices["codex"] : undefined;
-  return notices[key] ?? install;
-}
-
-/** The actions that name the page's account, or null for the person's own Codex. */
-const actionsOn = (actions: ProvidersActions, ref: string | null) => ({
-  onSignIn: () => actions.onSignIn(ref),
-  onSignInKey: (apiKey: string) => actions.onSignInKey(ref, apiKey),
-  onColour: (colour: AccountColour | null) => actions.onColour(ref, colour),
-  onShowDetails: (show: boolean) => actions.onShowDetails(ref, show),
-  onUse: () => actions.onUse(ref),
-});
-
-/** The props of the Codex page of the person's own home, or of `account`. */
-export function codexPageProps(
-  props: ProvidersSectionProps,
-  account: CodexAccount | undefined,
-  t: TFunction,
-  onStartAdd: () => void,
-): CodexDetailProps {
-  const { accounts, actions } = props;
-  const key = account?.id ?? "codex";
-  const ref = account?.id ?? null;
-  const { view } = codexState(props, key);
-  const checked = account === undefined ? props.codex : accounts.views[account.id];
-  const sharing = sharingHome(accounts, account, view, t);
-  const inUse = accounts.list.find((candidate) => candidate.id === accounts.inUse);
-  const provider = otherInUse(props);
-  const busy =
-    props.signingOut !== undefined
-      ? "otherSignIn"
-      : codexBusy(props.signingIn, key, props.installing.has("codex"));
-  return {
-    provider: overviewOf(readOf(props, "codex"), "codex"),
-    codex: view,
-    checking: checked === undefined || checked === "loading",
-    setups: props.setups,
-    savedModel: props.savedModel,
-    savedEffort: props.savedEffort,
-    savedSpeed: props.savedSpeed,
-    busy,
-    signInPage: busy === "signingIn" && props.signInPage === key,
-    notice: props.signingOut === key ? "signingOut" : codexNotice(props.notices, key),
-    place: {
-      account,
-      look: account ?? accounts.own,
-      coloured: accounts.list.length > 0,
-      sharing,
-      holdsDefault: accounts.holder === undefined ? undefined : accounts.holder === account?.id,
-      anyAccount: accounts.list.length > 0 || provider !== undefined,
-      inUse: !provider && (inUse?.id ?? null) === ref,
-      inUseName: provider
-        ? providerName(t, provider)
-        : (inUse?.name ?? t("settings.providers.ownCodex")),
-    },
-    actions: {
-      ...actions,
-      ...actionsOn(actions, ref),
-      onInstall: () => actions.onInstall("codex"),
-      onCancelInstall: () => actions.onCancelInstall("codex"),
-      onGuide: () => actions.onGuide("codex"),
-      onSignOut: () =>
-        actions.onSignOut(
-          ref,
-          sharing.map((other) => other.id),
-          typeof view === "string" ? undefined : view.defaultId,
-        ),
-      onRename: (name) => (ref === null ? undefined : actions.onRename(ref, name)),
-      onRemove: (onBusy, held) => (ref === null ? undefined : actions.onRemove(ref, onBusy, held)),
-      onStartAdd,
-    },
-  };
-}
-
-interface AddDialogProps {
-  readonly section: ProvidersSectionProps;
-  readonly onStartAdd: () => void;
-  /** The heading of the account's page, which the dialog gives the focus as it closes. */
-  readonly headingRef: RefObject<HTMLHeadingElement | null>;
-  readonly stage: AddStage;
-  readonly step: AddStep;
-  readonly setStage: (next: (current: AddStage) => AddStage) => void;
-}
-
-/**
- * Add account's dialog, over whichever Codex page shows, as T3 Code's over its settings. Once the
- * account is added the page shows it behind the dialog, and the dialog shows its sign-in.
- */
-function AddDialog({ section, onStartAdd, headingRef, stage, step, setStage }: AddDialogProps) {
-  const { t } = useTranslation();
-  const { accounts, actions } = section;
-  const { added } = stage;
-  // Until the saved settings list the account, it is known by its id alone.
-  const account =
-    added === undefined
-      ? undefined
-      : (accounts.list.find((each) => each.id === added) ?? { id: added, name: "" });
-  const page = account === undefined ? undefined : codexPageProps(section, account, t, onStartAdd);
-  // A sign-in the person cancels ends the dialog, as T3 Code's `onSignInCancelled` does.
-  const onCancelSignIn = () => {
-    page?.actions.onCancelSignIn();
-    setStage(shut);
-  };
-  return (
-    <AddAccountDialog
-      key={stage.round}
-      open={step === "name" || step === "setup"}
-      added={added !== undefined}
-      onAdd={actions.onAddAccount}
-      onAdded={(id) => setStage((current) => ({ ...current, added: id }))}
-      onBrowseHome={actions.onBrowseHome}
-      onClose={() => setStage(shut)}
-      setup={
-        page === undefined ? null : (
-          <StatusRow props={{ ...page, actions: { ...page.actions, onCancelSignIn } }} />
-        )
-      }
-      focusAfter={headingRef}
+/** Add provider's dialog. A Codex account in a new folder goes on to its sign-in in Add account's. */
+function useAddProviderDialog(props: ProvidersSectionProps, onSignsIn: (id: string) => void) {
+  const [{ open, round }, show] = useState({ open: false, round: 0 });
+  // Set once an account was added, whose page then takes the place of the button's.
+  const focusAfter = useRef<HTMLElement>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const close = () => show((now) => ({ ...now, open: false }));
+  const dialog = (
+    <AddProviderDialog
+      key={round}
+      open={open}
+      setups={props.setups}
+      onAdd={props.actions.onAddProvider}
+      onAdded={(id, signsIn) => {
+        focusAfter.current = headingRef.current;
+        close();
+        if (signsIn) onSignsIn(id);
+      }}
+      onClose={close}
+      focusAfter={focusAfter}
     />
   );
-}
-
-interface ToolDetailProps {
-  readonly section: ProvidersSectionProps;
-  readonly slow: ReadonlySet<string>;
-  readonly headingRef: RefObject<HTMLHeadingElement | null>;
-}
-
-/** The page of the chosen provider, for every provider but Codex. */
-function ToolDetail({ section, slow, headingRef }: ToolDetailProps) {
-  const { selected, actions, pickerState } = section;
-  const installation = section.installations?.(selected);
-  const { provider, phase, status } = toolState(section, selected);
-  return (
-    <ProviderDetail
-      pickerState={pickerState && { ...pickerState, headingRef }}
-      {...choicesOf(section)}
-      provider={provider}
-      setups={section.setups}
-      phase={phase}
-      status={status}
-      slow={slow.has(selected)}
-      generation={section.generation}
-      refreshing={!!installation?.refreshing}
-      scanning={!!installation?.scanning}
-      installing={section.installing.has(selected)}
-      notice={section.notices[selected]}
-      onInstall={() => actions.onInstall(selected)}
-      onCancelInstall={() => actions.onCancelInstall(selected)}
-      onGuide={() => actions.onGuide(selected)}
-    />
-  );
+  const onAdd = () => {
+    focusAfter.current = null;
+    show((now) => ({ open: true, round: now.round + 1 }));
+  };
+  return { dialog, onAdd, headingRef };
 }
 
 /** Settings' Providers: every provider the owner chose, found, installed and, for Codex, run. */
@@ -373,7 +206,9 @@ export function ProvidersSection(props: ProvidersSectionProps) {
   // The account signed in, which ends the dialog as T3 Code's. Shut here, so a later check of the
   // account, which reads it as loading first, does not open it again.
   if (step === "done") setStage(shut);
-  const headingRef = useRef<HTMLHeadingElement>(null);
+  const { dialog, onAdd, headingRef } = useAddProviderDialog(props, (added) =>
+    setStage((before) => ({ ...opened(before), added })),
+  );
   const onStartAdd = () => setStage(opened);
   const { read, codex, actions, failed } = props;
   const rows = rowsOf(props);
@@ -389,11 +224,12 @@ export function ProvidersSection(props: ProvidersSectionProps) {
     <>
       <ProvidersPanel
         rows={rows}
-        selected={failed === undefined ? (account?.id ?? props.selected) : undefined}
+        selected={failed === undefined ? pageKey(props) : undefined}
         slow={slow}
         checked={checkedWords(t, rows, props, locale)}
         full={props.full ?? checking}
         onRefresh={actions.onRefresh}
+        onAdd={onAdd}
       >
         {failed !== undefined ? (
           <p className="p-4 text-small text-ink-muted">
@@ -407,7 +243,7 @@ export function ProvidersSection(props: ProvidersSectionProps) {
             pickerState={props.pickerState}
           />
         ) : (
-          <ToolDetail section={props} slow={slow} headingRef={headingRef} />
+          <ToolPage section={props} slow={slow} headingRef={headingRef} />
         )}
       </ProvidersPanel>
       <AddDialog
@@ -418,6 +254,7 @@ export function ProvidersSection(props: ProvidersSectionProps) {
         step={step}
         setStage={setStage}
       />
+      {dialog}
     </>
   );
 }

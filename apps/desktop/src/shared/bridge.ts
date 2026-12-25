@@ -66,18 +66,16 @@ import type {
   CodexAccountRename,
   LoadedSettings,
   OpenCodeRead,
+  PiRead,
   OpenCodeModels,
   PiModels,
   Settings,
   SettingsChange,
 } from "./settings.ts";
+import type { ProviderSignInCalls } from "./provider-sign-in-calls.ts";
 import type {
   ProviderId,
   ProviderInstallResult,
-  ProviderSignIn,
-  ProviderSignInPage,
-  ProviderSignInResult,
-  ProviderSignOutResult,
   ProvidersOverview,
   ReturnScan,
 } from "./providers.ts";
@@ -259,6 +257,7 @@ export interface ApplyCalmBridge
     MessageCalls,
     PhonesBridge,
     PointCalls,
+    ProviderSignInCalls,
     ThreadsBridge {
   /** The settings in use, and where a settings file the app could not read was set aside. */
   readonly getSettings: () => Promise<LoadedSettings>;
@@ -465,7 +464,7 @@ export interface ApplyCalmBridge
   /** Opens a file picker to select a custom Codex executable path. */
   readonly chooseCodexBinary: () => Promise<CodexBinaryChoice>;
   /** A refresh retires the last model list even when Pi has been removed. */
-  readonly getPiModels: (mode?: "refresh") => Promise<PiModels>;
+  readonly getPiModels: (request?: PiRead) => Promise<PiModels>;
   readonly getOpenCodeModels: (request: OpenCodeRead) => Promise<OpenCodeModels>;
   /** The providers with a command line tool of their own that are on this computer. */
   readonly getCliProviders: () => Promise<readonly CliProvider[]>;
@@ -480,16 +479,6 @@ export interface ApplyCalmBridge
   readonly openProviderGuide: (id: ProviderId) => Promise<void>;
   /** Opens ChatGPT's data controls, where training on what Codex sends is turned off. */
   readonly openDataControls: () => Promise<void>;
-  /** Runs the vendor's own sign-in for a provider, and answers once the tool has the account. */
-  readonly signInProvider: (request: ProviderSignIn) => Promise<ProviderSignInResult>;
-  /** Ends the provider's running sign-in, which then answers cancelled. Nothing when none runs. */
-  readonly cancelProviderSignIn: (provider: CliProvider) => Promise<void>;
-  /** Hears where a running sign-in stands: the site it opened and the code to type there. */
-  readonly onProviderSignInPage: (listener: (page: ProviderSignInPage) => void) => () => void;
-  readonly openProviderSignIn: (provider: CliProvider) => Promise<CodexSignInLinkResult>;
-  readonly copyProviderSignInLink: (provider: CliProvider) => Promise<CodexSignInLinkResult>;
-  /** Runs the vendor's own sign-out, which waits for no work: a working tool answers busy. */
-  readonly signOutProvider: (provider: CliProvider) => Promise<ProviderSignOutResult>;
   /** Starts Codex's own sign-in in `account`'s home, in the person's browser, and waits for it. */
   readonly signInCodex: (
     account: CodexAccountRef,

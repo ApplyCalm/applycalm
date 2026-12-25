@@ -1,8 +1,8 @@
 // What the last checks said of the providers, read before the first frame and kept up to date as each
 // check ends, as T3 Code's page has its providers' last status.
-import type { CliProvider } from "@applycalm/harness-bridge/cli/provider";
 import { useSyncExternalStore } from "react";
 import type { KnownEntry, KnownProviders } from "../shared/known-providers.ts";
+import { accountOfKey, providerOfKey, type ToolKey } from "../shared/providers.ts";
 
 let known: KnownProviders = [];
 const listeners = new Set<() => void>();
@@ -35,7 +35,16 @@ const isKind =
 export const knownTools = (all: KnownProviders) => all.filter(isKind("tool"));
 export const knownCodex = (all: KnownProviders, account: string | null) =>
   all.filter(isKind("codex")).find((entry) => entry.account === account)?.overview;
-export const knownCli = (all: KnownProviders, provider: CliProvider) =>
-  all.filter(isKind("cli")).find((entry) => entry.provider === provider)?.catalog;
-export const knownPi = (all: KnownProviders) => all.find(isKind("pi"))?.models;
-export const knownOpenCode = (all: KnownProviders) => all.find(isKind("openCode"))?.models;
+
+/** Whether an answer is of the setup of `key`, or of its provider's own. */
+const isOf = (key: ToolKey) => (entry: { readonly account?: string }) =>
+  (entry.account ?? null) === accountOfKey(key);
+export const knownCli = (all: KnownProviders, key: ToolKey) =>
+  all
+    .filter(isKind("cli"))
+    .filter(isOf(key))
+    .find((entry) => entry.provider === providerOfKey(key))?.catalog;
+export const knownPi = (all: KnownProviders, key: ToolKey = "pi") =>
+  all.filter(isKind("pi")).find(isOf(key))?.models;
+export const knownOpenCode = (all: KnownProviders, key: ToolKey = "opencode") =>
+  all.filter(isKind("openCode")).find(isOf(key))?.models;

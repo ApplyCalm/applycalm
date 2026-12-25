@@ -3,6 +3,7 @@
 import type { HelperAsk } from "../../shared/helper-calls.ts";
 import type { ItemGroup, Source } from "./picker-models.ts";
 import type { Slash } from "./slash-commands.ts";
+import { cliOfSource, onSetup, setupOf } from "./sources.ts";
 
 /** A model the person can ask. */
 export interface AskedModel {
@@ -38,12 +39,12 @@ export function withoutMention(text: string, { start, end }: Slash) {
 
 /** The part of an agent that a pick of a model of `source` names. */
 function agentOf({ id, kind }: Source, model: string): HelperAsk["agent"] {
-  if (kind === "pi") return { pi: true, model };
-  if (kind === "openCode") return { openCode: true, model };
-  if (id === "claude" || id === "antigravity" || id === "grok" || id === "kiro")
-    return { cli: id, model };
-  const account = id === "codex" ? null : id;
-  return { account, model: model || null, effort: null, serviceTier: null };
+  const setup = onSetup(id);
+  if (kind === "pi") return { pi: true, ...setup, model };
+  if (kind === "openCode") return { openCode: true, ...setup, model };
+  const cli = cliOfSource(id);
+  if (cli) return { cli, ...setup, model };
+  return { account: setupOf(id), model: model || null, effort: null, serviceTier: null };
 }
 
 /** The models of the agent menu that can be asked now: the `starred` ones, then the menu's order. */

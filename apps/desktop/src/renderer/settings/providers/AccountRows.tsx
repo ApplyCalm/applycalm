@@ -2,14 +2,17 @@ import { Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, ConfirmDialog, TextField } from "@applycalm/ui";
+import type { ProviderId } from "../../../shared/providers.ts";
 import type { CodexAccount } from "../../../shared/settings.ts";
+import type { NamedSetup } from "../../../shared/setups.ts";
+import { providerName } from "./provider-words.ts";
 import { SettingsRow } from "./SettingsRow.tsx";
 
 // A quiet button that is off looks sunken, so it does not read as one the person can press.
 const OFF = "disabled:bg-sunken disabled:text-ink-muted";
 
 interface NameRowProps {
-  readonly account: CodexAccount;
+  readonly account: NamedSetup;
   readonly onRename: (name: string) => void;
   readonly disabled: boolean;
 }
@@ -144,6 +147,53 @@ export function RemoveRow({ account, holdsDefault, onRemove, disabled }: RemoveR
         }}
       >
         <RemoveWhat account={account} holdsDefault={holdsDefault === true} />
+      </ConfirmDialog>
+    </SettingsRow>
+  );
+}
+
+interface RemoveSetupRowProps {
+  readonly provider: ProviderId;
+  readonly account: NamedSetup;
+  readonly onRemove: () => void;
+  readonly disabled: boolean;
+}
+
+/** Removes a setup of a provider other than Codex. ApplyCalm made no folder for it to delete. */
+export function RemoveSetupRow({ provider, account, onRemove, disabled }: RemoveSetupRowProps) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const name = providerName(t, provider);
+  return (
+    <SettingsRow
+      title={t("settings.providers.removeRow")}
+      description={t("settings.providers.removeSetupHelp", { name })}
+      control={
+        <Button
+          kind="remove"
+          size="small"
+          icon={Trash2}
+          disabled={disabled}
+          onClick={() => setOpen(true)}
+        >
+          {t("settings.providers.removeAccount")}
+        </Button>
+      }
+      part="account-remove"
+    >
+      <ConfirmDialog
+        open={open}
+        onOpenChange={setOpen}
+        title={t("settings.providers.removeTitle", { name: account.name })}
+        confirm={t("remove.confirm")}
+        cancel={t("remove.cancel")}
+        onConfirm={() => {
+          setOpen(false);
+          onRemove();
+        }}
+      >
+        <p>{t("settings.providers.removeSetupWhat")}</p>
+        <p className="text-ink-muted">{t("remove.final")}</p>
       </ConfirmDialog>
     </SettingsRow>
   );

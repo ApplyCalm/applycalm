@@ -10,9 +10,9 @@ import { heldOrComposing, onMac } from "../shortcuts.ts";
 import { AgentRow, type ListProps } from "./AgentRow.tsx";
 import type { PickPart } from "./AgentTraits.tsx";
 import { type Marks, ProviderRail } from "./ProviderRail.tsx";
-import { accountOf } from "./codex-catalogs.ts";
 import { isCodexSource } from "./pending-picks.ts";
 import { type Item, type ItemGroup, type ModelBrowser, selected } from "./picker-models.ts";
+import { setupOf } from "./sources.ts";
 import { favoriteOf } from "./starred-models.ts";
 
 interface AgentListProps {
@@ -56,7 +56,7 @@ function usePick(props: AgentListProps) {
       (browser.view !== "favorites" || !browser.favorites.has(favoriteOf(item)))
     )
       browser.browse(item.source.id);
-    if (item.kind !== "account") props.onModelPicked(item.value || null, accountOf(item.source.id));
+    if (item.kind !== "account") props.onModelPicked(item.value || null, setupOf(item.source.id));
   };
   return (item: Item | undefined) => {
     if (item && !item.unavailable) void choose(item);

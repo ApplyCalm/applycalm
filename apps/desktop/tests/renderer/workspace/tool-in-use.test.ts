@@ -8,12 +8,16 @@ const opus = { id: "claude/opus", name: "Opus", reasoningEfforts: ["low", "high"
 const sample = { id: "openai/sample", name: "Sample", reasoningEfforts: ["low"] };
 const cliWith = (view: CliCatalog | "loading") => ({ viewOf: () => view });
 const listing = cliWith({ state: "models", models: [opus] });
+const lists = (models: readonly (typeof sample)[], status?: "loading" | "failed") => () => ({
+  status,
+  models,
+  saved: [],
+  signIn: false,
+});
 const direct = {
-  pi: [{ ...sample, name: "Pi's Sample" }],
-  piStatus: undefined,
-  openCode: [sample],
-  openCodeStatus: "loading",
-} as const;
+  piOf: lists([{ ...sample, name: "Pi's Sample" }]),
+  openCodeOf: lists([sample], "loading"),
+};
 
 void test("Codex has no tool to ask here, as its catalog tells its levels", () => {
   assert.equal(toolInUse({ ...own, model: null }, listing, direct), undefined);
@@ -37,10 +41,29 @@ void test("OpenCode's model is looked for in OpenCode's list, and Pi's in Pi's",
     model: sample,
     status: "loading",
   });
-  const failed = { ...direct, openCodeStatus: "failed" } as const;
+  const failed = { ...direct, openCodeOf: lists([sample], "failed") };
   const gone = toolInUse({ ...own, openCode: true, model: sample.id }, listing, failed);
   assert.equal(gone?.model, undefined, "a list that failed since offers no level");
   const pi = toolInUse({ ...own, pi: true, model: sample.id }, listing, direct);
   assert.equal(pi?.model?.name, "Pi's Sample");
   assert.deepEqual(pi?.source, { pi: true });
+});
+
+void test("an added setup is asked for its own list, and a pick of a level stays with it", () => {
+  const account = "claude-00000000-0000-4000-8000-000000000001";
+  const asked: string[] = [];
+  const cli = {
+    viewOf: (key: string) => {
+      asked.push(key);
+      return { state: "models" as const, models: [opus] };
+    },
+  };
+  const agent = { ...own, account, cli: "claude" as const, model: "claude/opus" };
+  assert.deepEqual(toolInUse(agent, cli, direct)?.source, { cli: "claude", account });
+  assert.deepEqual(asked, [account]);
+  const pi = "pi-00000000-0000-4000-8000-000000000002";
+  assert.deepEqual(
+    toolInUse({ ...own, account: pi, pi: true, model: sample.id }, cli, direct)?.source,
+    { pi: true, account: pi },
+  );
 });

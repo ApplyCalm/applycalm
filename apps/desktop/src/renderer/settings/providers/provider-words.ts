@@ -47,14 +47,20 @@ export function agentName(t: TFunction, agent: NamedAgent): string {
     : t("settings.providers.accountTitle", { provider, name: agent.accountName });
 }
 
-/** What runs an agent: the tool, or its Codex account, where the person's own has no name. */
+/**
+ * What runs an agent: its Codex account, or the tool with the name of its added account. `marked`
+ * has the provider's mark beside it, so that name stands alone.
+ */
 export function runnerName(
   t: TFunction,
-  { pi, openCode, cli, name }: Pick<AgentWords, "pi" | "openCode" | "cli" | "name">,
+  { name, ...source }: Pick<AgentWords, "pi" | "openCode" | "cli" | "name">,
+  marked = false,
 ): string {
-  if (pi) return providerName(t, "pi");
-  if (openCode) return providerName(t, "opencode");
-  return cli ? providerName(t, cli) : (name ?? t("composer.ownCodex"));
+  const id = providerOf(source);
+  if (id === "codex") return name ?? t("composer.ownCodex");
+  const provider = providerName(t, id);
+  if (name === null) return provider;
+  return marked ? name : t("settings.providers.accountTitle", { provider, name });
 }
 
 /** A model as its provider's tool takes it. The provider is named beside it. */

@@ -3,6 +3,7 @@ import { FileSearch } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ImportReview } from "../../shared/import-review.ts";
+import { defaultAgent } from "../../shared/fallback.ts";
 import { cliOf } from "../../shared/settings.ts";
 import { AppFrame } from "../frame/AppFrame.tsx";
 import { useFrameData } from "../frame/frame-data.ts";
@@ -192,7 +193,7 @@ export function ImportPage(props: ImportPageProps) {
   const [open, setOpen] = useState(opened);
   const step = {
     cli: cliOf(state.settings.cliModel),
-    account: state.settings.codexAccount,
+    account: defaultAgent(state.settings).account ?? undefined,
     piModel: state.settings.piModel,
     openCodeModel: state.settings.openCode?.model,
     view,

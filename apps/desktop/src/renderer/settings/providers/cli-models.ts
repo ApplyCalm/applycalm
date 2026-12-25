@@ -1,13 +1,10 @@
-import {
-  type CliProvider,
-  cliProviders,
-  isCliProvider,
-} from "@applycalm/harness-bridge/cli/provider";
+import { type CliProvider, cliProviders } from "@applycalm/harness-bridge/cli/provider";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { CliCatalog } from "../../../shared/settings.ts";
 import type { KnownProviders } from "../../../shared/known-providers.ts";
+import { accountOfKey, providerOfKey, type ToolKey } from "../../../shared/providers.ts";
 import { knownCli, knownTools, useKnownProviders } from "../../known-providers.ts";
-import { latestReads, type LatestReads } from "../../latest.ts";
+import { readsByKey } from "../../latest.ts";
 import { useSignInsEnded } from "./provider-sign-in.ts";
 import { useWindowReturn } from "./use-installations.ts";
 
@@ -15,8 +12,13 @@ export type CliView = CliCatalog | "loading";
 
 const FAILED: CliCatalog = { state: "failed", models: [] };
 
-const ask = (provider: CliProvider, fresh = false): Promise<CliCatalog> =>
-  window.applycalm.getCliModels(fresh ? { provider, fresh } : { provider }).catch(() => FAILED);
+async function ask(key: ToolKey, fresh = false): Promise<CliCatalog> {
+  const provider = cliProviders.find((id) => id === providerOfKey(key));
+  if (provider === undefined) return FAILED;
+  const account = accountOfKey(key);
+  const whose = account === null ? { provider } : { provider, account };
+  return window.applycalm.getCliModels(fresh ? { ...whose, fresh } : whose).catch(() => FAILED);
+}
 
 /**
  * The tools the last checks found, for the menu to list until it has looked for them itself. A menu
@@ -32,7 +34,7 @@ export function lastFound(known: KnownProviders): readonly CliProvider[] {
   });
 }
 
-/** Which of these providers' tools are on this computer, looked for again when the person returns. */
+/** The providers with a tool on this computer, their own or that of a setup, looked for again when the person returns. */
 export function useCliFound(enabled: boolean): readonly CliProvider[] {
   const visit = useWindowReturn(enabled);
   const request = useMemo(() => ({ enabled, visit }), [enabled, visit]);
@@ -67,64 +69,57 @@ interface CliModelsOptions {
 }
 
 /**
- * The models each of `providers` offers while `open`, asked again on each visit. The main process
+ * The models the setup of each of `keys` offers while `open`, asked again on each visit. The main process
  * keeps an answer a few minutes, and a list already shown stays until the new one is there.
  */
 export function useCliModels(
-  providers: readonly CliProvider[],
+  keys: readonly ToolKey[],
   open: boolean,
   { generation = 0, live = false }: CliModelsOptions = {},
 ) {
   const visit = useWindowReturn(open);
   const signIns = useSignInsEnded();
-  const ids = open ? providers.join("\n") : "";
+  const ids = open ? keys.join("\n") : "";
   const request = useMemo(
     () => ({ ids, visit, signIns, generation }),
     [ids, visit, signIns, generation],
   );
-  // The check of every tool each provider was last asked in.
-  const checked = useRef(new Map<CliProvider, number>());
-  const [answers, keep] = useState<Partial<Record<CliProvider, Answer>>>({});
+  // The check of every tool each setup was last asked in.
+  const checked = useRef(new Map<ToolKey, number>());
+  const [answers, keep] = useState<Partial<Record<ToolKey, Answer>>>({});
   const known = useKnownProviders();
-  // An answer that comes after a newer ask of the same provider is dropped.
-  const [readerOf] = useState(() => {
-    const readers = new Map<CliProvider, LatestReads<Answer>>();
-    return (provider: CliProvider) => {
-      const reads =
-        readers.get(provider) ??
-        latestReads<Answer>((answer) => keep((all) => ({ ...all, [provider]: answer })));
-      readers.set(provider, reads);
-      return reads;
-    };
-  });
+  // An answer that comes after a newer ask of the same setup is dropped.
+  const [readerOf] = useState(() =>
+    readsByKey<Answer>((key, answer) => keep((all) => ({ ...all, [key]: answer }))),
+  );
   useEffect(() => {
     const { ids: asked, visit: _visit, ...of } = request;
-    for (const provider of asked.split("\n").filter(isCliProvider)) {
-      const fresh = of.generation > (checked.current.get(provider) ?? 0);
-      checked.current.set(provider, of.generation);
-      void readerOf(provider).read(async () => ({ view: await ask(provider, fresh), ...of }));
+    for (const key of asked.split("\n").filter(Boolean)) {
+      const fresh = of.generation > (checked.current.get(key) ?? 0);
+      checked.current.set(key, of.generation);
+      void readerOf(key).read(async () => ({ view: await ask(key, fresh), ...of }));
     }
   }, [request, readerOf]);
-  /** Whether `provider` has yet to answer the newest check, or since the last sign-in. */
-  const waiting = (provider: CliProvider) => {
-    const answer = answers[provider];
+  /** Whether the setup of `key` has yet to answer the newest check, or since the last sign-in. */
+  const waiting = (key: ToolKey) => {
+    const answer = answers[key];
     return answer?.signIns !== signIns || answer.generation !== generation;
   };
   return {
     waiting,
-    viewOf: (provider: CliProvider): CliView => {
-      const answer = answers[provider];
-      if (live && waiting(provider)) return "loading";
-      if (!answer) return knownCli(known, provider) ?? "loading";
+    viewOf: (key: ToolKey): CliView => {
+      const answer = answers[key];
+      if (live && waiting(key)) return "loading";
+      if (!answer) return knownCli(known, key) ?? "loading";
       const { view } = answer;
       // An answer from before the last sign-in must not say "signed out" or "failed" once more.
       const old = answer.signIns !== signIns && view !== "loading" && view.state !== "models";
       return old ? "loading" : view;
     },
-    retry: (provider: CliProvider) => {
+    retry: (key: ToolKey) => {
       const { ids: _ids, visit: _visit, ...of } = request;
-      keep((all) => ({ ...all, [provider]: { view: "loading", ...of } }));
-      void readerOf(provider).read(async () => ({ view: await ask(provider, true), ...of }));
+      keep((all) => ({ ...all, [key]: { view: "loading", ...of } }));
+      void readerOf(key).read(async () => ({ view: await ask(key, true), ...of }));
     },
   };
 }

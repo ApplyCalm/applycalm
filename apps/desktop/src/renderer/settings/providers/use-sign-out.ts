@@ -1,6 +1,6 @@
 import { useEffect, useState, type Dispatch, type SetStateAction } from "react";
 import type { CodexSignOutResult } from "../../../shared/settings-info.ts";
-import type { ProviderNotice } from "./ProviderDetail.tsx";
+import type { ProviderNotice } from "./DetailParts.tsx";
 import type { CodexView } from "./provider-status.ts";
 
 type Notices = Partial<Record<string, ProviderNotice>>;

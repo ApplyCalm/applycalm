@@ -138,7 +138,7 @@ export const PickedAgentSchema = Schema.Struct({
 });
 export type PickedAgent = typeof PickedAgentSchema.Type;
 
-/** An agent with the name of its Codex account, or null where it has none. */
+/** An agent with the name of its account or setup, or null where it has none. */
 export const NamedAgentSchema = Schema.Struct({
   ...AgentSchema.fields,
   accountName: Schema.NullOr(Schema.String),

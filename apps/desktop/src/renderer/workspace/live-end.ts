@@ -18,7 +18,7 @@ export interface EndingRun {
   readonly ranPi: boolean;
   /** The provider with its own command line tool that ran it, if one did. */
   readonly ranCli: CliProvider | undefined;
-  /** The added Codex account that ran it, or null for any other agent. */
+  /** The account the person added that ran it, or null for the provider's own. */
   readonly ranAccount: string | null;
   readonly last: FeedEvent | undefined;
   /** The application is at work and its posting open, so a fix or an answer still has a use. */

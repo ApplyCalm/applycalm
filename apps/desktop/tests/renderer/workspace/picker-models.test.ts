@@ -93,8 +93,10 @@ void test("a model of a provider's own tool is picked by its provider, and needs
   assert.equal(changeFor({ ...agent, cli: "claude", model: "claude/opus" }, item), undefined);
 });
 
+const nothing = () => ({ status: undefined, models: undefined, saved: [], signIn: false });
+const catalogs = { piOf: nothing, openCodeOf: nothing };
+
 void test("a favorite of Codex stays saved while Codex is off the menu, and one of a removed account goes", () => {
-  const catalogs = { pi: [], openCode: [] };
   const group: ItemGroup = { id: "codex", label: "Codex", items: [model] };
   const [own, gone, work, side] = [
     { source: "codex", model: "sol" },
@@ -109,4 +111,44 @@ void test("a favorite of Codex stays saved while Codex is off the menu, and one 
     gone,
     work,
   ]);
+});
+
+const WORK = "claude-00000000-0000-4000-8000-000000000001";
+const HOME = "opencode-00000000-0000-4000-8000-000000000002";
+
+const itemOf = (id: string, kind: Item["source"]["kind"], value: string): Item => ({
+  ...model,
+  kind,
+  source: { id, name: id, kind },
+  value,
+});
+
+void test("a model of an added setup is picked with the setup, and the provider's own without one", () => {
+  const opus = itemOf(WORK, "cli", "claude/opus");
+  assert.deepEqual(changeFor(agent, opus), { cli: "claude", account: WORK, model: "claude/opus" });
+  const onWork: Agent = { ...agent, account: WORK, cli: "claude", model: "claude/opus" };
+  assert.equal(changeFor(onWork, opus), undefined);
+  assert.deepEqual(changeFor(onWork, itemOf("claude", "cli", "claude/opus")), {
+    cli: "claude",
+    model: "claude/opus",
+  });
+  assert.deepEqual(changeFor(agent, itemOf(HOME, "openCode", "openai/sample")), {
+    openCode: true,
+    account: HOME,
+    model: "openai/sample",
+  });
+});
+
+void test("Codex picked from an added setup of another provider starts on the account of the row", () => {
+  const onWork: Agent = { ...agent, account: WORK, cli: "claude", model: "claude/opus" };
+  assert.deepEqual(changeFor(onWork, onAccount("codex")), { account: null, model: null });
+});
+
+void test("a favorite of an added setup stays while its provider is off the menu, and goes with it", () => {
+  const [own, work] = [
+    { source: "claude", model: "claude/opus" },
+    { source: WORK, model: "claude/opus" },
+  ] as const;
+  assert.deepEqual(keepFavorites([own, work], [], catalogs, [WORK]), [own, work]);
+  assert.deepEqual(keepFavorites([own, work], [], catalogs, []), [own]);
 });

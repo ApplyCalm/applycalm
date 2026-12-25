@@ -1,19 +1,22 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ProviderId, ProviderInstallResult } from "../../../shared/providers.ts";
 import type { AccountLook } from "../../../shared/account-look.ts";
-import type { CodexAccount, OpenCodeChoice, PiEffort } from "../../../shared/settings.ts";
+import type { CodexAccount } from "../../../shared/settings.ts";
 import type { CodexSignInResult } from "../../../shared/settings-info.ts";
+import { setupsOf } from "../../../shared/setups.ts";
 import { latestReads } from "../../latest.ts";
 import type { SettingsState } from "../../use-settings.ts";
 import { followUp } from "./after-answer.ts";
+import { agentChoices } from "./agent-choices.ts";
 import type { CodexView, ProvidersRead } from "./provider-status.ts";
-import type { ProviderNotice } from "./ProviderDetail.tsx";
+import type { ProviderNotice } from "./DetailParts.tsx";
 import { useCheckTimes } from "./check-times.ts";
 import { ProvidersSection, type ProvidersSectionProps } from "./ProvidersSection.tsx";
 import { ResetFocus } from "./reset-focus.ts";
 import { type Notify, useProviderNotices } from "./use-provider-notices.ts";
 import { useSignOut } from "./use-sign-out.ts";
 import { useOwnTools } from "./use-own-tools.ts";
+import { useSetupActions } from "./use-setup-actions.ts";
 import { signInProgress } from "./sign-in-progress.ts";
 import { signInTurns } from "./sign-in-turns.ts";
 import {
@@ -143,7 +146,8 @@ function useInstall(checks: Checks, checkAccounts: () => void, notify: Notify) {
     [],
   );
   const onGuide = useCallback((id: ProviderId) => void window.applycalm.openProviderGuide(id), []);
-  return { installing: new Set(runs.keys()), onInstall, onCancelInstall, onGuide };
+  const actions = { onInstall, onCancelInstall, onGuide };
+  return { installing: new Set(runs.keys()), actions };
 }
 
 const SIGN_IN_NOTICES: Record<CodexSignInResult["kind"], ProviderNotice> = {
@@ -296,7 +300,7 @@ interface LiveProvidersProps {
   readonly state: SettingsState;
   readonly selected: ProviderId;
   readonly failed?: ProviderId | undefined;
-  /** The Codex account the address names, if any. */
+  /** The Codex account or the added setup the address names, if any. */
   readonly selectedAccount: string | undefined;
 }
 
@@ -324,23 +328,17 @@ function useSignInOverview(
   );
 }
 
+/** The model Codex runs, and how it runs it. */
+const codexPicks = ({ choose }: SettingsState) => ({
+  onPickModel: (codexModel: string) => choose({ codexModel }),
+  onPickEffort: (codexEffort: string) => choose({ codexEffort }),
+  onPickSpeed: (codexServiceTier: string) => choose({ codexServiceTier }),
+});
+
 const savedCodex = ({ settings }: SettingsState) => ({
   savedModel: settings.codexModel ?? "",
   savedEffort: settings.codexEffort ?? "",
   savedSpeed: settings.codexServiceTier ?? "",
-});
-
-const agentChoices = ({ settings, choose }: SettingsState) => ({
-  piModel: settings.piModel,
-  piEffort: settings.piEffort,
-  onPi: (piModel: string, piEffort?: PiEffort) =>
-    choose({ piModel, ...(piEffort ? { piEffort } : {}) }),
-  cliModel: settings.cliModel,
-  cliEffort: settings.cliEffort,
-  onCli: (cliModel: string, cliEffort?: string) =>
-    choose({ cliModel, ...(cliEffort ? { cliEffort } : {}) }),
-  openCode: settings.openCode,
-  onOpenCode: (openCode: OpenCodeChoice) => choose({ openCode }),
 });
 
 /** The providers' checks, installs and sign-ins, for Settings and for the set-up's choice of an AI. */
@@ -361,12 +359,15 @@ export function useLiveProviders({
   const signIns = useSignIn(show, rows.notify, defaultId);
   const { onSignOut, signingOut } = useSignOut(show, rows.setNotices);
   const accountActions = useAccountActions(state, signIns.actions.onSignIn, checks.checkCodex);
+  const setupActions = useSetupActions(state, { ...checks, signIn: signIns.actions.onSignIn });
+  const account = setupsOf(settings, selected).find(({ id }) => id === selectedAccount)?.id;
   const own = useOwnTools(state, { ...checks, ...accountViews, ...rows });
   const notice = rows.notices["codex"];
   const checking = notice === "signInChecking" || notice === "signInCancelling";
   const checked = {
     read: checks.read,
     ...rows.shown,
+    added: settings,
     codex: checking ? ("loading" as const) : checks.codex,
     accounts: accountsOf(settings, { list, ...accountViews.known }),
     signingIn: signIns.signingIn,
@@ -377,10 +378,10 @@ export function useLiveProviders({
     ...checked,
     ...useCheckTimes(checked, checks.generation),
     selected,
-    selectedAccount,
+    selectedAccount: account,
     pickerState: state,
     setups: own.setups,
-    ...agentChoices(state),
+    ...agentChoices(state, selected === "codex" ? undefined : account),
     ...savedCodex(state),
     signInPage: signIns.signInPage,
     installing: installs.installing,
@@ -390,16 +391,13 @@ export function useLiveProviders({
         checks.checkCodex();
         accountViews.checkAll();
       },
-      onInstall: installs.onInstall,
-      onCancelInstall: installs.onCancelInstall,
-      onGuide: installs.onGuide,
+      ...installs.actions,
       ...signIns.actions,
       ...askAgainAfter(state, { ...signIns.actions, onSignOut }),
-      onPickModel: (model) => state.choose({ codexModel: model }),
-      onPickEffort: (codexEffort) => state.choose({ codexEffort }),
-      onPickSpeed: (codexServiceTier) => state.choose({ codexServiceTier }),
+      ...codexPicks(state),
       onReset: own.onResetCodex,
       ...accountActions,
+      ...setupActions,
       ...useAccountLook(state.saveWith, { own: checks.reread, each: accountViews.reread }),
     },
   };

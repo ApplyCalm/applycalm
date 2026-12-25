@@ -1,7 +1,7 @@
 // A page keeps only its latest read, so an older read that ends later never shows stale rows.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { latestMoves, latestReads } from "../../src/renderer/latest.ts";
+import { latestMoves, latestReads, readsByKey } from "../../src/renderer/latest.ts";
 
 /** A read the test ends when it chooses, with `value`. */
 function held(value: string) {
@@ -57,4 +57,16 @@ void test("a move begun before the page shows another row leads no more, even ba
   moves.shown();
   moves.shown();
   assert.equal(moving(), false);
+});
+
+void test("a late answer of one key is dropped for its newer one, and never for another key's", async () => {
+  const kept: string[] = [];
+  const readerOf = readsByKey<string>((key, value) => kept.push(`${key}: ${value}`));
+  const old = held("old");
+  const reading = readerOf("claude").read(old.read);
+  await readerOf("claude-work").read(async () => "work");
+  await readerOf("claude").read(async () => "new");
+  old.end();
+  await reading;
+  assert.deepEqual(kept, ["claude-work: work", "claude: new"]);
 });

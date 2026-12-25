@@ -128,3 +128,47 @@ void test("the header's time is that of the newest answer", () => {
   const later = checking([], { read, codex: { ...codex, checkedAt: LATER } });
   assert.equal(newestCheck(later)?.toISOString(), LATER);
 });
+
+const SHOP = "claude-00000000-0000-4000-8000-000000000001";
+
+void test("an added setup has a row after its provider's, with its name, colors and own check", () => {
+  const overview = {
+    providers: [tool("claude"), tool("claude", { account: SHOP, state: "missing", version: "" })],
+    checkedAt: NOW,
+  };
+  const props = checking([], {
+    read: overview,
+    codex,
+    added: {
+      setups: [{ id: SHOP, name: "Shop", colour: "green" }],
+      ownColours: { claude: "blue", grok: "red" },
+    },
+  });
+  const rows = rowsOf(props).filter(({ id }) => id === "claude" || id === "grok");
+  assert.deepEqual(
+    rows.map((each) => [rowKey(each), each.account?.name, each.colour, each.status]),
+    [
+      ["claude", undefined, "blue", "found"],
+      [SHOP, "Shop", "green", "missing"],
+      // A provider with one setup needs no color to tell it from others.
+      ["grok", undefined, undefined, "missing"],
+    ],
+  );
+});
+
+void test("an added setup shows its own last answer, which counts for the header's time", () => {
+  const props = checking(
+    [
+      { kind: "tool", overview: tool("claude"), checkedAt: EARLIER },
+      {
+        kind: "tool",
+        overview: tool("claude", { account: SHOP, version: "9.9" }),
+        checkedAt: LATER,
+      },
+    ],
+    { added: { setups: [{ id: SHOP, name: "Shop" }] } },
+  );
+  assert.equal(toolState(props, "claude", SHOP).provider.version, "9.9");
+  assert.equal(toolState(props, "claude").provider.version, "1.2.3");
+  assert.deepEqual(newestCheck(props), new Date(LATER));
+});

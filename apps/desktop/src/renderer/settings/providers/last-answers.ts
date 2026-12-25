@@ -1,12 +1,17 @@
 // What Settings shows of each provider until its check answers.
 import { useState } from "react";
 import type { KnownProviders } from "../../../shared/known-providers.ts";
-import type { ProviderId, ProviderOverview } from "../../../shared/providers.ts";
+import {
+  accountOfKey,
+  type ProviderOverview,
+  providerOfKey,
+  type ToolKey,
+} from "../../../shared/providers.ts";
 import { type Settings, showsDetails } from "../../../shared/settings.ts";
 import type { CodexOverview } from "../../../shared/settings-info.ts";
 import { toolSetupOf } from "../../../shared/tool-setup.ts";
 import { knownCodex, knownTools, useKnownProviders } from "../../known-providers.ts";
-import type { CodexView, ProvidersRead } from "./provider-status.ts";
+import { type CodexView, isOverviewOf, type ProvidersRead } from "./provider-status.ts";
 
 interface LastTool {
   readonly overview: ProviderOverview;
@@ -14,18 +19,14 @@ interface LastTool {
 }
 
 export interface LastAnswers {
-  readonly toolOf: (id: ProviderId) => LastTool | undefined;
+  readonly toolOf: (key: ToolKey) => LastTool | undefined;
   /** The last check of a Codex row: "codex" for the person's own, or an account's id. */
   readonly codexOf: (key: string) => CodexOverview | undefined;
 }
 
-/** The last answer about `id`'s tool. One at another path than `saved` is another tool. */
-export function lastTool(
-  known: KnownProviders,
-  id: ProviderId,
-  saved: string,
-): LastTool | undefined {
-  const last = knownTools(known).find(({ overview }) => overview.id === id);
+/** The last answer about the tool of `key`. One at another path than `saved` is another tool. */
+export function lastTool(known: KnownProviders, key: ToolKey, saved: string): LastTool | undefined {
+  const last = knownTools(known).find(({ overview }) => isOverviewOf(key)(overview));
   if (last === undefined) return last;
   const path = last.overview.foundIn === "configured" ? last.overview.binaryPath : "";
   return path === saved ? last : undefined;
@@ -71,8 +72,6 @@ export function detailsKept(
   return same ? last : next;
 }
 
-const accountOf = (key: string) => (key === "codex" ? null : key);
-
 /** `views` are the checks of this visit, by the row's key. */
 export function useLastAnswers(
   settings: Settings,
@@ -80,14 +79,16 @@ export function useLastAnswers(
 ): LastAnswers {
   const known = useKnownProviders();
   const [details, keep] = useState<Details>({});
-  const kept = detailsKept(details, views, (key) => showsDetails(settings, accountOf(key)));
+  const kept = detailsKept(details, views, (key) => showsDetails(settings, accountOfKey(key)));
   if (kept !== details) keep(kept);
-  const pathOf = (id: ProviderId) => toolSetupOf(settings, id).path ?? "";
-  const saved = { path: pathOf("codex"), model: settings.codexModel ?? "" };
+  // A setup with no path of its own runs its provider's tool.
+  const pathOf = (key: ToolKey) =>
+    toolSetupOf(settings, key).path ?? toolSetupOf(settings, providerOfKey(key) ?? key).path ?? "";
   return {
-    toolOf: (id) => lastTool(known, id, pathOf(id)),
+    toolOf: (key) => lastTool(known, key, pathOf(key)),
     codexOf: (key) => {
-      const last = lastCodex(known, accountOf(key), saved);
+      const saved = { path: pathOf(key), model: settings.codexModel ?? "" };
+      const last = lastCodex(known, accountOfKey(key), saved);
       const shown = kept[key];
       return last === undefined || shown === undefined ? last : { ...last, details: shown };
     },
