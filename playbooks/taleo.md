@@ -40,7 +40,7 @@ Taleo asks for an account before its form shows. The person may also have to acc
 - The page asks to sign in, create an account or accept an agreement.
 - A CAPTCHA or an anti-bot challenge appears.
 - A field asks for a government ID number, date of birth or bank details.
-- A required question cannot be answered from `ac_profile_get`, `ac_experience_search` or `ac_qa_lookup`.
+- A required question needs something a question card cannot take, such as a file other than the CV. Any other question the profile and the saved answers leave open goes to `ac_ask_user` instead.
 
 ## Before handing over for submission
 

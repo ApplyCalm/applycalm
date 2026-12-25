@@ -147,7 +147,7 @@ The app is then `dist/derived/Build/Products/Release-iphonesimulator/ApplyCalm.a
 
 To try it, open the desktop app on the same computer, turn on **Phone access** in Settings, under Phones, and paste the text of **Copy code** in the phone app. `bun run test` runs the phone app's unit tests with the others.
 
-## Planned repository layout
+## Repository layout
 
 ```text
 applycalm/
@@ -158,11 +158,8 @@ applycalm/
 │   ├── core/                 # Schemas, SQLite storage, workspace files, state machines
 │   ├── harness-bridge/       # Codex client, ACP client, one profile per AI harness, ApplyCalm's MCP tool server
 │   ├── browser-engine/       # Embedded browser, CDP relay, tab ownership, action guard
-│   ├── resume-engine/        # CV import, tailoring diff, HTML-to-PDF
+│   ├── resume-engine/        # CV import, tailoring diff, a CV's pages as HTML
 │   └── ui/                   # Shared React components
 ├── playbooks/                # One Markdown file per application system
-├── tests/
-│   ├── e2e/                  # End-to-end journeys, run in Arabic and English
-│   └── fixtures/             # Recorded harness sessions
-└── docs/
+└── docs/                     # Tests are in each package's tests folder, and the end-to-end ones in apps/desktop/tests/e2e
 ```

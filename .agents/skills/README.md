@@ -1,6 +1,6 @@
 # Skills for every agent
 
-Codex and Gemini CLI read skills from this folder. Claude Code uses the copies installed on the machine. `AGENTS.md` says when to use each one.
+Codex and Gemini CLI read skills from this folder. Claude Code uses the copies installed on the machine, except `pstack-unslop`, which it reads here because it cannot call the installed one. `AGENTS.md` says when to use each one.
 
 | Folder           | Source                                                                                            | Version                                                                                                       | Licence   |
 | :--------------- | :------------------------------------------------------------------------------------------------ | :------------------------------------------------------------------------------------------------------------ | :-------- |

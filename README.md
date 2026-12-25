@@ -30,7 +30,7 @@ ApplyCalm is for anyone looking for a job, including people who never use a term
 
 ## Status
 
-ApplyCalm is in development and has no release yet. Work has started on Phase 1, where you paste a Greenhouse job link, watch the form fill, answer questions and stop before Submit. The [roadmap](./docs/ROADMAP.md) shows what is done and what comes next. There are no release dates. Each phase ends when its exit test passes.
+ApplyCalm is in development and has no release yet. You can paste a job link, watch the form fill, answer questions and stop before Submit. No phase has passed its exit test yet. The [roadmap](./docs/ROADMAP.md) shows what is done and what comes next. There are no release dates. Each phase ends when its exit test passes.
 
 The website `applycalm.com` is registered, with no site yet.
 
@@ -54,7 +54,7 @@ There is nothing to download yet. The first builds will appear under this reposi
 
 ## For developers
 
-To help with code or playbooks, start with [CONTRIBUTING.md](./CONTRIBUTING.md). Architecture notes, how ApplyCalm connects to AI agents, the planned repository layout and the full list of specs are in [docs/DEVELOPERS.md](./docs/DEVELOPERS.md) and the [docs](./docs/) folder.
+To help with code or playbooks, start with [CONTRIBUTING.md](./CONTRIBUTING.md). Architecture notes, how ApplyCalm connects to AI agents, the repository layout and the full list of specs are in [docs/DEVELOPERS.md](./docs/DEVELOPERS.md) and the [docs](./docs/) folder.
 
 ## License
 

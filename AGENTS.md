@@ -1,10 +1,10 @@
 @README.md
 
-@docs/DEVELOPERS.md
-
 ## Start here
 
 Read `PROGRESS.md`. Its part "Now" names the task in hand and the next action.
+
+Read `docs/DEVELOPERS.md` when your task touches how the harnesses connect, the command line tool, going back to an older build, the photo decoder or the phone build.
 
 ## When the conversation gets long or noisy
 
@@ -48,7 +48,7 @@ Work on a branch and open a pull request. The branch rules on `main` refuse a di
 ## Finish one feature before starting another
 
 1. Before starting a feature, fetch `origin/main` and check open pull requests. Fix failures, resolve conflicts and finish active reviews before branching off stale code. When a pull request is green and waiting only for the owner to merge it, non-overlapping feature work may proceed on a separate branch from `origin/main`.
-2. Once the [merge gates](./docs/ENGINEERING.md#6-merge-gates) pass, merge an ordinary pull request yourself. When it changes anything listed in rule 31 or under guard-related changes in [ENGINEERING §4.5](./docs/ENGINEERING.md), such as a playbook's `allowed_buttons` or the CI configuration, tell the owner it is ready, what you verified and what to read, then stop. The owner merges those. The owner chose this split on 2026-12-22.
+2. Once the [merge gates](./docs/ENGINEERING.md#6-merge-gates) pass, merge an ordinary pull request yourself. When it changes anything listed in rule 31 or under guard-related changes in [ENGINEERING §4.5](./docs/ENGINEERING.md), such as a playbook's `allowed_buttons` or the CI configuration, tell the owner it is ready, what you verified and what to read, then stop. The owner merges those. The owner chose this split on 2026-12-22. Until every phase of the [roadmap](./docs/ROADMAP.md) is built, the agent merges them too, once gates 1 to 7 pass, and lists each one for the owner to read at the end. The owner chose this exception the same day and confirmed it on 2026-12-26.
 3. Verify that each merged pull request works on updated `origin/main` and record anything dropped if the owner closed it without merging.
 4. Report work on a branch, work waiting for merge and work verified on `main` separately. Count only the last group as delivered. Say which build you tested and what remains unverified.
 
@@ -56,7 +56,7 @@ The commit hooks run `bun run check` and the commit rules. Never skip a hook wit
 
 ## Clean up after every task
 
-This holds for you and for every sub-agent you start. The agent that started the work owns the clean-up, even when a task fails or a sub-agent stops early. The owner repeated this on 2026-12-25, when old worktrees and test builds had taken about 40 GB.
+This holds for you and for every sub-agent you start. The agent that started the work owns the clean-up, even when a task fails or a sub-agent stops early.
 
 - **Write down what is temporary.** Note every worktree, build, script and test folder that you or a sub-agent creates. Use the shared checkout for read-only reviews, including the council.
 - **At each hand-back,** a sub-agent deletes its test builds, end-to-end output, phone builds, logs and temporary folders. It keeps only review evidence and what the next step needs, and names what is left with its size. Put this rule in every sub-agent's brief.
@@ -92,12 +92,12 @@ Each rule ends with the check that enforces it, or with "by eye". Before each co
 11. **Keep the strict settings.** Never write `any`, a cast with `as`, `!` after a value, `@ts-ignore` or `@ts-expect-error`. Parse a value from outside with a schema. Await every promise. Keep a function under 60 lines, a file under 400 lines, a function's parameters to 4 and nesting to 3 levels. Checked by the linter and the compiler.
 12. **Ask before you add a dependency.** State the reason and wait for the owner's yes. Then pin the exact version and add the package to `approved-dependencies.txt`. Take a package's usage from its current docs, never from memory. An upgrade is its own commit. Checked by `bun run check`.
 13. **Write a comment only to say why.** Keep it to three lines. When a workaround needs a paragraph to defend it, fix the code. By eye.
-14. **Never hide a failure.** No empty catch, no catch that only logs and carries on, no default value in place of a failed result. Handle an error where something useful can be done with it, and let it rise everywhere else. By eye until the app has code.
+14. **Never hide a failure.** No empty catch, no catch that only logs and carries on, no default value in place of a failed result. Handle an error where something useful can be done with it, and let it rise everywhere else. By eye.
 15. **Keep secrets out of the repository.** No key, password or token in a file. Never run code built from text at run time. Never build a command or a query by joining strings. Checked in CI by gitleaks, CodeQL and GitHub's push protection.
 
 ### Tests and checks
 
-16. **Write the test first.** Run it and see it fail for the expected reason before you write the code. A bug fix starts with a test that reproduces the bug ([ENGINEERING §3](./docs/ENGINEERING.md)). By eye until the CI jobs in `docs/CHECKS.md` are built.
+16. **Write the test first.** Run it and see it fail for the expected reason before you write the code. A bug fix starts with a test that reproduces the bug ([ENGINEERING §3](./docs/ENGINEERING.md)). The jobs of `.github/workflows/tests-first.yml` check that a test changed with the code and that a changed unit test fails without the change. The order, and the failure of an end-to-end test, are by eye.
 17. **Put a test where its code is.** Each package keeps its tests in its own tests folder. The test of `<package>/<path>.ts` is `<package>/tests/<path>.test.ts`. By eye.
 18. **Make a test give the same answer every time.** Never skip a test, run one alone, retry one or wait a fixed time. Checked by `bun run check` in the tests of `apps/` and `packages/`.
 19. **Test the real code.** Never replace a module of this project in a test. Run real SQLite and real files in a temporary folder. Only the harness and the clock get a stand-in, and each has one. The relay's own unit tests also script the tab's debugger, as the owner allowed on 2026-12-02. By eye.
@@ -107,7 +107,7 @@ Each rule ends with the check that enforces it, or with "by eye". Before each co
 
 ### The product
 
-These rules apply from the first line of app code. `docs/CHECKS.md` lists the check each one gets.
+`docs/CHECKS.md` lists the check each of these rules has.
 
 23. **Take every word a person reads from a message file.** No interface text in code. Build no key from strings. Use start and end in layout, never left and right ([ARCHITECTURE §12](./docs/ARCHITECTURE.md)).
 24. **Offer light, dark and follow-the-system from the first screen.** The control shows the current choice and offers all three by name. Every colour has a light value and a dark value.
@@ -115,12 +115,12 @@ These rules apply from the first line of app code. `docs/CHECKS.md` lists the ch
 26. **Start every entry point with its check.** Every Electron IPC handler and every `ac_` MCP tool parses its input with a schema before it uses it. The harness and the page are untrusted callers.
 27. **Never call Bun in shipped code.** No `bun:` import and no `Bun.` call in code that ships in the app ([ENGINEERING §1.2](./docs/ENGINEERING.md)).
 28. **Never change the guard as a side effect.** A change to the action guard, the MCP tool definitions or the harness lockdown is its own task, and the owner reads it line by line.
-29. **Build what T3 Code has, wherever it serves job applications.** `docs/T3_FEATURES.md` gives every T3 Code feature a phase. Leave one out when it is specific to code or breaks a safety rule or a principle of the README, and say which in its row. Freeze further T3 UI parity work until real Greenhouse, Lever and Ashby applications work end to end (approved on 2026-12-21). Before building a harness feature, read how T3 Code's source does it. By eye.
+29. **Build what T3 Code has, wherever it serves job applications.** `docs/T3_FEATURES.md` gives every T3 Code feature a phase. Leave one out when it is specific to code or breaks a safety rule or a principle of the README, and say which in its row. Before building a harness feature, read how T3 Code's source does it. By eye.
 30. **Test every screen as a designer would.** Wait in an end-to-end test with `shown(locator)`, which reviews the app's page for layout, contrast, border, alignment, spacing and corner flaws, and run `bun run desktop:e2e:visual` when visual baselines change. Read the pictures of every screen you changed against `docs/DESIGN.md`, and name in the hand-off each flaw you found and what you fixed. Before the owner sees a new or changed screen, have a fresh reviewer who did not build it compare the pictures with `docs/DESIGN.md` and T3 Code's source, fix the flaws once, and say what is still weak. The owner chose this on 2026-12-22. Checked by the design review in the e2e tests and by the linter (`eslint/no-restricted-properties`). The reading is by eye.
 
 ### Before a merge
 
-31. **Run the council on every pull request.** Three reviewers from three vendors, Claude, GPT 6.2 Sol through Codex at `high` effort and Gemini Neon through Antigravity at `high` thought level, run the bug brief and the security brief of [ENGINEERING §4](./docs/ENGINEERING.md) blind and read-only. A pull request is security-sensitive, and the owner reads it, when it changes the action guard (`packages/browser-engine/src/guard/`, `packages/browser-engine/src/act.ts`), MCP tool definitions (`packages/harness-bridge/src/tools/`), harness lockdown (`packages/harness-bridge/src/codex/lockdown.ts`, `packages/harness-bridge/src/codex/session.ts`), Electron security or preload code (`apps/desktop/src/main/main.ts`, `apps/desktop/src/preload/`), storage migrations (`packages/core/src/migrations/`), or checks (`checks/`). Run at most two rounds per pull request, one on the finished change and one on the fixes. Confirm and fix P0/P1 bugs or security findings with a failing test, and record lower-priority ideas under Next in `PROGRESS.md`. After the second round, only a confirmed serious bug reopens the change (the owner's choice on 2026-12-22). Small, docs and test changes go to the council too, as the owner chose on 2026-12-25. When Codex or Antigravity fails, run the same brief through OpenCode. When CodeRabbit hits its review limit, do not wait for it. By eye.
+31. **Run the council on every pull request.** Three reviewers from three vendors run the bug brief and the security brief of [ENGINEERING §4](./docs/ENGINEERING.md) blind and read-only. Its §4.2 names their models and effort. A pull request is security-sensitive, and the owner reads it, when it changes the action guard (`packages/browser-engine/src/guard/`, `packages/browser-engine/src/act.ts`), MCP tool definitions (`packages/harness-bridge/src/tools/`), harness lockdown (`packages/harness-bridge/src/codex/lockdown.ts`, `packages/harness-bridge/src/codex/session.ts`), Electron security or preload code (`apps/desktop/src/main/main.ts`, `apps/desktop/src/preload/`), storage migrations (`packages/core/src/migrations/`), or checks (`checks/`). Run at most two rounds per pull request, one on the finished change and one on the fixes. Confirm and fix P0/P1 bugs or security findings with a failing test, and record lower-priority ideas under Next in `PROGRESS.md`. After the second round, only a confirmed serious bug reopens the change (the owner's choice on 2026-12-22). Small, docs and test changes go to the council too, as the owner chose on 2026-12-25. When Codex or Antigravity fails, run the same brief through OpenCode. When CodeRabbit hits its review limit, do not wait for it. By eye.
 
 32. **Show user-facing changes in the pull request description.** Follow the [pull request template](./.github/pull_request_template.md). Lead with what changed for the person using the app. By eye.
 
@@ -133,7 +133,7 @@ Say what you ran and what you saw. Say what you did not run. Say which pull requ
 
 ## Skills
 
-Claude Code uses the copies installed on the machine. Codex and Gemini CLI read copies in `.agents/skills/`, where `pstack:unslop` is named `pstack-unslop`, `unslop:unslop` is `unslop` and `humanizer` keeps its name. `ui-ux-pro-max` has no copy, because it runs on Python. `.agents/skills/README.md` lists each source, version and licence.
+Claude Code uses the copies installed on the machine, except `pstack:unslop`, which it cannot call: read `.agents/skills/pstack-unslop/SKILL.md` instead. Codex and Gemini CLI read copies in `.agents/skills/`, where `pstack:unslop` is named `pstack-unslop`, `unslop:unslop` is `unslop` and `humanizer` keeps its name. `ui-ux-pro-max` has no copy, because it runs on Python. `.agents/skills/README.md` lists each source, version and licence.
 
 ### Always on
 
