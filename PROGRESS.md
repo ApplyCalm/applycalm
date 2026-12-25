@@ -25,6 +25,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 ## Log
 
 - 2026-12-25 On Windows `applycalm-cli` shows a command with a file that works in the command prompt and in PowerShell. `send` refuses a message whose letters arrived as question marks, as Windows PowerShell 5.1 does to Arabic, and no longer says it was sent.
+- 2026-12-25 The owner chose that the council reads every pull request, refused the Ember look for one with more colour, and put job boards' terms off so that work goes to sites of every country.
 - 2026-12-25 On Windows `applycalm-cli start` and `send` take a link or a text on standard input alone. The terminal there can run a part of an argument as a command, so nobody can build on that form.
 - 2026-12-25 The test of a change of browser profile clears the owners of its tabs first, as another test file in the same process can leave some on them.
 - 2026-12-25 A change of browser profile asks whenever a tab would close, leaves another application's tab open, and never asks a site again for the page a form led to. It looks once more for a form on its way before the tabs close. Remove says that drafts go too.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-24 Deleting an application or a profile entry takes its name out of the messages and drafts that mention it. Their chips say it was deleted, and a new entry never gets a removed one's number.
 - 2026-12-24 What a message mentions is read again as the last step before the agent gets its task, and none of it goes once the person took the site back. The private check now reads every line of an entry with its title, and a saved answer's own words.
 - 2026-12-24 “@” in the message box lists the other applications and the entries of the profile beside the models. A pick stands over the box as a chip, a press on it shows what the agent gets, and drafts and the feed keep it (PRD §7, T3_FEATURES §3).
-- 2026-12-24 The turns after the site is confirmed are told what a message mentions: an entry of the profile in full, or another application's company, role and status with the answers saved from it. An answer or an entry that looks private is left out. Nothing writes a mention yet.
