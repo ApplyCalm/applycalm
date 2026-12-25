@@ -469,11 +469,10 @@ async function startTurn(runs: Runs, scope: TurnScope, made: Made, setup: TurnSe
       runs.control.set(application, { owner: "agent" });
     runs.readers.startEnded(application, made.onTab === true && !keeps);
   };
-  return started(
-    confirmed instanceof Error
-      ? Effect.fail(confirmed)
-      : work(options.harness(confirmed, setup.ownSetup, setupOf(agent), setup.tools), takeTab),
-  );
+  if (confirmed instanceof Error) return started(Effect.fail(confirmed));
+  const { ownSetup, tools } = setup;
+  const harness = options.harness(confirmed, ownSetup, setupOf(agent), { tools, application });
+  return started(work(harness, takeTab));
 }
 
 /**

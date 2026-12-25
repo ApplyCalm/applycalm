@@ -25,13 +25,14 @@ export interface HelperOptions {
 }
 
 /** What each session beside the turns runs from: a helper's, and a question's of a side chat. */
-export function sessionsFor(options: JobRunOptions): LockedSessions {
+export function sessionsFor(options: JobRunOptions, application: number): LockedSessions {
   return {
     workspace: options.workspace,
     folder: options.folder,
     runs: options.runs,
     // Locked down whatever the person's own setup says, as the session reads their profile.
-    harness: (agent, confirmed) => options.harness(confirmed, false, setupOf(agent)),
+    harness: (agent, confirmed) =>
+      options.harness(confirmed, false, setupOf(agent), { application }),
     providers: {
       read: async (agent) =>
         harnessOf(agent) === "codex" ? providerStore(agent.providerFile).read() : undefined,
@@ -48,7 +49,7 @@ function sessionsOf(
   application: number,
 ): Omit<HelperRunnerOptions, "agent" | "parentRun" | "ended" | "target"> {
   return {
-    ...sessionsFor(options),
+    ...sessionsFor(options, application),
     application,
     onChanged: () => options.changed(application),
     quitting: () => quitting.now,

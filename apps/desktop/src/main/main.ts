@@ -42,7 +42,7 @@ import { placeDownloads } from "./downloads.ts";
 import { errorLog } from "./error-log.ts";
 import { failedToStart } from "./failed-start.ts";
 import { formWatches } from "./form-watches.ts";
-import { type HeardLimits, hearing } from "./heard-limits.ts";
+import { hearing } from "./heard-limits.ts";
 import type { HeldLines } from "./held-lines.ts";
 import { heldJournal } from "./held-journal.ts";
 import { desktopCodexEnv } from "./import-harness.ts";
@@ -77,6 +77,7 @@ import { type Telling, telling, type TellingOptions } from "./telling.ts";
 import { activityCheck, hideSystem, iconByFile, noticesByFile, testRun } from "./test-run.ts";
 import { catchUncaught, failOnMoves } from "./uncaught.ts";
 import { pageWork } from "./under-way.ts";
+import { serveUsage } from "./usage-ipc.ts";
 import { type AwayOptions, type PhonesAway, servePhonesAway } from "./window-close.ts";
 import { windowPlace } from "./window-keep.ts";
 import { recoverWindow } from "./window-recovery.ts";
@@ -198,6 +199,7 @@ async function openWindow(): Promise<BrowserWindow> {
       backgroundThrottling: !inBackground,
     },
   });
+  caught.serve(window);
   lockDown(window);
   place.keep(window);
   window.once("ready-to-show", () => reveal(window, place.maximized));
@@ -228,7 +230,7 @@ async function runSetup(
     quitting: quitting.signal,
     deletionFailed: caught.deletionFailed,
   });
-  return {
+  return hearing({
     harness,
     runs,
     providers: {
@@ -252,12 +254,11 @@ async function runSetup(
     ...kept,
     playbooks,
     ...runSettings(currentSettings),
-  };
+  });
 }
 
 type RunSetup = Awaited<ReturnType<typeof runSetup>> &
-  ServedBrowser &
-  HeardLimits & {
+  ServedBrowser & {
     readonly held: HeldLines;
     readonly changed: Telling["changed"];
     readonly active: ActiveTime;
@@ -375,7 +376,6 @@ async function start(): Promise<void> {
   // the app before its window opens, as a missing CV face stops a print.
   const playbooks = parsePlaybooks(await readFile(join(here, "playbooks.json"), "utf8"));
   const window = await openWindow();
-  caught.serve(window);
   if (fail === "moves") failOnMoves(window.webContents);
   const folder = await folderAtStart(app.getPath("userData"), caught.restoreUndone);
   const workspace = openWorkspace(folder);
@@ -397,7 +397,8 @@ async function start(): Promise<void> {
   const browser = serveBrowser(window, workspace, { ...forTabs, downloads, ...watches, ...asks });
   serveSettings(window, loaded, settings, { text, browser, tell });
   serveProfile(window, last);
-  const setup = { ...hearing(await runSetup(playbooks, settings)), ...browser, held, changed };
+  const heard = await runSetup(playbooks, settings);
+  const setup = { ...serveUsage(window, heard, last), ...browser, held, changed };
   serveCodexAccounts(window, setup.providers, settings, signIns);
   const imports = importFlow({ ...setup, workspace, folder });
   serveCvImport(window, text, imports);
