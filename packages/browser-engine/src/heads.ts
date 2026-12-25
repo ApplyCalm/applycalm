@@ -3,7 +3,7 @@
 // block of it keeps the headings that hold there. A change here is the owner's to read line by line
 // (AGENTS.md, rule 28).
 import { asksForOne, headsPrivate, isPartOfId, namesATopic } from "./guard/id-parts.ts";
-import { answerEachOther, namesAJob, onlyMentions } from "./guard/mentions.ts";
+import { answerEachOther, asksForParts, namesAJob, onlyMentions } from "./guard/mentions.ts";
 import { UNSPACED } from "./guard/private-words.ts";
 
 /** A line of a read, as the search for a heading takes it. */
@@ -33,6 +33,14 @@ const MOST_LETTERS = 60;
 const isShort = (words: string): boolean =>
   words.trim().split(/\s+/).length <= MOST_WORDS &&
   (!UNSPACED.test(words) || Array.from(words).length <= MOST_LETTERS);
+
+// A longer line still heads the fields it asks for, up to a paragraph.
+const MOST_ASKING = 25;
+const MOST_LETTERS_ASKING = 150;
+const isLongAsking = (words: string): boolean =>
+  words.trim().split(/\s+/).length <= MOST_ASKING &&
+  (!UNSPACED.test(words) || Array.from(words).length <= MOST_LETTERS_ASKING) &&
+  asksForParts(words);
 
 const asks = (words: string): boolean => /[?？؟]\s*$/.test(words);
 
@@ -240,6 +248,8 @@ interface Said {
   /** Whether as a plain line they only mention the ID, and whether they are a job's title. */
   readonly mentions: boolean;
   readonly isJob: boolean;
+  /** Whether a plain line of theirs may head fields, by its length and what it asks for. */
+  readonly mayHead: boolean;
 }
 
 function reader(): (words: string) => Said {
@@ -252,6 +262,7 @@ function reader(): (words: string) => Said {
       starts: startsGroup(words),
       mentions: heads && onlyMentions(words),
       isJob: heads && namesAJob(words),
+      mayHead: heads && (isShort(words) || isLongAsking(words)),
     };
     known.set(words, said);
     return said;
@@ -321,7 +332,7 @@ function titleOf(line: HeadLine, place: Place, said: Said, around: Around): Titl
   const rank = level ?? legend;
   if ((tie === "label" && rank === LINE) || plainOf(words) === "") return undefined;
   const heads =
-    (rank < LINE || isShort(words)) &&
+    (rank < LINE || said.mayHead) &&
     said.heads &&
     // A field's own question asks for that one answer, as "Passport number" does.
     !(said.asksOne && OF_ONE_FIELD.has(tie)) &&

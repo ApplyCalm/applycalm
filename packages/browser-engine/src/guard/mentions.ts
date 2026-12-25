@@ -2,10 +2,23 @@
 // a name is as in a passport, and the Yes and No of a question (heads.ts; ARCHITECTURE §4.4). A
 // change here is the owner's to read line by line (AGENTS.md, rule 28).
 import { fold } from "./fold.ts";
-import { headsPrivate, MORE_ASKING } from "./id-parts.ts";
-import { LANGUAGES } from "./languages/all.ts";
+import { headsPrivate, isBareNumber, isPartOfId } from "./id-parts.ts";
 import { phrasesOf } from "./languages/shape.ts";
-import { finderOf, inTables, startOf } from "./phrases.ts";
+import {
+  AS,
+  AS_AFTER,
+  ASKS,
+  BOUNDS,
+  DENIES,
+  DETAILS,
+  RUN_AS,
+  RUN_AS_AFTER,
+  RUN_ASKS,
+  RUN_BOUNDS,
+  RUN_DENIES,
+  RUN_DETAILS,
+} from "./mention-words.ts";
+import { finderOf, startOf } from "./phrases.ts";
 import { UNSPACED } from "./private-words.ts";
 
 // Yes and no in each language, with a bar between them. One of them counts only beside the other of
@@ -64,84 +77,71 @@ export function answerEachOther(one: string, other: string): boolean {
 const phrases = (lists: readonly string[], unspaced = false) =>
   lists.flatMap(phrasesOf).map((text) => ({ text, unspaced }));
 
-// Words before a document that say something is as in it, a line for each language.
-const AS = [
-  "as, same as, the same as, like, per, exactly as, exactly like, according to, must match, matching, should match, matches, identical to, in line with",
-  "كما, حسب, وفق, وفقا, طبق, طبقا, مطابق, مطابقه, مثل, تماما كما",
-  "как, както, така както, точно както, според, съгласно",
-  "kao, isto kao, kako, prema, sukladno, u skladu, као, како, према, у складу",
-  "jak, jako, stejně jako, podle, dle, přesně jak, tak jak, rovnako ako, ako, podľa",
-  "som, ligesom, samme som, ifølge, i henhold, præcis som, slik, akkurat som, likt, enligt, precis som, samma som",
-  "zoals, volgens, conform, hetzelfde als, precies zoals, net als",
-  "nagu, vastavalt, täpselt nagu, kuten, täsmälleen kuten, samoin kuin",
-  "comme, tel que, telle que, tels que, selon, conformément, conforme, identique, exactement comme, d'après",
-  "wie, laut, gemäß, gemäss, entsprechend, genau wie, so wie, lt, identisch",
-  "όπως, σύμφωνα, ακριβώς όπως, κατά",
-  "כמו, כפי, בדיוק כפי, לפי, בהתאם, כמופיע, כרשום",
-  "ahogy, ahogyan, úgy ahogy, pontosan ahogy",
-  "sesuai, seperti, sama dengan, sama seperti, menurut, mengikut, persis seperti, berdasarkan",
-  "come, così come, secondo, conforme, esattamente come, uguale",
-  "kā, tāpat kā, saskaņā, atbilstoši, precīzi kā, kaip, taip kaip, pagal, tiksliai kaip",
-  "طبق, مطابق, مانند, همانند, بر اساس",
-  "tak jak, tak samo jak, zgodnie, zgodne, według, wg, dokładnie jak",
-  "como, tal como, tal y como, conforme, segundo, de acordo, igual, exatamente como, según, de acuerdo, exactamente como",
-  "ca, ca în, așa cum, conform, la fel ca, exact ca, potrivit",
-  "так как, точно как, согласно, в соответствии, как в, как и",
-  "як, так як, точно як, згідно, відповідно",
-  "giống, như, đúng như, theo",
-];
-const RUN_AS = [
-  "与, 與, 如, 同, 和, 按, 按照, 根据, 根據, 依照",
-  "ตาม, เหมือน, เหมือนกับ, ตรงกับ, ตรงตาม",
-];
-// The same where the language puts them after the document.
-const AS_AFTER = [
-  "olduğu kimi, kimi, uyğun olaraq",
-  "অনুযায়ী, অনুসারে, মতো, মত",
-  "mukaan, mukaisesti, mukainen, järgi, kohaselt",
-  "के अनुसार, अनुसार, जैसा, जैसे",
-  "szerint, szerinti, szereplő",
-  "olduğu gibi, gibi, göre, ile aynı",
-  "کے مطابق, جیسا, جیسے",
-];
-const RUN_AS_AFTER = [
-  "と同じ, のとおり, の通り, に記載, と一致",
-  "과동일, 와동일, 과같은, 와같은, 과같이, 와같이, 에기재된, 에적힌, 대로",
-];
 const startsAs = startOf([...phrases(AS), ...phrases(RUN_AS, true)], []);
 const holdsAsAfter = finderOf([...phrases(AS_AFTER), ...phrases(RUN_AS_AFTER, true)]);
 
-/** Whether `words` say that something is as in a document, and name none before they say so. */
-function saysAsIn(words: string): boolean {
-  if (holdsAsAfter(fold(words))) return true;
-  const each = words.split(/\s+/);
-  return each.some(
-    (_, at) =>
-      startsAs(fold(each.slice(at).join(" "))) && !headsPrivate(each.slice(0, at).join(" ")),
-  );
+const holdsDetails = finderOf([...phrases(DETAILS), ...phrases(RUN_DETAILS, true)]);
+const holdsDenial = finderOf([...phrases(DENIES), ...phrases(RUN_DENIES, true)]);
+const holdsAsking = finderOf([...phrases(ASKS), ...phrases(RUN_ASKS, true)]);
+const holdsBound = finderOf([...phrases(BOUNDS), ...phrases(RUN_BOUNDS, true)]);
+
+// A shorter word that names a part in one language is an article or a preposition in another.
+const FEWEST_LETTERS = 3;
+// The most words a part of an ID has, as "place of issue" does.
+const PART_WORDS = 3;
+
+/** Whether `words` name something an ID says: its details, or a part of it, as a number or a date. */
+function namesAPart(words: string): boolean {
+  if (holdsDetails(fold(words))) return true;
+  const each = words.split(/[\s,،、;:]+/).filter((word) => word !== "");
+  return each.some((first, at) => {
+    if (Array.from(first).length < FEWEST_LETTERS && !UNSPACED.test(first)) return false;
+    const next = each.slice(at, at + PART_WORDS);
+    return next.some((_, last) => isPartOfId(next.slice(0, last + 1).join(" ")));
+  });
 }
 
-// A shorter line that ends in a full stop may be a title with a word cut short, as "Pass. no." is.
-const SENTENCE_WORDS = 5;
-const SENTENCE_LETTERS = 12;
-const holdsAsking = finderOf([
-  ...phrases(["enter, type, provide, give, fill, complete, write, add"]),
-  ...MORE_ASKING,
-  // "For" is in the Nordic tables, and in many an English sentence that asks for nothing.
-  ...inTables(LANGUAGES, ({ asking }) => asking).filter(({ text }) => !/^f[oö]r$/.test(text)),
-]);
+const COLON = /[:：]/;
+/** What `words` say after their first comma, or nothing. */
+const afterAComma = (words: string): string =>
+  words
+    .split(/[,،、;]/)
+    .slice(1)
+    .join(" ");
 
-/** Whether `words` are a sentence that asks for nothing, as "We never ask for bank details." is. */
-function isTold(words: string): boolean {
-  if (!/[.。।۔!！]\s*$/u.test(words)) return false;
-  const isLong = UNSPACED.test(words)
-    ? Array.from(words).length >= SENTENCE_LETTERS
-    : words.trim().split(/\s+/).length >= SENTENCE_WORDS;
-  return isLong && !holdsAsking(fold(words));
+/**
+ * Whether `words` say that something is as in a document, and name neither one before they say so
+ * nor what of it. A line that ends in a colon says so of the fields under it.
+ */
+function saysAsIn(words: string): boolean {
+  if (COLON.test(words) || holdsDetails(fold(words))) return false;
+  if (holdsAsAfter(fold(words))) return !namesAPart(words);
+  const each = words.split(/\s+/);
+  const at = each.findIndex((_, place) => startsAs(fold(each.slice(place).join(" "))));
+  if (at === -1) return false;
+  const [before, after] = [each.slice(0, at).join(" "), each.slice(at).join(" ")];
+  return !headsPrivate(before) && !namesAPart(before) && !namesAPart(afterAComma(after));
+}
+
+/**
+ * Whether `words` are a sentence that says an ID isn't needed or never asked for, in each of its
+ * clauses and with no condition, as "We never ask for bank details." does. Any other sentence that
+ * names an ID may be about the fields under it.
+ */
+function isDenied(words: string): boolean {
+  if (!/[.。।۔!！]\s*$/u.test(words) || COLON.test(words)) return false;
+  const folded = fold(words);
+  if (holdsAsking(folded) || holdsBound(folded)) return false;
+  const clauses = words.split(/[,،、;.。।۔!！–—]/u).filter((clause) => /\p{L}/u.test(clause));
+  return clauses.every((clause) => holdsDenial(fold(clause)));
 }
 
 /** Whether a line of `words`, which name an ID, only mentions it. */
-export const onlyMentions = (words: string): boolean => saysAsIn(words) || isTold(words);
+export const onlyMentions = (words: string): boolean => saysAsIn(words) || isDenied(words);
+
+/** Whether `words`, which name an ID, ask for what it says, as "Enter the details as in it" does. */
+export const asksForParts = (words: string): boolean =>
+  holdsAsking(fold(words)) && namesAPart(words) && !isDenied(words);
 
 // The names of jobs, in the form a title has them in, a line for each language. A job whose name may
 // stand before a document of its own, as "driver's licence" has it, is in DRIVERS.
@@ -199,14 +199,31 @@ const holdsDriver = finderOf([...phrases(DRIVERS), ...phrases(RUN_DRIVERS, true)
 // What a title puts after its job, as a condition, a place or a kind.
 const AFTER_A_JOB = /[([（【,،;:|/–—]|\s-\s/;
 
+// How far before a document its details may stand, as in "details of the passport", and the words
+// of the document after them.
+const NEAR_DETAILS = 5;
+
+/** Whether `words` put details or a number to a document, as "Passport officer details" does. */
+function detailsOne(words: string): boolean {
+  if (UNSPACED.test(words)) return headsPrivate(words) && holdsDetails(fold(words));
+  const each = words.trim().split(/\s+/);
+  return each.some((word, at) => {
+    if (!isBareNumber(word) && !holdsDetails(fold(each.slice(at, at + 2).join(" ")))) return false;
+    const after = each.slice(at + 1, at + 1 + NEAR_DETAILS).join(" ");
+    return headsPrivate(each.slice(0, at).join(" ")) || headsPrivate(after);
+  });
+}
+
 /**
  * Whether the title `words` names a job, as "Passport office clerk" and "Driver (driving licence
- * required)" do. What it puts after its first mark is no part of the job's name.
+ * required)" do. What it puts after its first mark is no part of the job's name, but a document's
+ * details there, or anywhere, are what the form asks for.
  */
 export function namesAJob(words: string): boolean {
   // "The manager's passport" is a passport.
   if (/\p{L}['’]s?(?=\s)/u.test(words)) return false;
-  const [job = ""] = words.split(AFTER_A_JOB, 1);
+  const [job = "", ...more] = words.split(AFTER_A_JOB);
   const folded = fold(job);
-  return holdsJob(folded) || (holdsDriver(folded) && !headsPrivate(job));
+  const isJob = holdsJob(folded) || (holdsDriver(folded) && !headsPrivate(job));
+  return isJob && ![job, ...more].some(detailsOne);
 }
