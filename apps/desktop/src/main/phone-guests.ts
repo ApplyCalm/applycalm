@@ -18,9 +18,8 @@ import type { Caller, PhoneCall } from "./phone-calls.ts";
 import { cut, type Guest, isGone, leavesTab, tell } from "./phone-guest.ts";
 import type { Caller as Visitor, Visit } from "./phone-listener.ts";
 import type { PhoneLive } from "./phone-live.ts";
-import { PhoneNeeds } from "./phone-needs.ts";
+import { type NeedsOptions, PhoneNeeds } from "./phone-needs.ts";
 import type { PhoneSeat } from "./phone-seat.ts";
-import type { Workspace } from "./workspace.ts";
 
 /** More calls at once than a person makes. One over it is refused, and none waits in a line. */
 const CALLS_AT_ONCE = 8;
@@ -39,14 +38,15 @@ export type Pairing =
   | Asking
   | { readonly state: "gone" };
 
-export interface GuestsOptions {
-  readonly workspace: Workspace;
+export interface GuestsOptions extends Omit<NeedsOptions, "tabLocked"> {
   /** Where a phone finds this computer now, and what the computer is called. */
   readonly place: () => Computer;
   /** Carries out a call of an allowed phone, or fails (phone-calls.ts). */
   readonly makeCall: (call: PhoneCall, caller: Caller) => Promise<Schema.Json | undefined>;
   readonly live: PhoneLive;
   readonly changed: () => void;
+  /** Takes back what a phone the person removed still waits for. */
+  readonly removed: (phone: number) => Promise<void>;
   readonly failed: (error: unknown) => void;
 }
 
@@ -79,7 +79,7 @@ export class PhoneGuests {
 
   constructor(options: GuestsOptions) {
     this.#options = options;
-    this.#needs = new PhoneNeeds(options.workspace, () => this.#tabLocked);
+    this.#needs = new PhoneNeeds({ ...options, tabLocked: () => this.#tabLocked });
   }
 
   get pairing(): Pairing | undefined {
@@ -191,6 +191,8 @@ export class PhoneGuests {
   async #drop(phone: number): Promise<void> {
     await this.#options.workspace(removePhone(phone));
     this.#removed.add(phone);
+    // It is not waited for, as a step of the line can ask here whether a phone is allowed.
+    void this.#options.removed(phone).catch(this.#options.failed);
     const guest = this.#here.get(phone);
     this.#here.delete(phone);
     if (guest !== undefined) await this.#refuse(guest);

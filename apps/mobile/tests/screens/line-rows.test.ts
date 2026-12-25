@@ -1,0 +1,84 @@
+// Where each application in the line stands, what a step does with it, and what Start now stops.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import type { NeedsYou } from "@applycalm/core/phone-link/messages";
+import { atWorkBeside, lineRows, waitsUntilContinue } from "../../src/screens/line-rows.ts";
+
+type Line = NonNullable<NeedsYou["line"]>;
+const at = (application: string, company: string | null, role: string | null) => ({
+  application,
+  company,
+  role,
+});
+const BOOKS = at("1", "Harbour Lane Books", "Shop manager");
+const MAPS = at("2", "Kestrel Maps", "Map editor");
+const BAKERY = at("3", "Corner Bakery", "Baker");
+const NEW = at("4", null, null);
+const turn = { why: "turn", room: true } as const;
+
+const line = (running: Line["running"], ...entries: Line["entries"]): Line => ({
+  running,
+  entries,
+});
+
+void test("the next to start names the one at work, and the others say their place", () => {
+  const rows = lineRows(line(BOOKS, { ...MAPS, ...turn }, { ...BAKERY, ...turn }));
+  assert.deepEqual(
+    rows.map(({ says }) => says),
+    [
+      { kind: "startsAfter", name: "Harbour Lane Books" },
+      { kind: "place", place: 2, total: 2 },
+    ],
+  );
+});
+
+void test("a step names the entry it goes before, and each end has one step alone", () => {
+  const entries = [MAPS, BAKERY, NEW].map((one) => ({ ...one, ...turn }));
+  const rows = lineRows(line(BOOKS, ...entries));
+  assert.deepEqual(
+    rows.map(({ up, down }) => [up, down]),
+    [
+      [undefined, { before: "4" }],
+      [{ before: "2" }, { before: null }],
+      [{ before: "3" }, undefined],
+    ],
+  );
+});
+
+void test("Start now says whose work it stops, also one at the same company or without a name", () => {
+  const stops = (running: Line["running"], room = true) =>
+    lineRows(line(running, { ...MAPS, why: "turn", room }))[0]?.stops;
+  assert.deepEqual(stops(BOOKS), { name: "Harbour Lane Books" });
+  assert.deepEqual(stops({ ...MAPS, application: "9", role: "Surveyor" }), { name: "Surveyor" });
+  assert.deepEqual(stops(NEW), { name: undefined });
+  assert.equal(stops(null), undefined);
+  assert.equal(stops(BOOKS, false), undefined);
+});
+
+void test("one that waits after a restart or for room says so, and so does one that starts next", () => {
+  const says = (running: Line["running"], entry: Pick<Line["entries"][number], "why" | "room">) =>
+    lineRows(line(running, { ...MAPS, ...entry }))[0]?.says.kind;
+  assert.equal(says(null, { why: "restart", room: true }), "notStarted");
+  assert.equal(says(null, { why: "forms", room: false }), "waitsForRoom");
+  assert.equal(says(BOOKS, { why: "turn", room: false }), "waitsForRoom");
+  assert.equal(says(null, turn), "waits");
+  assert.equal(says(NEW, turn), "waits");
+  // The first one after a restart does not start by itself, so the next one is the next to start.
+  const rows = lineRows(
+    line(BOOKS, { ...MAPS, why: "restart", room: true }, { ...BAKERY, ...turn }),
+  );
+  assert.equal(rows[1]?.says.kind, "startsAfter");
+});
+
+void test("the line waits for Continue while one of its entries is from before a restart", () => {
+  const after = { ...MAPS, why: "restart", room: true } as const;
+  assert.equal(waitsUntilContinue(line(null, after)), true);
+  assert.equal(waitsUntilContinue(line(BOOKS, { ...MAPS, ...turn })), false);
+});
+
+void test("the one the line names as at work is not listed a second time", () => {
+  const atWork = [{ ...BOOKS, working: true } as const, BAKERY];
+  assert.deepEqual(atWorkBeside(atWork, line(BOOKS, { ...MAPS, ...turn })), [BAKERY]);
+  assert.deepEqual(atWorkBeside(atWork, undefined), atWork);
+  assert.deepEqual(atWorkBeside(undefined, undefined), []);
+});

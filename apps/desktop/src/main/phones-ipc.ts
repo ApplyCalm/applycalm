@@ -12,13 +12,16 @@ import { phoneAddresses } from "./phone-addresses.ts";
 import { phoneCalls } from "./phone-calls.ts";
 import { PhoneLive } from "./phone-live.ts";
 
-interface PhonesOptions extends Pick<PhoneAccessOptions, "workspace" | "settings" | "failed"> {
+interface PhonesOptions extends Pick<
+  PhoneAccessOptions,
+  "workspace" | "settings" | "failed" | "waits"
+> {
   /** The addresses a test gives in place of this computer's own. */
   readonly addresses: (() => readonly string[]) | undefined;
   /** Hears that Phone access may be on or off now. */
   readonly turned: () => void;
   readonly browser: Pick<ServedBrowser, "liveTabs">;
-  readonly runs: Pick<JobRuns, "tabActivity" | "takeControl" | "ownSetupWorks">;
+  readonly runs: Pick<JobRuns, "tabActivity" | "takeControl" | "ownSetupWorks" | "line">;
 }
 
 /** Which phone may touch the live tab, by the tabs, the turns and the settings of this app. */
@@ -42,7 +45,8 @@ export interface ServedPhones extends Pick<PhoneAccess, "allowed" | "tabsChanged
 
 /** Listens for phones when the person had Phone access on. Every call it lists is served by then. */
 export function servePhones(window: BrowserWindow, options: PhonesOptions): ServedPhones {
-  const { workspace, settings, failed, addresses, turned } = options;
+  const { workspace, settings, failed, waits, addresses, turned } = options;
+  const { line } = options.runs;
   const access = new PhoneAccess({
     data: app.getPath("userData"),
     workspace,
@@ -50,6 +54,9 @@ export function servePhones(window: BrowserWindow, options: PhonesOptions): Serv
     failed,
     makeCall: (call, caller) => phoneCalls.make(call, caller, workspace),
     live: liveOf(options),
+    waits,
+    line: async () => line?.view(),
+    removed: async (phone) => line?.leaveOf(phone),
     addresses: addresses ?? phoneAddresses,
     changed: () => {
       turned();

@@ -17,6 +17,7 @@ import {
   parseJobView,
   SiteAnswerSchema,
 } from "../shared/job.ts";
+import { LINE_CHANNELS } from "../shared/waiting-line.ts";
 import { type Asker, Refused } from "./asker.ts";
 import { phoneJob, type TabsNow } from "./phone-job.ts";
 import type { PhoneSeat } from "./phone-seat.ts";
@@ -142,6 +143,9 @@ const LISTED: ReadonlyMap<CallName, Listed> = new Map<CallName, Listed>([
   ["tryJobAgain", { channel: CHANNELS.tryJobAgain }],
   ["stopJob", { channel: CHANNELS.stopJob }],
   ["moveApplication", { channel: CHANNELS.moveApplication, only: MarkApplied }],
+  ["moveInLine", { channel: LINE_CHANNELS.move }],
+  ["startWaiting", { channel: LINE_CHANNELS.start }],
+  ["goOnWithLine", { channel: LINE_CHANNELS.goOn }],
   ["takeControl", { seated: takesTab }],
   ["handBack", { channel: CHANNELS.handBack, seated: handsBack }],
   ["sendHeldForm", { channel: CHANNELS.sendHeldForm, seated: sendsIt }],

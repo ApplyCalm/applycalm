@@ -103,11 +103,15 @@ function asLeft(pressed: Pressed | undefined, before: PhoneJob | undefined, job:
 function toldOf(pressed: Pressed, job: PhoneJob): Told | undefined {
   const { press, end } = pressed;
   const waits = stillWaits(press, job) && !cameAnyway(pressed, job);
-  if (end.state === "done")
-    return press.name === "skipJob" ? "skipped" : cvTold(end.value, press, job);
+  const refused = waits ? "notTaken" : "changed";
+  if (end.state === "done") {
+    if (press.name === "skipJob") return "skipped";
+    if (press.name === "startWaiting") return end.value === false ? refused : undefined;
+    return cvTold(end.value, press, job);
+  }
   // The switches show where they stand.
   if (press.name === "keepCvSwitches" && !waits) return undefined;
-  if (end.state === "refused") return waits ? "notTaken" : "changed";
+  if (end.state === "refused") return refused;
   return waits ? "notArrived" : "answered";
 }
 

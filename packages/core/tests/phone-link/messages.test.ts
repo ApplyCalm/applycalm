@@ -35,12 +35,20 @@ const FROM_PHONE: readonly FromPhone[] = [
 ];
 
 const WAITING = { application: "42", company: "Kestrel Maps", role: null, key: "site:7" };
+const LEDGER = { application: "43", company: "Ledger Hill", role: "Bookkeeper" };
+const NEW = { application: "44", company: null, role: null };
 const FROM_COMPUTER: readonly FromComputer[] = [
   { type: "pair", state: "waiting", digits: "004210" },
   { type: "pair", state: "refused" },
   { type: "pair", state: "allowed", ...PLACE },
   { type: "pair", state: "allowed", ...PLACE, name: "Mina’s Mac" },
   { type: "needsYou", waiting: [{ ...WAITING, kind: "site" }] },
+  {
+    type: "needsYou",
+    waiting: [],
+    line: { running: LEDGER, entries: [{ ...NEW, why: "forms", room: false }] },
+    atWork: [{ ...LEDGER, working: true }, NEW],
+  },
   { type: "jobChanged", application: "42" },
   {
     type: "browserState",
@@ -187,6 +195,7 @@ void test("the phone hears of every kind of need the desktop knows", () => {
     ready: true,
     agent: true,
     failed: true,
+    next: true,
   };
   assert.deepEqual([...NeedKind.literals].toSorted(), Object.keys(kinds).toSorted());
 });

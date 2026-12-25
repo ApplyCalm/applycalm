@@ -1,10 +1,12 @@
-// What waits on the person in each application, as a connected phone is told it. attention.ts says
-// what waits, as it does for the desktop's notifications.
+// What each application at work waits for, as a connected phone is told it: the person, the agent or
+// nothing. What waits on the person is what the desktop's notifications tell of (waits-now.ts).
 import { AT_WORK, listApplications } from "@applycalm/core/applications";
-import { type Attention, type AttentionKind, attentionOf } from "@applycalm/core/attention";
+import type { Attention, AttentionKind } from "@applycalm/core/attention";
 import { listKin } from "@applycalm/core/forks";
 import type { NeedsYou } from "@applycalm/core/phone-link/messages";
-import { waitingLine } from "@applycalm/core/waiting-line";
+import { resting } from "@applycalm/core/settle";
+import type { WaitingLine } from "../shared/waiting-line.ts";
+import type { WaitsNow } from "./waits-now.ts";
 import type { Workspace } from "./workspace.ts";
 
 // What no call of a phone answers, by its kind: what the agent wants to do with the person's own
@@ -20,6 +22,7 @@ const ON_COMPUTER: Readonly<Record<AttentionKind, boolean>> = {
   ready: false,
   agent: true,
   failed: false,
+  next: false,
 };
 
 /**
@@ -34,19 +37,42 @@ export function onComputer(
   return request === true || locked || ON_COMPUTER[kind] ? { onComputer: true } : {};
 }
 
+export interface NeedsOptions {
+  readonly workspace: Workspace;
+  readonly waits: WaitsNow;
+  /** The line as the page shows it. None where every application shares one tab. */
+  readonly line: () => Promise<WaitingLine | undefined>;
+  /** Whether the person's own setup keeps every phone off the live tab. */
+  readonly tabLocked: () => boolean;
+}
+
+type Named = Pick<NeedsYou["waiting"][number], "application" | "company" | "role">;
+const NOBODY: WaitingLine = { running: null, pages: 0, entries: [] };
+
+/** The line with the names of its applications, or nothing while none waits in it. */
+function lineOf(
+  { running, entries }: WaitingLine,
+  names: ReadonlyMap<string, Named>,
+): Pick<NeedsYou, "line"> {
+  const named = entries.flatMap(({ application, ...entry }) => {
+    const name = names.get(application);
+    return name === undefined ? [] : [{ ...name, ...entry }];
+  });
+  if (named.length === 0) return {};
+  const works = running === null ? undefined : names.get(running);
+  return { line: { running: works ?? null, entries: named } };
+}
+
 /**
  * Keeps what each application at work waits on. A turn at work changes its application many times a
  * minute, so only what changed since the last look is read again.
  */
 export class PhoneNeeds {
-  readonly #workspace: Workspace;
-  readonly #tabLocked: () => boolean;
+  readonly #options: NeedsOptions;
   #known = new Map<number, Attention | undefined>();
 
-  /** `tabLocked` says whether the person's own setup keeps every phone off the live tab. */
-  constructor(workspace: Workspace, tabLocked: () => boolean) {
-    this.#workspace = workspace;
-    this.#tabLocked = tabLocked;
+  constructor(options: NeedsOptions) {
+    this.#options = options;
   }
 
   /** `application` is read again at the next look. */
@@ -59,25 +85,37 @@ export class PhoneNeeds {
     this.#known.clear();
   }
 
-  /** Every application that waits on the person, the one changed last first. */
+  /** Every application at work, the one changed last first, but the line in its own order. */
   async look(): Promise<NeedsYou> {
+    const { workspace, tabLocked } = this.#options;
     const waiting: NeedsYou["waiting"][number][] = [];
-    const line = await this.#workspace(waitingLine);
-    const inLine = new Set(line.map(({ application }) => application));
-    const tabLocked = this.#tabLocked();
-    const kin = await this.#workspace(listKin);
-    for (const { id, company, roleTitle, status } of await this.#workspace(listApplications)) {
-      if (!AT_WORK.includes(status)) continue;
-      const waits = await this.#waitsOf(id);
-      if (waits === undefined) continue;
+    const atWork: NonNullable<NeedsYou["atWork"]>[number][] = [];
+    const line = (await this.#options.line()) ?? NOBODY;
+    const inLine = new Set(line.entries.map(({ application }) => application));
+    const aside = await workspace(resting);
+    const applications = (await workspace(listApplications)).filter(
+      ({ status, postingClosedAt }) => AT_WORK.includes(status) && postingClosedAt === null,
+    );
+    const kin = await workspace(listKin);
+    const names = new Map<string, Named>();
+    for (const { id, company, roleTitle } of applications) {
       const role = kin.get(id)?.name ?? roleTitle;
       const named = { application: String(id), company, role };
-      const lined = inLine.has(id) ? ({ inLine: true } as const) : {};
-      const { kind, key, otherSite } = waits;
-      const site = otherSite === true ? { otherSite } : {};
-      waiting.push({ ...named, kind, key, ...lined, ...onComputer(waits, tabLocked), ...site });
+      names.set(named.application, named);
+      // Its next turn waits for the agent, whatever its last one left.
+      if (inLine.has(named.application)) continue;
+      const waits = await this.#waitsOf(id);
+      if (waits !== undefined) {
+        const { kind, key, otherSite } = waits;
+        const site = otherSite === true ? { otherSite } : {};
+        waiting.push({ ...named, kind, key, ...onComputer(waits, tabLocked()), ...site });
+      } else if (!aside.has(id)) {
+        const working = named.application === line.running ? ({ working: true } as const) : {};
+        atWork.push({ ...named, ...working });
+      }
     }
-    return { type: "needsYou", waiting };
+    const lined = lineOf(line, names);
+    return { type: "needsYou", waiting, ...lined, ...(atWork.length === 0 ? {} : { atWork }) };
   }
 
   async #waitsOf(id: number): Promise<Attention | undefined> {
@@ -85,7 +123,7 @@ export class PhoneNeeds {
     // Set first, so a change that comes during the read takes it out again.
     this.#known.set(id, undefined);
     try {
-      const waits = await this.#workspace(attentionOf(id));
+      const waits = await this.#options.waits(id);
       if (this.#known.has(id)) this.#known.set(id, waits);
       return waits;
     } catch (error) {

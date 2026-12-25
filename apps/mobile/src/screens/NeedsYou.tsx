@@ -2,14 +2,23 @@ import type { NeedsYou as Needs } from "@applycalm/core/phone-link/messages";
 import CircleCheck from "lucide-react-native/icons/circle-check";
 import { useTranslation } from "react-i18next";
 import { useWindowDimensions, View } from "react-native";
+import type { LinkView } from "../link/phone-link.ts";
+import { Banner } from "../parts/Banner.tsx";
 import { Card } from "../parts/Card.tsx";
 import { Notice } from "../parts/Notice.tsx";
 import { Page } from "../parts/Page.tsx";
+import { linePresses } from "../phone.ts";
 import { useBeside, useColours } from "../theme/look.tsx";
 import { CORNER, LINE_HEIGHT, MOST, SIZE, SPACE } from "../theme/tokens.ts";
-import { QUIET_MS, useHeld, useLink } from "../use.ts";
+import { QUIET_MS, useHeld, useLinePresses, useLink } from "../use.ts";
+import { ToldBanner } from "./application/Told.tsx";
+import { atWorkBeside } from "./line-rows.ts";
+import { LineCard } from "./LineCard.tsx";
 import { NeedRow } from "./NeedRow.tsx";
 import { Away, isOutdated, OldBanner, OutdatedNotice } from "./Unreached.tsx";
+import { WorkingRow } from "./WorkingRow.tsx";
+
+type PairedView = Extract<LinkView, { readonly state: "paired" }>;
 
 const WAITING_ROWS = ["first", "second", "third"] as const;
 /** The company, the role and what waits: how wide each bar is, and the text it stands for. */
@@ -70,9 +79,52 @@ function List({ waiting }: { readonly waiting: Needs["waiting"] }) {
   );
 }
 
-/** Every application that waits for the person, or why the phone cannot say. */
-export function NeedsYou() {
+interface ListsProps {
+  readonly view: PairedView & Pick<Needs, "waiting">;
+}
+
+/** Every application at work: those that wait for the person, for the agent and for nothing. */
+function Lists({ view }: ListsProps) {
   const { t } = useTranslation();
+  const { connection, waiting, line, old } = view;
+  const { sending } = useLinePresses();
+  const atWork = atWorkBeside(view.atWork, line);
+  return (
+    <>
+      <List waiting={waiting} />
+      {line === undefined ? null : (
+        <LineCard
+          line={line}
+          off={connection !== "open" || old || sending}
+          onPress={(press) => void linePresses.press(press)}
+        />
+      )}
+      {atWork.length === 0 ? null : (
+        <Card title={t("needs.workingOn")}>
+          {atWork.map(({ working, ...of }) => (
+            <WorkingRow key={of.application} of={of} working={working === true} />
+          ))}
+        </Card>
+      )}
+    </>
+  );
+}
+
+/** What stays over the lists: that they are old, or what became of a press on the line. */
+function Pinned({ closed, away }: { readonly closed: boolean; readonly away: boolean }) {
+  const { t } = useTranslation();
+  const { sending, told } = useLinePresses();
+  const slow = useHeld(sending, QUIET_MS);
+  // A press the lost connection took with it tells of both, so one banner says so.
+  if (closed)
+    return <OldBanner away={away} text={told ? t("job.told.lost") : t("needs.awayShort")} />;
+  if (told !== undefined)
+    return <ToldBanner told={told} onClose={told === "lost" ? undefined : linePresses.heard} />;
+  return slow ? <Banner text={t("job.sending")} /> : null;
+}
+
+/** Every application at work and what it waits for, or why the phone cannot say. */
+export function NeedsYou() {
   const view = useLink();
   const paired = view.state === "paired" ? view : undefined;
   const closed = useHeld(
@@ -88,10 +140,9 @@ export function NeedsYou() {
       </Page>
     );
   if (waiting === undefined) return <Page>{connection === "away" ? <Away /> : <Loading />}</Page>;
-  const old = <OldBanner away={connection === "away"} text={t("needs.awayShort")} />;
   return (
-    <Page pinned={closed ? old : null}>
-      <List waiting={waiting} />
+    <Page pinned={<Pinned closed={closed} away={connection === "away"} />}>
+      <Lists view={{ ...paired, waiting }} />
     </Page>
   );
 }

@@ -12,6 +12,7 @@ import {
   waitingLine,
 } from "@applycalm/core/waiting-line";
 import type { WaitingLine } from "../shared/waiting-line.ts";
+import { type Asker, checkStill, THE_PAGE } from "./asker.ts";
 import type { Asks, LineUp } from "./job-next.ts";
 import type { KeptPages } from "./kept-tabs.ts";
 import { oneAtATime } from "./one-at-a-time.ts";
@@ -35,36 +36,47 @@ export interface LineOptions {
   readonly refused: (application: number) => Promise<void>;
 }
 
-/** What the person does with the line, each a plain call for any page that shows it. */
+/**
+ * What the person does with the line, each a plain call for the page or for a phone. A phone's
+ * fails when the person removed it by the time its step comes.
+ */
 export interface LineCalls {
   readonly view: () => Promise<WaitingLine>;
   /** Moves an entry to right before `before`, or to the end when it is null. */
-  readonly move: (application: number, before: number | null) => Promise<void>;
+  readonly move: (application: number, before: number | null, asker?: Asker) => Promise<void>;
   /** Takes an entry out, if whoever asks may `still` do so by then. Its turn stays due. */
   readonly remove: (application: number, still?: () => boolean) => Promise<void>;
   /** Starts an entry ahead of the others, and answers whether a tab was free for it. */
-  readonly startNow: (application: number) => Promise<boolean>;
+  readonly startNow: (application: number, asker?: Asker) => Promise<boolean>;
   /** Goes on with the entries that waited as the app closed. */
-  readonly goOn: () => Promise<void>;
+  readonly goOn: (asker?: Asker) => Promise<void>;
 }
 
-/** `line`, whose failed presses go to `failed`, as the page's other buttons report theirs. */
+/**
+ * `line`, whose failed presses go to `failed`, as the page's other buttons report theirs. A phone
+ * hears of its own as well.
+ */
 export const reported = (line: LineCalls, failed: (error: unknown) => void): LineCalls => ({
   view: line.view,
-  move: (application, before) => line.move(application, before).catch(failed),
+  move: (application, before, asker = THE_PAGE) =>
+    line.move(application, before, asker).catch(asker.failed(failed)),
   remove: (...one) => line.remove(...one).catch(failed),
-  startNow: (application) =>
-    line.startNow(application).catch((error: unknown) => {
-      failed(error);
+  startNow: (application, asker = THE_PAGE) =>
+    line.startNow(application, asker).catch((error: unknown) => {
+      asker.failed(failed)(error);
       return false;
     }),
-  goOn: () => line.goOn().catch(failed),
+  goOn: (asker = THE_PAGE) => line.goOn(asker).catch(asker.failed(failed)),
 });
 
 export interface JobLine extends LineCalls {
   readonly up: LineUp;
   /** Whether a request of `application` has to wait now. */
   readonly full: (application: number) => boolean;
+  /** Whether a turn of `application` is under way, also while it only starts or ends. */
+  readonly atWork: (application: number) => boolean;
+  /** Takes out what `phone` asked for, once the person removed it, and leaves Try again. */
+  readonly leaveOf: (phone: number) => Promise<void>;
   /** Whether `application` waits for its turn, asked for since the app started. */
   readonly waits: (application: number) => boolean;
   /** Its place in the line as kept, or "out" once it left with no turn, whose turn is still due. */
@@ -367,7 +379,8 @@ function lineCalls(options: LineOptions, entries: Entries, { steps, begin, next 
       if (stands) void next().catch(failed);
       return shown;
     },
-    move: async (application, before) => {
+    move: async (application, before, asker = THE_PAGE) => {
+      checkStill(asker);
       await workspace(moveInLine(application, before));
       changed(application);
     },
@@ -376,13 +389,19 @@ function lineCalls(options: LineOptions, entries: Entries, { steps, begin, next 
         if (chains.has(application) || still?.() === false) return;
         if ((await entries.entry(application)) !== undefined) await entries.drop(application);
       }),
-    startNow: (application) => {
+    startNow: (application, asker = THE_PAGE) => {
       const known = asked.has(application);
       return steps.inTurn(async () => {
+        checkStill(asker);
         const one = await entries.entry(application);
         // The person used its page since, so it leaves the line and nothing is said of its tab.
         if (known && !asked.has(application)) return true;
         if (one === undefined || chains.has(application) || !kept.room(application)) return false;
+        // Whoever asked for it stays the one who did, as a phone may be removed before it starts.
+        if (asker.phone !== undefined) {
+          begin(one);
+          return true;
+        }
         // They press for it at the computer now, so it is no phone's any more. It also needs no yes
         // for a reset, which holds for one agent only.
         const { phone, limit: _yes, ...theirs } = one;
@@ -393,8 +412,9 @@ function lineCalls(options: LineOptions, entries: Entries, { steps, begin, next 
         return true;
       });
     },
-    goOn: async () => {
+    goOn: async (asker = THE_PAGE) => {
       await steps.inTurn(async () => {
+        checkStill(asker);
         for (const one of await entries.line()) {
           if (asked.has(one.application) || chains.has(one.application)) continue;
           await entries.wake(one, {});
@@ -418,6 +438,15 @@ export function jobLine(options: LineOptions): JobLine {
     next: turns.next,
     holds: turns.holds,
     full: (application) => !chains.has(application) && !entries.free(application),
+    atWork: (application) => chains.has(application),
+    leaveOf: (phone) =>
+      turns.steps.inTurn(async () => {
+        for (const one of await entries.line()) {
+          if (one.phone?.id !== phone || chains.has(one.application)) continue;
+          await options.refused(one.application);
+          await entries.drop(one.application);
+        }
+      }),
     waits: (application) => asked.has(application),
     placeOf: async (application) => {
       if (chains.has(application)) return undefined;

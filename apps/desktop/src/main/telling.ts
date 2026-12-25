@@ -10,11 +10,15 @@ import { familyTold } from "./family-told.ts";
 import { followUpWatch } from "./follow-up-watch.ts";
 import { keepAwake } from "./keep-awake.ts";
 import { type Banner, type NoticeOptions, notices, type Told } from "./notices.ts";
+import type { JobRuns } from "./job-run.ts";
 import { followUpWords, noticeWords } from "./notice-words.ts";
+import { type WaitsNow, waitsNow } from "./waits-now.ts";
 import type { Workspace } from "./workspace.ts";
 
 // How long after a failed check for a notification it runs once more.
 const AGAIN_MS = 5000;
+// How long a next step may stand before it counts as one that nothing starts.
+const STANDS_MS = 3000;
 
 /** What a notification says. One about several applications names none of them. */
 export interface Notice {
@@ -47,8 +51,8 @@ export interface TellingOptions {
   readonly workspace: Workspace;
   readonly settings: () => Settings;
   readonly text: i18n;
-  /** Whether any application's turn works now. */
-  readonly working: () => boolean;
+  /** The turns, once they are served. */
+  readonly runs: () => Pick<JobRuns, "anyWorking" | "goingOn" | "line"> | undefined;
   /** Whether a phone may call at any time, which it cannot do to a computer that sleeps. */
   readonly phonesOn: () => boolean;
   /** Brings the app's window to the front, as the person's press on a notification asks. */
@@ -70,6 +74,8 @@ export interface Telling {
   readonly seen: () => Promise<void>;
   /** Tells of the follow-up reminders that came due, from the time the page is up. */
   readonly started: () => Promise<void>;
+  /** What an application waits on the person for now. */
+  readonly waits: WaitsNow;
   /** Follows a choice the person changed in Settings. */
   readonly settingsChanged: () => void;
   /** Keeps the computer awake for the phones from now on, or no more. */
@@ -105,16 +111,33 @@ const followUpsIn = ({ send, gone }: Page, draw: DrawBanner, options: TellingOpt
     later,
   });
 
-/** Keeps the computer awake while a turn works, where Settings says so, or a phone may call. */
-const awakeFor = ({ phonesOn, settings, working }: TellingOptions) =>
+/** The hold that keeps the computer awake while a turn works or a phone may call. */
+const awakeFor = ({ settings, runs, phonesOn }: TellingOptions) =>
   keepAwake({
     hold: {
       start: () => powerSaveBlocker.start("prevent-app-suspension"),
       stop: (id) => powerSaveBlocker.stop(id),
     },
     wanted: () => phonesOn() || keepsAwake(settings()),
-    working: () => phonesOn() || working(),
+    working: () => phonesOn() || (runs()?.anyWorking() ?? false),
     later,
+  });
+
+/** What waits on the person, for the notifications and the phones. */
+const waitsIn = (
+  { workspace, runs }: TellingOptions,
+  gone: Page["gone"],
+  changed: (application: number) => void,
+) =>
+  waitsNow({
+    workspace,
+    busy: (application) => {
+      const now = runs();
+      return now?.goingOn(application) === true || now?.line?.atWork(application) === true;
+    },
+    // By then the app may have closed, with the workspace.
+    later: (then) => void setTimeout(() => gone() || then(), STANDS_MS),
+    changed,
   });
 
 /** Tells the page in `window`, and the person when it is not in front, what changed. */
@@ -129,8 +152,10 @@ export function telling(window: BrowserWindow, options: TellingOptions): Telling
     { application, sound, role, company, ...waits }: Told,
     press,
   ) => draw({ application, ...noticeWords(text.t, waits, { role, company }) }, sound, press);
+  const waits = waitsIn(options, gone, (application) => changed(application));
   const told = notices({
     workspace,
+    waits,
     mode: () => noticesOf(settings()),
     inFront: () => !window.isDestroyed() && window.isVisible() && window.isFocused(),
     banner,
@@ -151,13 +176,15 @@ export function telling(window: BrowserWindow, options: TellingOptions): Telling
     void told.changed(application);
   };
   const family = familyTold(workspace, tell);
+  const changed = (application: number) => {
+    tell(application);
+    awake();
+    family.changed(application).catch(options.failed);
+    void followUps.look();
+  };
   return {
-    changed: (application) => {
-      tell(application);
-      awake();
-      family.changed(application).catch(options.failed);
-      void followUps.look();
-    },
+    changed,
+    waits,
     seen: async () => {
       const applications = await workspace(listApplications);
       const atWork = applications.filter(({ status }) => AT_WORK.includes(status));

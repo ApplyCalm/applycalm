@@ -131,52 +131,62 @@ export const keyboardOf = (page: LivePage) => ({
   takesBack: () => page.types(""),
 });
 
-/** Opens the app on the phone whose key is `own`, with `application` before the person. */
-export async function openApp(own: KeyPair, invite: Invite, application: string) {
+/** The app on the phone whose key is `own`, connected. Each application has its page of its own. */
+export async function startPhone(own: KeyPair, invite: Invite) {
   const safe = new TestBox();
   const { key, hosts, port } = invite;
   await new KeptComputer(safe).write({ ownKey: own.privateKey, key, hosts, port });
   const link = new PhoneLink({ crypto: testCrypto, clock }, safe);
   const taps = tapsOf(link);
-  const page = new LivePage(application, {
-    link,
-    tabs: new LiveTabs(link, clock),
-    clock,
-    now,
-    cut: new Set(),
-  });
+  const tabs = new LiveTabs(link, clock);
+  const cut = new Set<number>();
   const became = new Map<number, Became>();
   link.onMessage((message) => {
     if (message.type === "input") became.set(message.id, message.became);
   });
-  page.listen(() => {
-    const { coming } = page.shown();
-    if (coming !== undefined) queueMicrotask(() => page.drew(coming.key));
-  });
-  const shown: Shown = (what, fits) =>
-    until(what, () => (fits(page.shown()) ? page.shown() : undefined));
-  const hand = handOn(page, { taps, became });
-  hand.sized({ width: 390, height: 640 });
-  page.watched(true);
+  /** Puts the live page of `application` before the person. */
+  const opensPage = async (application: string) => {
+    const page = new LivePage(application, { link, tabs, clock, now, cut });
+    page.listen(() => {
+      const { coming } = page.shown();
+      if (coming !== undefined) queueMicrotask(() => page.drew(coming.key));
+    });
+    const shown: Shown = (what, fits) =>
+      until(what, () => (fits(page.shown()) ? page.shown() : undefined));
+    const hand = handOn(page, { taps, became });
+    hand.sized({ width: 390, height: 640 });
+    page.watched(true);
+    await until("the connection", () => link.isOpen() || undefined);
+    await shown("the first picture", ({ drawn }) => drawn !== undefined);
+    return {
+      ...hand,
+      page,
+      shown,
+      /** Taps the field `target` and gives the phone's keyboard, which takes room from the page. */
+      opensKeyboard: async (target: Locator) => {
+        await hand.taps(target, async () => page.shown().typing !== undefined);
+        page.sized({ width: 390, height: 300 }, true);
+        return keyboardOf(page);
+      },
+      closesKeyboard: () => {
+        page.stopsTyping();
+        hand.sized({ width: 390, height: 640 });
+      },
+    };
+  };
   await link.start();
-  await shown("the first picture", ({ drawn }) => drawn !== undefined);
+  return { link, opensPage };
+}
+
+/** Opens the app on the phone whose key is `own`, with `application` before the person. */
+export async function openApp(own: KeyPair, invite: Invite, application: string) {
+  const { link, opensPage } = await startPhone(own, invite);
+  const open = await opensPage(application);
   return {
-    ...hand,
+    ...open,
     link,
-    page,
-    shown,
-    /** Taps the field `target` and gives the phone's keyboard, which takes room from the page. */
-    opensKeyboard: async (target: Locator) => {
-      await hand.taps(target, async () => page.shown().typing !== undefined);
-      page.sized({ width: 390, height: 300 }, true);
-      return keyboardOf(page);
-    },
-    closesKeyboard: () => {
-      page.stopsTyping();
-      hand.sized({ width: 390, height: 640 });
-    },
     close: () => {
-      page.watched(false);
+      open.page.watched(false);
       link.back();
     },
   };

@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { askApproval } from "../src/approvals.ts";
-import { attentionOf } from "../src/attention.ts";
+import { attentionOf, canWait } from "../src/attention.ts";
 import { handBack, handOff } from "../src/fill.ts";
 import { chooseCv, proposeCv } from "../src/fit.ts";
 import { declineHelper } from "../src/helper-asks.ts";
@@ -15,6 +15,7 @@ import { answerQuestion, askQuestion } from "../src/questions.ts";
 import type { RunEndNote } from "../src/run-events.ts";
 import { askSite, endRun, proposeRoute, startRun } from "../src/runs.ts";
 import { keepTailoring } from "../src/tailor.ts";
+import { askForChanges } from "../src/tailor-ask.ts";
 import { moveApplication } from "../src/tracking.ts";
 import { approved, atTime, inStore, NOW } from "./filling.ts";
 import { FIT, HOST, ON_SITE, REASONS, recorded } from "./fit-job.ts";
@@ -43,6 +44,33 @@ void test("each card that waits is told of by its own name, until the person ans
       kind: "cvChanges",
       key: `cvChanges:${runId}`,
     });
+  }));
+
+void test("changes with comments wait on nobody while the agent works on them", () =>
+  inFolder(async (folder) => {
+    const { application, runId, maps } = await recorded(folder, false);
+    await inStore(folder, proposeRoute(runId, ON_SITE));
+    await inStore(folder, askSite(runId, HOST));
+    await inStore(folder, answerCard(application, { domain: HOST, confirmed: true }));
+    await inStore(folder, proposeCv(runId, { cv: maps, reasons: REASONS, fit: FIT }));
+    await inStore(folder, chooseCv(application, maps, "en"));
+    const patches = [{ kind: "replace_summary" as const, text: "Draws maps.", cites: [1] }];
+    await inStore(folder, keepTailoring(runId, patches));
+    await inStore(folder, endRun(runId, "ended"));
+    const review = { kind: "cvChanges", key: `cvChanges:${runId}` };
+    const other = await inStore(folder, startRun(application, "codex"));
+    // A turn on something else leaves the changes to the person.
+    assert.deepEqual(await waits(folder, application), review);
+    await inStore(folder, endRun(other, "ended"));
+    const comments = [{ index: 0, line: "Draws maps.", text: "Shorter" }];
+    await inStore(folder, askForChanges(application, { comments, dropped: [] }));
+    assert.deepEqual(await waits(folder, application), review);
+    const again = await inStore(folder, startRun(application, "codex"));
+    assert.equal(await waits(folder, application), undefined);
+    // The changes are still theirs to approve meanwhile.
+    assert.equal(await inStore(folder, canWait(application)), true);
+    await inStore(folder, endRun(again, "ended", { kind: "ended", reason: "byPerson" }));
+    assert.deepEqual(await waits(folder, application), review);
   }));
 
 void test("a run's questions are one thing to answer, and the next run's are another", () =>
@@ -101,6 +129,7 @@ void test("a form handed over needs the person, or is ready, until the next turn
     assert.equal((await waits(folder, application))?.kind, "ready");
     await inStore(folder, moveApplication(application, "applied"));
     assert.equal(await waits(folder, application), undefined);
+    assert.equal(await inStore(folder, canWait(application)), false);
   }));
 
 void test("a form a page sent waits for Send it until it ends", () =>
@@ -116,6 +145,7 @@ void test("a form a page sent waits for Send it until it ends", () =>
 void test("an application that was deleted waits on nothing", () =>
   inFolder(async (folder) => {
     assert.equal(await waits(folder, 41), undefined);
+    assert.equal(await inStore(folder, canWait(41)), false);
   }));
 
 const ENDS: readonly (readonly [string, RunEndNote | undefined, string | undefined])[] = [

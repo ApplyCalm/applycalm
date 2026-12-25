@@ -29,6 +29,7 @@ import type { CardOf } from "./application/card.ts";
 import { CvCard } from "./application/CvCard.tsx";
 import { FitCard } from "./application/FitCard.tsx";
 import { History } from "./application/History.tsx";
+import { InLineCard } from "./application/InLineCard.tsx";
 import { QuestionCard } from "./application/QuestionCard.tsx";
 import { SiteCard } from "./application/SiteCard.tsx";
 import { StoppedCard } from "./application/StoppedCard.tsx";
@@ -133,24 +134,6 @@ function Working({ job, open, off, hasPage }: CardOf & Pick<CardsProps, "hasPage
   );
 }
 
-/** The next turn waits in the line for the agent at work, and the person can take it out. */
-function InLine({ job: { application }, open, off }: CardOf) {
-  const { t } = useTranslation();
-  return (
-    <Card>
-      <View style={{ gap: SPACE.l, padding: SPACE.l }}>
-        <Marked {...needMark("inLine")} size="body" text={needWords(t, "inLine")} />
-        <Button
-          full
-          label={t("line.remove")}
-          disabled={off}
-          onPress={() => void open.press({ name: "stopJob", input: { application, inLine: true } })}
-        />
-      </View>
-    </Card>
-  );
-}
-
 const atComputer: Mark = { icon: Monitor, tone: "inkMuted" };
 const onPage: Mark = { icon: AppWindow, tone: "inkMuted" };
 
@@ -249,7 +232,7 @@ function Cards({ picked, review, told, hasPage, onOpen, ...props }: CardsProps) 
       ))}
       {job.site === null ? null : <SiteCard key={job.site.asked} {...props} site={job.site} />}
       {stopped(job) ? <StoppedCard {...props} /> : null}
-      {job.inLine === true ? <InLine {...props} /> : null}
+      {job.inLine === true ? <InLineCard {...props} /> : null}
       {atWork ? <Working {...props} hasPage={hasPage} /> : null}
       {job.fit === null ? null : <FitCard {...props} {...{ picked }} fit={job.fit} />}
       {job.cvChanges === null ? null : (

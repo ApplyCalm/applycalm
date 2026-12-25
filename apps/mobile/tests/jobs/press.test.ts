@@ -57,6 +57,11 @@ const PRESSES: readonly (readonly [Press, typeof JOB, typeof JOB])[] = [
     { ...ANSWERED, turn: null, inLine: true },
     ANSWERED,
   ],
+  [
+    { name: "startWaiting", input: application },
+    { ...ANSWERED, turn: null, inLine: true },
+    ANSWERED,
+  ],
 ];
 
 for (const [press, before, after] of PRESSES)

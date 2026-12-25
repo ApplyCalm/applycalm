@@ -13,6 +13,7 @@ import { storageLayer } from "@applycalm/core/storage";
 import { listThreadStates, setSnoozed } from "@applycalm/core/threads";
 import { ManagedRuntime } from "effect";
 import { notices, type Told } from "../../src/main/notices.ts";
+import { waitsNow } from "../../src/main/waits-now.ts";
 import type { Workspace } from "../../src/main/workspace.ts";
 import type { NoticeMode } from "../../src/shared/settings.ts";
 import { testFolder } from "./folder.ts";
@@ -56,18 +57,29 @@ function deskOf(workspace: Workspace) {
     fine: 0,
     broken: 0,
     waiting: [] as (() => Promise<void>)[],
+    /** The applications with a turn under way. */
+    busy: new Set<number>(),
+    moments: [] as (() => void)[],
   };
   const presses = new Map<number, () => void>();
+  const failing: Workspace = async (effect) => {
+    if (state.broken === 0) return workspace(effect);
+    if (state.fine > 0) {
+      state.fine -= 1;
+      return workspace(effect);
+    }
+    state.broken -= 1;
+    throw new Error("The workspace is busy");
+  };
+  const changes: Promise<void>[] = [];
   const kept = notices({
-    workspace: async (effect) => {
-      if (state.broken === 0) return workspace(effect);
-      if (state.fine > 0) {
-        state.fine -= 1;
-        return workspace(effect);
-      }
-      state.broken -= 1;
-      throw new Error("The workspace is busy");
-    },
+    workspace: failing,
+    waits: waitsNow({
+      workspace: failing,
+      busy: (application) => state.busy.has(application),
+      later: (then) => state.moments.push(then),
+      changed: (application) => changes.push(kept.changed(application)),
+    }),
     mode: () => state.mode,
     inFront: () => state.inFront,
     banner: (told, press) => {
@@ -85,7 +97,12 @@ function deskOf(workspace: Workspace) {
   });
   /** The moment a failed check waits has passed. */
   const again = () => Promise.all(state.waiting.splice(0).map((then) => then()));
-  return { state, kept, workspace, again, press: (id: number) => presses.get(id)?.() };
+  /** The moment a next step has to stand still for has passed. */
+  const moment = () => {
+    for (const then of state.moments.splice(0)) then();
+    return Promise.all(changes.splice(0));
+  };
+  return { state, kept, workspace, again, moment, press: (id: number) => presses.get(id)?.() };
 }
 
 /** An application whose site card waits on the person. */
@@ -206,6 +223,46 @@ void test("what waited as the app started is not told of, and what fails later i
       at.state.told.map(({ kind }) => kind),
       ["failed"],
     );
+  }));
+
+void test("a next step is told of once it stood still, and never between two turns", () =>
+  desk("next", async (at) => {
+    const { application, run } = await asksSite(at, "one");
+    await at.workspace(answerCard(application, { domain: HOST, confirmed: true }));
+    await at.workspace(endRun(run, "ended"));
+    at.state.busy.add(application);
+    await at.kept.changed(application);
+    await at.moment();
+    assert.deepEqual(at.state.told, []);
+    // Its turn began and led to another step, which the app starts within the moment.
+    const second = await at.workspace(startRun(application, "codex"));
+    await at.kept.changed(application);
+    await at.moment();
+    assert.equal(at.state.moments.length, 0);
+    await at.workspace(endRun(second, "ended"));
+    at.state.busy.clear();
+    await at.kept.changed(application);
+    assert.deepEqual(at.state.told, []);
+    await at.moment();
+    await at.kept.changed(application);
+    const kinds = at.state.told.map(({ kind }) => kind);
+    assert.deepEqual([kinds, at.state.moments.length], [["next"], 0]);
+    // The person pressed Continue.
+    at.state.busy.add(application);
+    await at.kept.changed(application);
+    assert.deepEqual(at.state.closed, [application]);
+    assert.deepEqual(at.state.failures, []);
+  }));
+
+void test("a next step that waited as the app started is not told of", () =>
+  desk("next-start", async (at) => {
+    const { application, run } = await asksSite(at, "one");
+    await at.workspace(answerCard(application, { domain: HOST, confirmed: true }));
+    await at.workspace(endRun(run, "ended"));
+    await at.kept.prime([application]);
+    await at.kept.changed(application);
+    await at.moment();
+    assert.deepEqual(at.state.told, []);
   }));
 
 // The reads of one check: what waits, whether it wakes the application, and its name.

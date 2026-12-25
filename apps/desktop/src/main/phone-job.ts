@@ -2,7 +2,7 @@
 // phone's cards need. Which card waits is asked of the workspace, as every other part of the app
 // asks it.
 import { cvFileShown, filesHeld, heldCvFile, isOwnCv } from "@applycalm/core/approved-files";
-import { type Attention, attentionOf } from "@applycalm/core/attention";
+import { type Attention, attentionOf, canWait } from "@applycalm/core/attention";
 import { listKin } from "@applycalm/core/forks";
 import { waitingFit } from "@applycalm/core/fit";
 import type { PhoneJob } from "@applycalm/core/phone-link/job";
@@ -32,12 +32,12 @@ const NO_CARDS = {
 /** The cards of `application` that wait on the person now. One out of work has none. */
 const cardsOf = (application: number, tabLocked: boolean) =>
   Effect.gen(function* () {
+    if (!(yield* canWait(application))) return NO_CARDS;
     const attention: Attention | undefined = yield* attentionOf(application);
-    if (attention === undefined) return NO_CARDS;
     return {
-      waits: attention.kind,
-      pack: attention.pack === true ? { pack: true as const } : {},
-      answered: onComputer(attention, tabLocked),
+      waits: attention?.kind ?? null,
+      pack: attention?.pack === true ? { pack: true as const } : {},
+      answered: attention === undefined ? {} : onComputer(attention, tabLocked),
       questions: yield* waitingQuestions(application),
       site: (yield* waitingAsk(application))?.ask,
       fit: (yield* waitingFit(application)) !== undefined,

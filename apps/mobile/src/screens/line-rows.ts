@@ -1,0 +1,66 @@
+// What the phone shows of the applications that wait for the agent, and of those at work beside
+// them: the desktop's renderer/frame/line-rows.ts, for the names a phone hears.
+import type { NeedsYou } from "@applycalm/core/phone-link/messages";
+
+export type Line = NonNullable<NeedsYou["line"]>;
+type Entry = Line["entries"][number];
+type AtWork = NonNullable<NeedsYou["atWork"]>;
+
+/** What a row says that its application waits for. */
+export type Says =
+  | { readonly kind: "waits" | "waitsForRoom" | "notStarted" }
+  | { readonly kind: "startsAfter"; readonly name: string }
+  | { readonly kind: "place"; readonly place: number; readonly total: number };
+
+/** Where a step puts an entry: right before another one, or at the end. */
+export interface Step {
+  readonly before: string | null;
+}
+
+export interface LineRow extends Entry {
+  readonly says: Says;
+  /** Undefined at that end of the line. */
+  readonly up: Step | undefined;
+  readonly down: Step | undefined;
+  /** What Start now does to the one at work: stops it, by its name if it has one. */
+  readonly stops: { readonly name: string | undefined } | undefined;
+}
+
+/** The one at work by its company, or by its role beside another application at the same one. */
+function runningName({ running }: Line, { company }: Entry): string | undefined {
+  if (running === null) return undefined;
+  if (running.company !== null && running.company !== company) return running.company;
+  return running.role ?? undefined;
+}
+
+export function lineRows(line: Line): LineRow[] {
+  const { entries, running } = line;
+  // An entry kept from before a restart starts nothing until the person asks.
+  const next = entries.findIndex(({ why }) => why !== "restart");
+  const says = (entry: Entry, at: number): Says => {
+    if (entry.why === "restart") return { kind: "notStarted" };
+    if (entry.why === "forms" || !entry.room) return { kind: "waitsForRoom" };
+    if (at !== next) return { kind: "place", place: at + 1, total: entries.length };
+    const name = runningName(line, entry);
+    return name === undefined ? { kind: "waits" } : { kind: "startsAfter", name };
+  };
+  return entries.map((entry, at) => {
+    const above = entries[at - 1];
+    const last = at === entries.length - 1;
+    return {
+      ...entry,
+      says: says(entry, at),
+      up: above && { before: above.application },
+      down: last ? undefined : { before: entries[at + 2]?.application ?? null },
+      stops: running === null || !entry.room ? undefined : { name: runningName(line, entry) },
+    };
+  });
+}
+
+/** Whether the line stands still until the person presses Continue, as after a restart. */
+export const waitsUntilContinue = ({ entries }: Line): boolean =>
+  entries.some(({ why }) => why === "restart");
+
+/** The applications at work that the line does not name already. */
+export const atWorkBeside = (atWork: AtWork | undefined, line: Line | undefined): AtWork =>
+  (atWork ?? []).filter(({ application }) => application !== line?.running?.application);

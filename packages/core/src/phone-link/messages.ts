@@ -76,27 +76,59 @@ export const NeedKind = Schema.Literals([
   "ready",
   "agent",
   "failed",
+  "next",
 ]);
 
-/** Every application that waits on the person, sent whole each time it changes. */
+/** An application as a list names it. */
+const Named = Schema.Struct({
+  application: Application,
+  /** Null until the agent reads the job. */
+  company: Schema.NullOr(Schema.String),
+  role: Schema.NullOr(Schema.String),
+});
+
+/** The applications that wait for the agent, as `WaitingLineSchema` has them for the page. */
+const Line = Schema.Struct({
+  /** The one the agent works on. */
+  running: Schema.NullOr(Named),
+  /** The next to start first. */
+  entries: Schema.Array(
+    Schema.Struct({
+      ...Named.fields,
+      why: Schema.Literals(["turn", "forms", "restart"]),
+      /** Whether there is room for its page, so the person can start it now. */
+      room: Schema.Boolean,
+    }),
+  ),
+});
+
+/** Every application at work and what it waits for, sent whole each time it changes. */
 const NeedsYou = Schema.Struct({
   type: Schema.Literal("needsYou"),
+  /** Those that wait on the person. */
   waiting: Schema.Array(
     Schema.Struct({
-      application: Application,
-      /** Null until the agent reads the job. */
-      company: Schema.NullOr(Schema.String),
-      role: Schema.NullOr(Schema.String),
+      ...Named.fields,
       kind: NeedKind,
       /** The same for as long as the same thing waits. */
       key: Schema.String,
-      /** The person asked for its next turn, which waits in the line for the agent at work. */
-      inLine: Schema.optionalKey(Schema.Literal(true)),
       /** No call of a phone answers it, so the person does that on the computer. */
       onComputer: Schema.optionalKey(Schema.Literal(true)),
       /** The site to confirm is a job board's or a frame's. A computer from before leaves it out. */
       otherSite: Schema.optionalKey(Schema.Literal(true)),
     }),
+  ),
+  /** Those that wait for the agent. Left out while none does. */
+  line: Schema.optionalKey(Line),
+  /** Those that wait for nothing. Left out while there is none. */
+  atWork: Schema.optionalKey(
+    Schema.Array(
+      Schema.Struct({
+        ...Named.fields,
+        /** The agent works on it now. */
+        working: Schema.optionalKey(Schema.Literal(true)),
+      }),
+    ),
   ),
 });
 export type NeedsYou = typeof NeedsYou.Type;
@@ -159,6 +191,9 @@ export const CallName = Schema.Literals([
   "goForward",
   "reload",
   "moveApplication",
+  "moveInLine",
+  "startWaiting",
+  "goOnWithLine",
 ]);
 export type CallName = typeof CallName.Type;
 

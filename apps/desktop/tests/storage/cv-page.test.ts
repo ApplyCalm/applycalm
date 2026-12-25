@@ -146,6 +146,14 @@ void test("a phone sees no page once nothing waits for its approval", async () =
   assert.deepEqual([archived.drawn.length, approved.drawn.length], [0, 0]);
 });
 
+void test("a phone sees the pages while the agent works on the person's comments", async () => {
+  const { revision, workspace, application, sees } = await card();
+  const comments = [{ index: 0, line: "Measured distances across 12 cities", text: "Shorter" }];
+  await workspace(askForChanges(application, { comments, dropped: [] }));
+  await workspace(startRun(application, "codex"));
+  assert.deepEqual(await sees({ revision: await revision() }), DRAWN);
+});
+
 void test("a phone sees no page that was drawn while the approval stopped waiting", async () => {
   const { revision, workspace, application, sees } = await card();
   const approved: Draws = async () => {

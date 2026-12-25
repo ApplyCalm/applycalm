@@ -1,0 +1,89 @@
+// The step after a turn that ended, which nothing started. Made-up data only (AGENTS.md, rule 8).
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { addApplication } from "../src/applications.ts";
+import { chooseCv, proposeCv } from "../src/fit.ts";
+import { leaveLine } from "../src/leave-line.ts";
+import { nextStep } from "../src/next-step.ts";
+import { keepPostingAnswer } from "../src/postings.ts";
+import type { RunEndNote } from "../src/run-events.ts";
+import { endRun, runsOf, startRun } from "../src/runs.ts";
+import { setSettled } from "../src/settle.ts";
+import { setSnoozed } from "../src/threads.ts";
+import { moveApplication } from "../src/tracking.ts";
+import { joinLine } from "../src/waiting-line.ts";
+import { approved, atTime, inStore, iso, KESTREL, MINUTE, NOW } from "./filling.ts";
+import { FIT, REASONS, recorded } from "./fit-job.ts";
+import { inFolder } from "./folder.ts";
+
+const next = (folder: string, application: number, at = NOW + 5 * MINUTE) =>
+  atTime(folder, at, nextStep(application));
+
+/** An application whose CV the person chose after its turn ended, so tailoring is due. */
+async function chosen(folder: string) {
+  const { application, runId, maps } = await recorded(folder);
+  await atTime(folder, NOW, proposeCv(runId, { cv: maps, reasons: REASONS, fit: FIT }));
+  await atTime(folder, NOW, endRun(runId, "ended"));
+  assert.equal(await next(folder, application), undefined);
+  await atTime(folder, NOW + MINUTE, chooseCv(application, maps, "en"));
+  return { application, waits: { kind: "next", key: `next:${runId}` } };
+}
+
+void test("the step after the person's choice waits until its turn starts", () =>
+  inFolder(async (folder) => {
+    const { application, waits } = await chosen(folder);
+    assert.deepEqual(await next(folder, application), waits);
+    await atTime(folder, NOW + MINUTE, startRun(application, "codex"));
+    assert.equal(await next(folder, application), undefined);
+  }));
+
+void test("the fill of an approved CV waits too", () =>
+  inFolder(async (folder) => {
+    const application = await approved(folder);
+    const last = (await inStore(folder, runsOf(application))).at(-1);
+    assert.ok(last);
+    await inStore(folder, endRun(last.id, "ended"));
+    const waits = { kind: "next", key: `next:${String(last.id)}` };
+    assert.deepEqual(await next(folder, application), waits);
+  }));
+
+const ENDS: Readonly<Record<string, RunEndNote>> = {
+  "that failed": { kind: "ended", reason: "stopped" },
+  "that the person stopped": { kind: "ended", reason: "byPerson" },
+  "that the person took the tab from": { kind: "ended", reason: "tookControl" },
+  "that the app closed on": { kind: "ended", reason: "stopped", cutOff: "agent" },
+};
+for (const [what, note] of Object.entries(ENDS))
+  void test(`a turn ${what} leaves no next step`, () =>
+    inFolder(async (folder) => {
+      const { application } = await chosen(folder);
+      const run = await atTime(folder, NOW + MINUTE, startRun(application, "codex"));
+      await atTime(folder, NOW + MINUTE, endRun(run, "failed", note));
+      assert.equal(await next(folder, application), undefined);
+    }));
+
+void test("a step in the line or of an application put aside waits on purpose", () =>
+  inFolder(async (folder) => {
+    const { application, waits } = await chosen(folder);
+    await inStore(folder, joinLine(application, {}));
+    assert.equal(await next(folder, application), undefined);
+    await inStore(folder, leaveLine(application));
+    await inStore(folder, setSnoozed(application, iso(NOW + 10 * MINUTE)));
+    assert.equal(await next(folder, application), undefined);
+    assert.deepEqual(await next(folder, application, NOW + 11 * MINUTE), waits);
+    await inStore(folder, setSettled(application, true));
+    assert.equal(await next(folder, application, NOW + 11 * MINUTE), undefined);
+  }));
+
+void test("no step waits before a first turn, once the job is closed or after the person applied", () =>
+  inFolder(async (folder) => {
+    const fresh = await inStore(folder, addApplication(KESTREL));
+    assert.equal(await next(folder, fresh), undefined);
+    const { application } = await chosen(folder);
+    await inStore(folder, moveApplication(application, "applied"));
+    assert.equal(await next(folder, application), undefined);
+    const closed = await approved(folder);
+    await inStore(folder, keepPostingAnswer(closed, "closed"));
+    assert.equal(await next(folder, closed), undefined);
+    assert.equal(await next(folder, 41), undefined);
+  }));

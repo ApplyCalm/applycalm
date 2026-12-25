@@ -15,6 +15,7 @@ import { oneAtATime } from "../../src/main/one-at-a-time.ts";
 import { CV_PAGE, PhoneCalls } from "../../src/main/phone-calls.ts";
 import type { Workspace } from "../../src/main/workspace.ts";
 import { CHANNELS } from "../../src/shared/bridge.ts";
+import { LINE_CHANNELS } from "../../src/shared/waiting-line.ts";
 import { CvSwitchesSchema } from "../../src/shared/cv-ask.ts";
 import {
   ApplicationIdSchema,
@@ -56,10 +57,13 @@ const ALLOWED = [
   "chooseCv",
   "cvPage",
   "getJob",
+  "goOnWithLine",
   "keepCvSwitches",
   "moveApplication",
+  "moveInLine",
   "savedCvPdf",
   "skipJob",
+  "startWaiting",
   "stopJob",
   "tryJobAgain",
 ];
@@ -89,7 +93,7 @@ void test("a phone that holds no tab reaches the other calls of the list alone",
     const reached = new Set<string>();
     const failed = await failedFill(workspace, data);
     const seen = await viewOf(workspace, failed);
-    for (const channel of [...Object.values(CHANNELS), CV_PAGE])
+    for (const channel of [...Object.values(CHANNELS), ...Object.values(LINE_CHANNELS), CV_PAGE])
       calls.serve(channel, async () => {
         reached.add(channel);
         return channel === CHANNELS.getJob ? seen : undefined;
@@ -106,8 +110,13 @@ void test("a phone that holds no tab reaches the other calls of the list alone",
       return end?.status === "rejected" && end.reason instanceof Refused;
     });
     assert.deepEqual(refused, ON_TAB);
+    const { move, start, goOn } = LINE_CHANNELS;
+    const lined = { moveInLine: move, startWaiting: start, goOnWithLine: goOn };
     const names: ReadonlyMap<string, string> = new Map(
-      Object.entries({ ...CHANNELS, cvPage: CV_PAGE }).map(([name, channel]) => [channel, name]),
+      Object.entries({ ...CHANNELS, ...lined, cvPage: CV_PAGE }).map(([name, channel]) => [
+        channel,
+        name,
+      ]),
     );
     assert.deepEqual(
       [...reached]
