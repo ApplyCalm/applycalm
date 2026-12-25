@@ -47,12 +47,16 @@ const Row = Schema.Struct({
 const isLink = (error: unknown) =>
   error instanceof Error && "code" in error && error.code === "ELOOP";
 
-/** Whether `file` is a plain file and the one open as `handle`. */
+/**
+ * Whether `file` is a plain file and the one open as `handle`. One with a second name is refused, as
+ * where an answer is read (attachment-file.ts), since its copy would have one name and be read there.
+ */
 function isOpenAs(file: string, handle: number): boolean {
   const opened = fstatSync(handle);
   // Windows has no O_NOFOLLOW and opens what a link leads to, so the name is read after it.
   const named = lstatSync(file);
-  return opened.isFile() && named.isFile() && named.dev === opened.dev && named.ino === opened.ino;
+  if (!opened.isFile() || opened.nlink !== 1 || !named.isFile()) return false;
+  return named.dev === opened.dev && named.ino === opened.ino;
 }
 
 /** The bytes of `file`, or undefined when it is gone or is no plain file. */
