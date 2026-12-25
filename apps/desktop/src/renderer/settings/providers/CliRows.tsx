@@ -24,17 +24,18 @@ export interface CliProps {
 interface CliRowsProps extends CliProps, PickerAccess {
   readonly provider: CliProvider;
   readonly installed: boolean;
+  readonly generation?: number | undefined;
 }
 
 /** The models of a provider with its own command line tool, and the one ApplyCalm uses by default. */
 export function CliRows(props: CliRowsProps) {
-  const { provider, installed, pickerState } = props;
-  const { viewOf, retry } = useCliModels([provider], installed);
+  const { provider, installed, pickerState, generation } = props;
+  const { viewOf, waiting, retry } = useCliModels([provider], installed, { generation });
   const view = viewOf(provider);
   if (!installed) return null;
   return (
     <>
-      <CliAccount provider={provider} view={view} />
+      <CliAccount provider={provider} view={view} waiting={waiting(provider)} />
       {view === "loading" || view.state === "signedOut" ? null : view.models.length === 0 ? (
         <NoModelsRow provider={provider} state={view.state} retry={() => retry(provider)} />
       ) : (

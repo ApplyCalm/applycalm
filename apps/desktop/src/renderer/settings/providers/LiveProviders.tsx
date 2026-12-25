@@ -7,13 +7,13 @@ import type {
   PiEffort,
 } from "../../../shared/settings.ts";
 import type { CodexSignInResult } from "../../../shared/settings-info.ts";
-import { nextElapsedRead } from "../../format.ts";
 import { latestReads } from "../../latest.ts";
 import type { SettingsState } from "../../use-settings.ts";
 import { followUp } from "./after-answer.ts";
 import type { CodexView, ProvidersRead } from "./provider-status.ts";
 import type { ProviderNotice } from "./ProviderDetail.tsx";
-import { checkedAtOf, ProvidersSection, type ProvidersSectionProps } from "./ProvidersSection.tsx";
+import { useCheckTimes } from "./check-times.ts";
+import { ProvidersSection, type ProvidersSectionProps } from "./ProvidersSection.tsx";
 import { ResetFocus } from "./reset-focus.ts";
 import { type Notify, useProviderNotices } from "./use-provider-notices.ts";
 import { useSignOut } from "./use-sign-out.ts";
@@ -75,22 +75,6 @@ function useChecks(own: AccountLook | undefined) {
 }
 
 type Checks = ReturnType<typeof useChecks>;
-
-/**
- * The time, read again each time the words for how long ago the check answered would change, as
- * T3 Code's "Checked 5m ago" does, and at least once a minute. A newer check than the time read
- * counts as made just now, so its first wait is a whole minute from when it answered.
- */
-function useCheckedNow(read: ProvidersRead): Date {
-  const [now, setNow] = useState(() => new Date());
-  const at = checkedAtOf(read)?.getTime();
-  useEffect(() => {
-    if (at === undefined) return undefined;
-    const timer = setTimeout(() => setNow(new Date()), nextElapsedRead(new Date(at), now));
-    return () => clearTimeout(timer);
-  }, [at, now]);
-  return now;
-}
 
 const INSTALL_NOTICES: Record<ProviderInstallResult["kind"], ProviderNotice> = {
   installed: "installed",
@@ -350,6 +334,13 @@ function useSignInOverview(
   );
 }
 
+const savedCodex = ({ settings }: SettingsState) => ({
+  savedPath: settings.codexPath ?? "",
+  savedModel: settings.codexModel ?? "",
+  savedEffort: settings.codexEffort ?? "",
+  savedSpeed: settings.codexServiceTier ?? "",
+});
+
 const agentChoices = ({ settings, choose }: SettingsState) => ({
   piModel: settings.piModel,
   piEffort: settings.piEffort,
@@ -383,25 +374,25 @@ export function useLiveProviders({
   const accountActions = useAccountActions(state, signIns.actions.onSignIn, checks.checkCodex);
   const notice = rows.notices["codex"];
   const checking = notice === "signInChecking" || notice === "signInCancelling";
-  return {
+  const checked = {
     read: checks.read,
     ...rows.shown,
-    now: useCheckedNow(checks.read),
-    selected,
-    selectedAccount,
-    codex: checking ? "loading" : checks.codex,
+    codex: checking ? ("loading" as const) : checks.codex,
     accounts: accountsOf(settings, { list, ...accountViews.known }),
-    pickerState: state,
-    ...agentChoices(state),
-    savedPath: settings.codexPath ?? "",
-    savedModel: settings.codexModel ?? "",
-    savedEffort: settings.codexEffort ?? "",
-    savedSpeed: settings.codexServiceTier ?? "",
     signingIn: signIns.signingIn,
     signingOut,
+    notices: visibleNotices(rows.notices, installs.installing),
+  };
+  return {
+    ...checked,
+    ...useCheckTimes(checked, checks.generation),
+    selected,
+    selectedAccount,
+    pickerState: state,
+    ...agentChoices(state),
+    ...savedCodex(state),
     signInPage: signIns.signInPage,
     installing: installs.installing,
-    notices: visibleNotices(rows.notices, installs.installing),
     actions: {
       onRefresh: () => {
         checks.checkProviders();

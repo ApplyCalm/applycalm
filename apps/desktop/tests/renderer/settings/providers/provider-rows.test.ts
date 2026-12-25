@@ -1,0 +1,130 @@
+// What the providers' list, its header and a provider's page say while a check runs.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { lastCodex, lastTool } from "../../../../src/renderer/settings/providers/last-answers.ts";
+import {
+  type Checked,
+  codexState,
+  headerState,
+  newestCheck,
+  rowKey,
+  rowsOf,
+  toolState,
+} from "../../../../src/renderer/settings/providers/provider-rows.ts";
+import type { KnownProviders } from "../../../../src/shared/known-providers.ts";
+import type { ProviderId, ProviderOverview } from "../../../../src/shared/providers.ts";
+import type { CodexOverview } from "../../../../src/shared/settings-info.ts";
+
+const WORK = "codex-5e2b7c1a-3f4d-4a6b-9c8e-1d2f3a4b5c6d";
+const EARLIER = "2026-12-25T08:00:00.000Z";
+const NOW = "2026-12-25T09:00:00.000Z";
+const LATER = "2026-12-25T09:30:00.000Z";
+
+const tool = (id: ProviderId, given: Partial<ProviderOverview> = {}): ProviderOverview => ({
+  id,
+  state: "found",
+  version: "1.2.3",
+  binaryPath: `/made/up/${id}`,
+  foundIn: "path",
+  desktopApp: false,
+  installable: true,
+  ...given,
+});
+const codex: CodexOverview = {
+  state: "ready",
+  binaryPath: "/made/up/codex",
+  configuredPath: null,
+  version: "1.2.3",
+  signedIn: true,
+  accountKind: "chatgpt",
+  selectedModel: null,
+  activeModel: "plain",
+  ownModel: "plain",
+  configuredEffort: null,
+  configuredServiceTier: null,
+  models: [],
+  checkedAt: EARLIER,
+  missingFiles: false,
+};
+
+const lastOf = (known: KnownProviders): Checked["last"] => ({
+  toolOf: (id) => lastTool(known, id, ""),
+  codexOf: (key) => lastCodex(known, key === "codex" ? null : key, { path: "", model: "" }),
+});
+
+const checking = (known: KnownProviders, given: Partial<Checked> = {}): Checked => ({
+  read: "checking",
+  last: lastOf(known),
+  codex: "loading",
+  accounts: { list: [], inUse: null, views: {}, own: undefined, holder: undefined },
+  notices: {},
+  signingIn: undefined,
+  signingOut: undefined,
+  ...given,
+});
+const said = (props: Checked) =>
+  Object.fromEntries(rowsOf(props).map((row) => [rowKey(row), row.status]));
+
+void test("a last answer that a tool did not answer is one to check, in the list and on its page", () => {
+  const props = checking([
+    { kind: "tool", overview: tool("opencode", { state: "error" }), checkedAt: EARLIER },
+    { kind: "tool", overview: tool("grok"), checkedAt: EARLIER },
+    { kind: "codex", account: null, overview: { ...codex, state: "error" } },
+  ]);
+  assert.equal(toolState(props, "opencode").status, "checking");
+  assert.equal(toolState(props, "opencode").phase, "checking");
+  assert.equal(toolState(props, "grok").status, "found");
+  assert.equal(codexState(props, "codex").view, "loading");
+  const list = said(props);
+  assert.deepEqual(
+    [list["codex"], list["opencode"], list["grok"]],
+    ["checking", "checking", "found"],
+  );
+  // Its own new check says it once more.
+  const over = {
+    ...props,
+    read: { providers: [tool("opencode", { state: "error" })], checkedAt: NOW },
+  };
+  assert.equal(toolState(over, "opencode").status, "error");
+});
+
+void test("the header says that old answers are brought up to date, and checks with none known", () => {
+  const known: KnownProviders = [{ kind: "tool", overview: tool("grok"), checkedAt: EARLIER }];
+  assert.equal(headerState(rowsOf(checking(known))), "updating");
+  assert.equal(headerState(rowsOf(checking([]))), "checking");
+  const read = { providers: [tool("grok")], checkedAt: NOW };
+  assert.equal(headerState(rowsOf(checking([], { read, codex }))), "checked");
+});
+
+void test("the header counts an added account's check, and a tool's on a return to the window", () => {
+  const read = { providers: [tool("grok")], checkedAt: NOW };
+  const accounts = {
+    list: [{ id: WORK, name: "Work" }],
+    inUse: null,
+    views: { [WORK]: "loading" as const },
+    own: undefined,
+    holder: undefined,
+  };
+  const known: KnownProviders = [{ kind: "codex", account: WORK, overview: codex }];
+  assert.equal(headerState(rowsOf(checking(known, { read, codex, accounts }))), "updating");
+  const returned = checking([{ kind: "tool", overview: tool("grok"), checkedAt: NOW }], {
+    read,
+    codex,
+    installations: (id) => ({
+      read,
+      refreshing: id === "grok",
+      asking: id === "grok",
+      scanning: true,
+      returned: false,
+    }),
+  });
+  assert.equal(headerState(rowsOf(returned)), "updating");
+});
+
+void test("the header's time is that of the newest answer", () => {
+  const read = { providers: [tool("grok")], checkedAt: NOW };
+  assert.equal(newestCheck(checking([]))?.toISOString(), undefined);
+  assert.equal(newestCheck(checking([], { read, codex }))?.toISOString(), NOW);
+  const later = checking([], { read, codex: { ...codex, checkedAt: LATER } });
+  assert.equal(newestCheck(later)?.toISOString(), LATER);
+});

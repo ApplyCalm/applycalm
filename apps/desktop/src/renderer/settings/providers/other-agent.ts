@@ -3,7 +3,7 @@ import { isCliProvider } from "@applycalm/harness-bridge/cli/provider";
 import { useEffect } from "react";
 import type { ProviderId } from "../../../shared/providers.ts";
 import { useFrameData } from "../../frame/frame-data.ts";
-import type { ProviderRow } from "./ProvidersPanel.tsx";
+import type { ProviderRow } from "./provider-rows.ts";
 
 /** The address after "settings/" of a row's own page. */
 export const placeOf = ({ id, account }: ProviderRow): string =>

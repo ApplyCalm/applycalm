@@ -1,68 +1,35 @@
 // Settings' Providers and the agent picker show what the last checks said at once, after a restart
-// too, on stand-in tools of which one never answers.
+// too, and each row changes with its own tool's answer, on stand-ins that answer on the test's word.
 import assert from "node:assert/strict";
-import { mkdirSync, readFileSync, realpathSync, unlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import { fileURLToPath } from "node:url";
 import { Schema } from "effect";
 import type { Page } from "playwright-core";
 import type { ProviderId } from "../../src/shared/providers.ts";
-import type { Settings } from "../../src/shared/settings.ts";
-import { plantCli } from "../../../../packages/harness-bridge/tests/cli/tool.ts";
-import { plantPi } from "../../../../packages/harness-bridge/tests/pi/installation.ts";
-import {
-  freshFolder,
-  LIMIT,
-  providerRootOf,
-  setPageSize,
-  shown,
-  startApp,
-  watchFront,
-} from "./app.ts";
+import { LIMIT, setPageSize, shown, watchFront } from "./app.ts";
 import { attachmentShot } from "./fit-steps.ts";
+import {
+  type Computer,
+  computer,
+  EMAIL,
+  fails,
+  hold,
+  holdCodex,
+  open,
+  release,
+  releaseCodex,
+  replace,
+  until,
+  upgrade,
+} from "./held-tools.ts";
 import { send } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
-import { detailOf, plant, rowOf } from "./provider-steps.ts";
+import { detailOf, rowOf } from "./provider-steps.ts";
 
 after(watchFront());
 const shots = join(import.meta.dirname, "../../dist/e2e/providers-instant");
 mkdirSync(shots, { recursive: true });
-const codexPath = fileURLToPath(new URL("../key-codex.ts", import.meta.url));
-const EMAIL = "rana.haddad@example.com";
-
-/** A stand-in that never answers while the file `<name>.stall` lies beside it. */
-const STALLS = '[ -e "$0.stall" ] && exec sleep 60\n';
-
-/** A computer with all seven tools, whose Codex is signed in and shows its account's email. */
-function computer(name: string) {
-  const folder = freshFolder(name);
-  const bin = join(providerRootOf(folder), "bin");
-  const real = join(bin, "real");
-  mkdirSync(real, { recursive: true });
-  plantCli(bin, "claude");
-  plantCli(bin, "kiro", "kiro-cli");
-  plantCli(real, "antigravity", "agy");
-  plant(join(bin, "agy"), `${STALLS}exec "$(dirname "$0")/real/agy" "$@"`);
-  writeFileSync(join(bin, "grok.version"), "1.0.1");
-  plant(join(bin, "grok"), 'echo "grok $(cat "$0.version")"');
-  plantPi(bin);
-  plant(join(bin, "opencode"), `${STALLS}echo 1.18.4`);
-  const home = realpathSync(freshFolder(name + "-home"));
-  writeFileSync(join(home, "test-login"), "chatgpt");
-  writeFileSync(join(home, "plain-model"), "");
-  writeFileSync(join(home, "test-account"), JSON.stringify({ email: EMAIL, planType: "pro" }));
-  return { folder, bin, home };
-}
-
-type Computer = ReturnType<typeof computer>;
-
-const open = ({ folder, home }: Computer, look: Pick<Settings, "language" | "appearance">) =>
-  startApp(
-    folder,
-    { ...look, codexPath, ownCodex: { showDetails: true }, cliModel: "claude/opus" },
-    { CODEX_HOME: home },
-  );
 
 const keptIn = ({ folder }: Computer) => readFileSync(join(folder, "provider-status.json"), "utf8");
 
@@ -72,33 +39,39 @@ async function checkedAt(page: Page, say: Say, place: string) {
   await shown(page.getByText(say("settings.providers.checkedNow")));
 }
 
+const MODEL = "[data-part=cli-model]";
+const SECTIONS = "[data-part=provider-detail] > :last-child > *";
+
 /**
- * Opens Antigravity's page and notes each thing its rows and its model say, by the provider's id,
- * from their first frame on, and where they stand.
+ * Opens `place` in Settings and notes each thing the header and the rows say, by the provider's
+ * id, from their first frame on, and where the rows and `parts` of the page stand.
  */
-const noteFrames = (page: Page) =>
-  page.evaluate(() => {
-    const notes: Record<string, string>[] = [];
-    Object.assign(window, { frameNotes: notes });
-    const look = () => {
-      const rows = [
-        ...document.querySelectorAll<HTMLAnchorElement>("[data-part=providers] ul li a"),
-      ];
-      const model = document.querySelector<HTMLElement>("[data-part=cli-model]");
-      const parts = [...rows, model];
-      const note: Record<string, string> = {
-        place: parts.map((part) => part?.getBoundingClientRect().top).join(" "),
-        model: model?.innerText ?? "",
+const noteFrames = (page: Page, place: string, parts: string) =>
+  page.evaluate(
+    ([address, selector]) => {
+      const notes: Record<string, string>[] = [];
+      Object.assign(window, { frameNotes: notes });
+      const look = () => {
+        const list = document.querySelector("[data-part=providers]");
+        const rows = [...(list?.querySelectorAll<HTMLAnchorElement>("ul li a") ?? [])];
+        const more = [...document.querySelectorAll<HTMLElement>(selector)];
+        const header = list?.querySelector<HTMLElement>("[role=status]:not([data-part])");
+        const note: Record<string, string> = {
+          header: header?.innerText ?? "",
+          place: [...rows, ...more].map((part) => part.getBoundingClientRect().top).join(" "),
+          page: more.map((part) => part.innerText).join("\n"),
+        };
+        for (const row of rows)
+          note[row.href.replace(/^.*\//, "")] = row.innerText.replaceAll("\n", " ");
+        if (rows.length > 0 && JSON.stringify(note) !== JSON.stringify(notes.at(-1)))
+          notes.push(note);
+        requestAnimationFrame(look);
       };
-      for (const row of rows)
-        note[row.href.replace(/^.*\//, "")] = row.innerText.replaceAll("\n", " ");
-      if (rows.length > 0 && JSON.stringify(note) !== JSON.stringify(notes.at(-1)))
-        notes.push(note);
-      requestAnimationFrame(look);
-    };
-    look();
-    location.hash = "settings/antigravity";
-  });
+      look();
+      location.hash = address;
+    },
+    [`settings/${place}`, parts] as const,
+  );
 
 const Notes = Schema.Array(Schema.Record(Schema.String, Schema.String));
 type Notes = typeof Notes.Type;
@@ -112,41 +85,48 @@ const notesOf = async (page: Page) =>
 const saidBy = (notes: Notes, part: string) =>
   notes.map((note) => note[part]).filter((said, index, all) => said !== all[index - 1]);
 
+/** A tool's version and status. */
+type Said = readonly [version: string, state: "ready" | "found" | "checking" | "error"];
+
 /** A row of the list, as its words read. */
 const rowWords =
   (say: Say) =>
-  (id: ProviderId, version: string, state: "ready" | "found" | "checking" | "error") =>
+  (id: ProviderId, [version, state]: Said) =>
     [say(`settings.providers.names.${id}`), version, say(`settings.providers.status.${state}`)]
       .filter((word) => word !== "")
       .join(" ");
 
-/** Each row showed what was last known from its first frame and changed once, with its own check. */
+/** The tools whose version check waits for the test, in the order the test lets them answer. */
+const HELD = ["opencode", "grok", "claude", "antigravity"] as const;
+
+const last = {
+  codex: ["0.174.0", "ready"],
+  claude: ["", "checking"],
+  opencode: ["1.18.4", "found"],
+  grok: ["1.0.1", "found"],
+  antigravity: ["1.2.3", "found"],
+  kiro: ["1.2.3", "found"],
+  pi: ["1.10.0", "found"],
+} as const;
+const answers = {
+  opencode: ["", "error"],
+  grok: ["1.0.2", "found"],
+  claude: ["2.9.9", "found"],
+} as const;
+
+/** Each row showed what was last known from its first frame and changed once, with its own answer. */
 function eachChangedByItself(notes: Notes, say: Say) {
   const status = rowWords(say);
   assert.equal(saidBy(notes, "place").length, 1, "nothing moved");
-  assert.deepEqual(saidBy(notes, "codex"), [status("codex", "0.174.0", "ready")]);
-  assert.deepEqual(saidBy(notes, "claude"), [
-    status("claude", "", "checking"),
-    status("claude", "2.9.9", "found"),
+  assert.deepEqual(saidBy(notes, "page"), [say("settings.providers.openCode.chooseModel")]);
+  for (const id of ["codex", "antigravity", "kiro", "pi"] as const)
+    assert.deepEqual(saidBy(notes, id), [status(id, last[id])]);
+  for (const id of ["opencode", "grok", "claude"] as const)
+    assert.deepEqual(saidBy(notes, id), [status(id, last[id]), status(id, answers[id])]);
+  assert.deepEqual(saidBy(notes, "header"), [
+    say("settings.providers.updating"),
+    say("settings.providers.checkedNow"),
   ]);
-  assert.deepEqual(saidBy(notes, "opencode"), [
-    status("opencode", "1.18.4", "found"),
-    status("opencode", "", "error"),
-  ]);
-  assert.deepEqual(saidBy(notes, "grok"), [
-    status("grok", "1.0.1", "found"),
-    status("grok", "1.0.2", "found"),
-  ]);
-  for (const [id, version] of [
-    ["antigravity", "1.2.3"],
-    ["kiro", "1.2.3"],
-    ["pi", "1.10.0"],
-  ] as const)
-    assert.deepEqual(saidBy(notes, id), [status(id, version, "found")]);
-  assert.deepEqual(saidBy(notes, "model"), [say("settings.providers.openCode.chooseModel")]);
-  // Every other row had its new answer before the tool that never answers was given up.
-  const [before, end] = notes.slice(-2);
-  assert.deepEqual({ ...before, opencode: "" }, { ...end, opencode: "" });
 }
 
 for (const [language, appearance] of [
@@ -154,13 +134,15 @@ for (const [language, appearance] of [
   ["ar", "dark"],
 ] as const) {
   const say = messagesOf(language);
+  const status = rowWords(say);
 
   void test(`the list is there at once after a restart in ${language}`, LIMIT, async () => {
     const made = computer("instant-" + language);
+    upgrade(made, "opencode", "1.18.4");
     const first = await open(made, { language, appearance });
     try {
       await checkedAt(first.page, say, "antigravity");
-      await shown(detailOf(first.page).locator("[data-part=cli-model]"));
+      await shown(detailOf(first.page).locator(MODEL));
       await first.page.goto("applycalm://app/index.html#settings/codex");
       await shown(detailOf(first.page).getByText(EMAIL));
     } finally {
@@ -172,28 +154,79 @@ for (const [language, appearance] of [
     // The email, the plan and the sign-in's id stay out of the file.
     assert.doesNotMatch(kept, /rana|"details"|"plan"|defaultId/);
 
-    // Claude Code is another tool now, Grok Build another version, and OpenCode never answers.
-    unlinkSync(join(made.bin, "claude"));
-    plant(join(made.bin, "claude"), 'echo "2.9.9 (Claude Code)"');
-    writeFileSync(join(made.bin, "grok.version"), "1.0.2");
-    writeFileSync(join(made.bin, "opencode.stall"), "");
+    // Claude Code is another tool now, Grok Build another version, and OpenCode fails.
+    replace(made, "claude", "2.9.9 (Claude Code)");
+    upgrade(made, "grok", "grok 1.0.2");
+    fails(made, "opencode", "version");
+    for (const tool of HELD) hold(made, tool, "version");
+    const app = await open(made, { language, appearance });
+    const { page } = app;
+    const says = (id: ProviderId, words: string) =>
+      until(words, async () => (await notesOf(page)).at(-1)?.[id] === words);
+    try {
+      await setPageSize(page, { width: 1280, height: 800 });
+      await noteFrames(page, "antigravity", MODEL);
+      const row = rowOf(page, say, "antigravity");
+      await row.focus();
+      await says("claude", status("claude", last.claude));
+      for (const tool of ["opencode", "grok", "claude"] as const) {
+        release(made, tool, "version");
+        await says(tool, status(tool, answers[tool]));
+      }
+      release(made, "antigravity", "version");
+      await shown(page.getByText(say("settings.providers.checkedNow")));
+      assert.ok(await row.evaluate((link) => link.matches(":focus")));
+      eachChangedByItself(await notesOf(page), say);
+      // A screen reader hears of the one tool whose status changed.
+      const news = page.locator("[data-part=row-news]");
+      const name = say("settings.providers.names.opencode");
+      const error = say("settings.providers.status.error");
+      assert.equal(
+        await news.textContent(),
+        say("settings.providers.changed", { name, status: error }),
+      );
+      await attachmentShot(page, join(shots, language + "-after.png"));
+      await setPageSize(page, { width: 960, height: 640 });
+      await attachmentShot(page, join(shots, language + "-small.png"));
+    } finally {
+      await app.close();
+    }
+  });
 
+  void test(`Codex's page keeps its place while it checks in ${language}`, LIMIT, async () => {
+    const made = computer("instant-codex-" + language);
+    const first = await open(made, { language, appearance });
+    try {
+      await checkedAt(first.page, say, "codex");
+      await shown(detailOf(first.page).getByText(EMAIL));
+    } finally {
+      await first.close();
+    }
+    holdCodex(made);
     const app = await open(made, { language, appearance });
     const { page } = app;
     try {
       await setPageSize(page, { width: 1280, height: 800 });
-      await noteFrames(page);
-      const row = rowOf(page, say, "antigravity");
-      await row.focus();
-      await shown(rowOf(page, say, "grok").getByText("1.0.2"));
-      await attachmentShot(page, join(shots, language + "-while-one-checks.png"));
-      await shown(rowOf(page, say, "opencode").getByText(say("settings.providers.status.error")));
-      await shown(page.getByText(say("settings.providers.checkedNow")));
-      assert.ok(await row.evaluate((link) => link.matches(":focus")));
-      eachChangedByItself(await notesOf(page), say);
-      await attachmentShot(page, join(shots, language + "-after.png"));
+      await noteFrames(page, "codex", SECTIONS);
+      const codex = rowOf(page, say, "codex");
+      await shown(codex.locator("[data-slow]"));
+      // The tick alone gives way, on the row and on the page. The word and the version stay.
+      await shown(codex.getByText(say("settings.providers.status.ready")));
+      await shown(detailOf(page).locator("[data-slow]"));
+      await shown(rowOf(page, say, "grok").getByText("1.0.1"));
+      assert.equal(await page.locator("[data-part=providers] li [data-slow]").count(), 1);
+      await shown(page.getByText(say("settings.providers.updating")));
+      assert.equal(saidBy(await notesOf(page), "place").length, 1, "nothing moved at first");
+      await attachmentShot(page, join(shots, language + "-codex-checks.png"));
       await setPageSize(page, { width: 960, height: 640 });
-      await attachmentShot(page, join(shots, language + "-small.png"));
+      await attachmentShot(page, join(shots, language + "-codex-checks-small.png"));
+      await setPageSize(page, { width: 1280, height: 800 });
+      await noteFrames(page, "codex", SECTIONS);
+      releaseCodex(made);
+      await shown(detailOf(page).getByText(EMAIL));
+      await shown(page.getByText(say("settings.providers.checkedNow")));
+      assert.equal(await page.locator("[data-slow]").count(), 0);
+      assert.equal(saidBy(await notesOf(page), "place").length, 1, "nothing moved");
     } finally {
       await app.close();
     }
@@ -202,14 +235,18 @@ for (const [language, appearance] of [
 
 void test("Check again gives the keyboard its place back", LIMIT, async () => {
   const say = messagesOf("en");
-  const app = await open(computer("instant-again"), { language: "en", appearance: "light" });
+  const made = computer("instant-again");
+  const app = await open(made, { language: "en", appearance: "light" });
   const { page } = app;
   try {
     await checkedAt(page, say, "grok");
+    holdCodex(made);
     const again = page.getByRole("button", { name: say("settings.providers.refresh") });
     await again.focus();
     await page.keyboard.press("Enter");
-    await shown(page.getByRole("status").filter({ hasText: say("settings.providers.checking") }));
+    await shown(page.getByRole("status").getByText(say("settings.providers.updating")));
+    assert.ok(await again.isDisabled());
+    releaseCodex(made);
     await shown(page.getByText(say("settings.providers.checkedNow")));
     await shown(again.and(page.locator(":focus")));
   } finally {
@@ -227,23 +264,23 @@ void test(
     const first = await open(made, look);
     try {
       await checkedAt(first.page, say, "antigravity");
-      await shown(detailOf(first.page).locator("[data-part=cli-model]"));
+      await shown(detailOf(first.page).locator(MODEL));
     } finally {
       await first.close();
     }
-    writeFileSync(join(made.bin, "agy.stall"), "");
+    hold(made, "antigravity", "models");
     const app = await open(made, look);
     const { page } = app;
     try {
       await setPageSize(page, { width: 1280, height: 800 });
       await shown(page.getByText(say("start.named")));
       await send(page, say, "https://sample.example/jobs/7");
-      const trigger = page.locator("[data-part=agent-picker]");
-      await trigger.click();
+      await page.locator("[data-part=agent-picker]").click();
       const popup = page.locator("[data-part=agent-popup]");
       await popup.getByRole("button", { name: "Antigravity", exact: true }).click();
       await shown(popup.getByRole("option").filter({ hasText: "two" }));
       await attachmentShot(page, join(shots, "en-picker.png"));
+      release(made, "antigravity", "models");
     } finally {
       await app.close();
     }

@@ -32,10 +32,17 @@ function Details({ codex }: { readonly codex: CodexOverview }) {
   const { t } = useTranslation();
   const { details, state } = codex;
   // A check can know the account and fail after it, so no answer is on its way then.
-  if (details === undefined)
-    return state === "ready"
-      ? t("settings.providers.checking")
-      : t("settings.providers.detailsFailed");
+  if (details === undefined && state === "ready")
+    return (
+      <span className="flex flex-col gap-0.5">
+        <span>{t("settings.providers.checking")}</span>
+        {/* Keeps the plan's line free, so the rows below stay where they are as the answer comes. */}
+        <span aria-hidden className="invisible">
+          {t("settings.providers.planLine", { plan: planWords(t).plus })}
+        </span>
+      </span>
+    );
+  if (details === undefined) return t("settings.providers.detailsFailed");
   const { email, plan } = details;
   if (email === null && plan === null) return t("settings.providers.detailsNone");
   return (

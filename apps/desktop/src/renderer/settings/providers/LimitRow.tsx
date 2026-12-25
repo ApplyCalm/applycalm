@@ -15,8 +15,10 @@ import { SettingsRow } from "./SettingsRow.tsx";
 
 type Read = readonly AccountLimits[];
 
-/** What the accounts told, once it is read. The preview has none and shows no row. */
-const LimitsContext = createContext<Read | "failed" | undefined>(undefined);
+type Limits = Read | "failed" | "reading";
+
+/** What the accounts told. The preview has none and shows no row. */
+const LimitsContext = createContext<Limits | undefined>(undefined);
 
 async function readLimits(): Promise<Read | "failed"> {
   try {
@@ -29,7 +31,7 @@ async function readLimits(): Promise<Read | "failed"> {
 
 /** Reads the limits for the rows below it, again as an application or a sign-in changed. */
 export function HeardLimits({ children }: { readonly children: ReactNode }) {
-  const [limits, setLimits] = useState<Read | "failed">();
+  const [limits, setLimits] = useState<Limits>("reading");
   useEffect(() => {
     const reads = latestReads(setLimits);
     const load = () => void reads.read(readLimits);
@@ -92,6 +94,13 @@ export function LimitRow({ provider, account }: LimitRowProps) {
     ? t("limits.noneYet", { name })
     : t("limits.untold", { name });
   const words = () => {
+    // Keeps the row's place, so the rows below it stay where they are as the answer comes.
+    if (limits === "reading")
+      return (
+        <span aria-hidden className="invisible">
+          {none}
+        </span>
+      );
     if (limits === "failed") return t("limits.readFailed");
     const own = limits.find(
       (one) => one.provider === provider && one.account === (account ?? null),

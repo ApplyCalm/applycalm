@@ -157,6 +157,8 @@
       "listLabel": "AI providers",
       "checkedAgo": "Checked {{time}} ago",
       "checkedNow": "Checked just now",
+      "updating": "Updating the last results...",
+      "changed": "{{name}}: {{status}}",
       "checking": "Checking...",
       "checkFailed": "Could not check the providers. Try again.",
       "refresh": "Check again",

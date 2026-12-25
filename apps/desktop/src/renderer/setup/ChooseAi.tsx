@@ -45,7 +45,11 @@ function useTools(state: SettingsState) {
   // A program the person installs in its card stays in that card.
   const [first, keepFirst] = useState<readonly AiTool[]>();
   if (first === undefined && here !== undefined) keepFirst(here);
-  const { viewOf, retry } = useCliModels((here ?? []).filter(isCli), true);
+  const { generation } = checks;
+  const { viewOf, waiting, retry } = useCliModels((here ?? []).filter(isCli), true, {
+    generation,
+    live: true,
+  });
   const [models, pickModel] = useState<Partial<Record<CliProvider, string>>>({});
   const { cliModel } = state.settings;
   const modelOf = (tool: CliProvider) => {
@@ -74,6 +78,7 @@ function useTools(state: SettingsState) {
           live={live}
           tool={tool}
           view={viewOf(tool)}
+          waiting={waiting(tool)}
           retry={() => retry(tool)}
           model={modelOf(tool)}
           onModel={(model) => pickModel((all) => ({ ...all, [tool]: model }))}

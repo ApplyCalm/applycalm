@@ -31,9 +31,10 @@ async function readDirect(): Promise<ReadResult> {
   }
 }
 
-export function useOpenCodeModels(source: ModelSource | undefined) {
+/** `generation` counts the checks of every tool, each of which asks for the models again. */
+export function useOpenCodeModels(source: ModelSource | undefined, generation = 0) {
   const [attempt, setAttempt] = useState(0);
-  const request = useMemo(() => ({ source, attempt }), [source, attempt]);
+  const request = useMemo(() => ({ source, attempt, generation }), [source, attempt, generation]);
   const [answer, setAnswer] = useState<{ request: typeof request; catalog: Catalog }>();
   const [direct, keep] = useState<OpenCodeModels>();
   const last = knownOpenCode(useKnownProviders());

@@ -1,12 +1,11 @@
 import type { TFunction } from "i18next";
 import { type RefObject, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { PROVIDER_IDS, type ProviderId } from "../../../shared/providers.ts";
+import type { ProviderId } from "../../../shared/providers.ts";
 import {
   type AccountColour,
   type AccountLook,
   cliOf,
-  colourOf,
   type OpenCodeChoice,
   type CodexAccount,
   type CodexAccountAdd,
@@ -26,17 +25,21 @@ import type { CliProps } from "./CliRows.tsx";
 import type { PiProps } from "./PiRows.tsx";
 import { ProviderDetail, type ProviderNotice } from "./ProviderDetail.tsx";
 import {
-  type CheckPhase,
-  codexStatus,
-  type CodexView,
-  overviewOf,
-  providerStatus,
-  type ProvidersRead,
-} from "./provider-status.ts";
-import { type LastAnswers, toolRead } from "./last-answers.ts";
+  codexState,
+  headerState,
+  newestCheck,
+  type ProviderRow,
+  readOf,
+  rowKey,
+  rowsOf,
+  toolState,
+} from "./provider-rows.ts";
+import { type CodexView, overviewOf, type ProvidersRead } from "./provider-status.ts";
+import type { LastAnswers } from "./last-answers.ts";
 import { useOtherAgent } from "./other-agent.ts";
 import { providerName } from "./provider-words.ts";
-import { type ProviderRow, ProvidersPanel } from "./ProvidersPanel.tsx";
+import { ProvidersPanel } from "./ProvidersPanel.tsx";
+import { useSlowChecks } from "./slow-checks.ts";
 
 /** The Codex accounts the person added, the one runs use, and each one's check. */
 export interface AccountsView {
@@ -89,12 +92,19 @@ export interface ProvidersActions extends Omit<
 }
 
 export interface ProvidersSectionProps extends PiProps, CliProps {
-  readonly installations?: (
-    id: ProviderId,
-  ) =>
-    | { readonly read: ProvidersRead; readonly refreshing: boolean; readonly scanning: boolean }
+  readonly installations?: (id: ProviderId) =>
+    | {
+        readonly read: ProvidersRead;
+        readonly refreshing: boolean;
+        readonly scanning: boolean;
+        readonly asking: boolean;
+      }
     | undefined;
   readonly read: ProvidersRead;
+  /** Counts the checks of every row the page started, each of which reads the models again. */
+  readonly generation?: number;
+  /** Whether such a check still runs. Another one waits for it. */
+  readonly full?: boolean;
   /** What the last checks said, which each part of the page shows until its own check answers. */
   readonly last?: LastAnswers | undefined;
   /** The time the words for the last check count from. */
@@ -125,75 +135,23 @@ export interface ProvidersSectionProps extends PiProps, CliProps {
   readonly actions: ProvidersActions;
 }
 
-function phaseOf(read: ProvidersRead): CheckPhase {
-  if (read === "checking") return "checking";
-  return read === "failed" ? "failed" : "answered";
-}
-
-/** When the check answered, or undefined while it runs, when it failed or with no date. */
-export function checkedAtOf(read: ProvidersRead): Date | undefined {
-  if (read === "checking" || read === "failed") return undefined;
-  const parsed = new Date(read.checkedAt);
-  return Number.isNaN(parsed.getTime()) ? undefined : parsed;
-}
-
 /** "Checked 5m ago", as T3 Code words it, and "Checked just now" within the first minute. */
-function checkedWords(t: TFunction, at: Date | undefined, now: Date, locale: Locale) {
+function checkedWords(
+  t: TFunction,
+  rows: readonly ProviderRow[],
+  props: ProvidersSectionProps,
+  locale: Locale,
+) {
+  const state = headerState(rows);
+  if (state === "updating") return t("settings.providers.updating");
+  if (state === "checking") return t("settings.providers.checking");
+  const { now } = props;
+  const at = newestCheck(props);
   if (at === undefined) return undefined;
   const time = elapsedShort(at, now, locale);
   return time === null
     ? t("settings.providers.checkedNow")
     : t("settings.providers.checkedAgo", { time });
-}
-
-const loadedOf = (view: CodexView) => (view === "loading" || view === "failed" ? undefined : view);
-
-/** One provider's check: this visit's answer, or the last one until it comes. */
-const readOf = ({ installations, last, read }: ProvidersSectionProps, id: ProviderId) =>
-  toolRead(installations?.(id)?.read ?? read, last?.toolOf(id));
-
-/**
- * A Codex row's check, by the row's key. A sign-in or sign-out under way makes the last one old,
- * and only a new check settles which account a key without an answer left there.
- */
-function viewOf(props: ProvidersSectionProps, key: string): CodexView {
-  const { accounts, codex, last, notices } = props;
-  const view = key === "codex" ? codex : (accounts.views[key] ?? "loading");
-  const changing = props.signingIn === key || props.signingOut === key;
-  if (view !== "loading" || changing || notices[key] === "keyUnconfirmed") return view;
-  return last?.codexOf(key) ?? view;
-}
-
-/** Each provider's row, with the Codex accounts after Codex's own. */
-function rowsOf(props: ProvidersSectionProps): ProviderRow[] {
-  const { accounts } = props;
-  const codex = viewOf(props, "codex");
-  return PROVIDER_IDS.flatMap((id): ProviderRow[] => {
-    const result = readOf(props, id);
-    const provider = overviewOf(result, id);
-    if (id !== "codex") {
-      const waits = props.last === undefined && props.installations?.(id)?.refreshing;
-      const phase = waits ? "checking" : phaseOf(result);
-      return [{ id, version: provider.version, status: providerStatus(provider, phase) }];
-    }
-    const own = {
-      id,
-      version: loadedOf(codex)?.version ?? provider.version,
-      status: codexStatus(codex),
-      colour: accounts.list.length === 0 ? undefined : colourOf(accounts.own),
-    };
-    const added = accounts.list.map((account): ProviderRow => {
-      const view = viewOf(props, account.id);
-      return {
-        id,
-        account: { id: account.id, name: account.name },
-        colour: colourOf(account),
-        version: loadedOf(view)?.version ?? provider.version,
-        status: codexStatus(view),
-      };
-    });
-    return [own, ...added];
-  });
 }
 
 /**
@@ -271,7 +229,7 @@ export function codexPageProps(
   const { accounts, actions } = props;
   const key = account?.id ?? "codex";
   const ref = account?.id ?? null;
-  const view = viewOf(props, key);
+  const { view } = codexState(props, key);
   const checked = account === undefined ? props.codex : accounts.views[account.id];
   const sharing = sharingHome(accounts, account, view, t);
   const inUse = accounts.list.find((candidate) => candidate.id === accounts.inUse);
@@ -372,20 +330,24 @@ function AddDialog({ section, onStartAdd, headingRef, stage, step, setStage }: A
 
 interface ToolDetailProps {
   readonly section: ProvidersSectionProps;
+  readonly slow: ReadonlySet<string>;
   readonly headingRef: RefObject<HTMLHeadingElement | null>;
 }
 
 /** The page of the chosen provider, for every provider but Codex. */
-function ToolDetail({ section, headingRef }: ToolDetailProps) {
+function ToolDetail({ section, slow, headingRef }: ToolDetailProps) {
   const { selected, actions, pickerState } = section;
   const installation = section.installations?.(selected);
-  const read = readOf(section, selected);
+  const { provider, phase, status } = toolState(section, selected);
   return (
     <ProviderDetail
       pickerState={pickerState && { ...pickerState, headingRef }}
       {...choicesOf(section)}
-      provider={overviewOf(read, selected)}
-      phase={phaseOf(read)}
+      provider={provider}
+      phase={phase}
+      status={status}
+      slow={slow.has(selected)}
+      generation={section.generation}
       refreshing={!!installation?.refreshing}
       scanning={!!installation?.scanning}
       installing={section.installing.has(selected)}
@@ -413,6 +375,7 @@ export function ProvidersSection(props: ProvidersSectionProps) {
   const onStartAdd = () => setStage(opened);
   const { read, codex, actions, failed } = props;
   const rows = rowsOf(props);
+  const slow = useSlowChecks(rows.filter(({ last }) => last !== undefined).map(rowKey));
   // Only this visit's checks choose the agent that opens.
   useOtherAgent(rowsOf({ ...props, last: undefined }), failed);
   const checking = read === "checking" || codex === "loading";
@@ -425,8 +388,9 @@ export function ProvidersSection(props: ProvidersSectionProps) {
       <ProvidersPanel
         rows={rows}
         selected={failed === undefined ? (account?.id ?? props.selected) : undefined}
-        checked={checkedWords(t, checkedAtOf(read), props.now, locale)}
-        checking={checking}
+        slow={slow}
+        checked={checkedWords(t, rows, props, locale)}
+        full={props.full ?? checking}
         onRefresh={actions.onRefresh}
       >
         {failed !== undefined ? (
@@ -436,11 +400,12 @@ export function ProvidersSection(props: ProvidersSectionProps) {
         ) : props.selected === "codex" ? (
           <CodexDetail
             {...codexPageProps(props, account, t, onStartAdd)}
+            slow={slow.has(account?.id ?? "codex")}
             headingRef={headingRef}
             pickerState={props.pickerState}
           />
         ) : (
-          <ToolDetail section={props} headingRef={headingRef} />
+          <ToolDetail section={props} slow={slow} headingRef={headingRef} />
         )}
       </ProvidersPanel>
       <AddDialog
