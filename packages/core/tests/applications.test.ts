@@ -10,6 +10,7 @@ import {
   addApplication,
   applicationFolder,
   ApplicationNotFound,
+  applicationOf,
   type JobRecord,
   keepFoundLink,
   listApplications,
@@ -246,4 +247,25 @@ void test("a record whose job file cannot take its place keeps the row as it was
     await assert.rejects(run(storageLayer(folder), recordJob(folder, id, again)));
     const [saved] = await run(storageLayer(folder), listApplications);
     assert.equal(saved?.company, JOB.company);
+  }));
+
+void test("a link names the application that started from it, the one changed last of two", () =>
+  inFolder(async (folder) => {
+    const link = KESTREL.sourceUrl ?? "";
+    const { none, first, second, found } = await run(
+      withClock(folder),
+      Effect.gen(function* () {
+        const before = yield* applicationOf(link);
+        const [one, two] = [
+          yield* atTime(NOW, addApplication(KESTREL)),
+          yield* atTime(NOW + HOUR, addApplication(KESTREL)),
+        ];
+        const other = { ...KESTREL, sourceUrl: `${link}?page=2` };
+        yield* atTime(NOW + 2 * HOUR, addApplication(other));
+        return { none: before, first: one, second: two, found: yield* applicationOf(link) };
+      }),
+    );
+    assert.equal(none, undefined);
+    assert.notEqual(first, second);
+    assert.equal(found, second);
   }));

@@ -55,7 +55,7 @@ import type { HeldLines } from "./held-lines.ts";
 import { sentIt } from "./held-send.ts";
 import { serveForks } from "./fork-ipc.ts";
 import { serveHelpers } from "./helper-ipc.ts";
-import { handle } from "./ipc.ts";
+import { handle, handlePhone } from "./ipc.ts";
 import { serveLine } from "./line-ipc.ts";
 import { reported } from "./job-line.ts";
 import { keepAnswer, type Reply } from "./job-answer.ts";
@@ -70,8 +70,9 @@ import { startShown } from "./job-start.ts";
 import { jobView } from "./job-view.ts";
 import { type OneAtATime, oneAtATime } from "./one-at-a-time.ts";
 import { jobTurnOf } from "./job-next.ts";
-import { phoneCalls } from "./phone-calls.ts";
+import { phoneCalls, START_LINK } from "./phone-calls.ts";
 import { leavingTab, phoneTries, tabNow } from "./phone-retry.ts";
+import { LinkSent, phoneStarts } from "./phone-start.ts";
 import type { PostingWatch } from "./posting-watch.ts";
 import { yesTo } from "./provider-answer.ts";
 import { untilOver, workOf } from "./under-way.ts";
@@ -443,6 +444,11 @@ export function serveJobs(window: BrowserWindow, services: JobServices): void {
     tabOf: services.held.tabOf,
   }));
   handle(window, CHANNELS.startJob, StartJobSchema, (job) => startShown(services, job));
+  const fromPhone = phoneStarts({ workspace: services.workspace, start: runs.start });
+  // A quit waits for it, as for the page's own.
+  handlePhone(START_LINK, LinkSent, (link, asker) =>
+    untilOver(workOf(CHANNELS.startJob), fromPhone(link, asker)),
+  );
   const saving = { ...services, busy: runs.anyWorking, start: runs.start };
   handle(window, CHANNELS.saveTabJob, SaveTabJobSchema, (job) =>
     savingTab.inTurn(async () =>

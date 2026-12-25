@@ -10,6 +10,8 @@ export const CALL_MS = 30_000;
 export type CallEnd =
   | { readonly state: "done"; readonly value: Schema.Json | undefined }
   | { readonly state: "refused" }
+  /** The computer is from before this call, so it was not asked. */
+  | { readonly state: "updateComputer" }
   /** The connection ended, or the time was over. The computer may still have done it. */
   | { readonly state: "unknown" };
 

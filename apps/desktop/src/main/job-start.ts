@@ -11,6 +11,8 @@ import { searchNumber } from "../shared/searches.ts";
 import { sameAgent, shownAgentOf, type StartJob } from "../shared/shown-agent.ts";
 import { sentJob } from "../shared/sent-job.ts";
 import type { AddsApplication } from "./browser-profiles.ts";
+import type { Asked } from "./fill-control.ts";
+import { whileAllowed } from "./job-handover.ts";
 import { jobTurnOf, type NextTurns, searchThenJob, turnThenFit } from "./job-next.ts";
 import { choiceOf, type RunAgent } from "./run-agent.ts";
 import { agentIn, choiceOfFallback, type StandIns, stillStandsIn } from "./stand-in.ts";
@@ -45,11 +47,19 @@ export interface StartsAs {
   readonly chosen?: AgentChoice | undefined;
   /** The application whose page it was saved from, whose browser profile it starts in. */
   readonly from?: number | undefined;
+  /** The phone that sent the link, whose turns start only while the person allows it. */
+  readonly by?: Pick<Asked, "phone" | "allowed"> | undefined;
 }
 
-/** Adds a new application, with the agent `chosen` for it if there is one. */
-function addsOf({ adds, workspace }: NextTurns, chosen: AgentChoice | undefined): AddsApplication {
-  const add = adds ?? ((adding) => workspace(adding));
+/**
+ * Adds a new application, with the agent `chosen` for it if there is one. A phone's opens in the
+ * default browser profile, as a pick at the computer is for the next there.
+ */
+function addsOf(
+  { adds, workspace }: NextTurns,
+  { chosen, by }: Pick<StartsAs, "chosen" | "by">,
+): AddsApplication {
+  const add = (by === undefined ? adds : undefined) ?? ((adding) => workspace(adding));
   return chosen === undefined ? add : (adding, from) => add(addedWith(chosen, adding), from);
 }
 
@@ -67,12 +77,13 @@ export function linkToRun(sent: string): { readonly link: string } | StartResult
 export async function startJob(
   next: NextTurns,
   sent: string,
-  { roleTitle = null, search = null, chosen, from }: StartsAs = {},
+  as: StartsAs = {},
 ): Promise<StartResult> {
+  const { roleTitle = null, search = null, from, by } = as;
   const checked = linkToRun(sent);
   if (!("link" in checked)) return checked;
   const { link } = checked;
-  const application = await addsOf(next, chosen)(
+  const application = await addsOf(next, as)(
     addedTo(
       search,
       addApplication({
@@ -86,7 +97,8 @@ export async function startJob(
     from,
   );
   // A message the person sends before the turn is at work is in it.
-  void turnThenFit(next, { application, link, turn: jobTurnOf(next, application, link) });
+  const turn = jobTurnOf(next, application, link);
+  void turnThenFit(by ? whileAllowed(next, by) : next, { application, link, turn, ...by });
   return { kind: "started", application };
 }
 
@@ -103,7 +115,7 @@ export async function startSent(
   const job = sentJob(sent);
   if (job.kind === "none") return { kind: "notLink" };
   if (job.kind === "link") return startJob(next, job.link, { search, chosen });
-  const application = await addsOf(next, chosen)(addedTo(search, startFromWords(job.words)));
+  const application = await addsOf(next, { chosen })(addedTo(search, startFromWords(job.words)));
   void searchThenJob(next, application);
   return { kind: "started", application };
 }

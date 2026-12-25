@@ -13,6 +13,7 @@ import { Effect } from "effect";
 import { SqlClient } from "effect/sql";
 import { computerName } from "../../src/main/computer-name.ts";
 import { LOOK_MS } from "../../src/main/phone-access.ts";
+import { CALLS_LISTED } from "../../src/main/phone-calls.ts";
 import { PHONE_KEY_FILE } from "../../src/main/phone-key.ts";
 import { STRANGER_MS } from "../../src/main/phone-listener.ts";
 import { readSettings } from "../../src/main/settings-store.ts";
@@ -308,13 +309,9 @@ void test("a connected phone hears of another address of the computer, once", ()
     const { phone, invite } = await paired(desk, "Rana’s phone");
     desk.addresses = [HERE, "::1"];
     mock.timers.tick(LOOK_MS);
-    assert.deepEqual(await hearsPast("list", phone), {
-      type: "pair",
-      state: "allowed",
-      hosts: [HERE, "::1"],
-      port: invite.port,
-      ...computerName(hostname()),
-    });
+    const place = { hosts: [HERE, "::1"], port: invite.port, ...computerName(hostname()) };
+    const allowed = { type: "pair", state: "allowed", ...place, calls: CALLS_LISTED };
+    assert.deepEqual(await hearsPast("list", phone), allowed);
     // The next look finds the same addresses, so the phone hears its list and nothing else.
     mock.timers.tick(LOOK_MS);
     await desk.access.turn(true);

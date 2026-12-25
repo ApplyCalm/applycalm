@@ -2,11 +2,11 @@
 
 ## Now
 
-Check the Linux timer fix for #521, then integrate the phone and two-model branches. The audit counted 7,477 unit and integration tests, down from 13,279. All 5,422 label examples still run. Coverage matched on 96,394 lines.
+A phone can read a short list of every application and start one from a job link. A phone the person removed starts nothing. No screen of the phone app uses either yet.
 
-Measure form reading and the dependency audit checkout. The index for saved runs follows the provider settings migration. Job links, Usage totals, the Usage chart and sidebar refreshes are faster on main. The Pi tests stop the helper on timeout and catch a missing first reply.
+The test audit in #521 reduced unit and integration results from 13,279 to 7,477. The 5,422 label examples still run, and all seven package coverage figures match the baseline. Next, integrate two models, the bug report, provider settings and the three guard rules. Continue measuring form reads and the dependency audit.
 
-Finish the [roadmap](./docs/ROADMAP.md). Until the app is built, the agent merges every pull request, including those under rule 31. Finish the three guard rules, test reliability, applications on the phone, two models, the bug report and provider settings before starting the next set.
+Finish the [roadmap](./docs/ROADMAP.md). Until the app is built, the agent merges every pull request, including those under rule 31.
 
 The [score](./docs/ENGINEERING.md) on twenty forms without a playbook is 257 of 263, as [ENGINEERING §2.4](./docs/ENGINEERING.md) says why.
 
