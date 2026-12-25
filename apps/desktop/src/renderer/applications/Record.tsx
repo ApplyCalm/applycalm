@@ -7,7 +7,6 @@ import { CvPdfDialog } from "../cvs/CvPdfDialog.tsx";
 import { BlankSheet, Sheet } from "../cvs/Sheet.tsx";
 import { whoseWord } from "../cv-file.ts";
 import { dayMonth, minutesLong } from "../format.ts";
-import { AskJob, type NamedJob } from "../frame/job-changes.tsx";
 import { useLocale } from "../i18n.ts";
 import type { Kept, RecordEvent, Status } from "../preview/model.ts";
 import { Button, ContentText, Dot, Icon } from "@applycalm/ui";
@@ -15,16 +14,15 @@ import { StatusMenu } from "../workspace/AgentHeader.tsx";
 import { cvVersion, Facts } from "../workspace/Facts.tsx";
 import { statusWord } from "../workspace/words.ts";
 import { closedBeforeApplying } from "./closed-posting.ts";
-import { FollowEmployer } from "../employers/EmployerLinks.tsx";
-import { FollowUp, type FollowUpActions } from "./FollowUp.tsx";
+import { Crumbs } from "./Crumbs.tsx";
+import { FamilyList } from "./FamilyList.tsx";
+import { FollowUp } from "./FollowUp.tsx";
 import { atWork } from "./live-record.ts";
 import { PostingMark } from "./PostingMark.tsx";
-import { JobSearchPicker, type SearchMoves } from "./JobSearchPicker.tsx";
+import { Organize, type ThreadActions } from "./Organize.tsx";
 import { Recording, type RecordingCalls } from "./Recording.tsx";
-import { ApplicationCrumb } from "./SearchCrumb.tsx";
 import { Section } from "./Section.tsx";
 import { Workers } from "./Workers.tsx";
-import { SnoozePicker } from "./SnoozePicker.tsx";
 
 function eventWord(t: TFunction, event: RecordEvent): string {
   if (event.kind === "saved") return t("record.saved");
@@ -219,6 +217,17 @@ function Sent({ kept, savedCv }: { readonly kept: Kept; readonly savedCv: SavedC
   );
 }
 
+/** The applications for the same job, once there is more than one. */
+function SameJob({ kept }: { readonly kept: Kept }) {
+  const { t } = useTranslation();
+  if (kept.forks === undefined || kept.forks.members.length < 2) return null;
+  return (
+    <Section title={t("fork.family")}>
+      <FamilyList id={kept.id} forks={kept.forks} />
+    </Section>
+  );
+}
+
 function Answers({ kept }: { readonly kept: Kept }) {
   const { t } = useTranslation();
   if (kept.answers.length === 0) return null;
@@ -290,65 +299,6 @@ function Activity({ kept }: { readonly kept: Kept }) {
   );
 }
 
-export interface ThreadActions {
-  readonly pinned: boolean;
-  readonly snoozed: boolean;
-  /** Whether the application is settled, or undefined for one that is not at work. */
-  readonly settled: boolean | undefined;
-  /** Whether it rests in Settled or is out of work, so there is nothing to snooze. */
-  readonly rests: boolean;
-  readonly onTogglePin: () => void;
-  /** Snoozes until this moment, or ends the snooze with null. */
-  readonly onSnooze: (until: string | null) => void;
-  readonly onSettle: (settled: boolean) => void;
-  /** Its follow-up reminder, or undefined for an application that is not Applied. */
-  readonly followUp: FollowUpActions | undefined;
-  /** Where it may move, or undefined while the person has no job search. */
-  readonly search: SearchMoves | undefined;
-}
-
-/** Asks before it deletes the application, whose record then closes. */
-function DeleteButton({ job }: { readonly job: NamedJob }) {
-  const { t } = useTranslation();
-  const [asked, setAsked] = useState(false);
-  return (
-    <>
-      <Button kind="plain" size="small" aria-haspopup="dialog" onClick={() => setAsked(true)}>
-        {t("commands.delete")}
-      </Button>
-      {asked ? <AskJob job={job} kind="delete" onClose={() => setAsked(false)} /> : null}
-    </>
-  );
-}
-
-/** Pin, Settle, Snooze, the job search and Delete, as the sidebar's row menu offers them. */
-function Organize({ job, actions }: { readonly job: NamedJob; readonly actions: ThreadActions }) {
-  const { t } = useTranslation();
-  const { pinned, snoozed, settled, rests, onTogglePin, onSnooze, onSettle } = actions;
-  return (
-    <div className="flex flex-wrap items-center gap-2">
-      <Button kind="plain" size="small" onClick={onTogglePin}>
-        {pinned ? t("record.unpin") : t("record.pin")}
-      </Button>
-      {settled === undefined ? null : (
-        <Button kind="plain" size="small" onClick={() => onSettle(!settled)}>
-          {settled ? t("record.unsettle") : t("record.settle")}
-        </Button>
-      )}
-      {rests ? null : snoozed ? (
-        <Button kind="plain" size="small" onClick={() => onSnooze(null)}>
-          {t("record.unsnooze")}
-        </Button>
-      ) : (
-        <SnoozePicker onSnooze={onSnooze} />
-      )}
-      {actions.search === undefined ? null : <JobSearchPicker moves={actions.search} />}
-      <FollowEmployer application={job.id} />
-      <DeleteButton job={job} />
-    </div>
-  );
-}
-
 interface PartsProps {
   readonly kept: Kept;
   /** Where the record reads the CV it sent, which it shows when the person asks. */
@@ -362,6 +312,7 @@ function Parts({ kept, savedCv, recording }: PartsProps) {
   const { t } = useTranslation();
   return (
     <div className="flex max-w-2xl flex-col gap-6 px-6 py-6">
+      <SameJob kept={kept} />
       <Sent kept={kept} savedCv={savedCv} />
       <Answers kept={kept} />
       <Job kept={kept} />
@@ -404,7 +355,7 @@ export function ApplicationRecord({
     >
       <header className="flex flex-col gap-3 border-b border-line px-6 pt-4 pb-4">
         <div className="min-w-0">
-          <ApplicationCrumb application={kept.id} named={shownSearch} />
+          <Crumbs {...kept} named={shownSearch} />
           <h2 id={id} className="text-title leading-snug font-medium">
             <bdi>{kept.role}</bdi>
           </h2>

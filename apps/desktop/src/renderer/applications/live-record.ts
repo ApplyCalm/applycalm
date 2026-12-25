@@ -5,6 +5,7 @@ import type { KeptRecord } from "../../shared/record.ts";
 import type { ThreadState } from "../../shared/threads.ts";
 import { namedCvFile } from "../cv-file.ts";
 import type { Kept, Listed, RecordEvent } from "../preview/model.ts";
+import type { Kin } from "../workspace/fork-item.ts";
 import { wordsOf } from "../workspace/live-agent.ts";
 import { helperRow } from "../workspace/live-helpers.ts";
 import { closedBeforeApplying } from "./closed-posting.ts";
@@ -37,6 +38,13 @@ export const atRest = (application: Listed, settledIds: ReadonlySet<string>): bo
   atWork(application.status) &&
   (settledIds.has(application.id) || closedBeforeApplying(application));
 
+/** Which applications `row` belongs with, and whether the person can fork it. */
+export const kinOf = ({ forkable, family, cameFrom }: ListedApplication): Kin => ({
+  ...(forkable === undefined ? {} : { forkable }),
+  ...(family === undefined ? {} : { family }),
+  ...(cameFrom === undefined ? {} : { cameFrom }),
+});
+
 /** A row as the list draws it. A job not read yet goes by `untitled` until it is. */
 export function listedOf(row: ListedApplication, untitled: string): Listed {
   return {
@@ -49,6 +57,7 @@ export function listedOf(row: ListedApplication, untitled: string): Listed {
     changed: new Date(row.changedAt),
     ...(row.postingClosedAt === null ? {} : { postingClosed: new Date(row.postingClosedAt) }),
     ...(row.followUpOn === undefined ? {} : { followUpOn: row.followUpOn }),
+    ...kinOf(row),
   };
 }
 
@@ -88,6 +97,7 @@ export function keptOf(record: KeptRecord, untitled: string): Kept {
     ...(job === null ? {} : { job }),
     events: eventsOf(record),
     ...(workers.length === 0 ? {} : { workers }),
+    ...(record.family === undefined ? {} : { forks: record.family }),
     // Less than a minute says nothing.
     ...(record.activeMs < MINUTE_MS
       ? {}

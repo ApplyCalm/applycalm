@@ -8,6 +8,7 @@ import { pageWaits } from "./live-fill.ts";
 import type { Status } from "../preview/model.ts";
 import type { PictureRefusal } from "../../shared/job-pictures.ts";
 import type { Preview, SentPicture } from "./attachment-preview.ts";
+import type { ForkActions } from "./fork-actions.ts";
 import type { AttachmentBlock, DraftAttachment } from "./picture-draft.ts";
 import type { RewindOff } from "./use-rewind.ts";
 
@@ -61,6 +62,8 @@ export interface RunActions {
   readonly openSearchLink?: (link: string) => Promise<boolean>;
   /** Send it on the line of the form `form` the guard held (ARCHITECTURE §4.4). */
   readonly sendHeldForm: (form: string) => void;
+  /** What the CV card does with the CV of a fork. */
+  readonly fork?: ForkActions;
   /** Reveals the saved tailored CV file in the system file manager. */
   readonly showCvFile?: () => Promise<void>;
   /** Opens the saved email draft in the person's own mail app. */

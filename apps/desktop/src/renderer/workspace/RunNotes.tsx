@@ -276,6 +276,7 @@ export function HeldForm({ item }: { readonly item: Item<"held"> }) {
   const { t } = useTranslation();
   const actions = useRunActions();
   const waitsId = useId();
+  const waits = item.waits ? t("feed.heldWaits") : item.otherSent && t("fork.heldSent");
   if (item.sent !== undefined)
     return (
       <p className="flex items-baseline gap-2 text-small">
@@ -308,9 +309,9 @@ export function HeldForm({ item }: { readonly item: Item<"held"> }) {
       </h2>
       <p className="mt-2 text-body">{t("feed.heldBody")}</p>
       <p className="mt-1 text-small text-ink-muted">{t("feed.heldAsThen")}</p>
-      {item.waits ? (
+      {waits ? (
         <p id={waitsId} className="mt-1 text-small">
-          {t("feed.heldWaits")}
+          {waits}
         </p>
       ) : null}
       <div className="mt-4">
@@ -319,8 +320,8 @@ export function HeldForm({ item }: { readonly item: Item<"held"> }) {
           pointing
           // Another application's turn has the tab, or the form is gone, so a press would send
           // nothing (Next 340, Next 344).
-          disabled={item.waits ?? item.ending}
-          aria-describedby={item.waits ? waitsId : undefined}
+          disabled={item.waits ?? item.otherSent ?? item.ending}
+          aria-describedby={waits ? waitsId : undefined}
           className="disabled:bg-sunken disabled:text-ink-muted"
           onClick={() => actions?.sendHeldForm(item.form)}
         >

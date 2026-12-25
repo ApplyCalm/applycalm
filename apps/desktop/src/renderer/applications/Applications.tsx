@@ -16,11 +16,11 @@ import { companyColour } from "./company-colour.ts";
 import { NextStep } from "./NextStep.tsx";
 import { FollowUpMark } from "./FollowUpMark.tsx";
 import { followUpDue } from "./follow-up-days.ts";
-import { closedBeforeApplying } from "./closed-posting.ts";
-import { PostingMark } from "./PostingMark.tsx";
+import { rowMarks } from "./RowMarks.tsx";
 import { SearchFilter, type SearchFilterState } from "./SearchFilter.tsx";
 import { newInSearch } from "./search-route.ts";
-import { ApplicationRecord, type SavedCv, type ThreadActions } from "./Record.tsx";
+import type { ThreadActions } from "./Organize.tsx";
+import { ApplicationRecord, type SavedCv } from "./Record.tsx";
 import type { RecordingCalls } from "./Recording.tsx";
 
 /** The first letter as a reader sees it, so a letter with a mark stays whole. */
@@ -102,7 +102,7 @@ function RowMeta({
         </>
       ),
     });
-  if (closedBeforeApplying(application)) items.push({ key: "closed", node: <PostingMark /> });
+  items.push(...rowMarks(application));
   return (
     <span className="flex min-w-0 flex-1 items-center gap-2 text-small text-ink-muted">
       {items.map((item, index) => (

@@ -44,6 +44,7 @@ export type ForkNotice = typeof NoticeSchema.Type;
 
 /** Why a CV can't go back, as `NoBringBack` in core's bring-back.ts names it. */
 const NoBringBackSchema = Schema.Literals(["sent", "archived", "closed", "working", "form"]);
+export type NoBringBack = typeof NoBringBackSchema.Type;
 
 /** What the Workspace shows of an application's family. The record shows its members alone. */
 export const FamilySchema = Schema.Struct({

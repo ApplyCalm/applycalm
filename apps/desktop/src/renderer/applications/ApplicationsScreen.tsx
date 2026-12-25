@@ -12,7 +12,8 @@ import { PageAddressContext } from "../frame/page-address.ts";
 import { type LatestMoves, latestMoves, latestReads } from "../latest.ts";
 import type { SettingsState } from "../use-settings.ts";
 import { Applications, type ApplicationsControls } from "./Applications.tsx";
-import type { SavedCv, ThreadActions } from "./Record.tsx";
+import type { ThreadActions } from "./Organize.tsx";
+import type { SavedCv } from "./Record.tsx";
 import type { RecordingCalls } from "./Recording.tsx";
 import { closedBeforeApplying } from "./closed-posting.ts";
 import { atRest, atWork, hrefOf, keptOf, listedOf, settledIn } from "./live-record.ts";
@@ -108,6 +109,7 @@ function threadActionsOf(
     snoozed: snoozedIds.has(id),
     settled: settles ? settledIds.has(id) : undefined,
     rests: atRest(application, settledIds),
+    forkable: application.forkable === true,
     onTogglePin: () => {
       void pin(application, !pinnedIds.has(id)).catch(console.error);
     },

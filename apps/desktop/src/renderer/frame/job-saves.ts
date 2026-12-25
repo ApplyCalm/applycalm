@@ -42,6 +42,13 @@ export async function putInto(job: Changed, to: string | null, from: string | nu
   offer(job, "moved", () => putInSearch({ application: job.id, search: from }));
 }
 
+/** Makes a second application for the job of `job`, and opens it unless the person went elsewhere. */
+export async function fork(job: Changed, address: PageAddress): Promise<void> {
+  const from = address.current();
+  const made = await window.applycalm.forkApplication(job.id);
+  if (address.current() === from) address.go(`#workspace/${made}`);
+}
+
 /** Offers to undo the archiving of `job`, and goes back to its Workspace if that was open. */
 export function offerArchive(job: Changed, address: PageAddress, wasOpen: boolean): void {
   offer(job, "archived", async () => {

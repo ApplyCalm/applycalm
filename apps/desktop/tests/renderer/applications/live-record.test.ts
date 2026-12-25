@@ -173,3 +173,17 @@ void test("a record names each agent with its helpers, and nobody where none ask
   ]);
   assert.equal("workers" in keptOf(RECORD, "New application"), false);
 });
+
+void test("the list and the record say which applications belong with one, and whether it can be forked", () => {
+  const row = { ...ROW, forkable: true as const, family: "3", cameFrom: "3" };
+  const { forkable, family, cameFrom } = listedOf(row, "New application");
+  assert.deepEqual([forkable, family, cameFrom], [true, "3", "3"]);
+  const alone = listedOf(ROW, "New application");
+  assert.deepEqual(
+    ["forkable" in alone, "family" in alone, "cameFrom" in alone],
+    [false, false, false],
+  );
+  const forks = { members: [], fork: true };
+  assert.deepEqual(keptOf({ ...RECORD, family: forks }, "New application").forks, forks);
+  assert.equal("forks" in keptOf(RECORD, "New application"), false);
+});

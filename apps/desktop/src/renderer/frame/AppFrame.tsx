@@ -43,6 +43,8 @@ import { CoveredContext } from "./covered.ts";
 import { Commands, useCommands } from "./Commands.tsx";
 import { useJobActions } from "./JobActions.tsx";
 import { ErrorNotice } from "./ErrorNotice.tsx";
+import { keepTogether } from "./families.ts";
+import { useForkMarks } from "./fork-marks.ts";
 import { useFrameData } from "./frame-data.ts";
 import { workingRows } from "./line-rows.ts";
 import { JobLinkNotice } from "./JobLinkNotice.tsx";
@@ -184,7 +186,9 @@ function useRows(openId: string | undefined) {
   const locale = useLocale();
   const states = new Map(threads?.map((entry) => [entry.applicationId, entry]));
   const visits = useVisits(workingOn, openId);
-  return workingRows(workingOn, line, unread)
+  const rows = workingRows(workingOn, line, unread);
+  const forks = useForkMarks();
+  return keepTogether(rows)
     .map((application) => {
       const state = states.get(application.id);
       const until = state?.snoozedUntil;
@@ -193,6 +197,7 @@ function useRows(openId: string | undefined) {
         pinned: state?.pinned ?? false,
         snoozed,
         ...(isUnread(visits, application) ? { unread: t("frame.unread") } : {}),
+        ...forks(application.id),
         id: application.id,
         href: `${base}workspace/${application.id}`,
         role: application.role,
@@ -215,12 +220,14 @@ function useSettled() {
   const locale = useLocale();
   const { settled = [], now } = useFrameData();
   const [open, onOpen] = useSettledOpen();
+  const forks = useForkMarks();
   return {
     title: t("frame.settled"),
     count: count(settled.length, locale),
     open,
     onOpen,
-    rows: settled.map((application) => ({
+    rows: keepTogether(settled).map((application) => ({
+      ...forks(application.id),
       id: application.id,
       href: hrefOf(application),
       role: application.role,

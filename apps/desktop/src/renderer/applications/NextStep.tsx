@@ -16,6 +16,7 @@ export function NextStep({ application }: { readonly application: Listed }) {
   // The agent can work on while its helper waits for the person's yes.
   const mark = statusMark(application.waiting === "helper" ? "needsYou" : application.status);
   const words: Record<Waiting, string> = {
+    goAhead: t("waiting.goAhead"),
     savedStatus: statusWord(t, application.status),
     site: t("waiting.site"),
     portal: t("waiting.portal"),

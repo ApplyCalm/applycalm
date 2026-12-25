@@ -3,6 +3,7 @@
 // says sent, not sent or no answer once its form ended, at that time.
 import type { FeedEvent, JobView } from "../../shared/job.ts";
 import type { FeedItem } from "../preview/model.ts";
+import { otherSent } from "./live-forks.ts";
 
 /** The line the form `held` shows in the feed of `view`. */
 export function heldLine(held: Extract<FeedEvent, { kind: "held" }>, view: JobView): FeedItem {
@@ -18,7 +19,7 @@ export function heldLine(held: Extract<FeedEvent, { kind: "held" }>, view: JobVi
   // One waiting that no tab holds now is gone, and its end is not noted yet (Next 344).
   if (view.heldWaiting.includes(held.form))
     return open ? { ...line, waits: true } : { ...line, ending: true };
-  if (open) return line;
+  if (open) return otherSent(view) ? { ...line, otherSent: true } : line;
   // A form neither held now nor ended went when the app closed: one Send it let go may have
   // reached its site, which gave no answer before then.
   const letGo = events.find((event) => event.kind === "heldLetGo" && event.form === held.form);

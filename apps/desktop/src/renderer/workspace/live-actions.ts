@@ -10,6 +10,7 @@ import { type PageAddress, PageAddressContext } from "../frame/page-address.ts";
 import { undos } from "../frame/undo.ts";
 import type { Status } from "../preview/model.ts";
 import type { Preview } from "./attachment-preview.ts";
+import { forkActions } from "./fork-actions.ts";
 import type { AttachmentBlock } from "./picture-draft.ts";
 import { agentWantedFor, retryOffFor, type RunActions } from "./run-actions.ts";
 import { sentAnswer } from "./send-files.ts";
@@ -59,6 +60,7 @@ const actionsFor = (
   sendHeldForm: (form) => {
     void window.applycalm.sendHeldForm({ application, form });
   },
+  fork: forkActions(application, address),
   showCvFile: () => window.applycalm.showCvFile(application),
   openEmailDraft: () => window.applycalm.openEmailDraft(application),
   steerQueued: (of) => window.applycalm.steerJobMessage({ application, ...of }),

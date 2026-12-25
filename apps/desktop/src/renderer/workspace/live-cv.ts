@@ -9,18 +9,32 @@ import type { CvSection, FeedItem } from "../preview/model.ts";
 import type { RunEnd } from "../preview/run-end.ts";
 import { CONTINUES } from "./live-end.ts";
 import { heldCv } from "./live-fill.ts";
+import { forkCvOf } from "./live-forks.ts";
 
 type CvItem = Extract<FeedItem, { kind: "cv" }>;
 
 const ON_TAILORING: readonly FeedEvent["kind"][] = ["tailor", "tailorAsked", "tailorApproved"];
 
+/** The events since the CV card was last shown, as another CV starts the changes over. */
+function sinceCard(view: JobView): readonly FeedEvent[] {
+  const events = view.runs.flatMap((run) => run.events);
+  return events.slice(events.findLastIndex(({ kind }) => kind === "fit") + 1);
+}
+
 /** What came last of the changes proposed, the person's comments on them and their approval. */
 export const lastOnTailoring = (view: JobView) =>
-  view.runs.flatMap((run) => run.events).findLast((event) => ON_TAILORING.includes(event.kind));
+  sinceCard(view).findLast((event) => ON_TAILORING.includes(event.kind));
 
 /** Whether the agent works on the person's comments, or is about to. */
 export const revising = (view: JobView) =>
   (view.working || view.goingOn) && lastOnTailoring(view)?.kind === "tailorAsked";
+
+/** Whether the application stands at its approved CV until the person says that it may go on. */
+export function goAheadWaits(view: JobView): boolean {
+  const notice = view.family?.notice;
+  if (notice === undefined || view.working) return false;
+  return notice.form || lastOnTailoring(view)?.kind === "tailorApproved";
+}
 
 /** How many times the agent proposed changes to the CV. */
 export const proposalsIn = (view: JobView | undefined): number =>
@@ -111,15 +125,18 @@ interface Shown {
   readonly language: Language;
   /** The application is at work and its posting open. */
   readonly workOn: boolean;
+  /** The name of a job not read yet. */
+  readonly untitled: string;
 }
 
 /** The card of the changes `event` kept. Later ones took the place of those the person commented on. */
-export function tailoredNotes(event: FeedEvent, { view, language, workOn }: Shown): FeedItem[] {
+export function tailoredNotes(event: FeedEvent, shown: Shown): FeedItem[] {
+  const { view, language, workOn, untitled } = shown;
   const at = new Date(event.at);
-  const latest = view.runs.flatMap((run) => run.events).findLast(({ kind }) => kind === "tailor");
+  const latest = sinceCard(view).findLast(({ kind }) => kind === "tailor");
   if (event !== latest) return [];
   if (view.tailored === null) return [{ kind: "ended", at, reason: noCardWhy(view, workOn) }];
-  const card = cvCard(at, view.tailored, language);
+  const card = { ...cvCard(at, view.tailored, language), ...forkCvOf(view, untitled) };
   return [revising(view) ? { ...card, revising: true } : card];
 }
 
