@@ -39,6 +39,7 @@ import waitingLine from "./migrations/0034_waiting_line.ts";
 import stepMode from "./migrations/0035_step_mode.ts";
 import applicationProfiles from "./migrations/0036_application_profiles.ts";
 import limitWaits from "./migrations/0037_limit_waits.ts";
+import sideChat from "./migrations/0038_side_chat.ts";
 import cliModel from "./migrations/0018_cli_model.ts";
 import piModel from "./migrations/0017_pi_model.ts";
 import openCodeModel from "./migrations/0016_opencode_model.ts";
@@ -83,6 +84,7 @@ const MIGRATIONS = {
   "0035_step_mode": stepMode,
   "0036_application_profiles": applicationProfiles,
   "0037_limit_waits": limitWaits,
+  "0038_side_chat": sideChat,
 };
 const migrations = SqliteMigrator.fromRecord(MIGRATIONS);
 

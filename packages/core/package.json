@@ -63,6 +63,7 @@
     "./active-time": "./src/active-time.ts",
     "./private-file": "./src/private-file.ts",
     "./threads": "./src/threads.ts",
+    "./side-chat": "./src/side-chat.ts",
     "./searches": "./src/searches.ts",
     "./followed-employers": "./src/followed-employers.ts",
     "./paired-devices": "./src/paired-devices.ts",

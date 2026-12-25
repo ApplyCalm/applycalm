@@ -38,6 +38,7 @@ const deleteRows = (id: number) =>
     `;
     yield* sql`DELETE FROM messages WHERE application_id = ${id}`;
     yield* sql`DELETE FROM message_clears WHERE application_id = ${id}`;
+    yield* sql`DELETE FROM side_questions WHERE application_id = ${id}`;
     yield* sql`DELETE FROM answer_files WHERE application_id = ${id}`;
     yield* sql`DELETE FROM agent_runs WHERE application_id = ${id} AND parent_run_id IS NOT NULL`;
     yield* sql`DELETE FROM agent_runs WHERE application_id = ${id}`;

@@ -36,6 +36,7 @@ import { clearWords } from "../src/message-clear.ts";
 import { takeMessages } from "../src/messages.ts";
 import { askQuestion } from "../src/questions.ts";
 import { addRunEvent, endRun, proposeRoute, startRun } from "../src/runs.ts";
+import { askInSideChat } from "../src/side-chat.ts";
 import { DATABASE_FILE, storageLayer } from "../src/storage.ts";
 import { setPinned } from "../src/threads.ts";
 import { moveApplication } from "../src/tracking.ts";
@@ -82,6 +83,11 @@ async function full(folder: string): Promise<number> {
   await atTime(folder, NOW, moveApplication(id, "applied", "2026-12-10"));
   await atTime(folder, NOW, joinLine(id, {}));
   await atTime(folder, NOW, giveProfile(id, "1"));
+  const beside = {
+    question: "What does the garden look like?",
+    agent: { ...NO_PICK, accountName: null },
+  };
+  await atTime(folder, NOW, askInSideChat(id, beside));
   return id;
 }
 
@@ -125,7 +131,9 @@ void test("the words of a deleted application are gone from the database file to
         .filter((name) => name.startsWith(DATABASE_FILE))
         .filter((name) => {
           const kept = readFileSync(join(folder, name));
-          return ["The form asks this.", "garden.png"].some((words) => kept.includes(words));
+          return ["The form asks this.", "garden.png", "What does the garden"].some((words) =>
+            kept.includes(words),
+          );
         });
     assert.deepEqual(holding(), [DATABASE_FILE]);
     // The app keeps the store open until it exits, so the file it writes ahead to stays too.
