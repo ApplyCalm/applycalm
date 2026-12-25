@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-25 Emptying the phone's field in one go takes out of the page all that was typed.
 - 2026-12-25 What a person types on the phone reaches the page in parts the computer has room for, and a tap goes in behind it.
 - 2026-12-25 The first tap on the phone goes in after its room for the page changed, as when the person takes control with large text.
 - 2026-12-25 Send it is on the phone, for a form ApplyCalm held. A page that did not open or stopped working says there what to do.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-25 Deleting a job the agent suggested takes its name out of the feed that told of it, the command line says when an agent suggests one, and it starts in the browser profile of the application that suggested it.
 - 2026-12-25 An agent never gets the end of a link that starts inside a word, nor a file's path with doubled slashes, and one search of your other applications reads a limited number of answers.
 - 2026-12-25 A job the agent suggests fits its card in the smallest window, and the feed names it, links to it once added and says when adding it failed. A card says when it asks because the agent looked at your other applications.
-- 2026-12-25 When you say yes to a job the agent suggests, it is added once, also when the agent asks again. If adding it fails, the agent is told so.
