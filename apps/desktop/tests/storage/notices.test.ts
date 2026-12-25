@@ -7,11 +7,13 @@ import { addApplication } from "@applycalm/core/applications";
 import { answerApproval, askApproval } from "@applycalm/core/approvals";
 import { agreeTo } from "@applycalm/core/helper-asks";
 import { startHelperRun } from "@applycalm/core/helpers";
+import { leaveLine } from "@applycalm/core/leave-line";
 import { tabWithPerson } from "@applycalm/core/resume";
 import { askSite, endRun, proposeRoute, startRun } from "@applycalm/core/runs";
 import { setSettled } from "@applycalm/core/settle";
 import { storageLayer } from "@applycalm/core/storage";
 import { listThreadStates, setSnoozed } from "@applycalm/core/threads";
+import { joinLine } from "@applycalm/core/waiting-line";
 import { ManagedRuntime } from "effect";
 import { notices, type Told } from "../../src/main/notices.ts";
 import { waitsNow } from "../../src/main/waits-now.ts";
@@ -225,6 +227,24 @@ void test("what waited as the app started is not told of, and what fails later i
       at.state.told.map(({ kind }) => kind),
       ["failed"],
     );
+  }));
+
+void test("a notice of a failure goes once its retry waits in the line, and comes back for nobody", () =>
+  desk("line", async (at) => {
+    const { application, run } = await asksSite(at, "one");
+    await at.workspace(answerCard(application, { domain: HOST, confirmed: true }));
+    await at.workspace(endRun(run, "failed", { kind: "ended", reason: "stopped" }));
+    await at.kept.changed(application);
+    assert.deepEqual([at.state.told.length, at.state.closed], [1, []]);
+    await at.workspace(joinLine(application, {}));
+    await at.kept.changed(application);
+    assert.deepEqual([at.state.told.length, at.state.closed], [1, [application]]);
+    // The person took it out of the line, also after a start of the app that found it there.
+    const later = deskOf(at.workspace);
+    await later.kept.prime([application]);
+    await at.workspace(leaveLine(application));
+    for (const { kept } of [at, later]) await kept.changed(application);
+    assert.deepEqual([at.state.told.length, later.state.told], [1, []]);
   }));
 
 void test("a next step is told of once it stood still, and never between two turns", () =>
