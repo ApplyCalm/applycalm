@@ -1,6 +1,7 @@
 // Applications for one job that a person keeps side by side, to try another CV (forks.ts). `family`
 // is the first one's number, which stays when that one is deleted. `known_sent_json` holds which of
-// the others the person knew were sent as they went on, and `sent_gone` a sent one they deleted.
+// the others the person knew were sent as they went on, and `sent_gone` whether one that is deleted
+// was, which "gone" stands for in `known_sent_json`.
 import { Effect } from "effect";
 import { SqlClient } from "effect/sql";
 

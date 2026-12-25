@@ -4,6 +4,7 @@ import { Clock, Effect, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 import { statusOf } from "./applications.ts";
 import { followMove } from "./follow-ups.ts";
+import { familyOf } from "./fork-hold.ts";
 import { type NewRunEvent, WorkStatus } from "./run-events.ts";
 import { append, changeApplication, keepMove, rewriteEvents, runsOf } from "./runs.ts";
 
@@ -79,8 +80,10 @@ export const noteMaybeSent = (application: number, site: string) =>
     const sql = yield* SqlClient.SqlClient;
     const at = yield* now;
     const noting = Effect.gen(function* () {
-      if (!isWork(yield* statusOf(application))) return;
-      yield* note(application, { kind: "maybeSent", site, at });
+      const status = yield* statusOf(application);
+      // One archived since may have been sent all the same, which the others for its job tell of.
+      const told = status === "archived" && (yield* familyOf(application)).length > 0;
+      if (isWork(status) || told) yield* note(application, { kind: "maybeSent", site, at });
     });
     yield* sql.withTransaction(noting);
   });

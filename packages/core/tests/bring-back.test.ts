@@ -13,9 +13,10 @@ import { deletedIn, deleteApplication } from "../src/delete.ts";
 import { statusOf } from "../src/applications.ts";
 import { chooseCv, dueTurn } from "../src/fit.ts";
 import { chooseAnother } from "../src/forks.ts";
+import { leaveLine } from "../src/leave-line.ts";
 import { limitWaitOf, waitForReset } from "../src/limit-waits.ts";
 import { keepPostingAnswer } from "../src/postings.ts";
-import { endRun, runsOf, startRun } from "../src/runs.ts";
+import { addRunEvent, endRun, runsOf, startRun } from "../src/runs.ts";
 import { keepFilled } from "../src/fill.ts";
 import { keepTailoring, tailoringOf, waitingTailoring } from "../src/tailor.ts";
 import { askForChanges } from "../src/tailor-ask.ts";
@@ -94,6 +95,16 @@ void test("the person can keep the CV they had, and nothing of the other stays",
     assert.ok((await failure(folder, keepOwnCv(id))) instanceof NothingBrought);
   }));
 
+void test("giving a CV up takes out what bringing it back wrote, and nothing else of that moment", () =>
+  inFolder(async (folder) => {
+    const { id, made } = await pair(folder);
+    const before = await inStore(folder, runsOf(id));
+    // The clock stands where the application's own CV was chosen, tailored and approved.
+    await atTime(folder, NOW, bringBack(made));
+    await atTime(folder, NOW, keepOwnCv(id));
+    assert.deepEqual(await inStore(folder, runsOf(id)), before);
+  }));
+
 void test("a CV brought back ends the wait for a usage limit's reset, which giving it up leaves over", () =>
   inFolder(async (folder) => {
     const { id, made } = await pair(folder);
@@ -113,14 +124,56 @@ void test("a CV brought back ends the wait for a usage limit's reset, which givi
     assert.equal(await inStore(folder, dueTurn(id)), "fill");
   }));
 
-void test("once the person commented on the CV brought back or approved it, it is theirs", () =>
+const COMMENTS = [{ index: 0, line: "Draws maps", text: "Say which maps." }];
+
+void test("the CV the person had stays theirs to keep until they approve the one brought", () =>
+  inFolder(async (folder) => {
+    const { id, made } = await pair(folder);
+    const before = await inStore(folder, runsOf(id));
+    const { cv } = await inStore(folder, tailoringOf(id));
+    await atTime(folder, LATER, bringBack(made));
+    await atTime(folder, LATER, askForChanges(id, { comments: COMMENTS, dropped: [] }));
+    await atTime(folder, LATER, keepOwnCv(id));
+    assert.deepEqual(await inStore(folder, runsOf(id)), before);
+
+    // The same once a turn answered the comments, whose run stays in the feed.
+    await atTime(folder, LATER, bringBack(made));
+    await atTime(folder, LATER, askForChanges(id, { comments: COMMENTS, dropped: [] }));
+    const run = await atTime(folder, LATER, startRun(id, "codex"));
+    assert.ok((await failure(folder, keepOwnCv(id))) instanceof NothingBrought);
+    await atTime(folder, LATER, addRunEvent(run, { kind: "agent", text: "I named the maps." }));
+    await atTime(folder, LATER, keepTailoring(run, CHANGES));
+    await atTime(folder, LATER, endRun(run, "ended"));
+    await atTime(folder, LATER, keepOwnCv(id));
+    const after = await inStore(folder, runsOf(id));
+    assert.deepEqual(after.slice(0, -1), before);
+    assert.deepEqual(
+      after.at(-1)?.events.map(({ kind }) => kind),
+      ["agent"],
+    );
+    assert.equal((await inStore(folder, tailoringOf(id))).cv, cv);
+    assert.equal(await inStore(folder, dueTurn(id)), "fill");
+
+    await atTime(folder, LATER, bringBack(made));
+    await approve(folder, id, [0]);
+    assert.ok((await failure(folder, keepOwnCv(id))) instanceof NothingBrought);
+  }));
+
+void test("the CV is given up neither past work nor while its turn waits in the line", () =>
   inFolder(async (folder) => {
     const { id, made } = await pair(folder);
     await atTime(folder, LATER, bringBack(made));
-    const comments = [{ index: 0, line: "Draws maps", text: "Say which maps." }];
-    await atTime(folder, LATER, askForChanges(id, { comments, dropped: [] }));
+    const brought = await kinds(folder, id);
+    await atTime(folder, LATER, joinLine(id, {}));
     assert.ok((await failure(folder, keepOwnCv(id))) instanceof NothingBrought);
-    assert.equal(await inStore(folder, dueTurn(id)), "tailor");
+    await atTime(folder, LATER, leaveLine(id));
+    await atTime(folder, LATER, moveApplication(id, "applied"));
+    assert.ok((await failure(folder, keepOwnCv(id))) instanceof NothingBrought);
+    assert.equal(await inStore(folder, statusOf(id)), "applied");
+    await atTime(folder, LATER, moveApplication(id, "needs_you"));
+    await atTime(folder, LATER, keepPostingAnswer(id, "closed"));
+    assert.ok((await failure(folder, keepOwnCv(id))) instanceof NothingBrought);
+    assert.deepEqual(await kinds(folder, id), brought);
   }));
 
 const REFUSALS: readonly [

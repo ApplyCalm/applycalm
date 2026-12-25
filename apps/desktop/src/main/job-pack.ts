@@ -3,6 +3,7 @@
 import { cvFileShown } from "@applycalm/core/approved-files";
 import { recordedJob } from "@applycalm/core/fit";
 import { latestEmailDraft, mailtoUrl } from "@applycalm/core/pack";
+import { sinceCard } from "@applycalm/core/page-waits";
 import type { RunEvent } from "@applycalm/core/run-events";
 import { runsOf } from "@applycalm/core/runs";
 import { listSavedAnswers } from "@applycalm/core/saved-answers";
@@ -19,7 +20,7 @@ import type { Workspace } from "./workspace.ts";
 /** Approved CV file recorded for `application`, dying if called before Approve CV. */
 const approvedFile = (application: number) =>
   Effect.gen(function* () {
-    const events = (yield* runsOf(application)).flatMap((run) => run.events);
+    const events = sinceCard(yield* runsOf(application));
     const approved = events.findLast((event) => event.kind === "tailorApproved");
     if (approved?.kind !== "tailorApproved")
       return yield* Effect.die(new Error(`Application ${application} has no approved CV.`));
@@ -39,7 +40,8 @@ const approvedData = <K>(
   Effect.gen(function* () {
     const job = yield* recordedJob(folder, application);
     const cv = yield* approvedFile(application);
-    const events = (yield* runsOf(application)).flatMap((run) => run.events);
+    // What was made for an earlier CV is over, so the agent hears nothing of it.
+    const events = sinceCard(yield* runsOf(application));
     return { job, cv, kept: keptOf(events) };
   });
 

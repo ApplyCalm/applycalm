@@ -9,8 +9,8 @@ import { familyOf, type Member } from "./fork-hold.ts";
 import { tailoredOf } from "./fork-start.ts";
 import { endYes } from "./limit-yes.ts";
 import { cvStep, sinceCard } from "./page-waits.ts";
-import { type RunEvent, WorkStatus } from "./run-events.ts";
-import { append, changeApplication, rewriteEvents, runsOf, type StoredRun } from "./runs.ts";
+import { isKnownEvent, type RunEvent, WorkStatus } from "./run-events.ts";
+import { append, changeApplication, rewrite, runsOf, type StoredRun } from "./runs.ts";
 
 /**
  * Why the CV can't go back: that application was sent or may have been, is archived, its posting
@@ -79,31 +79,52 @@ export const bringBackOf = (fork: number) =>
 
 const isWork = Schema.is(WorkStatus);
 
-/** The changes brought to `runs` last, while they still wait on the person as they came. */
-export function broughtIn(runs: readonly StoredRun[]) {
-  const last = sinceCard(runs).findLast(
-    ({ kind }) => kind === "tailor" || kind === "tailorAsked" || kind === "tailorApproved",
+const OF_CV: readonly RunEvent["kind"][] = ["cvChoice", "tailor", "tailorAsked"];
+
+/**
+ * The CV brought to `runs` last, until the person approves it, also once they commented on it and a
+ * turn answered. `wrote` holds the place in its run of each event that came of it: the choice that
+ * opens its card, its changes and the comments, but nothing else a turn said.
+ */
+function broughtIn(runs: readonly StoredRun[]) {
+  const standing = new Set(sinceCard(runs));
+  const card = runs.flatMap(({ id, events }) =>
+    events.flatMap((event, place) => (standing.has(event) ? [{ run: id, place, event }] : [])),
   );
-  return last?.kind === "tailor" && last.brought !== undefined
-    ? { at: last.at, ...last.brought }
-    : undefined;
+  if (card.some(({ event }) => event.kind === "tailorApproved")) return undefined;
+  const brought = card.flatMap(({ event }) => (event.kind === "tailor" ? [event.brought] : []))[0];
+  if (brought === undefined) return undefined;
+  return { ...brought, wrote: card.filter(({ event }) => OF_CV.includes(event.kind)) };
 }
+
+/** The CV brought to `application` while its person can still give it up, whose `runs` these are. */
+export const broughtTo = (application: number, runs: readonly StoredRun[]) =>
+  Effect.gen(function* () {
+    const brought = broughtIn(runs);
+    if (brought === undefined || runs.some(({ state }) => state === "working")) return undefined;
+    // Past work it may be the CV that was sent, and a turn in the line would start on another.
+    if (!AT_WORK.includes(yield* statusOf(application))) return undefined;
+    if (yield* closedBeforeApplying(application)) return undefined;
+    return (yield* inLine(application)) ? undefined : brought;
+  });
 
 /** Takes the CV brought to `application` last out again, with the CV it had before back in place. */
 const giveUp = (application: number) =>
   Effect.gen(function* () {
-    const runs = yield* runsOf(application);
-    const brought = broughtIn(runs);
-    if (brought === undefined || runs.some(({ state }) => state === "working"))
-      return yield* new NothingBrought({ id: application });
-    const { at, cv, language, status } = brought;
-    // The two events were kept at one time, on one run.
-    for (const run of runs.filter(({ events }) => events.some((event) => event.at === at)))
-      yield* rewriteEvents(run.id, (event) =>
-        event.at === at && (event.kind === "cvChoice" || event.kind === "tailor")
-          ? undefined
-          : event,
-      );
+    const brought = yield* broughtTo(application, yield* runsOf(application));
+    if (brought === undefined) return yield* new NothingBrought({ id: application });
+    const { cv, language, status, wrote } = brought;
+    // The turn on the comments is due no more, so none goes on at the reset of a usage limit.
+    yield* endYes(application);
+    for (const run of new Set(wrote.map((one) => one.run)))
+      yield* rewrite(run, (saved) => {
+        // `runsOf` counts the events this build knows alone.
+        const known = saved.filter(isKnownEvent);
+        const gone = new Set<unknown>(
+          wrote.flatMap((one) => (one.run === run ? [known[one.place]] : [])),
+        );
+        return saved.filter((event) => !gone.has(event));
+      });
     return yield* changeApplication(application, { cv_id: cv, language, status });
   });
 
@@ -128,7 +149,8 @@ export const bringBack = (fork: number) =>
       if (found === undefined) return yield* new BringBackRefused({ reason: "none" });
       const { origin, tailored, refused } = found;
       if (refused !== undefined) return yield* new BringBackRefused({ reason: refused });
-      if (broughtIn(yield* runsOf(origin.id)) !== undefined) yield* giveUp(origin.id);
+      if ((yield* broughtTo(origin.id, yield* runsOf(origin.id))) !== undefined)
+        yield* giveUp(origin.id);
       // Its turn is due no more, so nothing goes on at the reset of a usage limit.
       yield* endYes(origin.id);
       const last = (yield* runsOf(origin.id)).at(-1);

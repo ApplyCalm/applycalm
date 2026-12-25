@@ -2,6 +2,7 @@
 // the turn at work gives way first. A turn its provider check stops takes nothing over, so the turn
 // at work goes on and the forms the tab holds stay held.
 import { agentChoiceOf } from "@applycalm/core/agent-choices";
+import { leftToPerson } from "@applycalm/core/delivery";
 import { dueTurn } from "@applycalm/core/fit";
 import { sentToLink } from "./job-browser.ts";
 import { type NextTurns, noteRefusedTurn } from "./job-next.ts";
@@ -18,6 +19,7 @@ import {
   watchFill,
 } from "./job-tools.ts";
 import { stoppedFor } from "./job-turn-end.ts";
+import { delivers } from "./line-runs.ts";
 import {
   agentAfterHandover,
   type HandoverChecks,
@@ -72,10 +74,17 @@ async function stillToMake(runs: Runs, scope: AnyScope): Promise<boolean> {
 }
 
 /**
- * Whether the saved runs still leave the turn of `scope` its work and the tab. A phone's Try again
- * they refuse is noted.
+ * Whether what is saved leaves the turn of `scope` its work and the tab. A phone's Try again it
+ * refuses is noted. One that delivers stops no other turn once another application was sent.
  */
 export async function runsLeaveTurn(runs: Runs, scope: AnyScope): Promise<boolean> {
+  const { application } = scope;
+  if (delivers(scope) && !runs.working.has(application)) {
+    if (await runs.options.workspace(leftToPerson(application))) {
+      runs.options.changed(application);
+      return false;
+    }
+  }
   if (!(await stillToMake(runs, scope))) return false;
   if ((await scope.stands?.()) !== false) return true;
   if (scope.tabFree !== undefined) await noteRefused(runs, scope.application);

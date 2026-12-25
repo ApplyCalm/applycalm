@@ -47,6 +47,7 @@ import { askedBy } from "./fill-control.ts";
 import { MoveSchema } from "../shared/record.ts";
 import type { Settings } from "../shared/settings.ts";
 import { recordOf } from "./applications-view.ts";
+import type { AddsApplication } from "./browser-profiles.ts";
 import { handovers } from "./command/handover.ts";
 import type { TailoredFiles } from "./cv-approve.ts";
 import { savedPdf, savedPrint, showCvFile } from "./cv-saved.ts";
@@ -93,6 +94,8 @@ export interface JobServices extends Pick<StandIns, "signedInSince" | "heard" | 
   /** Actions without a reply on the page report failures through the main window's notice. */
   readonly actionFailed: (error: unknown) => void;
   readonly runs: JobRuns;
+  /** Adds an application with the browser profile of the one it comes from (browser-profiles.ts). */
+  readonly adds: AddsApplication;
   /** Asks about the posting of an application the person opens (ARCHITECTURE §6.3). */
   readonly watch: PostingWatch;
   readonly workspace: Workspace;

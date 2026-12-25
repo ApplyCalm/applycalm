@@ -10,6 +10,7 @@ import { SqlClient, SqlSchema } from "effect/sql";
 import { cvFileShown } from "./approved-files.ts";
 import { applicationFolder, storedRoute } from "./applications.ts";
 import { JobNotRecorded } from "./fit.ts";
+import { sinceCard } from "./page-waits.ts";
 import { append, atWork, changeStatus, RunNotFound, runsOf } from "./runs.ts";
 
 const now = Effect.map(Clock.currentTimeMillis, (millis) => new Date(millis).toISOString());
@@ -190,7 +191,8 @@ const runApplicationRoute = (runId: number) =>
 
 const approvedCvFile = (application: number, kind: "pack" | "emailDraft") =>
   Effect.gen(function* () {
-    const events = (yield* runsOf(application)).flatMap((run) => run.events);
+    // What was made for a CV before the one on the last card is over.
+    const events = sinceCard(yield* runsOf(application));
     if (events.some((event) => event.kind === kind))
       return yield* new AlreadyPrepared({ id: application, kind });
     const approved = events.findLast((event) => event.kind === "tailorApproved");
@@ -274,10 +276,10 @@ export const keepEmailDraft = (workspace: string, runId: number, input: EmailDra
     return { ...input, file };
   });
 
-/** The latest drafted email for `application`, or undefined when none was saved. */
+/** The email drafted for the CV `application` has now, or undefined when none was saved. */
 export const latestEmailDraft = (application: number) =>
   Effect.gen(function* () {
-    const events = (yield* runsOf(application)).flatMap((run) => run.events);
+    const events = sinceCard(yield* runsOf(application));
     const found = events.findLast((event) => event.kind === "emailDraft");
     if (found?.kind !== "emailDraft") return undefined;
     return { to: found.to, subject: found.subject, body: found.body, file: found.file };

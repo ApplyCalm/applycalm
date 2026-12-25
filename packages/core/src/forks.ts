@@ -3,14 +3,15 @@
 import { join } from "node:path";
 import { Clock, Data, Effect, Option, Scheduler, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
-import { addApplication, NewApplication, recordJob, storedRoute } from "./applications.ts";
+import { addApplication, AT_WORK, NewApplication, recordJob, storedRoute } from "./applications.ts";
 import { dueByAnswers, recordedJob } from "./fit.ts";
 import { copyAnswerFiles, type Made, takeBack, writeMade } from "./fork-files.ts";
-import { familyOf, forkHold, knownJson, type Member } from "./fork-hold.ts";
+import { familyOf, knownNow, type Member, noticeOf, siteWaits, siteWords } from "./fork-hold.ts";
 import { forkFeed } from "./fork-start.ts";
 import { cvStep } from "./page-waits.ts";
+import { closedBeforeApplying } from "./postings.ts";
 import { givenAnswers } from "./questions.ts";
-import { append, changeStatus, leftUndone, runsOf, type StoredRun, waitingAsk } from "./runs.ts";
+import { append, changeStatus, leftUndone, runsOf, type StoredRun } from "./runs.ts";
 import { renameApplication } from "./threads.ts";
 import { answersText } from "./tracking.ts";
 
@@ -29,6 +30,8 @@ const Kin = Schema.Struct({
   /** The first application of its family, while another one is left in it. */
   family: Schema.NullOr(Schema.Int),
   cameFrom: Schema.NullOr(Schema.Int),
+  /** Whether it began as a fork, also once the one it came from is deleted. */
+  fork: Schema.Int,
 });
 
 /** Whether each application can be forked, and which others it belongs with. */
@@ -39,6 +42,7 @@ export const listKin = Effect.gen(function* () {
     Result: Kin,
     execute: () => sql`
       SELECT id, ${forkable(sql)} AS forkable, f.came_from AS cameFrom,
+        COALESCE(f.family <> f.application_id, 0) AS fork,
         CASE WHEN (SELECT count(*) FROM forks o WHERE o.family = f.family) > 1
           THEN f.family END AS family
       FROM applications LEFT JOIN forks f ON f.application_id = id
@@ -106,13 +110,14 @@ const copyRow = (from: number, to: number) =>
 const joinFamily = (from: number, to: number) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
-    // The agent never waits for the person to ask for the form of the first one.
+    // The agent never waits for the person to ask for the form of the first one. A sent one that
+    // is deleted is news in each new fork.
     yield* sql`
       INSERT OR IGNORE INTO forks (application_id, family, form_asked) VALUES (${from}, ${from}, 1)
     `;
     yield* sql`
-      INSERT INTO forks (application_id, family, came_from)
-      SELECT ${to}, family, ${from} FROM forks WHERE application_id = ${from}
+      INSERT INTO forks (application_id, family, came_from, sent_gone)
+      SELECT ${to}, family, ${from}, sent_gone FROM forks WHERE application_id = ${from}
     `;
   });
 
@@ -178,37 +183,41 @@ export const forkApplication = (workspace: string, id: number) =>
 /** What holds the application is not what its notice said, so the person reads it again first. */
 export class HoldChanged extends Data.TaggedError("HoldChanged")<{ readonly id: number }> {}
 
-const sentStates = (family: readonly Member[]) =>
-  Object.fromEntries(family.flatMap(({ id, sent }) => (sent === null ? [] : [[id, sent]])));
+/** Whether the person approved the CV in a run, or said yes to its site. */
+const decided = ({ events }: StoredRun) =>
+  events.some(({ kind }) => kind === "tailorApproved") ||
+  siteWords(events).some((event) => event.kind === "siteAnswer" && event.confirmed);
 
-/** Whether a turn began since the CV of `runs` was approved. */
+/** Whether a turn began since the last such word of the person in `runs`. */
 const turnedSince = (runs: readonly StoredRun[]) => {
-  const last = runs.findLast((run) => run.events.some(({ kind }) => kind === "tailorApproved"));
+  const last = runs.findLast(decided);
   return last === undefined || runs.at(-1) !== last || leftUndone(last);
 };
 
 /**
  * Keeps that the person goes on with `application` past what its notice, of key `key`, said: that
  * another was sent, or that the agent waits to be asked for the form. The form counts as asked for
- * once the CV is approved, which is when the notice offers it. Answers whether that starts the turn.
+ * only when the notice offered it, for which `busy` says whether the agent is at work. Answers
+ * whether that starts the turn.
  */
-export const goOnPast = (application: number, key: string) =>
+export const goOnPast = (application: number, key: string, busy = false) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const going = Effect.gen(function* () {
-      const hold = yield* forkHold(application);
-      if (hold?.key !== key) return yield* new HoldChanged({ id: application });
-      const known = knownJson(sentStates(yield* familyOf(application)));
-      const site = yield* waitingAsk(application);
+      const family = yield* familyOf(application);
       const runs = yield* runsOf(application);
-      const atForm = site === undefined && cvStep(runs) === "approved";
+      const notice = noticeOf(family, application, runs, busy);
+      if (notice?.key !== key) return yield* new HoldChanged({ id: application });
       yield* sql`
-        UPDATE forks SET known_sent_json = ${known}, sent_gone = NULL,
-          form_asked = MAX(form_asked, ${atForm ? 1 : 0})
+        UPDATE forks SET known_sent_json = ${knownNow(family, application)},
+          form_asked = MAX(form_asked, ${notice.form ? 1 : 0})
         WHERE application_id = ${application}
       `;
       // A turn that began and stopped has its own Try again or Hand back, which this frees.
-      const starts = atForm && !turnedSince(runs) && (yield* dueByAnswers(application)) !== "none";
+      const waited = cvStep(runs) === "approved" && !siteWaits(runs) && !turnedSince(runs);
+      const due = waited ? yield* dueByAnswers(application) : "none";
+      // The look for the site, when due, is not what the notice held.
+      const starts = due !== "none" && due !== "job";
       if (starts) yield* changeStatus(application, "in_progress");
       return starts;
     });
@@ -225,7 +234,7 @@ export const chooseAnother = (application: number) =>
     const at = yield* now;
     const asking = Effect.gen(function* () {
       const runs = yield* runsOf(application);
-      if (!canChooseAnother(yield* familyOf(application), application, runs))
+      if (!(yield* canChooseAnother(yield* familyOf(application), application, runs)))
         return yield* new NotForkable({ id: application });
       const fit = runs.flatMap((run) => run.events).findLast((event) => event.kind === "fit");
       const last = runs.at(-1);
@@ -237,13 +246,18 @@ export const chooseAnother = (application: number) =>
     yield* sql.withTransaction(asking);
   });
 
-/** Whether `application` is a fork whose tailored CV waits, so its person may start from another. */
+/**
+ * Whether `application` is a fork at work whose tailored CV waits, so its person may start from
+ * another one.
+ */
 export const canChooseAnother = (
   family: readonly Member[],
   application: number,
-  runs: Effect.Success<ReturnType<typeof runsOf>>,
-) => {
-  const own = family.find(({ id }) => id === application);
-  if (own === undefined || own.family === application) return false;
-  return cvStep(runs) === "changes" && !runs.some(({ state }) => state === "working");
-};
+  runs: readonly StoredRun[],
+) =>
+  Effect.gen(function* () {
+    const own = family.find(({ id }) => id === application);
+    if (own === undefined || own.family === application) return false;
+    if (!AT_WORK.includes(own.status) || (yield* closedBeforeApplying(application))) return false;
+    return cvStep(runs) === "changes" && !runs.some(({ state }) => state === "working");
+  });

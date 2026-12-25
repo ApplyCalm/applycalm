@@ -2,7 +2,7 @@
 // Rendered strictly from design tokens and shared @applycalm/ui components (AGENTS.md, rule 25).
 import { Button, ContentText, Icon } from "@applycalm/ui";
 import { Check, Copy, FileText, FolderOpen, Mail } from "lucide-react";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { FeedItem } from "../preview/model.ts";
 import { CARD, HEADING } from "./Cards.tsx";
@@ -134,8 +134,31 @@ function EmailDraftBody({ item }: { readonly item: EmailItem }) {
   );
 }
 
+/** A draft for a CV the application has no more, which opens no email and says why. */
+function EarlierEmailDraft({ item }: { readonly item: EmailItem }) {
+  const { t } = useTranslation();
+  const why = useId();
+  return (
+    <article className={CARD} data-part="email-draft-card">
+      <h2 className={HEADING}>{t("emailDraft.heading")}</h2>
+      <EmailDraftBody item={item} />
+      <p id={why} className="mt-3 text-small text-ink-muted">
+        {t("emailDraft.earlier")}
+      </p>
+      <div className="mt-4 flex">
+        <Button kind="main" icon={Mail} disabled aria-describedby={why}>
+          {t("emailDraft.openMail")}
+        </Button>
+      </div>
+    </article>
+  );
+}
+
 /** Drafted email card for an email-only application (PRD, Journey C2). */
-export function EmailDraftCard({ item }: { readonly item: EmailItem }) {
+export const EmailDraftCard = ({ item }: { readonly item: EmailItem }) =>
+  item.earlier ? <EarlierEmailDraft item={item} /> : <CurrentEmailDraft item={item} />;
+
+function CurrentEmailDraft({ item }: { readonly item: EmailItem }) {
   const { t } = useTranslation();
   const actions = useRunActions();
   const [notice, setNotice] = useState<"copied" | "mailFailed" | "cvFailed" | undefined>();

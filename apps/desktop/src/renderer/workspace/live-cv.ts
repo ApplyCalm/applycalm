@@ -36,10 +36,6 @@ export function goAheadWaits(view: JobView): boolean {
   return notice.form || lastOnTailoring(view)?.kind === "tailorApproved";
 }
 
-/** How many times the agent proposed changes to the CV. */
-export const proposalsIn = (view: JobView | undefined): number =>
-  view?.runs.flatMap((run) => run.events).filter((event) => event.kind === "tailor").length ?? 0;
-
 /** The places of the changes the person turned off, once they sent comments no turn has answered. */
 export function turnedOff(view: JobView | undefined): readonly number[] | undefined {
   const last = view && lastOnTailoring(view);

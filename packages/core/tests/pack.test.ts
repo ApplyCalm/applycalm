@@ -25,9 +25,9 @@ import {
   WrongRoute,
 } from "../src/pack.ts";
 import { addEntry } from "../src/profile.ts";
-import { endRun, proposeRoute, RunEnded, runsOf, startRun } from "../src/runs.ts";
+import { append, endRun, proposeRoute, RunEnded, runsOf, startRun } from "../src/runs.ts";
 import { storageLayer } from "../src/storage.ts";
-import { approveTailoring, keepTailoring } from "../src/tailor.ts";
+import { approveTailoring, keepTailoring, tailoringOf } from "../src/tailor.ts";
 import { inFolder, run } from "./folder.ts";
 import { keptMode } from "./kept-mode.ts";
 
@@ -233,6 +233,34 @@ async function keep(folder: string, route: (typeof ROUTES)[number], runId: numbe
     await atTime(folder, NOW + 9000, preparePack(folder, runId, PACK));
   else await atTime(folder, NOW + 9000, keepEmailDraft(folder, runId, DRAFT));
 }
+
+// Another CV approved since (bring-back.ts) makes the pack or the draft of the one before it stale.
+for (const route of ROUTES)
+  void test(`the ${route.made} made for an earlier CV holds back none for the next one`, () =>
+    inFolder(async (folder) => {
+      const { application, runId } = await setup(folder, route.kind);
+      await keep(folder, route, runId);
+      await atTime(folder, NOW + 9500, endRun(runId, "ended"));
+      const { cv } = await atTime(folder, NOW + 9500, tailoringOf(application));
+      const patches = [{ kind: "replace_summary" as const, text: "Accessible web.", cites: [1] }];
+      const next = [
+        { kind: "cvChoice" as const, cv, at: new Date(NOW + 10_000).toISOString() },
+        { kind: "tailor" as const, cv, patches, at: new Date(NOW + 10_000).toISOString() },
+      ];
+      await atTime(folder, NOW + 10_000, append(runId, next));
+      assert.equal(await atTime(folder, NOW + 10_000, latestEmailDraft(application)), undefined);
+      await atTime(folder, NOW + 11_000, approveTailoring(application, [0], "resume-2.pdf"));
+      assert.equal(await atTime(folder, NOW + 11_000, dueTurn(application)), route.turn);
+      const again = await atTime(folder, NOW + 12_000, startRun(application, "codex"));
+      const kept = await atTime(
+        folder,
+        NOW + 12_000,
+        route.kind === "board_only"
+          ? Effect.map(preparePack(folder, again, PACK), ({ file }) => file)
+          : Effect.map(keepEmailDraft(folder, again, DRAFT), ({ file }) => file),
+      );
+      assert.equal(kept, "resume-2.pdf");
+    }));
 
 // Gap review of 2026-12-13, finding 1: a message after the pack or the draft was never read.
 for (const route of ROUTES)

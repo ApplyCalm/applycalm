@@ -19,7 +19,7 @@ import type { JobServices } from "./job-ipc.ts";
 import { noteNotStarted } from "./job-next.ts";
 import type { Current } from "./job-run.ts";
 
-type Services = Pick<JobServices, "workspace" | "changed"> & {
+type Services = Pick<JobServices, "workspace" | "changed" | "adds"> & {
   readonly files: Pick<JobServices["files"], "folder">;
   readonly runs: Pick<JobServices["runs"], "goingOn" | "working" | "stillCurrent">;
 };
@@ -30,12 +30,14 @@ const busyIn =
     runs.goingOn(id) || runs.working(id);
 
 export function forkSteps(services: Services, goOn: (id: number, current: Current) => void) {
-  const { workspace, changed, files, runs } = services;
+  const { workspace, changed, adds, files, runs } = services;
   const busy = busyIn(services);
   return {
     fork: async (application: string): Promise<string> => {
-      const made = await workspace(forkApplication(files.folder, Number(application)));
-      changed(Number(application));
+      const from = Number(application);
+      // Its tabs open where the person signed in for the first one.
+      const made = await adds(forkApplication(files.folder, from), from);
+      changed(from);
       changed(made);
       return String(made);
     },
@@ -44,7 +46,7 @@ export function forkSteps(services: Services, goOn: (id: number, current: Curren
       const sameJob = runs.stillCurrent(id);
       let starts = false;
       try {
-        starts = await workspace(goOnPast(id, key));
+        starts = await workspace(goOnPast(id, key, busy(id)));
         if (starts && !current()) await workspace(noteNotStarted(id, !sameJob()));
       } catch (error) {
         // The page reads the notice again, which says what holds the application now.

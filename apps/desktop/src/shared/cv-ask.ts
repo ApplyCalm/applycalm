@@ -1,6 +1,17 @@
 // What Send comments and the switches of the CV changes card send to the main process.
 import { Schema } from "effect";
-import { ApplicationIdSchema, CvRevision } from "./job.ts";
+import { ApplicationIdSchema, CvRevision, type FeedEvent } from "./job.ts";
+
+/**
+ * Which proposal of changes `events` stand at, whose switches and comments stay with it: how many
+ * times the agent proposed, counted anew from the time of the last CV brought from a copy.
+ */
+export function proposalOf(events: readonly FeedEvent[]): number {
+  const proposed = events.filter((event) => event.kind === "tailor");
+  const last = proposed.findLastIndex((event) => event.brought !== undefined);
+  const brought = proposed[last];
+  return proposed.length + (brought === undefined ? 0 : Date.parse(brought.at) - last);
+}
 
 /** The longest comment the person may write on one change of the CV. */
 export const CV_COMMENT_MAX = 500;

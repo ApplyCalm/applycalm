@@ -6,13 +6,16 @@ import { SqlClient, SqlSchema } from "effect/sql";
 import { ApplicationStatus, fillsForm, storedRoute } from "./applications.ts";
 import { cvStep, type ShownRun } from "./page-waits.ts";
 import { SENT } from "./postings.ts";
+import type { RunEvent } from "./run-events.ts";
 
 /** Whether an application was sent, or its person sent a form that may have been it. */
 export const SentState = Schema.Literals(["maybe", "sent"]);
 export type SentState = typeof SentState.Type;
 
 const Known = Schema.fromJsonString(Schema.Record(Schema.String, SentState));
-export const knownJson = Schema.encodeSync(Known);
+const knownJson = Schema.encodeSync(Known);
+/** Stands in `known` for each sent one that is deleted, beside the numbers of the others. */
+const GONE = "gone";
 
 const Row = Schema.Struct({
   id: Schema.Int,
@@ -56,7 +59,15 @@ export const familyOf = (application: number) =>
             ) IN ('applied', 'interview', 'offer')) THEN 'sent'
             WHEN EXISTS (
               SELECT 1 FROM agent_runs r, json_each(r.events_json) e
-              WHERE r.application_id = a.id AND json_extract(e.value, '$.kind') = 'maybeSent'
+              WHERE r.application_id = a.id AND (
+                json_extract(e.value, '$.kind') = 'maybeSent'
+                -- A form on its way, or one whose answer the app quit before.
+                OR (json_extract(e.value, '$.kind') = 'heldLetGo' AND NOT EXISTS (
+                  SELECT 1 FROM agent_runs o, json_each(o.events_json) d
+                  WHERE o.application_id = a.id AND json_extract(d.value, '$.kind') = 'heldEnded'
+                    AND json_extract(d.value, '$.form') = json_extract(e.value, '$.form')
+                ))
+              )
             ) THEN 'maybe'
           END AS sent
         FROM forks f JOIN applications a ON a.id = f.application_id
@@ -75,7 +86,7 @@ export interface ForkHold {
   readonly sent: readonly { readonly id: number | null; readonly state: SentState }[];
   /** Whether the agent waits for the person to ask for the form. */
   readonly form: boolean;
-  /** The same for as long as the same holds, so an answer is to what the person read. */
+  /** The same for as long as the same holds. */
   readonly key: string;
 }
 
@@ -91,7 +102,8 @@ export function holdOf(family: readonly Member[], application: number): ForkHold
       ? [{ id, state: sent }]
       : [],
   );
-  const sent = own.gone === null ? others : [...others, { id: null, state: own.gone }];
+  const gone = own.gone !== null && tells(own.gone, own.known[GONE]) ? own.gone : null;
+  const sent = gone === null ? others : [...others, { id: null, state: gone }];
   const form = own.form === 0 && fillsForm(own.route);
   if (sent.length === 0 && !form) return undefined;
   return { sent, form, key: JSON.stringify([sent.map(({ id, state }) => [id, state]), form]) };
@@ -101,9 +113,26 @@ export function holdOf(family: readonly Member[], application: number): ForkHold
 export const forkHold = (application: number) =>
   Effect.map(familyOf(application), (family) => holdOf(family, application));
 
+/** What the person knows as they go on with `application`: which others were sent, as it is saved. */
+export const knownNow = (family: readonly Member[], application: number) => {
+  const gone = family.find(({ id }) => id === application)?.gone ?? null;
+  const sent = family.flatMap(({ id, sent: state }) =>
+    state === null ? [] : [[String(id), state] as const],
+  );
+  return knownJson(Object.fromEntries(gone === null ? sent : [...sent, [GONE, gone] as const]));
+};
+
+/** What one that stays knows of the sent ones deleted, once `id`, sent as `state`, is one of them. */
+function afterLeaving({ gone, known }: Member, id: number, state: SentState) {
+  const { [String(id)]: ofIt, [GONE]: ofGone, ...rest } = known;
+  const all = gone === "sent" ? gone : state;
+  const told = !tells(state, ofIt) && (gone === null || !tells(gone, ofGone));
+  return { gone: all, known: knownJson(told ? { ...rest, [GONE]: all } : rest) };
+}
+
 /**
- * Takes application `id`, about to be deleted, out of its family. One of the others that its person
- * was not told of as sent keeps that, and a fork of it is no longer one of any.
+ * Takes application `id`, about to be deleted, out of its family. If it was sent, the others keep
+ * that, and so does each fork made from them later. A fork of it is no longer one of any.
  */
 export const leaveFamily = (id: number) =>
   Effect.gen(function* () {
@@ -111,11 +140,13 @@ export const leaveFamily = (id: number) =>
     const family = yield* familyOf(id);
     const state = family.find((member) => member.id === id)?.sent ?? null;
     for (const other of family)
-      if (other.id !== id && state !== null && tells(state, other.known[String(id)]))
+      if (other.id !== id && state !== null) {
+        const { gone, known } = afterLeaving(other, id, state);
         yield* sql`
-          UPDATE forks SET sent_gone = ${other.gone === "sent" ? "sent" : state}
+          UPDATE forks SET sent_gone = ${gone}, known_sent_json = ${known}
           WHERE application_id = ${other.id}
         `;
+      }
     yield* sql`UPDATE forks SET came_from = NULL WHERE came_from = ${id}`;
     yield* sql`DELETE FROM forks WHERE application_id = ${id}`;
   });
@@ -129,6 +160,45 @@ export const noOtherSent = (application: number) =>
     if (((yield* forkHold(application))?.sent.length ?? 0) > 0)
       yield* new OtherSent({ id: application });
   });
+
+/** The site cards of `events` and the answers to them, but for the ones about a frame. */
+export function siteWords(events: readonly RunEvent[]) {
+  let framed = false;
+  return events.flatMap((event) => {
+    if (event.kind === "site") framed = event.framed === true;
+    return !framed && (event.kind === "site" || event.kind === "siteAnswer") ? [event] : [];
+  });
+}
+
+/** Whether the person's last word on the form's site in `runs` is a yes. */
+export function siteSettled(runs: readonly ShownRun[]): boolean {
+  const last = siteWords(runs.flatMap((run) => run.events)).at(-1);
+  return last?.kind === "siteAnswer" && last.confirmed;
+}
+
+/** What the person reads of what holds an application, and the key an answer to it names. */
+export interface Notice extends Pick<ForkHold, "sent" | "key"> {
+  /** Whether its button asks for the form. */
+  readonly form: boolean;
+}
+
+/**
+ * The notice of `application` among its `family`, or undefined when nothing holds it. The form is
+ * offered once nothing else waits and the agent is not `busy`. The key tells whether it is, so a
+ * press on the words that did not offer it asks for no form.
+ */
+export function noticeOf(
+  family: readonly Member[],
+  application: number,
+  runs: readonly ShownRun[],
+  busy: boolean,
+): Notice | undefined {
+  const hold = holdOf(family, application);
+  if (hold === undefined) return undefined;
+  const ready = cvStep(runs) === "approved" && siteSettled(runs) && !siteWaits(runs);
+  const form = hold.form && ready && !busy;
+  return { sent: hold.sent, form, key: JSON.stringify([hold.key, form]) };
+}
 
 /** Whether a site card of `runs` waits on the person. */
 export const siteWaits = (runs: readonly ShownRun[]) =>

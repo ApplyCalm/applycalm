@@ -1537,7 +1537,8 @@
     "attachNote": "Attach your CV",
     "openMail": "Open in mail app",
     "bodyCopied": "The message text was copied to your clipboard. Paste it into the email before sending.",
-    "openFailed": "Could not open your mail app for this draft."
+    "openFailed": "Could not open your mail app for this draft.",
+    "earlier": "This email was written for an earlier CV, so it can’t be opened in your mail app. A new one is written once you approve the CV you have now."
   },
   "find": {
     "label": "Find in activity",

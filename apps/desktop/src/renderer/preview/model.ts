@@ -400,6 +400,8 @@ export type FeedItem =
       readonly subject: string;
       readonly body: string;
       readonly file: string;
+      /** It was written for a CV the application has no more, so it opens no email. */
+      readonly earlier?: true;
     };
 
 export interface Field {

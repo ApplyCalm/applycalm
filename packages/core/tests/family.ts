@@ -4,7 +4,7 @@ import { SqlClient } from "effect/sql";
 import { addCv } from "../src/cvs.ts";
 import { chooseCv, proposeCv } from "../src/fit.ts";
 import { forkApplication } from "../src/forks.ts";
-import { forkHold } from "../src/fork-hold.ts";
+import { familyOf, noticeOf } from "../src/fork-hold.ts";
 import { addEntry } from "../src/profile.ts";
 import type { KeptPatch } from "../src/run-events.ts";
 import { endRun, runsOf, startRun } from "../src/runs.ts";
@@ -65,8 +65,14 @@ export async function readyFork(folder: string, id: number): Promise<number> {
   return made;
 }
 
+/** The key of the notice `application` shows while no turn of it works. */
 export const holdKey = async (folder: string, application: number) =>
-  (await inStore(folder, forkHold(application)))?.key ?? "none";
+  noticeOf(
+    await inStore(folder, familyOf(application)),
+    application,
+    await inStore(folder, runsOf(application)),
+    false,
+  )?.key ?? "none";
 
 /** The kinds of the events of `application`, the first first. */
 export const kinds = async (folder: string, application: number) =>

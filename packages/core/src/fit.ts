@@ -17,7 +17,7 @@ import {
 } from "./applications.ts";
 import { CvNotFound, listCvs } from "./cvs.ts";
 import { followMove } from "./follow-ups.ts";
-import { forkHold } from "./fork-hold.ts";
+import { forkHold, siteSettled } from "./fork-hold.ts";
 import { canonicalCode, languageOf } from "./languages.ts";
 import { closedBeforeApplying } from "./postings.ts";
 import { type MessageRead, readsOf, searchWords } from "./message-reads.ts";
@@ -421,8 +421,9 @@ const dueOf = (application: number, heed: boolean) =>
     const runs = yield* runsOf(application);
     if (cvStep(runs) !== "unproposed") {
       const route = yield* routeOf(application);
-      // The person said a fork's site is not the one, so the agent looks for it again.
-      if (route === null) return due("job");
+      // The person said a fork's site is not the one, so the agent looks for it again, until it
+      // asked them about the one it found.
+      if (route === null || (fillsForm(route) && !siteSettled(runs))) return due("job");
       const turn = tailorDue(runs);
       if (turn !== "fill") return due(turn);
       if ((yield* forkHold(application)) !== undefined) return due("none");
