@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-25 A pencil beside a message the agent has read brings it back to the message box to be changed. Later turns are told the changed one in its place, and the feed keeps the old ones as set aside.
 - 2026-12-25 The store can set a message of the person's aside with all that was said after it, so that no later turn is told them. No screen does it yet.
 - 2026-12-25 A list of saved drafts the app can't read counts as an error of the page again, which main had lost with the commit that lets Undo wait for a read.
 - 2026-12-25 A list button that showed the answer to an ID question stays known while it shows something else for a moment or its page takes it away and puts it back, up to 20 such buttons. A field that opens a list too keeps its value and its answer hidden meanwhile. A "ja" after a document counts as a yes where the sentence is not in Finnish or Estonian.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-25 A kept answer of a provider goes with the version it is of. Sign in in the agent menu and Install wait for this visit’s check, and Check again starts a new one after any still under way.
 - 2026-12-25 The tests of Change account and of the menu's models wait for the tool's own answer, and the menu's test restarts on the settings the app saved.
 - 2026-12-25 Settings' Providers tells an old answer from a new one, with a loader on a slow row and words in the header. Check again asks the open tool for its models, and Sign in, Sign out and the set-up wait for this visit's answer.
-- 2026-12-25 The field for the OpenAI API key takes the keyboard as it opens, so an Enter pressed at once counts, and its tests no longer race a short message.

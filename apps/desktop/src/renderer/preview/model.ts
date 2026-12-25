@@ -163,6 +163,10 @@ export type FeedItem =
       };
       /** The run at work read it, as the person sent it into that run. */
       readonly steered?: true;
+      /** The person can edit from here, and names the message so. */
+      readonly editFrom?: { readonly message: number; readonly sentAt: string };
+      /** "Edit from here" took it from every later turn, on the line with this `rewind`. */
+      readonly aside?: number;
     }
   | {
       readonly kind: "site";
@@ -270,7 +274,13 @@ export type FeedItem =
    * The person's /clear: no later turn is told what was said before it. `wantsWords`: it took the
    * words of a search, which waits for new ones.
    */
-  | { readonly kind: "cleared"; readonly at: Date; readonly wantsWords?: true }
+  | {
+      readonly kind: "cleared";
+      readonly at: Date;
+      readonly wantsWords?: true;
+      /** The number of an "Edit from here", whose line ends what it set aside. */
+      readonly rewind?: number;
+    }
   /** The agent looked at the person's other applications (ARCHITECTURE §3.6). */
   | ({ readonly kind: "lookedAt"; readonly at: Date } & Looks)
   /**

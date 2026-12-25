@@ -13,7 +13,9 @@ import { FIND_FOLD, FIND_OPENS } from "./find-marks.ts";
 import { MentionChips } from "./MentionChips.tsx";
 import { QueuedRow, useIsEdited } from "./QueuedRow.tsx";
 import { partsOf } from "./quote.ts";
+import { RewindMessage } from "./RewindMessage.tsx";
 import { SentFiles } from "./SentFiles.tsx";
+import { SetAside } from "./set-aside.ts";
 
 type Person = Extract<FeedItem, { kind: "person" }>;
 
@@ -156,6 +158,8 @@ const READ = "bg-sunken px-3 py-2";
 const EDGE = "border border-dashed px-2.5 py-1.5";
 const QUEUED = `${EDGE} border-line-strong`;
 const EDITED = `${EDGE} border-accent`;
+// One set aside keeps its edge alone, so the messages the agent still reads stand out.
+const ASIDE = "border border-line px-2.5 py-1.5 text-ink-muted";
 
 /** What the person wrote, at the end side. Its end corners flatten toward a message it joins. */
 export function PersonText({ item, join }: PersonTextProps) {
@@ -163,7 +167,9 @@ export function PersonText({ item, join }: PersonTextProps) {
   const { queued } = item;
   const steering = queued?.steering === true;
   const edited = useIsEdited(queued);
-  const ground = queued === undefined || steering ? READ : edited ? EDITED : QUEUED;
+  const aside = useContext(SetAside);
+  const read = aside ? ASIDE : READ;
+  const ground = queued === undefined || steering ? read : edited ? EDITED : QUEUED;
   const before = join?.before === true ? "rounded-se-chip" : "";
   const after = join?.after === true ? "rounded-ee-chip" : "";
   return (
@@ -174,10 +180,15 @@ export function PersonText({ item, join }: PersonTextProps) {
         <MentionChips mentions={item.mentions ?? []} />
         <div className="group/message relative max-w-full">
           <div data-from="person" className={`rounded-card ${ground} ${before} ${after}`}>
-            <span className="sr-only">{t("feed.yourMessage")}</span>
+            <span className="sr-only">
+              {aside ? t("feed.yourMessageAside") : t("feed.yourMessage")}
+            </span>
             <Words item={item} />
           </div>
-          <CopyMessage text={item.text} className="end-full bottom-2 pe-1" />
+          <div className="absolute end-full bottom-2 flex pe-1">
+            <RewindMessage item={item} />
+            <CopyMessage text={item.text} />
+          </div>
         </div>
         {queued === undefined ? null : (
           <QueuedRow

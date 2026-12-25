@@ -7,6 +7,7 @@ import type { Settings } from "../../shared/settings.ts";
 import type { Ask } from "./ask-send.ts";
 import { boxes } from "./box-draft.ts";
 import { Composer } from "./Composer.tsx";
+import { cameBack } from "./edit-from.ts";
 import { focusFieldEnd } from "./field-end.ts";
 import { DraftOwnerContext, useKept } from "./kept.ts";
 import { type Editing, editBox, editGone, edits, saveEdit } from "./queued-edit.ts";
@@ -14,14 +15,16 @@ import { settingsModels } from "./settings-models.ts";
 import { openSide } from "./side-box.ts";
 import { StopNotice } from "./StopNotice.tsx";
 
-/** Gives the box the keys as an edit begins, after its last word. */
+/** Gives the box the keys, after its last word, as an edit begins or a message comes back. */
 function useFocusOnEdit(application: string, edit: Editing | undefined): void {
-  const last = useRef({ application, edit });
+  const [times] = useKept(cameBack, application);
+  const last = useRef({ application, edit, times });
   useEffect(() => {
-    const began = last.current.application === application && last.current.edit !== edit;
-    last.current = { application, edit };
-    if (began && edit !== undefined) focusFieldEnd();
-  }, [application, edit]);
+    const before = last.current;
+    last.current = { application, edit, times };
+    if (before.application !== application) return;
+    if ((before.edit !== edit && edit !== undefined) || before.times !== times) focusFieldEnd();
+  }, [application, edit, times]);
 }
 
 interface QueuedComposerProps extends ComponentProps<typeof Composer> {

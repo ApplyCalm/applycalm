@@ -8,6 +8,7 @@ import { ChoicesContext } from "../choices.ts";
 import type { Locale } from "../format.ts";
 import { useLanguage, useLocale } from "../i18n.ts";
 import { type FeedItem, type RunRow, type Waiting, wordsIn } from "../preview/model.ts";
+import { clearedWords } from "./Cleared.tsx";
 import { approvalTitle } from "./approval-words.ts";
 import { applicationName, foundNone } from "./looked-words.ts";
 import type { Looks } from "./live-looks.ts";
@@ -50,8 +51,7 @@ function useEntryWords() {
     if (item.kind === "approval") return item.waiting && askWords(t, item.waiting.ask, locale);
     if (item.kind === "signIn") return `${t("feed.signInSite")} ${item.site}`;
     if (item.kind === "held") return t("feed.held", { site: item.site });
-    if (item.kind === "cleared")
-      return item.wantsWords ? t("feed.clearedSearch") : t("feed.cleared");
+    if (item.kind === "cleared") return clearedWords(t, item);
     if (item.kind === "missingFile") return `${t("feed.missingFile")} ${item.file}`;
     if (item.kind === "lookedAt") return lookWords(t, item);
     if (item.kind === "provider") return t("import.providerTitle");

@@ -282,7 +282,7 @@ function LiveAgentPane({ id, state, job, application, preview }: PaneProps) {
 /** The Workspace of an application a job link started, with its feed and the real tab. */
 export function LiveWorkspace({ route, id, state }: LiveWorkspaceProps) {
   const job = useJob(id, state.settings);
-  const { view, activity, reload, attach } = job;
+  const { view, activity, reload, attach, off } = job;
   const application = useLiveApplication(job, state.settings);
   const covered = useContext(CoveredContext);
   const preview = useAttachmentDialogs();
@@ -290,7 +290,7 @@ export function LiveWorkspace({ route, id, state }: LiveWorkspaceProps) {
   const [{ deleting = false }] = useKept(sides, id);
   const handBack = activity === undefined && application?.handBack === true;
   const refills = application !== undefined && fillsAgain(application);
-  const actions = useRunActionsFor(id, view, handBack, { attach, open: preview.open });
+  const actions = useRunActionsFor(id, view, handBack, { attach, off, open: preview.open });
   const review = useMemo(() => reviewOf(view), [view]);
   const keep = useCvKeepOf(id, review, reload);
   return (

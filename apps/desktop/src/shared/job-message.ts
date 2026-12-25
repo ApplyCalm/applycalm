@@ -33,15 +33,20 @@ export const ShownMessageSchema = Schema.Struct({
   steeredAt: Schema.optionalKey(Schema.String),
   /** The clear that took it, by its number, for one no later turn is told. */
   clear: Schema.optionalKey(Schema.Int),
+  /** The number "Edit from here" names it by, for one a turn read and no clear took. */
+  editFrom: Schema.optionalKey(Schema.Int),
 });
+
+const FeedPlaceSchema = { run: Schema.Int, words: Schema.Int };
 
 /**
  * A `/clear` of the person: when, the last run by then, or 0, and how often that run's agent had
- * spoken. Its place comes from the runs, as the clock can be set back.
+ * spoken. Its place comes from the runs, as the clock can be set back. One made by "Edit from here"
+ * took only what stands `from` a place on.
  */
 export const ClearSchema = Schema.Struct({
   id: Schema.Int,
   at: Schema.String,
-  run: Schema.Int,
-  words: Schema.Int,
+  ...FeedPlaceSchema,
+  from: Schema.optionalKey(Schema.Struct(FeedPlaceSchema)),
 });

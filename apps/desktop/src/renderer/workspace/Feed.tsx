@@ -45,8 +45,17 @@ import { Suggested } from "./Suggested.tsx";
 import { When } from "./When.tsx";
 import { COMPOSER_FIELD } from "./composer-send.ts";
 import { FeedPosition, followNewest, KeepPlace, type Followed, type Keep } from "./feed-follow.ts";
-import { foldsOf, foldStates, joinsOf, keysOf, type Join, type Press } from "./feed-parts.ts";
+import {
+  asidesOf,
+  foldsOf,
+  foldStates,
+  joinsOf,
+  keysOf,
+  type Join,
+  type Press,
+} from "./feed-parts.ts";
 import { marksOf, type RailMark } from "./rail.ts";
+import { SetAside } from "./set-aside.ts";
 import { closeSide } from "./side-box.ts";
 import { WaitingNow, waitingNow } from "./use-approval-answer.ts";
 
@@ -55,10 +64,13 @@ function AgentText({ item }: { readonly item: Extract<FeedItem, { kind: "agent" 
   const shown = useRef<HTMLParagraphElement>(null);
   return (
     <div className="group/message relative">
-      <ContentText ref={shown} className="text-body leading-relaxed">
+      <ContentText
+        ref={shown}
+        className={`text-body leading-relaxed ${use(SetAside) ? "text-ink-muted" : ""}`}
+      >
         {words}
       </ContentText>
-      <CopyMessage text={words} className="start-0 top-full -ms-0.5 -mt-1" />
+      <CopyMessage text={words} className="absolute start-0 top-full -ms-0.5 -mt-1" />
       <QuoteMessage words={shown} />
     </div>
   );
@@ -182,13 +194,31 @@ function Item({ item, run, join }: EntryProps) {
   return <ReadyCard item={item} />;
 }
 
+// One line runs along all that was set aside, over the gaps between the entries. It stands between
+// the strips of the turn rail and the words, clear of both.
+const ASIDE =
+  "relative before:absolute before:inset-y-0 before:-start-1 before:w-px before:bg-line-strong";
+const ASIDE_ON = `${ASIDE} before:-bottom-4`;
+
+interface EntryAt extends EntryProps {
+  readonly hidden: boolean;
+  /** It is set aside, alone or as the last one, or with the entry after it. */
+  readonly aside: "last" | "on" | undefined;
+}
+
 /** One entry of the feed. Find looks through each but a run, whose steps T3 Code leaves out too. */
-function Entry({ item, run, join, hidden }: EntryProps & { readonly hidden: boolean }) {
+function Entry({ item, run, join, hidden, aside }: EntryAt) {
   // The rail finds an entry by its place, so a hidden one leaves an empty item.
   if (hidden) return <li hidden />;
   return (
-    <li data-find-text={item.kind === "run" ? undefined : ""}>
-      <Item item={item} run={run} join={join} />
+    <li
+      data-find-text={item.kind === "run" ? undefined : ""}
+      data-aside={aside}
+      className={aside && (aside === "on" ? ASIDE_ON : ASIDE)}
+    >
+      <SetAside value={aside !== undefined}>
+        <Item item={item} run={run} join={join} />
+      </SetAside>
     </li>
   );
 }
@@ -203,6 +233,7 @@ interface EntriesProps {
 function Entries({ feed, finding }: EntriesProps) {
   const folds = useMemo(() => foldsOf(feed), [feed]);
   const joins = useMemo(() => joinsOf(feed), [feed]);
+  const asides = useMemo(() => asidesOf(feed), [feed]);
   const keys = useMemo(() => keysOf(feed), [feed]);
   // The person's last press on each run's fold.
   const [presses, setPresses] = useState<ReadonlyMap<string, Press>>(new Map());
@@ -213,6 +244,10 @@ function Entries({ feed, finding }: EntriesProps) {
     const onPress = (now: boolean) =>
       setPresses((before) => new Map(before).set(key, { live: fold.live, open: now }));
     return { fold, open: open.has(index), onPress };
+  };
+  const asideAt = (index: number): EntryAt["aside"] => {
+    if (!asides.has(index)) return undefined;
+    return asides.has(index + 1) ? "on" : "last";
   };
   return (
     // The find bar lies over the feed's top, so the first entry starts under it. The room is a
@@ -229,6 +264,7 @@ function Entries({ feed, finding }: EntriesProps) {
             run={runAt(index, key)}
             join={joins.get(index)}
             hidden={hidden.has(index)}
+            aside={asideAt(index)}
           />
         );
       })}

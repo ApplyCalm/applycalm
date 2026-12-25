@@ -40,6 +40,7 @@ const KEEPS: ReadonlySet<string> = new Set([
   CHANNELS.removeJobMessage,
   CHANNELS.steerJobMessage,
   CHANNELS.clearJobMessages,
+  CHANNELS.rewindJobMessage,
   STASH_CHANNELS.put,
   STASH_CHANNELS.drop,
   CHANNELS.answerSite,
