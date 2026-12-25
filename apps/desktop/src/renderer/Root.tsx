@@ -21,6 +21,7 @@ import { FIRST_RUN, FrameDataContext } from "./frame/frame-data.ts";
 import { type PageAddress, PageAddressContext } from "./frame/page-address.ts";
 import { useErrors } from "./frame/use-errors.ts";
 import { useJobLink } from "./frame/use-job-link.ts";
+import { useOutsideJob } from "./frame/use-outside-job.ts";
 import { usePerson } from "./frame/use-person.ts";
 import { useSidebarSearch } from "./frame/use-sidebar-search.ts";
 import { useWorkingOn } from "./frame/use-working-on.ts";
@@ -31,6 +32,7 @@ import { AdvancedSettings } from "./settings/AdvancedSettings.tsx";
 import { LiveSites } from "./settings/BrowserSettings.tsx";
 import { DataSettings } from "./settings/DataSettings.tsx";
 import { FallbackAgent } from "./settings/FallbackAgent.tsx";
+import { LiveOutsideAgents } from "./settings/outside/LiveOutsideAgents.tsx";
 import { LivePhones } from "./settings/phones/LivePhones.tsx";
 import { HeardLimits } from "./settings/providers/LimitRow.tsx";
 import { LiveProviders } from "./settings/providers/LiveProviders.tsx";
@@ -107,6 +109,7 @@ function LiveSettings({ route, state, setAside, back }: PageProps & { readonly b
         }
         sites={<LiveSites />}
         phones={<LivePhones visible={section === "phones"} />}
+        outside={<LiveOutsideAgents />}
         data={<DataSettings actions={window.applycalm} />}
         advanced={<AdvancedSettings state={state} />}
       />
@@ -172,16 +175,16 @@ function LiveFrame({ page, covered, children }: LiveFrameProps) {
   const errors = useErrors();
   const search = useSidebarSearch();
   const jobLink = useJobLink(page, covered);
+  const outside = useOutsideJob();
   const [failedJob, setFailedJob] = useState<string>();
   const [failedSearch, setFailedSearch] = useState<string>();
   const failures = {
     jobFailure: { role: failedJob, setRole: setFailedJob },
     searchFailure: { name: failedSearch, setName: setFailedSearch },
   };
+  const waits = { errors, jobLink, outside };
   return (
-    <FrameDataContext
-      value={{ ...FIRST_RUN, person, ...workingOn, search, errors, jobLink, ...failures }}
-    >
+    <FrameDataContext value={{ ...FIRST_RUN, person, ...workingOn, search, ...waits, ...failures }}>
       {children}
       <FloatingTab open={openedIn(page)} shows={FLOATS_OVER.test(page)} />
       <UndoVoice />

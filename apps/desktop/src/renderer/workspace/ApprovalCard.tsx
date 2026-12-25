@@ -17,7 +17,7 @@ import { approvalLine, approvalTitle } from "./approval-words.ts";
 import { LineText } from "./ApprovalText.tsx";
 import { useLocale } from "../i18n.ts";
 import { CARD, HEADING } from "./Cards.tsx";
-import { useApprovalAnswer } from "./use-approval-answer.ts";
+import { type Answer, useApprovalAnswer } from "./use-approval-answer.ts";
 import { When } from "./When.tsx";
 
 type Ask<K extends Judged["kind"]> = Extract<Judged, { readonly kind: K }>;
@@ -106,21 +106,40 @@ function JobNames({ ask }: { readonly ask: Ask<"application"> }) {
   );
 }
 
-function NewApplication({ ask }: { readonly ask: Ask<"application"> }) {
+/** The card of a job an agent outside ApplyCalm suggests: who asks, and where the answer goes. */
+interface FromOutside {
+  readonly title: string;
+  readonly send: (given: Answer) => Promise<void>;
+}
+
+/** What a yes does. Outside a run, "the agent" would read as the one that asks. */
+function AddsWords({ link, outside }: { readonly link: boolean; readonly outside: boolean }) {
+  const { t } = useTranslation();
+  if (outside) return link ? t("outsideJob.adds") : t("outsideJob.addsNoLink");
+  return link ? t("approval.adds") : t("approval.addsNoLink");
+}
+
+function NewApplication({
+  ask,
+  outside,
+}: {
+  readonly ask: Ask<"application">;
+  readonly outside: boolean;
+}) {
   const { t } = useTranslation();
   return (
     <>
       <JobNames ask={ask} />
       <Text label={t("approval.jobLink")} text={ask.link} />
       <p className="mt-3 text-body text-pretty">
-        {ask.link === undefined ? t("approval.addsNoLink") : t("approval.adds")}
+        <AddsWords link={ask.link !== undefined} outside={outside} />
       </p>
     </>
   );
 }
 
 /** What a yes to `ask` lets the agent do. */
-function Asked({ ask }: { readonly ask: Judged }) {
+function Asked({ ask, outside }: { readonly ask: Judged; readonly outside: boolean }) {
   const { t } = useTranslation();
   if (ask.kind === "server") return <Server ask={ask} />;
   if (ask.kind === "steps")
@@ -132,7 +151,7 @@ function Asked({ ask }: { readonly ask: Judged }) {
         <ApprovalSteps steps={ask.steps} />
       </>
     );
-  if (ask.kind === "application") return <NewApplication ask={ask} />;
+  if (ask.kind === "application") return <NewApplication ask={ask} outside={outside} />;
   return (
     <>
       {ask.kind === "command" ? <Command ask={ask} /> : null}
@@ -174,12 +193,13 @@ function ShowMore({ partly, onMore }: MoreProps) {
 interface YesOrNoProps {
   readonly waiting: WaitingApproval;
   readonly ask: Judged;
+  readonly outside: FromOutside | undefined;
 }
 
 /** The request, and its two answers. The yes waits until the card has shown all of it. */
-function YesOrNo({ waiting, ask }: YesOrNoProps) {
+function YesOrNo({ waiting, ask, outside }: YesOrNoProps) {
   const { t } = useTranslation();
-  const { noNo, noYes, answer } = useApprovalAnswer(waiting);
+  const { noNo, noYes, answer } = useApprovalAnswer(waiting, outside?.send);
   const [presses, setPresses] = useState(0);
   const room = useMemo(() => roomAt(presses), [presses]);
   const partly = useMemo(() => leavesOut(ask, room), [ask, room]);
@@ -194,7 +214,7 @@ function YesOrNo({ waiting, ask }: YesOrNoProps) {
   };
   return (
     <ShownRoom value={room}>
-      <Asked ask={ask} />
+      <Asked ask={ask} outside={outside !== undefined} />
       {partly || presses > 0 ? (
         <ShowMore partly={partly} onMore={() => setPresses(presses + 1)} />
       ) : null}
@@ -256,7 +276,12 @@ function Over({ item }: { readonly item: ApprovalItem }) {
   );
 }
 
-function Waiting({ waiting }: { readonly waiting: WaitingApproval }) {
+interface WaitingCardProps {
+  readonly waiting: WaitingApproval;
+  readonly outside?: FromOutside;
+}
+
+export function WaitingCard({ waiting, outside }: WaitingCardProps) {
   const { t } = useTranslation();
   const locale = useLocale();
   const title = useId();
@@ -268,17 +293,17 @@ function Waiting({ waiting }: { readonly waiting: WaitingApproval }) {
           icon={ask.kind === "application" ? FilePlus : ShieldQuestionMark}
           className="mt-1 text-attention"
         />
-        <span id={title}>{approvalTitle(t, ask, locale)}</span>
+        <span id={title}>{outside?.title ?? approvalTitle(t, ask, locale)}</span>
       </h2>
       {ask.kind === "questions" ? (
         <ApprovalQuestions waiting={waiting} questions={ask.questions} />
       ) : (
-        <YesOrNo waiting={waiting} ask={ask} />
+        <YesOrNo waiting={waiting} ask={ask} outside={outside} />
       )}
     </article>
   );
 }
 
 export function ApprovalCard({ item }: { readonly item: ApprovalItem }) {
-  return item.waiting === undefined ? <Over item={item} /> : <Waiting waiting={item.waiting} />;
+  return item.waiting === undefined ? <Over item={item} /> : <WaitingCard waiting={item.waiting} />;
 }

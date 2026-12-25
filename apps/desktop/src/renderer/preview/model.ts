@@ -7,6 +7,7 @@ import type { CardFile } from "../../shared/job.ts";
 import type { ShownFields, ShownFiles, ShownMentions } from "../../shared/job-message.ts";
 import type { Money } from "../format.ts";
 import type { ApprovalItem } from "../workspace/approval-item.ts";
+import type { SuggestedItem } from "../workspace/suggested-item.ts";
 import type { CallRow } from "../workspace/call-row.ts";
 import type { Looks } from "../workspace/live-looks.ts";
 import type { LimitEnd } from "../workspace/limit-end.ts";
@@ -296,11 +297,7 @@ export type FeedItem =
     }
   /** The agent looked at the person's other applications (ARCHITECTURE §3.6). */
   | ({ readonly kind: "lookedAt"; readonly at: Date } & Looks)
-  /**
-   * The person added this application, which the agent of another one suggested, with the job's link
-   * where it gave one.
-   */
-  | { readonly kind: "suggested"; readonly at: Date; readonly link?: string }
+  | SuggestedItem
   | ForkedItem
   | CopyMadeItem
   /** The run holds events a newer build saved that this build can't show, kept as saved. */

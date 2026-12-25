@@ -19,6 +19,7 @@ import { FIRST_RUN, type FrameData, FrameDataContext } from "../frame/frame-data
 import { AdvancedSettings } from "../settings/AdvancedSettings.tsx";
 import { Sites } from "../settings/BrowserSettings.tsx";
 import { type DataActions, DataSettings } from "../settings/DataSettings.tsx";
+import { type OutsideActions, OutsideAgents } from "../settings/outside/OutsideAgents.tsx";
 import { type PhoneActions, Phones } from "../settings/phones/Phones.tsx";
 import { sectionInRoute } from "../settings/sections.ts";
 import { SettingsContent } from "../settings/SettingsContent.tsx";
@@ -38,6 +39,7 @@ import { ERRORS } from "./data/errors.ts";
 import { previewCvsView, previewCvToEdit } from "./data/cvs-view.ts";
 import { APPLICATIONS, NOW, PERSON, SETTLED, WORKING_ON } from "./data/index.ts";
 import { findKept } from "./data/others.ts";
+import { OUTSIDE_JOB, outsideView } from "./data/outside-agents.ts";
 import { phonesView } from "./data/phones.ts";
 import { EMPTY_PROFILE, PROFILE } from "./data/profile.ts";
 import { SITES } from "./data/sites.ts";
@@ -200,6 +202,13 @@ const MADE_UP_PHONES: PhoneActions = {
   removePhone: () => Promise.resolve(),
 };
 
+/** Outside agents' buttons in the preview, which change nothing. */
+const MADE_UP_OUTSIDE: OutsideActions = {
+  turnOutsideAgents: () => Promise.resolve(),
+  otherOutsidePort: () => Promise.resolve(),
+  revokeOutsideKey: () => Promise.resolve(),
+};
+
 /** The person's settings as they are, with a choice that saves nothing. */
 const unsaved = (state: SettingsState): SettingsState => ({
   ...state,
@@ -215,6 +224,7 @@ function PreviewSettings({ route, state, first }: PreviewProps & { readonly firs
   const behind = first ? "first" : "workspace/new";
   const section = sectionInRoute(route);
   const phonesState = /^settings\/phones\/(.+)$/.exec(route)?.[1];
+  const outsideState = /^settings\/outside\/(.+)$/.exec(route)?.[1];
   const sites = <Sites view={{ sites: first ? [] : SITES }} onRevoke={keep} revokeFailed={false} />;
   return (
     <>
@@ -240,6 +250,9 @@ function PreviewSettings({ route, state, first }: PreviewProps & { readonly firs
               codeEnded={phonesState === "ended"}
               actions={MADE_UP_PHONES}
             />
+          }
+          outside={
+            <OutsideAgents view={outsideView(outsideState, first)} actions={MADE_UP_OUTSIDE} />
           }
           data={<DataSettings actions={MADE_UP_DATA} />}
           advanced={
@@ -318,8 +331,10 @@ export function Preview({ route, state }: PreviewProps) {
     );
   const seen = ERRORS[first];
   const errors = seen === undefined ? undefined : { seen, showFile: undefined, dismiss: undefined };
+  const outside =
+    route === "workspace/new/outside" ? { job: OUTSIDE_JOB, answer: undefined } : undefined;
   return (
-    <FrameDataContext value={{ ...MADE_UP, errors }}>
+    <FrameDataContext value={{ ...MADE_UP, errors, outside }}>
       <MadeUpPage route={route} path={seen === undefined ? [first, ...rest] : rest} state={state} />
     </FrameDataContext>
   );

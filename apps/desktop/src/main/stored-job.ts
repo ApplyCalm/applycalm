@@ -6,7 +6,7 @@ import { shownMessages, takesPictures } from "@applycalm/core/attachments";
 import { dueTurn, jobFit } from "@applycalm/core/fit";
 import { helpersOf } from "@applycalm/core/helpers";
 import { canClear, clearsOf } from "@applycalm/core/message-clear";
-import { suggestedAt } from "@applycalm/core/message-reads";
+import { suggestedAt, suggestedOutside } from "@applycalm/core/message-reads";
 import { leftOver } from "@applycalm/core/resume";
 import { runsOf } from "@applycalm/core/runs";
 import { stepModeOf } from "@applycalm/core/step-modes";
@@ -28,6 +28,7 @@ export const storedJob = (id: number) =>
     const picked = yield* agentChoiceOf(id);
     const mode = yield* stepModeOf(id);
     const suggested = yield* suggestedAt(id);
+    const outside = yield* suggestedOutside(id);
     return {
       application: found,
       appliedAt: yield* appliedAtOf(id),
@@ -45,6 +46,7 @@ export const storedJob = (id: number) =>
       picked,
       ...(mode === undefined ? {} : { stepMode: mode }),
       ...(suggested === undefined ? {} : { suggestedAt: suggested }),
+      ...(outside ? { suggestedOutside: true as const } : {}),
     };
   });
 export type StoredJob = Effect.Success<ReturnType<typeof storedJob>>;

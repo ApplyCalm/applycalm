@@ -1,6 +1,15 @@
 // The bridge's calls. The compiler refuses a list that leaves one out, as #159, #160 and #450 did.
 export const CALLS: Record<keyof Window["applycalm"], true> = {
   fallbackShares: true,
+  getOutsideAgents: true,
+  turnOutsideAgents: true,
+  otherOutsidePort: true,
+  revokeOutsideKey: true,
+  onOutsideAgentsChanged: true,
+  getOutsideJob: true,
+  answerOutsideJob: true,
+  onOutsideJobChanged: true,
+  onOpenOutsideJob: true,
   addBrowserProfile: true,
   chooseBrowserProfile: true,
   getProfileChange: true,

@@ -99,5 +99,6 @@ export async function jobView(services: JobServices, id: number): Promise<JobVie
     agent,
     ...(stored.stepMode === undefined ? {} : { stepMode: stored.stepMode }),
     ...(stored.suggestedAt === undefined ? {} : { suggestedAt: stored.suggestedAt }),
+    ...(stored.suggestedOutside === true ? { suggestedOutside: true } : {}),
   };
 }

@@ -5,6 +5,7 @@ import { type BrowserWindow, Notification, powerMonitor, powerSaveBlocker, shell
 import type { i18n } from "i18next";
 import { CHANNELS } from "../shared/bridge.ts";
 import { FOLLOW_UP_CHANNELS } from "../shared/follow-ups.ts";
+import { OUTSIDE_CHANNELS, type OutsideJob } from "../shared/outside-agents.ts";
 import { keepsAwake, noticesOf, type Settings } from "../shared/settings.ts";
 import { familyTold } from "./family-told.ts";
 import { followUpWatch } from "./follow-up-watch.ts";
@@ -12,6 +13,7 @@ import { keepAwake } from "./keep-awake.ts";
 import { type Banner, type NoticeOptions, notices } from "./notices.ts";
 import type { JobRuns } from "./job-run.ts";
 import { followUpWords, noticeWords } from "./notice-words.ts";
+import { outsideNotice } from "./outside-notice.ts";
 import { type WaitsNow, waitsNow } from "./waits-now.ts";
 import type { Workspace } from "./workspace.ts";
 
@@ -80,6 +82,8 @@ export interface Telling {
   readonly waits: WaitsNow;
   /** Follows a choice the person changed in Settings. */
   readonly settingsChanged: () => void;
+  /** Tells the page and the person of the job an outside agent suggests now, or that none waits. */
+  readonly outsideJob: (job: OutsideJob | undefined) => void;
   /** Keeps the computer awake for the phones from now on, or no more. */
   readonly phonesTurned: () => void;
 }
@@ -149,6 +153,28 @@ const bannerOf =
   ({ application, sound, role, company, ...waits }, press) =>
     draw({ application, ...noticeWords(text.t, waits, { role, company }) }, sound, press);
 
+type Ways = Pick<NoticeOptions, "mode" | "inFront" | "beep">;
+
+/** How the person wants to be told now, which every notification follows. */
+const waysIn = (window: BrowserWindow, settings: TellingOptions["settings"]): Ways => ({
+  mode: () => noticesOf(settings()),
+  inFront: () => !window.isDestroyed() && window.isVisible() && window.isFocused(),
+  beep: () => shell.beep(),
+});
+
+/** Tells the page and the person of the jobs agents outside the app suggest. */
+function outsideIn({ send }: Page, draw: DrawBanner, options: TellingOptions, ways: Ways) {
+  const open = () => {
+    options.toFront();
+    send(OUTSIDE_CHANNELS.open, null);
+  };
+  const tell = outsideNotice({ ...ways, draw, t: options.text.t, open });
+  return (job: OutsideJob | undefined): void => {
+    send(OUTSIDE_CHANNELS.jobChanged, null);
+    tell(job);
+  };
+}
+
 /** Tells the page in `window`, and the person when it is not in front, what changed. */
 export function telling(window: BrowserWindow, options: TellingOptions): Telling {
   const { workspace, settings, draw = systemBanner } = options;
@@ -158,13 +184,12 @@ export function telling(window: BrowserWindow, options: TellingOptions): Telling
   };
   const awake = awakeFor(options);
   const waits = waitsIn(options, gone, (application) => changed(application));
+  const ways = waysIn(window, settings);
   const told = notices({
+    ...ways,
     workspace,
     waits,
-    mode: () => noticesOf(settings()),
-    inFront: () => !window.isDestroyed() && window.isVisible() && window.isFocused(),
     banner: bannerOf(options, draw),
-    beep: () => shell.beep(),
     open: (application) => {
       options.toFront();
       send(CHANNELS.openApplication, String(application));
@@ -204,6 +229,7 @@ export function telling(window: BrowserWindow, options: TellingOptions): Telling
       powerMonitor.on("resume", () => void followUps.look());
       return followUps.start();
     },
+    outsideJob: outsideIn({ send, gone }, draw, options, ways),
     phonesTurned: awake,
     settingsChanged: () => {
       options.also();

@@ -3,6 +3,7 @@
 import { CHANNELS } from "../shared/bridge.ts";
 import { FOLLOW_UP_CHANNELS } from "../shared/follow-ups.ts";
 import { FORK_CHANNELS } from "../shared/forks.ts";
+import { OUTSIDE_CHANNELS } from "../shared/outside-agents.ts";
 import { STASH_CHANNELS } from "../shared/message-stash.ts";
 import { SCOUT_CHANNELS } from "../shared/scout.ts";
 import { SIDE_CHANNELS } from "../shared/side-chat.ts";
@@ -114,6 +115,10 @@ const KEEPS: ReadonlySet<string> = new Set([
   PHONE_CHANNELS.turnPhoneAccess,
   PHONE_CHANNELS.answerPhone,
   PHONE_CHANNELS.removePhone,
+  OUTSIDE_CHANNELS.turn,
+  OUTSIDE_CHANNELS.otherPort,
+  OUTSIDE_CHANNELS.revoke,
+  OUTSIDE_CHANNELS.answer,
 ]);
 
 /** The work a call of the page on `channel` counts among, if it keeps something. */

@@ -51,10 +51,14 @@ export interface Proposing {
   readonly holdMs: number;
 }
 
-/** `came`, or that the card still waits after `holdMs` or once the agent's call left. */
-async function within(came: Promise<Proposal>, holdMs: number, signal: AbortSignal) {
-  const { promise, resolve } = Promise.withResolvers<Proposal>();
-  const waits = () => resolve({ status: "waitsForYes" });
+/** `came`, or `still` while the card waits after `holdMs` or once the agent's call left. */
+export async function within<T>(
+  came: Promise<T>,
+  still: T,
+  { holdMs, signal }: { readonly holdMs: number; readonly signal: AbortSignal },
+): Promise<T> {
+  const { promise, resolve } = Promise.withResolvers<T>();
+  const waits = () => resolve(still);
   const timer = setTimeout(waits, holdMs);
   signal.addEventListener("abort", waits, { once: true });
   try {
@@ -77,7 +81,7 @@ const same = (one: ProposedJob, other: ProposedJob): boolean =>
   (one.link === other.link || one.link === undefined || other.link === undefined);
 
 /** `job` with its link as the tab would open it, or why it can get no card. */
-function linked(job: ProposedJob): ProposedJob | string {
+export function linked(job: ProposedJob): ProposedJob | string {
   if (job.company === "" || job.role === "") return NO_NAME;
   if (job.link === undefined) return job;
   const link = addressToOpen(job.link)?.href;
@@ -127,7 +131,8 @@ export function proposals(proposing: Proposing): ThreadCalls["propose"] {
       shown += 1;
       open = { job, came: answer(job) };
     } else if (!same(open.job, job)) return no(ANOTHER_WAITS);
-    return within(open.came, proposing.holdMs, signal);
+    const { holdMs } = proposing;
+    return within(open.came, { status: "waitsForYes" }, { holdMs, signal });
   };
 }
 
