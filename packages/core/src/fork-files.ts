@@ -1,13 +1,30 @@
 // The files that came with the person's answers, copied for a fork, which then keeps its own: either
 // application can be deleted, and the other loses none (answer-files.ts).
-import { lstatSync, readFileSync } from "node:fs";
+import { lstatSync, readdirSync, readFileSync, rmdirSync } from "node:fs";
 import { join } from "node:path";
 import { Effect, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 import { addAnswerFile, knownKind } from "./answer-files.ts";
 import { folderThere, prepareFolder } from "./attachment-file.ts";
 import { folderOf } from "./attachments.ts";
-import { isMissing, writePrivateFileSync } from "./private-file.ts";
+import { isMissing, removeFilesSync, writePrivateFileSync } from "./private-file.ts";
+
+/** The files and folders a fork made so far, and nothing that was there before it. */
+export interface Made {
+  readonly files: string[];
+  readonly folders: string[];
+}
+
+/** Writes `file` anew, and notes it in `made` once it is this fork's. */
+export const writeMade = (made: Made, file: string, bytes: Uint8Array) =>
+  writePrivateFileSync(file, bytes, "wx", () => made.files.push(file));
+
+/** Takes back what a fork that failed `made`. A folder that holds something else stays. */
+export function takeBack(made: Made): void {
+  removeFilesSync(made.files.splice(0));
+  for (const folder of made.folders.splice(0))
+    if (readdirSync(folder).length === 0) rmdirSync(folder);
+}
 
 const Row = Schema.Struct({
   id: Schema.Int,
@@ -30,14 +47,15 @@ function bytesOf(file: string): Uint8Array | undefined {
 
 /**
  * Copies the files of the answers of `from` whose questions have a number in `numbers`, which is
- * the one of the same question in `to`. A file that is gone keeps its row, so a turn that needs it
- * says so. It waits for nothing, so run it in the transaction that makes `to`.
+ * the one of the same question in `to`, and notes them in `made`. A file that is gone keeps its
+ * row, so a turn that needs it says so. It waits for nothing, so run it in the transaction that
+ * makes `to`.
  */
 export const copyAnswerFiles = (
   workspace: string,
-  from: number,
-  to: number,
+  { from, to }: { readonly from: number; readonly to: number },
   numbers: ReadonlyMap<number, number>,
+  made: Made,
 ) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
@@ -66,8 +84,8 @@ export const copyAnswerFiles = (
         const bytes = bytesOf(join(source, `${String(id)}.${file.kind}`));
         if (bytes === undefined) return;
         const target = folderOf(workspace, to);
-        prepareFolder(workspace, target);
-        writePrivateFileSync(join(target, `${String(added)}.${file.kind}`), bytes, "wx");
+        if (prepareFolder(workspace, target)) made.folders.push(target);
+        writeMade(made, join(target, `${String(added)}.${file.kind}`), bytes);
       });
     }
   });

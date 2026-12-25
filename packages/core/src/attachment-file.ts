@@ -15,12 +15,15 @@ function checkFolder(expected: string) {
     throw new Error("Attachment folder is a link or special file");
 }
 
-// Check each parent before creating its child, including the shared attachments folder.
-export function prepareFolder(workspace: string, dir: string) {
+/** Makes `dir` unless it is there, and answers whether it made it. */
+export function prepareFolder(workspace: string, dir: string): boolean {
+  let made = false;
+  // Check each parent before creating its child, including the shared attachments folder.
   for (const folder of foldersOf(workspace, dir)) {
-    mkdirSync(folder, { recursive: true });
+    made = mkdirSync(folder, { recursive: true }) !== undefined;
     checkFolder(folder);
   }
+  return made;
 }
 
 /** Whether `dir` is there, checked as `prepareFolder` checks it. This makes no folder. */
