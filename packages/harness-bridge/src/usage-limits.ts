@@ -15,9 +15,9 @@ export interface LimitWindow {
 /** Hears the limits a tool tells of while it works, each time the ones it told of then. */
 export type HearsLimits = (windows: readonly LimitWindow[]) => void;
 
-/** The limit a turn ended at: what the tool said, and when it resets if it said so. */
+/** The limit a turn ended at: what the tool said, if anything, and when it resets if it said so. */
 export interface Limit {
-  readonly said: string;
+  readonly said?: string;
   readonly resetsAt?: string;
 }
 
@@ -41,7 +41,7 @@ export const latestOf = (resets: readonly (number | null | undefined)[]) =>
     : secondsAt(Math.max(0, ...resets.map(Number)));
 
 export const limitOf = (said: string, resetsAt: string | undefined): Limit => ({
-  said: shortened(said),
+  ...(shortened(said) === "" ? {} : { said: shortened(said) }),
   ...(resetsAt === undefined ? {} : { resetsAt }),
 });
 
@@ -89,7 +89,9 @@ function readError(error: unknown, deep = 0): { words: readonly string[]; busy: 
 /** The limit that an error a tool sent names, in its own words or in those it holds. */
 export function limitOfError(error: unknown): Limit | undefined {
   const { words, busy } = readError(error);
-  const named = words.flatMap((said) => limitIn(said) ?? [])[0];
+  const all = words.flatMap((said) => limitIn(said) ?? []);
+  // The first words can name the limit alone, and those inside them tell when it resets.
+  const named = all.find(({ resetsAt }) => resetsAt !== undefined) ?? all[0];
   return named ?? (busy ? limitOf(words[0] ?? "", undefined) : undefined);
 }
 
