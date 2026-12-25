@@ -28,6 +28,7 @@ const MODEL: AskedModel = {
   label: "Opus 4.6",
   agent: { cli: "claude", model: "claude/opus" },
 };
+const OTHER: AskedModel = { ...MODEL, label: "Sonnet 5.6" };
 
 let asked: SideAsk[] = [];
 let came: SideAsked = "asked";
@@ -182,7 +183,40 @@ void test("a delete takes the draft along, and leaves what the person writes aft
   await deleting;
   closeDeleted("9");
   assert.deepEqual(box("9"), { ...EMPTY, text: "Who runs the team?" });
-  assert.equal(sides.get("9").open, false);
+  assert.equal(sides.get("9").open, true, "the person writes there");
+});
+
+void test("a deleted side chat closes when nothing was written since, and stays for a named model", async () => {
+  for (const [application, asks] of [
+    ["11", undefined],
+    ["12", MODEL],
+  ] as const) {
+    await openSide({ application, agent: OWN, ask });
+    await deleteSide(application, async () => undefined);
+    write(application, " ", asks);
+    closeDeleted(application);
+    assert.equal(sides.get(application).open, asks !== undefined);
+  }
+});
+
+void test("a delete that fails gives the draft back, before what the person wrote since", async () => {
+  const failed = new Error("The disk is full.");
+  for (const [application, since, later, text, asks] of [
+    ["13", "", undefined, "Is it remote?", MODEL],
+    ["14", "Who runs the team?", undefined, "Is it remote?\n\nWho runs the team?", MODEL],
+    ["15", "", OTHER, "Is it remote?", OTHER],
+  ] as const) {
+    const cleared = Promise.withResolvers<void>();
+    write(application, "Is it remote?", MODEL);
+    const deleting = deleteSide(application, () => cleared.promise);
+    write(application, since, later);
+    came = "deleting";
+    await askSide({ application, agent: OWN, ask });
+    cleared.reject(failed);
+    await assert.rejects(deleting, failed);
+    // The next Send goes out again, so nothing says that the side chat is being deleted.
+    assert.deepEqual(box(application), { text, asks, unsent: false });
+  }
 });
 
 void test("the side chat says it waits for a yes to the site only where one is due", () => {

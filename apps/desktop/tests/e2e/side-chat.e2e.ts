@@ -30,6 +30,7 @@ import {
   turnsBeside,
   works,
 } from "./side-chat-steps.ts";
+import { until } from "./until.ts";
 
 const neverInFront = watchFront();
 const forms = await startFormServer();
@@ -230,6 +231,11 @@ async function afterRestart(userData: string, language: "en" | "ar", id: string)
  * no part.
  */
 async function secondPress(page: Page, at: Locator): Promise<void> {
+  // The button first ignores the pointer, as it stands where Stop was. The press comes after that.
+  await until("button that takes the pointer", async () => {
+    const takes = await at.evaluate((button) => getComputedStyle(button).pointerEvents);
+    return takes === "none" ? undefined : takes;
+  });
   const spot = await at.boundingBox();
   assert.ok(spot);
   await page.mouse.move(spot.x + spot.width / 2, spot.y + spot.height / 2);
