@@ -1,7 +1,6 @@
 // The latest messages between the person and the agent, as a handover brief holds them.
 import { Effect } from "effect";
-import { applicationFolder } from "./applications.ts";
-import { agentWords } from "./message-clear.ts";
+import { agentWords, type RunWords } from "./message-clear.ts";
 import { tellable } from "./messages.ts";
 import type { StoredRun } from "./runs.ts";
 
@@ -15,24 +14,33 @@ const clip = (text: string): string => {
     : text;
 };
 
-/** Whether a run is one that read the job or found its page, each of which keeps a step of it. */
-const looked = ({ events }: Pick<StoredRun, "events">): boolean =>
-  events.some(({ kind }) => kind === "step");
+const isYes = (event: StoredRun["events"][number]): boolean =>
+  event.kind === "siteAnswer" && event.confirmed;
+
+/**
+ * The runs up to the person's first yes to a site. From there on an agent may have the CV and the
+ * saved answers, and no run keeps whether it did.
+ */
+function beforeAnySite(runs: RunWords): RunWords {
+  const at = runs.findIndex(({ events }) => events.some(isYes));
+  const asked = runs[at];
+  if (asked === undefined) return runs;
+  const events = asked.events.slice(0, asked.events.findIndex(isYes));
+  return [...runs.slice(0, at), { id: asked.id, events }];
+}
 
 /**
  * The latest words about `application`, the first first. While it is not `ready` for a CV, the
- * agent's are those of the turns that read the job or found its page. Until the job is kept there
- * are no other turns.
+ * agent's are those from before any site was confirmed.
  */
 export const recentWords = (application: number, ready: boolean) =>
   Effect.gen(function* () {
-    const all = ready || (yield* applicationFolder(application)) === null;
     const user = (yield* tellable(application)).map(({ sentAt, text }) => ({
       at: sentAt,
       who: "user" as const,
       text: clip(text),
     }));
-    const agent = (yield* agentWords(application, all ? undefined : looked)).map(
+    const agent = (yield* agentWords(application, ready ? undefined : beforeAnySite)).map(
       ({ at, text }) => ({ at, who: "agent" as const, text: clip(text) }),
     );
     return [...user, ...agent]

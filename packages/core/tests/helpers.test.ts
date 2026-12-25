@@ -163,12 +163,18 @@ async function takeBack(folder: string) {
     await store(folder, revokeConfirmedSite(id));
 }
 
-void test("a brief made while no site is confirmed holds the words of the turns that found the page, and none from later ones", () =>
+void test("a brief made while no site is confirmed holds the agent's words from before the first one, and none from later on", () =>
   withFolder(async (folder) => {
     const { application, cvId, run } = await seedApplication(folder);
     await store(folder, endRun(run, "ended"));
     const fill = await store(folder, startRun(application, "codex"));
     const said = "Your CV says you led the dispatch rebuild.";
+    const opened = {
+      kind: "step",
+      step: "openedJob",
+      detail: "careers.harborgrid.example",
+    } as const;
+    await store(folder, addRunEvent(fill, opened));
     await store(folder, addRunEvent(fill, { kind: "agent", text: said }));
     const words = async () => {
       const { recentMessages } = await store(folder, buildHandoverBrief(application));

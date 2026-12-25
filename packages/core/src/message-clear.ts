@@ -23,18 +23,21 @@ export const clearsOf = (application: number) =>
 const wordsIn = (run: Pick<StoredRun, "events"> | undefined) =>
   (run?.events ?? []).flatMap((event) => (event.kind === "agent" ? [event] : []));
 
+/** The runs of an application, or what of each run's events counts, from the first on. */
+export type RunWords = readonly Pick<StoredRun, "id" | "events">[];
+
 /**
- * What the agent wrote about `application` since the person's last clear, the first first, in the
- * runs that `counts`.
+ * What the agent wrote about `application` since the person's last clear, the first first, `within`
+ * its runs. That leaves out no word before one it keeps, as a clear holds by their count.
  */
 export const agentWords = (
   application: number,
-  counts: (run: Pick<StoredRun, "events">) => boolean = () => true,
+  within: (runs: RunWords) => RunWords = (runs) => runs,
 ) =>
   Effect.gen(function* () {
     const last = (yield* clearsOf(application)).at(-1) ?? { run: 0, words: 0 };
-    return (yield* runsOf(application)).flatMap((run) => {
-      if (run.id < last.run || !counts(run)) return [];
+    return within(yield* runsOf(application)).flatMap((run) => {
+      if (run.id < last.run) return [];
       return wordsIn(run).slice(run.id === last.run ? last.words : 0);
     });
   });
