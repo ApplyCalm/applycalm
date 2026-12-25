@@ -56,10 +56,15 @@ The commit hooks run `bun run check` and the commit rules. Never skip a hook wit
 
 ## Clean up after every task
 
-- Use the shared checkout for read-only reviews, including the council. Record any temporary worktrees, builds, scripts and test data you or your delegates create. The parent agent owns cleanup, even when a task fails or a delegate stops early.
-- Clean up as soon as the last user of each temporary resource finishes. Before handoff, check again. Stop only processes you started. Keep review evidence and anything needed to resume unfinished work.
-- Before removing a worktree, verify its path and ownership, check for active threads and processes, and inspect staged, unstaged, untracked and ignored files. Preserve any unique commits. Leave active, locked, dirty or uncertain checkouts alone. Never delete the owner's work.
-- Use `git worktree remove <path>` for a finished, clean temporary checkout. Never force removal or delete the directory by hand. Verify with `git worktree list` and check disk usage. Report what you removed and what remains, with the reason for each exception.
+This holds for you and for every sub-agent you start. The agent that started the work owns the clean-up, even when a task fails or a sub-agent stops early. The owner repeated this on 2026-12-25, when old worktrees and test builds had taken about 40 GB.
+
+- **Write down what is temporary.** Note every worktree, build, script and test folder that you or a sub-agent creates. Use the shared checkout for read-only reviews, including the council.
+- **At each hand-back,** a sub-agent deletes its test builds, end-to-end output, phone builds, logs and temporary folders. It keeps only review evidence and what the next step needs, and names what is left with its size. Put this rule in every sub-agent's brief.
+- **In the step that merges or drops a branch,** remove its worktree, its local branch and backups, and what the work left in the shared `dist` folders. Do this before the next task.
+- **When a worktree has to wait,** delete its builds and `node_modules`. `bun install` brings the packages back.
+- **Look before you remove.** Check a worktree's path and owner, active threads and programs, and its staged, unstaged, untracked and ignored files. Leave an active, locked or uncertain checkout alone. Keep commits that no other branch holds. Ask the owner before you remove unsaved work, and save it first on a local branch named `kept/…`. Never delete the owner's work, and stop only programs you started.
+- **Remove a worktree with `git worktree remove <path>`.** Never use force or delete its folder by hand. Check the result with `git worktree list`.
+- **Report the space.** Every progress report names the free disk space, what you removed, and what remains with the reason.
 
 ## Rules
 
