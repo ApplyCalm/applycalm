@@ -179,7 +179,8 @@
     "none": "No matches"
   },
   "workspace": {
-    "approveCv": "Approve CV"
+    "approveCv": "Approve CV",
+    "markApplied": "Mark as applied"
   },
   "feed": {
     "foundJob": "Found the job's page",
@@ -335,6 +336,11 @@
       "overHelp": "Go back to the application to see what waits now.",
       "none": "This phone cannot show this file",
       "noneHelp": "Open it on your computer to read it."
+    },
+    "next": "Needs you next",
+    "applied": {
+      "ask": "Did you send this application?",
+      "help": "The application moves to Applied, and its page closes on your computer. You can move it back there."
     }
   },
   "browser": {

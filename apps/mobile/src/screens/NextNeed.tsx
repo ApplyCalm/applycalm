@@ -1,0 +1,34 @@
+import { useEffect } from "react";
+import { useTranslation } from "react-i18next";
+import { View } from "react-native";
+import { Card } from "../parts/Card.tsx";
+import { landing } from "../phone.ts";
+import { useLink } from "../use.ts";
+import { NeedRow } from "./NeedRow.tsx";
+import { nextNeed } from "./next-need.ts";
+
+interface NextNeedProps {
+  /** The application the person is at. */
+  readonly after: string;
+  readonly onOpen: (application: string) => void;
+}
+
+/** The next application that waits for the person, so they need not go back to the list for it. */
+export function NextNeed({ after, onOpen }: NextNeedProps) {
+  const { t } = useTranslation();
+  const view = useLink();
+  const next = nextNeed(view.state === "paired" ? view.waiting : undefined, after);
+  const application = next?.application;
+  // It comes where a card stood, so the second press of a double one there opens nothing.
+  useEffect(() => {
+    if (application !== undefined) landing.landed();
+  }, [application]);
+  if (next === undefined) return null;
+  return (
+    <View onStartShouldSetResponderCapture={landing.holds}>
+      <Card title={t("job.next")}>
+        <NeedRow need={next} onOpen={() => onOpen(next.application)} />
+      </Card>
+    </View>
+  );
+}
