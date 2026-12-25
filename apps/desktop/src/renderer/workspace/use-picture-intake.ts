@@ -130,6 +130,8 @@ export function usePictureIntake(
       if (pressedChord(event, onMac(), PASTE_INLINE)) inlineAt.current = event.timeStamp;
     },
     onPaste: (event: ClipboardEvent<HTMLTextAreaElement>) => {
+      // The field takes no words now (edit-from.ts), so it takes no files either.
+      if (event.currentTarget.readOnly) return;
       const inline = event.timeStamp - inlineAt.current < INLINE_MS;
       inlineAt.current = -INLINE_MS;
       if (inline && event.clipboardData.getData("text/plain") !== "") return;

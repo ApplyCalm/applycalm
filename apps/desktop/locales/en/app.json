@@ -1171,6 +1171,7 @@
     "editFromWorking": "Wait until the agent finishes, or stop it first",
     "editFromAsked": "Answer what the agent asked first",
     "editFromHeld": "Send or leave the waiting form first.",
+    "editFromReading": "Wait until your file is in the message box",
     "editedFrom": "You went back to an earlier message. The agent won’t read the messages set aside above.",
     "editedFromSearch": "You went back to an earlier message, so this search has no words left. Send the company and role in a message. Try again then appears above.",
     "agentChanged": "Agent changed",

@@ -5,7 +5,7 @@ import { beforeEach, test } from "node:test";
 import { MENTIONS_MOST } from "@applycalm/core/mentions";
 import { FIELDS_MOST } from "@applycalm/core/message-fields";
 import type { FeedItem } from "../../../src/renderer/preview/model.ts";
-import { boxes } from "../../../src/renderer/workspace/box-draft.ts";
+import { boxes, whileRead } from "../../../src/renderer/workspace/box-draft.ts";
 import { cameBack, editFrom } from "../../../src/renderer/workspace/edit-from.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
@@ -142,6 +142,22 @@ void test("the box is held from the press until the message is back, so nothing 
   await going;
   assert.deepEqual([box().held, box().sending], [false, false]);
   assert.equal(cameBack.get(APPLICATION), before + 1);
+});
+
+void test("a message stays where it is while a file is still read into the box", async () => {
+  const file = Promise.withResolvers<undefined>();
+  const reading = whileRead(APPLICATION, () => file.promise);
+  let times = 0;
+  const actions = answers(() => {
+    times += 1;
+    return Promise.resolve(true);
+  });
+  await editFrom(APPLICATION, MESSAGE, actions);
+  assert.deepEqual([times, box().text], [0, ""]);
+  file.resolve(undefined);
+  await reading;
+  await editFrom(APPLICATION, MESSAGE, actions);
+  assert.deepEqual([times, box().text], [1, MESSAGE.text]);
 });
 
 void test("what the box names stays first, and what finds no room is named over it", async () => {

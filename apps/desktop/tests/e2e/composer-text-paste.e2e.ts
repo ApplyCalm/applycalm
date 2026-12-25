@@ -13,7 +13,7 @@ import { appWith, attachmentShot } from "./fit-steps.ts";
 import { toldData, untilKind } from "./job-steps.ts";
 import { messagesOf } from "./messages.ts";
 import type { Say } from "./messages.ts";
-import { drawnPng, holds, pick, png, refusal } from "./picture-steps.ts";
+import { drawnPng, held, holds, paste, pick, png, refusal } from "./picture-steps.ts";
 
 const neverInFront = watchFront();
 const shots = join(import.meta.dirname, "../../dist/e2e/composer-text-paste");
@@ -104,6 +104,27 @@ for (const [language, appearance] of LOOKS) {
     },
   );
 }
+
+void test("a box that is held takes no paste, long or with a picture", LIMIT, async () => {
+  const app = await appWith("text-paste-held", "en", TURNS);
+  const say = messagesOf("en");
+  try {
+    const { page } = app;
+    await toFit(page, say);
+    const field = page.locator("#composer");
+    // The box is held for a moment only (edit-from.ts), too short for a test to paste in.
+    await field.evaluate((own) => own.toggleAttribute("readonly", true));
+    assert.equal(await pasteText(page, LONG.en), false);
+    assert.equal(await page.locator("[data-part=paste-folded]").textContent(), "");
+    await paste(page, png("held.png", await drawnPng(page, "Held")));
+    await field.evaluate((own) => own.toggleAttribute("readonly", false));
+    await paste(page, png("free.png", await drawnPng(page, "Free")));
+    await holds(page, say, 1);
+    assert.deepEqual(await held(page, say), ["free.png"]);
+  } finally {
+    await app.close();
+  }
+});
 
 void test(
   "the key keeps a long paste in the message, and a second one takes a name of its own",
