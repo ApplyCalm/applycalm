@@ -287,8 +287,10 @@ export class PhoneSeat {
     if (box?.id === watched.box) return;
     watched.box = box?.id;
     const { tab } = watched;
-    const shown = box === undefined ? null : { id: box.id, kind: box.kind, message: box.words };
-    this.#options.tell({ type: "box", tab, box: shown });
+    if (box === undefined) return this.#options.tell({ type: "box", tab, box: null });
+    const { id, kind, words: message, site } = box;
+    const said = { id, kind, message, ...(site === undefined ? {} : { site }) };
+    this.#options.tell({ type: "box", tab, box: said });
   }
 
   #say({ id }: Input, became: Became): void {

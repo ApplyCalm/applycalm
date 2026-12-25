@@ -359,6 +359,7 @@
     },
     "typing": "Typing in the page",
     "message": "Message from {{site}}",
+    "messageHere": "Message on this page",
     "takeToAnswer": "The page shows a message and waits for an answer. Take control to read it.",
     "list": {
       "title": "Choose from the list",

@@ -167,7 +167,13 @@ const Box = Schema.Struct({
   type: Schema.Literal("box"),
   tab: Id,
   box: Schema.NullOr(
-    Schema.Struct({ id: Id, kind: Schema.Literals(["alert", "confirm"]), message: Schema.String }),
+    Schema.Struct({
+      id: Id,
+      kind: Schema.Literals(["alert", "confirm"]),
+      message: Schema.String,
+      /** The site that says it, which can be another than the page's. One that is unknown has none. */
+      site: Schema.optionalKey(Schema.String),
+    }),
   ),
 });
 

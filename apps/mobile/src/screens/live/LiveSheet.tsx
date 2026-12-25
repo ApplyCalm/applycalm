@@ -1,4 +1,3 @@
-import { splitAddress } from "../../live/address.ts";
 import type { LivePage } from "../../live/live-page.ts";
 import type { PageShown } from "../../live/page-shown.ts";
 import { Sheet } from "../../parts/Sheet.tsx";
@@ -30,13 +29,7 @@ export function LiveSheet({ page, shown, form, over, onOver }: LiveSheetProps) {
     const answers = (ok: boolean) => page.answers(ok);
     return (
       <Sheet onClose={() => answers(box.kind === "alert")}>
-        <PageMessage
-          key={box.id}
-          {...{ box }}
-          site={splitAddress(tab?.address ?? "").site}
-          ready={!answering}
-          onAnswer={answers}
-        />
+        <PageMessage key={box.id} {...{ box }} ready={!answering} onAnswer={answers} />
       </Sheet>
     );
   }

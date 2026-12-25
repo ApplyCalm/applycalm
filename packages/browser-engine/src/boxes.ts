@@ -58,6 +58,8 @@ export interface PhoneBox {
   readonly id: number;
   readonly kind: "alert" | "confirm";
   readonly words: string;
+  /** The site whose frame opened it, or undefined for one that has no address of its own. */
+  readonly site: string | undefined;
 }
 
 /** A box on the screen that waits for the person, whose page and whose frame's process it holds. */
@@ -170,7 +172,9 @@ function onPhone(read: typeof Box.Type | undefined): PhoneBox | undefined {
   const kind = read?.dialogType;
   if (read === undefined || (kind !== "alert" && kind !== "confirm")) return undefined;
   boxes += 1;
-  return { id: boxes, kind, words: cutTo(MOST_ON_PHONE, read.messageText) };
+  const from = URL.parse(read.frame.origin);
+  const site = /^https?:$/.test(from?.protocol ?? "") ? from?.host : undefined;
+  return { id: boxes, kind, words: cutTo(MOST_ON_PHONE, read.messageText), site };
 }
 
 /** Has Electron draw the box `asked` with its own listeners, and waits for the person's answer. */

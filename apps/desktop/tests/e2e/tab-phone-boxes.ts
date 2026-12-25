@@ -11,7 +11,14 @@ import {
 import { PRESS_COUNTS_MS, personHandsBack } from "@applycalm/browser-engine/presses";
 import { Schema } from "effect";
 import { dialog, type MessageBoxReturnValue, type WebContents } from "electron";
-import { inPhoneTab, middleOf, otherSitesFrame, phones, type PhoneTab } from "./tab-phone.ts";
+import {
+  HEADING,
+  inPhoneTab,
+  middleOf,
+  otherSitesFrame,
+  phones,
+  type PhoneTab,
+} from "./tab-phone.ts";
 import { endOf } from "./tab-phone-sends.ts";
 import { inPage, type Run } from "./tab-press.ts";
 
@@ -44,8 +51,9 @@ export function drawsNothing(): void {
 
 const button = (id: string) => `document.querySelector("${id}")`;
 const said = (page: WebContents) => inPage(page, "document.querySelector('output').textContent");
-/** What the phone shows of a box, but its number, which each run gives anew. */
-const shown = (box: PhoneBox | undefined) => (box === undefined ? null : [box.kind, box.words]);
+/** What the phone shows of a box, but its number and its site's port, which each run gives anew. */
+const shown = (box: PhoneBox | undefined) =>
+  box === undefined ? null : [box.kind, box.words, box.site?.replace(/:\d+$/, "") ?? "no site"];
 
 /** Waits for the next box of `page` on the phone. */
 function nextBox(page: WebContents): Promise<PhoneBox> {
@@ -99,13 +107,35 @@ async function twoAtOnce({ page }: PhoneTab) {
   const opens = nextBox(page);
   const framed = frame.executeJavaScript("confirm('In the frame?')");
   const second = await opens;
+  const inFrame = shown(second);
   const [one, two] = drawn.slice(-2);
   const answered = [phoneAnswersBox(page, second.id, true), await framed];
   const left = shown(phoneBoxOf(page));
   const stays = [one?.gone(), two?.gone()];
   answered.push(phoneAnswersBox(page, first.box.id, true));
   await first.tap;
-  return { answered, left, stays, gone: [one?.gone(), two?.gone()], said: await said(page) };
+  return {
+    answered,
+    inFrame,
+    left,
+    stays,
+    gone: [one?.gone(), two?.gone()],
+    said: await said(page),
+  };
+}
+
+/** One of a frame that may not say where it is from, as its page gave it no site. */
+async function nameless({ page }: PhoneTab) {
+  // The box after a press is the person's.
+  await phones(page, { kind: "tap", ...(await middleOf(page, HEADING)) });
+  const opens = nextBox(page);
+  await inPage(
+    page,
+    `(() => { const one = document.createElement("iframe"); one.sandbox = "allow-scripts allow-modals"; one.srcdoc = "<script>alert('Read this')</" + "script>"; document.body.append(one); })(); null`,
+  );
+  const box = await opens;
+  phoneAnswersBox(page, box.id, true);
+  return shown(box);
 }
 
 /** The form goes where endOf looks for it. */
@@ -143,6 +173,7 @@ export async function phoneBoxesOfTab({ page: address, result }: Run): Promise<v
     agents: await inTab("", agents),
     answers: await inTab("", answers),
     twoAtOnce: await inTab("?framed=form", twoAtOnce),
+    nameless: await inTab("", nameless),
     leaves: await inTab("", (tab) => formLeaves(tab, () => undefined)),
     handedBack: await inTab("", (tab) => formLeaves(tab, personHandsBack)),
   };
