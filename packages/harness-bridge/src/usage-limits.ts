@@ -10,6 +10,8 @@ export interface LimitWindow {
   /** How much of it is used, from 0 to 100. */
   readonly usedPercent: number;
   readonly resetsAt?: string;
+  /** Work goes on once all of it is used, as the person pays for more on top of the plan. */
+  readonly goesOn?: true;
 }
 
 /** Hears the limits a tool tells of while it works, each time the ones it told of then. */

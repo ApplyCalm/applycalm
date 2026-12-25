@@ -13,6 +13,8 @@ export const LimitWindowSchema = Schema.Struct({
   minutes: Schema.NullOr(Schema.Number),
   usedPercent: Schema.Number,
   resetsAt: Schema.optionalKey(Schema.String),
+  /** Work goes on once all of it is used, as the person pays for more on top of the plan. */
+  goesOn: Schema.optionalKey(Schema.Literal(true)),
 });
 
 /** What one account told of its limits since the app started. */

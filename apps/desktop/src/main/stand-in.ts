@@ -2,7 +2,7 @@
 // limit. It gets nothing by itself. A page names it and who gets the details, and only the person's
 // press there gives it the application.
 import { type AgentChoice, chooseAgent } from "@applycalm/core/agent-choices";
-import { limitEnds } from "@applycalm/core/limit-ends";
+import { lastLimitEnd } from "@applycalm/core/limit-ends";
 import { limitEnd } from "@applycalm/core/limit-waits";
 import { runsOf } from "@applycalm/core/runs";
 import { searchAgents } from "@applycalm/core/search-agents";
@@ -13,8 +13,10 @@ import { type GoOnWith, type LimitedAgent, sameLimit, type StandIn } from "../sh
 import { searchNumber } from "../shared/searches.ts";
 import type { Settings } from "../shared/settings.ts";
 import type { ToFallback } from "../shared/shown-agent.ts";
+import { onSameSignIn } from "./codex-sessions.ts";
 import type { HeardLimits } from "./heard-limits.ts";
 import type { JobRunOptions } from "./job-run.ts";
+import type { SignInAccounts } from "./limit-sign-ins.ts";
 import { harnessOf, namedAgent, type RunAgent } from "./run-agent.ts";
 import type { Workspace } from "./workspace.ts";
 
@@ -22,6 +24,8 @@ export interface StandIns extends Pick<JobRunOptions, "signedInSince">, Pick<Hea
   readonly workspace: Workspace;
   readonly settings: () => Settings;
   readonly agentOf: (picked: AgentChoice | undefined) => RunAgent;
+  /** The folders of the Codex accounts, two of which can be one. */
+  readonly providers: SignInAccounts["providers"];
 }
 
 /** The fallback agent as an application keeps its pick. */
@@ -38,12 +42,20 @@ export const stillFallback = ({ settings }: Pick<StandIns, "settings">, fallback
   return saved !== undefined && sameFallback(saved, fallback);
 };
 
+type NewIn = Pick<StandIns, "workspace" | "agentOf">;
+
+/** The agent a new application in `search` starts with: the search's own, or Settings'. */
+export async function agentIn({ workspace, agentOf }: NewIn, search: string | null) {
+  const id = searchNumber(search);
+  return agentOf(id === null ? undefined : (await workspace(searchAgents)).get(id));
+}
+
 /** The fallback agent a page showed for a job it saves, as the application keeps it, if it did. */
 export function chosenFallback(
   services: Pick<StandIns, "settings">,
-  to: ToFallback | null,
+  to: ToFallback | undefined,
 ): AgentChoice | undefined {
-  if (to === null) return undefined;
+  if (to === undefined) return undefined;
   if (!stillFallback(services, to.fallback)) throw new Error("The fallback agent has changed.");
   return choiceOfFallback(to.fallback);
 }
@@ -57,22 +69,37 @@ function fallbackOf({ settings, agentOf }: StandIns): RunAgent | undefined {
   return agent.account === saved.account ? agent : undefined;
 }
 
+/** The accounts that spend the limit of `agent`: each Codex account in the same folder is one. */
+const spending = async ({ providers, settings }: StandIns, agent: RunAgent) =>
+  harnessOf(agent) === "codex"
+    ? await onSameSignIn({ ...providers, settings }, agent.account)
+    : [agent.account];
+
+/** Whether an agent spends the limit of `agent` too, which one of `accounts` does. */
+const spends = (accounts: readonly (string | null)[], agent: RunAgent) => (used: LimitedAgent) =>
+  accounts.some((account) => sameLimit(used, { ...namedAgent(agent), account }));
+
 /** When the limit of `agent`'s account resets, or nothing while the app knows of none it reached. */
 async function reachedUntil(services: StandIns, agent: RunAgent): Promise<string | undefined> {
   const { workspace, heard, signedInSince } = services;
-  const now = await workspace(Clock.currentTimeMillis);
-  const ahead = (at: string | null | undefined): at is string =>
-    typeof at === "string" && new Date(at).getTime() > now;
+  const accounts = await spending(services, agent);
+  const last = await workspace(lastLimitEnd(spends(accounts, agent)));
+  // Usage paid for on top goes on past a full limit, as a run that worked after it was told does.
+  const worked = (since: string) => last?.resetsAt === null && last.startedAt > since;
   const told = heard()
-    .filter(({ provider, account }) => provider === harnessOf(agent) && account === agent.account)
+    .filter(({ provider, account }) => provider === harnessOf(agent) && accounts.includes(account))
     .flatMap(({ windows }) => windows)
-    .flatMap(({ usedPercent, resetsAt }) =>
-      usedPercent >= 100 && ahead(resetsAt) ? [resetsAt] : [],
-    );
-  const last = (await workspace(limitEnds)).find(({ used }) => sameLimit(used, namedAgent(agent)));
-  if (ahead(last?.resetsAt) && (await signedInSince?.(agent, last.endedAt)) !== true)
-    told.push(last.resetsAt);
-  return told.toSorted().at(-1);
+    .filter((one) => one.usedPercent >= 100 && !one.goesOn && !worked(one.heardAt))
+    .map(({ resetsAt, heardAt }) => ({ resetsAt, at: heardAt }));
+  if (last) told.push({ resetsAt: last.resetsAt ?? undefined, at: last.endedAt });
+  const now = await workspace(Clock.currentTimeMillis);
+  const standing = await Promise.all(
+    told.map(async ({ resetsAt, at }) => {
+      if (resetsAt === undefined || new Date(resetsAt).getTime() <= now) return [];
+      return (await signedInSince?.(agent, at)) === true ? [] : [resetsAt];
+    }),
+  );
+  return standing.flat().toSorted().at(-1);
 }
 
 /** The fallback agent for `used`, which reached its limit, unless it is on that limit or at its own. */
@@ -81,7 +108,8 @@ export async function standsInFor(
   used: LimitedAgent,
 ): Promise<NamedAgent | undefined> {
   const fallback = fallbackOf(services);
-  if (fallback === undefined || sameLimit(used, namedAgent(fallback))) return undefined;
+  if (fallback === undefined) return undefined;
+  if (spends(await spending(services, fallback), fallback)(used)) return undefined;
   return (await reachedUntil(services, fallback)) === undefined ? namedAgent(fallback) : undefined;
 }
 
@@ -91,9 +119,7 @@ export async function standInOf(
   search: string | null,
 ): Promise<StandIn | null> {
   if (services.settings().fallback === undefined) return null;
-  const id = searchNumber(search);
-  const own = id === null ? undefined : (await services.workspace(searchAgents)).get(id);
-  const agent = services.agentOf(own);
+  const agent = await agentIn(services, search);
   const resetsAt = await reachedUntil(services, agent);
   if (resetsAt === undefined) return null;
   const fallback = await standsInFor(services, namedAgent(agent));

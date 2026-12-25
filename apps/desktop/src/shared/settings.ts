@@ -243,6 +243,8 @@ export const SettingsSchema = Schema.Struct({
   /** The reasoning level of runs with `cliModel`. Omitted, its tool uses its own. */
   cliEffort: Schema.optionalKey(Effort),
   fallback: Schema.optionalKey(FallbackSchema),
+  /** When the person last signed in to or out of each tool of its own here (signed-in-since.ts). */
+  signedIn: Schema.optionalKey(Schema.Record(Schema.String, Schema.String)),
   /** The step of the set-up the person is at. Left out once they finished or left it. */
   setup: Schema.optionalKey(Schema.Literals(SETUP_STEPS)),
   language: LanguageSchema,

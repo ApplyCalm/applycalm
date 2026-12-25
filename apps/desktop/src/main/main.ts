@@ -218,7 +218,7 @@ async function openWindow(): Promise<BrowserWindow> {
  */
 async function runSetup(
   playbooks: readonly Playbook[],
-  { current: currentSettings, recipientRevision, recordsTab }: ReturnType<typeof settingsKeeper>,
+  { current: currentSettings, edit: editSettings, ...kept }: ReturnType<typeof settingsKeeper>,
 ) {
   const data = app.getPath("userData");
   const runs = await runsFolder(data);
@@ -254,10 +254,10 @@ async function runSetup(
         limits?.signInChanged(...of),
     },
     agentOf: (picked: AgentChoice | undefined) => runAgent(data, currentSettings(), picked),
-    signedInSince: signedInSince(env),
+    signedInSince: signedInSince(env, currentSettings),
     settings: currentSettings,
-    recipientRevision,
-    recordsTab,
+    editSettings,
+    ...kept,
     playbooks,
     ...runSettings(currentSettings),
   };

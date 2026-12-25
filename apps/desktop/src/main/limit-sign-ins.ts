@@ -7,6 +7,7 @@ import { onSameSignIn } from "./codex-sessions.ts";
 import type { HeardLimits } from "./heard-limits.ts";
 import type { PersonActs } from "./job-approvals.ts";
 import type { LimitWatch } from "./limit-watch.ts";
+import type { SettingsKeeper } from "./settings-store.ts";
 
 /** Tells that someone signed in to or out of `provider`, with a Codex `account` where it is one. */
 export type SignInChanged = (
@@ -19,6 +20,7 @@ const providerOf = ({ cli, pi, openCode }: AgentUsed) =>
 
 export interface SignInAccounts extends Pick<HeardLimits, "forgetsLimits"> {
   readonly settings: () => Settings;
+  readonly editSettings: SettingsKeeper["edit"];
   readonly runs: Pick<PersonActs, "accountChanged">;
   readonly providers: {
     readonly data: string;
@@ -27,12 +29,13 @@ export interface SignInAccounts extends Pick<HeardLimits, "forgetsLimits"> {
 }
 
 /**
- * Forgets the limits of the account that was there. Each yes given for it ends, and so does a turn
- * that took one already and whose agent has no task yet.
+ * Forgets the limits of the account that was there and ends each yes given for it, also in a turn
+ * that took one and whose agent has no task yet. Past runs still tell of a limit after a restart,
+ * so the time is kept for a tool that has no sign-in file to compare.
  */
 export const signInChanged =
   (
-    { settings, runs, providers, forgetsLimits }: SignInAccounts,
+    { settings, editSettings, runs, providers, forgetsLimits }: SignInAccounts,
     watch: Pick<LimitWatch, "signInChanged">,
   ): SignInChanged =>
   async (provider, account = null) => {
@@ -45,5 +48,9 @@ export const signInChanged =
       await watch.signInChanged(ofAccount);
     } finally {
       runs.accountChanged(ofAccount);
+      if (provider !== "codex") {
+        const at = new Date().toISOString();
+        await editSettings((now) => ({ ...now, signedIn: { ...now.signedIn, [provider]: at } }));
+      }
     }
   };

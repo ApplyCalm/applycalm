@@ -107,11 +107,15 @@ void test("a new sign-in forgets the limits of the account it took the place of 
   // The turns by a yes whose agent is still being started hear of the same accounts.
   const told: typeof ended = [];
   const runs = { accountChanged: (of: (used: AgentUsed) => boolean) => void told.push(of) };
-  const changed = signInChanged({ ...app, runs }, watch);
+  let saved = SETTINGS;
+  const editSettings = async (apply: (current: Settings) => Settings) => (saved = apply(saved));
+  const changed = signInChanged({ ...app, runs, editSettings }, watch);
   await changed("claude");
   assert.deepEqual(left(), ["codex", "work"]);
   await changed("codex", "work");
   assert.deepEqual(left(), ["codex"]);
+  // Codex keeps a file whose time tells of a sign-in. The time of the others' is in Settings.
+  assert.deepEqual(Object.keys(saved.signedIn ?? {}), ["claude"]);
   const agents = [
     used(null),
     used("work"),

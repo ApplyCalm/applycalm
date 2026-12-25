@@ -71,6 +71,7 @@ import { type OneAtATime, oneAtATime } from "./one-at-a-time.ts";
 import { jobTurnOf } from "./job-next.ts";
 import { phoneCalls } from "./phone-calls.ts";
 import { phoneTries, tabNow } from "./phone-retry.ts";
+import type { SignInAccounts } from "./limit-sign-ins.ts";
 import type { PostingWatch } from "./posting-watch.ts";
 import { yesTo } from "./provider-answer.ts";
 import { untilOver, workOf } from "./under-way.ts";
@@ -97,6 +98,7 @@ export interface JobServices
   /** Asks about the posting of an application the person opens (ARCHITECTURE §6.3). */
   readonly watch: PostingWatch;
   readonly workspace: Workspace;
+  readonly providers: SignInAccounts["providers"];
   /** The playbooks the app ships, which know the address of a form on Ashby. */
   readonly playbooks: readonly Playbook[];
   /** The agent a turn of an application runs with: its pick, or Settings' while it has none. */
