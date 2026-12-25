@@ -1,7 +1,7 @@
 // ApplyCalm's MCP server for the harness: one loopback HTTP address, with a new token for each
 // run, as T3 Code serves its own tools to Codex (ARCHITECTURE §3.6).
 import { randomBytes } from "node:crypto";
-import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { storageLayer } from "@applycalm/core/storage";
 import { Effect, Layer } from "effect";
 import { McpProtocol, McpServer } from "effect/ai";
@@ -36,7 +36,10 @@ export interface ToolServer {
   readonly authorization: string;
   /** Has `heard` told of each call before its answer goes out, such as for the run's record. */
   readonly onCall: (heard: CallHeard) => void;
-  /** Closes the server once its tools have opened. Fails when they could not open. */
+  /**
+   * Closes the server once its tools have opened, and gives the same end however often it is asked.
+   * Fails when they could not open, or had not in time.
+   */
   readonly stop: () => Promise<void>;
 }
 
@@ -104,6 +107,28 @@ async function opened(opening: Promise<void>): Promise<void> {
   }
 }
 
+/** What stops `server` and closes its tools, which `ready` tells have opened. */
+function stopOf(
+  server: Server,
+  {
+    ready,
+    dispose,
+  }: { readonly ready: () => Promise<void>; readonly dispose: () => Promise<void> },
+): () => Promise<void> {
+  const stop = async () => {
+    server.closeAllConnections();
+    const closed = new Promise<void>((done) => server.close(() => done()));
+    // The store opens as the server is made, and would make its file after a stop that did not
+    // wait for it.
+    const opening = opened(ready());
+    await Promise.allSettled([closed, opening]);
+    await dispose();
+    await opening;
+  };
+  let stopping: Promise<void> | undefined;
+  return () => (stopping ??= stop());
+}
+
 /**
  * Serves `registrations` on a free loopback port, refusing a request without the new token. Once
  * it has sent each answer, it calls `answered`, so the app can show what a call changed at once.
@@ -113,7 +138,7 @@ export function serveTools(
   answered?: () => void,
 ): Promise<ToolServer> {
   let hears: CallHeard | undefined;
-  const { handler, dispose, ready } = HttpRouter.toWebHandler(
+  const { handler, ...tools } = HttpRouter.toWebHandler(
     McpServer.layerHttp({
       name: "applycalm",
       version: "0.0.1",
@@ -152,16 +177,7 @@ export function serveTools(
         onCall: (heard) => {
           hears = heard;
         },
-        stop: async () => {
-          server.closeAllConnections();
-          const closed = new Promise<void>((done) => server.close(() => done()));
-          // The store opens as the server is made, and would make its file after a stop that did
-          // not wait for it.
-          const opening = opened(ready());
-          await Promise.allSettled([closed, opening]);
-          await dispose();
-          await opening;
-        },
+        stop: stopOf(server, tools),
       });
     });
   });

@@ -4,9 +4,10 @@ import { mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { DATABASE_FILE } from "@applycalm/core/storage";
+import { DATABASE_FILE, storageLayer } from "@applycalm/core/storage";
 import { Effect, Layer } from "effect";
-import { fitTools, serveTools, startFitTools } from "../../src/tools/server.ts";
+import { SqlClient } from "effect/sql";
+import { serveTools, startFitTools } from "../../src/tools/server.ts";
 
 const runs = join(dirname(fileURLToPath(import.meta.url)), "..", "runs");
 
@@ -21,19 +22,32 @@ async function inFolder(body: (folder: string) => Promise<void>) {
   }
 }
 
-void test("a stop waits for a store that is still opening and closes it, also when asked twice", () =>
+/** The store and the two files SQLite keeps beside it while it is open. */
+const OPEN = [DATABASE_FILE, `${DATABASE_FILE}-shm`, `${DATABASE_FILE}-wal`];
+
+void test("a stop waits for a store that is still opening and closes it, also when asked twice", (t) =>
   inFolder(async (folder) => {
+    // The stop's own limit stands still, however slow the computer is.
+    t.mock.timers.enable({ apis: ["setTimeout"] });
     const held = Promise.withResolvers<void>();
-    const tools = Effect.promise(() => held.promise).pipe(Effect.as(fitTools({ folder, run: 1 })));
-    const server = await serveTools(Layer.unwrap(tools));
-    const files = () => readdirSync(folder);
+    const files = () => readdirSync(folder).toSorted();
+    let opened: string[] = [];
+    const reads = Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* sql`SELECT count(*) FROM applications`;
+      opened = files();
+    });
+    const store = Layer.effectDiscard(reads).pipe(Layer.provide(storageLayer(folder)), Layer.orDie);
+    const opening = Effect.promise(() => held.promise).pipe(Effect.as(store));
+    const server = await serveTools(Layer.unwrap(opening));
     const stops = Promise.all([server.stop().then(files), server.stop().then(files)]);
     // A stop that waits for no store is over by the time a later server has come and gone.
     const later = await serveTools(Layer.empty);
     await later.stop();
     held.resolve();
-    // An open store has two more files beside its own.
-    assert.deepEqual(await stops, [[DATABASE_FILE], [DATABASE_FILE]]);
+    const left = await stops;
+    assert.deepEqual(opened, OPEN);
+    assert.deepEqual(left, [[DATABASE_FILE], [DATABASE_FILE]]);
   }));
 
 void test("a stop ends and tells why when the store could not open", () =>
@@ -45,7 +59,7 @@ void test("a stop ends and tells why when the store could not open", () =>
     await assert.rejects(fetch(server.url), TypeError);
   }));
 
-void test("a stop gives up on tools that do not open in 8 seconds, and what opens later is closed", async (t) => {
+void test("a stop gives up on tools that do not open in 8 seconds, however often it is asked, and what opens later is closed", async (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const held = Promise.withResolvers<void>();
   const closed = Promise.withResolvers<void>();
@@ -54,9 +68,12 @@ void test("a stop gives up on tools that do not open in 8 seconds, and what open
     () => Effect.sync(closed.resolve),
   );
   const server = await serveTools(Layer.effectDiscard(store));
-  const stopping = assert.rejects(server.stop(), /had not opened 8 s after their stop/);
-  t.mock.timers.tick(8_000);
-  await stopping;
+  const first = server.stop();
+  t.mock.timers.tick(5_000);
+  const second = server.stop();
+  assert.equal(second, first);
+  t.mock.timers.tick(3_000);
+  await assert.rejects(second, /had not opened 8 s after their stop/);
   await assert.rejects(fetch(server.url), TypeError);
   held.resolve();
   await closed.promise;
