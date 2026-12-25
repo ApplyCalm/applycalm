@@ -9,7 +9,7 @@ import {
   type SettingsChange,
 } from "../shared/settings.ts";
 import { keptProfiles } from "../shared/browser-profiles.ts";
-import { madeChoices } from "../shared/choices.ts";
+import { choicesOf, madeChoices } from "../shared/choices.ts";
 import { withMenuModels } from "../shared/menu-models.ts";
 import { isMissing } from "./file-errors.ts";
 
@@ -79,6 +79,8 @@ export async function writeSettings(file: string, settings: Settings): Promise<v
 export interface SettingsKeeper {
   readonly current: () => Settings;
   readonly recipientRevision: () => number;
+  /** Which time recordings are on, a new number each time they go off, or nothing while they are. */
+  readonly recordsTab: () => number | undefined;
   readonly change: (change: SettingsChange) => Promise<Settings>;
   /** Saves what `apply` makes of the settings, in turn with the changes. The same settings, unsaved. */
   readonly edit: (apply: (current: Settings) => Settings) => Promise<Settings>;
@@ -165,6 +167,7 @@ function mergeSettings(current: Settings, change: SettingsChange): Settings {
 export function settingsKeeper(file: string, initial: Settings): SettingsKeeper {
   let settings = initial;
   let revision = 0;
+  let recordingsOff = 0;
   let last: Promise<unknown> = Promise.resolve();
   const save = async (apply: (current: Settings) => Settings): Promise<Settings> => {
     const next = apply(settings);
@@ -181,6 +184,8 @@ export function settingsKeeper(file: string, initial: Settings): SettingsKeeper 
       next.openCode?.model !== settings.openCode?.model
     )
       revision += 1;
+    // Switching back on must not go on with a recording the person had ended.
+    if (choicesOf(settings).recordTab && !choicesOf(next).recordTab) recordingsOff += 1;
     settings = next;
     return next;
   };
@@ -193,6 +198,7 @@ export function settingsKeeper(file: string, initial: Settings): SettingsKeeper 
   return {
     current: () => settings,
     recipientRevision: () => revision,
+    recordsTab: () => (choicesOf(settings).recordTab ? recordingsOff : undefined),
     change: (change) => inTurn((current) => mergeSettings(current, change)),
     edit: inTurn,
   };

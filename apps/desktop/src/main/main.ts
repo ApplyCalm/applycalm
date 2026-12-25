@@ -218,7 +218,7 @@ async function openWindow(): Promise<BrowserWindow> {
  */
 async function runSetup(
   playbooks: readonly Playbook[],
-  { current: currentSettings, recipientRevision }: ReturnType<typeof settingsKeeper>,
+  { current: currentSettings, recipientRevision, recordsTab }: ReturnType<typeof settingsKeeper>,
 ) {
   const data = app.getPath("userData");
   const runs = await runsFolder(data);
@@ -257,6 +257,7 @@ async function runSetup(
     signedInSince: signedInSince(env),
     settings: currentSettings,
     recipientRevision,
+    recordsTab,
     playbooks,
     ...runSettings(currentSettings),
   };

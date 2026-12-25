@@ -14,6 +14,7 @@ export const CALLS: Record<keyof Window["applycalm"], true> = {
   listRecording: true,
   recordedPicture: true,
   removeRecording: true,
+  onRecordingChanged: true,
   addCodexAccount: true,
   addCvFiles: true,
   addCvOwnFile: true,

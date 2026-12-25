@@ -65,7 +65,7 @@ export interface TurnOfTab {
 }
 
 /** Whether the person pressed Send it on the forms of a job link's turn since it was asked. */
-export const sentToLink = (scope: AnyScope): boolean =>
+export const sentToLink = (scope: AnyScope | Pick<TurnRun, "tools" | "unsent">): boolean =>
   !("search" in scope) && scope.tools === undefined && scope.unsent?.() === false;
 
 /**

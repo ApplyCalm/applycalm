@@ -18,6 +18,13 @@
   background: linear-gradient(to top left, var(--line-strong) 50%, var(--surface) 50%);
 }
 
+/* A page's scroll area leaves room at its foot while the small view of the agent's tab lies over it
+   (FloatingTab.tsx), so its last lines and a focused control come clear of the view. */
+.page-scroll {
+  padding-block-end: var(--floating-room, 0);
+  scroll-padding-block-end: var(--floating-room, 0);
+}
+
 /* The PDF viewer's text layer, which PDF.js lays over each page so its words can be selected and
    found. Its geometry follows PDF.js's text layer contract (Apache-2.0), as T3 Code's does. */
 [data-pdf-text] {

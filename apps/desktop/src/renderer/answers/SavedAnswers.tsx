@@ -101,7 +101,7 @@ export function SavedAnswers({
     <AppFrame screen={route} current="answers" state={state}>
       <div className="flex min-w-0 flex-1 flex-col">
         <PageHeader title={t("frame.answers")} />
-        <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="min-h-0 flex-1 page-scroll overflow-y-auto">
           <div className="mx-auto flex max-w-3xl flex-col gap-5 px-6 py-6">
             {readFailed ? (
               <p role="alert" className="text-body text-danger">

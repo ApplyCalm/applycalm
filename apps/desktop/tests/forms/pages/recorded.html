@@ -17,10 +17,11 @@
         document.documentElement.style.background = colour;
       };
       const theirs = document.querySelector("#theirs");
-      // What the site asks at each step. The last two are only the person's to fill.
+      // What the site asks at each step. The password and the date of birth are only the person's.
       const steps = {
         name: ["blue", ""],
         password: ["red", '<label>Password <input type="password" value="Gate-27 plum" /></label>'],
+        town: ["green", "<label>Town <input /></label>"],
         birth: ["red", '<label>Date of birth <input value="3 February 1990" /></label>'],
       };
       const asked = (new URLSearchParams(location.search).get("steps") ?? "name").split(",");

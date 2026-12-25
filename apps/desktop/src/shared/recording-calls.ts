@@ -13,6 +13,7 @@ export type RecordedPicture = (typeof RecordedPicturesSchema.Type)[number];
 export const parseRecordedPictures = Schema.decodeUnknownSync(RecordedPicturesSchema);
 
 export const RecordedAskSchema = Schema.Struct({ application: ApplicationIdSchema, ...at });
+export const parseRecordedOf = Schema.decodeUnknownSync(ApplicationIdSchema);
 export const parseRecordedAddress = Schema.decodeUnknownSync(PictureAddressSchema);
 
 /** The IPC channels of the recordings. No phone may call them, so phone-calls.ts lists none. */
@@ -20,6 +21,7 @@ export const RECORDING_CHANNELS = {
   list: "recording:list",
   picture: "recording:picture",
   remove: "recording:remove",
+  changed: "recording:changed",
 } as const;
 
 /** The page's calls for the recordings, beside the others of the bridge. */
@@ -29,4 +31,6 @@ export interface RecordingBridge {
   /** A picture as an address the page draws, or null when it is gone. */
   readonly recordedPicture: (ask: typeof RecordedAskSchema.Type) => Promise<string | null>;
   readonly removeRecording: (application: string) => Promise<void>;
+  /** Hears whose recording got pictures or lost old ones, until the call this gives back. */
+  readonly onRecordingChanged: (hear: (application: string) => void) => () => void;
 }

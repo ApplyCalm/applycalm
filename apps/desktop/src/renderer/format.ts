@@ -138,6 +138,19 @@ export function dayAndClock(date: Date, locale: Locale): string {
   return new Intl.DateTimeFormat(locale, style).format(date);
 }
 
+/** A day and its time to the second, as "Nov 24, 11:26:07 PM", with the year when it is not `now`'s. */
+export function dayAndSecond(date: Date, now: Date, locale: Locale): string {
+  const sameYear = date.getFullYear() === now.getFullYear();
+  return new Intl.DateTimeFormat(locale, {
+    ...(sameYear ? {} : { year: "numeric" }),
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    second: "2-digit",
+  }).format(date);
+}
+
 /** The time of day for a moment of today, and the day with it for any other. */
 export const clockOrDay = (date: Date, now: Date, locale: Locale): string =>
   date.toDateString() === now.toDateString() ? clock(date, locale) : dayAndClock(date, locale);

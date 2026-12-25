@@ -29,7 +29,7 @@ export function FormPage({ route, current, state, title, onSubmit, children }: F
           title={title}
           parent={{ name: destinationName(t, current), href: `${base}${current}` }}
         />
-        <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="min-h-0 flex-1 page-scroll overflow-y-auto">
           <div className="mx-auto flex max-w-2xl flex-col gap-5 px-6 py-6">{children}</div>
         </div>
       </form>

@@ -3,7 +3,7 @@
 import type { Page } from "playwright-core";
 import { type RunningApp, shown, STEP_MS } from "./app.ts";
 import { FIT_TURN, importCvs, importTurn, toFitCard } from "./fit-steps.ts";
-import { endings, firstTurnCalls, untilKind } from "./job-steps.ts";
+import { endings, firstTurnCalls, JOB, untilKind } from "./job-steps.ts";
 import type { Say } from "./messages.ts";
 
 export const SUMMARY = "Frontend engineer who builds the map renderers couriers read.";
@@ -70,6 +70,13 @@ export function tabPage(app: RunningApp, form: string): Page {
   if (tab === undefined) throw new Error("No page of the app shows the form");
   return tab;
 }
+
+/** Has the form at `form` name the test's own job, so a picture of both says one thing. */
+export const namesJob = (app: RunningApp, form: string) =>
+  tabPage(app, form).evaluate((role) => {
+    const title = document.querySelector("h1");
+    if (title !== null) title.textContent = role;
+  }, JOB.role);
 
 /** Goes from the job link `form` to the card of the tailored CV, past Tailor and fill. */
 export async function toCv(page: Page, say: Say, form: string) {

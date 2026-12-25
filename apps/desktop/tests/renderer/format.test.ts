@@ -5,6 +5,7 @@ import {
   clockOrDay,
   count,
   dayAndClock,
+  dayAndSecond,
   dayMonth,
   duration,
   elapsedShort,
@@ -166,6 +167,16 @@ void test("a snooze that ends today says its time, and a longer one the day", ()
   const later = new Date(2026, 11, 2, 9, 0);
   assert.equal(snoozeEnd(tonight, now, "en"), clock(tonight, "en"));
   assert.equal(snoozeEnd(later, now, "en"), dayMonth(later, "en"));
+});
+
+/** Newer language data has a narrow space before AM and PM. */
+const spaced = (text: string) => text.replaceAll("\u202F", " ");
+
+void test("a moment to the second names its year only when it is another one", () => {
+  const moment = new Date(2026, 10, 24, 23, 26, 7);
+  assert.equal(spaced(dayAndSecond(moment, now, "en")), "Nov 24, 11:26:07 PM");
+  const before = new Date(2025, 11, 31, 9, 5, 0);
+  assert.equal(spaced(dayAndSecond(before, now, "en")), "Dec 31, 2025, 9:05:00 AM");
 });
 
 void test("the count is in the language's own digits and unit", () => {

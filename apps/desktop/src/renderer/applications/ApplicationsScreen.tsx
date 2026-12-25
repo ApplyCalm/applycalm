@@ -33,6 +33,10 @@ const RECORDING: RecordingCalls = {
   list: (application) => window.applycalm.listRecording(application),
   picture: (application, at) => window.applycalm.recordedPicture({ application, ...at }),
   remove: (application) => window.applycalm.removeRecording(application),
+  onChanged: (application, changed) =>
+    window.applycalm.onRecordingChanged((of) => {
+      if (of === application) changed();
+    }),
 };
 
 type Loaded =

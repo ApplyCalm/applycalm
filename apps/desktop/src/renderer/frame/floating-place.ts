@@ -14,9 +14,20 @@ const PlaceSchema = Schema.Struct({ end: Schema.Finite, foot: Schema.Finite });
 /** How far the view is from the end and the foot of its room. */
 export type Place = typeof PlaceSchema.Type;
 
+export interface Size {
+  readonly width: number;
+  readonly height: number;
+}
+
 /** T3 Code's default width and gap (previewMiniPlayerLayout.ts). */
 export const FLOATING_WIDTH = 320;
 const GAP = 12;
+/** The bar holds the grip, two words of the role and its buttons. */
+const LEAST_WIDTH = 240;
+/** How tall the picture may be, and in a window that shows a page and its list with less room. */
+const MOST_HEIGHT = 320;
+const SMALL_HEIGHT = 180;
+const SMALL_WINDOW = 1200;
 export const FIRST_PLACE: Place = { end: GAP, foot: GAP };
 /** How far one press of an arrow key moves it. */
 export const STEP = 16;
@@ -28,15 +39,27 @@ export const keptPlace = (kept: string | null): Place =>
 
 const within = (value: number, most: number) => Math.max(GAP, Math.min(value, most - GAP));
 
-/** The view's width in `room`, which a narrow window makes smaller. */
-export const widthIn = ({ width, start }: Room): number =>
-  Math.min(FLOATING_WIDTH, width - start - 2 * GAP);
+/** The size of the frame of `picture` in `room`, in the picture's shape where the bar still fits. */
+export function sizeIn({ width, start }: Room, picture: Size): Size {
+  const most = width < SMALL_WINDOW ? SMALL_HEIGHT : MOST_HEIGHT;
+  const shape = picture.width / picture.height;
+  const wide = Math.max(LEAST_WIDTH, Math.min(FLOATING_WIDTH, most * shape));
+  const fits = Math.min(wide, width - start - 2 * GAP);
+  return { width: Math.round(fits), height: Math.round(Math.min(most, fits / shape)) };
+}
 
-/** `place` with the whole view, of `height`, in `room`. */
-export const placeIn = (place: Place, room: Room, height: number): Place => ({
-  end: within(place.end, room.width - room.start - widthIn(room)),
-  foot: within(place.foot, room.height - height),
+/** `place` with the whole view, of the size `view`, in `room`. */
+export const placeIn = (place: Place, room: Room, view: Size): Place => ({
+  end: within(place.end, room.width - room.start - view.width),
+  foot: within(place.foot, room.height - view.height),
 });
+
+/**
+ * The room a page leaves at its foot, so its last lines scroll clear of a view of `height` over
+ * them. None once the person moved the view up, off the page's foot.
+ */
+export const roomUnder = ({ foot }: Place, height: number): number =>
+  foot > height ? 0 : foot + height + GAP;
 
 /** `place` moved by `right` and `down` in the window's own pixels. */
 export const movedBy = (place: Place, right: number, down: number, rtl: boolean): Place => ({
@@ -54,3 +77,14 @@ export function stepOf(key: string): readonly [number, number] | undefined {
   };
   return steps[key];
 }
+
+/**
+ * The application whose view the person `closed`, for as long as it stays closed: until they open
+ * it in the Workspace, or until the agent works in another one. Between two turns it works in none.
+ */
+export const staysClosed = (
+  closed: string | undefined,
+  working: string | undefined,
+  open: string | undefined,
+): string | undefined =>
+  open === closed || (working !== undefined && working !== closed) ? undefined : closed;

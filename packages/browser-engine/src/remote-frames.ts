@@ -2,8 +2,9 @@
 // or has the keyboard, whether that frame drew, and whether it heard an input. The frames from other
 // sites run in other processes and answer through sessions of the tab's debugger of their own, as
 // T3 Code's GuestInput.ts has it. A change here is the owner's to read line by line (rule 28).
-import { Option, Schema } from "effect";
+import { Schema } from "effect";
 import type { WebContents } from "electron";
+import { followSessions } from "./frame-sessions.ts";
 import { turnsOf } from "./presses.ts";
 
 /** What a page that cannot take an input now throws: one that is gone, moved on or does not answer. */
@@ -16,7 +17,7 @@ export class NotReady extends Error {
 /** What the engine follows of a tab's page from the tab's start. */
 interface Followed {
   /** The debugger's session of each frame in a process of its own, by the frame's id. */
-  readonly sessions: Map<string, string>;
+  readonly sessions: ReadonlyMap<string, string>;
   /** How many documents the page itself has had. */
   loads: number;
   /** How many times the page, or a frame in it, moved on, also within one document. */
@@ -32,29 +33,6 @@ interface Followed {
 
 const followed = new WeakMap<WebContents, Followed>();
 
-const readAttached = Schema.decodeUnknownOption(
-  Schema.Struct({
-    sessionId: Schema.String,
-    targetInfo: Schema.Struct({ type: Schema.Literal("iframe"), targetId: Schema.String }),
-  }),
-);
-const readDetached = Schema.decodeUnknownOption(Schema.Struct({ sessionId: Schema.String }));
-
-/** Follows the sessions of the page's frames, whoever holds the debugger that asked for them. */
-function followSessions({ debugger: debuggee }: WebContents, sessions: Map<string, string>): void {
-  debuggee.on("detach", () => sessions.clear());
-  debuggee.on("message", (_event, method, params) => {
-    if (method === "Target.attachedToTarget") {
-      const attached = Option.getOrUndefined(readAttached(params));
-      // The id of a frame's target is the frame's own.
-      if (attached !== undefined) sessions.set(attached.targetInfo.targetId, attached.sessionId);
-    }
-    if (method !== "Target.detachedFromTarget") return;
-    const gone = Option.getOrUndefined(readDetached(params))?.sessionId;
-    for (const [frame, session] of sessions) if (session === gone) sessions.delete(frame);
-  });
-}
-
 // The inputs that may change what a page shows, by the person at the window, the agent or the phone.
 const CHANGES: ReadonlySet<string> = new Set(["mouseDown", "mouseUp", "mouseWheel", "keyDown"]);
 // Chromium gives -3, ERR_ABORTED, to a load that something stopped, which leaves the page there.
@@ -63,7 +41,7 @@ const ABORTED = -3;
 /** Follows `page` for the phone's input, from the tab's start on. */
 export function followForPhone(page: WebContents): void {
   const seen: Followed = {
-    sessions: new Map(),
+    sessions: followSessions(page),
     loads: 0,
     moves: 0,
     changes: 0,
@@ -75,7 +53,6 @@ export function followForPhone(page: WebContents): void {
     if (whole) seen.loads += 1;
   };
   followed.set(page, seen);
-  followSessions(page, seen.sessions);
   page.on(
     "did-frame-navigate",
     (...navigated: [unknown, string, number, string, boolean, number, number]) => {

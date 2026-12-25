@@ -63,20 +63,27 @@ async function sizeOf(file: string): Promise<number> {
   }
 }
 
-/** Deletes the pictures of `application` that are too old, and then the oldest past the bytes. */
+/**
+ * Deletes the pictures of `application` that are too old, and then the oldest past the bytes. Says
+ * whether any went.
+ */
 async function trim(
   workspace: string,
   application: number,
   { bytes, days }: RecordingLimits,
   now: number,
-): Promise<void> {
+): Promise<boolean> {
   const dir = folderOf(workspace, application);
   let left = bytes;
+  let went = false;
   for (const picture of (await recordedPictures(workspace, application)).toReversed()) {
     const file = join(dir, nameOf(picture));
     left -= await sizeOf(file);
-    if (left < 0 || now - picture.at > days * DAY_MS) await rm(file, { force: true });
+    if (left >= 0 && now - picture.at <= days * DAY_MS) continue;
+    await rm(file, { force: true });
+    went = true;
   }
+  return went;
 }
 
 /** Deletes what a write the app closed during left of a picture, a day after it was made. */
@@ -111,15 +118,17 @@ export async function removeRecording(workspace: string, application: number): P
     if (NAME.test(name) || HALF.test(name)) await rm(join(dir, name), { force: true });
 }
 
-/** Deletes the pictures of every application that are past their days at `now`. */
+/** Deletes the pictures past their days at `now`, and gives the applications that had some. */
 export async function sweepRecordings(
   workspace: string,
   now: number,
   limits: RecordingLimits = RECORDING_LIMITS,
-): Promise<void> {
+): Promise<number[]> {
+  const lost: number[] = [];
   for (const name of await namesIn(join(workspace, "attachments"))) {
     if (!/^\d+$/.test(name)) continue;
     await dropHalves(folderOf(workspace, Number(name)), now);
-    await trim(workspace, Number(name), limits, now);
+    if (await trim(workspace, Number(name), limits, now)) lost.push(Number(name));
   }
+  return lost;
 }

@@ -66,7 +66,12 @@ void test("a picture goes after its days, also of an application that records no
     writeFileSync(join(dir, `recording-3-${old}.jpg.part`), "half");
     writeFileSync(join(dir, `recording-3-${NOW}.jpg.part`), "half");
     writeFileSync(join(dir, "1.png"), "png");
-    await sweepRecordings(folder, NOW);
+    const lost = await sweepRecordings(folder, NOW);
+    assert.deepEqual(
+      lost.toSorted((one, other) => one - other),
+      [APPLICATION, APPLICATION + 1],
+    );
+    assert.deepEqual(await sweepRecordings(folder, NOW), []);
     assert.deepEqual(filesOf(folder), ["1.png", `recording-3-${NOW}.jpg.part`]);
     assert.deepEqual(filesOf(folder, APPLICATION + 1), [`recording-3-${NOW - DAY_MS}.jpg`]);
   }));

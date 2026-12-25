@@ -2,7 +2,7 @@
 
 ## Now
 
-Finish the [roadmap](./docs/ROADMAP.md) (the owner, 2026-12-22). Until the app is built the agent merges everything, rule 31 too. In work: `phone-live-app`, `usage-limits`, `tab-recordings`, `side-chats`, `forks`, `looks` and `world-forms`. The roadmap says under each open item what is missing. Next action: merge each as it finishes, then start the next set in `dist/finish/STATE.md`.
+Finish the [roadmap](./docs/ROADMAP.md) (the owner, 2026-12-22). Until the app is built the agent merges everything, rule 31 too. In work: `phone-live-app`, `tab-recordings`, `side-chats`, `forks`, `looks`, `world-forms`, `fallback-model`, `portals-by-hand` and `outside-agents`. The roadmap says under each open item what is missing. Next action: merge each as it finishes, then start the next set in `dist/finish/STATE.md`.
 
 The [score](./docs/ENGINEERING.md) on twenty forms without a playbook is 257 of 263, as [ENGINEERING §2.4](./docs/ENGINEERING.md) says why.
 
@@ -24,6 +24,12 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-25 A recording reads nothing of the page itself, drops a picture whose page changed at any time as it was made, and ends when you press Send it or turn recordings off. Delete recording also takes a picture on its way to the disk, a quit waits for one, and an open record shows what came and went since.
+- 2026-12-25 The small view of the agent's tab comes with its first picture, takes the tab's shape and says that the agent is working and for which company. The page under it leaves room, so its last lines come clear of it.
+- 2026-12-25 While the agent works, a small view in a corner of Applications, My profile, CVs and Saved answers shows its tab. The person can move it, close it or open the Workspace from it, and Settings turns it off.
+- 2026-12-25 A recording leaves out a step with the person's details that a site shows for a moment and passes by itself, and a page whose field a read had found the person's before the site renamed it.
+- 2026-12-25 Settings can record the agent's work, off until the person turns it on. An application's record plays its pictures and deletes them. They stay on the computer, for 30 days and up to 100 MB an application.
+- 2026-12-25 The app can keep pictures of an application's tab while the agent works in it, and leaves out a page that asks for what only the person fills. Nothing turns this on yet.
 - 2026-12-25 Settings says when each usage limit was told of where the times differ, and 99.6% shows as 99% instead of 100%. "Choose another agent" takes no press while another button at a usage limit saves.
 - 2026-12-25 A sign-in, a sign-out or a new key in the app also ends a turn that a yes at a usage limit just started, while its agent has no task yet. The agent then gets none of the person's details under the other account.
 - 2026-12-25 Start now works on an application that was to go on after a usage limit, also when another agent is picked by then. The page can call the continuing off until its run begins, and an application deleted meanwhile no longer keeps a sign-in from ending the others.
@@ -33,10 +39,6 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-25 A run that ended at a usage limit says when it resets and offers to go on then, to snooze until then or to use another agent. Settings shows what Codex and Claude Code told of the limits.
 - 2026-12-25 An application goes on by itself once a usage limit resets, by the person's yes. It takes its place in the waiting line, and starts nothing while the person has the tab or a form or question waits.
 - 2026-12-25 An application the person said may go on at the reset of a usage limit is kept through a restart, until a later run, the waiting line or the person ends it.
-- 2026-12-25 While the agent works, a small view in a corner of Applications, My profile, CVs and Saved answers shows its tab. The person can move it, close it or open the Workspace from it, and Settings turns it off.
-- 2026-12-25 A recording leaves out a step with the person's details that a site shows for a moment and passes by itself, and a page whose field a read had found the person's before the site renamed it.
-- 2026-12-25 Settings can record the agent's work, off until the person turns it on. An application's record plays its pictures and deletes them. They stay on the computer, for 30 days and up to 100 MB an application.
-- 2026-12-25 The app can keep pictures of an application's tab while the agent works in it, and leaves out a page that asks for what only the person fills. Nothing turns this on yet.
 - 2026-12-25 The test that a list of applications gives no link looks for any address in it, and not for one host alone.
 - 2026-12-25 Deleting a job the agent suggested takes its name out of the feed that told of it, the command line says when an agent suggests one, and it starts in the browser profile of the application that suggested it.
 - 2026-12-25 An agent never gets the end of a link that starts inside a word, nor a file's path with doubled slashes, and one search of your other applications reads a limited number of answers.
@@ -52,14 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-25 On Windows `applycalm-cli start` and `send` take a link or a text on standard input alone. The terminal there can run a part of an argument as a command, so nobody can build on that form.
 - 2026-12-25 The test of a change of browser profile clears the owners of its tabs first, as another test file in the same process can leave some on them.
 - 2026-12-25 A change of browser profile asks whenever a tab would close, leaves another application's tab open, and never asks a site again for the page a form led to. It looks once more for a form on its way before the tabs close. Remove says that drafts go too.
-- 2026-12-25 A change of browser profile opens the page on show again and closes the application's other tabs, and waits for a form on its way. Save this job stays in the profile of its page, and a new default leaves an open page alone.
-- 2026-12-25 Settings says what goes and what stays before a browser profile is removed, tells what changed, and takes no second profile called Main in either language.
-- 2026-12-25 The owner chose to leave out three features of T3 Code: cookie import, the suggested next prompt and Claude's compaction settings. Recordings of the agent's work may be built, off by default. A yes for a job board covers its own site only, and a board that forbids automated tools gets advice to apply by hand.
-- 2026-12-25 A message from `applycalm-cli send` that comes as the app starts waits for the turns the app goes on with. It is dropped when that start restores a backup, and `send` says so. `start --wait` ends one minute after a quit when nobody opens the app again, and `start -` takes a link with blank lines around it.
-- 2026-12-25 A message from `applycalm-cli send` that comes while the app still starts waits until the app takes messages, and is not lost. At most 20 wait, in their order.
-- 2026-12-25 `applycalm-cli start -` reads a link from standard input, the way to give one on Windows, where a terminal can cut it at `&` and run the rest. `start` opens nothing when a newer version saved the workspace, and says that it gave the link to the app.
-- 2026-12-25 The wait of `applycalm-cli start --wait` ends when nothing more happens by itself: the person took the application out of the line, its posting closed, or its turn led to no other. It goes on after a quit when the app takes the work up again.
-- 2026-12-25 The tests of a page's boxes wait until an answered box has let go of its page and until a frame has loaded, and two tests of the ask-first cards give a slow computer more time.
-- 2026-12-25 An agent whose site you take back just before it starts gets no profile either.
-- 2026-12-25 A mentioned entry or answer stays out when a longer sentence or a skill gives a password away as a plain word.
-- 2026-12-25 Taking a site back in Settings stops an agent that is still starting for it, so your profile and CV don't go to your AI provider. An agent that already has its task goes on, and may no longer act on that site.

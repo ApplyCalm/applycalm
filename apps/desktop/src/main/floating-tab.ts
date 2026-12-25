@@ -36,6 +36,9 @@ export function serveFloating(
     const first = live.tabs().find(({ application }) => application === wished)?.state.tabs[0];
     return first && live.pageOf(first.id);
   };
+  const shows = (picture: FloatingPicture | null) => {
+    if (!window.isDestroyed()) window.webContents.send(FLOATING_CHANNELS.picture, picture);
+  };
   const leave = () => {
     seen?.viewer.leave();
     seen = undefined;
@@ -45,16 +48,18 @@ export function serveFloating(
       // A tab that passed to another application shows nothing of it under this one's name.
       mark: async () => (tabOwners.ownerOf(page.id) === application ? true : undefined),
       picture: ({ number, width, height, jpeg }) => {
-        if (window.isDestroyed()) return;
         const address = `data:image/jpeg;base64,${Buffer.from(jpeg).toString("base64")}`;
-        const picture = { application: String(application), number, width, height, address };
-        window.webContents.send(FLOATING_CHANNELS.picture, picture satisfies FloatingPicture);
+        shows({ application: String(application), number, width, height, address });
       },
-      ended: leave,
+      ended: () => {
+        leave();
+        shows(null);
+      },
     });
   const look = () => {
     const page = pageNow();
     if (page === seen?.page) return;
+    if (seen !== undefined) shows(null);
     leave();
     if (page !== undefined && wished !== undefined) seen = { page, viewer: watches(page, wished) };
   };

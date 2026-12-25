@@ -177,7 +177,7 @@ function CvsPage({
           {action}
         </PageHeader>
         {/* Positioned, so the fields' hidden words scroll with their fields. */}
-        <div className="relative min-h-0 flex-1 overflow-y-auto">
+        <div className="relative min-h-0 flex-1 page-scroll overflow-y-auto">
           <div className="mx-auto flex max-w-2xl flex-col px-6 py-6">{body}</div>
         </div>
       </div>

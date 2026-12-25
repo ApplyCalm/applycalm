@@ -15,7 +15,8 @@ const FloatingPictureSchema = Schema.Struct({
   address: Schema.String.check(Schema.isStartingWith("data:image/jpeg;base64,")),
 });
 export type FloatingPicture = typeof FloatingPictureSchema.Type;
-export const parseFloatingPicture = Schema.decodeUnknownSync(FloatingPictureSchema);
+/** Null once the agent's tab is gone, so no view of it stays. */
+export const parseFloatingPicture = Schema.decodeUnknownSync(Schema.NullOr(FloatingPictureSchema));
 
 /** The application whose tab the page wants to see small, or null for none. */
 export const FloatingAskSchema = Schema.NullOr(ApplicationIdSchema);
@@ -31,5 +32,5 @@ export interface FloatingBridge {
   readonly watchFloating: (application: string | null) => Promise<void>;
   /** The page drew the picture `number`, so the next may come. */
   readonly floatingSeen: (number: number) => Promise<void>;
-  readonly onFloatingPicture: (hear: (picture: FloatingPicture) => void) => () => void;
+  readonly onFloatingPicture: (hear: (picture: FloatingPicture | null) => void) => () => void;
 }
