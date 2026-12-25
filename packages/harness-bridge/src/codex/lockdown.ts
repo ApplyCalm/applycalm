@@ -11,7 +11,15 @@ import {
   ProviderSettings,
   readProvider,
 } from "./provider.ts";
-import { isOn, isTyped, type TypedSettings, typedSettings, withoutTyped } from "./typed.ts";
+import { withoutConnection } from "../typed.ts";
+import {
+  isOn,
+  isTyped,
+  type Tables,
+  type TypedSettings,
+  typedSettings,
+  withoutTyped,
+} from "./typed.ts";
 
 /** ApplyCalm's MCP server, as the thread declares it to Codex. */
 export interface ApplyCalmServer {
@@ -93,12 +101,28 @@ const launchSettings = (catalogFile: string | undefined) => ({
 /** The person's own launch arguments, as they typed them in Settings. */
 type Args = readonly string[];
 
+// How ApplyCalm speaks to Codex, whatever the person typed: over standard input and output, with an
+// app server that stays (cli/src/main.rs).
+const CONNECTION = {
+  alone: ["--print-startup-config", "--startup-oauth"],
+  withValue: [
+    "--listen",
+    "--ws-auth",
+    "--ws-token-file",
+    "--ws-token-sha256",
+    "--ws-shared-secret-file",
+    "--ws-issuer",
+    "--ws-audience",
+    "--ws-max-clock-skew-seconds",
+  ],
+};
+
 // The person's arguments come last, as Codex follows the last of two that name one setting.
 const configArguments = (settings: Readonly<Record<string, unknown>>, args: Args): Args => [
   "app-server",
   // Each `-c key=value` takes a TOML value. JSON strings and booleans are valid TOML.
   ...Object.entries(settings).flatMap(([key, value]) => ["-c", `${key}=${JSON.stringify(value)}`]),
-  ...args,
+  ...withoutConnection(args, CONNECTION),
 ];
 
 /** The arguments for `codex` during the probe, keeping launch lockdown without hiding models. */
@@ -172,6 +196,8 @@ export interface UserSetup {
   readonly skills: readonly string[];
   /** The names of the values the person has Codex add to each request. */
   readonly metadata: readonly string[];
+  /** The tables those servers and values are in, for what the person's arguments add to them. */
+  readonly tables: Tables;
   readonly provider: Provider;
 }
 
@@ -181,12 +207,19 @@ export const readUserSetup = (
   skills: typeof SkillsAnswer.Type,
   start?: CodexStart,
 ): Effect.Effect<UserSetup, ConfigUnread> =>
-  Effect.map(readProvider(config, start), (provider) => ({
-    servers: Object.keys(config.mcp_servers ?? {}),
-    skills: skills.data.flatMap((entry) => entry.skills.map((skill) => skill.name)),
-    metadata: Object.keys(config.responses_api_metadata ?? {}),
-    provider,
-  }));
+  Effect.map(readProvider(config, start), (provider) => {
+    const tables = {
+      mcp_servers: config.mcp_servers ?? {},
+      responses_api_metadata: config.responses_api_metadata ?? {},
+    };
+    return {
+      servers: Object.keys(tables.mcp_servers),
+      skills: skills.data.flatMap((entry) => entry.skills.map((skill) => skill.name)),
+      metadata: Object.keys(tables.responses_api_metadata),
+      tables,
+      provider,
+    };
+  });
 
 /** The person's Codex sends its runs elsewhere, and the person has not confirmed it. */
 export class ProviderNotConfirmed extends Data.TaggedError("ProviderNotConfirmed")<Provider> {}
@@ -278,6 +311,7 @@ const threadSettings = ({ setup, server, compactPrompt, args = [] }: LockedThrea
       },
     },
     typed,
+    setup.tables,
   );
 };
 
@@ -381,7 +415,11 @@ export const searchThreadStart = (thread: SearchThread) => {
   const typed = typedSettings(thread.args ?? []);
   return {
     ...lockedStart(thread),
-    config: withoutTyped(searchSettings(thread.setup, thread.compactPrompt, typed), typed),
+    config: withoutTyped(
+      searchSettings(thread.setup, thread.compactPrompt, typed),
+      typed,
+      thread.setup.tables,
+    ),
   };
 };
 

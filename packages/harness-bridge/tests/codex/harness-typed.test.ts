@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { Effect, Schema } from "effect";
 import type { HarnessAsk } from "../../src/asks.ts";
 import { codexHarness } from "../../src/codex/harness.ts";
+import type { TurnPicture } from "../../src/harness.ts";
 import { launchArguments, probeLaunchArguments } from "../../src/codex/lockdown.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -16,7 +17,11 @@ const answerOf = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Unknown))
 const spawned = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Array(Schema.String)));
 
 /** Runs a turn in which Codex asks to run a command, and answers what it started and was told. */
-async function turnWith(args: readonly string[], model?: string) {
+async function turnWith(
+  args: readonly string[],
+  model?: string,
+  pictures: readonly TurnPicture[] = [],
+) {
   mkdirSync(runs, { recursive: true });
   const folder = mkdtempSync(join(runs, "harness-typed-"));
   const answers = join(folder, "answers.jsonl");
@@ -39,6 +44,7 @@ async function turnWith(args: readonly string[], model?: string) {
         prompt: "test",
         compactPrompt: "test",
         task: "say hi",
+        pictures,
         server: { url: "http://127.0.0.1:1/mcp", authorization: "made-up", toolTimeoutSec: 5 },
         asks: (ask) => {
           asked.push(ask);
@@ -79,4 +85,17 @@ void test("a model of the person's own provider runs without ApplyCalm's list of
   assert.equal(ended, "completed");
   assert.equal(catalog, undefined);
   assert.deepEqual(servers, [probeLaunchArguments(args), launchArguments(undefined, args)]);
+});
+
+void test("a model outside Codex's list stops the turn unless the person typed what can name it", async () => {
+  await assert.rejects(turnWith(["--strict-config"], "their-own-model"), /ModelNotInCatalog/);
+  await assert.rejects(turnWith(["-c", "web_search=live"], "their-own-model"), /ModelNotInCatalog/);
+});
+
+void test("a picture goes to no model whose own list says it takes none", async () => {
+  const picture = { kind: "png", bytes: new Uint8Array([1]) } as const;
+  const args = ["-c", "model_catalog_json=/made-up/models.json"];
+  await assert.rejects(turnWith(args, "their-words-model", [picture]), /PicturesUnsupported/);
+  assert.equal((await turnWith(args, "their-words-model")).ended, "completed");
+  assert.equal((await turnWith(args, "their-own-model", [picture])).ended, "completed");
 });

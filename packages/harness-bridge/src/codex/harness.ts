@@ -18,7 +18,7 @@ import {
   turnStartParams,
 } from "./session.ts";
 import { besidesTyped, type ChosenTraits, offeredChoice, type TurnChoice } from "./traits.ts";
-import { isTyped, typedSettings } from "./typed.ts";
+import { isTyped, namesModels, typedSettings } from "./typed.ts";
 
 /**
  * The Codex a person's run uses: the program, its environment and launch arguments, confirmed
@@ -36,11 +36,14 @@ const modelFor = (codex: CodexSetup, cwd: string, withPictures = false) =>
     Effect.gen(function* () {
       yield* codexInstalled(codex.program, codex.env);
       const args = probeLaunchArguments(codex.args);
+      const typed = typedSettings(codex.args ?? []);
       // A model the person's arguments name is the one Codex reads as configured.
-      const picked = isTyped(typedSettings(codex.args ?? []), "model") ? undefined : codex.model;
+      const picked = isTyped(typed, "model") ? undefined : codex.model;
+      // ApplyCalm's own catalog says nothing of a model of theirs, so Codex's list does.
+      const asksPictures = withPictures && (codex.ownSetup === true || namesModels(typed));
       const transport = yield* startCodex({ program: codex.program, args, cwd, env: codex.env });
       const client = yield* makeCodexClient(transport, lockedAnswer);
-      return yield* probeCodex(client, cwd, picked, withPictures && codex.ownSetup === true);
+      return yield* probeCodex(client, cwd, picked, asksPictures);
     }),
   );
 

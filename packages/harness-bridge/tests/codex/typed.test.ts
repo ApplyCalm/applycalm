@@ -2,7 +2,7 @@
 // then leaves to the person.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { isOn, isTyped, typedSettings, withoutTyped } from "../../src/codex/typed.ts";
+import { isOn, isTyped, namesModels, typedSettings, withoutTyped } from "../../src/codex/typed.ts";
 
 void test("each way Codex takes a setting names its path and its value", () => {
   const typed = typedSettings([
@@ -64,7 +64,7 @@ void test("the lockdown keeps every setting the person's arguments leave alone",
 });
 
 // Codex puts a whole table of ApplyCalm's in place of what the person typed inside it.
-void test("a table the person types into goes to Codex setting by setting", () => {
+void test("a table the person types into goes setting by setting, or whole for a name with a dot", () => {
   const ours = {
     mcp_servers: {
       "made.up": { enabled: false },
@@ -75,6 +75,15 @@ void test("a table the person types into goes to Codex setting by setting", () =
   };
   const typed = (...args: readonly string[]) => withoutTyped(ours, typedSettings(args));
   assert.deepEqual(typed("-c", 'mcp_servers.new.command="x"'), {
+    mcp_servers: ours.mcp_servers,
+    "tools.web_search": false,
+  });
+  const { "made.up": _, ...plain } = ours.mcp_servers;
+  const without = withoutTyped(
+    { ...ours, mcp_servers: plain },
+    typedSettings(["-c", 'mcp_servers.new.command="x"']),
+  );
+  assert.deepEqual(without, {
     "mcp_servers.mine": { enabled: false },
     "mcp_servers.applycalm": { url: "u" },
     "tools.web_search": false,
@@ -83,6 +92,22 @@ void test("a table the person types into goes to Codex setting by setting", () =
     mcp_servers: ours.mcp_servers,
   });
   assert.deepEqual(typed("-c", "mcp_servers={}", "-c", "tools = { }"), ours);
+});
+
+const named = (...args: readonly string[]) => namesModels(typedSettings(args));
+
+void test("only a model, a list of models or a provider the person types can name another model", () => {
+  for (const setting of [
+    "model=mine",
+    "model_provider=mine",
+    'model_providers.mine.name="Mine"',
+    "model_catalog_json=/mine.json",
+    "openai_base_url=https://models.example",
+    "profile=mine",
+  ])
+    assert.ok(named("-c", setting), setting);
+  for (const args of [[], ["--strict-config"], ["-c", "web_search=live"], ["--enable", "apps"]])
+    assert.ok(!named(...args), args.join(" "));
 });
 
 void test("what the person switches on takes away what would still hold it back", () => {
