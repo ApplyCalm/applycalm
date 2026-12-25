@@ -131,9 +131,11 @@ void test("a CV the page stores on a choice counts as stored, not sent, and Leve
 
 void test("a copy is asked for as the browser asks, with no cookie, sign-in or page of the person's", async () => {
   const told: string[][] = [];
+  const languages: unknown[] = [];
   const site = createServer((asked, answer) => {
     told.push(Object.keys(asked.headers).toSorted());
     assert.equal(asked.headers["user-agent"], "Made-up browser");
+    languages.push(asked.headers["ora-irc-language"]);
     answer.end("copied");
   });
   await new Promise<void>((resolve) => site.listen(0, "127.0.0.1", resolve));
@@ -147,10 +149,11 @@ void test("a copy is asked for as the browser asks, with no cookie, sign-in or p
     authorization: "Bearer one",
     referer: "https://forms.example/me",
     // Oracle gives no form to a page that leaves out the language it asks in.
-    "ora-irc-language": "en",
+    "ora-irc-language": "pt-BR",
     "ora-irc-cx-userid": "made-up-visitor",
   };
   assert.equal((await ask(saving, "forms.example", "/asked", { headers })).body, "copied");
+  assert.deepEqual(languages, ["pt-BR"]);
   const known = ["accept", "accept-encoding", "accept-language", "connection", "host"];
   assert.deepEqual(
     told[0]?.filter((name) => !known.includes(name) && !name.startsWith("sec-")),

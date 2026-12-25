@@ -2,15 +2,20 @@
 // A real agent knows them by itself. Each list holds the words the pages of the score use, so a
 // miss there shows a fault of ApplyCalm's and not of this script.
 
-/** A pattern of any of `words`: a short Latin one as a whole word, a longer one as a start. */
+/**
+ * A pattern of any of `words`: a short Latin one as a whole word, a longer one as a start, or whole
+ * with a $ after it. One in Arabic letters is whole, as Persian words are parts of Arabic ones.
+ */
 const anyOf = (words: string): RegExp =>
   new RegExp(
     words
       .split(",")
       .map((word) => word.trim())
       .map((word) => {
+        if (/^\p{Script=Arabic}/u.test(word)) return `(?<!\\p{L})${word}(?!\\p{L})`;
         if (!/^\p{Script=Latin}/u.test(word)) return word;
-        return `(?<!\\p{L})${word}${word.length > 4 ? "" : "(?!\\p{L})"}`;
+        const start = `(?<!\\p{L})${word.replace("$", "")}`;
+        return word.length > 4 && !word.endsWith("$") ? start : `${start}(?!\\p{L})`;
       })
       .join("|"),
     "iu",
@@ -25,12 +30,15 @@ export const SENDS_ABROAD = anyOf(
 export const NEXT_ABROAD =
   /^\P{L}*(devam( et)?|weiter|suivant|siguiente|próximo|avanti|dalej|tiếp( tục| theo)?|lanjut|selanjutnya|volgende|далее|далі|次へ|다음|下一步|ถัดไป|לשלב הבא|הבא|بعدی|مرحله بعد)(?!\p{L})/iu;
 
-/** A page that says it requires every field. */
+/** A page that says it requires every field, and not only those with a star. */
 export const ALL_ABROAD =
-  /todos los campos[^.]*obligatorios|todos os campos[^.]*obrigatórios|tous les champs[^.]*obligatoires|alle felder[^.]*pflicht|tutti i campi[^.]*obbligatori|все поля[^.]*обязательн|усі поля[^.]*обов|所有[^。]*必填/iu;
+  /todos los campos[^.*]*obligatorios|todos os campos[^.*]*obrigatórios|tous les champs[^.*]*obligatoires|alle felder[^.*]*pflicht|tutti i campi[^.*]*obbligatori|все поля[^.*]*обязательн|усі поля[^.*]*обов|所有[^。*]*必填/iu;
+
+/** A note that says what a star stands for, which marks no field. */
+export const STAR_NOTE_ABROAD = /(?:campos|champs|felder|campi|поля)[^.]*\*[^.]*\p{L}/iu;
 
 export const OPTIONAL_ABROAD =
-  /optionnel|[iİ]steğe bağlı|facultati|opcional|facoltativ|opsional|tùy chọn|nieobowiązkow|optioneel|необязательн|не обязательн|необов|任意|선택사항|\(선택\)|选填|可选|ถ้ามี|לא חובה|اختیاری/iu;
+  /optionnel|(?:non|pas) obligatoire|niet verplicht|không bắt buộc|ไม่จำเป็น|[iİ]steğe bağlı|facultati|opcional|facoltativ|opsional|tùy chọn|nieobowiązkow|optioneel|необязательн|не обязательн|необов|任意|선택사항|\(선택\)|选填|可选|ถ้ามี|לא חובה|اختیاری/iu;
 
 export const REQUIRED_ABROAD =
   /pflichtfeld|obligatoire|obligatori[oa]|obrigatóri|\(richiesto\)|zorunlu|wajib|bắt buộc|wymagane|verplicht|обязательн|обов.?язков|必須|필수|必填|จำเป็น|חובה|الزامی|ضروری/iu;
@@ -82,7 +90,7 @@ export const TOLD_ABROAD: readonly Told[] = [
   [/\(سال\)/, "2026"],
   [
     anyOf(
-      "alter, edad, âge, idade, yaş, yaşınız, wiek, usia, возраст, 年齢, 나이, 年龄, อายุ, גיל, повних років",
+      "alter$, edad, âge, idade, yaş, yaşınız, wiek, usia, возраст, 年齢, 나이, 年龄, อายุ, גיל, повних років",
     ),
     "31",
   ],
@@ -115,7 +123,7 @@ export const TOLD_ABROAD: readonly Told[] = [
     anyOf("provinc, estado, bundesland, województwo, il, tỉnh, область, 都道府県, 省, استان"),
     "Leinster",
   ],
-  [anyOf("країна, страна, ülke, país, paese, 国, 국가, کشور, מדינה"), "Ireland"],
+  [anyOf("країна, страна, ülke, país, paese, 国(?!籍), 국가, کشور, מדינה"), "Ireland"],
   [
     anyOf(
       "nationalität, nacionalidad, nationalité, nacionalidade, nazionalità, uyruk, quốc tịch, гражданство, 国籍, 국적, אזרחות, ملیت",

@@ -1,0 +1,179 @@
+// How the script that stands in for an agent reads a form of any site, on made-up reads.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { writtenFor } from "./any-answers.ts";
+import { cvControlsIn } from "./any-cv.ts";
+import { type AnyQuestion, anyQuestionsIn } from "./any-questions.ts";
+import { asksTheSame, holdsAny } from "./fill-any.ts";
+
+const tree = (...lines: readonly string[]) => ["- form:", ...lines.map((one) => `  ${one}`)];
+const read = (...lines: readonly string[]) => anyQuestionsIn(tree(...lines).join("\n"));
+const required = (questions: readonly AnyQuestion[]) =>
+  questions.filter((one) => one.required).map(({ label }) => label);
+const files = (...lines: readonly string[]) =>
+  cvControlsIn(tree(...lines).join("\n")).map(({ ref }) => ref);
+
+const NEWS = '- checkbox "Send me job news by email" [ref=e3]';
+
+void test("a last box that a button off may wait for is held, and is no question of its own", () => {
+  const off = read(
+    "- text: Name *",
+    '- textbox "Name" [ref=e1]',
+    "- text: Email *",
+    '- textbox "Email" [ref=e2]',
+    NEWS,
+    '- button "Submit" [disabled] [ref=e4]',
+  );
+  assert.deepEqual(required(off), ["Name", "Email"]);
+  assert.deepEqual(
+    off.map(({ held }) => held),
+    [false, false, true],
+  );
+  const on = read('- textbox "Name" [ref=e1]', NEWS, '- button "Submit" [ref=e4]');
+  assert.deepEqual(
+    on.map(({ held }) => held),
+    [false, false],
+  );
+});
+
+void test("a held box leaves the fields of a form that marks only what is optional required", () => {
+  const questions = read(
+    '- textbox "Name" [ref=e1]',
+    '- textbox "Phone (optional)" [ref=e2]',
+    '- checkbox "I agree to the terms" [ref=e3]',
+    '- button "Submit" [disabled] [ref=e4]',
+  );
+  assert.deepEqual(required(questions), ["Name", "I agree to the terms"]);
+});
+
+void test("a word for optional marks nothing as required, in any language of the score", () => {
+  for (const optional of [
+    "необязательно",
+    "необов'язково",
+    "לא חובה",
+    "non obligatoire",
+    "niet verplicht",
+    "không bắt buộc",
+    "ไม่จำเป็น",
+  ]) {
+    const questions = read(
+      '- textbox "Rana 1" [ref=e1]',
+      `- textbox "Rana 2 (${optional})" [ref=e2]`,
+      '- button "Submit" [ref=e4]',
+    );
+    assert.deepEqual(required(questions), ["Rana 1"], optional);
+  }
+});
+
+void test("a mark belongs to the question it stands with", () => {
+  const hint = read(
+    "- text: Your e-mail *",
+    '- textbox "Email address" [ref=e1]',
+    "- text: We only use your email address to reply",
+    '- textbox "Nickname" [ref=e2]',
+  );
+  assert.deepEqual(required(hint), ["Email address"]);
+  const next = read(
+    '- textbox "Name" [ref=e1]',
+    "- text: Company name *",
+    '- textbox "Company name" [ref=e2]',
+  );
+  assert.deepEqual(required(next), ["Company name"]);
+  const heading = read(
+    '- heading "Name *" [level=3] [ref=e5]',
+    "- textbox [ref=e1]",
+    '- textbox "Nickname" [ref=e2]',
+  );
+  assert.deepEqual(required(heading), ["Name *"]);
+});
+
+void test("a mark on the heading of a part, or on a label under its field, still counts", () => {
+  const part = read(
+    '- heading "About you *" [level=2] [ref=e5]',
+    '- textbox "Name" [ref=e1]',
+    '- textbox "Email" [ref=e2]',
+  );
+  assert.deepEqual(required(part), ["Name", "Email"]);
+  const under = read(
+    '- textbox "Name" [ref=e1]',
+    "- text: Name *",
+    '- textbox "Nickname" [ref=e2]',
+    "- text: Nickname",
+  );
+  assert.deepEqual(required(under), ["Name"]);
+});
+
+void test("a CV goes in no field that asks for another paper or reads a CV in", () => {
+  const letter = files(
+    "- text: Resume",
+    '- button "Attach" [ref=e1]',
+    "- text: Cover letter",
+    '- button "Choose File" [ref=e2]',
+  );
+  assert.deepEqual(letter, ["e1"]);
+  const readsIn = files(
+    '- heading "Resume" [level=2] [ref=e5]',
+    '- button "Autofill from resume, upload" [ref=e1]',
+  );
+  assert.deepEqual(readsIn, []);
+  const twice = files(
+    "- text: Resume",
+    '- button "Upload" [ref=e1]',
+    '- button "Choose File" [ref=e2]',
+  );
+  assert.deepEqual(twice, ["e1", "e2"]);
+});
+
+void test("words of another language answer no English or Arabic question", () => {
+  const long = writtenFor("Tell us about yourself");
+  assert.equal(writtenFor("Do you have experience with data pipelines?"), long);
+  assert.equal(writtenFor("Alternative contact"), long);
+  const arabic = writtenFor("حدثنا عن نفسك");
+  for (const label of ["برنامج الدراسة", "المعدل التراكمي", "كم أشهر عملت في آخر عمل؟"])
+    assert.equal(writtenFor(label), arabic, label);
+  assert.equal(writtenFor("نام و نام خانوادگی"), "Haddad");
+  assert.equal(writtenFor("شهر محل سکونت"), "Dublin");
+  assert.equal(writtenFor("Data di nascita"), "2026-06-01");
+});
+
+void test("a German form gets each part of the name in its own field", () => {
+  assert.equal(writtenFor("Nachname"), "Haddad");
+  assert.equal(writtenFor("Familienname *"), "Haddad");
+  assert.equal(writtenFor("Vorname"), "Rana");
+  assert.equal(writtenFor("Full name"), "Rana Haddad");
+});
+
+void test("an amount may show its thousands apart, but not as a fraction in a number field", () => {
+  const [text, number] = read(
+    '- textbox "Salary" [ref=e1]',
+    '- spinbutton "Expected salary" [ref=e2]',
+  );
+  assert.ok(text !== undefined && number !== undefined);
+  assert.equal(holdsAny(text, "4000", "4.000"), true);
+  assert.equal(holdsAny(number, "4000", "4.000"), false);
+  assert.equal(holdsAny(number, "4000", "4000"), true);
+  assert.equal(holdsAny(number, "4000", "14000"), false);
+  assert.equal(holdsAny(text, "4000", "14,000"), false);
+  assert.equal(holdsAny(text, "4000", "4000 EUR"), true);
+});
+
+void test("a step that asks the same words in another kind of field is a new step", () => {
+  const typed = read('- textbox "Location" [ref=e1]');
+  const listed = read('- combobox "Location" [ref=e2]');
+  assert.equal(asksTheSame(typed, listed), false);
+  assert.equal(asksTheSame(typed, read('- textbox "Location Fill this in" [ref=e3]')), true);
+});
+
+/** What a page requires that says `words` over a field with no mark. */
+const says = (words: string) =>
+  required(read(`- paragraph: ${words}`, '- textbox "Mensaje" [ref=e1]'));
+
+void test("a page that requires only what it marks leaves the rest to choice", () => {
+  assert.deepEqual(says("Todos los campos marcados con * son obligatorios"), []);
+  assert.deepEqual(says("Todos los campos son obligatorios"), ["Mensaje"]);
+});
+
+void test("a question about nationality in Japanese gets no country", () => {
+  assert.equal(writtenFor("国籍"), "Irish");
+  assert.equal(writtenFor("国"), "Ireland");
+});

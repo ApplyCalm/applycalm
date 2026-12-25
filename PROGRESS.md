@@ -2,7 +2,7 @@
 
 ## Now
 
-Finish the [roadmap](./docs/ROADMAP.md) (the owner, 2026-12-22). Until the app is built the agent merges everything, rule 31 too. In work: `phone-live-app`, `tab-recordings`, `forks`, `looks`, `world-forms`, `fallback-model`, `portals-by-hand`, `outside-agents`, `edit-from-here`, `providers` and `phone-line`. The roadmap says under each open item what is missing. Next action: merge each as it finishes, then start the next set in `dist/finish/STATE.md`.
+Finish the [roadmap](./docs/ROADMAP.md) (the owner, 2026-12-22). Until the app is built the agent merges everything, rule 31 too. In work: `forks`, `looks`, `fallback-model`, `portals-by-hand`, `outside-agents`, `edit-from-here`, `providers` and `phone-line`. The roadmap says under each open item what is missing. Next action: merge each as it finishes, then start the next set in `dist/finish/STATE.md`.
 
 The [score](./docs/ENGINEERING.md) on twenty forms without a playbook is 257 of 263, as [ENGINEERING §2.4](./docs/ENGINEERING.md) says why.
 
@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-25 The score of the world's forms counts a field only when it holds its whole answer, and reads a form's words more strictly. It is 190 of 215 now, where the first count was 192.
 - 2026-12-25 The score has 38 more public forms: Oracle Recruiting Cloud 19 of 19, SAP SuccessFactors 51 of 51 and nineteen countries 192 of 215. Oracle and SAP show a visitor their first page alone.
 - 2026-12-25 The copier of public forms passes on the language Oracle's page asks in, without which its form came empty.
 - 2026-12-25 The side chat stays open where the person writes as its delete ends, and a delete that fails gives the draft back.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-25 The end-to-end test of the phone app also types on after the page moved, and nothing arrives in the next page.
 - 2026-12-25 A correction on the phone takes back nothing of a field that did not keep the text as it was typed, as one with a longest length does.
 - 2026-12-25 A message on the phone names the site whose frame shows it, and no site when it has none, in place of the page around it.
-- 2026-12-25 A password typed on the phone has a field of its own there, so an iPhone keeps other makers' keyboards away and Android's learns nothing.

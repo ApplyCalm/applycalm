@@ -31,19 +31,32 @@ function saidBy({ seen }: ElementLine, heading: string): string {
 // How many lines before a field that takes files can hold the words that ask for them.
 const WORDS_BEFORE = 8;
 
+/** What the few lines before the one at `index` say of the CV, back to `other`, another field. */
+function saidBefore(lines: readonly string[], index: number, other: number): string | undefined {
+  // What a list between them offers is no word of the page's.
+  const words = (from: number) =>
+    lines.slice(from, index).filter((line) => !/^\s*- (option|button)\b|^\s*- \//.test(line));
+  // Words between two fields that take files are those of the second one.
+  const own = words(other + 1).filter((line) => /: .*\p{L}|"/u.test(line));
+  return (own.length > 0 ? own : words(0)).slice(-WORDS_BEFORE).findLast(isCv);
+}
+
 /** The fields that take files, and what the few lines before each say, where that names the CV. */
 function fileFieldsIn(tree: string): readonly CvControl[] {
   const lines = tree.split("\n");
-  return elementLinesOf(tree).flatMap((one) => {
+  const takers = elementLinesOf(tree).filter(
+    ({ ref, seen, index }) =>
+      ref !== undefined &&
+      seen.role === "button" &&
+      (FILES.test(lines[index + 1] ?? "") ||
+        [TAKES, TAKES_ABROAD].some((each) => each.test(seen.name))),
+  );
+  return takers.flatMap((one, at) => {
     const { ref, seen, index } = one;
-    const takes =
-      FILES.test(lines[index + 1] ?? "") ||
-      [TAKES, TAKES_ABROAD].some((each) => each.test(seen.name));
-    if (ref === undefined || seen.role !== "button" || !takes) return [];
-    // What a list between them offers is no word of the page's.
-    const before = lines.slice(0, index).filter((line) => !/^\s*- option\b/.test(line));
-    const said = before.slice(-WORDS_BEFORE).findLast(isCv);
-    return said === undefined ? [] : [{ ...one, ref, label: `${said.trim()} ${seen.name}` }];
+    const said = saidBefore(lines, index, takers[at - 1]?.index ?? -1);
+    return ref === undefined || said === undefined || READS_IN.test(seen.name)
+      ? []
+      : [{ ...one, ref, label: `${said.trim()} ${seen.name}` }];
   });
 }
 

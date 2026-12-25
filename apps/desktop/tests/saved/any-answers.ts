@@ -33,8 +33,8 @@ const TEXTS: readonly Said[] = [
   [/specialit|discipline|qualification|التخصص/i, "Computer science", "علوم الحاسب"],
   [/المؤهل/, "بكالوريوس"],
   [/grade|level/i, "2:1"],
-  [/first name|given name|الاسم الأول/i, "Rana", "رنا"],
-  [/last name|surname|family name|اسم العائلة/i, "Haddad", "حداد"],
+  [/vorname|first name|given name|الاسم الأول/i, "Rana", "رنا"],
+  [/nachname|familienname|last name|surname|family name|اسم العائلة/i, "Haddad", "حداد"],
   [/name|الاسم|اسمك/i, "Rana Haddad", "رنا سمير نبيل حداد"],
 ];
 
@@ -46,10 +46,14 @@ const LONG: Said = [
 
 const inArabic = (words: string) => /\p{Script=Arabic}/u.test(words);
 
+// Words of an English question, some of which look like a word of another language, such as "data".
+const ENGLISH = /\b(the|you|your|have|with|what|which|how|please)\b/i;
+
 /** What the made-up person writes for a question that says `label`. */
 export function writtenFor(label: string): string {
-  const abroad = TOLD_ABROAD.find(([asks]) => asks.test(label));
-  if (abroad !== undefined && !TEXTS.some(([asks]) => asks.test(label))) return abroad[1];
+  const known = ENGLISH.test(label) || TEXTS.some(([asks]) => asks.test(label));
+  const abroad = known ? undefined : TOLD_ABROAD.find(([asks]) => asks.test(label));
+  if (abroad !== undefined) return abroad[1];
   const [, english, arabic] = TEXTS.find(([asks]) => asks.test(label)) ?? LONG;
   return inArabic(label) ? (arabic ?? english) : english;
 }
