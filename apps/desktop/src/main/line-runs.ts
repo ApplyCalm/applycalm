@@ -4,7 +4,9 @@ import { startAtReset } from "@applycalm/core/limit-yes";
 import { startRun } from "@applycalm/core/runs";
 import { startWaiting, waitsInLine } from "@applycalm/core/waiting-line";
 import type { AnyScope } from "./job-run.ts";
+import type { Made, Runs } from "./job-tools.ts";
 import { harnessOf, type RunAgent } from "./run-agent.ts";
+import { leavesUntold, startsByYes } from "./untold-turns.ts";
 import type { Workspace } from "./workspace.ts";
 
 /** The person's yes a turn goes on by, once the limit that the run `afterRun` ended at reset. */
@@ -32,13 +34,23 @@ export const leftLine = async (
  * begins in the step that takes the person's yes, so their call-off or the turn wins, never both.
  */
 export async function runKept(
-  workspace: Workspace,
+  runs: Runs,
   { application, fromLine, atReset }: AnyScope,
+  made: Made,
   agent: RunAgent,
 ): Promise<number | undefined> {
+  const { workspace } = runs.options;
   const harness = harnessOf(agent);
   if (atReset === undefined)
     return workspace((fromLine === true ? startWaiting : startRun)(application, harness));
-  if (!(await atReset.holds(agent))) return undefined;
-  return workspace(startAtReset(application, atReset.afterRun, harness));
+  // Kept before the yes is taken, so a sign-in meanwhile ends the yes or this turn.
+  startsByYes(runs, application, made, agent);
+  let run: number | undefined;
+  try {
+    if (await atReset.holds(agent))
+      run = await workspace(startAtReset(application, atReset.afterRun, harness));
+    return run;
+  } finally {
+    if (run === undefined) leavesUntold(runs, application, made);
+  }
 }

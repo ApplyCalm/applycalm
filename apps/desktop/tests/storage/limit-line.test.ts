@@ -49,28 +49,39 @@ async function limited(workspace: Workspace, application: number) {
 
 interface Looked extends Pick<JobRunOptions, "workspace" | "agentOf"> {
   readonly application: number;
+  readonly jobs: ReturnType<typeof jobRuns>;
 }
 
-/** What a test reads of the application with the yes. */
-const looksOf = ({ workspace, agentOf, application }: Looked) => ({
+/** What a test reads of the application with the yes, and the sign-in it makes. */
+const looksOf = ({ workspace, agentOf, application, jobs }: Looked) => ({
   /** What the page says of the yes. */
   shown: async () => limitShown({ workspace, agentOf }, await workspace(storedJob(application))),
+  /** Someone signs in to the account `of`. */
+  signsIn: (of: string | null) => jobs.accountChanged(({ account }) => account === of),
+  /** How the turn that began last ended. */
+  ended: async () => {
+    const last = (await workspace(runsOf(application))).at(-1);
+    const how = last?.events.findLast((event) => event.kind === "ended");
+    return how?.kind === "ended" ? how.reason : last?.state;
+  },
 });
 
 /**
  * The app with one application at work until `release`, and `limited`, whose reset came, with its
  * yes. `goesOn` asks for its turn as the watch does.
  */
-async function app(signal: AbortSignal, change: Partial<JobRunOptions> = {}) {
+async function app(signal: AbortSignal, change: Partial<JobRunOptions> = {}, ends: FakeEnd[] = []) {
   const held = await waiting();
   const { workspace, folder, application } = held;
   const over = Promise.withResolvers<void>();
   signal.addEventListener("abort", () => over.resolve());
-  const state = { settings: CODEX, turns: 0 };
-  const ends: FakeEnd[] = [{ released: () => over.promise }];
+  const state = { settings: CODEX, turns: 0, told: 0 };
+  const script = [...ends, { released: () => over.promise }];
   const base = await setup(workspace, folder, () => {
     state.turns += 1;
-    return fakeHarness([], ends.shift() ?? {});
+    return fakeHarness([], script.shift() ?? {}, async () => {
+      state.told += 1;
+    });
   });
   const options: JobRunOptions = {
     ...base.options,
@@ -106,7 +117,7 @@ async function app(signal: AbortSignal, change: Partial<JobRunOptions> = {}) {
     },
     goesOn: () => jobs.goOnAtReset({ application, link, atReset }, async () => true),
     restarted: () => jobRuns(options),
-    ...looksOf({ ...options, workspace, application }),
+    ...looksOf({ ...options, workspace, application, jobs }),
     began: async () => (await workspace(runsOf(application))).at(-1)?.id !== afterRun,
     /** Nothing started, and the page offers Continue and says why. */
     leftToPerson: async () => {
@@ -262,3 +273,71 @@ void test(
     assert.equal(changed.state.turns, 0);
   },
 );
+
+/** An agent that is still being started until `up`, and `starting` once it is. */
+function slowStart(signal: AbortSignal) {
+  const starting = Promise.withResolvers<void>();
+  const up = Promise.withResolvers<void>();
+  signal.addEventListener("abort", () => up.resolve());
+  const starts = () => {
+    starting.resolve();
+    return up.promise;
+  };
+  return { end: { starts }, starting: starting.promise, up: up.resolve };
+}
+
+void test(
+  "a sign-in while the agent of a turn by a yes starts ends the turn before it has its task",
+  LIMIT,
+  async (t) => {
+    const slow = slowStart(t.signal);
+    const at = await app(t.signal, {}, [slow.end]);
+    const over = at.goesOn();
+    await slow.starting;
+    at.signsIn(null);
+    slow.up();
+    await over;
+    assert.equal(at.state.told, 0);
+    assert.equal(await at.ended(), "byPerson");
+  },
+);
+
+void test("a sign-in right as the yes is taken for its run starts no agent", LIMIT, async (t) => {
+  let signsIn: (() => void) | undefined;
+  const at = await app(t.signal, {
+    signedInSince: async () => {
+      signsIn?.();
+      return false;
+    },
+  });
+  signsIn = () => at.signsIn(null);
+  await at.goesOn();
+  assert.equal(at.state.told, 0);
+  assert.equal(await at.ended(), "byPerson");
+});
+
+void test("a sign-in to another account leaves a turn by a yes at work", LIMIT, async (t) => {
+  const slow = slowStart(t.signal);
+  const at = await app(t.signal, {}, [slow.end]);
+  const over = at.goesOn();
+  await slow.starting;
+  at.signsIn("work");
+  slow.up();
+  at.release();
+  await over;
+  assert.ok(at.state.told > 0);
+  assert.notEqual(await at.ended(), "byPerson");
+});
+
+void test("a sign-in ends no turn the person asked for themselves", LIMIT, async (t) => {
+  const slow = slowStart(t.signal);
+  const at = await app(t.signal, {}, [slow.end]);
+  const over = at.jobs.goOn(at.application, link);
+  await slow.starting;
+  at.signsIn(null);
+  slow.up();
+  at.release();
+  await over;
+  assert.ok(at.state.told > 0);
+  assert.notEqual(await at.ended(), "byPerson");
+});

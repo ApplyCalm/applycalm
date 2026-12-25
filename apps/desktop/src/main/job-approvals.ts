@@ -9,7 +9,7 @@ import {
   yesNotHeard,
 } from "@applycalm/core/approvals";
 import { addProposed } from "@applycalm/core/other-applications";
-import type { ApprovalAnswer } from "@applycalm/core/run-events";
+import type { AgentUsed, ApprovalAnswer } from "@applycalm/core/run-events";
 import type { AskAnswer, AskPerson, AskQuestion, HarnessAsk } from "@applycalm/harness-bridge/asks";
 import type { ApprovalGiven } from "../shared/approval-answer.ts";
 import type { WaitingApproval } from "../shared/approvals.ts";
@@ -75,7 +75,11 @@ export interface Approvals {
 }
 
 /** What the person does with what can wait for their yes: helpers, and requests of the agent. */
-export type PersonActs = HelperActs & Omit<Approvals, "asking" | "askingHow" | "askingToAdd">;
+export type PersonActs = HelperActs &
+  Omit<Approvals, "asking" | "askingHow" | "askingToAdd"> & {
+    /** Ends each turn by a yes for an account that `ofAccount` picks, while its agent has no task. */
+    readonly accountChanged: (ofAccount: (used: AgentUsed) => boolean) => void;
+  };
 
 const wordOf = (given: Given): ApprovalAnswer => {
   if (given === undefined) return "unanswered";

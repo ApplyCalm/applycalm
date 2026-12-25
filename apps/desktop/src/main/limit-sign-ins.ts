@@ -5,6 +5,7 @@ import type { AgentUsed } from "@applycalm/core/run-events";
 import type { CodexAccountRef, Settings } from "../shared/settings.ts";
 import { onSameSignIn } from "./codex-sessions.ts";
 import type { HeardLimits } from "./heard-limits.ts";
+import type { PersonActs } from "./job-approvals.ts";
 import type { LimitWatch } from "./limit-watch.ts";
 
 /** Tells that someone signed in to or out of `provider`, with a Codex `account` where it is one. */
@@ -18,23 +19,31 @@ const providerOf = ({ cli, pi, openCode }: AgentUsed) =>
 
 export interface SignInAccounts extends Pick<HeardLimits, "forgetsLimits"> {
   readonly settings: () => Settings;
+  readonly runs: Pick<PersonActs, "accountChanged">;
   readonly providers: {
     readonly data: string;
     readonly codexEnv: Readonly<Record<string, string>>;
   };
 }
 
-/** Forgets the limits of the account that was there, and ends each yes given for it. */
+/**
+ * Forgets the limits of the account that was there. Each yes given for it ends, and so does a turn
+ * that took one already and whose agent has no task yet.
+ */
 export const signInChanged =
   (
-    { settings, providers, forgetsLimits }: SignInAccounts,
+    { settings, runs, providers, forgetsLimits }: SignInAccounts,
     watch: Pick<LimitWatch, "signInChanged">,
   ): SignInChanged =>
   async (provider, account = null) => {
     const accounts =
       provider === "codex" ? await onSameSignIn({ ...providers, settings }, account) : [null];
     forgetsLimits(provider, accounts);
-    await watch.signInChanged(
-      (used) => providerOf(used) === provider && accounts.includes(used.account),
-    );
+    const ofAccount = (used: AgentUsed) =>
+      providerOf(used) === provider && accounts.includes(used.account);
+    try {
+      await watch.signInChanged(ofAccount);
+    } finally {
+      runs.accountChanged(ofAccount);
+    }
   };

@@ -13,7 +13,8 @@ import { tabNow } from "./phone-retry.ts";
 
 type AsksOf = "workspace" | "agentOf" | "signedInSince" | "changed" | "runs" | "held";
 
-interface LimitServices extends HeardLimits, SignInAccounts, Pick<JobServices, AsksOf> {
+interface LimitServices
+  extends HeardLimits, Omit<SignInAccounts, "runs">, Pick<JobServices, AsksOf> {
   readonly failed: (error: unknown) => void;
 }
 

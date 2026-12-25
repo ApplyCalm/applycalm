@@ -102,7 +102,10 @@ void test("a new sign-in forgets the limits of the account it took the place of 
   const left = () => app.heard().map(({ provider, account }) => account ?? provider);
   const ended: ((used: AgentUsed) => boolean)[] = [];
   const watch = { signInChanged: async (of: (used: AgentUsed) => boolean) => void ended.push(of) };
-  const changed = signInChanged(app, watch);
+  // The turns by a yes whose agent is still being started hear of the same accounts.
+  const told: typeof ended = [];
+  const runs = { accountChanged: (of: (used: AgentUsed) => boolean) => void told.push(of) };
+  const changed = signInChanged({ ...app, runs }, watch);
   await changed("claude");
   assert.deepEqual(left(), ["codex", "work"]);
   await changed("codex", "work");
@@ -114,6 +117,7 @@ void test("a new sign-in forgets the limits of the account it took the place of 
     used(null, { pi: true }),
     used(null, { openCode: true }),
   ];
+  assert.deepEqual(told, ended);
   assert.deepEqual(
     ended.map((of) => agents.map(of)),
     [
