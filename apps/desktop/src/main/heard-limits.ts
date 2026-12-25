@@ -93,8 +93,8 @@ interface Hearable extends Pick<JobRunOptions, "harness"> {
 export function hearing<T extends Hearable>(setup: T, now?: () => number): T & HeardLimits {
   const { settings, providers } = setup;
   const heard = heardLimits(now);
-  const harness: JobRunOptions["harness"] = (confirmed, ownSetup, picked) => {
-    const made = setup.harness(confirmed, ownSetup, picked);
+  const harness: JobRunOptions["harness"] = (confirmed, ownSetup, picked, tools) => {
+    const made = setup.harness(confirmed, ownSetup, picked, tools);
     const home = picked === undefined ? runAccount(providers.data, settings()).home : picked.home;
     const by = { provider: providerOf(picked), home };
     const limits: HearsLimits = (windows) => heard.hears(by, windows);

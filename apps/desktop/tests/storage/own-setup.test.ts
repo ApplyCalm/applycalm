@@ -24,6 +24,7 @@ import { lastSteps } from "../../src/main/job-cleanup.ts";
 import { onEmployerSite, ownSetupsOf, turnSetup } from "../../src/main/own-setup.ts";
 import { runAgent } from "../../src/main/run-agent.ts";
 import type { Workspace } from "../../src/main/workspace.ts";
+import { toolsOf } from "../main/tools-of.ts";
 import { emptyServer, setup, words } from "./job-run-setup.ts";
 
 type Route = Parameters<typeof proposeRoute>[1];
@@ -176,6 +177,14 @@ void test("a route moved off an unconfirmed employer site while it is read is re
     );
   }));
 
+/** What the person set for Codex, with an argument typed while `set` says so. */
+const typedIn = (set: { readonly typed?: boolean }) =>
+  toolsOf({}, () => ({
+    language: "en",
+    appearance: "system",
+    ...(set.typed === true ? { tools: { codex: { args: "--made-up" } } } : {}),
+  }));
+
 /** A run on a confirmed site and what its turns read, with the choices of `set`. */
 async function turnsWith(
   workspace: Workspace,
@@ -187,7 +196,7 @@ async function turnsWith(
     confirmed(folder, link, "https://careers.orchard.example/form"),
   );
   const made = await setup(workspace, folder, () => fakeHarness([]));
-  const choices = { ownSetup: () => set.on, anyTyped: () => set.typed === true };
+  const choices = { ownSetup: () => set.on, toolsNow: typedIn(set).now };
   const options = { ...made.options, ...choices, changed: () => undefined };
   const runs = {
     ownSetups: new Set<number>(),
@@ -215,13 +224,17 @@ async function turnsWith(
 }
 
 const LOCKED = { ownSetup: false, asks: undefined };
+const setupIn = async (...asked: Parameters<typeof turnSetup>) => {
+  const { tools: _tools, ...own } = await turnSetup(...asked);
+  return own;
+};
 
 void test("a turn counts from before its agent starts until its last step, also once the setting is off", () =>
   inWorkspace(async (workspace, folder) => {
     const set = { on: false };
     const { runs, scope, held, noted, run } = await turnsWith(workspace, folder, set);
     const { ownSetupWorks } = ownSetupsOf(runs);
-    assert.deepEqual(await turnSetup(runs, scope, held), LOCKED);
+    assert.deepEqual(await setupIn(runs, scope, held), LOCKED);
     assert.deepEqual([ownSetupWorks(), await noted()], [false, 0]);
     set.on = true;
     // Seen as the note for the feed is written, so no phone touches the tab as the agent starts.
@@ -247,7 +260,7 @@ void test("a Codex with typed settings alone runs locked and asks the person, bu
   inWorkspace(async (workspace, folder) => {
     const set = { on: false, typed: true };
     const { runs, first, scope, held, noted } = await turnsWith(workspace, folder, set);
-    assert.deepEqual(await turnSetup(runs, first, held), LOCKED);
+    assert.deepEqual(await setupIn(runs, first, held), LOCKED);
     const { ownSetup, asks } = await turnSetup(runs, scope, held);
     assert.deepEqual([ownSetup, typeof asks, await noted()], [false, "function", 0]);
     assert.equal(ownSetupsOf(runs).ownSetupWorks(), true);

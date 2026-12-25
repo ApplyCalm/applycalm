@@ -4,7 +4,7 @@ import type { Settings } from "../shared/settings.ts";
 import { runAccount } from "./codex-accounts.ts";
 import type { CodexChoice } from "./import-harness.ts";
 import type { OwnSetupChoices } from "./own-setup.ts";
-import type { OwnTools } from "./own-tools.ts";
+import type { ToolReading } from "./own-tools.ts";
 import { PROVIDERS } from "./provider-catalog.ts";
 import { findTool, type SearchRoots } from "./provider-find.ts";
 
@@ -15,7 +15,7 @@ import { findTool, type SearchRoots } from "./provider-find.ts";
 export function codexChosen(
   data: string,
   current: Settings,
-  { searchRoots, tools }: { readonly searchRoots: SearchRoots; readonly tools: OwnTools },
+  { searchRoots, tools }: { readonly searchRoots: SearchRoots; readonly tools: ToolReading },
 ): CodexChoice {
   const found = findTool(PROVIDERS.codex, searchRoots, tools.path("codex"));
   return {

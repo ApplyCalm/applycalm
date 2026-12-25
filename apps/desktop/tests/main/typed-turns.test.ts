@@ -2,7 +2,14 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Deferred, Effect, Fiber } from "effect";
 import { typedTurns } from "../../src/main/typed-turns.ts";
+import type { Settings } from "../../src/shared/settings.ts";
+import { toolsOf } from "./tools-of.ts";
 
+const TYPED: Settings = {
+  language: "en",
+  appearance: "system",
+  tools: { claude: { args: "--chrome" } },
+};
 const TURN = {
   cwd: "",
   prompt: "",
@@ -17,7 +24,7 @@ void test("a turn counts from its start to its end or stop, for a provider with 
   const waits = () => Deferred.await(over);
   const harness = turns.counting(
     () => ({ runTurn: waits, runSearch: waits }),
-    (provider) => provider === "claude",
+    toolsOf({}, () => TYPED).now,
   );
   const start = (cliModel: string) =>
     Effect.runFork(harness(undefined, false, { cliModel }).runTurn(TURN));

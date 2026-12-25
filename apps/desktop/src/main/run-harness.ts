@@ -14,7 +14,7 @@ import {
   importHarness,
 } from "./import-harness.ts";
 import { openCodeInstallation } from "./opencode.ts";
-import { type OwnTools, ownTools } from "./own-tools.ts";
+import { type OwnTools, ownTools, type ToolReading } from "./own-tools.ts";
 import { piSetup } from "./pi-catalog.ts";
 import type { SearchRoots } from "./provider-find.ts";
 import { codexChosen } from "./run-settings.ts";
@@ -51,17 +51,18 @@ interface Given extends Pick<HarnessCallbacks, "quitting" | "deletionFailed"> {
 }
 
 export async function runHarness(place: Place, { env, piKeys, ...given }: Given) {
-  const { data, settings, tools } = place;
+  const { data, settings, tools, searchRoots } = place;
+  const at = (now: ToolReading = tools.now()) => ({ searchRoots, tools: now });
   const turns = await fakeTurns(process.env, APPLYCALM_TEST_BUILD);
   const harness = importHarness(turns, env, {
     ...given,
     told: fakeTaskLog(process.env, APPLYCALM_TEST_BUILD),
     heard: fakeReplyLog(process.env, APPLYCALM_TEST_BUILD),
     homeHolds: (home) => homeHolds(data, settings(), home),
-    pi: () => ({ setup: piSetup(place), keys: piKeys }),
-    openCode: () => openCodeInstallation(place),
-    cli: (id) => cliSetup(id, place),
-    codex: () => codexChosen(data, settings(), place),
+    pi: (now) => ({ setup: piSetup(at(now)), keys: piKeys }),
+    openCode: (now) => openCodeInstallation(at(now)),
+    cli: (id, now) => cliSetup(id, at(now)),
+    codex: (now) => codexChosen(data, settings(), at(now)),
   });
-  return turnsWithTyped.counting(harness, tools.anyTyped);
+  return turnsWithTyped.counting(harness, tools.now);
 }
