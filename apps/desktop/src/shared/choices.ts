@@ -29,6 +29,8 @@ export const choiceFields = {
   looksAtOthers: Schema.optionalKey(Schema.Boolean),
   /** Whether pictures of the tab are kept as the agent works in it (T3_FEATURES §7). */
   recordTab: Schema.optionalKey(Schema.Boolean),
+  /** Whether a small view of the tab floats over the other pages as the agent works in it. */
+  floatTab: Schema.optionalKey(Schema.Boolean),
 };
 
 const Made = Schema.Struct(choiceFields);
@@ -49,6 +51,7 @@ export const DEFAULT_CHOICES: Choices = {
   stepMode: "fill",
   looksAtOthers: false,
   recordTab: false,
+  floatTab: true,
 };
 
 /** The choices among `settings`, and nothing else of them. */

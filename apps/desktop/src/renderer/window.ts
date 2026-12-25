@@ -1,4 +1,5 @@
 import type { ApplyCalmBridge } from "../shared/bridge.ts";
+import type { FloatingBridge } from "../shared/floating-tab.ts";
 import type { FollowUpBridge } from "../shared/follow-ups.ts";
 import type { LimitBridge } from "../shared/limits.ts";
 import type { MentionCalls } from "../shared/mentions.ts";
@@ -17,6 +18,7 @@ declare global {
       LineBridge &
       LimitBridge &
       ProfilesBridge &
+      FloatingBridge &
       RecordingBridge &
       StashCalls &
       MentionCalls;

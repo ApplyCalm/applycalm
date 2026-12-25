@@ -16,6 +16,7 @@ import { CvsScreen } from "./cvs/CvsScreen.tsx";
 import { CommandDismissed, CoveredContext, useCommandCover } from "./frame/covered.ts";
 import { FindRequest, findRequests } from "./frame/find-request.ts";
 import { UndoVoice } from "./frame/UndoVoice.tsx";
+import { FloatingTab } from "./frame/FloatingTab.tsx";
 import { FIRST_RUN, FrameDataContext } from "./frame/frame-data.ts";
 import { type PageAddress, PageAddressContext } from "./frame/page-address.ts";
 import { useErrors } from "./frame/use-errors.ts";
@@ -62,6 +63,9 @@ const hashOf = (route: string): string => (route === "" ? "" : `#${route}`);
 
 /** The application a Workspace address opens, such as "12" in "workspace/12". */
 const openedIn = (route: string): string | undefined => /^workspace\/(\d{1,9})$/.exec(route)?.[1];
+
+/** The pages the small view of the agent's tab may lie over. The Workspace has a tab of its own. */
+const FLOATS_OVER = /^(applications|cv|answers|profile)(\/|$)/;
 
 interface PageProps {
   readonly route: string;
@@ -175,6 +179,7 @@ function LiveFrame({ page, covered, children }: LiveFrameProps) {
       value={{ ...FIRST_RUN, person, ...workingOn, search, errors, jobLink, ...failures }}
     >
       {children}
+      <FloatingTab open={openedIn(page)} shows={FLOATS_OVER.test(page)} />
       <UndoVoice />
     </FrameDataContext>
   );
