@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { View } from "react-native";
 import { useColours } from "../theme/look.tsx";
 import { CORNER, SPACE } from "../theme/tokens.ts";
+import { Outside } from "./Outside.tsx";
 import { Rows } from "./Rows.tsx";
 import { SectionTitle } from "./SectionTitle.tsx";
 import { Words } from "./Words.tsx";
@@ -31,11 +32,11 @@ export function Card({ title, note, inset = SPACE.l, children }: CardProps) {
         <Rows inset={inset}>{children}</Rows>
       </View>
       {note === undefined ? null : (
-        <View style={{ paddingHorizontal: SPACE.xs }}>
+        <Outside>
           <Words size="meta" tone="inkMuted">
             {note}
           </Words>
-        </View>
+        </Outside>
       )}
     </View>
   );

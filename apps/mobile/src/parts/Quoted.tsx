@@ -1,18 +1,21 @@
 import { View } from "react-native";
-import { useColours } from "../theme/look.tsx";
+import { directionOf } from "../languages.ts";
+import { useColours, useDirection } from "../theme/look.tsx";
 import { CORNER, SPACE } from "../theme/tokens.ts";
 import { Words } from "./Words.tsx";
 
 interface QuotedProps {
   readonly title: string;
   readonly text: string;
-  /** The text is the address of a site. */
-  readonly address?: boolean;
+  /** The site whose address the text is, over it in large letters. */
+  readonly site?: string;
 }
 
 /** Another one's text, whole, on a ground of its own. */
-export function Quoted({ title, text, address = false }: QuotedProps) {
+export function Quoted({ title, text, site }: QuotedProps) {
   const colours = useColours();
+  const own = directionOf(text, useDirection());
+  const address = site !== undefined;
   return (
     <View style={{ gap: SPACE.xs }}>
       <Words size="small" weight="strong" tone="inkMuted">
@@ -20,13 +23,19 @@ export function Quoted({ title, text, address = false }: QuotedProps) {
       </Words>
       <View
         style={{
+          gap: SPACE.xs,
           padding: SPACE.m,
           borderRadius: CORNER.control,
           backgroundColor: colours.sunken,
-          // Every line of a long address starts at the same side in Arabic too.
-          ...(address ? { direction: "ltr" as const } : {}),
+          // The lines start at the side of their own language, and of an address at the left.
+          direction: address ? "ltr" : own,
         }}
       >
+        {address ? (
+          <Words size="heading" weight="strong" address selectable>
+            {site}
+          </Words>
+        ) : null}
         <Words size={address ? "small" : "body"} address={address} selectable>
           {text}
         </Words>

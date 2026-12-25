@@ -13,6 +13,7 @@ import { Card } from "../parts/Card.tsx";
 import { Icon } from "../parts/Icon.tsx";
 import { Mark } from "../parts/Mark.tsx";
 import { Notice } from "../parts/Notice.tsx";
+import { Outside } from "../parts/Outside.tsx";
 import { Page } from "../parts/Page.tsx";
 import { Words } from "../parts/Words.tsx";
 import { useBeside } from "../theme/look.tsx";
@@ -33,7 +34,7 @@ function Need({ icon, text, help }: NeedProps) {
       accessible
       style={{ flexDirection: beside, alignItems: "flex-start", gap: SPACE.m, padding: SPACE.l }}
     >
-      <Icon icon={icon} before="body" />
+      <Icon icon={icon} before={beside === "row" ? "body" : undefined} />
       <View style={{ flexGrow: beside === "row" ? 1 : 0, flexShrink: 1 }}>
         <Words>{text}</Words>
         {help === undefined ? null : (
@@ -56,7 +57,15 @@ export function Welcome() {
   const view = useLink();
   const removed = view.state === "alone" && view.removed;
   return (
-    <Page>
+    <Page
+      footer={
+        <Button
+          kind="main"
+          label={t("welcome.connect")}
+          onPress={() => navigation.navigate("connect")}
+        />
+      }
+    >
       {removed ? (
         <Notice
           icon={Unplug}
@@ -65,7 +74,7 @@ export function Welcome() {
           help={t("welcome.removedHelp")}
         />
       ) : (
-        <View style={{ gap: SPACE.l }}>
+        <Outside>
           <Mark />
           <View style={{ gap: SPACE.s }}>
             <Words size="title" weight="strong" heading>
@@ -73,18 +82,13 @@ export function Welcome() {
             </Words>
             <Words tone="inkMuted">{t("welcome.what")}</Words>
           </View>
-        </View>
+        </Outside>
       )}
       <Card title={t("welcome.needs")} inset={AFTER_ICON}>
         <Need icon={Monitor} text={t("welcome.desktop")} help={t("welcome.desktopFrom")} />
         <Need icon={Wifi} text={t("welcome.network")} />
         <Need icon={Smartphone} text={t("welcome.access")} />
       </Card>
-      <Button
-        kind="main"
-        label={t("welcome.connect")}
-        onPress={() => navigation.navigate("connect")}
-      />
       <SettingsRow />
     </Page>
   );

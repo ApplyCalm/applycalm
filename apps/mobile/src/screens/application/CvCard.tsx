@@ -20,6 +20,7 @@ import { Button } from "../../parts/Button.tsx";
 import { Card } from "../../parts/Card.tsx";
 import { Marked } from "../../parts/Marked.tsx";
 import { Option } from "../../parts/Option.tsx";
+import { Outside } from "../../parts/Outside.tsx";
 import { Words } from "../../parts/Words.tsx";
 import { useLanguage } from "../../theme/look.tsx";
 import { SPACE } from "../../theme/tokens.ts";
@@ -117,7 +118,9 @@ function Answer({ job, open, off, changes, review }: ReviewProps) {
   return (
     <View style={{ gap: SPACE.m }}>
       {changes.asked === true && !again ? (
-        <Words tone="inkMuted">{t("cv.unansweredYet")}</Words>
+        <Outside>
+          <Words tone="inkMuted">{t("cv.unansweredYet")}</Words>
+        </Outside>
       ) : null}
       {commented ? (
         <Button kind="main" label={t("cv.sendComments")} disabled={off} onPress={send} />
@@ -146,7 +149,11 @@ export function CvCard(props: CvProps) {
   const all: ReviewProps = { ...props, revising: atWork };
   return (
     <>
-      {offeredIn(changes).length === 0 ? <Words>{t("cv.unchanged")}</Words> : null}
+      {offeredIn(changes).length === 0 ? (
+        <Outside>
+          <Words>{t("cv.unchanged")}</Words>
+        </Outside>
+      ) : null}
       {changes.sections.map((section) => (
         <Card key={section.heading} title={joined(section.heading.split(PART), language)}>
           {changesUnder(section).map((change) => (

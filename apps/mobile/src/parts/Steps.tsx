@@ -1,6 +1,6 @@
 import Check from "lucide-react-native/icons/check";
 import { useWindowDimensions, View } from "react-native";
-import { useColours } from "../theme/look.tsx";
+import { useColours, useStepDone } from "../theme/look.tsx";
 import { EDGE, MOST, SIDE, SPACE } from "../theme/tokens.ts";
 import { Icon } from "./Icon.tsx";
 import { Words } from "./Words.tsx";
@@ -18,7 +18,7 @@ const LARGE_TEXT = 1.4;
 function Circle({ number, state }: { readonly number: number; readonly state: State }) {
   const colours = useColours();
   const side = SIDE.step * Math.max(1, Math.min(useWindowDimensions().fontScale, MOST.mark));
-  const ground = { done: colours.success, now: colours.action, later: colours.lit };
+  const ground = { done: useStepDone(), now: colours.action, later: colours.lit };
   return (
     <View
       style={{
@@ -31,7 +31,7 @@ function Circle({ number, state }: { readonly number: number; readonly state: St
       }}
     >
       {state === "done" ? (
-        <Icon icon={Check} tone="sunken" />
+        <Icon icon={Check} tone="onAction" />
       ) : (
         <Words
           size="meta"
@@ -62,13 +62,14 @@ function Name({ name, state }: { readonly name: string; readonly state: State })
 /** The steps of the way to an application that was sent, with the one the person is at. */
 export function Steps({ label, steps }: StepsProps) {
   const colours = useColours();
+  const past = useStepDone();
   const across = useWindowDimensions().fontScale < LARGE_TEXT;
   const line = (shown: boolean, done: boolean) => (
     <View
       style={{
         flex: 1,
         height: EDGE,
-        backgroundColor: !shown ? undefined : done ? colours.success : colours.line,
+        backgroundColor: !shown ? undefined : done ? past : colours.line,
       }}
     />
   );

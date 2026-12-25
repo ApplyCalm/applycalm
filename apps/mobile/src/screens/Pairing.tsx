@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { AccessibilityInfo, View } from "react-native";
 import { Button } from "../parts/Button.tsx";
+import { Outside } from "../parts/Outside.tsx";
 import { Page } from "../parts/Page.tsx";
 import { Spinner } from "../parts/Spinner.tsx";
 import { Words } from "../parts/Words.tsx";
@@ -48,32 +49,36 @@ export function Pairing({ digits }: { readonly digits: string | undefined }) {
   useEffect(() => AccessibilityInfo.announceForAccessibility(title), [title]);
   return (
     <Page>
-      <View style={{ gap: SPACE.s }}>
+      <Outside>
         <Words size="title" weight="strong" heading>
           {title}
         </Words>
         {waiting ? null : <Words tone="inkMuted">{t("pairing.calling")}</Words>}
-      </View>
+      </Outside>
       {waiting ? (
         <>
           <Digits digits={digits} />
-          <Words>{t("pairing.waiting")}</Words>
+          <Outside>
+            <Words>{t("pairing.waiting")}</Words>
+          </Outside>
         </>
       ) : null}
-      <View
-        style={{
-          flexDirection: beside,
-          alignItems: beside === "row" ? "center" : "flex-start",
-          gap: SPACE.m,
-        }}
-      >
-        <Spinner />
-        {waiting ? (
-          <Words size="small" tone="inkMuted">
-            {t("pairing.forAllow")}
-          </Words>
-        ) : null}
-      </View>
+      <Outside>
+        <View
+          style={{
+            flexDirection: beside,
+            alignItems: beside === "row" ? "center" : "flex-start",
+            gap: SPACE.m,
+          }}
+        >
+          <Spinner tone="inkMuted" before="small" />
+          {waiting ? (
+            <Words size="small" tone="inkMuted">
+              {t("pairing.forAllow")}
+            </Words>
+          ) : null}
+        </View>
+      </Outside>
       <Button label={t("action.cancel")} onPress={() => link.stopPairing()} />
     </Page>
   );

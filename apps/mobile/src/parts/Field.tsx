@@ -1,5 +1,5 @@
 import { TextInput, type TextInputProps } from "react-native";
-import { useColours } from "../theme/look.tsx";
+import { useColours, useDirection } from "../theme/look.tsx";
 import { CORNER, HAIRLINE, OFF, SIZE, SPACE, TOUCH } from "../theme/tokens.ts";
 
 interface FieldProps extends Pick<
@@ -21,16 +21,16 @@ interface FieldProps extends Pick<
   readonly wrong?: boolean;
   /** What the keyboard's own button does, for a text of one line. */
   readonly onSubmit?: () => void;
-  /** A few words, as of a search, in a field of one line. */
-  readonly short?: boolean;
-  /** A code, which is read from left to right in every language. */
+  /** A code, which is read from left to right in every language. Its field stands on the page itself,
+   * and the others on a card. */
   readonly code?: boolean;
 }
 
 /** A field for a text of any length, which grows with it. */
 export function Field(props: FieldProps) {
-  const { label, onChange, wrong = false, onSubmit, short = false, code = false, ...input } = props;
+  const { label, onChange, wrong = false, onSubmit, code = false, ...input } = props;
   const colours = useColours();
+  const direction = useDirection();
   return (
     <TextInput
       {...input}
@@ -38,21 +38,22 @@ export function Field(props: FieldProps) {
         ? {}
         : { submitBehavior: "blurAndSubmit", returnKeyType: "go", onSubmitEditing: onSubmit })}
       accessibilityLabel={label}
-      multiline={!short}
+      multiline
       placeholderTextColor={colours.inkMuted}
       autoComplete="off"
       onChangeText={onChange}
       style={{
-        minHeight: short ? TOUCH : TOUCH * 2,
+        minHeight: TOUCH * 2,
         padding: SPACE.m,
         borderRadius: CORNER.control,
         borderWidth: HAIRLINE,
         borderColor: wrong ? colours.danger : colours.lineStrong,
-        backgroundColor: colours.sunken,
+        backgroundColor: code ? colours.raised : colours.sunken,
         color: colours.ink,
         fontSize: SIZE.body,
-        textAlignVertical: short ? "center" : "top",
-        writingDirection: code ? "ltr" : "auto",
+        textAlignVertical: "top",
+        // The words that say what goes in are in the language of the app.
+        writingDirection: input.value === "" ? direction : code ? "ltr" : "auto",
         opacity: input.editable === false ? OFF : 1,
       }}
     />

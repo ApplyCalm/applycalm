@@ -12,6 +12,7 @@ import { Card } from "../../parts/Card.tsx";
 import { Field } from "../../parts/Field.tsx";
 import { Marked } from "../../parts/Marked.tsx";
 import { Option } from "../../parts/Option.tsx";
+import { OwnSide } from "../../parts/OwnSide.tsx";
 import { Quoted } from "../../parts/Quoted.tsx";
 import { Toggle } from "../../parts/Toggle.tsx";
 import { useOverKeyboard } from "../../parts/use-over-keyboard.ts";
@@ -92,14 +93,15 @@ interface AnswerProps extends QuestionProps {
   readonly write: (draft: Draft) => void;
 }
 
+type Typing = Omit<ReturnType<typeof useOverKeyboard>, "part">;
+
 /** The field for an answer in the person's own words. */
-function Own({ asked, sending, draft, write }: AnswerProps) {
+function Own({ asked, sending, draft, write, typing }: AnswerProps & { readonly typing: Typing }) {
   const { t } = useTranslation();
-  const { part, ...typing } = useOverKeyboard();
   const picks = (asked.options ?? []).length > 0;
   const label = picks ? t("question.other") : t("question.answer");
   return (
-    <View ref={part} collapsable={false} style={{ gap: SPACE.s }}>
+    <View style={{ gap: SPACE.s }}>
       {picks ? null : (
         <Words size="small" weight="strong" tone="inkMuted">
           {label}
@@ -142,47 +144,66 @@ function SendAnswer({ asked, open, job, off, sending, draft, write }: AnswerProp
   );
 }
 
-/** The form's own options, and a last one for the person's own words. They all start at the side
- * the form's language does, whichever language the app is in. */
-function Options(props: AnswerProps & { readonly options: readonly string[] }) {
-  const { options, asked, off, draft, write } = props;
+interface OptionsProps extends AnswerProps {
+  readonly options: readonly string[];
+  readonly own: boolean;
+  readonly onOwn: (own: boolean) => void;
+}
+
+/** The form's own options, which start at the side the form's language does, and a last one for the
+ * person's own words, which is the app's. */
+function Options({ options, own, onOwn, asked, off, draft, write }: OptionsProps) {
   const { t } = useTranslation();
   const direction = directionOf(options.join(" "), directionOf(asked.question, useDirection()));
-  const [own, setOwn] = useState(() => draft.text !== "" && !options.includes(draft.text));
   return (
-    <>
-      <View
-        accessibilityRole="radiogroup"
-        accessibilityLabel={asked.question}
-        style={{ gap: SPACE.s }}
-      >
-        {options.map((option) => (
-          <Option
-            key={option}
-            label={option}
-            direction={direction}
-            chosen={!own && option === draft.text}
-            disabled={off}
-            onChoose={() => {
-              setOwn(false);
-              write({ ...draft, text: option });
-            }}
-          />
-        ))}
+    <View
+      accessibilityRole="radiogroup"
+      accessibilityLabel={asked.question}
+      style={{ gap: SPACE.s }}
+    >
+      {options.map((option) => (
         <Option
-          label={t("question.other")}
-          icon={Pencil}
+          key={option}
+          label={option}
           direction={direction}
-          chosen={own}
+          chosen={!own && option === draft.text}
           disabled={off}
           onChoose={() => {
-            if (own) return;
-            setOwn(true);
-            write({ ...draft, text: "" });
+            onOwn(false);
+            write({ ...draft, text: option });
           }}
         />
+      ))}
+      <Option
+        label={t("question.other")}
+        icon={Pencil}
+        chosen={own}
+        disabled={off}
+        onChoose={() => {
+          if (own) return;
+          onOwn(true);
+          write({ ...draft, text: "" });
+        }}
+      />
+    </View>
+  );
+}
+
+/** An answer the person picks or writes, and then sends. The keyboard leaves all of it in view from
+ * the field to Send answer. */
+function Answer(props: AnswerProps) {
+  const { asked, draft } = props;
+  const { options = [] } = asked;
+  const { part, ...typing } = useOverKeyboard();
+  const [own, setOwn] = useState(() => draft.text !== "" && !options.includes(draft.text));
+  const picks = options.length > 0;
+  return (
+    <>
+      {picks ? <Options {...props} {...{ options, own }} onOwn={setOwn} /> : null}
+      <View ref={part} collapsable={false} style={{ gap: SPACE.l }}>
+        {own || !picks ? <Own {...props} typing={typing} /> : null}
+        <SendAnswer {...props} />
       </View>
-      {own ? <Own {...props} /> : null}
     </>
   );
 }
@@ -204,18 +225,15 @@ export function QuestionCard(props: QuestionProps) {
   const { t } = useTranslation();
   const { asked, sending } = props;
   const [draft, write] = useDraft(props);
-  const direction = directionOf(asked.question, useDirection());
-  const { options = [] } = asked;
-  const answering = { ...props, draft, write };
   return (
     <Card>
       <View style={{ gap: SPACE.l, padding: SPACE.l }}>
         <Marked {...needMark("question")} text={t("job.asks")} state />
-        <View style={{ direction }}>
+        <OwnSide of={asked.question}>
           <Words size="heading" weight="strong" heading>
             {asked.question}
           </Words>
-        </View>
+        </OwnSide>
         {asked.original === undefined ? null : <Original {...asked.original} />}
         {asked.yesNo === true ? (
           <>
@@ -223,14 +241,7 @@ export function QuestionCard(props: QuestionProps) {
             <YesNo {...props} save={draft.save} />
           </>
         ) : (
-          <>
-            {options.length === 0 ? (
-              <Own {...answering} />
-            ) : (
-              <Options {...answering} options={options} />
-            )}
-            <SendAnswer {...answering} />
-          </>
+          <Answer {...props} {...{ draft, write }} />
         )}
       </View>
     </Card>

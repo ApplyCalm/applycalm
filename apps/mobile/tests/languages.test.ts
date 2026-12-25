@@ -68,6 +68,24 @@ void test("a text begins at the side its own first letter is read from", () => {
   assert.equal(directionOf("はい", "rtl"), "ltr");
 });
 
+void test("every script that is read from the right begins there", () => {
+  const letters = {
+    hebrew: 0x5d0,
+    arabic: 0x627,
+    syriac: 0x710,
+    thaana: 0x780,
+    nko: 0x7ca,
+    samaritan: 0x800,
+    mandaic: 0x840,
+    phoenician: 0x10900,
+    rohingya: 0x10d00,
+    yezidi: 0x10e80,
+    adlam: 0x1e900,
+  };
+  for (const [script, letter] of Object.entries(letters))
+    assert.equal(directionOf(String.fromCodePoint(letter), "ltr"), "rtl", script);
+});
+
 void test("a text without a letter begins where the text around it does", () => {
   assert.equal(directionOf("3–5", "ltr"), "ltr");
   assert.equal(directionOf("(10+)", "rtl"), "rtl");

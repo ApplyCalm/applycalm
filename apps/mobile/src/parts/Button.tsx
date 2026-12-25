@@ -3,8 +3,9 @@ import { useColours } from "../theme/look.tsx";
 import { type Colours, CORNER, OFF, PRESSED, SPACE, TOUCH } from "../theme/tokens.ts";
 import { Words } from "./Words.tsx";
 
-/** A quiet one has no ground and stands at the start, under the text it is about. */
-type Kind = "main" | "plain" | "quiet" | "danger";
+/** A quiet one has no ground and stands at the start, under the text it is about. A `text` one has
+ * none either and stands in the middle, under the button it is second to. */
+type Kind = "main" | "plain" | "quiet" | "text" | "danger";
 
 interface ButtonProps {
   readonly label: string;
@@ -21,6 +22,7 @@ const TEXT: Readonly<Record<Kind, keyof Colours>> = {
   main: "onAction",
   plain: "ink",
   quiet: "link",
+  text: "link",
   danger: "danger",
 };
 
@@ -30,13 +32,16 @@ export function Button(props: ButtonProps) {
   const most = maxFontSizeMultiplier === undefined ? {} : { maxFontSizeMultiplier };
   const colours = useColours();
   const quiet = kind === "quiet";
-  const ground = kind === "main" ? colours.action : quiet ? "transparent" : colours.lit;
+  const ground =
+    kind === "main" ? colours.action : quiet || kind === "text" ? undefined : colours.lit;
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityHint={hint}
       accessibilityState={{ disabled }}
       disabled={disabled}
+      // Without it Android fades the label a second time, on the faded ground.
+      needsOffscreenAlphaCompositing
       onPress={onPress}
       style={({ pressed }) => ({
         minHeight: TOUCH,

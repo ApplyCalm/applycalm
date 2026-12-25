@@ -1,10 +1,10 @@
 import { type ReactNode, useEffect } from "react";
 import { KeyboardAvoidingView, Modal, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { landing } from "../phone.ts";
 import { useColours, useShade } from "../theme/look.tsx";
 import { CORNER, SPACE, WIDEST } from "../theme/tokens.ts";
 import { Cover } from "./Cover.tsx";
+import { useWindowInsets } from "./window-insets.ts";
 
 interface SheetProps {
   /** What it shows, by a name of its own, where one sheet shows one thing after another. */
@@ -26,7 +26,7 @@ function Lands() {
 export function Sheet({ shows, onClose, children }: SheetProps) {
   const colours = useColours();
   const shade = useShade();
-  const { top, bottom } = useSafeAreaInsets();
+  const { top, bottom } = useWindowInsets();
   return (
     <Modal transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
       <Lands key={shows} />

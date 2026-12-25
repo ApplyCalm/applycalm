@@ -2,7 +2,16 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { type Colours, COLOURS, LINE_HEIGHT, SIZE, TILE, WEIGHT } from "../../src/theme/tokens.ts";
+import {
+  type Colours,
+  COLOURS,
+  LINE_HEIGHT,
+  ROW_PRESSED,
+  SIZE,
+  STEP_DONE,
+  TILE,
+  WEIGHT,
+} from "../../src/theme/tokens.ts";
 import { APPROVED } from "./approved.ts";
 
 const sheet = readFileSync(
@@ -59,7 +68,7 @@ void test("a company's tile has the desktop's own colours", () => {
 
 void test("the sizes are the approved seven, and Arabic lines have more room", () => {
   assert.deepEqual(Object.values(SIZE), [11, 13, 15, 17, 20, 24, 34]);
-  assert.deepEqual(WEIGHT, { regular: "400", strong: "600", bold: "700" });
+  assert.deepEqual(WEIGHT, { regular: "400", medium: "500", strong: "600", bold: "700" });
   assert(LINE_HEIGHT.ar > LINE_HEIGHT.en);
 });
 
@@ -93,11 +102,22 @@ void test("text and icons stand out from every ground they sit on", () => {
       // The edge of a chosen option and the ground of a switch that is on.
       assert(contrast(colours.action, ground) >= 3, `action ${ground}`);
     }
-    // A pressed row, a mark's own ground and the chosen part of a control.
+    // The row of an application says how it stands, also under a finger.
+    for (const word of words)
+      assert(contrast(colours[word], colours[ROW_PRESSED]) >= 4.5, `${word} on a pressed row`);
+    // Any other pressed row, a mark's own ground and the chosen part of a control.
     for (const word of ["ink", "inkMuted", "link"] as const)
       assert(contrast(colours[word], colours.lit) >= 4.5, `${word} on lit`);
     for (const ground of [colours.action, colours.stop])
       assert(contrast(colours.onAction, ground) >= 4.5);
+  }
+});
+
+void test("a step that is done stands out from the page, and its white tick from the step", () => {
+  for (const theme of THEMES) {
+    const { sunken, onAction } = COLOURS[theme];
+    assert(contrast(STEP_DONE[theme], sunken) >= 3, theme);
+    assert(contrast(onAction, STEP_DONE[theme]) >= 3, theme);
   }
 });
 

@@ -30,6 +30,6 @@ void test("a job board's card and an employer's say what they did before", () =>
 void test("a portal's card offers by hand, and to say it is none, and never the agent's fill", () => {
   const { t } = wordsIn("en");
   const { confirm, reject } = siteWords(t, PORTAL);
-  assert.equal(reject, "I'll apply myself");
+  assert.equal(reject, "I’ll apply myself");
   assert.equal(confirm, "Not a government portal");
 });

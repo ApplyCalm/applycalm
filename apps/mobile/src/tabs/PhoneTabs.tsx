@@ -20,11 +20,14 @@ import {
   type NativeSyntheticEvent,
   Platform,
   useColorScheme,
+  View,
 } from "react-native";
-import { SafeAreaProvider } from "react-native-safe-area-context";
+import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
 import { Tabs, type TabSelectedEvent } from "react-native-screens";
 import { SafeAreaView } from "react-native-screens/experimental";
 import { isRightToLeft } from "../languages.ts";
+import { Fade } from "../parts/Fade.tsx";
+import { WindowInsets } from "../parts/window-insets.ts";
 import { useColours, useLanguage } from "../theme/look.tsx";
 import { onAndroid, onIPhone } from "./bar-look.ts";
 import { tabNamed } from "./tab-list.ts";
@@ -65,14 +68,24 @@ function tabRouter(options: TabRouterOptions) {
   };
 }
 
+/** How high the page fades behind an iPhone's tab bar. */
+const FADE = 104;
+
 /** Android lays the bar over the pages of a tab, so they end where it starts. An iPhone's lists make
- * that room themselves and show through the bar. */
+ * that room themselves and run out behind the bar. */
 function AboveBar({ children }: { readonly children: ReactNode }) {
   const pages = <SafeAreaProvider>{children}</SafeAreaProvider>;
-  return Platform.OS === "android" ? (
-    <SafeAreaView edges={{ bottom: true }}>{pages}</SafeAreaView>
-  ) : (
-    pages
+  return (
+    <WindowInsets value={useSafeAreaInsets()}>
+      {Platform.OS === "android" ? (
+        <SafeAreaView edges={{ bottom: true }}>{pages}</SafeAreaView>
+      ) : (
+        <View style={{ flex: 1 }}>
+          {pages}
+          <Fade height={FADE} />
+        </View>
+      )}
+    </WindowInsets>
   );
 }
 

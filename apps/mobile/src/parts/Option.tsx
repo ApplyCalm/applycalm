@@ -60,9 +60,15 @@ export function Option(props: OptionProps) {
         opacity: disabled ? OFF : 1,
       })}
     >
-      {icon === undefined ? <Circle chosen={chosen} /> : <Icon icon={icon} />}
+      {icon === undefined ? (
+        <Circle chosen={chosen} />
+      ) : (
+        <View style={{ minWidth: SWITCH.circle, alignItems: "center" }}>
+          <Icon icon={icon} />
+        </View>
+      )}
       <View style={{ flexGrow: 1, flexShrink: 1 }}>
-        <Words>{label}</Words>
+        <Words weight={chosen ? "medium" : "regular"}>{label}</Words>
         {note === undefined ? null : (
           <Words size="small" tone="inkMuted">
             {note}

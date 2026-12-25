@@ -9,7 +9,7 @@ interface IconProps {
   readonly tone?: keyof Colours;
   readonly size?: keyof typeof ICON;
   /** The text it stands before. It stays level with the first line when the text takes several. */
-  readonly before?: Size;
+  readonly before?: Size | undefined;
   /** How far that text grows. */
   readonly maxFontSizeMultiplier?: number;
   /** It points along the line, so it is turned round in a language read from right to left. */

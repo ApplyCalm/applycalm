@@ -12,6 +12,12 @@ void test("a row says what waits and that only the computer answers it", () => {
   assert.deepEqual(needLines({ ...ROW, kind: "next" }), ["next"]);
 });
 
+void test("a row names the email or the pack that is ready on the computer", () => {
+  const made = { ...ROW, kind: "ready", onComputer: true } as const;
+  assert.deepEqual(needLines({ ...made, made: "email" }), ["emailMade", "onComputer"]);
+  assert.deepEqual(needLines({ ...made, made: "pack" }), ["packMade", "onComputer"]);
+});
+
 void test("a job board's site or a frame's is not called the employer's", () => {
   assert.deepEqual(needLines({ ...ROW, kind: "site" }), ["site"]);
   assert.deepEqual(needLines({ ...ROW, kind: "site", otherSite: true }), ["otherSite"]);

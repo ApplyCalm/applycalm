@@ -20,7 +20,7 @@ export function WorkingRow({ of, working }: WorkingRowProps) {
     <ApplicationRow of={of}>
       {working ? (
         <View style={{ flexDirection: beside, alignItems: "flex-start", gap: SPACE.s }}>
-          <Spinner />
+          <Spinner before="small" />
           <Words size="small" weight="strong" tone="progress" fills={beside === "row"}>
             {t("announce.working")}
           </Words>

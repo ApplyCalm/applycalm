@@ -2,12 +2,13 @@
 import { useColorScheme, useWindowDimensions } from "react-native";
 import { useTranslation } from "react-i18next";
 import { type Direction, isRightToLeft, type Language, languageOf } from "../languages.ts";
-import { type Colours, COLOURS, SHADE } from "./tokens.ts";
+import { type Colours, COLOURS, SHADE, STEP_DONE } from "./tokens.ts";
 
 const useTheme = () => (useColorScheme() === "dark" ? "dark" : "light");
 
 export const useColours = (): Colours => COLOURS[useTheme()];
 export const useShade = (): string => SHADE[useTheme()];
+export const useStepDone = (): string => STEP_DONE[useTheme()];
 
 /** From this text size on, a word can be wider than the room beside an icon. */
 const HUGE_TEXT = 2;
