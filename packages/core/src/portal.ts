@@ -5,7 +5,7 @@ import { Clock, Effect, Schema } from "effect";
 import { SqlClient } from "effect/sql";
 import { AT_WORK, routeColumns, statusOf } from "./applications.ts";
 import { handOff } from "./fill.ts";
-import { dueByAnswers } from "./fit.ts";
+import { allowsBoard, dueByAnswers } from "./fit.ts";
 import { pageWaitsAfter, questionWaits, readyStands } from "./page-waits.ts";
 import { closedBeforeApplying } from "./postings.ts";
 import type { RunEvent } from "./run-events.ts";
@@ -115,15 +115,6 @@ const settle = (application: number, filled: boolean) =>
     yield* changeStatus(application, due ? "in_progress" : waiting);
   });
 
-/** Whether the person said yes in `events` to a job board's own card about `host`, as their last word. */
-function allowedBoard(events: readonly RunEvent[], host: string): boolean {
-  const at = events.findLastIndex(
-    (event) => event.kind === "site" && !!event.board && !event.portal && event.domain === host,
-  );
-  const answer = at === -1 ? undefined : events.slice(at).find((e) => e.kind === "siteAnswer");
-  return answer?.kind === "siteAnswer" && answer.confirmed;
-}
-
 /** Puts a card about the site of the form at `address`, a job board's, on the feed of run `run`. */
 const putCard = (
   { application, run }: { readonly application: number; readonly run: number },
@@ -142,7 +133,7 @@ const backToBoard = (application: number, run: number, { address, domain }: Site
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const events = (yield* runsOf(application)).flatMap((one) => one.events);
-    if (allowedBoard(events, domain))
+    if (allowsBoard(events, domain))
       return yield* changeApplication(application, routeColumns("board_form", address));
     yield* sql`DELETE FROM confirmed_sites WHERE application_id = ${application} AND domain = ${domain}`;
     return yield* putCard({ application, run }, { address });
