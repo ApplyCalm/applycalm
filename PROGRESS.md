@@ -2,7 +2,7 @@
 
 ## Now
 
-Finish the [roadmap](./docs/ROADMAP.md) (the owner, 2026-12-22). Until the app is built the agent merges everything, rule 31 too. In work: `thread-tools`, `phone-live-app`, `usage-limits`, `tab-recordings`, `board-advice` (only its rule that a yes covers one site, as the advice on terms waits), `side-chats` and `forks`. The roadmap says under each open item what is missing. Next action: merge each as it finishes, then start the next set in `dist/finish/STATE.md`.
+Finish the [roadmap](./docs/ROADMAP.md) (the owner, 2026-12-22). Until the app is built the agent merges everything, rule 31 too. In work: `phone-live-app`, `usage-limits`, `tab-recordings`, `side-chats`, `forks`, `looks` and `world-forms`. The roadmap says under each open item what is missing. Next action: merge each as it finishes, then start the next set in `dist/finish/STATE.md`.
 
 The [score](./docs/ENGINEERING.md) on twenty forms without a playbook is 257 of 263, as [ENGINEERING §2.4](./docs/ENGINEERING.md) says why.
 
@@ -24,19 +24,17 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-25 Deleting a job the agent suggested takes its name out of the feed that told of it, the command line says when an agent suggests one, and it starts in the browser profile of the application that suggested it.
+- 2026-12-25 An agent never gets the end of a link that starts inside a word, nor a file's path with doubled slashes, and one search of your other applications reads a limited number of answers.
+- 2026-12-25 A job the agent suggests fits its card in the smallest window, and the feed names it, links to it once added and says when adding it failed. A card says when it asks because the agent looked at your other applications.
+- 2026-12-25 When you say yes to a job the agent suggests, it is added once, also when the agent asks again. If adding it fails, the agent is told so.
+- 2026-12-25 An agent that looks at your other applications gets your own words whole or not at all, searches only what a read would give it, and is told nothing of one you delete meanwhile.
 - 2026-12-25 Row 31 of the checks takes a corrected document as an answer to a finding, and the phone's Start now holds while a tab is free, as on the desktop.
 - 2026-12-25 The roadmap says that SAP forms are copied only where one opens without an account, as the known ones stand behind one.
 - 2026-12-25 Every document says that the council reads each pull request, and Next has the route by hand for government portals.
 - 2026-12-25 Tests hold what a yes to a job board covers: the site of the board's form alone. A form on another site or another host of the board is filled only once the person confirms it too.
 - 2026-12-25 On Windows `applycalm-cli` shows a command with a file that works in the command prompt and in PowerShell. `send` refuses a message whose letters arrived as question marks, as Windows PowerShell 5.1 does to Arabic, and no longer says it was sent.
 - 2026-12-25 The owner chose that the council reads every pull request, refused the Ember look for one with more colour, and put job boards' terms off so that work goes to sites of every country.
-- 2026-12-25 On Windows `applycalm-cli start` and `send` take a link or a text on standard input alone. The terminal there can run a part of an argument as a command, so nobody can build on that form.
-- 2026-12-25 Deleting a job the agent suggested takes its name out of the feed that told of it, the command line says when an agent suggests one, and it starts in the browser profile of the application that suggested it.
-- 2026-12-25 An agent never gets the end of a link that starts inside a word, nor a file's path with doubled slashes, and one search of your other applications reads a limited number of answers.
-- 2026-12-25 A job the agent suggests fits its card in the smallest window, and the feed names it, links to it once added and says when adding it failed. A card says when it asks because the agent looked at your other applications.
-- 2026-12-25 When you say yes to a job the agent suggests, it is added once, also when the agent asks again. If adding it fails, the agent is told so.
-- 2026-12-25 An agent that looks at your other applications gets your own words whole or not at all, searches only what a read would give it, and is told nothing of one you delete meanwhile.
-- 2026-12-25 On Windows `applycalm-cli` shows a command with a file that works in the command prompt and in PowerShell. `send` refuses a message whose letters arrived as question marks, as Windows PowerShell 5.1 does to Arabic, and no longer says it was sent.
 - 2026-12-25 On Windows `applycalm-cli start` and `send` take a link or a text on standard input alone. The terminal there can run a part of an argument as a command, so nobody can build on that form.
 - 2026-12-25 The test of a change of browser profile clears the owners of its tabs first, as another test file in the same process can leave some on them.
 - 2026-12-25 A change of browser profile asks whenever a tab would close, leaves another application's tab open, and never asks a site again for the page a form led to. It looks once more for a form on its way before the tabs close. Remove says that drafts go too.
@@ -56,8 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-25 The private check reads each whole line of an entry and of a saved answer again, so a date of birth or a passport number after "no." is kept back. A round amount, a date or a line on password resets under a job title no longer keeps an entry out of the menu.
 - 2026-12-24 Let the agent look at your other applications and suggest a new one, off by default. After a look each step in the page asks you.
 - 2026-12-24 Tools list, search and read the other applications of a person and propose a new one. No turn has them yet.
-- 2026-12-24 The feed names each other application an agent looked at. The run keeps their ids alone.
-- 2026-12-24 Core can list, search and read the other applications of a person, for an agent that helps with one.
-- 2026-12-24 More in the browser shows its tooltip again. A picker without a hint had cleared the title of its button.
-- 2026-12-24 Settings has browser profiles, so one site can stay signed in with two accounts. The person picks one for an application in the browser pane, and Remove deletes what the sites kept there.
-- 2026-12-24 An application can move to another browser profile, and a profile can be removed with everything the sites kept there. The agent and the phone never hear of a profile. No screen shows this yet.
