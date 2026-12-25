@@ -18,29 +18,46 @@ export type MessageRead = typeof MessageRead.Type;
  * They are no message of the person's, so only the search for its job reads them.
  */
 const SUGGESTED = -1;
+/** The same where the agent was one outside ApplyCalm. */
+const SUGGESTED_OUTSIDE = -3;
 
 /** The reader of a message no turn had read as the person set it aside (message-rewind.ts). */
 export const SET_ASIDE = -2;
 
-/** Keeps `message` as such words. */
-export const markSuggested = (message: number) =>
-  Effect.flatMap(
-    SqlClient.SqlClient,
-    (sql) => sql`UPDATE messages SET read_run = ${SUGGESTED} WHERE id = ${message}`,
-  );
+/** Who suggested a job: the agent of another application, or one outside ApplyCalm. */
+export type Suggester = "inside" | "outside";
+
+/** Keeps `message` as such words, which came from `by`. */
+export const markSuggested = (message: number, by: Suggester) =>
+  Effect.flatMap(SqlClient.SqlClient, (sql) => {
+    const reader = by === "outside" ? SUGGESTED_OUTSIDE : SUGGESTED;
+    return sql`UPDATE messages SET read_run = ${reader} WHERE id = ${message}`;
+  });
 
 /** Whether a row of `messages` is the person's own, as SQL. */
-export const isPersons = (sql: SqlClient.SqlClient) => sql`read_run IS NOT ${SUGGESTED}`;
+export const isPersons = (sql: SqlClient.SqlClient) =>
+  sql`(read_run IS NULL OR read_run NOT IN (${SUGGESTED}, ${SUGGESTED_OUTSIDE}))`;
 
-/** When the person added `application`, which the agent of another one suggested, or undefined. */
+/** When the person added `application`, which an agent suggested, or undefined. */
 export const suggestedAt = (application: number) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const rows = yield* sql<{ at: string }>`
       SELECT sent_at AS at FROM messages
-      WHERE application_id = ${application} AND read_run = ${SUGGESTED}
+      WHERE application_id = ${application} AND read_run IN (${SUGGESTED}, ${SUGGESTED_OUTSIDE})
     `;
     return rows[0]?.at;
+  });
+
+/** Whether the agent that suggested `application` was one outside ApplyCalm. */
+export const suggestedOutside = (application: number) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const rows = yield* sql`
+      SELECT 1 FROM messages
+      WHERE application_id = ${application} AND read_run = ${SUGGESTED_OUTSIDE}
+    `;
+    return rows.length > 0;
   });
 
 /** The columns of `messages` a `MessageRead` comes from. */
