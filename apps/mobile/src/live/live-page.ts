@@ -9,7 +9,7 @@ import { type Answered, Inputs } from "./inputs.ts";
 import type { Point, Size } from "./lie.ts";
 import { type Asked, NEW_TAB, NOTHING, type PageShown, type Told } from "./page-shown.ts";
 import type { LiveTab, LiveTabs, TabBar } from "./tabs.ts";
-import type { RemoteKey, Strike } from "./typed.ts";
+import type { Emptied, RemoteKey, Strike } from "./typed.ts";
 import { Typing } from "./typing.ts";
 
 type Control = Extract<FromComputer, { readonly type: "control" }>;
@@ -148,8 +148,8 @@ export class LivePage {
     this.#tools.link.tell({ type: "seen", picture: next.picture.number });
   }
 
-  /** The phone's own field holds `value` now. `first` is the first change since it is in use. */
-  readonly types = (value: string, first = false) => this.#typing.types(value, first);
+  /** The phone's own field holds `value` now. `emptied` comes while an iPhone may have emptied it. */
+  readonly types = (value: string, emptied?: Emptied) => this.#typing.types(value, emptied);
   readonly presses = (key: RemoteKey) => this.#typing.strikes(key);
   readonly stopsTyping = () => this.#typing.closes();
 
