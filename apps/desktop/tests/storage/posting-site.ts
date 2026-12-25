@@ -39,7 +39,8 @@ function listen(server: Server): Promise<number> {
 const server = createServer((request, response) => {
   const path = request.url ?? "/";
   asked.push(path);
-  void (meanwhile.get(path)?.() ?? Promise.resolve()).then(() => {
+  const acts = [...meanwhile].flatMap(([from, act]) => (from === path ? [act()] : []));
+  void Promise.all(acts).then(() => {
     const status = answers.get(path) ?? 200;
     if (status === NO_ANSWER) return void request.socket.destroy();
     return void response.writeHead(status).end("<!doctype html><title>Orchard Lane</title>");
