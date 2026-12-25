@@ -712,3 +712,11 @@ The numbers from 648 to 684 and from 687 to 694 are left for other branches.
 697. Tell the person when they start a link that another application already has. Only forks know of each other today.
 698. Count a form for the other copies of an application from the moment it leaves when the person sent it in the page and nothing held it. Today it counts once its page tells how it ended, so for those seconds, or after a quit before then, another copy is not told of it. A form held for Send it counts from the start.
 699. Keep the name of the button the agent pressed with the form the guard holds. After Send it the app can then tell a step, such as Save and continue, from an application, and need not ask the person or tell the other copies that it may have been sent. This changes the action guard's own code, so it is a task of its own.
+
+## Agents outside the app
+
+850. Keep a quiet connection of an outside agent open for longer than Node's five seconds, with a limit of its own. A call sent at the moment it closes can fail today. Nobody has seen it happen.
+851. Give each kind of agent its own set-up steps in Settings, and show which agents connected last and when.
+852. Check the host and compare the key in the tool server of a turn the same way as the server for outside agents does.
+853. Add Outside agents in Settings to the measured pass, in a commit of its own, as that file is a check.
+854. Ask before a press on a notification leaves an unsaved form of My profile. The reminders to follow up do the same today.
