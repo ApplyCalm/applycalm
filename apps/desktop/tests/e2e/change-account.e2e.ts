@@ -25,7 +25,8 @@ const buttonOf = (page: Page, say: Say, key: string) =>
 
 async function checkingAccount(page: Page, home: string, say: Say, language: string) {
   const start = buttonOf(page, say, "settings.providers.signIn");
-  await shown(start);
+  // It shows at once, and takes a press once the check before this one has answered.
+  await shown(start.and(page.locator(":enabled")));
   unlinkSync(join(home, "hold-reply"));
   const read = join(home, "before-read");
   writeFileSync(read, "");
