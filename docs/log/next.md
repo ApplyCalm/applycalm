@@ -614,4 +614,7 @@ The numbers from 468 to 508 stand in other parts or are left for other branches.
 641. On an iPhone, put the Arabic hint of an empty field at the start of the line. Every field of the phone app has it at the end now.
 642. On an iPhone, turn the Back arrow around as soon as the person changes the app's language. It points the wrong way until the app starts again.
 643. Move an application to Applied when the person sends a form with Enter inside a frame of another site. The form arrives, and the application stays where it was until the person says that they applied.
-644. When the zoom button is pressed while the person types, show the start of what they typed. The zoom goes to the place they tapped, so in a wide field the first letters can be out of view.
+644. When the zoom button is pressed while the person types, show the start of what they typed. The zoom goes to the place they tapped, so in a wide field the first letters can be out of view. The phone needs to know where the field is and which way its text runs, so the computer has to send its box and its direction with the `field` message.
+645. Try one bar at the top of the phone's live page in place of two, so that the page gets more room.
+646. Ask a native reader of Arabic which word fits a form that ApplyCalm held, «احتجز» or «أوقف». The desktop and the phone should then use the same one.
+647. Show the first picture on the phone of a tab that a site opens while the computer shows another screen, such as Settings. The phone goes to that tab and waits without end, until the person picks the tab again from the list. A tab that opens while the computer shows the application itself has its picture at once.
