@@ -25,7 +25,7 @@ export interface FeedPlace {
 
 /**
  * A message, or the line of a clear, and where it stands. A message that `opens` a run stands
- * before that run's line, and the line of a clear `closes` its part.
+ * before that run's line. The line of a clear, and what stands right over it, `closes` its part.
  */
 export interface MessageAt extends FeedPlace {
   readonly item: FeedItem;
@@ -101,6 +101,9 @@ export function placesOf(
     if (message.queued !== undefined) return [];
     const item = { ...personItem(message), ...rewindOf(clears, message) };
     const of = { item, part: partFor(clears, message), closes: false };
+    // One still queued as it was set aside stood at the end, so it stays over the rewind's line.
+    if (item.aside !== undefined && message.run === undefined)
+      return [{ ...of, at: message.sentAt, opens: false, closes: true }];
     if (message.steeredAt !== undefined) return [{ ...of, at: message.steeredAt, opens: false }];
     const reader = runs.find((run) => run.id === message.run);
     return [{ ...of, at: reader?.startedAt ?? message.sentAt, opens: reader !== undefined }];
@@ -114,7 +117,8 @@ export function placesOf(
     (one, other) =>
       one.part - other.part ||
       Number(one.closes) - Number(other.closes) ||
-      (one.at < other.at ? -1 : one.at > other.at ? 1 : 0),
+      // The messages that close a part are in order, and its line comes after them.
+      (one.closes || one.at === other.at ? 0 : one.at < other.at ? -1 : 1),
   );
 }
 

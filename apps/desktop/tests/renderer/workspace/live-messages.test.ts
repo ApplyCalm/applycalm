@@ -236,6 +236,65 @@ void test("an edit from further back sets aside an older edit's line with what s
   ]);
 });
 
+/** The words, runs and lines of the feed in order, with the number of the edit that set each aside. */
+const marksOf = (job: JobView) =>
+  applicationOf(job, WORDS, NOW).feed.flatMap((item) => {
+    if (item.kind === "cleared") return [`line ${item.rewind ?? "clear"}`];
+    if (item.kind !== "person" && item.kind !== "agent" && item.kind !== "run") return [];
+    const words = item.kind === "run" ? "run" : item.kind === "agent" ? item.text.en : item.text;
+    return [item.aside === undefined ? words : `${words} ${item.aside}`];
+  });
+
+void test("a queued message an edit set aside stands right over its line, and no reply above is marked", () => {
+  // The person queued two messages, and sent the second into the turn first.
+  const messages = [
+    wrote("In Lisbon.", 11, { clear: 1 }),
+    wrote("In May.", 12, { run: 2, steeredAt: at(20), clear: 1 }),
+  ];
+  const second = { ...later(2, 10), events: [says("Before.", 15), says("After.", 25)] };
+  const runs = [run([says("One.", 5)]), second];
+  const clears = [{ ...clear(1, 45, 2, 2), from: { run: 2, words: 1 } }];
+  const marks = [
+    "run",
+    "One.",
+    "run",
+    "Before.",
+    "In May. 1",
+    "After. 1",
+    "In Lisbon. 1",
+    "line 1",
+  ];
+  assert.deepEqual(marksOf({ ...view(runs), messages, clears }).slice(1), marks);
+  // The clock went back before the person did.
+  const early = [{ ...clears[0], ...clear(1, 1, 2, 2), from: { run: 2, words: 1 } }];
+  assert.deepEqual(marksOf({ ...view(runs), messages, clears: early }).slice(1), marks);
+});
+
+void test("an edit marks the runs its message began and what they said, as the store leaves them out", () => {
+  const messages = [
+    wrote("Lead with maps.", 1, { run: 1, editFrom: 1 }),
+    wrote("In May.", 6, { run: 2, clear: 1 }),
+  ];
+  const second = { ...later(2, 10), events: [says("Two.", 15)] };
+  const third = { ...later(3, 20), events: [says("Three.", 25)] };
+  const fourth = { ...later(4, 47), events: [says("Four.", 48)] };
+  const runs = [run([says("One.", 5)]), second, third, fourth];
+  const clears = [{ ...clear(1, 45, 3, 1), from: { run: 2, words: 0 } }];
+  assert.deepEqual(marksOf({ ...view(runs), messages, clears }).slice(1), [
+    "Lead with maps.",
+    "run",
+    "One.",
+    "In May. 1",
+    "run 1",
+    "Two. 1",
+    "run 1",
+    "Three. 1",
+    "line 1",
+    "run",
+    "Four.",
+  ]);
+});
+
 void test("the words a search started with can be edited from, and their line asks for new ones", () => {
   const base = view([run([])]);
   const application = { ...base.application, sourceUrl: null };

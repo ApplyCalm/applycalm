@@ -186,27 +186,34 @@ void test("an entry keeps its key when one before it comes or goes, and two of o
   assert.equal(new Set(keys).size, 3);
 });
 
-void test("an edit from a message sets aside all from that message to its line", () => {
-  const line = (rewind: number): FeedItem => ({ kind: "cleared", at, rewind });
-  const aside = (rewind: number): FeedItem => ({
-    kind: "person",
-    at,
-    text: "In May.",
-    aside: rewind,
-  });
-  const feed = [wrote("Go"), run, aside(1), run, said, line(1), wrote("In June."), run];
-  assert.deepEqual([...asidesOf(feed)], [2, 3, 4]);
-  // An edit from further back takes in the line of an earlier one.
-  const again = [
-    wrote("Go"),
-    aside(2),
-    aside(1),
-    line(1),
-    aside(2),
-    run,
-    line(2),
-    wrote("In July."),
-  ];
-  assert.deepEqual(asidesOf(again), new Set([1, 2, 3, 4, 5]));
-  assert.equal(asidesOf([wrote("Go"), run, { kind: "cleared", at }]).size, 0);
+const asideRun: FeedItem = { kind: "run", at, seconds: 4, steps: [], aside: 1 };
+const asideSaid: FeedItem = { kind: "agent", at, text: { en: "Done", ar: "Done" }, aside: 1 };
+
+void test("the line of what was set aside runs along messages, replies and runs, and a card breaks it", () => {
+  const line: FeedItem = { kind: "cleared", at, rewind: 1 };
+  const aside: FeedItem = { kind: "person", at, text: "In May.", aside: 1 };
+  const site: FeedItem = { kind: "site", at, address: "jobs.example", answer: "yes" };
+  const feed = [wrote("Go"), run, aside, asideRun, site, asideSaid, line, wrote("In June.")];
+  assert.deepEqual(
+    [...asidesOf(feed, new Set())],
+    [
+      [2, { first: true, on: true }],
+      [3, { first: false, on: false }],
+      [5, { first: true, on: false }],
+    ],
+  );
+});
+
+void test("a helper a folded run hides neither breaks the line nor draws it past the last entry", () => {
+  const line: FeedItem = { kind: "cleared", at, rewind: 1 };
+  const over = helper("finished");
+  const feed = [asideRun, over, asideSaid, over, line];
+  assert.deepEqual(
+    [...asidesOf(feed, new Set([1, 3]))],
+    [
+      [0, { first: true, on: true }],
+      [2, { first: false, on: false }],
+    ],
+  );
+  assert.deepEqual([...asidesOf(feed, new Set())].at(0), [0, { first: true, on: false }]);
 });

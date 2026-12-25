@@ -2,11 +2,10 @@
 // RevertUserMessageButton, and the question that says what goes back and what can't.
 import { ConfirmDialog, IconButton } from "@applycalm/ui";
 import { Pencil } from "lucide-react";
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { FeedItem } from "../preview/model.ts";
 import { boxes } from "./box-draft.ts";
-import { COMPOSER_FIELD } from "./composer-send.ts";
 import { HIDDEN } from "./CopyMessage.tsx";
 import { editFrom } from "./edit-from.ts";
 import { useDraftKey, useKept } from "./kept.ts";
@@ -34,22 +33,32 @@ export function RewindMessage({ item }: { readonly item: Person }) {
   const application = useDraftKey();
   const actions = useRunActions();
   const why = useOffWords(application, actions?.rewind?.off);
+  const reason = useId();
   const [asking, setAsking] = useState(false);
   const agreed = useRef(false);
   if (actions?.rewind === undefined || item.editFrom === undefined) return null;
   return (
-    <span className={asking ? "flex" : `flex ${HIDDEN}`}>
+    <span className={`flex ${HIDDEN}`} data-asking={asking ? "" : undefined}>
       <IconButton
         size="small"
         icon={Pencil}
         name={t("feed.editFrom")}
         title={why ?? t("feed.editFrom")}
-        disabled={why !== undefined}
+        // The keyboard still reaches it, so a screen reader can say why it is off.
+        aria-disabled={why !== undefined}
+        aria-describedby={why === undefined ? undefined : reason}
+        className="aria-disabled:text-line-strong aria-disabled:hover:bg-transparent"
         onClick={() => {
+          if (why !== undefined) return;
           agreed.current = false;
           setAsking(true);
         }}
       />
+      {why === undefined ? null : (
+        <span id={reason} className="sr-only">
+          {why}
+        </span>
+      )}
       <ConfirmDialog
         open={asking}
         onOpenChange={setAsking}
@@ -57,8 +66,8 @@ export function RewindMessage({ item }: { readonly item: Person }) {
         confirm={t("feed.editFrom")}
         confirmKind="main"
         cancel={t("feed.cancel")}
-        // The button goes with the message, so the box it comes back to takes the keys.
-        finalFocus={() => (agreed.current && document.getElementById(COMPOSER_FIELD)) || true}
+        // The box takes the keys once the message is back in it (QueuedComposer.tsx).
+        finalFocus={() => !agreed.current}
         onConfirm={() => {
           agreed.current = true;
           setAsking(false);

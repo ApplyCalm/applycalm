@@ -37,13 +37,21 @@ export const emptied = (box: BoxDraft, was: Held): BoxDraft =>
     ? { ...box, text: "", fields: [], mentions: [], unsent: false }
     : box;
 
-/** The box with a message put back into it, and whether all of the message is there. */
+/**
+ * The box with a message put back into it, whether all of the message is there, and what it names
+ * that found no room.
+ */
 export function takenBack(box: BoxDraft, { text, fields, mentions = [] }: StashedDraft) {
   const joined = mentions.reduce(withMention, fields.reduce(withField, box));
   const held = new Set([...joined.fields.map(fieldKey), ...joined.mentions.map(mentionKey)]);
+  const noRoom = {
+    fields: fields.filter((field) => !held.has(fieldKey(field))),
+    mentions: mentions.filter((mention) => !held.has(mentionKey(mention))),
+  };
   return {
     box: { ...joined, text: text === "" ? box.text : restoredText(box.text, text) },
-    whole: [...fields.map(fieldKey), ...mentions.map(mentionKey)].every((key) => held.has(key)),
+    whole: noRoom.fields.length + noRoom.mentions.length === 0,
+    noRoom,
   };
 }
 

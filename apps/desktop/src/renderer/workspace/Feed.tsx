@@ -46,6 +46,7 @@ import { When } from "./When.tsx";
 import { COMPOSER_FIELD } from "./composer-send.ts";
 import { FeedPosition, followNewest, KeepPlace, type Followed, type Keep } from "./feed-follow.ts";
 import {
+  type Aside,
   asidesOf,
   foldsOf,
   foldStates,
@@ -194,28 +195,29 @@ function Item({ item, run, join }: EntryProps) {
   return <ReadyCard item={item} />;
 }
 
-// One line runs along all that was set aside, over the gaps between the entries. It stands between
-// the strips of the turn rail and the words, clear of both.
+// One line runs along the entries set aside one after another, over the gaps between them.
 const ASIDE =
-  "relative before:absolute before:inset-y-0 before:-start-1 before:w-px before:bg-line-strong";
+  "relative ps-3 before:absolute before:inset-y-0 before:start-0 before:w-px before:bg-line-strong";
 const ASIDE_ON = `${ASIDE} before:-bottom-4`;
 
 interface EntryAt extends EntryProps {
   readonly hidden: boolean;
-  /** It is set aside, alone or as the last one, or with the entry after it. */
-  readonly aside: "last" | "on" | undefined;
+  /** How it stands among the entries set aside around it, if it is. */
+  readonly aside: Aside | undefined;
 }
 
 /** One entry of the feed. Find looks through each but a run, whose steps T3 Code leaves out too. */
 function Entry({ item, run, join, hidden, aside }: EntryAt) {
+  const { t } = useTranslation();
   // The rail finds an entry by its place, so a hidden one leaves an empty item.
   if (hidden) return <li hidden />;
   return (
     <li
       data-find-text={item.kind === "run" ? undefined : ""}
-      data-aside={aside}
-      className={aside && (aside === "on" ? ASIDE_ON : ASIDE)}
+      data-aside={aside && (aside.on ? "on" : "last")}
+      className={aside && (aside.on ? ASIDE_ON : ASIDE)}
     >
+      {aside?.first ? <p className="pb-1 text-small text-ink-muted">{t("feed.setAside")}</p> : null}
       <SetAside value={aside !== undefined}>
         <Item item={item} run={run} join={join} />
       </SetAside>
@@ -233,21 +235,17 @@ interface EntriesProps {
 function Entries({ feed, finding }: EntriesProps) {
   const folds = useMemo(() => foldsOf(feed), [feed]);
   const joins = useMemo(() => joinsOf(feed), [feed]);
-  const asides = useMemo(() => asidesOf(feed), [feed]);
   const keys = useMemo(() => keysOf(feed), [feed]);
   // The person's last press on each run's fold.
   const [presses, setPresses] = useState<ReadonlyMap<string, Press>>(new Map());
   const { open, hidden } = useMemo(() => foldStates(feed, folds, presses), [feed, folds, presses]);
+  const asides = useMemo(() => asidesOf(feed, hidden), [feed, hidden]);
   const runAt = (index: number, key: string): EntryProps["run"] => {
     const fold = folds.get(index);
     if (fold === undefined) return undefined;
     const onPress = (now: boolean) =>
       setPresses((before) => new Map(before).set(key, { live: fold.live, open: now }));
     return { fold, open: open.has(index), onPress };
-  };
-  const asideAt = (index: number): EntryAt["aside"] => {
-    if (!asides.has(index)) return undefined;
-    return asides.has(index + 1) ? "on" : "last";
   };
   return (
     // The find bar lies over the feed's top, so the first entry starts under it. The room is a
@@ -264,7 +262,7 @@ function Entries({ feed, finding }: EntriesProps) {
             run={runAt(index, key)}
             join={joins.get(index)}
             hidden={hidden.has(index)}
-            aside={asideAt(index)}
+            aside={asides.get(index)}
           />
         );
       })}
@@ -366,6 +364,17 @@ function useFind(
   return { asked, finding: asked > 0, closeFind };
 }
 
+const isRewind = (item: FeedItem) => item.kind === "cleared" && item.rewind !== undefined;
+/** Goes to the feed's end as the person goes back to a message they had read up to, where its line is. */
+function useEndOnRewind(feed: readonly FeedItem[], followed: RefObject<Followed | undefined>) {
+  const rewinds = feed.filter(isRewind).length;
+  const before = useRef(rewinds);
+  useLayoutEffect(() => {
+    if (rewinds > before.current) followed.current?.toEnd();
+    before.current = rewinds;
+  }, [rewinds, followed]);
+}
+
 const liveRun = (item: FeedItem) => item.kind === "run" && item.live === true;
 
 /** The activity feed, newest at the bottom. It opens on its newest entry and follows it. */
@@ -399,6 +408,7 @@ export function Feed({ application }: { readonly application: Application }) {
   // After find's own effect: this reads the layout, and a feed find is about to hold needs
   // Chromium's anchoring on before that.
   useLayoutEffect(() => followed.current?.settle());
+  useEndOnRewind(application.feed, followed);
   // Keep the space while the person reads the results. Resizing when Scroll to end disappears
   // interrupts its smooth move, and keeping the space on another run can hide its heading.
   const room =

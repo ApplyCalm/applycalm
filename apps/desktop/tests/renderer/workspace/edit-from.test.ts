@@ -2,6 +2,8 @@
 // T3 Code's rewind does (chatViewSend.ts, `rewindToMessage`).
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
+import { MENTIONS_MOST } from "@applycalm/core/mentions";
+import { FIELDS_MOST } from "@applycalm/core/message-fields";
 import type { FeedItem } from "../../../src/renderer/preview/model.ts";
 import { boxes } from "../../../src/renderer/workspace/box-draft.ts";
 import { cameBack, editFrom } from "../../../src/renderer/workspace/edit-from.ts";
@@ -11,9 +13,11 @@ const APPLICATION = "7";
 const OF = { message: 3, sentAt: "2026-12-03T11:19:05.000Z" };
 const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3];
 const ADDRESS = `data:image/png;base64,${Buffer.from(PNG).toString("base64")}`;
-const field = { question: "City", kind: "textbox", nth: 1, of: 1, page: "https://jobs.example" };
-const FIELDS = [{ ...field, kind: "textbox" as const }];
-const MENTIONS = [{ kind: "entry" as const, id: 2, title: "Map renderer", org: "Lumen Atlas" }];
+const page = "https://jobs.example";
+const FIELD = { question: "City", kind: "textbox" as const, nth: 1, of: 1, page };
+const FIELDS = [FIELD];
+const MAPS = { kind: "entry" as const, id: 2, title: "Map renderer", org: "Lumen Atlas" };
+const MENTIONS = [MAPS];
 const MESSAGE = {
   kind: "person",
   at: new Date(OF.sentAt),
@@ -98,19 +102,61 @@ void test("when the app does not go back, the box keeps what it holds and says s
   await assert.rejects(editFrom(APPLICATION, MESSAGE, failed), /closing/u);
   assert.deepEqual([box().text, box().unsent], ["Half a thought", "notRewound"]);
   assert.deepEqual(box().pictures, []);
-  assert.equal(cameBack.get(APPLICATION), before);
+  // The box takes the keys, as the line over it says why.
+  assert.equal(cameBack.get(APPLICATION), before + 2);
+  assert.deepEqual([box().held, box().sending], [false, false]);
 });
 
-void test("a file that fails to be read leaves the message where it is", async () => {
-  let asked = false;
+void test("the app sets the message aside before its files are read, and one that fails is named", async () => {
+  const steps: string[] = [];
   const actions = {
     ...answers(() => {
-      asked = true;
+      steps.push("aside");
       return Promise.resolve(true);
     }),
-    documentText: () => Promise.reject(new Error("The disk is gone.")),
+    documentText: () => {
+      steps.push("read");
+      return Promise.reject(new Error("The disk is gone."));
+    },
   };
-  await assert.rejects(editFrom(APPLICATION, MESSAGE, actions), /disk/u);
-  assert.equal(asked, false);
-  assert.equal(box().unsent, "notRewound");
+  await editFrom(APPLICATION, MESSAGE, actions);
+  assert.deepEqual(steps, ["aside", "read"]);
+  assert.equal(box().text, MESSAGE.text);
+  assert.deepEqual(box().refused, { reason: "readFailed", picture: "notes.txt" });
+});
+
+void test("the box is held from the press until the message is back, so nothing else changes it", async () => {
+  const { promise, resolve } = Promise.withResolvers<boolean>();
+  const before = cameBack.get(APPLICATION);
+  let times = 0;
+  const actions = answers(() => {
+    times += 1;
+    return promise;
+  });
+  const going = editFrom(APPLICATION, MESSAGE, actions);
+  assert.deepEqual([box().held, box().sending, cameBack.get(APPLICATION)], [true, true, before]);
+  // A second press meanwhile does nothing.
+  await editFrom(APPLICATION, MESSAGE, actions);
+  assert.equal(times, 1);
+  resolve(true);
+  await going;
+  assert.deepEqual([box().held, box().sending], [false, false]);
+  assert.equal(cameBack.get(APPLICATION), before + 1);
+});
+
+void test("what the box names stays first, and what finds no room is named over it", async () => {
+  const own = {
+    fields: Array.from({ length: FIELDS_MOST }, (_, nth) => ({ ...FIELD, nth: nth + 2 })),
+    mentions: Array.from({ length: MENTIONS_MOST - 1 }, (_, id) => ({ ...MAPS, id: id + 5 })),
+  };
+  boxes.change(APPLICATION, (now) => ({ ...now, ...own }));
+  const late = { ...MAPS, id: 3, title: "Garden planner" };
+  await editFrom(
+    APPLICATION,
+    { ...MESSAGE, mentions: [MAPS, late] },
+    answers(() => Promise.resolve(true)),
+  );
+  assert.deepEqual(box().fields, own.fields);
+  assert.deepEqual(box().mentions, [...own.mentions, MAPS]);
+  assert.deepEqual(box().unsent, { noRoom: { fields: FIELDS, mentions: [late] } });
 });

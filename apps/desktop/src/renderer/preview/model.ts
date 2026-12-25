@@ -131,8 +131,16 @@ export type FeedItem =
       readonly live?: boolean;
       /** The run at work was stopped and still ends. */
       readonly stopping?: boolean;
+      /** As a message's. */
+      readonly aside?: number;
     }
-  | { readonly kind: "agent"; readonly at: Date; readonly text: Local }
+  | {
+      readonly kind: "agent";
+      readonly at: Date;
+      readonly text: Local;
+      /** As a message's. */
+      readonly aside?: number;
+    }
   /**
    * A message the person wrote to the agent, in whichever language they wrote it, with the
    * pictures they attached to it, by number and name.

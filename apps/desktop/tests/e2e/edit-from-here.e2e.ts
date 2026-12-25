@@ -31,9 +31,25 @@ import {
   importCvs,
   toFitCard,
 } from "./fit-steps.ts";
+import {
+  ask,
+  asides,
+  box,
+  buttonsShow,
+  entry,
+  feed,
+  gone,
+  inView,
+  isOn,
+  line,
+  offReason,
+  pencil,
+  reply,
+} from "./edit-from-steps.ts";
 import { firstTurnCalls, follows, send, siteCard, toldData, untilKind } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 import { drawnPng, holds, pick, png } from "./picture-steps.ts";
+import { ANSWER, WHY } from "./question-steps.ts";
 
 const neverInFront = watchFront();
 const forms = await startFormServer();
@@ -49,6 +65,7 @@ mkdirSync(shots, { recursive: true });
 const LINK = forms.pageUrl("employer");
 const FORM = forms.pageUrl("greenhouse");
 const CALLS = firstTurnCalls(FORM);
+const HANDOVER = "Check the form.";
 const WORDS = {
   en: {
     first: "Lead with the map work, then the garden planner I built last year.",
@@ -60,10 +77,11 @@ const WORDS = {
     changed: "I can start in June.",
     heardChanged: "I will write June.",
     later: "Which form is it?",
+    draft: "Please check the start date again.",
   },
   ar: {
     first: "ابدأ بعمل الخرائط، ثم مخطط الحديقة الذي أنجزته في العام الماضي.",
-    heardFirst: "سأضع عمل الخرائط أولاً في سيرتك الذاتية وفي رسالة التقديم.",
+    heardFirst: "سأضع عمل الخرائط أولًا في سيرتك الذاتية وفي رسالة التقديم.",
     old: "أستطيع البدء في مايو.",
     heardOld: "سأكتب مايو أينما سأل النموذج عن تاريخ البدء.",
     also: "واجعل رسالة التقديم قصيرة.",
@@ -71,6 +89,7 @@ const WORDS = {
     changed: "أستطيع البدء في يونيو.",
     heardChanged: "سأكتب يونيو.",
     later: "أي نموذج هو؟",
+    draft: "راجع تاريخ البدء مرة أخرى.",
   },
 } as const;
 
@@ -82,55 +101,6 @@ const readData = Schema.decodeUnknownSync(Schema.fromJsonString(Told));
 /** The person's messages each turn was told, the first turn first. */
 const told = (userData: string) => toldData(userData).map((data) => readData(data).messages);
 
-const box = (page: Page) => page.locator("#composer");
-const feed = (page: Page) => page.locator("[data-part=feed]");
-/** The feed's entry of the message `text`. */
-const entry = (page: Page, text: string) =>
-  feed(page)
-    .locator("li")
-    .filter({ has: page.locator('[data-from="person"]').getByText(text, { exact: true }) });
-const pencil = (page: Page, say: Say, text: string) =>
-  entry(page, text).getByRole("button", { name: say("feed.editFrom") });
-const dialog = (page: Page, say: Say) =>
-  page.getByRole("alertdialog", { name: say("feed.editFromTitle") });
-const line = (page: Page, say: Say) => feed(page).getByText(say("feed.editedFrom"));
-const gone = { state: "detached", timeout: STEP_MS } as const;
-
-/** Sends `text`, and waits for the agent's reply and the end of its turn. */
-async function reply(page: Page, say: Say, text: string, answer: string): Promise<void> {
-  await send(page, say, text);
-  await shown(feed(page).getByText(answer, { exact: true }), { timeout: STEP_MS });
-  await isOn(page, say, text);
-}
-
-/** Waits until the message `text` can be edited from. */
-const isOn = (page: Page, say: Say, text: string) =>
-  shownWhen(
-    page,
-    ({ words, name }) =>
-      [...document.querySelectorAll("[data-part=feed] li")].some(
-        (item) =>
-          item.querySelector("[data-from=person]")?.textContent?.includes(String(words)) &&
-          item.querySelector(`button[aria-label="${name}"]:enabled`) !== null,
-      ),
-    { words: text, name: say("feed.editFrom") },
-    { timeout: STEP_MS },
-  );
-
-/** Opens the question on the message `text`, by the pointer. */
-async function ask(page: Page, say: Say, text: string) {
-  await entry(page, text).locator('[data-from="person"]').hover();
-  await pencil(page, say, text).click();
-  await shown(dialog(page, say), { timeout: STEP_MS });
-  return dialog(page, say);
-}
-
-/** The entries of the feed that are set aside, by their words. */
-const asides = (page: Page) =>
-  feed(page)
-    .locator("li[data-aside]")
-    .evaluateAll((items) => items.map((item) => item.textContent));
-
 /** What a step reads: the language's words and messages, and the name of its pictures. */
 interface Look {
   readonly at: string;
@@ -141,6 +111,7 @@ interface Look {
 /** Cancel changes nothing, and the keys go back to the button. */
 async function cancelKeeps(page: Page, { at, say, words }: Look): Promise<void> {
   const question = await ask(page, say, words.old);
+  await buttonsShow(page, say, words.old);
   await attachmentShot(page, join(shots, `${at}-dialog.png`));
   await question.getByRole("button", { name: say("feed.cancel") }).click();
   await shown(question, gone);
@@ -150,7 +121,7 @@ async function cancelKeeps(page: Page, { at, say, words }: Look): Promise<void> 
 
 /** The message comes back after what the box holds, and the feed sets aside all it began. */
 async function comesBack(page: Page, { at, say, words }: Look): Promise<void> {
-  await box(page).fill("…");
+  await box(page).fill(words.draft);
   const again = await ask(page, say, words.old);
   await again.getByRole("button", { name: say("feed.editFrom") }).click();
   await shown(line(page, say), { timeout: STEP_MS });
@@ -164,9 +135,11 @@ async function comesBack(page: Page, { at, say, words }: Look): Promise<void> {
         field.selectionStart === field.value.length
       );
     },
-    { text: `…\n\n${words.old}` },
+    { text: `${words.draft}\n\n${words.old}` },
     { timeout: STEP_MS },
   );
+  await inView(page, say);
+  await shown(feed(page).getByText(say("feed.setAside"), { exact: true }).first());
   const set = await asides(page);
   for (const text of [words.old, words.heardOld, words.also, words.heardAlso])
     assert.ok(
@@ -177,8 +150,6 @@ async function comesBack(page: Page, { at, say, words }: Look): Promise<void> {
   assert.equal(await follows(page, words.heardAlso, say("feed.editedFrom")), true);
   assert.equal(await pencil(page, say, words.old).count(), 0);
   await isOn(page, say, words.first);
-  // The picture shows both buttons beside a message as wide as they get.
-  await entry(page, words.first).locator('[data-from="person"]').hover();
   await attachmentShot(page, join(shots, `${at}-aside.png`));
 }
 
@@ -200,14 +171,13 @@ async function takesItsPlace(
     timeout: STEP_MS,
   });
   // The turn still works, so nothing can go back yet.
-  assert.equal(
-    await pencil(page, say, words.first).getAttribute("title"),
-    say("feed.editFromWorking"),
-  );
-  assert.equal(await pencil(page, say, words.first).isDisabled(), true);
+  await offReason(page, say, words.first, "feed.editFromWorking");
+  await attachmentShot(page, join(shots, `${at}-off.png`));
   writeFileSync(end, "");
   await isOn(page, say, words.changed);
   assert.equal(await follows(page, say("feed.editedFrom"), words.changed), true);
+  await box(page).focus();
+  await feed(page).getByText(words.heardChanged, { exact: true }).scrollIntoViewIfNeeded();
   assert.deepEqual(told(userData), [
     [],
     [words.first],
@@ -224,7 +194,7 @@ async function waitsForSite(page: Page, { say, words }: Look): Promise<void> {
   await siteCard(page, say, FORM);
   await shownWhen(
     page,
-    ({ title }) => document.querySelector(`button[title="${title}"]:disabled`) !== null,
+    ({ title }) => document.querySelector(`button[title="${title}"][aria-disabled=true]`) !== null,
     { title: say("feed.editFromAsked") },
     { timeout: STEP_MS },
   );
@@ -289,6 +259,37 @@ for (const language of ["en", "ar"] as const)
     );
   }
 
+/** A question answered after the message still counts, so it stands unmarked among what goes. */
+async function keepsAnswer(page: Page, { at, say, words }: Look): Promise<void> {
+  const card = page.locator("article").filter({ hasText: WHY });
+  await shown(card.getByRole("textbox", { name: say("question.answer") }), { timeout: STEP_MS });
+  await card.getByRole("textbox", { name: say("question.answer") }).fill(ANSWER);
+  await card.getByRole("button", { name: say("question.send") }).click();
+  await shown(feed(page).getByText(words.heardAlso, { exact: true }), { timeout: STEP_MS });
+  await isOn(page, say, words.also);
+  const before = await feed(page).getByText(say("feed.setAside"), { exact: true }).count();
+  const question = await ask(page, say, words.also);
+  await question.getByRole("button", { name: say("feed.editFrom") }).click();
+  await shownWhen(
+    page,
+    ({ words: text }) =>
+      [...document.querySelectorAll("li[data-aside]")].some((item) =>
+        item.textContent?.includes(String(text)),
+      ),
+    { words: words.heardAlso },
+    { timeout: STEP_MS },
+  );
+  const labels = feed(page).getByText(say("feed.setAside"), { exact: true });
+  await labels.nth(before).evaluate((label) => {
+    label.scrollIntoView({ block: "start" });
+  });
+  await attachmentShot(page, join(shots, `${at}-answer.png`));
+  // The question with its answer and the agent's handover both still count, so each parts them.
+  assert.equal((await labels.count()) - before, 3);
+  const set = await asides(page);
+  assert.ok(!set.some((item) => item?.includes(ANSWER) || item?.includes(HANDOVER)));
+}
+
 for (const language of ["en", "ar"] as const)
   void test(
     `in ${language}, a message's picture comes back with it, and the CV that waits stays the person's to approve`,
@@ -296,13 +297,14 @@ for (const language of ["en", "ar"] as const)
     async () => {
       const say = messagesOf(language);
       const words = WORDS[language];
-      const finish = { calls: [read, handoff("button_needs_human", "Check the form.")] };
+      const finish = [read, handoff("button_needs_human", HANDOVER)];
       const app = await appWith(`edit-from-here-picture-${language}`, language, [
         IMPORT_TURN,
         { calls: CALLS },
         FIT_TURN,
         TAILOR_TURN,
-        finish,
+        { calls: [read, { name: "ac_ask_user", arguments: { question: WHY } }] },
+        { calls: finish, says: words.heardAlso },
       ]);
       try {
         const { page, userData } = app;
@@ -323,6 +325,7 @@ for (const language of ["en", "ar"] as const)
         await question.getByRole("button", { name: say("feed.editFrom") }).click();
         await shown(line(page, say), { timeout: STEP_MS });
         await holds(page, say, 1);
+        await inView(page, say);
         assert.equal(await box(page).inputValue(), words.old);
         await attachmentShot(page, join(shots, `${language}-small-back.png`));
         await box(page).fill(words.changed);
@@ -330,9 +333,15 @@ for (const language of ["en", "ar"] as const)
         await shown(entry(page, words.changed).locator("[data-part=pictures] img"), {
           timeout: STEP_MS,
         });
-        await approveCv(page, say, "handoff");
+        await send(page, say, words.also);
+        await approveCv(page, say, "question");
         const last = readData(toldData(userData).at(-1) ?? "");
-        assert.deepEqual(last, { messages: [words.changed], pictures: ["question.png"] });
+        assert.deepEqual(last, {
+          messages: [words.changed, words.also],
+          pictures: ["question.png"],
+        });
+        await setPageSize(page, { width: 1280, height: 768 });
+        await keepsAnswer(page, { at: language, say, words });
       } finally {
         await app.close();
       }
