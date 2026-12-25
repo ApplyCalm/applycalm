@@ -23,12 +23,18 @@ export const clearsOf = (application: number) =>
 const wordsIn = (run: Pick<StoredRun, "events"> | undefined) =>
   (run?.events ?? []).flatMap((event) => (event.kind === "agent" ? [event] : []));
 
-/** What the agent wrote about `application` since the person's last clear, the first first. */
-export const agentWords = (application: number) =>
+/**
+ * What the agent wrote about `application` since the person's last clear, the first first, in the
+ * runs that `counts`.
+ */
+export const agentWords = (
+  application: number,
+  counts: (run: Pick<StoredRun, "events">) => boolean = () => true,
+) =>
   Effect.gen(function* () {
     const last = (yield* clearsOf(application)).at(-1) ?? { run: 0, words: 0 };
     return (yield* runsOf(application)).flatMap((run) => {
-      if (run.id < last.run) return [];
+      if (run.id < last.run || !counts(run)) return [];
       return wordsIn(run).slice(run.id === last.run ? last.words : 0);
     });
   });

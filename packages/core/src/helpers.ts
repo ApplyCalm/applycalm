@@ -9,8 +9,7 @@ import {
   storedRoute,
 } from "./applications.ts";
 import { everyCv } from "./cvs.ts";
-import { agentWords } from "./message-clear.ts";
-import { tellable } from "./messages.ts";
+import { readyForCv } from "./fit.ts";
 import {
   asksFor,
   givenTo,
@@ -26,6 +25,7 @@ import {
   stopOf,
 } from "./helper-events.ts";
 import { givenAnswers, waitingQuestions } from "./questions.ts";
+import { recentWords } from "./recent-words.ts";
 import { type AgentUsed, isKnownEvent, type RunEvent, SavedEventsJson } from "./run-events.ts";
 import { confirmedHosts, rewrite, RunEnded, RunNotFound, runsOf, RunState } from "./runs.ts";
 
@@ -35,9 +35,6 @@ const now = Effect.map(Clock.currentTimeMillis, (millis) => new Date(millis).toI
 export const MAX_HELPERS_PER_RUN = 5;
 /** How many helpers of one application work or wait at once, its agent's and the person's. */
 export const MAX_HELPERS_AT_WORK = 5;
-
-const MAX_RECENT_MESSAGES = 20;
-const MAX_MESSAGE_CHARS = 500;
 
 /** A helper run may not spawn another helper run (no nested delegation). */
 export class NestedHelperRefused extends Data.TaggedError("NestedHelperRefused")<{
@@ -104,14 +101,11 @@ const AppBriefRow = Schema.Struct({
   cvId: Schema.NullOr(Schema.Int),
 });
 
-const clip = (text: string): string => {
-  const chars = Array.from(text);
-  return chars.length > MAX_MESSAGE_CHARS
-    ? `${chars.slice(0, MAX_MESSAGE_CHARS - 1).join("")}…`
-    : text;
-};
-
-/** Builds a compact handover brief from durable workspace state (no raw tool logs or reasoning). */
+/**
+ * Builds a compact handover brief from durable workspace state (no raw tool logs or reasoning).
+ * Its CV, its questions and their answers need what a turn at the CV needs: a job that is kept and
+ * a route that is ready.
+ */
 export const buildHandoverBrief = (application: number) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
@@ -134,27 +128,16 @@ export const buildHandoverBrief = (application: number) =>
       .flatMap((event) => (event.kind === "tailorApproved" ? [event] : []))
       .at(-1);
     const cvName = app.cvId === null ? undefined : cvs.find((cv) => cv.id === app.cvId)?.name;
+    const ready = yield* readyForCv(application);
     const approvedCv =
-      approved !== undefined && app.cvId !== null && cvName !== undefined
+      ready && approved !== undefined && app.cvId !== null && cvName !== undefined
         ? { id: app.cvId, name: cvName, file: basename(approved.file) }
         : null;
     const confirmedSites = yield* confirmedHosts(application);
-    const answeredQuestions = yield* givenAnswers(application);
-    const openQuestions = (yield* waitingQuestions(application)).map((q) => q.question);
-    const userMessages = (yield* tellable(application)).map((m) => ({
-      at: m.sentAt,
-      who: "user" as const,
-      text: clip(m.text),
-    }));
-    const agentMessages = (yield* agentWords(application)).map(({ at, text }) => ({
-      at,
-      who: "agent" as const,
-      text: clip(text),
-    }));
-    const recentMessages = [...userMessages, ...agentMessages]
-      .toSorted((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0))
-      .slice(-MAX_RECENT_MESSAGES)
-      .map(({ who, text }) => ({ who, text }));
+    const answeredQuestions = ready ? yield* givenAnswers(application) : [];
+    const openQuestions = ready
+      ? (yield* waitingQuestions(application)).map((q) => q.question)
+      : [];
     return {
       applicationId: app.id,
       company: app.company,
@@ -166,7 +149,7 @@ export const buildHandoverBrief = (application: number) =>
       confirmedSites,
       answeredQuestions,
       openQuestions,
-      recentMessages,
+      recentMessages: yield* recentWords(application, ready),
     } satisfies HandoverBrief;
   });
 

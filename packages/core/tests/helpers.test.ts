@@ -29,7 +29,9 @@ import {
   addRunEvent,
   askSite,
   endRun,
+  listConfirmedSites,
   proposeRoute,
+  revokeConfirmedSite,
   RunEnded,
   runsOf,
   startRun,
@@ -153,6 +155,46 @@ void test("buildHandoverBrief summarizes application state, approved CV, questio
     assert.equal(await store(folder, readHandoverBrief(run)), null);
     await store(folder, saveHandoverBrief(run, brief));
     assert.deepEqual(await store(folder, readHandoverBrief(run)), brief);
+  }));
+
+/** The person takes back every site they confirmed. */
+async function takeBack(folder: string) {
+  for (const { id } of await store(folder, listConfirmedSites))
+    await store(folder, revokeConfirmedSite(id));
+}
+
+void test("a brief made while no site is confirmed holds the words of the turns that found the page, and none from later ones", () =>
+  withFolder(async (folder) => {
+    const { application, cvId, run } = await seedApplication(folder);
+    await store(folder, endRun(run, "ended"));
+    const fill = await store(folder, startRun(application, "codex"));
+    const said = "Your CV says you led the dispatch rebuild.";
+    await store(folder, addRunEvent(fill, { kind: "agent", text: said }));
+    const words = async () => {
+      const { recentMessages } = await store(folder, buildHandoverBrief(application));
+      return recentMessages.map(({ text }) => text);
+    };
+    assert.ok((await words()).includes(said));
+    await takeBack(folder);
+    const brief = await store(folder, buildHandoverBrief(application));
+    const { approvedCv, answeredQuestions, openQuestions, confirmedSites } = brief;
+    assert.deepEqual(
+      { approvedCv, answeredQuestions, openQuestions, confirmedSites },
+      { approvedCv: null, answeredQuestions: [], openQuestions: [], confirmedSites: [] },
+    );
+    const left = await words();
+    assert.ok(!left.includes(said));
+    assert.ok(left.includes("Apply link points to careers.harborgrid.example."));
+    assert.ok(left.includes("Please mention my accessibility work."));
+    // A site confirmed again gives them all back.
+    const again = await store(folder, startRun(application, "codex"));
+    await store(folder, askSite(again, "careers.harborgrid.example"));
+    await store(
+      folder,
+      answerCard(application, { domain: "careers.harborgrid.example", confirmed: true }),
+    );
+    assert.ok((await words()).includes(said));
+    assert.equal((await store(folder, buildHandoverBrief(application))).approvedCv?.id, cvId);
   }));
 
 void test("helper runs stay scoped to parent run, refuse nesting and over-limit, and stop when parent stops", () =>
