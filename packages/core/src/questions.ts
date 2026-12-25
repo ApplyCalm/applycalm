@@ -8,7 +8,7 @@ import { answerFiles, knownKind } from "./answer-files.ts";
 import { applicationLanguage } from "./applications.ts";
 import { canonicalCode, LanguageCode, languageIn, languageOf, mayBeIn } from "./languages.ts";
 import type { NewRunEvent, RunEvent } from "./run-events.ts";
-import { needsHandBack } from "./page-waits.ts";
+import { byHand, needsHandBack } from "./page-waits.ts";
 import { append, atWork, changeStatus, rewriteEvents, runsOf, waitingAsk } from "./runs.ts";
 
 const now = Effect.map(Clock.currentTimeMillis, (millis) => new Date(millis).toISOString());
@@ -113,11 +113,13 @@ const questionsOf = (application: number) =>
     );
   });
 
-/** The questions of `application` that wait on the person, the first first. */
+/** The questions of `application` that wait on the person, the first first. By hand, none does. */
 export const waitingQuestions = (application: number) =>
-  Effect.map(questionsOf(application), (questions) =>
-    questions.flatMap((question) => (question.answer === undefined ? [question.asked] : [])),
-  );
+  Effect.gen(function* () {
+    if (byHand(yield* runsOf(application))) return [];
+    const questions = yield* questionsOf(application);
+    return questions.flatMap(({ asked, answer }) => (answer === undefined ? [asked] : []));
+  });
 
 /** Every question `application` asked, answered or not. */
 export const askedBy = (application: number) =>
@@ -366,9 +368,12 @@ export const answerQuestion = (application: number, given: GivenAnswer) =>
       }
       yield* append(found.run, [{ kind: "answer", number, text, saved, at: happened }]);
       if (questions.every((question) => question === found || question.answer !== undefined)) {
-        const latest = (yield* runsOf(application)).at(-1);
+        const runs = yield* runsOf(application);
+        const latest = runs.at(-1);
         const asks = (yield* waitingAsk(application)) !== undefined;
-        if (!asks && !needsHandBack(latest)) yield* changeStatus(application, "in_progress");
+        // An answer sent as the person took the portal by hand is kept, and starts nothing.
+        if (!asks && !needsHandBack(latest) && !byHand(runs))
+          yield* changeStatus(application, "in_progress");
       }
     });
     yield* sql.withTransaction(answering);

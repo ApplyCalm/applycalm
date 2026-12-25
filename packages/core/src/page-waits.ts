@@ -9,28 +9,38 @@ type Seen = {
   readonly kind: RunEvent["kind"];
   readonly reason?: string | undefined;
   readonly portal?: true | undefined;
+  readonly framed?: true | undefined;
   readonly confirmed?: boolean | undefined;
 };
+type SeenRuns = readonly { readonly events: readonly Seen[] }[];
 
-/** Whether the person said, after the handoff in `events`, that they fill a portal by hand. */
-function byHand(events: readonly Seen[]): boolean {
-  const card = events.findLastIndex(({ kind }) => kind === "site");
-  const after = events.slice(card);
-  return card !== -1 && events[card]?.portal === true && after.some((e) => e.confirmed === false);
+/** Whether the last site card of `events` but a frame's is a portal's, and they said by hand to it. */
+function leftToPerson(events: readonly Seen[]): boolean {
+  const at = events.findLastIndex(({ kind, framed }) => kind === "site" && framed !== true);
+  const answer = events.slice(at).find(({ kind }) => kind === "siteAnswer");
+  return events[at]?.portal === true && answer?.confirmed === false;
 }
+
+/**
+ * Whether the person fills the government portal of `runs` by hand, by their last word on it
+ * (portal.ts). What a fill left for them, as a question or a sign-in, then waits on nobody.
+ */
+export const byHand = (runs: SeenRuns): boolean => leftToPerson(runs.flatMap((run) => run.events));
 
 /**
  * Whether the tab is still the person's after `runs`, the first first, as at a sign-in, until a
  * later turn goes on. One that read nothing after a Hand back leaves Hand back to press once more,
  * and so does a turn that stopped or failed after it asked. A form ready to submit waits for none,
- * and neither does a portal the person then said they fill by hand (portal.ts).
+ * and neither does a portal the person since said they fill by hand, whatever they said after that.
  */
-export function pageWaitsAfter(runs: readonly { readonly events: readonly Seen[] }[]): boolean {
+export function pageWaitsAfter(runs: SeenRuns): boolean {
   const asked = runs.findLastIndex((run) => run.events.some(({ kind }) => kind === "handoff"));
   const handoff = runs[asked]?.events.findLast(({ kind }) => kind === "handoff");
   if (handoff === undefined || handoff.reason === "ready_to_submit") return false;
-  if (byHand(runs[asked]?.events ?? [])) return false;
   const later = runs.slice(asked + 1).flatMap((run) => run.events);
+  const since = [...(runs[asked]?.events ?? []), ...later];
+  const after = since.slice(since.indexOf(handoff));
+  if (after.some((_, index) => leftToPerson(after.slice(0, index + 1)))) return false;
   return !later.some(({ kind }) => WENT_ON.includes(kind));
 }
 
@@ -54,25 +64,28 @@ export const needsHandBack = (run: ShownRun | undefined) =>
 /**
  * Whether the last handoff of `runs`, the first first, stands as a form ready to submit. An answer
  * or a card a later turn asked leaves more to fill. So does a yes to a frame's card, before the
- * handoff too, as only the turn after the one that asked fills the frame.
+ * handoff too, as only the turn after the one that asked fills the frame. So does any word on a
+ * portal since, as the form is not looked after while the person fills it by hand.
  */
-export function readyStands(runs: readonly ShownRun[]): boolean {
+export function readyStands(runs: SeenRuns): boolean {
   let ready = false;
   for (const { events } of runs) {
     let framed = false;
     let allowed = false;
     for (const event of events) {
       if (event.kind === "site") framed = event.framed === true;
-      if (event.kind === "siteAnswer" && framed && event.confirmed) allowed = true;
+      if (event.kind === "siteAnswer" && framed && event.confirmed === true) allowed = true;
       if (event.kind === "handoff") ready = event.reason === "ready_to_submit";
-      if (event.kind === "answer" || (event.kind === "site" && framed) || allowed) ready = false;
+      const asked = event.kind === "site" && (framed || event.portal === true);
+      if (event.kind === "answer" || asked || allowed) ready = false;
     }
   }
   return ready;
 }
 
-/** Whether a question of `runs` still waits on the person's answer. */
+/** Whether a question of `runs` still waits on the person's answer. By hand, none does. */
 export function questionWaits(runs: readonly ShownRun[]): boolean {
+  if (byHand(runs)) return false;
   const events = runs.flatMap((run) => run.events);
   const answered = new Set(events.map((event) => (event.kind === "answer" ? event.number : 0)));
   return events.some((event) => event.kind === "question" && !answered.has(event.number));

@@ -1,5 +1,6 @@
 // The question cards in the live Workspace (PRD, Journey B step 7, and Questions 15): the card of
 // each question the agent asked, settled by the person's answer, and whether one still waits.
+import { byHand } from "@applycalm/core/page-waits";
 import type { FeedEvent, JobView } from "../../shared/job.ts";
 import type { FeedItem } from "../preview/model.ts";
 
@@ -39,7 +40,9 @@ export const withAnswerFiles = (
     return files === undefined ? item : { ...item, files };
   });
 
+/** The questions that wait on the person's answer. None does while they fill the form by hand. */
 export function unansweredQuestions(view: JobView): ReadonlySet<number> {
+  if (byHand(view.runs)) return new Set();
   const events = view.runs.flatMap((run) => run.events);
   const answered = new Set(
     events.flatMap((event) => (event.kind === "answer" ? [event.number] : [])),

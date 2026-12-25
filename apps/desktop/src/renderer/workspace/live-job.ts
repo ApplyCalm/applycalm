@@ -35,7 +35,7 @@ import {
   withMessages,
   withWordsWanted,
 } from "./live-messages.ts";
-import { withChange } from "./live-portal.ts";
+import { withChange, withClosed } from "./live-portal.ts";
 import { isSent, isWord, sentLine } from "./live-sent.ts";
 import { isCodexSource, sourceOf } from "./pending-picks.ts";
 import {
@@ -447,9 +447,9 @@ export function applicationOf(view: JobView, words: FeedWords, now: Date | null)
   const { application } = view;
   const unanswered = unansweredQuestions(view);
   const site = siteOf(view);
-  const feed = feedOf(view, words, now, unanswered);
+  const feed = withClosed(view, feedOf(view, words, now, unanswered));
   const feedNow = workOnIn(view) ? withChange(view, feed) : feed;
-  return withReadyWaiting({
+  const shown: Application = {
     id: application.id,
     role: application.role ?? words.newApplication,
     company: application.company ?? "",
@@ -472,5 +472,6 @@ export function applicationOf(view: JobView, words: FeedWords, now: Date | null)
       : { postingClosed: date(application.postingClosedAt) }),
     tabs: [],
     feed: [...withAnswerFiles(feedNow, view.answerFiles), ...queuedItems(view)],
-  });
+  };
+  return withReadyWaiting(shown, view.runs);
 }

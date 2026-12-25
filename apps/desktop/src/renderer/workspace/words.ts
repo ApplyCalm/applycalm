@@ -71,9 +71,9 @@ export function siteWords(t: TFunction, item: Extract<FeedItem, { readonly kind:
   if (item.portal)
     return {
       question: t("site.portalQuestion"),
-      confirm: t("site.boardConfirm"),
+      confirm: t("site.portalNotOne"),
       reject: t("site.boardReject"),
-      confirmed: t("site.portalConfirmed"),
+      confirmed: t("site.portalNone"),
       refused: t("site.boardRefused"),
     };
   if (item.board)

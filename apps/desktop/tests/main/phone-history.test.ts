@@ -44,8 +44,8 @@ const answered = (
 void test("an answer on a job board or a frame is named as such", () => {
   assert.deepEqual(answered({ board: true }, true), ["boardConfirmed"]);
   assert.deepEqual(answered({ board: true }, false), ["boardRefused"]);
-  assert.deepEqual(answered(PORTAL, true), ["portalConfirmed"]);
-  // The words of the other two hold for a portal too, and an older phone knows them.
+  assert.deepEqual(answered(PORTAL, true), ["notPortal"]);
+  // The words of a no to a job board hold for a portal too, and an older phone knows them.
   assert.deepEqual(answered(PORTAL, false), ["boardRefused"]);
   assert.deepEqual(answered({ framed: true }, true), ["framedConfirmed"]);
   assert.deepEqual(answered({ framed: true }, false), ["framedRefused"]);

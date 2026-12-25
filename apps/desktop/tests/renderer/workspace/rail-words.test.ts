@@ -49,12 +49,12 @@ void test("a job board's mark asks about filling the form there, and says the an
   ]);
 });
 
-void test("a government portal's mark says the person fills it, or that the agent may", async () => {
+void test("a government portal's mark says the person fills it, or that the site is none", async () => {
   const address = "https://work.gov.qz/view/4";
   const site = { kind: "site", at, address, board: true, portal: true } as const;
   assert.deepEqual(await titlesOf([site, { ...site, answer: "yes" }, { ...site, answer: "no" }]), [
     en.site.portalQuestion,
-    en.site.portalConfirmed,
+    en.site.portalNone,
     en.site.boardRefused,
   ]);
 });

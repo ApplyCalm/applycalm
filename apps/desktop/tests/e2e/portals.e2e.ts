@@ -1,14 +1,14 @@
 // A government job portal, which the person fills by hand, as the owner chose on 2026-12-25 (PRD,
 // Journey C1). The scripted agent names the signs, on the job's page or once it meets the national
-// sign-in while it fills, and the person can change their mind either way. The portal is a made-up
-// page in five languages on the tests' own server: no real portal opens here. It keeps pictures in
-// apps/desktop/dist/e2e/portals.
+// sign-in while it fills, and the person can say that the site is no portal. The portal is a
+// made-up page in five languages on the tests' own server: no real portal opens here. It keeps
+// pictures in apps/desktop/dist/e2e/portals.
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts portals
 import assert from "node:assert/strict";
 import { mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import type { Page } from "playwright-core";
+import type { Locator, Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
 import { LIMIT, setPageSize, shown, STEP_MS, watchFront } from "./app.ts";
 import {
@@ -80,11 +80,11 @@ const packTurn = ({ question, answer, note }: (typeof WORDS)[Language]) => ({
 async function portalCard(page: Page, say: Say) {
   const card = page.locator("article").filter({ hasText: say("site.portalQuestion") });
   await shown(card.getByText(say("site.portal"), { exact: true }), { timeout: STEP_MS });
-  await shown(card.getByText(say("site.portalCheck"), { exact: true }));
+  await shown(card.getByText(say("site.portalNotOneHint"), { exact: true }));
   return card;
 }
 
-/** The button beside the answered line of the portal, which gives the other way to apply. */
+/** The button beside the answered line, which says the other of the site. */
 const changeTo = (page: Page, name: string) =>
   page.locator("[data-part=feed]").getByRole("button", { name, exact: true });
 
@@ -103,12 +103,29 @@ async function untilStatus(page: Page, status: string): Promise<void> {
 
 const submits = () => forms.requests.filter(({ submit }) => submit).length;
 
-/** Takes the card's picture in the test's window and in the smallest one, then gives its size back. */
-async function pictured(page: Page, look: string) {
-  await page.screenshot({ path: join(shots, `${look}-card.png`) });
+/** Takes the page's picture in the test's window and in the smallest one, with `part` in view. */
+async function pictured(page: Page, name: string, part: Locator) {
+  await part.scrollIntoViewIfNeeded();
+  await shown(part, { timeout: STEP_MS });
+  await page.screenshot({ path: join(shots, `${name}.png`) });
   await setPageSize(page, { width: 960, height: 640 });
-  await attachmentShot(page, join(shots, `${look}-card-960.png`));
+  await part.scrollIntoViewIfNeeded();
+  await attachmentShot(page, join(shots, `${name}-960.png`));
   await setPageSize(page, { width: 1280, height: 768 });
+}
+
+/** Waits until the server answered `count` of the agent's reads of the page, and gives them. */
+async function untilRead(page: Page, userData: string, count: number): Promise<string[]> {
+  const deadline = Date.now() + STEP_MS;
+  const look = async (): Promise<string[]> => {
+    const reads = heard(userData, "ac_browser_snapshot").map((one) => JSON.stringify(one));
+    if (reads.length >= count) return reads;
+    if (Date.now() > deadline) throw new Error(`The agent did not read ${count} times in time`);
+    // Asks the page, so the look gives way to the app meanwhile.
+    await runsShown(page);
+    return look();
+  };
+  return look();
 }
 
 async function approve(page: Page, say: Say) {
@@ -127,7 +144,7 @@ const looks = [
 ] as const;
 for (const [language, appearance] of looks)
   void test(
-    `in ${language} and ${appearance}, a portal is the person's to fill with the CV and answers, and they can change that both ways`,
+    `in ${language} and ${appearance}, a portal is the person's to fill with the CV and answers, and they can say that the site is none`,
     LIMIT,
     async () => {
       const look = `${language}-${appearance}`;
@@ -153,7 +170,7 @@ for (const [language, appearance] of looks)
         await importCvs(page);
         await send(page, say, link);
         const card = await portalCard(page, say);
-        await pictured(page, look);
+        await pictured(page, `${look}-card`, card);
         await card.getByRole("button", { name: say("site.boardReject") }).click();
         await approve(page, say);
         await untilKind(page, "pack");
@@ -165,23 +182,22 @@ for (const [language, appearance] of looks)
         assert.deepEqual(heard(userData, "ac_browser_act"), []);
         assert.ok(!(await kindsShown(page)).includes("handoff"));
 
-        const toAgent = changeTo(page, say("site.portalToAgent"));
-        await toAgent.scrollIntoViewIfNeeded();
-        await shown(toAgent, { timeout: STEP_MS });
-        await page.screenshot({ path: join(shots, `${look}-by-hand.png`) });
-        await toAgent.click();
+        const notOne = changeTo(page, say("site.portalNotOne"));
+        await pictured(page, `${look}-by-hand`, notOne);
+        await notOne.click();
         await untilKind(page, "handoff");
         await untilEnded(page, "ended");
         await shown(page.getByText(words.signIn, { exact: true }), { timeout: STEP_MS });
-        // The person said who fills it, so the sign-in raises no second question.
+        // The person said that it is no portal, so the sign-in raises no second question.
         assert.equal(await page.getByText(say("site.portalQuestion")).count(), 0);
-        const toPerson = changeTo(page, say("site.boardReject"));
-        await shown(toPerson, { timeout: STEP_MS });
-        await page.screenshot({ path: join(shots, `${look}-agent-fills.png`) });
+        const facts = page.getByLabel(say("workspace.facts"), { exact: true });
+        await shown(facts.getByText(say("route.site"), { exact: true }), { timeout: STEP_MS });
+        const isOne = changeTo(page, say("site.portalIsOne"));
+        await pictured(page, `${look}-not-a-portal`, isOne);
         const turns = (await runsShown(page)).length;
-        await toPerson.click();
+        await isOne.click();
         await untilStatus(page, "ready");
-        await shown(toAgent, { timeout: STEP_MS });
+        await shown(notOne, { timeout: STEP_MS });
         assert.equal((await runsShown(page)).length, turns);
         assert.deepEqual(heard(userData, "ac_browser_act"), []);
         assert.equal(submits(), before);
@@ -218,9 +234,8 @@ for (const [lang, form, sign] of SIGNS)
         const { page, userData } = app;
         await toFill(page, say, form, "handoff");
         const card = await portalCard(page, say);
-        const [, met, later] = heard(userData, "ac_browser_snapshot").map((one) =>
-          JSON.stringify(one),
-        );
+        // The card comes before the agent's next read, so the third one can still be on its way.
+        const [, met, later] = await untilRead(page, userData, 3);
         assert.ok(met?.includes(sign), met);
         // From the handoff on the tab is the person's, and the agent reads none of it.
         assert.match(later ?? "", /The tab is the person's now/);
@@ -236,13 +251,13 @@ for (const [lang, form, sign] of SIGNS)
   );
 
 void test(
-  "a yes at the portal's sign-in waits for the person's Hand back, then the agent fills the form",
+  "a site the person says is no portal waits at its sign-in for Hand back, then the agent fills it",
   LIMIT,
   async () => {
     const form = wall("en");
     const ready = "I filled your name. Read the form, then press Submit application.";
     const app = await appWith(
-      "portals-yes",
+      "portals-none",
       "en",
       turnsIn("en", form, [
         { calls: [read, handoff("government_portal", WORDS.en.signIn)] },
@@ -257,7 +272,7 @@ void test(
       await untilEnded(page, "ended");
       const card = await portalCard(page, say);
       const turns = (await runsShown(page)).length;
-      await card.getByRole("button", { name: say("site.boardConfirm") }).click();
+      await card.getByRole("button", { name: say("site.portalNotOne") }).click();
       const back = browserBar(page).getByRole("button", { name: say("browser.handBack") });
       await shown(back, { timeout: STEP_MS });
       assert.equal((await runsShown(page)).length, turns);

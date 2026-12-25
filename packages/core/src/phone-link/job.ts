@@ -179,7 +179,7 @@ export type PastStep =
   | "siteRefused"
   | "boardConfirmed"
   | "boardRefused"
-  | "portalConfirmed"
+  | "notPortal"
   | "framedConfirmed"
   | "framedRefused"
   | "choseCv"

@@ -21,7 +21,13 @@ import {
   SavedEventsJson,
   shownOf,
 } from "./run-events.ts";
-import { approvalWaits, needsHandBack, questionWaits, readyStands } from "./page-waits.ts";
+import {
+  approvalWaits,
+  needsHandBack,
+  pageWaitsAfter,
+  questionWaits,
+  readyStands,
+} from "./page-waits.ts";
 
 const now = Effect.map(Clock.currentTimeMillis, (millis) => new Date(millis).toISOString());
 
@@ -400,8 +406,9 @@ const askShown = (application: number, { domain, asked }: ShownAsk) =>
  * the person's last word on a site counts at every status. Either way the agent works on
  * (ARCHITECTURE §5). A no to a frame inside the form's page keeps the route, as only that frame is
  * left out. An answer about one works on once no question and no Hand back waits, unless the form
- * still stands as ready to submit, also in a tab the person took. A yes to a portal whose sign-in
- * gave them the tab waits for their Hand back too.
+ * still stands as ready to submit, also in a tab the person took. A yes to a portal's card says that
+ * the site is none (portal.ts), so its route is that of any site. Where its sign-in gave them the
+ * tab, it waits for their Hand back too.
  */
 export const answerSite = (
   application: number,
@@ -411,31 +418,30 @@ export const answerSite = (
     const sql = yield* SqlClient.SqlClient;
     const happened = yield* now;
     const answering = Effect.gen(function* () {
-      const open = yield* askShown(application, shown);
-      const { domain } = open.ask;
+      let status: ApplicationStatus = "in_progress";
+      const { ask, run } = yield* askShown(application, shown);
       if (confirmed) {
-        const row = { application_id: application, domain, confirmed_at: happened };
+        const row = { application_id: application, domain: ask.domain, confirmed_at: happened };
         yield* sql`INSERT OR IGNORE INTO confirmed_sites ${sql.insert(row)}`;
       } else {
         yield* sql`
           DELETE FROM confirmed_sites
-          WHERE application_id = ${application} AND domain = ${domain}
+          WHERE application_id = ${application} AND domain = ${ask.domain}
         `;
       }
-      yield* append(open.run, [{ kind: "siteAnswer", confirmed, at: happened }]);
-      if (open.ask.framed === true) {
+      yield* append(run, [{ kind: "siteAnswer", confirmed, at: happened }]);
+      if (ask.framed === true) {
         const runs = yield* runsOf(application);
         if (questionWaits(runs)) return;
-        if (readyStands(runs)) {
-          yield* changeStatus(application, "ready");
-          return;
-        }
-        if (needsHandBack(runs.at(-1))) return;
+        if (readyStands(runs)) status = "ready";
+        else if (needsHandBack(runs.at(-1))) return;
       } else if (!confirmed) {
-        const left = open.ask.board === true ? "board_only" : null;
-        yield* changeApplication(application, routeColumns(left));
-      } else if (open.ask.portal && needsHandBack((yield* runsOf(application)).at(-1))) return;
-      yield* changeStatus(application, "in_progress");
+        yield* changeApplication(application, routeColumns(ask.board ? "board_only" : null));
+      } else if (ask.portal) {
+        yield* changeApplication(application, routeColumns("employer_site", ask.address));
+        if (pageWaitsAfter(yield* runsOf(application))) return;
+      }
+      yield* changeStatus(application, status);
     });
     yield* sql.withTransaction(answering);
   });

@@ -289,8 +289,9 @@ async function goesOnFilling(services: JobServices, id: number, current: Current
  * Keeps the person's answer. A yes goes on to the turn that is due, the fit turn, unless a turn is
  * at work: that one goes on to it when it ends well. A no to a job board goes on the same way, to
  * the CV of the pack the person sends. After "Not this site" the agent looks again (ARCHITECTURE §5).
- * An answer about a frame of the form's page goes on with the fill, as a question's does. A yes to
- * a portal whose sign-in gave them the tab waits for their Hand back, which a change does not.
+ * An answer about a frame of the form's page goes on with the fill, as a question's does. A site
+ * the person says is no portal, whose sign-in gave them the tab, waits for their Hand back. One
+ * they filled by hand until then does not.
  */
 async function answer(
   services: JobServices,

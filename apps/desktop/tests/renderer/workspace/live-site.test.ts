@@ -71,7 +71,7 @@ const portals = (events: readonly FeedEvent[], shape: Parameters<typeof view>[1]
     item.kind === "site" ? [[item.portal, item.change]] : [],
   );
 
-void test("a government portal's card is marked as one, and its answer can change once given", () => {
+void test("a government portal's card is marked as one, and its answer can be taken back once given", () => {
   const asked = { ...PORTAL, at: at(20) };
   assert.deepEqual(portals([asked]), [[true, undefined]]);
   assert.deepEqual(portals([asked, byHand]), [[true, true]]);
@@ -100,6 +100,46 @@ void test("the answer about a portal cannot change while the agent works, nor on
 void test("an answer about a job board offers no change", () => {
   const { portal: _portal, ...board } = PORTAL;
   assert.deepEqual(portals([{ ...board, at: at(20) }, byHand]), [[undefined, undefined]]);
+});
+
+const READY: FeedEvent = {
+  kind: "handoff",
+  reason: "ready_to_submit",
+  message: "Read it, then submit it.",
+  at: at(16),
+};
+const ASKED: FeedEvent = {
+  kind: "question",
+  number: 1,
+  question: "Which forklift can you drive?",
+  draft: "",
+  saveable: true,
+  at: at(18),
+};
+
+void test("a portal taken by hand leaves no earlier form and no earlier question waiting", () => {
+  const events = [READY, ASKED, { ...PORTAL, at: at(20) }, byHand];
+  const pack: FeedEvent = { kind: "pack", file: "resume.pdf", answers: [], note: "", at: at(30) };
+  const shape = { status: "ready", fillDue: false } as const;
+  const { feed, waiting, handBack } = applicationOf(
+    view([run([...events, pack])], shape),
+    WORDS,
+    NOW,
+  );
+  assert.deepEqual([waiting, handBack], ["ready", undefined]);
+  const ready = feed.find((item) => item.kind === "ready");
+  assert.equal(ready?.kind === "ready" && ready.waits, undefined);
+  const question = feed.find((item) => item.kind === "question");
+  assert.equal(question?.kind === "question" && question.closed, true);
+});
+
+void test("the questions of a site the person says is no portal wait on them again", () => {
+  const yes: FeedEvent = { kind: "siteAnswer", confirmed: true, at: at(22) };
+  const events = [ASKED, { ...PORTAL, at: at(20) }, yes];
+  const { feed, waiting } = applicationOf(view([run(events)], { fillDue: false }), WORDS, NOW);
+  assert.equal(waiting, "question");
+  const question = feed.find((item) => item.kind === "question");
+  assert.equal(question?.kind === "question" ? question.closed : null, undefined);
 });
 
 void test("a frame's card waits first after the rest of the form was handed over as ready", () => {

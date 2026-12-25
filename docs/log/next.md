@@ -522,7 +522,7 @@ The numbers from 468 to 508 stand in other parts or are left for other branches.
 586. Bring the chips back when Up brings back a message, and let an edit of a waiting message change its chips. Both change the words alone today.
 587. At a usage limit the header says “In progress” when the limit is reached and “Needs you” once it has reset. Say “Needs you” from the end of the run, and “In progress” only while the application goes on by itself.
 588. While an application waits for a usage limit to reset, show in the sidebar the time it will continue in place of its age.
-589. Done. A government job portal is known by its signs, and the person fills it with a tailored CV and the answers. They can also have the agent fill it, and change that later.
+589. Done. A government job portal is known by its signs, and the person fills it with a tailored CV and the answers. They can say that an ordinary site is no portal, and the agent then fills it as any site.
 590. Tell the person in the application itself when a force stop failed. Programs of the agent may still run then. The page shows only the general notice of an error, and the log file names the cause (builder of `force-stop`).
 591. Offer the 58 further languages, such as Tibetan, Swiss German and Kashmiri, on the desktop and the phone from one table of names. Both offer 150 today, as Electron has no name for the others.
 592. Answer an act on a field of a frame that is gone with "unknown element", as for any field that is gone. The agent gets a general error today (builder of `ask-each-step`).

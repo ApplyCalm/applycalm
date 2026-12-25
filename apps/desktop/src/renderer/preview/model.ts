@@ -170,9 +170,9 @@ export type FeedItem =
       readonly domain?: string;
       /** The form is a job board's own, so the card asks whether to fill it there. */
       readonly board?: true;
-      /** It is a government job portal, so the card puts applying by hand first. */
+      /** It looks like a government job portal, which the person fills by hand. */
       readonly portal?: true;
-      /** The person can change the answer they gave about a portal. */
+      /** The person can still say that the site is no portal, or that it is one after all. */
       readonly change?: true;
       /** The address is a frame's inside the form's page, on another site. */
       readonly framed?: true;
@@ -239,6 +239,8 @@ export type FeedItem =
       readonly original?: { readonly text: string; readonly language: string };
       /** The form's own options for the field, which the person may pick one of. */
       readonly options?: readonly string[];
+      /** The person fills the form by hand, so the question waits for no answer. */
+      readonly closed?: true;
       /** The files the person sent with the answer. */
       readonly files?: ShownFiles;
     }

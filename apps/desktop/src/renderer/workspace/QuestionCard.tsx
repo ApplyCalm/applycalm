@@ -337,15 +337,20 @@ function PendingQuestion({ item }: QuestionProps) {
 
 export function QuestionCard({ item }: QuestionProps) {
   const { t } = useTranslation();
+  const closed = item.closed === true;
   return (
     <article className={CARD}>
-      {item.sentAt === undefined ? (
+      {item.sentAt === undefined && !closed ? (
         <PendingQuestion item={item} />
       ) : (
         <>
           <h2 className={HEADING}>{t("question.title")}</h2>
           <ContentText className="mt-2 text-body wrap-anywhere">{item.question}</ContentText>
-          <Answered item={item} />
+          {closed ? (
+            <p className="mt-2 text-small text-ink-muted">{t("question.closed")}</p>
+          ) : (
+            <Answered item={item} />
+          )}
         </>
       )}
     </article>
