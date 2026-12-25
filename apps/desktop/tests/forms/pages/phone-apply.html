@@ -49,8 +49,8 @@
     </form>
     <script>
       const at = (id) => document.getElementById(id);
-      // The address can name where the form goes, for a site that does not say that it arrived.
-      if (location.hash) document.forms[0].action = location.hash.slice(1);
+      // The address can ask for a site that does not say that it arrived.
+      if (location.hash === "#/sent/saved") document.forms[0].action = "/sent/saved";
       const goes = (from, to) => {
         at(from).hidden = true;
         at(to).hidden = false;

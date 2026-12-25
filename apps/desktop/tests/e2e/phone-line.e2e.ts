@@ -55,6 +55,8 @@ void test(
         const { running } = await line();
         return running !== null && running !== application ? running : undefined;
       });
+      // The line names it before its agent has the task, and an answer's own task must not count.
+      await until("the other's task", () => (toldTasks(folder).length === 3 ? true : undefined));
       assert.equal(await confirmsSite(person, FORM, application), application);
       // The answer is kept at once, its turn waits, and the one at work goes on.
       const { entries, running } = await line();
@@ -110,6 +112,8 @@ void test(
     try {
       const { page } = app;
       await atWork(page, await starts(page, say, FORM));
+      // Its row has no company to name until the agent has read the job.
+      await shown(page.getByRole("heading", { name: JOB.role }), { timeout: STEP_MS });
       const waiting = [
         await starts(page, say, `${FORM}?birch`),
         await starts(page, say, `${FORM}?cedar`),
