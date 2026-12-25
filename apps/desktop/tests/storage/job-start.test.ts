@@ -184,6 +184,7 @@ void test("a job sent to an AI Settings no longer names starts nothing, and says
     };
     const starts = (settings: Settings) => ({
       workspace,
+      settings: () => settings,
       agentOf: (picked: AgentChoice | undefined) => runAgent(folder, settings, picked),
       runs: { send },
     });

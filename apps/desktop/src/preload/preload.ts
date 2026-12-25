@@ -215,8 +215,10 @@ const bridge: ApplyCalmBridge & FollowUpBridge & ScoutBridge = {
   },
   startJob: async (sent, to, search = null) =>
     parseStartResult(await ipcRenderer.invoke(CHANNELS.startJob, { sent, to, search })),
-  saveTabJob: async (search = null) =>
-    parseSaveTabJobResult(await ipcRenderer.invoke(CHANNELS.saveTabJob, search)),
+  saveTabJob: async (search = null, to) =>
+    parseSaveTabJobResult(
+      await ipcRenderer.invoke(CHANNELS.saveTabJob, { search, to: to ?? null }),
+    ),
   getJob: async (application) =>
     parseJobView(await ipcRenderer.invoke(CHANNELS.getJob, application)),
   getJobActivity: async (application) =>
