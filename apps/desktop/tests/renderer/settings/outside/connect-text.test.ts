@@ -42,8 +42,9 @@ for (const [language, app] of Object.entries({ en, ar }))
     assert.deepEqual(others, [name, name, name]);
     assert.match(name, /^[\w-]+$/, "Codex reads it without quotes");
     const provider = { name: null, address: null };
+    const setup = { servers: [name], skills: [], metadata: [], tables: {}, provider };
     // Codex reads the same file for ApplyCalm's own runs, which stop at a server of their name.
-    await Effect.runPromise(checkServers({ servers: [name], skills: [], metadata: [], provider }));
+    await Effect.runPromise(checkServers(setup));
     assert.ok(
       text.includes(
         `claude mcp add --transport http --scope user ${name} ${VIEW.address} --header "Authorization: Bearer ${KEY}"`,

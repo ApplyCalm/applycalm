@@ -5,6 +5,7 @@ import { mkdirSync, rmdirSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { listApplications } from "@applycalm/core/applications";
+import { waitsOrNext } from "@applycalm/core/next-step";
 import type { ProposedJob } from "@applycalm/core/other-applications";
 import type { OutsideCame } from "@applycalm/harness-bridge/tools/outside";
 import { type BookOptions, HourOfCards, OutsideBook } from "../../src/main/outside-book.ts";
@@ -17,6 +18,8 @@ import {
   OUTSIDE_FILE,
   type OutsideKept,
 } from "../../src/main/outside-file.ts";
+import { PhoneNeeds } from "../../src/main/phone-needs.ts";
+import { waitsNow } from "../../src/main/waits-now.ts";
 import type { Workspace } from "../../src/main/workspace.ts";
 import { refusalOf } from "../outside-agent.ts";
 import { inWorkspace } from "./job-run-setup.ts";
@@ -265,4 +268,39 @@ void test("a book that was closed answers nothing and keeps nothing", LIMIT, () 
     assert.equal(kept.length, before);
     assert.deepEqual(await workspace(listApplications), []);
   }),
+);
+
+const nothing = () => undefined;
+const noLine = async () => undefined;
+
+/** What a phone's list says while no turn works and no application waits in the line. */
+const phoneList = (workspace: Workspace) => {
+  const now = { busy: () => false, page: nothing, later: nothing, changed: nothing };
+  return new PhoneNeeds({
+    workspace,
+    waits: waitsNow({ workspace, ...now }),
+    line: noLine,
+    tabLocked: () => false,
+  }).look();
+};
+
+void test(
+  "a phone lists a suggested job after the yes alone, and no notification tells of it",
+  LIMIT,
+  () =>
+    inWorkspace(async (workspace) => {
+      const { propose, answer } = bookOn(workspace, newKept());
+      waits(await propose({ ...GRID, link: LINK }));
+      assert.deepEqual(await phoneList(workspace), { type: "needsYou", waiting: [] });
+      const added = await answer(true);
+      assert.ok("added" in added);
+      const { company, role } = GRID;
+      const listed = { application: added.added, company, role };
+      assert.deepEqual(await phoneList(workspace), {
+        type: "needsYou",
+        waiting: [],
+        atWork: [listed],
+      });
+      assert.equal(await workspace(waitsOrNext(Number(added.added))), undefined);
+    }),
 );
