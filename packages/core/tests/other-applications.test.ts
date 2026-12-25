@@ -1,8 +1,11 @@
 // What the agent of one application may find and read of the person's others (ARCHITECTURE §3.6).
 import assert from "node:assert/strict";
+import { join } from "node:path";
 import { test } from "node:test";
 import { Effect } from "effect";
 import { addApplication, recordJob } from "../src/applications.ts";
+import { answerAdding, askApproval } from "../src/approvals.ts";
+import { deleteApplication } from "../src/delete.ts";
 import { dueTurn } from "../src/fit.ts";
 import { shownMessages } from "../src/attachments.ts";
 import { searchWords, suggestedAt } from "../src/message-reads.ts";
@@ -15,7 +18,7 @@ import {
 } from "../src/other-applications.ts";
 import { answerQuestion, askQuestion } from "../src/questions.ts";
 import { goesOn, leftOver } from "../src/resume.ts";
-import { startRun } from "../src/runs.ts";
+import { addRunEvent, startRun } from "../src/runs.ts";
 import { renameApplication } from "../src/threads.ts";
 import { moveApplication } from "../src/tracking.ts";
 import { inStore } from "./filling.ts";
@@ -126,4 +129,37 @@ void test("the agent's words for a job it suggested count as no message of the p
     const own = await inStore(folder, startFromWords("Lumen Atlas, Map designer"));
     assert.equal(await inStore(folder, suggestedAt(own)), undefined);
     assert.equal((await inStore(folder, messagesOf(own))).length, 1);
+  }));
+
+const look = (applications: readonly number[]) =>
+  ({ kind: "lookedAt", how: "found", applications }) as const;
+
+void test("a delete names the applications whose record tells of the deleted one, each once", () =>
+  inFolder(async (folder) => {
+    const add = (company: string) => inStore(folder, addApplication(saved(company, "Designer")));
+    const [looked, suggested, neither, gone] = [
+      await add("Lumen Atlas"),
+      await add("Tern Labs"),
+      await add("Orchard Lane"),
+      await add("Kestrel Maps"),
+    ];
+    const kept = Effect.gen(function* () {
+      const looks = yield* startRun(looked, "codex");
+      yield* addRunEvent(looks, look([neither, gone]));
+      yield* addRunEvent(looks, look([gone]));
+      yield* addRunEvent(yield* startRun(neither, "codex"), look([looked, suggested]));
+      yield* addRunEvent(yield* startRun(gone, "codex"), look([neither]));
+      const suggests = yield* startRun(suggested, "codex");
+      yield* askApproval(suggests, {
+        asks: "application",
+        job: { company: "Kestrel Maps", role: "Designer" },
+      });
+      yield* answerAdding(suggests, 1, Effect.succeed(gone));
+    });
+    await inStore(folder, kept);
+    const named = await inStore(folder, deleteApplication(folder, gone, join(folder, "aside")));
+    assert.deepEqual(
+      named.toSorted((one, other) => one - other),
+      [looked, suggested],
+    );
   }));

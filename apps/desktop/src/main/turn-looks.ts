@@ -6,15 +6,18 @@ import type { Target } from "@applycalm/browser-engine/guard/navigate";
 import type { AfterLook } from "@applycalm/harness-bridge/tools/browser";
 import type { HelperRunner } from "@applycalm/harness-bridge/tools/helpers";
 import type { ThreadCalls } from "@applycalm/harness-bridge/tools/threads";
+import type { Language } from "../shared/settings.ts";
 import type { TurnRun } from "./job-browser.ts";
 import type { Runs } from "./job-tools.ts";
 import { turnProposals } from "./proposed-jobs.ts";
 import { AWAY_MS, holdOf } from "./turn-steps.ts";
 
-/** The person's choice about their other applications. */
-export interface LookChoice {
-  /** Whether they let the agent look at them, read at each look. No tool is given without it. */
+/** What a turn reads in the settings, each time as they are then. */
+export interface SettingsRead {
+  /** Whether the person lets the agent look at their other applications. No tool without it. */
   readonly looksAtOthers?: () => boolean;
+  /** The app's language, which the agent writes to the person in. */
+  readonly appLanguage: () => Language;
 }
 
 /** What one turn has of the person's other applications. */

@@ -10,9 +10,24 @@ import { folderOf } from "./attachments.ts";
 import { markMessages } from "./mention-marks.ts";
 import { dropRemovedCvs } from "./remove-cv.ts";
 
+/** The applications whose runs tell of application `id`, as one looked at or as one suggested. */
+const tellingOf = (id: number) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const rows = yield* sql<{ application: number }>`
+      SELECT DISTINCT application_id AS application
+      FROM agent_runs, json_each(agent_runs.events_json) AS event
+      WHERE event.value ->> 'added' = ${id}
+        OR (event.value ->> 'kind' = 'lookedAt'
+          AND ${id} IN (SELECT value FROM json_each(event.value, '$.applications')))
+    `;
+    return rows.map(({ application }) => application);
+  });
+
 /**
  * Deletes the rows that name application `id`, each before the row it names, and takes its name out
- * of the messages that mention it. Answers with the applications of those.
+ * of the messages that mention it. Answers with the applications of those and with the ones whose
+ * runs tell of it, as their feeds lose its name.
  */
 const deleteRows = (id: number) =>
   Effect.gen(function* () {
@@ -38,7 +53,7 @@ const deleteRows = (id: number) =>
     // A link or a notification that names this one must never open a later one (applications.ts).
     yield* sql`UPDATE deleted_applications SET last_id = MAX(last_id, ${id})`;
     yield* dropRemovedCvs;
-    return yield* markMessages;
+    return [...new Set([...(yield* markMessages), ...(yield* tellingOf(id))])];
   });
 
 /** The folders of application `id`: its own, once its job is recorded, and its attachments. */
@@ -82,7 +97,7 @@ function setAside(folders: readonly string[], aside: string): () => void {
  * step that deletes its rows, and come back when that step fails. The caller then removes `aside`,
  * at the latest at the next start, so a disk that keeps a file never brings the rows back. An app
  * that closed within the step left the rows, so that start first puts the files back (`putBackKept`).
- * Answers with the applications whose messages mentioned it.
+ * Answers with the applications whose pages named it.
  */
 export const deleteApplication = (workspace: string, id: number, aside: string) =>
   Effect.gen(function* () {
@@ -90,9 +105,9 @@ export const deleteApplication = (workspace: string, id: number, aside: string) 
     let undo: (() => void) | undefined;
     const deleting = Effect.gen(function* () {
       const folders = yield* foldersOf(workspace, id);
-      const mentioning = yield* deleteRows(id);
+      const naming = yield* deleteRows(id);
       undo = yield* Effect.sync(() => setAside(folders, aside));
-      return mentioning;
+      return naming;
     });
     return yield* sql.withTransaction(deleting).pipe(
       Effect.onError(() => Effect.sync(() => undo?.())),

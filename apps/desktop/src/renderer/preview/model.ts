@@ -265,11 +265,7 @@ export type FeedItem =
    * The person added this application, which the agent of another one suggested, with the job's link
    * where it gave one.
    */
-  | {
-      readonly kind: "suggested";
-      readonly at: Date;
-      readonly link?: string;
-    }
+  | { readonly kind: "suggested"; readonly at: Date; readonly link?: string }
   /** The run holds events a newer build saved that this build can't show, kept as saved. */
   | { readonly kind: "hidden"; readonly at: Date }
   /** A helper the agent asked for a part of its work, from its start (ARCHITECTURE §3.7). */

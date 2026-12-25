@@ -24,4 +24,6 @@ export const fillTools = (fields: TurnTools["fields"]): TurnTools => ({
   }),
   helpers: unused,
   page: unused,
+  threads: undefined,
+  looked: () => false,
 });
