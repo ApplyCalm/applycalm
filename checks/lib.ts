@@ -34,6 +34,19 @@ export function gitIn(folder: string, args: readonly string[]): string {
   return run(["-C", folder, ...args], withoutRepository());
 }
 
+/**
+ * How many cores APPLYCALM_CHECK_CORES lets the checks use, so a person can go on working on the
+ * same computer, or undefined when nobody set it.
+ */
+export function checkCores(env: NodeJS.ProcessEnv): number | undefined {
+  const set = env["APPLYCALM_CHECK_CORES"];
+  if (set === undefined) return undefined;
+  if (!/^[1-9]\d*$/.test(set)) {
+    throw new Error(`APPLYCALM_CHECK_CORES has to be a whole number from 1, not "${set}"`);
+  }
+  return Number(set);
+}
+
 export function lines(text: string): string[] {
   return text
     .split("\n")

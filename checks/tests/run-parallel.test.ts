@@ -5,7 +5,8 @@ import { chmodSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync }
 import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { test } from "node:test";
-import { runAll, runInOwnTemp, type Task } from "../run-parallel.ts";
+import { checkCores } from "../lib.ts";
+import { planOf, runAll, runInOwnTemp, type Task, type TaskResult } from "../run-parallel.ts";
 
 const FIXTURE = resolve(import.meta.dirname, "fixtures", "echo-exit.ts");
 const LEAVES = resolve(import.meta.dirname, "fixtures", "leave-temp.ts");
@@ -138,7 +139,8 @@ void test("runInOwnTemp keeps every task's result when it cannot remove its fold
   assert.match(results[2]?.output ?? "", /\bE[A-Z]+\b/);
 });
 
-void test("runAll respects a concurrency limit and preserves task order", async () => {
+/** Runs four tasks through `run` and answers their results and how many each saw at work. */
+async function peaksOf(run: (tasks: readonly Task[]) => Promise<TaskResult[]>) {
   const dir = mkdtempSync(join(tmpdir(), "applycalm-limit-"));
   const script = [
     'const fs = require("node:fs");',
@@ -158,29 +160,90 @@ void test("runAll respects a concurrency limit and preserves task order", async 
     env: { ...process.env, LIMIT_DIR: dir, TASK_ID: id },
   });
   try {
-    const results = await runAll(
-      [make("one"), make("two"), make("three"), make("four")],
-      undefined,
-      2,
-    );
-    assert.deepEqual(
-      results.map(({ name, output, code }) => ({ name, out: output.trim(), code })),
-      [
-        { name: "one", out: "one", code: 0 },
-        { name: "two", out: "two", code: 0 },
-        { name: "three", out: "three", code: 0 },
-        { name: "four", out: "four", code: 0 },
-      ],
-    );
+    const results = await run([make("one"), make("two"), make("three"), make("four")]);
     const peaks = readdirSync(dir)
       .filter((name) => name.startsWith("peak-"))
       .map((name) => Number(readFileSync(join(dir, name), "utf8")));
-    assert.equal(peaks.length, 4);
-    assert.ok(
-      peaks.every((peak) => peak >= 1 && peak <= 2),
-      `peaks: ${peaks.join(",")}`,
-    );
+    return { results, peaks };
   } finally {
     rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+void test("runAll respects a concurrency limit and preserves task order", async () => {
+  const { results, peaks } = await peaksOf((tasks) => runAll(tasks, undefined, 2));
+  assert.deepEqual(
+    results.map(({ name, output, code }) => ({ name, out: output.trim(), code })),
+    [
+      { name: "one", out: "one", code: 0 },
+      { name: "two", out: "two", code: 0 },
+      { name: "three", out: "three", code: 0 },
+      { name: "four", out: "four", code: 0 },
+    ],
+  );
+  assert.equal(peaks.length, 4);
+  assert.ok(
+    peaks.every((peak) => peak >= 1 && peak <= 2),
+    `peaks: ${peaks.join(",")}`,
+  );
+});
+
+void test("runInOwnTemp runs one task at a time when told to", async () => {
+  const { results, peaks } = await peaksOf((tasks) => runInOwnTemp(tasks, 1));
+  assert.deepEqual(
+    results.map(({ name, code }) => ({ name, code })),
+    ["one", "two", "three", "four"].map((name) => ({ name, code: 0 })),
+  );
+  assert.deepEqual(peaks, [1, 1, 1, 1]);
+});
+
+void test("APPLYCALM_CHECK_CORES is a whole number from 1, or not set", () => {
+  assert.equal(checkCores({}), undefined);
+  assert.equal(checkCores({ APPLYCALM_CHECK_CORES: "3" }), 3);
+  for (const wrong of ["", "0", "-1", "1.5", "three"]) {
+    assert.throws(() => checkCores({ APPLYCALM_CHECK_CORES: wrong }), /APPLYCALM_CHECK_CORES/);
+  }
+});
+
+const names = (group: string, cores: number | undefined) =>
+  planOf(group, cores)?.tasks.map((task) => task.name);
+
+/** How a group's tasks are told to share three cores. */
+const told = (group: string) => {
+  const plan = planOf(group, 3);
+  return {
+    limit: plan?.limit,
+    flags: plan?.tasks.flatMap((task) => task.args.filter((arg) => arg.endsWith("=3"))),
+    go: [...new Set(plan?.tasks.map((task) => task.env?.["GOMAXPROCS"]))],
+  };
+};
+
+void test("a set number of cores leaves no task of a group out", () => {
+  for (const group of ["check", "test", "typecheck"]) {
+    assert.ok((names(group, undefined) ?? []).length > 0);
+    assert.deepEqual(names(group, 3), names(group, undefined));
+  }
+});
+
+void test("the tasks of a group share the cores that are set", () => {
+  assert.deepEqual(told("check"), { limit: 1, flags: ["--threads=3", "--threads=3"], go: ["3"] });
+  assert.deepEqual(told("test"), { limit: 1, flags: ["--test-concurrency=3"], go: ["3"] });
+  assert.deepEqual(told("typecheck"), { limit: 3, flags: [], go: ["1"] });
+});
+
+void test("without a set number of cores a group runs as before", () => {
+  for (const [group, limit] of [
+    ["check", undefined],
+    ["test", undefined],
+    ["typecheck", 4],
+  ] as const) {
+    const plan = planOf(group, undefined);
+    assert.equal(plan?.limit, limit);
+    assert.ok(
+      plan?.tasks.every(
+        (task) => !task.args.some((arg) => /^--(?:threads|test-concurrency)/.test(arg)),
+      ),
+    );
+    assert.ok(plan?.tasks.every((task) => task.env?.["GOMAXPROCS"] === undefined));
   }
 });

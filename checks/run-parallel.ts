@@ -2,7 +2,7 @@
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { withoutRepository } from "./lib.ts";
+import { checkCores, withoutRepository } from "./lib.ts";
 
 export interface Task {
   readonly name: string;
@@ -10,6 +10,8 @@ export interface Task {
   readonly args: readonly string[];
   readonly env?: Readonly<Record<string, string | undefined>>;
   readonly cwd?: string;
+  /** The option that tells the command how many threads or processes of its own to use. */
+  readonly coresFlag?: string;
 }
 
 export interface TaskResult {
@@ -54,14 +56,19 @@ const GROUPS: ReadonlyMap<string, readonly Task[]> = new Map([
       { name: "bun-unit", command: "bun", args: ["checks/run-bun-unit.ts"] },
       { name: "desktop-unit", command: "bun", args: ["apps/desktop/scripts/unit.ts"] },
       { name: "core", command: "bun", args: ["packages/core/scripts/test.ts"] },
-      { name: "harness-bridge", command: "bun", args: ["packages/harness-bridge/scripts/test.ts"] },
+      {
+        name: "harness-bridge",
+        command: "bun",
+        args: ["packages/harness-bridge/scripts/test.ts"],
+        coresFlag: "--test-concurrency",
+      },
     ],
   ],
   [
     "check",
     [
-      { name: "fmt:check", command: "bun", args: ["run", "fmt:check"] },
-      { name: "lint", command: "bun", args: ["run", "lint"] },
+      { name: "fmt:check", command: "bun", args: ["run", "fmt:check"], coresFlag: "--threads" },
+      { name: "lint", command: "bun", args: ["run", "lint"], coresFlag: "--threads" },
       { name: "typecheck", command: "bun", args: ["run", "typecheck"] },
       { name: "check:repo", command: "bun", args: ["run", "check:repo"] },
       {
@@ -73,6 +80,32 @@ const GROUPS: ReadonlyMap<string, readonly Task[]> = new Map([
     ],
   ],
 ]);
+
+/** `task` told to use `cores`. The type checks are Go programs, which read GOMAXPROCS. */
+const heldTo = (task: Task, cores: number): Task => ({
+  ...task,
+  args: task.coresFlag === undefined ? task.args : [...task.args, `${task.coresFlag}=${cores}`],
+  env: { ...task.env, GOMAXPROCS: String(cores) },
+});
+
+export interface Plan {
+  readonly tasks: readonly Task[];
+  /** How many of them run at once, or undefined for all. */
+  readonly limit: number | undefined;
+}
+
+/** What `group` runs. With `cores` it runs the same tasks, and they use about that many cores. */
+export function planOf(group: string, cores: number | undefined): Plan | undefined {
+  const tasks = GROUPS.get(group);
+  if (tasks === undefined) return undefined;
+  const types = group === "typecheck";
+  if (cores === undefined) return { tasks, limit: types ? 4 : undefined };
+  // The projects' type checks take a core each. Any other task spreads over all the cores itself.
+  return {
+    tasks: tasks.map((task) => heldTo(task, types ? 1 : cores)),
+    limit: types ? cores : 1,
+  };
+}
 
 async function runOne(task: Task, env?: Record<string, string | undefined>): Promise<TaskResult> {
   const started = Date.now();
@@ -126,9 +159,9 @@ export async function runAll(
  * with whatever they left in it. A test that forgot its folder had left 15 GB by 2026-12-07. They
  * run without the hook's git variables, so a test that uses git cannot reach this repository.
  */
-export async function runInOwnTemp(tasks: readonly Task[]): Promise<TaskResult[]> {
+export async function runInOwnTemp(tasks: readonly Task[], limit?: number): Promise<TaskResult[]> {
   const temp = mkdtempSync(join(tmpdir(), "applycalm-tests-"));
-  const results = await runAll(tasks, { ...withoutRepository(), TMPDIR: temp }).catch(
+  const results = await runAll(tasks, { ...withoutRepository(), TMPDIR: temp }, limit).catch(
     (error: unknown) => {
       removed(temp);
       throw error;
@@ -150,27 +183,28 @@ function removed(temp: string): TaskResult[] {
 
 async function main(): Promise<void> {
   const group = process.argv[2] ?? "";
-  const tasks = GROUPS.get(group);
-  if (tasks === undefined) {
+  const plan = planOf(group, checkCores(process.env));
+  if (plan === undefined) {
     console.error(`usage: bun checks/run-parallel.ts <${[...GROUPS.keys()].join("|")}>`);
     process.exit(2);
   }
+  const { tasks, limit } = plan;
   if (group === "typecheck" || group === "typecheck:spikes")
     mkdirSync(TSC_CACHE, { recursive: true });
   if (group === "test") {
-    report(await runInOwnTemp(tasks));
+    report(await runInOwnTemp(tasks, limit));
     return;
   }
   if (group === "check") {
     // Run static checks before test suites so oxlint and tsc do not fight 4 multi-core test runners.
     const staticChecks = tasks.filter((task) => task.name !== "test");
     const testSuites = tasks.filter((task) => task.name === "test");
-    const first = await runAll(staticChecks);
-    const second = await runAll(testSuites);
+    const first = await runAll(staticChecks, undefined, limit);
+    const second = await runAll(testSuites, undefined, limit);
     report([...first, ...second]);
     return;
   }
-  report(await runAll(tasks, undefined, group === "typecheck" ? 4 : undefined));
+  report(await runAll(tasks, undefined, limit));
 }
 
 /** Prints a line for every task when none failed, or else a line for each failed task with its output. */

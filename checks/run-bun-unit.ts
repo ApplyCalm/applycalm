@@ -3,6 +3,8 @@
 import { existsSync, readdirSync } from "node:fs";
 import { availableParallelism } from "node:os";
 import { join, relative, sep } from "node:path";
+import { checkCores } from "./lib.ts";
+import { runAll, type Task } from "./run-parallel.ts";
 
 const ROOTS = ["apps", "checks", "packages"] as const;
 const SKIP_DIRS = new Set(["node_modules", "dist", ".git"]);
@@ -100,32 +102,28 @@ export const shardArgs = (shard: TestShard): string[] => [
   ...shard.files,
 ];
 
-async function runShard(
-  shard: TestShard,
-): Promise<{ readonly code: number; readonly output: string }> {
-  const child = Bun.spawn(["bun", ...shardArgs(shard)], {
-    stdin: "ignore",
-    stdout: "pipe",
-    stderr: "pipe",
-  });
-  const [stdout, stderr, code] = await Promise.all([
-    new Response(child.stdout).text(),
-    new Response(child.stderr).text(),
-    child.exited,
-  ]);
-  return { code, output: `${stdout}${stderr}` };
+/**
+ * The commands that run `files`. With `cores`, no process runs its tests side by side, since
+ * each of those tests starts programs of its own.
+ */
+export function unitTasks(files: readonly string[], cores: number | undefined): Task[] {
+  const workers = Math.min(4, cores ?? Math.max(1, availableParallelism() - 2));
+  return planShards(files, workers).map((shard, index) => ({
+    name: `bun ${index}`,
+    command: "bun",
+    args: shardArgs(cores === undefined ? shard : { ...shard, concurrent: false }),
+  }));
 }
 
 async function main(): Promise<void> {
   const skipGuard = process.env["APPLYCALM_GUARD_IN_REPO_CHECK"] === "1";
   const files = findBunUnitFiles(process.cwd(), skipGuard);
   if (files.length === 0) throw new Error("No Bun unit tests found");
-  const workers = Math.min(4, Math.max(1, availableParallelism() - 2));
-  const shards = planShards(files, workers);
-  const results = await Promise.all(shards.map(runShard));
+  const cores = checkCores(process.env);
+  const results = await runAll(unitTasks(files, cores), undefined, cores);
   const failed = results.filter((result) => result.code !== 0);
   if (failed.length === 0) {
-    console.log(`Bun unit tests passed: ${files.length} files across ${shards.length} shards.`);
+    console.log(`Bun unit tests passed: ${files.length} files across ${results.length} shards.`);
     return;
   }
   for (const result of failed) process.stderr.write(result.output);
