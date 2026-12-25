@@ -4,7 +4,6 @@ import {
   type ReactNode,
   type Ref,
   type RefObject,
-  useCallback,
   useEffect,
   useRef,
   useState,
@@ -23,22 +22,23 @@ import { useColours } from "../theme/look.tsx";
 import { HAIRLINE, MOST, SPACE, TOUCH, WIDEST } from "../theme/tokens.ts";
 import { Fade } from "./Fade.tsx";
 import { Outside } from "./Outside.tsx";
-import { liftOver } from "./over-keyboard.ts";
+import { liftOver, typedPart } from "./over-keyboard.ts";
 import { Words } from "./Words.tsx";
 
 export type Shown = ComponentRef<typeof View>;
-/** Moves the page until `part` stands over a keyboard whose top is at `keyboard`. */
-export type Lift = (part: Shown, keyboard: number) => void;
-export const LiftOver = createContext<Lift>(() => undefined);
+type Part = RefObject<Shown | null>;
+/** Which part of the page is typed in, which the page keeps over the keyboard. */
+export const OverKeyboard = createContext(typedPart<Part>());
 
-/** Lets a part of the page ask for it, by where both stand in the window now. */
-function useLift(frame: RefObject<Shown | null>) {
+/** Moves the page by where the part, the page and the keyboard stand in the window now. */
+function useLift(frame: Part) {
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const offsetRef = useRef(0);
-  const askedRef = useRef<Parameters<Lift>>(undefined);
-  const lift = useCallback<Lift>(
-    (part, keyboard) => {
-      askedRef.current = [part, keyboard];
+  const [typed] = useState(typedPart<Part>);
+  useEffect(() => {
+    typed.movesBy(({ current: part }) => {
+      const keyboard = Keyboard.metrics()?.screenY;
+      if (part === null || keyboard === undefined) return;
       frame.current?.measureInWindow((_x, top) =>
         part.measureInWindow((_partX, partTop, _width, height) => {
           const by = liftOver(
@@ -48,20 +48,11 @@ function useLift(frame: RefObject<Shown | null>) {
           if (by > 0) scroll.current?.scrollTo({ y: offsetRef.current + by });
         }),
       );
-    },
-    [frame],
-  );
-  useEffect(() => {
-    const hidden = Keyboard.addListener("keyboardDidHide", () => {
-      askedRef.current = undefined;
     });
-    return () => hidden.remove();
-  }, []);
-  // Android tells of its keyboard before the page gets shorter, and until then its end stops it.
-  const resized = () => {
-    if (askedRef.current !== undefined) lift(...askedRef.current);
-  };
-  return { scroll, offsetRef, lift, resized };
+    const shown = Keyboard.addListener("keyboardDidShow", typed.roomChanged);
+    return () => shown.remove();
+  }, [frame, typed]);
+  return { scroll, offsetRef, typed };
 }
 
 interface PageProps {
@@ -187,7 +178,7 @@ export function Page({ large, pinned, footer, children }: PageProps) {
   const [notice, setNotice] = useState(false);
   const frame = useRef<Shown>(null);
   const titleRef = useRef(0);
-  const { scroll, offsetRef, lift, resized } = useLift(frame);
+  const { scroll, offsetRef, typed } = useLift(frame);
   const measured = (height: number) => {
     titleRef.current = height;
   };
@@ -214,14 +205,15 @@ export function Page({ large, pinned, footer, children }: PageProps) {
         <Scroll
           ref={scroll}
           onScroll={follow}
-          onLayout={resized}
+          // Android tells of its keyboard before the page gets shorter, and its end stops it until then.
+          onLayout={typed.roomChanged}
           large={large !== undefined}
           over={over}
         >
-          <LiftOver value={lift}>
+          <OverKeyboard value={typed}>
             {large === undefined ? null : <LargeTitle onHeight={measured}>{large}</LargeTitle>}
             {children}
-          </LiftOver>
+          </OverKeyboard>
         </Scroll>
         {over ? <Fade height={SPACE.xl} /> : null}
         {large === undefined || offset !== "past" || notice ? null : (

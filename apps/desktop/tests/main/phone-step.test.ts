@@ -14,7 +14,7 @@ const FIT = { kind: "fit", cv: 1, reasons: [], at } as const;
 const READY = { kind: "handoff", reason: "ready_to_submit", message: "Read it.", at } as const;
 const COMMENTS = { kind: "tailorAsked", comments: [], dropped: [], at } as const;
 
-const KNOWN: Known = { route: "site", waits: null, made: undefined, cvSaved: false };
+const KNOWN: Known = { route: "employer_site", waits: null, made: undefined, cvSaved: false };
 const stepOf = (events: readonly FeedEvent[], known: Partial<Known> = {}) =>
   phoneStep(events, { ...KNOWN, ...known });
 
@@ -46,10 +46,30 @@ void test("another site to confirm is the step in hand, and a frame of the form 
 void test("no step is told where the application does not take them", () => {
   assert.equal(stepOf([FIT], { route: "email", cvSaved: true }), undefined);
   assert.equal(stepOf([FIT], { route: "email", waits: "ready", made: "email" }), undefined);
-  // The person said no to the board's own form, so they apply there by hand.
+  // The person applies on the board by hand, so no site is asked about at any time.
+  for (const events of [[], [FIT]])
+    assert.equal(stepOf(events, { route: "board_only" }), undefined);
+  // They said no to the board's own form, which leaves them the same way.
   const refused = [{ ...SITE, board: true } as const, NO, FIT];
-  assert.equal(stepOf(refused, { route: "board" }), undefined);
-  assert.equal(stepOf(refused, { route: "board", waits: "ready", made: "pack" }), undefined);
-  // Work on the CV with no site asked about.
-  assert.equal(stepOf([FIT], { route: "board" }), undefined);
+  assert.equal(stepOf(refused, { route: "board_only" }), undefined);
+  assert.equal(stepOf(refused, { route: "board_only", waits: "ready", made: "pack" }), undefined);
+});
+
+void test("no step is told once the person fills a government portal by hand", () => {
+  const portal = { ...SITE, portal: true } as const;
+  assert.equal(stepOf([portal]), "site");
+  assert.equal(stepOf([portal, NO, FIT]), undefined);
+  assert.equal(stepOf([portal, NO, FIT], { route: "board_form", cvSaved: true }), undefined);
+  assert.equal(stepOf([portal, NO, portal, YES]), "cv");
+});
+
+void test("a job board's own form takes the four steps", () => {
+  const asked = { ...SITE, board: true } as const;
+  assert.equal(stepOf([], { route: "board_form" }), "site");
+  assert.equal(stepOf([asked, YES], { route: "board_form" }), "cv");
+});
+
+void test("after a no to the employer's site the agent looks for it again", () => {
+  assert.equal(stepOf([SITE, NO], { route: null }), "site");
+  assert.equal(stepOf([SITE, NO]), "site");
 });

@@ -15,7 +15,7 @@ import { Option } from "../../parts/Option.tsx";
 import { OwnSide } from "../../parts/OwnSide.tsx";
 import { Quoted } from "../../parts/Quoted.tsx";
 import { Toggle } from "../../parts/Toggle.tsx";
-import { useOverKeyboard } from "../../parts/use-over-keyboard.ts";
+import { type Typing, useEndOfTyping, useOverKeyboard } from "../../parts/use-over-keyboard.ts";
 import { Words } from "../../parts/Words.tsx";
 import { useDirection, useLanguage } from "../../theme/look.tsx";
 import { SPACE } from "../../theme/tokens.ts";
@@ -93,13 +93,12 @@ interface AnswerProps extends QuestionProps {
   readonly write: (draft: Draft) => void;
 }
 
-type Typing = Omit<ReturnType<typeof useOverKeyboard>, "part">;
-
 /** The field for an answer in the person's own words. */
 function Own({ asked, sending, draft, write, typing }: AnswerProps & { readonly typing: Typing }) {
   const { t } = useTranslation();
   const picks = (asked.options ?? []).length > 0;
   const label = picks ? t("question.other") : t("question.answer");
+  useEndOfTyping(typing);
   return (
     <View style={{ gap: SPACE.s }}>
       {picks ? null : (
@@ -194,13 +193,13 @@ function Options({ options, own, onOwn, asked, off, draft, write }: OptionsProps
 function Answer(props: AnswerProps) {
   const { asked, draft } = props;
   const { options = [] } = asked;
-  const { part, ...typing } = useOverKeyboard();
+  const { part, onLayout, typing } = useOverKeyboard();
   const [own, setOwn] = useState(() => draft.text !== "" && !options.includes(draft.text));
   const picks = options.length > 0;
   return (
     <>
       {picks ? <Options {...props} {...{ options, own }} onOwn={setOwn} /> : null}
-      <View ref={part} collapsable={false} style={{ gap: SPACE.l }}>
+      <View ref={part} collapsable={false} onLayout={onLayout} style={{ gap: SPACE.l }}>
         {own || !picks ? <Own {...props} typing={typing} /> : null}
         <SendAnswer {...props} />
       </View>

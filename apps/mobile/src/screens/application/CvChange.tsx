@@ -19,7 +19,7 @@ import { Field } from "../../parts/Field.tsx";
 import { IconButton } from "../../parts/IconButton.tsx";
 import { OwnSide } from "../../parts/OwnSide.tsx";
 import { Toggle } from "../../parts/Toggle.tsx";
-import { useOverKeyboard } from "../../parts/use-over-keyboard.ts";
+import { useEndOfTyping, useOverKeyboard } from "../../parts/use-over-keyboard.ts";
 import { Words, type WordsProps } from "../../parts/Words.tsx";
 import { ICON, SPACE, TOUCH } from "../../theme/tokens.ts";
 import type { CardOf } from "./card.ts";
@@ -95,15 +95,16 @@ interface CommentProps extends ReviewProps {
 /** What the person asks the agent to do otherwise. It is sent with the others, by Send comments. */
 function Comment({ open, sending, review, index, text }: CommentProps) {
   const { t } = useTranslation();
-  const { part, onFocus, onBlur } = useOverKeyboard();
-  const [typing, setTyping] = useState(false);
+  const { part, onLayout, typing } = useOverKeyboard();
+  const [typed, setTyped] = useState(false);
+  useEndOfTyping(typing);
   const turn = (on: boolean) => {
-    setTyping(on);
-    (on ? onFocus : onBlur)();
+    setTyped(on);
+    (on ? typing.onFocus : typing.onBlur)();
   };
   const write = (next: string | undefined) => open.set(commenting(review, index, next));
   return (
-    <View ref={part} collapsable={false} style={{ gap: SPACE.s }}>
+    <View ref={part} collapsable={false} onLayout={onLayout} style={{ gap: SPACE.s }}>
       <Words size="small" weight="strong" tone="inkMuted">
         {t("cv.commentLabel")}
       </Words>
@@ -129,7 +130,7 @@ function Comment({ open, sending, review, index, text }: CommentProps) {
           onPress={() => write(undefined)}
         />
       </View>
-      {typing ? <Button label={t("job.cv.typed")} onPress={() => Keyboard.dismiss()} /> : null}
+      {typed ? <Button label={t("job.cv.typed")} onPress={() => Keyboard.dismiss()} /> : null}
     </View>
   );
 }
