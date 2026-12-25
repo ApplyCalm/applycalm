@@ -52,11 +52,22 @@ void test(
       assert.deepEqual(typed(guest), ["<tap>", "N", "ou", "<Backspace>", "or"]);
       await says(guest, back);
       await says(guest, third);
-      // With nothing typed before it, Backspace takes what the page's own field held.
-      page.types("");
-      assert.equal(page.shown().typing, START);
-      await says(guest, await hears(guest, "key", 2));
     }),
+);
+
+void test("a field the person emptied in one go loses all they typed, and no more", LIMIT, () =>
+  onField(async ({ guest, page }) => {
+    page.types(`${START}Noor`);
+    await says(guest, await hears(guest, "text"));
+    page.types("");
+    assert.equal(page.shown().typing, START);
+    for (const count of [1, 2, 3, 4]) await says(guest, await hears(guest, "key", count));
+    // With nothing typed before it, Backspace takes what the page's own field held.
+    page.types("");
+    assert.equal(page.shown().typing, START);
+    await says(guest, await hears(guest, "key", 5));
+    assert.deepEqual(typed(guest), ["<tap>", "Noor", ...Array<string>(5).fill("<Backspace>")]);
+  }),
 );
 
 void test("a key goes in after what was typed before it, and what follows begins anew", LIMIT, () =>

@@ -58,7 +58,8 @@ export class Typing {
   /** The phone's field holds `value` now. */
   types(value: string): void {
     if (this.#value === undefined || value === this.#value) return;
-    if (value === "") return this.strikes("Backspace");
+    // An empty field had all it held taken out at once, and with nothing typed, one mark of the page.
+    if (value === "" && this.#value === START) return this.strikes("Backspace");
     const before = this.#value;
     this.#value = value.startsWith(START) ? value : START + value;
     // Only a keyboard with keys of its own has this one.
