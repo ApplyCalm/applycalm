@@ -93,7 +93,7 @@ await test("what is typed for OpenCode wins, and its folder and token stay Apply
   try {
     const { launchFor } = await import("../../src/opencode/probe.ts");
     const typed = {
-      args: ["--print-logs"],
+      args: ["--login", "--completions", "zsh", "-v", "--wizard", "--print-logs"],
       variables: {
         OPENCODE_DISABLE_PROJECT_CONFIG: "0",
         OPENCODE_CONFIG_DIR: "/other",

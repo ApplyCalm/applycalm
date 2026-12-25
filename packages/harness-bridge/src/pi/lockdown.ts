@@ -3,6 +3,7 @@ import { join } from "node:path";
 import type { HarnessTurn } from "../harness.ts";
 import {
   besideTyped,
+  flagsOf,
   type GivesWay,
   isAnyTyped,
   names,
@@ -27,7 +28,7 @@ export interface PiSetup {
 
 // How ApplyCalm speaks to Pi, whatever the person typed. T3 Code keeps the same ones.
 const CONNECTION = {
-  alone: ["--no-session", "--no-mcp", "--print", "-p", "--continue", "-c", "--resume", "-r"],
+  alone: ["--no-session", "--no-mcp", "--print", "-p", "--continue", "-c", "--resume", "-r", "-v"],
   withValue: ["--mode", "--session", "--session-id"],
 };
 // Pi gives its tools as one list, so the person's own join ApplyCalm's in it.
@@ -46,20 +47,26 @@ const flags: readonly GivesWay[] = [
 ];
 
 // Pi takes `--flag value` alone and reads `--flag=value` as an extension's (T3 Code's source).
-const spaced = (args: readonly string[]) =>
-  args.flatMap((arg) => {
+const spaced = (args: readonly string[]) => {
+  const flagged = flagsOf(args).flatMap((arg) => {
     const [, flag, value] =
       /^(--(?:tools|model|provider|thinking|system-prompt|append-system-prompt|extension|skill))=(.*)$/su.exec(
         arg,
       ) ?? [];
     return flag === undefined || value === undefined ? [arg] : [flag, value];
   });
+  return [...flagged, ...args.slice(flagsOf(args).length)];
+};
 
 /** The tools the person's arguments list. */
 const toolsIn = (args: readonly string[]) =>
-  args.filter((_, index) => TOOLS.includes(args[index - 1] ?? ""));
+  flagsOf(args).filter((_, index) => TOOLS.includes(args[index - 1] ?? ""));
 
-export const typedFor = ({ typed = NOTHING_TYPED }: PiSetup): Typed => ({
+/** What follows the last `flag`, which is the one Pi takes. */
+export const valueOf = (args: readonly string[], flag: string): string | undefined =>
+  flagsOf(args).findLast((_, index) => args[index - 1] === flag);
+
+export const typedFor = ({ typed = NOTHING_TYPED }: Pick<PiSetup, "typed">): Typed => ({
   ...typed,
   args: spaced(typed.args),
 });

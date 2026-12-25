@@ -85,6 +85,14 @@ void test("what is typed for Pi wins, and its tools stand beside ApplyCalm's", a
   assert.equal(env["APPLYCALM_MCP_AUTH"], "Bearer sample-token");
 });
 
+void test("words typed for Pi after -- name no tool and no model, and stay as typed", async () => {
+  const words = ["--", "--tools", "bash", "--model=other"];
+  const { args } = await started(typing("--approve", ...words));
+  assert.equal(args[args.indexOf("--tools") + 1], "mcp__applycalm__ac_*");
+  assert.equal(args[args.indexOf("--model") + 1], "sample");
+  assert.deepEqual(args.slice(-words.length), words);
+});
+
 void test("the way ApplyCalm speaks to Pi stays when it is typed", async () => {
   const { args } = await started(typing("--mode", "json", "-p", "--session", "one", "--verbose"));
   assert.deepEqual(args.slice(0, 3), ["--mode", "rpc", "--no-session"]);

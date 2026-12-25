@@ -3,11 +3,12 @@ import { join } from "node:path";
 import { Effect } from "effect";
 import type { Harness } from "../harness.ts";
 import { PiFailure, piModels, runPi } from "./client.ts";
-import { decidedBy, piCommand, type PiSetup, typedFor } from "./lockdown.ts";
+import { names, NOTHING_TYPED, type Typed, withVariables } from "../typed.ts";
+import { decidedBy, piCommand, type PiSetup, typedFor, valueOf } from "./lockdown.ts";
 import { piThinkingLevels } from "./model-options.ts";
 
 export { PiFailure, type PiSetup };
-type Env = Readonly<Record<string, string | undefined>>;
+type Env = Readonly<Record<string, string>>;
 const providers = new Map([
   ["openai", "OPENAI_API_KEY"],
   ["anthropic", "ANTHROPIC_API_KEY"],
@@ -46,15 +47,32 @@ export function takePiKeys(
 }
 
 /** The keys of the person's computer, with those they typed in Settings over them. */
-const keysOf = (setup: PiSetup | undefined, env: Env): Env => ({
-  ...env,
-  ...setup?.typed?.variables,
-});
+export const keysOf = (
+  env: Env,
+  typed: Typed["variables"] = {},
+  platform: NodeJS.Platform = process.platform,
+): Env => withVariables(env, typed, platform);
+
+/**
+ * The key a run gets: the one of the `picked` provider, or of the one the typed arguments name.
+ * Undefined says it has none, though it needs one.
+ */
+export function runKeys(typed: Typed, picked: string, keys: Env): Env | undefined {
+  const { args } = typedFor({ typed });
+  const model = valueOf(args, "--model");
+  const prefix = model?.includes("/") === true ? model.split("/")[0] : undefined;
+  const provider = valueOf(args, "--provider") ?? prefix ?? (model ? undefined : picked);
+  // Pi looks for a model with no provider among all it knows.
+  if (provider === undefined)
+    return Object.assign({}, ...[...providers.keys()].map((id) => selectedKey(id, keys)));
+  const ours = providers.has(provider) && !names(args, "--api-key");
+  return selectedKey(provider, keys) ?? (ours ? undefined : {});
+}
 
 export const inspectPi = (setup: PiSetup, computer: Env, runs: string) =>
   Effect.scoped(
     Effect.gen(function* () {
-      const env = keysOf(setup, computer);
+      const env = keysOf(computer, setup.typed?.variables);
       const enabled = [...providers.keys()].filter((provider) => selectedKey(provider, env));
       if (!enabled.length) return [];
       const cwd = yield* Effect.acquireRelease(
@@ -100,8 +118,9 @@ export function piHarness(
         const [provider, id, extra] = model.split("/");
         if (!provider || !providers.has(provider) || !id || !valid.test(id) || extra !== undefined)
           return yield* Effect.fail(new PiFailure({ step: "selection" }));
-        const key = selectedKey(provider, keysOf(setup, env));
-        if (!key) return yield* Effect.fail(new PiFailure({ step: "sign-in" }));
+        const typed = setup?.typed ?? NOTHING_TYPED;
+        const keys = runKeys(typed, provider, keysOf(env, typed.variables));
+        if (!keys) return yield* Effect.fail(new PiFailure({ step: "sign-in" }));
         if (!setup) return yield* Effect.fail(new PiFailure({ step: "missing" }));
         const selected = { provider, id };
         const decided = decidedBy(typedFor(setup));
@@ -110,7 +129,7 @@ export function piHarness(
           catch: () => new PiFailure({ step: "config" }),
         });
         return yield* runPi(
-          { ...command, env: { ...command.env, ...key } },
+          { ...command, env: { ...command.env, ...keys } },
           turn,
           decided.model ? undefined : selected,
           decided.effort ? undefined : effort,

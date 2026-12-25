@@ -104,6 +104,27 @@ void test("the way ApplyCalm speaks to Claude Code and to Grok stays when it is 
   );
 });
 
+void test("an argument that would end Antigravity or Kiro before a turn is left out", async () => {
+  for (const [provider, typed] of [
+    ["antigravity", ["--login", "-worker", "--help", "--verbose"]],
+    ["kiro", ["--login", "--auth-method", "browser", "--authMethod=browser", "--verbose"]],
+  ] as const)
+    await withTool(
+      provider,
+      async (tool) => {
+        assert.equal(await tool.run("two"), "completed", provider);
+        const given = await tool.lastArgs();
+        assert.equal(given.at(-1), "--verbose", provider);
+        const ends = given.filter((arg) =>
+          /^--?(?:login|worker|help|authMethod)|browser/u.test(arg),
+        );
+        assert.deepEqual(ends, [], provider);
+        if (provider === "kiro") assert.ok(given.includes("--auth-method=cli"));
+      },
+      { typed: args(...typed) },
+    );
+});
+
 void test("a typed model or level decides over the one picked in ApplyCalm", async () => {
   await withTool(
     "claude",

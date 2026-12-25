@@ -1,7 +1,7 @@
 import { copyFile, mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { HarnessTurn, SearchTurn } from "../harness.ts";
-import { NOTHING_TYPED, type Typed, withVariables } from "../typed.ts";
+import { NOTHING_TYPED, type Typed, withoutConnection, withVariables } from "../typed.ts";
 
 export interface OpenCodeLaunch {
   readonly program: string;
@@ -13,10 +13,13 @@ export interface OpenCodeLaunch {
   readonly typed?: Typed;
 }
 
+// Each of these does something else than speak to ApplyCalm, and then ends.
+const CONNECTION = { alone: ["--login", "--wizard", "-v"], withValue: ["--completions"] };
+
 /** The arguments that start OpenCode as an agent, with the person's own after them. */
 export const openCodeArguments = ({ typed = NOTHING_TYPED }: OpenCodeLaunch) => [
   "acp",
-  ...typed.args,
+  ...withoutConnection(typed.args, CONNECTION),
 ];
 
 export function windowsPolicy(list: string) {

@@ -41,23 +41,35 @@ export function splitArguments(line: string): readonly string[] | null {
   return word === undefined ? words : [...words, word];
 }
 
-/** A name the system takes for an environment variable, as T3 Code checks it. */
-export const isVariableName = (name: string) => /^[a-zA-Z_][a-zA-Z0-9_]*$/u.test(name);
-
 /**
- * `env` with the person's variables over it. Windows reads a name without regard to case, and a
- * child gets the first spelling in sort order, which upper case is.
+ * A name the system takes for an environment variable, as T3 Code checks it. An object can't hold a
+ * value under `__proto__`, so that one is none here.
  */
+export const isVariableName = (name: string) =>
+  name !== "__proto__" && /^[a-zA-Z_][a-zA-Z0-9_]*$/u.test(name);
+
+// Windows reads a variable's name without regard to case, and a child gets the first spelling in
+// sort order, which upper case is.
+const spelled = (name: string, platform: NodeJS.Platform) =>
+  platform === "win32" ? name.toUpperCase() : name;
+
+/** Whether `one` and `other` name the same variable on this system. */
+export const isSameName = (
+  one: string,
+  other: string,
+  platform: NodeJS.Platform = process.platform,
+): boolean => spelled(one, platform) === spelled(other, platform);
+
+/** `env` with the person's variables over it, each in the place of the one with its name. */
 export function withVariables(
   env: Readonly<Record<string, string>>,
   variables: Typed["variables"],
   platform: NodeJS.Platform = process.platform,
 ): Record<string, string> {
-  const spelled = (name: string) => (platform === "win32" ? name.toUpperCase() : name);
   const typed = new Map(
-    Object.entries(variables).map(([name, value]) => [spelled(name), value] as const),
+    Object.entries(variables).map(([name, value]) => [spelled(name, platform), value] as const),
   );
-  const kept = Object.entries(env).filter(([name]) => !typed.has(spelled(name)));
+  const kept = Object.entries(env).filter(([name]) => !typed.has(spelled(name, platform)));
   return Object.fromEntries([...kept, ...typed]);
 }
 
@@ -67,11 +79,13 @@ const endOfFlags = (args: readonly string[]) => {
   return end < 0 ? args.length : end;
 };
 
+/** The arguments before a `--`, after which none is a flag. */
+export const flagsOf = (args: readonly string[]): readonly string[] =>
+  args.slice(0, endOfFlags(args));
+
 /** Whether `args` hold one of `flags`, alone or as `--flag=value`, before a `--`. */
 export const names = (args: readonly string[], ...flags: readonly string[]): boolean =>
-  args
-    .slice(0, endOfFlags(args))
-    .some((arg) => flags.some((flag) => arg === flag || arg.startsWith(`${flag}=`)));
+  flagsOf(args).some((arg) => flags.some((flag) => arg === flag || arg.startsWith(`${flag}=`)));
 
 /** Arguments of ApplyCalm's own, and the flags of the person's that each gives way to. */
 export type GivesWay = readonly [ours: readonly string[], ...to: readonly string[]];
@@ -88,6 +102,9 @@ export interface ConnectionFlags {
   readonly withValue: readonly string[];
 }
 
+// Every tool answers these and ends, so no turn would start.
+const ENDS = ["--help", "-h", "--version", "-V"];
+
 /** The person's `args` without the flags the connection needs, which stay ApplyCalm's. */
 export function withoutConnection(
   args: readonly string[],
@@ -97,6 +114,6 @@ export function withoutConnection(
   return args.filter((arg, index) => {
     if (index >= end) return true;
     const before = index > 0 ? (args[index - 1] ?? "") : "";
-    return !names([arg], ...alone, ...withValue) && !withValue.includes(before);
+    return !names([arg], ...ENDS, ...alone, ...withValue) && !withValue.includes(before);
   });
 }

@@ -4,7 +4,14 @@ import { isAbsolute, join, resolve, sep } from "node:path";
 import { Effect, Option, Schema } from "effect";
 import { type AcpCommand, type AcpFailure, acpModels, runAcp } from "../acp/client.ts";
 import type { HarnessTurn } from "../harness.ts";
-import { besideTyped, isAnyTyped, names, NOTHING_TYPED, withVariables } from "../typed.ts";
+import {
+  besideTyped,
+  isAnyTyped,
+  names,
+  NOTHING_TYPED,
+  withoutConnection,
+  withVariables,
+} from "../typed.ts";
 import { readTool } from "./lines.ts";
 import {
   cliEnv,
@@ -32,6 +39,14 @@ const sessionOf = (turn: HarnessTurn | undefined, meta?: Record<string, unknown>
 });
 
 const typedOf = ({ typed = NOTHING_TYPED }: CliSetup) => typed;
+// What would sign the tool in or end it, where ApplyCalm speaks to it. Antigravity takes each flag
+// with one dash too. Kiro has no page to ask in, so its way of signing in stays the saved one.
+const CONNECTION = {
+  antigravity: { alone: ["--login", "-login", "--worker", "-worker"], withValue: [] },
+  kiro: { alone: ["--login"], withValue: ["--auth-method", "--authMethod"] },
+};
+const argsOf = (provider: keyof typeof CONNECTION, setup: CliSetup) =>
+  withoutConnection(typedOf(setup).args, CONNECTION[provider]);
 
 /** The few variables a tool gets, with the person's own over them. */
 const envOf = (setup: CliSetup, ours: Readonly<Record<string, string>> = {}) =>
@@ -104,7 +119,7 @@ async function antigravity(setup: CliSetup, cwd: string, turn?: HarnessTurn) {
   const results = join(dir, "brain");
   const agents = join(own, "config", "agents");
   const work = join(cwd, "work");
-  const { args } = typedOf(setup);
+  const args = argsOf("antigravity", setup);
   const theirs = ownAgent("antigravity", setup);
   await mkdir(dir, { recursive: true, mode: 0o700 });
   await mkdir(agents, { recursive: true, mode: 0o700 });
@@ -179,15 +194,12 @@ async function kiro(setup: CliSetup, cwd: string, turn?: HarnessTurn) {
       rules: [{ capability: "mcp", match: ["applycalm/*"], effect: "allow" }],
     },
   });
-  const { args } = typedOf(setup);
+  const args = argsOf("kiro", setup);
   return {
     program: setup.program,
     args: [
       "acp",
-      ...besideTyped(args, [
-        [["--agent-engine=v3"], "--agent-engine"],
-        [["--auth-method=cli"], "--auth-method"],
-      ]),
+      ...besideTyped(args, [[["--agent-engine=v3"], "--agent-engine"], [["--auth-method=cli"]]]),
       ...args,
     ],
     cwd,

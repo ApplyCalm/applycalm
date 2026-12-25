@@ -58,6 +58,12 @@ await test("a key in a variable the person typed connects its provider, and any 
   ]);
 });
 
+await test("a typed key counts in any spelling on Windows alone", () => {
+  const listed = JSON.stringify([{ id: "openai", connections: [env("OPENAI_API_KEY")] }]);
+  assert.deepEqual(directProviders(listed, ["openai_api_key"], "win32"), ["openai"]);
+  assert.deepEqual(directProviders(listed, ["openai_api_key"], "linux"), []);
+});
+
 await test("two keys for one upstream provider do not choose an account for a run", () => {
   const key = { type: "credential", method: "key" };
   const listed = JSON.stringify([{ id: "openai", connections: [key, key] }]);

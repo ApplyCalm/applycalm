@@ -4,7 +4,14 @@ import { Effect, Result } from "effect";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { inspectPi, piHarness, selectedKey, takePiKeys } from "../../src/pi/harness.ts";
+import {
+  inspectPi,
+  keysOf,
+  piHarness,
+  runKeys,
+  selectedKey,
+  takePiKeys,
+} from "../../src/pi/harness.ts";
 import { plantPi } from "./installation.ts";
 
 const env = {
@@ -31,6 +38,35 @@ await test("Windows Pi keys keep working when the launch environment uses mixed 
   const keys = takePiKeys({ OpenAI_Api_Key: "sample", anthropic_api_key: "other" }, "win32");
   assert.deepEqual(selectedKey("openai", keys), { OPENAI_API_KEY: "sample" });
   assert.deepEqual(selectedKey("anthropic", keys), { ANTHROPIC_API_KEY: "other" });
+});
+
+await test("a key typed on Windows takes the computer's place in any spelling", () => {
+  const typed = { openai_api_key: "typed" };
+  assert.equal(keysOf(env, typed, "win32")["OPENAI_API_KEY"], "typed");
+  assert.equal(keysOf(env, typed, "linux")["OPENAI_API_KEY"], "sample");
+});
+
+await test("the key follows the provider that counts once arguments are typed", () => {
+  const openai = { OPENAI_API_KEY: "sample" };
+  const anthropic = { ANTHROPIC_API_KEY: "other" };
+  for (const [args, keys] of [
+    [[], openai],
+    [["--thinking", "high"], openai],
+    [["--provider", "anthropic"], anthropic],
+    [["--provider=openai", "--provider", "anthropic"], anthropic],
+    [["--model", "anthropic/sample"], anthropic],
+    [["--provider", "openai", "--model", "anthropic/sample"], openai],
+    // Pi looks for a model with no provider among all it knows.
+    [["--model", "sample"], { ...openai, ...anthropic }],
+    // Another provider's key is the person's own to type, and so is one among the arguments.
+    [["--provider", "groq"], {}],
+    [["--provider", "mistral", "--api-key", "typed"], {}],
+    [["--provider", "mistral"], undefined],
+    // After `--` stand words, which name neither a provider nor a model.
+    [["--", "--provider", "anthropic"], openai],
+    [["--provider", "anthropic", "--", "--model", "openai/sample"], anthropic],
+  ] as const)
+    assert.deepEqual(runKeys({ args, variables: {} }, "openai", env), keys, args.join(" "));
 });
 
 await test("only the selected provider key can reach a Pi run", () => {

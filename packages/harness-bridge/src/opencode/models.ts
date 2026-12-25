@@ -1,4 +1,5 @@
 import { Schema } from "effect";
+import { isSameName } from "../typed.ts";
 
 export type ModelSource = "free" | "direct";
 
@@ -30,10 +31,14 @@ export function keylessSearch(json: string) {
 }
 
 /** The providers with one stored key, or with a key in a variable the person `typed` in Settings. */
-export function directProviders(json: string, typed: readonly string[] = []): string[] {
+export function directProviders(
+  json: string,
+  typed: readonly string[] = [],
+  platform: NodeJS.Platform = process.platform,
+): string[] {
   const inventory = read(json);
-  const isTyped = (c: { readonly type: string; readonly name?: string }) =>
-    c.type === "env" && c.name !== undefined && typed.includes(c.name);
+  const isTyped = ({ type, name }: { readonly type: string; readonly name?: string }) =>
+    type === "env" && name !== undefined && typed.some((one) => isSameName(one, name, platform));
   return inventory
     .filter(
       ({ id, connections }) =>
