@@ -243,6 +243,8 @@ export const PhoneJob = Schema.Struct({
   /** The forms a page wanted to send without the person's press, which wait for their Send it. A
    * computer from before this sends none. */
   forms: Schema.optionalKey(Schema.Array(HeldForm)),
+  /** The site of the form the person sent last, when its page did not say that it arrived. */
+  maybeSent: Schema.optionalKey(Schema.Struct({ site: Schema.String })),
   /** Why the agent's last turn ended, once it did, and what the agent or its provider said. */
   ended: Schema.NullOr(
     Schema.Struct({ reason: Schema.String, said: Schema.optionalKey(Schema.String) }),

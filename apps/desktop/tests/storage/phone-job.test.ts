@@ -24,6 +24,7 @@ import {
 } from "@applycalm/core/runs";
 import { askSiteSeen } from "@applycalm/core/portal";
 import { tabWithPerson } from "@applycalm/core/resume";
+import { noteMaybeSent } from "@applycalm/core/sent-forms";
 import { approveTailoring, keepTailoring } from "@applycalm/core/tailor";
 import { askForChanges } from "@applycalm/core/tailor-ask";
 import { moveApplication } from "@applycalm/core/tracking";
@@ -37,12 +38,11 @@ import type { JobView } from "../../src/shared/job.ts";
 import { shared, waiting } from "./approval-setup.ts";
 import { approvedFill, ORCHARD } from "./approved-fill.ts";
 import { inWorkspace, setup } from "./job-run-setup.ts";
-import { readOf, viewOf } from "./phone-view.ts";
+import { NO_TAB, readOf, viewOf } from "./phone-view.ts";
 
 /** The phone's view, which its own schema takes as it is. `user` had the tab last. */
 async function phoneViewOf(workspace: Workspace, view: JobView, user?: number, tab = {}) {
-  const free = { formHeld: false, persons: () => false, tabOf: () => undefined, locked: false };
-  const now = { user, ...free, ...tab };
+  const now = { ...NO_TAB, user, ...tab };
   const job = await phoneJob(readOf(workspace, now.persons), view, now);
   assert.deepEqual(Schema.decodeUnknownSync(PhoneJob)(JSON.parse(JSON.stringify(job))), job);
   return job;
@@ -429,4 +429,27 @@ void test("Try again is not there while any form is held or the person has the t
     assert.deepEqual(await seen(), { searchModel: null });
     assert.equal(await seen({ formHeld: true }), null);
     assert.equal(await seen({ persons: () => true }), null);
+  }));
+
+void test("a phone hears of a form the person sent whose site did not say it arrived, until it is applied", () =>
+  inWorkspace(async (workspace, folder) => {
+    const application = await approvedFill(workspace, folder, [ORCHARD]);
+    const seen = async () => {
+      const job = await phoneViewOf(workspace, await viewOf(workspace, application));
+      return [job.waits, job.maybeSent];
+    };
+    const fill = await workspace(startRun(application, "codex"));
+    await workspace(handOff(fill, { reason: "captcha_or_verification", message: "A code." }));
+    await workspace(endRun(fill, "ended"));
+    assert.deepEqual(await seen(), ["form", undefined]);
+    await workspace(noteMaybeSent(application, "jobs.example"));
+    assert.deepEqual(await seen(), ["form", { site: "jobs.example" }]);
+    // They handed the page back, and the agent filled the form again.
+    const again = await workspace(startRun(application, "codex"));
+    await workspace(handOff(again, READY));
+    await workspace(endRun(again, "ended"));
+    assert.deepEqual(await seen(), ["ready", undefined]);
+    await workspace(noteMaybeSent(application, "jobs.example"));
+    await workspace(moveApplication(application, "applied"));
+    assert.deepEqual(await seen(), [null, undefined]);
   }));

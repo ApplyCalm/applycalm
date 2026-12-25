@@ -38,9 +38,10 @@ import { ToldBanner } from "./application/Told.tsx";
 import {
   type HasPage,
   inPage,
-  leadsOn,
   looksOnly,
   mainInPage,
+  marksApplied,
+  maySent,
   onComputerOnly,
   quiet,
   stopped,
@@ -139,6 +140,7 @@ function Working({ job, open, off, hasPage }: CardOf & Pick<CardsProps, "hasPage
 
 const atComputer: Mark = { icon: Monitor, tone: "inkMuted" };
 const onPage: Mark = { icon: AppWindow, tone: "inkMuted" };
+const sent: Mark = { icon: CircleAlert, tone: "attention" };
 
 interface OpenPageProps {
   readonly main?: boolean;
@@ -177,21 +179,40 @@ function GoOn({
   );
 }
 
+type FormProps = CardOf & Pick<CardsProps, "hasPage" | "onOpen">;
+
+/** The form the person sent, whose site did not say that it arrived. */
+function MaybeSent({ site, hasPage, onOpen, ...props }: FormProps & { readonly site: string }) {
+  const { job } = props;
+  const { t } = useTranslation();
+  const alone = maySent(job, hasPage) === "alone";
+  return (
+    <>
+      <GoOn mark={sent} text={t("feed.maybeSent", { site })}>
+        {alone && inPage(job, hasPage) !== undefined ? <OpenPage onOpen={onOpen} /> : null}
+        <MarkApplied {...props} />
+      </GoOn>
+      {alone && looksOnly(job, hasPage) ? <OpenPage onOpen={onOpen} /> : null}
+    </>
+  );
+}
+
 /** What waits for the form in the page: the person goes on there, or at the computer. */
-function FormCard({ hasPage, onOpen, ...props }: CardOf & Pick<CardsProps, "hasPage" | "onOpen">) {
+function FormCard({ hasPage, onOpen, ...props }: FormProps) {
   const { job } = props;
   const { t } = useTranslation();
   const here = inPage(job, hasPage);
+  const ready = job.waits === "ready";
+  const marks = ready && job.maybeSent === undefined && marksApplied(job, hasPage);
+  const applied = marks ? <MarkApplied {...props} /> : null;
   if (here !== undefined)
     return (
       <GoOn mark={onPage} text={pageWords(t, here)}>
         <OpenPage main={mainInPage(job)} onOpen={onOpen} />
-        {here === "ready" ? <MarkApplied {...props} /> : null}
+        {applied}
       </GoOn>
     );
-  const ready = job.waits === "ready";
   const atPack = ready && job.pack === true ? t("job.packReady") : undefined;
-  const applied = ready ? <MarkApplied {...props} /> : null;
   if (looksOnly(job, hasPage))
     return (
       <>
@@ -233,6 +254,7 @@ interface CardsProps extends CardOf, Pick<JobNow, "picked" | "review" | "told"> 
 function Cards({ picked, review, told, hasPage, onOpen, ...props }: CardsProps) {
   const { job } = props;
   const atWork = job.busy && job.inLine !== true;
+  const [may, site] = [maySent(job, hasPage), job.maybeSent?.site];
   return (
     <>
       {job.questions.map((asked) => (
@@ -246,7 +268,10 @@ function Cards({ picked, review, told, hasPage, onOpen, ...props }: CardsProps) 
       {job.cvChanges === null ? null : (
         <CvCard {...props} {...{ review }} changes={job.cvChanges} />
       )}
-      <FormCard {...props} {...{ hasPage, onOpen }} />
+      {may === undefined || site === undefined ? null : (
+        <MaybeSent {...props} {...{ site, hasPage, onOpen }} />
+      )}
+      {may === "alone" ? null : <FormCard {...props} {...{ hasPage, onOpen }} />}
       {quiet(job) ? <Quiet skipped={told === "skipped"} /> : null}
     </>
   );
@@ -325,7 +350,7 @@ function Opened({ route, navigation }: Props) {
         off={old || sending !== undefined}
         sending={sending !== undefined}
       />
-      {leadsOn(job) ? <NextNeed after={job.application} onOpen={onNext} /> : null}
+      <NextNeed after={job} onOpen={onNext} />
       {job.history === undefined ? null : <History past={job.history} />}
     </Page>
   );

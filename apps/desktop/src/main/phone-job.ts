@@ -25,6 +25,7 @@ const NO_CARDS = {
   fit: false,
   tailoring: false,
   asked: undefined,
+  atWork: false,
 } as const;
 
 /** What waits on the person, as the phone's list of it says. */
@@ -47,6 +48,7 @@ const cardsOf = (application: number) =>
       fit: (yield* waitingFit(application)) !== undefined,
       tailoring: (yield* waitingTailoring(application)) !== undefined,
       asked: yield* askedTailoring(application),
+      atWork: true,
     };
   });
 type Cards = Effect.Success<ReturnType<typeof cardsOf>>;
@@ -161,6 +163,12 @@ function heldForms(
   });
 }
 
+/** The form that may have arrived, until the application is applied or the agent hands one over. */
+function maybeSent(events: readonly FeedEvent[], atWork: boolean): Pick<PhoneJob, "maybeSent"> {
+  const last = events.findLast(isOf("maybeSent", "handoff"));
+  return atWork && last?.kind === "maybeSent" ? { maybeSent: { site: last.site } } : {};
+}
+
 function endedOf(last: FeedEvent | undefined): PhoneJob["ended"] {
   if (last?.kind !== "ended") return null;
   return { reason: last.reason, ...(last.said === undefined ? {} : { said: last.said }) };
@@ -210,6 +218,7 @@ export async function phoneJob(
     fit: cards.fit ? fitCard(view, events) : null,
     cvChanges: cards.tailoring ? changesCard(view, events, cards.asked) : null,
     forms: heldForms(view, events, tab),
+    ...maybeSent(events, cards.atWork),
     ended: endedOf(runs.at(-1)?.events.at(-1)),
     ...approvedCv(events),
     history: phoneHistory(view),

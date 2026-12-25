@@ -1,3 +1,4 @@
+import type { PhoneJob } from "@applycalm/core/phone-link/job";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
@@ -5,19 +6,20 @@ import { Card } from "../parts/Card.tsx";
 import { landing } from "../phone.ts";
 import { useLink } from "../use.ts";
 import { NeedRow } from "./NeedRow.tsx";
-import { nextNeed } from "./next-need.ts";
+import { needAfter } from "./next-need.ts";
 
 interface NextNeedProps {
-  /** The application the person is at. */
-  readonly after: string;
+  /** The application the person is at, once the computer answered. */
+  readonly after: PhoneJob | undefined;
   readonly onOpen: (application: string) => void;
 }
 
-/** The next application that waits for the person, so they need not go back to the list for it. */
+/** The next application that waits for the person once this one does not, so they need not go back to
+ * the list for it. */
 export function NextNeed({ after, onOpen }: NextNeedProps) {
   const { t } = useTranslation();
   const view = useLink();
-  const next = nextNeed(view.state === "paired" ? view.waiting : undefined, after);
+  const next = needAfter(view.state === "paired" ? view.waiting : undefined, after);
   const application = next?.application;
   // It comes where a card stood, so the second press of a double one there opens nothing.
   useEffect(() => {
