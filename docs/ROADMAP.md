@@ -105,7 +105,7 @@ Built in three steps, each usable on its own.
 - [ ] Public repository, contributor guide for playbooks, security and privacy page, short demo video. Still missing: the demo video.
 - [x] Contributor guide for code: the test-first rule, the merge gates and the rules for coding agents, in [CONTRIBUTING.md](../CONTRIBUTING.md).
 - [ ] Council review in CI for outside pull requests, with API keys and the rules in [ENGINEERING §4.6](./ENGINEERING.md). Not started. It needs the owner's API keys.
-- [ ] Every T3 Code feature that [T3_FEATURES.md](./T3_FEATURES.md) marks **P2**, as the owner chose on 2026-12-01. Still missing: OpenAI's managed Sign in with ChatGPT, forks among related threads and Claude's compaction settings.
+- [ ] Every T3 Code feature that [T3_FEATURES.md](./T3_FEATURES.md) marks **P2**, as the owner chose on 2026-12-01. Still missing: OpenAI's managed Sign in with ChatGPT and forks among related threads.
 
 ### Exit test
 
@@ -127,7 +127,7 @@ This is the point to decide whether to continue to Phase 3. Real use by develope
 - [ ] Workday playbook and other systems common outside tech, chosen from real job listings in several fields. The [desk research](./research/application-systems.md) of 2026-12-23 says which systems come first. Workday, iCIMS, Taleo and SuccessFactors have draft playbooks and made-up test forms. Still missing: a check on their real forms, which stand behind accounts, so it waits for the owner.
 - [ ] Research where Arabic-speaking job seekers actually apply (regional job boards, employer sites, email), read each board's terms, and decide the route for each. Test how application systems read an Arabic CV. The [desk research](./research/arabic-job-boards.md) of 2026-12-23 proposes a route for each board, and the owner has not decided yet. Still missing: the test of an Arabic CV.
 - [ ] Error messages and recovery written for people who cannot debug. The messages say what to do, with a button where the app can help. A page or a window that crashes comes back, and the app says so. Still missing: a try by a person who can't debug.
-- [ ] Every T3 Code feature that [T3_FEATURES.md](./T3_FEATURES.md) marks **P3**, as the owner chose on 2026-12-01. Built so far: project agents, model order and hiding, colours, text size, the fixed shortcuts, quoting a reply, recalling a message, saving one as a draft, and chips for another application or a profile entry. Still missing: forks and merging back, one task to two models, edit from here, side chats, usage limits and the usage page, a fallback model, dictation, the bug report card, more browser profiles, cookie import, recordings, the floating preview, WSL, the update button, the text model, background activity, traces, and a listen by a person who uses a screen reader.
+- [ ] Every T3 Code feature that [T3_FEATURES.md](./T3_FEATURES.md) marks **P3**, as the owner chose on 2026-12-01. Built so far: project agents, model order and hiding, colours, text size, the fixed shortcuts, quoting a reply, recalling a message, saving one as a draft, and chips for another application or a profile entry. Still missing: forks and merging back, one task to two models, edit from here, side chats, usage limits and the usage page, a fallback model, dictation, the bug report card, more browser profiles, recordings, the floating preview, WSL, the update button, the text model, background activity, traces, and a listen by a person who uses a screen reader.
 
 ### Exit test
 
