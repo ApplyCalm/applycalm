@@ -341,7 +341,7 @@ const tailorDue = (runs: readonly StoredRun[]): DueTurn => {
 };
 
 /** The stored route of `application`, or null before one is proposed. */
-const routeOf = (application: number) =>
+export const routeOf = (application: number) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const [row] = yield* sql<{ route: string | null }>`

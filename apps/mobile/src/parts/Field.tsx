@@ -39,6 +39,8 @@ export function Field(props: FieldProps) {
         : { submitBehavior: "blurAndSubmit", returnKeyType: "go", onSubmitEditing: onSubmit })}
       accessibilityLabel={label}
       multiline
+      // An iPhone moves the page to the caret only for a field that does not scroll by itself.
+      scrollEnabled={false}
       placeholderTextColor={colours.inkMuted}
       autoComplete="off"
       onChangeText={onChange}

@@ -4,7 +4,7 @@
 import { cvFileShown, filesHeld, heldCvFile, isOwnCv } from "@applycalm/core/approved-files";
 import { type Attention, canWait } from "@applycalm/core/attention";
 import { listKin } from "@applycalm/core/forks";
-import { waitingFit } from "@applycalm/core/fit";
+import { routeOf, waitingFit } from "@applycalm/core/fit";
 import type { PhoneJob } from "@applycalm/core/phone-link/job";
 import { waitingQuestions } from "@applycalm/core/questions";
 import { waitingAsk } from "@applycalm/core/runs";
@@ -21,6 +21,7 @@ import type { WaitsNow } from "./waits-now.ts";
 import type { Workspace } from "./workspace.ts";
 
 const NO_CARDS = {
+  route: null,
   questions: [],
   site: undefined,
   fit: false,
@@ -47,6 +48,7 @@ const cardsOf = (application: number) =>
   Effect.gen(function* () {
     if (!(yield* canWait(application))) return NO_CARDS;
     return {
+      route: yield* routeOf(application),
       questions: yield* waitingQuestions(application),
       site: (yield* waitingAsk(application))?.ask,
       fit: (yield* waitingFit(application)) !== undefined,
@@ -180,9 +182,8 @@ function endedOf(last: FeedEvent | undefined): PhoneJob["ended"] {
 
 /** The step in hand of the application `waiting` is of. One out of work has none. */
 function stepNow(
-  { application: { route } }: JobView,
   events: readonly FeedEvent[],
-  { waits, made, atWork }: ReturnType<typeof waitsOf> & Pick<Cards, "atWork">,
+  { atWork, route, waits, made }: ReturnType<typeof waitsOf> & Pick<Cards, "atWork" | "route">,
 ): Pick<PhoneJob, "step"> {
   const { cvSaved } = approvedCv(events);
   const step = atWork ? phoneStep(events, { route, waits, made, cvSaved }) : undefined;
@@ -215,7 +216,7 @@ export async function phoneJob(
     company: application.company,
     role: kin.get(id)?.name ?? application.role,
     ...waiting,
-    ...stepNow(view, events, { ...waiting, atWork: cards.atWork }),
+    ...stepNow(events, { ...cards, ...waiting }),
     busy,
     ...(inLine ? { inLine } : {}),
     turn: (view.working ? turnId : undefined) ?? null,
