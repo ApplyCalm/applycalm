@@ -24,10 +24,12 @@ const [, SIDE] = ACCOUNTS;
 
 const pickerOf = (page: Page) => page.locator("[data-part=agent-picker]");
 const popupOf = (page: Page) => page.locator("[data-part=agent-popup]");
-/** The words of the accounts and models the open picker lists. */
-/** The names of the rows in sight. A row also draws its account's initial on its mark. */
+/**
+ * The names of the rows in sight. A row also draws its account's initial on its mark, and a model's
+ * row its account's name, both hidden from a screen reader.
+ */
 const choicesOf = (page: Page) =>
-  popupOf(page).getByRole("option").locator(".truncate").allInnerTexts();
+  popupOf(page).getByRole("option").locator(".truncate:not([aria-hidden])").allInnerTexts();
 const effortOf = (say: Say, level: string) => say(`settings.providers.effort.${level}`);
 const heightOf = (page: Page) =>
   popupOf(page).evaluate((popup) => popup.getBoundingClientRect().height);

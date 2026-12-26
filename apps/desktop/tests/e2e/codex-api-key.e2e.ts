@@ -330,7 +330,7 @@ void test(
       await field.press("Enter");
       await shown(statusOf(page).getByText(say("settings.providers.signedInDone")));
       await side.click();
-      await shown(page.getByRole("heading", { name: "Side", exact: true }));
+      await shown(page.getByRole("heading", { name: "Codex · Side", exact: true }));
       // Work's answer sends Side, which shares its folder, to check its own again.
       await shown(statusOf(page).getByText(say("settings.providers.state.codexReadyApiKey")));
     } finally {
