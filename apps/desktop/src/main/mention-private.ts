@@ -11,7 +11,7 @@ const SIGN_OR_NUMBER = /[:=]|(?:\p{Nd}\P{Nd}*){4}/u;
 const CODE =
   /[\p{L}\p{N}][!?@$%^*_~|<>{}\\]+[\p{L}\p{N}]|(?<![\p{L}\p{N}])(?:\p{Ll}{3,}\p{Nd}|\p{Nd}+\p{Ll}{3,})/u;
 const OWN = /\bmy\b/iu;
-const SECRET =
+export const SECRET =
   "password|passcode|passphrase|passwort|contraseña|senha|mot de passe|كلمة المرور|كلمة السر|الرقم السري";
 // A password can be a plain word, so a short line with one of these names counts as it stands.
 const NAMES_SECRET = new RegExp(`(?:${SECRET})(?![\\p{L}\\p{N}])`, "iu");

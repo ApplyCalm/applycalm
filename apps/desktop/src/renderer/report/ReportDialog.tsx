@@ -72,6 +72,11 @@ function Found({ said }: { readonly said: ProblemCheck }) {
           {t("report.mayHold", { kinds })}
         </p>
       )}
+      {said.knewPerson ? null : (
+        <p role="status" className="text-small">
+          {t("report.personUnread")}
+        </p>
+      )}
       {said.whole ? null : (
         <p role="status" className="text-small">
           {t("report.tooLong")}
@@ -124,7 +129,9 @@ function OpenDialog({ reporting }: { readonly reporting: Reporting }) {
               {t("report.clear")}
             </Button>
           </span>
-          <Button onClick={reporting.close}>{t("report.close")}</Button>
+          <Button onClick={(event) => reporting.close(event.nativeEvent)}>
+            {t("report.close")}
+          </Button>
           <Button
             kind="main"
             icon={ExternalLink}

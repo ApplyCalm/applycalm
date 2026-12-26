@@ -6,7 +6,6 @@ import type { BrowserWindow } from "electron";
 import { Effect, Schema } from "effect";
 import {
   PROBLEM_CHANNELS,
-  type ProblemCheck,
   ProblemDraftSchema,
   type ProblemOpened,
   ProblemReportSchema,
@@ -15,8 +14,8 @@ import type { ErrorLog } from "./error-log.ts";
 import { handle } from "./ipc.ts";
 import type { KnownStore } from "./known-providers.ts";
 import { copied, opened } from "./open-link.ts";
-import { type KnownPerson, privateIn } from "./problem-private.ts";
-import { issueAddress, problemDetails } from "./problem-report.ts";
+import type { KnownPerson } from "./problem-private.ts";
+import { checkReport, issueAddress, problemDetails } from "./problem-report.ts";
 import { systemFacts } from "./system-facts.ts";
 import type { Workspace } from "./workspace.ts";
 
@@ -43,14 +42,8 @@ export function serveProblems(window: BrowserWindow, services: ProblemServices):
   handle(window, PROBLEM_CHANNELS.details, Schema.Undefined, () =>
     problemDetails({ ...systemFacts(), tools: known.now(), errors: recent() }),
   );
-  handle(
-    window,
-    PROBLEM_CHANNELS.check,
-    ProblemDraftSchema,
-    async (draft): Promise<ProblemCheck> => ({
-      whole: issueAddress(draft, process.platform).whole,
-      mayHold: privateIn(`${draft.title}\n${draft.body}`, await workspace(knownPerson)),
-    }),
+  handle(window, PROBLEM_CHANNELS.check, ProblemDraftSchema, (draft) =>
+    checkReport(draft, process.platform, () => workspace(knownPerson)),
   );
   handle(
     window,

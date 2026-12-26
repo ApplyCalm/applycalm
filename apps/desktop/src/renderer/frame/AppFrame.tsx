@@ -322,7 +322,7 @@ export function AppFrame({ screen, current, openId, state, children }: AppFrameP
   const { base, threads } = useFrameData();
   // Under the Settings window, the window shows the notice where it can be read and dismissed.
   const covered = use(CoveredContext);
-  const reporting = use(ReportContext).open;
+  const reporting = use(ReportContext).covers;
   const newApplication = useNewApplication(base);
   const active = isSettings(location.hash.slice(1)) ? undefined : openId;
   const { workingOn, waiting, line, commands, jobs, searches, notices, dialog } = useWorkingList(

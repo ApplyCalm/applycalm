@@ -45,4 +45,5 @@ export const reportOf = (draft: ReportDraft, headings: Parts): ProblemReport => 
 /** Whether `fresh` says something of the report that the person has not read in `shown`. */
 export const tellsMore = (fresh: ProblemCheck, shown: ProblemCheck | undefined): boolean =>
   (!fresh.whole && shown?.whole !== false) ||
+  (!fresh.knewPerson && shown?.knewPerson !== false) ||
   fresh.mayHold.some((kind) => shown?.mayHold.includes(kind) !== true);

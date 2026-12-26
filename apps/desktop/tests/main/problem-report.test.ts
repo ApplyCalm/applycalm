@@ -1,7 +1,7 @@
 // The technical details of a problem report and the address it opens on GitHub (PRIVACY.md).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { issueAddress, problemDetails } from "../../src/main/problem-report.ts";
+import { checkReport, issueAddress, problemDetails } from "../../src/main/problem-report.ts";
 import type { KnownProviders } from "../../src/shared/known-providers.ts";
 import type { ProviderOverview } from "../../src/shared/providers.ts";
 import { TITLE_MAX } from "../../src/shared/problem-report.ts";
@@ -131,4 +131,21 @@ void test("a text over the limit of its system leaves the title alone, in each s
 void test("the longest title fits on every system", () => {
   const { address } = issueAddress({ title: "漢".repeat(TITLE_MAX), body: "漢" }, "win32");
   assert.ok(address.length < 2000, String(address.length));
+});
+
+const damaged = () => Promise.reject(new Error("The file is damaged"));
+
+void test("a workspace nobody can read leaves the rest of the check, and the check says so", async () => {
+  const draft = { title: "It stops", body: "Mona Haddad, mona@example.com" };
+  const person = { name: "Mona Haddad", email: "", phone: "", companies: [] };
+  assert.deepEqual(await checkReport(draft, "darwin", async () => person), {
+    whole: true,
+    mayHold: ["name", "email"],
+    knewPerson: true,
+  });
+  assert.deepEqual(await checkReport(draft, "darwin", damaged), {
+    whole: true,
+    mayHold: ["email"],
+    knewPerson: false,
+  });
 });

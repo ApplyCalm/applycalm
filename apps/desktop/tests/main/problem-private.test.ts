@@ -26,6 +26,10 @@ void test("each kind is named, in English and in Arabic", () => {
     ["password: hunter2-made-up", "key"],
     ["API_KEY=made-up-value-1", "key"],
     [SIGNED, "key"],
+    ["كلمة المرور: lavender77", "key"],
+    ["كلمة السر = خزامى77", "key"],
+    ["Contraseña: lavender77", "key"],
+    ["Mot de passe : lavender77", "key"],
     ["It fails on https://jobs.example/kestrel/42", "link"],
     ["يتوقف عند www.jobs.example/42", "link"],
     ["Read /Users/mona/cv.pdf", "path"],
@@ -58,6 +62,7 @@ void test("ordinary words, and the details themselves, name none", () => {
     "I pressed Submit 3 times at 11:14 on 2026-12-04",
     "Kestrel is a bird, and maps are maps. The hp of a car",
     "The password field stays empty: nothing shows",
+    "حقل كلمة المرور يبقى فارغًا: لا يظهر شيء",
     "Mona wrote it",
     "Kestrel Mapsters and Simona Haddadi",
     [

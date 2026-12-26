@@ -263,6 +263,36 @@ void test(
   },
 );
 
+void test("a press on Close or beside the report keeps the native page away", LIMIT, async () => {
+  const say = messagesOf("en");
+  const form = forms.pageUrl("greenhouse");
+  const app = await appWith("report-hold", "en", [{ calls: firstTurnCalls(form) }]);
+  try {
+    const { page } = app;
+    await send(page, say, forms.pageUrl("employer"));
+    await siteCard(page, say, form);
+    const browser = page.locator("[data-part=page]");
+    const dialog = page.getByRole("dialog", { name: say("report.title"), exact: true });
+    for (const press of [
+      () => dialog.getByRole("button", { name: say("report.close"), exact: true }).click(),
+      () => page.mouse.click(5, 5),
+    ]) {
+      await toggle(page);
+      await palette(page).fill("GitHub");
+      await shown(page.getByRole("option", { name: say("settings.data.report"), exact: true }));
+      // A click would hold the page away by itself, for the palette it closes.
+      await page.keyboard.press("Enter");
+      await shown(dialog);
+      await shown(dialog.getByRole("textbox", { name: say("report.details"), exact: true }));
+      await shown(browser, { state: "hidden" });
+      const duration = await awayAfter(page, press, PAGE_THERE);
+      assert.ok(duration >= HOLD_MS - 1, `Native view could return after ${duration} ms`);
+    }
+  } finally {
+    await app.close();
+  }
+});
+
 void test("a job awaiting its name has a named menu", LIMIT, async () => {
   const app = await appWith("commands-start", "en", [
     { calls: firstTurnCalls(forms.pageUrl("greenhouse")).slice(0, 1), waits: true },

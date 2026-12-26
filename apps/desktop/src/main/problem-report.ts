@@ -1,8 +1,9 @@
 // The technical details of a problem report, and the address that opens it on GitHub (PRIVACY.md).
 // The details come from a list of allowed facts. No message, log line or path has a way in.
 import type { KnownProviders } from "../shared/known-providers.ts";
-import type { ProblemReport } from "../shared/problem-report.ts";
+import type { ProblemCheck, ProblemReport } from "../shared/problem-report.ts";
 import type { ErrorFact } from "./error-facts.ts";
+import { type KnownPerson, privateIn } from "./problem-private.ts";
 import { type SystemFacts, systemLines, versionLabel } from "./settings-info.ts";
 
 interface ProblemFacts extends SystemFacts {
@@ -50,4 +51,20 @@ export function issueAddress({ title, body }: ProblemReport, platform: string) {
   address.searchParams.set("body", body);
   const whole = address.href.length < (platform === "win32" ? WINDOWS_LIMIT : LIMIT);
   return { address: whole ? address.href : short, whole };
+}
+
+const NOBODY: KnownPerson = { name: "", email: "", phone: "", companies: [] };
+
+/** What the dialog says of `draft`. A workspace that can't be read must not stop a report of it. */
+export async function checkReport(
+  draft: ProblemReport,
+  platform: string,
+  knownPerson: () => Promise<KnownPerson>,
+): Promise<ProblemCheck> {
+  const person = await knownPerson().catch(() => undefined);
+  return {
+    whole: issueAddress(draft, platform).whole,
+    mayHold: privateIn(`${draft.title}\n${draft.body}`, person ?? NOBODY),
+    knewPerson: person !== undefined,
+  };
 }

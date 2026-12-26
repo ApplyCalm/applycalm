@@ -1,6 +1,7 @@
 // Names the kinds of private words a problem report seems to hold, since the issue is public. It
 // changes and blocks nothing, and runs on this computer alone (PRIVACY.md).
 import { PRIVATE_KINDS, type PrivateKind } from "../shared/problem-report.ts";
+import { SECRET } from "./mention-private.ts";
 
 /** What the workspace knows of the person that a report could name. */
 export interface KnownPerson {
@@ -19,7 +20,7 @@ const KEYS = [
   /\b(?:sk|pk|rk)-[\w-]{12,}/,
   /\b(?:gh[a-z]_|github_pat_|xox[a-z]-|AKIA|AIza)[\w-]{12,}/,
   /\beyJ[\w-]{8,}\.[\w-]{8,}/,
-  /(?:api[_ -]?key|password|passwd|secret|token)\s*[:=]\s*\S{4,}/i,
+  new RegExp(`(?:api[_ -]?key|passwd|secret|token|${SECRET})\\s*[:=]\\s*\\S{4,}`, "iu"),
 ];
 
 /** Text with one form of each letter and digit, and one space between its words. */
@@ -70,7 +71,7 @@ export function privateIn(text: string, person: KnownPerson): readonly PrivateKi
     name: names(read, person.name),
     email: EMAIL.test(text),
     phone: holdsPhone(read, person.phone),
-    key: KEYS.some((key) => key.test(text)),
+    key: KEYS.some((key) => key.test(text.normalize("NFC"))),
     link: LINK.test(text),
     path: PATH.test(text),
     company: person.companies.some((company) => names(read, company)),

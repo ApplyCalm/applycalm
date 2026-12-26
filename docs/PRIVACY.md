@@ -100,7 +100,7 @@ A web page can open ApplyCalm in the same way, after your browser asks you. All 
 
 ApplyCalm sends nothing. **Open on GitHub** opens a new issue in your usual browser with the text filled in, and you post it there with your own account. The text is part of the page's address, so GitHub gets it as the page opens, before you press Create, and your browser keeps it in its history. An issue is public. **Copy report** puts the same text on the clipboard and opens nothing.
 
-Before you press, ApplyCalm looks in the text for your name, an email address, your phone number, a key, a link, the path of a folder and the companies you applied to. It does this on your computer, and names the kinds it found. It changes nothing in your text and still lets you send it. The report stays in memory until ApplyCalm closes, and no file keeps it.
+Before you press, ApplyCalm looks in the text for your name, an email address, your phone number, a key, a link, the path of a folder and the companies you applied to. It does this on your computer, and names the kinds it found. It changes nothing in your text and still lets you send it. When it cannot read your profile and applications, it says that it did not look for your name, phone number or companies. The report stays in memory until ApplyCalm closes, and no file keeps it.
 
 ## What the command line tool shows
 
