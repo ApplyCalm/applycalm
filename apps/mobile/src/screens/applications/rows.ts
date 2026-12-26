@@ -46,15 +46,17 @@ export function joined(rows: readonly Listed[], { waiting, line, atWork = [] }: 
   return rows.map((row) => ({ ...row, says: saysOf(row) }));
 }
 
-/** The choices that always stand over the list, and one status from behind More. */
+/** The choices that always stand over the list, and one from behind More. */
 export type Choice = "all" | "needsYou" | "working" | "sent";
 export type Chosen = Choice | OtherStatus;
 
-/** `needsYou` has a choice of its own, by what waits now. */
+/** What a row can say with no choice of its own. `needsYou` has one, and a closed posting's row
+ * says that it closed in place of its status. */
 const OTHERS = [
   "inbox",
   "inProgress",
   "ready",
+  "closed",
   "applied",
   "interview",
   "offer",
@@ -66,9 +68,12 @@ const SENT: ReadonlySet<Status> = new Set(["applied", "interview", "offer"]);
 
 function fits({ says, status }: Row, chosen: Chosen): boolean {
   if (chosen === "all") return status !== "archived";
-  if (chosen === "needsYou") return says.kind === "needs";
+  // One stays after its phone was removed, though nothing of it waits.
+  if (chosen === "needsYou")
+    return says.kind === "needs" || (says.kind === "status" && says.status === "needsYou");
   if (chosen === "working") return says.kind === "working" || says.kind === "inLine";
   if (chosen === "sent") return SENT.has(status);
+  if (chosen === "closed") return says.kind === "closed";
   return status === chosen;
 }
 
@@ -95,13 +100,13 @@ export function countsOf(rows: readonly Row[]): Readonly<Record<Choice, number>>
   };
 }
 
-/** The statuses behind More that have an application, and the chosen one in any case. */
+/** The choices behind More that have an application, and the chosen one in any case. */
 export function othersOf(
   rows: readonly Row[],
   chosen: Chosen,
 ): { readonly status: OtherStatus; readonly count: number }[] {
   return OTHERS.map((status) => ({
     status,
-    count: rows.filter((row) => row.status === status).length,
+    count: rows.filter((row) => fits(row, status)).length,
   })).filter(({ status, count }) => count > 0 || status === chosen);
 }

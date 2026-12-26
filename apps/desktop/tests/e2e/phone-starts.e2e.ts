@@ -1,6 +1,7 @@
 // A scripted phone the person allowed starts an application from a job link, finds it in the list of
-// all of them and takes another name, in the whole app (ARCHITECTURE §8). The AI is the scripted
-// stand-in. Made-up data only (AGENTS.md, rule 8).
+// all of them and takes another name, in the whole app (ARCHITECTURE §8). It checks the calls, and
+// the models behind the phone app's screens. No screen of the phone app runs here. The AI is the
+// scripted stand-in. Made-up data only (AGENTS.md, rule 8).
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts phone-starts
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
@@ -13,8 +14,9 @@ import { keepsName } from "../../../mobile/src/settings/phone-name.ts";
 import { startFormServer } from "../forms/server.ts";
 import { LIMIT, openSettings, shown, watchFront } from "./app.ts";
 import { turnsIn } from "./fill-steps.ts";
+import { FORK } from "./fork-steps.ts";
 import { clock, startPhone } from "./phone-app.ts";
-import { withPhone } from "./phone-person.ts";
+import { confirmsSite, type Person, withPhone } from "./phone-person.ts";
 import { phoneRow } from "./phone-steps.ts";
 import { until } from "./until.ts";
 
@@ -24,31 +26,39 @@ after(() => forms.close());
 const FORM = forms.pageUrl("greenhouse");
 const NEW_NAME = "هاتف العمل";
 
+/** What the computer gives `person` for a call it carries out. */
+async function answerTo<T>(
+  person: Person,
+  answer: Schema.ConstraintDecoder<T>,
+  ...call: Parameters<Person["call"]>
+) {
+  const heard = await person.call(...call);
+  return Schema.decodeUnknownSync(answer)(heard.done ? heard.value : assert.fail(call[0]));
+}
+
 void test(
   "a phone starts an application from a link, lists it and names itself",
   LIMIT,
   async () => {
     const { app, person } = await withPhone("phone-starts", "en", turnsIn("en", FORM, []));
     try {
-      const asks = async <T>(
-        answer: Schema.ConstraintDecoder<T>,
-        ...call: Parameters<typeof person.call>
-      ) => {
-        const heard = await person.call(...call);
-        return Schema.decodeUnknownSync(answer)(heard.done ? heard.value : assert.fail(call[0]));
-      };
       const began = Date.now();
-      const started = await asks(LinkStarted, "startJob", { sent: FORM });
+      const started = await answerTo(person, LinkStarted, "startJob", { sent: FORM });
       assert.ok(started.kind === "started");
       const { application } = started;
       await person.waitsFor("site", application);
       const since = Date.parse(person.waiting()[0]?.since ?? "");
       assert.ok(since >= began && since <= Date.now());
-      const again = await asks(LinkStarted, "startJob", { sent: FORM });
+      const again = await answerTo(person, LinkStarted, "startJob", { sent: FORM });
       assert.deepEqual(again, { kind: "already", application });
-      const { applications, total } = await asks(PhoneApplications, "listApplications", {
-        after: null,
-      });
+      const { applications, total } = await answerTo(
+        person,
+        PhoneApplications,
+        "listApplications",
+        {
+          after: null,
+        },
+      );
       const rows = applications.map((one) => [one.application, one.company, one.status]);
       assert.deepEqual([rows, total], [[[application, "Orchard Lane", "needsYou"]], 1]);
 
@@ -65,13 +75,54 @@ void test(
   },
 );
 
-void test("the phone app starts a link, shows it in its list and names itself", LIMIT, async () => {
+void test("a phone hears of a name given at the computer to an archived copy", LIMIT, async () => {
+  const { app, person } = await withPhone("phone-starts-name", "en", turnsIn("en", FORM, []));
+  try {
+    const started = await answerTo(person, LinkStarted, "startJob", { sent: FORM });
+    assert.ok(started.kind === "started");
+    await confirmsSite(person, FORM, started.application);
+    await person.waitsFor("fit", started.application);
+    const fork = await app.page.evaluate(
+      (id) => window.applycalm.forkApplication(id),
+      started.application,
+    );
+    const hearsOfFork = async (): Promise<void> => {
+      const heard = await person.hear();
+      if (heard.type !== "jobChanged" || heard.application !== fork) return hearsOfFork();
+    };
+    const roleOfFork = async () => {
+      const list = await answerTo(person, PhoneApplications, "listApplications", { after: null });
+      return list.applications.find(({ application }) => application === fork)?.role;
+    };
+    await app.page.evaluate(
+      (application) => window.applycalm.moveApplication({ application, status: "archived" }),
+      fork,
+    );
+    await hearsOfFork();
+    assert.equal(await roleOfFork(), FORK);
+    const name = "Map engineer, short CV";
+    await app.page.evaluate((rename) => window.applycalm.renameApplication(rename), {
+      application: fork,
+      name,
+    });
+    await hearsOfFork();
+    assert.equal(await roleOfFork(), name);
+  } finally {
+    await app.close();
+  }
+});
+
+void test("the phone app's models start a link, list it and name the phone", LIMIT, async () => {
   const turns = turnsIn("en", FORM, []);
   const { app, phone, invite } = await withPhone("phone-starts-app", "en", turns);
   phone.leave();
+  const before = Date.now();
   const { link } = await startPhone(phone.own, invite);
   try {
     await until("the connection", () => link.isOpen() || undefined);
+    // Both run on this computer, so its time lies between the two.
+    const told = Math.floor(link.computerNow() ?? assert.fail("The computer tells its time"));
+    assert.ok(told >= before && told <= Date.now(), `${before}, ${told}, ${Date.now()}`);
     const list = new ApplicationList(link, clock);
     list.watched(true);
     /** The rows of the list, with what waits, once they `fit`. */
@@ -100,8 +151,6 @@ void test("the phone app starts a link, shows it in its list and names itself", 
     await shown(phoneRow(app.page, NEW_NAME));
     const view = link.view();
     assert.equal(view.state === "paired" ? view.phone : undefined, NEW_NAME);
-    const ahead = (link.computerNow() ?? 0) - Date.now();
-    assert.ok(Math.abs(ahead) < 1000, `the computer's time is ${ahead} ms off`);
   } finally {
     link.back();
     await app.close();

@@ -5,6 +5,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ListShown } from "../jobs/application-list.ts";
 import type { LinkView } from "../link/phone-link.ts";
+import { Banner } from "../parts/Banner.tsx";
 import { Button } from "../parts/Button.tsx";
 import { Notice } from "../parts/Notice.tsx";
 import { Outside } from "../parts/Outside.tsx";
@@ -17,6 +18,7 @@ import { Chips } from "./applications/Chips.tsx";
 import { Groups } from "./applications/Groups.tsx";
 import { type Chosen, chosenRows, joined, type Row } from "./applications/rows.ts";
 import { LoadingRows } from "./LoadingRows.tsx";
+import { whyOld } from "./pinned.ts";
 import { AddLink } from "./start/AddLink.tsx";
 import { Away, isOutdated, OldBanner, OutdatedNotice } from "./Unreached.tsx";
 
@@ -130,6 +132,23 @@ function NoList({ trouble }: { readonly trouble: "failed" | "updateComputer" }) 
   );
 }
 
+interface MayBeOldProps {
+  readonly why: ReturnType<typeof whyOld>;
+  readonly away: boolean;
+}
+
+/** Over the applications the phone kept from before. */
+function MayBeOld({ why, away }: MayBeOldProps) {
+  const { t } = useTranslation();
+  if (why === undefined) return null;
+  if (why === "away") return <OldBanner away={away} text={t("needs.awayShort")} />;
+  return (
+    <Banner icon={CircleAlert} tone="attention" text={t("applications.notGiven")}>
+      <Button label={t("action.again")} onPress={applicationList.again} />
+    </Banner>
+  );
+}
+
 interface InsideProps {
   readonly view: Extract<LinkView, { readonly state: "paired" }>;
   readonly list: ListShown;
@@ -165,12 +184,11 @@ export function Applications() {
         <OutdatedNotice app={connection} />
       </Page>
     );
-  const old = closed && list.rows !== undefined;
   return (
     <Page
       large={title}
       action={<AddLink />}
-      pinned={old ? <OldBanner away={connection === "away"} text={t("needs.awayShort")} /> : null}
+      pinned={<MayBeOld why={whyOld(closed, list)} away={connection === "away"} />}
     >
       <Inside view={paired} list={list} now={now} />
     </Page>

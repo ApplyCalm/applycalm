@@ -126,6 +126,24 @@ void test("the person hears why there is no list, and can ask again at once", LI
   }),
 );
 
+void test("a list that did not come anew stays, and says so until one comes", LIMIT, () =>
+  here(async (at) => {
+    const { guest, list } = await withList(at);
+    list.watched(true);
+    await answer(guest, 1, [row("3", 25), row("2", 24)]);
+    await until(() => rests(at));
+    await guest.end.send({ type: "jobChanged", application: "2" });
+    at.clock.pass(REST_MS);
+    await refuse(guest, await callTo(guest, CALL, 2));
+    await until(() => list.shown().trouble === "failed" && rests(at));
+    assert.equal(numbers(list)?.join(), "3,2");
+    at.clock.pass(REST_MS);
+    await answer(guest, 3, [row("2", 26), row("3", 25)]);
+    await until(() => numbers(list)?.join() === "2,3");
+    assert.equal(list.shown().trouble, undefined);
+  }),
+);
+
 void test("a computer from before the list is not asked for it", LIMIT, () =>
   here(async (at) => {
     const { guest, list } = await withList(at, FIRST_CALLS);

@@ -1,17 +1,32 @@
 // The job link in what the person copied. Nothing else of it is taken, as a copied text can hold
 // anything.
 
-/** What closes a sentence or a quotation after a link, in both directions of writing. */
-const AFTER = /[.,;:!?'"،؛؟»”’\]}>]$/;
+/** What nobody sees: a space of any width, or a mark that turns the direction of the writing. */
+const UNSEEN = /[\s\p{Z}\p{Cf}]/u.source;
+
+/** A browser copies an address with these encoded, so they belong to the text around it. ’ can stand
+ * in a name of the address, so only one at its end ends it. */
+const END = new RegExp(
+  `${UNSEEN}|[<>"]|(?![!-~’])[\\p{Ps}\\p{Pe}\\p{Quotation_Mark}\\p{Terminal_Punctuation}…]`,
+  "u",
+);
+const AROUND = new RegExp(`^${UNSEEN}+|${UNSEEN}+$`, "gu");
+
+/** What closes a sentence or a quotation after a link. */
+const AFTER = /[.,;:!?'’\]}]$/;
 
 const count = (text: string, sign: string) => text.split(sign).length - 1;
 
-/** Whether the last sign belongs to the text around the link. */
-const isAround = (link: string): boolean =>
-  AFTER.test(link) || (link.endsWith(")") && count(link, ")") > count(link, "("));
+/** The link without the signs at its end that belong to the text around it. */
+function trimmed(link: string): string {
+  const isAfter = AFTER.test(link) || (link.endsWith(")") && count(link, ")") > count(link, "("));
+  return isAfter ? trimmed(link.slice(0, -1)) : link;
+}
 
 export function linkIn(text: string): string | undefined {
-  let link = /https?:\/\/[^\s<>"“”«»،؛]+/i.exec(text)?.[0];
-  while (link !== undefined && isAround(link)) link = link.slice(0, -1);
-  return link !== undefined && /^https?:\/\/[^/]/i.test(link) ? link : undefined;
+  const [found] = /https?:\/\/[^]*/i.exec(text) ?? [];
+  const [whole = ""] = found?.split(END, 1) ?? [];
+  // A link that was copied by itself can end in any sign.
+  const link = text.replaceAll(AROUND, "") === whole ? whole : trimmed(whole);
+  return /^https?:\/\/[^/]/i.test(link) ? link : undefined;
 }

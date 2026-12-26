@@ -68,7 +68,7 @@ export function serveApplications(
   });
   handle(window, CHANNELS.renameApplication, RenameInputSchema, async ({ application, name }) => {
     await workspace(renameApplication(Number(application), name));
-    if (!window.isDestroyed()) window.webContents.send(CHANNELS.jobChanged, application);
+    changed(Number(application));
   });
   handle(window, CHANNELS.copyText, CopyTextSchema, (text) => clipboard.writeText(text));
 }

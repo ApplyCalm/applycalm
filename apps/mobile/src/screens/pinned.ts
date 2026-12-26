@@ -1,4 +1,5 @@
 // What stays over the lists: that they are old, that a press is on its way, or what became of it.
+import type { ListShown } from "../jobs/application-list.ts";
 import type { LineShown } from "../jobs/line-presses.ts";
 
 type Over = "lost" | "old" | "slow" | "told";
@@ -19,4 +20,15 @@ export function overLists({ closed, slow, told }: Now): readonly Over[] {
     ...(slow ? (["slow"] as const) : []),
     ...(told === undefined ? [] : (["told"] as const)),
   ];
+}
+
+/** Why the applications on show may be old: the connection has been away for a while, or the computer
+ * did not give them anew. */
+export function whyOld(
+  closed: boolean,
+  { rows, trouble }: ListShown,
+): "away" | "notGiven" | undefined {
+  if (rows === undefined) return undefined;
+  if (closed) return "away";
+  return trouble === undefined ? undefined : "notGiven";
 }

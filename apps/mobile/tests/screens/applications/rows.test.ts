@@ -49,6 +49,16 @@ const NOW = {
   line: { running: named("3"), entries: [entry("8")] },
 };
 const rows = () => joined(LISTED, NOW);
+const STATUSES: readonly Listed["status"][] = [
+  "inbox",
+  "inProgress",
+  "needsYou",
+  "ready",
+  "applied",
+  "interview",
+  "offer",
+  "archived",
+];
 const numbers = (some: readonly Row[]) => some.map(({ application }) => application).join();
 
 void test("a row says what waits first, then what the agent does, then its status", () => {
@@ -97,12 +107,37 @@ void test("the other statuses that have an application stand behind More, with t
     { status: "inbox", count: 1 },
     { status: "inProgress", count: 3 },
     { status: "ready", count: 1 },
+    { status: "closed", count: 1 },
     { status: "applied", count: 1 },
     { status: "offer", count: 1 },
     { status: "archived", count: 1 },
   ]);
   // The one that is chosen stays, also once its last application left it.
   assert.deepEqual(othersOf([], "interview"), [{ status: "interview", count: 0 }]);
+});
+
+void test("a row that says it needs the person is under Needs you, also when nothing waits", () => {
+  // Its phone was removed, so the computer tells nothing of it as waiting.
+  const some = joined(
+    [listed("1", { status: "needsYou" }), listed("2", { status: "needsYou", closed: true })],
+    { waiting: [] },
+  );
+  assert.equal(numbers(chosenRows(some, "needsYou", "")), "1");
+  assert.equal(countsOf(some).needsYou, 1);
+  assert.equal(numbers(chosenRows(some, "closed", "")), "2");
+  assert.deepEqual(othersOf(some, "all"), [{ status: "closed", count: 1 }]);
+});
+
+void test("no status, open or closed, is under All alone", () => {
+  for (const status of STATUSES)
+    for (const closed of [true, undefined]) {
+      const some = joined([listed("1", { status, ...(closed ? { closed } : {}) })], {
+        waiting: [],
+      });
+      const counts = countsOf(some);
+      const own = counts.needsYou + counts.working + counts.sent + othersOf(some, "all").length;
+      assert.ok(own > 0, `${status}, ${closed ? "closed" : "open"}`);
+    }
 });
 
 void test("a search takes the company or the role, in either language, and under All also Archived", () => {

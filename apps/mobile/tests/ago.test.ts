@@ -72,3 +72,18 @@ void test("the days are the calendar's where a night has 23 or 25 hours", () => 
       assert.deepEqual(agoOf(at, now), { kind: "days", count: 3, at });
     }
 });
+
+void test("on the day the clocks go back, a whole day of hours is still that day", () => {
+  const before = process.env["TZ"];
+  process.env["TZ"] = "America/New_York";
+  try {
+    const at = Date.parse("2026-11-01T00:10:00-04:00");
+    const now = Date.parse("2026-11-01T23:50:00-05:00");
+    assert.deepEqual(agoOf(at, now), { kind: "hours", count: 24 });
+    const next = Date.parse("2026-11-02T00:20:00-05:00");
+    assert.deepEqual(agoOf(at, next), { kind: "days", count: 1, at });
+  } finally {
+    if (before === undefined) delete process.env["TZ"];
+    else process.env["TZ"] = before;
+  }
+});

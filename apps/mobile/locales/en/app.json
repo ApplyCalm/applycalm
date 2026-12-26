@@ -538,6 +538,7 @@
     "searchAll": "Search all applications",
     "failed": "Your applications did not load",
     "failedHelp": "Try again. If this happens again, look at them on your computer.",
+    "notGiven": "Your computer did not send this list again, so it may be old.",
     "tooOld": "ApplyCalm on your computer is too old to show its applications here. Update it, then open this app again."
   },
   "start": {

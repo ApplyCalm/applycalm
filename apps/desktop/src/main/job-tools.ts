@@ -396,7 +396,7 @@ async function toolsOf(
   return scope.tools({ run, cwd: scope.cwd, ...reach, steps, fields, ...looks });
 }
 
-type TurnScope = (TurnRun | (SearchRun & Pick<TurnRun, "agent">)) & Partial<Confirmed>;
+type TurnScope = (TurnRun | (SearchRun & Pick<TurnRun, "agent" | "allowed">)) & Partial<Confirmed>;
 type TurnSetup = OwnSetup & { readonly over: AbortController };
 
 export async function launchTurn(runs: Runs, scope: TurnScope, made: Made, setup: TurnSetup) {
@@ -452,6 +452,8 @@ async function startTurn(runs: Runs, scope: TurnScope, made: Made, setup: TurnSe
   if (made.owner?.stopped) return interrupted(made.owner.stopped);
   if (sentToLink(scope)) return interrupted("sentForm");
   if (made.untold?.takenBack) return interrupted("byPerson");
+  // The person removed the phone that asked for the turn while its tools went up.
+  if (scope.allowed?.() === false) return interrupted("byPerson");
   // A turn with the tab's tools takes the tab once its harness hands the agent the task, so it drops
   // every form still held, as each keeps the tab loading and holds its reads (§4.4). One the check
   // stops, one whose harness fails before that, or one with no tool on the tab, keeps them, and so

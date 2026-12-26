@@ -50,7 +50,11 @@ export async function started(desk: Desk, signal: AbortSignal, atWork = true) {
   // A test that failed leaves no turn at work, so its process ends.
   signal.addEventListener("abort", () => over.resolve());
   const ends: FakeEnd[] = atWork ? [{ released: () => over.promise }] : [];
-  const base = await setup(workspace, folder, () => fakeHarness([], ends.shift() ?? {}));
+  let harnesses = 0;
+  const base = await setup(workspace, folder, () => {
+    harnesses += 1;
+    return fakeHarness([], ends.shift() ?? {});
+  });
   const forms = new Map<number, ReadonlySet<string>>();
   const heldForms = (application: number) => forms.get(application) ?? new Set<string>();
   const phoneAllowed = (phone: number) => access.allowed(phone);
@@ -77,6 +81,8 @@ export async function started(desk: Desk, signal: AbortSignal, atWork = true) {
     line: jobs.line,
     until,
     count,
+    /** How many turns got a harness. */
+    harnesses: () => harnesses,
     release: async () => {
       over.resolve();
       await going;

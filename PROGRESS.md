@@ -2,7 +2,7 @@
 
 ## Now
 
-A sheet on an iPhone covers the tab bar. Applications groups yesterday and the rest of this month by themselves, and its search can be emptied with one press. Each status under More has its icon, its colour and its number. At the largest text the link field and Paste come before the explanation.
+Check Applications on the phone against the updated desktop. A phone can start an application from a link. If the person removes the phone while the desktop reads the first message, the agent gets no task.
 
 The test audit in #521 reduced unit and integration results from 13,279 to 7,477. The 5,422 label examples still run, and all seven package coverage figures match the baseline. Next, integrate two models, the bug report, provider settings and the three guard rules. Continue measuring form reads and the dependency audit.
 
@@ -28,6 +28,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-26 Paste on the phone keeps a link that was copied alone as it is, and leaves out the signs other scripts put around one. Every application stands under a choice besides All, and the list says when the computer did not send it again. A phone removed while a turn's tools start gets no agent started.
 - 2026-12-26 A sheet on an iPhone covers the tab bar. Applications groups yesterday and the rest of this month by themselves, and its search can be emptied with one press. Each status under More has its icon, its colour and its number. At the largest text the link field and Paste come before the explanation.
 - 2026-12-26 The phone app has a second tab, Applications, with a search, choices by status and the time each one last changed. A + on it and on Needs you starts an application from a job link, with a Paste button. Settings on the phone has the phone's name and a Help page.
 - 2026-12-26 The command line tests wait for the output pipe to close. On Linux a late close could cancel the next test's timer.
@@ -57,4 +58,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-26 Fixed the last points of the council on the new look: the header's way to a question is an outline while any question's Send shows, and it keeps one size.
 - 2026-12-26 Fixed what the first council round and the design critique found in the new look: icons in dark with More contrast, a header button that fills whenever Send is out of sight, and a reached limit in amber.
 - 2026-12-26 Took the approved pictures again with the look the owner chose: neutral surfaces, a blue main button and coloured icons.
-- 2026-12-26 Filled the header's way to a question only while its answer is out of sight.
