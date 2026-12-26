@@ -13,10 +13,12 @@ import {
   TOOL_CHANNELS,
   type ToolSetupBridge,
 } from "../shared/tool-calls.ts";
+import { parseCollectorAnswer, TEST_COLLECTOR, type TracesBridge } from "../shared/traces.ts";
 
 export const providerCalls: Pick<ApplyCalmBridge, "getProviders"> &
   KnownProvidersBridge &
-  ToolSetupBridge = {
+  ToolSetupBridge &
+  TracesBridge = {
   getProviders: async (only) =>
     parseProvidersOverview(await ipcRenderer.invoke(CHANNELS.getProviders, only)),
   getKnownProviders: async () => parseKnownProviders(await ipcRenderer.invoke(KNOWN_CHANNELS.get)),
@@ -27,5 +29,7 @@ export const providerCalls: Pick<ApplyCalmBridge, "getProviders"> &
   },
   changeTool: async (change) =>
     parseToolSaved(await ipcRenderer.invoke(TOOL_CHANNELS.change, change)),
+  testCollector: async (address) =>
+    parseCollectorAnswer(await ipcRenderer.invoke(TEST_COLLECTOR, address)),
   checkTool: async (id) => parseToolCheck(await ipcRenderer.invoke(TOOL_CHANNELS.check, id)),
 };

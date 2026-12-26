@@ -95,7 +95,7 @@ void test("a browser call answers the agent as before, and the run keeps what it
   const { workspace, application, run, kept, changed, calls } = await setup();
   for (const [act, result] of ACTS) {
     const base = browser({ act: async () => result });
-    assert.equal(await browserCalls(kept, { application, run }, base).act(act), result);
+    assert.equal(await browserCalls(kept, { application, run, cwd: "" }, base).act(act), result);
   }
   assert.deepEqual(
     await calls(),
@@ -114,7 +114,7 @@ void test("a read and a move are kept with why they did not happen", async () =>
     snapshot: async () => ({ refused: "page_changed" }),
     navigate: async () => ({ refused: "not_public" }),
   });
-  const made = browserCalls(kept, { application, run }, base);
+  const made = browserCalls(kept, { application, run, cwd: "" }, base);
   await made.snapshot();
   await made.navigate({ kind: "job-link" });
   assert.deepEqual(await calls(), [
@@ -127,9 +127,11 @@ void test("a call that still waits for the person's yes is not kept, and the las
   const { application, run, kept, calls } = await setup();
   const act = { kind: "type", ref: "e1", text: TYPED } as const;
   for (const refused of ["waits_for_yes", "waits_for_yes", "no_yes_came"] as const)
-    await browserCalls(kept, { application, run }, browser({ act: async () => ({ refused }) })).act(
-      act,
-    );
+    await browserCalls(
+      kept,
+      { application, run, cwd: "" },
+      browser({ act: async () => ({ refused }) }),
+    ).act(act);
   assert.deepEqual(await calls(), [["type", "notAllowed"]]);
 });
 
@@ -137,9 +139,13 @@ void test("an act that ran after its call left is kept as it ran, and not again 
   const { application, run, kept, calls } = await setup();
   const act = { kind: "click", ref: "e1" } as const;
   const result = { acted: true } as const;
-  await actUnheard(kept, { application, run })(act, result);
+  await actUnheard(kept, { application, run, cwd: "" })(act, result);
   assert.deepEqual(await calls(), [["pressButton", "done"]]);
-  const heard = browserCalls(kept, { application, run }, browser({ act: async () => result }));
+  const heard = browserCalls(
+    kept,
+    { application, run, cwd: "" },
+    browser({ act: async () => result }),
+  );
   assert.equal(await heard.act(act), result);
   assert.deepEqual(await calls(), [["pressButton", "done"]]);
 });
@@ -147,13 +153,16 @@ void test("an act that ran after its call left is kept as it ran, and not again 
 void test("a browser call that breaks is kept as failed, and the agent still hears its error", async () => {
   const { application, run, kept, calls } = await setup();
   const base = browser({ snapshot: () => Promise.reject(new Error("The page broke.")) });
-  await assert.rejects(browserCalls(kept, { application, run }, base).snapshot(), /The page broke/);
+  await assert.rejects(
+    browserCalls(kept, { application, run, cwd: "" }, base).snapshot(),
+    /The page broke/,
+  );
   assert.deepEqual(await calls(), [["readPage", "failed"]]);
 });
 
 void test("another tool's call is kept once, and the browser's own is left to its result", async () => {
   const { application, run, kept, calls, changed } = await setup();
-  const heard = toolCalls(kept, { application, run });
+  const heard = toolCalls(kept, { application, run, cwd: "" });
   await heard("ac_profile_get", true);
   await heard("ac_resume_propose", false);
   await heard("ac_browser_act", true);
@@ -168,13 +177,13 @@ void test("another tool's call is kept once, and the browser's own is left to it
 void test("a call that ends after its run did leaves the run as it ended", async () => {
   const { workspace, application, run, kept, calls } = await setup();
   await workspace(endRun(run, "ended"));
-  await toolCalls(kept, { application, run })("ac_profile_get", true);
+  await toolCalls(kept, { application, run, cwd: "" })("ac_profile_get", true);
   assert.deepEqual(await calls(), []);
 });
 
 void test("a look at another application keeps no call, and the open page hears of it at once", async () => {
   const { application, run, kept, calls, changed } = await setup();
-  await toolCalls(kept, { application, run })("ac_thread_list", true);
+  await toolCalls(kept, { application, run, cwd: "" })("ac_thread_list", true);
   assert.deepEqual(await calls(), []);
   assert.deepEqual(changed, [application]);
 });

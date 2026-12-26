@@ -269,6 +269,8 @@ function PreviewSettings({ route, state, first }: PreviewProps & { readonly firs
             <AdvancedSettings
               key={route}
               state={unsaved(state)}
+              visible={false}
+              testCollector={() => Promise.resolve({ kind: "connected", ms: 12 })}
               warning={route.endsWith("/warning")}
             />
           }

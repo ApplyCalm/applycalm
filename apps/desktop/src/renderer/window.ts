@@ -13,6 +13,7 @@ import type { RewindCalls } from "../shared/job-queued.ts";
 import type { StashCalls } from "../shared/message-stash.ts";
 import type { ScoutBridge } from "../shared/scout.ts";
 import type { SideChatCalls } from "../shared/side-chat.ts";
+import type { TracesBridge } from "../shared/traces.ts";
 import type { UsageBridge } from "../shared/usage.ts";
 import type { LineBridge } from "../shared/waiting-line.ts";
 
@@ -28,6 +29,7 @@ declare global {
       ProfilesBridge &
       KnownProvidersBridge &
       ToolSetupBridge &
+      TracesBridge &
       FloatingBridge &
       RecordingBridge &
       OutsideAgentsBridge &

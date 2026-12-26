@@ -20,6 +20,8 @@ import type { SearchRoots } from "./provider-find.ts";
 import { codexChosen } from "./run-settings.ts";
 import { encryptionByFile } from "./test-run.ts";
 import { systemEncryption, toolSecrets } from "./tool-secrets.ts";
+import { tracing } from "./traced-turns.ts";
+import { appTraces } from "./traces.ts";
 import { turnsWithTyped } from "./typed-turns.ts";
 
 interface Place {
@@ -64,5 +66,5 @@ export async function runHarness(place: Place, { env, piKeys, ...given }: Given)
     cli: (id, now) => cliSetup(id, at(now)),
     codex: (now) => codexChosen(data, settings(), at(now)),
   });
-  return turnsWithTyped.counting(harness, tools.now);
+  return tracing(turnsWithTyped.counting(harness, tools.now), appTraces);
 }

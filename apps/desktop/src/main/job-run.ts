@@ -123,6 +123,7 @@ export interface JobRunOptions
 /** What a turn with tools of its own makes them from. */
 export interface TurnTools extends FieldReads, TurnLooks {
   readonly run: number;
+  readonly cwd: string;
   /** The tab's tools for the turn, which act and record nothing once the turn has ended. */
   readonly browser: () => Promise<TabRun>;
   /** Asks the person before each act of `work` that changes the page, where they chose that. */

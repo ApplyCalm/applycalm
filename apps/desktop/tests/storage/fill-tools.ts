@@ -9,6 +9,7 @@ const unused = (): never => {
 /** Tools whose tab is the agent's, and whose form shows what `fields` reads. */
 export const fillTools = (fields: TurnTools["fields"]): TurnTools => ({
   run: 1,
+  cwd: "",
   fields,
   browser: () =>
     Promise.resolve({ handsOver: true, snapshot: unused, navigate: unused, act: unused }),

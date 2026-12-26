@@ -49,7 +49,7 @@ async function turn(workspace: Workspace, folder: string, inSettings: StepMode) 
   };
   const steps = turnSteps(
     { options: { ...options, stepMode: () => settings.mode }, approvals: live },
-    { application, run, ended: ended.signal, agent: options.agentOf(undefined) },
+    { application, run, cwd: "", ended: ended.signal, agent: options.agentOf(undefined) },
     () => taken.signal,
     () => settings.looked,
   )({ act, after: async (_, result) => result, inTurn: (step) => step() });

@@ -1,8 +1,10 @@
-import { type BrowserWindow, nativeTheme } from "electron";
+import { app, type BrowserWindow, nativeTheme } from "electron";
 import { Schema } from "effect";
 import type { i18n } from "i18next";
 import { CHANNELS } from "../shared/bridge.ts";
-import { SettingsChangeSchema } from "../shared/settings.ts";
+import { choicesOf } from "../shared/choices.ts";
+import { type Settings, SettingsChangeSchema } from "../shared/settings.ts";
+import { CollectorAddress, TEST_COLLECTOR } from "../shared/traces.ts";
 import type { ServedBrowser } from "./browser.ts";
 import { handle } from "./ipc.ts";
 import { followLanguage } from "./main-i18n.ts";
@@ -10,6 +12,15 @@ import type { settingsKeeper } from "./settings-store.ts";
 import type { startSettings } from "./setup-due.ts";
 import { showMenu } from "./show-menu.ts";
 import type { Telling } from "./telling.ts";
+import { testCollector } from "./trace-post.ts";
+import { appTraces } from "./traces.ts";
+
+/** The traces go where `settings` says, or nowhere, from this moment on. */
+const sendTraces = (settings: Settings) =>
+  appTraces.sendTo(choicesOf(settings).traceAddress, {
+    version: app.getVersion(),
+    system: process.platform,
+  });
 
 /** Reads the settings and keeps a change, which the look, the menu and the tab follow at once. */
 export function serveSettings(
@@ -22,12 +33,15 @@ export function serveSettings(
     tell,
   }: { readonly text: i18n; readonly browser: ServedBrowser; readonly tell: Telling },
 ): void {
+  sendTraces(settings.current());
+  handle(window, TEST_COLLECTOR, CollectorAddress, (address) => testCollector(address));
   handle(window, CHANNELS.getSettings, Schema.Undefined, () => ({
     ...loaded,
     settings: settings.current(),
   }));
   handle(window, CHANNELS.changeSettings, SettingsChangeSchema, async (change) => {
     const saved = await settings.change(change);
+    sendTraces(saved);
     nativeTheme.themeSource = saved.appearance;
     if (change.browserLook !== undefined) browser.lookAll(change.browserLook);
     await followLanguage(text, saved.language, {

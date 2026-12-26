@@ -215,6 +215,7 @@ async function startTools(scope: TurnScope, run: number) {
   assert.ok(scope.tools);
   return scope.tools({
     run,
+    cwd: "",
     browser: unused,
     drive: unused,
     helpers: unused,

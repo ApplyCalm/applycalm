@@ -151,6 +151,7 @@ async function revising(held: Waiting) {
   assert.ok(scope.tools);
   const server = await scope.tools({
     run,
+    cwd: "",
     browser: unused,
     drive: unused,
     helpers: unused,

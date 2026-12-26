@@ -247,11 +247,11 @@ export async function fillingTurn(
     // The sites are read afresh for each move, the form is the one the turn was given: a form whose
     // host the person takes back is refused as taken back, not swapped for an older card's (§4.4).
     fillSite: async () => ({ ...(await next.workspace(fillSite(application))), form: data.form }),
-    tools: async ({ run, browser, drive, page, steps, fields: shown, threads, looked }) => {
+    tools: async ({ run, cwd, browser, drive, page, steps, fields: shown, threads, looked }) => {
       const owner = drive();
       fields = shown;
       persons = () => personsNow(owner) !== undefined;
-      const scope = { folder: next.folder, application, run, threads };
+      const scope = { folder: next.folder, application, run, cwd, threads };
       // A run's tools start once, so its handoffs are counted here in the order they were kept.
       let handoffs = 0;
       // The person drives from the handoff on, though the agent's turn may still be ending.

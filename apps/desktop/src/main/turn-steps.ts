@@ -33,7 +33,7 @@ type Sharing = Pick<Runs, "options" | "approvals">;
  */
 export function turnSteps(
   { options, approvals }: Sharing,
-  scope: Pick<TurnRun, "application" | "run" | "ended" | "agent">,
+  scope: Pick<TurnRun, "application" | "run" | "cwd" | "ended" | "agent">,
   taken: () => AbortSignal | undefined,
   looked: () => boolean,
 ): (work: StepWork) => AskedSteps {

@@ -14,6 +14,7 @@ import { type Playbook, playbookFor } from "@applycalm/harness-bridge/playbooks"
 import { Clock, Effect } from "effect";
 import { oneAtATime } from "./one-at-a-time.ts";
 import { answerOf, requestable } from "./posting-request.ts";
+import { appTraces } from "./traces.ts";
 import { cleanup, turnFailure } from "./turn-ends.ts";
 import type { Workspace } from "./workspace.ts";
 
@@ -82,7 +83,13 @@ function asker(options: PostingWatchOptions, misses: ReturnType<typeof missCount
     // A posting whose address is off the web is never asked about, so it stays unchecked.
     const request = requestable(address);
     if (request === undefined) return undefined;
-    const answer = await answerOf(request, playbookFor(playbooks, request));
+    const asked = answerOf(request, playbookFor(playbooks, request));
+    const answer = await appTraces.timed(
+      "posting.check",
+      by,
+      asked,
+      (said) => said ?? "unanswered",
+    );
     if (answer !== undefined) misses.answered(application);
     // With no answer the job was not checked, so it stays due and the next hour asks again.
     else if (

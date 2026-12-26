@@ -11,6 +11,8 @@ interface DraftFieldProps {
   readonly value: string;
   /** Keeps the text once the person leaves the field or presses Enter. Answers whether it was kept. */
   readonly onCommit: (next: string) => Promise<boolean>;
+  /** What Enter does in place of keeping the text, where a button of its own saves it. */
+  readonly onEnter?: () => void;
   /** Hears of the text at each change, before it is kept. */
   readonly onType?: (text: string) => void;
   /** What is wrong with a text, which then stays in the field and is not kept. */
@@ -73,7 +75,8 @@ export function DraftField(props: DraftFieldProps) {
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
     event.preventDefault();
-    void commit();
+    if (props.onEnter === undefined) void commit();
+    else props.onEnter();
   };
   const error = fault ?? props.error;
   return (
