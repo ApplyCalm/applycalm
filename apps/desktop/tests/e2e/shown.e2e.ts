@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import { startFormServer } from "../forms/server.ts";
 import { drawnWhole, freshFolder, LIMIT, shown, startApp, watchFront } from "./app.ts";
+import { textRuns } from "./page-facts.ts";
 import {
   plantArrowButtons,
   plantEndlessFonts,
@@ -357,6 +358,38 @@ void test("the time the screen took to show counts toward the wait's limit", LIM
     );
     await app.page.evaluate(plantEndlessFonts);
     await assert.rejects(shown(app.page.locator("#late"), { timeout: 2000 }), /: fonts runs past/);
+  } finally {
+    await app.close();
+  }
+});
+
+void test("words are read as far as a clip lets them show", LIMIT, async () => {
+  const app = await startApp(freshFolder("shown-clip"), { language: "en", appearance: "light" });
+  try {
+    await shown(app.page.locator("[data-screen]"));
+    await app.page.evaluate(() => {
+      const box = document.createElement("div");
+      box.style.cssText =
+        "position: fixed; inset: 0 auto auto 0; z-index: 99; line-height: 40px; background: white;";
+      for (const words of ["Clip whole", "Clip half", "Clip none"]) {
+        const line = document.createElement("div");
+        line.textContent = words;
+        box.append(line);
+      }
+      document.body.append(box);
+    });
+    const read = async () =>
+      (await app.page.evaluate(textRuns))
+        .filter(({ text }) => text.startsWith("Clip "))
+        .map(({ text, boxes }) => ({ text, end: Math.max(...boxes.map((b) => b.y + b.height)) }));
+    const [whole, half, none] = await read();
+    assert.ok(whole !== undefined && half !== undefined && none !== undefined);
+    // The middle line's own middle is at 60 px, half of the box's height.
+    await app.page.evaluate(() => {
+      const box = document.body.lastElementChild;
+      if (box instanceof HTMLElement) box.style.clipPath = "inset(0 0 60px)";
+    });
+    assert.deepEqual(await read(), [whole, { text: "Clip half", end: 60 }]);
   } finally {
     await app.close();
   }
