@@ -104,11 +104,15 @@ export async function toFill(page: Page, say: Say, form: string, until: FeedKind
 /** The browser pane, whose bar holds the driving mark and Take control or Hand back. */
 export const browserBar = (page: Page) => page.locator('section[data-part="browser"]');
 
-/** Waits until the application's last run ended as `ending` says, such as "ended: tookControl". */
-export async function untilEnded(page: Page, ending: string): Promise<void> {
+/**
+ * Waits until the application's last run ended as `ending` says, such as "ended: tookControl", once
+ * it has `count` runs.
+ */
+export async function untilEnded(page: Page, ending: string, count = 1): Promise<void> {
   const deadline = Date.now() + STEP_MS;
   const ended = async (): Promise<void> => {
-    if ((await endings(page)).at(-1) === ending) return;
+    const all = await endings(page);
+    if (all.length >= count && all.at(-1) === ending) return;
     if (Date.now() > deadline) throw new Error(`The last run did not end as ${ending} in time`);
     await ended();
   };
