@@ -120,6 +120,41 @@ void test("a yes to OpenAI hands Codex no other place, though the person confirm
     assert.deepEqual(ran, [undefined]);
   }));
 
+void test("a tool that changes while its helper's task is read gets nothing", () =>
+  withHelperWorkspace("applycalm-destination-reading", async (at) => {
+    let to = "claude";
+    let ran = 0;
+    const ended = Promise.withResolvers<void>();
+    const look = async () => {
+      const ends = await endsOf(at);
+      if (ends.some(([state]) => state === "failed" || state === "finished")) ended.resolve();
+    };
+    const runner = runnerIn(at, {
+      agent: CODEX,
+      target: async () => CLAUDE,
+      harness: () => {
+        ran += 1;
+        return fakeHarness([], { says: "No gap." });
+      },
+      providers: {
+        // Read once the yes was compared, and before the task is.
+        read: async () => {
+          to = "claude@another-address";
+          return undefined;
+        },
+        recipient: async () => ({ to }),
+      },
+      onChanged: () => void look(),
+    });
+    const asked = await runner.delegate({ task: "Check the gaps.", harness: "claude" });
+    assert.ok(asked.ok);
+    assert.equal(asked.status, "waitingForPerson");
+    await runner.answer(asked.taskId, true);
+    await ended.promise;
+    assert.deepEqual(await endsOf(at), [["failed", "providerChanged"]]);
+    assert.equal(ran, 0);
+  }));
+
 void test("a Codex that does not say where it sends starts no helper", () =>
   withHelperWorkspace("applycalm-destination-unread", async (at) => {
     const runner = runnerIn(at, {

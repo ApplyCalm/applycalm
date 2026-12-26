@@ -59,7 +59,7 @@ function helperCatalogs(services: Services): Catalogs {
     recipient: async (agent, stopped) => {
       const provider = harnessOf(agent);
       if (provider !== "codex")
-        return typedRecipient(agent, services.tools.for(agent.account).mark(provider));
+        return typedRecipient(agent, services.tools.for(agent.account).startMark(provider));
       return codexRecipient(agent, await codexDestination(services, agent.account, stopped));
     },
     cliFound: () => cliCatalog.found(services, services.settings()),

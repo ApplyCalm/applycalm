@@ -39,6 +39,9 @@ const FOLDERS = ["HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA"];
 const asRecord = (variables: readonly SavedVariable[], valueOf: (saved: SavedVariable) => string) =>
   Object.fromEntries(variables.map((saved) => [saved.name, valueOf(saved)]));
 
+const digest = (typed: readonly unknown[]) =>
+  createHash("sha256").update(JSON.stringify(typed)).digest("hex");
+
 /**
  * What is set for the tools: as it is at each call, or as it was at one moment. What it reads of a
  * setup the person removed throws `AccountRemoved`, so no tool starts as its provider's own instead.
@@ -62,6 +65,8 @@ export interface ToolReading {
   readonly customModels: (provider: ProviderId) => readonly string[];
   /** Changes with what is typed for the tool, as its answers may. "" while nothing is. */
   readonly mark: (provider: ProviderId) => string;
+  /** The same with its folder and its path, which can each lead to another address. */
+  readonly startMark: (provider: ProviderId) => string;
   /** Codex's whole environment, before an account's own home. It throws `SecretUnreadable`. */
   readonly codexEnv: () => Env;
   /**
@@ -86,6 +91,13 @@ function fieldsOf({ settings }: Pick<Sources, "settings">, account: string | nul
     /** The key the encrypted values of its variables are kept under. */
     held: (provider: ProviderId) => heldBy(settings(), keyOf(provider)),
   };
+}
+
+/** What stands for the arguments and variables of a tool, with its encrypted values as `sealed`. */
+function markOf({ args, variables }: ToolSetup, sealed: () => unknown): string {
+  if (args === undefined && variables === undefined) return "";
+  const locked = variables?.some(({ sensitive }) => sensitive) === true;
+  return digest([args, variables, locked ? sealed() : {}]);
 }
 
 function readingOf(sources: Sources, account: string | null = null): ToolReading {
@@ -131,6 +143,8 @@ function readingOf(sources: Sources, account: string | null = null): ToolReading
     return { args, variables: asRecord(variablesOf(provider), valueOf) };
   };
 
+  const mark = (provider: ProviderId) => markOf(of(provider), () => secrets.of(held(provider)));
+
   return {
     holds,
     path,
@@ -146,12 +160,10 @@ function readingOf(sources: Sources, account: string | null = null): ToolReading
     variables: (provider) => inHome(provider, typed(provider).variables),
     anyTyped: (provider) => of(provider).args !== undefined || of(provider).variables !== undefined,
     customModels: (provider) => (of(provider).models ?? []).map(({ id }) => id),
-    mark: (provider) => {
-      const { args, variables } = of(provider);
-      if (args === undefined && variables === undefined) return "";
-      const locked = variables?.some(({ sensitive }) => sensitive) === true;
-      const typedNow = JSON.stringify([args, variables, locked ? secrets.of(held(provider)) : {}]);
-      return createHash("sha256").update(typedNow).digest("hex");
+    mark,
+    startMark: (provider) => {
+      const all = [mark(provider), home(provider) ?? "", path(provider) ?? ""];
+      return all.every((one) => one === "") ? "" : digest(all);
     },
     codexEnv: () => inHome("codex", over(env, typed("codex").variables)),
     for: (other) => readingOf(sources, other),

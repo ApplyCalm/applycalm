@@ -120,8 +120,12 @@ void test("a Codex account added with nothing typed goes on with what Codex's ow
   const { data, services } = computer(OWN_CODEX);
   await services.secrets.set("codex", { [LOCKED.name]: services.secrets.encrypt("made-up") });
   const before = readFileSync(join(data, "provider-secrets.json"), "utf8");
-  const id = await added(services, { name: "Work", tool: { provider: "codex" } });
-  deepEqual(services.settings().codexAccounts, [{ id, name: "Work" }]);
+  // The dialog sends a field the person emptied again as it stands.
+  const emptied = { args: " ", path: "", variables: [], models: [] };
+  for (const fields of [{}, emptied]) {
+    const id = await added(services, { name: "Work", tool: { provider: "codex", ...fields } });
+    deepEqual(services.settings().codexAccounts?.at(-1), { id, name: "Work" });
+  }
   equal(readFileSync(join(data, "provider-secrets.json"), "utf8"), before);
 });
 

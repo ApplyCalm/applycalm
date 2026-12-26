@@ -42,7 +42,10 @@ async function addAccount(services: SetupServices, add: SetupAdd): Promise<Setup
   const { account } = made;
   const { colour = null } = add;
   // With nothing typed the account goes on with what Codex's own fields say (tool-setup.ts).
-  const typed = Object.keys(tool).some((field) => field !== "provider");
+  const { provider: _codex, ...fields } = tool;
+  const typed = Object.values(fields).some(
+    (field) => (typeof field === "string" ? field.trim() : field).length > 0,
+  );
   const listed = typed ? { ...account, tool: {} } : account;
   const adding = (current: Settings) =>
     colourAccount(withAccount(current, listed), { account: account.id, colour });

@@ -136,6 +136,8 @@ export interface AccountPlace {
   readonly anyAccount: boolean;
   /** Whether runs use this page's Codex, and the name of the one they use. */
   readonly inUse: boolean;
+  /** Whether they start with a model of this page, as an account with no fields has Codex's own. */
+  readonly modelsInUse: boolean;
   readonly inUseName: string;
 }
 
@@ -377,7 +379,7 @@ function CodexModels({
         account={place.account?.id}
         setups={setups}
         disabled={props.busy !== "none"}
-        chosen={place.inUse ? savedModel || undefined : undefined}
+        chosen={place.modelsInUse ? savedModel || undefined : undefined}
       />
     </>
   );
