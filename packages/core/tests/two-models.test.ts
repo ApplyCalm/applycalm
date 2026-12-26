@@ -6,90 +6,31 @@ import { test } from "node:test";
 import { agentChoiceOf } from "../src/agent-choices.ts";
 import { listApplications, statusOf } from "../src/applications.ts";
 import { bringBack } from "../src/bring-back.ts";
-import { twoVersions } from "../src/compare-cvs.ts";
 import { CvNotFound } from "../src/cvs.ts";
 import { deletedIn, deleteApplication } from "../src/delete.ts";
-import { dueTurn, proposeCv } from "../src/fit.ts";
+import { dueTurn } from "../src/fit.ts";
 import { forkHold } from "../src/fork-hold.ts";
-import {
-  addRunEvent,
-  AskChanged,
-  askSite,
-  confirmedHosts,
-  endRun,
-  proposeRoute,
-  type RouteProposal,
-} from "../src/runs.ts";
-import { keepTailoring, tailoringOf } from "../src/tailor.ts";
+import { AskChanged, confirmedHosts } from "../src/runs.ts";
+import { noteMaybeSent } from "../src/sent-forms.ts";
+import { tailoringOf } from "../src/tailor.ts";
 import { moveApplication } from "../src/tracking.ts";
 import { NotForTwo, tailorWithTwo, type TwoModels, twoModelsFor } from "../src/two-models.ts";
-import {
-  approve,
-  atTime,
-  CHANGES,
-  fork,
-  HOST,
-  inStore,
-  MINUTE,
-  NOW,
-  ON_SITE,
-  startRun,
-  tailored,
-} from "./family.ts";
+import { approve, atTime, fork, HOST, inStore, ON_SITE, tailored } from "./family.ts";
 import { BOARD, failure } from "./filling.ts";
-import { FIT, REASONS, recorded } from "./fit-job.ts";
 import { inFolder } from "./folder.ts";
-import { answerCard } from "./site-card.ts";
-
-const LATER = NOW + MINUTE;
-const SITE = { address: ON_SITE.url, board: false };
-const CODEX = { account: null, model: "gpt-5.4", effort: "high", serviceTier: null };
-const CLAUDE = { account: null, model: null, effort: null, serviceTier: null };
-const FIRST = CODEX;
-const SECOND = { ...CLAUDE, cliModel: "claude/opus" };
-
-/**
- * An application whose CV card waits, by a form on a site its person confirmed, or with no form.
- * After that yes its agent finds the form at `moved`, when given. With `portal`, the card says that
- * the site looks like a government portal, and that is what its person answers.
- */
-async function carded(
-  folder: string,
-  route: RouteProposal = ON_SITE,
-  { moved, portal }: { readonly moved?: RouteProposal; readonly portal?: "none" | "by hand" } = {},
-) {
-  const { application, runId, maps, support } = await recorded(folder, false);
-  await atTime(folder, NOW, proposeRoute(runId, route));
-  const { url } = route;
-  if (url !== undefined && route.kind !== "board_only") {
-    await atTime(folder, NOW, askSite(runId, HOST, portal !== undefined));
-    const confirmed = portal !== "by hand";
-    await atTime(folder, NOW, answerCard(application, { domain: HOST, confirmed }));
-  }
-  if (moved !== undefined) await atTime(folder, NOW, proposeRoute(runId, moved));
-  await atTime(folder, NOW, proposeCv(runId, { cv: maps, reasons: REASONS, fit: FIT }));
-  await atTime(folder, NOW, endRun(runId, "ended"));
-  const given: TwoModels = {
-    cv: support,
-    language: "de",
-    site: url === undefined ? null : { address: url, board: route.kind === "board_form" },
-    first: FIRST,
-    second: SECOND,
-  };
-  return { application, maps, support, given };
-}
-
-const start = (folder: string, application: number, given: TwoModels) =>
-  atTime(folder, LATER, tailorWithTwo(folder, application, given));
-
-/** The turn of `application` in which `model` proposes `patches`. */
-async function tailors(folder: string, application: number, model: string, patches = CHANGES) {
-  const run = await atTime(folder, LATER, startRun(application, "codex"));
-  const used = { ...CODEX, accountName: null, model };
-  await atTime(folder, LATER, addRunEvent(run, { kind: "agentUsed", ...used }));
-  await atTime(folder, LATER, keepTailoring(run, patches));
-  await atTime(folder, LATER, endRun(run, "ended"));
-}
+import {
+  carded,
+  compared,
+  FIRST,
+  LATER,
+  ONE,
+  SECOND,
+  SITE,
+  start,
+  tailors,
+  TWO,
+  versions,
+} from "./two-cards.ts";
 
 void test("one press has both models tailor the CV, and the site is confirmed for the fork too", () =>
   inFolder(async (folder) => {
@@ -139,6 +80,24 @@ void test("a press that no longer fits keeps nothing: another site, another CV o
     await start(folder, application, given);
     assert.ok((await refused({})) instanceof NotForTwo);
   }));
+
+for (const [now, change] of [
+  ["applied", (id: number) => moveApplication(id, "applied")],
+  ["archived", (id: number) => moveApplication(id, "archived")],
+  ["sent by hand, as it may have been", (id: number) => noteMaybeSent(id, HOST)],
+] as const)
+  void test(`an application that is ${now} takes no two models, also from a dialog open since before`, () =>
+    inFolder(async (folder) => {
+      const { application, given } = await carded(folder);
+      await atTime(folder, LATER, change(application));
+      const before = await inStore(folder, statusOf(application));
+      assert.equal(await inStore(folder, twoModelsFor(application)), undefined);
+      const why = await failure(folder, tailorWithTwo(folder, application, given));
+      assert.ok(why instanceof NotForTwo);
+      assert.equal((await inStore(folder, listApplications)).length, 1);
+      assert.equal(await inStore(folder, agentChoiceOf(application)), undefined);
+      assert.equal(await inStore(folder, statusOf(application)), before);
+    }));
 
 void test("a job board's own form is told as one, and the press confirms it as one", () =>
   inFolder(async (folder) => {
@@ -196,28 +155,6 @@ void test("an application that has a fork already gets no third one from this", 
     assert.ok(again instanceof NotForTwo);
     assert.equal((await inStore(folder, listApplications)).length, 2);
   }));
-
-const [ONE, TWO] = [CHANGES.slice(0, 1), CHANGES.slice(1)];
-
-/** The two applications, with the models that made their versions, once both did. */
-async function compared(folder: string) {
-  const { application, given } = await carded(folder);
-  const made = await start(folder, application, given);
-  await tailors(folder, application, "gpt-5.4", ONE);
-  await tailors(folder, made, "opus", TWO);
-  return { application, made };
-}
-
-/** What `twoVersions` gives from `id`: each side's application, its changes and its model. */
-const versions = async (folder: string, id: number) => {
-  const both = await inStore(folder, twoVersions(id));
-  if (both === undefined) return undefined;
-  return [both.first, both.fork].map((side) =>
-    side.made === "due"
-      ? [side.id, "due"]
-      : [side.id, side.made.cv.patches, side.made.agent?.model],
-  );
-};
 
 void test("both applications compare the same two versions, the first one's first", () =>
   inFolder(async (folder) => {

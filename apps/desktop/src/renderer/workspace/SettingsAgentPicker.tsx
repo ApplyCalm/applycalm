@@ -18,6 +18,8 @@ interface SettingsAgentPickerProps {
   readonly none?: string | null;
   /** What the setting is called, where the picker stands for more than an application's agent. */
   readonly name?: string;
+  /** The model's name, where the button names it before its account. */
+  readonly modelFirst?: string;
 }
 
 /** The agent picker with the accounts and providers Settings has. */

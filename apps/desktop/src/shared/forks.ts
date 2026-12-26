@@ -67,11 +67,18 @@ export const FamilySchema = Schema.Struct({
   chooseAnother: Schema.optionalKey(Schema.Literal(true)),
   /** The changes that wait came from this fork, by its id. */
   brought: Schema.optionalKey(Schema.Struct({ from: ListedApplicationSchema.fields.id })),
-  /** Two models tailored one CV, here and in the application `with`, whose version is as it says. */
+  /**
+   * The CV is tailored here and in the application `with`, whose version is as `state` says: made,
+   * not yet, or the same as this one.
+   */
   compare: Schema.optionalKey(
     Schema.Struct({
       with: ListedApplicationSchema.fields.id,
-      state: Schema.Literals(["ready", "making", "waiting"]),
+      state: Schema.Literals(["ready", "same", "making", "waiting"]),
+      /** The person made the copy by itself, so no press asked two models for the two. */
+      plain: Schema.optionalKey(Schema.Literal(true)),
+      /** The application whose version the person kept, once they kept one. */
+      kept: Schema.optionalKey(ListedApplicationSchema.fields.id),
     }),
   ),
 });

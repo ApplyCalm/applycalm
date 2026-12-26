@@ -85,10 +85,11 @@ import { serveMentions } from "./mention-ipc.ts";
 import { serveSideChat } from "./side-chat-ipc.ts";
 import { serveStash } from "./stash-ipc.ts";
 import { storedJob } from "./stored-job.ts";
-import { serveTwoModels } from "./two-model-ipc.ts";
+import { type OffersModels, serveTwoModels } from "./two-model-ipc.ts";
 import type { Workspace } from "./workspace.ts";
 
-export interface JobServices extends Pick<StandIns, "signedInSince" | "heard" | "providers"> {
+export interface JobServices
+  extends Pick<StandIns, "signedInSince" | "heard" | "providers">, OffersModels {
   readonly directModels: { readonly ids?: ReadonlyMap<string, readonly string[] | undefined> };
   readonly cliListed: (model: string) => boolean;
   readonly cliLevels: (model: string) => readonly string[] | undefined;

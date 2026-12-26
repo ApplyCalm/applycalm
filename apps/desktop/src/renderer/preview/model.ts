@@ -215,6 +215,8 @@ export type FeedItem =
       readonly strengths: readonly Local[];
       readonly gaps: readonly Local[];
       readonly chosen: boolean;
+      /** They gave the CV to two models. */
+      readonly two?: true;
       /** The person chose Skip, and the application moved to Archived. */
       readonly skipped?: true;
       /** The person chose Skip, then moved the application back into work, so the card waits. */

@@ -3,7 +3,14 @@
 import type { Family } from "../../shared/forks.ts";
 import type { FeedEvent, JobRun, JobView } from "../../shared/job.ts";
 import { atWork } from "../applications/live-record.ts";
-import type { BringBack, CopyMadeItem, ForkCv, ForkedItem, Relative } from "./fork-item.ts";
+import type {
+  BringBack,
+  ComparedCv,
+  CopyMadeItem,
+  ForkCv,
+  ForkedItem,
+  Relative,
+} from "./fork-item.ts";
 
 /** Whether `run` is the one a fork starts with, which no agent ran, so the feed draws no line of it. */
 export const isForkStart = (run: JobRun | undefined): boolean => run?.events[0]?.kind === "forked";
@@ -59,20 +66,41 @@ function bringBackIn(family: Family, untitled: string): BringBack | undefined {
   return { to, refused: sure ? "sent" : "maybeSent", ...(told ? { told } : {}) };
 }
 
+/** The other version of the CV of application `id`, as its card names it and what came of the two. */
+function comparedIn(family: Family, id: string, untitled: string): ComparedCv | undefined {
+  const { compare, members } = family;
+  const other = relativeIn(family, compare?.with, untitled);
+  if (compare === undefined || other === undefined) return undefined;
+  const { state, plain, kept } = compare;
+  const own = members.find((member) => member.id === id);
+  const copy =
+    own?.cameFrom === compare.with ? own : members.find((member) => member.id === compare.with);
+  return {
+    state,
+    other,
+    ...(plain ? { plain } : {}),
+    ...(kept === undefined ? {} : { kept: kept === id ? "here" : "other" }),
+    ...(state !== "same" || copy === undefined
+      ? {}
+      : { copy: { id: copy.id, role: copy.name ?? untitled, company: copy.company ?? "" } }),
+  };
+}
+
 /** What the CV card of `view` offers beside its approval, or nothing for one with no relatives. */
-export function forkCvOf({ family }: JobView, untitled: string): { readonly fork?: ForkCv } {
+export function forkCvOf(
+  { family, application }: JobView,
+  untitled: string,
+): { readonly fork?: ForkCv } {
   if (family === undefined) return {};
-  const { chooseAnother, brought, compare } = family;
+  const { chooseAnother, brought } = family;
   const bringBack = bringBackIn(family, untitled);
   const from = relativeIn(family, brought?.from, untitled);
-  const other = relativeIn(family, compare?.with, untitled);
+  const compare = comparedIn(family, application.id, untitled);
   const fork: ForkCv = {
     ...(bringBack === undefined ? {} : { bringBack }),
     ...(chooseAnother ? { chooseAnother } : {}),
     ...(brought === undefined ? {} : { brought: from === undefined ? {} : { from } }),
-    ...(compare === undefined || other === undefined
-      ? {}
-      : { compare: { state: compare.state, other } }),
+    ...(compare === undefined ? {} : { compare }),
   };
   return Object.keys(fork).length === 0 ? {} : { fork };
 }

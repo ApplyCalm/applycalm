@@ -1,4 +1,5 @@
 // What Send comments and the switches of the CV changes card send to the main process.
+import type { RunEvent } from "@applycalm/core/run-events";
 import { Schema } from "effect";
 import { ApplicationIdSchema, CvRevision, type FeedEvent } from "./job.ts";
 
@@ -6,7 +7,7 @@ import { ApplicationIdSchema, CvRevision, type FeedEvent } from "./job.ts";
  * Which proposal of changes `events` stand at, whose switches and comments stay with it: how many
  * times the agent proposed, counted anew from the time of the last CV brought from a copy.
  */
-export function proposalOf(events: readonly FeedEvent[]): number {
+export function proposalOf(events: readonly (FeedEvent | RunEvent)[]): number {
   const proposed = events.filter((event) => event.kind === "tailor");
   const last = proposed.findLastIndex((event) => event.brought !== undefined);
   const brought = proposed[last];

@@ -80,6 +80,7 @@ const KEEPS: ReadonlySet<string> = new Set([
   FORK_CHANNELS.bringCvBack,
   FORK_CHANNELS.keepOwnCv,
   TWO_MODEL_CHANNELS.tailorWithTwo,
+  TWO_MODEL_CHANNELS.keepCv,
   CHANNELS.setPinned,
   CHANNELS.setSnoozed,
   CHANNELS.setSettled,

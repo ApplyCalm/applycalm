@@ -2,7 +2,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Agent } from "../../../src/shared/job.ts";
-import { alike, withPick } from "../../../src/renderer/workspace/two-agents.ts";
+import type { KnownProviders } from "../../../src/shared/known-providers.ts";
+import { modelNamed, sameModel, withPick } from "../../../src/renderer/workspace/two-agents.ts";
 
 const CODEX: Agent = { account: null, model: "gpt-made-up", effort: "high", serviceTier: null };
 const NONE = { account: null, model: null, effort: null, serviceTier: null };
@@ -27,14 +28,75 @@ void test("a pick of another provider takes nothing along, to it or back", () =>
   });
 });
 
-void test("two agents are alike only when nothing about them differs", () => {
-  assert.equal(alike(CODEX, { ...CODEX }), true);
-  for (const change of [
-    { account: "codex-1" },
-    { model: "gpt-other" },
-    { effort: "low" },
-    { serviceTier: "priority" },
-    { cli: "claude", model: "gpt-made-up" },
+const model = (id: string, displayName: string) => ({
+  id,
+  displayName,
+  isDefault: false,
+  efforts: [],
+  defaultEffort: null,
+  speeds: [],
+  defaultSpeed: "standard",
+});
+const OVERVIEW = {
+  state: "ready" as const,
+  binaryPath: "/usr/local/bin/codex",
+  configuredPath: null,
+  version: "1.0.0",
+  signedIn: true,
+  accountKind: "chatgpt",
+  selectedModel: null,
+  activeModel: null,
+  ownModel: "gpt-made-up",
+  configuredEffort: null,
+  configuredServiceTier: null,
+  models: [model("gpt-made-up", "GPT Made-up"), model("gpt-other", "GPT Other")],
+  checkedAt: "2026-12-25T09:00:00.000Z",
+  missingFiles: false,
+};
+const KNOWN: KnownProviders = [
+  { kind: "codex", account: null, overview: OVERVIEW },
+  { kind: "codex", account: "codex-1", overview: OVERVIEW },
+  {
+    kind: "cli",
+    provider: "claude",
+    catalog: { state: "models", models: [{ id: "claude/sample", name: "Sample 5" }] },
+  },
+];
+const DEFAULT: Agent = { ...CODEX, model: null, effort: null };
+const CLAUDE: Agent = { ...NONE, cli: "claude", model: "claude/sample" };
+
+void test("a model goes by its provider's name for it, also the one an account picks itself", () => {
+  assert.equal(modelNamed(KNOWN, CODEX).name, "GPT Made-up");
+  assert.equal(modelNamed(KNOWN, DEFAULT).name, "GPT Made-up");
+  assert.equal(modelNamed(KNOWN, CLAUDE).name, "Sample 5");
+});
+
+void test("a model no list holds goes by its id, and one nobody told of has no name", () => {
+  assert.equal(modelNamed(KNOWN, { ...CODEX, model: "gpt-gone" }).name, "gpt-gone");
+  assert.equal(modelNamed([], CLAUDE).name, "sample");
+  assert.equal(modelNamed([], DEFAULT).name, null);
+});
+
+void test("two agents on one model are the same, whatever their account, effort or speed", () => {
+  const others: readonly (readonly [KnownProviders, Agent])[] = [
+    [KNOWN, { ...CODEX, account: "codex-1" }],
+    [KNOWN, { ...DEFAULT, account: "codex-1" }],
+    [KNOWN, { ...CODEX, effort: "low" }],
+    [KNOWN, { ...CODEX, serviceTier: "priority" }],
+    [KNOWN, { ...NONE, pi: true, model: "openai/gpt-made-up" }],
+    [[], CODEX],
+  ];
+  for (const [known, other] of others) assert.equal(sameModel(known, CODEX, other), true);
+  // Before either list is read, the default of two accounts is still one default.
+  assert.equal(sameModel([], DEFAULT, { ...DEFAULT, account: "codex-1" }), true);
+});
+
+void test("two models are different, also when one of them is not known by name yet", () => {
+  for (const [known, other] of [
+    [KNOWN, { ...CODEX, model: "gpt-other" }],
+    [KNOWN, CLAUDE],
+    [[], DEFAULT],
   ] as const)
-    assert.equal(alike(CODEX, { ...CODEX, ...change }), false);
+    assert.equal(sameModel(known, CODEX, other), false);
+  assert.equal(sameModel([], DEFAULT, { ...NONE, pi: true }), false);
 });

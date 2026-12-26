@@ -168,7 +168,7 @@ function noteOf(event: FeedEvent, feeding: Feeding): FeedItem[] {
 }
 
 type FitAnswer =
-  | { readonly cv: string; readonly chosen: true }
+  | { readonly cv: string; readonly chosen: true; readonly two?: true }
   | { readonly skipped: true }
   | { readonly reopened: true };
 
@@ -211,7 +211,10 @@ function withEvent(items: FeedItem[], event: FeedEvent, feeding: Feeding) {
     }
   }
   if (event.kind === "siteAnswer") return answered(items, event.confirmed);
-  if (event.kind === "cvChoice") return settled(items, { cv: String(event.cv), chosen: true });
+  if (event.kind === "cvChoice") {
+    const two = event.two === undefined ? {} : { two: true as const };
+    return settled(items, { cv: String(event.cv), chosen: true, ...two });
+  }
   if (event.kind === "skip")
     return settled(items, reopens(event, feeding) ? { reopened: true } : { skipped: true });
   if (event.kind === "tailorApproved")

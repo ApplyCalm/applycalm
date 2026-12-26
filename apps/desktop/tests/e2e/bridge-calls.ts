@@ -79,6 +79,7 @@ export const CALLS: Record<keyof Window["applycalm"], true> = {
   keepOwnCv: true,
   tailorWithTwo: true,
   compareCvs: true,
+  keepCvVersion: true,
   offeredMentions: true,
   editJobMessage: true,
   editSavedAnswer: true,

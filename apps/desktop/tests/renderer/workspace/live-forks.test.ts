@@ -87,7 +87,38 @@ void test("the card says how the version of the other model stands", () => {
     const job = forkOf([FIT, CHOICE, TAILOR], { compare: { with: "3", state } });
     assert.deepEqual(forkIn(job), { compare: { state, other: TO_ORIGIN } });
   }
+  const plain = forkOf([FIT, CHOICE, TAILOR], {
+    compare: { with: "3", state: "ready", plain: true },
+  });
+  assert.deepEqual(forkIn(plain), { compare: { state: "ready", other: TO_ORIGIN, plain: true } });
   assert.equal(forkIn(forkOf([FIT], { compare: { with: "3", state: "ready" } })), undefined);
+});
+
+const keptBy = (kept: string) =>
+  forkIn(forkOf([FIT, CHOICE, TAILOR], { compare: { with: "3", state: "ready", kept } }))?.compare
+    ?.kept;
+
+void test("the card says whose version the person kept", () => {
+  assert.equal(keptBy("7"), "here");
+  assert.equal(keptBy("3"), "other");
+});
+
+void test("two versions that are the same offer the copy to delete, from either application", () => {
+  const copy = { id: "7", role: FORK.name, company: "Kestrel Maps" };
+  const same = { with: "3", state: "same" } as const;
+  assert.deepEqual(forkIn(forkOf([FIT, CHOICE, TAILOR], { compare: same })), {
+    compare: { state: "same", other: TO_ORIGIN, copy },
+  });
+  const members = [
+    { ...ORIGIN, id: "7" },
+    { ...FORK, id: "9", cameFrom: "7" },
+  ];
+  const first = forkOf([FIT, CHOICE, TAILOR], {
+    members,
+    fork: false,
+    compare: { ...same, with: "9" },
+  });
+  assert.deepEqual(forkIn(first)?.compare?.copy, { ...copy, id: "9" });
 });
 
 void test("another CV asked for leaves the changes made for the first one out, and blames no entry", () => {

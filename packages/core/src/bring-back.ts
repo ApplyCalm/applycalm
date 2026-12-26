@@ -5,6 +5,7 @@ import { Clock, Data, Effect, Schema } from "effect";
 import { SqlClient } from "effect/sql";
 import { applicationLanguage, AT_WORK, statusOf } from "./applications.ts";
 import { closedBeforeApplying } from "./postings.ts";
+import { pressOf } from "./compare-cvs.ts";
 import { familyOf, type Member } from "./fork-hold.ts";
 import { tailoredOf } from "./fork-start.ts";
 import { startsNext } from "./forks.ts";
@@ -178,8 +179,11 @@ export const bringBack = (fork: number) =>
         cv: yield* cvOf(origin.id),
         language: yield* applicationLanguage(origin.id),
       };
+      // The two of one press stay together, and this says which version of them the person kept.
+      const press = pressOf(yield* runsOf(origin.id));
+      const two = press?.with === fork ? { two: { with: fork, kept: fork } } : {};
       yield* append(last.id, [
-        { kind: "cvChoice", cv: tailored.cv, at },
+        { kind: "cvChoice", cv: tailored.cv, ...two, at },
         { kind: "tailor", ...tailored, brought: { fork, ...before, status }, at },
       ]);
       const language = yield* applicationLanguage(fork);

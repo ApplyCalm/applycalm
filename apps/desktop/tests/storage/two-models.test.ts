@@ -2,106 +2,31 @@
 // starts both, and the two versions the person then compares. Made-up data only.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { type AgentChoice, agentChoiceOf } from "@applycalm/core/agent-choices";
-import { addApplication, listApplications, recordJob } from "@applycalm/core/applications";
+import { agentChoiceOf } from "@applycalm/core/agent-choices";
 import { bringBack } from "@applycalm/core/bring-back";
-import { dueTurn, proposeCv } from "@applycalm/core/fit";
-import type { KeptPatch } from "@applycalm/core/run-events";
-import { addRunEvent, endRun, startRun } from "@applycalm/core/runs";
-import { keepTailoring } from "@applycalm/core/tailor";
+import { dueTurn } from "@applycalm/core/fit";
+import { endRun, runsOf, startRun } from "@applycalm/core/runs";
+import { moveApplication } from "@applycalm/core/tracking";
 import { twoModelsFor } from "@applycalm/core/two-models";
 import { Schema } from "effect";
-import { createInstance } from "i18next";
-import en from "../../locales/en/app.json" with { type: "json" };
+import { cvPair } from "../../src/main/cv-versions.ts";
 import { familyView } from "../../src/main/family-view.ts";
-import { runAgent } from "../../src/main/run-agent.ts";
-import { cvPair, tailorTwo } from "../../src/main/two-models.ts";
-import { openWorkspace } from "../../src/main/workspace.ts";
+import { goOn, type NextTurns } from "../../src/main/job-next.ts";
 import { FamilySchema } from "../../src/shared/forks.ts";
 import type { Agent } from "../../src/shared/job.ts";
-import type { Settings } from "../../src/shared/settings.ts";
-import { parseCvPair, type TwoModelsAsk } from "../../src/shared/two-models.ts";
-import { addSupportCv, confirm, JOB, LINK, ORCHARD } from "./approved-fill.ts";
-import { testFolder } from "./folder.ts";
-
-const SETTINGS: Settings = { language: "en", appearance: "light", codexModel: "gpt-made-up" };
-const OWN = { account: null, model: null, effort: null, serviceTier: null };
-const FIRST: Agent = { ...OWN, model: "gpt-made-up" };
-const SECOND: Agent = { ...OWN, cli: "claude", model: "claude/sample", effort: "high" };
-const SITE = { address: ORCHARD, board: false };
-const holds = (still: boolean) => Object.assign(() => still, { unsent: () => true });
-const now = holds(true);
-
-/** An application whose CV card waits by the form its person confirmed, and what the app did. */
-async function offered(name: string, full = false) {
-  const folder = testFolder(name);
-  const workspace = openWorkspace(folder);
-  const row = { company: null, roleTitle: null, location: null, sourceUrl: LINK };
-  const id = await workspace(addApplication({ ...row, status: "in_progress" }));
-  await workspace(recordJob(folder, id, JOB));
-  await confirm(workspace, id, ORCHARD);
-  const cv = await addSupportCv(workspace);
-  const run = await workspace(startRun(id, "codex"));
-  const fit = { strengths: [], gaps: [] };
-  await workspace(proposeCv(run, { cv, reasons: ["It shows support"], fit }));
-  await workspace(endRun(run, "ended"));
-  const messages = createInstance();
-  await messages.init({ resources: { en: { app: en } }, lng: "en", defaultNS: "app" });
-  const told: number[] = [];
-  const started: number[] = [];
-  const working = new Set<number>();
-  const line = { full: () => full };
-  const services = {
-    workspace,
-    settings: () => SETTINGS,
-    agentOf: (picked: AgentChoice | undefined) => runAgent(folder, SETTINGS, picked),
-    piLevels: () => undefined,
-    cliListed: (model: string) => model === "claude/sample",
-    cliLevels: () => ["low", "high"],
-    directModels: {},
-    changed: (one: number) => void told.push(one),
-    copies: workspace,
-    files: { folder, messages },
-    runs: {
-      goingOn: () => false,
-      working: (one: number) => working.has(one),
-      stillCurrent: () => now,
-      line,
-    },
-  };
-  const ask: TwoModelsAsk = {
-    application: String(id),
-    cv: String(cv),
-    language: "en",
-    site: SITE,
-    first: FIRST,
-    second: SECOND,
-  };
-  const press = (change: Partial<TwoModelsAsk> = {}, current = now) =>
-    tailorTwo(services, { ...ask, ...change }, current, (one) => void started.push(one));
-  const others = async () => (await workspace(listApplications)).filter((one) => one.id !== id);
-  return { workspace, services, id, told, started, working, press, others };
-}
-
-/** The turn in which `model` proposes the summary `text` for `application`. */
-async function tailors(
-  { workspace }: Pick<Awaited<ReturnType<typeof offered>>, "workspace">,
-  application: number,
-  model: string,
-  text: string,
-) {
-  const patches: KeptPatch[] = [{ kind: "replace_summary", text, cites: [1] }];
-  const run = await workspace(startRun(application, "codex"));
-  await workspace(addRunEvent(run, { kind: "agentUsed", ...OWN, accountName: null, model }));
-  await workspace(keepTailoring(run, patches));
-  await workspace(endRun(run, "ended"));
-}
-
-const made = async (at: Awaited<ReturnType<typeof offered>>) => {
-  const [fork] = await at.others();
-  assert.ok(fork);
-  return fork.id;
-};
+import { parseCvPair } from "../../src/shared/two-models.ts";
+import { JOB, LINK, ORCHARD } from "./approved-fill.ts";
+import {
+  dueCv,
+  FIRST,
+  holds,
+  made,
+  offered,
+  OWN,
+  SECOND,
+  SITE,
+  tailors,
+} from "./two-models-setup.ts";
 
 void test("the press starts both, each with its model, and the page reads both again", async () => {
   const at = await offered("two-models-start");
@@ -117,7 +42,7 @@ void test("the press starts both, each with its model, and the page reads both a
 });
 
 void test("while another application works, both wait in the line with the first one in front", async () => {
-  const at = await offered("two-models-line", true);
+  const at = await offered("two-models-line", { full: true });
   await at.press();
   assert.deepEqual(at.started, [await made(at), at.id]);
 });
@@ -127,6 +52,52 @@ void test("the turn that proposed the CV goes on by itself, so the press starts 
   at.working.add(at.id);
   await at.press();
   assert.deepEqual(at.started, [await made(at)]);
+});
+
+/** Has the turn that proposes the CV end as `state` after the press, and gives the turns that ran. */
+async function pressedDuringFit(name: string, state: "ended" | "failed", stopped = false) {
+  const at = await dueCv(name);
+  const ran: string[] = [];
+  const next: NextTurns = {
+    workspace: at.workspace,
+    folder: at.folder,
+    changed: () => undefined,
+    playbooks: [],
+    appLanguage: () => "en",
+    runTurn: async () => {
+      ran.push("fit");
+      const run = await at.workspace(startRun(at.id, "codex"));
+      await at.proposes(run);
+      at.working.add(at.id);
+      assert.equal(await at.press(), "started");
+      const note = stopped ? { kind: "ended" as const, reason: "stopped" as const } : undefined;
+      await at.workspace(endRun(run, state, note));
+      at.working.delete(at.id);
+      return state === "ended" && !stopped;
+    },
+    runIfIdle: async (scope) => {
+      ran.push("keepTailoring" in scope ? "tailor" : "another");
+      return true;
+    },
+  };
+  await goOn(next, at.id, LINK);
+  // The press itself starts the copy alone, as the turn at work goes on to the first one's.
+  assert.deepEqual(at.started, [await made(at)]);
+  return { at, ran };
+}
+
+for (const state of ["ended", "failed"] as const)
+  void test(`pressed while the turn that proposed the CV works, the first one is tailored once that ${state}`, async () => {
+    const { ran } = await pressedDuringFit(`two-models-fit-${state}`, state);
+    assert.deepEqual(ran, ["fit", "tailor"]);
+  });
+
+void test("a turn the person stopped starts none after it, and Try again starts the tailoring", async () => {
+  const { at, ran } = await pressedDuringFit("two-models-fit-stopped", "ended", true);
+  assert.deepEqual(ran, ["fit"]);
+  const last = (await at.workspace(runsOf(at.id))).at(-1)?.events.at(-1);
+  assert.equal(last?.kind === "ended" ? last.reason : undefined, "stopped");
+  assert.equal(await at.workspace(dueTurn(at.id)), "tailor");
 });
 
 void test("nothing starts when the site, the model or the application is not as the person read", async () => {
@@ -143,6 +114,85 @@ void test("nothing starts when the site, the model or the application is not as 
   assert.equal(await at.press(), "changed");
   assert.equal((await at.others()).length, 1);
 });
+
+/** Presses with the first agent the page showed left as it is, and gives what both then run with. */
+async function pressedAsShown(name: string, given: Parameters<typeof offered>[1], first: Agent) {
+  const at = await offered(name, given);
+  assert.equal(await at.press({ first }), "started");
+  const [one, two] = [at.id, await made(at)].map((id) => at.workspace(agentChoiceOf(id)));
+  assert.deepEqual(await two, { ...OWN, cliModel: "claude/sample", effort: "high" });
+  return one;
+}
+
+// Settings' own agent runs until the person picks another, whatever was read of its tool by now.
+void test("the agent the application runs with stands as it is, also before its list is read", async () => {
+  const cli = { ...OWN, cli: "claude", model: "claude/own", effort: "deep" } as const;
+  assert.deepEqual(
+    await pressedAsShown(
+      "two-models-own-cli",
+      { settings: { cliModel: "claude/own", cliEffort: "deep" } },
+      cli,
+    ),
+    { ...OWN, cliModel: "claude/own", effort: "deep" },
+  );
+  assert.deepEqual(
+    await pressedAsShown(
+      "two-models-own-direct",
+      { settings: { openCode: { source: "direct", model: "openai/own" } } },
+      { ...OWN, openCode: true, model: "openai/own" },
+    ),
+    { ...OWN, openCodeModel: "openai/own" },
+  );
+  assert.deepEqual(
+    await pressedAsShown(
+      "two-models-own-pi",
+      { settings: { piModel: "openai/own", piEffort: "low" } },
+      { ...OWN, pi: true, model: "openai/own", effort: "low" },
+    ),
+    { ...OWN, piModel: "openai/own", effort: "low" },
+  );
+});
+
+const signedOut = () => Promise.reject(new Error("signed out"));
+
+void test("a model picked before the app read its list is looked up, and never taken as gone", async () => {
+  const picks = [
+    { ...OWN, pi: true, model: "openai/gpt-made-up", effort: "low" },
+    { ...OWN, openCode: true, model: "openai/gpt-made-up" },
+    SECOND,
+    { ...OWN, model: "gpt-other", effort: "high" },
+  ] as const;
+  const settings = { piInPicker: true, directInPicker: true } as const;
+  for (const [index, second] of picks.entries()) {
+    const at = await offered(`two-models-unread-${String(index)}`, { settings });
+    assert.equal(await at.press({ second }), "started");
+    const kept = await at.workspace(agentChoiceOf(await made(at)));
+    assert.equal(kept?.effort, second.effort);
+  }
+  const at = await offered("two-models-unread-failed", { lists: signedOut });
+  await assert.rejects(at.press(), /signed out/);
+  assert.deepEqual([await at.others(), at.started], [[], []]);
+});
+
+void test("a model or a level its provider lists no more starts nothing, a Codex one too", async () => {
+  const at = await offered("two-models-gone");
+  const gone = { ...OWN, model: "gpt-gone" };
+  assert.equal(await at.press({ second: gone }), "changed");
+  assert.equal(await at.press({ first: gone }), "changed");
+  assert.equal(await at.press({ second: { ...SECOND, effort: "max" } }), "changed");
+  assert.deepEqual([await at.others(), at.started], [[], []]);
+  assert.equal(await at.workspace(agentChoiceOf(at.id)), undefined);
+});
+
+for (const status of ["applied", "archived"] as const)
+  void test(`an application that became ${status} meanwhile offers and starts nothing`, async () => {
+    const at = await offered(`two-models-${status}`);
+    await at.workspace(moveApplication(at.id, status));
+    assert.equal(await at.workspace(twoModelsFor(at.id)), undefined);
+    assert.equal(await at.press(), "changed");
+    assert.deepEqual([await at.others(), at.started], [[], []]);
+    assert.equal(await at.workspace(agentChoiceOf(at.id)), undefined);
+  });
 
 void test("each of the two says how the other stands, and both show the same two versions", async () => {
   const at = await offered("two-models-pair");

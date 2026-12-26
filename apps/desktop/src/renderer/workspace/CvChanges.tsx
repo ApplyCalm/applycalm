@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { clock } from "../format.ts";
 import { useLocale } from "../i18n.ts";
 import type { FeedItem } from "../preview/model.ts";
-import { CompareRow } from "./CompareRow.tsx";
+import { asksToCompare, CompareRow } from "./CompareRow.tsx";
 import { ApprovedFile, CvFile } from "./CvFile.tsx";
 import { type CvKeep, useCvKeep } from "./cv-keep.ts";
 import { CvSheet } from "./CvSheet.tsx";
@@ -28,7 +28,14 @@ function Unanswered({ press }: { readonly press: NonNullable<CvItem["unanswered"
   return <p className="text-small text-ink-muted">{words[press]}</p>;
 }
 
-function CvApproval({ item, unchanged }: { readonly item: CvItem; readonly unchanged: boolean }) {
+interface ApprovalProps {
+  readonly item: CvItem;
+  readonly unchanged: boolean;
+  /** The step's one main action is another one, before the approval. */
+  readonly second: boolean;
+}
+
+function CvApproval({ item, unchanged, second }: ApprovalProps) {
   const { t } = useTranslation();
   const live = useCvKeep();
   if (live?.reload) {
@@ -57,7 +64,7 @@ function CvApproval({ item, unchanged }: { readonly item: CvItem; readonly uncha
       {/* Once the person wrote a comment, sending it is the step's one main action. */}
       <div className="flex flex-wrap justify-end gap-2">
         <Button
-          kind={live?.commented ? "quiet" : "main"}
+          kind={live?.commented || second ? "quiet" : "main"}
           icon={FileCheck}
           onClick={live?.approve}
           disabled={live?.saving === true}
@@ -124,10 +131,12 @@ export function CvChanges({ item }: { readonly item: CvItem }) {
   const unchanged = asItIs(item);
   const live = useCvKeep();
   const { fork = {} } = item;
+  // Once the person wrote a comment, sending it comes first, as below.
+  const compares = settled === undefined && !live?.commented && asksToCompare(fork.compare);
   return (
     <section className="flex flex-col gap-3">
       <CardHeading item={item} />
-      {fork.compare === undefined ? null : <CompareRow compare={fork.compare} />}
+      {fork.compare === undefined ? null : <CompareRow compare={fork.compare} main={compares} />}
       {fork.brought === undefined ? null : <BroughtRow {...fork.brought} />}
       {unchanged && !approved ? (
         <p className="text-small text-ink-muted">{t("cv.unchanged")}</p>
@@ -139,7 +148,9 @@ export function CvChanges({ item }: { readonly item: CvItem }) {
         </p>
       ) : null}
       {item.file === undefined ? null : <ApprovedFile {...item.file} />}
-      {settled === undefined ? <CvApproval item={item} unchanged={unchanged} /> : null}
+      {settled === undefined ? (
+        <CvApproval item={item} unchanged={unchanged} second={compares} />
+      ) : null}
       {fork.bringBack === undefined ? null : (
         // Once the CV is approved, only the changes kept go along.
         <BringBackRow {...fork.bringBack} someOff={!approved && someOff(item, live)} />

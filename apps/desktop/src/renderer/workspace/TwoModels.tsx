@@ -9,21 +9,23 @@ import type { Agent } from "../../shared/job.ts";
 import type { Settings } from "../../shared/settings.ts";
 import { isolated } from "../format.ts";
 import { CommandDismissed, CoversPage } from "../frame/covered.ts";
-import { sharingWords } from "../settings/providers/provider-words.ts";
+import { runnerName, sharingWords } from "../settings/providers/provider-words.ts";
 import { SettingsAgentPicker } from "./SettingsAgentPicker.tsx";
 import { BoardRisk, SiteAddress } from "./SiteAddress.tsx";
-import { alike, withPick } from "./two-agents.ts";
+import { isTool, withPick } from "./two-agents.ts";
 import { TwoModelsContext, type TwoModelsOffer } from "./two-models.ts";
+import { useModelNames } from "./use-model-names.ts";
 
 interface ModelFieldProps {
   readonly label: string;
   readonly hint: string;
   readonly agent: Agent;
+  readonly model: string;
   readonly settings: Settings;
   readonly onPick: (agent: Agent) => void;
 }
 
-function ModelField({ label, hint, agent, settings, onPick }: ModelFieldProps) {
+function ModelField({ label, hint, agent, model, settings, onPick }: ModelFieldProps) {
   const id = useId();
   return (
     <div role="group" aria-labelledby={id} className="flex min-w-0 flex-col gap-1">
@@ -35,6 +37,7 @@ function ModelField({ label, hint, agent, settings, onPick }: ModelFieldProps) {
           agent={agent}
           settings={settings}
           applies={hint}
+          modelFirst={model}
           onPick={(change) => onPick(withPick(agent, change))}
         />
       </div>
@@ -79,11 +82,11 @@ function useStart({ offer, cv, language, onClose }: DialogProps) {
   const [first, setFirst] = useState(offer.agent);
   const [second, setSecond] = useState(offer.agent);
   const [state, setState] = useState<"idle" | "busy" | "changed" | "failed">("idle");
-  const start = async () => {
+  const start = async (event: Event) => {
     setState("busy");
     try {
       const answer = await offer.start({ cv: cv.id, language, first, second });
-      if (answer === "started") onClose();
+      if (answer === "started") onClose(event);
       else setState("changed");
     } catch (error) {
       // The dialog says that nothing started. The cause goes to the developer console.
@@ -94,12 +97,31 @@ function useStart({ offer, cv, language, onClose }: DialogProps) {
   return { first, setFirst, second, setSecond, state, start };
 }
 
-/** Who receives the data of either version, once for two models of one provider. */
-function Sharing({ agents }: { readonly agents: readonly Agent[] }) {
+interface SharingProps {
+  readonly agents: readonly [Agent, Agent];
+  readonly settings: Settings;
+}
+
+/** Who receives the data of either version, once for one provider, with both of its accounts. */
+function Sharing({ agents, settings }: SharingProps) {
   const { t } = useTranslation();
+  const [first, second] = agents;
+  const accountName = ({ account }: Agent) =>
+    runnerName(t, {
+      name: settings.codexAccounts?.find(({ id }) => id === account)?.name ?? null,
+    });
+  const said =
+    agents.some(isTool) || first.account === second.account
+      ? agents.map((agent) => sharingWords(t, agent))
+      : [
+          t("twoModels.sharingAccounts", {
+            first: isolated(accountName(first)),
+            second: isolated(accountName(second)),
+          }),
+        ];
   return (
     <Part title={t("twoModels.sharingTitle")}>
-      {[...new Set(agents.map((agent) => sharingWords(t, agent)))].map((words) => (
+      {[...new Set(said)].map((words) => (
         <p key={words} className="text-body">
           {words}
         </p>
@@ -113,7 +135,8 @@ function TwoModelsDialog(props: DialogProps) {
   const { t } = useTranslation();
   const { settings, site } = offer;
   const { first, setFirst, second, setSecond, state, start } = useStart(props);
-  const same = alike(first, second);
+  const models = useModelNames([first, second]);
+  const same = models.same(first, second);
   return (
     <Dialog
       open
@@ -127,7 +150,7 @@ function TwoModelsDialog(props: DialogProps) {
             kind="main"
             icon={Columns2}
             disabled={same || state === "busy"}
-            onClick={() => void start()}
+            onClick={(event) => void start(event.nativeEvent)}
           >
             {t("twoModels.start")}
           </Button>
@@ -140,6 +163,7 @@ function TwoModelsDialog(props: DialogProps) {
           label={t("twoModels.first")}
           hint={t("twoModels.firstHint")}
           agent={first}
+          model={models.nameOf(first)}
           settings={settings}
           onPick={setFirst}
         />
@@ -147,14 +171,15 @@ function TwoModelsDialog(props: DialogProps) {
           label={t("twoModels.second")}
           hint={t("twoModels.secondHint")}
           agent={second}
+          model={models.nameOf(second)}
           settings={settings}
           onPick={setSecond}
         />
       </div>
       {same ? <p className="text-body">{t("twoModels.same")}</p> : null}
-      <Sharing agents={[first, second]} />
+      <Sharing agents={[first, second]} settings={settings} />
       {site === null ? null : <CopySite site={site} />}
-      <p className="text-small text-ink-muted">{t("twoModels.turns")}</p>
+      <p className="text-small text-ink-muted">{t("twoModels.cost")}</p>
       {state === "changed" || state === "failed" ? (
         <p role="alert" className="text-small text-danger">
           {state === "changed" ? t("twoModels.changed") : t("fork.failed")}

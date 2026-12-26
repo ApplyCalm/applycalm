@@ -193,13 +193,18 @@ function ChosenCv({ item }: { readonly item: Item<"fit"> }) {
   );
 }
 
-/** What the person chose on the card: Tailor and fill, or Skip, which archived the application. */
-function FitAnswer({ skipped }: { readonly skipped: boolean }) {
+/**
+ * What the person chose on the card: Tailor and fill, Tailor with two models, or Skip, which
+ * archived the application.
+ */
+function FitAnswer({ item }: { readonly item: Item<"fit"> }) {
   const { t } = useTranslation();
+  const skipped = item.skipped === true;
+  const chosen = item.two ? t("fit.chosenTwo") : t("fit.chosen");
   return (
     <p className="mt-4 flex items-center gap-2 text-small text-ink-muted">
       <Icon icon={skipped ? Archive : Check} className={skipped ? "" : "text-success"} />
-      {skipped ? t("fit.skipped") : t("fit.chosen")}
+      {skipped ? t("fit.skipped") : chosen}
     </p>
   );
 }
@@ -291,7 +296,7 @@ export function FitCard({ item }: { readonly item: Item<"fit"> }) {
       )}
       {item.reopened === true ? <FitReopened /> : null}
       {item.chosen || skipped ? (
-        <FitAnswer skipped={skipped} />
+        <FitAnswer item={item} />
       ) : item.closed === true ? null : (
         <FitButtons item={item} chosen={chosen} />
       )}

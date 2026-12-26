@@ -283,7 +283,13 @@ export const FeedEventSchema = Schema.Union([
     reasons: Schema.Array(Schema.String),
     ...at,
   }),
-  Schema.Struct({ kind: Schema.Literal("cvChoice"), cv: Schema.Int, ...at }),
+  Schema.Struct({
+    kind: Schema.Literal("cvChoice"),
+    cv: Schema.Int,
+    /** One press gave the CV to two models (core's run-events.ts). */
+    two: Schema.optionalKey(Schema.Struct({ with: Schema.Int })),
+    ...at,
+  }),
   Schema.Struct({ kind: Schema.Literal("skip"), ...at }),
   Schema.Struct({ kind: Schema.Literal("noCv"), ...at }),
   Schema.Struct({
