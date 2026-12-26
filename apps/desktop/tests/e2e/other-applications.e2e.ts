@@ -283,7 +283,7 @@ for (const look of LOOKS)
         const next = cardOf(page).filter({ hasText: second[0] });
         await shown(next, { timeout: STEP_MS });
         await on(next, say("approval.addNothing"));
-        await shown(page.locator("[data-next]").getByText(say("waiting.suggestion")).first());
+        await shown(page.locator("[data-next]").getByText(say("waiting.short.suggestion")).first());
         await namesThem(page, say, others.slice(0, 2));
         await shot("looked");
         await press(next, say("approval.addNothing"));

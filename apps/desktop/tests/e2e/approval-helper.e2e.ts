@@ -56,11 +56,11 @@ for (const { language, appearance, first } of LOOKS)
         const next = page.locator("[data-part=sidebar-dock] [data-next]");
         const helperYes = row.getByRole("button", { name: say("feed.helper.allow"), exact: true });
         await shown(helperYes);
-        await shown(next.getByText(say("waiting.approval"), { exact: true }));
+        await shown(next.getByText(say("waiting.short.approval"), { exact: true }));
         await attachmentShot(page, join(PICTURES, `helper-${language}-${appearance}.png`));
         if (first === "request") {
           await press(card, say("approval.allow"));
-          await shown(next.getByText(say("waiting.helper"), { exact: true }), {
+          await shown(next.getByText(say("waiting.short.helper"), { exact: true }), {
             timeout: STEP_MS,
           });
           assert.equal(await cardOf(page).count(), 0);
@@ -69,7 +69,7 @@ for (const { language, appearance, first } of LOOKS)
         } else {
           await helperYes.click();
           await stands(row, say, "feed.helper.finished");
-          await shown(next.getByText(say("waiting.approval"), { exact: true }));
+          await shown(next.getByText(say("waiting.short.approval"), { exact: true }));
           assert.deepEqual(heard(userData, COMMAND.method), []);
           await press(card, say("approval.allow"));
         }

@@ -84,7 +84,7 @@ for (const language of ["en", "ar"] as const) {
         assert.ok(words.indexOf("Garden Planner") < words.indexOf(say("frame.unread")));
         assert.equal(await mark(page, "Garden Planner").getAttribute("title"), say("frame.unread"));
         await shown(
-          row(page, "Garden Planner").getByText(say("waiting.question"), { exact: true }),
+          row(page, "Garden Planner").getByText(say("waiting.short.question"), { exact: true }),
         );
         assert.equal(await mark(page, "Head Baker").count(), 0);
         await page.screenshot({ path: join(shots, `${language}-waits.png`) });

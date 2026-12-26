@@ -52,7 +52,7 @@ const LOOKS: readonly Look[] = [
 
 async function answerQuestions(page: Page, say: Say, shot: Shot) {
   const card = await asking(page, say("approval.questions"));
-  await shown(page.locator("[data-next]").getByText(say("waiting.question")).first());
+  await shown(page.locator("[data-next]").getByText(say("waiting.short.question")).first());
   // The header goes to it as it goes to a question about the form.
   await page.getByRole("button", { name: say("workspace.goToQuestion") }).click();
   const option = card.getByRole("button", { name: /Warm/ });
@@ -68,7 +68,7 @@ async function answerCommands(page: Page, say: Say, shot: Shot) {
   const command = await asking(page, say("approval.command"));
   await shown(command.getByText("U+202E", { exact: true }));
   await shown(command.getByText("/tmp/letters", { exact: true }));
-  await shown(page.locator("[data-next]").getByText(say("waiting.approval")).first());
+  await shown(page.locator("[data-next]").getByText(say("waiting.short.approval")).first());
   await shot("command");
   await press(command, say("approval.allow"));
 

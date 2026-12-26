@@ -137,7 +137,7 @@ for (const look of [
         assert.equal(await both.getByRole("listitem").count(), 2);
         await assertWaits(page, say);
         await on(both, say("approval.allowAllSteps"));
-        await shown(page.locator("[data-next]").getByText(say("waiting.approval")).first());
+        await shown(page.locator("[data-next]").getByText(say("waiting.short.approval")).first());
         await shot("steps-together");
         assert.deepEqual([await valueOf(app, "first_name"), await valueOf(app, "email")], ["", ""]);
         await press(both, say("approval.allowAllSteps"));
