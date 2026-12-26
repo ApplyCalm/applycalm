@@ -1,16 +1,17 @@
 // The IPC handlers of the CV changes card: Approve CV, Send comments and the switches moved after
-// it. Each parses what the page sends before it is used (rule 26).
+// it, and those of the saved CV. Each parses what the page sends before it is used (rule 26).
 import type { CvApproved } from "@applycalm/core/phone-link/job";
 import { askedTailoring } from "@applycalm/core/tailor-ask";
-import type { BrowserWindow } from "electron";
+import { type BrowserWindow, shell } from "electron";
 import { CHANNELS } from "../shared/bridge.ts";
 import { CvAskSchema, CvSwitchesSchema } from "../shared/cv-ask.ts";
 import { CvPageSchema } from "../shared/cv-page.ts";
-import { CvApprovalSchema } from "../shared/job.ts";
+import { ApplicationIdSchema, CvApprovalSchema } from "../shared/job.ts";
 import { type Asker, queueOf } from "./asker.ts";
 import { approveCv } from "./cv-approve.ts";
 import { askCvChanges, keepCvSwitches } from "./cv-ask.ts";
 import { cvPage } from "./cv-page.ts";
+import { savedPdf, savedPrint, showCvFile } from "./cv-saved.ts";
 import { handle, handlePhone } from "./ipc.ts";
 import type { JobServices, Ordered } from "./job-ipc.ts";
 import { noteNotStarted } from "./job-next.ts";
@@ -81,5 +82,20 @@ export function serveTailored(
   // turn at work read the switches as it started, so one moved since is for the next try.
   handle(window, CHANNELS.keepCvSwitches, CvSwitchesSchema, (switches, asker) =>
     keepCvSwitches(services, switches).catch(asker.failed(services.actionFailed)),
+  );
+}
+
+/** Serves the CV an application was sent with: its print, its PDF and its place on the disk. */
+export function serveSavedCv(window: BrowserWindow, services: JobServices): void {
+  handle(window, CHANNELS.savedCv, ApplicationIdSchema, (id) =>
+    savedPrint(services.workspace, services.files.folder, Number(id)),
+  );
+  handle(window, CHANNELS.showCvFile, ApplicationIdSchema, (id) =>
+    showCvFile(services.workspace, services.files.folder, Number(id), (file) =>
+      shell.showItemInFolder(file),
+    ),
+  );
+  handle(window, CHANNELS.savedCvPdf, ApplicationIdSchema, (id) =>
+    savedPdf(services.workspace, services.files.folder, Number(id)),
   );
 }

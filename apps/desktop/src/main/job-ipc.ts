@@ -50,7 +50,6 @@ import { recordOf } from "./applications-view.ts";
 import type { CopiesApplication } from "./browser-profiles.ts";
 import { handovers } from "./command/handover.ts";
 import type { TailoredFiles } from "./cv-approve.ts";
-import { savedPdf, savedPrint, showCvFile } from "./cv-saved.ts";
 import type { HeldLines } from "./held-lines.ts";
 import { sentIt } from "./held-send.ts";
 import { serveForks } from "./fork-ipc.ts";
@@ -59,7 +58,7 @@ import { handle, handlePhone } from "./ipc.ts";
 import { serveLine } from "./line-ipc.ts";
 import { reported } from "./job-line.ts";
 import { keepAnswer, type Reply } from "./job-answer.ts";
-import { serveTailored } from "./job-cv-ipc.ts";
+import { serveSavedCv, serveTailored } from "./job-cv-ipc.ts";
 import { jobDocument } from "./job-document.ts";
 import { openEmailDraft } from "./job-pack.ts";
 import { formPictureAddress, keptThen, pictureAddress } from "./job-pictures.ts";
@@ -359,17 +358,7 @@ function serveRecord(window: BrowserWindow, services: JobServices): void {
   handle(window, CHANNELS.checkPosting, ApplicationIdSchema, (id) =>
     services.watch.opened(Number(id)).catch(services.actionFailed),
   );
-  handle(window, CHANNELS.savedCv, ApplicationIdSchema, (id) =>
-    savedPrint(services.workspace, services.files.folder, Number(id)),
-  );
-  handle(window, CHANNELS.showCvFile, ApplicationIdSchema, (id) =>
-    showCvFile(services.workspace, services.files.folder, Number(id), (file) =>
-      shell.showItemInFolder(file),
-    ),
-  );
-  handle(window, CHANNELS.savedCvPdf, ApplicationIdSchema, (id) =>
-    savedPdf(services.workspace, services.files.folder, Number(id)),
-  );
+  serveSavedCv(window, services);
   handle(window, CHANNELS.openEmailDraft, ApplicationIdSchema, (id) =>
     openEmailDraft(
       services.workspace,
