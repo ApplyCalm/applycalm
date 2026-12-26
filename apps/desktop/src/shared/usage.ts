@@ -11,7 +11,7 @@ const UsageRowSchema = Schema.Struct({
   turn: Schema.String,
   at: Schema.String,
   provider: ShownAgentSchema.fields.provider,
-  /** The Codex account, or null for the person's own and for every other provider. */
+  /** The account or setup the person added, or null for the provider's own. */
   account: Schema.NullOr(Schema.String),
   work: Schema.Literals(["application", "cv"]),
   /** Null for a reading of CVs, and once the application is deleted. */
@@ -46,14 +46,16 @@ export type WorkedOn = typeof WorkedOnSchema.Type;
 
 const Price = Schema.Finite.check(Schema.isBetween({ minimum: 0, maximum: 100_000 }));
 
-/** The model of a provider whose price the person sets. */
+/** The model whose price the person sets, for the one account that pays it. */
 export const PricedSchema = Schema.Struct({
   provider: ShownAgentSchema.fields.provider,
+  /** As in the counts, so null for the provider's own. */
+  account: Schema.NullOr(Schema.String),
   model: Schema.NonEmptyString,
 });
 export type Priced = typeof PricedSchema.Type;
 
-/** What the person pays for a million tokens on their own API key, in US dollars. */
+/** What the account pays for a million tokens on its API key, in US dollars. */
 export const UsagePriceSchema = Schema.Struct({
   ...PricedSchema.fields,
   input: Price,

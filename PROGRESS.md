@@ -28,6 +28,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-26 The Usage page counts each account the person added to a provider apart, and a price is one account's (migration 0042).
 - 2026-12-26 Settings has Add provider above the list of providers, with T3 Code's steps, and each added setup has a page of its own to change or delete it.
 - 2026-12-26 The agent menu lists every setup of a provider under its own name and colour, with the models its own tool offers. Mentions, favourites, notices and CV imports name the setup they mean.
 - 2026-12-26 A provider can have several setups, each with its own name, colour, path, folder, arguments and variables. A pick, a job search, a helper and the fallback model name the one they run with, and checks, sign-ins, model lists and limits belong to one. Codex accounts and saved picks stay as they are.
@@ -57,4 +58,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-26 Developers can have ApplyCalm send traces to an OpenTelemetry collector of their own, under Settings, Advanced. It is off until an address is saved. A trace holds names of steps, times, counts and kinds of errors, and no text of the person, a page or a job.
 - 2026-12-26 Two tests that stop Pi after its first reply now fail when the reply never comes. Before, their fallback limit let them pass.
 - 2026-12-26 A test of Pi that gives up now ends the Pi it started and fails. Before, the program stayed, and one such test kept the whole check from ending.
-- 2026-12-26 The sidebar keeps each job's next step without its feed. When jobs change together, the latest refresh includes every change and reads linked copies together.

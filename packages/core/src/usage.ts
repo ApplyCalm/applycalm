@@ -215,9 +215,11 @@ export const workedOnFrom = (from: string) =>
     return yield* find(from);
   });
 
-/** What the person pays for a million tokens of a model on their own API key, in US dollars. */
+/** What one account pays for a million tokens of a model on its API key, in US dollars. */
 export const UsagePrice = Schema.Struct({
   provider: Schema.String,
+  /** As in the counts, so null for the provider's own. */
+  account: Schema.NullOr(Schema.String),
   model: Schema.String,
   input: Amount,
   cacheRead: Amount,
@@ -232,17 +234,21 @@ export const usagePrices = Effect.gen(function* () {
     Request: Schema.Void,
     Result: UsagePrice,
     execute: () => sql`
-      SELECT provider, model, input, cache_read AS cacheRead, cache_write AS cacheWrite, output
-      FROM usage_prices ORDER BY provider, model
+      SELECT provider, account, model, input, cache_read AS cacheRead, cache_write AS cacheWrite,
+        output
+      FROM usage_account_prices ORDER BY provider, model, account
     `,
   });
   return yield* find(undefined);
 });
 
-export const dropUsagePrice = ({ provider, model }: Pick<UsagePrice, "provider" | "model">) =>
+export const dropUsagePrice = (of: Pick<UsagePrice, "provider" | "account" | "model">) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
-    yield* sql`DELETE FROM usage_prices WHERE provider = ${provider} AND model = ${model}`;
+    yield* sql`
+      DELETE FROM usage_account_prices
+      WHERE provider = ${of.provider} AND account IS ${of.account} AND model = ${of.model}
+    `;
   });
 
 export const setUsagePrice = (price: UsagePrice) =>
@@ -252,7 +258,8 @@ export const setUsagePrice = (price: UsagePrice) =>
     yield* sql.withTransaction(
       Effect.gen(function* () {
         yield* dropUsagePrice(price);
-        yield* sql`INSERT INTO usage_prices ${sql.insert({ ...rest, cache_read, cache_write })}`;
+        const row = { ...rest, cache_read, cache_write };
+        yield* sql`INSERT INTO usage_account_prices ${sql.insert(row)}`;
       }),
     );
   });

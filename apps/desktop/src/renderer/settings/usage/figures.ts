@@ -1,13 +1,14 @@
 // What the Usage page makes of the counts: its periods, sums, groups and the chart's scale. A count
 // no tool told stays apart from a zero, and what the person pays from a figure at API prices.
 import type { AccountLimits } from "../../../shared/limits.ts";
-import type { UsagePrice, UsageRow } from "../../../shared/usage.ts";
+import type { Priced, UsagePrice, UsageRow } from "../../../shared/usage.ts";
 
 /** T3 Code's periods, in days. */
 export const PERIODS = [1, 7, 30, 90] as const;
 export type Period = (typeof PERIODS)[number];
 export type Measure = "tokens" | "cost";
-export type GroupBy = "model" | "application" | "account" | "provider";
+/** A payer is one account with one model, as each account has a price of its own. */
+export type GroupBy = "model" | "application" | "account" | "provider" | "payer";
 
 /** One column of the chart, from and to in milliseconds. */
 export interface Bucket {
@@ -87,13 +88,33 @@ const total = (values: readonly (number | null)[]): number =>
 const known = (values: readonly (number | null)[]): number | null =>
   values.every((value) => value === null) ? null : total(values);
 
-const priceOf = (row: UsageRow, prices: readonly UsagePrice[]) =>
-  prices.find(({ provider, model }) => provider === row.provider && model === row.model);
+/** A model as one account uses it, or with no account named, as all of them do. */
+export type ModelOf = Pick<Priced, "provider" | "model"> & Partial<Pick<Priced, "account">>;
+
+export const isOf =
+  ({ provider, model, account }: ModelOf) =>
+  (one: Priced): boolean =>
+    one.provider === provider &&
+    one.model === model &&
+    (account === undefined || one.account === account);
+
+/** The accounts that pay for a model by the token: with a key in `rows`, or a price kept. */
+export function payersOf(
+  { rows, prices }: { readonly rows: readonly UsageRow[]; readonly prices: readonly UsagePrice[] },
+  of: ModelOf,
+): readonly Priced["account"][] {
+  // A run that named no model has nothing to set a price for.
+  if (of.model === "") return [];
+  const paying = [...rows.filter(({ ownKey }) => ownKey), ...prices].filter(isOf(of));
+  return [...new Set(paying.map(({ account }) => account))].toSorted(
+    (one, other) => Number(one !== null) - Number(other !== null),
+  );
+}
 
 /** What the person paid for `row`: their own price first, else what the tool said. */
 function paidFor(row: UsageRow, prices: readonly UsagePrice[]): number | null {
   if (!row.ownKey) return null;
-  const price = priceOf(row, prices);
+  const price = prices.find(isOf(row));
   if (price === undefined || row.input === null) return row.costUsd;
   const { input, cacheRead, cacheWrite, output } = row;
   const kinds = [
@@ -186,6 +207,7 @@ const KEYS: Record<GroupBy, (row: UsageRow) => string> = {
   provider: ({ provider }) => provider,
   model: modelKey,
   account: ({ provider, account }) => `${provider} ${account ?? ""}`,
+  payer: ({ provider, account, model }) => `${provider} ${account ?? ""} ${model}`,
   application: ({ work, application }) =>
     work === "cv" ? "cv" : application === null ? "deleted" : String(application),
 };

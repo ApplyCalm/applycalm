@@ -7,6 +7,7 @@ import {
   groupsOf,
   heightsOf,
   paceOf,
+  payersOf,
   periodStart,
 } from "../../../../src/renderer/settings/usage/figures.ts";
 import type { UsagePrice, UsageRow } from "../../../../src/shared/usage.ts";
@@ -35,6 +36,7 @@ const row = (changes: Partial<UsageRow> = {}): UsageRow => ({
 const NONE = { input: null, cacheRead: null, cacheWrite: null, output: null, reasoning: null };
 const PRICE: UsagePrice = {
   provider: "codex",
+  account: null,
   model: "made-up-large",
   input: 2,
   cacheRead: 1,
@@ -173,6 +175,37 @@ void test("a price the person set counts on their own key alone, and before the 
   assert.equal(figuresOf([row()], [PRICE]).paid, null);
   assert.equal(figuresOf([row({ ownKey: true })], []).unpriced, 1);
   assert.equal(figuresOf([row({ ownKey: true })], [PRICE]).unpriced, 0);
+});
+
+const paidOn = (one: UsageRow, prices: readonly UsagePrice[]) => figuresOf([one], prices).paid;
+
+void test("an account's price counts for that account alone", () => {
+  const mine = row({ ownKey: true });
+  const works = row({ turn: "two", ownKey: true, account: "work" });
+  assert.equal(paidOn(works, [PRICE]), null);
+  const dearer = { ...PRICE, account: "work", output: 1000 };
+  assert.equal(paidOn(mine, [dearer]), null);
+  assert.equal(paidOn(works, [PRICE, dearer]), (100 * 2 + 300 * 1 + 50 * 1000) / 1_000_000);
+  assert.equal(paidOn(mine, [PRICE, dearer]), (100 * 2 + 300 * 1 + 50 * 10) / 1_000_000);
+  const unpriced = groupsOf([mine, works], [PRICE], "payer", "cost")
+    .filter(({ figures }) => figures.unpriced > 0)
+    .map(({ of }) => of.account);
+  assert.deepEqual(unpriced, ["work"]);
+});
+
+void test("those who pay for a model by the token are the accounts with a key or a price", () => {
+  const rows = [
+    row({ account: "work", ownKey: true }),
+    row({ turn: "two", ownKey: true }),
+    row({ turn: "three", account: "plan" }),
+    row({ turn: "four", account: "other", ownKey: true, model: "made-up-small" }),
+  ];
+  const model = { provider: "codex", model: "made-up-large" } as const;
+  const prices = [PRICE, { ...PRICE, account: "saved" }];
+  assert.deepEqual(payersOf({ rows, prices }, model), [null, "work", "saved"]);
+  assert.deepEqual(payersOf({ rows: rows.slice(2), prices: [] }, model), []);
+  assert.deepEqual(payersOf({ rows, prices }, { ...model, account: "work" }), ["work"]);
+  assert.deepEqual(payersOf({ rows, prices }, { ...model, model: "" }), []);
 });
 
 void test("credits stay beside the tokens", () => {
