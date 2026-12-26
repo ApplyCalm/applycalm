@@ -44,6 +44,10 @@ export type CodexBusy = "none" | "signingIn" | "otherSignIn" | "installing";
 /** The key of the setup the page is of: "codex" for the person's own Codex, or an account's id. */
 const keyOfPage = ({ place }: CodexDetailProps) => place.account?.id ?? "codex";
 
+/** The path saved for the page's Codex, which for an account with none is the person's own Codex's. */
+const savedPath = (props: CodexDetailProps): string | undefined =>
+  props.setups.of(keyOfPage(props)).path ?? props.setups.of("codex").path;
+
 export function useCodexWords(props: CodexDetailProps): string {
   const { provider, codex, setups, place } = props;
   const { t } = useTranslation();
@@ -75,7 +79,7 @@ export function useCodexWords(props: CodexDetailProps): string {
       : t("settings.providers.state.codexError");
   }
   if (codex.state === "missing") {
-    if (setups.of(keyOfPage(props)).path !== undefined)
+    if (savedPath(props) !== undefined)
       return t("settings.providers.state.pathMissing", { name: providerName(t, "codex") });
     return provider.desktopApp
       ? t("settings.providers.state.missingDesktop")
@@ -189,7 +193,7 @@ function statusControl(
   const installing = busy === "installing";
   if (installing || codexStatus(codex) === "missing") {
     // An install would not change the saved path, which ApplyCalm keeps using. Its field is below.
-    if (!installing && props.setups.of(keyOfPage(props)).path !== undefined) return undefined;
+    if (!installing && savedPath(props) !== undefined) return undefined;
     return (
       <InstallButtons
         installable={installing || provider.installable}
