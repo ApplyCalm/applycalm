@@ -7,7 +7,7 @@ import { join } from "node:path";
 import type { Finding } from "./lib.ts";
 
 export const GUARD = "packages/browser-engine/src/guard/";
-const GUARD_TESTS = "packages/browser-engine/tests/guard";
+const GUARD_TESTS = "./packages/browser-engine/tests/guard";
 
 /** Each file of `lcov`, with its record's fields, such as `LF`, the lines found. */
 function readLcov(lcov: string): Map<string, Map<string, string>> {

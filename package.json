@@ -15,7 +15,7 @@
     "typecheck": "bun checks/run-parallel.ts typecheck",
     "typecheck:spikes": "bun checks/run-parallel.ts typecheck:spikes",
     "test": "bun checks/run-parallel.ts test",
-    "test:speed": "bun test packages/browser-engine/tests/guard",
+    "test:speed": "bun test ./packages/browser-engine/tests/guard",
     "check:repo": "bun checks/main.ts",
     "check": "bun checks/run-parallel.ts check",
     "desktop:build": "bun apps/desktop/scripts/build.ts",

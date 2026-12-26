@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
@@ -41,6 +42,24 @@ void test("findBunUnitFiles keeps bun-unit tests and skips Electron, spike and o
       "packages/browser-engine/tests/relay.test.ts",
       "packages/resume-engine/tests/extract.test.ts",
     ]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+void test("a shard runs each chosen file once even with a second checkout under dist", () => {
+  const root = mkdtempSync(join(tmpdir(), "applycalm-selection-"));
+  const chosen = ["apps/sample/tests/card.test.tsx", "packages/sample/tests/name.test.ts"];
+  try {
+    for (const file of [...chosen, ...chosen.map((path) => `dist/copy/${path}`)]) {
+      mkdirSync(dirname(join(root, file)), { recursive: true });
+      copyFileSync(join(import.meta.dirname, "fixtures/selected-file.ts"), join(root, file));
+    }
+    const [task] = unitTasks(findBunUnitFiles(root, false), 1);
+    assert.ok(task);
+    const run = spawnSync(task.command, task.args, { cwd: root, encoding: "utf8" });
+    assert.equal(run.status, 0, run.stderr);
+    assert.deepEqual(readFileSync(join(root, "ran"), "utf8").trim().split("\n").toSorted(), chosen);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -93,12 +112,14 @@ void test("a set number of cores runs the same files, one test at a time in each
     "apps/desktop/tests/main/forms.test.ts",
     "checks/tests/pins.test.ts",
   ];
-  const ran = (cores: number | undefined) =>
-    unitTasks(files, cores).flatMap((task) => task.args.filter((arg) => arg.endsWith(".test.ts")));
-  const spreads = (cores: number | undefined) =>
-    unitTasks(files, cores).some((task) => task.args.includes("--concurrent"));
-  assert.deepEqual(ran(undefined).toSorted(), files.toSorted());
-  assert.deepEqual(ran(1).toSorted(), files.toSorted());
-  assert.deepEqual(ran(3).toSorted(), files.toSorted());
-  assert.deepEqual([spreads(undefined), spreads(1), spreads(3)], [true, false, false]);
+  const paths = files.map((file) => `./${file}`).toSorted();
+  for (const cores of [undefined, 1, 3]) {
+    const tasks = unitTasks(files, cores);
+    const ran = tasks.flatMap((task) => task.args.filter((arg) => arg.endsWith(".test.ts")));
+    assert.deepEqual(ran.toSorted(), paths);
+    assert.equal(
+      tasks.some((task) => task.args.includes("--concurrent")),
+      cores === undefined,
+    );
+  }
 });
