@@ -25,7 +25,7 @@ import { sectionInRoute } from "../settings/sections.ts";
 import { SettingsContent } from "../settings/SettingsContent.tsx";
 import { SettingsWindow } from "../settings/SettingsWindow.tsx";
 import { UsagePage } from "../settings/usage/UsagePage.tsx";
-import { MADE_UP_USAGE, NO_USAGE } from "./data/usage.ts";
+import { usageAt } from "./data/usage.ts";
 import { PreviewProviders } from "./PreviewProviders.tsx";
 import {
   EDITED_ENTRY,
@@ -249,7 +249,7 @@ function PreviewSettings({ route, state, first }: PreviewProps & { readonly firs
             <UsagePage
               visible={section === "usage"}
               settings={state.settings}
-              actions={first ? NO_USAGE : MADE_UP_USAGE}
+              actions={usageAt(route, first)}
             />
           }
           sites={sites}

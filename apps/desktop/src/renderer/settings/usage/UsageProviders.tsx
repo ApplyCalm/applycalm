@@ -1,19 +1,24 @@
-import { CheckboxField } from "@applycalm/ui";
+import { CheckboxField, Icon } from "@applycalm/ui";
+import { Blocks, Pi } from "lucide-react";
 import type { ShownAgent } from "../../../shared/shown-agent.ts";
 import { MARKS } from "../../workspace/AgentPicker.tsx";
 import { providerName } from "../providers/provider-words.ts";
-import { type Group, type Measure, measured } from "./figures.ts";
+import { type Group, knownOf, type Measure, measured } from "./figures.ts";
 import { UsageBar } from "./UsageBar.tsx";
 import { measureWords, type Speak } from "./usage-words.ts";
 
 type Provider = ShownAgent["provider"];
 
-/** A provider's mark, or its room where it has none, so the names stand on one line. */
+/** The two providers with no mark of their own have the icons the agent picker gives them. */
+function markOf(provider: Provider) {
+  if (provider === "pi") return <Icon icon={Pi} />;
+  return provider === "opencode" ? <Icon icon={Blocks} /> : MARKS[provider];
+}
+
 export function ProviderMark({ provider }: { readonly provider: Provider }) {
-  const mark = provider === "pi" || provider === "opencode" ? null : MARKS[provider];
   return (
     <span aria-hidden="true" className="inline-flex size-4 shrink-0 items-center justify-center">
-      {mark}
+      {markOf(provider)}
     </span>
   );
 }
@@ -34,6 +39,7 @@ export function UsageProviders(props: UsageProvidersProps) {
   return (
     <ul aria-label={speak.t("usage.providers")} className="flex flex-col gap-1">
       {providers.map(({ of: { provider }, figures }) => {
+        const known = knownOf(figures, measure);
         const counts = !without.includes(provider);
         const change = (on: boolean) =>
           onWithout(on ? without.filter((one) => one !== provider) : [...without, provider]);
@@ -50,7 +56,7 @@ export function UsageProviders(props: UsageProvidersProps) {
             className="grid min-h-8 grid-cols-[minmax(0,12rem)_minmax(0,1fr)_minmax(6rem,auto)] items-center gap-4"
           >
             <CheckboxField checked={counts} onCheckedChange={change} label={name} />
-            <UsageBar share={counts && most > 0 ? measured(figures, measure) / most : 0} />
+            {known === null ? <span /> : <UsageBar share={counts && most > 0 ? known / most : 0} />}
             <span className="text-end text-small text-ink tabular-nums">
               {measureWords(speak, figures, measure)}
             </span>

@@ -1,4 +1,7 @@
-/** A thin bar filled to `share`, from 0 to 1. The words beside it say the same. */
+/**
+ * A thin bar filled to `share`, from 0 to 1. The words beside it say the same. The line at `mark`
+ * keeps a gap of the panel's ground on both sides, so it stands out on a filled bar too.
+ */
 export function UsageBar({ share, mark }: { readonly share: number; readonly mark?: number }) {
   return (
     <span aria-hidden="true" className="relative block h-2 w-full rounded-full bg-sunken">
@@ -8,7 +11,7 @@ export function UsageBar({ share, mark }: { readonly share: number; readonly mar
       />
       {mark === undefined ? null : (
         <span
-          className="absolute -inset-y-1 w-0.5 bg-ink"
+          className="absolute -inset-y-1 w-0.5 bg-ink ring-2 ring-raised"
           style={{ insetInlineStart: `${mark * 100}%` }}
         />
       )}

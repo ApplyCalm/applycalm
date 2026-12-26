@@ -1,7 +1,7 @@
 // Settings' Usage: what each AI used, by day, provider, account, model and application, and the
 // limits their tools told of, after T3 Code's Usage page. Every number is a tool's own.
 import { ChoiceGroup } from "@applycalm/ui";
-import { type ReactNode, useState } from "react";
+import { type ComponentProps, type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { CodexAccount, Settings } from "../../../shared/settings.ts";
 import type { Priced, UsageRow } from "../../../shared/usage.ts";
@@ -145,6 +145,24 @@ const unpricedOf = ({ rows, prices }: ReadUsage): readonly Priced[] =>
     .filter(({ of, figures }) => figures.unpriced > 0 && of.model !== "")
     .map(({ of: { provider, model } }) => ({ provider, model }));
 
+/** The first part of the page: what it counts, the choices and `children` under them. */
+function Top({
+  children,
+  ...filters
+}: ComponentProps<typeof UsageFilters> & { readonly children: ReactNode }) {
+  const { t } = filters.speak;
+  const limits = filters.view.measure === "limits";
+  return (
+    <SettingsSection
+      title={t("usage.title")}
+      description={limits ? t("usage.limits.description") : t("usage.description")}
+    >
+      <UsageFilters {...filters} />
+      {children}
+    </SettingsSection>
+  );
+}
+
 interface UsagePageProps {
   /** Whether the section shows, which is when it reads the counts. */
   readonly visible: boolean;
@@ -160,10 +178,9 @@ export function UsagePage({ visible, settings, actions }: UsagePageProps) {
   const [model, setModel] = useState<Priced | null>(null);
   const accounts = settings.codexAccounts ?? [];
   const section = (content: ReactNode) => (
-    <SettingsSection title={t("usage.title")} description={t("usage.description")}>
-      <UsageFilters speak={speak} view={view} change={change} />
+    <Top speak={speak} view={view} change={change}>
       {content}
-    </SettingsSection>
+    </Top>
   );
   if (read === "reading") return section(null);
   if (read === "failed")
@@ -201,6 +218,7 @@ export function UsagePage({ visible, settings, actions }: UsagePageProps) {
           speak={speak}
           of={model}
           figures={figuresOf(ofModel, read.prices)}
+          days={read.days}
           price={price}
           own={model.model !== "" && (price !== undefined || ofModel.some(({ ownKey }) => ownKey))}
           actions={actions}

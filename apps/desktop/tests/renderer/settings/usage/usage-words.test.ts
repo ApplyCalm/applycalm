@@ -9,6 +9,7 @@ import {
   accountWords,
   amountWords,
   bucketWords,
+  costFor,
   paidWords,
   type Speak,
   workWords,
@@ -63,7 +64,14 @@ void test("a cost leaves no doubt about what it holds", () => {
     paidWords(EN, of({ ...own, costUsd: 1.5 }, { ...own, turn: "two", model: "other" })),
     "At least $1.50",
   );
-  assert.equal(paidWords(EN, of({ ...TOKENS, costUsd: 3 })), "None", "a plan is not a bill");
+  assert.equal(
+    paidWords(EN, of({ ...TOKENS, costUsd: 3 })),
+    "No API key used",
+    "a plan is not a bill",
+  );
+  // A run on the key that told neither tokens nor a cost was still a run on the key.
+  assert.equal(paidWords(EN, of({ ownKey: true })), "Not reported");
+  assert.equal(costFor(EN, 2.71, 4_400_000), "$2.71 for 4.4M tokens");
 });
 
 void test("an account is named as the person named it, and one they removed as that", () => {

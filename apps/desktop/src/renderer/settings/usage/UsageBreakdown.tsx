@@ -104,6 +104,15 @@ export const dayLines = (
     }))
     .toReversed();
 
+/** A count at the row's end, with its last digit under the others' in Arabic too. */
+function Digits({ words, room }: { readonly words: string; readonly room: number }) {
+  return (
+    <span className="inline-block text-end rtl:text-start" style={{ minWidth: `${room}ch` }}>
+      {words}
+    </span>
+  );
+}
+
 interface UsageBreakdownProps {
   readonly speak: Speak;
   readonly title: string;
@@ -116,14 +125,18 @@ interface UsageBreakdownProps {
 export function UsageBreakdown({ speak, title, lines, measure, timed }: UsageBreakdownProps) {
   const { t, locale } = speak;
   const cost = measure === "cost";
+  const credited = lines.some(({ figures }) => figures.credits !== null);
+  const used = credited ? t("usage.used") : t("usage.tokens");
+  const turns = lines.map(({ figures }) => count(figures.turns, locale));
+  const room = Math.max(0, ...turns.map(({ length }) => length));
   const heads = [
     ...(timed && !cost ? [t("usage.worked")] : []),
     t("usage.turns"),
-    ...(cost ? [t("usage.paid"), t("usage.listed")] : [t("usage.tokens")]),
+    ...(cost ? [t("usage.paid"), t("usage.listed")] : [used]),
   ];
-  const cells = ({ figures, worked }: Line): readonly string[] => [
+  const cells = ({ figures, worked }: Line): readonly ReactNode[] => [
     ...(timed && !cost ? [worked ?? t("usage.workedUnknown")] : []),
-    count(figures.turns, locale),
+    <Digits key="turns" words={count(figures.turns, locale)} room={room} />,
     ...(cost
       ? [
           paidWords(speak, figures),

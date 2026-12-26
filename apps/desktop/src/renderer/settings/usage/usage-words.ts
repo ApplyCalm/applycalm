@@ -24,10 +24,15 @@ export function amountWords({ t, locale, language }: Speak, { tokens, credits }:
 }
 
 /** What was paid on the person's own keys, or why there is no figure. */
-export function paidWords({ t, locale }: Speak, { paid, unpriced }: Figures): string {
-  if (paid === null) return unpriced > 0 ? t("usage.noPrice") : t("usage.none");
+export function paidWords({ t, locale }: Speak, { paid, unpriced, onKeys }: Figures): string {
+  if (!onKeys) return t("usage.noKey");
+  if (paid === null) return unpriced > 0 ? t("usage.noPrice") : t("usage.untold");
   return unpriced > 0 ? t("usage.atLeast", { cost: dollars(paid, locale) }) : dollars(paid, locale);
 }
+
+/** A cost with the tokens it is for, which can be fewer than all that were used. */
+export const costFor = ({ t, locale }: Speak, cost: number, tokens: number): string =>
+  t("usage.costFor", { cost: dollars(cost, locale), tokens: compact(tokens, locale) });
 
 export const measureWords = (speak: Speak, figures: Figures, measure: Measure): string =>
   measure === "tokens" ? amountWords(speak, figures) : paidWords(speak, figures);

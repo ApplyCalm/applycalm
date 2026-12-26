@@ -1,7 +1,7 @@
 // The Usage page's chart: one column for each hour or day, in the reading direction. It draws the
 // sum in one colour, and names each provider's part as the pointer rests on a column.
 import { useState } from "react";
-import { compact, dollars } from "../../format.ts";
+import { compact } from "../../format.ts";
 import { providerName } from "../providers/provider-words.ts";
 import type { Column } from "./columns.ts";
 import { heightsOf, type Measure, measured, type Period } from "./figures.ts";
@@ -149,8 +149,6 @@ export function UsageChart(props: UsageChartProps) {
   const lines = heightsOf(values);
   const top = lines.at(-1) || 1;
   const shown = over === null ? undefined : columns[over];
-  const lineWords = (value: number) =>
-    measure === "tokens" ? compact(value, speak.locale) : dollars(value, speak.locale);
   const at = over === null ? 0 : ((over + 0.5) / columns.length) * 100;
   const side = at < 50 ? { insetInlineStart: `${at}%` } : { insetInlineEnd: `${100 - at}%` };
   return (
@@ -160,7 +158,7 @@ export function UsageChart(props: UsageChartProps) {
         <div className="flex h-40 flex-col-reverse justify-between text-end text-meta text-ink-muted tabular-nums">
           {lines.map((line) => (
             <span key={line} className="flex h-0 items-center justify-end">
-              {lineWords(line)}
+              {compact(line, speak.locale)}
             </span>
           ))}
         </div>

@@ -7,7 +7,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import type { Page } from "playwright-core";
-import { compact, dollars, localeOf, percent } from "../../src/renderer/format.ts";
+import { compact, daysLong, dollars, localeOf, percent } from "../../src/renderer/format.ts";
 import type { Appearance, Language } from "../../src/shared/settings.ts";
 import { startFormServer } from "../forms/server.ts";
 import {
@@ -66,6 +66,49 @@ async function prices(page: Page, say: Say, language: Language): Promise<void> {
   await dialog.getByRole("button", { name: say("usage.price.save"), exact: true }).click();
   await shown(dialog, { state: "hidden" });
   await shown(summary(page).getByText(dollars(COST, language), { exact: true }));
+}
+
+/** The days the workspace keeps the counts for, as the app itself says. */
+const keptDays = (page: Page) =>
+  page.evaluate(async () => (await window.applycalm.getUsage(Date.now())).keptDays);
+
+/** The choice of a time, also while the question over it hides the page from a screen reader. */
+const keeping = (page: Page, say: Say) =>
+  page.getByRole("radiogroup", {
+    name: say("usage.keeping.label"),
+    exact: true,
+    includeHidden: true,
+  });
+
+/** The question before a shorter time deletes counts, which says which ones go. */
+async function asksToShorten(page: Page, say: Say, time: string) {
+  const question = page.getByRole("alertdialog", {
+    name: say("usage.keeping.shorterAsk", { time }),
+  });
+  await shown(question.getByText(say("usage.keeping.shorterWhat", { time }), { exact: true }));
+  return question;
+}
+
+/** A shorter time deletes nothing until the person says so, also when the arrow keys pass it. */
+async function keepsLess(page: Page, say: Say, language: Language): Promise<void> {
+  const month = daysLong(30, localeOf(language, "latn"));
+  const choice = (name: string) =>
+    keeping(page, say).getByRole("radio", { name, exact: true, includeHidden: true });
+  await choice(say("usage.keeping.quarter")).focus();
+  await page.keyboard.press("ArrowUp");
+  const question = await asksToShorten(page, say, month);
+  assert.equal(await choice(say("usage.keeping.quarter")).getAttribute("aria-checked"), "true");
+  await page.keyboard.press("Escape");
+  await shown(question, { state: "hidden" });
+  assert.equal(await keptDays(page), 92);
+  await choice(month).click();
+  await asksToShorten(page, say, month);
+  await press(page, say("usage.keeping.shorterConfirm"));
+  await until("30 days of counts", async () => (await keptDays(page)) === 30 || undefined);
+  // A longer time deletes nothing, so it asks nothing.
+  await choice(say("usage.keeping.year")).click();
+  await until("a year of counts", async () => (await keptDays(page)) === 365 || undefined);
+  assert.equal(await question.count(), 0);
 }
 
 /** The application's counts stay without its name once it is deleted, until the person clears them. */
@@ -129,6 +172,7 @@ for (const language of ["en", "ar"] as const)
         const link = page.getByRole("link", { name: words, exact: true });
         await shown(link);
         assert.equal(await link.getAttribute("href"), `#workspace/${id}`);
+        await keepsLess(page, say, language);
         await clears(page, say, id);
         await hearsLimit(page, say, language);
       } finally {
@@ -223,20 +267,58 @@ async function tablesFit(page: Page, say: Say): Promise<void> {
   }
 }
 
-async function pictures(page: Page, say: Say, made: Made): Promise<void> {
-  const section = page.locator("[data-section=usage]");
-  const take = async (part: string, at: "start" | "end" = "start") => {
-    const spill = await section.evaluate((box, to) => {
+type Place = "start" | "end" | "chart";
+type Take = (part: string, at?: Place) => Promise<void>;
+
+/** Takes a picture of the page from its start, its end or its chart on. Nothing scrolls sideways. */
+const taking =
+  (page: Page, name: string): Take =>
+  async (part, at = "start") => {
+    const spill = await page.locator("[data-section=usage]").evaluate((box, to) => {
       let scrolls = box.parentElement;
       while (scrolls !== null && getComputedStyle(scrolls).overflowY !== "auto")
         scrolls = scrolls.parentElement;
       if (scrolls === null) throw new Error("Nothing scrolls the page.");
       scrolls.scrollTop = to === "end" ? scrolls.scrollHeight : 0;
+      if (to === "chart") box.querySelector("[data-part=usage-chart]")?.scrollIntoView();
       return scrolls.scrollWidth - scrolls.clientWidth;
     }, at);
-    assert.equal(spill, 0, `${made.name}-${part} scrolls ${spill} px sideways`);
-    await page.screenshot({ path: join(shots, `${made.name}-${part}.png`) });
+    assert.equal(spill, 0, `${name}-${part} scrolls ${spill} px sideways`);
+    await page.screenshot({ path: join(shots, `${name}-${part}.png`) });
   };
+
+/** The question before a shorter time, left with nothing deleted. */
+async function asksInPicture(page: Page, say: Say, { name, language }: Made): Promise<void> {
+  const month = daysLong(30, localeOf(language, "latn"));
+  await keeping(page, say).getByRole("radio", { name: month, exact: true }).click();
+  const asked = await asksToShorten(page, say, month);
+  await page.screenshot({ path: join(shots, `${name}-question.png`) });
+  await press(page, say("usage.keeping.cancel"));
+  await shown(asked, { state: "hidden" });
+}
+
+/** What is known of one model, with the tokens its cost is for and what its tool left out. */
+async function modelPicture(page: Page, say: Say, { name }: Made): Promise<void> {
+  await choose(page, say("usage.tokens"));
+  await choose(page, say("usage.by.model"));
+  await press(page, "gpt-6.2-codex");
+  const dialog = page.getByRole("dialog", { name: "gpt-6.2-codex" });
+  await shown(
+    dialog.getByText(say("usage.kinds.cacheHiddenBy", { name: "Codex" }), { exact: true }),
+  );
+  // Codex tells of no token it saved to the cache, and that is no nought and has no share.
+  const saved = dialog.getByRole("row", { name: say("usage.kinds.cacheWrite") });
+  assert.equal((await saved.innerText()).includes(say("usage.untold")), true);
+  assert.equal((await saved.innerText()).includes("0"), false);
+  assert.equal(await saved.locator("[aria-hidden=true]").count(), 0);
+  await page.screenshot({ path: join(shots, `${name}-model.png`) });
+  await press(page, say("usage.close"));
+  await shown(dialog, { state: "hidden" });
+}
+
+async function pictures(page: Page, say: Say, made: Made): Promise<void> {
+  const section = page.locator("[data-section=usage]");
+  const take = taking(page, made.name);
   // The page opens on what was looked at last, and the limits have no period.
   await choose(page, say("usage.cost"));
   // The page offers 30 days for how long to keep the counts as well.
@@ -251,17 +333,24 @@ async function pictures(page: Page, say: Say, made: Made): Promise<void> {
   await last(month, 30);
   await tablesFit(page, say);
   await take("cost");
+  await take("cost-chart", "chart");
   await take("cost-end", "end");
   await choose(page, say("usage.tokens"));
   await shown(page.locator("[data-part=usage-chart]"));
   await last(quarter, 90);
   await tableSaysTheChart(page, 90);
+  await take("quarter", "chart");
+  // The last 24 hours touch 25 hours of the clock.
+  await last(say("usage.period.day"), 25);
+  await take("day", "chart");
   await last(month, 30);
   await tableSaysTheChart(page, 30);
   await take("tokens");
   await take("tokens-end", "end");
   await page.locator("[data-column='20']").hover();
   await page.screenshot({ path: join(shots, `${made.name}-tip.png`) });
+  await asksInPicture(page, say, made);
+  await modelPicture(page, say, made);
   await choose(page, say("usage.limits.tab"));
   await eachLimitSaysWhen(page, say, made);
   await take("limits");
@@ -286,17 +375,13 @@ for (const language of ["en", "ar"] as const)
             await pictures(page, say, { name, language, since });
           }
           await setPageSize(page, SIZES.wide);
-          await openScreen(page, "settings/usage");
+          await openScreen(page, "first/settings/usage");
           await choose(page, say("usage.tokens"));
-          await choose(page, say("usage.by.model"));
-          await press(page, "gpt-6.2-codex");
-          const dialog = page.getByRole("dialog", { name: "gpt-6.2-codex" });
-          await shown(dialog);
-          // Codex tells of no token it saved to the cache, and that is no nought.
-          const saved = dialog.getByRole("row", { name: say("usage.kinds.cacheWrite") });
-          assert.equal((await saved.innerText()).includes(say("usage.untold")), true);
-          assert.equal((await saved.innerText()).includes("0"), false);
-          await page.screenshot({ path: join(shots, `${language}-${appearance}-model.png`) });
+          await shown(page.getByText(say("usage.empty"), { exact: true }));
+          await taking(page, `${language}-${appearance}`)("empty");
+          await openScreen(page, "settings/usage/failed");
+          await shown(page.getByText(say("usage.readFailed"), { exact: true }));
+          await taking(page, `${language}-${appearance}`)("failed");
         } finally {
           await app.close();
         }

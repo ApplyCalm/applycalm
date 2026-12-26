@@ -2,9 +2,9 @@
 import { Button, ChoiceGroup, ConfirmDialog } from "@applycalm/ui";
 import { useState } from "react";
 import { type KeptDays, USAGE_KEPT_DAYS } from "../../../shared/usage.ts";
-import { daysLong } from "../../format.ts";
 import { SettingsRow } from "../providers/SettingsRow.tsx";
 import { SettingsSection } from "../SettingsSection.tsx";
+import { keptWords, shortens } from "./kept.ts";
 import type { Speak } from "./usage-words.ts";
 import type { UsageActions } from "./use-usage.ts";
 
@@ -21,26 +21,52 @@ interface PartProps extends UsageKeepingProps {
   readonly change: Change;
 }
 
+/** How long the counts are kept. A shorter time deletes some, so it asks before it holds. */
 function KeepFor({ speak: { t, locale }, keptDays, actions, change }: PartProps) {
+  const [asks, setAsks] = useState(false);
+  const [asked, setAsked] = useState(keptDays);
+  const time = keptWords(t, asked, locale);
+  const keep = (days: KeptDays) => void change(() => actions.keepUsageFor(days));
+  const choose = (days: KeptDays) => {
+    if (shortens(keptDays, days)) {
+      setAsked(days);
+      setAsks(true);
+    } else keep(days);
+  };
   return (
     <SettingsRow
       heading="h3"
       title={t("usage.keeping.label")}
       description={t("usage.keeping.shorter")}
       control={
-        <ChoiceGroup
-          hideLabel
-          label={t("usage.keeping.label")}
-          value={String(keptDays)}
-          choices={USAGE_KEPT_DAYS.map((days) => ({
-            value: String(days),
-            label: days === null ? t("usage.keeping.always") : daysLong(days, locale),
-          }))}
-          onChange={(chosen) => {
-            const days = USAGE_KEPT_DAYS.find((one) => String(one) === chosen);
-            if (days !== undefined) void change(() => actions.keepUsageFor(days));
-          }}
-        />
+        <>
+          <ChoiceGroup
+            hideLabel
+            label={t("usage.keeping.label")}
+            value={String(keptDays)}
+            choices={USAGE_KEPT_DAYS.map((days) => ({
+              value: String(days),
+              label: keptWords(t, days, locale),
+            }))}
+            onChange={(chosen) => {
+              const days = USAGE_KEPT_DAYS.find((one) => String(one) === chosen);
+              if (days !== undefined) choose(days);
+            }}
+          />
+          <ConfirmDialog
+            open={asks}
+            onOpenChange={setAsks}
+            title={t("usage.keeping.shorterAsk", { time })}
+            confirm={t("usage.keeping.shorterConfirm")}
+            cancel={t("usage.keeping.cancel")}
+            onConfirm={() => {
+              setAsks(false);
+              keep(asked);
+            }}
+          >
+            {t("usage.keeping.shorterWhat", { time })}
+          </ConfirmDialog>
+        </>
       }
     />
   );

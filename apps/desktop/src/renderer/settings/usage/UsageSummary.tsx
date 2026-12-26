@@ -14,7 +14,7 @@ export function UsageSummary({ speak, figures, measure, days }: UsageSummaryProp
   const { t, locale } = speak;
   const { turns, untold, listed, tokens, credits, paid } = figures;
   const cost = measure === "cost";
-  if (cost && paid === null && figures.unpriced === 0)
+  if (cost && !figures.onKeys)
     return (
       <div data-part="usage-summary" className="flex flex-col gap-1 text-small text-ink-muted">
         <p>{t("usage.noKeys")}</p>

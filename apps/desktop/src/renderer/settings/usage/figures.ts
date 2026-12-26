@@ -71,6 +71,11 @@ export interface Figures {
   /** What a million tokens cost, by the runs that told both, or null where none did. */
   readonly paidRate: number | null;
   readonly listedRate: number | null;
+  /** The tokens each cost is for, or null where a part of it came with no count of them. */
+  readonly paidTokens: number | null;
+  readonly listedTokens: number | null;
+  /** Whether some of the work was on an API key of the person's. */
+  readonly onKeys: boolean;
   /** The models used on an own key whose cost no one told and whose price is not set. */
   readonly unpriced: number;
 }
@@ -110,6 +115,15 @@ function rateOf(rows: readonly UsageRow[], cost: (row: UsageRow) => number | nul
   return tokens === 0 ? null : (total(both.map(cost)) / tokens) * 1_000_000;
 }
 
+/** The tokens of the rows `cost` knows one for, or null where one of them has no count. */
+function tokensFor(
+  rows: readonly UsageRow[],
+  cost: (row: UsageRow) => number | null,
+): number | null {
+  const tokens = rows.filter((row) => cost(row) !== null).map(tokensIn);
+  return tokens.length === 0 || tokens.includes(null) ? null : total(tokens);
+}
+
 /** What the tool says `row` would cost at API prices, where the person pays another way. */
 const listedFor = (row: UsageRow): number | null => (row.ownKey ? null : row.costUsd);
 
@@ -145,13 +159,20 @@ export function figuresOf(rows: readonly UsageRow[], prices: readonly UsagePrice
     listed: of(listedFor),
     paidRate: rateOf(rows, paid),
     listedRate: rateOf(rows, listedFor),
+    paidTokens: tokensFor(rows, paid),
+    listedTokens: tokensFor(rows, listedFor),
+    onKeys: rows.some(({ ownKey }) => ownKey),
     unpriced: new Set(unpriced.map(modelKey)).size,
   };
 }
 
-/** What the chart and the order of the rows go by. */
-export const measured = ({ tokens, paid }: Figures, measure: Measure): number =>
-  (measure === "tokens" ? tokens : paid) ?? 0;
+/** What the chart and the bars go by, or null where no one told it. */
+export const knownOf = ({ tokens, paid }: Figures, measure: Measure): number | null =>
+  measure === "tokens" ? tokens : paid;
+
+/** The same as a height or a place in an order, where what is not known comes last. */
+export const measured = (figures: Figures, measure: Measure): number =>
+  knownOf(figures, measure) ?? 0;
 
 export interface Group {
   readonly key: string;
