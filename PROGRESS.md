@@ -2,9 +2,11 @@
 
 ## Now
 
-Verify Traces on main after the merge. Check that Test can reach a local collector before Save and that clearing the saved address stops tracing. The job link, Usage and sidebar changes are on main. The Pi tests now stop the helper on timeout and catch a missing first reply. Next, measure form parsing and the dependency audit checkout. The index for saved runs follows the provider settings migration.
+Verify Reload application on main. In English and Arabic, check that a second click opens neither a side chat nor a link and that the Workspace title fits in the smallest window. Traces passed all 14 checks on main with a local collector.
 
-Finish the [roadmap](./docs/ROADMAP.md). Until the app is built the agent merges every pull request, including those under rule 31. The Usage page, the new look, the feed fix and the option to limit CPU use during checks are on main. Take control now reports one error for a single failed read. Finish the three guard rules, test reliability, applications on the phone, two models, the bug report and provider settings before starting the next set.
+Measure form reading and the dependency audit checkout. The index for saved runs follows the provider settings migration. Job links, Usage totals, the Usage chart and sidebar refreshes are faster on main. The Pi tests stop the helper on timeout and catch a missing first reply.
+
+Finish the [roadmap](./docs/ROADMAP.md). Until the app is built, the agent merges every pull request, including those under rule 31. Finish the three guard rules, test reliability, applications on the phone, two models, the bug report and provider settings before starting the next set.
 
 The [score](./docs/ENGINEERING.md) on twenty forms without a playbook is 257 of 263, as [ENGINEERING §2.4](./docs/ENGINEERING.md) says why.
 
@@ -26,6 +28,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-26 The title of an application that could not be opened reads whole in a narrow window. It goes under the sidebar button and Reload application when the three do not fit on one row.
 - 2026-12-26 A second click on Reload application no longer follows a link of the reopened application's header, and a long job search name stays inside that header.
 - 2026-12-26 A second click on Reload application no longer opens the side chat of the application that comes back. The button keeps clear of the side chat button's place, and in a narrow window the title is cut short.
 - 2026-12-26 Traces for developers says first whether traces are on and where they go, what each step tells and when a test goes out. A typed address says that it is not saved. One that can't be used takes the keyboard back to its field.
@@ -55,4 +58,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-26 Settings has a Usage page: tokens, cost and limits of each AI, for 24 hours to 90 days, by provider, model, application, account and day. The person can set the price of a model they pay for by the token, choose how long the counts are kept and delete them.
 - 2026-12-26 Counts a person deleted stay deleted, also while a turn is at work. The app keeps only what a tool said, never a 0 in its place, and a run it closed on lasts until the last thing saved of it.
 - 2026-12-26 What the agents are told was checked for stale and contradicting lines. A playbook no longer hands the tab over for a question a card can ask, Greenhouse's no longer says that every button is refused, and a helper that checks something is asked for every problem it finds. AGENTS.md, the README and DEVELOPERS.md say what is there now.
-- 2026-12-26 ApplyCalm's tools keep an agent's connection open between two calls. A call that came after a long step could fail before. A stop still closes the connection at once, and so does a request without the turn's key.

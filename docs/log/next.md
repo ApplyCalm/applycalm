@@ -744,3 +744,8 @@ The numbers from 648 to 684 and from 687 to 694 are left for other branches.
 863. Keep what a Test in Settings, Advanced found when the person opens another section and comes back, and a Test that still waits for its answer too. Today the typed address stays, the result goes, and a late answer can still change the page after the return. Test the order of an old answer and the new check of the saved address. Only the saved address may be tested by itself.
 864. Take an answer with status 204 as a collector's, also when its header says `text/html`, since it has no body. Today it counts as a web page, and traces pause for a minute. Start with a test of such a 204. A web page with status 200 stays refused.
 865. Keep the address of a collector on one line, so the address saved and the address used are the same. The address parser drops line breaks and tabs inside it.
+
+## Reload application
+
+866. Let a touch or a pen press the place where Reload application stood without a movement first. The place takes no press until the pointer moves off it or presses elsewhere, so a later tap on the same spot can stay ignored.
+867. Test Enter on Reload application followed by a click on the reopened header's link. The test covers a click on the button followed by Enter on the link.

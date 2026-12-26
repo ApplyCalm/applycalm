@@ -256,7 +256,7 @@ for (const language of ["en", "ar"] as const) {
         await shown(retry);
         await setPageSize(page, { width: 960, height: 640 });
         await drawn(page);
-        // The title gives the button room in a narrow window, so its words show in full on hover.
+        // A line too narrow for the title cuts it, so its words show in full on hover.
         const title = pane.getByRole("heading", { name: say("frame.workspace") });
         assert.equal(await title.getAttribute("title"), say("frame.workspace"));
         const place = await retry.boundingBox();

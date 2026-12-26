@@ -97,6 +97,31 @@ async function unread({ page, say, first, second, blocked }: Journey) {
 
 type Area = Awaited<ReturnType<typeof unread>>["area"];
 
+const apart = (one: Area, other: Area) =>
+  one.x + one.width <= other.x ||
+  other.x + other.width <= one.x ||
+  one.y + one.height <= other.y ||
+  other.y + other.height <= one.y;
+
+async function placeOf(part: Locator): Promise<Area> {
+  await shown(part, { timeout: STEP_MS });
+  const box = await part.boundingBox();
+  assert.ok(box);
+  return box;
+}
+
+/** The unread application's title reads whole, clear of the two buttons, which share a row. */
+async function titleFits({ page, say }: Journey, area: Area) {
+  const title = page.getByRole("heading", { name: say("frame.workspace"), exact: true });
+  const words = await placeOf(title);
+  assert.equal(await title.getAttribute("title"), say("frame.workspace"));
+  assert.ok(await title.evaluate((line) => line.scrollWidth <= line.clientWidth), "title is cut");
+  const sidebar = await placeOf(page.locator("[data-part=sidebar-button]"));
+  const middle = ({ y, height }: Area) => y + height / 2;
+  assert.ok(Math.abs(middle(sidebar) - middle(area)) <= 1, "the buttons are not on one row");
+  for (const button of [sidebar, area]) assert.ok(apart(words, button), "title is under a button");
+}
+
 /** The middle of what `link` and the button's place share, where a second click can land. */
 async function sharedSpot(link: Locator, area: Area) {
   await shown(link, { timeout: STEP_MS });
@@ -123,6 +148,7 @@ async function keepsFromLink(journey: Journey, link: Locator, picture: string) {
   const { page, blocked } = journey;
   const { retry, area, press } = await unread(journey);
   await attachmentShot(page, join(shots, `${picture}-failed.png`));
+  await titleFits(journey, area);
   const failed = page.waitForEvent("pageerror", { timeout: STEP_MS });
   await press();
   await failed;
@@ -130,6 +156,8 @@ async function keepsFromLink(journey: Journey, link: Locator, picture: string) {
   unlinkSync(blocked);
   await press();
   const spot = await sharedSpot(link, area);
+  const chat = await placeOf(page.locator("[data-part=side-button]"));
+  assert.ok(apart(chat, area), "the side chat button came up where the button stood");
   await attachmentShot(page, join(shots, `${picture}.png`));
   const here = page.url();
   await page.mouse.click(...spot);
