@@ -30,6 +30,8 @@ export const ProblemCheckSchema = Schema.Struct({
   /** The whole report fits in the address. Without it, the title goes alone, the rest is copied. */
   whole: Schema.Boolean,
   mayHold: Schema.Array(PrivateKindSchema),
+  /** Without it, the workspace could not be read, so no name, phone or company was looked for. */
+  knewPerson: Schema.Boolean,
 });
 export type ProblemCheck = typeof ProblemCheckSchema.Type;
 

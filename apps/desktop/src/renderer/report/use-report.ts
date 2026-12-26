@@ -54,12 +54,28 @@ function useCheck(report: ProblemReport, failed: () => void) {
   return { said: read?.check, now: () => (read?.of === of ? read.check : ask(of)) };
 }
 
+/** Tells a press whether the person changed, cleared or closed the report since it began. */
+function changeWatch() {
+  let changes = 0;
+  return {
+    changed: () => {
+      changes += 1;
+    },
+    watch: () => {
+      const began = changes;
+      return () => changes !== began;
+    },
+  };
+}
+
 export function useReport({ kept }: Reporting) {
   const { t } = useTranslation();
   const [draft, setDraft] = useState(kept.get);
   const { details, unread } = useDetails();
   const [outcome, setOutcome] = useState<Outcome>();
   const [busy, setBusy] = useState(false);
+  const [{ changed, watch }] = useState(changeWatch);
+  useEffect(() => changed, [changed]);
   const headings = {
     happened: t("report.happened"),
     expected: t("report.expected"),
@@ -68,16 +84,19 @@ export function useReport({ kept }: Reporting) {
   const report = reportOf({ ...draft, details: draft.details ?? details }, headings);
   const { said, now } = useCheck(report, () => setOutcome("failed"));
   const write = (next: ReportDraft) => {
+    changed();
     kept.set(next);
     setDraft(next);
     setOutcome(undefined);
   };
-  const pressed = async (press: () => Promise<Outcome>) => {
+  const pressed = async (press: (takenBack: () => boolean) => Promise<Outcome | undefined>) => {
+    const takenBack = watch();
     setBusy(true);
     try {
-      setOutcome(await press());
+      const came = await press(takenBack);
+      if (!takenBack()) setOutcome(came);
     } catch {
-      setOutcome("failed");
+      if (!takenBack()) setOutcome("failed");
     } finally {
       setBusy(false);
     }
@@ -93,9 +112,11 @@ export function useReport({ kept }: Reporting) {
     clear: () => write(NO_REPORT),
     /** Opens GitHub once the person could read what the app says of this very text. */
     open: () =>
-      pressed(async () => {
+      pressed(async (takenBack) => {
         if (report.title === "") return "untitled";
-        if (tellsMore(await now(), said)) return "readFirst";
+        const check = await now();
+        if (takenBack()) return undefined;
+        if (tellsMore(check, said)) return "readFirst";
         return window.applycalm.openProblem(report);
       }),
     copy: () =>

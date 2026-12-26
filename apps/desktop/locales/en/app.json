@@ -2986,6 +2986,7 @@
     "security": "For a security problem, use the private form: on ApplyCalm’s GitHub page, open Security and press Report a vulnerability.",
     "public": "The issue is public, so anyone can read it. GitHub gets the text as its page opens, before you press Create there, and your browser keeps it in its history. Copy report opens no page.",
     "mayHold": "This text may hold {{kinds}}. Take out what you don’t want others to read.",
+    "personUnread": "ApplyCalm could not read your profile and applications, so it did not look for your name, your phone number or the companies you applied to. Check for them yourself.",
     "kinds": {
       "name": "your name",
       "email": "an email address",
@@ -3007,7 +3008,7 @@
     "noCopy": "The report could not be copied, so GitHub was not opened. Try again, or make the report shorter.",
     "copied": "Report copied.",
     "notCopied": "The report could not be copied. Try again.",
-    "failed": "ApplyCalm could not check this report. Try again.",
+    "failed": "ApplyCalm could not check this report, so GitHub was not opened. Press Copy report, then paste it into a new issue at github.com/ApplyCalm/applycalm.",
     "terms": "bug issue feedback GitHub"
   }
 }

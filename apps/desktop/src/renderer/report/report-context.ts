@@ -1,6 +1,7 @@
 // Whether the person writes a problem report, and what they wrote so far. It lasts until the app
 // closes and is saved nowhere (PRIVACY.md).
 import { createContext, useState } from "react";
+import { useCommandCover } from "../frame/covered.ts";
 import { NO_REPORT, type ReportDraft } from "./draft.ts";
 
 /** What the person wrote, kept beside the page so a key they press draws the dialog alone again. */
@@ -11,8 +12,11 @@ interface KeptDraft {
 
 export interface Reporting {
   readonly open: boolean;
+  /** Whether it keeps the browser's native page away: while open, and for a double click after. */
+  readonly covers: boolean;
   readonly start: () => void;
-  readonly close: () => void;
+  /** `event` is what closed it, so a double click stays off the page under it. */
+  readonly close: (event: Event) => void;
   readonly kept: KeptDraft;
 }
 
@@ -28,6 +32,7 @@ function keptDraft(): KeptDraft {
 
 export const ReportContext = createContext<Reporting>({
   open: false,
+  covers: false,
   start: () => undefined,
   close: () => undefined,
   kept: keptDraft(),
@@ -36,5 +41,10 @@ export const ReportContext = createContext<Reporting>({
 export function useReporting(): Reporting {
   const [open, setOpen] = useState(false);
   const [kept] = useState(keptDraft);
-  return { open, start: () => setOpen(true), close: () => setOpen(false), kept };
+  const cover = useCommandCover();
+  const close = (event: Event) => {
+    cover.dismissed(event);
+    setOpen(false);
+  };
+  return { open, covers: open || cover.held, start: () => setOpen(true), close, kept };
 }

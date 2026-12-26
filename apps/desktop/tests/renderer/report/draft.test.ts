@@ -36,7 +36,7 @@ void test("the longest report of any text is one the app takes", () => {
 });
 
 void test("a check tells more only when it says what the person has not read", () => {
-  const plain = { whole: true, mayHold: [] };
+  const plain = { whole: true, mayHold: [], knewPerson: true };
   assert.equal(tellsMore(plain, undefined), false);
   assert.equal(tellsMore({ ...plain, whole: false }, undefined), true);
   assert.equal(tellsMore({ ...plain, whole: false }, { ...plain, whole: false }), false);
@@ -45,5 +45,9 @@ void test("a check tells more only when it says what the person has not read", (
     tellsMore({ ...plain, mayHold: ["email"] }, { ...plain, mayHold: ["email", "link"] }),
     false,
   );
-  assert.equal(tellsMore(plain, { whole: false, mayHold: ["link"] }), false);
+  assert.equal(tellsMore(plain, { whole: false, mayHold: ["link"], knewPerson: false }), false);
+  const unread = { ...plain, knewPerson: false };
+  assert.equal(tellsMore(unread, plain), true);
+  assert.equal(tellsMore(unread, undefined), true);
+  assert.equal(tellsMore(unread, unread), false);
 });
