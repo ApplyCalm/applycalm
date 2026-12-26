@@ -34,15 +34,22 @@ const LOOKS = [
 ] as const;
 const MORE = ':root[data-contrast="more"]';
 
-/** The colours of `theme` in a look, as the page gets them: its rule comes after the first look's. */
-function themed(sheet: string, base: string, theme: string, more: boolean): Tokens {
-  const own =
-    theme === "paper"
-      ? {}
-      : rule(sheet, `\n${sheet === dark ? "  " : ""}[data-theme="${theme}"] {`);
-  const strong = theme === "paper" ? {} : rule(sheet, `${MORE}[data-theme="${theme}"]`);
-  const plain = { ...rule(sheet, base), ...own };
-  return more ? { ...plain, ...rule(sheet, `${MORE} {`), ...strong } : plain;
+/**
+ * The colours of `theme` in a look, merged as the browser merges them. The light rules hold in the
+ * dark too: a stronger selector wins over any look, and between equal ones the later rule wins.
+ */
+function themed(sheet: string, theme: string, more: boolean): Tokens {
+  const looks = LOOKS.filter(([, own]) => own === light || own === sheet);
+  const inEach = (selector: string) => looks.map(([, own]) => rule(own, selector));
+  const plain = looks.flatMap(([, own, base]) => [
+    rule(own, base),
+    ...(theme === "paper"
+      ? []
+      : [rule(own, `\n${own === dark ? "  " : ""}[data-theme="${theme}"] {`)]),
+  ]);
+  const strong = theme === "paper" ? [] : inEach(`${MORE}[data-theme="${theme}"]`);
+  const layers = more ? [...plain, ...inEach(`${MORE} {`), ...strong] : plain;
+  return Object.fromEntries(layers.flatMap((layer) => Object.entries(layer)));
 }
 
 function luminance(hex: string): number {
@@ -73,9 +80,7 @@ const TEXTS = [
 /** The companies' own colours, on the marks of their AI tools. */
 const MARKS = ["mark-claude", "mark-antigravity", "mark-kiro"] as const;
 /** What is drawn as an icon alone: ApplyCalm's mark, what needs the person, and each page. */
-const PAGES = ["copper", "indigo", "green", "pink", "sky", "teal", "coral"].map(
-  (name) => `hue-${name}`,
-);
+const PAGES = ["copper", "indigo", "green", "pink", "sky", "teal"].map((name) => `hue-${name}`);
 const OWN_ICONS = ["accent", "attention-icon", ...PAGES];
 const ICONS = [...MARKS, ...OWN_ICONS];
 /** The fills that carry words, on a button, a ticked box and a switch. */
@@ -109,11 +114,11 @@ function tooClose(tokens: Tokens, texts: readonly string[], least: number): stri
   });
 }
 
-for (const [name, sheet, base, theme] of LOOKS.flatMap(([look, ...from]) =>
-  ["paper", ...THEMES].map((own) => [`${own}, ${look}`, ...from, own] as const),
+for (const [name, sheet, theme] of LOOKS.flatMap(([look, from]) =>
+  ["paper", ...THEMES].map((own) => [`${own}, ${look}`, from, own] as const),
 )) {
   void test(`text and edges can be told from every ground (${name})`, () => {
-    const tokens = themed(sheet, base, theme, false);
+    const tokens = themed(sheet, theme, false);
     assert.deepEqual(tooClose(tokens, TEXTS, 4.5), []);
     assert.deepEqual(tooClose(tokens, ["line-strong", ...ACCOUNTS, ...ICONS], 3), []);
     const initials = ACCOUNTS.map((own) => ratio(tokens["on-accent"] ?? "", tokens[own] ?? ""));
@@ -124,7 +129,7 @@ for (const [name, sheet, base, theme] of LOOKS.flatMap(([look, ...from]) =>
   });
 
   void test(`words stay clear on a lit row and on a company's tile (${name})`, () => {
-    const tokens = themed(sheet, base, theme, false);
+    const tokens = themed(sheet, theme, false);
     const lit = tokens["lit"] ?? "";
     const onLit = (names: readonly string[]) =>
       Math.min(...names.map((own) => ratio(tokens[own] ?? "", lit)));
@@ -135,18 +140,20 @@ for (const [name, sheet, base, theme] of LOOKS.flatMap(([look, ...from]) =>
 
   void test(`a usage bar's fill, its track and the panel can be told apart (${name})`, () => {
     for (const more of [false, true]) {
-      const tokens = themed(sheet, base, theme, more);
+      const tokens = themed(sheet, theme, more);
       const [fill = "", track = "", panel = ""] = ["link", "lit", "raised"].map(
         (own) => tokens[own],
       );
       assert.ok(ratio(fill, track) >= 4.5, `fill on track: ${ratio(fill, track)}`);
+      const reached = ratio(tokens["attention-icon"] ?? "", track);
+      assert.ok(reached >= 3, `a reached limit on track: ${reached}`);
       assert.ok(ratio(track, panel) >= 1.2, `track on panel: ${ratio(track, panel)}`);
     }
   });
 
   void test(`a filled button reads at rest, under the pointer and off (${name})`, () => {
     for (const more of [false, true]) {
-      const tokens = themed(sheet, base, theme, more);
+      const tokens = themed(sheet, theme, more);
       for (const fill of FILLS) {
         const own = tokens[fill] ?? "";
         const words = tokens["on-action"] ?? "";
@@ -163,7 +170,7 @@ for (const [name, sheet, base, theme] of LOOKS.flatMap(([look, ...from]) =>
   });
 
   void test(`More contrast keeps 7 to 1 for text, 4.5 for icons and 3 for every line (${name})`, () => {
-    const tokens = themed(sheet, base, theme, true);
+    const tokens = themed(sheet, theme, true);
     assert.deepEqual(tooClose(tokens, TEXTS, 7), []);
     assert.deepEqual(tooClose(tokens, ["line-strong", ...OWN_ICONS], 4.5), []);
     assert.deepEqual(tooClose(tokens, ["line"], 3), []);
@@ -210,10 +217,10 @@ function seen(hex: string, eyes: keyof typeof EYES): readonly number[] {
 const apart = (one: string, other: string, eyes: keyof typeof EYES): number =>
   Math.hypot(...seen(one, eyes).map((value, at) => value - (seen(other, eyes)[at] ?? 0)));
 
-for (const [name, sheet, base] of LOOKS)
+for (const [name, sheet] of LOOKS)
   void test(`the Applications icon is not the amber of what needs the person (${name})`, () => {
     for (const more of [false, true]) {
-      const tokens = themed(sheet, base, "paper", more);
+      const tokens = themed(sheet, "paper", more);
       for (const eyes of ["usual", "no red", "no green"] as const) {
         const found = apart(tokens["hue-copper"] ?? "", tokens["attention-icon"] ?? "", eyes);
         assert.ok(

@@ -16,7 +16,6 @@ import {
   type LucideIcon,
   Mail,
 } from "lucide-react";
-import type { Hue } from "@applycalm/ui";
 import type { FeedItem, Route, Status, Step } from "../preview/model.ts";
 
 export function statusWord(t: TFunction, status: Status): string {
@@ -62,12 +61,12 @@ export function statusMark(status: Status): { readonly icon: LucideIcon; readonl
   return MARKS[status];
 }
 
-/** Each route's icon, in the hue it has on every screen. */
-export const ROUTES: Record<Route, { readonly icon: LucideIcon; readonly hue: Hue }> = {
-  site: { icon: Building2, hue: "sky" },
-  board: { icon: LayoutList, hue: "indigo" },
-  email: { icon: Mail, hue: "green" },
-  portal: { icon: Landmark, hue: "teal" },
+/** Each route's icon, in its own hue as lines alone, so a row's status stands out over it. */
+export const ROUTES: Record<Route, { readonly icon: LucideIcon; readonly look: string }> = {
+  site: { icon: Building2, look: "text-hue-sky" },
+  board: { icon: LayoutList, look: "text-hue-indigo" },
+  email: { icon: Mail, look: "text-hue-green" },
+  portal: { icon: Landmark, look: "text-hue-teal" },
 };
 
 export function routeWord(t: TFunction, route: Route): string {

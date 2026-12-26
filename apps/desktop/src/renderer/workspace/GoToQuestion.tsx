@@ -7,16 +7,24 @@ import { useKept } from "./kept.ts";
 import { focusAnswer } from "./QuestionCard.tsx";
 import { closeSide, sides } from "./side-box.ts";
 
-/** Whether the place for the waiting answer is on the screen, in a feed scrolled or folded. */
-function useAnswerShown(): boolean {
+/** How much of Send must show before it counts as on the screen. */
+const HALF = 0.5;
+
+/**
+ * Whether the waiting question's Send is on the screen, in a feed scrolled or folded. A question of
+ * Yes or No alone has none, as its two buttons are outlined.
+ */
+function useSendShown(): boolean {
   const [shown, setShown] = useState(false);
   useEffect(() => {
     const answer = document.querySelector('[data-part="answer"]');
     if (!answer) return undefined;
-    const observer = new IntersectionObserver((entries) =>
-      setShown(entries.at(-1)?.isIntersecting === true),
+    const send = answer.querySelector('button[type="submit"]');
+    const observer = new IntersectionObserver(
+      (entries) => setShown(send !== null && (entries.at(-1)?.intersectionRatio ?? 0) >= HALF),
+      { threshold: HALF },
     );
-    observer.observe(answer);
+    observer.observe(send ?? answer);
     return () => observer.disconnect();
     // After every render: once a question is answered, the next one waits on another card.
   });
@@ -24,12 +32,12 @@ function useAnswerShown(): boolean {
 }
 
 /**
- * The header's way to the waiting question. While the place for the answer is on the screen, its own
- * Send is the main action, so this one is outlined. An open side chat covers it.
+ * The header's way to the waiting question. While the question's own Send is on the screen, that is the
+ * main action, so this one is outlined. An open side chat covers it.
  */
 export function GoToQuestion({ application }: { readonly application: string }) {
   const { t } = useTranslation();
-  const onScreen = useAnswerShown();
+  const onScreen = useSendShown();
   const [{ open }] = useKept(sides, application);
   const shown = onScreen && !open;
   const press = () => {

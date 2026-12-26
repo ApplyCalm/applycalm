@@ -35,6 +35,7 @@
   /* Text on an account's colour. */
   --color-on-accent: var(--on-accent);
   --color-attention: var(--attention);
+  --color-attention-icon: var(--attention-icon);
   --color-success: var(--success);
   --color-danger: var(--danger);
   /* Three more statuses, so each group of the Applications list has a colour of its own. */
@@ -48,7 +49,6 @@
   --color-hue-pink: var(--hue-pink);
   --color-hue-sky: var(--hue-sky);
   --color-hue-teal: var(--hue-teal);
-  --color-hue-coral: var(--hue-coral);
   /* The AI companies' own colours, on their marks alone. Codex and Grok are black and white. */
   --color-mark-claude: var(--mark-claude);
   --color-mark-antigravity: var(--mark-antigravity);
@@ -141,7 +141,6 @@
   --hue-pink: #b13da3;
   --hue-sky: #028bc8;
   --hue-teal: #019293;
-  --hue-coral: #c71e4a;
   --attention: #9f6000;
   --attention-icon: #ac7204;
   --success: #0f6e3f;
@@ -223,7 +222,6 @@
   --hue-pink: #a8349b;
   --hue-sky: #016c9d;
   --hue-teal: #057172;
-  --hue-coral: #c51b48;
   --attention: #643a00;
   --attention-icon: #8c5c03;
   --success: #0a4c2b;
@@ -273,7 +271,6 @@
     --hue-pink: #dd7ace;
     --hue-sky: #53bbf8;
     --hue-teal: #02afaf;
-    --hue-coral: #f46178;
     --attention: #fbbf24;
     --attention-icon: #ffb84d;
     --success: #4ade80;
@@ -319,7 +316,15 @@
     --action: #aaccff;
     --on-action: #121212;
     --stop: #ffb3bf;
+    /* The light rule for More contrast holds here too, so the dark look says its icons again. */
+    --hue-copper: #e07148;
+    --hue-indigo: #9583f9;
+    --hue-green: #aade70;
+    --hue-pink: #dd7ace;
+    --hue-sky: #53bbf8;
+    --hue-teal: #02afaf;
     --attention: #fdd35f;
+    --attention-icon: #ffb84d;
     --success: #86efac;
     --danger: #ffb3bf;
     --progress: #aaccff;
@@ -380,8 +385,8 @@ body {
   mask: url("../../../assets/brand/applycalm-mark-mono.svg") center / contain no-repeat;
 }
 
-/* The icon of a page, a route or a file has a light fill inside its lines. A status has lines alone,
-   so the two stay apart without their colours too. */
+/* The icon of a page or a file has a light fill inside its lines. A status and a route have lines
+   alone, so they stay apart from it without their colours too. */
 .page-icon {
   fill: color-mix(in oklab, currentColor 18%, transparent);
 }

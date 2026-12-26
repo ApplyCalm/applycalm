@@ -7,16 +7,7 @@ import { count, sinceShort } from "../format.ts";
 import { useLocale } from "../i18n.ts";
 import { useFrameData } from "../frame/frame-data.ts";
 import type { Kept, Listed, Status } from "../preview/model.ts";
-import {
-  Button,
-  CutText,
-  Dot,
-  FOCUS,
-  Icon,
-  PAGE_ICON,
-  PageHeader,
-  SearchField,
-} from "@applycalm/ui";
+import { Button, CutText, Dot, FOCUS, Icon, PageHeader, SearchField } from "@applycalm/ui";
 import type { SettingsState } from "../use-settings.ts";
 import { EmployersButton } from "../employers/EmployerLinks.tsx";
 import { ROUTES, routeWord, STATUSES, statusMark, statusWord } from "../workspace/words.ts";
@@ -86,10 +77,7 @@ function RowMeta({
       key: "route",
       node: (
         <>
-          <Icon
-            icon={ROUTES[application.route].icon}
-            className={PAGE_ICON[ROUTES[application.route].hue]}
-          />
+          <Icon icon={ROUTES[application.route].icon} className={ROUTES[application.route].look} />
           <span className="sr-only">{routeWord(t, application.route)}</span>
         </>
       ),

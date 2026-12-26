@@ -353,12 +353,15 @@ for (const language of ["en", "ar"] as const) {
         await toggle.click();
         await shown(yes, { state: "hidden" });
         await shown(card.getByText(HELD));
-        await page
-          .locator("header")
-          .getByRole("button", { name: say("workspace.goToQuestion") })
-          .click();
+        const way = page.locator("header").getByRole("button", {
+          name: say("workspace.goToQuestion"),
+        });
+        await way.click();
         await shownWhen(page, () => document.activeElement?.hasAttribute("data-choice") === true);
         assert.equal(await save.isChecked(), true);
+        // Yes and No are outlined, so the header's button stays the filled one with both in view.
+        await shown(yes);
+        await shown(way.and(page.locator(".bg-action")));
         await page.screenshot({ path: join(shots, `${language}-held.png`) });
         await yes.click();
         await shown(page.locator("article").filter({ hasText: say("ready.filled") }), {
