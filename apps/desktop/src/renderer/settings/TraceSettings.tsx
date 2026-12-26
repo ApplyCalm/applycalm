@@ -50,7 +50,7 @@ function saidOf(t: TFunction, typed: string, tested: Tested | undefined, locale:
   if (tested?.address !== typed)
     return { dot: "bg-line-strong", words: t("settings.traces.notTested") };
   return tested.answer === undefined
-    ? { dot: "bg-attention", words: t("settings.traces.testing") }
+    ? { dot: "bg-attention-icon", words: t("settings.traces.testing") }
     : answerSaid(t, tested.answer, locale);
 }
 

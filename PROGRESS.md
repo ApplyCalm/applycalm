@@ -26,6 +26,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-26 Took the pictures of Traces for developers again with the new look, and gave the dot of a running test the colour of the other marks.
 - 2026-12-26 A trace now starts with the work it times, counts only the calls it had no room for, and stops for good as the app quits. Test says when a web page answers, and what it says is always of the last press (council on traces, round 1).
 - 2026-12-26 Developers can have ApplyCalm send traces to an OpenTelemetry collector of their own, under Settings, Advanced. It is off until an address is saved. A trace holds names of steps, times, counts and kinds of errors, and no text of the person, a page or a job.
 - 2026-12-26 Two tests that stop Pi after its first reply now fail when the reply never comes. Before, their fallback limit let them pass.
@@ -55,4 +56,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-25 Each AI tool's client hands on what the tool itself says a turn used: tokens by kind and model, Kiro's credits, and a cost only where the tool names one. Nothing is reckoned or guessed. The first step of the Usage page.
 - 2026-12-25 The app counts what each AI tool says it used as the agent works, a helper, a side chat and a CV import among them. No screen shows it yet.
 - 2026-12-25 The workspace keeps what each turn of an AI used, as numbers alone, for 92 days or as long as the person says. A deleted application's counts stay without saying whose they were.
-- 2026-12-25 A phone lists a job an outside agent suggested once you added it on the computer, and never shows its card. A test holds that.
