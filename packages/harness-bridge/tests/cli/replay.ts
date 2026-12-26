@@ -28,6 +28,8 @@ function limited() {
 
 async function claude() {
   if (args[0] === "auth") return print({ loggedIn: !signedOut });
+  // The app keeps a turn's input open for more words, so this one is written before it is read.
+  if (args.includes("--model")) writeFileSync(join(folder, "run-env"), JSON.stringify(process.env));
   if (model.startsWith("steer")) return steeredClaude(folder, model);
   const input = readFileSync(0, "utf8");
   if (input.includes("control_request"))
