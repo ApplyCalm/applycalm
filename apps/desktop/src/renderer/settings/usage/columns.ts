@@ -1,6 +1,6 @@
 // The columns of the Usage page's chart, which its table by day shows too.
 import type { UsagePrice } from "../../../shared/usage.ts";
-import { type Bucket, type Figures, figuresOf, type Group, within } from "./figures.ts";
+import { type Bucket, type Figures, figuresOf, type Group } from "./figures.ts";
 
 export interface Column {
   readonly bucket: Bucket;
@@ -15,9 +15,16 @@ export function columnsOf(
   providers: readonly Group[],
   prices: readonly UsagePrice[],
 ): readonly Column[] {
+  const grouped = providers.map(({ of, rows }) => ({
+    of,
+    byTime: Map.groupBy(rows, ({ at }) => {
+      const time = Date.parse(at);
+      return buckets.find(({ from, to }) => time >= from && time < to);
+    }),
+  }));
   return buckets.map((bucket) => {
-    const parts = providers
-      .map(({ of, rows }) => ({ of, rows: within(bucket, rows) }))
+    const parts = grouped
+      .map(({ of, byTime }) => ({ of, rows: byTime.get(bucket) ?? [] }))
       .filter(({ rows }) => rows.length > 0);
     return {
       bucket,

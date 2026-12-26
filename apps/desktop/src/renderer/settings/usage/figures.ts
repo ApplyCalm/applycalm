@@ -210,10 +210,6 @@ export function groupsOf(
     );
 }
 
-/** The rows of one column of the chart. */
-export const within = ({ from, to }: Bucket, rows: readonly UsageRow[]): readonly UsageRow[] =>
-  rows.filter(({ at }) => new Date(at).getTime() >= from && new Date(at).getTime() < to);
-
 /** The numbers beside the chart's lines, from zero to a round one no column is over. */
 export function heightsOf(values: readonly number[]): readonly number[] {
   const top = Math.max(0, ...values);
