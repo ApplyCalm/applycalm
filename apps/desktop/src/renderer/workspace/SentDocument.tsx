@@ -1,4 +1,4 @@
-import { Button, ContentText, CutText, FOCUS, Icon } from "@applycalm/ui";
+import { Button, ContentText, CutText, FOCUS, Icon, PAGE_ICON } from "@applycalm/ui";
 import { Check, Copy, Eye, EyeOff, FileText } from "lucide-react";
 import {
   useContext,
@@ -129,7 +129,7 @@ export function SentDocument({ id, name, size }: FileInfo) {
   return (
     <li className="min-w-0 scroll-my-2 rounded-card bg-sunken">
       <div className="relative flex min-w-0 items-center gap-2 rounded-card px-3 py-2 hover:bg-surface">
-        <Icon icon={FileText} className="text-ink-muted" />
+        <Icon icon={FileText} className={PAGE_ICON.pink} />
         <span className="min-w-0 flex-1">
           <CutText className="block text-small font-medium" text={name} title={name} />
           <span className="block text-meta text-ink-muted tabular-nums">

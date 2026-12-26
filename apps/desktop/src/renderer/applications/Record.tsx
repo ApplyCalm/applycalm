@@ -9,7 +9,7 @@ import { whoseWord } from "../cv-file.ts";
 import { dayMonth, minutesLong } from "../format.ts";
 import { useLocale } from "../i18n.ts";
 import type { Kept, RecordEvent, Status } from "../preview/model.ts";
-import { Button, ContentText, Dot, Icon } from "@applycalm/ui";
+import { Button, ContentText, Dot, Icon, PAGE_ICON } from "@applycalm/ui";
 import { StatusMenu } from "../workspace/AgentHeader.tsx";
 import { cvVersion, Facts } from "../workspace/Facts.tsx";
 import { statusWord } from "../workspace/words.ts";
@@ -145,7 +145,7 @@ function SentLine({ cv }: { readonly cv: NonNullable<Kept["cv"]> }) {
   const locale = useLocale();
   return (
     <p className="flex min-w-0 gap-2 text-body">
-      <Icon icon={FileText} className="mt-1 text-ink-muted" />
+      <Icon icon={FileText} className={`mt-1 ${PAGE_ICON.pink}`} />
       <span className="flex min-w-0 flex-col">
         {/* Lines of a long name start at the page's start edge. Chromium has no other name for it. */}
         <bdi dir="ltr" className="wrap-anywhere [text-align:-webkit-match-parent]">

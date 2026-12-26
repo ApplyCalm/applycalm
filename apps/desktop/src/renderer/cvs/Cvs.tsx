@@ -7,7 +7,7 @@ import { useFrameData } from "../frame/frame-data.ts";
 import { count, dayMonth, isolated, sinceShort } from "../format.ts";
 import { useLanguage, useLocale } from "../i18n.ts";
 import { nameOfLanguage } from "../language-names.ts";
-import { Button, CutText, Dot, FOCUS, Icon, PageHeader } from "@applycalm/ui";
+import { Button, CutText, Dot, FOCUS, Icon, PAGE_ICON, PageHeader } from "@applycalm/ui";
 import { ActionLink } from "../profile/parts.tsx";
 import type { SettingsState } from "../use-settings.ts";
 import { Fact } from "../workspace/Facts.tsx";
@@ -44,9 +44,9 @@ function CvRow({ cv, selected, now }: CvRowProps) {
     >
       <span
         aria-hidden="true"
-        className="grid size-8 shrink-0 place-items-center rounded-control border border-line bg-raised text-ink-muted"
+        className="grid size-8 shrink-0 place-items-center rounded-control border border-line bg-raised"
       >
-        <Icon icon={FileText} />
+        <Icon icon={FileText} className={PAGE_ICON.pink} />
       </span>
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="flex items-baseline gap-3">

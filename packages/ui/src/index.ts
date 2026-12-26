@@ -18,6 +18,7 @@ export { Slider } from "./Slider.tsx";
 export { SwatchGroup } from "./SwatchGroup.tsx";
 export { TextField } from "./TextField.tsx";
 export { type Dock, Frame, SidebarButton, useHideSidebar, useFrame } from "./frame/Frame.tsx";
+export { type Hue, PAGE_ICON } from "./page-icon.ts";
 export { PageHeader } from "./frame/PageHeader.tsx";
 export { JobRow, type RowMenu } from "./frame/JobRow.tsx";
 export { PersonMenu } from "./frame/PersonMenu.tsx";

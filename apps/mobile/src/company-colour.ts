@@ -1,5 +1,5 @@
-// The colour of a company's initial. It is the one the desktop gives the same company, so a person
-// finds it again on either screen (apps/desktop/src/renderer/applications/company-colour.ts).
+// The colour of a company's initial on the phone, the same one each time. The desktop draws every
+// initial in grey.
 
 export const COMPANY_COLOURS = ["blue", "teal", "green", "amber", "red", "pink", "purple"] as const;
 export type CompanyColour = (typeof COMPANY_COLOURS)[number];

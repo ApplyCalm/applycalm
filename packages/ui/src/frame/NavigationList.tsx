@@ -1,11 +1,14 @@
 import type { LucideIcon } from "lucide-react";
 import { FOCUS } from "../Button.tsx";
 import { Icon } from "../Icon.tsx";
+import { type Hue, PAGE_ICON } from "../page-icon.ts";
 
 /** One destination of the navigation, with its name in the person's language. */
 export interface NavigationItem {
   readonly id: string;
   readonly icon: LucideIcon;
+  /** The colour of its icon, which no neighbour in the list shares. */
+  readonly hue: Hue;
   readonly href: string;
   readonly name: string;
 }
@@ -40,9 +43,9 @@ export function NavigationList({ navigation, onPick }: NavigationListProps) {
               href={item.href}
               onClick={onPick}
               aria-current={item.id === navigation.current ? "page" : undefined}
-              className={`${ITEM} min-h-8 py-1 text-body text-ink hover:bg-lit/60 aria-[current=page]:bg-lit aria-[current=page]:font-medium [&_svg]:text-ink-muted aria-[current=page]:[&_svg]:text-link`}
+              className={`${ITEM} min-h-8 py-1 text-body text-ink hover:bg-lit/60 aria-[current=page]:bg-lit aria-[current=page]:font-medium`}
             >
-              <Icon icon={item.icon} />
+              <Icon icon={item.icon} className={PAGE_ICON[item.hue]} />
               {item.name}
             </a>
           </li>

@@ -5,7 +5,7 @@ import type { ContactChoice, ImportReview, ReviewGroup } from "../../shared/impo
 import { useLanguage, useLocale } from "../i18n.ts";
 import { nameOfLanguage } from "../language-names.ts";
 import { someYears } from "../profile/parts.tsx";
-import { ChoiceGroup, Dot, Icon, TextField } from "@applycalm/ui";
+import { ChoiceGroup, Dot, Icon, PAGE_ICON, TextField } from "@applycalm/ui";
 import type { Fields } from "../profile/form-values.ts";
 import { type EntryEditing, FoundRow } from "./FoundRow.tsx";
 import { FIELD } from "./view.ts";
@@ -44,7 +44,7 @@ function CvToKeep({ cv, at, fields, change, problems }: CvToKeepProps) {
   return (
     <li className="flex flex-col gap-3 rounded-card border border-line bg-raised p-4">
       <p className="flex min-w-0 items-center gap-2 text-small text-ink-muted">
-        <Icon icon={FileText} />
+        <Icon icon={FileText} className={PAGE_ICON.pink} />
         <bdi className="min-w-0 truncate">{t("import.fromFile", { file: cv.file })}</bdi>
         <Dot />
         <span className="shrink-0">{nameOfLanguage(cv.language, language)}</span>

@@ -3,7 +3,7 @@ import type { DragEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { count } from "../format.ts";
 import { useLocale } from "../i18n.ts";
-import { Button, Icon } from "@applycalm/ui";
+import { Button, Icon, PAGE_ICON } from "@applycalm/ui";
 import type { ImportActions } from "./view.ts";
 
 // The page takes the drop, so the window never opens a dropped file as a page.
@@ -30,7 +30,7 @@ export function ChooseFiles({ actions }: { readonly actions: ImportActions | und
           aria-hidden="true"
           className="grid size-10 place-items-center rounded-card border border-line bg-surface text-ink-muted"
         >
-          <Icon icon={FileUp} />
+          <Icon icon={FileUp} className={PAGE_ICON.pink} />
         </span>
         <p className="text-heading font-medium">{t("import.drop")}</p>
         <p className="max-w-md text-small text-ink-muted">{t("import.dropHint")}</p>

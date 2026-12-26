@@ -15,7 +15,7 @@ import {
 import { type ReactNode, use, useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Application, Tab } from "../preview/model.ts";
-import { Button, FOCUS, Icon, IconButton } from "@applycalm/ui";
+import { Button, FOCUS, Icon, IconButton, PAGE_ICON } from "@applycalm/ui";
 import { CoveredContext } from "../frame/covered.ts";
 import { WebPage } from "./WebPage.tsx";
 
@@ -99,10 +99,10 @@ interface DrivingProps {
 }
 
 const DRIVING = {
-  fills: { icon: PenLine, look: "border-link bg-lit text-ink" },
-  reads: { icon: BookOpen, look: "border-link bg-lit text-ink" },
-  waits: { icon: CirclePause, look: "border-attention bg-raised text-ink" },
-  person: { icon: Hand, look: "border-line-strong bg-raised text-ink" },
+  fills: { icon: PenLine, look: "text-link" },
+  reads: { icon: BookOpen, look: "text-link" },
+  waits: { icon: CirclePause, look: "text-attention" },
+  person: { icon: Hand, look: "" },
 } as const;
 
 /**
@@ -129,9 +129,9 @@ export function DrivingMark({ agent, reads = false, waits = false }: DrivingProp
     <span
       role="status"
       title={words}
-      className={`inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-small font-medium @min-[44em]/toolbar:min-w-[5em] @max-[44em]/toolbar:shrink-0 @max-[44em]/toolbar:px-1.5 ${look}`}
+      className={`inline-flex h-7 items-center gap-1.5 rounded-full border border-line bg-raised px-2.5 text-small font-medium @min-[44em]/toolbar:min-w-[5em] @max-[44em]/toolbar:shrink-0 @max-[44em]/toolbar:px-1.5`}
     >
-      <Icon icon={icon} className={waits ? "text-attention" : ""} />
+      <Icon icon={icon} className={look} />
       <span className="@min-[44em]/toolbar:truncate @max-[44em]/toolbar:sr-only">{words}</span>
     </span>
   );
@@ -188,7 +188,7 @@ export function NoPage({ text, children }: NoPageProps) {
       data-part={covered ? undefined : "page"}
       className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 bg-paper text-ink-muted"
     >
-      <Icon icon={Globe} />
+      <Icon icon={Globe} className={PAGE_ICON.sky} />
       <p className={children ? "text-heading font-medium text-ink" : "text-small"}>
         {text ?? t("browser.noPage")}
       </p>

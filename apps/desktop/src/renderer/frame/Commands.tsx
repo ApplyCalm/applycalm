@@ -2,9 +2,11 @@ import { Autocomplete } from "@base-ui/react/autocomplete";
 import { Dialog } from "@base-ui/react/dialog";
 import {
   FOCUS,
+  type Hue,
   Icon,
   measureEdges,
   type NavigationItem,
+  PAGE_ICON,
   useFrame,
   useInertBehind,
 } from "@applycalm/ui";
@@ -106,6 +108,8 @@ interface CommandLook {
   readonly id?: string;
   readonly label: string;
   readonly icon: LucideIcon;
+  /** A page keeps the hue its icon has in the sidebar. */
+  readonly hue?: Hue;
   /** The row stays in view and takes the focus back, or gives it to the field it turns to. */
   readonly keepRow?: true | "field";
   readonly shortcut?: Chord;
@@ -137,6 +141,7 @@ const go = (href: string) => () => {
 const visit = (page: NavigationItem) => ({
   label: page.name,
   icon: page.icon,
+  hue: page.hue,
   ...(page.id === "settings" ? { shortcut: SETTINGS } : {}),
   ...(page.id === "usage" ? { shortcut: USAGE } : {}),
   run: go(page.href),
@@ -148,11 +153,12 @@ function useApplications(query: string) {
   const jobs = commandOrder(workingOn, opened);
   if (!opened.length && jobs.length) setOpened(jobs);
   const recent = query === "" ? jobs.slice(0, 12) : jobs;
-  return recent.map((job) => ({
+  return recent.map((job): Command => ({
     id: job.id,
     label: job.role,
     detail: job.company,
     icon: AppWindow,
+    hue: "indigo",
     run: go(`${base}workspace/${job.id}`),
   }));
 }
@@ -229,10 +235,11 @@ function matches(groups: Group[], query: string) {
 type Pick = (item: Command, event?: Event) => void;
 
 const PLAIN = "data-highlighted:bg-lit";
-const DANGER = "text-danger data-highlighted:bg-danger/10";
+const DANGER = "text-danger data-highlighted:bg-lit";
 
 function Entry({ item, pick }: { readonly item: Command; readonly pick: Pick }) {
   const { t } = useTranslation();
+  const colour = item.hue === undefined ? "" : PAGE_ICON[item.hue];
   const words = { ctrl: t("frame.keyCtrl"), shift: t("frame.keyShift") };
   return (
     <Autocomplete.Item
@@ -243,7 +250,7 @@ function Entry({ item, pick }: { readonly item: Command; readonly pick: Pick }) 
       onClick={(event) => pick(item, event.nativeEvent)}
       className={`flex h-9 cursor-pointer items-center gap-2 rounded-control px-2 text-body outline-none aria-disabled:cursor-default aria-disabled:text-line-strong ${item.danger ? DANGER : PLAIN}`}
     >
-      <Icon icon={item.icon} pointing={item.icon === PanelLeft} />
+      <Icon icon={item.icon} pointing={item.icon === PanelLeft} className={colour} />
       <span className="min-w-0 flex-1 truncate" title={item.off ?? item.label}>
         <bdi>{item.label}</bdi>
       </span>

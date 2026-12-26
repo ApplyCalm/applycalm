@@ -42,47 +42,36 @@ export function sectionInRoute(route: string): Section {
   return OWN_ADDRESS.find((section) => section === named) ?? "providers";
 }
 
+/** Each section's icon and its hue, which no neighbour has. */
+const LOOK: Readonly<Record<Section, Pick<NavigationItem, "icon" | "hue">>> = {
+  providers: { icon: Bot, hue: "indigo" },
+  usage: { icon: ChartColumn, hue: "teal" },
+  general: { icon: Settings2, hue: "copper" },
+  shortcuts: { icon: Keyboard, hue: "green" },
+  browser: { icon: Globe, hue: "sky" },
+  phones: { icon: Smartphone, hue: "coral" },
+  outside: { icon: Plug, hue: "indigo" },
+  data: { icon: HardDrive, hue: "teal" },
+  advanced: { icon: Wrench, hue: "pink" },
+};
+
 /** The list of sections, each with its icon, name and address under `base`. */
 export function sectionItems(t: TFunction, base: string): NavigationItem[] {
-  return [
-    { id: "providers", icon: Bot, href: `${base}settings`, name: t("settings.providers.title") },
-    { id: "usage", icon: ChartColumn, href: `${base}settings/usage`, name: t("usage.title") },
-    {
-      id: "general",
-      icon: Settings2,
-      href: `${base}settings/general`,
-      name: t("settings.general.title"),
-    },
-    {
-      id: "shortcuts",
-      icon: Keyboard,
-      href: `${base}settings/shortcuts`,
-      name: t("settings.shortcuts.title"),
-    },
-    {
-      id: "browser",
-      icon: Globe,
-      href: `${base}settings/browser`,
-      name: t("settings.browser.title"),
-    },
-    {
-      id: "phones",
-      icon: Smartphone,
-      href: `${base}settings/phones`,
-      name: t("settings.phones.title"),
-    },
-    {
-      id: "outside",
-      icon: Plug,
-      href: `${base}settings/outside`,
-      name: t("settings.outside.title"),
-    },
-    { id: "data", icon: HardDrive, href: `${base}settings/data`, name: t("settings.data.nav") },
-    {
-      id: "advanced",
-      icon: Wrench,
-      href: `${base}settings/advanced`,
-      name: t("settings.advanced.title"),
-    },
-  ];
+  const names: Readonly<Record<Section, string>> = {
+    providers: t("settings.providers.title"),
+    usage: t("usage.title"),
+    general: t("settings.general.title"),
+    shortcuts: t("settings.shortcuts.title"),
+    browser: t("settings.browser.title"),
+    phones: t("settings.phones.title"),
+    outside: t("settings.outside.title"),
+    data: t("settings.data.nav"),
+    advanced: t("settings.advanced.title"),
+  };
+  return SECTIONS.map((id) => ({
+    id,
+    ...LOOK[id],
+    href: id === "providers" ? `${base}settings` : `${base}settings/${id}`,
+    name: names[id],
+  }));
 }
