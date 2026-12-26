@@ -169,9 +169,12 @@ function ModelItem({ model, called, starts, disabled, onName, onRemove }: ModelI
         <div className="min-w-0 flex-1">
           <bdi className="wrap-anywhere">{called}</bdi>
           {called === model ? null : (
-            <bdi dir="ltr" className="block text-meta wrap-anywhere text-ink-muted">
-              {model}
-            </bdi>
+            // An inline bdi, so the line starts where the name above it does in Arabic too.
+            <p className="text-meta text-ink-muted">
+              <bdi dir="ltr" className="wrap-anywhere">
+                {model}
+              </bdi>
+            </p>
           )}
           {why === undefined ? null : <p className="text-meta text-ink-muted">{why}</p>}
         </div>
