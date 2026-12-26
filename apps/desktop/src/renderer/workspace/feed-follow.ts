@@ -12,7 +12,7 @@ export interface Followed {
    * Goes to the newest entry in a smooth move, at once under reduced motion, and follows it
    * again, as the person asks with Scroll to end.
    */
-  readonly toEnd: () => void;
+  readonly toEnd: (source: "entry" | "button") => void;
   /** While held the feed stays where it is as it grows, as T3 Code's timeline does under find. */
   readonly hold: (on: boolean) => void;
   /** Brings `entry` under the feed's top and stops following, as a press on the rail asks. */
@@ -198,18 +198,18 @@ function haltMove(place: ReturnType<typeof placeIn>, sent: ReturnType<typeof pre
 const ASKS = '[data-part="approval"], [data-part="site-ask"]';
 
 /**
- * Opens a card that asks for a yes at its start when it is taller than the feed, where following
- * would hide its heading. The card stays at its start as sizes change, until the person scrolls
- * or presses in it. One that fits is followed, and opens so once it no longer fits.
+ * A tall card opens at its heading. A card that fits can still need that space after a resize,
+ * unless the person has since sent a message below it.
  */
 function cardsOf(feed: HTMLElement, place: ReturnType<typeof placeIn>) {
   let last: { readonly card: Element; at?: number | "away" | undefined } | undefined;
+  const passed = new WeakSet<Element>();
   return {
     /** Gives whether the feed now stands at the start of a card. */
     open: () => {
       const card = [...feed.querySelectorAll(ASKS)].at(-1);
       if (card !== last?.card) last = card && { card };
-      if (last === undefined) return false;
+      if (last === undefined || passed.has(last.card)) return false;
       const start = placeOf(feed, last.card);
       if (start + roomAbove(feed) >= endOf(feed)) {
         if (last.at === feed.scrollTop) place.follow(true);
@@ -224,6 +224,10 @@ function cardsOf(feed: HTMLElement, place: ReturnType<typeof placeIn>) {
     },
     leave: () => {
       if (last !== undefined) last.at = "away";
+    },
+    pass: () => {
+      // Several cards can wait together. Find can keep the observer from seeing any of them.
+      for (const card of feed.querySelectorAll(ASKS)) passed.add(card);
     },
   };
 }
@@ -270,6 +274,7 @@ function sizesOf(
         }),
       );
     },
+    pass: cards.pass,
     stop: () => sizes.disconnect(),
   };
 }
@@ -329,7 +334,8 @@ export function followNewest(feed: HTMLElement, onFollow: (following: boolean) =
       haltMove(place, sent);
       place.revealStep(step);
     },
-    toEnd: () => {
+    toEnd: (source) => {
+      if (source === "entry") sizes.pass();
       follow(true);
       now.going = moves() === "smooth" && Math.abs(endOf(feed) - feed.scrollTop) >= 1;
       // An entry that grows on the way is followed at once, by the sizes above.

@@ -54,6 +54,7 @@ import {
   joinsOf,
   keysOf,
   type Join,
+  ownEntries,
   type Press,
 } from "./feed-parts.ts";
 import { marksOf, type RailMark } from "./rail.ts";
@@ -367,15 +368,14 @@ function useFind(
   return { asked, finding: asked > 0, closeFind };
 }
 
-const isRewind = (item: FeedItem) => item.kind === "cleared" && item.rewind !== undefined;
-/** Goes to the feed's end as the person goes back to a message they had read up to, where its line is. */
-function useEndOnRewind(feed: readonly FeedItem[], followed: RefObject<Followed | undefined>) {
-  const rewinds = feed.filter(isRewind).length;
-  const before = useRef(rewinds);
+// Sending brings the person's words into view even if they were reading an older entry.
+function useEndOnOwn(feed: readonly FeedItem[], followed: RefObject<Followed | undefined>) {
+  const own = ownEntries(feed);
+  const before = useRef(own);
   useLayoutEffect(() => {
-    if (rewinds > before.current) followed.current?.toEnd();
-    before.current = rewinds;
-  }, [rewinds, followed]);
+    if (own > before.current) followed.current?.toEnd("entry");
+    before.current = own;
+  }, [own, followed]);
 }
 
 const liveRun = (item: FeedItem) => item.kind === "run" && item.live === true;
@@ -395,7 +395,7 @@ export function Feed({ application }: { readonly application: Application }) {
   }, []);
   // A press with the keyboard removes the button that had the focus, so the message box takes it.
   const toEnd = (byKeys: boolean) => {
-    followed.current?.toEnd();
+    followed.current?.toEnd("button");
     if (byKeys) document.getElementById(COMPOSER_FIELD)?.focus({ preventScroll: true });
   };
   const marks = useMemo(() => marksOf(application.feed), [application.feed]);
@@ -411,7 +411,7 @@ export function Feed({ application }: { readonly application: Application }) {
   // After find's own effect: this reads the layout, and a feed find is about to hold needs
   // Chromium's anchoring on before that.
   useLayoutEffect(() => followed.current?.settle());
-  useEndOnRewind(application.feed, followed);
+  useEndOnOwn(application.feed, followed);
   // Keep the space while the person reads the results. Resizing when Scroll to end disappears
   // interrupts its smooth move, and keeping the space on another run can hide its heading.
   const room =
