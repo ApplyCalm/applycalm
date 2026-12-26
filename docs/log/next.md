@@ -784,5 +784,9 @@ The numbers from 648 to 684 and from 687 to 694 are left for other branches.
 ## Names and letters that stay with the person
 
 810. Give the agent a name marked "(同身份证)" in Chinese. It counts as one "as on the ID" only with 一致, 相同 or 相符 after it now.
-811. Read the Azerbaijani letter "ə" as a plain letter. It counts as a phonetic one now, so every label that holds it stays with the person.
+811. Read the Azerbaijani letter "ə" as a plain letter. It counts as a phonetic one now, so every label that holds it stays with the person. A list with no name after a birth date also stays with the person where a place in it holds a word that is a month in some language, as "Mar del Plata" and "Nam Định" do, or ends as a Chinese date does.
 812. Take the question of a list with no name after a birth date from its first option in a `select` that shows several lines too. Only a list that shows one line does now.
+
+## A name as on a card
+
+862. Decide whether a name asked for as on a card of no kind, as in "Nom comme sur la carte", is the person's in every language. The guard's words name such a card in Arabic now.

@@ -2,11 +2,15 @@
 
 ## Now
 
-Each of the four new rules for a field's own words opens only what it knows in full. A name "as on" a document needs a document's whole name and nothing beside it, a list after a birth date needs a known question and no option that may be a date, and a Latin "i" reads the same in every word around a field.
+Merge the three guard rules the owner chose on 2026-12-25: a name as an ID writes it, a Latin "i" inside a Cyrillic word, and an unnamed list after a birth date. The four end-to-end files that failed on main pass again since [#526](https://github.com/ApplyCalm/applycalm/pull/526).
 
 Next, finish the second test audit on `tests/halve-suite`, as the owner chose on 2026-12-26.
 
 Finish the [roadmap](./docs/ROADMAP.md). Until the app is built, the agent merges every pull request, including those under rule 31.
+
+The [score](./docs/ENGINEERING.md) on twenty forms without a playbook is 257 of 263, as [ENGINEERING §2.4](./docs/ENGINEERING.md) says why.
+
+See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md).
 
 The [score](./docs/ENGINEERING.md) on twenty forms without a playbook is 257 of 263, as [ENGINEERING §2.4](./docs/ENGINEERING.md) says why.
 
@@ -56,6 +60,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-27 Two end-to-end tests wait for the state they count: off-web for the turn an answer starts, provider-retry for Settings to be gone.
 - 2026-12-27 Five end-to-end tests go by the new names of a provider's accounts: the page of one is titled "Codex · Work", and a model's row in the agent menu shows its account.
 - 2026-12-27 Tailored with two models on added accounts and on models the person typed: each version starts with the models of its own account, and the card names them as the person did.
+- 2026-12-26 A list with no name after a birth date asks its own question over a line of dashes, a place such as "Washington, D.C." or a Ukrainian apostrophe too, and where its first option says "your country" in one word, as Arabic does. A month with Arabic vowel marks and a date in Chinese words keep it with the person. A name "as on" any document of the lists goes to the agent.
 - 2026-12-26 Each of the four new rules for a field's own words opens only what it knows in full. A name "as on" a document needs a document's whole name and nothing beside it, a list after a birth date needs a known question and no option that may be a date, and a Latin "i" reads the same in every word around a field.
 - 2026-12-26 A yes to a helper also ends when its tool's folder or program path changes, and ApplyCalm compares it again just before the text goes. A Codex account added with empty fields still follows Codex's own.
 - 2026-12-26 A search or a helper that waits in line keeps the account it started with. The page of an added account names it, the last step of Add provider shows the folder first and the rest under Advanced, and a custom model can be removed from its row.
@@ -77,4 +82,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-26 Settings has Add provider above the list of providers, with T3 Code's steps, and each added setup has a page of its own to change or delete it.
 - 2026-12-26 The agent menu lists every setup of a provider under its own name and colour, with the models its own tool offers. Mentions, favourites, notices and CV imports name the setup they mean.
 - 2026-12-26 A provider can have several setups, each with its own name, colour, path, folder, arguments and variables. A pick, a job search, a helper and the fallback model name the one they run with, and checks, sign-ins, model lists and limits belong to one. Codex accounts and saved picks stay as they are.
-- 2026-12-26 The test of an AI tool that ignores the request to stop its sign-in gives the tool a shorter wait, so it ends in under a second.

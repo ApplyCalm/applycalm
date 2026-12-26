@@ -68,13 +68,7 @@ void test("a page asks the person for the same fields in either spelling", () =>
     for (const name of names)
       for (const role of ["textbox", "combobox"]) {
         const read = formOf(...(head === "" ? [] : [heading(head)]), ...row(name, role));
-        const [mixed, own] = [theirsIn(read), theirsIn(withCyrillicI(read))];
-        // No spelling opens what the other holds.
-        assert.deepEqual(
-          own.filter((each) => !mixed.includes(each)),
-          [],
-          `${head}: ${name}`,
-        );
+        assert.deepEqual(theirsIn(read), theirsIn(withCyrillicI(read)), `${head}: ${name}`);
       }
 });
 

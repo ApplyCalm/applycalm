@@ -96,6 +96,7 @@ void test(
   LIMIT,
   async () => {
     assert.deepEqual(await pickOn("birth", "Oman"), { answers: [ACTED], kept: ["", "Oman"] });
+    assert.deepEqual(await pickOn("yours", "الأردن"), { answers: [ACTED], kept: ["", "الأردن"] });
   },
 );
 
@@ -108,6 +109,7 @@ void test(
       answers: [THEIRS],
       kept: ["", ""],
     });
+    assert.deepEqual(await pickOn("marked", "شَهْر"), { answers: [THEIRS], kept: ["", ""] });
     assert.deepEqual(await pickOn("years", "Ikinci"), { answers: [THEIRS], kept: ["", ""] });
     assert.deepEqual(await pickOn("chosen", "Oman"), { answers: [THEIRS], kept: ["", "Jordan"] });
     assert.deepEqual(await pickOn("passport", "Oman"), { answers: [THEIRS], kept: ["", ""] });

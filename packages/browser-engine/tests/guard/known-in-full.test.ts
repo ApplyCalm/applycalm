@@ -48,9 +48,22 @@ const labelsOf = (tails: readonly string[], says: readonly SaysAsOn[], gap: stri
     const language = says[at % says.length];
     return language === undefined ? [] : [`Name (${asOn(language, tail, at, gap)})`];
   });
-// Every document is tried with some of the words, as all with all take a minute.
-const some = (all: readonly string[], from: number, spread = 72) =>
+// Every document is tried with some of the words, as all with all take a minute. A list of fewer words
+// than this tries more of the documents with each, so none is left out.
+const some = (all: readonly string[], from: number, spread: number) =>
   all.filter((_, at) => at % spread === from % spread);
+/**
+ * `all` cut into `count` parts, each entry with its place in `all`, which picks what it is tried with.
+ * A test tries one part, as Bun gives it five seconds and a slow computer needs most of a minute for all.
+ */
+function inParts<A>(
+  all: readonly A[],
+  count: number,
+): readonly (readonly (readonly [number, A])[])[] {
+  return Array.from({ length: count }, (_, part) =>
+    [...all.entries()].filter(([at]) => at % count === part),
+  );
+}
 const opened = (labels: readonly string[]) => labels.filter((one) => nameAsOn(one) !== undefined);
 const lost = (labels: readonly string[]) =>
   labels.filter((name) => isSensitive({ name }) && !isPersonsField({ name, role: "textbox" }));
@@ -58,63 +71,58 @@ const lost = (labels: readonly string[]) =>
 const words = every(DOCUMENTS);
 const runs = every(RUN_DOCUMENTS);
 
+const JOINED = [...ANDS, "/", ",", "&", "+", ";", "|", "،", "、", "·"];
+
 void describe("a name as on a document", () => {
-  void test("is known by whole words, and each language has a way to say it", () => {
+  void test("is known by whole words", () => {
     for (const list of [...DOCUMENTS, ...RUN_DOCUMENTS]) assert.doesNotMatch(list, /[*=/&+\d]/);
-    for (const [says, documents, gap] of [
-      [SPACED, words, " "],
-      [RUN, runs, ""],
-    ] as const)
-      for (const [from, language] of says.entries()) {
-        const labels = some(documents, from, 4).map(
-          (one, at) => `Name (${asOn(language, one, at, gap)})`,
-        );
-        assert.notDeepEqual(opened(labels), [], JSON.stringify(language));
-      }
   });
 
-  void test("stays the person's with a number word or a part of an ID in its tail", () => {
-    for (const [says, documents, gap] of [
-      [SPACED, words, " "],
-      [RUN, runs, ""],
-    ] as const)
-      for (const [from, said] of [...NUMBERS, ...PARTS].entries()) {
-        const tails = some(documents, from).flatMap((one) => [
-          `${one}${said}`,
-          `${one} ${said}`,
-          `${said} ${one}`,
-          `${one}-${said}`,
-        ]);
-        const labels = labelsOf(tails, says, gap);
-        assert.deepEqual([said, opened(labels), lost(labels)], [said, [], []]);
-      }
-  });
+  for (const [script, says, documents, gap, count] of [
+    ["words with spaces", SPACED, words, " ", 6],
+    ["words with none", RUN, runs, "", 1],
+  ] as const) {
+    for (const [part, tried] of inParts(says, count).entries())
+      void test(`has a way to say it in each language, in ${script}, part ${part + 1}`, () => {
+        for (const [from, language] of tried) {
+          const labels = some(documents, from, 4).map(
+            (one, at) => `Name (${asOn(language, one, at, gap)})`,
+          );
+          const known = opened(labels);
+          assert.notDeepEqual(known, [], JSON.stringify(language));
+          // The guard leaves the others to the agent with no rule, so the rule knows every document.
+          const missed = labels.filter((name) => !known.includes(name) && isSensitive({ name }));
+          assert.deepEqual(missed, []);
+        }
+      });
 
-  void test("stays the person's with a second thing beside the document", () => {
-    for (const [says, documents, gap] of [
-      [SPACED, words, " "],
-      [RUN, runs, ""],
-    ] as const)
-      for (const [from, join] of [
-        ...ANDS,
-        "/",
-        ",",
-        "&",
-        "+",
-        ";",
-        "|",
-        "،",
-        "、",
-        "·",
-      ].entries()) {
-        const tails = some(documents, from).flatMap((one, at) => {
-          const next = documents[(at + 1) % documents.length] ?? "";
-          return [`${one}${gap}${join}${gap}${next}`, `${one}${gap}${join}${gap}nr`];
-        });
-        const labels = labelsOf(tails, says, gap);
-        assert.deepEqual([join, opened(labels), lost(labels)], [join, [], []]);
-      }
-  });
+    const numbers = [...NUMBERS, ...PARTS];
+    for (const [part, tried] of inParts(numbers, count * 2).entries())
+      void test(`stays the person's with a number or a part of an ID in its tail, in ${script}, part ${part + 1}`, () => {
+        for (const [from, said] of tried) {
+          const tails = some(documents, from, Math.min(72, numbers.length)).flatMap((one) => [
+            `${one}${said}`,
+            `${one} ${said}`,
+            `${said} ${one}`,
+            `${one}-${said}`,
+          ]);
+          const labels = labelsOf(tails, says, gap);
+          assert.deepEqual([said, opened(labels), lost(labels)], [said, [], []]);
+        }
+      });
+
+    for (const [part, tried] of inParts(JOINED, count).entries())
+      void test(`stays the person's with a second thing beside it, in ${script}, part ${part + 1}`, () => {
+        for (const [from, join] of tried) {
+          const tails = some(documents, from, Math.min(72, JOINED.length)).flatMap((one, at) => {
+            const next = documents[(at + 1) % documents.length] ?? "";
+            return [`${one}${gap}${join}${gap}${next}`, `${one}${gap}${join}${gap}nr`];
+          });
+          const labels = labelsOf(tails, says, gap);
+          assert.deepEqual([join, opened(labels), lost(labels)], [join, [], []]);
+        }
+      });
+  }
 });
 
 // How each language says to choose, before or after what is asked for.
@@ -198,35 +206,50 @@ void describe("a list with no name after a birth date", () => {
     assert.deepEqual(partly, []);
   });
 
-  void test("has no question of its own where its first option asks for a part, a number or any option", () => {
-    const asking = every(LANGUAGES.map((language) => language.asking));
-    const asked = [...NUMBERS, ...PRIVATE, ...PARTS, ...ANY_OPTION, ...words, ...runs, ...asking];
-    const opens = CHOOSE.flatMap((says, from) =>
-      some(asked, from, 6)
-        .map((one) => says.replace("%", one))
-        .filter((first) => questionIn([first, ...COUNTRIES]) !== undefined),
-    );
-    assert.deepEqual(opens, []);
-    for (const says of CHOOSE)
-      for (const one of ANY_OPTION.slice(0, 8)) {
-        const seen = seenAfterBirthDate([says.replace("%", one), ...COUNTRIES]);
-        assert.deepEqual([says, seen?.own, seen && isPersonsField(seen)], [says, undefined, true]);
+  const asking = every(LANGUAGES.map((language) => language.asking));
+  const asked = [...NUMBERS, ...PRIVATE, ...PARTS, ...ANY_OPTION, ...words, ...runs, ...asking];
+  for (const [part, tried] of inParts(CHOOSE, 8).entries())
+    void test(`has no question of its own where its first option asks for a part, a number or any option, part ${part + 1}`, () => {
+      for (const [from, says] of tried) {
+        const opens = some(asked, from, 6)
+          .map((one) => says.replace("%", one))
+          .filter((first) => questionIn([first, ...COUNTRIES]) !== undefined);
+        assert.deepEqual(opens, []);
+        for (const one of ANY_OPTION.slice(0, 8)) {
+          const seen = seenAfterBirthDate([says.replace("%", one), ...COUNTRIES]);
+          assert.deepEqual(
+            [says, seen?.own, seen && isPersonsField(seen)],
+            [says, undefined, true],
+          );
+        }
       }
-  });
+    });
 
-  void test("has none where an option may be a date, in any language and any digits", () => {
+  for (const [part, tried] of inParts(LOCALES, 4).entries())
+    void test(`has none where an option names a month in any language, part ${part + 1}`, () => {
+      const months = tried.flatMap(([, locale]) => monthsIn(locale));
+      const opens = months.filter((date) => questionIn(["Select country", date]) !== undefined);
+      assert.deepEqual(opens, []);
+    });
+
+  void test("has none where an option holds a digit of any script", () => {
     assert.equal(questionIn(["Select country", ...COUNTRIES])?.asks, "country");
     const digits = Intl.supportedValuesOf("numberingSystem").map((system) =>
       new Intl.NumberFormat(`en-u-nu-${system}`, { useGrouping: false }).format(1990),
     );
-    const dates = [...digits, ...LOCALES.flatMap(monthsIn)];
-    const opens = dates.filter((date) => questionIn(["Select country", date]) !== undefined);
-    assert.deepEqual(opens, []);
-    for (const topic of TOPICS)
-      for (const date of ["١ يناير ١٩٩٠ ميلادي", "১৯৯০", "Januar", "ม.ค.", "一月"]) {
-        const seen = seenAfterBirthDate([`Select ${phrasesOf(topic)[0]}`, date]);
-        assert.deepEqual([topic, seen?.own], [topic, undefined]);
-        assert.equal(seen !== undefined && isPersonsField(seen), true);
-      }
+    assert.deepEqual(
+      digits.filter((date) => questionIn(["Select country", date]) !== undefined),
+      [],
+    );
   });
+
+  for (const [part, tried] of inParts(TOPICS, 3).entries())
+    void test(`has none for any of its topics where an option may be a date, part ${part + 1}`, () => {
+      for (const [, topic] of tried)
+        for (const date of ["١ يناير ١٩٩٠ ميلادي", "১৯৯০", "Januar", "ม.ค.", "一月"]) {
+          const seen = seenAfterBirthDate([`Select ${phrasesOf(topic)[0]}`, date]);
+          assert.deepEqual([topic, seen?.own], [topic, undefined]);
+          assert.equal(seen !== undefined && isPersonsField(seen), true);
+        }
+    });
 });

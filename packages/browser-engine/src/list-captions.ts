@@ -5,7 +5,7 @@ import type { ElementHandle, Frame, Page } from "playwright-core";
 import { asksToChoose } from "./answer-words.ts";
 import { elementLinesOf, type Seen, tellsHow, withLists } from "./elements.ts";
 import { type Element as Control, onlyTheirs } from "./guard/act.ts";
-import { asksForOne, isPartOfId } from "./guard/id-parts.ts";
+import { asksForOne, isIdAlone, isPartOfId } from "./guard/id-parts.ts";
 import { UNSPACED } from "./guard/private-words.ts";
 import { namesStep } from "./guard/steps.ts";
 import { controlOfRef } from "./labelled-control.ts";
@@ -126,10 +126,11 @@ const isAsked = (words: string): boolean =>
 /** Whether `words` on a button are no answer: how to choose one, or only what is asked. */
 const isUnpicked = (words: string): boolean => tellsHow(words) || isAsked(words);
 
-/** Whether `words` start with what is asked and go on, as "Date of birth May" does. */
+/** Whether `words` start with what is asked, or with "ID", and go on, as "Date of birth May" does. */
 function asksAndGoesOn(words: string): boolean {
   const each = words.split(" ");
-  return each.some((_, at) => at > 0 && isAsked(each.slice(0, at).join(" ")));
+  const starts = each.slice(1).map((_, at) => each.slice(0, at + 1).join(" "));
+  return starts.some((start) => isAsked(start) || isIdAlone(start));
 }
 
 /** Whether `label`, all of a button's name, only asks, so it holds no answer in other words. */
