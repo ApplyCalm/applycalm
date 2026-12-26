@@ -153,3 +153,15 @@ export function keysOf(items: readonly FeedItem[]): string[] {
     return `${base}-${count}`;
   });
 }
+
+/**
+ * How many entries the person made by a press or by what they sent: a message, an ask to a helper
+ * and a return to an earlier message. Agent activity alone must not pull a reader to the end.
+ */
+export const ownEntries = (items: readonly FeedItem[]): number =>
+  items.filter(
+    (item) =>
+      item.kind === "person" ||
+      (item.kind === "helper" && item.forPerson === true) ||
+      (item.kind === "cleared" && item.rewind !== undefined),
+  ).length;

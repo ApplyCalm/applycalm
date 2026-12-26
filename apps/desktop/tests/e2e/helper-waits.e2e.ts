@@ -24,6 +24,7 @@ import {
   STEP_MS,
   watchFront,
 } from "./app.ts";
+import { fieldOf, openFind } from "./find-steps.ts";
 import { FIT_TURN, IMPORT_TURN } from "./fit-steps.ts";
 import { connected, picture, rowOf, stands, toFitTurn } from "./helper-steps.ts";
 import { firstTurnCalls, JOB, send, siteCard } from "./job-steps.ts";
@@ -42,6 +43,7 @@ const LINK = forms.pageUrl("employer");
 const FORM = forms.pageUrl("greenhouse");
 const CODEX = fileURLToPath(new URL("../key-codex.ts", import.meta.url));
 const SMALLEST = { width: 960, height: 640 } as const;
+const TALL = { width: 960, height: 1100 } as const;
 
 // Made-up data only (AGENTS.md, rule 8).
 const OTHER = "Seed Librarian";
@@ -69,6 +71,12 @@ const feedAtEnd = (): boolean => {
   return feed !== null && feed.scrollHeight - feed.scrollTop - feed.clientHeight < 2;
 };
 
+/** Ends once the page has drawn two frames, so the feed has answered its new size. */
+const answered = (): Promise<void> =>
+  new Promise((done) => {
+    requestAnimationFrame(() => requestAnimationFrame(() => done()));
+  });
+
 /** Another application, for the person to have open while the helper of the first one waits. */
 async function addOther(userData: string): Promise<void> {
   mkdirSync(join(userData, "workspace"), { recursive: true });
@@ -91,6 +99,25 @@ const sidebarRow = (page: Page, role: string) =>
     .locator("[data-part=sidebar-dock] nav[aria-labelledby] li")
     .filter({ has: page.getByRole("link", { name: new RegExp(role, "u") }) });
 const box = (page: Page) => page.locator("#composer");
+
+function withLongModel(name: string, language: "en" | "ar", waitForFind?: string) {
+  const calls = firstTurnCalls(FORM).map((call) =>
+    waitForFind !== undefined && call.name === "ac_site_confirm"
+      ? { ...call, when: waitForFind }
+      : call,
+  );
+  return connected(
+    name,
+    { language, appearance: "light" },
+    [{ calls }, { calls: [], waits: true }],
+    {
+      seed: async (userData) => {
+        const file = join(providerRootOf(userData), "bin", "models");
+        writeFileSync(file, `  * ${LONG} (default)\n  - grok-two\n`);
+      },
+    },
+  );
+}
 
 /** The row of the application whose helper waits says so while the person has another one open. */
 async function waitsInSidebar(page: Page, say: Say, file: string) {
@@ -176,17 +203,7 @@ for (const language of ["en", "ar"] as const) {
     `in ${language}, the smallest window shows a model with a long name in the list, the box and the row`,
     LIMIT,
     async () => {
-      const app = await connected(
-        `helper-long-${language}`,
-        { language, appearance: "light" },
-        [{ calls: firstTurnCalls(FORM) }, { calls: [], waits: true }],
-        {
-          seed: async (userData) => {
-            const file = join(providerRootOf(userData), "bin", "models");
-            writeFileSync(file, `  * ${LONG} (default)\n  - grok-two\n`);
-          },
-        },
-      );
+      const app = await withLongModel(`helper-long-${language}`, language);
       try {
         const { page } = app;
         await setPageSize(page, SMALLEST);
@@ -219,6 +236,51 @@ for (const language of ["en", "ar"] as const) {
         assert.ok(asker !== null && standing !== null);
         assert.equal(Math.round(asker.y), Math.round(standing.y));
         await picture(page, row, join(shots, `${language}-small-row`));
+      } finally {
+        await app.close();
+      }
+    },
+  );
+}
+
+for (const finding of [false, true]) {
+  const mode = finding ? "with Find open" : "without Find";
+  void test(
+    `a site card that arrived ${mode} leaves the helper in view after a resize`,
+    LIMIT,
+    async () => {
+      const say = messagesOf("en");
+      const cue = finding ? join(freshFolder("helper-find"), "show-site") : undefined;
+      const app = await withLongModel(finding ? "helper-find-card" : "helper-past-card", "en", cue);
+      try {
+        const { page } = app;
+        await setPageSize(page, TALL);
+        await send(page, say, LINK);
+        if (cue !== undefined) {
+          await shown(page.getByRole("button", { name: say("composer.stop"), exact: true }), {
+            timeout: STEP_MS,
+          });
+          await openFind(page, say);
+          writeFileSync(cue, "");
+        }
+        await siteCard(page, say, FORM);
+        await shownWhen(page, feedAtEnd);
+        await box(page).pressSequentially("@made-up");
+        const list = page.locator("[data-part=models]");
+        await shown(list.getByRole("option").filter({ hasText: LONG }), { timeout: STEP_MS });
+        await box(page).press("Enter");
+        await box(page).pressSequentially(WORDS.en.third);
+        await box(page).press("Enter");
+        const row = rowOf(page, WORDS.en.third);
+        await stands(row, say, "feed.helper.working");
+        await shownWhen(page, feedAtEnd);
+        if (finding) {
+          await fieldOf(page, say).press("Escape");
+          await shown(fieldOf(page, say), { state: "detached" });
+        }
+        await setPageSize(page, SMALLEST);
+        await page.evaluate(answered);
+        assert.equal(await page.evaluate(feedAtEnd), true);
       } finally {
         await app.close();
       }

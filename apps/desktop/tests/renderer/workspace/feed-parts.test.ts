@@ -12,6 +12,7 @@ import {
   foldStates,
   joinsOf,
   keysOf,
+  ownEntries,
   type Press,
 } from "../../../src/renderer/workspace/feed-parts.ts";
 
@@ -216,4 +217,21 @@ void test("a helper a folded run hides neither breaks the line nor draws it past
     ],
   );
   assert.deepEqual([...asidesOf(feed, new Set())].at(0), [0, { first: true, on: false }]);
+});
+
+// The site's card kept a small feed at its start, so what the person asked a helper stood out of
+// view under it (#495, helper-waits.e2e.ts).
+void test("a message, an ask of the person's own to a helper and a way back each count as theirs", () => {
+  const own: FeedItem = {
+    kind: "helper",
+    at,
+    id: 4,
+    state: "working",
+    seconds: 5,
+    forPerson: true,
+  };
+  const back: FeedItem = { kind: "cleared", at, rewind: 1 };
+  const words: FeedItem = { kind: "cleared", at, wantsWords: true };
+  assert.equal(ownEntries([run, said, helper("working"), words, ended("byPerson")]), 0);
+  assert.equal(ownEntries([wrote("Go"), run, own, back, said]), 3);
 });

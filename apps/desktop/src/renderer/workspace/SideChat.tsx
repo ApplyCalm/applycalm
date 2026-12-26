@@ -141,7 +141,7 @@ function Exchanges({ application, questions, view }: SideChatProps) {
   const before = useRef(asked);
   useLayoutEffect(() => {
     // A question the person just asked shows, wherever they had read back to.
-    if (asked > before.current) followed.current?.toEnd();
+    if (asked > before.current) followed.current?.toEnd("entry");
     before.current = asked;
   }, [asked]);
   return (

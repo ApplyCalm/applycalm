@@ -720,3 +720,12 @@ The numbers from 648 to 684 and from 687 to 694 are left for other branches.
 852. Check the host and compare the key in the tool server of a turn the same way as the server for outside agents does.
 853. Add Outside agents in Settings to the measured pass, in a commit of its own, as that file is a check.
 854. Ask before a press on a notification leaves an unsaved form of My profile. The reminders to follow up do the same today.
+
+## The Usage page
+
+855. Count the agent's time up to a normal quit. A turn at work when the person quits ends on the Usage page at the last thing saved of it, so its last seconds are missing.
+856. Keep the line that a cost may be too low when a tool told only some of its cache counts. Today such a count reads as complete.
+
+## The feed
+
+858. Bring a helper's own row into view when more unsent messages stand under it than the feed shows, and move the feed for a new message also when an older one is removed in the same update. Both take a rare moment, and nobody has seen either.

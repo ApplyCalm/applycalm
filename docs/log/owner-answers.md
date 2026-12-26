@@ -1063,3 +1063,7 @@ On 2026-12-26 the owner had the texts for agents checked for stale and contradic
 
 - Merging. Until every phase of the roadmap is built, the agent merges every pull request, those of AGENTS.md, rule 31, included. After that the split of 2026-12-22 holds again.
 - T3 Code's features. The pause of 2026-12-21 is over, as finishing the roadmap includes them.
+- The speed of the work. One heavy job at a time while the owner works at the Mac, as the load had kept them from working. Two at a time once they say they are leaving, until they say they are back.
+- The phone may edit the whole profile: contact details, jobs, studies and salary wishes. It has to be a phone the person allowed.
+- A CV file picked on the phone goes onto a CV the person already has. A new CV from a file comes later.
+- The owner approved `expo-file-system` 58.0.18 so the phone app can delete its local copy of a CV after attaching it.
