@@ -42,7 +42,7 @@
   --color-progress: var(--progress);
   --color-ready: var(--ready);
   --color-interview: var(--interview);
-  /* The colour of each page's icon, and of a route's and a file's (page-icon.ts). */
+  /* The colour of each page's and file's icon (page-icon.ts), and of a route's (words.ts). */
   --color-hue-copper: var(--hue-copper);
   --color-hue-indigo: var(--hue-indigo);
   --color-hue-green: var(--hue-green);

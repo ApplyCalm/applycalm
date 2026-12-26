@@ -10,21 +10,26 @@ import { closeSide, sides } from "./side-box.ts";
 /** How much of Send must show before it counts as on the screen. */
 const HALF = 0.5;
 
-/**
- * Whether the waiting question's Send is on the screen, in a feed scrolled or folded. A question of
- * Yes or No alone has none, as its two buttons are outlined.
- */
+/** The Send of a waiting question. One of Yes or No alone has none, as its buttons are outlined. */
+const SEND = 'button[type="submit"]';
+
+/** Whether the Send of any waiting question is on the screen, in a feed scrolled or folded. */
 function useSendShown(): boolean {
   const [shown, setShown] = useState(false);
   useEffect(() => {
-    const answer = document.querySelector('[data-part="answer"]');
-    if (!answer) return undefined;
-    const send = answer.querySelector('button[type="submit"]');
+    const inView = new Set<Element>();
     const observer = new IntersectionObserver(
-      (entries) => setShown(send !== null && (entries.at(-1)?.intersectionRatio ?? 0) >= HALF),
+      (entries) => {
+        for (const { target, intersectionRatio } of entries)
+          if (target.matches(SEND) && intersectionRatio >= HALF) inView.add(target);
+          else inView.delete(target);
+        setShown(inView.size > 0);
+      },
       { threshold: HALF },
     );
-    observer.observe(send ?? answer);
+    // An answer without a Send is watched in its place, so the outline goes once no Send is left.
+    for (const answer of document.querySelectorAll('[data-part="answer"]'))
+      observer.observe(answer.querySelector(SEND) ?? answer);
     return () => observer.disconnect();
     // After every render: once a question is answered, the next one waits on another card.
   });
@@ -32,8 +37,8 @@ function useSendShown(): boolean {
 }
 
 /**
- * The header's way to the waiting question. While the question's own Send is on the screen, that is the
- * main action, so this one is outlined. An open side chat covers it.
+ * The header's way to the first waiting question. While a question's own Send is on the screen, that
+ * is the main action, so this one is outlined. An open side chat covers it.
  */
 export function GoToQuestion({ application }: { readonly application: string }) {
   const { t } = useTranslation();
@@ -46,7 +51,12 @@ export function GoToQuestion({ application }: { readonly application: string }) 
     focusAnswer();
   };
   return (
-    <Button kind={shown ? "quiet" : "main"} onClick={press}>
+    <Button
+      kind={shown ? "quiet" : "main"}
+      // As wide as the outlined one, or the change could wrap the header and move Send out of view.
+      className={shown ? "" : "border border-transparent"}
+      onClick={press}
+    >
       <Icon icon={MessageCircleQuestion} className={shown ? "text-attention" : ""} />
       {t("workspace.goToQuestion")}
     </Button>

@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-26 Fixed the last points of the council on the new look: the header's way to a question is an outline while any question's Send shows, and it keeps one size.
 - 2026-12-26 Fixed what the first council round and the design critique found in the new look: icons in dark with More contrast, a header button that fills whenever Send is out of sight, and a reached limit in amber.
 - 2026-12-26 Took the approved pictures again with the look the owner chose: neutral surfaces, a blue main button and coloured icons.
 - 2026-12-26 Filled the header's way to a question only while its answer is out of sight.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-25 Settings has Background activity: Balanced, Performance or Battery saver say how often ApplyCalm checks whether jobs are still open and what that waits for, and "Change the rules" holds each rule. Opening an application, the agent, reminders, phones and followed employers never wait.
 - 2026-12-25 The points of the phone design's second review are fixed: the page lifts for the field that is typed in as it grows and as the person goes from one field to another, and an application the person sends by email or by hand shows no steps.
 - 2026-12-25 The points of the phone design's first review are fixed: the large title, the keyboard, sheets over Android's own bar, words that start at their language's side, and what a finished form says about sending.
-- 2026-12-25 The computer tells the phone whether a form, an email or a CV with answers stands ready, and which step an application is at. Until then the phone offered Review and submit where no form was filled in.

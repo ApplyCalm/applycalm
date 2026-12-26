@@ -1,6 +1,8 @@
 // The fill turns of the question cards' end-to-end tests (Questions 15): one that asks what the
 // profile does not answer, and one that types the person's answer, which it reads in its task.
+import type { Page } from "playwright-core";
 import { handoff, read, type, upload } from "./fill-steps.ts";
+import type { Say } from "./messages.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
 export const WHY = "Why do you want to work at Orchard Lane?";
@@ -56,6 +58,10 @@ export const ANSWERED_TURN = {
     handoff("ready_to_submit", READY),
   ],
 };
+
+/** The header's way to the first question that waits. */
+export const wayToQuestion = (page: Page, say: Say) =>
+  page.locator("header").getByRole("button", { name: say("workspace.goToQuestion") });
 
 export function fieldInView(field: Element) {
   const view = field.closest("[data-part=feed]")?.getBoundingClientRect();

@@ -58,7 +58,7 @@ async function hideSend(card: Locator, say: Say) {
 
 /**
  * The header's way to `question` is outlined only while the question's Send shows, as that is the
- * filled button then.
+ * filled button then. It has one width both ways, as a change could wrap the header and hide Send.
  */
 async function wayTo(page: Page, say: Say, question: string) {
   const card = page.locator("article").filter({ hasText: question });
@@ -67,8 +67,11 @@ async function wayTo(page: Page, say: Say, question: string) {
   const send = card.getByRole("button", { name: say("question.send") });
   await send.scrollIntoViewIfNeeded();
   await shown(way.and(page.locator(":not(.bg-action)")));
+  const width = () => way.evaluate((button) => button.getBoundingClientRect().width);
+  const outlined = await width();
   await hideSend(card, say);
   await shown(way.and(page.locator(".bg-action")));
+  assert.equal(await width(), outlined);
   await send.scrollIntoViewIfNeeded();
   await shown(way.and(page.locator(":not(.bg-action)")));
   await fold.click();

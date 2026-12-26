@@ -1,7 +1,7 @@
 interface UsageBarProps {
   readonly share: number;
   readonly mark?: number;
-  /** The limit is reached, so the bar takes the colour of the words beside it. */
+  /** The limit is reached, so the bar takes the colour of the icon beside its words. */
   readonly full?: boolean;
 }
 
