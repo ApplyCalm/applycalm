@@ -43,7 +43,7 @@ function useDraftSetups(draft: ProviderDraft, edit: Edit, page: ToolSetups): Too
     return { encrypts, unreadable: [] };
   }, [checkSaved, provider]);
   const fields = useMemo(() => fieldsOf(draft, provider), [draft, provider]);
-  return { of: () => fields, change, check, browse };
+  return { of: () => fields, change, check, browse, waits: true };
 }
 
 /** What the person gives in the steps of Add provider, and the account's making. */

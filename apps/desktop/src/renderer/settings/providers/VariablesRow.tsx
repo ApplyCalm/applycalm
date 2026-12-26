@@ -293,9 +293,17 @@ function valueFault(
     : undefined;
 }
 
+/** Says that a field saves as the person leaves it only where it does. */
+function helpWords(t: TFunction, { id, setups }: ToolSetupProps): string {
+  const name = providerName(t, id);
+  return setups.waits
+    ? t("settings.providers.own.variablesUse", { name })
+    : t("settings.providers.own.variablesHelp", { name });
+}
+
 /** The environment variables the tool starts with, over the computer's own. */
 export function VariablesRow(props: ToolSetupProps & { readonly check: ToolCheck | undefined }) {
-  const { id, disabled, check } = props;
+  const { disabled, check } = props;
   const { t } = useTranslation();
   const encrypts = check?.encrypts !== false;
   const { rows, issues, answer, edit, moved } = useRows(props, encrypts);
@@ -311,7 +319,7 @@ export function VariablesRow(props: ToolSetupProps & { readonly check: ToolCheck
   return (
     <SettingsRow
       title={t("settings.providers.own.variablesRow")}
-      description={t("settings.providers.own.variablesHelp", { name: providerName(t, id) })}
+      description={helpWords(t, props)}
       control={
         <Button
           ref={addRef}
