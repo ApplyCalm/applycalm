@@ -34,6 +34,7 @@ interface ShownProps {
   readonly read: ReadUsage;
   readonly view: UsageView;
   readonly change: (changes: Partial<UsageView>) => void;
+  readonly counted: ReturnType<typeof countedIn>;
 }
 
 /** The rows of the providers the person counts in, as the chart and the tables take them. */
@@ -41,6 +42,7 @@ function countedIn({ rows, prices, days, now }: ReadUsage, view: UsageView, meas
   const providers = groupsOf(rows, prices, "provider", measure);
   const counted = providers.filter(({ of }) => !view.without.includes(of.provider));
   return {
+    measure,
     providers,
     rows: counted.flatMap((group) => group.rows),
     columns: columnsOf(bucketsOf(days, now), counted, prices),
@@ -48,9 +50,8 @@ function countedIn({ rows, prices, days, now }: ReadUsage, view: UsageView, meas
 }
 
 /** The sum, each provider's part, the chart and the kinds of tokens. */
-function Sums({ speak, read, view, change }: ShownProps) {
-  const measure = view.measure === "cost" ? "cost" : "tokens";
-  const { providers, rows, columns } = countedIn(read, view, measure);
+function Sums({ speak, read, view, change, counted }: ShownProps) {
+  const { measure, providers, rows, columns } = counted;
   const figures = figuresOf(rows, read.prices);
   const drawn = measure === "tokens" ? (figures.tokens ?? 0) > 0 : (figures.paid ?? 0) > 0;
   if (read.rows.length === 0)
@@ -85,10 +86,9 @@ interface BreakdownProps extends ShownProps {
   readonly onModel: (of: Priced) => void;
 }
 
-function Breakdown({ speak, read, view, change, accounts, onModel }: BreakdownProps) {
+function Breakdown({ speak, read, view, change, accounts, onModel, counted }: BreakdownProps) {
   const { t } = speak;
-  const measure = view.measure === "cost" ? "cost" : "tokens";
-  const { rows, columns } = countedIn(read, view, measure);
+  const { measure, rows, columns } = counted;
   if (rows.length === 0) return null;
   const { by } = view;
   const groups = (of: Exclude<UsageView["by"], "day">): readonly Group[] =>
@@ -189,21 +189,22 @@ export function UsagePage({ visible, settings, actions }: UsagePageProps) {
         {t("usage.readFailed")}
       </p>,
     );
-  const shown = { speak, read, view, change };
+  const shown =
+    view.measure === "limits"
+      ? undefined
+      : { speak, read, view, change, counted: countedIn(read, view, view.measure) };
   const ofModel = model === null ? [] : read.rows.filter(isOf(model));
   const price = model === null ? undefined : read.prices.find(isOf(model));
   return (
     <>
       {section(
-        view.measure === "limits" ? (
+        shown === undefined ? (
           <UsageLimits speak={speak} limits={read.limits} accounts={accounts} />
         ) : (
           <Sums {...shown} />
         ),
       )}
-      {view.measure === "limits" ? null : (
-        <Breakdown {...shown} accounts={accounts} onModel={setModel} />
-      )}
+      {shown === undefined ? null : <Breakdown {...shown} accounts={accounts} onModel={setModel} />}
       {view.measure === "cost" ? (
         <UsagePrices
           speak={speak}

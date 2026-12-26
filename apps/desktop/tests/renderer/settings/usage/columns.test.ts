@@ -46,3 +46,35 @@ void test("a provider left out is in no column", () => {
   const counted = providers.filter(({ of }) => of.provider !== "pi");
   assert.equal(columnsOf(bucketsOf(7, NOW), counted, []).at(-1)?.figures.tokens, 5);
 });
+
+void test("the chart reads each timestamp once and puts a boundary in the next column", () => {
+  let reads = 0;
+  const at = (ms: number, input: number) => ({
+    ...row(input, "codex", input),
+    get at() {
+      reads += 1;
+      return new Date(ms).toISOString();
+    },
+  });
+  const buckets = bucketsOf(90, NOW);
+  const first = buckets.at(0);
+  const last = buckets.at(-1);
+  assert.ok(first && last);
+  const rows = [
+    at(last.to, 1),
+    at(first.to, 2),
+    at(first.from, 3),
+    at(first.from - 1, 4),
+    at(last.to - 1, 5),
+    at(first.to - 1, 6),
+  ];
+  const providers = groupsOf(rows, [], "provider", "tokens");
+  reads = 0;
+  const totals = columnsOf(buckets, providers, []).map(({ figures }) => figures.tokens);
+  assert.deepEqual(
+    totals.filter((total) => total !== null),
+    [9, 2, 5],
+  );
+  assert.equal(totals.at(-1), 5);
+  assert.equal(reads, rows.length);
+});
