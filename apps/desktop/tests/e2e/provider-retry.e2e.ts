@@ -356,8 +356,9 @@ for (const language of ["en", "ar"] as const)
             .getByText(say("settings.providers.state.missing"), { exact: true }),
         );
         await page.keyboard.press("Escape");
-        await shown(trigger);
+        // Settings has an agent picker of its own until it is gone.
         await shown(page.locator("[data-part=provider-detail]"), { state: "hidden" });
+        await shown(trigger);
         assert.equal(await trigger.evaluate((node) => document.activeElement === node), true);
         await trigger.click();
         await menu.getByRole("button", { name: "Pi", exact: true }).click();

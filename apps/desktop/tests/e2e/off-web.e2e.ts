@@ -146,7 +146,8 @@ for (const language of ["en", "ar"] as const) {
         await page.screenshot({ path: join(shots, `${language}-question.png`) });
         await card.getByRole("textbox", { name: say("question.answer") }).fill(ANSWER);
         await card.getByRole("button", { name: say("question.send") }).click();
-        await untilEnded(page, "ended");
+        // The stopped turn reads as plainly ended from the saved answer until the fifth one starts.
+        await untilEnded(page, "ended", 5);
         assert.equal((await endings(page)).length, 5);
         await shown(feed.getByText(say("run.ended.notPublicSaved"), { exact: true }));
         assert.equal(await feed.getByRole("button", { name: say("run.tryAgain") }).count(), 0);
