@@ -4,7 +4,7 @@ import { archiveUndone, moved, requestOrder } from "./job-request-order.ts";
 import { pickAgent } from "./job-agent.ts";
 import { pickStepMode } from "./job-step-mode.ts";
 import type { AgentChoice } from "@applycalm/core/agent-choices";
-import { ApplicationNotFound } from "@applycalm/core/applications";
+import { ApplicationNotFound, sourceUrlOf } from "@applycalm/core/applications";
 import { handBack, waitsForHandBack } from "@applycalm/core/fill";
 import { dueByAnswers, NoFitProposed } from "@applycalm/core/fit";
 import { lastQueued } from "@applycalm/core/message-steer";
@@ -144,15 +144,11 @@ async function again(
   const id = Number(retry.application);
   const current =
     asker === THE_PAGE ? asked : await phoneTries(services, await jobView(services, id), asked);
-  const { application } = await services.workspace(storedJob(id));
+  const link = await services.workspace(sourceUrlOf(id));
   const recipient = { searchModel: retry.searchModel };
-  const confirmed = application.sourceUrl === null ? { recipient } : undefined;
-  if (current())
-    services.runs.goOn(id, application.sourceUrl, confirmed, current).catch(services.actionFailed);
+  const confirmed = link === null ? { recipient } : undefined;
+  if (current()) services.runs.goOn(id, link, confirmed, current).catch(services.actionFailed);
 }
-
-const storedLink = async ({ workspace }: JobServices, id: number) =>
-  (await workspace(storedJob(id))).application.sourceUrl;
 
 /**
  * The turn the person's word made due, as `again` starts it, unless a turn of the application is
@@ -161,7 +157,7 @@ const storedLink = async ({ workspace }: JobServices, id: number) =>
  */
 function againUnlessAtWork(services: JobServices, id: number, current: Current): void {
   services.runs
-    .goOnUnlessAtWork(id, storedLink(services, id), current)
+    .goOnUnlessAtWork(id, services.workspace(sourceUrlOf(id)), current)
     .catch(services.actionFailed);
 }
 
@@ -175,7 +171,7 @@ function handedBack(services: JobServices, application: string, ordered: Ordered
     const next = async (current: Current) => {
       await saved;
       if (!current()) return undefined;
-      return { link: (await services.workspace(storedJob(id))).application.sourceUrl, current };
+      return { link: await services.workspace(sourceUrlOf(id)), current };
     };
     const ready = ordered(application, next, asker);
     return Promise.all([saved, ready]).then(([, request]) => request);
@@ -194,7 +190,9 @@ function afterMessage(services: JobServices, id: number, current: Current): Prom
   services.changed(id);
   if (!current() || services.runs.working(id)) return Promise.resolve();
   const link = async () =>
-    (await services.workspace(startsOnMessage(id))) ? storedLink(services, id) : undefined;
+    (await services.workspace(startsOnMessage(id)))
+      ? services.workspace(sourceUrlOf(id))
+      : undefined;
   return services.runs.goOnUnlessAtWork(id, link(), current);
 }
 
@@ -330,7 +328,8 @@ async function tailorAndFill(
   current: Current,
 ) {
   const id = Number(application);
-  const { link } = await linkOf(services, id);
+  const link = await services.workspace(sourceUrlOf(id));
+  if (link === null) throw new ApplicationNotFound({ id });
   if (!current()) return;
   await services.runs.chooseCv(id, Number(cv), language);
   if (!services.runs.working(id)) void services.runs.goOnUnlessAtWork(id, link, current);

@@ -1,5 +1,6 @@
 // How an entry of the line starts once its turn comes (job-line.ts). What the person asked may be
 // minutes old by then, so the turn is the one the application is due now.
+import { sourceUrlOf } from "@applycalm/core/applications";
 import { type Confirmed, confirmedTurns, goOn, type NextTurns } from "./job-next.ts";
 import { noting } from "./job-going.ts";
 import { currentWhile, pageUsed } from "./fill-control.ts";
@@ -13,7 +14,6 @@ import { resumed } from "./job-resume.ts";
 import { whileYesHolds } from "./limit-stands.ts";
 import type { OneAtATime } from "./one-at-a-time.ts";
 import { askedInLine } from "./phone-line.ts";
-import { storedJob } from "./stored-job.ts";
 
 /** Who else hears of the person's presses in the pages of the applications. */
 export interface PageUses {
@@ -68,8 +68,6 @@ function entryStarts(
 ) {
   const { workspace } = runs.options;
   const { unlessAtWork, retry, stillCurrent } = turns;
-  const linkOf = async (application: number) =>
-    (await workspace(storedJob(application))).application.sourceUrl;
   return async (
     ...[one, { confirmed, again, ...asked }, unused, picked]: [
       ...Parameters<LineOptions["start"]>,
@@ -81,11 +79,11 @@ function entryStarts(
     const current = await askedInLine(runs, one, asks, asked);
     if (current === undefined) return;
     if (handedBack && confirmed === undefined) {
-      const ready = async () => ({ link: await linkOf(application), current });
+      const ready = async () => ({ link: await workspace(sourceUrlOf(application)), current });
       const turnsOf: HandsBack["unlessAtWork"] = (...of) => picked(unlessAtWork(...of));
       return afterHandBack(runs, application, ready, { unlessAtWork: turnsOf, gaveBack: true });
     }
-    const link = await linkOf(application);
+    const link = await workspace(sourceUrlOf(application));
     const agreed = agreedTo(confirmed, searchModel);
     const base: NextTurns =
       again === true || phone?.again === true || agreed !== undefined

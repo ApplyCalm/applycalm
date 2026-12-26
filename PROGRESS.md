@@ -2,6 +2,8 @@
 
 ## Now
 
+The first of seven performance changes reads a job link in one query. Next, measure the Usage query with completed and interrupted runs, then the chart, sidebar, runs index, form parsing and audit checkout.
+
 Finish the [roadmap](./docs/ROADMAP.md). Until the app is built the agent merges every pull request, including those under rule 31. The Usage page, the new look, the feed fix and the option to limit CPU use during checks are on main. Next, verify that a single failed read during Take control still shows one error on main. Finish the three guard rules, test reliability, applications on the phone, two models, traces, the bug report and provider settings before starting the next set.
 
 The [score](./docs/ENGINEERING.md) on twenty forms without a playbook is 257 of 263, as [ENGINEERING §2.4](./docs/ENGINEERING.md) says why.
@@ -24,6 +26,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-26 Starting a turn that only needs a job link now reads that link in one query. A job search can still start without a link. Site confirmation still checks the last request.
 - 2026-12-26 Recorded the Take control error notice before and after the fix in English and Arabic. The pictures omit the local log path.
 - 2026-12-26 When the page of another application for the same job could not be told of a change, it is told again. An error that is over no longer makes a later one show too soon.
 - 2026-12-26 One fault of the workspace as you press Take control shows as one error in the notice, and no longer as three.
@@ -53,4 +56,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-25 The first review of outside agents is worked in. Revoke deletes the old key before it makes a new one, another address has a new key and leaves one server, and a yes is kept before the job is added. The text to copy names the server `applycalm-jobs`, so Codex still runs inside ApplyCalm.
 - 2026-12-25 An agent you use outside ApplyCalm can suggest a job, once you turn that on in Settings under Outside agents. The job waits in the sidebar and on its card for your yes, and Revoke cuts off every agent.
 - 2026-12-25 An agent outside the app gets two tools of its own, to suggest a job and to read how that suggestion stands. Nothing in the app starts them yet.
-- 2026-12-25 A stop of an agent's tools, also a helper's or the side chat's, now waits for their store to open and then closes it. A store that cannot open is told in the error log. One that hangs holds a stop for 8 seconds, and can still make its file after that.

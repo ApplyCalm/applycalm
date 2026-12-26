@@ -1,6 +1,7 @@
 // Goes on with each application that waits for the reset of its usage limit (T3_FEATURES §2), by
 // the person's yes. One timer waits for the next reset, as follow-up-watch.ts waits for a day.
 import type { AgentChoice } from "@applycalm/core/agent-choices";
+import { sourceUrlOf } from "@applycalm/core/applications";
 import { dueTurn } from "@applycalm/core/fit";
 import { type LimitWait, limitWaitOf, limitWaits, waitForReset } from "@applycalm/core/limit-waits";
 import { endYes, lapseYes, limitYeses } from "@applycalm/core/limit-yes";
@@ -115,9 +116,9 @@ function waitActs(options: LimitWatchOptions, again: () => Promise<void>) {
   };
   const goes = async (wait: LimitWait) => {
     const { application, afterRun } = wait;
-    const { sourceUrl } = (await workspace(storedJob(application))).application;
+    const link = await workspace(sourceUrlOf(application));
     try {
-      await goOn({ application, link: sourceUrl, atReset: resetOf(wait) }, () => stands(wait));
+      await goOn({ application, link, atReset: resetOf(wait) }, () => stands(wait));
     } finally {
       going.delete(afterRun);
       // No turn began, so the person is told in place of a wait nothing ends.
