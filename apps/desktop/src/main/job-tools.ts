@@ -504,7 +504,7 @@ async function turnWork(
   return (harness, started) =>
     told.pipe(
       Effect.flatMap((words) =>
-        withSteers(runs, scope, (takesWords) =>
+        withSteers(runs, scope, made.fiber, (takesWords) =>
           harness.runTurn({ ...words, cwd, server, said, started, takesWords, ...asking }),
         ),
       ),
