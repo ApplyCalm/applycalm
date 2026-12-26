@@ -58,6 +58,8 @@ export interface ToolReading {
   readonly variables: (provider: ProviderId) => Env;
   /** Whether any are, which opens no secret. */
   readonly anyTyped: (provider: ProviderId) => boolean;
+  /** The models the person typed for the tool, which its own list lacks. */
+  readonly customModels: (provider: ProviderId) => readonly string[];
   /** Changes with what is typed for the tool, as its answers may. "" while nothing is. */
   readonly mark: (provider: ProviderId) => string;
   /** Codex's whole environment, before an account's own home. It throws `SecretUnreadable`. */
@@ -143,6 +145,7 @@ function readingOf(sources: Sources, account: string | null = null): ToolReading
     typed,
     variables: (provider) => inHome(provider, typed(provider).variables),
     anyTyped: (provider) => of(provider).args !== undefined || of(provider).variables !== undefined,
+    customModels: (provider) => (of(provider).models ?? []).map(({ id }) => id),
     mark: (provider) => {
       const { args, variables } = of(provider);
       if (args === undefined && variables === undefined) return "";

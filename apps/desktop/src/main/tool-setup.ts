@@ -6,6 +6,7 @@ import type { Settings } from "../shared/settings.ts";
 import type { ToolCheck, ToolSaved } from "../shared/tool-calls.ts";
 import {
   heldBy,
+  onlyModels,
   type SavedVariable,
   type ToolChange,
   toolSetupOf,
@@ -126,7 +127,7 @@ export async function saveTool(
     await save();
     await secrets.settle();
   }
-  if (isCliProvider(provider)) cliCatalog.setAnew(key);
+  if (isCliProvider(provider) && !onlyModels(change)) cliCatalog.setAnew(key);
   const now = accountOf(services, key);
   const typed = now.typed !== was.typed;
   if (typed || now.home !== was.home) await otherAccount(services, change, typed);

@@ -124,6 +124,34 @@ void test("a level is kept with a direct model of OpenCode in the same way", () 
     assert.deepEqual(await kept(), { ...OWN, openCodeModel: "mistral/plain" });
   }));
 
+void test("a model the person typed for a setup is picked there, at the tool's own level", async () => {
+  const id = "claude-00000000-0000-4000-8000-000000000001";
+  const typed = { models: [{ id: "claude/typed" }] };
+  const settings: Settings = {
+    ...SETTINGS,
+    directInPicker: true,
+    tools: {
+      claude: { models: [{ id: "claude/mine" }] },
+      opencode: { models: [{ id: "openai/typed" }] },
+      pi: { models: [{ id: "openai/typed" }] },
+    },
+    setups: [{ id, name: "Work", tool: typed }],
+  };
+  await searching(settings, async ({ pick, kept }) => {
+    await pick(claude("claude/mine"));
+    assert.deepEqual(await kept(), { ...OWN, cliModel: "claude/mine" });
+    await assert.rejects(pick(claude("claude/mine", "high")), /Unknown reasoning level/);
+    await assert.rejects(pick(claude("claude/typed")), /Unknown provider model/);
+    await pick({ ...claude("claude/typed"), account: id });
+    assert.deepEqual(await kept(), { ...OWN, account: id, cliModel: "claude/typed" });
+    await pick(direct("openai/typed"));
+    assert.deepEqual(await kept(), { ...OWN, openCodeModel: "openai/typed" });
+    await pick({ pi: true, model: "openai/typed" });
+    assert.deepEqual(await kept(), { ...OWN, piModel: "openai/typed" });
+    await assert.rejects(pick({ pi: true, model: "openai/other" }), /Unknown Pi model/);
+  });
+});
+
 void test("picking Settings' model takes the level saved for it, unless the model lost it", async () => {
   await searching(
     { ...SETTINGS, cliModel: "claude/opus", cliEffort: "high" },

@@ -6,6 +6,7 @@ import type { SearchAgentPick } from "../shared/searches.ts";
 import { type ProviderId, providerOfKey } from "../shared/providers.ts";
 import { cliOf } from "../shared/settings.ts";
 import { settingsSetup, setupNamed } from "../shared/setups.ts";
+import { toolSetupOf } from "../shared/tool-setup.ts";
 import { recipientOf } from "./helper-targets.ts";
 import type { JobServices } from "./job-ipc.ts";
 import { harnessOf, type RunAgent } from "./run-agent.ts";
@@ -40,6 +41,12 @@ function setupIn(services: PickServices, provider: ProviderId, { account = null 
   return account;
 }
 
+/** Whether the person typed `model` for the setup `account` of `provider`, or its own for null. */
+const isTypedModel = (
+  { settings }: PickServices,
+  { provider, account, model }: { provider: ProviderId; account: string | null; model: string },
+) => (toolSetupOf(settings(), account ?? provider).models ?? []).some(({ id }) => id === model);
+
 function piSelection(services: PickServices, pick: Picked, stored: AgentChoice | undefined) {
   const { model, effort } = pick;
   const now = services.agentOf(stored);
@@ -65,7 +72,8 @@ function piSelection(services: PickServices, pick: Picked, stored: AgentChoice |
       effort: saved && levels?.includes(saved) ? saved : null,
     };
   }
-  if (!levels || (!settings.piInPicker && !settings.piModel && !now.piModel))
+  const offered = levels ?? isTypedModel(services, { provider: "pi", account, model });
+  if (!offered || (!settings.piInPicker && !settings.piModel && !now.piModel))
     throw new GonePick("Unknown Pi model.");
   return { ...onTool(account), piModel: model };
 }
@@ -80,7 +88,8 @@ function cliSelection(services: PickServices, pick: Picked, stored: AgentChoice 
   const now = agentOf(stored);
   const current = now.account === account ? now.cliModel : undefined;
   const own = account === settingsSetup(settings(), cli) ? cliModel : undefined;
-  if (![own, current].includes(model) && !cliListed(model, account))
+  const offered = [own, current].includes(model) || cliListed(model, account);
+  if (!offered && !isTypedModel(services, { provider: cli, account, model }))
     throw new GonePick("Unknown provider model.");
   const saved = model === own ? cliEffort : undefined;
   const levels = cliLevels(model, account);
@@ -96,9 +105,11 @@ function openCodeSelection(services: PickServices, pick: Picked, stored: AgentCh
   const now = services.agentOf(stored);
   const current = now.account === account ? now.openCode?.model : undefined;
   const ids = services.directModels.get(account ?? "opencode");
-  if (!(directInPicker || configured || now.openCode) || !ids?.has(model))
+  const offered =
+    ids?.has(model) || isTypedModel(services, { provider: "opencode", account, model });
+  if (!(directInPicker || configured || now.openCode) || !offered)
     throw new GonePick("Unknown OpenCode direct model.");
-  const levels = ids.get(model);
+  const levels = ids?.get(model);
   const own = account === settingsSetup(services.settings(), "opencode") ? configured : undefined;
   const saved = model === own?.model ? own.effort : undefined;
   const level = levelOf({ model, effort, current, saved, levels });

@@ -60,6 +60,17 @@ void test("a sensitive value reaches the tool, and neither the settings nor the 
   assert.deepEqual(told, ["anew claude", "account claude"]);
 });
 
+void test("a typed model is saved with no new check of the tool or its account", async () => {
+  const { services, told } = computer();
+  const models = [{ id: "claude/made-up" }];
+  const saved = await saveTool(services, { provider: "claude", models });
+  assert.ok(saved.kind === "saved");
+  assert.deepEqual(saved.settings.tools?.claude, { models });
+  assert.deepEqual(told, []);
+  await saveTool(services, { provider: "claude", models: [], path: "/made-up/claude" });
+  assert.deepEqual(told, ["anew claude"]);
+});
+
 void test("a sensitive variable sent with no value keeps its own, and one taken away loses it", async () => {
   const { services } = computer();
   const { secrets, tools } = services;

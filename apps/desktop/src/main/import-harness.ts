@@ -206,6 +206,8 @@ export interface CodexChoice {
   readonly env?: Readonly<Record<string, string>> | undefined;
   /** The launch arguments the person typed. */
   readonly args?: readonly string[] | undefined;
+  /** The models the person typed, which run though Codex's own list lacks them. */
+  readonly customModels?: readonly string[] | undefined;
   /** The Codex account's home, or undefined for the person's own. */
   readonly home?: string | undefined;
   readonly model?: string | undefined;
@@ -231,7 +233,7 @@ export function chosenSetup(choice: CodexChoice) {
 }
 
 /** The account and traits an application picked, which a run uses in place of Settings'. */
-export type PickedCodex = Omit<CodexChoice, "program" | "env" | "args"> & {
+export type PickedCodex = Omit<CodexChoice, "program" | "env" | "args" | "customModels"> & {
   /**
    * The id of the setup the person added, whose own fields the tool starts with. Left out for a
    * provider's own, as two Codex accounts can share a home.
@@ -332,6 +334,7 @@ function codexOf(
     env: envFor(env, choice.home),
     ownSetup,
     ...(choice.args === undefined ? {} : { args: choice.args }),
+    ...(choice.customModels === undefined ? {} : { customModels: choice.customModels }),
     ...chosenSetup(choice),
     ...(confirmed === undefined ? {} : { confirmedProvider: confirmed }),
   });
@@ -366,11 +369,18 @@ function fakeEnd(script: Omit<FakeTurn, "calls">, quitting: AbortSignal | undefi
   return { ...end, ...cue, ...taking, cued: fileAppears, ...late, ...hold, ...failed };
 }
 
-/** An application's pick names its own home, undefined for the person's own, and its traits. */
-const choiceOf = (settings: CodexChoice | undefined, picked: PickedCodex | undefined) =>
-  settings === undefined || picked === undefined
-    ? settings
-    : { ...picked, program: settings.program, env: settings.env, args: settings.args };
+/**
+ * An application's pick names its own home, undefined for the person's own, and its traits. What
+ * starts Codex and the models the person typed come from the settings alone.
+ */
+function choiceOf(
+  settings: CodexChoice | undefined,
+  picked: PickedCodex | undefined,
+): CodexChoice | undefined {
+  if (settings === undefined || picked === undefined) return settings;
+  const { program, env, args, customModels } = settings;
+  return { ...picked, program, env, args, customModels };
+}
 
 /** A start that finds a saved value it cannot read fails as a turn does, and starts nothing. */
 function unlessUnreadable(make: () => Harness<unknown>): Harness<unknown> {

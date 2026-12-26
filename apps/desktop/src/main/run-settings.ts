@@ -22,6 +22,7 @@ export function codexChosen(
     program: found?.path ?? null,
     env: tools.codexEnv(),
     args: tools.typed("codex").args,
+    customModels: tools.customModels("codex"),
     home: runAccount(data, current).home,
     model: current.codexModel,
     effort: current.codexEffort,
