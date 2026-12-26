@@ -7,9 +7,9 @@ import { join } from "node:path";
 import { after, test } from "node:test";
 import type { Locator, Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
-import { isolated } from "../../src/renderer/format.ts";
+import { compact, isolated } from "../../src/renderer/format.ts";
 import { HOLD_MS } from "../../src/renderer/workspace/more-menu.ts";
-import { LIMIT, shown, STEP_MS, watchFront } from "./app.ts";
+import { LIMIT, openSettings, shown, STEP_MS, watchFront } from "./app.ts";
 import { cvCard, notice, opens, sidebarRow } from "./fork-steps.ts";
 import { shownId, toldTasks } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
@@ -49,6 +49,17 @@ const FORM = forms.pageUrl("greenhouse");
 const SECOND = {
   en: { name: "Opus", provider: "Claude Code", ran: { account: null, model: "claude/opus" } },
   ar: { name: LUNA.displayName, provider: WORK.name, ran: { account: WORK.id, model: LUNA.model } },
+} as const;
+
+/** What the turn of each version says it used. The first tool names its model, the second doesn't. */
+const USED = {
+  first: { model: SOL.model, tokens: { input: 1000, output: 200 } },
+  second: { tokens: { input: 3000, output: 400 } },
+} as const;
+/** Whom the second turn's counts are of, so by the model the person picked for it. */
+const COUNTED = {
+  en: { provider: "claude", account: null, model: "opus" },
+  ar: { provider: "codex", account: WORK.id, model: LUNA.model },
 } as const;
 
 /** Presses `button`, and fails when the employer's page is back within a double click's time. */
@@ -143,6 +154,42 @@ async function bothMade(page: Page, say: Say, language: Language) {
   assert.equal(await page.getByRole("button", { name: say("site.confirm") }).count(), 0);
   assert.equal(await notice(page).count(), 0);
   return { origin, fork };
+}
+
+/** Whom application `id` used, and what for each, of the turns that told their counts. */
+const usedFor = (page: Page, id: string) =>
+  page.evaluate(async (application) => {
+    const { rows } = await window.applycalm.getUsage(0);
+    return rows.flatMap(({ application: of, provider, account, model, input, output }) =>
+      of === application && input !== null ? [{ provider, account, model, input, output }] : [],
+    );
+  }, Number(id));
+
+/** The Usage page counts each version for its own application, provider and model. */
+async function countsEach(
+  page: Page,
+  say: Say,
+  language: Language,
+  { origin, fork }: { origin: string; fork: string },
+): Promise<void> {
+  const own = { provider: "codex", account: null, model: USED.first.model };
+  assert.deepEqual(await usedFor(page, origin), [{ ...own, ...USED.first.tokens }]);
+  assert.deepEqual(await usedFor(page, fork), [{ ...COUNTED[language], ...USED.second.tokens }]);
+  await openSettings(page, "usage");
+  const says = (name: string, tokens: number) =>
+    shown(
+      page
+        .locator("[data-part=usage-breakdown] tbody tr")
+        .filter({ has: page.getByText(name, { exact: true }) })
+        .getByText(compact(tokens, language), { exact: true }),
+    );
+  await says(USED.first.model, 1200);
+  await says(COUNTED[language].model, 3400);
+  const by = say("usage.by.application");
+  await page.locator("[data-section=usage]").getByRole("radio", { name: by, exact: true }).click();
+  const { role, company } = WORDS[language];
+  await says(say("usage.roleAt", { role, company }), 1200);
+  await says(say("usage.roleAt", { role: copyOf(language), company }), 3400);
 }
 
 const widthOf = async (part: Locator) => (await part.boundingBox())?.width ?? 0;
@@ -257,7 +304,10 @@ for (const language of ["en", "ar"] as const)
     `in ${language}, two models tailor one CV, and the person keeps one version`,
     LIMIT,
     async () => {
-      const made = [firstVersion(language), secondVersion(language)];
+      const made = [
+        { ...firstVersion(language), usage: [USED.first] },
+        { ...secondVersion(language), usage: [USED.second] },
+      ];
       const turns = turnsOf(language, { form: FORM, after: made });
       const app = await twoAgents(`two-models-${language}`, language, turns);
       const { page, userData } = app;
@@ -271,6 +321,7 @@ for (const language of ["en", "ar"] as const)
         await pictures(page, join(shots, `${language}-card`));
         await startsBoth(page, say, language, fit);
         const { origin, fork } = await bothMade(page, say, language);
+        await countsEach(page, say, language, { origin, fork });
         const told = toldTasks(userData).length;
         await opens(page, origin);
         const compare = cvCard(page, say).getByRole("button", { name: say("twoModels.compare") });

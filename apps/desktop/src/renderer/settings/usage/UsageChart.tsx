@@ -54,10 +54,12 @@ function ChartTable({ speak, columns, days, measure }: UsageChartProps) {
   return (
     <div className="sr-only">
       <table className="sr-only">
-        <caption>{chartTitle(speak, days, measure)}</caption>
+        <caption className="sr-only">{chartTitle(speak, days, measure)}</caption>
         <thead>
           <tr>
-            <th scope="col">{days === 1 ? speak.t("usage.hour") : speak.t("usage.day")}</th>
+            <th scope="col" className="text-start">
+              {days === 1 ? speak.t("usage.hour") : speak.t("usage.day")}
+            </th>
             <th scope="col">{speak.t("usage.total")}</th>
             {used.map((provider) => (
               <th key={provider} scope="col">
@@ -71,7 +73,9 @@ function ChartTable({ speak, columns, days, measure }: UsageChartProps) {
             .filter(({ figures }) => figures.turns > 0)
             .map(({ bucket, figures, parts }) => (
               <tr key={bucket.from}>
-                <th scope="row">{bucketWords(bucket, days, speak.locale)}</th>
+                <th scope="row" className="text-start">
+                  {bucketWords(bucket, days, speak.locale)}
+                </th>
                 <td>{measureWords(speak, figures, measure)}</td>
                 {used.map((provider) => {
                   const part = parts.find(({ of }) => of.provider === provider);
