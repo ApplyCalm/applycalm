@@ -3,7 +3,7 @@ import { Card } from "../parts/Card.tsx";
 import { useTileSide } from "../parts/Tile.tsx";
 import { useBeside, useColours } from "../theme/look.tsx";
 import { CORNER, LINE_HEIGHT, SIDE, SIZE, SPACE } from "../theme/tokens.ts";
-import { AFTER_INITIAL } from "./ApplicationRow.tsx";
+import { useAfterInitial } from "./ApplicationRow.tsx";
 
 const ROWS = ["first", "second", "third"] as const;
 /** The company, the role and what waits: how wide each bar is, and the text it stands for. */
@@ -27,7 +27,7 @@ export function LoadingRows({ label }: { readonly label: string }) {
   });
   return (
     <View accessible accessibilityRole="progressbar" accessibilityLabel={label}>
-      <Card inset={AFTER_INITIAL}>
+      <Card inset={useAfterInitial()}>
         {ROWS.map((row) => (
           <View key={row} style={{ flexDirection: beside, gap: SPACE.m, padding: SPACE.l }}>
             <View style={{ ...bar, borderRadius: CORNER.tile, width: side, height: side }} />

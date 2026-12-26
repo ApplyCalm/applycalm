@@ -13,7 +13,8 @@ import { SheetTitle } from "../../parts/SheetTitle.tsx";
 import { Words } from "../../parts/Words.tsx";
 import { link } from "../../phone.ts";
 import type { Screens } from "../../screens.ts";
-import type { Colours } from "../../theme/tokens.ts";
+import { useBeside } from "../../theme/look.tsx";
+import { type Colours, MOST, SIZE } from "../../theme/tokens.ts";
 import { QUIET_MS, useHeld, useIsHere, useOffline } from "../../use.ts";
 
 interface Answer {
@@ -65,6 +66,38 @@ function LinkField(props: LinkFieldProps) {
   );
 }
 
+/** What a link is for. It grows no larger than the title over it. */
+function Help() {
+  const { t } = useTranslation();
+  return (
+    <Words tone="inkMuted" maxFontSizeMultiplier={(SIZE.heading * MOST.title) / SIZE.body}>
+      {t("start.help")}
+    </Words>
+  );
+}
+
+interface ToldProps {
+  readonly told: StartTold | undefined;
+  readonly slow: boolean;
+  readonly offline: boolean;
+}
+
+/** What became of the link, under the field. */
+function Told({ told, slow, offline }: ToldProps) {
+  const { t } = useTranslation();
+  if (slow) return <Said tone="inkMuted">{t("start.sending")}</Said>;
+  const said = told === undefined ? undefined : answers(t)[told.kind];
+  return (
+    <>
+      {said === undefined ? null : <Said tone={said.tone}>{said.text}</Said>}
+      {/* An answer from before does not say why Start is off now. */}
+      {offline && told?.kind !== "already" ? (
+        <Said tone="attention">{t("start.offline")}</Said>
+      ) : null}
+    </>
+  );
+}
+
 /** Starts an application from one link, or says why it did not. */
 export function StartForm({ onClose }: { readonly onClose: () => void }) {
   const { t } = useTranslation();
@@ -74,12 +107,13 @@ export function StartForm({ onClose }: { readonly onClose: () => void }) {
   const slow = useHeld(sending, QUIET_MS);
   const offline = useOffline();
   const opens = useOpens(onClose);
+  // Huge text would push the field and Paste out of sight.
+  const helpFirst = useBeside() === "row";
   const off = sending || offline || text.trim() === "";
   const sends = async () => {
     const application = off ? undefined : await start.send(text);
     if (application !== undefined) opens(application);
   };
-  const said = told === undefined ? undefined : answers(t)[told.kind];
   return (
     <SheetForm
       buttons={
@@ -99,7 +133,7 @@ export function StartForm({ onClose }: { readonly onClose: () => void }) {
       }
     >
       <SheetTitle>{t("start.title")}</SheetTitle>
-      <Words tone="inkMuted">{t("start.help")}</Words>
+      {helpFirst ? <Help /> : null}
       <LinkField
         value={text}
         editable={!sending}
@@ -111,16 +145,14 @@ export function StartForm({ onClose }: { readonly onClose: () => void }) {
         onSubmit={() => void sends()}
       />
       <PasteButton
+        help={t("start.pasteHelp")}
         onPaste={(copied) => {
           const pasted = start.pasted(copied);
           if (pasted !== undefined) setText(pasted);
         }}
       />
-      {said === undefined ? null : <Said tone={said.tone}>{said.text}</Said>}
-      {slow ? <Said tone="inkMuted">{t("start.sending")}</Said> : null}
-      {offline && !sending && told === undefined ? (
-        <Said tone="attention">{t("start.offline")}</Said>
-      ) : null}
+      <Told told={told} slow={slow} offline={offline && !sending} />
+      {helpFirst ? null : <Help />}
     </SheetForm>
   );
 }

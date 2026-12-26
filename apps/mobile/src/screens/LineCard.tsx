@@ -10,7 +10,7 @@ import { Marked } from "../parts/Marked.tsx";
 import { Rows } from "../parts/Rows.tsx";
 import { Words } from "../parts/Words.tsx";
 import { SPACE } from "../theme/tokens.ts";
-import { AFTER_INITIAL, ApplicationRow } from "./ApplicationRow.tsx";
+import { ApplicationRow, useAfterInitial } from "./ApplicationRow.tsx";
 import { type Line, lineRows, stillOpen, waitsUntilContinue } from "./line-rows.ts";
 import { reasonOf, WAITS } from "./line-words.ts";
 import { LineSheet } from "./LineSheet.tsx";
@@ -42,6 +42,7 @@ function AfterRestart({ off, onPress }: Pick<LineCardProps, "off" | "onPress">) 
 /** The applications that wait for the agent, the next to start first, under the one it works on. */
 export function LineCard({ line, off, onPress }: LineCardProps) {
   const { t } = useTranslation();
+  const inset = useAfterInitial();
   const [open, setOpen] = useState<string>();
   const rows = lineRows(line);
   // The one the sheet is about can start or leave meanwhile.
@@ -60,7 +61,7 @@ export function LineCard({ line, off, onPress }: LineCardProps) {
           </View>
         )}
         <View>
-          <Rows inset={AFTER_INITIAL}>
+          <Rows inset={inset}>
             {line.running === null ? null : <WorkingRow of={line.running} working />}
             {rows.map((row) => (
               <ApplicationRow

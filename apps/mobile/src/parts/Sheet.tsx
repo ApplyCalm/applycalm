@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect } from "react";
-import { KeyboardAvoidingView, Modal, View } from "react-native";
+import { KeyboardAvoidingView, Modal, Platform, View } from "react-native";
 import { landing } from "../phone.ts";
 import { useColours, useShade } from "../theme/look.tsx";
 import { CORNER, SPACE, WIDEST } from "../theme/tokens.ts";
@@ -13,6 +13,8 @@ interface SheetProps {
   readonly onClose: () => void;
   readonly children: ReactNode;
 }
+
+const IPHONE = Platform.OS === "ios";
 
 /** Says that what a sheet shows came, moved with the keyboard or went. */
 function Lands() {
@@ -45,7 +47,8 @@ export function Sheet({ shows, onClose, children }: SheetProps) {
             flex: 1,
             justifyContent: "flex-end",
             paddingTop: top + SPACE.xl,
-            paddingBottom: bottom + SPACE.l,
+            // An iPhone's sheet covers the tab bar, whose names would show under it otherwise.
+            paddingBottom: (IPHONE ? 0 : bottom) + SPACE.l,
             paddingHorizontal: SPACE.l,
           }}
         >

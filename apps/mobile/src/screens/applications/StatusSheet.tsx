@@ -5,11 +5,11 @@ import { Sheet } from "../../parts/Sheet.tsx";
 import { SheetTitle } from "../../parts/SheetTitle.tsx";
 import { useLanguage } from "../../theme/look.tsx";
 import { SPACE } from "../../theme/tokens.ts";
-import { LOCALE } from "../../when.ts";
 import { Choice } from "../Choice.tsx";
 import { SheetCancel, SheetHead } from "../live/sheet-ends.tsx";
+import { countOf } from "./counted.ts";
 import type { Chosen, OtherStatus, othersOf } from "./rows.ts";
-import { statusWords } from "./status-words.ts";
+import { STATUS_MARKS, statusWords } from "./status-words.ts";
 
 interface StatusSheetProps {
   readonly others: ReturnType<typeof othersOf>;
@@ -21,7 +21,7 @@ interface StatusSheetProps {
 /** The statuses that have no chip of their own. */
 export function StatusSheet({ others, chosen, onChoose, onClose }: StatusSheetProps) {
   const { t } = useTranslation();
-  const number = new Intl.NumberFormat(LOCALE[useLanguage()]);
+  const language = useLanguage();
   const title = t("applications.moreTitle");
   return (
     <Sheet onClose={onClose}>
@@ -34,7 +34,9 @@ export function StatusSheet({ others, chosen, onChoose, onClose }: StatusSheetPr
             {others.map(({ status, count }) => (
               <Choice
                 key={status}
-                label={`${statusWords(t)[status]} ${number.format(count)}`}
+                label={statusWords(t)[status]}
+                mark={STATUS_MARKS[status]}
+                count={countOf(t, count, language)}
                 chosen={status === chosen}
                 inset={SPACE.xl}
                 onChoose={() => onChoose(status)}

@@ -105,7 +105,3 @@ export function othersOf(
     count: rows.filter((row) => row.status === status).length,
   })).filter(({ status, count }) => count > 0 || status === chosen);
 }
-
-/** Whether `chosen` stands behind More. */
-export const isOther = (chosen: Chosen): chosen is OtherStatus =>
-  OTHERS.some((status) => status === chosen);
