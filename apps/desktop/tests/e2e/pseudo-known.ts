@@ -31,19 +31,6 @@ export const KNOWN: readonly Known[] = [
     screens: /^profile\//,
     breaks: [/^Cut below: button "(?:Save|Remove) certification and a few more wor/],
   },
-  {
-    place: "Settings' rows, where a wide control leaves the words no room",
-    screens: /^(?:(?:first|error)\/)?settings/,
-    breaks: [
-      /^Runs out: (?:h3 "Appearance and a few~"|div "How ApplyCalm's screens look)/,
-      /^Runs out: p "(?:Not signed in|Finish signing in|Signed in with|Could not open the sign-in page)/,
-    ],
-  },
-  {
-    place: "the Status heading of Codex's account, beside its sign-in controls",
-    screens: /^settings\/codex\//,
-    breaks: [/^Runs out: h4 "Status and a~"$/],
-  },
 ];
 
 export const knownBreak = (screen: string, fault: string): Known | undefined =>

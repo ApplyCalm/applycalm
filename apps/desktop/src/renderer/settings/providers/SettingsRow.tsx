@@ -15,11 +15,12 @@ interface SettingsRowProps {
 }
 
 const BESIDE =
-  "@min-[32rem]/row:grid @min-[32rem]/row:grid-cols-[minmax(0,1fr)_auto] @min-[32rem]/row:items-center @min-[32rem]/row:gap-8";
+  "@min-[32rem]/row:grid @min-[32rem]/row:grid-cols-[minmax(8rem,1fr)_auto] @min-[32rem]/row:items-center @min-[32rem]/row:gap-8";
 
 /**
  * One setting: its name and what it does at the start, its control at the end, as T3 Code's rows.
- * Under 32 rem the control drops under the words.
+ * Under 32 rem the control drops under the words. Beside them, a wide control wraps before it takes
+ * the words' room.
  */
 export function SettingsRow(props: SettingsRowProps) {
   const {

@@ -238,7 +238,7 @@ for (const language of ["en", "ar"] as const) {
         const tailor = card.getByRole("button", { name: say("fit.tailor") });
         const reachable = () =>
           tailor.evaluate((button) => {
-            button.scrollIntoView({ block: "nearest" });
+            button.scrollIntoView({ block: "center" });
             const room = button.closest("[data-part=feed]")?.getBoundingClientRect();
             const own = button.getBoundingClientRect();
             return room !== undefined && own.top >= room.top && own.bottom <= room.bottom;

@@ -2,7 +2,7 @@
 
 ## Now
 
-Merge the provider settings once their checks pass on the combined desktop build: several accounts of each provider, and models the person types. The problem report is on main since [#524](https://github.com/ApplyCalm/applycalm/pull/524).
+Merge the fix for the four end-to-end files that fail on main: `composer-documents`, `draft-room`, `drafts` and `pseudo`. The provider settings are on main since [#525](https://github.com/ApplyCalm/applycalm/pull/525).
 
 Next, integrate the three guard rules. The second test audit waits on `tests/halve-suite` until they are merged, as the owner chose on 2026-12-26.
 
@@ -28,6 +28,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-27 Four end-to-end files pass on main again. A wide choice in Settings wraps before it takes its words' room, which also mends two rows on the list of `pseudo-known.ts`. The test of a message that was not sent no longer waits 30 seconds for a lock.
 - 2026-12-27 The shared-folder test looks for the new title of an account's page too.
 - 2026-12-27 Took the 27 pictures of the provider accounts again on the combined build.
 - 2026-12-27 Two end-to-end tests wait for the state they count: off-web for the turn an answer starts, provider-retry for Settings to be gone.
@@ -57,4 +58,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-26 A double click on Open on GitHub no longer passes the warning about private text. A report also finds a password in quotes or with Arabic vowel signs, a Windows path with forward slashes and a phone number without its town's code.
 - 2026-12-26 A report checks for private labels in Arabic, Spanish, French, German and Portuguese, and says when the saved profile could not be read. Changing, clearing or closing a report stops a GitHub page that has not opened yet, and a double press on Close no longer reaches the page behind it.
 - 2026-12-26 “Report a problem” stands in Settings, in the notice of an error and in the commands. The person writes and edits every word, and a press opens GitHub's new-issue page in their own browser with the text filled in, or copies it. The app sends nothing. Of an error the report holds its kind, time and places in the app's own code, never its message.
-- 2026-12-26 The pictures show the CV card before and after the two-model option, the choice of accounts and the two drafts side by side in English and Arabic.

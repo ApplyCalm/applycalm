@@ -25,7 +25,19 @@ const broken = new Set<string>();
 
 /** What the long words break on the page that shows. */
 async function faultsOf(page: Page): Promise<string[]> {
+  // The app keeps a feed at its end as it grows. The swap grows it outside the app's own updates.
+  const atEnd = await page.evaluate(() => {
+    const feed = document.querySelector("[data-part=feed]");
+    return feed !== null && feed.scrollHeight - feed.clientHeight - feed.scrollTop < 1;
+  });
   await swapWords(page, words);
+  await page.evaluate((followed) => {
+    const feed = document.querySelector("[data-part=feed]");
+    if (followed && feed !== null) feed.scrollTop = feed.scrollHeight;
+  }, atEnd);
+  await page.evaluate(
+    () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+  );
   const runs = await page.evaluate(textRuns);
   const drawn = runs.some(({ text }) => text.includes(MARK)) ? [] : ["No long words show"];
   return [

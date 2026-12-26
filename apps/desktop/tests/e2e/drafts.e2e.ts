@@ -134,12 +134,11 @@ void test(
       const box = boxOf(page, say);
       const id = await started(page, say, LINK);
       await untilIdle(page);
-      // Another connection holds the store's write lock, so the app's own write of the message
-      // fails once its wait for the lock runs out, as a full disk would fail it. The wait holds the
-      // main process, and the key press with it, so the send has failed when the press returns.
+      // The store refuses the app's own write of the message, as a full disk would.
       const store = new DatabaseSync(join(app.userData, "workspace", DATABASE_FILE));
       store.exec("PRAGMA busy_timeout = 5000");
-      store.exec("BEGIN IMMEDIATE");
+      store.exec(`CREATE TRIGGER refuse_message BEFORE INSERT ON messages
+                  BEGIN SELECT RAISE(ABORT, 'Cannot save the message'); END`);
       try {
         await box.fill(first);
         // The failure rises as the page's error, since nothing on the page can do more with it.
@@ -147,7 +146,7 @@ void test(
         await box.press("Enter");
         await failed;
       } finally {
-        store.exec("ROLLBACK");
+        store.exec("DROP TRIGGER refuse_message");
         store.close();
       }
       await shown(page.getByRole("alert").getByText(say("composer.notSent")), { timeout: STEP_MS });
