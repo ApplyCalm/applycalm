@@ -2,7 +2,7 @@ import { isCliProvider } from "@applycalm/harness-bridge/cli/provider";
 import type { TFunction } from "i18next";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { AccountColour, AccountLook } from "../../../shared/account-look.ts";
+import { type AccountColour, type AccountLook, colourOf } from "../../../shared/account-look.ts";
 import type { ProviderOverview } from "../../../shared/providers.ts";
 import { cliOf } from "../../../shared/settings.ts";
 import type { NamedSetup } from "../../../shared/setups.ts";
@@ -213,7 +213,8 @@ export function ProviderDetail(props: ProviderDetailProps) {
     <>
       <DetailHeader
         id={provider.id}
-        title={account?.name}
+        account={account?.name}
+        colour={colourOf(place.look)}
         version={provider.version}
         status={props.status}
         slow={props.slow}

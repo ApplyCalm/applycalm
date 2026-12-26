@@ -38,9 +38,9 @@ type Sealed = Readonly<Record<string, string>>;
 type Variables = NonNullable<ToolChange["variables"]>;
 
 /** What is saved for the tool of `key`, and its encrypted values. */
-const kept = ({ settings, secrets }: ToolSetupServices, key: ToolKey) => ({
-  tool: toolSetupOf(settings(), key),
-  sealed: secrets.of(heldBy(settings(), key)),
+const kept = ({ secrets }: ToolSetupServices, settings: Settings, key: ToolKey) => ({
+  tool: toolSetupOf(settings, key),
+  sealed: secrets.of(heldBy(settings, key)),
 });
 
 /**
@@ -72,7 +72,7 @@ function sealedAfter(
 
 /** What of the saved fields the account behind the tool of `key` can hang on. */
 const accountOf = (services: ToolSetupServices, key: ToolKey) => {
-  const { tool, sealed } = kept(services, key);
+  const { tool, sealed } = kept(services, services.settings(), key);
   return { home: tool.home, typed: JSON.stringify([tool.args, tool.variables, sealed]) };
 };
 
@@ -112,13 +112,15 @@ export async function saveTool(
   const { secrets, settings, editSettings, cliCatalog, searchRoots } = services;
   const { provider, setup } = change;
   const key = setup ?? provider;
-  const { tool, sealed } = kept(services, key);
+  // A setup the change adds has nothing saved, where one not there yet would read as Codex's own.
+  const before = adding(settings());
+  const { tool, sealed } = kept(services, before, key);
   const saved = tool.variables ?? [];
   const was = accountOf(services, key);
   const save = (stand?: () => void) =>
     editSettings((current) => withTool(adding(current), change, searchRoots.home), stand);
   // The first field of a Codex account takes the others along from what it went with, locked ones too.
-  const variables = change.variables ?? (heldBy(settings(), key) === key ? undefined : saved);
+  const variables = change.variables ?? (heldBy(before, key) === key ? undefined : saved);
   if (variables !== undefined && [...saved, ...variables].some(({ sensitive }) => sensitive)) {
     const after = sealedAfter(services, sealed ?? {}, variables, saved);
     if (after === undefined) return { kind: "noEncryption" };

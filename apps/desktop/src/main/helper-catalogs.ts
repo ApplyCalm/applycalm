@@ -11,8 +11,8 @@ import type { HelperSessions } from "./helper-session.ts";
 import {
   codexRecipient,
   type HelperModel,
-  recipientOf,
   type TargetSources,
+  typedRecipient,
 } from "./helper-targets.ts";
 import { offeredModels } from "./offered-models.ts";
 import { openCodeModels } from "./opencode.ts";
@@ -56,10 +56,12 @@ type Catalogs = Pick<TargetSources, "cliFound" | "models"> &
 function helperCatalogs(services: Services): Catalogs {
   const { cliCatalog, quitting } = services;
   return {
-    recipient: async (agent, stopped) =>
-      harnessOf(agent) === "codex"
-        ? codexRecipient(agent, await codexDestination(services, agent.account, stopped))
-        : { to: recipientOf(agent) },
+    recipient: async (agent, stopped) => {
+      const provider = harnessOf(agent);
+      if (provider !== "codex")
+        return typedRecipient(agent, services.tools.for(agent.account).mark(provider));
+      return codexRecipient(agent, await codexDestination(services, agent.account, stopped));
+    },
     cliFound: () => cliCatalog.found(services, services.settings()),
     models: async (provider, account) => {
       if (provider === "codex") return codexModels(services, account);

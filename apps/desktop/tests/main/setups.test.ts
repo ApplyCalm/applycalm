@@ -1,6 +1,14 @@
 // Adds, changes and removes the setups of a provider over real files. Made-up data only.
 import { deepEqual, equal, rejects, throws } from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
@@ -101,6 +109,41 @@ void test("a Codex setup is an account, in the folder the person named and with 
   const missing = { ...tool, home: join(root, "missing") };
   deepEqual(await addSetup(services, { name: "Side", tool: missing }), { kind: "noFolder" });
   deepEqual(accountsIn(data), [id]);
+});
+
+const OWN_CODEX: Settings = {
+  ...FIRST,
+  tools: { codex: { args: "--own", variables: [LOCKED], models: [{ id: "made-up-model" }] } },
+};
+
+void test("a Codex account added with nothing typed goes on with what Codex's own fields say", async () => {
+  const { data, services } = computer(OWN_CODEX);
+  await services.secrets.set("codex", { [LOCKED.name]: services.secrets.encrypt("made-up") });
+  const before = readFileSync(join(data, "provider-secrets.json"), "utf8");
+  const id = await added(services, { name: "Work", tool: { provider: "codex" } });
+  deepEqual(services.settings().codexAccounts, [{ id, name: "Work" }]);
+  equal(readFileSync(join(data, "provider-secrets.json"), "utf8"), before);
+});
+
+void test("a Codex account added with one field takes none of Codex's own along", async () => {
+  const { services } = computer(OWN_CODEX);
+  await services.secrets.set("codex", { [LOCKED.name]: services.secrets.encrypt("made-up") });
+  const tool = { provider: "codex", args: "--work" } as const;
+  const id = await added(services, { name: "Work", tool });
+  deepEqual(services.settings().codexAccounts, [{ id, name: "Work", tool: { args: "--work" } }]);
+  deepEqual(services.secrets.of(id), {});
+});
+
+const signInChanged = () => Promise.reject(new Error("made-up failure"));
+
+void test("a Codex account the settings hold keeps its folder when what follows its save fails", async () => {
+  const { data, services } = computer();
+  const add = { name: "Work", tool: { provider: "codex", args: "--work" } } as const;
+  await rejects(addSetup({ ...services, signInChanged }, add), /made-up failure/);
+  deepEqual(
+    accountsIn(data),
+    services.settings().codexAccounts?.map(({ id }) => id),
+  );
 });
 
 const many = (provider: ProviderId) =>

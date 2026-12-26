@@ -11,7 +11,7 @@ import {
 } from "../shared/settings.ts";
 import { isMissing } from "./file-errors.ts";
 import type { KnownStore } from "./known-providers.ts";
-import type { ToolKey } from "../shared/providers.ts";
+import { accountOfKey, type ToolKey } from "../shared/providers.ts";
 import type { ToolReading } from "./own-tools.ts";
 import { PROVIDERS } from "./provider-catalog.ts";
 import { findTool, type SearchRoots } from "./provider-find.ts";
@@ -171,7 +171,7 @@ export function openCodeReads(services: OpenCodeServices, signal: AbortSignal) {
       typeof request === "object" ? of(request.account).read(request.read) : of(null).read(request),
     invalidate: (reason?: "navigation") => {
       // A list no page of this window asked for yet can stand from the window before it.
-      of(null);
+      for (const key of ["opencode", ...services.directModels.keys()]) of(accountOfKey(key));
       for (const list of lists.values()) list.invalidate(reason);
     },
   };

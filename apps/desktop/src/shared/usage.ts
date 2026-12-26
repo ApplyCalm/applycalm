@@ -50,7 +50,7 @@ const Price = Schema.Finite.check(Schema.isBetween({ minimum: 0, maximum: 100_00
 export const PricedSchema = Schema.Struct({
   provider: ShownAgentSchema.fields.provider,
   /** As in the counts, so null for the provider's own. */
-  account: Schema.NullOr(Schema.String),
+  account: Schema.NullOr(Schema.NonEmptyString),
   model: Schema.NonEmptyString,
 });
 export type Priced = typeof PricedSchema.Type;

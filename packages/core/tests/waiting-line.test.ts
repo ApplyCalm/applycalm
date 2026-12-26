@@ -136,7 +136,7 @@ void test("the line and what the person agreed to stay across a restart", () =>
       storageLayer(folder),
       Effect.gen(function* () {
         const [first, second] = [yield* job("Kestrel"), yield* job("Orchard")];
-        yield* joinLine(first, { chosen, searchModel: null });
+        yield* joinLine(first, { chosen, searchModel: null, searchAccount: "made-up-account" });
         yield* joinLine(second, {});
         // A Hand back while it waits is told to its turn.
         yield* joinLine(second, { handedBack: true });
@@ -145,7 +145,13 @@ void test("the line and what the person agreed to stay across a restart", () =>
     );
     const line = await run(storageLayer(folder), waitingLine);
     assert.deepEqual(line, [
-      { application: ids[0], handedBack: false, chosen, searchModel: null },
+      {
+        application: ids[0],
+        handedBack: false,
+        chosen,
+        searchModel: null,
+        searchAccount: "made-up-account",
+      },
       { application: ids[1], handedBack: true },
     ]);
   }));

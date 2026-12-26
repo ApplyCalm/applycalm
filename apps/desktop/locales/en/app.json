@@ -133,7 +133,7 @@
     "saveFailed": "Your choice was not saved. Try again.",
     "setAside": "Your settings could not be read, so they were reset. The old file is kept here:",
     "menuModels": {
-      "title": "Models in the agent menu",
+      "title": "Models in the Agent menu",
       "help": "Choose which models the menu lists and in what order. A model in use, your favorites and the models you added always stay in it.",
       "helpCodex": "Choose which models the menu lists and in what order, for every Codex account. A model in use, your favorites and the models you added always stay in it.",
       "choose": "Choose models",
@@ -156,7 +156,7 @@
     },
     "customModels": {
       "title": "Custom models",
-      "help": "Add a model that {{name}} can run but doesn’t list. It then shows in the agent menu.",
+      "help": "Add a model that {{name}} can run but doesn’t list. It then shows in the Agent menu.",
       "field": "Model ID",
       "direct": "Start with the service: openai/, anthropic/ or mistral/.",
       "add": "Add",
@@ -222,7 +222,7 @@
         "codexHomeChanged": "This account’s Codex folder was moved or changed, or other users of this computer can change it. If you moved it, put it back and press Check again. If not, remove this account and add it again.",
         "codexAccountFolderChanged": "The folder ApplyCalm keeps for this account was moved, changed or deleted. If you moved it, put it back and press Check again. If not, remove this account and add it again.",
         "missing": "Not found on this computer.",
-        "pathMissing": "Nothing runs at the path you set for {{name}}. Clear the Binary path field to let ApplyCalm find it.",
+        "pathMissing": "Nothing runs at the path you set for {{name}}. Clear the Program path field to let ApplyCalm find it.",
         "valueUnreadable": "{{name}} can't start, as ApplyCalm can't read a locked value saved for it. Type that value again under Variables.",
         "accountValueUnreadable": "Codex can't start, as ApplyCalm can't read a locked value saved for it. Open your own Codex in the list of providers and type that value again under Variables.",
         "missingDesktop": "Its desktop app is here, but ApplyCalm needs one more part. Press Install or Open guide to add it.",
@@ -302,9 +302,9 @@
         "standard": "Standard",
         "fast": "Fast"
       },
-      "pathLabel": "Binary path",
+      "pathLabel": "Program path",
       "pathHelp": "Leave empty to let ApplyCalm find {{name}}.",
-      "pathHelpAdded": "Leave empty to use the {{name}} at the path set for the provider itself, or the one ApplyCalm finds.",
+      "pathHelpAdded": "Leave empty to use the same {{name}} as your main account.",
       "browsePath": "Browse",
       "resetCodex": "Reset Codex to its defaults",
       "resetCodexTitle": "Reset Codex to its defaults?",
@@ -335,6 +335,7 @@
       "wizard": {
         "what": "Add another account of a provider, with its own name, path and settings.",
         "steps": "Steps",
+        "advanced": "Advanced",
         "provider": "Provider",
         "name": "Name",
         "tool": "Setup",
@@ -509,9 +510,9 @@
         "keptHelp": "To rename or unlock a locked variable, type its value again.",
         "noEncryption": "This computer can't encrypt values. Type the value, then open its lock to save it as plain text.",
         "notStored": "The value was not saved, as this computer can't encrypt it.",
-        "asTyped": "ApplyCalm passes these to {{name}} unchanged. They can turn on tools ApplyCalm doesn't control. Its promise that only you press Submit then covers its own browser only.",
+        "asTyped": "ApplyCalm passes these to {{name}} unchanged. They can turn on tools ApplyCalm doesn’t control. Its promise that only you press Submit then covers its own browser only.",
         "checkFailed": "Could not check these settings. Close Settings and open it again.",
-        "browseBinary": "Browse for the binary",
+        "browseBinary": "Browse for the program",
         "browseFolder": "Browse for the folder",
         "usualFolder": {
           "codex": "~/.codex",

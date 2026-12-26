@@ -47,6 +47,14 @@ export interface Recipient {
   readonly place?: string | null;
 }
 
+/**
+ * Who gets it from a provider's own tool, where `mark` stands for what is typed for the tool. A
+ * variable can name another address, so a yes ends as what is typed changes.
+ */
+export const typedRecipient = (agent: RunAgent, mark: string): Recipient => ({
+  to: mark === "" ? recipientOf(agent) : `${recipientOf(agent)}@${mark}`,
+});
+
 const isElsewhere = ({ name, address, backend }: Provider): boolean =>
   name !== null || address !== null || backend !== undefined;
 
@@ -115,7 +123,10 @@ function shownOf(
   return models.filter(({ id }) => !hidden.includes(id));
 }
 
-/** What the provider offers now, and after it the models the person typed for the same setup. */
+/**
+ * What the provider offers now, and after it the models the person typed for the same setup. An
+ * empty list says that nobody is signed in, and no typed model changes that.
+ */
 async function offeredOn(
   { models }: TargetSources,
   provider: HarnessId,
@@ -123,6 +134,7 @@ async function offeredOn(
   custom: readonly CustomModel[] = [],
 ): Promise<readonly HelperModel[]> {
   const listed = await models(provider, account);
+  if (listed.length === 0) return listed;
   return withCustom(provider, listed, custom, ({ id }) => ({ id, efforts: [], typed: true }));
 }
 

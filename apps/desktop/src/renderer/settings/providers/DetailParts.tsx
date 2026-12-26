@@ -5,6 +5,8 @@ import type { MouseEvent, ReactNode, Ref } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@applycalm/ui";
 import type { ProviderId, ProviderOverview } from "../../../shared/providers.ts";
+import type { AccountColour } from "../../../shared/account-look.ts";
+import { ColourDot } from "../../account-colour.tsx";
 import { StatusLine, Version } from "./ProvidersPanel.tsx";
 import { foundInWords, type ProviderStatus, providerName } from "./provider-words.ts";
 import { SettingsRow } from "./SettingsRow.tsx";
@@ -84,8 +86,9 @@ export function NoticeLine({
 
 interface DetailHeaderProps {
   readonly id: ProviderId;
-  /** A name of the person's own, as a Codex account's, in place of the provider's. */
-  readonly title?: string | undefined;
+  /** The name of an account the person added, which stands after the provider's. */
+  readonly account?: string | undefined;
+  readonly colour?: AccountColour | undefined;
   readonly version: string;
   readonly status: ProviderStatus;
   /** Whether the status is an old one, with a new check over a second on its way. */
@@ -98,8 +101,9 @@ interface DetailHeaderProps {
 
 /** The selected provider's name, version and status, over its rows. */
 export function DetailHeader(props: DetailHeaderProps) {
-  const { id, title, version, status, slow, action, headingRef } = props;
+  const { id, account, colour, version, status, slow, action, headingRef } = props;
   const { t } = useTranslation();
+  const provider = providerName(t, id);
   return (
     <div className="flex min-h-14 flex-wrap items-center gap-x-3 gap-y-1 border-b border-line px-4 py-3">
       <h3
@@ -107,8 +111,11 @@ export function DetailHeader(props: DetailHeaderProps) {
         tabIndex={headingRef === undefined ? undefined : -1}
         className="wrap-anywhere text-heading font-medium text-ink outline-none"
       >
-        {title ?? providerName(t, id)}
+        {account === undefined
+          ? provider
+          : t("settings.providers.accountTitle", { provider, name: account })}
       </h3>
+      <ColourDot colour={colour} />
       <Version version={version} />
       <span className="ms-auto flex items-center gap-2">
         <StatusLine status={status} slow={slow} />

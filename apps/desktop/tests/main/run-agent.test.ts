@@ -10,6 +10,7 @@ import {
 } from "../../src/main/codex-accounts.ts";
 import { InvalidProviderFile, providerStore } from "../../src/main/codex-provider.ts";
 import {
+  acceptsConfirmation,
   agentUsed,
   choiceOf,
   confirmAsk,
@@ -217,7 +218,6 @@ void test("a direct OpenCode pick survives a change of the default to Codex", ()
 });
 
 void test("a queued confirmation must match before a turn can replace another application", async () => {
-  const { acceptsConfirmation } = await import("../../src/main/run-agent.ts");
   const agent = runAgent(data, SETTINGS, undefined);
   assert.equal(acceptsConfirmation(agent, ownFile), false);
   assert.equal(acceptsConfirmation(agent, workFile), true);
@@ -288,6 +288,21 @@ void test("a saved search cannot switch to TinyFish or a different model after T
   assert.equal(stops, 1);
 });
 
+void test("a saved search cannot switch to another account of the same model", () => {
+  const id = "claude-0d8f2a6e-5b1c-4f7a-9e3d-000000000001";
+  const cliModel = "claude/opus";
+  const own = { ...SETTINGS, cliModel, setups: [{ id, name: "Side" }] };
+  const [mine, side] = [own, { ...own, agentSetup: id }].map((one) =>
+    runAgent(data, one, undefined),
+  );
+  if (!mine || !side) throw new Error("no agents");
+  assert.equal(side.account, id);
+  const asked = { searchModel: cliModel, searchAccount: null };
+  assert.equal(acceptsConfirmation(mine, asked), true);
+  assert.equal(acceptsConfirmation(side, asked), false);
+  assert.equal(acceptsConfirmation(side, { ...asked, searchAccount: id }), true);
+});
+
 void test("a turn its provider check stops asks no turn at work to give way", async () => {
   const { agentAfterHandover } = await import("../../src/main/run-agent.ts");
   const agent = runAgent(data, SETTINGS, undefined);
@@ -353,7 +368,6 @@ void test("a Codex turn stops on its provider's read or save before it starts, a
 });
 
 void test("Pi runs only when selected and never accepts a Codex or search confirmation", async () => {
-  const { acceptsConfirmation } = await import("../../src/main/run-agent.ts");
   const piModel = "openai/sample";
   const options = { ...SETTINGS, piModel };
   const chosen = runAgent(data, options, undefined);
@@ -404,7 +418,6 @@ void test("a provider with its own tool runs from Settings or a pick, and says w
   const { cli, account, model } = agentUsed(agent);
   assert.deepEqual({ cli, account, model }, { cli: "claude", account: null, model: "claude/opus" });
   // A page that still showed Codex, or another model, did not agree to send the search here.
-  const { acceptsConfirmation } = await import("../../src/main/run-agent.ts");
   assert.equal(acceptsConfirmation(agent, { searchModel: null }), false);
   assert.equal(acceptsConfirmation(agent, { searchModel: "claude/sonnet" }), false);
   assert.equal(acceptsConfirmation(agent, { searchModel: "claude/opus" }), true);

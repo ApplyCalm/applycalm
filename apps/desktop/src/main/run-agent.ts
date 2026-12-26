@@ -224,8 +224,13 @@ export async function confirmedFor(agent: RunAgent, once: ConfirmedProvider | un
 export const stopFor = <T>(agent: Pick<RunAgent, "home" | "providerFile">, outcome: T) =>
   outcome instanceof CodexHomeChanged && homeOutside(agent) ? new AccountFolderChanged() : outcome;
 
-/** The Codex provider's file, or the model the page named for a search, null for Codex's. */
-export type Recipient = string | { readonly searchModel: string | null };
+/**
+ * The Codex provider's file, or what a search was asked for with: the model, null for Codex's, and
+ * the account, null for the provider's own. An entry of the line from before accounts names none.
+ */
+export type Recipient =
+  | string
+  | { readonly searchModel: string | null; readonly searchAccount?: string | null | undefined };
 
 export function acceptsConfirmation(agent: RunAgent, recipient: Recipient | undefined) {
   if (recipient === undefined) return true;
@@ -233,7 +238,9 @@ export function acceptsConfirmation(agent: RunAgent, recipient: Recipient | unde
   if (typeof recipient === "string") return harness === "codex" && agent.providerFile === recipient;
   // Of the rest, only these can search the web for a job named in words.
   if (harness === "pi" || (isCliProvider(harness) && !cliSearches(harness))) return false;
-  return (agent.openCode?.model ?? agent.cliModel ?? null) === recipient.searchModel;
+  const { searchModel, searchAccount } = recipient;
+  if (searchAccount !== undefined && agent.account !== searchAccount) return false;
+  return (agent.openCode?.model ?? agent.cliModel ?? null) === searchModel;
 }
 
 /** What is known to stop a turn: its account that was removed, or its Codex provider's failed save. */

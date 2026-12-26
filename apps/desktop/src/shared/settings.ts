@@ -13,7 +13,13 @@ import { LookSchema } from "./browser.ts";
 import { browserProfileFields } from "./browser-profiles.ts";
 import { choiceFields } from "./choices.ts";
 import { MenuModelsSchema } from "./menu-models.ts";
-import { providerOf, providerOfKey, SetupIdSchema } from "./providers.ts";
+import {
+  providerOf,
+  providerOfKey,
+  SetupIdSchema,
+  setupIdOf,
+  setupOfProvider,
+} from "./providers.ts";
 import { MAX_SETUPS, setupFields } from "./setups.ts";
 import { ToolSetupSchema, ToolSetupsSchema } from "./tool-setup.ts";
 import { type Language, LANGUAGES, languageOfTag, SOURCE_LANGUAGE } from "./languages.ts";
@@ -71,7 +77,10 @@ export const OpenCodeReadSchema = Schema.Union([
   ModelSourceSchema,
   Schema.Literal("refreshDirect"),
   /** The direct models of a setup the person added. */
-  Schema.Struct({ account: SetupIdSchema, read: Schema.Literals(["direct", "refreshDirect"]) }),
+  Schema.Struct({
+    account: setupIdOf("opencode"),
+    read: Schema.Literals(["direct", "refreshDirect"]),
+  }),
 ]);
 export type OpenCodeRead = typeof OpenCodeReadSchema.Type;
 export const OpenCodeModelId = Schema.String.check(
@@ -102,7 +111,7 @@ export type PiModels = typeof PiModels.Type;
 /** Asks Pi's own setup, anew with "refresh", or one the person added. */
 export const PiReadSchema = Schema.Union([
   Schema.Literal("refresh"),
-  Schema.Struct({ account: SetupIdSchema, refresh: Schema.optionalKey(Schema.Literal(true)) }),
+  Schema.Struct({ account: setupIdOf("pi"), refresh: Schema.optionalKey(Schema.Literal(true)) }),
 ]);
 export type PiRead = typeof PiReadSchema.Type;
 export const parsePiModels = Schema.decodeUnknownSync(PiModels);
@@ -129,7 +138,7 @@ export const CliReadSchema = Schema.Struct({
   account: Schema.optionalKey(SetupIdSchema),
   /** Asks the tool again, whatever it answered before. */
   fresh: Schema.optionalKey(Schema.Literal(true)),
-});
+}).check(setupOfProvider);
 export type CliRead = typeof CliReadSchema.Type;
 export const CliFoundSchema = Schema.Array(CliProviderSchema);
 export const parseCliFound = Schema.decodeUnknownSync(CliFoundSchema);

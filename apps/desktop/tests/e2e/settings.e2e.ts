@@ -278,7 +278,7 @@ const LIVE_SETTINGS_CASES = [
     "Diagnostics copied.",
     "Confirmed sites",
     "Check again",
-    "Binary path",
+    "Program path",
   ],
   [
     "ar",

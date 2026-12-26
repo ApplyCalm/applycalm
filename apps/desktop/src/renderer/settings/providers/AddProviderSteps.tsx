@@ -1,8 +1,10 @@
+import { Collapsible } from "@base-ui/react/collapsible";
 import type { TFunction } from "i18next";
-import { Check } from "lucide-react";
+import { Check, ChevronRight } from "lucide-react";
 import type { FormEvent, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { ChoiceCards, Icon, TextField } from "@applycalm/ui";
+import { ChoiceCards, FOCUS, Icon, TextField } from "@applycalm/ui";
+import { HOME_VARIABLES } from "../../../shared/tool-setup.ts";
 import { PROVIDER_IDS, type ProviderId } from "../../../shared/providers.ts";
 import { ColourRow } from "./AccountLookRows.tsx";
 import { ADD_STEPS, type AddProviderStep, isUnnamed, lookOf } from "./add-provider.ts";
@@ -124,30 +126,62 @@ export function NameStep({ form }: StepProps) {
 /** Which sign-in the account takes, as two in one folder are the same account to their tool. */
 function signInWords(t: TFunction, id: ProviderId): string {
   const name = providerName(t, id);
-  if (id === "codex") return t("settings.providers.addAccountHelp");
+  if (id === "codex") return t("settings.providers.accountHomeHelp");
   if (id === "pi") return t("settings.providers.wizard.ownKey", { name });
   return id === "antigravity" || id === "kiro"
     ? t("settings.providers.wizard.sameSignIn", { name })
     : t("settings.providers.wizard.ownFolder", { name });
 }
 
-/** Where the account's tool is and what it starts with. Every field may stay empty. */
-export function ToolStep({ form }: StepProps) {
+interface ToolStepProps extends StepProps {
+  /** Whether the person opened or closed Advanced, or undefined until they press it. */
+  readonly advanced: boolean | undefined;
+  readonly onAdvanced: (open: boolean) => void;
+}
+
+/**
+ * The folder that holds the account's sign-in, and under Advanced where its tool is and what it
+ * starts with. Every field may stay empty. A tool with no folder field shows the rest at once.
+ */
+export function ToolStep({ form, advanced, onAdvanced }: ToolStepProps) {
   const { t } = useTranslation();
   const id = form.draft.provider;
+  const hasFolder = HOME_VARIABLES[id] !== undefined;
   // The fields say what they say of an added account, which has no id of its own yet.
   const own = { id, account: `${id}-new`, setups: form.setups, disabled: form.adding };
   const key = keyOfSetup(own);
   return (
     <>
-      <p className="text-small text-ink-muted">{signInWords(t, id)}</p>
-      <div className="flex flex-col divide-y divide-line border-t border-line *:px-0" key={key}>
-        <SettingsRow title={t("settings.providers.locationRow")} part="location">
-          <PathField {...own} />
-        </SettingsRow>
-        <FolderRow {...own} />
-        <ToolSetupRows {...own} />
-      </div>
+      {hasFolder ? (
+        <div className="*:px-0" key={`${key} folder`}>
+          <FolderRow {...own} help={signInWords(t, id)} />
+        </div>
+      ) : (
+        <p className="text-small text-ink-muted">{signInWords(t, id)}</p>
+      )}
+      <Collapsible.Root
+        key={key}
+        open={advanced ?? !hasFolder}
+        onOpenChange={onAdvanced}
+        className="border-t border-line pt-2"
+      >
+        <Collapsible.Trigger
+          className={`group flex h-8 cursor-pointer items-center gap-2 rounded-control pe-2 text-body font-medium text-ink hover:bg-lit ${FOCUS}`}
+        >
+          <Icon
+            icon={ChevronRight}
+            className="text-ink-muted group-data-panel-open:rotate-90 rtl:-scale-x-100"
+          />
+          {t("settings.providers.wizard.advanced")}
+        </Collapsible.Trigger>
+        {/* Closed, it keeps what is typed in it. */}
+        <Collapsible.Panel keepMounted className="flex flex-col divide-y divide-line *:px-0">
+          <SettingsRow title={t("settings.providers.locationRow")} part="location">
+            <PathField {...own} />
+          </SettingsRow>
+          <ToolSetupRows {...own} />
+        </Collapsible.Panel>
+      </Collapsible.Root>
     </>
   );
 }

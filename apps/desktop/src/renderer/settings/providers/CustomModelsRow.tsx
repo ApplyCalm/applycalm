@@ -1,7 +1,7 @@
 // The models the person types for one setup, which the provider's own list lacks, as T3 Code's "Add
 // custom model": a field that adds one, and a row for each with its name and Remove.
 import type { TFunction } from "i18next";
-import { Pencil, Plus, X } from "lucide-react";
+import { Pencil, Plus, Trash2 } from "lucide-react";
 import { type FormEvent, use, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, IconButton, TextField } from "@applycalm/ui";
@@ -16,6 +16,7 @@ import {
 } from "../../../shared/custom-models.ts";
 import type { ProviderId } from "../../../shared/providers.ts";
 import { calledIn, withoutModel } from "../../custom-models.ts";
+import { editsInTurn } from "./edits-in-turn.ts";
 import { knownModels, useKnownProviders } from "../../known-providers.ts";
 import { MenuModelsContext } from "../../menu-models.ts";
 import { useFavorites } from "../../workspace/model-favorites.ts";
@@ -114,7 +115,7 @@ function NameForm({ name, onSave, onCancel }: NameFormProps) {
   const [text, setText] = useState(name);
   return (
     <form
-      className="flex flex-col gap-2 px-3 pb-3"
+      className="flex flex-col gap-2 px-3 pt-2 pb-3"
       onSubmit={(event) => {
         event.preventDefault();
         onSave(text);
@@ -186,17 +187,19 @@ function ModelItem({ model, called, starts, disabled, onName, onRemove }: ModelI
           disabled={disabled}
           onClick={() => setOpen(!open)}
         />
-        <IconButton
-          icon={X}
-          name={t("settings.customModels.remove", { model: called })}
-          disabled={disabled}
-          aria-disabled={starts}
-          title={why}
-          className={OFF}
-          onClick={() => {
-            if (!starts) onRemove();
-          }}
-        />
+        {open ? null : (
+          <IconButton
+            icon={Trash2}
+            name={t("settings.customModels.remove", { model: called })}
+            disabled={disabled}
+            aria-disabled={starts}
+            title={why}
+            className={OFF}
+            onClick={() => {
+              if (!starts) onRemove();
+            }}
+          />
+        )}
       </div>
       {open ? (
         <NameForm
@@ -212,16 +215,22 @@ function ModelItem({ model, called, starts, disabled, onName, onRemove }: ModelI
   );
 }
 
-/** The saved models, and the save of a new list of them. */
+/** The saved models, and the save of a change to them, made to the list the one before left. */
 function useCustom(props: ToolSetupProps) {
   const { setups } = props;
+  const custom = setups.of(keyOfSetup(props)).models ?? NONE;
   const [failed, setFailed] = useState(false);
-  const save = async (models: Custom): Promise<boolean> => {
-    const kept = (await setups.change({ ...namedSetup(props), models })) === "saved";
+  const [edits] = useState(() => editsInTurn(custom));
+  useLayoutEffect(() => edits.read(custom), [edits, custom]);
+  const save = async (change: (models: Custom) => Custom): Promise<boolean> => {
+    const kept = await edits.make(
+      change,
+      async (models) => (await setups.change({ ...namedSetup(props), models })) === "saved",
+    );
     setFailed(!kept);
     return kept;
   };
-  return { custom: setups.of(keyOfSetup(props)).models ?? NONE, failed, save };
+  return { custom, failed, save };
 }
 
 /** Takes a removed model out of the favorites and the menu's order, as T3 Code does. */
@@ -250,17 +259,17 @@ function useFocusAfter(count: number) {
 }
 
 /** Adds a model and removes one, with the words read aloud once each is done. */
-function useEdits(props: ToolSetupProps, { custom, save }: ReturnType<typeof useCustom>) {
+function useEdits(props: ToolSetupProps, { save }: Pick<ReturnType<typeof useCustom>, "save">) {
   const { t } = useTranslation();
   const forget = useForget(props);
   const [said, say] = useState("");
   const add = async (text: string) => {
-    const kept = await save([...custom, { id: modelIn(props.id, text) }]);
+    const kept = await save((now) => [...now, { id: modelIn(props.id, text) }]);
     if (kept) say(t("settings.customModels.added", { model: text.trim() }));
     return kept;
   };
   const remove = async (model: CustomModel) => {
-    if (!(await save(custom.filter((one) => one.id !== model.id)))) return;
+    if (!(await save((now) => now.filter((one) => one.id !== model.id)))) return;
     forget(model.id);
     say(t("settings.customModels.removed", { model: calledIn(keyOfSetup(props), model) }));
   };
@@ -300,7 +309,7 @@ export function CustomModelsRow(props: CustomModelsRowProps) {
                 called={calledIn(key, model)}
                 starts={model.id === chosen}
                 disabled={disabled}
-                onName={(name) => save(renamed(id, custom, model.id, name))}
+                onName={(name) => save((now) => renamed(id, now, model.id, name))}
                 onRemove={() => void remove(model)}
               />
             ))}

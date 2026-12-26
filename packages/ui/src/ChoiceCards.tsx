@@ -31,7 +31,7 @@ export function ChoiceCards<V extends string>(props: ChoiceCardsProps<V>) {
           <Radio.Root
             key={choice.value}
             value={choice.value}
-            className="flex min-h-12 cursor-pointer items-center gap-3 rounded-control border border-line bg-surface px-3 text-body font-medium text-ink outline-link hover:bg-lit focus-visible:outline-2 data-checked:border-link data-checked:bg-lit"
+            className="flex min-h-12 cursor-pointer items-center gap-3 rounded-control border border-line-strong bg-surface px-3 text-body font-medium text-ink outline-link hover:bg-lit focus-visible:outline-2 data-checked:border-link data-checked:bg-lit"
           >
             <span className="min-w-0 flex-1 truncate">{choice.label}</span>
             <Radio.Indicator>

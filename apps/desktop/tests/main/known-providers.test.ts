@@ -354,6 +354,18 @@ void test("a sign-in or a sign-out drops what was read of that home alone", () =
   assert.deepEqual(names(store), ["tool codex", "tool grok"]);
 });
 
+void test("a sign-in counts for each setup in its folder, whatever is typed for either", () => {
+  const { start, change } = computer("typed-apart");
+  const id = "grok-0d8f2a6e-5b1c-4f7a-9e3d-000000000001";
+  change({ setups: [{ id, name: "Side", tool: { args: "--made-up" } }] });
+  const store = start();
+  store.asking("grok")(grok);
+  store.asking("grok", id)({ ...grok, account: id });
+  assert.equal(names(store).length, 2);
+  store.signInChanged("grok");
+  assert.deepEqual(names(store), []);
+});
+
 void test("a removed account leaves the file", () => {
   const { start, file, change } = computer("removed");
   const store = start();

@@ -89,6 +89,14 @@ export type ProviderInstallResult = typeof ProviderInstallResultSchema.Type;
 export const parseProviderInstallResult = Schema.decodeUnknownSync(ProviderInstallResultSchema);
 
 const ofSetup = { account: Schema.optionalKey(SetupIdSchema) };
+/** Refuses the setup of another provider, whose id would otherwise run the provider's own. */
+export const setupOfProvider = Schema.makeFilter(
+  ({ provider, account }: { readonly provider: ProviderId; readonly account?: string }) =>
+    account === undefined || providerOfKey(account) === provider,
+);
+/** A setup the person added to `provider`. */
+export const setupIdOf = (provider: ProviderId) =>
+  SetupIdSchema.check(Schema.makeFilter((id) => providerOfKey(id) === provider));
 /** One setup of a provider with a sign-in of its own tool, by its key. */
 export const CliKeySchema = Schema.Union([Schema.Literals(cliProviders), SetupIdSchema]).check(
   Schema.makeFilter((key) => cliProviders.some((id) => id === providerOfKey(key))),
@@ -99,7 +107,7 @@ export const ProviderSignInSchema = Schema.Struct({
   provider: Schema.Literals(cliProviders),
   ...ofSetup,
   method: Schema.optionalKey(Schema.Literals(signInMethods)),
-});
+}).check(setupOfProvider);
 export type ProviderSignIn = typeof ProviderSignInSchema.Type;
 
 /**

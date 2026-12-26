@@ -67,7 +67,7 @@ const servicesOf = (
   providers: {
     data,
     searchRoots: { pathDirs: [], home: data, appDirs: [], platform: "darwin" },
-    tools: toolsOf({ CODEX_HOME: codexHome }),
+    tools: toolsOf({ CODEX_HOME: codexHome }, () => settings),
   },
   ...more,
 });
@@ -226,6 +226,19 @@ void test("paid usage told of with one limit ends what was told of another befor
     // So it is once the five hours stop too.
     const { goesOn: _paid, ...stops } = { ...PAID, usedPercent: 100 };
     assert.notEqual(await stands([3, WEEK], [2, PAID], [1, stops]), null);
+  }));
+
+void test("paid usage told of by one account ends the limit another in its folder told of", () =>
+  inWorkspace(async (workspace) => {
+    const id = "claude-0d8f2a6e-5b1c-4f7a-9e3d-000000000001";
+    const settings: Settings = { ...CLAUDE_FIRST, setups: [{ id, name: "Side" }] };
+    const stands = (paidAgo: number) => {
+      const [own] = full("claude", inHours(2), 2);
+      const side = { ...own, account: id, windows: [], paidAt: inHours(-paidAgo) };
+      return standInOf(servicesOf(workspace, settings, { heard: () => [own, side] }), null);
+    };
+    assert.equal(await stands(1), null);
+    assert.notEqual(await stands(3), null);
   }));
 
 void test("a run that began after the agent told of its limit and did its work shows some is left", () =>

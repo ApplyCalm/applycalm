@@ -17,6 +17,7 @@ import { type Asker, checkStill, Refused, THE_PAGE } from "./asker.ts";
 import type { Asks, LineUp } from "./job-next.ts";
 import type { KeptPages } from "./kept-tabs.ts";
 import { oneAtATime } from "./one-at-a-time.ts";
+import type { Recipient } from "./run-agent.ts";
 import type { Workspace } from "./workspace.ts";
 
 export interface LineOptions {
@@ -142,6 +143,12 @@ const wakes =
     left.delete(application);
   };
 
+/** What a search was asked for with, as the line keeps it. */
+const searched = ({ searchModel, searchAccount }: Exclude<Recipient, string>) => ({
+  searchModel,
+  ...(searchAccount === undefined ? {} : { searchAccount }),
+});
+
 /** What the line keeps of a request on an application, given its entry until now. */
 function joinsAs(
   { front, handedBack, chosen, confirmed, phone, leavesTab, limit }: Asks,
@@ -154,7 +161,7 @@ function joinsAs(
     ...(handedBack === undefined ? {} : { handedBack }),
     ...(chosen === undefined ? {} : { chosen }),
     ...(limit === undefined ? {} : { limit }),
-    ...(typeof recipient === "object" ? { searchModel: recipient.searchModel } : {}),
+    ...(typeof recipient === "object" ? searched(recipient) : {}),
     ...(phone === undefined ? {} : { phone: { id: phone, ...(tries ? { again: true } : {}) } }),
   };
 }

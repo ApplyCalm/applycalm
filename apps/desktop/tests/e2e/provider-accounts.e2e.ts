@@ -38,8 +38,16 @@ const nameField = (page: Page, words: Say = say) =>
   dialogOf(page, words).getByRole("textbox", {
     name: words("settings.providers.accountNameLabel"),
   });
-const titled = (page: Page, name: string) =>
-  detailOf(page).getByRole("heading", { name, exact: true });
+const titled = (page: Page, name: string, provider: "claude" | "codex" = "claude", words = say) =>
+  detailOf(page).getByRole("heading", {
+    name: words("settings.providers.accountTitle", {
+      provider: words(`settings.providers.names.${provider}`),
+      name,
+    }),
+    exact: true,
+  });
+const advanced = (page: Page, words = say) =>
+  dialogOf(page, words).getByRole("button", { name: words("settings.providers.wizard.advanced") });
 const custom = (page: Page) => detailOf(page).locator("[data-part=custom-models]");
 const modelField = (page: Page) =>
   custom(page).getByRole("textbox", { name: say("settings.customModels.field") });
@@ -158,7 +166,12 @@ void test(
       const asks = page.getByRole("alertdialog");
       await asks.getByRole("button", { name: say("remove.confirm") }).click();
       await until("the account is gone", () => !readSettings(made).includes("Research"));
-      await shown(titled(page, say("settings.providers.names.claude")));
+      await shown(
+        detailOf(page).getByRole("heading", {
+          name: say("settings.providers.names.claude"),
+          exact: true,
+        }),
+      );
       assert.ok(existsSync(home));
     } finally {
       await app.close();
@@ -257,7 +270,11 @@ void test("Add provider's steps keep the focus and what is typed", LIMIT, async 
     await nameField(page).fill("Research");
     await nameField(page).press("Enter");
     const path = dialogOf(page).getByRole("textbox", { name: say("settings.providers.pathLabel") });
-    await shown(path.and(focused(page)));
+    const folder = dialogOf(page).getByRole("textbox", { name: say("settings.providers.homeRow") });
+    await shown(folder.and(focused(page)));
+    assert.equal(await path.isVisible(), false);
+    await advanced(page).click();
+    await shown(path);
     // Nothing typed here is saved until the account is added.
     const grok = { name: say("settings.providers.names.grok") };
     const saves = dialogOf(page).getByText(say("settings.providers.own.variablesHelp", grok));
@@ -293,7 +310,7 @@ void test("a new Codex account goes on to its sign-in", LIMIT, async () => {
     );
     await signIn.getByRole("button", { name: say("settings.providers.finishLater") }).click();
     await shown(signIn, { state: "hidden" });
-    await shown(titled(page, "Research").and(focused(page)));
+    await shown(titled(page, "Research", "codex").and(focused(page)));
     await saved(made, "Research");
   } finally {
     await app.close();
@@ -356,8 +373,12 @@ async function stepShots(page: Page, words: Say, name: string) {
   await page.screenshot({ path: join(shots, `${name}-step-2.png`) });
   await nothingCut(dialogOf(page, words));
   await next.click();
-  await shown(dialogOf(page, words).locator("[data-part=location]"));
+  await shown(dialogOf(page, words).locator("[data-part=tool-home]"));
   await page.screenshot({ path: join(shots, `${name}-step-3.png`) });
+  await nothingCut(dialogOf(page, words));
+  await advanced(page, words).click();
+  await shown(dialogOf(page, words).locator("[data-part=location]"));
+  await page.screenshot({ path: join(shots, `${name}-advanced.png`) });
   await nothingCut(dialogOf(page, words));
   await page.keyboard.press("Escape");
   await shown(dialogOf(page, words), { state: "hidden" });
@@ -382,7 +403,7 @@ for (const language of ["en", "ar"] as const)
             const name = `${language}-${appearance}-${size.width}`;
             await setPageSize(page, size);
             await openScreen(page, `settings/claude/${CLAUDE_WORK}`);
-            await shown(titled(page, "Work"));
+            await shown(titled(page, "Work", "claude", words));
             await page.screenshot({ path: join(shots, `${name}-page.png`) });
             const row = custom(page);
             await row.scrollIntoViewIfNeeded();
