@@ -49,6 +49,7 @@ import { desktopCodexEnv } from "./import-harness.ts";
 import { handle } from "./ipc.ts";
 import { folderAtStart, goOnAtStart } from "./command/at-start.ts";
 import { hearJobLinks } from "./job-links.ts";
+import { serveProblems } from "./problem-ipc.ts";
 import { providerAnswers } from "./provider-answers.ts";
 import { type ServedLimits, serveLimits } from "./limits-ipc.ts";
 import { signedInSince } from "./signed-in-since.ts";
@@ -125,7 +126,7 @@ if (devPage !== undefined) {
 // The command line tool runs this program for one command, which ends it here (ARCHITECTURE §9).
 await runIfCommand(process.argv, { ...process.env, ...keys });
 // An error nothing catches goes to a log file in the app's data folder (ARCHITECTURE §9).
-const errors = errorLog(join(app.getPath("userData"), "logs", "errors.log"));
+const errors = errorLog(join(app.getPath("userData"), "logs", "errors.log"), here);
 const caught = catchUncaught(errors);
 const jobLinks = hearJobLinks(process.argv);
 // The one Codex sign-in at a time, and what a quit waits for: it, the CV import and the runs.
@@ -416,6 +417,7 @@ async function start(): Promise<void> {
     signIns,
     siteTakenBack: async () => runs?.siteTakenBack(),
   });
+  serveProblems(window, { workspace, known: setup.providers.known, recent: errors.recent });
   const active = watchActive(window, { ...last, background: inBackground });
   runs = serveJobRuns(window, workspace, { ...setup, ...lists, active }, { messages: text, faces });
   // A phone can call as soon as this listens, so what its calls run is served before it.

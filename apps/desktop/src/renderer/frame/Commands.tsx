@@ -22,6 +22,7 @@ import {
 import { use, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { plainText } from "../answers/search.ts";
+import { useReportCommand } from "../report/use-report-command.ts";
 import { sectionItems } from "../settings/sections.ts";
 import {
   chordLabel,
@@ -197,6 +198,7 @@ function useGroups({ menu, current, pages, jobs, searches }: Props, query: strin
       run: sidebar.toggle,
     },
     ...pages.map(visit),
+    useReportCommand(),
   ];
   const applications = useApplications(query);
   const groups: Group[] = [{ label: t("commands.actions"), items: actions }];

@@ -32,30 +32,36 @@ export async function readCodexStatus(readVersion: () => Promise<string>): Promi
   return { kind: "ready", version: parseCodexVersion(printed) };
 }
 
-export interface DiagnosticsInput {
+export interface SystemFacts {
   readonly appVersion: string;
   readonly electronVersion: string;
   readonly nodeVersion: string;
   readonly platform: string;
   readonly arch: string;
+}
+
+export interface DiagnosticsInput extends SystemFacts {
   readonly codex: CodexStatus;
 }
 
+/** `version` when it reads as one. A tool can answer with a path or a sentence in its place. */
+export const versionLabel = (version: string): string | undefined =>
+  SAFE_VERSION.test(version) ? version : undefined;
+
 function codexLine(codex: CodexStatus): string {
-  if (codex.kind === "ready") {
-    const label = SAFE_VERSION.test(codex.version) ? codex.version : "unrecognized";
-    return `installed (${label})`;
-  }
+  if (codex.kind === "ready") return `installed (${versionLabel(codex.version) ?? "unrecognized"})`;
   return "not found";
 }
 
+/** ApplyCalm's own versions and the system it runs on. */
+export const systemLines = (facts: SystemFacts): readonly string[] => [
+  `ApplyCalm: ${facts.appVersion}`,
+  `Electron: ${facts.electronVersion}`,
+  `Node: ${facts.nodeVersion}`,
+  `Platform: ${facts.platform} (${facts.arch})`,
+];
+
 /** Non-personal environment summary suitable for copying into a bug report (no paths or names). */
 export function buildDiagnostics(input: DiagnosticsInput): string {
-  return [
-    `ApplyCalm: ${input.appVersion}`,
-    `Electron: ${input.electronVersion}`,
-    `Node: ${input.nodeVersion}`,
-    `Platform: ${input.platform} (${input.arch})`,
-    `Codex: ${codexLine(input.codex)}`,
-  ].join("\n");
+  return [...systemLines(input), `Codex: ${codexLine(input.codex)}`].join("\n");
 }

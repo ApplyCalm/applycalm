@@ -94,6 +94,14 @@ On Linux, your browser hands over the address in the command that starts ApplyCa
 
 A web page can open ApplyCalm in the same way, after your browser asks you. All it can do is put an address in that box.
 
+## When you report a problem
+
+**Report a problem** opens a report that you write yourself. It starts with technical details: the versions of ApplyCalm, Electron, Node and your AI tools, your kind of system, and the last five errors since ApplyCalm started. Of an error it has the time, ApplyCalm's own word for where it came up, its kind, a system code such as `ENOENT` and its places in ApplyCalm's own files. An error's message and the log can hold your data, so neither goes in. You can change or delete every word.
+
+ApplyCalm sends nothing. **Open on GitHub** opens a new issue in your usual browser with the text filled in, and you post it there with your own account. The text is part of the page's address, so GitHub gets it as the page opens, before you press Create, and your browser keeps it in its history. An issue is public. **Copy report** puts the same text on the clipboard and opens nothing.
+
+Before you press, ApplyCalm looks in the text for your name, an email address, your phone number, a key, a link, the path of a folder and the companies you applied to. It does this on your computer, and names the kinds it found. It changes nothing in your text and still lets you send it. The report stays in memory until ApplyCalm closes, and no file keeps it.
+
 ## What the command line tool shows
 
 ApplyCalm comes with a small command line tool for developers. It does nothing until you run it. `list` and `show` print what your computer already holds: each application's number, company, role, location, link, status and dates, and its last steps with the agent's questions. They print none of your answers, no line of your CV, no key and no path of a file. What you print can stay in your terminal's window, and in any file or program you send it to.

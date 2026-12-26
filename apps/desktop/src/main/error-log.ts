@@ -13,6 +13,7 @@ import {
 import { dirname } from "node:path";
 import { inspect } from "node:util";
 import type { ErrorsSeen } from "../shared/errors.ts";
+import { type ErrorFact, errorFact } from "./error-facts.ts";
 import { isFileError } from "./file-errors.ts";
 import { combinedFailures, isStopFailure } from "./turn-ends.ts";
 
@@ -36,7 +37,11 @@ export interface ErrorLog {
   /** What the page shows, or undefined when no error came since the start or Dismiss. */
   readonly seen: () => ErrorsSeen | undefined;
   readonly dismiss: () => void;
+  /** What a problem report may say of the last errors since the start, the newest last. */
+  readonly recent: () => readonly ErrorFact[];
 }
+
+const KEPT_FACTS = 5;
 
 // An error that comes in a loop would fill the disk, so a full file moves aside, as T3 Code's
 // logs do, and only the one before it is kept.
@@ -107,8 +112,25 @@ const restoreNotice = (kind: ErrorKind, seen: ErrorsSeen | undefined) =>
 const windowNotice = (kind: ErrorKind, seen: ErrorsSeen | undefined) =>
   kind === "windowBack" || seen?.windowBack ? ({ windowBack: true } as const) : {};
 
-export function errorLog(file: string): ErrorLog {
+const holdsStop = (error: unknown) =>
+  isStopFailure(error) ||
+  (error instanceof AggregateError && combinedFailures(error) !== undefined);
+
+/** What a report may say of the last errors, kept while the app runs and written nowhere. */
+function lastFacts(app: string | undefined) {
+  let facts: readonly ErrorFact[] = [];
+  return {
+    add: (error: unknown, kind: ErrorKind, at: Date) => {
+      facts = [...facts, errorFact(error, { kind, at, app })].slice(-KEPT_FACTS);
+    },
+    recent: () => facts,
+  };
+}
+
+/** The log in `file`. `app` is the folder of the app's own built files, which a report may name. */
+export function errorLog(file: string, app?: string): ErrorLog {
   let seen: ErrorsSeen | undefined;
+  const last = lastFacts(app);
   const reported = new WeakMap<object, ErrorsSeen>();
   const log: ErrorLog = {
     file,
@@ -120,11 +142,7 @@ export function errorLog(file: string): ErrorLog {
           return log.write(lookup, kind, at);
       }
       const fromJob = kind === "unhandledRejection" || kind === "jobAction";
-      const shared =
-        fromJob ||
-        (kind === "takeControl" &&
-          (isStopFailure(error) ||
-            (error instanceof AggregateError && combinedFailures(error) !== undefined)));
+      const shared = fromJob || (kind === "takeControl" && holdsStop(error));
       if (shared && typeof error === "object" && error !== null) {
         const original = reported.get(error);
         if (original !== undefined) {
@@ -141,6 +159,7 @@ export function errorLog(file: string): ErrorLog {
         }
       }
       const time = at.toISOString();
+      last.add(error, kind, at);
       const written = append(file, `${time} ${kind}\n${described(error)}\n\n`);
       seen = {
         ...deletionNotice(kind, seen),
@@ -166,6 +185,7 @@ export function errorLog(file: string): ErrorLog {
     dismiss: () => {
       seen = undefined;
     },
+    recent: last.recent,
   };
   return log;
 }

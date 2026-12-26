@@ -1,4 +1,4 @@
-import { app, type BrowserWindow, clipboard, dialog, shell } from "electron";
+import { type BrowserWindow, clipboard, dialog, shell } from "electron";
 import { type Redacted, Schema } from "effect";
 import { listConfirmedSites, revokeConfirmedSite } from "@applycalm/core/runs";
 import { CHANNELS } from "../shared/bridge.ts";
@@ -55,6 +55,7 @@ import type { SignInChanged } from "./limit-sign-ins.ts";
 import type { SettingsKeeper } from "./settings-store.ts";
 import { oneAtATime } from "./one-at-a-time.ts";
 import { buildDiagnostics, defaultCodexVersion, readCodexStatus } from "./settings-info.ts";
+import { systemFacts } from "./system-facts.ts";
 import type { Workspace } from "./workspace.ts";
 import { exportMarked } from "./workspace-export.ts";
 import { serveBackup } from "./backup-ipc.ts";
@@ -344,14 +345,7 @@ export function serveSettingsInfo(window: BrowserWindow, services: SettingsInfoS
   );
   handle(window, CHANNELS.copyDiagnostics, Schema.Undefined, async () => {
     const codex = await probe();
-    const text = buildDiagnostics({
-      appVersion: app.getVersion(),
-      electronVersion: process.versions.electron ?? "unknown",
-      nodeVersion: process.versions.node,
-      platform: process.platform,
-      arch: process.arch,
-      codex,
-    });
+    const text = buildDiagnostics({ ...systemFacts(), codex });
     await clipboard.writeText(text);
     return text;
   });

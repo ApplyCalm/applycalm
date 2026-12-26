@@ -28,6 +28,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-26 “Report a problem” stands in Settings, in the notice of an error and in the commands. The person writes and edits every word, and a press opens GitHub's new-issue page in their own browser with the text filled in, or copies it. The app sends nothing. Of an error the report holds its kind, time and places in the app's own code, never its message.
 - 2026-12-26 The pictures show the CV card before and after the two-model option, the choice of accounts and the two drafts side by side in English and Arabic.
 - 2026-12-26 A kept version of a CV is the one the person read: what they turned off in the copy stays off in the first one, a keep from a third application takes its own pair, an approved version is compared even when both say the same, and a run on its account's own model reads "Default model" (council round 2 on two models).
 - 2026-12-26 The end-to-end test of tailoring with two models holds that the Usage page counts each version for its own application, provider and model.
@@ -57,4 +58,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-26 Recorded the Take control error notice before and after the fix in English and Arabic. The pictures omit the local log path.
 - 2026-12-26 When the page of another application for the same job could not be told of a change, it is told again. An error that is over no longer makes a later one show too soon.
 - 2026-12-26 One fault of the workspace as you press Take control shows as one error in the notice, and no longer as three.
-- 2026-12-26 `APPLYCALM_CHECK_CORES` refuses a number too large to pass on exactly, and says which numbers it takes.

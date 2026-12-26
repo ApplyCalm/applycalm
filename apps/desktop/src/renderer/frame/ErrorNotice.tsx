@@ -1,9 +1,11 @@
 import { CircleAlert } from "lucide-react";
+import { use } from "react";
 import { useTranslation } from "react-i18next";
 import type { ErrorsSeen } from "../../shared/errors.ts";
 import { clock, count } from "../format.ts";
 import { useLocale } from "../i18n.ts";
 import { Button, Icon } from "@applycalm/ui";
+import { ReportContext } from "../report/report-context.ts";
 import { SettingsLink } from "../workspace/RunFixes.tsx";
 
 // A path of two lines starts where the notice's words start, also in Arabic. Chromium knows
@@ -36,6 +38,7 @@ function useWords(seen: ErrorsSeen): { readonly title: string; readonly detail?:
 export function ErrorNotice({ seen, showFile, dismiss }: ErrorNoticeProps) {
   const { t } = useTranslation();
   const locale = useLocale();
+  const reporting = use(ReportContext);
   const { title, detail } = useWords(seen);
   // The other notices say what they mean for the person. An error of the app's own needs this.
   const general =
@@ -83,6 +86,7 @@ export function ErrorNotice({ seen, showFile, dismiss }: ErrorNoticeProps) {
         </div>
       </div>
       <div className="ms-auto flex flex-wrap justify-end gap-2">
+        {general ? <Button onClick={reporting.start}>{t("errors.report")}</Button> : null}
         {general ? <SettingsLink size="usual" page="/data" words={t("errors.openData")} /> : null}
         {seen.written ? <Button onClick={showFile}>{t("errors.showFile")}</Button> : null}
         <Button onClick={dismiss}>{t("errors.dismiss")}</Button>

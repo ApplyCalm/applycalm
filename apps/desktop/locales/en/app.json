@@ -636,7 +636,9 @@
       "exportTitle": "A copy of your workspace",
       "exportDescription": "Saved in a folder you choose, outside the workspace. It leaves out what you set for your AI providers, such as paths, arguments and variables.",
       "diagnosticsTitle": "Diagnostics",
-      "diagnosticsDescription": "Copies the versions of ApplyCalm, Electron, Node and Codex, and your operating system, for a problem report."
+      "diagnosticsDescription": "Copies the versions of ApplyCalm, Electron, Node and Codex, and your operating system, for a problem report.",
+      "report": "Report a problem…",
+      "reportDescription": "Write what went wrong and open it as an issue on ApplyCalm’s GitHub page. You read every word first."
     },
     "advanced": {
       "title": "Advanced",
@@ -2656,12 +2658,13 @@
     "windowKeepsDetail": "It stopped again and again in the last minute. What you saved is still on this computer. Open the window again, or quit ApplyCalm and open it later. If the agent is working, quitting stops it until then.",
     "windowOpen": "Open the window again",
     "title": "ApplyCalm ran into an error and kept running",
-    "next": "You can keep working. If something looks wrong, close ApplyCalm and open it again. If the error comes back, open Your data, press Copy diagnostics, and paste the result into a question on ApplyCalm’s GitHub page.",
+    "next": "You can keep working. If something looks wrong, close ApplyCalm and open it again. If the error comes back, press Report this problem.",
     "once": "At {{time}}.",
     "again": "The first at {{first}} and the last at {{last}}, {{times}} in all.",
     "logged": "The details are in a log file on this computer:",
     "unwritten": "The last one could not be written to the log file, so its details are lost:",
     "showFile": "Show log file",
+    "report": "Report this problem",
     "openData": "Open Your data",
     "dismiss": "Dismiss",
     "startTitle": "ApplyCalm could not start",
@@ -2968,5 +2971,43 @@
       "clearConfirm": "Delete counts",
       "cancel": "Cancel"
     }
+  },
+  "report": {
+    "title": "Report a problem",
+    "intro": "You post this with your GitHub account. It includes the technical details below, which you can edit.",
+    "titleField": "Title",
+    "titleHelp": "A few words, such as: The CV preview stays empty",
+    "untitled": "Write a title first.",
+    "happened": "What happened",
+    "expected": "What should have happened",
+    "details": "Technical details",
+    "detailsHelp": "The versions of ApplyCalm and your AI tools, your system, and where the last errors came up. You can change or delete any of it.",
+    "detailsUnread": "ApplyCalm could not read the technical details. You can write the report without them.",
+    "security": "For a security problem, use the private form: on ApplyCalm’s GitHub page, open Security and press Report a vulnerability.",
+    "public": "The issue is public, so anyone can read it. GitHub gets the text as its page opens, before you press Create there, and your browser keeps it in its history. Copy report opens no page.",
+    "mayHold": "This text may hold {{kinds}}. Take out what you don’t want others to read.",
+    "kinds": {
+      "name": "your name",
+      "email": "an email address",
+      "phone": "your phone number",
+      "key": "a key or password",
+      "link": "a link",
+      "path": "the path of a folder",
+      "company": "the name of a company you applied to"
+    },
+    "tooLong": "This report is too long for a link. Open on GitHub fills in the title and copies the rest, which you then paste into the description.",
+    "open": "Open on GitHub",
+    "copy": "Copy report",
+    "clear": "Clear",
+    "close": "Close",
+    "readFirst": "Read the lines above first, then press Open on GitHub again.",
+    "opened": "GitHub is open in your browser. If the text is missing there, press Copy report and paste it.",
+    "openedPasting": "GitHub is open in your browser with your title. The rest is copied: paste it into the description.",
+    "noBrowser": "Your browser did not open. Press Copy report, then paste it into a new issue at github.com/ApplyCalm/applycalm.",
+    "noCopy": "The report could not be copied, so GitHub was not opened. Try again, or make the report shorter.",
+    "copied": "Report copied.",
+    "notCopied": "The report could not be copied. Try again.",
+    "failed": "ApplyCalm could not check this report. Try again.",
+    "terms": "bug issue feedback GitHub"
   }
 }
