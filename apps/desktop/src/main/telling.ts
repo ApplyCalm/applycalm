@@ -10,14 +10,14 @@ import { keepsAwake, noticesOf, type Settings } from "../shared/settings.ts";
 import { familyTold } from "./family-told.ts";
 import { followUpWatch } from "./follow-up-watch.ts";
 import { keepAwake } from "./keep-awake.ts";
-import { type Banner, type NoticeOptions, notices } from "./notices.ts";
+import { type Again, type Banner, type NoticeOptions, notices } from "./notices.ts";
 import type { JobRuns } from "./job-run.ts";
 import { followUpWords, noticeWords } from "./notice-words.ts";
 import { outsideNotice } from "./outside-notice.ts";
 import { type WaitsNow, waitsNow } from "./waits-now.ts";
 import type { Workspace } from "./workspace.ts";
 
-// How long after a failed check for a notification it runs once more.
+// How long after a failed look at an application it runs once more.
 const AGAIN_MS = 5000;
 // How long a next step may stand before it counts as one that nothing starts.
 const STANDS_MS = 3000;
@@ -153,6 +153,12 @@ const bannerOf =
   ({ application, sound, role, company, ...waits }, press) =>
     draw({ application, ...noticeWords(text.t, waits, { role, company }) }, sound, press);
 
+/** Runs a look that failed once more, unless the app closed by then, with the workspace. */
+const againIn = (gone: Page["gone"], failed: Again["failed"]): Again => ({
+  failed,
+  later: (then) => setTimeout(() => void (gone() || then()), AGAIN_MS),
+});
+
 type Ways = Pick<NoticeOptions, "mode" | "inFront" | "beep">;
 
 /** How the person wants to be told now, which every notification follows. */
@@ -185,8 +191,10 @@ export function telling(window: BrowserWindow, options: TellingOptions): Telling
   const awake = awakeFor(options);
   const waits = waitsIn(options, gone, (application) => changed(application));
   const ways = waysIn(window, settings);
+  const again = againIn(gone, options.failed);
   const told = notices({
     ...ways,
+    ...again,
     workspace,
     waits,
     banner: bannerOf(options, draw),
@@ -195,9 +203,6 @@ export function telling(window: BrowserWindow, options: TellingOptions): Telling
       send(CHANNELS.openApplication, String(application));
     },
     woke: (application) => send(CHANNELS.jobChanged, String(application)),
-    failed: options.failed,
-    // By then the app may have closed, with the workspace.
-    later: (then) => setTimeout(() => void (window.isDestroyed() || then()), AGAIN_MS),
   });
   const followUps = followUpsIn({ send, gone }, draw, options);
   const tell = (application: number) => {
@@ -205,11 +210,11 @@ export function telling(window: BrowserWindow, options: TellingOptions): Telling
     options.also(application);
     void told.changed(application);
   };
-  const family = familyTold(workspace, tell);
+  const family = familyTold(workspace, tell, again);
   const changed = (application: number) => {
     tell(application);
     awake();
-    family.changed(application).catch(options.failed);
+    void family.changed(application);
     void followUps.look();
   };
   return {
