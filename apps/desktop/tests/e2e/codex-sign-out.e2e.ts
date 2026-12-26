@@ -233,14 +233,14 @@ void test("signing out through Side clears Work’s earlier failure", LIMIT, asy
     await shown(status(page).getByRole("alert"));
     unlinkSync(refuse);
     await page.locator(`a[href$="settings/codex/${SIDE}"]`).click();
-    await shown(page.getByRole("heading", { name: "Side", exact: true }));
+    await shown(page.getByRole("heading", { name: "Codex · Side", exact: true }));
     // Work's answer sends Side, which shares its folder, to check its own again.
     await shown(status(page).getByText(say("settings.providers.state.codexReadyApiKey")));
     await ask(page, say);
     await confirm(page, say);
     await shown(status(page).getByText(say("settings.providers.state.codexSignedOut")));
     await page.locator(`a[href$="settings/codex/${WORK}"]`).click();
-    await shown(page.getByRole("heading", { name: "Work", exact: true }));
+    await shown(page.getByRole("heading", { name: "Codex · Work", exact: true }));
     assert.equal(await status(page).getByRole("alert").count(), 0);
     assert.doesNotThrow(
       () => writeFileSync(marker, "chatgpt", { flag: "wx" }),

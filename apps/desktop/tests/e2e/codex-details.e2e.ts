@@ -418,9 +418,10 @@ for (const [language, appearance] of [
         assert.equal(await railColour(own).getAttribute("data-colour"), "purple");
         // An account with no colour keeps the plain look it had.
         assert.equal(await railColour("Side").count(), 0);
-        const rows = menu.getByRole("option");
-        assert.equal(await dotOf(rows.filter({ hasText: "Work" })).count(), 1);
-        assert.equal(await dotOf(rows.filter({ hasText: "Side" })).count(), 0);
+        // By its own name, as a model's row also draws the name of its account.
+        const row = (account: string) => menu.getByRole("option", { name: account });
+        assert.equal(await dotOf(row("Work")).count(), 1);
+        assert.equal(await dotOf(row("Side")).count(), 0);
         await attachmentShot(page, join(shots, `${name}-picker.png`));
       } finally {
         await app.close();

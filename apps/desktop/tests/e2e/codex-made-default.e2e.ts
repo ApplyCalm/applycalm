@@ -45,7 +45,11 @@ async function setup(language: "en" | "ar") {
 
 async function open(page: Page, say: Say, account: string | null) {
   await page.locator(`a[href$="settings/codex${account === null ? "" : `/${account}`}"]`).click();
-  const name = account === null ? say("settings.providers.names.codex") : "Work";
+  const provider = say("settings.providers.names.codex");
+  const name =
+    account === null
+      ? provider
+      : say("settings.providers.accountTitle", { provider, name: "Work" });
   await shown(page.getByRole("heading", { name, exact: true }));
 }
 
