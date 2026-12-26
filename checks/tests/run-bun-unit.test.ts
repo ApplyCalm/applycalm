@@ -72,6 +72,7 @@ void test("shardFiles splits files across workers without dropping or repeating 
   assert.deepEqual(shards.flat().toSorted(), files);
   assert.deepEqual(shardFiles(["a.test.ts"], 4), [["a.test.ts"]]);
   assert.deepEqual(shardFiles([], 4), []);
+  assert.deepEqual(shardFiles(files, Number.NaN), [files]);
 });
 
 void test("planShards isolates heavy subprocess tests into concurrent shards and keeps other tests sequential", () => {

@@ -56,7 +56,8 @@ export function findBunUnitFiles(root: string, skipGuard: boolean): string[] {
 
 /** Splits `files` round-robin across up to `workers` non-empty shards. */
 export function shardFiles(files: readonly string[], workers: number): string[][] {
-  const count = Math.min(files.length, Math.max(1, workers));
+  // After PDF.js loads, Bun 1.4.5 can lose the core count. A NaN length would drop every file.
+  const count = Math.min(files.length, Number.isSafeInteger(workers) && workers > 0 ? workers : 1);
   if (count === 0) return [];
   const shards: string[][] = Array.from({ length: count }, () => []);
   for (const [index, file] of files.entries()) {

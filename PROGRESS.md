@@ -2,7 +2,7 @@
 
 ## Now
 
-The unit and integration tests now run in one checkout. They report 7,478 results, down from 13,279, and still check all 5,422 labels. Coverage matched in all seven packages. Reload application passed 14 checks on main in English and Arabic.
+All 1,352 tests that shared a process with the PDF import passed on Bun 1.4.5. Check repeated Pi and command line launches for #521. The unit and integration tests report 7,478 results, down from 13,279, and still check all 5,422 labels. Coverage matched in all seven packages. Reload application passed 14 checks on main in English and Arabic.
 
 Measure form reading and the dependency audit checkout. The index for saved runs follows the provider settings migration. Job links, Usage totals, the Usage chart and sidebar refreshes are faster on main. The Pi tests stop the helper on timeout and catch a missing first reply.
 
@@ -28,6 +28,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-26 When Bun 1.4.5 lost the core count after a PDF import, the test runner dropped the files meant to run in sequence. It now runs them in one group.
 - 2026-12-26 The guard tests report all misread labels for each rule in a language. The tests of saved answers, stopping a tool and opening an application do less repeated work.
 - 2026-12-26 Bun ran tests from other checkouts under dist when their names matched. The unit, coverage and guard speed commands now use paths from the current checkout.
 - 2026-12-26 The title of an application that could not be opened reads whole in a narrow window. It goes under the sidebar button and Reload application when the three do not fit on one row.
@@ -57,4 +58,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-26 Gave each page, settings section and kind of file one icon colour, and made company initials grey.
 - 2026-12-26 Kept surfaces neutral, made the main button blue in light and dark, and named its colour in one token.
 - 2026-12-26 The Usage page asks before a shorter time deletes counts. It says “No API key used” where “None” read as free, gives a model's cost with the tokens it covers, draws a bar only for a number it knows, and marks a limit that is reached or may run out with an icon.
-- 2026-12-26 Settings has a Usage page: tokens, cost and limits of each AI, for 24 hours to 90 days, by provider, model, application, account and day. The person can set the price of a model they pay for by the token, choose how long the counts are kept and delete them.
