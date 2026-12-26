@@ -4,7 +4,7 @@ import { join } from "node:path";
 import assert from "node:assert/strict";
 import { appendFileSync, existsSync, writeFileSync } from "node:fs";
 import { createInterface } from "node:readline";
-import { Schema } from "effect";
+import * as Schema from "effect/Schema";
 
 const request = Schema.decodeUnknownSync(
   Schema.fromJsonString(
@@ -123,15 +123,15 @@ for await (const line of createInterface({ input: process.stdin })) {
           : "stop",
     );
     if (scenario === "pipe" || scenario === "crash" || scenario === "unheld") {
-      // With no file to watch, the program ends before it says it is ready.
-      const file = scenario === "unheld" ? "missing" : "calls";
-      const child = spawn(process.execPath, [join(import.meta.dirname, "pipe.ts"), file], {
+      // In the unheld case the test provides no pipe, so the child exits before it can reply.
+      const child = spawn(process.execPath, [join(import.meta.dirname, "pipe.ts")], {
         stdio: ["ignore", "inherit", "inherit", "ipc"],
       });
       await new Promise<void>((done, fail) => {
         child.once("message", () => done());
         child.once("exit", () => fail(new Error("The program that holds the pipes did not start")));
       });
+      appendFileSync("calls", "pipes held\n");
       child.disconnect();
       child.unref();
     }

@@ -67,7 +67,10 @@ void slowTest(
 
 void test("forAgent reads the shortest saved questions first, stops at its CPU budget, and resumes on the next call without handing over a sensitive question", (t) => {
   const notice = { question: "Notice in weeks?", answer: "4 weeks" };
-  const passport = { question: "Your passport number?", answer: "K0000000" };
+  const passport = {
+    question: "What is the passport number on your current travel document?",
+    answer: "K0000000",
+  };
   const work = { question: "What did you do in your last role?", answer: "Kept the books." };
   const start = { question: "When could you start if we made you an offer?", answer: "In March" };
   const all = [start, work, passport, notice];
@@ -77,11 +80,11 @@ void test("forAgent reads the shortest saved questions first, stops at its CPU b
     micros += 100;
     return { user: micros - (since?.user ?? 0), system: 0 };
   });
-  assert.deepEqual(forAgent([work, notice], 5), [notice]);
+  assert.deepEqual(forAgent(all, 5), [notice]);
   // The first unread question always gets its full time. Zero leaves none for a second.
-  assert.deepEqual(forAgent(all, 0), [notice]);
   assert.deepEqual(forAgent(all, 0), [work, notice]);
-  assert.deepEqual(forAgent(all, 5), [start, work, notice]);
+  assert.deepEqual(forAgent(all, 0), [start, work, notice]);
+  // The passport number stays private both before and after the reader reaches it.
   assert.deepEqual(forAgent(all, 0), [start, work, notice]);
 });
 

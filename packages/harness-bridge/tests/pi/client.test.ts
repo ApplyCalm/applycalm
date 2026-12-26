@@ -9,6 +9,7 @@ import { Effect, Fiber, Result } from "effect";
 import type { ModelUse } from "../../src/token-usage.ts";
 import { runPi } from "../../src/pi/client.ts";
 import { TurnPrograms } from "../../src/turn-programs.ts";
+import { holdPipes } from "../hold.ts";
 
 /**
  * Pi on `scenario`: how to start it and the turn it gets, which keeps in `starts` what Pi had
@@ -65,15 +66,27 @@ async function ended<A, E>(turn: Effect.Effect<A, E>, limit = AbortSignal.timeou
 /** Runs Pi on `scenario`, and keeps in `starts` what Pi had received each time the turn started. */
 async function run(scenario: string, effort?: string, starts?: string[]) {
   const { cwd, command, turn, selected, words } = await pi(scenario, starts);
+  let hold: Awaited<ReturnType<typeof holdPipes>> | undefined;
   try {
+    if (scenario === "pipe" || scenario === "crash") {
+      hold = await holdPipes();
+      Object.assign(command.env, { TEST_PIPE_PORT: hold.port });
+    }
     const result = await ended(Effect.result(runPi(command, turn, selected, effort)));
     const calls = await readFile(join(cwd, "calls"), "utf8");
     const failure = Result.isFailure(result) ? result.failure : undefined;
     const end = Result.isFailure(result) ? result.failure.step : result.success;
     return { end, calls, words, ...(failure?.limit ? { limit: failure.limit } : {}) };
   } finally {
+    hold?.close();
     await rm(cwd, { recursive: true, force: true });
   }
+}
+
+async function withPipesHeld(scenario: "pipe" | "crash") {
+  const { calls, end } = await run(scenario);
+  assert.match(calls, /pipes held\n$/, scenario);
+  return end;
 }
 
 async function testStoppedBeforeStart() {
@@ -119,41 +132,34 @@ async function testGivingUp() {
   }
 }
 
-async function testTurnStartedSignal() {
-  const starts: string[] = [];
-  assert.equal((await run("normal", undefined, starts)).end, "completed");
-  assert.deepEqual(starts, ["get_state\nprompt\n"]);
-  for (const [scenario, end] of [
-    ["missing", "extension"],
-    ["refused", "prompt"],
-  ] as const) {
-    const none: string[] = [];
-    assert.equal((await run(scenario, undefined, none)).end, end);
-    assert.deepEqual(none, []);
-  }
-}
-
 async function testWrongModelOrExtension() {
   for (const [scenario, end] of [
     ["mismatch", "selection"],
     ["missing", "extension"],
-  ] as const)
-    assert.deepEqual(await run(scenario), { end, calls: "get_state\n", words: [] });
+  ] as const) {
+    const starts: string[] = [];
+    const result = await run(scenario, undefined, starts);
+    assert.deepEqual(result, { end, calls: "get_state\n", words: [] });
+    assert.deepEqual(starts, [], scenario);
+  }
 }
 
 async function testLimit() {
   const said = "429 You exceeded your current quota.";
   assert.deepEqual((await run("limit")).limit, { said });
-  const { end, limit } = await run("failure");
+  const { end, limit, words } = await run("failure");
   assert.deepEqual([end, limit], ["incomplete", undefined]);
+  assert.deepEqual(words, ["First\u2028line\u2029second"]);
 }
 
 async function testNormalSettlement() {
-  assert.deepEqual(await run("normal"), {
+  const starts: string[] = [];
+  assert.deepEqual(await run("normal", undefined, starts), {
     end: "completed",
     calls: "get_state\nprompt\nextension_ui_response\n",
     words: ["First\u2028line\u2029second", "Finished"],
   });
+  assert.deepEqual(starts, ["get_state\nprompt\n"]);
 }
 
 async function testUsage() {
@@ -179,18 +185,15 @@ async function testUnsupportedOrClampedEffort(scenario: string, effort: string, 
   assert.deepEqual(await run(scenario, effort), { end: "effort", calls, words: [] });
 }
 
-void describe("Pi RPC client", { concurrency: true }, () => {
+// Every case starts a real process. Launching the whole suite at once can exhaust a turn's six seconds.
+void describe("Pi RPC client", { concurrency: 3 }, () => {
   void test(
     "Pi gets no prompt when the model or prompt extension is wrong",
     testWrongModelOrExtension,
   );
   void test(
-    "Pi receives text, never a command, refuses approvals and waits for settlement",
+    "Pi starts once on the text prompt, refuses approvals and waits for settlement",
     testNormalSettlement,
-  );
-  void test(
-    "Pi says the turn started once it took the task, never when it refused or never had it",
-    testTurnStartedSignal,
   );
   void test(
     "a turn stopped before Pi took the task never says it started, though Pi takes it then",
@@ -207,26 +210,27 @@ void describe("Pi RPC client", { concurrency: true }, () => {
     ]);
   });
   void test("an inherited stderr pipe cannot keep a finished Pi run alive", async () => {
-    assert.equal((await run("pipe")).end, "completed");
+    assert.equal(await withPipesHeld("pipe"), "completed");
   });
   void test("a crash before settlement fails the turn even when a descendant holds stdout", async () => {
-    assert.notEqual((await run("crash")).end, "completed");
+    assert.notEqual(await withPipesHeld("crash"), "completed");
   });
-  void test("a rejected prompt closes stdin without waiting for a run to settle", async () => {
-    assert.deepEqual(await run("refused"), {
+  void test("a rejected prompt closes stdin without starting or waiting for settlement", async () => {
+    const starts: string[] = [];
+    assert.deepEqual(await run("refused", undefined, starts), {
       end: "prompt",
       calls: "get_state\nprompt\n",
       words: [],
     });
+    assert.deepEqual(starts, []);
   });
   void test("an error saving Pi's words reaches the workspace", () =>
     assert.rejects(run("storage"), /Sample workspace write failed/));
-  void test("Pi omits partial text from errors and aborted messages", async () => {
-    for (const scenario of ["failure", "aborted"])
-      assert.deepEqual((await run(scenario)).words, ["First\u2028line\u2029second"]);
+  void test("Pi omits partial text from an aborted message", async () => {
+    assert.deepEqual((await run("aborted")).words, ["First\u2028line\u2029second"]);
   });
   void test(
-    "a turn whose model failed is incomplete, and names a limit only when it reached one",
+    "a failed turn omits partial text, stays incomplete and names a limit only if reached",
     testLimit,
   );
   void test("Pi sets a supported thinking level before sending the task", testSupportedEffort);
