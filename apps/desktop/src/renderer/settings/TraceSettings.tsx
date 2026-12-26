@@ -1,6 +1,6 @@
 import { Button, DraftField } from "@applycalm/ui";
 import type { TFunction } from "i18next";
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { type RefObject, useEffect, useEffectEvent, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { choicesOf } from "../../shared/choices.ts";
 import { type CollectorAnswer, traceAddress, type TracesBridge } from "../../shared/traces.ts";
@@ -90,8 +90,8 @@ function useTest({ visible, testCollector }: TraceSettingsProps, saved: string) 
   };
 }
 
-/** The address as typed, with what each button does with it. */
-function useAddress(props: TraceSettingsProps) {
+/** The address as typed in `field`, with what each button does with it. */
+function useAddress(props: TraceSettingsProps, field: RefObject<HTMLInputElement | null>) {
   const { state } = props;
   const saved = choicesOf(state.settings).traceAddress;
   const [draft, setDraft] = useState<string>();
@@ -103,8 +103,12 @@ function useAddress(props: TraceSettingsProps) {
   const usable = () => {
     const address = traceAddress(typed);
     setFault(address === undefined);
+    // The keyboard goes to what has to be put right, also from a button.
+    if (address === undefined) field.current?.focus();
     return address;
   };
+  /** Whether what is typed can be saved. Nothing typed can, as it ends the traces. */
+  const savable = () => typed === "" || usable() !== undefined;
   return {
     saved,
     text,
@@ -112,6 +116,7 @@ function useAddress(props: TraceSettingsProps) {
     tested,
     fault,
     changed: typed !== saved,
+    savable,
     type: (next: string) => {
       setDraft(next);
       setFault(false);
@@ -127,8 +132,7 @@ function useAddress(props: TraceSettingsProps) {
       setFault(false);
     },
     save: async () => {
-      if (typed === saved) return;
-      if (typed !== "" && usable() === undefined) return;
+      if (typed === saved || !savable()) return;
       presses.current += 1;
       const press = presses.current;
       const kept = await state.saveWith(() =>
@@ -142,56 +146,106 @@ function useAddress(props: TraceSettingsProps) {
   };
 }
 
-function About() {
-  const { t } = useTranslation();
-  return (
-    <div className="flex flex-col gap-2">
-      <p>{t("settings.traces.about")}</p>
-      <p>{t("settings.traces.holds")}</p>
-      <p>{t("settings.traces.never")}</p>
-      <p>{t("settings.traces.where")}</p>
-    </div>
-  );
+interface GoingProps {
+  readonly saved: string;
+  /** What is typed differs from `saved`, which goes on until the person saves. */
+  readonly unsaved?: boolean;
 }
 
-/** Where the traces go now, whatever is typed and not saved yet. */
-function Going({ saved }: { readonly saved: string }) {
+/** Where the traces go now, whatever is typed or tested. */
+function Going({ saved, unsaved = false }: GoingProps) {
   const { t } = useTranslation();
+  const off = unsaved ? t("settings.traces.unsavedOff") : t("settings.traces.off");
+  const on = unsaved ? t("settings.traces.unsavedOn") : t("settings.traces.on");
   return (
-    <p role="status" className="flex min-w-0 flex-1 basis-60 flex-wrap gap-x-1 text-small text-ink">
-      <span>{saved === "" ? t("settings.traces.off") : t("settings.traces.on")}</span>
+    <span className="flex flex-wrap gap-x-1 text-ink">
+      <span>{saved === "" ? off : on}</span>
       {saved !== "" && (
         <bdi dir="ltr" className="break-all">
           {saved}
         </bdi>
       )}
-    </p>
+    </span>
+  );
+}
+
+/** Whether traces are on, and before the field what they hold and what a Test sends. */
+function About({ saved }: { readonly saved: string }) {
+  const { t } = useTranslation();
+  return (
+    <div className="flex max-w-xl flex-col gap-2">
+      <p role="status">
+        <Going saved={saved} />
+      </p>
+      <p>{t("settings.traces.about")}</p>
+      <p>{t("settings.traces.holds")}</p>
+      <p>{t("settings.traces.never")}</p>
+      <p>{t("settings.traces.where")}</p>
+      <p>{t("settings.traces.tests")}</p>
+    </div>
+  );
+}
+
+interface FootProps {
+  readonly address: ReturnType<typeof useAddress>;
+  readonly testing: RefObject<HTMLButtonElement | null>;
+}
+
+/** That what is typed is not saved, with Discard and Save. */
+function Foot({ address, testing }: FootProps) {
+  const { t } = useTranslation();
+  // Save and Discard go off once pressed, and would take the keyboard's place with them.
+  const after = (then: () => unknown) => {
+    testing.current?.focus();
+    void then();
+  };
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <p role="status" className="min-w-0 flex-1 basis-60 text-small">
+        {address.changed ? <Going saved={address.saved} unsaved /> : null}
+      </p>
+      <div className="flex gap-2">
+        <Button disabled={!address.changed} className={OFF} onClick={() => after(address.discard)}>
+          {t("settings.traces.discard")}
+        </Button>
+        <Button
+          kind="main"
+          disabled={!address.changed}
+          onClick={() => {
+            if (address.savable()) after(address.save);
+          }}
+        >
+          {t("settings.traces.save")}
+        </Button>
+      </div>
+    </div>
   );
 }
 
 /**
- * The address of a developer's own collector, as T3 Code's trace export. What a trace holds and
- * where it goes stands above the field, before there is an address.
+ * The address of a developer's own collector, as T3 Code's trace export. Above the field stand
+ * whether traces are on, what they hold and what a Test sends, before there is an address.
  */
 export function TraceSettings(props: TraceSettingsProps) {
   const { t } = useTranslation();
   const locale = useLocale();
-  const address = useAddress(props);
+  const field = useRef<HTMLInputElement>(null);
   const testing = useRef<HTMLButtonElement>(null);
+  const address = useAddress(props, field);
   const said = saidOf(t, address.typed, address.tested, locale);
-  // Save and Discard go off once pressed, and would take the keyboard's place with them.
-  const after = (then: () => unknown) => () => {
-    testing.current?.focus();
-    void then();
-  };
   return (
     <SettingsSection
       title={t("settings.traces.section")}
       part="traces"
       after={<SaveFailed state={props.state} />}
     >
-      <SettingsRow heading="h3" title={t("settings.traces.label")} description={<About />}>
+      <SettingsRow
+        heading="h3"
+        title={t("settings.traces.label")}
+        description={<About saved={address.saved} />}
+      >
         <DraftField
+          ref={field}
           label={t("settings.traces.address")}
           value={address.text}
           onType={address.type}
@@ -199,6 +253,7 @@ export function TraceSettings(props: TraceSettingsProps) {
           onEnter={() => void address.save()}
           placeholder={t("settings.traces.example")}
           error={address.fault ? t("settings.traces.fault") : undefined}
+          alerts
           maxLength={2000}
           beside={
             <Button ref={testing} onClick={address.test}>
@@ -210,17 +265,7 @@ export function TraceSettings(props: TraceSettingsProps) {
           <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${said.dot}`} />
           {said.words}
         </p>
-        <div className="flex flex-wrap items-center gap-3">
-          <Going saved={address.saved} />
-          <div className="flex gap-2">
-            <Button disabled={!address.changed} className={OFF} onClick={after(address.discard)}>
-              {t("settings.traces.discard")}
-            </Button>
-            <Button kind="main" disabled={!address.changed} onClick={after(address.save)}>
-              {t("settings.traces.save")}
-            </Button>
-          </div>
-        </div>
+        <Foot address={address} testing={testing} />
       </SettingsRow>
     </SettingsSection>
   );

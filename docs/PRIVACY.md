@@ -134,7 +134,7 @@ ApplyCalm keeps and sends no traces until you save the address of an OpenTelemet
 
 A trace holds:
 
-- the names of steps: a turn of the agent, each tool the agent used, such as reading a page or attaching a file, each request that ApplyCalm's own pages or a phone you connected made, such as opening the list of applications, and each check whether a job is still open. Left out are the agent's looks at your other applications, what it proposes from a CV you import, and Take control, Back, Forward and Reload on a phone
+- the names of steps: a turn of the agent, each tool the agent used, such as reading a page or attaching a file, each request that ApplyCalm's own pages or a phone you connected made, such as opening the list of applications, and each check whether a job is still open. A turn of a helper or a side chat is a step too, but what it reads of your profile is no step of its own. Left out are the agent's looks at your other applications, what it proposes from a CV you import, and Take control, Back, Forward and Reload on a phone
 - when each step started, how long it took and how many tools a turn used
 - how each step ended, as one word of a fixed list, and the kind of an error, also from a fixed list
 - which AI tool worked, and whether the app, a phone, you or ApplyCalm by itself asked for a step

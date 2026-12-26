@@ -738,3 +738,9 @@ The numbers from 648 to 684 and from 687 to 694 are left for other branches.
 
 860. Check whether a copy can miss a change when its page fails to refresh and a second read updates the record for all copies. Include reads that finish in reverse order. The workspace uses one SQLite connection, and nobody has seen this happen in the app.
 861. Check whether a failed read can leave a retry scheduled after a newer read succeeds. Cover both a late failure and a successful retry that finishes while another retry waits. An extra retry could report a new error too soon.
+
+## Traces for developers
+
+863. Keep what a Test in Settings, Advanced found when the person opens another section and comes back, and a Test that still waits for its answer too. Today the typed address stays, the result goes, and a late answer can still change the page after the return. Test the order of an old answer and the new check of the saved address. Only the saved address may be tested by itself.
+864. Take an answer with status 204 as a collector's, also when its header says `text/html`, since it has no body. Today it counts as a web page, and traces pause for a minute. Start with a test of such a 204. A web page with status 200 stays refused.
+865. Keep the address of a collector on one line, so the address saved and the address used are the same. The address parser drops line breaks and tabs inside it.

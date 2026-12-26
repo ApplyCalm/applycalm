@@ -2,9 +2,9 @@
 
 ## Now
 
-The job link, Usage and sidebar changes are on main. Verify the tests that stop Pi when a run times out. Next, measure form parsing and the dependency audit checkout. The index for saved runs follows the provider settings migration.
+Verify Traces on main after the merge. Check that Test can reach a local collector before Save and that clearing the saved address stops tracing. The job link, Usage and sidebar changes are on main. The Pi tests now stop the helper on timeout and catch a missing first reply. Next, measure form parsing and the dependency audit checkout. The index for saved runs follows the provider settings migration.
 
-Finish the [roadmap](./docs/ROADMAP.md). Until the app is built the agent merges every pull request, including those under rule 31. The Usage page, the new look, the feed fix and the option to limit CPU use during checks are on main. Take control now reports one error for a single failed read. Finish the three guard rules, test reliability, applications on the phone, two models, traces, the bug report and provider settings before starting the next set.
+Finish the [roadmap](./docs/ROADMAP.md). Until the app is built the agent merges every pull request, including those under rule 31. The Usage page, the new look, the feed fix and the option to limit CPU use during checks are on main. Take control now reports one error for a single failed read. Finish the three guard rules, test reliability, applications on the phone, two models, the bug report and provider settings before starting the next set.
 
 The [score](./docs/ENGINEERING.md) on twenty forms without a playbook is 257 of 263, as [ENGINEERING §2.4](./docs/ENGINEERING.md) says why.
 
@@ -26,6 +26,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-26 Traces for developers says first whether traces are on and where they go, what each step tells and when a test goes out. A typed address says that it is not saved. One that can't be used takes the keyboard back to its field.
 - 2026-12-26 Took the pictures of Traces for developers again with the new look, and gave the dot of a running test the colour of the other marks.
 - 2026-12-26 A trace now starts with the work it times, counts only the calls it had no room for, and stops for good as the app quits. Test says when a web page answers, and what it says is always of the last press (council on traces, round 1).
 - 2026-12-26 Developers can have ApplyCalm send traces to an OpenTelemetry collector of their own, under Settings, Advanced. It is off until an address is saved. A trace holds names of steps, times, counts and kinds of errors, and no text of the person, a page or a job.
@@ -55,4 +56,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-26 ApplyCalm's tools keep an agent's connection open between two calls. A call that came after a long step could fail before. A stop still closes the connection at once, and so does a request without the turn's key.
 - 2026-12-25 Each AI tool's client hands on what the tool itself says a turn used: tokens by kind and model, Kiro's credits, and a cost only where the tool names one. Nothing is reckoned or guessed. The first step of the Usage page.
 - 2026-12-25 The app counts what each AI tool says it used as the agent works, a helper, a side chat and a CV import among them. No screen shows it yet.
-- 2026-12-25 The workspace keeps what each turn of an AI used, as numbers alone, for 92 days or as long as the person says. A deleted application's counts stay without saying whose they were.

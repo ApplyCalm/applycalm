@@ -1,5 +1,5 @@
 import { Field } from "@base-ui/react/field";
-import { type KeyboardEvent, type ReactNode, useRef, useState } from "react";
+import { type KeyboardEvent, type ReactNode, type Ref, useRef, useState } from "react";
 import { FOCUS } from "./Button.tsx";
 import { follow, given, refused, settled, startOf, tried } from "./draft.ts";
 import { inputDirection } from "./input-direction.ts";
@@ -20,6 +20,8 @@ interface DraftFieldProps {
   readonly description?: string | undefined;
   /** What is wrong with the kept value, shown in place of the description. */
   readonly error?: string | undefined;
+  /** Reads `error` aloud and brings it into view as it appears, for one that a press finds. */
+  readonly alerts?: boolean;
   readonly placeholder?: string | undefined;
   readonly disabled?: boolean;
   /** Shows a text that can't be changed here, and still takes the focus. */
@@ -32,9 +34,16 @@ interface DraftFieldProps {
   readonly name?: string;
   /** A button that belongs to the field, on its line. */
   readonly beside?: ReactNode;
+  /** The field itself, for a press elsewhere that sends the person back to it. */
+  readonly ref?: Ref<HTMLInputElement>;
 }
 
 const BOX = `h-9 min-w-0 flex-1 rounded-control border border-line-strong bg-surface px-3 text-body placeholder:text-ink-muted data-invalid:border-danger disabled:bg-sunken disabled:text-ink-muted read-only:bg-sunken read-only:text-ink-muted ${FOCUS}`;
+
+/** A field at the edge of the window has its error past it. */
+function showError(node: HTMLElement | null) {
+  node?.scrollIntoView({ block: "nearest" });
+}
 
 /** The text of the field, what is wrong with it, and how it is kept. */
 function useDraft({
@@ -70,7 +79,7 @@ function useDraft({
  * kept stays, so the person can put it right or try again.
  */
 export function DraftField(props: DraftFieldProps) {
-  const { label, description, placeholder, secret = false } = props;
+  const { label, description, placeholder, secret = false, ref = null } = props;
   const { text, fault, change, commit } = useDraft(props);
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
@@ -91,6 +100,7 @@ export function DraftField(props: DraftFieldProps) {
       </Field.Label>
       <div className="flex min-w-0 items-center gap-2">
         <Field.Control
+          ref={ref}
           dir={inputDirection(text)}
           value={text}
           onValueChange={(next) => {
@@ -111,7 +121,12 @@ export function DraftField(props: DraftFieldProps) {
         {props.beside}
       </div>
       {error === undefined ? null : (
-        <Field.Error match className="text-small text-danger">
+        <Field.Error
+          match
+          ref={props.alerts === true ? showError : null}
+          role={props.alerts === true ? "alert" : undefined}
+          className="text-small text-danger"
+        >
           {error}
         </Field.Error>
       )}
