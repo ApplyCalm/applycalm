@@ -28,6 +28,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-26 In Arabic a custom model's ID starts under its name in Settings.
 - 2026-12-26 A new version of one provider's tool no longer clears the last model list of another provider that runs through the same launcher file.
 - 2026-12-26 The steps of Add provider fit in their dialog, with no sideways scrollbar and no colour cut off.
 - 2026-12-26 New applications start with an account added to a provider, when Settings names it.
@@ -57,4 +58,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-26 The Pi and command line tests reuse model lookups and turns. The tests check the two-second cutoff, the last 2,000 characters of a Codex error and what a refresh sees when the app reports a form was sent.
 - 2026-12-26 When Bun 1.4.5 lost the core count after a PDF import, the test runner dropped the files meant to run in sequence. It now runs them in one group.
 - 2026-12-26 The guard tests report all misread labels for each rule in a language. The tests of saved answers, stopping a tool and opening an application do less repeated work.
-- 2026-12-26 Bun ran tests from other checkouts under dist when their names matched. The unit, coverage and guard speed commands now use paths from the current checkout.

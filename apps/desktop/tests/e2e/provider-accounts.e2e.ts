@@ -289,6 +289,23 @@ function cutSideways(dialog: Element): string[] {
 const nothingCut = async (dialog: Locator) =>
   assert.deepEqual(await dialog.evaluate(cutSideways), []);
 
+/** In the page: each line of a custom model that starts elsewhere than the model's name does. */
+function startsElsewhere(row: Element): string[] {
+  return [...row.querySelectorAll("li")].flatMap((model) => {
+    const startOf = (line: Element) => {
+      const words = document.createRange();
+      words.selectNodeContents(line);
+      const { left, right } = words.getBoundingClientRect();
+      return getComputedStyle(model).direction === "rtl" ? right : left;
+    };
+    const lines = [...model.querySelectorAll("bdi")];
+    const starts = lines.map(startOf);
+    return lines
+      .filter((_line, index) => Math.abs((starts[index] ?? 0) - (starts[0] ?? 0)) > 1)
+      .map((line) => line.innerText);
+  });
+}
+
 /** Opens Add provider's dialog on a preview page, and takes a picture of each of its steps. */
 async function stepShots(page: Page, words: Say, name: string) {
   const next = dialogOf(page, words).getByRole("button", {
@@ -337,6 +354,8 @@ for (const language of ["en", "ar"] as const)
             await row.getByRole("button").first().click();
             await shown(row);
             await page.screenshot({ path: join(shots, `${name}-models.png`) });
+            assert.equal(await row.locator("li bdi").count(), 3);
+            assert.deepEqual(await row.evaluate(startsElsewhere), []);
             await openScreen(page, "settings/claude/setups");
             await stepShots(page, words, name);
           }
