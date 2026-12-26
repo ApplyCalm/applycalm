@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { inspect } from "node:util";
 import { Effect, Layer } from "effect";
-import { SqlClient } from "effect/sql";
+import { SqlClient, Statement } from "effect/sql";
 import { TestClock } from "effect/testing";
 import {
   addApplication,
@@ -15,6 +15,7 @@ import {
   listApplications,
   type NewApplication,
   recordJob,
+  sourceUrlOf,
 } from "../src/applications.ts";
 import { storageLayer } from "../src/storage.ts";
 import { inFolder, plain, run } from "./folder.ts";
@@ -193,6 +194,28 @@ void test("an application has no folder until its job is recorded, then the reco
     assert.equal(await run(storageLayer(folder), applicationFolder(id)), dir);
     const missing = run(storageLayer(folder), Effect.flip(applicationFolder(id + 1)));
     assert.ok((await missing) instanceof ApplicationNotFound);
+  }));
+
+void test("one read gets a job link, including a link found after a search", () =>
+  inFolder(async (folder) => {
+    const layer = storageLayer(folder);
+    const named = await run(layer, addApplication({ ...KESTREL, sourceUrl: null }));
+    const saved = await run(layer, addApplication({ ...KESTREL, status: "archived" }));
+    assert.equal(await run(layer, sourceUrlOf(named)), null);
+    const link = "https://maps.example/jobs/3";
+    await run(layer, keepFoundLink(named, link));
+    let reads = 0;
+    const count: Statement.Transformer = (statement) => {
+      reads += 1;
+      return Effect.succeed(statement);
+    };
+    const read = Effect.provideService(sourceUrlOf(named), Statement.CurrentTransformer, count);
+    assert.equal(await run(layer, read), link);
+    assert.equal(reads, 1);
+    assert.equal(await run(layer, sourceUrlOf(saved)), KESTREL.sourceUrl);
+    const missing = await run(layer, Effect.flip(sourceUrlOf(saved + 1)));
+    assert.ok(missing instanceof ApplicationNotFound);
+    assert.equal(missing.id, saved + 1);
   }));
 
 void test("a link a search found becomes the link of an application that had none, and replaces no link", () =>

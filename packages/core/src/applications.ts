@@ -130,6 +130,20 @@ export const keepFoundLink = (id: number, link: string) =>
     return { link: rows[0]?.link ?? link, fresh: false };
   });
 
+/** A search has no job link until it finds one. A deleted application cannot start a turn. */
+export const sourceUrlOf = (id: number) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const find = SqlSchema.findOneOption({
+      Request: Schema.Int,
+      Result: Schema.Struct({ sourceUrl: NewApplication.fields.sourceUrl }),
+      execute: (key) => sql`SELECT source_url AS sourceUrl FROM applications WHERE id = ${key}`,
+    });
+    const found = yield* find(id);
+    if (Option.isNone(found)) return yield* new ApplicationNotFound({ id });
+    return found.value.sourceUrl;
+  });
+
 /** Every application, the one changed last first. */
 export const listApplications = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
