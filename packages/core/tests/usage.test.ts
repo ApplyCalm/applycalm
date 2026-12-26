@@ -4,7 +4,8 @@ import assert from "node:assert/strict";
 import { join } from "node:path";
 import { test } from "node:test";
 import { Effect } from "effect";
-import { SqlClient } from "effect/sql";
+import { SqlClient, Statement } from "effect/sql";
+import { addApplication } from "../src/applications.ts";
 import { endTurn } from "../src/approvals.ts";
 import { deleteApplication } from "../src/delete.ts";
 import { endHelperRun, startHelperRun } from "../src/helpers.ts";
@@ -27,7 +28,7 @@ import {
   workedOnFrom,
 } from "../src/usage.ts";
 import { fork, tailored } from "./family.ts";
-import { approved, atTime, inStore, iso, MINUTE, NOW } from "./filling.ts";
+import { approved, atTime, inStore, iso, KESTREL, MINUTE, NOW } from "./filling.ts";
 import { inFolder, plain } from "./folder.ts";
 
 const DAY = 24 * 60 * MINUTE;
@@ -208,6 +209,70 @@ for (const [closed, saved, by, minutes] of [
       const [worked] = await inStore(folder, workedOnFrom(iso(NOW - 1)));
       assert.equal(worked?.agentMs, minutes * MINUTE);
     }));
+
+void test("Usage counts a run once across models and stops at the first interruption", () =>
+  inFolder(async (folder) => {
+    const application = await inStore(folder, addApplication(KESTREL));
+    const other = await inStore(folder, addApplication(KESTREL));
+    const first = await atTime(folder, NOW, startRun(application, "codex"));
+    const stop = { kind: "ended", reason: "stopped", cutOff: "agent", at: iso(NOW + DAY) };
+    const late = { ...said, at: iso(NOW + 3 * MINUTE) };
+    await inStore(
+      folder,
+      Effect.flatMap(
+        SqlClient.SqlClient,
+        (sql) => sql`
+          UPDATE agent_runs SET events_json = ${JSON.stringify([said, stop, late, stop])},
+            state = 'failed', ended_at = ${stop.at} WHERE id = ${first}
+        `,
+      ),
+    );
+    const next = await atTime(folder, NOW + DAY, startRun(application, "codex"));
+    await atTime(folder, NOW + DAY + 2 * MINUTE, endRun(next, "ended"));
+    await inStore(folder, started(turn({ application }), [counts(), counts({ model: "small" })]));
+    await inStore(folder, started(turn({ application: other, turn: "two" }), [counts()]));
+    const rows = await inStore(folder, workedOnFrom(iso(NOW)));
+    assert.deepEqual(
+      rows.map(({ id, agentMs }) => [id, agentMs]),
+      [
+        [application, 3 * MINUTE],
+        [other, 0],
+      ],
+    );
+  }));
+
+void test("Usage never rescans every run per job or searches for the cutoff per event", () =>
+  inFolder(async (folder) => {
+    const reads: Statement.Statement<unknown>[] = [];
+    const collect: Statement.Transformer = (query) => {
+      reads.push(query);
+      return Effect.succeed(query);
+    };
+    const read = Effect.provideService(
+      workedOnFrom(iso(NOW)),
+      Statement.CurrentTransformer,
+      collect,
+    );
+    await inStore(folder, read);
+    assert.equal(reads.length, 1);
+    const [query] = reads;
+    assert.ok(query);
+    const plan = await inStore(
+      folder,
+      Effect.flatMap(
+        SqlClient.SqlClient,
+        (sql) => sql<{ id: number; parent: number; detail: string }>`EXPLAIN QUERY PLAN ${query}`,
+      ),
+    );
+    const correlated = new Set(
+      plan.filter((p) => p.detail.includes("CORRELATED")).map((p) => p.id),
+    );
+    const scans = plan.filter(
+      (p) => correlated.has(p.parent) && p.detail.startsWith("SCAN agent_runs"),
+    );
+    assert.deepEqual(scans, []);
+    assert.ok(plan.filter((p) => p.detail.includes("json_each")).length <= 2);
+  }));
 
 void test("an application says how long its agent worked, without the helpers beside it", () =>
   inFolder(async (folder) => {

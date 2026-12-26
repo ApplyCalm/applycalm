@@ -176,31 +176,39 @@ export type WorkedOn = typeof WorkedOn.Type;
 export const workedOnFrom = (from: string) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
-    const cutOff = sql`(
-      SELECT MIN(key) FROM json_each(events_json) WHERE value ->> 'cutOff' IS NOT NULL
-    )`;
     // After a crash, the next start gives the turn its end and leaves its requests unanswered. A quit
     // saves the same in its own time and nothing tells the two apart, so both last until the last
     // thing saved before that: a little short after a quit, and never days too long.
-    const lasted = sql`CASE WHEN ${cutOff} IS NULL THEN ended_at ELSE COALESCE((
-      SELECT MAX(value ->> 'at') FROM json_each(events_json)
-      WHERE key < ${cutOff} AND value ->> 'answer' IS NOT 'unanswered'
-    ), started_at) END`;
+    const lasted = sql`(
+      SELECT CASE WHEN stop IS NULL THEN ended_at ELSE COALESCE((
+        SELECT MAX(value ->> 'at') FROM json_each(events_json)
+        WHERE key < stop AND value ->> 'answer' IS NOT 'unanswered'
+      ), started_at) END
+      FROM (
+        SELECT MIN(key) AS stop FROM json_each(events_json) WHERE value ->> 'cutOff' IS NOT NULL
+      )
+    )`;
     const find = SqlSchema.findAll({
       Request: Schema.String,
       Result: WorkedOn,
       execute: (at) => sql`
+        WITH included AS (
+          SELECT DISTINCT application_id FROM usage_counts WHERE at >= ${at}
+        ), totals AS (
+          SELECT application_id, CAST(ROUND(
+            COALESCE(SUM(julianday(${lasted}) - julianday(started_at)), 0) * ${DAY}
+          ) AS INTEGER) AS agentMs
+          FROM agent_runs
+          WHERE application_id IN (SELECT application_id FROM included)
+            AND parent_run_id IS NULL AND started_at >= ${at} AND ended_at IS NOT NULL
+          GROUP BY application_id
+        )
         SELECT id, company, status, COALESCE(
           (SELECT name FROM thread_state WHERE application_id = applications.id), role_title
-        ) AS role, (
-          SELECT CAST(ROUND(COALESCE(SUM(julianday(${lasted}) - julianday(started_at)), 0) * ${DAY})
-            AS INTEGER)
-          FROM agent_runs
-          WHERE application_id = applications.id AND parent_run_id IS NULL
-            AND started_at >= ${at} AND ended_at IS NOT NULL
-        ) AS agentMs
+        ) AS role, COALESCE(totals.agentMs, 0) AS agentMs
         FROM applications
-        WHERE id IN (SELECT application_id FROM usage_counts WHERE at >= ${at})
+        LEFT JOIN totals ON totals.application_id = applications.id
+        WHERE id IN (SELECT application_id FROM included)
         ORDER BY id
       `,
     });
