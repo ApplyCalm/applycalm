@@ -23,11 +23,11 @@ import { isTyped, namesModels, typedSettings } from "./typed.ts";
 
 /**
  * The Codex a person's run uses: the program, its environment and launch arguments, confirmed
- * provider, mode, and the model, effort and speed chosen in Settings.
+ * provider, mode, the models typed in Settings, and the model, effort and speed chosen there.
  */
 export type CodexSetup = Pick<
   LockedCodex,
-  "program" | "env" | "args" | "confirmedProvider" | "ownSetup"
+  "program" | "env" | "args" | "confirmedProvider" | "ownSetup" | "customModels"
 > &
   ChosenTraits & { readonly model?: string | undefined };
 

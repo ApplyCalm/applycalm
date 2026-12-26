@@ -109,6 +109,8 @@ export interface SearchCodex extends SearchRequest {
   readonly program: string;
   /** The whole environment Codex gets. */
   readonly env: Readonly<Record<string, string>>;
+  /** The models the person typed in Settings, which run though Codex's own list lacks them. */
+  readonly customModels?: readonly string[];
 }
 
 type CatalogRequest = SearchCodex & Pick<HarnessTurn, "pictures">;
@@ -157,7 +159,7 @@ export const writeCatalog = (codex: CatalogRequest) =>
     if (isTyped(typed, "model_catalog_json") || (!listed && namesModels(typed)))
       return { file: undefined, traits: modelTraits(undefined) };
     const file = join(codex.cwd, "applycalm-catalog.json");
-    const catalog = yield* lockedCatalog(bundled, codex.model, args);
+    const catalog = yield* lockedCatalog(bundled, codex.model, args, codex.customModels);
     const entry: (typeof bundled.models)[number] | undefined = catalog.models[0];
     if (codex.pictures?.length) yield* checkPictures(entry?.["input_modalities"]);
     yield* Effect.sync(() => writeFileSync(file, JSON.stringify(catalog)));

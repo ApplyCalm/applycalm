@@ -21,6 +21,7 @@ async function turnWith(
   args: readonly string[],
   model?: string,
   pictures: readonly TurnPicture[] = [],
+  customModels: readonly string[] = [],
 ) {
   mkdirSync(runs, { recursive: true });
   const folder = mkdtempSync(join(runs, "harness-typed-"));
@@ -31,6 +32,7 @@ async function turnWith(
     const harness = codexHarness({
       program,
       args,
+      customModels,
       ...(model === undefined ? {} : { model }),
       env: {
         PATH: process.env["PATH"] ?? "",
@@ -90,6 +92,16 @@ void test("a model of the person's own provider runs without ApplyCalm's list of
 void test("a model outside Codex's list stops the turn unless the person typed what can name it", async () => {
   await assert.rejects(turnWith(["--strict-config"], "their-own-model"), /ModelNotInCatalog/);
   await assert.rejects(turnWith(["-c", "web_search=live"], "their-own-model"), /ModelNotInCatalog/);
+});
+
+// A name goes to Codex inside the catalog file and the thread's own message, and nowhere else.
+void test("a model the person typed runs locked, and its name reaches no argument and no path", async () => {
+  const typed = 'gpt-6.2-sol-"$(x)"/../y';
+  const { ended, servers, catalog } = await turnWith([], typed, [], ["else", typed]);
+  assert.equal(ended, "completed");
+  assert.ok(catalog);
+  assert.deepEqual(servers, [probeLaunchArguments(), launchArguments(catalog)]);
+  await assert.rejects(turnWith([], typed, [], ["else"]), /ModelNotInCatalog/);
 });
 
 void test("a picture goes to no model whose own list says it takes none", async () => {

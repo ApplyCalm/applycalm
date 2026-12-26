@@ -12,6 +12,7 @@ import {
   readProvider,
 } from "./provider.ts";
 import { withoutConnection } from "../typed.ts";
+import { entryForCustom } from "./custom-model.ts";
 import {
   isOn,
   isTyped,
@@ -164,9 +165,19 @@ const fieldsOff = (typed: TypedSettings) => ({
   ...(isOn(typed, "tool_search") ? {} : { supports_search_tool: false }),
 });
 
-/** The catalog file for `model`, from `codex debug models --bundled`, with `fieldsOff`. */
-export const lockedCatalog = (bundled: typeof Catalog.Type, model: string, args: Args = []) => {
-  const entry = bundled.models.find((candidate) => candidate["slug"] === model);
+/**
+ * The catalog file for `model`, from `codex debug models --bundled`, with `fieldsOff`. A model
+ * outside that list needs its name in `custom`, the models the person typed in Settings.
+ */
+export const lockedCatalog = (
+  bundled: typeof Catalog.Type,
+  model: string,
+  args: Args = [],
+  custom: readonly string[] = [],
+) => {
+  const entry =
+    bundled.models.find((candidate) => candidate["slug"] === model) ??
+    (custom.includes(model) ? entryForCustom(bundled.models, model) : undefined);
   if (entry === undefined) return Effect.fail(new ModelNotInCatalog({ model }));
   return Effect.succeed({
     models: [{ ...entry, ...fieldsOff(typedSettings(args)) }],
