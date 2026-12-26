@@ -2,9 +2,9 @@
 
 ## Now
 
-Merge the two-model CV comparison once its checks pass on the combined desktop build. The phone's applications are on main since [#522](https://github.com/ApplyCalm/applycalm/pull/522).
+Merge the problem report once its checks pass on the combined desktop build. The two-model CV comparison is on main since [#523](https://github.com/ApplyCalm/applycalm/pull/523).
 
-Next, integrate the bug report, provider settings and the three guard rules. The second test audit waits on `tests/halve-suite` until those are merged, as the owner chose on 2026-12-26.
+Next, integrate the provider settings and the three guard rules. The second test audit waits on `tests/halve-suite` until those are merged, as the owner chose on 2026-12-26.
 
 Finish the [roadmap](./docs/ROADMAP.md). Until the app is built, the agent merges every pull request, including those under rule 31.
 
@@ -28,6 +28,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-26 A double click on Open on GitHub no longer passes the warning about private text. A report also finds a password in quotes or with Arabic vowel signs, a Windows path with forward slashes and a phone number without its town's code.
 - 2026-12-26 A report checks for private labels in Arabic, Spanish, French, German and Portuguese, and says when the saved profile could not be read. Changing, clearing or closing a report stops a GitHub page that has not opened yet, and a double press on Close no longer reaches the page behind it.
 - 2026-12-26 “Report a problem” stands in Settings, in the notice of an error and in the commands. The person writes and edits every word, and a press opens GitHub's new-issue page in their own browser with the text filled in, or copies it. The app sends nothing. Of an error the report holds its kind, time and places in the app's own code, never its message.
 - 2026-12-26 The pictures show the CV card before and after the two-model option, the choice of accounts and the two drafts side by side in English and Arabic.
@@ -57,4 +58,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-26 Usage totals the time for all included applications together. It finds the first interruption once per run and still excludes helpers and unanswered requests.
 - 2026-12-26 Starting a turn that only needs a job link now reads that link in one query. A job search can still start without a link. Site confirmation still checks the last request.
 - 2026-12-26 Recorded the Take control error notice before and after the fix in English and Arabic. The pictures omit the local log path.
-- 2026-12-26 When the page of another application for the same job could not be told of a change, it is told again. An error that is over no longer makes a later one show too soon.

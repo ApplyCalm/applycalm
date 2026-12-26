@@ -28,7 +28,10 @@ void test("each kind is named, in English and in Arabic", () => {
     [SIGNED, "key"],
     ["كلمة المرور: lavender77", "key"],
     ["كلمة السر = خزامى77", "key"],
+    ["كلمة المُرور: lavender77", "key"],
     ["Contraseña: lavender77", "key"],
+    ['{"password": "lavender77"}', "key"],
+    ["'api_key' = 'made-up-value-1'", "key"],
     ["Mot de passe : lavender77", "key"],
     ["It fails on https://jobs.example/kestrel/42", "link"],
     ["يتوقف عند www.jobs.example/42", "link"],
@@ -36,6 +39,7 @@ void test("each kind is named, in English and in Arabic", () => {
     ["Read /home/mona/cv.pdf", "path"],
     ["Read ~/Documents/cv.pdf", "path"],
     ["Read C:\\Users\\mona\\cv.pdf", "path"],
+    ["Read D:/Work/Applications/cv.pdf", "path"],
     ["الملف /Users/منى/سيرة.pdf", "path"],
     ["My name is mona  haddad.", "name"],
     ["Call 0100 555-0123", "phone"],
@@ -47,6 +51,12 @@ void test("each kind is named, in English and in Arabic", () => {
   ] as const)
     assert.deepEqual(held(text), [kind], text);
   assert.deepEqual(held("اسمي منى حداد", ARABIC), ["name"]);
+});
+
+void test("a phone number is known by its last seven digits, as where a town's numbers have no more", () => {
+  const person = { ...PERSON, phone: "+354 555 0123" };
+  assert.deepEqual(held("Call 555 0123", person), ["phone"]);
+  assert.deepEqual(held("Call 555 012", person), []);
 });
 
 void test("several kinds come in one order, each once", () => {

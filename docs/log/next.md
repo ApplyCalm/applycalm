@@ -763,3 +763,11 @@ The numbers from 648 to 684 and from 687 to 694 are left for other branches.
 772. Check a long list of applications after the connection breaks while the computer sends it. A change between batches can hide a row until the next refresh.
 773. Check day headings after Android wakes and waiting times after the computer's clock changes. The phone can keep an old time until it connects again.
 774. Check Paste with direction marks and with punctuation that belongs to the link. The phone's own Paste menu can give a different result.
+775. Stop the pause of a report's text check when the person presses Open on GitHub. The two checks can overlap, and then the press says "Read the lines above first" a moment before those lines show. Start with a test in which the first check is slow.
+776. Say nothing of a check in the background that fails after the person changed the report. Today its late failure can say that GitHub was not opened, though nobody pressed Open.
+777. Find a company's short Arabic name in a report as a whole word only. Today it also matches inside a longer word, so the app warns too often.
+778. Measure how long an Arabic report can be when GitHub asks the person to sign in first, as its sign-in page may encode the address again and lose the text. Copy report still holds all of it.
+779. Count the switches of the first version in the check that a comparison of two CVs is still current. Today a change made on a phone while the comparison is open goes unnoticed when the person keeps that version.
+780. Refuse a Codex reasoning level that the list of models no longer has when two models tailor a CV, as a model that left the list is refused.
+781. Compare an approved CV with a plain copy of its application when the profile changed after the approval. Today the two count as alike, so no comparison is offered.
+782. Count the saved switches before the card says that both models made the same version and offers to delete the copy, and check again as the copy is deleted. Today a copy with other changes switched off is offered too, and those choices go with it.

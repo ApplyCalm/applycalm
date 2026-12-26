@@ -14,13 +14,13 @@ export interface KnownPerson {
 
 const EMAIL = /[^\s@]+@[^\s@]+\.\p{L}{2,}/u;
 const LINK = /https?:\/\/\S|\bwww\.\S/i;
-const PATH = /\/(?:Users|home|root|Volumes)\/|~\/|\b[a-z]:\\|\\\\\w/i;
+const PATH = /\/(?:Users|home|root|Volumes)\/|~\/|\b[a-z]:(?:\\|\/(?!\/))|\\\\\w/i;
 // The first letters of keys that providers give out, a signed token, and a name with its value.
 const KEYS = [
   /\b(?:sk|pk|rk)-[\w-]{12,}/,
   /\b(?:gh[a-z]_|github_pat_|xox[a-z]-|AKIA|AIza)[\w-]{12,}/,
   /\beyJ[\w-]{8,}\.[\w-]{8,}/,
-  new RegExp(`(?:api[_ -]?key|passwd|secret|token|${SECRET})\\s*[:=]\\s*\\S{4,}`, "iu"),
+  new RegExp(`(?:api[_ -]?key|passwd|secret|token|${SECRET})["']?\\s*[:=]\\s*\\S{4,}`, "iu"),
 ];
 
 /** Text with one form of each letter and digit, and one space between its words. */
@@ -57,21 +57,23 @@ function names(text: string, name: string): boolean {
 }
 
 /** The digits a phone number is known by, without the start that says its country. */
-const KNOWN_BY = 8;
+const KNOWN_BY = 7;
 
 function holdsPhone(text: string, phone: string): boolean {
   const digits = plain(phone).replaceAll(/\D/g, "").slice(-KNOWN_BY);
-  if (digits.length < KNOWN_BY - 1) return false;
+  if (digits.length < KNOWN_BY) return false;
   return text.replaceAll(/(?<=\d)[\s().+-]+(?=\d)/g, "").includes(digits);
 }
 
 export function privateIn(text: string, person: KnownPerson): readonly PrivateKind[] {
   const read = plain(text);
+  // The names of keys are written with "ñ" and without the vowel signs Arabic can add.
+  const composed = text.normalize("NFC").replaceAll(/\p{M}/gu, "");
   const found: Record<PrivateKind, boolean> = {
     name: names(read, person.name),
     email: EMAIL.test(text),
     phone: holdsPhone(read, person.phone),
-    key: KEYS.some((key) => key.test(text.normalize("NFC"))),
+    key: KEYS.some((key) => key.test(composed)),
     link: LINK.test(text),
     path: PATH.test(text),
     company: person.companies.some((company) => names(read, company)),

@@ -3,6 +3,7 @@ import { useEffect, useEffectEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ProblemCheck, ProblemOpened, ProblemReport } from "../../shared/problem-report.ts";
 import { latestReads } from "../latest.ts";
+import { HOLD_MS } from "../workspace/more-menu.ts";
 import { NO_REPORT, reportOf, type ReportDraft, tellsMore } from "./draft.ts";
 import type { Reporting } from "./report-context.ts";
 
@@ -116,7 +117,12 @@ export function useReport({ kept }: Reporting) {
         if (report.title === "") return "untitled";
         const check = await now();
         if (takenBack()) return undefined;
-        if (tellsMore(check, said)) return "readFirst";
+        if (tellsMore(check, said)) {
+          // The second press of a double click must not pass a warning nobody had time to read.
+          setOutcome("readFirst");
+          await new Promise((resolve) => setTimeout(resolve, HOLD_MS));
+          return "readFirst";
+        }
         return window.applycalm.openProblem(report);
       }),
     copy: () =>
