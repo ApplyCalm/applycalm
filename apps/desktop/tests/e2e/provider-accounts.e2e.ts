@@ -17,8 +17,8 @@ import {
   startApp,
   watchFront,
 } from "./app.ts";
-import { computer, open, until } from "./held-tools.ts";
-import { send, shownId } from "./job-steps.ts";
+import { type Computer, computer, open, until } from "./held-tools.ts";
+import { send, shownId, stopNote } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 import { look, pageOf, press, readSettings, saved, say } from "./own-setup-steps.ts";
 import { detailOf } from "./provider-steps.ts";
@@ -81,19 +81,37 @@ async function addModel(page: Page) {
   await shown(custom(page).getByRole("button", { name: renamed }).and(focused(page)));
 }
 
-/** Picks the account's typed model in a new application, and sends the job's link. */
-async function runOnIt(page: Page) {
-  await page.goto("applycalm://app/index.html#workspace");
-  await page.locator("[data-part=agent-picker]").click();
+/** Starts new applications with the account's typed model, and sends the job's link to one. */
+async function runOnIt(page: Page, account: string) {
+  await page.goto(`applycalm://app/index.html#settings/claude/${account}`);
+  await shown(titled(page, "Research"));
+  await detailOf(page).locator("[data-part=cli-model]").click();
+  await page.getByRole("option", { name: "Long context", exact: true }).click();
+  await press(page, say("settings.providers.useForApplications")).click();
+  await shown(detailOf(page).getByText(say("settings.providers.openCode.active")));
+  await page.goto("applycalm://app/index.html#workspace/new");
+  await send(page, say, "https://sample.example/jobs/7");
+  // The agent picker is on an open application alone.
+  const picker = page.locator("[data-part=agent-picker]");
+  await shown(picker.filter({ hasText: "Long context" }));
+  await picker.click();
   const popup = page.locator("[data-part=agent-popup]");
   await popup
     .locator("[data-part=agent-providers]")
     .getByRole("button", { name: /Research/ })
     .click();
-  await popup.getByRole("option").filter({ hasText: "Long context" }).click();
-  await shown(page.locator("[data-part=agent-picker]").filter({ hasText: "Long context" }));
-  await send(page, say, "https://sample.example/jobs/7");
+  await shown(popup.getByRole("option").filter({ hasText: "Long context" }));
+  await page.keyboard.press("Escape");
+  await shown(popup, { state: "hidden" });
 }
+
+// The runs start the stand-ins, and not the harness the other tests script.
+const RUNS_TOOLS = { APPLYCALM_FAKE_HARNESS: "" } as const;
+
+const accountOf = (made: Computer): string => {
+  const { setups = [] } = JSON.parse(readSettings(made));
+  return String(setups[0]?.id);
+};
 
 void test(
   "an added account runs in its own folder on a model the person typed, until it is removed",
@@ -102,7 +120,7 @@ void test(
     const made = computer("added-account");
     const home = join(made.folder, "claude-research");
     mkdirSync(home);
-    const app = await open(made, look);
+    const app = await open(made, look, undefined, RUNS_TOOLS);
     const { page } = app;
     try {
       await openSettings(page, "providers");
@@ -115,23 +133,26 @@ void test(
       await pageOf(page, "claude");
       await shown(modelField(page));
       assert.equal(await custom(page).getByRole("listitem").count(), 0);
-      await runOnIt(page);
+      await runOnIt(page, accountOf(made));
       const given = (file: string) => readFileSync(join(made.real, file), "utf8");
-      await until("the run starts", () => existsSync(join(made.real, "input")));
+      const began = () => existsSync(join(made.real, "run-env")) && given("run-env").endsWith("}");
+      await until("the run starts", began);
       const calls = given("calls").trim().split("\n");
       assert.ok(
         calls.some((call) => call.includes('"--model","made-up-model"')),
         calls.at(-1),
       );
-      assert.equal(JSON.parse(given("env")).CLAUDE_CONFIG_DIR, home);
+      assert.equal(JSON.parse(given("run-env")).CLAUDE_CONFIG_DIR, home);
       const { agent } = await page.evaluate(
         async (id) => window.applycalm.getJob(id),
         shownId(page),
       );
       assert.equal(agent.model, "claude/made-up-model");
-      const { setups = [] } = JSON.parse(readSettings(made));
-      assert.equal(agent.account, setups[0]?.id);
-      await page.goto(`applycalm://app/index.html#settings/claude/${String(agent.account)}`);
+      assert.equal(agent.account, accountOf(made));
+      // The stand-in's turn waits for more words, as Claude Code's does.
+      await page.getByRole("button", { name: say("composer.stop"), exact: true }).click();
+      await shown(stopNote(page, say));
+      await page.goto(`applycalm://app/index.html#settings/claude/${agent.account}`);
       await shown(titled(page, "Research"));
       await press(page, say("settings.providers.removeAccount")).click();
       const asks = page.getByRole("alertdialog");

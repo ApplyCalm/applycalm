@@ -20,6 +20,7 @@ import { plantOpenCode } from "../../../../packages/harness-bridge/tests/opencod
 import { plantPi } from "../../../../packages/harness-bridge/tests/pi/installation.ts";
 import { freshFolder, providerRootOf, startApp, STEP_MS } from "./app.ts";
 import { plant } from "./provider-steps.ts";
+import type { Cues } from "./start-options.ts";
 
 const codexPath = fileURLToPath(new URL("../key-codex.ts", import.meta.url));
 export const EMAIL = "rana.haddad@example.com";
@@ -78,11 +79,12 @@ export const open = (
   { folder, home }: Computer,
   look: Pick<Settings, "language" | "appearance">,
   more: Pick<Settings, "cliModel" | "setup"> = { cliModel: "claude/opus" },
+  cues: Pick<Cues, "APPLYCALM_FAKE_HARNESS"> = {},
 ) =>
   startApp(
     folder,
     { ...look, codexPath, ownCodex: { showDetails: true }, ...more },
-    { CODEX_HOME: home, OPENAI_API_KEY: "synthetic" },
+    { CODEX_HOME: home, OPENAI_API_KEY: "synthetic", ...cues },
   );
 
 const cue = ({ bin }: Computer, tool: HeldTool, name: string) =>

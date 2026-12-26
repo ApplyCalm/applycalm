@@ -8,13 +8,13 @@ import { startFromWords } from "@applycalm/core/messages";
 import { addedTo } from "@applycalm/core/searches";
 import type { StartJobResult } from "../shared/job.ts";
 import { searchNumber } from "../shared/searches.ts";
-import { sameAgent, shownAgentOf, type StartJob } from "../shared/shown-agent.ts";
+import { sameAgent, shownAgentOf, startsWithAgent, type StartJob } from "../shared/shown-agent.ts";
 import { sentJob } from "../shared/sent-job.ts";
 import type { AddsApplication } from "./browser-profiles.ts";
 import type { Asked } from "./fill-control.ts";
 import { whileAllowed } from "./job-handover.ts";
 import { jobTurnOf, type NextTurns, searchThenJob, turnThenFit } from "./job-next.ts";
-import { choiceOf, type RunAgent } from "./run-agent.ts";
+import { choiceOf, type RunAgent, shownAgent } from "./run-agent.ts";
 import { agentIn, choiceOfFallback, type StandIns, stillStandsIn } from "./stand-in.ts";
 
 /** What a link the person sent started (ARCHITECTURE §5). */
@@ -157,7 +157,7 @@ export async function startShown(
   const stands =
     "fallback" in to
       ? await stillStandsIn(services, to, search)
-      : sameAgent(to, shownAgentOf(await agentIn(services, search)));
+      : sameAgent(to, shownAgentOf(startsWithAgent(shownAgent(await agentIn(services, search)))));
   if (!stands) return { kind: "agentChanged" };
   const chosen = "fallback" in to ? choiceOfFallback(to.fallback) : undefined;
   const result = await services.runs.send(sent, searchNumber(search), chosen);

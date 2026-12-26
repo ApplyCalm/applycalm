@@ -21,6 +21,8 @@ import { oneAtATime } from "../../src/main/one-at-a-time.ts";
 import { runAgent } from "../../src/main/run-agent.ts";
 import { openWorkspace } from "../../src/main/workspace.ts";
 import type { Settings } from "../../src/shared/settings.ts";
+import type { SavedSearch } from "../../src/shared/searches.ts";
+import { shownAgentOf, startsWith } from "../../src/shared/shown-agent.ts";
 import { emptyServer, inWorkspace, setup, words } from "./job-run-setup.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
@@ -217,6 +219,55 @@ void test("a job sent to an AI Settings no longer names starts nothing, and says
     const shown = { ...inside, to: { provider: "pi", model: "openai/own" } } as const;
     assert.equal((await startShown(starts(CODEX), shown)).kind, "started");
     assert.deepEqual(searches, [null, 7, search]);
+  }));
+
+const setupIdOf = (provider: string, last: number) =>
+  `${provider}-00000000-0000-4000-8000-00000000000${last}`;
+const setups = (["claude", "pi", "opencode"] as const).flatMap((provider) => [
+  { id: setupIdOf(provider, 1), name: "Work" },
+  { id: setupIdOf(provider, 2), name: "Research" },
+]);
+const WITH_SETUPS: readonly Settings[] = [
+  { ...CODEX, setups, agentSetup: setupIdOf("claude", 1), cliModel: "claude/opus" },
+  { ...PI, setups, agentSetup: setupIdOf("pi", 1) },
+  {
+    ...CODEX,
+    setups,
+    agentSetup: setupIdOf("opencode", 1),
+    openCode: { source: "direct", model: "mistral/sample" },
+  },
+];
+
+void test("a job starts with the account the page showed, and not once Settings names another", () =>
+  inWorkspace(async (workspace, folder) => {
+    const starts = (settings: Settings) => ({
+      workspace,
+      settings: () => settings,
+      agentOf: (picked: AgentChoice | undefined) => runAgent(folder, settings, picked),
+      runs: { send: async () => ({ kind: "started" as const, application: 4 }) },
+    });
+    const job = { sent: LINKS[0] ?? "", search: null };
+    for (const settings of WITH_SETUPS) {
+      const to = shownAgentOf(startsWith(settings, undefined));
+      assert.match(to.account ?? "", /1$/);
+      assert.equal((await startShown(starts(settings), { ...job, to })).kind, "started");
+      const other = { ...settings, agentSetup: setupIdOf(to.provider, 2) };
+      assert.equal((await startShown(starts(other), { ...job, to })).kind, "agentChanged");
+      const { agentSetup: _own, ...own } = settings;
+      assert.equal((await startShown(starts(own), { ...job, to })).kind, "agentChanged");
+    }
+    // A job search's own agent can be an added account too.
+    const id = await workspace(addSearch("Backend roles, remote"));
+    const pick = { model: null, effort: null, serviceTier: null, cliModel: "claude/opus" };
+    const account = setupIdOf("claude", 2);
+    await workspace(changeSearchAgent(id, {}, () => ({ ...pick, account })));
+    const agent = { ...pick, account, cli: "claude", model: "claude/opus" } as const;
+    const search: SavedSearch = { id: String(id), name: "Remote", ownAgent: true, agent };
+    const [settings = CODEX] = WITH_SETUPS;
+    const to = shownAgentOf(startsWith(settings, search));
+    assert.equal(to.account, account);
+    const inside = { ...job, to, search: search.id };
+    assert.equal((await startShown(starts(settings), inside)).kind, "started");
   }));
 
 void test("a default picked after the person sent a job does not take its first turn", () =>
