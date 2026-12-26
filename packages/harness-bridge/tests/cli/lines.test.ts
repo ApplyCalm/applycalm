@@ -26,8 +26,10 @@ async function read(t: TestContext, scenario: keyof typeof scripts) {
   const hold = holdOpen(cwd);
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const ready = Promise.withResolvers<ChildProcess>();
+  let closed: Promise<unknown> | undefined;
   const started = (child: ChildProcess) => {
-    assert.ok(child.stdin && child.stderr);
+    assert.ok(child.stdin && child.stderr && child.stdout);
+    closed = once(child.stdout, "close");
     const failed = once(child.stdin, "error");
     const waiting = scenario === "inherited" ? once(child, "exit") : once(child.stderr, "data");
     void Promise.all([failed, waiting]).then(() => ready.resolve(child), ready.reject);
@@ -53,6 +55,8 @@ async function read(t: TestContext, scenario: keyof typeof scripts) {
     hold.close();
     t.mock.timers.reset();
     await reading;
+    // A late close can clear a timer with the same ID on the next test's clock.
+    await closed;
   }
   return reading;
 }
