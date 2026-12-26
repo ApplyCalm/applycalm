@@ -1,7 +1,7 @@
 import { deepEqual, equal, throws } from "node:assert/strict";
 import { test } from "node:test";
 import { Schema } from "effect";
-import { toolChangeOn, withTool } from "../../src/shared/tool-setup.ts";
+import { toolChangeOn, toolSetupOf, withTool } from "../../src/shared/tool-setup.ts";
 import { isSettings, parseSettings, type Settings } from "../../src/shared/settings.ts";
 
 const first: Settings = { language: "en", appearance: "system" };
@@ -40,6 +40,39 @@ void test("Codex's path stays where every build looks for it", () => {
   equal(saved.codexPath, "/people/dana/codex");
   deepEqual(saved.tools, { codex: { home: "/work" } });
   deepEqual(withTool(saved, { provider: "codex", path: "", home: "" }, HOME), first);
+});
+
+void test("the models a person typed are kept whole, and an empty list takes them away", () => {
+  const models = [{ id: "claude/made-up", name: "Mine" }, { id: "claude/other" }];
+  const saved = withTool(first, { provider: "claude", models }, HOME);
+  deepEqual(saved.tools, { claude: { models } });
+  equal(isSettings(saved), true);
+  const more = withTool(saved, { provider: "claude", args: "-v" }, HOME);
+  deepEqual(more.tools, { claude: { args: "-v", models } });
+  deepEqual(withTool(saved, { provider: "claude", models: [] }, HOME), first);
+});
+
+void test("an account goes with Codex's own models until it has a field of its own", () => {
+  const id = "codex-00000000-0000-4000-8000-000000000001";
+  const own = [{ id: "made-up" }];
+  const one = {
+    ...first,
+    codexAccounts: [{ id, name: "Work" }],
+    tools: { codex: { models: own } },
+  };
+  deepEqual(toolSetupOf(one, id), { models: own });
+  const both = [...own, { id: "made-up-too" }];
+  const two = withTool(one, { provider: "codex", setup: id, models: both }, HOME);
+  deepEqual(toolSetupOf(two, id), { models: both });
+  deepEqual(toolSetupOf(two, "codex"), { models: own });
+});
+
+void test("a model no pick of the provider could name is refused", () => {
+  equal(change({ provider: "claude", models: [{ id: "claude/opus" }] }).provider, "claude");
+  for (const id of ["opus", "grok/opus", "claude/", "claude/a b", "claude/-v", "claude/a\nb"])
+    throws(() => change({ provider: "claude", models: [{ id }] }), id);
+  throws(() => change({ provider: "pi", models: [{ id: "elsewhere/model" }] }));
+  throws(() => change({ provider: "codex", models: [{ id: "one" }, { id: "one" }] }));
 });
 
 void test("a sensitive value never reaches the settings", () => {

@@ -5,10 +5,12 @@ import { type CliProvider, isCliProvider } from "@applycalm/harness-bridge/cli/p
 import type { Provider } from "@applycalm/harness-bridge/codex/provider";
 import type { DelegateInput } from "@applycalm/harness-bridge/tools/helpers";
 import { recipientUsed } from "../shared/helper-recipient.ts";
+import { type CustomModel, withCustom } from "../shared/custom-models.ts";
 import { providerLabel } from "./cv-import-run.ts";
 import { hiddenOf } from "../shared/menu-models.ts";
 import { cliOf, type Settings } from "../shared/settings.ts";
 import { settingsSetup } from "../shared/setups.ts";
+import { toolSetupOf } from "../shared/tool-setup.ts";
 import { choiceOf, type HarnessId, harnessOf, type RunAgent, shownAgent } from "./run-agent.ts";
 
 /** A model as a pick names it, such as `claude/opus`, and the levels its provider says it takes. */
@@ -17,6 +19,8 @@ export interface HelperModel {
   readonly efforts: readonly string[];
   /** The one the provider runs when a run names none. */
   readonly own?: boolean;
+  /** Typed by the person, so the menu always has it. */
+  readonly typed?: boolean;
 }
 
 export interface TargetSources {
@@ -105,8 +109,21 @@ function shownOf(
   if (entry === undefined) return models;
   const defaults = [saved.codexModel, saved.piModel, saved.openCode?.model, saved.cliModel];
   const ids = models.map(({ id }) => id);
-  const hidden = hiddenOf(ids, entry, (id) => id === parent.model || defaults.includes(id));
+  const typed = models.filter((model) => model.typed).map(({ id }) => id);
+  const staying = [parent.model, ...defaults, ...typed];
+  const hidden = hiddenOf(ids, entry, (id) => staying.includes(id));
   return models.filter(({ id }) => !hidden.includes(id));
+}
+
+/** What the provider offers now, and after it the models the person typed for the same setup. */
+async function offeredOn(
+  { models }: TargetSources,
+  provider: HarnessId,
+  account: string | null,
+  custom: readonly CustomModel[] = [],
+): Promise<readonly HelperModel[]> {
+  const listed = await models(provider, account);
+  return withCustom(provider, listed, custom, ({ id }) => ({ id, efforts: [], typed: true }));
 }
 
 /** The agent a helper of `parent` runs on when its agent names `asked`, or why it may not. */
@@ -126,7 +143,8 @@ export async function helperTarget(
   const account = provider === own ? parent.account : settingsSetup(saved, provider);
   let offered: readonly HelperModel[];
   try {
-    offered = await sources.models(provider, account);
+    const { models: custom } = toolSetupOf(saved, account ?? provider);
+    offered = await offeredOn(sources, provider, account, custom);
   } catch {
     return {
       refused: `${provider} is not ready on this computer now. Name another harness, or leave it out to use your own, ${own}.`,

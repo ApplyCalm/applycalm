@@ -41,6 +41,14 @@ void test("with nothing typed, each tool gets what the computer has", () => {
   equal(tools.anyTyped("pi"), false);
 });
 
+void test("the models a person typed are the tool's own, and count as nothing typed for its start", () => {
+  const tools = toolsWith({ grok: { models: [{ id: "grok/made-up", name: "Mine" }] } });
+  deepEqual(tools.customModels("grok"), ["grok/made-up"]);
+  deepEqual(tools.customModels("claude"), []);
+  equal(tools.anyTyped("grok"), false);
+  equal(tools.mark("grok"), "");
+});
+
 void test("a path is each provider's own, with Codex's in its old place", () => {
   const tools = toolsWith({ claude: { path: "/own/claude" } }, "/own/codex");
   equal(tools.path("claude"), "/own/claude");

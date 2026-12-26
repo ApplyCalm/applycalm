@@ -95,6 +95,19 @@ void test("a provider the person left out of the menu is refused, and so is a mo
   assert.match(refused, /Use one of: haiku\./);
 });
 
+void test("a helper runs on a model the person typed, which is in the menu whatever they hid", async () => {
+  const models = [{ id: "claude/made-up", name: "Mine" }, { id: "claude/opus" }];
+  const menuModels = [{ source: "claude" as const, hidden: ["claude/made-up"], order: [] }];
+  const { sources, parent } = sourcesOf({ tools: { claude: { models } }, menuModels });
+  const asks = { harness: "claude", model: "made-up" };
+  const agent = agentFrom(await helperTarget(sources, parent, asks));
+  assert.deepEqual([agent.cliModel, agent.effort], ["claude/made-up", null]);
+  const leveled = refusalOf(await helperTarget(sources, parent, { ...asks, effort: "high" }));
+  assert.match(leveled, /no reasoning level/);
+  const others = refusalOf(await helperTarget(sources, parent, { ...asks, model: "sonnet" }));
+  assert.match(others, /Use one of: opus, haiku, made-up\./);
+});
+
 void test("another model of the agent's own Codex keeps its account and takes no level with it", async () => {
   const id = "codex-00000000-0000-4000-8000-000000000001";
   const change = { codexAccounts: [{ id, name: "Work" }], codexAccount: id, codexEffort: "high" };

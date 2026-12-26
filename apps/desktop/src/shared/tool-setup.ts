@@ -1,7 +1,9 @@
 // What the person sets for a provider's own tool: where it is, the folder it keeps itself in, its
-// launch arguments and its variables, as T3 Code's provider settings (ARCHITECTURE §3.3).
+// launch arguments, its variables and the models its own list lacks, as T3 Code's provider settings
+// (ARCHITECTURE §3.3).
 import { isSameName, isVariableName, splitArguments } from "@applycalm/harness-bridge/typed";
 import { Schema } from "effect";
+import { type CustomModel, CustomModelsSchema, namesModelOf } from "./custom-models.ts";
 import {
   type ProviderId,
   ProviderIdSchema,
@@ -49,6 +51,8 @@ export const ToolSetupSchema = Schema.Struct({
   variables: Schema.optionalKey(
     Schema.Array(SavedVariable).check(MOST_VARIABLES, onceEach("linux")),
   ),
+  /** The models the person typed. The menus show them beside those the tool lists. */
+  models: Schema.optionalKey(CustomModelsSchema),
 });
 export type ToolSetup = typeof ToolSetupSchema.Type;
 
@@ -78,6 +82,15 @@ interface NamedSetup {
 const ofItsProvider = Schema.makeFilter(
   ({ provider, setup }: NamedSetup) => setup === undefined || providerOfKey(setup) === provider,
 );
+const itsModels = Schema.makeFilter(
+  ({
+    provider,
+    models = [],
+  }: {
+    readonly provider: ProviderId;
+    readonly models?: readonly CustomModel[];
+  }) => models.every(({ id }) => namesModelOf(provider, id)),
+);
 
 /** One setup's fields to save, each whole. An empty one takes the saved one away. */
 export const toolChangeOn = (platform: NodeJS.Platform) =>
@@ -100,8 +113,13 @@ export const toolChangeOn = (platform: NodeJS.Platform) =>
         ),
       ).check(MOST_VARIABLES, onceEach(platform)),
     ),
-  }).check(ofItsProvider);
+    models: Schema.optionalKey(CustomModelsSchema),
+  }).check(ofItsProvider, itsModels);
 export type ToolChange = ReturnType<typeof toolChangeOn>["Type"];
+
+/** Whether `change` is to the typed models alone, which the tool is never told of ahead of a run. */
+export const onlyModels = ({ path, home, args, variables, models }: ToolChange): boolean =>
+  models !== undefined && [path, home, args, variables].every((field) => field === undefined);
 
 /** `path` with the person's home folder in place of a `~` at its start. */
 function expanded(path: string, home: string): string {
@@ -127,11 +145,13 @@ function toolAfter(saved: ToolSetup, change: ToolChange, home: string): ToolSetu
   const args =
     change.args === undefined ? saved.args : change.args.trim() === "" ? undefined : change.args;
   const variables = change.variables?.map(withoutSecret) ?? saved.variables ?? [];
+  const models = change.models ?? saved.models ?? [];
   return {
     ...(path === undefined ? {} : { path }),
     ...(folder === undefined ? {} : { home: folder }),
     ...(args === undefined ? {} : { args }),
     ...(variables.length === 0 ? {} : { variables }),
+    ...(models.length === 0 ? {} : { models }),
   };
 }
 
