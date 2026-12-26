@@ -2,6 +2,7 @@
 // system's SIGINT or SIGTERM, waits until every stop has ended, so each turn's end is kept and
 // Codex has gone before the app exits. A stop that fails still lets the app quit, and rises.
 import { app } from "electron";
+import { appTraces } from "./traces.ts";
 
 // Longer than a turn takes to stop, by force if need be (PATIENCE_MS in turn-ends.ts), so a second
 // Quit as the first starts waits.
@@ -15,6 +16,8 @@ export function quitAfter(
   let phase: "running" | "waiting" | "allowed" = "running";
   let since = 0;
   const shutDown = () => {
+    // First, as a turn can take seconds to stop, and PRIVACY.md says that a quit sends nothing.
+    appTraces.quit();
     phase = "waiting";
     since = performance.now();
     void finish(endAll(stops)).finally(() => {

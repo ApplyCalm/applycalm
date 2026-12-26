@@ -8,13 +8,19 @@ export interface Received {
   readonly body: string;
 }
 
+interface Wait {
+  readonly look: () => void;
+  readonly closed: () => void;
+}
+
 export const accepts = (response: ServerResponse) => {
   response.writeHead(200, { "content-type": "application/json" }).end("{}");
 };
 
 export async function startCollector(answer: (response: ServerResponse) => void = accepts) {
   const received: Received[] = [];
-  const waiting = new Set<() => void>();
+  const waiting = new Set<Wait>();
+  let closed = false;
   const server = createServer((request, response) => {
     const parts: Buffer[] = [];
     request.on("data", (part: Buffer) => parts.push(part));
@@ -22,7 +28,7 @@ export async function startCollector(answer: (response: ServerResponse) => void 
       const { method, url: path, headers } = request;
       received.push({ method, path, headers, body: Buffer.concat(parts).toString("utf8") });
       answer(response);
-      for (const look of waiting) look();
+      for (const wait of waiting) wait.look();
     });
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -31,19 +37,34 @@ export async function startCollector(answer: (response: ServerResponse) => void 
   return {
     address: `http://127.0.0.1:${at.port}/v1/traces`,
     received,
-    /** Waits until `enough` holds of what it got. The test's own time limit ends a wait for ever. */
-    until: (enough: (received: readonly Received[]) => boolean) =>
-      new Promise<void>((resolve) => {
-        const look = () => {
-          if (!enough(received)) return;
-          waiting.delete(look);
-          resolve();
+    /**
+     * Waits until `enough` holds of what it got. It fails once the collector closes or `signal`,
+     * the test's own, calls it off, so a test that ran out of time still closes its app.
+     */
+    until: (enough: (received: readonly Received[]) => boolean, signal?: AbortSignal) =>
+      new Promise<void>((resolve, reject) => {
+        const end = (settle: () => void) => {
+          waiting.delete(wait);
+          signal?.removeEventListener("abort", calledOff);
+          settle();
         };
-        waiting.add(look);
-        look();
+        const calledOff = () => end(() => reject(new Error("The wait was called off.")));
+        const wait: Wait = {
+          look: () => {
+            if (enough(received)) end(resolve);
+          },
+          closed: () => end(() => reject(new Error("The collector closed."))),
+        };
+        if (closed) return wait.closed();
+        if (signal?.aborted === true) return calledOff();
+        waiting.add(wait);
+        signal?.addEventListener("abort", calledOff);
+        wait.look();
       }),
     close: () =>
       new Promise<void>((resolve) => {
+        closed = true;
+        for (const wait of waiting) wait.closed();
         server.close(() => resolve());
         server.closeAllConnections();
       }),

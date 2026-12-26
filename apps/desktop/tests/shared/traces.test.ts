@@ -22,6 +22,10 @@ void test("a collector's address is a whole web address with no name or password
     "https://ada:secret@traces.example/v1/traces",
     "https://ada@traces.example",
     "http://",
+    "http:traces.example/v1/traces",
+    "https:/traces.example/v1/traces",
+    "https:///traces.example/v1/traces",
+    String.raw`https:\\traces.example\v1`,
     "two words",
     `https://traces.example/${"a".repeat(2048)}`,
   ])

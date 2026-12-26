@@ -7,8 +7,10 @@ const ADDRESS_MAX = 2000;
 /** `typed` as an address traces can go to, or undefined: a whole web address with no sign-in in it. */
 export function traceAddress(typed: string): string | undefined {
   const address = typed.trim();
-  const url = address.length > ADDRESS_MAX ? null : URL.parse(address);
-  if (url === null || (url.protocol !== "http:" && url.protocol !== "https:")) return undefined;
+  // `URL` also takes `http:traces.example`, which is not what Settings asks for.
+  const whole = address.length <= ADDRESS_MAX && /^https?:\/\/[^/\\]/iu.test(address);
+  const url = whole ? URL.parse(address) : null;
+  if (url === null) return undefined;
   return url.username === "" && url.password === "" ? address : undefined;
 }
 
@@ -23,6 +25,7 @@ export const TraceSetting = Schema.Union([Schema.Literal(""), Address]);
 export const CollectorAnswer = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("connected"), ms: Schema.Int }),
   Schema.Struct({ kind: Schema.Literal("rejected"), status: Schema.Int }),
+  Schema.Struct({ kind: Schema.Literal("webPage") }),
   Schema.Struct({ kind: Schema.Literal("timedOut") }),
   Schema.Struct({ kind: Schema.Literal("unreachable") }),
 ]);

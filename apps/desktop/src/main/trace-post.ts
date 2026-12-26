@@ -5,6 +5,12 @@ import { request as plainRequest } from "node:http";
 import { request as secureRequest } from "node:https";
 import type { CollectorAnswer } from "../shared/traces.ts";
 
+/** What a collector's status says. One that takes traces answers in JSON, and a page takes none. */
+function answerOf(status: number, type: string | undefined, ms: number): CollectorAnswer {
+  if (status < 200 || status >= 300) return { kind: "rejected", status };
+  return /^text\/html\b/iu.test(type ?? "") ? { kind: "webPage" } : { kind: "connected", ms };
+}
+
 /** Sends `body` to `address`, and gives what came back. It never fails. */
 export function postTraces(
   address: string,
@@ -24,11 +30,10 @@ export function postTraces(
         agent: false,
         signal: stop === undefined ? late : AbortSignal.any([late, stop]),
       },
-      ({ statusCode: status = 0 }) => {
+      ({ statusCode = 0, headers }) => {
         const ms = Math.max(1, Math.round(performance.now() - began));
-        const taken = status >= 200 && status < 300;
-        resolve(taken ? { kind: "connected", ms } : { kind: "rejected", status });
-        // What a collector says beside its status is not read.
+        resolve(answerOf(statusCode, headers["content-type"], ms));
+        // What it says beside its status and the kind of its answer is not read.
         request.destroy();
       },
     );

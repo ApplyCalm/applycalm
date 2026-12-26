@@ -108,6 +108,22 @@ void test("a browser call answers the agent as before, and the run keeps what it
   assert.doesNotMatch(JSON.stringify(await workspace(runsOf(application))), /kites/);
 });
 
+void test("a trace of a browser call starts before the call does", async (t) => {
+  const { application, run, kept } = await setup();
+  const order: string[] = [];
+  t.mock.method(performance, "now", () => {
+    order.push("clock");
+    return 0;
+  });
+  const act = async () => {
+    order.push("act");
+    return { acted: true } as const;
+  };
+  const made = browserCalls(kept, { application, run, cwd: "" }, browser({ act }));
+  await made.act({ kind: "click", ref: "e1" });
+  assert.deepEqual(order.slice(0, 2), ["clock", "act"]);
+});
+
 void test("a read and a move are kept with why they did not happen", async () => {
   const { application, run, kept, calls } = await setup();
   const base = browser({

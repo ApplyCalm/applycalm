@@ -81,12 +81,86 @@ void test("a turn goes with each call in it as a part of one trace", LIMIT, asyn
   );
   assert.deepEqual([turn.status.code, second.status.code], [1, 2]);
   assert.deepEqual(turn.attributes.at(-1), { key: "applycalm.calls", value: { intValue: "2" } });
+  assert.equal(turn.droppedEventsCount, undefined, "a call told as a step of its own is not lost");
   const [first] = received;
   assert.equal(first?.method, "POST");
   assert.equal(first?.path, "/v1/traces");
   assert.equal(first?.headers["content-type"], "application/json");
   assert.equal(first?.headers["user-agent"], undefined);
 });
+
+void test("a step lasts from the start of its work", LIMIT, async (t) => {
+  const { address, received, until } = await collector();
+  let tick = 1000;
+  t.mock.method(performance, "now", () => tick);
+  const traces = traceKeeper({ ...SOON, now: () => 0 });
+  traces.sendTo(address, ABOUT);
+  // The first of the work holds up all else, as a read of the database does.
+  await traces.timed("page.job:get", "app", () => {
+    tick += 240;
+    return Promise.resolve();
+  });
+  await until(has("page.job:get"));
+  const [span] = spansOf(received);
+  assert.ok(span);
+  assert.equal(BigInt(span.endTimeUnixNano) - BigInt(span.startTimeUnixNano), 240_000_000n);
+});
+
+void test("a turn says how many calls it had no room for, and no more", LIMIT, async () => {
+  const { address, received, until } = await collector();
+  const traces = traceKeeper(SOON);
+  traces.sendTo(address, ABOUT);
+  const end = turnOf(traces, "/made-up/long");
+  traces.call("/made-up/long", { did: "openPage", came: "done", began: traces.mark() });
+  for (let call = 0; call < 502; call += 1)
+    traces.call("/made-up/long", { did: "readProfile", came: "done" });
+  end({ outcome: "completed" });
+  await until(has("agent.turn"));
+  const turn = spansOf(received).find(({ name }) => name === "agent.turn");
+  assert.deepEqual([turn?.events?.length, turn?.droppedEventsCount], [500, 2]);
+});
+
+void test(
+  "a turn at work as the address goes is forgotten, and stays out of the next",
+  LIMIT,
+  async (t) => {
+    const { address, received, until } = await collector();
+    const traces = traceKeeper(SOON);
+    traces.sendTo(address, ABOUT);
+    const end = turnOf(traces, "/made-up/old");
+    traces.sendTo("", ABOUT);
+    const clock = t.mock.method(Date, "now");
+    traces.call("/made-up/old", { did: "readProfile", came: "done" });
+    assert.equal(clock.mock.callCount(), 0, "a call was noted with no address");
+    traces.sendTo(address, ABOUT);
+    traces.call("/made-up/old", { did: "openPage", came: "done", began: traces.mark() });
+    end({ outcome: "completed" });
+    await traces.timed("page.job:get", "app", () => Promise.resolve());
+    await until(has("page.job:get"));
+    assert.deepEqual(names(received), ["page.job:get"]);
+  },
+);
+
+void test(
+  "once the app quits nothing more goes, whatever still ends or is saved",
+  LIMIT,
+  async () => {
+    const { address, received, until } = await collector();
+    const traces = traceKeeper(SOON);
+    traces.sendTo(address, ABOUT);
+    const end = turnOf(traces, "/made-up/one");
+    await traces.timed("page.job:start", "app", () => Promise.resolve());
+    traces.quit();
+    end({ outcome: "stopped" });
+    traces.sendTo(address, ABOUT);
+    await traces.timed("page.job:stop", "app", () => Promise.resolve());
+    const later = traceKeeper(SOON);
+    later.sendTo(address, ABOUT);
+    await later.timed("page.job:get", "app", () => Promise.resolve());
+    await until(has("page.job:get"));
+    assert.deepEqual(names(received), ["page.job:get"]);
+  },
+);
 
 void test(
   "nothing is kept or sent without an address, and a new one gets nothing from before it",
@@ -95,14 +169,14 @@ void test(
     const [one, two] = [await collector(), await collector()];
     const traces = traceKeeper({ ...SOON, everyMs: 5 });
     assert.equal(traces.turn("/made-up/before", "agent.turn", "codex"), undefined);
-    assert.equal(await traces.timed("page.job:get", "app", Promise.resolve(7)), 7);
+    assert.equal(await traces.timed("page.job:get", "app", () => Promise.resolve(7)), 7);
     traces.sendTo(one.address, ABOUT);
     const across = turnOf(traces, "/made-up/across");
-    await traces.timed("page.job:start", "app", Promise.resolve());
+    await traces.timed("page.job:start", "app", () => Promise.resolve());
     // Told in the same moment, so the step above is still waiting to go.
     traces.sendTo(two.address, ABOUT);
     across({ outcome: "completed" });
-    await traces.timed("page.job:stop", "app", Promise.resolve());
+    await traces.timed("page.job:stop", "app", () => Promise.resolve());
     await two.until(has("page.job:stop"));
     assert.deepEqual(names(two.received), ["page.job:stop"]);
     traces.sendTo("", ABOUT);
@@ -120,7 +194,7 @@ void test(
     traces.sendTo(address, ABOUT);
     const failure = new Error("Nadia Farouk could not be read");
     await assert.rejects(
-      traces.timed("page.profile:get", "phone", Promise.reject(failure)),
+      traces.timed("page.profile:get", "phone", () => Promise.reject(failure)),
       failure,
     );
     await until(has("page.profile:get"));
@@ -148,7 +222,7 @@ void test("a collector that points elsewhere is not followed", LIMIT, async () =
     const traces = traceKeeper({ ...SOON, answered: heard.resolve });
     traces.sendTo(moved.address, ABOUT);
     // oxlint-disable-next-line eslint/no-await-in-loop -- one collector after another
-    await traces.timed("page.job:get", "app", Promise.resolve());
+    await traces.timed("page.job:get", "app", () => Promise.resolve());
     // oxlint-disable-next-line eslint/no-await-in-loop -- one collector after another
     assert.deepEqual(await heard.promise, { kind: "rejected", status });
     traces.sendTo("", ABOUT);
@@ -169,12 +243,12 @@ void test(
     const answered = () => refused.resolve();
     const traces = traceKeeper({ ...SOON, pauseMs: 60_000, now: () => now, answered });
     traces.sendTo(address, ABOUT);
-    await traces.timed("page.job:start", "app", Promise.resolve());
+    await traces.timed("page.job:start", "app", () => Promise.resolve());
     await refused.promise;
     refuses = false;
-    await traces.timed("page.job:stop", "app", Promise.resolve());
+    await traces.timed("page.job:stop", "app", () => Promise.resolve());
     now = 60_001;
-    await traces.timed("page.job:get", "app", Promise.resolve());
+    await traces.timed("page.job:get", "app", () => Promise.resolve());
     await until(has("page.job:get"));
     assert.deepEqual(names(received), ["page.job:start", "page.job:get"]);
   },
@@ -192,17 +266,17 @@ void test(
     });
     const traces = traceKeeper(SOON);
     traces.sendTo(address, ABOUT);
-    await traces.timed("page.job:start", "app", Promise.resolve());
+    await traces.timed("page.job:start", "app", () => Promise.resolve());
     await until((sent) => sent.length === 1);
     const many = Array.from({ length: 5000 }, () =>
-      traces.timed("posting.check", "itself", Promise.resolve()),
+      traces.timed("posting.check", "itself", () => Promise.resolve()),
     );
     await Promise.all(many);
     assert.equal(received.length, 1);
     holds = false;
     for (const response of held) accepts(response);
     await until((sent) => names(sent).length === 1 + 2048);
-    await traces.timed("page.job:stop", "app", Promise.resolve());
+    await traces.timed("page.job:stop", "app", () => Promise.resolve());
     await until(has("page.job:stop"));
     assert.equal(names(received).length, 1 + 2048 + 1);
   },
@@ -220,7 +294,7 @@ void test("a collector that is gone, or answers nothing, is given up", LIMIT, as
     const traces = traceKeeper({ ...SOON, answerMs, answered: ({ kind }) => heard.resolve(kind) });
     traces.sendTo(address, ABOUT);
     // oxlint-disable-next-line eslint/no-await-in-loop -- one collector after another
-    assert.equal(await traces.timed("page.job:get", "app", Promise.resolve(1)), 1);
+    assert.equal(await traces.timed("page.job:get", "app", () => Promise.resolve(1)), 1);
     // oxlint-disable-next-line eslint/no-await-in-loop -- one collector after another
     assert.equal(await heard.promise, address === gone.address ? "unreachable" : "timedOut");
     traces.sendTo("", ABOUT);
