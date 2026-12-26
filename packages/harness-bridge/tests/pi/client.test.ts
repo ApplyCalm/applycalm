@@ -78,12 +78,13 @@ async function run(scenario: string, effort?: string, starts?: string[]) {
 
 async function testStoppedBeforeStart() {
   const starts: string[] = [];
-  const { cwd, command, turn, selected, heard } = await pi("late", starts);
+  const { cwd, command, turn, selected, words, heard } = await pi("late", starts);
   try {
     const signal = AbortSignal.timeout(6000);
     const running = Effect.runFork(runPi(command, turn, selected), { signal });
     await Promise.race([heard, Effect.runPromise(Fiber.await(running))]);
     await Effect.runPromise(Fiber.interrupt(running));
+    assert.deepEqual(words, ["Early"], "Pi never replied");
     const calls = readFileSync(join(cwd, "calls"), "utf8");
     assert.equal(
       calls,
@@ -97,7 +98,7 @@ async function testStoppedBeforeStart() {
 }
 
 async function testGivingUp() {
-  const { cwd, command, turn, selected, heard } = await pi("late");
+  const { cwd, command, turn, selected, words, heard } = await pi("late");
   const programs: ChildProcess[] = [];
   const told = { started: (child: ChildProcess) => void programs.push(child) };
   const early = new AbortController();
@@ -110,6 +111,7 @@ async function testGivingUp() {
       ),
       /Pi did not exit/,
     );
+    assert.deepEqual(words, ["Early"], "Pi never replied");
     const left = programs.filter((child) => child.exitCode === null && child.signalCode === null);
     assert.deepEqual([programs.length, left.length], [1, 0], "Pi still runs");
   } finally {
