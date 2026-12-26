@@ -48,6 +48,9 @@ async function signOut(page: Page, say: Say) {
   const codex = { name: say("settings.providers.names.codex") };
   await shown(status(page).getByText(say("settings.providers.state.pathMissing", codex)));
   await shown(status(page).getByText(say("settings.providers.signOutFailed")));
+  // An install would not bring back a Codex at the path the person set.
+  const install = { name: say("settings.providers.install"), exact: true };
+  assert.equal(await status(page).getByRole("button", install).count(), 0);
 }
 
 for (const language of ["en", "ar"] as const) {
