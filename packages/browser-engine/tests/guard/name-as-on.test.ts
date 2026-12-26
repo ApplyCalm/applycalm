@@ -7,6 +7,7 @@ import { phrasesOf } from "../../src/guard/languages/shape.ts";
 import { nameAsOn } from "../../src/guard/name-as-on.ts";
 import { isPersonsField, type OddWords } from "../../src/guard/odd.ts";
 import { isSensitive } from "../../src/guard/sensitive.ts";
+import { fewestMs, shown, speedTest, within } from "./speed.ts";
 
 const box = (name: string, more: Partial<OddWords> = {}): OddWords => ({
   name,
@@ -210,6 +211,19 @@ void test("a long text is a sentence, and a name the guard leaves to the agent n
   assert.equal(isPersonsField(box("Full name as per passport")), false);
   assert.equal(nameAsOn("Full name as per NRIC"), "Full name");
 });
+
+const took = (name: string) => fewestMs(() => nameAsOn(name), shown(name));
+
+speedTest(
+  "the marks after a name are passed over in time that grows with their count alone",
+  20,
+  () => {
+    for (const mark of ["\t", "*", " ✱"]) {
+      const [short, long] = [10_000, 40_000].map((size) => `Name${mark.repeat(size)}!`);
+      within(took(long ?? ""), 4 * took(short ?? ""), 20, shown(long));
+    }
+  },
+);
 
 void test("no name of the list asks for a private thing by itself, and no document of the list is a name", () => {
   const names = [...NAMES, ...RUN_NAMES].flatMap(phrasesOf);

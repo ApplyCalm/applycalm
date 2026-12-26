@@ -212,11 +212,11 @@ void describe("a list with no name after a birth date", () => {
     void test(`has no question of its own where its first option asks for a part, a number or any option, part ${part + 1}`, () => {
       for (const [from, says] of tried) {
         const opens = some(asked, from, 6)
-          .map((one) => says.replace("%", one))
+          .map((one) => says.replaceAll("%", one))
           .filter((first) => questionIn([first, ...COUNTRIES]) !== undefined);
         assert.deepEqual(opens, []);
         for (const one of ANY_OPTION.slice(0, 8)) {
-          const seen = seenAfterBirthDate([says.replace("%", one), ...COUNTRIES]);
+          const seen = seenAfterBirthDate([says.replaceAll("%", one), ...COUNTRIES]);
           assert.deepEqual(
             [says, seen?.own, seen && isPersonsField(seen)],
             [says, undefined, true],

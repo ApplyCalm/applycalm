@@ -23,47 +23,42 @@
           })
           .join("")}</select></p>`;
       const SHOWN = {
-        names: () =>
-          [
-            "Full name (as on ID card)",
-            "Birth name (as on ID card)",
-            "Address (as on ID card)",
-            "Name and number as on ID card",
-          ].map(field),
-        numbered: () =>
-          [
-            "Name laut Reisepass",
-            "Name laut Reisepassnummer",
-            "Name laut Reisepass / Reisepassnummer",
-            "الاسم كما يظهر على البطاقة",
-          ].map(field),
-        parts: () => [
+        names: [
+          "Full name (as on ID card)",
+          "Birth name (as on ID card)",
+          "Address (as on ID card)",
+          "Name and number as on ID card",
+        ].map(field),
+        numbered: [
+          "Name laut Reisepass",
+          "Name laut Reisepassnummer",
+          "Name laut Reisepass / Reisepassnummer",
+          "الاسم كما يظهر على البطاقة",
+        ].map(field),
+        parts: [
           "<h2>Паспорт</h2>",
           ...["Серiя", "Дата видачi"].map(field),
           "<h2>Про себе</h2>",
           ...["Дата народження", "Мiсяць"].map(field),
         ],
-        letters: () => ["Ваше мiсто", "Iдентифiкацiйний код", "ВIС"].map(field),
-        birth: () => [field("Date of birth"), list("--- Select country of birth ---", COUNTRIES)],
-        day: () => [field("Date of birth"), list("Select day", ["Early", "Late", "Any"])],
-        dates: () => [
+        letters: ["Ваше мiсто", "Iдентифiкацiйний код", "ВIС"].map(field),
+        birth: [field("Date of birth"), list("--- Select country of birth ---", COUNTRIES)],
+        day: [field("Date of birth"), list("Select day", ["Early", "Late", "Any"])],
+        dates: [
           field("تاريخ الميلاد"),
           list("اختر خيارا", ["١ يناير ١٩٩٠ ميلادي", "٢ يناير ١٩٩٠ ميلادي"]),
         ],
-        yours: () => [field("تاريخ الميلاد"), list("اختر بلدك", ["-----", "الأردن", "عُمان"])],
-        marked: () => [field("تاريخ الميلاد"), list("اختر بلدك", ["عُمان", "شَهْر"])],
-        years: () => [field("Doğum tarixi"), list("Il seçin", ["Birinci", "Ikinci"])],
-        chosen: () => [
-          field("Date of birth"),
-          list("Select country of birth", COUNTRIES, "Jordan"),
-        ],
-        passport: () => [field("Passport number"), list("Select country", COUNTRIES)],
-        id: () => [group("ID")],
-        proof: () => [group("Документ, що посвідчує особу")],
-        job: () => [group("Job ID")],
+        yours: [field("تاريخ الميلاد"), list("اختر بلدك", ["-----", "الأردن", "عُمان"])],
+        marked: [field("تاريخ الميلاد"), list("اختر بلدك", ["عُمان", "شَهْر"])],
+        years: [field("Doğum tarixi"), list("Il seçin", ["Birinci", "Ikinci"])],
+        chosen: [field("Date of birth"), list("Select country of birth", COUNTRIES, "Jordan")],
+        passport: [field("Passport number"), list("Select country", COUNTRIES)],
+        id: [group("ID")],
+        proof: [group("Документ, що посвідчує особу")],
+        job: [group("Job ID")],
       };
       const show = new URLSearchParams(location.search).get("show");
-      document.querySelector("form").innerHTML = SHOWN[show]().join("");
+      document.querySelector("form").innerHTML = SHOWN[show].join("");
       window.kept = () =>
         Array.from(document.querySelectorAll("input, select"), (one) => one.value);
     </script>
