@@ -434,20 +434,17 @@ function approvalWaits({ approvals = [] }: JobView): Pick<Application, "waiting"
 const ranWithOwnSetup = (view: JobView): boolean =>
   view.runs.some((run) => run.events.some((event) => event.kind === "ownSetup"));
 
-/**
- * The application `view` holds, as the Workspace draws it at `now`. A job the agent has not read
- * goes by the words' `newApplication`, with no company.
- */
-export function applicationOf(view: JobView, words: FeedWords, now: Date | null): Application {
+/** The sidebar needs the same next step and driver as the Workspace, without the feed or files. */
+export function jobSummary(
+  view: JobView,
+  untitled: string,
+  unanswered = unansweredQuestions(view),
+): Omit<Application, "tabs" | "feed"> {
   const { application } = view;
-  const unanswered = unansweredQuestions(view);
   const site = siteOf(view);
-  const line = withClosed(view, feedOf(view, words, now, unanswered));
-  const feed = withCopies(view, line, words.newApplication);
-  const feedNow = workOnIn(view) ? withChange(view, feed) : feed;
-  const shown: Application = {
+  return {
     id: application.id,
-    role: forkName(view.family, application.id) ?? application.role ?? words.newApplication,
+    role: forkName(view.family, application.id) ?? application.role ?? untitled,
     company: application.company ?? "",
     ...(application.route === null ? {} : { route: application.route }),
     ...site,
@@ -460,14 +457,28 @@ export function applicationOf(view: JobView, words: FeedWords, now: Date | null)
     ...helperWaits(view),
     ...(unanswered.size > 0 ? { waiting: "question" as const } : {}),
     ...approvalWaits(view),
-    ...(ranWithOwnSetup(view) ? { ownSetup: true as const } : {}),
-    ...(view.family === undefined ? {} : { forks: view.family }),
     ...(application.location === null ? {} : { location: application.location }),
     status: application.status,
     changed: date(application.changedAt),
     ...(application.postingClosedAt === null
       ? {}
       : { postingClosed: date(application.postingClosedAt) }),
+  };
+}
+
+/**
+ * The application `view` holds, as the Workspace draws it at `now`. A job the agent has not read
+ * goes by the words' `newApplication`, with no company.
+ */
+export function applicationOf(view: JobView, words: FeedWords, now: Date | null): Application {
+  const unanswered = unansweredQuestions(view);
+  const line = withClosed(view, feedOf(view, words, now, unanswered));
+  const feed = withCopies(view, line, words.newApplication);
+  const feedNow = workOnIn(view) ? withChange(view, feed) : feed;
+  const shown: Application = {
+    ...jobSummary(view, words.newApplication, unanswered),
+    ...(ranWithOwnSetup(view) ? { ownSetup: true as const } : {}),
+    ...(view.family === undefined ? {} : { forks: view.family }),
     tabs: [],
     feed: [...withAnswerFiles(feedNow, view.answerFiles), ...queuedItems(view)],
   };

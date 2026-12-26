@@ -2,9 +2,9 @@
 
 ## Now
 
-Usage now shares its chart data with the totals and details. Next, reduce the sidebar's repeated job reads, then check the runs index, form parsing and audit checkout.
+The job link, Usage and sidebar changes passed six desktop suites on the performance branch. Review the four changes together. Next, measure form parsing and the dependency audit checkout. The index for saved runs follows the provider settings migration.
 
-Finish the [roadmap](./docs/ROADMAP.md). Until the app is built the agent merges every pull request, including those under rule 31. The Usage page, the new look, the feed fix and the option to limit CPU use during checks are on main. Next, verify that a single failed read during Take control still shows one error on main. Finish the three guard rules, test reliability, applications on the phone, two models, traces, the bug report and provider settings before starting the next set.
+Finish the [roadmap](./docs/ROADMAP.md). Until the app is built the agent merges every pull request, including those under rule 31. The Usage page, the new look, the feed fix and the option to limit CPU use during checks are on main. Take control now reports one error for a single failed read. Finish the three guard rules, test reliability, applications on the phone, two models, traces, the bug report and provider settings before starting the next set.
 
 The [score](./docs/ENGINEERING.md) on twenty forms without a playbook is 257 of 263, as [ENGINEERING §2.4](./docs/ENGINEERING.md) says why.
 
@@ -26,6 +26,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-26 The sidebar keeps each job's next step without its feed. When jobs change together, the latest refresh includes every change and reads linked copies together.
 - 2026-12-26 The Usage chart and tables share one set of totals. Each row's timestamp is read once across all 90 days.
 - 2026-12-26 Usage totals the time for all included applications together. It finds the first interruption once per run and still excludes helpers and unanswered requests.
 - 2026-12-26 Starting a turn that only needs a job link now reads that link in one query. A job search can still start without a link. Site confirmation still checks the last request.
@@ -55,4 +56,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-25 A suggestion's number from ApplyCalm to an outside agent stays with one posting. An answer, an Off or a key that couldn't be saved or deleted says so in Settings or on the card, also when two fail at once.
 - 2026-12-25 When another program holds the address of outside agents, Settings says to use another one if you don't know that program, because it may have your agents' key.
 - 2026-12-25 The key of outside agents is hidden until you press Show, and the text for an agent can be read before it is copied. Each trouble has its own button to try again. A suggested job stays in view while you search the sidebar, and the line after your answer says whether the job was added.
-- 2026-12-25 The first review of outside agents is worked in. Revoke deletes the old key before it makes a new one, another address has a new key and leaves one server, and a yes is kept before the job is added. The text to copy names the server `applycalm-jobs`, so Codex still runs inside ApplyCalm.
