@@ -71,6 +71,14 @@ void test("a tool that says a path or a sentence as its version adds no version"
     assert.match(detailsOf([tool("kiro", said)], []), /\nAI tools: kiro \(unrecognized\)\n/);
 });
 
+void test("a tool's test version is named, and no other words after a version are", () => {
+  for (const version of ["1.14.2-beta.3", "0.163.0-alpha", "2.0.0-rc.1"])
+    assert.ok(
+      detailsOf([tool("opencode", version)], []).includes(`AI tools: opencode ${version}\n`),
+    );
+  assert.match(detailsOf([tool("opencode", "1.14.2-mona.3")], []), /opencode \(unrecognized\)/);
+});
+
 void test("a Codex account and a tool's models add nothing", () => {
   const entries: KnownProviders = [
     { kind: "pi", models: [{ id: "made-up/mona", name: "Mona", reasoningEfforts: [] }] },

@@ -116,18 +116,28 @@ const WORDS = {
 
 /**
  * Types into "What happened" and presses Open in one step of the page, before the pause after which
- * the app reads the text, so the press itself has to find what is in it.
+ * the app reads the text, so the press itself has to find what is in it. The second press of a double
+ * click comes as the warning shows, before anyone could read it.
  */
 const typeAndPress = (page: Page, say: Say, words: string) =>
   field(page, say, "report.happened").evaluate(
-    async (area, { typed, open }) => {
+    async (area, { typed, open, warning }) => {
       if (!(area instanceof HTMLTextAreaElement)) throw new Error("No field to type in");
       area.setRangeText(typed);
       area.dispatchEvent(new Event("input", { bubbles: true }));
       await Promise.resolve();
-      [...document.querySelectorAll("button")].find((one) => one.textContent === open)?.click();
+      const press = () =>
+        [...document.querySelectorAll("button")].find((one) => one.textContent === open)?.click();
+      const second = new MutationObserver(() => {
+        const alerts = [...document.querySelectorAll("[role=alert]")];
+        if (!alerts.some((one) => one.textContent === warning)) return;
+        second.disconnect();
+        press();
+      });
+      second.observe(document.body, { childList: true, characterData: true, subtree: true });
+      press();
     },
-    { typed: words, open: say("report.open") },
+    { typed: words, open: say("report.open"), warning: say("report.readFirst") },
   );
 
 /** The person is told what the text may hold before it goes, and still sends it when they press. */
@@ -139,6 +149,8 @@ async function warnsOnce(page: Page, say: Say, of: keyof typeof WORDS, userData:
   await says(page, say, "report.readFirst");
   const kinds = listed([say("report.kinds.email"), say("report.kinds.company")], of);
   await says(page, say, "report.mayHold", { kinds });
+  await shown(button(page, say, "report.open").and(page.locator(":enabled")));
+  await says(page, say, "report.readFirst");
   assert.deepEqual(linksOf(userData), []);
   await button(page, say, "report.open").click();
   await says(page, say, "report.opened");

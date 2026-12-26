@@ -6,7 +6,9 @@ import type { CodexStatus } from "../shared/settings-info.ts";
 import { isMissing } from "./file-errors.ts";
 
 const runFile = promisify(execFile);
-const SAFE_VERSION = /^\d+\.\d+(?:\.\d+)?$/;
+// The words a test version ends in are listed, as any other word could name the person.
+const SAFE_VERSION =
+  /^\d+\.\d+(?:\.\d+)?(?:-(?:alpha|beta|canary|dev|next|nightly|preview|rc)(?:\.\d+)*)?$/;
 
 /** Runs `codex --version` with a short timeout and returns stdout. */
 export async function defaultCodexVersion(
