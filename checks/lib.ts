@@ -41,10 +41,14 @@ export function gitIn(folder: string, args: readonly string[]): string {
 export function checkCores(env: NodeJS.ProcessEnv): number | undefined {
   const set = env["APPLYCALM_CHECK_CORES"];
   if (set === undefined) return undefined;
-  if (!/^[1-9]\d*$/.test(set)) {
-    throw new Error(`APPLYCALM_CHECK_CORES has to be a whole number from 1, not "${set}"`);
+  const cores = /^[1-9]\d*$/.test(set) ? Number(set) : Number.NaN;
+  if (!Number.isSafeInteger(cores)) {
+    const most = Number.MAX_SAFE_INTEGER;
+    throw new Error(
+      `APPLYCALM_CHECK_CORES has to be a whole number from 1 to ${most}, not "${set}"`,
+    );
   }
-  return Number(set);
+  return cores;
 }
 
 export function lines(text: string): string[] {
