@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import type { ChildProcess } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -7,6 +8,7 @@ import { describe, test } from "node:test";
 import { Effect, Fiber, Result } from "effect";
 import type { ModelUse } from "../../src/token-usage.ts";
 import { runPi } from "../../src/pi/client.ts";
+import { TurnPrograms } from "../../src/turn-programs.ts";
 
 /**
  * Pi on `scenario`: how to start it and the turn it gets, which keeps in `starts` what Pi had
@@ -47,18 +49,24 @@ async function pi(scenario: string, starts?: string[]) {
   return { cwd, command, turn, selected, words, used, heard: heard.promise };
 }
 
+/**
+ * Runs `turn` to its end. At `limit` it stops the turn, which ends its Pi, and then fails. A Pi left
+ * at work would keep this file from ending, however its tests went.
+ */
+async function ended<A, E>(turn: Effect.Effect<A, E>, limit = AbortSignal.timeout(6000)) {
+  try {
+    return await Effect.runPromise(turn, { signal: limit });
+  } catch (error) {
+    if (limit.aborted) throw new Error("Pi did not exit", { cause: error });
+    throw error;
+  }
+}
+
 /** Runs Pi on `scenario`, and keeps in `starts` what Pi had received each time the turn started. */
 async function run(scenario: string, effort?: string, starts?: string[]) {
   const { cwd, command, turn, selected, words } = await pi(scenario, starts);
   try {
-    const result = await Promise.race([
-      Effect.runPromise(Effect.result(runPi(command, turn, selected, effort))),
-      new Promise<never>((_, fail) =>
-        AbortSignal.timeout(6000).addEventListener("abort", () =>
-          fail(new Error("Pi did not exit")),
-        ),
-      ),
-    ]);
+    const result = await ended(Effect.result(runPi(command, turn, selected, effort)));
     const calls = await readFile(join(cwd, "calls"), "utf8");
     const failure = Result.isFailure(result) ? result.failure : undefined;
     const end = Result.isFailure(result) ? result.failure.step : result.success;
@@ -72,8 +80,9 @@ async function testStoppedBeforeStart() {
   const starts: string[] = [];
   const { cwd, command, turn, selected, heard } = await pi("late", starts);
   try {
-    const running = Effect.runFork(runPi(command, turn, selected));
-    await heard;
+    const signal = AbortSignal.timeout(6000);
+    const running = Effect.runFork(runPi(command, turn, selected), { signal });
+    await Promise.race([heard, Effect.runPromise(Fiber.await(running))]);
     await Effect.runPromise(Fiber.interrupt(running));
     const calls = readFileSync(join(cwd, "calls"), "utf8");
     assert.equal(
@@ -82,6 +91,27 @@ async function testStoppedBeforeStart() {
       "Pi took the task as it stopped",
     );
     assert.deepEqual(starts, []);
+  } finally {
+    await rm(cwd, { recursive: true, force: true });
+  }
+}
+
+async function testGivingUp() {
+  const { cwd, command, turn, selected, heard } = await pi("late");
+  const programs: ChildProcess[] = [];
+  const told = { started: (child: ChildProcess) => void programs.push(child) };
+  const early = new AbortController();
+  try {
+    void heard.then(() => early.abort());
+    await assert.rejects(
+      ended(
+        runPi(command, turn, selected).pipe(Effect.provideService(TurnPrograms, told)),
+        AbortSignal.any([early.signal, AbortSignal.timeout(6000)]),
+      ),
+      /Pi did not exit/,
+    );
+    const left = programs.filter((child) => child.exitCode === null && child.signalCode === null);
+    assert.deepEqual([programs.length, left.length], [1, 0], "Pi still runs");
   } finally {
     await rm(cwd, { recursive: true, force: true });
   }
@@ -127,7 +157,7 @@ async function testNormalSettlement() {
 async function testUsage() {
   const { cwd, command, turn, selected, used } = await pi("counted");
   try {
-    assert.equal(await Effect.runPromise(runPi(command, turn, selected)), "completed");
+    assert.equal(await ended(runPi(command, turn, selected)), "completed");
     const tokens = { input: 2, cacheRead: 6, cacheWrite: 8, output: 4 };
     assert.deepEqual(used.at(-1), [{ model: "scripted", ownKey: true, tokens, costUsd: 0.5 }]);
   } finally {
@@ -209,3 +239,10 @@ void describe("Pi RPC client", { concurrency: true }, () => {
 });
 
 void test("a turn hears the tokens and the cost of Pi's messages, added up", testUsage);
+
+void describe("Tests of Pi that cannot go on", { concurrency: true }, () => {
+  void test("a run that takes too long fails, and ends the Pi it started first", testGivingUp);
+  void test("the scripted Pi fails when the program that holds its pipes never starts", async () => {
+    assert.equal((await run("unheld")).end, "closed");
+  });
+});
