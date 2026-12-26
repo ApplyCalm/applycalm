@@ -255,10 +255,11 @@ interface Said {
 function reader(): (words: string) => Said {
   const known = new Map<string, Said>();
   return (words) => {
-    const heads = known.has(words) || isIdAlone(words) || headsPrivate(words);
+    const isId = isIdAlone(words);
+    const heads = known.has(words) || isId || headsPrivate(words);
     const said = known.get(words) ?? {
       heads,
-      asksOne: asksForOne(words),
+      asksOne: isId || asksForOne(words),
       starts: startsGroup(words),
       mentions: heads && onlyMentions(words),
       isJob: heads && namesAJob(words),

@@ -286,8 +286,8 @@ function numbersOne(word: string): boolean {
 
 /**
  * Whether `words` ask for one answer about an ID or another thing only the person gives, as
- * "Passport number" and "ID" do and "Passport details" does not.
+ * "Passport number" does and "Passport details" does not. "ID" alone may be an answer, as a state's
+ * short name is, so only the search for a heading takes it for a question (heads.ts).
  */
 export const asksForOne = (words: string): boolean =>
-  isIdAlone(words) ||
-  (isSensitive({ name: words }) && (!namesADocument(words) || words.split(/\s+/).some(numbersOne)));
+  isSensitive({ name: words }) && (!namesADocument(words) || words.split(/\s+/).some(numbersOne));

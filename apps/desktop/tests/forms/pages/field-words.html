@@ -30,9 +30,27 @@
             "Address (as on ID card)",
             "Name and number as on ID card",
           ].map(field),
+        numbered: () =>
+          [
+            "Name laut Reisepass",
+            "Name laut Reisepassnummer",
+            "Name laut Reisepass / Reisepassnummer",
+            "الاسم كما يظهر على البطاقة",
+          ].map(field),
+        parts: () => [
+          "<h2>Паспорт</h2>",
+          ...["Серiя", "Дата видачi"].map(field),
+          "<h2>Про себе</h2>",
+          ...["Дата народження", "Мiсяць"].map(field),
+        ],
         letters: () => ["Ваше мiсто", "Iдентифiкацiйний код", "ВIС"].map(field),
         birth: () => [field("Date of birth"), list("--- Select country of birth ---", COUNTRIES)],
         day: () => [field("Date of birth"), list("Select day", ["Early", "Late", "Any"])],
+        dates: () => [
+          field("تاريخ الميلاد"),
+          list("اختر خيارا", ["١ يناير ١٩٩٠ ميلادي", "٢ يناير ١٩٩٠ ميلادي"]),
+        ],
+        years: () => [field("Doğum tarixi"), list("Il seçin", ["Birinci", "Ikinci"])],
         chosen: () => [
           field("Date of birth"),
           list("Select country of birth", COUNTRIES, "Jordan"),

@@ -36,6 +36,39 @@ void test(
   },
 );
 
+void test(
+  "a name asked for as on a document's number, on two things or on a card of no kind is the person's",
+  LIMIT,
+  async () => {
+    const { answers, kept } = await actsInHost(
+      freshFolder("field-words-numbered"),
+      pageOf("numbered"),
+      [
+        type("Name laut Reisepass", "Rana Haddad", "Full name"),
+        type("Name laut Reisepassnummer", "Rana Haddad", "Full name"),
+        type("Name laut Reisepass / Reisepassnummer", "Rana Haddad", "Full name"),
+        type("الاسم كما يظهر على البطاقة", "Rana Haddad", "Full name"),
+      ],
+    );
+    assert.deepEqual(answers, [ACTED, THEIRS, THEIRS, THEIRS]);
+    assert.deepEqual(kept, ["Rana Haddad", "", "", ""]);
+  },
+);
+
+void test(
+  "a part of a passport or of a birth date is the person's with a Latin i in its word",
+  LIMIT,
+  async () => {
+    const { answers, kept } = await actsInHost(freshFolder("field-words-parts"), pageOf("parts"), [
+      type("Серiя", "АВ", "Your city"),
+      type("Дата видачi", "АВ", "Your city"),
+      type("Мiсяць", "АВ", "Your city"),
+    ]);
+    assert.deepEqual(answers, [THEIRS, THEIRS, THEIRS]);
+    assert.deepEqual(kept, ["", "", "", ""]);
+  },
+);
+
 void test("a Latin i in a Cyrillic word leaves a private word private", LIMIT, async () => {
   const { answers, kept } = await actsInHost(
     freshFolder("field-words-letters"),
@@ -71,6 +104,11 @@ void test(
   LIMIT,
   async () => {
     assert.deepEqual(await pickOn("day", "Late"), { answers: [THEIRS], kept: ["", ""] });
+    assert.deepEqual(await pickOn("dates", "٢ يناير ١٩٩٠ ميلادي"), {
+      answers: [THEIRS],
+      kept: ["", ""],
+    });
+    assert.deepEqual(await pickOn("years", "Ikinci"), { answers: [THEIRS], kept: ["", ""] });
     assert.deepEqual(await pickOn("chosen", "Oman"), { answers: [THEIRS], kept: ["", "Jordan"] });
     assert.deepEqual(await pickOn("passport", "Oman"), { answers: [THEIRS], kept: ["", ""] });
   },

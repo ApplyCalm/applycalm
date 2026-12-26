@@ -101,6 +101,8 @@
           checked.textContent = "Checked: Orchard Lane";
           return {};
         };
+      // A page whose answer is as short as the name of an ID.
+      if (location.hash === "#short") document.querySelector("[aria-haspopup]").textContent = "ID";
       // Pages with more buttons.
       if (location.hash === "#next" || location.hash === "#labels")
         for (const one of document.querySelectorAll(".more")) one.hidden = false;

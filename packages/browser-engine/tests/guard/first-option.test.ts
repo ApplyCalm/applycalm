@@ -5,6 +5,7 @@ import { describe, test } from "node:test";
 import { elementsOf } from "../../src/elements.ts";
 import { isBirthDate } from "../../src/guard/birth-date.ts";
 import { questionIn } from "../../src/guard/first-option.ts";
+import { isPersonsField } from "../../src/guard/odd.ts";
 
 const COUNTRIES = ["Andorra", "Jordan", "Oman"];
 
@@ -60,6 +61,33 @@ const NO_QUESTIONS = [
   "请选择年份",
   "月を選択してください",
   "Sеlect country",
+  "Select day of the month",
+  "Select a part of the date",
+  "Select the first two digits",
+  "Select what applies",
+  "اختر خيارا",
+  "اختر خيارًا",
+  "اختر واحدا من القائمة",
+  "اختر سنة الميلاد",
+  "Bitte wählen Sie eine Option",
+  "Wählen Sie bitte aus der Liste",
+  "Veuillez choisir une option",
+  "Veuillez sélectionner une valeur dans la liste",
+  "Por favor, seleccione una opción",
+  "Seleccione una de las opciones",
+  "Selezionare un elemento",
+  "Kies een van de opties",
+  "Välj ett av alternativen",
+  "Proszę wybrać jedną z opcji",
+  "Выберите один из вариантов",
+  "Оберіть один із варіантів",
+  "Lütfen bir seçim seçiniz",
+  "请选择一个选项",
+  "いずれかを選択してください",
+  "하나를 선택하세요",
+  "กรุณาเลือกหนึ่งรายการ",
+  "Select country and day",
+  "Select country number",
 ];
 const DATES_ONLY: readonly (readonly string[])[] = [
   [],
@@ -78,6 +106,17 @@ const DATES_ONLY: readonly (readonly string[])[] = [
   ["1月", "2月"],
   ["1990年", "1991年"],
   ["Tháng 1", "Tháng 2"],
+  ["١ يناير ١٩٩٠ ميلادي", "٢ يناير ١٩٩٠ ميلادي"],
+  ["سنة 1990", "سنة 1991"],
+  ["1st", "2nd"],
+  ["Day 1", "Day 2"],
+  ["一月", "二月"],
+  ["Oman", "Jordan", "Andorra", "1990"],
+  ["Oman", "Jordan", "Andorra", "January"],
+  ["Oman", "Jordan", "Andorra", "Early May"],
+  ["Oman", "Jordan", "Andorra", "Day"],
+  ["Oman", "Jordan", "Andorra", "شهر"],
+  ["Oman", "Jordan", "Andorra", "Zone ४"],
 ];
 
 void describe("the question a first option asks", () => {
@@ -104,6 +143,14 @@ void describe("the question a first option asks", () => {
   void test("is none where it only says how to answer, or names a part of a date or of an ID", () => {
     for (const first of NO_QUESTIONS)
       assert.deepEqual([first, questionIn([first, ...COUNTRIES])?.asks], [first, undefined]);
+  });
+
+  void test("is there over a country whose name holds a month's word, and not over that word", () => {
+    const countries = ["Svalbard and Jan Mayen", "Гонконг (САР)", "Гонконг, САР на Китай"];
+    for (const country of countries)
+      assert.equal(questionIn(["Select country", "Oman", country])?.asks, "country", country);
+    for (const month of ["Jan", "сар", "нэгдүгээр сар"])
+      assert.equal(questionIn(["Select country", "Oman", month]), undefined, month);
   });
 
   void test("is none over numbers, the names of months, or no other option", () => {
@@ -203,6 +250,15 @@ void describe("a list with no name", () => {
     assert.equal(seenIn(told, [FIRST, ...COUNTRIES])?.own, undefined);
     const named = treeOf(BIRTH, [FIRST, ...COUNTRIES]).replace("combobox", 'combobox "Day"');
     assert.equal(elementsOf(named).get("e9")?.own, undefined);
+  });
+
+  void test("of dates in Arabic digits is the person's, whatever its first option asks", () => {
+    const birth = ["- generic [ref=e2]: تاريخ الميلاد", "- textbox [ref=e3]"];
+    const days = ["١ يناير ١٩٩٠ ميلادي", "٢ يناير ١٩٩٠ ميلادي"];
+    for (const first of ["اختر خيارا", "اختر الدولة", "اختر"]) {
+      const seen = seenIn(birth, [first, ...days]);
+      assert.deepEqual([first, seen?.own, seen && isPersonsField(seen)], [first, undefined, true]);
+    }
   });
 
   void test("whose first line is no option, as a group of them is, has none", () => {

@@ -28,7 +28,16 @@ const AS_ON_ID = [
   "Nome completo conforme CPF",
   "الاسم كما هو في بطاقة الرقم القومي",
   "नाम (आधार कार्ड के अनुसार)",
-  "Họ và tên (theo CMND/CCCD)",
+  "Họ và tên (theo CCCD)",
+  "Name as per KTP",
+  "Nama sesuai e-KTP",
+  "Name laut Reisepass",
+  "Naam volgens identiteitskaart",
+  "Namn enligt pass",
+  "Imię i nazwisko zgodnie z dowodem osobistym",
+  "Nome de acordo com o CPF",
+  "Full name according to ID card",
+  "Name as on passport or national ID",
   "姓名（与身份证一致）",
   "姓名如身份证",
   "ชื่อ-นามสกุล (ตามบัตรประชาชน)",
@@ -80,6 +89,65 @@ void test("a name stays the person's where its tail says more than the document"
     ]),
     [],
   );
+});
+
+void test("a name stays the person's where its tail numbers a document, or joins a second thing to it", () => {
+  const names = [
+    "Name laut Reisepass / Reisepassnummer",
+    "Name laut Reisepassnummer",
+    "Name (wie Ausweis-Nummer)",
+    "Name wie Ausweis-Nr",
+    "Naam volgens paspoortnummer",
+    "Namn enligt identitetskortnummer",
+    "Navn som id-kortnummer",
+    "Nom (comme passeport/numéro)",
+    "Nom comme passeport n°",
+    "Nome conforme CPF no.",
+    "Nama sesuai No KTP",
+    "Nama sesuai no. KTP",
+    "Name as per No KTP",
+    "Nombre como aparece en el DNI y número",
+    "Họ và tên (theo CMND/CCCD)",
+    "Name as on ID card/passport",
+    "Name as on ID card, passport",
+    "Name as on ID card & passport",
+    "Name as on ID card + passport",
+    "Name as on ID card and passport",
+    "Name as on ID card - passport",
+    "Name as on ID-passport",
+    "姓名（与身份证和护照一致）",
+    "姓名（与身份证、护照一致）",
+    "성명 (여권과 신분증과 동일)",
+    "氏名（パスポートと運転免許証と同じ）",
+  ];
+  assert.deepEqual(
+    names.filter((name) => nameAsOn(name) !== undefined),
+    [],
+  );
+  assert.deepEqual(agents(names.filter((name) => isSensitive({ name }))), []);
+});
+
+void test("a name as on a card of no kind may be a payment card's, so it stays the person's", () => {
+  const names = [
+    "الاسم كما يظهر على البطاقة",
+    "الاسم كما هو على بطاقتك",
+    "Nama sesuai kartu",
+    "Nama seperti pada kad",
+    "Name as on card",
+    "Name wie auf der Karte",
+    "Nom comme sur la carte",
+    "Nombre como aparece en la tarjeta",
+    "Nome como está no cartão",
+    "Имя как на карте",
+    "नाम (कार्ड के अनुसार)",
+    "姓名（与卡一致）",
+    "نام مطابق کارت",
+  ];
+  assert.deepEqual(
+    names.filter((name) => nameAsOn(name) !== undefined),
+    [],
+  );
+  assert.equal(isPersonsField(box("الاسم كما يظهر على البطاقة")), true);
 });
 
 void test("a name beside a document, with no word that says as on it, stays the person's", () => {
