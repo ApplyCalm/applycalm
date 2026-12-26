@@ -151,3 +151,13 @@ void test("the start of such a name still tells which part of an ID it is", () =
   assert.equal(partAtStart("Date of issue 17 May"), "Date of issue");
   assert.equal(partAtStart("Town Hall"), false);
 });
+
+void test("a chosen answer of the two letters ID is hidden as any other is, and no question", () => {
+  assert.deepEqual(answerIn("ID", marks("ID")), ["ID"]);
+  assert.deepEqual(answerIn("Issued by ID", marks("ID", "Issued by")), ["ID", "ID"]);
+  assert.deepEqual(hiddenOn("ID", marks("ID")), ["ID"]);
+  // The person picked another one, or the page writes it another way.
+  assert.equal(nowOf("ID", marks("ID"), { names: ["TX"], answers: ["TX"] }), "answers");
+  for (const name of ["id", "I.D.", "Your ID"])
+    assert.deepEqual(answerIn(name, marks(name)), [name]);
+});

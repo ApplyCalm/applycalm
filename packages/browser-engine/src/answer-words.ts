@@ -97,6 +97,14 @@ const CHOOSES = new RegExp(
 /** Whether `word` names only a part of an answer, as "Monat" and "年" do. */
 export const isPart = (word: string) => PARTS.has(squashed(word)) && !holdsOdd(word);
 
+// The same in English and Arabic, whose words for a part the guard's own lists hold too.
+const PART =
+  /^(?:day|month|year|date|expiry|dd|mm|yy(?:yy)?|number|num|no|(?:ال)?(?:يوم|شهر|سن[ةه]|عام|رقم|تاريخ|انتهاء))$/i;
+
+/** Whether `word` names only a part of an answer, in English, in Arabic or as `isPart` tells. */
+export const isAnyPart = (word: string) =>
+  isPart(word) || (word.match(/[\p{L}\p{N}]+/gu) ?? []).every((part) => PART.test(part));
+
 /** `text` up to the marks at its end that `ends` takes. A pattern would take ages over many of them. */
 export function lessEnd(text: string, ends: RegExp): string {
   let end = text.length;

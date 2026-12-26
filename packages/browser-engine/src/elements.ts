@@ -1,8 +1,9 @@
 // The elements of a read the agent may act on, by ref, with the role and the name the guard decides
 // by (ARCHITECTURE §4.4). A line that does not parse names no element, so the agent cannot act on it.
 import { Option, Schema } from "effect";
-import { isPart, lessEnd, onlyHow } from "./answer-words.ts";
+import { isAnyPart, lessEnd, onlyHow } from "./answer-words.ts";
 import { isBirthDate } from "./guard/birth-date.ts";
+import { withCyrillicI } from "./guard/cyrillic-i.ts";
 import { type OwnQuestion, questionIn } from "./guard/first-option.ts";
 import { holdsOdd, isPersonsField } from "./guard/odd.ts";
 import { type HeadLine, headsIn, wordsBeforeEach } from "./heads.ts";
@@ -160,9 +161,6 @@ export interface ElementLine {
 // The roles of a field that asks for a value, and of a choice, whose name is an answer.
 const ASKS = new Set(["combobox", "listbox", "searchbox", "slider", "spinbutton", "textbox"]);
 const ANSWERS = new Set(["checkbox", "option", "radio", "switch"]);
-// Words that say only which part of an answer goes in a field, as "Day" and "Number" do.
-const PART =
-  /^(?:day|month|year|date|expiry|dd|mm|yy(?:yy)?|number|num|no|(?:ال)?(?:يوم|شهر|سن[ةه]|عام|رقم|تاريخ|انتهاء))$/i;
 // Words that say only how to answer, as "Type your response" and "Select..." do.
 const HOW =
   /^(?:(?:please )?(?:select|choose|pick)(?: (?:one|an? (?:option|answer)))?|(?:please )?(?:type|enter|write)(?: (?:your|an) (?:response|answer))?(?: here)?|your (?:response|answer)|required|optional|مطلوب|اختياري|[اإ]جابتك|(?:اكتب|[اأ]دخل)(?: [اإ]جابتك)?(?: هنا)?|اختر(?: خيارا)?|(?:يرجى|الرجاء) الاختيار)$/i;
@@ -177,15 +175,16 @@ const bracketed = (words: string) => /^\([^()]*\)$/.test(unmarked(words));
 export const tellsHow = (words: string) =>
   !holdsOdd(words) && (HOW.test(lessEnd(unmarked(words), /[.…]/)) || onlyHow(words));
 
-const namesPart = (part: string) =>
-  (part.match(/[\p{L}\p{N}]+/gu) ?? []).every((word) => PART.test(word));
-
-/** Whether `words` ask for nothing: a mark, a part of an answer, as "DD/MM/YYYY", or how to answer. */
-export function asksNothing(words: string): boolean {
+/**
+ * Whether what `written` says asks for nothing: a mark, a part of an answer, as "DD/MM/YYYY", or how
+ * to answer. A Latin "i" in a Cyrillic word reads as its own letter, as the guard reads it.
+ */
+export function asksNothing(written: string): boolean {
+  const words = withCyrillicI(written);
   if (holdsOdd(words)) return false;
   // A vowel some scripts write as a mark of its own stands inside a word of theirs.
   const parts = unmarked(words).match(/[\p{L}\p{N}\p{M}\p{Cf}]+/gu) ?? [];
-  return bracketed(words) || tellsHow(words) || parts.every((one) => isPart(one) || namesPart(one));
+  return bracketed(words) || tellsHow(words) || parts.every(isAnyPart);
 }
 
 /** The words `line` shows itself: its name and its text. A button's tell what it does. */
@@ -327,11 +326,13 @@ function besideOf(
   asked: ReadonlyMap<number, Asked>,
 ): Pick<Seen, "beside" | "own"> {
   const { words, after = -1 } = saidBefore(read, field);
-  const { name, groups = [] } = field.seen;
+  const { name, role, groups = [] } = field.seen;
   const nameless = namelessIn(read, field);
+  // The words of a button keep an odd "i", which the guard holds there.
+  const saysHow = (said: string) => tellsHow(role === "button" ? said : withCyrillicI(said));
   if (nameless && words.every(asksNothing)) {
     // Words in brackets may be the question, and "Number" the part it asks for.
-    const own = words.filter((said) => unmarked(said) !== "" && !tellsHow(said));
+    const own = words.filter((said) => unmarked(said) !== "" && !saysHow(said));
     const before = inherited(asked.get(after), groups);
     const said = spaced([before, ...own].join(" "));
     if (asksNothing(said) && !own.some(bracketed)) return {};
@@ -339,7 +340,7 @@ function besideOf(
     const asks = isList && isBirthDate(before) ? questionIn(optionsOf(read, field)) : undefined;
     return { beside: said, ...(asks === undefined ? {} : { own: asks }) };
   }
-  const beside = words.filter((said) => !tellsHow(said)).join(" ");
+  const beside = words.filter((said) => !saysHow(said)).join(" ");
   if (beside === "" || groups.includes(beside)) return {};
   return !nameless && (words.length === 0 || shows(words, name)) ? {} : { beside };
 }
@@ -362,7 +363,8 @@ function drawnOf(read: Read, index: number, holds: boolean): Drawn {
   const text = read.lines[index] ?? "";
   const element = read.seenAt.get(index);
   const depth = depthOf(text);
-  const { role, name } = element?.seen ?? { role: "", name: "" };
+  const { role, name: shown } = element?.seen ?? { role: "", name: "" };
+  const name = withCyrillicI(shown);
   const words = tellsHow(name) ? "" : name;
   const own = (kind: HeadLine["kind"], said = "") => ({
     line: { depth, kind, words: said },
@@ -381,7 +383,7 @@ function drawnOf(read: Read, index: number, holds: boolean): Drawn {
       closed: false,
     };
   const level = LEVEL.exec(keyPartsOf(partsOf(text)?.key ?? "")?.attributes ?? "")?.[1];
-  const said = wordsIn(text);
+  const said = withCyrillicI(wordsIn(text));
   if (level !== undefined)
     return { line: { ...line, words: said, level: Number(level) }, closed: true };
   // A row or a cell is named by what the lines in it show.
@@ -411,13 +413,15 @@ function headLinesOf(read: Read): HeadLine[] {
 }
 
 /**
- * The names a field may go by: its own, and the last words before it when they are not that. A page
- * may link no label to a field, and Chromium then names it by its placeholder.
+ * The names a field may go by, in the letters the guard reads: its own, and the last words before it
+ * when they are not that. A page may link no label to a field, and Chromium then names it by its
+ * placeholder.
  */
 function namesOf(read: Read, { ref = "", seen }: ElementLine, before: readonly string[]): string[] {
-  const own = /[\p{L}#№]/u.test(seen.name) && !tellsHow(seen.name);
-  if (!own || read.lists.has(ref)) return [seen.name, ...before];
-  return [seen.name, ...(shows(before, seen.name) ? [] : before.slice(-1))];
+  const name = withCyrillicI(seen.name);
+  const own = /[\p{L}#№]/u.test(name) && !tellsHow(name);
+  if (!own || read.lists.has(ref)) return [name, ...before];
+  return [name, ...(shows(before, name) ? [] : before.slice(-1))];
 }
 
 /** `found` with the words over the group of each field that names only a part of an ID. */
@@ -436,7 +440,7 @@ function withUnder(read: Read, found: readonly ElementLine[]): ElementLine[] {
     const chooses = ANSWERS.has(role) && role !== "option";
     if (!chooses && !asksIn(read, element)) return element;
     const askers = chooses
-      ? around.map(({ index, seen }) => ({ index, names: [seen.name] }))
+      ? around.map(({ index, seen }) => ({ index, names: [withCyrillicI(seen.name)] }))
       : [{ index: element.index, names: namesOf(read, element, before.get(element.index) ?? []) }];
     const parts = askers.flatMap(({ index, names }) =>
       names.flatMap((each) => {

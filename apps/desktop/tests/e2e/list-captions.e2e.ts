@@ -48,6 +48,11 @@ void test(
   },
 );
 
+void test("an answer of the two letters ID is hidden as any other is", LIMIT, async () => {
+  const { names } = await buttonsIn("list-captions-short", "#short");
+  assert.deepEqual(names, [...HIDDEN, ...ORDINARY, REFUSED, ...LAST]);
+});
+
 void test(
   "on a page that breaks the question to its buttons, those stay hidden",
   LIMIT,

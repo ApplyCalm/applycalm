@@ -120,8 +120,8 @@ void test("ID alone heads an ID, and the ID of a job or an employee does not", (
     assert.equal(headsPrivate(words), true, words);
   for (const words of ["Job ID", "Requisition ID", "Employee ID", "Application ID", "ID badge"])
     assert.equal(isIdAlone(words) || headsPrivate(words), false, words);
-  // Over a field with no name it is that field's own name.
-  assert.equal(asksForOne("ID"), true);
+  // In a list it is an answer, as Idaho's short name is (list-captions.ts).
+  assert.equal(asksForOne("ID"), false);
   assert.equal(isSensitive({ name: "ID", role: "textbox" }), false);
 });
 

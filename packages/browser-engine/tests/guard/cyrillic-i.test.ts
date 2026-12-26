@@ -24,14 +24,17 @@ const LOOK_ALIKES = [
   "ӔAE ӕae ӖĔ ӗĕ ӘƏ әǝ ӚƏ̈ ӛǝ̈ ӟɜ̈ ӡȝ ӣᴎ̄ ӥᴎ̈ ӦÖ ӧö ӨO̵ өo̵ ӪÖ̵ ӫö̵ ӮȲ ӯȳ ӰŸ ӱÿ ӲY̋ ӳy̋ Ӹbl̈",
   "ӹƅï ԁd ԊǶ ԌG ԍɢ ԐƐ ԑꞓ ԛq ԜW ԝw",
 ];
-// The table puts these with "b̄", "ʍ", "3", "ɜ" and "ᴙ", which no word of a form is written with. The
+// The table puts these with "ʍ", "3", "ɜ" and "ᴙ", which no word of a form is written with. The
 // owner's rule of 2026-12-25 names them among those that look like no Latin one.
-const NAMED = new Set("БмЗзя");
+const NAMED = new Set("мЗзя");
 
 void test("an ordinary word with a Latin i is the agent's, as with its own letter", () => {
   const names = [
     "Iм'я",
     "Iм’я",
+    "IМ'Я",
+    "IМ’Я",
+    "ПРIЗВИЩЕ ТА IМ'Я",
     "ПIБ",
     "ПIБ до змiни",
     "Прiзвище та iм'я",
@@ -74,6 +77,10 @@ void test("a word that may read as a Latin one, or holds another Latin letter, s
       "М\u0456\u0308сiто\u200B",
       "М\u{1D422}сто",
       "Ιм'я",
+      "ВIС'Я",
+      "IМ",
+      "IБ",
+      "БIС",
     ]),
     [],
   );
