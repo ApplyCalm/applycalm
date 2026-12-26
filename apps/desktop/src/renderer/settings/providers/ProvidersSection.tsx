@@ -165,13 +165,23 @@ function pageKey(props: ProvidersSectionProps): ToolKey {
   return added.find(({ id }) => id === selectedAccount)?.id ?? selected;
 }
 
+interface AddingProvider {
+  readonly open: boolean;
+  /** Counts the times it opened, each of which starts with empty fields. */
+  readonly round: number;
+  /** The account this round added. */
+  readonly added?: string;
+}
+
 /** Add provider's dialog. A Codex account in a new folder goes on to its sign-in in Add account's. */
 function useAddProviderDialog(props: ProvidersSectionProps, onSignsIn: (id: string) => void) {
-  const [{ open, round }, show] = useState({ open: false, round: 0 });
-  // Set once an account was added, whose page then takes the place of the button's.
-  const focusAfter = useRef<HTMLElement>(null);
+  const [{ open, round, added }, show] = useState<AddingProvider>({ open: false, round: 0 });
+  // Stays empty, so a dialog that added nothing gives the focus back to the button.
+  const button = useRef<HTMLElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const close = () => show((now) => ({ ...now, open: false }));
+  // The dialog closes as the account's page shows, whose heading is there only then.
+  if (open && added !== undefined && added === pageKey(props)) close();
   const dialog = (
     <AddProviderDialog
       key={round}
@@ -179,18 +189,14 @@ function useAddProviderDialog(props: ProvidersSectionProps, onSignsIn: (id: stri
       setups={props.setups}
       onAdd={props.actions.onAddProvider}
       onAdded={(id, signsIn) => {
-        focusAfter.current = headingRef.current;
-        close();
+        show((now) => ({ ...now, open: !signsIn, added: id }));
         if (signsIn) onSignsIn(id);
       }}
       onClose={close}
-      focusAfter={focusAfter}
+      focusAfter={added === undefined ? button : headingRef}
     />
   );
-  const onAdd = () => {
-    focusAfter.current = null;
-    show((now) => ({ open: true, round: now.round + 1 }));
-  };
+  const onAdd = () => show(({ round: before }) => ({ open: true, round: before + 1 }));
   return { dialog, onAdd, headingRef };
 }
 
