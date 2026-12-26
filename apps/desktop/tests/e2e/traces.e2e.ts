@@ -3,12 +3,12 @@
 // was sent. The collector is the test's own, on this computer, and the AI is the scripted one.
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts traces
 import assert from "node:assert/strict";
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import type { ServerResponse } from "node:http";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import type { Page } from "playwright-core";
-import { parseSettings, type Settings } from "../../src/shared/settings.ts";
+import type { Settings } from "../../src/shared/settings.ts";
 import { accepts, type Received, startCollector } from "../collector.ts";
 import { startFormServer } from "../forms/server.ts";
 import { pidsOnce, plantAgent } from "../stubborn-agent.ts";
@@ -18,7 +18,6 @@ import {
   LIMIT,
   openSettings,
   shown,
-  shownWhen,
   startApp,
   STEP_MS,
   watchFront,
@@ -26,42 +25,18 @@ import {
 import { handoff, read, SUMMARY, toFill, turnsIn, type, untilEnded, upload } from "./fill-steps.ts";
 import { REASONS, STRENGTH } from "./fit-steps.ts";
 import { firstTurnCalls, JOB, send } from "./job-steps.ts";
-import { messagesOf, type Say } from "./messages.ts";
+import { messagesOf } from "./messages.ts";
+import { holds, NO_STEPS, type Parts, parts, savedAddress } from "./trace-steps.ts";
 
 const neverInFront = watchFront();
 const forms = await startFormServer();
 after(async () => {
   await forms.close();
 });
-const NO_STEPS = `{"resourceSpans":[]}`;
-
-const parts = (page: Page, say: Say) => {
-  const section = page.locator("[data-part=traces]");
-  const button = (name: string) =>
-    section.getByRole("button", { name: say(`settings.traces.${name}`), exact: true });
-  return {
-    section,
-    button,
-    field: section.getByRole("textbox", { name: say("settings.traces.address"), exact: true }),
-    says: (key: string) => shown(section.getByText(say(`settings.traces.${key}`), { exact: true })),
-    connected: () => shown(section.locator("[role=status] .bg-success"), { timeout: STEP_MS }),
-    /** Whether the keyboard is on Test, where Save and Discard leave it. */
-    onTest: () =>
-      shownWhen(page, ({ expected }) => document.activeElement?.textContent === expected, {
-        expected: say("settings.traces.test"),
-      }),
-  };
-};
-type Parts = ReturnType<typeof parts>;
-
-const savedAddress = (userData: string) =>
-  parseSettings(JSON.parse(readFileSync(join(userData, "settings.json"), "utf8"))).traceAddress ??
-  "";
-
 /** Before there is an address, the page says what a trace holds and that none is sent. */
 async function toldFirst(page: Page, { section, says, field }: Parts): Promise<void> {
   await openSettings(page, "advanced");
-  for (const key of ["about", "holds", "never", "where", "off", "none"]) await says(key);
+  for (const key of ["off", "about", "holds", "never", "where", "tests", "none"]) await says(key);
   assert.equal(await field.inputValue(), "");
   assert.equal(await section.getByRole("button", { disabled: true }).count(), 2);
 }
@@ -80,9 +55,6 @@ async function testsOnly({ field, button, says, connected, onTest }: Parts, addr
   await onTest();
   await says("none");
 }
-
-const holds = (received: readonly Received[], step: string) =>
-  received.some(({ body }) => body.includes(`"${step}"`));
 
 /** With no address a step is not kept, so the collector hears of the next one alone. */
 async function offKeepsNone(
