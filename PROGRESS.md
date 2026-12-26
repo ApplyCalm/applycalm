@@ -28,6 +28,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-26 The agent menu and its button call a model the person named by that name, for every provider and before the tool's own list is there.
 - 2026-12-26 The page of a Codex account says so when nothing runs at the path set for Codex.
 - 2026-12-26 In Arabic a custom model's ID starts under its name in Settings.
 - 2026-12-26 A new version of one provider's tool no longer clears the last model list of another provider that runs through the same launcher file.
@@ -57,4 +58,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-26 The phone app has a second tab, Applications, with a search, choices by status and the time each one last changed. A + on it and on Needs you starts an application from a job link, with a Paste button. Settings on the phone has the phone's name and a Help page.
 - 2026-12-26 The command line tests wait for the output pipe to close. On Linux a late close could cancel the next test's timer.
 - 2026-12-26 The Pi and command line tests reuse model lookups and turns. The tests check the two-second cutoff, the last 2,000 characters of a Codex error and what a refresh sees when the app reports a form was sent.
-- 2026-12-26 When Bun 1.4.5 lost the core count after a PDF import, the test runner dropped the files meant to run in sequence. It now runs them in one group.

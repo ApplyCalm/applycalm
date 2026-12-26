@@ -3,13 +3,14 @@
 import { type CliProvider, cliProviders } from "@applycalm/harness-bridge/cli/provider";
 import type { Agent } from "../../shared/job.ts";
 import type { ToolKey } from "../../shared/providers.ts";
+import { useGivenNames } from "../custom-models.ts";
 import { cliOf } from "../../shared/settings.ts";
 import { useCliFound, useCliModels } from "../settings/providers/cli-models.ts";
 import type { PickChoice } from "./AgentTraits.tsx";
 import type { FavoriteModel } from "./model-favorites.ts";
 import { sourceOf } from "./pending-picks.ts";
 import type { ModelProps } from "./picker-models.ts";
-import { cliOfSource, keysOf, setupOf } from "./sources.ts";
+import { cliOfSource, keyOf, keysOf, setupOf } from "./sources.ts";
 
 export function useCliPicker(props: ModelProps, open: boolean) {
   const { agent } = props;
@@ -20,7 +21,8 @@ export function useCliPicker(props: ModelProps, open: boolean) {
   const keys = providers.flatMap((id) => keysOf(props, id));
   // The button names the model in use, so its setup's list is read while the picker is closed.
   const read = open ? keys : keys.filter((key) => key === sourceOf(agent));
-  return { providers, keys, ...useCliModels(read, !props.settingsOpen) };
+  const givenName = useGivenNames();
+  return { providers, keys, givenName, ...useCliModels(read, !props.settingsOpen) };
 }
 
 export type CliPicker = ReturnType<typeof useCliPicker>;
@@ -39,7 +41,10 @@ export function cliStatus(view: string, { keys, viewOf, waiting, retry }: CliPic
  * The setups with no models to pick, whose own tabs say why, whether a list is on
  * its way, and the name of the model in use.
  */
-export function cliNotes(agent: Agent, { keys, viewOf }: Pick<CliPicker, "keys" | "viewOf">) {
+export function cliNotes(
+  agent: Agent,
+  { keys, viewOf, givenName }: Pick<CliPicker, "keys" | "viewOf" | "givenName">,
+) {
   const cliNotReady: readonly ToolKey[] = keys.filter((key) => {
     const catalog = viewOf(key);
     return catalog !== "loading" && catalog.state !== "models";
@@ -50,7 +55,9 @@ export function cliNotes(agent: Agent, { keys, viewOf }: Pick<CliPicker, "keys" 
   return {
     cliNotReady,
     cliReading,
-    cliModelName: listed.find(({ id }) => id === agent.model)?.name,
+    modelName:
+      givenName(keyOf(sourceOf(agent)), agent.model) ??
+      listed.find(({ id }) => id === agent.model)?.name,
   };
 }
 

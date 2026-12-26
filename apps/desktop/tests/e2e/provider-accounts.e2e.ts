@@ -17,7 +17,7 @@ import {
   startApp,
   watchFront,
 } from "./app.ts";
-import { type Computer, computer, open, until } from "./held-tools.ts";
+import { type Computer, computer, hold, open, release, until } from "./held-tools.ts";
 import { send, shownId, stopNote } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 import { look, pageOf, press, readSettings, saved, say } from "./own-setup-steps.ts";
@@ -205,6 +205,37 @@ void test(
     }
   },
 );
+
+for (const [tool, id] of [
+  ["claude", "claude/made-up-model"],
+  ["pi", "openai/made-up-model"],
+] as const)
+  void test(`the picker calls a model of ${tool} what the person does`, LIMIT, async () => {
+    const made = computer(`named-${tool}`);
+    hold(made, tool, "models");
+    const app = await open(made, look, {
+      [tool === "pi" ? "piModel" : "cliModel"]: id,
+      tools: { [tool]: { models: [{ id, name: "Long context" }] } },
+    });
+    const { page } = app;
+    try {
+      await page.goto("applycalm://app/index.html#workspace/new");
+      await send(page, say, "https://sample.example/jobs/7");
+      const picker = page.locator("[data-part=agent-picker]");
+      await shown(picker.filter({ hasText: "Long context" }));
+      await picker.click();
+      const options = page.locator("[data-part=agent-popup]").getByRole("option");
+      const row = options.filter({ hasText: "Long context" });
+      await shown(row);
+      release(made, tool, "models");
+      await until("the tool's own models are there", async () => (await options.count()) > 2);
+      await shown(row);
+      assert.equal(await options.filter({ hasText: "made-up-model" }).count(), 0);
+      await shown(picker.filter({ hasText: "Long context" }));
+    } finally {
+      await app.close();
+    }
+  });
 
 void test("Add provider's steps keep the focus and what is typed", LIMIT, async () => {
   const app = await open(computer("add-steps"), look);

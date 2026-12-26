@@ -201,6 +201,23 @@ export function keepFavorites(
   });
 }
 
+/** The rows of a setup of another provider than Codex, each model under the name the person gave it. */
+function toolRows(
+  source: Source,
+  props: ModelProps,
+  { cli, direct }: { readonly cli: CliPicker; readonly direct: DirectPicker },
+  favorites: readonly FavoriteModel[],
+): PickChoice[] {
+  const rows =
+    source.kind === "cli"
+      ? cliChoices(source.id, props, cli, favorites)
+      : directChoices(source, props, direct);
+  return rows.map((row) => {
+    const label = cli.givenName(keyOf(source.id), row.value);
+    return label === undefined ? row : { ...row, label, alias: row.value };
+  });
+}
+
 export function useModelBrowser(
   props: ModelProps,
   read: Parameters<typeof useCatalogs>[0],
@@ -220,10 +237,7 @@ export function useModelBrowser(
   );
   const { catalogs, statusOf } = useCatalogs(read, active, open);
   const direct = useDirectPicker(props, open, favorites.entries);
-  const choices = (source: Source) =>
-    source.kind === "cli"
-      ? cliChoices(source.id, props, cli, favorites.entries)
-      : directChoices(source, props, direct);
+  const choices = (source: Source) => toolRows(source, props, { cli, direct }, favorites.entries);
   const groups = useInMenu(useGroups(props, sources, catalogs, choices), props, favorites.entries);
   const starred = starredGroups(groups.models, favorites);
   const saved = sources.filter(({ id }) => holdsStar(id));

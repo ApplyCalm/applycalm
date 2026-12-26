@@ -78,7 +78,7 @@ export type Computer = ReturnType<typeof computer>;
 export const open = (
   { folder, home }: Computer,
   look: Pick<Settings, "language" | "appearance">,
-  more: Pick<Settings, "cliModel" | "setup"> = { cliModel: "claude/opus" },
+  more: Pick<Settings, "cliModel" | "piModel" | "setup" | "tools"> = { cliModel: "claude/opus" },
   cues: Pick<Cues, "APPLYCALM_FAKE_HARNESS"> = {},
 ) =>
   startApp(
