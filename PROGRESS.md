@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-26 Kept surfaces neutral, made the main button blue in light and dark, and named its colour in one token.
 - 2026-12-26 The Usage page asks before a shorter time deletes counts. It says “No API key used” where “None” read as free, gives a model's cost with the tokens it covers, draws a bar only for a number it knows, and marks a limit that is reached or may run out with an icon.
 - 2026-12-26 Settings has a Usage page: tokens, cost and limits of each AI, for 24 hours to 90 days, by provider, model, application, account and day. The person can set the price of a model they pay for by the token, choose how long the counts are kept and delete them.
 - 2026-12-26 Counts a person deleted stay deleted, also while a turn is at work. The app keeps only what a tool said, never a 0 in its place, and a run it closed on lasts until the last thing saved of it.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-25 The end-to-end tests of the phone's waiting line wait until the agent has its task and has read the job. A made-up form names the one address it can send to, as CodeQL asked.
 - 2026-12-25 A notification tells when a refused button left a form with the person. Start now keeps a snooze or a settle that came first, and what a removed phone had pressed waits for the person's own Continue. The phone leads on only from an application that is done and at rest (council on `phone-line`, round 2). Start now and Continue on a phone open no form for an application whose copy was sent, as at the computer, and one in the line still gives that notice.
 - 2026-12-25 A phone app that cannot read what a newer computer says asks for an update and stops calling. The line about typed letters that may be missing stays after a lost connection, also when the person put the phone away meanwhile.
-- 2026-12-25 On the phone's waiting line, a move that found its place gone says so, the menu of a row that left closes for good, and the words over Continue hold for a line with newer entries too. A refused press no longer reads as lost once the connection ends.

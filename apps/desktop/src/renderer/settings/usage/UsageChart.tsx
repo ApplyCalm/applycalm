@@ -118,7 +118,7 @@ function Bars({ columns, values, top, over, onOver }: BarsProps) {
           onPointerEnter={() => onOver(index)}
         >
           <span
-            className={`block w-full max-w-3 rounded-t-chip bg-accent ${value > 0 ? "min-h-0.5" : ""}`}
+            className={`block w-full max-w-3 rounded-t-chip bg-link ${value > 0 ? "min-h-0.5" : ""}`}
             style={{ height: `${(value / top) * 100}%` }}
           />
         </div>

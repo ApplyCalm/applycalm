@@ -34,7 +34,7 @@ export function PointButton({ pointing: { on, blocked, toggle }, placed }: Point
       data-part="point"
       aria-pressed={on}
       disabled={!placed || blocked}
-      className="aria-pressed:bg-accent-soft aria-pressed:text-accent-ink"
+      kind={on ? "on" : "plain"}
       onClick={({ detail }) => toggle(detail === 0)}
     />
   );

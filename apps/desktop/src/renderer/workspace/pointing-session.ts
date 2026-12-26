@@ -15,10 +15,10 @@ export interface PointingHears {
 
 let sessions = 0;
 
-/** The next pointing at the form of `application`, outlined in `accent`. */
-export function newAsk(application: string, accent: string): PageAskToPoint {
+/** The next pointing at the form of `application`, outlined in `colour`. */
+export function newAsk(application: string, colour: string): PageAskToPoint {
   sessions += 1;
-  return { application, session: sessions, accent };
+  return { application, session: sessions, colour };
 }
 
 /**

@@ -32,11 +32,11 @@ function ChoiceRow<V extends string>({ label, description, ...choice }: ChoiceRo
   );
 }
 
-/** A theme's name after a spot of its accent, which the theme's own tokens colour. */
+/** A theme's name after a spot of its button's colour, which the theme's own tokens colour. */
 function ThemeName({ theme, name }: { readonly theme: Choices["theme"]; readonly name: string }) {
   return (
     <span className="flex items-center gap-2">
-      <span data-theme={theme} className="size-3 rounded-full bg-accent" />
+      <span data-theme={theme} className="size-3 rounded-full bg-action" />
       {name}
     </span>
   );

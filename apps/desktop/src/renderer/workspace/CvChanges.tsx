@@ -130,9 +130,9 @@ function Keep({
       disabled={live?.saving === true}
       aria-label={t("cv.keep")}
       aria-describedby={line}
-      className={`relative h-5 w-9 shrink-0 rounded-full border border-line-strong bg-sunken data-checked:border-accent data-checked:bg-accent ${FOCUS}`}
+      className={`relative h-5 w-9 shrink-0 rounded-full border border-line-strong bg-sunken data-checked:border-action data-checked:bg-action ${FOCUS}`}
     >
-      <Switch.Thumb className="ms-px block size-4 rounded-full bg-paper shadow-sheet transition-[margin] data-checked:ms-4 motion-reduce:transition-none" />
+      <Switch.Thumb className="ms-px block size-4 rounded-full bg-line-strong data-checked:bg-on-action transition-[margin] data-checked:ms-4 motion-reduce:transition-none" />
     </Switch.Root>
   );
 }
@@ -161,13 +161,13 @@ function Line({ line, settled, sheet }: Shown & { readonly settled: Settled }) {
       ? undefined
       : { live, index, opener };
   return (
-    <li className="-ms-3 border-s-2 border-accent ps-2.5">
+    <li className="-ms-3 border-s-2 border-link ps-2.5">
       <span id={id}>
         <Marked line={line} change={change} sheet={sheet} />
       </span>
       <span className="mt-1 flex items-start justify-between gap-3">
         {/* The note is the app's own words, so it reads in the app's language over any CV. */}
-        <span data-note="" lang={language} dir={directionOf(language)} className="text-accent">
+        <span data-note="" lang={language} dir={directionOf(language)} className="text-link">
           {t("cv.from", { entry: change.source })}
         </span>
         <span className="flex shrink-0 items-center gap-2">

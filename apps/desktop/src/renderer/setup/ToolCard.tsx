@@ -25,7 +25,7 @@ export function ToolCard({ tool, title, text, state, open, onOpen, children }: T
       data-part="ai-card"
       data-tool={tool}
       data-open={open ? "" : undefined}
-      className="rounded-card border border-line bg-raised data-open:border-accent"
+      className="rounded-card border border-line bg-raised data-open:border-link"
     >
       <h4>
         <button

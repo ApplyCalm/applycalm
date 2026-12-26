@@ -11,7 +11,7 @@ import { type ProviderStatus, providerName, STATUS_MARKS, statusWord } from "./p
 import { newsAfter, NO_NEWS } from "./row-news.ts";
 
 // The rows run to the card's edge, which clips a ring drawn outside them.
-const RING = "outline-accent focus-visible:outline-2 focus-visible:-outline-offset-2";
+const RING = "outline-link focus-visible:outline-2 focus-visible:-outline-offset-2";
 
 interface StatusProps {
   readonly status: ProviderStatus;

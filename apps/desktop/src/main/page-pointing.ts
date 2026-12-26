@@ -121,7 +121,7 @@ function startsAndEnds({ reads, tell, now, turned }: PagePointingOptions, state:
     if (reader === undefined || state.asked !== mine) return false;
     if (!isOwn(page, state.shown, application)) return false;
     mine.pointer = pointAt(page, reader, {
-      colour: coloursOf(ask.accent),
+      colour: coloursOf(ask.colour),
       onOver: (field) => say(ask, field === undefined ? { kind: "over" } : { kind: "over", field }),
       onPick: (field) => say(ask, { kind: "picked", field }),
       onUnread: () => end("unread"),

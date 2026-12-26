@@ -5,18 +5,18 @@ import { Icon } from "./Icon.tsx";
 export type ButtonKind = "main" | "quiet" | "plain" | "remove" | "danger";
 
 const KINDS: Record<ButtonKind, string> = {
-  // An off main action loses its accent, as the message box's off send button does.
-  main: "bg-accent text-on-accent hover:bg-accent-ink disabled:bg-sunken disabled:text-line-strong",
+  // An off main action loses its colour, as the message box's off send button does.
+  main: "bg-action text-on-action hover:bg-action-lit disabled:bg-sunken disabled:text-line-strong",
   quiet:
     "border border-line-strong bg-raised text-ink hover:bg-lit disabled:text-line-strong disabled:hover:bg-raised",
   plain: "text-ink hover:bg-lit",
   // A Remove that asks first, at the foot of a form.
   remove: "border border-line-strong bg-raised text-danger hover:bg-lit",
-  // The action that removes, once asked. The accent's text colour reads on danger in both themes.
-  danger: "bg-danger text-on-accent hover:bg-danger/90",
+  // The action that removes, once asked.
+  danger: "bg-stop text-on-action hover:bg-stop-lit",
 };
 
-export const FOCUS = "outline-accent focus-visible:outline-2 focus-visible:outline-offset-2";
+export const FOCUS = "outline-link focus-visible:outline-2 focus-visible:outline-offset-2";
 
 /** "small" is the size of an Edit beside a row, as My profile's links to its forms are. */
 const SIZES = {
@@ -60,10 +60,11 @@ interface IconButtonProps extends ComponentProps<"button"> {
   readonly name: string;
   readonly pointing?: boolean;
   /**
-   * "main" fills it with the accent, as the message box's send button, and "danger" as its Stop.
-   * "on" shows that what it opens is open.
+   * "main" fills it with the action colour, as the message box's send button once there is something
+   * to send, "outlined" is that button before, and "danger" its Stop. "on" shows that what it opens
+   * is open.
    */
-  readonly kind?: "main" | "plain" | "danger" | "on";
+  readonly kind?: "main" | "outlined" | "plain" | "danger" | "on";
   /** "round" is the message box's send and Stop, as T3 Code's composer has them. */
   readonly shape?: "square" | "round";
   /** "small" is a step of the turn rail, in the feed's inset. */
@@ -73,10 +74,12 @@ interface IconButtonProps extends ComponentProps<"button"> {
 }
 
 const ICON_KINDS = {
-  main: "bg-accent text-on-accent hover:bg-accent-ink disabled:bg-sunken disabled:text-line-strong",
+  main: "bg-action text-on-action hover:bg-action-lit disabled:bg-sunken disabled:text-line-strong",
+  outlined:
+    "border border-line-strong bg-raised text-ink hover:bg-lit disabled:bg-raised disabled:text-line-strong",
   plain:
     "text-ink-muted hover:bg-lit hover:text-ink disabled:text-line-strong disabled:hover:bg-transparent",
-  on: "bg-accent-soft text-accent-ink",
+  on: "bg-lit text-link",
   // An off Stop loses its colour as an off send button does.
   danger: `${KINDS.danger} disabled:bg-sunken disabled:text-line-strong`,
 } as const;

@@ -1,6 +1,6 @@
 import { UNKNOWN_LANGUAGE } from "@applycalm/core/languages";
 import { Button, CheckboxField, ContentText, FOCUS, Icon, TextField } from "@applycalm/ui";
-import { Bookmark, ChevronDown, ChevronUp, Send } from "lucide-react";
+import { Bookmark, ChevronDown, ChevronUp, MessageCircleQuestion, Send } from "lucide-react";
 import { useContext, useEffect, useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { useTranslation } from "react-i18next";
@@ -194,7 +194,7 @@ function AnswerForm({ item, prompt }: AnswerProps) {
     <div
       {...(sending ? {} : files.drop)}
       data-over={files.over && !sending ? "" : undefined}
-      className="mt-3 outline-offset-4 outline-accent data-over:rounded-control data-over:outline-2"
+      className="mt-3 outline-offset-4 outline-link data-over:rounded-control data-over:outline-2"
     >
       <form
         data-part="answer"
@@ -297,7 +297,8 @@ function PendingQuestion({ item }: QuestionProps) {
   }, [keepPlace]);
   return (
     <>
-      <h2 className={`relative pe-6 ${HEADING}`} aria-labelledby={title}>
+      <h2 className={`relative flex items-center gap-2 pe-6 ${HEADING}`} aria-labelledby={title}>
+        <Icon icon={MessageCircleQuestion} className="text-attention" />
         <span id={title}>{t("question.title")}</span>
         <button
           type="button"

@@ -69,7 +69,7 @@ function Answer({ application, text }: { readonly application: string; readonly 
 }
 
 const MARKS: Record<Exclude<SideQuestion["state"], "answered">, [LucideIcon, string]> = {
-  working: [LoaderCircle, "animate-spin text-accent motion-reduce:animate-none"],
+  working: [LoaderCircle, "animate-spin text-link motion-reduce:animate-none"],
   failed: [CircleAlert, "text-danger"],
   stopped: [CircleStop, "text-ink-muted"],
   appClosed: [CircleStop, "text-ink-muted"],

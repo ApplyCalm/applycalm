@@ -84,10 +84,10 @@ for (const language of ["en", "ar"] as const) {
         await review.click();
         await shown(onShow("Job Application for Support Engineer at Orchard Lane"));
         assert.equal(await ready.getByRole("status").count(), 0);
-        assert.equal(await review.evaluate((button) => button.matches(".bg-accent")), true);
+        assert.equal(await review.evaluate((button) => button.matches(".bg-action")), true);
         const header = page.locator("header");
         await shown(header.getByRole("button", { name: say("workspace.markApplied") }));
-        assert.equal(await header.locator("button.bg-accent").count(), 0);
+        assert.equal(await header.locator("button.bg-action").count(), 0);
         for (const appearance of ["light", "dark"] as const) {
           await page.evaluate(
             (chosen) => window.applycalm.changeSettings({ appearance: chosen }),
@@ -221,7 +221,7 @@ void test(
       for (const index of [0, 1]) await checkPicture(cards.nth(index), say, size);
       const reviews = cards.getByRole("button", { name: say("ready.review") });
       const leads = await reviews.evaluateAll((buttons) =>
-        buttons.map((button) => button.matches(".bg-accent")),
+        buttons.map((button) => button.matches(".bg-action")),
       );
       assert.deepEqual(leads, [false, true]);
     } finally {
@@ -314,7 +314,7 @@ void test(
       await shown(handBack, { timeout: STEP_MS });
       // The form waits on the agent again, so Review the form is no longer the main action.
       const review = ready.getByRole("button", { name: say("ready.review") });
-      assert.equal(await review.evaluate((button) => button.matches(".bg-accent")), false);
+      assert.equal(await review.evaluate((button) => button.matches(".bg-action")), false);
       await page.screenshot({ path: join(shots, "en-light-message.png") });
       await handBack.click();
       await shown(ready.nth(1), { timeout: STEP_MS });

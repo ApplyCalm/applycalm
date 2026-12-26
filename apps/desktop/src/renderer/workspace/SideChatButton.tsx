@@ -36,7 +36,7 @@ export function SideChatButton({ application }: { readonly application: string }
       {mark === "new" ? (
         <span
           aria-hidden
-          className="pointer-events-none absolute end-1 top-1 size-2 rounded-full bg-accent"
+          className="pointer-events-none absolute end-1 top-1 size-2 rounded-full bg-link"
         />
       ) : null}
     </span>

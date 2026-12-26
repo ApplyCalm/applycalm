@@ -357,7 +357,7 @@ void test(
       );
       const header = app.page.locator("[data-part=agent] header");
       assert.equal(await header.locator("[data-posting]").textContent(), "Posting closed");
-      assert.equal(await header.locator("button.bg-accent").count(), 0, "a main action");
+      assert.equal(await header.locator("button.bg-action").count(), 0, "a main action");
       const newest = app.page.locator("[data-part=feed] > ol > li:last-child");
       assert.match((await newest.textContent()) ?? "", /The posting closed/);
     } finally {
@@ -384,7 +384,7 @@ void test(
         () => getComputedStyle(document.documentElement).backgroundColor,
       );
       assert.notEqual(page, frame, "the page took the app's dark colour");
-      assert.equal(page, "rgb(255, 254, 251)");
+      assert.equal(page, "rgb(255, 255, 255)");
     } finally {
       await app.close();
     }

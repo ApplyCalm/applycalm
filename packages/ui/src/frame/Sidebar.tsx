@@ -111,7 +111,7 @@ function Row({ row }: { readonly row: WorkingRow }) {
             data-unread=""
             aria-hidden="true"
             title={row.unread}
-            className="me-0.5 size-1.5 shrink-0 rounded-full bg-accent"
+            className="me-0.5 size-1.5 shrink-0 rounded-full bg-link"
           />
         )}
         {row.pinned ? <Icon icon={Pin} className="text-ink-muted" /> : null}
@@ -335,7 +335,7 @@ export function Sidebar(props: SidebarProps) {
       className="flex h-full w-full flex-col border-e border-line bg-sunken text-ink"
     >
       <div data-part="brand" className="flex h-12 shrink-0 items-center gap-2 px-4">
-        <span aria-hidden="true" className="brand-mark size-5 shrink-0 text-accent" />
+        <span aria-hidden="true" className="brand-mark size-5 shrink-0" />
         <span className="min-w-0 flex-1 text-heading font-medium">{product}</span>
         <HideSidebarButton />
       </div>

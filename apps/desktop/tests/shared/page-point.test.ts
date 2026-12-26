@@ -16,14 +16,14 @@ const field = {
   page: "https://jobs.example.com/apply",
 };
 
-void test("the colour of the outline is read from the app's accent, and nothing else passes for one", () => {
+void test("the colour of the outline is read from the app's links, and nothing else passes for one", () => {
   assert.deepEqual(coloursOf("#c84200"), { r: 200, g: 66, b: 0 });
   const takes = Schema.is(PageAskToPointSchema);
-  assert.equal(takes({ application: "7", session: 1, accent: "#F8b07a" }), true);
-  for (const accent of ["", "c84200", "#fff", "#c84200;", "red"])
-    assert.equal(takes({ application: "7", session: 1, accent }), false, accent);
-  assert.equal(takes({ application: "seven", session: 1, accent: "#c84200" }), false);
-  assert.equal(takes({ application: "7", accent: "#c84200" }), false, "it names its pointing");
+  assert.equal(takes({ application: "7", session: 1, colour: "#F8b07a" }), true);
+  for (const colour of ["", "c84200", "#fff", "#c84200;", "red"])
+    assert.equal(takes({ application: "7", session: 1, colour }), false, colour);
+  assert.equal(takes({ application: "seven", session: 1, colour: "#c84200" }), false);
+  assert.equal(takes({ application: "7", colour: "#c84200" }), false, "it names its pointing");
 });
 
 /** How well `colour` shows on white and on black, as WCAG counts contrast. */
@@ -35,10 +35,10 @@ function showsOn(colour: { readonly r: number; readonly g: number; readonly b: n
   return Math.min(1.05 / (light + 0.05), (light + 0.05) / 0.05);
 }
 
-void test("the outline shows on a white page and on a black one, whatever the app's accent", () => {
+void test("the outline shows on a white page and on a black one, whatever the colour of the app's links", () => {
   // The dark appearance's accents are pale, and those for more contrast are nearly black.
-  for (const accent of ["#ffffff", "#f0b27a", "#c84200", "#05323b", "#000000"])
-    assert.ok(showsOn(coloursOf(accent)) >= 3, accent);
+  for (const colour of ["#ffffff", "#f0b27a", "#c84200", "#05323b", "#000000"])
+    assert.ok(showsOn(coloursOf(colour)) >= 3, colour);
 });
 
 void test("a step goes one field on or back", () => {

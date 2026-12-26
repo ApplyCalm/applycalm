@@ -17,7 +17,7 @@ import type { PagePointEvent } from "../../src/shared/page-point.ts";
 const SIZE = { width: 900, height: 900 };
 const VIEW = { x: 120, y: 60, width: 640, height: 800 };
 const APPLICATION = 7;
-const ask = (session: number) => ({ application: "7", session, accent: "#c84200" });
+const ask = (session: number) => ({ application: "7", session, colour: "#c84200" });
 /** What the agent types while the person presses, long enough for many presses between its keys. */
 const TYPED = "Porto ".repeat(60).trim();
 

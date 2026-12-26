@@ -36,7 +36,7 @@ function OverLine({
           <span>{t("outsideJob.added")}</span>
           <a
             href={`#workspace/${how.added}`}
-            className={`rounded-control min-w-0 text-accent wrap-anywhere underline underline-offset-2 ${FOCUS}`}
+            className={`rounded-control min-w-0 text-link wrap-anywhere underline underline-offset-2 ${FOCUS}`}
           >
             {name}
           </a>

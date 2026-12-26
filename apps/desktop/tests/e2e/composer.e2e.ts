@@ -157,7 +157,15 @@ for (const language of ["en", "ar"] as const) {
         await box.fill("  ");
         await box.press("Enter");
         assert.equal(await box.inputValue(), "  ");
+        // Send is an outline until there are words to send, then it is filled.
+        const send = page.getByRole("button", { name: say("composer.send"), exact: true });
+        await shown(send.and(page.locator(":not(.bg-action)")));
+        assert.notEqual(
+          await send.evaluate((button) => getComputedStyle(button).borderTopColor),
+          "rgba(0, 0, 0, 0)",
+        );
         await box.fill(LINK);
+        await shown(send.and(page.locator(".bg-action")));
         // An Enter that picks an input method's candidate, a held Enter and Alt with Enter send
         // nothing (the council on 10784683).
         for (const key of [{ keyCode: 229 }, { repeat: true }, { altKey: true }]) {

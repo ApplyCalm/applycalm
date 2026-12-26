@@ -12,7 +12,6 @@ import {
   TILE,
   WEIGHT,
 } from "../../src/theme/tokens.ts";
-import { APPROVED } from "./approved.ts";
 
 const sheet = readFileSync(
   join(import.meta.dirname, "../../../../packages/ui/src/styles.css"),
@@ -46,23 +45,14 @@ const HUES = {
 
 void test("every colour is the desktop's, in light and in dark", () => {
   for (const theme of THEMES) {
-    const approved = new Map<string, string>(Object.entries(APPROVED[theme]));
-    for (const [name, value] of Object.entries(COLOURS[theme])) {
-      const css = cssName(name);
-      assert.equal(value, SHEETS[theme].get(css) ?? approved.get(css), `${theme} ${name}`);
-    }
+    for (const [name, value] of Object.entries(COLOURS[theme]))
+      assert.equal(value, SHEETS[theme].get(cssName(name)), `${theme} ${name}`);
   }
-});
-
-void test("the approved colours stay the desktop's once its sheet has them", () => {
-  for (const theme of THEMES)
-    for (const [name, value] of Object.entries(APPROVED[theme]))
-      assert.equal(SHEETS[theme].get(name) ?? value, value, `${theme} ${name}`);
 });
 
 void test("a company's tile has the desktop's own colours", () => {
   for (const [name, hue] of Object.entries(HUES))
-    assert.equal(new Map(Object.entries(TILE)).get(name), APPROVED.light[hue], name);
+    assert.equal(new Map(Object.entries(TILE)).get(name), SHEETS.light.get(hue), name);
   assert.equal(TILE.amber, "#ce6601");
 });
 

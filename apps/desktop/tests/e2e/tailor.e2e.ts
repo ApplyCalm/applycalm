@@ -156,9 +156,9 @@ for (const language of ["en", "ar"] as const) {
         const header = page.locator("header");
         const inHeader = header.getByRole("button", { name: say("workspace.approveCv") });
         assert.equal(await inHeader.count(), 0);
-        assert.equal(await header.locator("button.bg-accent").count(), 0);
+        assert.equal(await header.locator("button.bg-action").count(), 0);
         const approve = card.getByRole("button", { name: say("workspace.approveCv") });
-        assert.equal(await approve.evaluate((button) => button.matches(".bg-accent")), true);
+        assert.equal(await approve.evaluate((button) => button.matches(".bg-action")), true);
         await approve.click();
         await shown(card.getByText(say("cv.dropped"), { exact: true }), { timeout: STEP_MS });
         const folder = applicationFolder(app.userData);

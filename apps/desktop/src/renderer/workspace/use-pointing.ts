@@ -30,8 +30,7 @@ interface Points {
 
 const OFF: Points = {};
 
-const accentNow = () =>
-  getComputedStyle(document.documentElement).getPropertyValue("--accent").trim();
+const linkNow = () => getComputedStyle(document.documentElement).getPropertyValue("--link").trim();
 
 export interface Pointing extends Pick<Points, "over" | "trouble"> {
   readonly on: boolean;
@@ -143,7 +142,7 @@ export function usePointing(
       if (on) end();
       else if (application !== undefined) {
         closeSide(application);
-        setPoints({ at: application, ask: newAsk(application, accentNow()), byKeys: keys });
+        setPoints({ at: application, ask: newAsk(application, linkNow()), byKeys: keys });
       }
     },
     end,

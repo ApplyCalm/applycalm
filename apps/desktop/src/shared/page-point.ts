@@ -15,10 +15,10 @@ const NAMED = {
 export const PointingNameSchema = Schema.Struct(NAMED);
 export type PointingName = typeof PointingNameSchema.Type;
 
-/** The person starts to point at the form of an application, outlined in the app's accent. */
+/** The person starts to point at an application's form, outlined in the colour of the app's links. */
 export const PageAskToPointSchema = Schema.Struct({
   ...NAMED,
-  accent: Schema.String.check(Schema.isPattern(/^#[0-9a-f]{6}$/i)),
+  colour: Schema.String.check(Schema.isPattern(/^#[0-9a-f]{6}$/i)),
 });
 export type PageAskToPoint = typeof PageAskToPointSchema.Type;
 
@@ -36,9 +36,9 @@ function lightOf(parts: Parts): number {
 const DARKEST = 0.11;
 const LIGHTEST = 0.29;
 
-/** The outline's colour: the `accent`, as `#rrggbb`, in a shade that shows on a site of any ground. */
-export function coloursOf(accent: string) {
-  const part = (at: number) => Number.parseInt(accent.slice(at, at + 2), 16);
+/** The outline's colour: the `colour`, as `#rrggbb`, in a shade that shows on a site of any ground. */
+export function coloursOf(colour: string) {
+  const part = (at: number) => Number.parseInt(colour.slice(at, at + 2), 16);
   let shade: Parts = [part(1), part(3), part(5)];
   const toward = (end: number) => {
     const [r, g, b] = shade;

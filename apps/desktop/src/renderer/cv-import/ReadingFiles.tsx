@@ -22,7 +22,7 @@ const DONE = { icon: Check, className: "text-success" };
 const FAILED = { icon: CircleAlert, className: "text-danger" };
 const MARKS: Record<ReadState, { readonly icon: LucideIcon; readonly className: string }> = {
   read: DONE,
-  sorting: { icon: LoaderCircle, className: "animate-spin text-accent motion-reduce:animate-none" },
+  sorting: { icon: LoaderCircle, className: "animate-spin text-link motion-reduce:animate-none" },
   pictures: FAILED,
   unopened: FAILED,
   notCv: FAILED,

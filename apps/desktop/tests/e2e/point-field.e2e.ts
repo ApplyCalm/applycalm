@@ -296,7 +296,7 @@ const outlined = (page: Page, src: string) =>
     let dots = 0;
     for (let at = 0; at < data.length; at += 4) {
       const [red = 0, green = 0, blue = 0] = data.subarray(at, at + 3);
-      if (red > 150 && green < 110 && blue < 70) dots += 1;
+      if (red < 80 && green < 140 && blue > 170) dots += 1;
     }
     return dots;
   }, src);

@@ -49,9 +49,9 @@ interface RailProps {
 }
 
 const initials = new Intl.Segmenter(undefined, { granularity: "grapheme" });
-/** The tab in view has T3 Code's slim bar of the accent at the rail's edge, and no fill. */
+/** The tab in view has T3 Code's slim bar of the link colour at the rail's edge, and no fill. */
 const ACTIVE =
-  "relative aria-pressed:text-ink aria-pressed:after:absolute aria-pressed:after:-end-1 aria-pressed:after:h-5 aria-pressed:after:w-0.75 aria-pressed:after:rounded-full aria-pressed:after:bg-accent";
+  "relative aria-pressed:text-ink aria-pressed:after:absolute aria-pressed:after:-end-1 aria-pressed:after:h-5 aria-pressed:after:w-0.75 aria-pressed:after:rounded-full aria-pressed:after:bg-link";
 
 /** A provider's mark, with the initial of a Codex account the person added, in its colour. */
 export function AccountMark({ source, marks }: MarkProps) {

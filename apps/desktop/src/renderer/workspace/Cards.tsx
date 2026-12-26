@@ -145,10 +145,10 @@ function CvChoice({ item, chosen, choose }: CvChoiceProps) {
           <Radio.Root
             key={cv.id}
             value={cv.id}
-            className={`group flex items-center gap-3 rounded-control border border-line px-3 py-2 text-start data-checked:border-accent data-checked:bg-accent-soft ${FOCUS}`}
+            className={`group flex items-center gap-3 rounded-control border border-line px-3 py-2 text-start data-checked:border-link data-checked:bg-lit ${FOCUS}`}
           >
-            <span className="grid size-4 shrink-0 place-items-center rounded-full border border-line-strong group-data-checked:border-accent">
-              <Radio.Indicator className="size-2 rounded-full bg-accent" />
+            <span className="grid size-4 shrink-0 place-items-center rounded-full border border-line-strong group-data-checked:border-link">
+              <Radio.Indicator className="size-2 rounded-full bg-link" />
             </span>
             <span className="flex min-w-0 flex-1 flex-col">
               <span className="flex items-baseline gap-3">

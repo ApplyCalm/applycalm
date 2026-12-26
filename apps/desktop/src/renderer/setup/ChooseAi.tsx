@@ -197,7 +197,7 @@ export function ChooseAi({ state, onNext }: ChooseAiProps) {
       {here === undefined ? null : (
         <a
           href={`${base}settings`}
-          className={`w-fit rounded-control text-small text-accent-ink underline underline-offset-2 ${FOCUS}`}
+          className={`w-fit rounded-control text-small text-link underline underline-offset-2 ${FOCUS}`}
         >
           {t("setup.ai.more")}
         </a>

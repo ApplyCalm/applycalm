@@ -28,7 +28,7 @@ interface NameProps {
 }
 
 export const MentionIcon = ({ mention: { kind } }: NameProps) => (
-  <Icon icon={ICONS[kind]} className="text-accent" />
+  <Icon icon={ICONS[kind]} className="text-link" />
 );
 
 /** Its role or title and its company, each name in its own direction. */

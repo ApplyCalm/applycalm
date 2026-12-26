@@ -15,10 +15,10 @@ function Row({ value, name, children }: RowProps) {
   return (
     <Radio.Root
       value={value}
-      className={`group flex cursor-pointer items-center gap-3 rounded-control border border-line px-3 py-2 text-start data-checked:border-accent data-checked:bg-accent-soft data-disabled:cursor-default ${FOCUS}`}
+      className={`group flex cursor-pointer items-center gap-3 rounded-control border border-line px-3 py-2 text-start data-checked:border-link data-checked:bg-lit data-disabled:cursor-default ${FOCUS}`}
     >
-      <span className="grid size-4 shrink-0 place-items-center rounded-full border border-line-strong group-data-checked:border-accent">
-        <Radio.Indicator className="size-2 rounded-full bg-accent" />
+      <span className="grid size-4 shrink-0 place-items-center rounded-full border border-line-strong group-data-checked:border-link">
+        <Radio.Indicator className="size-2 rounded-full bg-link" />
       </span>
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="text-body font-medium">{name}</span>

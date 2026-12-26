@@ -29,7 +29,7 @@ mkdirSync(shots, { recursive: true });
 const THEMES = ["slate", "pine", "plum"] as const;
 const DRAWN = ["workspace", "applications", "cv", "settings/general"] as const;
 
-/** The colours of the app's page, its main action, and the first site's page or CV sheet on it. */
+/** The colours of the app's page, its main button, and the first site's page or CV sheet on it. */
 const colours = (page: Page) =>
   page.evaluate(() => {
     const root = document.documentElement;
@@ -37,10 +37,10 @@ const colours = (page: Page) =>
       const style = part === null ? undefined : getComputedStyle(part);
       return {
         surface: style?.getPropertyValue("--surface"),
-        accent: style?.getPropertyValue("--accent"),
+        action: style?.getPropertyValue("--action"),
       };
     });
-    return { surface: app?.surface, accent: app?.accent, kept: `${kept?.surface} ${kept?.accent}` };
+    return { surface: app?.surface, action: app?.action, kept: `${kept?.surface} ${kept?.action}` };
   });
 
 for (const language of ["en", "ar"] as const)
@@ -60,7 +60,7 @@ for (const language of ["en", "ar"] as const)
           await openScreen(page, "workspace");
           const first = await colours(page);
           assert.match(first.kept, /^#[0-9a-f]{6} #[0-9a-f]{6}$/);
-          const seen = new Set([first.accent]);
+          const seen = new Set([first.action]);
           for (const theme of THEMES) {
             await openSettings(page, "general");
             const group = page.getByRole("radiogroup", { name: say("settings.theme.label") });
@@ -76,7 +76,7 @@ for (const language of ["en", "ar"] as const)
             }
             await openScreen(page, "workspace");
             const now = await colours(page);
-            seen.add(now.accent);
+            seen.add(now.action);
             assert.equal(now.kept, first.kept);
             // Dark keeps its neutral grounds in every set.
             assert.equal(now.surface === first.surface, appearance === "dark");

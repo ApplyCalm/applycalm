@@ -72,7 +72,7 @@ export function JobLinkNotice({ link, route, draft, open, dismiss, ...meanwhile 
   return (
     <Notice
       role="status"
-      icon={<Icon icon={Link} className="mt-0.5 text-accent" />}
+      icon={<Icon icon={Link} className="mt-0.5 text-link" />}
       title={t("jobLink.title")}
       buttons={
         <>
