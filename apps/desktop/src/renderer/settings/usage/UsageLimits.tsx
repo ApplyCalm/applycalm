@@ -51,6 +51,7 @@ function Limit({ speak, window, now }: LimitProps) {
       </p>
       <UsageBar
         share={window.usedPercent / 100}
+        full={full}
         {...(elapsed === null ? {} : { mark: elapsed / 100 })}
       />
       <p className="text-small text-ink-muted">{t("limits.asOfEach", { point })}</p>

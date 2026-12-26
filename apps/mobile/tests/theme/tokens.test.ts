@@ -33,12 +33,11 @@ const SHEETS = {
   dark: desktops('  :root,\n  [data-theme="paper"] {\n    color-scheme: dark'),
 };
 const THEMES = ["light", "dark"] as const;
-/** What the desktop calls each colour of a tile. The orange is the approved drawing's own. */
+/** What the desktop calls each colour of a tile. The orange and the red are the approved drawing's own. */
 const HUES = {
   blue: "hue-sky",
   teal: "hue-teal",
   green: "hue-green",
-  red: "hue-coral",
   pink: "hue-pink",
   purple: "hue-indigo",
 } as const;
@@ -54,6 +53,7 @@ void test("a company's tile has the desktop's own colours", () => {
   for (const [name, hue] of Object.entries(HUES))
     assert.equal(new Map(Object.entries(TILE)).get(name), SHEETS.light.get(hue), name);
   assert.equal(TILE.amber, "#ce6601");
+  assert.equal(TILE.red, "#c71e4a");
 });
 
 void test("the sizes are the approved seven, and Arabic lines have more room", () => {

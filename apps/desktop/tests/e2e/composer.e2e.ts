@@ -160,10 +160,12 @@ for (const language of ["en", "ar"] as const) {
         // Send is an outline until there are words to send, then it is filled.
         const send = page.getByRole("button", { name: say("composer.send"), exact: true });
         await shown(send.and(page.locator(":not(.bg-action)")));
-        assert.notEqual(
-          await send.evaluate((button) => getComputedStyle(button).borderTopColor),
-          "rgba(0, 0, 0, 0)",
-        );
+        const edge = await send.evaluate((button) => {
+          const { borderTopColor, borderTopStyle, borderTopWidth } = getComputedStyle(button);
+          return { colour: borderTopColor, style: borderTopStyle, width: borderTopWidth };
+        });
+        assert.notEqual(edge.colour, "rgba(0, 0, 0, 0)");
+        assert.deepEqual([edge.style, edge.width], ["solid", "1px"]);
         await box.fill(LINK);
         await shown(send.and(page.locator(".bg-action")));
         // An Enter that picks an input method's candidate, a held Enter and Alt with Enter send

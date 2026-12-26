@@ -167,7 +167,7 @@ function Line({ line, settled, sheet }: Shown & { readonly settled: Settled }) {
       </span>
       <span className="mt-1 flex items-start justify-between gap-3">
         {/* The note is the app's own words, so it reads in the app's language over any CV. */}
-        <span data-note="" lang={language} dir={directionOf(language)} className="text-link">
+        <span data-note="" lang={language} dir={directionOf(language)} className="text-ink-muted">
           {t("cv.from", { entry: change.source })}
         </span>
         <span className="flex shrink-0 items-center gap-2">

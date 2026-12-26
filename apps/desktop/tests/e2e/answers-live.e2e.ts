@@ -3,7 +3,7 @@
 // both, each after Remove asks. Claude chose these while the owner was away (Questions 17).
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
-import type { Page } from "playwright-core";
+import type { Locator, Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
 import { LIMIT, setPageSize, shown, STEP_MS, watchFront } from "./app.ts";
 import { appWith } from "./fit-steps.ts";
@@ -39,15 +39,37 @@ async function answerSaving(page: Page, say: Say, question: string, text: string
   await shown(card.getByText(say("question.saved")), { timeout: STEP_MS });
 }
 
+/** Scrolls the feed until the card's Send is just under its foot, with the answer's field in view. */
+async function hideSend(card: Locator, say: Say) {
+  await card.getByRole("button", { name: say("question.send") }).evaluate((send) => {
+    const feed = send.closest("[data-part=feed]");
+    if (feed === null) throw new Error("The card is in no feed");
+    const foot = feed.getBoundingClientRect().top + feed.clientTop + feed.clientHeight;
+    feed.scrollTop -= Math.ceil(foot - send.getBoundingClientRect().top);
+  });
+  const field = await card
+    .getByRole("textbox", { name: say("question.answer") })
+    .evaluate((box) => {
+      const view = box.closest("[data-part=feed]")?.getBoundingClientRect();
+      return view !== undefined && box.getBoundingClientRect().top < view.bottom;
+    });
+  assert.ok(field, "the field of the answer must still show");
+}
+
 /**
- * The header's way to `question` is filled only while its answer is out of sight, as the answer has
- * a filled button of its own.
+ * The header's way to `question` is outlined only while the question's Send shows, as that is the
+ * filled button then.
  */
 async function wayTo(page: Page, say: Say, question: string) {
   const card = page.locator("article").filter({ hasText: question });
   const way = page.locator("header").getByRole("button", { name: say("workspace.goToQuestion") });
   const fold = card.getByRole("heading").getByRole("button");
-  await card.getByRole("textbox", { name: say("question.answer") }).scrollIntoViewIfNeeded();
+  const send = card.getByRole("button", { name: say("question.send") });
+  await send.scrollIntoViewIfNeeded();
+  await shown(way.and(page.locator(":not(.bg-action)")));
+  await hideSend(card, say);
+  await shown(way.and(page.locator(".bg-action")));
+  await send.scrollIntoViewIfNeeded();
   await shown(way.and(page.locator(":not(.bg-action)")));
   await fold.click();
   await shown(way.and(page.locator(".bg-action")));

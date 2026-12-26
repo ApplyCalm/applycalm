@@ -129,7 +129,7 @@ export function DrivingMark({ agent, reads = false, waits = false }: DrivingProp
     <span
       role="status"
       title={words}
-      className={`inline-flex h-7 items-center gap-1.5 rounded-full border border-line bg-raised px-2.5 text-small font-medium @min-[44em]/toolbar:min-w-[5em] @max-[44em]/toolbar:shrink-0 @max-[44em]/toolbar:px-1.5`}
+      className={`inline-flex h-7 items-center gap-1.5 rounded-full border border-line bg-lit px-2.5 text-small font-medium @min-[44em]/toolbar:min-w-[5em] @max-[44em]/toolbar:shrink-0 @max-[44em]/toolbar:px-1.5`}
     >
       <Icon icon={icon} className={look} />
       <span className="@min-[44em]/toolbar:truncate @max-[44em]/toolbar:sr-only">{words}</span>

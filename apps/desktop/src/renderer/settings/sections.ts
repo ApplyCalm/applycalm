@@ -49,7 +49,7 @@ const LOOK: Readonly<Record<Section, Pick<NavigationItem, "icon" | "hue">>> = {
   general: { icon: Settings2, hue: "copper" },
   shortcuts: { icon: Keyboard, hue: "green" },
   browser: { icon: Globe, hue: "sky" },
-  phones: { icon: Smartphone, hue: "coral" },
+  phones: { icon: Smartphone, hue: "copper" },
   outside: { icon: Plug, hue: "indigo" },
   data: { icon: HardDrive, hue: "teal" },
   advanced: { icon: Wrench, hue: "pink" },

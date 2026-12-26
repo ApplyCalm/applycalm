@@ -50,7 +50,7 @@ export function ChoiceGroup<V extends string>({
           <Radio.Root
             key={choice.value}
             value={choice.value}
-            className="flex cursor-pointer items-center gap-2 rounded-chip px-3 py-1 text-small text-ink outline-link focus-visible:outline-2 data-checked:bg-lit data-checked:text-ink data-checked:ring-1 data-checked:ring-link data-disabled:cursor-default data-disabled:text-ink-muted data-disabled:data-checked:bg-sunken data-disabled:data-checked:text-ink-muted data-disabled:data-checked:ring-line-strong"
+            className="flex cursor-pointer items-center gap-2 rounded-chip px-3 py-1 text-small text-ink outline-link focus-visible:outline-2 focus-visible:outline-offset-2 data-checked:bg-lit data-checked:text-ink data-checked:ring-1 data-checked:ring-link data-disabled:cursor-default data-disabled:text-ink-muted data-disabled:data-checked:bg-sunken data-disabled:data-checked:text-ink-muted data-disabled:data-checked:ring-line-strong"
           >
             {choice.icon === undefined ? null : (
               <choice.icon aria-hidden="true" className="size-4" strokeWidth={1.75} />
