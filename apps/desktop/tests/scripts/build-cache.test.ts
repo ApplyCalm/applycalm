@@ -5,6 +5,7 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
+  statSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
@@ -196,14 +197,15 @@ void test("inputsUnchanged returns false if a base input or discovered dependenc
     writeFileSync(appFile, "export const v = 1;");
     writeFileSync(dep, "export const d = 1;");
     const before = inputsHash([src]);
-    const startedMs = Date.now() + 1000;
+    const startedMs = statSync(dep).mtimeMs;
+    assert.equal(inputsUnchanged(before, [src], [dep], startedMs + 1), true);
     assert.equal(inputsUnchanged(before, [src], [dep], startedMs), true);
 
     writeFileSync(appFile, "export const v = 2;");
     assert.equal(inputsUnchanged(before, [src], [dep], startedMs), false);
 
     writeFileSync(appFile, "export const v = 1;");
-    assert.equal(inputsUnchanged(before, [src], [dep], Date.now() - 5000), false);
+    assert.equal(inputsUnchanged(before, [src], [dep], startedMs - 1), false);
     assert.equal(inputsUnchanged(before, [src], [join(dir, "missing.ts")], startedMs), false);
   });
 });

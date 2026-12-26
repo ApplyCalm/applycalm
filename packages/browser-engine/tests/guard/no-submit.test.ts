@@ -103,13 +103,14 @@ void test("no submit control is clicked in a list, on a page that talks by socke
 });
 
 void test("pressing Enter or Space is never allowed, whatever the element", () => {
+  const tags = new Set(SHAPES.map(({ tag }) => tag));
   for (const key of ["Enter", " ", "NumpadEnter"])
-    for (const shape of SHAPES) {
-      const element: Element = { role: "button", name: "Continue", tag: shape.tag, inForm: true };
+    for (const tag of tags) {
+      const element: Element = { role: "button", name: "Continue", tag, inForm: true };
       const decision = decideAct({ kind: "press", ref: "e1", key }, element, {
         ...CONTEXT,
         playbook: PLAYBOOKS.at(-1),
       });
-      assert.notEqual(decision.verdict, "allow", key);
+      assert.notEqual(decision.verdict, "allow", `${tag}: ${JSON.stringify(key)}`);
     }
 });

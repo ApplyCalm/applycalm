@@ -1,8 +1,8 @@
 // The text the language tables read, with one form of each letter (ARCHITECTURE §4.4).
 import assert from "node:assert/strict";
-import { performance } from "node:perf_hooks";
 import { test } from "node:test";
 import { fold, foldedWords, numberSigns, plainDigits } from "../../src/guard/fold.ts";
+import { cpuMs } from "./speed.ts";
 
 void test("case, accents and letters a keyboard may lack read as one form", () => {
   assert.equal(foldedWords("GEBURTSDATUM"), "geburtsdatum");
@@ -72,7 +72,8 @@ void test("a word is read with the marks inside it and without them", () => {
 
 void test("a pile of marks on one letter takes no longer to read than other text", () => {
   const pile = `a${"\u0301\u0327".repeat(20_000)}`;
-  const start = performance.now();
+  const start = cpuMs();
   assert.equal(foldedWords(pile), "a");
-  assert.ok(performance.now() - start < 250);
+  const spent = cpuMs() - start;
+  assert.ok(spent < 250, `${spent.toFixed(1)} ms of CPU`);
 });

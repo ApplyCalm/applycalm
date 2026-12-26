@@ -44,14 +44,16 @@ void test("Claude Code with a tool beyond ApplyCalm's, an error or a cut-off ans
     });
 });
 
-void test("a stopped turn ends the tool at once and passes on no more words", () =>
+void test("a stopped turn ends the tool at once and passes on no more words", (t) =>
   withTool("claude", async (tool) => {
-    const running = Effect.runFork(tool.turn("waits"));
-    while (tool.said.length < 2) await new Promise((done) => setImmediate(done));
-    const before = Date.now();
+    const signal = AbortSignal.any([t.signal, AbortSignal.timeout(10_000)]);
+    const running = Effect.runFork(tool.turn("waits"), { signal });
+    const first = await Promise.race([tool.secondReply, Effect.runPromise(Fiber.await(running))]);
+    const before = performance.now();
     await Effect.runPromise(Fiber.interrupt(running));
-    assert.ok(Date.now() - before < 5000);
-    assert.equal(tool.said.length, 2);
+    assert.equal(first, undefined, "the turn ended before its second reply");
+    assert.ok(performance.now() - before < 5000);
+    assert.deepEqual(tool.said, ["First\u2028words", "https://jobs.example/role"]);
   }));
 
 void test("Grok Build runs with its own tools refused, and fails when it still used one or another server", async () => {

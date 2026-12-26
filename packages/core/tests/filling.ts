@@ -76,41 +76,38 @@ export const failure = <A, E>(folder: string, effect: Effect.Effect<A, E, SqlCli
  * which goes out in `language`.
  */
 export const approved = async (folder: string, route: RouteProposal = ON_SITE, language = "en") => {
-  const application = await atTime(folder, NOW, addApplication(KESTREL));
-  await atTime(folder, NOW, recordJob(folder, application, JOB));
-  const first = await atTime(folder, NOW, startRun(application, "codex"));
-  await atTime(folder, NOW, proposeRoute(first, route));
-  if (route.url !== undefined) {
-    const domain = new URL(route.url).hostname;
-    await atTime(folder, NOW, askSite(first, domain));
-    await atTime(folder, NOW, answerCard(application, { domain, confirmed: true }));
-  }
-  await atTime(folder, NOW, saveProfile(PROFILE));
-  const role = await atTime(folder, NOW, addEntry(ROLE));
-  const cv = await atTime(
-    folder,
-    NOW,
-    addCv({
+  const prepare = Effect.gen(function* () {
+    const application = yield* addApplication(KESTREL);
+    yield* recordJob(folder, application, JOB);
+    const first = yield* startRun(application, "codex");
+    yield* proposeRoute(first, route);
+    if (route.url !== undefined) {
+      const domain = new URL(route.url).hostname;
+      yield* askSite(first, domain);
+      yield* answerCard(application, { domain, confirmed: true });
+    }
+    yield* saveProfile(PROFILE);
+    const role = yield* addEntry(ROLE);
+    const cv = yield* addCv({
       name: "Maps",
       language: "en",
       title: "Frontend engineer",
       summary: "Frontend engineer who draws maps.",
       entryIds: [role],
       template: "clean-classic",
-    }),
-  );
-  await atTime(
-    folder,
-    NOW,
-    proposeCv(first, {
+    });
+    yield* proposeCv(first, {
       cv,
       reasons: ["It shows the map work"],
       fit: { strengths: ["Five years of map front ends"], gaps: [] },
-    }),
-  );
-  await atTime(folder, NOW, chooseCv(application, cv, language));
-  const tailoring = await atTime(folder, NOW, startRun(application, "codex"));
-  await atTime(folder, NOW, keepTailoring(tailoring, []));
+    });
+    yield* chooseCv(application, cv, language);
+    const tailoring = yield* startRun(application, "codex");
+    yield* keepTailoring(tailoring, []);
+    return application;
+  });
+  // Prepare on one connection, then reopen to check what was saved before approval.
+  const application = await atTime(folder, NOW, prepare);
   assert.equal(await inStore(folder, dueTurn(application)), "none");
   await atTime(folder, NOW, approveTailoring(application, [], "resume.pdf"));
   return application;

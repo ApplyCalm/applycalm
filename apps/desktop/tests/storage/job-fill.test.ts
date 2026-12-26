@@ -70,8 +70,9 @@ void test("a fill turn is told of ApplyCalm's own files beside the person's CV, 
       const { turn } = await fillingTurn(nextOf(folder, workspace), application, LINK);
       return (typeof turn === "function" ? await turn(new AbortController().signal) : turn).task;
     };
-    assert.ok((await task()).includes('"cv":"resume.pdf"'));
-    assert.ok(!(await task()).includes("otherCvs"));
+    const first = await task();
+    assert.ok(first.includes('"cv":"resume.pdf"'));
+    assert.ok(!first.includes("otherCvs"));
     const run = await workspace(startRun(application, "codex"));
     const file = "original/Rana Example CV.docx";
     const at = "2026-12-23T09:00:00.000Z";

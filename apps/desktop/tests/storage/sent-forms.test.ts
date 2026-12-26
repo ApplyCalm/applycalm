@@ -10,8 +10,7 @@ import { listFollowUps } from "@applycalm/core/follow-ups";
 import { runsOf } from "@applycalm/core/runs";
 import { keptRecord, moveApplication } from "@applycalm/core/tracking";
 import { otherPosting, sentForms } from "../../src/main/sent-forms.ts";
-import { openWorkspace } from "../../src/main/workspace.ts";
-import { dayAfter } from "../../src/shared/follow-ups.ts";
+import { openWorkspace, type Workspace } from "../../src/main/workspace.ts";
 import type { Settings } from "../../src/shared/settings.ts";
 import { approvedFill } from "./approved-fill.ts";
 import { testFolder } from "./folder.ts";
@@ -22,6 +21,11 @@ const SITE = "apply.orchard-lane.example";
 const runs = testFolder("sent-forms");
 
 type Moves = readonly Parameters<typeof moveApplication>[1][];
+
+const notesOf = async (workspace: Workspace, application: number) =>
+  (await workspace(runsOf(application)))
+    .flatMap((run) => run.events)
+    .flatMap(({ kind }) => (kind === "applied" || kind === "maybeSent" ? [kind] : []));
 
 /**
  * Tells the watch that the form of an application ended as `end`, and gives what it kept. The
@@ -41,12 +45,14 @@ async function after(
   };
   await chooses(before);
   const left: number[] = [];
-  const settled = Promise.withResolvers<void>();
-  const reads: Promise<unknown>[] = [];
+  const underWay = new Set<Promise<unknown>>();
+  const changes: number[] = [];
+  const failures: unknown[] = [];
+  let firstRead: Promise<unknown> | undefined;
   const watch = sentForms({
     workspace: (effect) => {
       const read = workspace(effect);
-      reads.push(read);
+      firstRead ??= read;
       return read;
     },
     settings: () => ({ language: "en", appearance: "system", ...choices }),
@@ -59,69 +65,61 @@ async function after(
       },
       moves: new Map(),
     }),
-    changed: () => settled.resolve(),
-    failed: settled.reject,
+    underWay,
+    changed: (id) => changes.push(id),
+    failed: (error) => failures.push(error),
   });
   assert.equal(watch.begins(4), undefined, "a tab no application has tells no one");
   const tell = watch.begins(3);
-  await reads[0];
+  assert.ok(tell);
+  assert.ok(firstRead);
+  await firstRead;
   await chooses(meanwhile);
-  tell?.({ outcome: "applied", site: SITE, from: [FORM], shownAt: [FORM], held: [], ...end });
+  tell({ outcome: "applied", site: SITE, from: [FORM], shownAt: [FORM], held: [], ...end });
+  assert.ok(underWay.size > 0);
+  await Promise.all(underWay);
+  assert.deepEqual(failures, []);
+  assert.deepEqual(changes, [application]);
   const kept = async () => ({
     status: await workspace(statusOf(application)),
-    noted: (await workspace(runsOf(application)))
-      .flatMap((run) => run.events)
-      .flatMap(({ kind }) => (kind === "applied" || kind === "maybeSent" ? [kind] : [])),
+    noted: await notesOf(workspace, application),
     stopped: left.length,
   });
   const moves = async () =>
     (await workspace(keptRecord(folder, application))).moves.map(({ status }) => status);
-  // The watch reads the last move as the form leaves, and the status as its end comes.
-  const readStatus = async () => {
-    while (reads.length < 2) await new Promise((done) => setImmediate(done));
-    await reads[1];
-  };
   const reminders = async () => (await workspace(listFollowUps)).map(({ dueOn }) => dueOn);
-  return { settled: settled.promise, readStatus, kept, moves, reminders };
+  return { kept, moves, reminders };
 }
 
-void test("a form its page said arrived moves the application and stops its turn", async () => {
-  const { settled, kept } = await after({});
-  await settled;
+const SENT_AT = new Date(2026, 11, 26, 12).getTime();
+
+void test("a form its page said arrived moves the application, stops its turn and sets a reminder for a week", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: SENT_AT });
+  const { kept, reminders } = await after({});
   assert.deepEqual(await kept(), { status: "applied", noted: ["applied"], stopped: 1 });
+  assert.deepEqual(await reminders(), ["2027-01-02"]);
 });
 
 /** The days of the reminders a form that arrived leaves, with these choices in Settings. */
 async function remindersWith(choices: Partial<Settings>) {
-  const { settled, reminders } = await after({}, [], [], choices);
-  await settled;
+  const { reminders } = await after({}, [], [], choices);
   return reminders();
 }
 
-void test("the reminder of a form that arrived comes after the days the person chose", async () => {
-  const now = new Date();
-  const [usual, longer, off] = [
-    await remindersWith({}),
-    await remindersWith({ followUpAfterDays: 14 }),
-    await remindersWith({ followUpAfterDays: 0 }),
-  ];
-  // A test that runs over midnight sees the day after.
-  const either = (count: number) => [dayAfter(now, count), dayAfter(new Date(), count)];
-  assert.ok(either(7).includes(usual[0] ?? ""));
-  assert.ok(either(14).includes(longer[0] ?? ""));
-  assert.deepEqual(off, []);
+void test("the reminder of a form that arrived comes after the days the person chose", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: SENT_AT });
+  assert.deepEqual(await remindersWith({ followUpAfterDays: 14 }), ["2027-01-09"]);
+  assert.deepEqual(await remindersWith({ followUpAfterDays: 0 }), []);
 });
 
 void test("a form of an application the person moved out of work moves nothing and stops nothing", async () => {
-  const { readStatus, kept } = await after({}, ["archived"]);
-  await readStatus();
+  const { kept } = await after({}, ["archived"]);
   assert.deepEqual(await kept(), { status: "archived", noted: [], stopped: 0 });
 });
 
 void test("a status the person chose while the form was on its way stays, and its line asks", async () => {
   const chosen = ["applied", "in_progress"] as const;
-  const { settled, kept, moves } = await after({}, [], chosen);
-  await settled;
+  const { kept, moves } = await after({}, [], chosen);
   assert.deepEqual(await kept(), ASKS);
   assert.deepEqual(await moves(), chosen);
 });
@@ -142,8 +140,7 @@ for (const [what, end] of Object.entries({
   "of a site the person did not confirm": { from: ["https://jobs.example.org/apply"] },
 } satisfies Record<string, Partial<SendEnd>>))
   void test(`a form ${what} moves nothing, and its line asks`, async () => {
-    const { settled, kept } = await after(end);
-    await settled;
+    const { kept } = await after(end);
     assert.deepEqual(await kept(), ASKS);
   });
 
