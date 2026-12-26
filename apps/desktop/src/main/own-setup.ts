@@ -73,7 +73,9 @@ export async function turnSetup(
   const { workspace, ownSetup: chosen, toolsNow } = options;
   const tools = toolsNow?.();
   const read = tools === undefined ? {} : { tools };
-  const typed = tools?.for(agent.account).anyTyped(harnessOf(agent)) === true;
+  const mine = tools?.for(agent.account);
+  // The turn of an account removed by now ends before its tool starts.
+  const typed = mine?.holds() === true && mine.anyTyped(harnessOf(agent));
   // What the person typed for the tool can give any turn of it, a locked one too, a tool of its own.
   if (typed) ownSetups.add(run);
   const { application } = scope;

@@ -96,7 +96,8 @@ const setAs = ({ path, home, mark }: ToolReading, provider: CliProvider) =>
  */
 function accountNow(services: Checking, { provider, account }: SignInOf, began: ToolReading) {
   const { tools, cliCatalog, checking } = services;
-  return setAs(began, provider) === setAs(tools.now().for(account), provider)
+  const now = tools.now().for(account);
+  return now.holds() && setAs(began, provider) === setAs(now, provider)
     ? cliCatalog.recheck(services, checking, { provider, account })
     : askedOnce(provider, { ...services, tools: began }, checking);
 }
@@ -118,6 +119,7 @@ async function signIn(
   await services.tools.saving.idle();
   if (services.closed.aborted) return "failed";
   const tools = services.tools.now().for(account);
+  if (!tools.holds()) return "failed";
   const setup = cliSetup(provider, { ...services, tools });
   if (!setup) return "missing";
   const limit = AbortSignal.timeout(services.limitMs ?? SIGN_IN_MS);
@@ -149,6 +151,8 @@ async function signOut(
 ): Promise<ProviderSignOutResult> {
   await services.tools.saving.idle();
   const tools = services.tools.now().for(account);
+  // A setup removed meanwhile must not sign its provider's own tool out.
+  if (!tools.holds()) return "failed";
   const setup = cliSetup(provider, { ...services, tools });
   if (!setup || services.closed.aborted) return "failed";
   await inFolder(services.runsDir, (cwd) =>

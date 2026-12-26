@@ -24,6 +24,7 @@ import { lastSteps } from "../../src/main/job-cleanup.ts";
 import { onEmployerSite, ownSetupsOf, turnSetup } from "../../src/main/own-setup.ts";
 import { runAgent } from "../../src/main/run-agent.ts";
 import type { Workspace } from "../../src/main/workspace.ts";
+import type { Settings } from "../../src/shared/settings.ts";
 import { toolsOf } from "../main/tools-of.ts";
 import { emptyServer, setup, words } from "./job-run-setup.ts";
 
@@ -254,6 +255,28 @@ void test("a turn counts from before its agent starts until its last step, also 
     assert.equal(ownSetupWorks(), true);
     for (const step of lastSteps(runs, scope, run, {})) await step();
     assert.equal(ownSetupWorks(), false);
+  }));
+
+void test("a turn picked for a removed account never counts what is typed for its provider's own tool", () =>
+  inWorkspace(async (workspace, folder) => {
+    const { runs, scope, held, run } = await turnsWith(workspace, folder, { on: false });
+    const settings: Settings = {
+      language: "en",
+      appearance: "system",
+      tools: { claude: { args: "--made-up" } },
+    };
+    const options = { ...runs.options, toolsNow: toolsOf({}, () => settings).now };
+    const pick = { model: null, effort: null, serviceTier: null, cliModel: "claude/sample" };
+    const picked = (account: string | null) => ({
+      ...held,
+      agent: runAgent(folder, settings, { ...pick, account }),
+    });
+    const removed = picked("claude-11111111-1111-4111-8111-111111111111");
+    assert.equal(removed.agent.removed, true);
+    assert.deepEqual(await setupIn({ ...runs, options }, scope, removed), LOCKED);
+    assert.equal(runs.ownSetups.has(run), false);
+    assert.deepEqual(await setupIn({ ...runs, options }, scope, picked(null)), LOCKED);
+    assert.equal(runs.ownSetups.has(run), true);
   }));
 
 void test("a Codex with typed settings alone runs locked and asks the person, but not in a first turn", () =>

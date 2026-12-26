@@ -10,6 +10,7 @@ import {
 } from "@applycalm/harness-bridge/typed";
 import { type ProviderId, providerOfKey, type ToolKey } from "../shared/providers.ts";
 import type { Settings } from "../shared/settings.ts";
+import { setupNamed } from "../shared/setups.ts";
 import {
   heldBy,
   HOME_VARIABLES,
@@ -17,6 +18,7 @@ import {
   type ToolSetup,
   toolSetupOf,
 } from "../shared/tool-setup.ts";
+import { AccountRemoved } from "./codex-accounts.ts";
 import { oneAtATime } from "./one-at-a-time.ts";
 import { type SecretValues, SecretUnreadable, type ToolSecrets } from "./tool-secrets.ts";
 
@@ -37,8 +39,13 @@ const FOLDERS = ["HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA"];
 const asRecord = (variables: readonly SavedVariable[], valueOf: (saved: SavedVariable) => string) =>
   Object.fromEntries(variables.map((saved) => [saved.name, valueOf(saved)]));
 
-/** What is set for the tools: as it is at each call, or as it was at one moment. */
+/**
+ * What is set for the tools: as it is at each call, or as it was at one moment. What it reads of a
+ * setup the person removed throws `AccountRemoved`, so no tool starts as its provider's own instead.
+ */
 export interface ToolReading {
+  /** Whether the settings hold the setup it reads through. A provider's own is always there. */
+  readonly holds: () => boolean;
   /** The tool the person named, or null to look for it. */
   readonly path: (provider: ProviderId) => string | null;
   /** The tool's own folder, where the person named one. */
@@ -64,9 +71,15 @@ export interface ToolReading {
 
 /** The saved fields of the setup `account` of a provider, or of its own for null. */
 function fieldsOf({ settings }: Pick<Sources, "settings">, account: string | null) {
-  const keyOf = (provider: ProviderId): ToolKey =>
-    account !== null && providerOfKey(account) === provider ? account : provider;
+  const holds = () => account === null || setupNamed(settings(), account) !== undefined;
+  const keyOf = (provider: ProviderId): ToolKey => {
+    if (account === null || providerOfKey(account) !== provider) return provider;
+    // A removed Codex account has its folder checked before each start (codex-accounts.ts).
+    if (provider !== "codex" && !holds()) throw new AccountRemoved();
+    return account;
+  };
   return {
+    holds,
     of: (provider: ProviderId): ToolSetup => toolSetupOf(settings(), keyOf(provider)),
     /** The key the encrypted values of its variables are kept under. */
     held: (provider: ProviderId) => heldBy(settings(), keyOf(provider)),
@@ -75,7 +88,7 @@ function fieldsOf({ settings }: Pick<Sources, "settings">, account: string | nul
 
 function readingOf(sources: Sources, account: string | null = null): ToolReading {
   const { env, settings, secrets, platform = process.platform } = sources;
-  const { of, held } = fieldsOf(sources, account);
+  const { holds, of, held } = fieldsOf(sources, account);
   const over = (base: Env, variables: Env) => withVariables(base, variables, platform);
   const isOneOf = (name: string, names: readonly (string | undefined)[]) =>
     names.some((one) => one !== undefined && isSameName(one, name, platform));
@@ -117,6 +130,7 @@ function readingOf(sources: Sources, account: string | null = null): ToolReading
   };
 
   return {
+    holds,
     path,
     home,
     placed: (provider) => {

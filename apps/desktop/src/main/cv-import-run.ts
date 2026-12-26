@@ -22,7 +22,7 @@ import { startImportTools } from "@applycalm/harness-bridge/tools/server";
 import { Effect, type Exit, Fiber, Result } from "effect";
 import type { RefusedReason } from "../shared/import.ts";
 import { UnusableHome } from "./codex-sessions.ts";
-import { AccountFolderChanged, CodexHomeChanged } from "./codex-accounts.ts";
+import { AccountFolderChanged, AccountRemoved, CodexHomeChanged } from "./codex-accounts.ts";
 import { InvalidProviderFile } from "./codex-provider.ts";
 import { SignInLocked } from "./sign-in-file.ts";
 import { SecretUnreadable } from "./tool-secrets.ts";
@@ -90,6 +90,7 @@ const REASONS: readonly (readonly [new (...args: never[]) => object, RefusedReas
   [ConfigUnread, "stopped"],
   [UnusableHome, "folderUnusable"],
   [SecretUnreadable, "stopped"],
+  [AccountRemoved, "stopped"],
   [CodexGone, "stopped"],
   [CodexRefused, "stopped"],
   [CodexTurnFailed, "stopped"],
