@@ -2,7 +2,7 @@
 
 ## Now
 
-Tailoring a CV with two models names the model of each version, keeps only the version the person read, and says when both models made the same one. The dialog says that two models use about twice as much of the AI plan.
+The end-to-end test of tailoring with two models holds that the Usage page counts each version for its own application, provider and model.
 
 Next, integrate the bug report, provider settings and the three guard rules. The second test audit waits on `tests/halve-suite` until those are merged, as the owner chose on 2026-12-26.
 
@@ -28,6 +28,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-26 The end-to-end test of tailoring with two models holds that the Usage page counts each version for its own application, provider and model.
 - 2026-12-26 Tailoring a CV with two models names the model of each version, keeps only the version the person read, and says when both models made the same one. The dialog says that two models use about twice as much of the AI plan.
 - 2026-12-26 Removing a phone while the desktop reads the first message now stops the turn before the agent gets a task.
 - 2026-12-26 Paste on the phone keeps a link that was copied alone as it is, and leaves out the signs other scripts put around one. Every application stands under a choice besides All, and the list says when the computer did not send it again. A phone removed while a turn's tools start gets no agent started.
@@ -57,4 +58,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-26 `APPLYCALM_CHECK_CORES` refuses a number too large to pass on exactly, and says which numbers it takes.
 - 2026-12-26 `bun run check` runs the same checks on about three cores when `APPLYCALM_CHECK_CORES=3` is set, so a person can work on the computer meanwhile. CI sets nothing and runs as before.
 - 2026-12-26 The feed shows the message you send or the question you ask a helper, even when the site card fills the window.
-- 2026-12-26 Fixed the last points of the council on the new look: the header's way to a question is an outline while any question's Send shows, and it keeps one size.
