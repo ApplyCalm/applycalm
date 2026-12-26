@@ -144,8 +144,15 @@ function isAsOn(tail: string): boolean {
 // A longer text is a sentence.
 const LONGEST = 120;
 // What a page puts at the end of a required field's name.
-const END = /[\s*✱:：]+$/u;
+const END = /[\s*✱:：]/u;
 const IN_BRACKETS = /^([^()[\]（）［］]+)[([（［]([^()[\]（）［］]+)[)\]）］]$/u;
+
+/** `text` without the marks at its end, looked at once each, as a page may put any number there. */
+function lessEnd(text: string): string {
+  let end = text.length;
+  while (end > 0 && END.test(text.charAt(end - 1))) end -= 1;
+  return text.slice(0, end).trim();
+}
 
 /** The places `text` may end its first part at: each space, and each letter where a language has none. */
 function* partsOf(text: string): Generator<readonly [head: string, tail: string]> {
@@ -162,8 +169,10 @@ function* partsOf(text: string): Generator<readonly [head: string, tail: string]
  * the ID's own words for a private question. Nothing where `text` asks for anything else.
  */
 export function nameAsOn(text: string): string | undefined {
-  const words = text.replace(END, "").trim();
-  if (words.length > LONGEST || !isSensitive({ name: text })) return undefined;
-  for (const [head, tail] of partsOf(words)) if (isName(head) && isAsOn(tail)) return head.trim();
+  const words = lessEnd(text);
+  if (words.length > LONGEST) return undefined;
+  // Asked last, as it takes the longest and few labels get here.
+  for (const [head, tail] of partsOf(words))
+    if (isName(head) && isAsOn(tail)) return isSensitive({ name: text }) ? head.trim() : undefined;
   return undefined;
 }
