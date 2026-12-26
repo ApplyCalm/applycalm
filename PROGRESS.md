@@ -52,6 +52,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-27 Noted two smaller findings of the council on #526 under Next: the wrapped controls of the Codex sign-in, and a clip on a scaled part.
 - 2026-12-27 The tests of the button Tailor and fill bring it into view as the keyboard does again, and allow half a pixel for the rounding of a scroll.
 - 2026-12-27 The check of the words on a screen counts them only as far as a part's clip lets them show, as the feed clips itself under Scroll to end. It used to report words that nobody sees.
 - 2026-12-27 Four end-to-end files pass on main again. A wide choice in Settings wraps before it takes its words' room, which also mends two rows on the list of `pseudo-known.ts`. The test of a message that was not sent no longer waits 30 seconds for a lock.
@@ -81,4 +82,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-26 The Usage page counts each account the person added to a provider apart, and a price is one account's (migration 0042).
 - 2026-12-26 Settings has Add provider above the list of providers, with T3 Code's steps, and each added setup has a page of its own to change or delete it.
 - 2026-12-26 The agent menu lists every setup of a provider under its own name and colour, with the models its own tool offers. Mentions, favourites, notices and CV imports name the setup they mean.
-- 2026-12-26 A provider can have several setups, each with its own name, colour, path, folder, arguments and variables. A pick, a job search, a helper and the fallback model name the one they run with, and checks, sign-ins, model lists and limits belong to one. Codex accounts and saved picks stay as they are.

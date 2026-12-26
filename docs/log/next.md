@@ -790,3 +790,8 @@ The numbers from 648 to 684 and from 687 to 694 are left for other branches.
 ## A name as on a card
 
 862. Decide whether a name asked for as on a card of no kind, as in "Nom comme sur la carte", is the person's in every language. The guard's words name such a card in Arabic now.
+
+## Settings and the check of a screen
+
+874. Line up the controls of the Codex sign-in when they wrap in a narrow Settings (`SettingsRow.tsx`, council on #526).
+875. Read a clip in pixels right on a part that is scaled too. The check of a screen takes the clip at full size there (`textRuns` in `page-facts.ts`, council on #526).
