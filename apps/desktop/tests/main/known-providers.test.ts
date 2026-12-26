@@ -163,6 +163,21 @@ void test("another version behind the same file takes the models of the old one 
   assert.deepEqual(names(store), ["tool grok"]);
 });
 
+void test("another version of one tool leaves the models of another behind the same file", () => {
+  const { start, plant, bin } = computer("one-launcher");
+  // A version manager such as mise puts the name of each tool on one launcher of its own.
+  plant("launcher");
+  for (const name of ["claude", "grok"]) {
+    unlinkSync(join(bin, name));
+    symlinkSync(join(bin, "launcher"), join(bin, name));
+  }
+  const store = start();
+  toolTold(store, "grok")(tool("grok", "1.0.1"));
+  store.asking("grok")(grok);
+  toolTold(store, "claude")(tool("claude", "2.9.9"));
+  assert.deepEqual(names(store), ["tool grok", "models grok", "tool claude"]);
+});
+
 void test("a list read before the version check of an upgraded tool stays", () => {
   const { start } = computer("upgraded");
   const old = start();

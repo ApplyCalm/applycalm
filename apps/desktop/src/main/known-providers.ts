@@ -93,9 +93,11 @@ function byVersion(all: Map<string, Kept>) {
   let turn = 0;
   const cameAt = new Map<string, number>();
   /** `version` answered a check from turn `began`, so what came since then is that version's. */
-  const found = (tool: Stamp, version: string, began: number) => {
+  const found = (provider: ProviderId, tool: Stamp, version: string, began: number) => {
     for (const [key, kept] of all) {
-      if (kept.entry.kind === "tool" || !sameFile(kept.stamp, tool)) continue;
+      if (kept.entry.kind === "tool" || providerOf(kept.entry) !== provider) continue;
+      // Another setup of the provider can run another tool.
+      if (!sameFile(kept.stamp, tool)) continue;
       const since = (cameAt.get(key) ?? 0) > began;
       if (since || kept.version === undefined) all.set(key, { ...kept, version });
       else if (kept.version !== version) all.delete(key);
@@ -111,7 +113,7 @@ function byVersion(all: Map<string, Kept>) {
       const last = tool(accountIn(entry)) ?? tool(null);
       // A check that could not read the version leaves the one from before, of the same file.
       const version = said || (last && sameFile(last.stamp, stamp) ? last.version : undefined);
-      if (said !== "") found(stamp, said, began);
+      if (said !== "") found(providerOf(entry), stamp, said, began);
       all.set(own, { stamp, entry, ...(version === undefined ? {} : { version }) });
       cameAt.set(own, ++turn);
     },
