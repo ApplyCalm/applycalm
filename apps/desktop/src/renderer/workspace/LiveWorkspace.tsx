@@ -1,5 +1,5 @@
 import { RotateCcw } from "lucide-react";
-import { useContext, useEffect, useMemo, useState } from "react";
+import { type MouseEvent, useContext, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@applycalm/ui";
 import { choicesOf } from "../../shared/choices.ts";
@@ -36,6 +36,7 @@ import { sides } from "./side-box.ts";
 import { SideRoom } from "./SideRoom.tsx";
 import { useAttachmentDialogs } from "./use-attachment-dialogs.ts";
 import { SideChatContext, useSideChat } from "./use-side-chat.ts";
+import { keepClear } from "./second-click.ts";
 import { UnopenedJob } from "./UnopenedJob.tsx";
 import { WaitingNotice } from "./WaitingNotice.tsx";
 
@@ -56,32 +57,41 @@ async function readJob(id: string): Promise<JobView | ReadFailure> {
   }
 }
 
+/** What the last read of an application left, and how to read again after one that failed. */
+interface LastRead {
+  readonly view?: JobView;
+  readonly readAt?: Date;
+  readonly activity?: JobActivity | null;
+  readonly settings?: SettingsState["settings"];
+  readonly failedFor?: SettingsState["settings"];
+  readonly reload?: () => void;
+  readonly keepClear?: (area: DOMRect) => void;
+  readonly retrying?: boolean;
+}
+
 /**
  * Application `id` and its runs, read again each time the main process says its feed changed. As it
  * opens, the main process asks whether its posting is still open (ARCHITECTURE §6.3).
  */
 function useJob(id: string, settings: SettingsState["settings"]) {
-  const [current, setCurrent] = useState<{
-    view?: JobView;
-    readAt?: Date;
-    activity?: JobActivity | null;
-    settings?: SettingsState["settings"];
-    failedFor?: SettingsState["settings"];
-    reload?: () => void;
-    retrying?: boolean;
-  }>();
+  const [current, setCurrent] = useState<LastRead>();
   useEffect(() => {
     void window.applycalm.checkPosting(id);
   }, [id]);
   useEffect(() => {
+    let letGo: (() => void) | undefined;
     const reads = latestReads<JobView | ReadFailure>((view) => {
       if ("error" in view) {
+        letGo?.();
         window.reportError(view.error);
         setCurrent((last) => ({
           ...(last?.view?.application.id === id ? last : {}),
           activity: view.activity,
           failedFor: settings,
           reload: read,
+          keepClear: (area) => {
+            letGo = keepClear(area);
+          },
           retrying: false,
         }));
         return;
@@ -100,6 +110,7 @@ function useJob(id: string, settings: SettingsState["settings"]) {
       if (changed === id) read();
     });
     return () => {
+      letGo?.();
       reads.stop();
       stop();
     };
@@ -116,28 +127,35 @@ function useJob(id: string, settings: SettingsState["settings"]) {
     activity: current?.activity,
     readAt: current?.readAt,
     reload,
-    retry: failed ? <RetryRead reload={reload} retrying={retrying} /> : null,
+    retry: failed ? <RetryRead {...{ reload, retrying }} keepClear={current?.keepClear} /> : null,
     off: failed && !retrying ? "unavailable" : refreshing ? "loading" : undefined,
     attach: !view ? "unopened" : view.takesPictures ? "on" : "early",
   } as const;
 }
 
-// A second click must land on the job title, clear of the reopened feed's buttons.
+// Links of the reopened header can come up where this button stood, so a second click there does
+// nothing until the pointer leaves the place. A press of a key keeps no place clear.
 function RetryRead({
   reload,
   retrying,
+  keepClear: clear,
 }: {
   readonly reload: () => void;
   readonly retrying: boolean;
+  readonly keepClear: ((area: DOMRect) => void) | undefined;
 }) {
   const { t } = useTranslation();
+  const press = ({ detail, currentTarget }: MouseEvent<HTMLElement>) => {
+    if (detail !== 0) clear?.(currentTarget.getBoundingClientRect());
+    reload();
+  };
   return (
     <Button
       icon={RotateCcw}
       data-part="retry-workspace"
       aria-busy={retrying}
       aria-disabled={retrying}
-      onClick={retrying ? undefined : reload}
+      onClick={retrying ? undefined : press}
     >
       {t("workspace.reload")}
     </Button>
