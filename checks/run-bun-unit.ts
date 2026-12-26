@@ -95,11 +95,11 @@ export function planShards(files: readonly string[], workers: number): TestShard
   return planned;
 }
 
-/** The arguments of `bun` that run `shard`. */
+// A bare name is a search filter. It also picks up the same test in a checkout under dist.
 export const shardArgs = (shard: TestShard): string[] => [
   "test",
   ...(shard.concurrent ? ["--concurrent"] : []),
-  ...shard.files,
+  ...shard.files.map((file) => `./${file}`),
 ];
 
 /**
