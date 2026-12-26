@@ -32,6 +32,8 @@ const isName = (words: string): boolean => {
 /** The lists of a language that says "as on", with its documents. */
 interface Lists {
   readonly unspaced: boolean;
+  /** The words of the longest phrase of the lists, or its letters where the language has no spaces. */
+  readonly longest: number;
   readonly lists: Readonly<
     Record<"as" | "shown" | "document" | "or" | "last" | "after", ReadonlySet<string>>
   >;
@@ -45,17 +47,18 @@ const listsOf = ({ as, shown, or, last, after, unspaced = false }: SaysAsOn): Li
     phrases(list, unspaced),
   );
   const none = new Set<string>();
-  return {
-    unspaced,
-    lists: {
-      as: asked ?? none,
-      shown: before ?? none,
-      document: unspaced ? UNSPACED_DOCUMENTS : SPACED_DOCUMENTS,
-      or: either ?? none,
-      last: ends ?? none,
-      after: told ?? none,
-    },
+  const lists = {
+    as: asked ?? none,
+    shown: before ?? none,
+    document: unspaced ? UNSPACED_DOCUMENTS : SPACED_DOCUMENTS,
+    or: either ?? none,
+    last: ends ?? none,
+    after: told ?? none,
   };
+  const lengths = Object.values(lists)
+    .flatMap((list) => [...list])
+    .map((phrase) => (unspaced ? Array.from(phrase) : phrase.split(" ")).length);
+  return { unspaced, longest: Math.max(...lengths), lists };
 };
 const LANGUAGES = SAYS_AS_ON.map(listsOf);
 
@@ -87,14 +90,17 @@ const lettersIn = (tail: string): Pieces | undefined =>
     ? undefined
     : { each: Array.from(squashed(foldedWords(tail))), joined: new Set() };
 
-// No phrase of the lists has more words, or letters in a language without spaces.
-const LONGEST_PHRASE = 14;
-
 /** The places that one of `list` ends at, from one of the places `from`. */
-function past(from: ReadonlySet<number>, list: ReadonlySet<string>, pieces: Pieces, gap: string) {
+function past(
+  from: ReadonlySet<number>,
+  list: ReadonlySet<string>,
+  pieces: Pieces,
+  { unspaced, longest }: Lists,
+) {
+  const gap = unspaced ? "" : " ";
   const ends = new Set<number>();
   for (const start of from)
-    for (let end = start + 1; end <= start + LONGEST_PHRASE; end += 1) {
+    for (let end = start + 1; end <= start + longest; end += 1) {
       if (end > pieces.each.length) break;
       const isWhole = !pieces.joined.has(start) && !pieces.joined.has(end);
       if (isWhole && list.has(pieces.each.slice(start, end).join(gap))) ends.add(end);
@@ -103,9 +109,10 @@ function past(from: ReadonlySet<number>, list: ReadonlySet<string>, pieces: Piec
 }
 
 /** Whether `pieces` say in one language, from their first to their last, that a thing is as on a document. */
-function saysAsOn(pieces: Pieces, { unspaced, lists }: Lists): boolean {
+function saysAsOn(pieces: Pieces, language: Lists): boolean {
+  const { lists } = language;
   const step = (from: ReadonlySet<number>, list: ReadonlySet<string>) =>
-    past(from, list, pieces, unspaced ? "" : " ");
+    past(from, list, pieces, language);
   const some = (from: ReadonlySet<number>, list: ReadonlySet<string>) => {
     const all = new Set(from);
     for (const at of all) for (const end of step(new Set([at]), list)) all.add(end);

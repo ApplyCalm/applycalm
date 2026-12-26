@@ -46,22 +46,33 @@ function lessChoose(text: string): string | undefined {
 
 const MONTH_WORDS = new Set(MONTHS.flatMap((words) => words.split(" ")));
 // Those that the name of a country also holds, as "Svalbard and Jan Mayen" does.
-const IN_COUNTRIES = new Set(
-  "ara d de des i jaan jan r sen yan нов сар сен сент јан ב იან ጃን".split(" "),
+const IN_COUNTRIES = new Set("ara de des jaan jan sen yan нов сар сен сент јан იან ጃን".split(" "));
+// A date in Chinese numbers is one all of them, one with a year, or a month and what is beside it,
+// or one that ends as a date does. A place may hold a day of its own, as "四日市市" does.
+const HAN = "[〇零一二三四五六七八九十廿卅百千两兩正元初闰閏冬腊臘]";
+const HAN_END =
+  "(?:出?生(?:まれ)?|份(?:出生)?|前|后|後|以[前后後]|初|末|底|晚|[间間节節]|左右|[上中下]旬|頃|ごろ|(?:星期|[周週])?[一二三四五六日天]|[月火水木金土日](?:曜日?)?)";
+const HAN_DATE = new RegExp(
+  `^${HAN}+$|${HAN}{2}年|[甲乙丙丁戊己庚辛壬癸][子丑寅卯辰巳午未申酉戌亥]年|年${HAN}+月|月${HAN}|${HAN}[年月日号號]${HAN_END}?$`,
+  "u",
 );
-// A Chinese number, year, month or day in words, as "一九九五年五月" is, alone or after an era.
-const HAN_DATE =
-  /^[〇零一二三四五六七八九十廿卅百千两兩正元初闰閏]+$|[〇零一二三四五六七八九十廿卅正元][年月日号號]/u;
+// A line a page draws between its options.
+const A_LINE = /^[\s\p{P}=<>|~+]*$/u;
+// Ukrainian writes this sign as an apostrophe, and it is a phonetic letter elsewhere (odd.ts).
+const APOSTROPHE = /(?<=\p{sc=Cyrillic})\u02BC(?=\p{sc=Cyrillic})/gu;
 
-/** Whether `option` holds a digit or the name of a month, or is a part of a date and no more. */
+/** Whether `option` holds a digit or the name of a month, is a part of a date and no more, or is a sign. */
 function mayBeADate(option: string): boolean {
-  if (/\p{N}/u.test(option) || HAN_DATE.test(option.replaceAll(/\s/g, ""))) return true;
-  const words = wordsOf(option);
+  const plain = option.normalize("NFKC");
+  if (/\p{N}/u.test(plain) || HAN_DATE.test(plain.replaceAll(/[^\p{L}]/gu, ""))) return true;
+  const words = wordsOf(plain);
+  if (words.length === 0) return !A_LINE.test(plain);
   const folded = wordsOf(foldedWords(option));
+  // One letter is a month in some language, and beside other words it may be anything.
   return (
-    folded.every((word) => MONTH_WORDS.has(word)) ||
+    folded.every((word) => MONTH_WORDS.has(word) || isAnyPart(word)) ||
     words.every(isAnyPart) ||
-    folded.some((word) => MONTH_WORDS.has(word) && !IN_COUNTRIES.has(word))
+    folded.some((word) => word.length > 1 && MONTH_WORDS.has(word) && !IN_COUNTRIES.has(word))
   );
 }
 
@@ -82,7 +93,9 @@ export function questionIn([option = "", ...others]: readonly string[]): OwnQues
   if (asks === undefined || !isTopic(fold(asks))) return undefined;
   // What only the person answers stays theirs by the words of asking too.
   if (isSensitive({ name: own }) || isSensitive({ name: asks })) return undefined;
-  const filled = others.filter((other) => other.trim() !== "");
-  const isKnown = filled.length > 0 && !filled.some((one) => holdsOdd(one) || mayBeADate(one));
+  const each = others.map((other) => other.replaceAll(APOSTROPHE, "'"));
+  const isKnown =
+    each.some((one) => wordsOf(one).length > 0) &&
+    !each.some((one) => holdsOdd(one) || mayBeADate(one));
   return isKnown ? { option, asks } : undefined;
 }

@@ -41,6 +41,7 @@ const AS_ON_ID = [
   "姓名（与身份证一致）",
   "姓名如身份证",
   "ชื่อ-นามสกุล (ตามบัตรประชาชน)",
+  "ชื่อ-นามสกุล (ตามบัตรประจำตัวประชาชน)",
 ];
 
 void test("a name as it is on an ID is the agent's, in each language and with or without brackets", () => {
@@ -127,7 +128,7 @@ void test("a name stays the person's where its tail numbers a document, or joins
   assert.deepEqual(agents(names.filter((name) => isSensitive({ name }))), []);
 });
 
-void test("a name as on a card of no kind may be a payment card's, so it stays the person's", () => {
+void test("a card of no kind is no ID, so the rule for a name as on an ID leaves its field as it is", () => {
   const names = [
     "الاسم كما يظهر على البطاقة",
     "الاسم كما هو على بطاقتك",
@@ -147,6 +148,7 @@ void test("a name as on a card of no kind may be a payment card's, so it stays t
     names.filter((name) => nameAsOn(name) !== undefined),
     [],
   );
+  // The guard's other words decide on each, and they know a card of no kind in Arabic alone.
   assert.equal(isPersonsField(box("الاسم كما يظهر على البطاقة")), true);
 });
 

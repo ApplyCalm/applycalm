@@ -96,6 +96,8 @@ void test("a label that holds the answer in other words is hidden with it", () =
   assert.deepEqual(answerIn(issued, marks("TH", issued)), [issued, "TH"]);
   for (const asked of ["Date of birth May?", "Issued by Town Hall?"])
     assert.deepEqual(answerIn(asked, marks("05", asked)), [asked, "05"], asked);
+  for (const asked of ["ID Town Hall?", "Your ID: Town Hall?"])
+    assert.deepEqual(answerIn(asked, marks("TH", asked)), [asked, "TH"], asked);
   // A label that only asks stays, though the button shows an answer beside it.
   const questions = ["Where was it issued?", "Date of birth?", "Select the office it is from?"];
   for (const asks of ["Issued by", "Date of birth", ...questions])
