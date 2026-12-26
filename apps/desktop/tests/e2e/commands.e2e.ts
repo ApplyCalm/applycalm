@@ -4,7 +4,7 @@ import { after, test } from "node:test";
 import { startFormServer } from "../forms/server.ts";
 import { appWith } from "./fit-steps.ts";
 import { firstTurnCalls, send, shownId, siteCard } from "./job-steps.ts";
-import type { Page } from "playwright-core";
+import type { Locator, Page } from "playwright-core";
 import {
   freshFolder,
   LIMIT,
@@ -29,6 +29,11 @@ const shot = (page: Page, name: string) =>
   page.screenshot({ path: join(import.meta.dirname, "../../dist/e2e/commands", name + ".png") });
 const hash = (page: Page) => page.evaluate(() => location.hash);
 const palette = (page: Page) => page.getByRole("dialog").getByRole("combobox");
+const colourOf = (part: Locator) =>
+  part
+    .locator("svg")
+    .first()
+    .evaluate((icon) => getComputedStyle(icon).color);
 const isFocused = (element: Element) => document.activeElement === element;
 const toggle = (page: Page) => page.keyboard.press("ControlOrMeta+k");
 
@@ -54,6 +59,13 @@ async function fromRow(page: Page, say: Say, language: string) {
   await toggle(page);
   await shown(palette(page));
   await shot(page, language + "-palette");
+  // A page's icon has one colour in the sidebar and in the palette.
+  for (const id of ["applications", "workspace", "profile", "cv", "answers", "settings"]) {
+    const link = page.locator(`nav a[href="#preview/${id}"]`).first();
+    const words = (await link.innerText()).trim();
+    const option = page.getByRole("option").filter({ has: page.getByText(words, { exact: true }) });
+    assert.equal(await colourOf(option.first()), await colourOf(link), id);
+  }
   await palette(page).fill("> " + say("find.label"));
   await shown(page.getByRole("option", { name: say("find.label") }));
   assert.equal(await page.getByRole("option").count(), 1);

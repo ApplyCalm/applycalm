@@ -1,21 +1,22 @@
 import { ArrowRight, Bot, Building2, HardDrive, type LucideIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { Button, Icon } from "@applycalm/ui";
+import { Button, type Hue, Icon, PAGE_ICON } from "@applycalm/ui";
 import { count } from "../format.ts";
 import { useLocale } from "../i18n.ts";
 import { StepActions, StepHeading } from "./Step.tsx";
 
 interface PlaceProps {
   readonly icon: LucideIcon;
+  readonly hue: Hue;
   readonly name: string;
   readonly text: string;
 }
 
 /** One place the person's information goes to, and what goes there. */
-function Place({ icon, name, text }: PlaceProps) {
+function Place({ icon, hue, name, text }: PlaceProps) {
   return (
     <li className="flex items-start gap-3 px-4 py-3">
-      <Icon icon={icon} className="mt-0.5 text-ink-muted" />
+      <Icon icon={icon} className={`mt-0.5 ${PAGE_ICON[hue]}`} />
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <h4 className="text-body font-medium">{name}</h4>
         <p className="text-small text-ink-muted">{text}</p>
@@ -49,12 +50,19 @@ export function Welcome({ onNext }: { readonly onNext: () => void }) {
         <ul className="flex flex-col divide-y divide-line rounded-card border border-line bg-raised">
           <Place
             icon={HardDrive}
+            hue="teal"
             name={t("setup.welcome.here")}
             text={t("setup.welcome.hereText")}
           />
-          <Place icon={Bot} name={t("setup.welcome.ai")} text={t("setup.welcome.aiText")} />
+          <Place
+            icon={Bot}
+            hue="indigo"
+            name={t("setup.welcome.ai")}
+            text={t("setup.welcome.aiText")}
+          />
           <Place
             icon={Building2}
+            hue="sky"
             name={t("setup.welcome.employer")}
             text={t("setup.welcome.employerText")}
           />

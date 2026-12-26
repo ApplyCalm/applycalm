@@ -1,6 +1,6 @@
 // Feed cards for Journey C routes: prepared pack (C1, job board only) and email draft (C2, email).
 // Rendered strictly from design tokens and shared @applycalm/ui components (AGENTS.md, rule 25).
-import { Button, ContentText, Icon } from "@applycalm/ui";
+import { Button, ContentText, Icon, PAGE_ICON } from "@applycalm/ui";
 import { Check, Copy, FileText, FolderOpen, Mail } from "lucide-react";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -93,7 +93,7 @@ export function PackCard({ item }: { readonly item: PackItem }) {
         <ContentText className="mt-2 text-small text-ink-muted">{item.note}</ContentText>
       ) : null}
       <p className="mt-3 flex items-center gap-2 text-small">
-        <Icon icon={FileText} className="text-ink-muted" />
+        <Icon icon={FileText} className={PAGE_ICON.pink} />
         <span>{t("pack.cvLabel")}</span>
         <bdi className="min-w-0 truncate text-ink-muted">{item.file}</bdi>
       </p>
@@ -143,7 +143,7 @@ function EmailDraftBody({ item }: { readonly item: EmailItem }) {
         {item.body}
       </ContentText>
       <p className="mt-3 flex items-center gap-2 text-small">
-        <Icon icon={FileText} className="text-ink-muted" />
+        <Icon icon={FileText} className={PAGE_ICON.pink} />
         <span>{t("emailDraft.attachNote")}</span>
         <bdi className="min-w-0 truncate text-ink-muted">{item.file}</bdi>
       </p>

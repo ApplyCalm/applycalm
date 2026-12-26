@@ -15,7 +15,7 @@ import { CV_FILE_BYTES_MAX, CV_FILES_MAX } from "../../shared/import.ts";
 import { count, kilobytes, megabytes } from "../format.ts";
 import { useLocale } from "../i18n.ts";
 import { cliWords } from "../settings/providers/provider-words.ts";
-import { Button, CutText, Dot, Icon, IconButton } from "@applycalm/ui";
+import { Button, CutText, Dot, Icon, IconButton, PAGE_ICON } from "@applycalm/ui";
 import type { ImportActions, ImportFile, ReadState } from "./view.ts";
 
 const DONE = { icon: Check, className: "text-success" };
@@ -102,9 +102,9 @@ function FileRow({ file, ready, remove }: FileRowProps) {
       <div className="flex items-center gap-3">
         <span
           aria-hidden="true"
-          className="grid size-8 shrink-0 place-items-center rounded-control border border-line bg-paper text-ink-muted"
+          className="grid size-8 shrink-0 place-items-center rounded-control border border-line bg-paper"
         >
-          <Icon icon={FileText} />
+          <Icon icon={FileText} className={PAGE_ICON.pink} />
         </span>
         <span className="flex min-w-0 flex-1 flex-col">
           <CutText text={file.name} className="text-body font-medium" />

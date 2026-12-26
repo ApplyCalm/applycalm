@@ -78,12 +78,12 @@ export function destinationName(t: TFunction, destination: Destination): string 
 
 function destinations(t: TFunction, base: string): NavigationItem[] {
   const items = [
-    { id: "applications", icon: BriefcaseBusiness, href: `${base}applications` },
-    { id: "workspace", icon: AppWindow, href: `${base}workspace` },
-    { id: "profile", icon: UserRound, href: `${base}profile` },
-    { id: "cv", icon: FileText, href: `${base}cv` },
-    { id: "answers", icon: MessagesSquare, href: `${base}answers` },
-    { id: "settings", icon: Settings, href: `${base}settings` },
+    { id: "applications", icon: BriefcaseBusiness, hue: "copper", href: `${base}applications` },
+    { id: "workspace", icon: AppWindow, hue: "indigo", href: `${base}workspace` },
+    { id: "profile", icon: UserRound, hue: "green", href: `${base}profile` },
+    { id: "cv", icon: FileText, hue: "pink", href: `${base}cv` },
+    { id: "answers", icon: MessagesSquare, hue: "sky", href: `${base}answers` },
+    { id: "settings", icon: Settings, hue: "teal", href: `${base}settings` },
   ] as const;
   return items.map((item) => ({ ...item, name: destinationName(t, item.id) }));
 }

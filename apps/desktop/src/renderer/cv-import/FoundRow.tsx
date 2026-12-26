@@ -3,7 +3,7 @@ import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import type { ReviewEntry } from "../../shared/import-review.ts";
 import { type Fields, skillsOf } from "../profile/form-values.ts";
-import { Button, CheckboxField, ContentText, Icon, TextField } from "@applycalm/ui";
+import { Button, CheckboxField, ContentText, Icon, PAGE_ICON, TextField } from "@applycalm/ui";
 import { FIELD, sourceOf } from "./view.ts";
 
 /** Which found entry is open for editing, and how one opens, or all close with undefined. */
@@ -26,7 +26,7 @@ function Source({ files }: { readonly files: readonly string[] }) {
   const both = "both" in source;
   return (
     <span className="flex min-w-0 items-center gap-1.5 text-small text-ink-muted">
-      <Icon icon={both ? Files : FileText} />
+      <Icon icon={both ? Files : FileText} className={PAGE_ICON.pink} />
       <bdi className="min-w-0 truncate">
         {"only" in source ? t("import.onlyIn", { file: source.only }) : t("import.bothFiles")}
       </bdi>

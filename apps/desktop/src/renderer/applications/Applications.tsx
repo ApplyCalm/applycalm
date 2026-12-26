@@ -7,12 +7,20 @@ import { count, sinceShort } from "../format.ts";
 import { useLocale } from "../i18n.ts";
 import { useFrameData } from "../frame/frame-data.ts";
 import type { Kept, Listed, Status } from "../preview/model.ts";
-import { Button, CutText, Dot, FOCUS, Icon, PageHeader, SearchField } from "@applycalm/ui";
+import {
+  Button,
+  CutText,
+  Dot,
+  FOCUS,
+  Icon,
+  PAGE_ICON,
+  PageHeader,
+  SearchField,
+} from "@applycalm/ui";
 import type { SettingsState } from "../use-settings.ts";
 import { EmployersButton } from "../employers/EmployerLinks.tsx";
-import { ROUTE_ICONS, routeWord, STATUSES, statusMark, statusWord } from "../workspace/words.ts";
-import { TINTS } from "../account-colour.tsx";
-import { companyColour } from "./company-colour.ts";
+import { ROUTES, routeWord, STATUSES, statusMark, statusWord } from "../workspace/words.ts";
+import { CompanyInitial } from "./CompanyInitial.tsx";
 import { NextStep } from "./NextStep.tsx";
 import { FollowUpMark } from "./FollowUpMark.tsx";
 import { followUpDue } from "./follow-up-days.ts";
@@ -22,25 +30,6 @@ import { newInSearch } from "./search-route.ts";
 import type { ThreadActions } from "./Organize.tsx";
 import { ApplicationRecord, type SavedCv } from "./Record.tsx";
 import type { RecordingCalls } from "./Recording.tsx";
-
-/** The first letter as a reader sees it, so a letter with a mark stays whole. */
-function firstLetter(text: string): string {
-  const letters = new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(text);
-  for (const { segment } of letters) return segment;
-  return "";
-}
-
-/** The company's initial on a tile of its own colour. The app fetches no logos (DESIGN.md). */
-function Initial({ company }: { readonly company: string }) {
-  return (
-    <span
-      aria-hidden="true"
-      className={`grid size-8 shrink-0 place-items-center rounded-control text-body font-medium in-data-[contrast=more]:text-ink! ${TINTS[companyColour(company)]}`}
-    >
-      {firstLetter(company)}
-    </span>
-  );
-}
 
 interface RowProps {
   readonly application: Listed;
@@ -97,7 +86,10 @@ function RowMeta({
       key: "route",
       node: (
         <>
-          <Icon icon={ROUTE_ICONS[application.route]} />
+          <Icon
+            icon={ROUTES[application.route].icon}
+            className={PAGE_ICON[ROUTES[application.route].hue]}
+          />
           <span className="sr-only">{routeWord(t, application.route)}</span>
         </>
       ),
@@ -123,9 +115,9 @@ function Row({ application, href, now, selected, narrow }: RowProps) {
       ref={row}
       href={href}
       aria-current={selected ? "true" : undefined}
-      className={`flex h-14 items-center gap-3 rounded-control px-3 hover:bg-lit/60 aria-[current=true]:bg-lit ${FOCUS}`}
+      className={`group flex h-14 items-center gap-3 rounded-control px-3 hover:bg-lit/60 aria-[current=true]:bg-lit ${FOCUS}`}
     >
-      <Initial company={application.company} />
+      <CompanyInitial company={application.company} />
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="flex items-baseline gap-3">
           <CutText

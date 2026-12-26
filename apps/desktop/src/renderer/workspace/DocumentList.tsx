@@ -1,4 +1,4 @@
-import { CutText, FOCUS, Icon, IconButton } from "@applycalm/ui";
+import { CutText, FOCUS, Icon, IconButton, PAGE_ICON } from "@applycalm/ui";
 import { Eye, FileText, X } from "lucide-react";
 import type { ReactElement } from "react";
 import { useTranslation } from "react-i18next";
@@ -26,7 +26,7 @@ function DraftFile({ name, size, onOpen }: Omit<ListedFile, "id">) {
   const { t } = useTranslation();
   const said = (
     <>
-      <Icon icon={FileText} className="text-ink-muted" />
+      <Icon icon={FileText} className={PAGE_ICON.pink} />
       <CutText className="min-w-0 flex-1" text={name} title={name} />
       <span className="shrink-0 text-ink-muted">
         {kilobytes(Math.ceil(size / 1024), useLocale())}

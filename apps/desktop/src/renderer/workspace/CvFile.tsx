@@ -1,7 +1,7 @@
 import { FileText, FolderOpen } from "lucide-react";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, Icon } from "@applycalm/ui";
+import { Button, Icon, PAGE_ICON } from "@applycalm/ui";
 import { whoseWord } from "../cv-file.ts";
 import { SentFilePick } from "../cvs/SentFilePick.tsx";
 import { isolated } from "../format.ts";
@@ -21,7 +21,7 @@ export function ApprovedFile({ name, whose }: NamedCvFile) {
   const { t } = useTranslation();
   return (
     <p className="flex gap-2 text-body">
-      <Icon icon={FileText} className="mt-1 text-ink-muted" />
+      <Icon icon={FileText} className={`mt-1 ${PAGE_ICON.pink}`} />
       <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
         <span className="text-small text-ink-muted">{t("cv.file")}</span>
         <span className="min-w-0 font-medium wrap-anywhere">

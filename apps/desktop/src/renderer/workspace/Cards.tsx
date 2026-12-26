@@ -20,7 +20,7 @@ import { nameOfLanguage } from "../language-names.ts";
 import type { NamedCvFile } from "../preview/cv-model.ts";
 import { type FeedItem, type Local, wordsIn } from "../preview/model.ts";
 import { directionOf } from "../../shared/settings.ts";
-import { Button, CutText, Dot, FOCUS, Icon } from "@applycalm/ui";
+import { Button, CutText, Dot, FOCUS, Icon, PAGE_ICON } from "@applycalm/ui";
 import { lineDirection } from "@applycalm/resume-engine/line-direction";
 import { ChosenLanguage, LanguagePick } from "./ApplicationLanguage.tsx";
 import { FormPicture } from "./FormPicture.tsx";
@@ -183,7 +183,7 @@ function ChosenCv({ item }: { readonly item: Item<"fit"> }) {
   if (chosen === undefined) return null;
   return (
     <p className="mt-3 flex items-center gap-2 text-body">
-      <Icon icon={FileText} className="text-ink-muted" />
+      <Icon icon={FileText} className={PAGE_ICON.pink} />
       <span className="text-small text-ink-muted">{t("fit.cv")}</span>
       <bdi data-cv="" className="font-medium">
         {chosen.name}

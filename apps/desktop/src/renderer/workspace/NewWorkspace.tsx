@@ -2,7 +2,7 @@ import { BookmarkPlus, Building2, Link } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { type ReactNode, use, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
-import { Icon, SidebarButton } from "@applycalm/ui";
+import { Icon, PAGE_ICON, SidebarButton } from "@applycalm/ui";
 import { SENT_MAX, sentJob } from "../../shared/sent-job.ts";
 import { SearchCrumb } from "../applications/SearchCrumb.tsx";
 import { useKnownSearch } from "../applications/use-known-search.ts";
@@ -40,11 +40,17 @@ interface NewWorkspaceProps {
   readonly search?: string | null;
 }
 
+interface WayProps {
+  readonly icon: LucideIcon;
+  readonly look?: string;
+  readonly text: string;
+}
+
 /** One of the three ways to add a job (PRD, Journey B step 1). */
-function Way({ icon, text }: { readonly icon: LucideIcon; readonly text: string }) {
+function Way({ icon, look = "text-ink-muted", text }: WayProps) {
   return (
     <li className="flex items-start gap-3">
-      <Icon icon={icon} className="mt-0.5 text-ink-muted" />
+      <Icon icon={icon} className={`mt-0.5 ${look}`} />
       <span>{text}</span>
     </li>
   );
@@ -121,7 +127,7 @@ function AddJob({ links, note }: AddJobProps) {
         <>
           <ul className="flex flex-col gap-3 text-body">
             <Way icon={Link} text={t("start.link")} />
-            {links ? null : <Way icon={Building2} text={t("start.named")} />}
+            {links ? null : <Way icon={Building2} look={PAGE_ICON.sky} text={t("start.named")} />}
             <Way icon={BookmarkPlus} text={t("start.browse")} />
           </ul>
           <p className="text-small text-ink-muted">{t("start.next")}</p>
