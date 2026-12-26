@@ -9,6 +9,7 @@ interface FieldProps extends Pick<
   | "autoCorrect"
   | "autoFocus"
   | "editable"
+  | "keyboardType"
   | "maxLength"
   | "onBlur"
   | "onFocus"
@@ -21,14 +22,18 @@ interface FieldProps extends Pick<
   readonly wrong?: boolean;
   /** What the keyboard's own button does, for a text of one line. */
   readonly onSubmit?: () => void;
-  /** A code, which is read from left to right in every language. Its field stands on the page itself,
-   * and the others on a card. */
+  /** A code or an address, which is read from left to right in every language. */
   readonly code?: boolean;
+  /** For a name, which takes one line. */
+  readonly short?: boolean;
+  /** It stands on the page itself, and the others on a card. */
+  readonly onPage?: boolean;
 }
 
 /** A field for a text of any length, which grows with it. */
 export function Field(props: FieldProps) {
-  const { label, onChange, wrong = false, onSubmit, code = false, ...input } = props;
+  const { label, onChange, wrong = false, onSubmit, ...rest } = props;
+  const { code = false, short = false, onPage = false, ...input } = rest;
   const colours = useColours();
   const direction = useDirection();
   return (
@@ -45,12 +50,12 @@ export function Field(props: FieldProps) {
       autoComplete="off"
       onChangeText={onChange}
       style={{
-        minHeight: TOUCH * 2,
+        minHeight: short ? TOUCH : TOUCH * 2,
         padding: SPACE.m,
         borderRadius: CORNER.control,
         borderWidth: HAIRLINE,
         borderColor: wrong ? colours.danger : colours.lineStrong,
-        backgroundColor: code ? colours.raised : colours.sunken,
+        backgroundColor: onPage ? colours.raised : colours.sunken,
         color: colours.ink,
         fontSize: SIZE.body,
         textAlignVertical: "top",

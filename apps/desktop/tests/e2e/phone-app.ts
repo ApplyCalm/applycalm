@@ -18,11 +18,12 @@ import { TestBox } from "../../../mobile/tests/link/test-box.ts";
 import { testCrypto } from "../../../mobile/tests/link/test-crypto.ts";
 import { until } from "./until.ts";
 
-const clock: Clock = {
+export const clock: Clock = {
   after: (ms, run) => {
     const timer = setTimeout(run, ms);
     return () => clearTimeout(timer);
   },
+  steady: () => performance.now(),
 };
 const now = () => performance.now();
 type Shown = (what: string, fits: (shown: PageShown) => boolean) => Promise<PageShown>;

@@ -51,6 +51,7 @@ expo-crypto: AES-GCM and random bytes of the phone's own system, for the phone l
 @noble/curves: X25519 for the phone link, as a phone's JavaScript has none.
 @noble/hashes: SHA-256 and HMAC for the phone link, as a phone's JavaScript has none.
 expo-localization: reads the phone's language, and lists the app's languages in the phone's settings.
+expo-clipboard: reads the job link the person copied when they press Paste in the phone app. The owner approved it on 2026-12-26.
 expo-build-properties: sets the oldest iOS and Android's plain-connection setting in the native projects.
 react-native-svg: draws the icons on a phone.
 lucide-react-native: the one icon set (DESIGN.md) for React Native.

@@ -2,7 +2,7 @@
 
 ## Now
 
-A phone hears since when each application waits for the person, what time the computer has and what the computer calls it. It can change its own name in Settings, and no other phone's. Its list names a copy of an application as the computer does. No screen of the phone app uses these yet.
+The phone app has a second tab, Applications, with a search, choices by status and the time each one last changed. A + on it and on Needs you starts an application from a job link, with a Paste button. Settings on the phone has the phone's name and a Help page.
 
 The test audit in #521 reduced unit and integration results from 13,279 to 7,477. The 5,422 label examples still run, and all seven package coverage figures match the baseline. Next, integrate two models, the bug report, provider settings and the three guard rules. Continue measuring form reads and the dependency audit.
 
@@ -28,6 +28,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-26 The phone app has a second tab, Applications, with a search, choices by status and the time each one last changed. A + on it and on Needs you starts an application from a job link, with a Paste button. Settings on the phone has the phone's name and a Help page.
 - 2026-12-26 The command line tests wait for the output pipe to close. On Linux a late close could cancel the next test's timer.
 - 2026-12-26 The Pi and command line tests reuse model lookups and turns. The tests check the two-second cutoff, the last 2,000 characters of a Codex error and what a refresh sees when the app reports a form was sent.
 - 2026-12-26 When Bun 1.4.5 lost the core count after a PDF import, the test runner dropped the files meant to run in sequence. It now runs them in one group.
@@ -57,4 +58,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-26 Took the approved pictures again with the look the owner chose: neutral surfaces, a blue main button and coloured icons.
 - 2026-12-26 Filled the header's way to a question only while its answer is out of sight.
 - 2026-12-26 Said the next step in fewer words in the sidebar, with the full words on hover.
-- 2026-12-26 Gave each page, settings section and kind of file one icon colour, and made company initials grey.

@@ -2,7 +2,7 @@
 import type { Language } from "./languages.ts";
 
 /** The digits 0 to 9 in Arabic too, as the desktop shows them until the person asks for others. */
-const LOCALE: Readonly<Record<Language, string>> = { en: "en", ar: "ar-u-nu-latn" };
+export const LOCALE: Readonly<Record<Language, string>> = { en: "en", ar: "ar-u-nu-latn" };
 
 const sameDay = (one: Date, two: Date) => one.toDateString() === two.toDateString();
 

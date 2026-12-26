@@ -1,72 +1,43 @@
 import type { NeedsYou as Needs } from "@applycalm/core/phone-link/messages";
 import CircleCheck from "lucide-react-native/icons/circle-check";
 import { useTranslation } from "react-i18next";
-import { useWindowDimensions, View } from "react-native";
+import { View } from "react-native";
 import type { LinkView } from "../link/phone-link.ts";
 import { Banner } from "../parts/Banner.tsx";
 import { Card } from "../parts/Card.tsx";
 import { Notice } from "../parts/Notice.tsx";
 import { Page } from "../parts/Page.tsx";
 import { SectionTitle } from "../parts/SectionTitle.tsx";
-import { useTileSide } from "../parts/Tile.tsx";
 import { linePresses } from "../phone.ts";
-import { useBeside, useColours } from "../theme/look.tsx";
-import { CORNER, LINE_HEIGHT, SIDE, SIZE, SPACE } from "../theme/tokens.ts";
-import { QUIET_MS, useHeld, useLinePresses, useLink } from "../use.ts";
+import { useLanguage } from "../theme/look.tsx";
+import { SPACE } from "../theme/tokens.ts";
+import { QUIET_MS, useComputerNow, useHeld, useLinePresses, useLink } from "../use.ts";
 import { ToldBanner } from "./application/Told.tsx";
 import { AFTER_INITIAL } from "./ApplicationRow.tsx";
 import { atWorkBeside } from "./line-rows.ts";
 import { LineCard } from "./LineCard.tsx";
+import { LoadingRows } from "./LoadingRows.tsx";
+import type { Need } from "./need-lines.ts";
 import { needGroups } from "./need-groups.ts";
 import { NeedRow } from "./NeedRow.tsx";
 import { overLists } from "./pinned.ts";
 import { ReadyCard } from "./ReadyCard.tsx";
+import { waitingTime } from "./row-time.ts";
+import { AddLink } from "./start/AddLink.tsx";
 import { Away, isOutdated, OldBanner, OutdatedNotice } from "./Unreached.tsx";
 import { WorkingRow } from "./WorkingRow.tsx";
 
 type PairedView = Extract<LinkView, { readonly state: "paired" }>;
 
-const WAITING_ROWS = ["first", "second", "third"] as const;
-/** The company, the role and what waits: how wide each bar is, and the text it stands for. */
-const BARS = [
-  ["45%", "body"],
-  ["70%", "small"],
-  ["60%", "small"],
-] as const;
-
-/** The shape of the list, until the computer has said what waits. */
-function Loading() {
-  const { t } = useTranslation();
-  const colours = useColours();
-  const beside = useBeside();
-  const { fontScale } = useWindowDimensions();
-  const bar = { borderRadius: CORNER.chip, backgroundColor: colours.lit };
-  const side = useTileSide(SIDE.tile);
-  // A bar is as tall as the letters and stands in a line of the text's own height.
-  const line = (size: "body" | "small") => ({
-    height: SIZE[size] * fontScale,
-    marginVertical: (SIZE[size] * (LINE_HEIGHT.en - 1) * fontScale) / 2,
-  });
-  return (
-    <View accessible accessibilityRole="progressbar" accessibilityLabel={t("needs.loading")}>
-      <Card inset={AFTER_INITIAL}>
-        {WAITING_ROWS.map((row) => (
-          <View key={row} style={{ flexDirection: beside, gap: SPACE.m, padding: SPACE.l }}>
-            <View style={{ ...bar, borderRadius: CORNER.tile, width: side, height: side }} />
-            <View style={{ flexGrow: 1 }}>
-              {BARS.map(([width, size]) => (
-                <View key={width} style={{ ...bar, ...line(size), width }} />
-              ))}
-            </View>
-          </View>
-        ))}
-      </Card>
-    </View>
-  );
+interface ListProps {
+  readonly waiting: Needs["waiting"];
+  readonly now: number | undefined;
 }
 
-function List({ waiting }: { readonly waiting: Needs["waiting"] }) {
+function List({ waiting, now }: ListProps) {
   const { t } = useTranslation();
+  const language = useLanguage();
+  const timeOf = ({ since: at }: Need) => waitingTime(t, { at, now, language });
   if (waiting.length === 0)
     return (
       <Notice
@@ -84,7 +55,7 @@ function List({ waiting }: { readonly waiting: Needs["waiting"] }) {
           <SectionTitle>{t("needs.readyGroup")}</SectionTitle>
           <View style={{ gap: SPACE.m }}>
             {ready.map((need) => (
-              <ReadyCard key={`${need.application} ${need.key}`} need={need} />
+              <ReadyCard key={`${need.application} ${need.key}`} need={need} time={timeOf(need)} />
             ))}
           </View>
         </View>
@@ -92,7 +63,7 @@ function List({ waiting }: { readonly waiting: Needs["waiting"] }) {
       {answer.length === 0 ? null : (
         <Card title={t("needs.answerGroup")} inset={AFTER_INITIAL}>
           {answer.map((need) => (
-            <NeedRow key={`${need.application} ${need.key}`} need={need} />
+            <NeedRow key={`${need.application} ${need.key}`} need={need} time={timeOf(need)} />
           ))}
         </Card>
       )}
@@ -102,17 +73,19 @@ function List({ waiting }: { readonly waiting: Needs["waiting"] }) {
 
 interface ListsProps {
   readonly view: PairedView & Pick<Needs, "waiting">;
+  /** The computer's time, while the phone can be sure of it. */
+  readonly now: number | undefined;
 }
 
 /** Every application at work: those that wait for the person, for the agent and for nothing. */
-function Lists({ view }: ListsProps) {
+function Lists({ view, now }: ListsProps) {
   const { t } = useTranslation();
   const { connection, waiting, line, old } = view;
   const { sending } = useLinePresses();
   const atWork = atWorkBeside(view.atWork, line);
   return (
     <>
-      <List waiting={waiting} />
+      <List waiting={waiting} now={now} />
       {line === undefined ? null : (
         <LineCard
           line={line}
@@ -159,6 +132,7 @@ export function NeedsYou() {
     paired !== undefined && (paired.connection !== "open" || paired.old),
     QUIET_MS,
   );
+  const now = useComputerNow(closed);
   if (paired === undefined) return <Page large={title}>{null}</Page>;
   const { connection, waiting } = paired;
   if (isOutdated(connection))
@@ -168,10 +142,18 @@ export function NeedsYou() {
       </Page>
     );
   if (waiting === undefined)
-    return <Page large={title}>{connection === "away" ? <Away /> : <Loading />}</Page>;
+    return (
+      <Page large={title}>
+        {connection === "away" ? <Away /> : <LoadingRows label={t("needs.loading")} />}
+      </Page>
+    );
   return (
-    <Page large={title} pinned={<Pinned closed={closed} away={connection === "away"} />}>
-      <Lists view={{ ...paired, waiting }} />
+    <Page
+      large={title}
+      action={<AddLink />}
+      pinned={<Pinned closed={closed} away={connection === "away"} />}
+    >
+      <Lists view={{ ...paired, waiting }} now={now} />
     </Page>
   );
 }

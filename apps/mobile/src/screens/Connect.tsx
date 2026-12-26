@@ -57,6 +57,7 @@ function CodeForm() {
           label={t("connect.field")}
           placeholder={t("connect.pasteHere")}
           code
+          onPage
           autoCapitalize="none"
           autoCorrect={false}
           spellCheck={false}

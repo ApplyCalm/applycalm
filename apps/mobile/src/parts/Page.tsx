@@ -58,6 +58,8 @@ function useLift(frame: Part) {
 interface PageProps {
   /** The large title of a tab's first page, which has no bar of the phone's own over it. */
   readonly large?: string;
+  /** A button at the end of that title's line, which scrolls away with it. */
+  readonly action?: ReactNode;
   /** What stays under the title bar while the rest scrolls. */
   readonly pinned?: ReactNode;
   /** What stays at the bottom edge while the rest scrolls behind it. */
@@ -99,18 +101,25 @@ function SmallTitle({ children }: { readonly children: string }) {
 
 interface LargeTitleProps {
   readonly children: string;
+  readonly action: ReactNode;
   readonly onHeight: (height: number) => void;
 }
 
 /** The large title of a page, which scrolls away with it. */
-function LargeTitle({ children, onHeight }: LargeTitleProps) {
+function LargeTitle({ children, action, onHeight }: LargeTitleProps) {
   return (
-    <View onLayout={({ nativeEvent }) => onHeight(nativeEvent.layout.height)}>
-      <Outside>
-        <Words size="large" weight="bold" heading>
-          {children}
-        </Words>
-      </Outside>
+    <View
+      onLayout={({ nativeEvent }) => onHeight(nativeEvent.layout.height)}
+      style={{ flexDirection: "row", alignItems: "center", gap: SPACE.m }}
+    >
+      <View style={{ flexGrow: 1, flexShrink: 1 }}>
+        <Outside>
+          <Words size="large" weight="bold" heading>
+            {children}
+          </Words>
+        </Outside>
+      </View>
+      {action}
     </View>
   );
 }
@@ -171,7 +180,7 @@ function Scroll({ ref, onScroll, onLayout, large, over, children }: ScrollProps)
 
 /** A screen under its title bar. It scrolls when the text is large. On an iPhone it moves over the
  * keyboard, and app.tsx makes the room on Android. */
-export function Page({ large, pinned, footer, children }: PageProps) {
+export function Page({ large, action, pinned, footer, children }: PageProps) {
   const colours = useColours();
   const { top } = useSafeAreaInsets();
   const [offset, setOffset] = useState<"top" | "scrolled" | "past">("top");
@@ -211,7 +220,11 @@ export function Page({ large, pinned, footer, children }: PageProps) {
           over={over}
         >
           <OverKeyboard value={typed}>
-            {large === undefined ? null : <LargeTitle onHeight={measured}>{large}</LargeTitle>}
+            {large === undefined ? null : (
+              <LargeTitle action={action} onHeight={measured}>
+                {large}
+              </LargeTitle>
+            )}
             {children}
           </OverKeyboard>
         </Scroll>

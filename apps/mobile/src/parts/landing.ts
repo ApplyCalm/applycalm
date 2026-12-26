@@ -13,7 +13,7 @@ export class Landing {
     this.#clock = clock;
   }
 
-  /** A sheet came, shows something else or closed. */
+  /** A sheet came, moved, shows something else or closed. */
   readonly landed = (): void => {
     this.#stop?.();
     this.#stop = this.#clock.after(LANDED_MS, () => (this.#stop = undefined));

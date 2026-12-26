@@ -4,6 +4,7 @@ import { landing } from "../phone.ts";
 import { useColours, useShade } from "../theme/look.tsx";
 import { CORNER, SPACE, WIDEST } from "../theme/tokens.ts";
 import { Cover } from "./Cover.tsx";
+import { useKeyboard } from "./use-keyboard.ts";
 import { useWindowInsets } from "./window-insets.ts";
 
 interface SheetProps {
@@ -13,7 +14,7 @@ interface SheetProps {
   readonly children: ReactNode;
 }
 
-/** Says that what a sheet shows came, and later that it went. */
+/** Says that what a sheet shows came, moved with the keyboard or went. */
 function Lands() {
   useEffect(() => {
     landing.landed();
@@ -27,9 +28,11 @@ export function Sheet({ shows, onClose, children }: SheetProps) {
   const colours = useColours();
   const shade = useShade();
   const { top, bottom } = useWindowInsets();
+  // The keyboard moves the sheet, so the second press of a double one could land on a button.
+  const { up } = useKeyboard();
   return (
     <Modal transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
-      <Lands key={shows} />
+      <Lands key={`${shows ?? ""} ${up ? "up" : "down"}`} />
       <KeyboardAvoidingView
         behavior="padding"
         accessibilityViewIsModal

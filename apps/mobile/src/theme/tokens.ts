@@ -24,6 +24,7 @@ const LIGHT = {
   success: "#0f6e3f",
   danger: "#be123c",
   progress: "#1d56c9",
+  interview: "#7436c9",
 };
 export type Colours = Readonly<Record<keyof typeof LIGHT, string>>;
 
@@ -44,6 +45,7 @@ const DARK: Colours = {
   success: "#4ade80",
   danger: "#fb7f93",
   progress: "#7ab0ff",
+  interview: "#c4a1ff",
 };
 export const COLOURS = { light: LIGHT, dark: DARK } as const;
 
@@ -75,9 +77,9 @@ export const CORNER = { chip: 4, square: 8, tile: 12, control: 14, head: 16, car
 export const TOUCH = 48;
 /** The side of an icon beside text, of one that stands alone, and of a notice's. */
 export const ICON = { text: 18, alone: 24, large: 32 } as const;
-/** The side of the square an icon of Settings stands in, of a company's tile in a row and on its
- * own page, of a step's circle, and of a notice's mark. */
-export const SIDE = { step: 26, square: 30, tile: 44, head: 60, notice: 64 } as const;
+/** The side of the square an icon of Settings stands in, of the round + on a large title's line, of
+ * a company's tile in a row and on its own page, of a step's circle, and of a notice's mark. */
+export const SIDE = { step: 26, square: 30, add: 40, tile: 44, head: 60, notice: 64 } as const;
 /** A switch, the room around its thumb, a choice's circle and the ring of a chosen one. */
 export const SWITCH = { width: 52, edge: 3, circle: 20, ring: 6 } as const;
 export const CAMERA_HEIGHT = 280;

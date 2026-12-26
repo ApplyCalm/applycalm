@@ -14,6 +14,35 @@ import { ROW_PRESSED, SIDE, SPACE } from "../theme/tokens.ts";
 /** Where the lines between rows start, which is where their names do. */
 export const AFTER_INITIAL = SPACE.l + SIDE.tile + SPACE.m;
 
+export interface RowTime {
+  readonly short: string;
+  readonly spoken: string;
+}
+
+interface CompanyProps {
+  readonly name: string;
+  readonly time: RowTime | undefined;
+}
+
+/** The company, with the row's time at the end of its line, or under it once the text is huge. */
+function Company({ name, time }: CompanyProps) {
+  const beside = useBeside();
+  return (
+    <View style={{ flexDirection: beside, alignItems: "baseline", columnGap: SPACE.m }}>
+      <Words weight="strong" fills={beside === "row"}>
+        {name}
+      </Words>
+      {time === undefined ? null : (
+        <View style={{ flexShrink: 0 }}>
+          <Words size="small" tone="inkMuted" accessibilityLabel={time.spoken}>
+            {time.short}
+          </Words>
+        </View>
+      )}
+    </View>
+  );
+}
+
 interface ApplicationRowProps {
   readonly of: {
     readonly application: string;
@@ -24,12 +53,15 @@ interface ApplicationRowProps {
   readonly onOpen?: () => void;
   /** A button of its own at the end of the row, in place of the arrow. */
   readonly button?: ReactNode;
+  /** When it changed or since when it waits: short at the end of the company's line, and in full for
+   * a screen reader. */
+  readonly time?: RowTime | undefined;
   /** What the row says under the names. */
   readonly children?: ReactNode;
 }
 
 /** One application in a list: the company, the role and what is to say of it. A tap opens it. */
-export function ApplicationRow({ of, onOpen, button, children }: ApplicationRowProps) {
+export function ApplicationRow({ of, onOpen, button, time, children }: ApplicationRowProps) {
   const { application, company, role } = of;
   const { t } = useTranslation();
   const colours = useColours();
@@ -53,7 +85,7 @@ export function ApplicationRow({ of, onOpen, button, children }: ApplicationRowP
           <Initial company={company} />
           <View style={{ flexGrow: 1, flexShrink: 1, gap: SPACE.xs, justifyContent: "center" }}>
             <View>
-              <Words weight="strong">{company ?? t("needs.newApplication")}</Words>
+              <Company name={company ?? t("needs.newApplication")} time={time} />
               {role === null ? null : (
                 <Words size="small" tone="inkMuted">
                   {role}
