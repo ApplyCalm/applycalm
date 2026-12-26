@@ -23,8 +23,8 @@ function lastList(
   account: string | null,
 ): readonly HelperModel[] | undefined {
   for (const entry of known) {
-    if (entry.kind === "codex" && provider === "codex" && entry.account === account)
-      return entry.overview.models;
+    if (entry.kind === "tool" || (entry.account ?? null) !== account) continue;
+    if (entry.kind === "codex" && provider === "codex") return entry.overview.models;
     if (entry.kind === "cli" && entry.provider === provider) return leveled(entry.catalog.models);
     if (entry.kind === "pi" && provider === "pi") return leveled(entry.models);
     if (entry.kind === "openCode" && provider === "opencode") return leveled(entry.models);

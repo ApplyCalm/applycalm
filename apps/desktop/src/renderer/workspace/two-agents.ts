@@ -2,6 +2,7 @@
 // of them runs.
 import type { Agent } from "../../shared/job.ts";
 import type { KnownProviders } from "../../shared/known-providers.ts";
+import { providerOf, type ToolKey } from "../../shared/providers.ts";
 import { knownCli, knownCodex, knownOpenCode, knownPi } from "../known-providers.ts";
 import { shownModel } from "../settings/providers/provider-words.ts";
 
@@ -17,9 +18,13 @@ export const isTool = ({ pi, openCode, cli }: Partial<Runs>): boolean =>
 export const withPick = (agent: Agent, change: Partial<Agent>): Agent =>
   isTool(agent) || isTool(change) ? { ...NO_PARTS, ...change } : { ...agent, ...change };
 
-function toolModels(known: KnownProviders, { pi, cli }: Runs) {
-  if (cli) return knownCli(known, cli)?.models;
-  return pi ? knownPi(known) : knownOpenCode(known);
+/** The key Settings keeps the account `agent` runs on by. */
+export const setupKey = (agent: Runs): ToolKey => agent.account ?? providerOf(agent);
+
+function toolModels(known: KnownProviders, agent: Runs) {
+  const key = setupKey(agent);
+  if (agent.cli) return knownCli(known, key)?.models;
+  return agent.pi ? knownPi(known, key) : knownOpenCode(known, key);
 }
 
 interface ModelNamed {
@@ -28,27 +33,30 @@ interface ModelNamed {
   readonly name: string | null;
 }
 
-/** The model `agent` runs, also one its account picks itself, by its name in the last list read. */
-export function modelNamed(known: KnownProviders, agent: Runs): ModelNamed {
+/**
+ * The model `agent` runs, also one its account picks itself, by its name in the last list read, or
+ * else by the name the person gave a model they typed.
+ */
+export function modelNamed(known: KnownProviders, agent: Runs, given?: string): ModelNamed {
   const { model } = agent;
   if (isTool(agent)) {
     const listed = toolModels(known, agent)?.find(({ id }) => id === model);
-    return { id: model, name: listed?.name ?? shownModel(agent) };
+    return { id: model, name: listed?.name ?? given ?? shownModel(agent) };
   }
   const codex = knownCodex(known, agent.account);
   const id = model ?? codex?.ownModel ?? null;
   if (id === null) return { id, name: null };
   const listed = codex?.models.find((each) => each.id === id);
   // Pi and OpenCode name a model of OpenAI's this way.
-  return { id: `openai/${id}`, name: listed?.displayName ?? id };
+  return { id: `openai/${id}`, name: listed?.displayName ?? given ?? id };
 }
 
 /**
  * The model a past run of `agent` used, or null where it ran on its account's own. No run keeps
  * which one that was, and what the account picks today may be another.
  */
-export const modelRan = (known: KnownProviders, agent: Runs): string | null =>
-  !isTool(agent) && agent.model === null ? null : modelNamed(known, agent).name;
+export const modelRan = (known: KnownProviders, agent: Runs, given?: string): string | null =>
+  !isTool(agent) && agent.model === null ? null : modelNamed(known, agent, given).name;
 
 /** Whether both run one model, so there is nothing to compare. */
 export function sameModel(known: KnownProviders, one: Runs, two: Runs): boolean {

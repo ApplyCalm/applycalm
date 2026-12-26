@@ -754,6 +754,13 @@ The numbers from 648 to 684 and from 687 to 694 are left for other branches.
 866. Let a touch or a pen press the place where Reload application stood without a movement first. The place takes no press until the pointer moves off it or presses elsewhere, so a later tap on the same spot can stay ignored.
 867. Test Enter on Reload application followed by a click on the reopened header's link. The test covers a click on the button followed by Enter on the link.
 
+## Accounts of a provider
+
+868. Send the account the page showed with Try again on a refused search. Today the search runs on the account that is the default at the press.
+869. Remove the encrypted values of a deleted Codex account from the disk when the rewrite of their file fails and the app quits before the next save.
+870. Take a removed custom model off the favourites after two quick removals too (`forget` in `CustomModelsRow.tsx`).
+871. Keep Settings where the person scrolled it when the app opens another agent's page (`useInView` in `ProvidersPanel.tsx`).
+
 ## The phone app
 
 768. Close a sheet by a swipe down or a press on the shaded page over it.

@@ -42,7 +42,7 @@ function setupIn(services: PickServices, provider: ProviderId, { account = null 
 }
 
 /** Whether the person typed `model` for the setup `account` of `provider`, or its own for null. */
-const isTypedModel = (
+export const isTypedModel = (
   { settings }: PickServices,
   { provider, account, model }: { provider: ProviderId; account: string | null; model: string },
 ) => (toolSetupOf(settings(), account ?? provider).models ?? []).some(({ id }) => id === model);

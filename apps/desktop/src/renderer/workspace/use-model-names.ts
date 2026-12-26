@@ -1,10 +1,11 @@
 // The models of the agents on show, each by its name (two-agents.ts).
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
+import { useGivenNames } from "../custom-models.ts";
 import { knownCodex, useKnownProviders } from "../known-providers.ts";
 import { readCatalog } from "../settings/providers/use-codex-accounts.ts";
 import { setupOf } from "./sources.ts";
-import { isTool, modelNamed, modelRan, type Runs, sameModel } from "./two-agents.ts";
+import { isTool, modelNamed, modelRan, type Runs, sameModel, setupKey } from "./two-agents.ts";
 
 /**
  * Names the model an agent runs, or a past run of it ran on, and reads the list of a Codex account
@@ -13,6 +14,8 @@ import { isTool, modelNamed, modelRan, type Runs, sameModel } from "./two-agents
 export function useModelNames(agents: readonly Runs[]) {
   const { t } = useTranslation();
   const known = useKnownProviders();
+  const givenNames = useGivenNames();
+  const given = (agent: Runs) => givenNames(setupKey(agent), agent.model);
   const asked = useRef(new Set<string>());
   const unread = agents
     .filter((agent) => !isTool(agent) && !knownCodex(known, agent.account)?.models.length)
@@ -28,8 +31,9 @@ export function useModelNames(agents: readonly Runs[]) {
     }
   }, [unread]);
   return {
-    nameOf: (agent: Runs) => modelNamed(known, agent).name ?? t("twoModels.defaultModel"),
-    ranOn: (agent: Runs) => modelRan(known, agent) ?? t("twoModels.defaultModel"),
+    nameOf: (agent: Runs) =>
+      modelNamed(known, agent, given(agent)).name ?? t("twoModels.defaultModel"),
+    ranOn: (agent: Runs) => modelRan(known, agent, given(agent)) ?? t("twoModels.defaultModel"),
     same: (one: Runs, two: Runs) => sameModel(known, one, two),
   };
 }
