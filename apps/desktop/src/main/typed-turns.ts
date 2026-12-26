@@ -2,6 +2,7 @@
 // import's too. Such a tool may have a shell, so no phone may touch the live tab beside one.
 import type { Harness } from "@applycalm/harness-bridge/harness";
 import { Effect } from "effect";
+import { AccountRemoved } from "./codex-accounts.ts";
 import type { PickedCodex } from "./import-harness.ts";
 import type { ToolReading } from "./own-tools.ts";
 import { harnessOf } from "./run-agent.ts";
@@ -22,6 +23,12 @@ export type HarnessFor<Confirmed> = (
   of?: TurnOf,
 ) => Harness<unknown>;
 
+/** Ends each turn before it starts, as nobody named who gets the details in place of the account. */
+function onRemoved(): Harness<unknown> {
+  const failed = Effect.fail(new AccountRemoved());
+  return { runTurn: () => failed, runSearch: () => failed };
+}
+
 export function typedTurns() {
   let atWork = 0;
   const counted = <A, E>(run: Effect.Effect<A, E>): Effect.Effect<A, E> =>
@@ -34,12 +41,13 @@ export function typedTurns() {
     works: () => atWork > 0,
     /**
      * The same harnesses, each starting with the fields of the setup it was picked with. Their turns
-     * count where that reading of the tools has any typed.
+     * count where that reading of the tools has any typed. None starts for a setup it lacks.
      */
     counting:
       <Confirmed>(harness: HarnessFor<Confirmed>, now: () => ToolReading): HarnessFor<Confirmed> =>
       (confirmed, ownSetup, picked, of) => {
         const tools = (of?.tools ?? now()).for(picked?.account ?? null);
+        if (!tools.holds()) return onRemoved();
         const made = harness(confirmed, ownSetup, picked, { ...of, tools });
         if (!tools.anyTyped(harnessOf(picked ?? {}))) return made;
         return {

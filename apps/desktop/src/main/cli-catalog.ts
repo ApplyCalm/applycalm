@@ -17,6 +17,7 @@ import {
 } from "../shared/settings.ts";
 import { setupsOf } from "../shared/setups.ts";
 import type { KnownStore } from "./known-providers.ts";
+import { AccountRemoved } from "./codex-accounts.ts";
 import type { ToolReading } from "./own-tools.ts";
 import { PROVIDERS } from "./provider-catalog.ts";
 import { findTool, type SearchRoots } from "./provider-find.ts";
@@ -66,8 +67,9 @@ export async function askedOnce(
       ? { state: "failed" as const, models: answer.success.filter(isCliModel) }
       : { state: stateOf(answer.failure.step), models: [] };
   } catch (error) {
-    // The provider's page says which value it is.
-    if (error instanceof SecretUnreadable) return { state: "failed" as const, models: [] };
+    // The provider's page says which value it is. The page of a removed setup goes with it.
+    if (error instanceof SecretUnreadable || error instanceof AccountRemoved)
+      return { state: "failed" as const, models: [] };
     throw error;
   }
 }

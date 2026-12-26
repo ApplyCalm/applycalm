@@ -1,6 +1,6 @@
 // Two setups of one provider never answer for each other. Stand-in tools and made-up data only.
-import { deepEqual, equal, ok } from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { deepEqual, equal, ok, throws } from "node:assert/strict";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
@@ -37,14 +37,18 @@ function twoTools(name: string) {
   plantCli(own, "grok");
   const path = plantCli(work, "grok");
   const settings: Settings = { ...FIRST, setups: [{ id: WORK, name: "Work", tool: { path } }] };
+  let now = settings;
   const roots = { path: "", home: "", providerRoot: join(root, name), platform: "darwin" } as const;
   return {
     own,
     work,
     settings,
+    removeWork: () => {
+      now = FIRST;
+    },
     services: {
       searchRoots: searchRoots(roots),
-      tools: toolsOf({ PATH: process.env["PATH"] ?? "" }, () => settings),
+      tools: toolsOf({ PATH: process.env["PATH"] ?? "" }, () => now),
       runsDir,
     },
   };
@@ -76,6 +80,52 @@ void test("a setup starts with its own fields, and its provider's path alone sta
   // Another provider reads as its own through any setup.
   equal(work.path("claude"), null);
   equal(tools.placed("grok")["GROK_HOME"], "/own/home");
+});
+
+void test("a removed setup reads as nobody's, and never as its provider's own", () => {
+  let settings: Settings = { ...FIRST, tools: { grok: { path: "/own/grok" } }, setups: NAMED };
+  const tools = toolsOf({}, () => settings);
+  const [work, before] = [tools.for(WORK), tools.now().for(WORK)];
+  equal(work.holds(), true);
+  settings = { ...settings, setups: [] };
+  equal(work.holds(), false);
+  for (const read of [
+    work.path,
+    work.home,
+    work.placed,
+    work.typed,
+    work.variables,
+    work.anyTyped,
+    work.mark,
+  ])
+    throws(() => read("grok"), AccountRemoved);
+  // Another provider reads as its own, and a reading from before keeps what it read.
+  equal(work.path("claude"), null);
+  equal(before.path("grok"), "/own/grok");
+  equal(tools.for(null).holds(), true);
+});
+
+void test("a removed setup signs nobody in or out, and lists no models", async () => {
+  const { own, services, removeWork } = twoTools("removed");
+  const changed: (readonly unknown[])[] = [];
+  const catalogs = cliCatalog();
+  const signIns = providerSignIns({
+    ...services,
+    cliCatalog: catalogs,
+    runs: runCounts(),
+    closed: new AbortController().signal,
+    open: () => Promise.resolve(true),
+    tell: () => {},
+    signInChanged: (...whose) => Promise.resolve(void changed.push(whose)),
+  });
+  removeWork();
+  equal(await signIns.signOut(WORK), "failed");
+  equal(existsSync(join(own, "grok-signed-out")), false);
+  equal(await signIns.run({ provider: "grok", account: WORK }), "failed");
+  deepEqual(changed, []);
+  const { signal } = new AbortController();
+  const asked = { provider: "grok", account: WORK } as const;
+  deepEqual(await catalogs.read(services, signal, asked), { state: "failed", models: [] });
 });
 
 void test("each setup's tool is asked for its own models", { timeout: 20_000 }, async () => {
