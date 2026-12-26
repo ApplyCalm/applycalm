@@ -48,3 +48,17 @@ export const knownPi = (all: KnownProviders, key: ToolKey = "pi") =>
   all.filter(isKind("pi")).find(isOf(key))?.models;
 export const knownOpenCode = (all: KnownProviders, key: ToolKey = "opencode") =>
   all.filter(isKind("openCode")).find(isOf(key))?.models;
+
+/** The models the setup of `key` listed when it was last asked. */
+export function knownModels(all: KnownProviders, key: ToolKey): readonly string[] {
+  const provider = providerOfKey(key);
+  const models =
+    provider === "codex"
+      ? knownCodex(all, accountOfKey(key))?.models
+      : provider === "pi"
+        ? knownPi(all, key)
+        : provider === "opencode"
+          ? knownOpenCode(all, key)
+          : knownCli(all, key)?.models;
+  return (models ?? []).map(({ id }) => id);
+}

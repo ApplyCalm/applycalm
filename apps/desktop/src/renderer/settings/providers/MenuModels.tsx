@@ -84,6 +84,8 @@ function staysWords(t: TFunction, stays: Stays | "last") {
     return { word: t("settings.menuModels.inUse"), why: t("settings.menuModels.inUseWhy") };
   if (stays === "favorite")
     return { word: t("settings.menuModels.favorite"), why: t("settings.menuModels.favoriteWhy") };
+  if (stays === "custom")
+    return { word: t("settings.menuModels.custom"), why: t("settings.menuModels.customWhy") };
   return { word: undefined, why: t("settings.menuModels.lastWhy") };
 }
 
@@ -253,14 +255,14 @@ function ModelList({ id, entry, models, ids, stays }: ListProps) {
 export function MenuModels({ source, models, ids: withIds = false, own }: MenuModelsProps) {
   const { t } = useTranslation();
   const locale = useLocale();
-  const { entries, defaults } = use(MenuModelsContext);
+  const { entries, defaults, isCustom } = use(MenuModelsContext);
   const agent = useAgentInUse();
   const favorites = useFavorites();
   const [open, setOpen] = useState(false);
   const list = useId();
   if (models.length < 2) return null;
   const entry = entryOf(entries, source);
-  const why = staysIn(defaults, agent, favorites.entries);
+  const why = staysIn(defaults, agent, favorites.entries, isCustom);
   const stays = (model: string) => why(source, model, model === own);
   const ids = models.map((model) => model.id);
   const hidden = hiddenOf(ids, entry, (model) => stays(model) !== undefined).length;

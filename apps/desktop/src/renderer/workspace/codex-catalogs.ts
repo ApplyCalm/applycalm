@@ -1,9 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+import { use, useEffect, useRef, useState } from "react";
+import { andCustomCodex } from "../custom-models.ts";
 import { knownCodex, useKnownProviders } from "../known-providers.ts";
+import { MenuModelsContext } from "../menu-models.ts";
 import type { CodexView } from "../settings/providers/provider-status.ts";
 import { listsModels, modelsStatus } from "./agent-pick.ts";
 import type { Source } from "./picker-models.ts";
-import { setupOf } from "./sources.ts";
+import { keyOf, setupOf } from "./sources.ts";
 
 export type Catalogs = Readonly<Record<string, CodexView>>;
 
@@ -20,14 +22,20 @@ export interface AccountStatus {
   readonly retry: (() => void) | undefined;
 }
 
-/** A list from the last check stands until this visit's own answers. */
+/** A list from the last check stands until this visit's own answers. The person's models join both. */
 function useViews(catalogs: Catalogs, sources: readonly Source[]) {
   const known = useKnownProviders();
-  const viewOf = (id: string): CodexView | undefined => {
+  const { customOf } = use(MenuModelsContext);
+  const listOf = (id: string): CodexView | undefined => {
     const view = catalogs[id];
     if (view !== undefined && view !== "loading") return view;
     const last = knownCodex(known, setupOf(id));
     return last !== undefined && listsModels(last) ? last : view;
+  };
+  const viewOf = (id: string): CodexView | undefined => {
+    const view = listOf(id);
+    if (view === undefined || typeof view === "string") return view;
+    return andCustomCodex(view, customOf(keyOf(id)));
   };
   const shown = sources.flatMap(({ id }) => {
     const view = viewOf(id);

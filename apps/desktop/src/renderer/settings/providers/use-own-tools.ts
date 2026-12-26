@@ -14,7 +14,7 @@ interface Page extends Pick<ReturnType<typeof useProviderNotices>, "setNotices">
 
 /** An empty value takes a saved setting away, so Codex's own default applies. */
 const CODEX_DEFAULTS = { codexModel: "", codexEffort: "", codexServiceTier: "" };
-const NOTHING_SET = { path: "", home: "", args: "", variables: [] };
+const NOTHING_SET = { path: "", home: "", args: "", variables: [], models: [] };
 
 /** What the person set for each provider's own tool, whose rows are checked anew once it changed. */
 export function useOwnTools(state: SettingsState, page: Page) {

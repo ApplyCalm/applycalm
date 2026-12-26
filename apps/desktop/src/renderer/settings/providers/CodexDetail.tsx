@@ -6,6 +6,7 @@ import { Button, IconButton } from "@applycalm/ui";
 import type { ProviderOverview } from "../../../shared/providers.ts";
 import type { AccountColour, AccountLook } from "../../../shared/account-look.ts";
 import type { CodexAccount } from "../../../shared/settings.ts";
+import type { CodexOverview } from "../../../shared/settings-info.ts";
 import { HomeRow, NameRow, RemoveRow, UseRow } from "./AccountRows.tsx";
 import { ColourRow, DetailsRow } from "./AccountLookRows.tsx";
 import { AccountsRow } from "./AddAccountRow.tsx";
@@ -25,6 +26,8 @@ import {
   type ProviderNotice,
   RunsRow,
 } from "./DetailParts.tsx";
+import { andCustomCodex } from "../../custom-models.ts";
+import { CustomModelsRow } from "./CustomModelsRow.tsx";
 import { codexStatus, type CodexView } from "./provider-status.ts";
 import { providerName } from "./provider-words.ts";
 import { type PickerAccess, PickerRow } from "./PickerRow.tsx";
@@ -348,6 +351,34 @@ function PlaceRows({ props }: { readonly props: CodexDetailProps }) {
   );
 }
 
+/** The models Codex lists with the person's own beside them, and the row that adds one. */
+function CodexModels({
+  loaded,
+  props,
+}: {
+  readonly loaded: CodexOverview | undefined;
+  readonly props: CodexDetailProps;
+}) {
+  const { setups, place, savedModel } = props;
+  const key = keyOfPage(props);
+  const custom = setups.of(key).models ?? [];
+  return (
+    <>
+      {loaded === undefined ? null : (
+        <ModelRows overview={andCustomCodex(loaded, custom)} props={props} />
+      )}
+      <CustomModelsRow
+        key={`${key} models`}
+        id="codex"
+        account={place.account?.id}
+        setups={setups}
+        disabled={props.busy !== "none"}
+        chosen={savedModel || undefined}
+      />
+    </>
+  );
+}
+
 /**
  * Codex, the provider ApplyCalm runs applications with, in the person's own home or an account's:
  * sign-in, model, effort, speed, and where Codex keeps the sign-in.
@@ -397,7 +428,7 @@ export function CodexDetail(props: CodexDetailProps) {
         {coloured ? (
           <ColourRow look={look} onColour={props.actions.onColour} disabled={busy} />
         ) : null}
-        {loaded === undefined ? null : <ModelRows overview={loaded} props={props} />}
+        <CodexModels loaded={loaded} props={props} />
         {loaded?.signedIn ? <LimitRow provider="codex" account={account?.id} /> : null}
         <PlaceRows props={props} />
       </div>

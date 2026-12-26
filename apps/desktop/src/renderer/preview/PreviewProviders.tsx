@@ -1,4 +1,4 @@
-import type { ProviderId } from "../../shared/providers.ts";
+import { type ProviderId, providerOfKey } from "../../shared/providers.ts";
 import type { ToolCheck } from "../../shared/tool-calls.ts";
 import type { CodexView, ProvidersRead } from "../settings/providers/provider-status.ts";
 import type { ProviderNotice } from "../settings/providers/DetailParts.tsx";
@@ -19,6 +19,7 @@ import {
   PROVIDERS,
   STILL_ADDING,
 } from "./data/providers.ts";
+import { SETUPS, WITH_SETUPS } from "./data/setups.ts";
 import { codexAtOwnPath, NO_FAULTS, OWN_FAULTS, providersAtOwnPath } from "./data/tool-setups.ts";
 import { NOW } from "./data/time.ts";
 import { usePreviewSetups } from "./preview-setups.ts";
@@ -33,6 +34,8 @@ interface Variant {
   readonly signInPage?: boolean;
   /** Whether Maya's other Codex accounts show, with Work running her applications. */
   readonly accounts?: boolean;
+  /** Whether Maya's other account of Claude Code shows. */
+  readonly setups?: boolean;
   /** Whether Work signs in while another page shows. */
   readonly workSigningIn?: boolean;
   /** Whether Maya saved a model and a reasoning level of her own for Codex. */
@@ -42,6 +45,8 @@ interface Variant {
 }
 
 const WITH_ACCOUNTS: Variant = { read: PROVIDERS, codex: CODEX, accounts: true };
+const WITH_ALL: Variant = { ...WITH_ACCOUNTS, read: WITH_SETUPS, setups: true };
+const ADDED = { setups: SETUPS, ownColours: { claude: "purple" } };
 
 /** Each state of Providers, by the address after the provider, as "settings/claude/nothing". */
 const VARIANTS: Readonly<Record<string, Variant>> = {
@@ -86,6 +91,7 @@ const VARIANTS: Readonly<Record<string, Variant>> = {
   checking: { read: "checking", codex: "loading" },
   failed: { read: "failed", codex: "failed" },
   accounts: WITH_ACCOUNTS,
+  setups: WITH_ALL,
   custom: { read: PROVIDERS, codex: CODEX, custom: true },
   own: { read: PROVIDERS, codex: CODEX, own: NO_FAULTS },
   "own-empty": { read: PROVIDERS, codex: CODEX },
@@ -165,12 +171,13 @@ export function PreviewProviders({
 }) {
   const { id, rest } = providerInRoute(route);
   const account = id === "codex" ? ACCOUNTS.find((each) => each.id === rest[0]) : undefined;
+  const setup = SETUPS.find((each) => each.id === rest[0] && providerOfKey(each.id) === id);
   const named = rest[0] === undefined ? undefined : VARIANTS[rest[0]];
   const state: Variant =
-    (account === undefined ? named : WITH_ACCOUNTS) ??
+    (setup !== undefined ? WITH_ALL : account === undefined ? named : WITH_ACCOUNTS) ??
     (first ? { read: NO_PROVIDERS, codex: CODEX_MISSING } : { read: PROVIDERS, codex: CODEX });
   const variant = atOwnPath(state, id);
-  const key = account?.id ?? id;
+  const key = account?.id ?? setup?.id ?? id;
   const notices: Partial<Record<string, ProviderNotice>> =
     variant.notice === undefined ? {} : { [key]: variant.notice };
   // Sign in starts a sign-in that never ends, which Cancel sign-in ends.
@@ -191,7 +198,8 @@ export function PreviewProviders({
       now={NOW}
       selected={id}
       failed={failedInRoute(route)}
-      selectedAccount={account?.id}
+      selectedAccount={account?.id ?? setup?.id}
+      added={variant.setups === true ? ADDED : undefined}
       codex={signedOut === "codex" ? CODEX_SIGNED_OUT : variant.codex}
       signingOut={undefined}
       accounts={

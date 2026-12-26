@@ -1,7 +1,12 @@
 import { useEffect, useState } from "react";
 import type { ProviderId, ToolKey } from "../../../shared/providers.ts";
 import type { ToolCheck } from "../../../shared/tool-calls.ts";
-import { type ToolChange, type ToolSetup, toolSetupOf } from "../../../shared/tool-setup.ts";
+import {
+  onlyModels,
+  type ToolChange,
+  type ToolSetup,
+  toolSetupOf,
+} from "../../../shared/tool-setup.ts";
 import type { SettingsState } from "../../use-settings.ts";
 import { useWindowReturn } from "./use-installations.ts";
 
@@ -55,7 +60,7 @@ export function useToolSetups(
     });
     if (refused) return "noEncryption";
     if (!kept) return "failed";
-    changed(next.setup ?? next.provider);
+    if (!onlyModels(next)) changed(next.setup ?? next.provider);
     return "saved";
   };
   return { of: (key) => toolSetupOf(settings, key), change, check: checkTool, browse };
@@ -70,7 +75,8 @@ export function useToolCheck(setups: ToolSetups, id: ToolKey): ToolCheck | "fail
   const [found, show] = useState<{ look: string; id: ToolKey; check: ToolCheck | "failed" }>();
   const visit = useWindowReturn(true);
   const { check } = setups;
-  const look = JSON.stringify([setups.of(id), visit]);
+  const { models: _models, ...fields } = setups.of(id);
+  const look = JSON.stringify([fields, visit]);
   useEffect(() => {
     let current = true;
     const answered = (answer: ToolCheck | "failed") => {
