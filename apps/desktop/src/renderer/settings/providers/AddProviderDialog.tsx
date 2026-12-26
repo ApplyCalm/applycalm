@@ -10,9 +10,11 @@ const OFF = "disabled:bg-sunken disabled:text-ink-muted";
 
 type Panes = Partial<Record<AddProviderStep, HTMLElement>>;
 
+// A TextField's input has no type of its own, which a browser takes for text.
+const FIRST = "[role=radio][aria-checked=true], input[type=text], input:not([type])";
+
 /** Where the person starts in a step: the card in use, or the first field. */
-const firstIn = (pane: HTMLElement | undefined) =>
-  pane?.querySelector<HTMLElement>("[role=radio][aria-checked=true], input[type=text]") ?? null;
+const firstIn = (pane: HTMLElement | undefined) => pane?.querySelector<HTMLElement>(FIRST) ?? null;
 
 /** The field that holds a text nobody could save, or a variable that still waits for its value. */
 function unfinishedIn(pane: HTMLElement | undefined): HTMLElement | undefined {

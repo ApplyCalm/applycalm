@@ -28,6 +28,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-26 Add provider starts its name step in the name field, and an added account's page takes the focus as the dialog closes.
 - 2026-12-26 The documents describe several setups of a provider, Add provider and custom models.
 - 2026-12-26 Settings has a row for custom models on the page of each provider and account, and the agent menu shows them.
 - 2026-12-26 A provider keeps the models a person adds to it by name, and turns, helpers, mentions and the fallback model can run with them.
@@ -57,4 +58,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-26 The title of an application that could not be opened reads whole in a narrow window. It goes under the sidebar button and Reload application when the three do not fit on one row.
 - 2026-12-26 A second click on Reload application no longer follows a link of the reopened application's header, and a long job search name stays inside that header.
 - 2026-12-26 A second click on Reload application no longer opens the side chat of the application that comes back. The button keeps clear of the side chat button's place, and in a narrow window the title is cut short.
-- 2026-12-26 Traces for developers says first whether traces are on and where they go, what each step tells and when a test goes out. A typed address says that it is not saved. One that can't be used takes the keyboard back to its field.
