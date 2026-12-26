@@ -28,6 +28,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-27 The shared-folder test looks for the new title of an account's page too.
 - 2026-12-27 Took the 27 pictures of the provider accounts again on the combined build.
 - 2026-12-27 Two end-to-end tests wait for the state they count: off-web for the turn an answer starts, provider-retry for Settings to be gone.
 - 2026-12-27 Five end-to-end tests go by the new names of a provider's accounts: the page of one is titled "Codex · Work", and a model's row in the agent menu shows its account.
@@ -57,4 +58,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-26 A report checks for private labels in Arabic, Spanish, French, German and Portuguese, and says when the saved profile could not be read. Changing, clearing or closing a report stops a GitHub page that has not opened yet, and a double press on Close no longer reaches the page behind it.
 - 2026-12-26 “Report a problem” stands in Settings, in the notice of an error and in the commands. The person writes and edits every word, and a press opens GitHub's new-issue page in their own browser with the text filled in, or copies it. The app sends nothing. Of an error the report holds its kind, time and places in the app's own code, never its message.
 - 2026-12-26 The pictures show the CV card before and after the two-model option, the choice of accounts and the two drafts side by side in English and Arabic.
-- 2026-12-26 A kept version of a CV is the one the person read: what they turned off in the copy stays off in the first one, a keep from a third application takes its own pair, an approved version is compared even when both say the same, and a run on its account's own model reads "Default model" (council round 2 on two models).

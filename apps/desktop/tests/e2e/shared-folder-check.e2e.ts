@@ -79,7 +79,7 @@ async function open(page: Page, account: string, name: string) {
   await page.evaluate((id) => {
     location.hash = `settings/codex/${id}`;
   }, account);
-  await shown(page.getByRole("heading", { name, exact: true }));
+  await shown(page.getByRole("heading", { name: `Codex · ${name}`, exact: true }));
 }
 
 /** Side's page names its own moved folder, whatever the shared folder holds. */
