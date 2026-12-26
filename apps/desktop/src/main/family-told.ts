@@ -23,8 +23,10 @@ export function familyTold(
       family.map(({ id, name, role, status, cv, sent }) => [id, name, role, status, cv, sent]),
     );
     if (last.get(first.family) === shown) return;
-    last.set(first.family, shown);
+    // Kept only once all are told, so a page that could not be told is told again.
+    last.delete(first.family);
     for (const { id } of family) if (id !== application) tell(id);
+    last.set(first.family, shown);
   };
   return {
     changed: twice(again, (application, stopped) => look(application).catch(stopped)),

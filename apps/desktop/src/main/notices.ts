@@ -53,19 +53,35 @@ type Check = (application: number, stopped: (error: unknown) => void) => Promise
 
 /**
  * Runs `check`, and a failed one once more in a moment. The person learns of a failure only when it
- * lasts: what failed with it, as their press, says so itself.
+ * lasts: what failed with it, as their press, says so itself. A newer look that goes well saw all
+ * the failed one missed, so it ends that wait.
  */
 export function twice({ later, failed }: Again, check: Check): Notices["changed"] {
-  const again = new Set<number>();
-  return (application) =>
-    check(application, () => {
-      if (again.has(application)) return;
-      again.add(application);
-      later(() => {
-        again.delete(application);
-        return check(application, failed);
-      });
+  let looks = 0;
+  // Each application whose failed look runs once more, with the newest look that failed.
+  const again = new Map<number, { newest: number }>();
+  const wait = (application: number, look: number) => {
+    const waits = { newest: look };
+    again.set(application, waits);
+    later(async () => {
+      if (again.get(application) !== waits) return;
+      again.delete(application);
+      await check(application, failed);
     });
+  };
+  return async (application) => {
+    looks += 1;
+    const look = looks;
+    let well = true;
+    await check(application, () => {
+      well = false;
+      const waits = again.get(application);
+      if (waits === undefined) wait(application, look);
+      else waits.newest = Math.max(waits.newest, look);
+    });
+    const waits = again.get(application);
+    if (well && waits !== undefined && waits.newest < look) again.delete(application);
+  };
 }
 
 /** What the words of a banner need beside the kind of a wait. */
