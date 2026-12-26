@@ -296,7 +296,7 @@ void test("an application says how long its agent worked, without the helpers be
 
 void test("a price of the person's stands until they change or drop it", () =>
   inFolder(async (folder) => {
-    const price = { provider: "pi", model: "openai/sample", input: 1, output: 8.5 };
+    const price = { provider: "pi", account: null, model: "openai/sample", input: 1, output: 8.5 };
     const caches = { cacheRead: 0.1, cacheWrite: 0 };
     await inStore(folder, setUsagePrice({ ...price, ...caches }));
     await inStore(folder, setUsagePrice({ ...price, ...caches, input: 2 }));
@@ -305,4 +305,20 @@ void test("a price of the person's stands until they change or drop it", () =>
     ]);
     await inStore(folder, dropUsagePrice(price));
     assert.deepEqual(await inStore(folder, usagePrices), []);
+  }));
+
+void test("a price is one account's, and another account of the provider has its own", () =>
+  inFolder(async (folder) => {
+    const rates = { input: 1, cacheRead: 1, cacheWrite: 1, output: 8 };
+    const own = { provider: "claude", account: null, model: "sample", ...rates };
+    const work = { ...own, account: "claude-work", input: 3 };
+    const home = { ...own, account: "claude-home", input: 5 };
+    for (const price of [work, own, home]) await inStore(folder, setUsagePrice(price));
+    await inStore(folder, setUsagePrice({ ...own, output: 9 }));
+    const all = async () => plain(await inStore(folder, usagePrices));
+    assert.deepEqual(await all(), [{ ...own, output: 9 }, home, work]);
+    await inStore(folder, dropUsagePrice(own));
+    assert.deepEqual(await all(), [home, work]);
+    await inStore(folder, dropUsagePrice(work));
+    assert.deepEqual(await all(), [home]);
   }));

@@ -3,13 +3,19 @@
 import { ChoiceGroup } from "@applycalm/ui";
 import { type ComponentProps, type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { CodexAccount, Settings } from "../../../shared/settings.ts";
-import type { Priced, UsageRow } from "../../../shared/usage.ts";
+import type { Settings } from "../../../shared/settings.ts";
+import type { Priced } from "../../../shared/usage.ts";
 import { useLocale } from "../../i18n.ts";
 import { SettingsSection } from "../SettingsSection.tsx";
 import { columnsOf } from "./columns.ts";
-import { bucketsOf, figuresOf, type Group, groupsOf, type Measure } from "./figures.ts";
-import { ModelDialog } from "./ModelDialog.tsx";
+import {
+  bucketsOf,
+  figuresOf,
+  type Group,
+  groupsOf,
+  type Measure,
+  type ModelOf,
+} from "./figures.ts";
 import {
   accountLines,
   dayLines,
@@ -22,10 +28,11 @@ import { UsageFilters } from "./UsageFilters.tsx";
 import { UsageKeeping } from "./UsageKeeping.tsx";
 import { UsageKinds } from "./UsageKinds.tsx";
 import { UsageLimits } from "./UsageLimits.tsx";
+import { UsageModel } from "./UsageModel.tsx";
 import { UsagePrices } from "./UsagePrices.tsx";
 import { UsageProviders } from "./UsageProviders.tsx";
 import { UsageSummary } from "./UsageSummary.tsx";
-import type { Speak } from "./usage-words.ts";
+import type { Named, Speak } from "./usage-words.ts";
 import { type ReadUsage, type UsageActions, useUsage } from "./use-usage.ts";
 import { type UsageView, useUsageView } from "./view.ts";
 
@@ -82,8 +89,8 @@ function Sums({ speak, read, view, change, counted }: ShownProps) {
 }
 
 interface BreakdownProps extends ShownProps {
-  readonly accounts: readonly CodexAccount[];
-  readonly onModel: (of: Priced) => void;
+  readonly accounts: readonly Named[];
+  readonly onModel: (of: ModelOf) => void;
 }
 
 function Breakdown({ speak, read, view, change, accounts, onModel, counted }: BreakdownProps) {
@@ -134,16 +141,11 @@ function Breakdown({ speak, read, view, change, accounts, onModel, counted }: Br
   );
 }
 
-const isOf =
-  ({ provider, model }: Priced) =>
-  (one: Pick<UsageRow, "provider" | "model">) =>
-    one.provider === provider && one.model === model;
-
-/** The models used on the person's own keys whose cost no one told. */
+/** The models used on the person's own keys whose cost no one told, by the account that pays. */
 const unpricedOf = ({ rows, prices }: ReadUsage): readonly Priced[] =>
-  groupsOf(rows, prices, "model", "cost")
+  groupsOf(rows, prices, "payer", "cost")
     .filter(({ of, figures }) => figures.unpriced > 0 && of.model !== "")
-    .map(({ of: { provider, model } }) => ({ provider, model }));
+    .map(({ of: { provider, account, model } }) => ({ provider, account, model }));
 
 /** The first part of the page: what it counts, the choices and `children` under them. */
 function Top({
@@ -175,8 +177,8 @@ export function UsagePage({ visible, settings, actions }: UsagePageProps) {
   const speak = { t, locale: useLocale(), language: settings.language };
   const { view, change } = useUsageView();
   const read = useUsage(actions, view.days, visible);
-  const [model, setModel] = useState<Priced | null>(null);
-  const accounts = settings.codexAccounts ?? [];
+  const [model, setModel] = useState<ModelOf | null>(null);
+  const accounts = [...(settings.codexAccounts ?? []), ...(settings.setups ?? [])];
   const section = (content: ReactNode) => (
     <Top speak={speak} view={view} change={change}>
       {content}
@@ -193,8 +195,6 @@ export function UsagePage({ visible, settings, actions }: UsagePageProps) {
     view.measure === "limits"
       ? undefined
       : { speak, read, view, change, counted: countedIn(read, view, view.measure) };
-  const ofModel = model === null ? [] : read.rows.filter(isOf(model));
-  const price = model === null ? undefined : read.prices.find(isOf(model));
   return (
     <>
       {section(
@@ -210,19 +210,19 @@ export function UsagePage({ visible, settings, actions }: UsagePageProps) {
           speak={speak}
           prices={read.prices}
           unpriced={unpricedOf(read)}
+          accounts={accounts}
           onModel={setModel}
         />
       ) : null}
       <UsageKeeping speak={speak} keptDays={read.keptDays} actions={actions} />
       {model === null ? null : (
-        <ModelDialog
+        <UsageModel
           speak={speak}
           of={model}
-          figures={figuresOf(ofModel, read.prices)}
-          days={read.days}
-          price={price}
-          own={model.model !== "" && (price !== undefined || ofModel.some(({ ownKey }) => ownKey))}
+          read={read}
+          accounts={accounts}
           actions={actions}
+          onPayer={setModel}
           onClose={() => setModel(null)}
         />
       )}

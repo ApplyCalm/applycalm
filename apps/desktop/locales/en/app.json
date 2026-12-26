@@ -2946,6 +2946,7 @@
       "output": "Output",
       "cacheRead": "Cache read",
       "cacheWrite": "Cache write",
+      "each": "Each account that uses this model with an API key has its own price.",
       "wrong": "Enter a price from 0 to 100,000, such as 2.50.",
       "save": "Save price",
       "drop": "Remove price"

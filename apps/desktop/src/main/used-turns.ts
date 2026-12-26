@@ -27,11 +27,10 @@ export interface Keeping extends Forgetting {
   readonly now?: () => number;
 }
 
-/** The id of the Codex account a turn runs with, or null for the person's own. */
-function accountOf({ settings, providers: { data } }: Counted, picked: PickedCodex | undefined) {
-  if (providerOf(picked) !== "codex") return null;
-  return picked === undefined ? runAccount(data, settings()).id : (picked.account ?? null);
-}
+/** The id of the account or setup a turn runs with, or null for the provider's own. */
+const accountOf = ({ settings, providers: { data } }: Counted, picked: PickedCodex | undefined) =>
+  // A turn with no pick is Codex's, with the account Settings names.
+  picked === undefined ? runAccount(data, settings()).id : (picked.account ?? null);
 
 /** The model the person picked, without its provider's name, or nothing where the tool chooses. */
 const modelOf = (picked: PickedCodex | undefined): string =>

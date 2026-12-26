@@ -133,6 +133,7 @@ const madeUpUsage = (first: boolean): UsageActions => ({
         : [
             {
               provider: "codex",
+              account: "work",
               model: "gpt-6.2-codex",
               input: 1.25,
               cacheRead: 0.125,

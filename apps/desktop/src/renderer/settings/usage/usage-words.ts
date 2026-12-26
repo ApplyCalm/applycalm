@@ -1,7 +1,8 @@
 // The words of the Usage page, each from a message key written out in full.
 import type { TFunction } from "i18next";
-import type { CodexAccount, Language } from "../../../shared/settings.ts";
-import type { UsageRow, WorkedOn } from "../../../shared/usage.ts";
+import type { Language } from "../../../shared/settings.ts";
+import type { NamedSetup } from "../../../shared/setups.ts";
+import type { UsagePrice, UsageRow, WorkedOn } from "../../../shared/usage.ts";
 import { clock, compact, count, dayMonth, dollars, listed, type Locale } from "../../format.ts";
 import { providerName } from "../providers/provider-words.ts";
 import type { Bucket, Figures, Kinds, Measure, Period } from "./figures.ts";
@@ -62,14 +63,21 @@ export const kindWords = (
   { kind: "written", name: t("usage.kinds.written") },
 ];
 
+/** What a price is for a million tokens read and written. */
+export const priceWords = ({ t, locale }: Speak, { input, output }: UsagePrice): string =>
+  t("usage.prices.is", { read: dollars(input, locale), written: dollars(output, locale) });
+
 export const modelWords = (t: TFunction, model: string): string =>
   model === "" ? t("usage.unnamedModel") : model;
 
-/** The account a row is of: a Codex account by the person's name for it, else the provider. */
+/** An account or setup the person added, as the page names it. */
+export type Named = Pick<NamedSetup, "id" | "name">;
+
+/** The account a row is of: one the person added by their name for it, else the provider. */
 export function accountWords(
   t: TFunction,
   { provider, account }: Pick<UsageRow, "provider" | "account">,
-  accounts: readonly CodexAccount[],
+  accounts: readonly Named[],
 ): string {
   const name = providerName(t, provider);
   if (account === null) return name;

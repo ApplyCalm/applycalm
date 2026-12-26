@@ -3,19 +3,18 @@
 import { Icon } from "@applycalm/ui";
 import { CircleAlert } from "lucide-react";
 import type { AccountLimits } from "../../../shared/limits.ts";
-import type { CodexAccount } from "../../../shared/settings.ts";
 import { useNowUntil } from "../../use-now-until.ts";
 import { whenWords } from "../../when-words.ts";
 import { limitWords, windowsAt } from "../providers/limit-words.ts";
 import { elapsedOf, paceOf } from "./figures.ts";
 import { UsageBar } from "./UsageBar.tsx";
 import { ProviderMark } from "./UsageProviders.tsx";
-import { accountWords, type Speak } from "./usage-words.ts";
+import { accountWords, type Named, type Speak } from "./usage-words.ts";
 
 interface UsageLimitsProps {
   readonly speak: Speak;
   readonly limits: readonly AccountLimits[];
-  readonly accounts: readonly CodexAccount[];
+  readonly accounts: readonly Named[];
 }
 
 type Window = AccountLimits["windows"][number];

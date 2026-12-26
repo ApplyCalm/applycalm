@@ -81,6 +81,9 @@ void test("an account is named as the person named it, and one they removed as t
   assert.equal(named(null), "Codex");
   assert.equal(named("work"), "Codex · Work");
   assert.equal(named("gone"), "Codex · removed account");
+  const setups = [...accounts, { id: "claude-work", name: "Work" }];
+  const setup = { provider: "claude", account: "claude-work" } as const;
+  assert.equal(accountWords(t, setup, setups), "Claude Code · Work");
 });
 
 void test("work is named by its application, the reading of CVs, or as deleted", () => {

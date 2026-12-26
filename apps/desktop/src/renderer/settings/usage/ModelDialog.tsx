@@ -1,11 +1,11 @@
 // What is known of one model on the Usage page, and the person's own price for it where they pay by
 // the token, as T3 Code's model dialog and custom model prices.
 import { Button, Dialog, TextField } from "@applycalm/ui";
-import { useState } from "react";
+import { useId, useState } from "react";
 import type { Priced, UsagePrice } from "../../../shared/usage.ts";
 import { count, dollars } from "../../format.ts";
 import { providerName } from "../providers/provider-words.ts";
-import type { Figures, Period } from "./figures.ts";
+import type { Figures, ModelOf, Period } from "./figures.ts";
 import { type Rate, RATES, readPrices, type Typed, typedOf } from "./price-form.ts";
 import { UsageKinds } from "./UsageKinds.tsx";
 import {
@@ -14,21 +14,30 @@ import {
   modelWords,
   paidWords,
   periodWords,
+  priceWords,
   type Speak,
 } from "./usage-words.ts";
 import type { UsageActions } from "./use-usage.ts";
 
+/** An account that pays for the model by the token, with the price the person set for it. */
+export interface Payer {
+  readonly of: Priced;
+  readonly name: string;
+  readonly price: UsagePrice | undefined;
+}
+
 interface ModelDialogProps {
   readonly speak: Speak;
-  readonly of: Priced;
+  readonly of: ModelOf;
+  /** Whose figures these are: a provider's, or one account's. */
+  readonly name: string;
   readonly figures: Figures;
   /** The period the figures are of. */
   readonly days: Period;
-  /** The price the person set, if they did. */
-  readonly price: UsagePrice | undefined;
-  /** Whether the person pays for this model by the token, so a price of theirs counts. */
-  readonly own: boolean;
+  /** Those whose price counts. With several of them, each is opened for itself. */
+  readonly payers: readonly Payer[];
   readonly actions: Pick<UsageActions, "setUsagePrice" | "dropUsagePrice">;
+  readonly onPayer: (of: Priced) => void;
   readonly onClose: () => void;
 }
 
@@ -68,6 +77,37 @@ function PriceFields({ speak: { t }, typed, wrong, onType, onDrop }: PriceFields
           {t("usage.price.drop")}
         </Button>
       )}
+    </section>
+  );
+}
+
+/** The price of each account that pays for the model, as no two of them need pay the same. */
+function PayerPrices({
+  speak,
+  payers,
+  onPayer,
+}: Pick<ModelDialogProps, "speak" | "payers" | "onPayer">) {
+  const { t } = speak;
+  const id = useId();
+  return (
+    <section aria-label={t("usage.price.title")} className="flex flex-col gap-3">
+      <h3 className="text-body font-medium text-ink">{t("usage.price.title")}</h3>
+      <p className="text-small text-ink-muted">{t("usage.price.each")}</p>
+      <ul className="flex flex-col divide-y divide-line">
+        {payers.map(({ of, name, price }, place) => (
+          <li key={of.account ?? ""} className="flex items-center justify-between gap-4 py-2">
+            <span id={`${id}-${place}`} className="flex min-w-0 flex-col gap-1">
+              <span className="text-body wrap-anywhere text-ink">{name}</span>
+              <span className="text-small text-ink-muted">
+                {price === undefined ? t("usage.noPrice") : priceWords(speak, price)}
+              </span>
+            </span>
+            <Button size="small" aria-describedby={`${id}-${place}`} onClick={() => onPayer(of)}>
+              {price === undefined ? t("usage.prices.set") : t("usage.prices.change")}
+            </Button>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }
@@ -133,11 +173,12 @@ function Buttons({ speak: { t }, onClose, onSave }: ButtonsProps) {
   );
 }
 
-export function ModelDialog(props: ModelDialogProps) {
-  const { speak, of, figures, days, price, own, actions, onClose } = props;
-  const { t } = speak;
-  const tool = providerName(t, of.provider);
-  const [typed, setTyped] = useState<Typed>(() => typedOf(price));
+/** The one payer's price as it is typed, and what keeping it or dropping it came to. */
+function usePrice(
+  payer: Payer | undefined,
+  { actions, onClose }: Pick<ModelDialogProps, "actions" | "onClose">,
+) {
+  const [typed, setTyped] = useState<Typed>(() => typedOf(payer?.price));
   const [wrong, setWrong] = useState<readonly Rate[]>([]);
   const [failed, setFailed] = useState(false);
   const keep = async (change: () => Promise<void>) => {
@@ -150,35 +191,38 @@ export function ModelDialog(props: ModelDialogProps) {
       setFailed(true);
     }
   };
+  if (payer === undefined) return { failed, save: undefined, fields: undefined };
   const save = () => {
     const read = readPrices(typed);
     if ("wrong" in read) return setWrong(read.wrong);
-    void keep(() => actions.setUsagePrice({ ...of, ...read }));
+    void keep(() => actions.setUsagePrice({ ...payer.of, ...read }));
   };
+  const drop = () => void keep(() => actions.dropUsagePrice(payer.of));
+  const onType = (rate: Rate, value: string) => {
+    setTyped((was) => ({ ...was, [rate]: value }));
+    setWrong((was) => was.filter((one) => one !== rate));
+  };
+  const onDrop = payer.price === undefined ? undefined : drop;
+  return { failed, save, fields: { typed, wrong, onType, onDrop } };
+}
+
+export function ModelDialog(props: ModelDialogProps) {
+  const { speak, of, name, figures, days, payers, onPayer, onClose } = props;
+  const { t } = speak;
+  const tool = providerName(t, of.provider);
+  const { failed, save, fields } = usePrice(payers.length === 1 ? payers[0] : undefined, props);
   return (
     <Dialog
       open
       onClose={onClose}
       title={modelWords(t, of.model)}
-      description={t("usage.toolIn", { name: tool, period: periodWords(t, days) })}
-      footer={<Buttons speak={speak} onClose={onClose} onSave={own ? save : undefined} />}
+      description={t("usage.toolIn", { name, period: periodWords(t, days) })}
+      footer={<Buttons speak={speak} onClose={onClose} onSave={save} />}
     >
       <Facts speak={speak} figures={figures} />
       {figures.tokens === null ? null : <UsageKinds speak={speak} figures={figures} tool={tool} />}
-      {own ? (
-        <PriceFields
-          speak={speak}
-          typed={typed}
-          wrong={wrong}
-          onDrop={
-            price === undefined ? undefined : () => void keep(() => actions.dropUsagePrice(of))
-          }
-          onType={(rate, value) => {
-            setTyped((was) => ({ ...was, [rate]: value }));
-            setWrong((was) => was.filter((one) => one !== rate));
-          }}
-        />
-      ) : null}
+      {fields === undefined ? null : <PriceFields speak={speak} {...fields} />}
+      {payers.length > 1 ? <PayerPrices speak={speak} payers={payers} onPayer={onPayer} /> : null}
       {failed ? (
         <p role="alert" className="text-small text-danger">
           {t("usage.notSaved")}

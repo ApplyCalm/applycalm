@@ -1,18 +1,18 @@
 // The Usage page's rows by model, application, account or day.
 import { FOCUS } from "@applycalm/ui";
 import type { ReactNode } from "react";
-import type { CodexAccount } from "../../../shared/settings.ts";
-import type { Priced, WorkedOn } from "../../../shared/usage.ts";
+import type { WorkedOn } from "../../../shared/usage.ts";
 import { atWork } from "../../applications/live-record.ts";
 import { count, dollars, duration } from "../../format.ts";
 import type { Column } from "./columns.ts";
-import type { Figures, Group, Measure, Period } from "./figures.ts";
+import type { Figures, Group, Measure, ModelOf, Period } from "./figures.ts";
 import { ProviderMark } from "./UsageProviders.tsx";
 import {
   accountWords,
   amountWords,
   bucketWords,
   modelWords,
+  type Named,
   paidWords,
   type Speak,
   workWords,
@@ -32,7 +32,7 @@ const LINK = `cursor-pointer rounded-chip text-start text-ink underline decorati
 export const modelLines = (
   { t }: Speak,
   groups: readonly Group[],
-  onModel: (of: Priced) => void,
+  onModel: (of: ModelOf) => void,
 ): readonly Line[] =>
   groups.map(({ key, of: { provider, model }, figures }) => ({
     key,
@@ -50,7 +50,7 @@ export const modelLines = (
 export const accountLines = (
   { t }: Speak,
   groups: readonly Group[],
-  accounts: readonly CodexAccount[],
+  accounts: readonly Named[],
 ): readonly Line[] =>
   groups.map(({ key, of, figures }) => ({
     key,

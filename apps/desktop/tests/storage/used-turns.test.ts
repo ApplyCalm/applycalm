@@ -153,6 +153,26 @@ void test("each of two accounts that share a home keeps its own counts", () =>
     assert.deepEqual([accounts.length, new Set(accounts)], [3, new Set(["work", "second", null])]);
   }));
 
+void test("each setup of a provider keeps its own counts, apart from the provider's own", () =>
+  inWorkspace(async (workspace) => {
+    const counts = { workspace, failed: never, told: () => undefined };
+    const { harness } = counting(setupOf(telling({ told: [[{ tokens: TOKENS }]] })), counts);
+    const picks: readonly PickedCodex[] = [
+      { cliModel: "claude/opus", account: "claude-one" },
+      { cliModel: "claude/opus", account: "claude-two" },
+      { cliModel: "claude/opus" },
+      { piModel: "mistral/made-up", account: "pi-one" },
+    ];
+    for (const picked of picks) await search(harness(undefined, false, picked));
+    const shown = (await kept(workspace)).map(({ provider, account }) => `${provider} ${account}`);
+    assert.deepEqual(shown.toSorted(), [
+      "claude claude-one",
+      "claude claude-two",
+      "claude null",
+      "pi pi-one",
+    ]);
+  }));
+
 void test("a turn whose tool tells nothing is kept without a number", () =>
   inWorkspace(async (workspace) => {
     const counts = { workspace, failed: never, told: () => undefined };
