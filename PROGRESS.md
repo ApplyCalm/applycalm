@@ -28,6 +28,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-26 The pictures show the CV card before and after the two-model option, the choice of accounts and the two drafts side by side in English and Arabic.
 - 2026-12-26 A kept version of a CV is the one the person read: what they turned off in the copy stays off in the first one, a keep from a third application takes its own pair, an approved version is compared even when both say the same, and a run on its account's own model reads "Default model" (council round 2 on two models).
 - 2026-12-26 The end-to-end test of tailoring with two models holds that the Usage page counts each version for its own application, provider and model.
 - 2026-12-26 Tailoring a CV with two models names the model of each version, keeps only the version the person read, and says when both models made the same one. The dialog says that two models use about twice as much of the AI plan.
@@ -57,4 +58,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-26 When the page of another application for the same job could not be told of a change, it is told again. An error that is over no longer makes a later one show too soon.
 - 2026-12-26 One fault of the workspace as you press Take control shows as one error in the notice, and no longer as three.
 - 2026-12-26 `APPLYCALM_CHECK_CORES` refuses a number too large to pass on exactly, and says which numbers it takes.
-- 2026-12-26 `bun run check` runs the same checks on about three cores when `APPLYCALM_CHECK_CORES=3` is set, so a person can work on the computer meanwhile. CI sets nothing and runs as before.
