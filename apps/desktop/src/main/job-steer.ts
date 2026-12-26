@@ -8,6 +8,7 @@ import { steerTask } from "@applycalm/harness-bridge/tools/job-task";
 import { Effect } from "effect";
 import type { JobActivity } from "../shared/job.ts";
 import type { TurnRun } from "./job-browser.ts";
+import type { TurnFiber } from "./turn-ends.ts";
 import { activityOf, refresh, type Runs } from "./job-tools.ts";
 
 /** The turn at work that takes words, and the messages on their way into it, by their numbers. */
@@ -35,9 +36,15 @@ type Sharing = Pick<Runs, "steers" | "driven" | "working" | "stoppedBy" | "ends"
  */
 export function withSteers<E>(
   runs: Sharing,
-  { application, run }: Pick<TurnRun, "application" | "run">,
+  { application, run, allowed }: Pick<TurnRun, "application" | "run" | "allowed">,
+  fiber: TurnFiber | undefined,
   turn: (takesWords: (steer: Steer) => void) => Effect.Effect<string, E>,
 ): Effect.Effect<string, E> {
+  // The person can remove the phone while the turn reads the messages for its first prompt.
+  if (allowed?.() === false) {
+    if (fiber && !runs.stoppedBy.has(fiber)) runs.stoppedBy.set(fiber, "byPerson");
+    return Effect.interrupt;
+  }
   const pending: TurnSteers["pending"] = new Map();
   const takesWords = (steer: Steer) => {
     runs.steers.set(application, { run, steer, pending });

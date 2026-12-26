@@ -756,3 +756,6 @@ The numbers from 648 to 684 and from 687 to 694 are left for other branches.
 769. Keep the search and the + of Applications in reach in a long list.
 770. Tell a link from letters of another script that follow it with no space, as in a Japanese text. The phone's Paste takes them as part of the link today, since an address can hold them too.
 771. Hide Android's tab bar while the keyboard is open. It stands over the keyboard today and takes a part of the list from a search.
+772. Check a long list of applications after the connection breaks while the computer sends it. A change between batches can hide a row until the next refresh.
+773. Check day headings after Android wakes and waiting times after the computer's clock changes. The phone can keep an old time until it connects again.
+774. Check Paste with direction marks and with punctuation that belongs to the link. The phone's own Paste menu can give a different result.

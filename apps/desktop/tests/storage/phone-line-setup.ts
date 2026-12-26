@@ -51,21 +51,26 @@ export async function started(desk: Desk, signal: AbortSignal, atWork = true) {
   signal.addEventListener("abort", () => over.resolve());
   const ends: FakeEnd[] = atWork ? [{ released: () => over.promise }] : [];
   let harnesses = 0;
+  let tasks = 0;
   const base = await setup(workspace, folder, () => {
     harnesses += 1;
-    return fakeHarness([], ends.shift() ?? {});
+    return fakeHarness([], ends.shift() ?? {}, () => {
+      tasks += 1;
+      return Promise.resolve();
+    });
   });
   const forms = new Map<number, ReadonlySet<string>>();
   const heldForms = (application: number) => forms.get(application) ?? new Set<string>();
   const phoneAllowed = (phone: number) => access.allowed(phone);
   const options = { ...base.options, changed: () => undefined, kept, heldForms, phoneAllowed };
   const jobs = jobRuns(options);
-  assert.ok(jobs.line);
+  const { line } = jobs;
+  assert.ok(line);
   const until = async (done: () => boolean | Promise<boolean>): Promise<void> => {
-    if (await done()) return;
-    signal.throwIfAborted();
-    await setImmediate();
-    return until(done);
+    while (!(await done())) {
+      signal.throwIfAborted();
+      await setImmediate();
+    }
   };
   const first = base.application;
   const turn = { application: first, link: LINK, turn: words(LINK), tools: emptyServer };
@@ -78,22 +83,23 @@ export async function started(desk: Desk, signal: AbortSignal, atWork = true) {
     forms,
     heldForms,
     jobs,
-    line: jobs.line,
+    line,
     until,
     count,
     /** How many turns got a harness. */
     harnesses: () => harnesses,
+    tasks: () => tasks,
     release: async () => {
       over.resolve();
       await going;
     },
     /** Waits until `application` has more runs than `before` and its turns are over. */
-    began: (application: number, before: number) =>
-      until(async () => (await count(application)) > before && !jobs.goingOn(application)),
+    began: (id: number, before: number) =>
+      until(async () => (await count(id)) > before && !jobs.goingOn(id) && !line.atWork(id)),
     /** Waits until the line is empty and nobody is at work. */
     quiet: () =>
       until(async () => {
-        const { running, entries } = await (jobs.line?.view() ?? assert.fail("There is a line"));
+        const { running, entries } = await line.view();
         return running === null && entries.length === 0;
       }),
   };
