@@ -4,7 +4,7 @@ import { choicesOf } from "../shared/choices.ts";
 import type { MenuModels, MenuSource } from "../shared/menu-models.ts";
 import { directionOf, type Settings } from "../shared/settings.ts";
 import { ChoicesContext } from "./choices.ts";
-import { defaultModels, entryOf, MenuModelsContext } from "./menu-models.ts";
+import { defaultModels, entryOf, MenuModelsContext, typedModels } from "./menu-models.ts";
 import { AnswersScreen } from "./answers/AnswersScreen.tsx";
 import { ApplicationsScreen } from "./applications/ApplicationsScreen.tsx";
 import { searchOfNew } from "./applications/search-route.ts";
@@ -235,6 +235,7 @@ function Chosen({ state, children }: { state: SettingsState; readonly children: 
   const menu = {
     entries: settings.menuModels ?? NO_ENTRIES,
     defaults: useMemo(() => defaultModels(settings), [settings]),
+    ...useMemo(() => typedModels(settings), [settings]),
     change: (source: MenuSource, edit: (entry: MenuModels) => MenuModels) =>
       saveWith(({ menuModels }) =>
         window.applycalm.changeSettings({ menuModels: edit(entryOf(menuModels, source)) }),

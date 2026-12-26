@@ -1,5 +1,5 @@
 import { Field } from "@base-ui/react/field";
-import { type ComponentProps, useState } from "react";
+import { type ComponentProps, type ReactNode, useState } from "react";
 import { FOCUS } from "./Button.tsx";
 import { inputDirection } from "./input-direction.ts";
 
@@ -26,6 +26,10 @@ interface TextFieldProps {
   readonly secret?: "empty" | "filled";
   /** The most characters the field takes. */
   readonly maxLength?: number;
+  /** Takes the focus as it appears, as in a form the person just opened. */
+  readonly focused?: boolean;
+  /** A button that belongs to a field of one line, beside it. */
+  readonly beside?: ReactNode;
   /** Handlers of the box of several lines, for one that takes files. */
   readonly area?: Pick<ComponentProps<"textarea">, "onPaste" | "onKeyDown">;
 }
@@ -33,6 +37,18 @@ interface TextFieldProps {
 const BOX = `w-full rounded-control border border-line-strong bg-surface px-3 text-body data-invalid:border-danger disabled:bg-sunken disabled:text-ink-muted ${FOCUS}`;
 
 const KEY_DIRECTION = { empty: undefined, filled: "ltr" } as const;
+
+/** What is wrong with the field, or else what goes in it. */
+function Notes({ error, description }: Record<"error" | "description", string | undefined>) {
+  if (error !== undefined)
+    return (
+      <Field.Error match className="text-small text-danger">
+        {error}
+      </Field.Error>
+    );
+  if (description === undefined) return null;
+  return <Field.Description className="text-small text-ink-muted">{description}</Field.Description>;
+}
 
 /** A labelled text field. Its text may be in either language, so it takes its own direction. */
 export function TextField({
@@ -48,6 +64,8 @@ export function TextField({
   disabled = false,
   secret,
   maxLength,
+  focused = false,
+  beside,
   area,
 }: TextFieldProps) {
   const [direction, setDirection] = useState(() => inputDirection(defaultValue));
@@ -75,23 +93,20 @@ export function TextField({
           className={`${BOX} resize-y py-2`}
         />
       ) : (
-        <Field.Control
-          dir={secret ? KEY_DIRECTION[secret] : direction}
-          defaultValue={defaultValue}
-          onValueChange={change}
-          maxLength={maxLength}
-          {...(secret ? { type: "password", autoComplete: "off", spellCheck: false } : {})}
-          className={`${BOX} h-9`}
-        />
+        <div className="flex min-w-0 items-center gap-2">
+          <Field.Control
+            dir={secret ? KEY_DIRECTION[secret] : direction}
+            defaultValue={defaultValue}
+            onValueChange={change}
+            maxLength={maxLength}
+            autoFocus={focused}
+            {...(secret ? { type: "password", autoComplete: "off", spellCheck: false } : {})}
+            className={`${BOX} h-9 min-w-0`}
+          />
+          {beside}
+        </div>
       )}
-      {error === undefined ? null : (
-        <Field.Error match className="text-small text-danger">
-          {error}
-        </Field.Error>
-      )}
-      {description === undefined || error !== undefined ? null : (
-        <Field.Description className="text-small text-ink-muted">{description}</Field.Description>
-      )}
+      <Notes error={error} description={description} />
     </Field.Root>
   );
 }

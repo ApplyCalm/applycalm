@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { accountOfKey, type ToolKey } from "../../../shared/providers.ts";
 import type { PiModels } from "../../../shared/settings.ts";
+import { useAndCustom } from "../../custom-models.ts";
 import { knownPi, useKnownProviders } from "../../known-providers.ts";
 import { readsByKey } from "../../latest.ts";
 
@@ -37,6 +38,7 @@ export function usePiModels(
   const ids = keys.join("\n");
   const request = useMemo(() => ({ ids, round }), [ids, round]);
   const known = useKnownProviders();
+  const andCustom = useAndCustom();
   const [answers, keep] = useState<Partial<Record<ToolKey, Answer>>>({});
   // The round in which each setup last listed models. It isn't asked again in that one.
   const [listed] = useState(() => new Map<ToolKey, Round>());
@@ -62,9 +64,11 @@ export function usePiModels(
       const answer = answers[key];
       const last = answer?.models === "failed" ? undefined : answer?.models;
       const stands = last?.length ? answer?.round === round : answer?.request === request;
+      const previous = answer === undefined ? knownPi(known, key) : last;
+      const models: Read | "checking" = answer !== undefined && stands ? answer.models : "checking";
       return {
-        previous: answer === undefined ? knownPi(known, key) : last,
-        models: answer !== undefined && stands ? answer.models : ("checking" as const),
+        previous: previous && andCustom(key, previous),
+        models: typeof models === "string" ? models : andCustom(key, models),
       };
     },
     retry: (key: ToolKey) => {

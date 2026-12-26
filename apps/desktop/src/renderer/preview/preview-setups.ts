@@ -4,10 +4,11 @@ import type { Settings } from "../../shared/settings.ts";
 import type { ToolCheck } from "../../shared/tool-calls.ts";
 import { toolSetupOf, withTool } from "../../shared/tool-setup.ts";
 import type { ToolSetups } from "../settings/providers/use-tool-setup.ts";
+import { SETUPS } from "./data/setups.ts";
 import { NO_FAULTS, OWN_SETUP } from "./data/tool-setups.ts";
 
 const HOME = "/Users/maya";
-const NOTHING: Settings = { language: "en", appearance: "system" };
+const NOTHING: Settings = { language: "en", appearance: "system", setups: SETUPS };
 
 /** Settings of Maya's tools that the page keeps for as long as it shows. `own` names their faults. */
 export function usePreviewSetups(id: ProviderId, own: ToolCheck | undefined): ToolSetups {

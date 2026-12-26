@@ -9,6 +9,7 @@ import type { NamedSetup } from "../../../shared/setups.ts";
 import { ColourRow } from "./AccountLookRows.tsx";
 import { NameRow, RemoveSetupRow } from "./AccountRows.tsx";
 import { CliRows, type CliProps } from "./CliRows.tsx";
+import { CustomModelsRow } from "./CustomModelsRow.tsx";
 import {
   DetailHeader,
   foundWords,
@@ -153,6 +154,13 @@ function ModelRows(props: ProviderDetailProps & { readonly openCodeKey: string |
   ) : null;
 }
 
+/** The model of this setup new applications start with. */
+function chosenModel({ provider, piModel, openCode, cliModel }: ProviderDetailProps) {
+  if (provider.id === "pi") return piModel;
+  if (provider.id === "opencode") return openCode?.model;
+  return cliOf(cliModel) === provider.id ? cliModel : undefined;
+}
+
 /** The name of an added setup, and the colour that tells one of several from the others. */
 function LookRows({ place, disabled }: { readonly place: SetupPlace; readonly disabled: boolean }) {
   const { account, look, coloured, onRename, onColour } = place;
@@ -224,6 +232,7 @@ export function ProviderDetail(props: ProviderDetailProps) {
         </LocationRow>
         <FolderRow key={`${key} folder`} {...own} />
         <ModelRows {...props} openCodeKey={openCodeKey} />
+        <CustomModelsRow key={`${key} models`} {...own} chosen={chosenModel(props)} />
         {provider.state === "missing" ? null : (
           <LimitRow provider={provider.id} account={account?.id} />
         )}

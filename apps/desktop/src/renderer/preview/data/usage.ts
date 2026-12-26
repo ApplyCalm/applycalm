@@ -1,11 +1,19 @@
 // Made-up counts for the preview's Usage page: ninety days of work up to now, the same each time,
 // with every way a tool tells of its use.
 import type { AccountLimits } from "../../../shared/limits.ts";
+import type { CodexAccount } from "../../../shared/settings.ts";
 import type { Usage, UsageRow } from "../../../shared/usage.ts";
 import type { UsageActions } from "../../settings/usage/use-usage.ts";
+import { CLAUDE_WORK } from "./setups.ts";
 
 const HOUR = 3_600_000;
 const HOURS = 24 * 90;
+
+export const CODEX_WORK: CodexAccount = {
+  id: "work",
+  name: "Work",
+  home: "/Users/maya/codex-work",
+};
 
 type Told = Pick<UsageRow, "provider" | "account" | "model" | "ownKey"> &
   Partial<Pick<UsageRow, "credits" | "costUsd">> & {
@@ -51,6 +59,14 @@ const TOLD: readonly Told[] = [
     model: "anthropic/claude-haiku-5-5",
     ownKey: true,
     tokens: [22_000, 61_000, 8000, 4800, 900],
+  },
+  {
+    provider: "claude",
+    account: CLAUDE_WORK,
+    model: "claude-sonnet-5-6",
+    ownKey: true,
+    costUsd: 0.18,
+    tokens: [6200, 118_000, 9400, 3900, null],
   },
 ];
 
@@ -115,6 +131,11 @@ const limitsAt = (now: number): readonly AccountLimits[] => {
         { minutes: 10_080, usedPercent: 100, resetsAt: resetsAt(30), heardAt },
       ],
     },
+    {
+      provider: "claude",
+      account: CLAUDE_WORK,
+      windows: [{ minutes: 300, usedPercent: 64, resetsAt: resetsAt(4), heardAt }],
+    },
   ];
 };
 
@@ -133,12 +154,21 @@ const madeUpUsage = (first: boolean): UsageActions => ({
         : [
             {
               provider: "codex",
-              account: "work",
+              account: null,
               model: "gpt-6.2-codex",
               input: 1.25,
               cacheRead: 0.125,
               cacheWrite: 1.25,
               output: 10,
+            },
+            {
+              provider: "codex",
+              account: "work",
+              model: "gpt-6.2-codex",
+              input: 1,
+              cacheRead: 0.1,
+              cacheWrite: 1,
+              output: 8,
             },
           ],
       keptDays: 92,

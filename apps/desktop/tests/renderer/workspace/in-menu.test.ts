@@ -19,6 +19,7 @@ const group = (id: string, kind: "model" | "cli", values: readonly string[]): It
 };
 const valuesOf = (shown: ItemGroup) => shown.items.map(({ value }) => value);
 const none = () => false;
+const isCustom = (source: string, model: string) => source === "openCode" && model !== "other";
 
 void test("a provider nobody changed is listed as it was", () => {
   const grok = group("grok", "cli", ["grok/one", "grok/two"]);
@@ -67,6 +68,16 @@ void test("Codex's own model stays while Settings names no other or the applicat
   const runsOwn = staysIn(new Map([["codex", "luna"]]), { ...agent, model: null }, []);
   assert.equal(runsOwn("codex", "sol", true), "inUse");
   assert.equal(runsOwn("codex", "terra", false), undefined);
+});
+
+void test("a model the person typed stays, unless it already does for another reason", () => {
+  const starred = [{ source: "openCode", model: "openai/two" }];
+  const stays = staysIn(new Map(), undefined, starred, isCustom);
+  assert.equal(stays("openCode", "openai/one"), "custom");
+  assert.equal(stays("opencode-00000000-0000-4000-8000-000000000001", "openai/one"), "custom");
+  assert.equal(stays("openCode", "openai/two"), "favorite");
+  assert.equal(stays("openCode", "other"), undefined);
+  assert.equal(stays("pi", "openai/one"), undefined);
 });
 
 void test("Codex's own model can be hidden once Settings names another agent for new applications", () => {

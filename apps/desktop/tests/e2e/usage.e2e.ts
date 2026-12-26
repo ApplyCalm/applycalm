@@ -312,6 +312,15 @@ async function modelPicture(page: Page, say: Say, { name }: Made): Promise<void>
   assert.equal((await saved.innerText()).includes("0"), false);
   assert.equal(await saved.locator("[aria-hidden=true]").count(), 0);
   await page.screenshot({ path: join(shots, `${name}-model.png`) });
+  // Both Codex accounts have a price for it, so each is changed in a window of its own.
+  const work = say("settings.providers.accountTitle", { provider: "Codex", name: "Work" });
+  const its = dialog.getByRole("listitem").filter({ hasText: work });
+  await its.getByRole("button", { name: say("usage.prices.change"), exact: true }).click();
+  const input = dialog.getByRole("textbox", { name: say("usage.price.input"), exact: true });
+  await shown(input);
+  assert.equal(await input.inputValue(), "1");
+  assert.equal(await dialog.getByRole("listitem").count(), 0);
+  await page.screenshot({ path: join(shots, `${name}-model-account.png`) });
   await press(page, say("usage.close"));
   await shown(dialog, { state: "hidden" });
 }

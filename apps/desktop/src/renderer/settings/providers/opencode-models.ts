@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { accountOfKey, type ToolKey } from "../../../shared/providers.ts";
 import type { ModelSource, OpenCodeModels } from "../../../shared/settings.ts";
+import { useAndCustom } from "../../custom-models.ts";
 import { knownOpenCode, useKnownProviders } from "../../known-providers.ts";
 
 type Catalog = OpenCodeModels | "failed" | "checking";
@@ -59,6 +60,7 @@ export function useOpenCodeModels(source: ModelSource, keys: readonly ToolKey[],
   const [answers, setAnswers] = useState<Catalogs>({});
   const [lists, keep] = useState<Partial<Record<ToolKey, OpenCodeModels>>>({});
   const known = useKnownProviders();
+  const andCustom = useAndCustom();
   const retry = useCallback(() => setAttempt((previous) => previous + 1), []);
   useEffect(() => {
     let active = true;
@@ -84,9 +86,13 @@ export function useOpenCodeModels(source: ModelSource, keys: readonly ToolKey[],
   return {
     viewOf: (key: ToolKey) => {
       const answer = answers[key];
+      const last = lists[key] ?? (source === "direct" ? knownOpenCode(known, key) : undefined);
+      const catalog = answer?.request === request ? answer.catalog : "checking";
       return {
-        direct: lists[key] ?? (source === "direct" ? knownOpenCode(known, key) : undefined),
-        catalog: answer?.request === request ? answer.catalog : ("checking" as const),
+        direct: last && andCustom(key, last),
+        // The free models are a list to look at, which no typed model joins.
+        catalog:
+          source === "free" || typeof catalog === "string" ? catalog : andCustom(key, catalog),
       };
     },
     retry,

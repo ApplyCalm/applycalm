@@ -4,6 +4,7 @@ import type { CliCatalog } from "../../../shared/settings.ts";
 import type { KnownProviders } from "../../../shared/known-providers.ts";
 import { accountOfKey, providerOfKey, type ToolKey } from "../../../shared/providers.ts";
 import { knownCli, knownTools, useKnownProviders } from "../../known-providers.ts";
+import { useAndCustom } from "../../custom-models.ts";
 import { readsByKey } from "../../latest.ts";
 import { useSignInsEnded } from "./provider-sign-in.ts";
 import { useWindowReturn } from "./use-installations.ts";
@@ -88,6 +89,7 @@ export function useCliModels(
   const checked = useRef(new Map<ToolKey, number>());
   const [answers, keep] = useState<Partial<Record<ToolKey, Answer>>>({});
   const known = useKnownProviders();
+  const andCustom = useAndCustom();
   // An answer that comes after a newer ask of the same setup is dropped.
   const [readerOf] = useState(() =>
     readsByKey<Answer>((key, answer) => keep((all) => ({ ...all, [key]: answer }))),
@@ -105,16 +107,20 @@ export function useCliModels(
     const answer = answers[key];
     return answer?.signIns !== signIns || answer.generation !== generation;
   };
+  const listOf = (key: ToolKey): CliView => {
+    const answer = answers[key];
+    if (live && waiting(key)) return "loading";
+    if (!answer) return knownCli(known, key) ?? "loading";
+    const { view } = answer;
+    // An answer from before the last sign-in must not say "signed out" or "failed" once more.
+    const old = answer.signIns !== signIns && view !== "loading" && view.state !== "models";
+    return old ? "loading" : view;
+  };
   return {
     waiting,
     viewOf: (key: ToolKey): CliView => {
-      const answer = answers[key];
-      if (live && waiting(key)) return "loading";
-      if (!answer) return knownCli(known, key) ?? "loading";
-      const { view } = answer;
-      // An answer from before the last sign-in must not say "signed out" or "failed" once more.
-      const old = answer.signIns !== signIns && view !== "loading" && view.state !== "models";
-      return old ? "loading" : view;
+      const view = listOf(key);
+      return view === "loading" ? view : { ...view, models: andCustom(key, view.models) };
     },
     retry: (key: ToolKey) => {
       const { ids: _ids, visit: _visit, ...of } = request;

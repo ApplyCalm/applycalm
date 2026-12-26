@@ -25,7 +25,8 @@ import { sectionInRoute } from "../settings/sections.ts";
 import { SettingsContent } from "../settings/SettingsContent.tsx";
 import { SettingsWindow } from "../settings/SettingsWindow.tsx";
 import { UsagePage } from "../settings/usage/UsagePage.tsx";
-import { usageAt } from "./data/usage.ts";
+import { SETUPS } from "./data/setups.ts";
+import { CODEX_WORK, usageAt } from "./data/usage.ts";
 import { PreviewProviders } from "./PreviewProviders.tsx";
 import {
   EDITED_ENTRY,
@@ -248,7 +249,7 @@ function PreviewSettings({ route, state, first }: PreviewProps & { readonly firs
           usage={
             <UsagePage
               visible={section === "usage"}
-              settings={state.settings}
+              settings={{ ...state.settings, codexAccounts: [CODEX_WORK], setups: SETUPS }}
               actions={usageAt(route, first)}
             />
           }

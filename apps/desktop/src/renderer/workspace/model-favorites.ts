@@ -1,5 +1,5 @@
 import { Option, Schema } from "effect";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { SetupIdSchema } from "../../shared/providers.ts";
 import { CliProviderSchema, CodexAccountIdSchema, SafeSingleLine } from "../../shared/settings.ts";
 
@@ -36,15 +36,22 @@ function stored(): Saved {
   return { entries: [], error: true, unreadable: true };
 }
 
+// Settings opens over a page with a picker, and each shows what the other saves.
+const hearers = new Set<(saved: Saved) => void>();
+
 export function useFavorites() {
   const [{ entries, error, unreadable }, set] = useState(stored);
+  useEffect(() => {
+    hearers.add(set);
+    return () => void hearers.delete(set);
+  }, []);
   const has = (model: FavoriteModel) =>
     entries.some((entry) => entry.source === model.source && entry.model === model.model);
   const save = (next: readonly FavoriteModel[]) => {
     if (unreadable) return;
     try {
       localStorage.setItem(KEY, JSON.stringify(next));
-      set({ entries: next, error: false });
+      for (const hear of hearers) hear({ entries: next, error: false });
     } catch {
       set({ entries, error: true });
     }

@@ -1,11 +1,36 @@
 // The person's own list of each provider's models, where the agent menu and Settings read it.
 import { cliProviders } from "@applycalm/harness-bridge/cli/provider";
 import { createContext, useEffect, useSyncExternalStore } from "react";
+import type { CustomModel } from "../shared/custom-models.ts";
 import type { Agent } from "../shared/job.ts";
 import type { MenuModels, MenuSource } from "../shared/menu-models.ts";
+import type { ToolKey } from "../shared/providers.ts";
 import type { Settings } from "../shared/settings.ts";
+import { setupsOf } from "../shared/setups.ts";
+import { toolSetupOf } from "../shared/tool-setup.ts";
 
-interface MenuModelsState {
+/** The models the person typed, which no provider lists by itself. */
+interface TypedModels {
+  readonly customOf: (key: ToolKey) => readonly CustomModel[];
+  /** Whether the person typed `model` for any setup of the provider. */
+  readonly isCustom: (source: MenuSource, model: string) => boolean;
+}
+
+const NO_MODELS: readonly CustomModel[] = [];
+
+export function typedModels(settings: Settings): TypedModels {
+  const customOf = (key: ToolKey) => toolSetupOf(settings, key).models ?? NO_MODELS;
+  return {
+    customOf,
+    isCustom: (source, model) => {
+      const provider = source === "openCode" ? "opencode" : source;
+      const keys = [provider, ...setupsOf(settings, provider).map(({ id }) => id)];
+      return keys.some((key) => customOf(key).some(({ id }) => id === model));
+    },
+  };
+}
+
+interface MenuModelsState extends TypedModels {
   readonly entries: readonly MenuModels[];
   /** The model Settings names for new applications, by its provider. Empty for Codex's own. */
   readonly defaults: ReadonlyMap<string, string>;
@@ -19,6 +44,8 @@ interface MenuModelsState {
 export const MenuModelsContext = createContext<MenuModelsState>({
   entries: [],
   defaults: new Map(),
+  customOf: () => NO_MODELS,
+  isCustom: () => false,
   change: () => {
     throw new Error("The agent menu's models are changed outside the app's root");
   },
