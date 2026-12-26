@@ -44,7 +44,7 @@ export function ChoiceGroup<V extends string>({
         value={value}
         disabled={disabled}
         onValueChange={(next) => (next === null ? undefined : onChange(next))}
-        className="inline-flex min-h-9 w-fit gap-1 rounded-control border border-line-strong bg-surface p-0.5"
+        className="inline-flex min-h-9 w-fit flex-wrap gap-1 rounded-control border border-line-strong bg-surface p-0.5"
       >
         {choices.map((choice) => (
           <Radio.Root

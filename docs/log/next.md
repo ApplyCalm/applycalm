@@ -760,6 +760,7 @@ The numbers from 648 to 684 and from 687 to 694 are left for other branches.
 869. Remove the encrypted values of a deleted Codex account from the disk when the rewrite of their file fails and the app quits before the next save.
 870. Take a removed custom model off the favourites after two quick removals too (`forget` in `CustomModelsRow.tsx`).
 871. Keep Settings where the person scrolled it when the app opens another agent's page (`useInView` in `ProvidersPanel.tsx`).
+872. Line up the word before a folder's path that wraps in Arabic. `approvals.e2e.ts` finds it 3.5 px off its line or not by how long the path of the checkout is.
 
 ## The phone app
 

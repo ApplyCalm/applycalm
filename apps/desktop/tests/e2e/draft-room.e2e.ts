@@ -65,7 +65,7 @@ for (const language of ["en", "ar"] as const) {
             assert.ok((await findFacts(page)).inView, "The match must clear the Find bar");
           } else {
             const tailor = card.getByRole("button", { name: say("fit.tailor") });
-            await tailor.evaluate((button) => button.scrollIntoView({ block: "nearest" }));
+            await tailor.evaluate((button) => button.scrollIntoView({ block: "center" }));
             await shown(tailor);
             await attachmentShot(page, path);
             assert.ok(
