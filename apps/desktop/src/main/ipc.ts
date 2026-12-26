@@ -5,6 +5,8 @@ import { Option, Schema } from "effect";
 import type { Asker } from "./asker.ts";
 import { checkedHandler, isAppPage, type Sender } from "./checked-handler.ts";
 import { phoneCalls } from "./phone-calls.ts";
+import { pageStep } from "./trace-spans.ts";
+import { appTraces } from "./traces.ts";
 import { untilOver, workOf } from "./under-way.ts";
 
 function senderOf(window: BrowserWindow, event: IpcMainInvokeEvent): Sender {
@@ -25,7 +27,10 @@ export function handlePhone<T, R>(
   run: (value: T, asker: Asker) => R | Promise<R>,
 ): void {
   const handler = checkedHandler(input, run);
-  phoneCalls.serve(channel, (raw, phone) => handler(true, raw, phone));
+  const step = pageStep(channel);
+  phoneCalls.serve(channel, (raw, phone) =>
+    appTraces.timed(step, "phone", handler(true, raw, phone)),
+  );
 }
 
 export function handle<T, R>(
@@ -36,10 +41,13 @@ export function handle<T, R>(
 ): void {
   const handler = checkedHandler(input, run);
   const work = workOf(channel);
+  const step = pageStep(channel);
   ipcMain.handle(channel, (event, raw: unknown) =>
-    untilOver(work, handler(isAppPage(senderOf(window, event)), raw)),
+    untilOver(work, appTraces.timed(step, "app", handler(isAppPage(senderOf(window, event)), raw))),
   );
-  phoneCalls.serve(channel, (raw, phone) => untilOver(work, handler(true, raw, phone)));
+  phoneCalls.serve(channel, (raw, phone) =>
+    untilOver(work, appTraces.timed(step, "phone", handler(true, raw, phone))),
+  );
 }
 
 /**

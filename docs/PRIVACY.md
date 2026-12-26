@@ -1,6 +1,6 @@
 # Your data in ApplyCalm
 
-ApplyCalm keeps your data on your computer. It has no server and no account, and it sends no usage reports. This page says what it keeps, what leaves your computer and how to delete it all.
+ApplyCalm keeps your data on your computer. It has no server and no account, and it sends no usage reports. A developer can have it send traces to a collector of their own, as [Traces for developers](#traces-for-developers) says. This page says what it keeps, what leaves your computer and how to delete it all.
 
 ## What is kept, and where
 
@@ -127,6 +127,22 @@ When you follow an employer, ApplyCalm asks for its public job list right away, 
 On Windows and Linux, the spell checker downloads its dictionary from Google. Google sees your internet address and the dictionary's language. What you type is not sent.
 
 If you press **Install** for an AI tool in Settings, ApplyCalm runs that vendor's own install script, which downloads the tool.
+
+## Traces for developers
+
+ApplyCalm keeps and sends no traces until you save the address of an OpenTelemetry collector under **Settings**, then **Advanced**. From then on it sends them to that address and to no other. When the collector answers with another address, ApplyCalm does not go there. **Test** sends an empty trace to the address you typed, also before you save it. While an address is saved, ApplyCalm sends such an empty trace each time you open that page, to say whether the collector answers.
+
+A trace holds:
+
+- the names of steps: a turn of the agent, each tool the agent used, such as reading a page or attaching a file, each request that ApplyCalm's own pages or a phone you connected made, such as opening the list of applications, and each check whether a job is still open
+- when each step started, how long it took and how many tools a turn used
+- how each step ended, as one word of a fixed list, and the kind of an error, also from a fixed list
+- which AI tool worked, and whether the app, a phone, you or ApplyCalm by itself asked for a step
+- ApplyCalm's version and whether the computer runs macOS, Windows or Linux
+
+It holds nothing you or the agent wrote, no text or address of a page or a job, no employer, no email address, no path of a file, no key and no value you set. Times and names of steps do show when you worked and what on, such as that the agent attached a file at noon.
+
+Whoever runs the collector can read the traces and sees your computer's internet address. With an `http://` address on another computer, others on the network in between can read them too. ApplyCalm holds the last few seconds of steps in memory and writes none to a file. When the collector is slow or gone, it drops them. To stop, clear the address and press **Save**. What the collector already has is deleted there.
 
 ## When you connect a phone
 

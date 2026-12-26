@@ -4,6 +4,7 @@
 import { StepMode } from "@applycalm/core/step-mode";
 import { Schema } from "effect";
 import { BackgroundChoice } from "./background.ts";
+import { TraceSetting } from "./traces.ts";
 
 export const THEMES = ["paper", "slate", "pine", "plum"] as const;
 export const TEXT_SIZES = ["standard", "large", "larger"] as const;
@@ -34,6 +35,8 @@ export const choiceFields = {
   floatTab: Schema.optionalKey(Schema.Boolean),
   /** When the work nobody waits for runs (ARCHITECTURE §6.5). */
   background: Schema.optionalKey(BackgroundChoice),
+  /** Where a developer's own collector takes traces (ARCHITECTURE §9). */
+  traceAddress: Schema.optionalKey(TraceSetting),
 };
 
 const Made = Schema.Struct(choiceFields);
@@ -56,6 +59,7 @@ export const DEFAULT_CHOICES: Choices = {
   recordTab: false,
   floatTab: true,
   background: "balanced",
+  traceAddress: "",
 };
 
 /** The choices among `settings`, and nothing else of them. */

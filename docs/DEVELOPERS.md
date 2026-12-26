@@ -84,6 +84,10 @@ Use a file or PowerShell 7 for a message in another language. Windows PowerShell
 
 `start` tells you that it gave the link to the app. If another link already waits there, that one keeps its place and the app does not use yours. When a newer version of ApplyCalm saved your applications, `start` refuses and opens nothing, as this version could not open them.
 
+## Traces
+
+To see which steps of ApplyCalm were slow or failed, run an OpenTelemetry collector that takes OTLP over HTTP with JSON, such as Jaeger. Type its address for traces under **Settings**, then **Advanced**, for example `http://localhost:4318/v1/traces`. Press **Test**, then **Save**. Steps arrive about every five seconds, and the last few seconds before a quit do not. A trace holds names of steps, times, counts and kinds of errors, and no text of yours or of a page ([PRIVACY](./PRIVACY.md#traces-for-developers)).
+
 ## Going back to a build without OpenCode
 
 Before trying a build with OpenCode, quit ApplyCalm and back up the entire ApplyCalm data folder to a private location. It contains the workspace, application files and account data. Keep the backup together so the database and files match.

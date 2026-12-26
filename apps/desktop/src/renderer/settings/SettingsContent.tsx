@@ -1,8 +1,9 @@
-import { type ReactNode, useState } from "react";
+import type { ReactNode } from "react";
 import type { SettingsState } from "../use-settings.ts";
 import { BackgroundActivity } from "./BackgroundActivity.tsx";
 import { BrowserSettings } from "./BrowserSettings.tsx";
 import { GeneralSettings, SaveFailed } from "./GeneralSettings.tsx";
+import { useParts } from "./parts.ts";
 import type { Section } from "./sections.ts";
 import { FollowUpAfter } from "./FollowUpAfter.tsx";
 import { SettleAfter } from "./SettleAfter.tsx";
@@ -30,26 +31,14 @@ interface SettingsContentProps {
 
 /** General, which says that a choice was not saved once, where the person made it. */
 function General({ state }: { readonly state: SettingsState }) {
-  const [inBackground, setInBackground] = useState(false);
-  const partOf = (background: boolean): SettingsState => ({
-    settings: state.settings,
-    saveFailed: state.saveFailed && inBackground === background,
-    choose: (change) => {
-      setInBackground(background);
-      state.choose(change);
-    },
-    saveWith: (save) => {
-      setInBackground(background);
-      return state.saveWith(save);
-    },
-  });
-  const rest = partOf(false);
+  const partOf = useParts(state, "rest");
+  const rest = partOf("rest");
   return (
     <>
       <GeneralSettings state={rest} />
       <SettleAfter state={rest} />
       <FollowUpAfter state={rest} />
-      <BackgroundActivity state={partOf(true)} />
+      <BackgroundActivity state={partOf("background")} />
       <WhileWorking state={rest} />
     </>
   );

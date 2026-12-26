@@ -3,8 +3,10 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@applycalm/ui";
 import type { SettingsState } from "../use-settings.ts";
 import { SaveFailed } from "./GeneralSettings.tsx";
+import { useParts } from "./parts.ts";
 import { SettingsRow } from "./providers/SettingsRow.tsx";
 import { SettingsSection } from "./SettingsSection.tsx";
+import { TraceSettings, type TraceSettingsProps } from "./TraceSettings.tsx";
 
 function OwnSetupConfirm({
   onConfirm,
@@ -33,17 +35,17 @@ function OwnSetupConfirm({
   );
 }
 
-interface AdvancedSettingsProps {
+interface OwnSetupProps {
   readonly state: SettingsState;
   /** Opens on the warning, as the preview's address for it draws it. */
   readonly warning?: boolean;
 }
 
 /**
- * Settings' Advanced: whether Codex runs locked, or with the person's own setup, which it turns
- * on only after its warning is confirmed (DEVELOPERS.md).
+ * Whether Codex runs locked, or with the person's own setup, which it turns on only after its
+ * warning is confirmed (DEVELOPERS.md).
  */
-export function AdvancedSettings({ state, warning = false }: AdvancedSettingsProps) {
+function OwnSetup({ state, warning = false }: OwnSetupProps) {
   const { t } = useTranslation();
   const enabled = state.settings.ownSetup === true;
   const [confirming, setConfirming] = useState(warning);
@@ -81,5 +83,16 @@ export function AdvancedSettings({ state, warning = false }: AdvancedSettingsPro
         ) : null}
       </SettingsRow>
     </SettingsSection>
+  );
+}
+
+/** Settings' Advanced: how Codex runs, and where a developer's traces go. */
+export function AdvancedSettings(props: OwnSetupProps & TraceSettingsProps) {
+  const partOf = useParts(props.state, "setup");
+  return (
+    <>
+      <OwnSetup {...props} state={partOf("setup")} />
+      <TraceSettings {...props} state={partOf("traces")} />
+    </>
   );
 }

@@ -119,7 +119,13 @@ function LiveSettings({ route, state, setAside, back }: PageProps & { readonly b
         phones={<LivePhones visible={section === "phones"} />}
         outside={<LiveOutsideAgents />}
         data={<DataSettings actions={window.applycalm} />}
-        advanced={<AdvancedSettings state={state} />}
+        advanced={
+          <AdvancedSettings
+            state={state}
+            visible={section === "advanced"}
+            testCollector={window.applycalm.testCollector}
+          />
+        }
       />
     </SettingsWindow>
   );

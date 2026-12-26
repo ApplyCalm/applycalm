@@ -12,6 +12,7 @@ import type { AfterLook, BrowserRun } from "@applycalm/harness-bridge/tools/brow
 import type { CallHeard } from "@applycalm/harness-bridge/tools/server";
 import { Effect } from "effect";
 import type { JobRunOptions } from "./job-run.ts";
+import { appTraces, type Mark } from "./traces.ts";
 
 type RefusalOf<Result> = Result extends { readonly refused: infer Reason extends string }
   ? Reason
@@ -114,11 +115,14 @@ type Kept = Pick<JobRunOptions, "workspace" | "changed">;
 interface CallScope {
   readonly application: number;
   readonly run: number;
+  /** The folder of the turn, by which the traces know it. */
+  readonly cwd: string;
 }
 
 const keeper =
-  ({ workspace, changed }: Kept, { application, run }: CallScope) =>
-  async (did: CallDid, came: CallCame) => {
+  ({ workspace, changed }: Kept, { application, run, cwd }: CallScope) =>
+  async (did: CallDid, came: CallCame, began?: Mark) => {
+    appTraces.call(cwd, { did, came, began });
     // A call still in flight as its turn ends has no run at work to join.
     const adding = addRunEvent(run, { kind: "call", did, came }).pipe(
       Effect.catchTag("RunEnded", () => Effect.void),
@@ -157,13 +161,14 @@ export function browserCalls(kept: Kept, scope: CallScope, base: BrowserRun): Br
     did: CallDid,
     call: Promise<Result>,
   ) => {
+    const began = appTraces.mark();
     const result = await call.catch(async (error: unknown) => {
-      await keep(did, "failed");
+      await keep(did, "failed", began);
       throw error;
     });
     // The agent calls again to go on waiting for the person, so only the last call says what came.
     const waits = "refused" in result && result.refused === "waits_for_yes";
-    if (!waits && !keptBefore.has(result)) await keep(did, cameOf(result));
+    if (!waits && !keptBefore.has(result)) await keep(did, cameOf(result), began);
     return result;
   };
   return {
