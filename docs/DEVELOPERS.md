@@ -26,6 +26,12 @@ Under Settings → Providers, each of the seven providers has a **Binary path** 
 
 ApplyCalm counts what each tool says it used, for the Usage page in Settings. A build from before this page cannot open a data folder that a newer build has opened. Restore a backup from before the update if you downgrade.
 
+**Add provider**, at the top of Settings → Providers, adds another account of any of the seven, with its own name, color, path, folder, launch arguments and variables. Use a separate folder for a separate sign-in. Antigravity and Kiro keep one sign-in for the computer, so their accounts share it unless a variable you type moves it. A Codex account you add uses the fields of your main Codex until you type its own. Removing an account leaves the tool's folder as it is.
+
+Under **Custom models** on a provider's page, add a model your tool can run but doesn't list. It then shows in the agent menu. For Pi and OpenCode start it with the service, such as `openai/my-model`. The tool decides whether it runs the model.
+
+A build from before these accounts and models runs an application that names an added account on the provider's own one, and drops the added accounts and models when it next saves its settings. Restore a backup from before the update if you downgrade.
+
 Under Settings → Providers, each provider has **Add to menu** or **Remove from menu**. Codex, Claude Code, Antigravity, Grok Build and Kiro start in the menu. Add Pi or OpenCode’s Direct API providers yourself. Their models and favorites stay in the Workspace menu when you change the default. This leaves CV imports and new applications on your current default. **Remove from menu** keeps saved favorites and leaves the provider available where it’s the default or already in use.
 
 Codex supports two kinds of credentials. You can sign in with ChatGPT or enter an OpenAI API key in Settings under Providers → Codex. Codex keeps the ChatGPT token or API key on your computer in the selected account’s Codex home. Connecting a key can replace the sign-in for that home, including one used by the Codex CLI. ApplyCalm passes the key to Codex over standard input and saves no copy in Settings. OpenAI bills key usage at API rates. ApplyCalm never resells usage.
