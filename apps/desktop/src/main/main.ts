@@ -55,7 +55,7 @@ import { signedInSince } from "./signed-in-since.ts";
 import { startMainI18n } from "./main-i18n.ts";
 import { serveDelete } from "./job-delete.ts";
 import { serveJobs } from "./job-ipc.ts";
-import { type JobRunOptions, type JobRuns, jobRuns } from "./job-run.ts";
+import { type JobRuns, jobRuns } from "./job-run.ts";
 import { watchPostings } from "./background.ts";
 import { serveScout } from "./scout-ipc.ts";
 import { keepSignIns } from "./kept-sign-ins.ts";
@@ -258,11 +258,11 @@ async function runSetup(
 }
 
 type RunSetup = Awaited<ReturnType<typeof runSetup>> &
-  ServedBrowser & {
+  ServedBrowser &
+  Omit<ReturnType<typeof serveProviders>, "endVendors"> & {
     readonly held: HeldLines;
     readonly changed: Telling["changed"];
     readonly active: ActiveTime;
-    readonly targets: JobRunOptions["targets"];
   };
 
 /** What prints the tailored CV: each CV language's words and the CV faces. */
@@ -406,7 +406,7 @@ async function start(): Promise<void> {
   serveApplications(window, workspace, folder, tell);
   serveAnswers(window, workspace);
   const going = await settleStart(last, tell, settings.current);
-  const { endVendors, targets } = serveProviders(window, {
+  const { endVendors, ...lists } = serveProviders(window, {
     ...last,
     runsDir: setup.runs,
     deletionFailed: () => caught.deletionFailed("openCodeCleanupModels"),
@@ -417,7 +417,7 @@ async function start(): Promise<void> {
     siteTakenBack: async () => runs?.siteTakenBack(),
   });
   const active = watchActive(window, { ...last, background: inBackground });
-  runs = serveJobRuns(window, workspace, { ...setup, targets, active }, { messages: text, faces });
+  runs = serveJobRuns(window, workspace, { ...setup, ...lists, active }, { messages: text, faces });
   // A phone can call as soon as this listens, so what its calls run is served before it.
   phones = phonesIn(window, { ...last, settings, text, browser, runs, tell });
   const outside = serveOutside(window, { ...last, settings, tell });

@@ -38,6 +38,7 @@
     "./bring-back": "./src/bring-back.ts",
     "./compare-cvs": "./src/compare-cvs.ts",
     "./two-models": "./src/two-models.ts",
+    "./keep-version": "./src/keep-version.ts",
     "./frame-ask": "./src/frame-ask.ts",
     "./portal": "./src/portal.ts",
     "./fill": "./src/fill.ts",

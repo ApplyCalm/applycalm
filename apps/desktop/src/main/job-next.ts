@@ -5,6 +5,7 @@
 import { addressToOpen } from "@applycalm/browser-engine/address";
 import { takesPictures } from "@applycalm/core/attachments";
 import type { AgentChoice } from "@applycalm/core/agent-choices";
+import { pressOf } from "@applycalm/core/compare-cvs";
 import { refusedSite, waitsForHandBack } from "@applycalm/core/fill";
 import { dueByAnswers, dueTurn, noteNoCv, recordedJob } from "@applycalm/core/fit";
 import { searchWords } from "@applycalm/core/message-reads";
@@ -294,11 +295,20 @@ async function fitAfter(
       () => next.changed(application),
       made.helpers(),
     );
-  if (!(await run({ application, link, turn, tools }))) return;
+  const ended = await run({ application, link, turn, tools });
   const after = await next.workspace(dueTurn(application));
+  // The other of two models starts anyway, so the first one's work never waits for a Try again.
+  if (!ended && !(after === "tailor" && (await next.workspace(failedPress(application))))) return;
   if (after === "tailor") await tailor(next, application, link, next.runIfIdle);
   if (after === "noCv") await tellNoCv(next, application);
 }
+
+/** Whether the last turn of an application whose CV went to two models failed by itself. */
+const failedPress = (application: number) =>
+  Effect.map(
+    runsOf(application),
+    (runs) => runs.at(-1)?.state === "failed" && pressOf(runs) !== undefined,
+  );
 
 /** Runs follow-up job turns while the previous turn ended well, job is still due, and new messages queued. */
 async function drainQueuedJobTurns(

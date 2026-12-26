@@ -293,8 +293,19 @@ export const NewRunEvent = Schema.Union([
     reasons: Schema.Array(Schema.String),
     ...at,
   }),
-  /** The CV the person chose on the fit card. */
-  Schema.Struct({ kind: Schema.Literal("cvChoice"), cv: Schema.Int, ...at }),
+  /**
+   * The CV the person chose on the fit card. `two` says that one press gave it to two models: the
+   * application of the other one, and on the first of the two whose version its person kept
+   * (compare-cvs.ts). An older build reads a plain choice.
+   */
+  Schema.Struct({
+    kind: Schema.Literal("cvChoice"),
+    cv: Schema.Int,
+    two: Schema.optionalKey(
+      Schema.Struct({ with: Schema.Int, kept: Schema.optionalKey(Schema.Int) }),
+    ),
+    ...at,
+  }),
   /** The person gave up the CV that this run's turn worked on, which came from a copy (bring-back.ts). */
   Schema.Struct({ kind: Schema.Literal("cvGivenUp"), ...at }),
   /** The person skipped the job on the fit card. */

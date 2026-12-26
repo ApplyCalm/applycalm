@@ -1,11 +1,18 @@
 import type { BrowserWindow } from "electron";
 import { ApplicationIdSchema } from "../shared/job.ts";
-import { TWO_MODEL_CHANNELS, TwoModelsAskSchema } from "../shared/two-models.ts";
+import { KeepCvAskSchema, TWO_MODEL_CHANNELS, TwoModelsAskSchema } from "../shared/two-models.ts";
+import { cvPair, keepCv } from "./cv-versions.ts";
 import { handle } from "./ipc.ts";
 import type { JobServices, Ordered } from "./job-ipc.ts";
-import { cvPair, type GoOn, tailorTwo } from "./two-models.ts";
+import type { OfferedModels } from "./offered-models.ts";
+import { type GoOn, tailorTwo } from "./two-models.ts";
 
-/** Serves the two calls. `goOn` starts the turn an application is due. */
+/** What the start with two models checks its picks by. */
+export interface OffersModels {
+  readonly offered: OfferedModels;
+}
+
+/** Serves the three calls. `goOn` starts the turn an application is due. */
 export function serveTwoModels(
   window: BrowserWindow,
   services: JobServices,
@@ -18,4 +25,5 @@ export function serveTwoModels(
   handle(window, TWO_MODEL_CHANNELS.compareCvs, ApplicationIdSchema, (id) =>
     cvPair(services, Number(id)),
   );
+  handle(window, TWO_MODEL_CHANNELS.keepCv, KeepCvAskSchema, (ask) => keepCv(services, ask));
 }

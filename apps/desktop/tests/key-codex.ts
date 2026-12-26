@@ -19,6 +19,23 @@ const key = "made-up-key-0001";
 const home = process.env["CODEX_HOME"];
 const plain = home !== undefined && existsSync(join(home, "plain-model"));
 const model = home && existsSync(join(home, "long-model")) ? "x".repeat(201) : "plain";
+const readModels = Schema.decodeUnknownSync(
+  Schema.fromJsonString(
+    Schema.Array(
+      Schema.Struct({
+        model: Schema.String,
+        displayName: Schema.String,
+        isDefault: Schema.Boolean,
+      }),
+    ),
+  ),
+);
+/** The models the test names in the home, or the one plain model. */
+const models = (() => {
+  if (home !== undefined && existsSync(join(home, "test-models")))
+    return readModels(readFileSync(join(home, "test-models"), "utf8"));
+  return plain ? [{ model, displayName: "Plain", isDefault: true }] : [];
+})();
 // Beside the home, a sign-in stays removable when the home takes no new file, as on Windows.
 const outside = home !== undefined && existsSync(join(home, "login-outside"));
 const marker =
@@ -121,7 +138,7 @@ function answer(method: string, params: unknown) {
       return { config: config() };
     case "model/list":
       if (home !== undefined && existsSync(join(home, "no-models"))) return undefined;
-      return { data: plain ? [{ model, displayName: "Plain", isDefault: true }] : [] };
+      return { data: models };
     default:
       return undefined;
   }
@@ -150,7 +167,7 @@ else if (process.argv[2] === "debug") {
   if (home && existsSync(join(home, "watch-catalog")))
     writeFileSync(join(home, "read-catalog"), "");
   if (home && existsSync(join(home, "fail-catalog"))) process.exit(1);
-  console.log(JSON.stringify({ models: plain ? [{ slug: model }] : [] }));
+  console.log(JSON.stringify({ models: models.map((each) => ({ slug: each.model })) }));
 } else {
   for await (const line of createInterface({ input: process.stdin })) {
     const { id, method, params } = request(line);

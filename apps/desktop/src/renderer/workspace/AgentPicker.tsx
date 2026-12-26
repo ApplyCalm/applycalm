@@ -184,6 +184,8 @@ interface AgentPickerProps extends ModelProps {
   readonly applies?: string;
   /** What the button and its open list are called, or nothing for "Agent". */
   readonly name?: string;
+  /** The model's name, for a button that names it before its account. */
+  readonly modelFirst?: string;
 }
 
 interface ButtonProps {
@@ -195,6 +197,7 @@ interface ButtonProps {
   readonly catalog: CodexView;
   /** The model's name in its provider's list, once the list is read. */
   readonly modelName: string | undefined;
+  readonly modelFirst: AgentPickerProps["modelFirst"];
   readonly trigger: RefObject<HTMLButtonElement | null>;
   /** Whether it is a dialog's field, and not a button in the message box's foot. */
   readonly field: boolean;
@@ -243,7 +246,7 @@ function PickerButton(props: ButtonProps) {
       {unset ? (
         <span className="truncate">{unset}</span>
       ) : (
-        <AgentName picker agent={words} modelName={modelName} />
+        <AgentName picker agent={words} modelName={modelName} modelFirst={props.modelFirst} />
       )}
       <Icon icon={field ? ChevronDown : ChevronUp} className="ms-auto shrink-0" />
     </Popover.Trigger>
@@ -363,13 +366,12 @@ export function AgentPicker(props: AgentPickerProps) {
       onOpenChangeComplete={keys.onOpenChangeComplete}
     >
       <PickerButton
+        {...{ agent, accounts, trigger }}
         name={props.name}
-        agent={agent}
-        accounts={accounts}
         colour={colourIn(props, sourceOf(agent))}
         catalog={browser.catalog}
         modelName={browser.cliModelName}
-        trigger={trigger}
+        modelFirst={props.modelFirst}
         field={props.applies !== undefined}
         none={props.none}
         gone={props.gone}

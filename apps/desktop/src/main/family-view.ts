@@ -2,7 +2,7 @@
 // one back beside them, and whether its CV can go back to the one it came from.
 import { AT_WORK } from "@applycalm/core/applications";
 import { bringBackOf, broughtTo } from "@applycalm/core/bring-back";
-import { twoVersions } from "@applycalm/core/compare-cvs";
+import { type Comparison, comparison } from "@applycalm/core/compare-cvs";
 import { familyOf, isShown, type Member, noticeOf } from "@applycalm/core/fork-hold";
 import { canChooseAnother } from "@applycalm/core/forks";
 import { closedBeforeApplying } from "@applycalm/core/postings";
@@ -60,16 +60,23 @@ const shownNotice = (
     return { ...notice, sent } satisfies ForkNotice;
   });
 
-/** How the version of the other of two models stands, once the one of `id` is made. */
-const comparedWith = (id: number, busy: Busy) =>
-  Effect.gen(function* () {
-    const two = yield* twoVersions(id);
-    if (two === undefined) return undefined;
-    const [own, other] = two.first.id === id ? [two.first, two.fork] : [two.fork, two.first];
-    if (own.made === "due") return undefined;
-    const due = busy(other.id) ? "making" : "waiting";
-    return { with: String(other.id), state: other.made === "due" ? due : "ready" } as const;
-  });
+const STATE = { made: "ready", alike: "same" } as const;
+
+/** How the version of the other application stands. One brought from there has a row of its own. */
+function comparedWith(
+  found: Comparison | undefined,
+  brought: number | undefined,
+  busy: Busy,
+): Family["compare"] {
+  if (found === undefined || (found.state === "alike" && brought === found.with)) return undefined;
+  const { state, pressed, kept } = found;
+  return {
+    with: String(found.with),
+    state: state === "due" ? (busy(found.with) ? "making" : "waiting") : STATE[state],
+    ...(pressed ? {} : { plain: true }),
+    ...(kept === undefined ? {} : { kept: String(kept) }),
+  };
+}
 
 /** What the Workspace shows of the family of `id`, where `busy` says which have a turn at work. */
 export const familyView = (id: number, busy: Busy) =>
@@ -83,7 +90,7 @@ export const familyView = (id: number, busy: Busy) =>
     const refused = back && (busy(back.origin.id) ? "working" : back.refused);
     const brought = yield* broughtTo(id, runs);
     const another = yield* canChooseAnother(family, id, runs);
-    const compare = yield* comparedWith(id, busy);
+    const compare = comparedWith(yield* comparison(id), brought?.fork, busy);
     const view: Family = {
       ...shown(family, own),
       ...(notice === undefined ? {} : { notice }),

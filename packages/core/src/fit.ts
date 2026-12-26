@@ -244,16 +244,18 @@ export const proposeCv = (id: number, { cv, reasons, fit }: CvProposal) =>
 /**
  * Keeps the person's choice on the waiting fit card of `application`: the CV the agent proposed
  * or another of theirs, and the language the application goes out in, the posting's or another.
- * The application uses both from now on, and the agent works on.
+ * The application uses both from now on, and the agent works on. `beside` is the application whose
+ * model tailors the same CV by the same press, if one does (two-models.ts).
  */
-export const chooseCv = (application: number, cv: number, language: string) =>
+export const chooseCv = (application: number, cv: number, language: string, beside?: number) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const happened = yield* now;
     const choosing = Effect.gen(function* () {
       const run = yield* cardShown(application);
       yield* cvExists(cv);
-      yield* append(run, [{ kind: "cvChoice", cv, at: happened }]);
+      const two = beside === undefined ? {} : { two: { with: beside } };
+      yield* append(run, [{ kind: "cvChoice", cv, ...two, at: happened }]);
       yield* changeApplication(application, { cv_id: cv, language: canonicalCode(language) });
       yield* changeStatus(application, "in_progress");
       yield* sql`UPDATE cvs SET last_used_at = ${happened} WHERE id = ${cv}`;

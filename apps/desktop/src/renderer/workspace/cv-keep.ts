@@ -136,9 +136,15 @@ function actionsOf(id: string, review: Review, current: Keeping, change: Change)
   return { approve, send };
 }
 
+const keyOf = (id: string, proposal: number) => `${id} ${proposal}`;
+
+/** The switches the person moved on the card of application `id`, for its proposal `proposal`. */
+export const useMoved = (id: string, proposal: number): Keeping["moved"] =>
+  useKept(keeps, keyOf(id, proposal))[0].moved;
+
 /** What the card of application `id` keeps from the current review. */
 export function useCvKeepOf(id: string, review: Review, reload: (() => void) | undefined): CvKeep {
-  const [current, change] = useKept(keeps, `${id} ${review.proposal}`);
+  const [current, change] = useKept(keeps, keyOf(id, review.proposal));
   return useMemo<CvKeep>(() => {
     const { approve, send } = actionsOf(id, review, current, change);
     const { failure } = current;

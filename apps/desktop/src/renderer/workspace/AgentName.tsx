@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Dot, Icon } from "@applycalm/ui";
 import type { AgentPart, AgentWords } from "../preview/model.ts";
 import { useEffortWords, useSpeedWords } from "../settings/providers/TraitPickers.tsx";
-import { providerName, shownModel } from "../settings/providers/provider-words.ts";
+import { runnerName, shownModel } from "../settings/providers/provider-words.ts";
 import { isFast } from "./agent-pick.ts";
 import { sideOf, wordOf } from "./live-agent.ts";
 
@@ -48,6 +48,8 @@ interface NameProps {
   readonly agent: AgentWords;
   /** The model's own name, where its provider's list is at hand. */
   readonly modelName?: string | undefined;
+  /** The model's name where it stands first and its account second, as to compare two models. */
+  readonly modelFirst?: string | undefined;
   /** Fast shows as a bolt, as on the button of T3 Code's model picker, and not as a word. */
   readonly picker?: boolean;
   /** The parts after the name go on to a next line before the name is cut, as in the feed. */
@@ -58,22 +60,21 @@ interface NameProps {
  * An agent by its Codex account, then each part it runs that is not Codex's own: the model, the
  * reasoning effort and a speed other than Standard. On a button the account's name gives way first.
  */
-export function AgentName({ agent, modelName, picker = false, wrap = false }: NameProps) {
+export function AgentName(props: NameProps) {
+  const { agent, modelName, modelFirst, picker = false, wrap = false } = props;
   const { t } = useTranslation();
   const efforts = useEffortWords();
   const speeds = useSpeedWords();
   const { effort, serviceTier } = agent;
   const model = shownModel(agent);
-  const name = agent.pi
-    ? t("settings.providers.names.pi")
-    : agent.openCode
-      ? t("settings.providers.names.opencode")
-      : agent.cli
-        ? providerName(t, agent.cli)
-        : (agent.name ?? t("composer.ownCodex"));
+  const runner = runnerName(t, agent);
+  const name = modelFirst ?? runner;
   const drawn = picker && isFast(serviceTier);
   const parts: readonly (readonly [string, string | undefined, string])[] = [
-    ...(model === null ? [] : [["model", undefined, modelName ?? model] as const]),
+    ...(modelFirst === undefined ? [] : [["runner", runner, runner] as const]),
+    ...(model === null || modelFirst !== undefined
+      ? []
+      : [["model", undefined, modelName ?? model] as const]),
     ...(effort === null ? [] : [["effort", wordOf(efforts, effort), effort] as const]),
     ...(serviceTier === null || serviceTier === STANDARD_SPEED || drawn
       ? []

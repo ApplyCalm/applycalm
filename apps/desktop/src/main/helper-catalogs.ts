@@ -14,6 +14,7 @@ import {
   recipientOf,
   type TargetSources,
 } from "./helper-targets.ts";
+import { offeredModels } from "./offered-models.ts";
 import { openCodeModels } from "./opencode.ts";
 import { piSetup } from "./pi-catalog.ts";
 import { harnessOf } from "./run-agent.ts";
@@ -71,7 +72,11 @@ function helperCatalogs(services: Services): Catalogs {
 }
 
 /** Serves what Settings says of each provider, which a helper's choice of one reads too. */
-export const serveProviders = (window: BrowserWindow, services: Services) => ({
-  endVendors: serveSettingsInfo(window, services),
-  targets: { settings: services.settings, ...helperCatalogs(services) },
-});
+export function serveProviders(window: BrowserWindow, services: Services) {
+  const catalogs = helperCatalogs(services);
+  return {
+    endVendors: serveSettingsInfo(window, services),
+    targets: { settings: services.settings, ...catalogs },
+    offered: offeredModels(services.known.now, catalogs.models),
+  };
+}

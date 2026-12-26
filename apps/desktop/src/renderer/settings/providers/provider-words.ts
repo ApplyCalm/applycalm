@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import type { Told } from "../../../shared/helper-recipient.ts";
 import type { NamedAgent } from "../../../shared/job.ts";
+import type { AgentWords } from "../../preview/model.ts";
 import { type FoundIn, type ProviderId, providerOf } from "../../../shared/providers.ts";
 
 /** What a row of the provider list says about the provider. */
@@ -44,6 +45,16 @@ export function agentName(t: TFunction, agent: NamedAgent): string {
   return agent.accountName === null
     ? provider
     : t("settings.providers.accountTitle", { provider, name: agent.accountName });
+}
+
+/** What runs an agent: the tool, or its Codex account, where the person's own has no name. */
+export function runnerName(
+  t: TFunction,
+  { pi, openCode, cli, name }: Pick<AgentWords, "pi" | "openCode" | "cli" | "name">,
+): string {
+  if (pi) return providerName(t, "pi");
+  if (openCode) return providerName(t, "opencode");
+  return cli ? providerName(t, cli) : (name ?? t("composer.ownCodex"));
 }
 
 /** A model as its provider's tool takes it. The provider is named beside it. */

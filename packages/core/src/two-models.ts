@@ -2,8 +2,9 @@
 // and a fork of it the same CV by another, for the person to compare and keep one (compare-cvs.ts).
 import { Data, Effect } from "effect";
 import { type AgentChoice, chooseAgent } from "./agent-choices.ts";
+import { AT_WORK, statusOf } from "./applications.ts";
 import { chooseCv, readyForCv, waitingFit } from "./fit.ts";
-import { familyOf, siteWords } from "./fork-hold.ts";
+import { familyOf, sentOf, siteWords } from "./fork-hold.ts";
 import { forkWith, siteFor } from "./forks.ts";
 import type { RunEvent } from "./run-events.ts";
 import { answerSite, AskChanged, runsOf, waitingAsk } from "./runs.ts";
@@ -58,6 +59,12 @@ const siteAgreed = (application: number) =>
     return sameForm(formOf(card), site) ? { site } : undefined;
   }).pipe(Effect.catchTag("NotForkable", () => Effect.succeed(undefined)));
 
+/** Whether `application` is still at work, with no form of it sent, not even one that may be. */
+const takesTwo = (application: number) =>
+  Effect.gen(function* () {
+    return AT_WORK.includes(yield* statusOf(application)) && (yield* sentOf(application)) === null;
+  });
+
 /**
  * What the person reads before two models tailor the CV of `application`: the form its fork would
  * fill. Undefined while no CV card waits on a confirmed site, or once it has a fork.
@@ -65,6 +72,7 @@ const siteAgreed = (application: number) =>
 export const twoModelsFor = (application: number) =>
   Effect.gen(function* () {
     if ((yield* waitingFit(application)) === undefined) return undefined;
+    if (!(yield* takesTwo(application))) return undefined;
     if ((yield* familyOf(application)).length > 1) return undefined;
     if (!(yield* readyForCv(application))) return undefined;
     return yield* siteAgreed(application);
@@ -88,14 +96,15 @@ const confirmSite = (fork: number, site: FormSite | null) =>
 export const tailorWithTwo = (workspace: string, application: number, given: TwoModels) =>
   forkWith(workspace, application, (fork) =>
     Effect.gen(function* () {
-      const alone = (yield* familyOf(fork)).length === 2;
+      // It may have been sent or put away since the person opened the dialog, here or on a phone.
+      const alone = (yield* familyOf(fork)).length === 2 && (yield* takesTwo(application));
       const ready = alone && (yield* readyForCv(application));
       if (!ready || (yield* siteAgreed(application)) === undefined)
         return yield* new NotForTwo({ id: application });
       yield* confirmSite(fork, given.site);
       yield* chooseAgent(application, given.first);
       yield* chooseAgent(fork, given.second);
-      yield* chooseCv(application, given.cv, given.language);
-      return yield* chooseCv(fork, given.cv, given.language);
+      yield* chooseCv(application, given.cv, given.language, fork);
+      return yield* chooseCv(fork, given.cv, given.language, application);
     }),
   );

@@ -1,6 +1,7 @@
 // What the page's applications and feed hold of a fork, a second application for one job
 // (docs/T3_FEATURES.md §2).
 import type { Family, NoBringBack } from "../../shared/forks.ts";
+import type { NamedJob } from "../frame/job-changes.tsx";
 
 /** Which applications a row belongs with, and whether it can be forked. */
 export interface Kin {
@@ -58,9 +59,18 @@ export interface ForkCv {
   readonly chooseAnother?: true;
   /** The changes came from a fork, which is named while it is kept. */
   readonly brought?: { readonly from?: Relative };
-  /** Another model tailored the same CV in `other`, whose version is made, or not yet. */
-  readonly compare?: {
-    readonly state: "ready" | "making" | "waiting";
-    readonly other: Relative;
-  };
+  readonly compare?: ComparedCv;
+}
+
+/** The version of the CV that another model made in `other`. */
+export interface ComparedCv {
+  /** Made, the same as the one here, or not made yet. */
+  readonly state: "ready" | "same" | "making" | "waiting";
+  readonly other: Relative;
+  /** The person made the copy by itself, so no press asked two models for the two. */
+  readonly plain?: true;
+  /** Whose version the person kept, once they kept one. */
+  readonly kept?: "here" | "other";
+  /** The copy, which the person may delete where both versions are the same. */
+  readonly copy?: NamedJob;
 }

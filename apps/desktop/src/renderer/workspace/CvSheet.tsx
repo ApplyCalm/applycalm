@@ -111,7 +111,8 @@ function Keep({
   const { t } = useTranslation();
   const live = useCvKeep();
   const [own, setOwn] = useState(change.kept);
-  if (settled === "compared") return null;
+  // A page to compare says only what its version leaves out.
+  if (settled === "compared" && change.kept) return null;
   if (settled !== undefined) {
     return <span className="text-ink-muted">{change.kept ? t("cv.kept") : t("cv.dropped")}</span>;
   }
@@ -177,23 +178,37 @@ function Line({ line, settled, sheet }: Shown & { readonly settled: Settled }) {
   );
 }
 
+interface SheetProps {
+  readonly item: CvItem;
+  readonly settled: Settled;
+  /** The row of each section, counted from 1, in a grid it shares with the page beside it. */
+  readonly rows?: readonly number[];
+}
+
 /** The CV as a printed page. A line moved is one removed and one added with the same words. */
-export function CvSheet({ item, settled }: { readonly item: CvItem; readonly settled: Settled }) {
+export function CvSheet({ item, settled, rows }: SheetProps) {
   const sheet = directionOf(item.language);
   return (
     <div
       lang={item.language}
       dir={sheet}
-      className="rounded-sheet bg-paper px-6 py-5 text-small shadow-sheet"
+      style={rows === undefined ? undefined : { gridRow: "2 / -1" }}
+      className={`rounded-sheet bg-paper py-5 text-small shadow-sheet ${rows === undefined ? "px-6" : "m-3 grid grid-rows-subgrid px-5"}`}
     >
-      <p dir={lineDirection(item.name, sheet)} className={`text-heading font-medium ${OWN}`}>
-        {item.name}
-      </p>
-      <p dir={lineDirection(item.headline, sheet)} className={`text-ink-muted ${OWN}`}>
-        {item.headline}
-      </p>
-      {item.sections.map((section) => (
-        <section key={section.heading} className="mt-4">
+      <div>
+        <p dir={lineDirection(item.name, sheet)} className={`text-heading font-medium ${OWN}`}>
+          {item.name}
+        </p>
+        <p dir={lineDirection(item.headline, sheet)} className={`text-ink-muted ${OWN}`}>
+          {item.headline}
+        </p>
+      </div>
+      {item.sections.map((section, at) => (
+        <section
+          key={section.heading}
+          style={rows === undefined ? undefined : { gridRow: 1 + (rows[at] ?? 0) }}
+          className="mt-4 min-w-0"
+        >
           <h3 className="border-b border-line pb-1 font-medium">
             <Heading text={section.heading} sheet={sheet} />
           </h3>

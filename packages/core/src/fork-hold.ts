@@ -1,7 +1,7 @@
 // What holds an application back beside the others for its job (forks.ts), so two are never both
 // sent by accident: the agent opens the form of a fork only once the person asks for it, and none
 // goes on past its approved CV before the person was told that another was sent.
-import { Data, Effect, Schema } from "effect";
+import { Data, Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 import { ApplicationStatus, fillsForm, storedRoute } from "./applications.ts";
 import { cvCardWaits, cvStep, type ShownRun } from "./page-waits.ts";
@@ -16,6 +16,45 @@ const Known = Schema.fromJsonString(Schema.Record(Schema.String, SentState));
 const knownJson = Schema.encodeSync(Known);
 /** Stands in `known` for each sent one that is deleted, beside the numbers of the others. */
 const GONE = "gone";
+
+/** Whether application `a` was sent, or may have been. One archived since counts as it was before. */
+const sentState = (sql: SqlClient.SqlClient) => sql`
+  CASE
+    WHEN ${sql.in("a.status", SENT)} OR (a.status = 'archived' AND (
+      SELECT m.status FROM status_moves m
+      WHERE m.application_id = a.id AND m.status <> 'archived' ORDER BY m.id DESC LIMIT 1
+    ) IN ('applied', 'interview', 'offer')) THEN 'sent'
+    WHEN EXISTS (
+      SELECT 1 FROM agent_runs r, json_each(r.events_json) e
+      WHERE r.application_id = a.id AND (
+        json_extract(e.value, '$.kind') = 'maybeSent'
+        -- A form that went counts unless its site is known not to have got it, or it is known
+        -- not to be the application. The line that says what came of it is written later
+        -- than its end, or never.
+        OR (json_extract(e.value, '$.kind') = 'heldLetGo'
+          AND json_extract(e.value, '$.notApplication') IS NULL AND NOT EXISTS (
+          SELECT 1 FROM agent_runs o, json_each(o.events_json) d
+          WHERE o.application_id = a.id AND json_extract(d.value, '$.kind') = 'heldEnded'
+            AND json_extract(d.value, '$.form') = json_extract(e.value, '$.form')
+            AND json_extract(d.value, '$.sent') = 0
+            AND json_extract(d.value, '$.noAnswer') IS NULL
+        ))
+      )
+    ) THEN 'maybe'
+  END`;
+
+/** Whether `application` was sent, or may have been, also while no other is kept for its job. */
+export const sentOf = (application: number) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const find = SqlSchema.findOneOption({
+      Request: Schema.Int,
+      Result: Schema.Struct({ sent: Schema.NullOr(SentState) }),
+      execute: (key) =>
+        sql`SELECT ${sentState(sql)} AS sent FROM applications a WHERE a.id = ${key}`,
+    });
+    return Option.getOrElse(yield* find(application), () => ({ sent: null })).sent;
+  });
 
 const Row = Schema.Struct({
   id: Schema.Int,
@@ -45,7 +84,6 @@ export type Member = typeof Row.Type;
 export const familyOf = (application: number) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
-    const sent = sql.in("a.status", SENT);
     const findAll = SqlSchema.findAll({
       Request: Schema.Int,
       Result: Row,
@@ -53,29 +91,7 @@ export const familyOf = (application: number) =>
         SELECT a.id, a.company, a.role_title AS role, s.name, a.status, f.family,
           f.came_from AS cameFrom, a.created_at AS addedAt, c.name AS cv, f.form_asked AS form, f.known_sent_json AS known,
           f.sent_gone AS gone, ${storedRoute(sql)} AS route,
-          CASE
-            WHEN ${sent} OR (a.status = 'archived' AND (
-              SELECT m.status FROM status_moves m
-              WHERE m.application_id = a.id AND m.status <> 'archived' ORDER BY m.id DESC LIMIT 1
-            ) IN ('applied', 'interview', 'offer')) THEN 'sent'
-            WHEN EXISTS (
-              SELECT 1 FROM agent_runs r, json_each(r.events_json) e
-              WHERE r.application_id = a.id AND (
-                json_extract(e.value, '$.kind') = 'maybeSent'
-                -- A form that went counts unless its site is known not to have got it, or it is known
-                -- not to be the application. The line that says what came of it is written later
-                -- than its end, or never.
-                OR (json_extract(e.value, '$.kind') = 'heldLetGo'
-                  AND json_extract(e.value, '$.notApplication') IS NULL AND NOT EXISTS (
-                  SELECT 1 FROM agent_runs o, json_each(o.events_json) d
-                  WHERE o.application_id = a.id AND json_extract(d.value, '$.kind') = 'heldEnded'
-                    AND json_extract(d.value, '$.form') = json_extract(e.value, '$.form')
-                    AND json_extract(d.value, '$.sent') = 0
-                    AND json_extract(d.value, '$.noAnswer') IS NULL
-                ))
-              )
-            ) THEN 'maybe'
-          END AS sent
+          ${sentState(sql)} AS sent
         FROM forks f JOIN applications a ON a.id = f.application_id
           LEFT JOIN thread_state s ON s.application_id = a.id
           LEFT JOIN cvs c ON c.id = a.cv_id

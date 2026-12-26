@@ -12,7 +12,7 @@ import { storedJob } from "./stored-job.ts";
 const OWN_CODEX: AgentChoice = { account: null, model: null, effort: null, serviceTier: null };
 
 class StalePick extends Error {}
-/** The list a pick was made from no longer holds the model or the account. */
+/** The list a pick was made from no longer holds the model, its level or the account. */
 class GonePick extends Error {}
 
 /** What a pick reads and keeps. */
@@ -38,7 +38,7 @@ function piSelection(services: PickServices, pick: Picked, stored: AgentChoice |
   if (effort !== undefined) {
     // An effort click from the old column must never switch models or providers.
     if (current.piModel !== model) throw new StalePick();
-    if (effort !== null && !levels?.includes(effort)) throw new Error("Unknown Pi effort.");
+    if (effort !== null && !levels?.includes(effort)) throw new GonePick("Unknown Pi effort.");
     return { ...OWN_CODEX, piModel: model, effort };
   }
   if (model === settings.piModel) {
@@ -72,7 +72,7 @@ function levelOf({ model, effort, current, saved, levels }: LevelFrom): string |
   if (effort === undefined) return saved && (levels?.includes(saved) ?? true) ? saved : null;
   // A level clicked in the column of the model before must never switch models.
   if (current !== model) throw new StalePick();
-  if (effort !== null && !levels?.includes(effort)) throw new Error("Unknown reasoning level.");
+  if (effort !== null && !levels?.includes(effort)) throw new GonePick("Unknown reasoning level.");
   return effort;
 }
 

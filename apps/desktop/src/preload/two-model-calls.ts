@@ -2,6 +2,7 @@
 import { ipcRenderer } from "electron";
 import {
   parseCvPair,
+  parseKeepCvAnswer,
   parseTwoModelsAnswer,
   TWO_MODEL_CHANNELS,
   type TwoModelCalls,
@@ -12,4 +13,6 @@ export const twoModelCalls: TwoModelCalls = {
     parseTwoModelsAnswer(await ipcRenderer.invoke(TWO_MODEL_CHANNELS.tailorWithTwo, ask)),
   compareCvs: async (application) =>
     parseCvPair(await ipcRenderer.invoke(TWO_MODEL_CHANNELS.compareCvs, application)),
+  keepCvVersion: async (ask) =>
+    parseKeepCvAnswer(await ipcRenderer.invoke(TWO_MODEL_CHANNELS.keepCv, ask)),
 };

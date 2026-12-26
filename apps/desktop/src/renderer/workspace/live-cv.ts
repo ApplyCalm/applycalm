@@ -78,7 +78,7 @@ export function cvCard(at: Date, card: Card, language: Language): CvItem {
 type CvLines = CvSection["lines"];
 
 /** The lines with each change marked kept when the person kept it, by its place, or dropped. */
-const keptIn = (lines: CvLines, kept: readonly number[]): CvLines =>
+export const keptIn = (lines: CvLines, kept: readonly number[]): CvLines =>
   lines.map((line) =>
     line.change === undefined
       ? line

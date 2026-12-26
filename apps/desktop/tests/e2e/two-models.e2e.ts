@@ -1,38 +1,40 @@
-// "Tailor with two models" (docs/T3_FEATURES.md, row 36): one press on the CV card has two agents
+// "Tailor with two models" (docs/T3_FEATURES.md, row 36): one press on the CV card has two models
 // tailor one CV, each in its own application. The person reads the two versions side by side, keeps
-// one, and deletes the second application or keeps both.
+// one, and deletes the copy or keeps both. two-models-states.e2e.ts has what can stand in the way.
 import assert from "node:assert/strict";
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import type { Page } from "playwright-core";
+import type { Locator, Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
 import { isolated } from "../../src/renderer/format.ts";
-import { ACCOUNTS } from "../../src/renderer/preview/data/providers.ts";
-import { appearIn } from "./appear.ts";
-import {
-  fakeHarnessFile,
-  freshFolder,
-  LIMIT,
-  setPageSize,
-  shown,
-  startApp,
-  STEP_MS,
-  watchFront,
-} from "./app.ts";
-import { attachmentShot, importCvs, toFitCard } from "./fit-steps.ts";
-import {
-  cvCard,
-  FORK,
-  notice,
-  opens,
-  OTHER_SUMMARY,
-  sidebarRow,
-  SUMMARY,
-  turnsWith,
-} from "./fork-steps.ts";
-import { JOB, shownId, toldTasks } from "./job-steps.ts";
+import { HOLD_MS } from "../../src/renderer/workspace/more-menu.ts";
+import { LIMIT, shown, STEP_MS, watchFront } from "./app.ts";
+import { cvCard, notice, opens, sidebarRow } from "./fork-steps.ts";
+import { shownId, toldTasks } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
+import {
+  compareDialog,
+  copyOf,
+  firstVersion,
+  keptDialog,
+  type Language,
+  LUNA,
+  namesPage,
+  picksSecond,
+  pickerOf,
+  pictures,
+  secondVersion,
+  SOL,
+  startDialog,
+  toFit,
+  turnsOf,
+  twoAgents,
+  usualSize,
+  WORDS,
+  WORK,
+} from "./two-model-steps.ts";
+import { awayAfter, PAGE_THERE } from "./waits.ts";
 
 const neverInFront = watchFront();
 const forms = await startFormServer();
@@ -43,90 +45,99 @@ rmSync(shots, { recursive: true, force: true });
 mkdirSync(shots, { recursive: true });
 
 const FORM = forms.pageUrl("greenhouse");
-const WIDE = { width: 1280, height: 768 };
-const SMALL = { width: 960, height: 640 };
-const [WORK] = ACCOUNTS;
+/** The second model picked in each language, and what its run then says it was. */
+const SECOND = {
+  en: { name: "Opus", provider: "Claude Code", ran: { account: null, model: "claude/opus" } },
+  ar: { name: LUNA.displayName, provider: WORK.name, ran: { account: WORK.id, model: LUNA.model } },
+} as const;
 
-/** Takes the page as it stands in both looks, and in the smallest window. */
-async function pictures(page: Page, name: string): Promise<void> {
-  for (const appearance of ["dark", "light"] as const) {
-    await appearIn(page, appearance);
-    for (const [size, end] of [
-      [WIDE, ""],
-      [SMALL, "-960"],
-    ] as const) {
-      await setPageSize(page, size);
-      await shown(page.locator("[data-screen]"));
-      await attachmentShot(page, join(shots, `${name}-${appearance}${end}.png`));
-    }
-    await setPageSize(page, WIDE);
-  }
+/** Presses `button`, and fails when the employer's page is back within a double click's time. */
+async function pressesHeld(page: Page, button: Locator): Promise<void> {
+  const away = await awayAfter(page, () => button.click(), PAGE_THERE);
+  assert.ok(away >= HOLD_MS - 1, `The page was back after ${away} ms`);
 }
 
-const dialogOf = (page: Page, title: string) =>
-  page.getByRole("dialog", { name: title, exact: true });
-
-/** The app with two Codex accounts, whose agents make two versions of one CV. */
-async function twoAccounts(language: "en" | "ar") {
-  if (WORK === undefined) throw new Error("The preview has no Work account");
-  const userData = freshFolder(`two-models-${language}`);
-  mkdirSync(join(userData, "codex-accounts", WORK.id, "home"), { recursive: true, mode: 0o700 });
-  const turns = turnsWith(language, FORM, []);
-  writeFileSync(fakeHarnessFile(userData), `${JSON.stringify({ turns })}\n`);
-  const codexAccounts = [{ id: WORK.id, name: WORK.name }];
-  const app = await startApp(userData, { language, appearance: "light", codexAccounts });
-  return { ...app, userData, work: WORK };
+/** The same for a button with the page right behind it, where a second press would land on it. */
+async function pressesOver(page: Page, button: Locator): Promise<void> {
+  const box = await button.boundingBox();
+  const pane = await page.locator("[data-part=browser]").boundingBox();
+  assert.ok(box !== null && pane !== null);
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  assert.ok(x > pane.x && x < pane.x + pane.width && y > pane.y, "it lies over the page");
+  await pressesHeld(page, button);
 }
 
-/** The person picks the second agent, reads who gets the details and the site, and starts both. */
-async function startsBoth(page: Page, say: Say, language: string, work: string) {
-  const fit = await toFitCard(page, say, { link: FORM, form: FORM });
+/** The person picks the second model, reads who gets the details and the site, and starts both. */
+async function startsBoth(page: Page, say: Say, language: Language, fit: Locator) {
   await fit.getByRole("button", { name: say("twoModels.open") }).click({ timeout: STEP_MS });
-  const dialog = dialogOf(page, say("twoModels.title"));
+  const dialog = startDialog(page, say);
   await shown(dialog);
-  await shown(page.locator("[data-part=browser] [data-part=page]"), { state: "detached" });
-  await shown(dialog.getByText(say("settings.providers.codexSharing")));
+  await shown(page.locator(PAGE_THERE.part), { state: "detached" });
+  const start = dialog.getByRole("button", { name: say("twoModels.start") });
+  const same = dialog.getByText(say("twoModels.same"));
+  // The models stand first, each with its account after it.
+  const [one, two] = [pickerOf(page, say, "first"), pickerOf(page, say, "second")];
+  await shown(one.getByText(SOL.displayName), { timeout: STEP_MS });
+  assert.equal((await one.boundingBox())?.y, (await two.boundingBox())?.y, "side by side");
+  await shown(same);
+  assert.equal(await start.isDisabled(), true);
+  if (language === "ar") {
+    // Another account whose own model is the same one gives nothing to compare.
+    await picksSecond(page, say, WORK.name);
+    await shown(two.getByText(WORK.name));
+    await shown(same);
+    assert.equal(await start.isDisabled(), true);
+  }
+  await pictures(page, join(shots, `${language}-same`));
+  const { name, provider } = SECOND[language];
+  await picksSecond(page, say, provider, name);
+  await shown(two.getByText(name, { exact: true }));
+  await shown(same, { state: "detached" });
+  await shown(dialog.getByText(say("twoModels.cost")));
+  const own = say("composer.ownCodex");
+  const both = { first: isolated(own), second: isolated(WORK.name) };
+  const tells =
+    language === "ar"
+      ? [say("twoModels.sharingAccounts", both)]
+      : [
+          say("settings.providers.codexSharing"),
+          say("settings.providers.cli.sharing", { name: "Claude Code", vendor: "Anthropic" }),
+        ];
+  for (const words of tells) await shown(dialog.getByText(words, { exact: true }));
   await shown(dialog.getByText(new URL(FORM).hostname, { exact: true }));
   // The press confirms this one form for the copy, so its whole address is there to read.
   const address = dialog.getByRole("region", { name: say("site.address") });
   assert.equal(await address.textContent(), FORM);
-  const start = dialog.getByRole("button", { name: say("twoModels.start") });
-  const picker = (label: string) => dialog.getByRole("group", { name: label });
-  const [one, two] = [picker(say("twoModels.first")), picker(say("twoModels.second"))];
-  assert.equal((await one.boundingBox())?.y, (await two.boundingBox())?.y, "side by side");
-  await shown(dialog.getByText(say("twoModels.same")));
-  assert.equal(await start.isDisabled(), true);
-  await two.locator("[data-part=agent-picker]").click();
-  const menu = page.locator("[data-part=agent-popup]");
-  await menu.getByRole("option", { name: work }).click({ timeout: STEP_MS });
-  await page.keyboard.press("Escape");
-  await shown(menu, { state: "detached" });
-  await shown(dialog.getByText(say("twoModels.same")), { state: "detached" });
-  await pictures(page, `${language}-start`);
-  await start.click();
-  await shown(dialog, { state: "detached" });
+  await pictures(page, join(shots, `${language}-start`));
+  await pressesOver(page, start);
 }
 
-const accountsUsed = (page: Page, id: string) =>
+/** The agents the runs of application `id` were done by. */
+const ranOn = (page: Page, id: string) =>
   page.evaluate(async (application) => {
     const { runs } = await window.applycalm.getJob(application);
     return runs.flatMap(({ events }) =>
-      events.flatMap((event) => (event.kind === "agentUsed" ? [event.account] : [])),
+      events.flatMap((event) =>
+        event.kind === "agentUsed" ? [{ account: event.account, model: event.model }] : [],
+      ),
     );
   }, id);
 
-/** Both versions come one after the other, and each application's card leads to the two. */
-async function bothMade(page: Page, say: Say, work: string) {
+/** Both versions come one after the other, each of its own model, and both cards lead to them. */
+async function bothMade(page: Page, say: Say, language: Language) {
+  const words = WORDS[language];
   const origin = shownId(page);
   const compare = cvCard(page, say).getByRole("button", { name: say("twoModels.compare") });
-  await shown(cvCard(page, say).getByText(SUMMARY), { timeout: STEP_MS });
+  await shown(cvCard(page, say).getByText(words.summary), { timeout: STEP_MS });
   await shown(compare, { timeout: STEP_MS });
-  await sidebarRow(page, FORK).click();
-  await shown(cvCard(page, say).getByText(OTHER_SUMMARY), { timeout: STEP_MS });
+  await shown(page.getByText(say("fit.chosenTwo"), { exact: true }));
+  await sidebarRow(page, copyOf(language)).click();
+  await shown(cvCard(page, say).getByText(words.otherSummary), { timeout: STEP_MS });
   const fork = shownId(page);
   assert.notEqual(fork, origin);
-  assert.equal((await accountsUsed(page, origin)).at(-1), null);
-  assert.deepEqual(await accountsUsed(page, fork), [work]);
+  // Nobody picked a model there, so the run names none and Codex used its own.
+  assert.deepEqual((await ranOn(page, origin)).at(-1), { account: null, model: null });
+  assert.deepEqual(await ranOn(page, fork), [SECOND[language].ran]);
   // The site was confirmed with the press, and the form still waits for the person.
   await shown(page.getByText(say("site.confirmed")));
   assert.equal(await page.getByRole("button", { name: say("site.confirm") }).count(), 0);
@@ -134,55 +145,111 @@ async function bothMade(page: Page, say: Say, work: string) {
   return { origin, fork };
 }
 
-/** Opens the two versions side by side from the application on show. */
-async function compares(page: Page, say: Say) {
+const widthOf = async (part: Locator) => (await part.boundingBox())?.width ?? 0;
+
+/** Opens the two versions side by side from the application on show, the first or the copy. */
+async function compares(page: Page, say: Say, language: Language, from: "first" | "fork") {
   await cvCard(page, say)
     .getByRole("button", { name: say("twoModels.compare") })
     .click();
-  const dialog = dialogOf(page, say("twoModels.compareTitle"));
-  const first = dialog.getByRole("region", { name: JOB.role, exact: true });
-  const second = dialog.getByRole("region", { name: FORK, exact: true });
-  await shown(first.getByText(SUMMARY), { timeout: STEP_MS });
-  await shown(second.getByText(OTHER_SUMMARY));
-  assert.equal(await dialog.getByRole("switch").count(), 0);
-  const keep = (name: string) =>
-    dialog.getByRole("button", { name: say("twoModels.keepNamed", { name: isolated(name) }) });
-  return { dialog, keep };
-}
-
-const kept = (page: Page, say: Say) => dialogOf(page, say("twoModels.keptTitle"));
-
-/** Keeping the first one's changes nothing there, and Keep both leaves the fork. */
-async function keepsBoth(page: Page, say: Say, origin: string) {
-  const { keep } = await compares(page, say);
-  await keep(JOB.role).click();
-  const asked = kept(page, say);
-  await shown(asked.getByText(say("twoModels.keptFirst", { name: isolated(JOB.role) })));
-  await asked.getByRole("button", { name: say("twoModels.keepBoth") }).click();
-  await shown(asked, { state: "detached" });
-  assert.equal(shownId(page), origin);
-  await shown(cvCard(page, say).getByText(SUMMARY));
-  await shown(sidebarRow(page, FORK));
-}
-
-/** The second version takes the place of the first one's, and its application goes in one press. */
-async function keepsSecond(page: Page, say: Say, origin: string, language: string) {
-  const { keep } = await compares(page, say);
-  await pictures(page, `${language}-compare`);
-  await keep(FORK).click();
-  const asked = kept(page, say);
-  await shown(asked.getByText(say("twoModels.keptFork", { name: isolated(JOB.role) })), {
-    timeout: STEP_MS,
+  const dialog = compareDialog(page, say);
+  const inCopy = from === "fork";
+  const places = {
+    first: say(inCopy ? "twoModels.original" : "twoModels.here"),
+    fork: say(inCopy ? "twoModels.hereCopyNumbered" : "twoModels.copyNumbered", { number: "2" }),
+  };
+  const models = { first: SOL.displayName, fork: SECOND[language].name };
+  const named = (which: "first" | "fork") => ({
+    model: isolated(models[which]),
+    place: places[which],
   });
-  await pictures(page, `${language}-kept`);
-  await asked.getByRole("button", { name: say("twoModels.deleteFork") }).click();
-  await shown(asked, { state: "detached" });
-  await shown(sidebarRow(page, FORK), { state: "detached", timeout: STEP_MS });
+  const column = (which: "first" | "fork") =>
+    dialog.getByRole("region", { name: say("twoModels.versionNamed", named(which)), exact: true });
+  await shown(column("first").getByText(WORDS[language].summary), { timeout: STEP_MS });
+  await shown(column("fork").getByText(WORDS[language].otherSummary));
+  assert.equal(await dialog.getByRole("switch").count(), 0);
+  const widths = [await widthOf(column("first")), await widthOf(column("fork"))];
+  const ground = await widthOf(dialog.locator("[data-part=ground]"));
+  assert.equal(widths[0], widths[1], "the columns are as wide as each other");
+  assert.equal(ground, (widths[0] ?? 0) * 2, "both pages lie on one ground");
+  const keep = (which: "first" | "fork") =>
+    dialog.getByRole("button", { name: say("twoModels.keepNamed", named(which)), exact: true });
+  return { dialog, column, keep };
+}
+
+/** How many changes a version has, in the words of each language. */
+const COUNTS = {
+  en: { one: "1 change", two: "2 changes", three: "3 changes" },
+  ar: { one: "تغيير واحد", two: "تغييران", three: "3 تغييرات" },
+} as const;
+
+/** Turns the change to the card's line `text` off, as the person does before approving. */
+async function turnsOff(page: Page, say: Say, text: string): Promise<void> {
+  const change = cvCard(page, say).locator("li").filter({ hasText: text });
+  await change.getByRole("switch").click();
+  await shown(change.getByRole("switch", { checked: false }));
+}
+
+/** Presses Delete the moment it is on the page, as the second press of a double click could. */
+const deletesAtOnce = (page: Page, name: string) =>
+  page.evaluate((label) => {
+    const watch = new MutationObserver(() => {
+      const button = [...document.querySelectorAll("button")].find(
+        ({ textContent }) => textContent.trim() === label,
+      );
+      if (button === undefined) return;
+      watch.disconnect();
+      button.click();
+      document.documentElement.setAttribute("data-pressed", "");
+    });
+    watch.observe(document.body, { childList: true, subtree: true });
+  }, name);
+
+/** The first one's version stays with the change turned off left out, and so does the copy. */
+async function keepsFirst(page: Page, say: Say, language: Language, origin: string) {
+  const words = WORDS[language];
+  await turnsOff(page, say, words.rewritten);
+  const { column, keep } = await compares(page, say, language, "first");
+  await shown(column("first").getByText(COUNTS[language].one, { exact: true }));
+  await shown(column("first").getByText(say("cv.dropped"), { exact: true }));
+  await shown(column("fork").getByText(COUNTS[language].three, { exact: true }));
+  await pictures(page, join(shots, `${language}-off`));
+  await keep("first").click();
+  const asked = keptDialog(page, say);
+  const name = isolated(words.role);
+  await shown(asked.getByText(say("twoModels.keptFirst", { name })), { timeout: STEP_MS });
+  await pictures(page, join(shots, `${language}-kept-first`));
+  await pressesHeld(page, asked.getByRole("button", { name: say("twoModels.keepBoth") }));
   assert.equal(shownId(page), origin);
   const card = cvCard(page, say);
-  await shown(card.getByText(OTHER_SUMMARY), { timeout: STEP_MS });
+  await shown(card.getByText(say("twoModels.keptHere")), { timeout: STEP_MS });
+  await shown(card.getByText(words.summary));
+  await shown(sidebarRow(page, copyOf(language)));
+}
+
+/** The copy's version takes the place of the first one's, and the copy goes in one press. */
+async function keepsSecond(page: Page, say: Say, language: Language, origin: string) {
+  const words = WORDS[language];
+  await turnsOff(page, say, words.added);
+  const { column, keep } = await compares(page, say, language, "fork");
+  await shown(column("fork").getByText(COUNTS[language].two, { exact: true }));
+  await deletesAtOnce(page, say("twoModels.deleteFork"));
+  await keep("fork").click();
+  const asked = keptDialog(page, say);
+  const name = isolated(words.role);
+  await shown(asked.getByText(say("twoModels.keptFork", { name })), { timeout: STEP_MS });
+  await shown(asked.getByText(say("twoModels.keptAll")));
+  await shown(page.locator("html[data-pressed]"));
+  await pictures(page, join(shots, `${language}-kept`));
+  await shown(asked);
+  await pressesOver(page, asked.getByRole("button", { name: say("twoModels.deleteFork") }));
+  await shown(sidebarRow(page, copyOf(language)), { state: "detached", timeout: STEP_MS });
+  assert.equal(shownId(page), origin);
+  const card = cvCard(page, say);
+  await shown(card.getByText(words.otherSummary), { timeout: STEP_MS });
   await shown(card.getByText(say("fork.broughtDeleted")), { timeout: STEP_MS });
   await shown(card.getByRole("button", { name: say("workspace.approveCv") }));
+  assert.equal(await card.getByRole("switch", { checked: false }).count(), 0);
 }
 
 for (const language of ["en", "ar"] as const)
@@ -190,23 +257,35 @@ for (const language of ["en", "ar"] as const)
     `in ${language}, two models tailor one CV, and the person keeps one version`,
     LIMIT,
     async () => {
-      const { page, userData, work, close } = await twoAccounts(language);
+      const made = [firstVersion(language), secondVersion(language)];
+      const turns = turnsOf(language, { form: FORM, after: made });
+      const app = await twoAgents(`two-models-${language}`, language, turns);
+      const { page, userData } = app;
       const say = messagesOf(language);
       try {
-        await setPageSize(page, WIDE);
-        await importCvs(page);
-        await startsBoth(page, say, language, work.name);
-        const { origin, fork } = await bothMade(page, say, work.id);
+        await usualSize(page);
+        const fit = await toFit(page, say, language, { link: FORM });
+        await namesPage(app, FORM, WORDS[language].role);
+        const open = fit.getByRole("button", { name: say("twoModels.open") });
+        await open.scrollIntoViewIfNeeded();
+        await pictures(page, join(shots, `${language}-card`));
+        await startsBoth(page, say, language, fit);
+        const { origin, fork } = await bothMade(page, say, language);
         const told = toldTasks(userData).length;
+        await opens(page, origin);
         const compare = cvCard(page, say).getByRole("button", { name: say("twoModels.compare") });
         await compare.scrollIntoViewIfNeeded();
-        await pictures(page, `${language}-ready`);
-        await keepsBoth(page, say, origin);
+        await pictures(page, join(shots, `${language}-ready`));
+        const { dialog, column } = await compares(page, say, language, "first");
+        await shown(column("first").getByText(COUNTS[language].two, { exact: true }));
+        await pictures(page, join(shots, `${language}-compare`));
+        await dialog.getByRole("button", { name: say("twoModels.close"), exact: true }).click();
+        await keepsFirst(page, say, language, origin);
         await opens(page, fork);
-        await keepsSecond(page, say, origin, language);
+        await keepsSecond(page, say, language, origin);
         assert.equal(toldTasks(userData).length, told, "no agent works on what the person kept");
       } finally {
-        await close();
+        await app.close();
       }
     },
   );
