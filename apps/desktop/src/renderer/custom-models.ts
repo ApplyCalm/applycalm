@@ -40,6 +40,12 @@ export function useAndCustom() {
     andCustom(key, listed, customOf(key));
 }
 
+/** What the person called a model of a setup, which shows before the tool's own list is there too. */
+export function useGivenNames() {
+  const { customOf } = use(MenuModelsContext);
+  return (key: ToolKey, model: string | null) => customOf(key).find(({ id }) => id === model)?.name;
+}
+
 /** What a check of Codex says, with the person's own models beside those it lists. */
 export function andCustomCodex(view: CodexOverview, custom: Custom): CodexOverview {
   if (view.models.length === 0 || custom.length === 0) return view;

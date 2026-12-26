@@ -378,7 +378,7 @@ export function AgentPicker(props: AgentPickerProps) {
         added={props}
         colour={colourIn(props, keyOf(sourceOf(agent)))}
         catalog={browser.catalog}
-        modelName={browser.cliModelName}
+        modelName={browser.modelName}
         modelFirst={props.modelFirst}
         field={props.applies !== undefined}
         none={props.none}
