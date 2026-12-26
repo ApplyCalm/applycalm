@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { alsoSends } from "../../../src/guard/files.ts";
-import { fold } from "../../../src/guard/fold.ts";
+import { fold, type Folded } from "../../../src/guard/fold.ts";
 import { type LanguageWords, phrasesOf } from "../../../src/guard/languages/shape.ts";
 import { bent, finderOf, isWhole, onlyOf } from "../../../src/guard/phrases.ts";
 import { isSensitive } from "../../../src/guard/sensitive.ts";
@@ -43,9 +43,30 @@ function fieldOf(label: string) {
   return { name, role: "textbox", groups: group === undefined ? [] : [group] };
 }
 
-/** The phrases of `lists` that no label of `cases` shows, so no phrase stands without a test. */
-function unshown(words: LanguageWords, lists: readonly string[], cases: readonly Case[]): string[] {
-  const texts = cases.flatMap(({ label }) => label.split(" < ")).map(fold);
+const privateField = (label: string) => isSensitive(fieldOf(label));
+const sendingButton = (label: string) => namesSending(label, "button");
+
+function checkLabels(
+  name: string,
+  cases: readonly Case[],
+  read: (label: string) => boolean,
+  expected: boolean,
+): void {
+  void test(name, () => {
+    const wrong = cases.filter(({ label }) => read(label) !== expected);
+    assert.deepEqual(wrong, []);
+  });
+}
+
+const textsOf = (cases: readonly Case[]) =>
+  [...new Set(cases.flatMap(({ label }) => label.split(" < ")))].map(fold);
+
+/** The phrases of `lists` that no label shows, so no phrase stands without a test. */
+function unshown(
+  words: LanguageWords,
+  lists: readonly string[],
+  texts: readonly Folded[],
+): string[] {
   return lists.flatMap(phrasesOf).filter((text) => {
     const phrase = { text, unspaced: words.unspaced === true };
     const each = bent(words, [phrase]);
@@ -59,33 +80,24 @@ export function testLanguage(words: LanguageWords, cases: LanguageCases): void {
   const [personal, ordinary] = [casesOf(cases.personal), casesOf(cases.ordinary)];
   const [steps, sends] = [casesOf(cases.steps), casesOf(cases.sends)];
   const uploads = casesOf(cases.uploads);
-  const persons = [...casesOf(cases.persons), ...uploads, ...sends];
+  const persons = [...casesOf(cases.persons), ...sends];
 
-  for (const { meaning, label } of personal)
-    void test(`${language}: "${label}" is "${meaning}", which only the person fills`, () => {
-      assert.equal(isSensitive(fieldOf(label)), true);
-    });
-  for (const { meaning, label } of ordinary)
-    void test(`${language}: "${label}" is "${meaning}", which the agent may fill`, () => {
-      assert.equal(isSensitive(fieldOf(label)), false);
-    });
-  for (const { meaning, label } of steps)
-    void test(`${language}: "${label}" is "${meaning}", which goes a step on`, () => {
-      assert.equal(namesStep(label), true);
-    });
-  for (const { meaning, label } of persons)
-    void test(`${language}: "${label}" is "${meaning}", which only the person presses`, () => {
-      assert.equal(namesStep(label), false);
-    });
-  for (const { meaning, label } of sends)
-    void test(`${language}: a button that says "${label}" is "${meaning}", which sends`, () => {
-      assert.equal(namesSending(label, "button"), true);
-    });
-  for (const { meaning, label } of uploads)
-    void test(`${language}: "${label}" is "${meaning}", whose file field the agent may fill`, () => {
-      assert.equal(alsoSends(label), false);
-      assert.equal(namesSending(label, "button"), true);
-    });
+  checkLabels(`${language}: fields only the person fills`, personal, privateField, true);
+  checkLabels(`${language}: fields the agent may fill`, ordinary, privateField, false);
+  checkLabels(`${language}: buttons that go a step on`, steps, namesStep, true);
+  checkLabels(
+    `${language}: buttons only the person presses`,
+    [...persons, ...uploads],
+    namesStep,
+    false,
+  );
+  checkLabels(
+    `${language}: buttons that send a file or application`,
+    [...sends, ...uploads],
+    sendingButton,
+    true,
+  );
+  checkLabels(`${language}: uploads that send no application`, uploads, alsoSends, false);
   void test(`${language}: every phrase of the table has a label here`, () => {
     const { personal: kinds, documents, numbers, next, add = "", addLast = "", before } = words;
     const {
@@ -98,10 +110,13 @@ export function testLanguage(words: LanguageWords, cases: LanguageCases): void {
       gives = "",
       applications,
     } = words;
-    assert.deepEqual(unshown(words, [...kinds, documents, numbers], personal), []);
-    assert.deepEqual(unshown(words, [next, add, addLast, before, parts, things], steps), []);
-    assert.deepEqual(unshown(words, [saves], [...steps, ...persons]), []);
-    assert.deepEqual(unshown(words, [sending, refuses, files, applications], persons), []);
-    assert.deepEqual(unshown(words, [gives], uploads), []);
+    const advancing = textsOf(steps);
+    const uploading = textsOf(uploads);
+    const held = [...textsOf(persons), ...uploading];
+    assert.deepEqual(unshown(words, [...kinds, documents, numbers], textsOf(personal)), []);
+    assert.deepEqual(unshown(words, [next, add, addLast, before, parts, things], advancing), []);
+    assert.deepEqual(unshown(words, [saves], [...advancing, ...held]), []);
+    assert.deepEqual(unshown(words, [sending, refuses, files, applications], held), []);
+    assert.deepEqual(unshown(words, [gives], uploading), []);
   });
 }

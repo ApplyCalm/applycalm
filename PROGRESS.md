@@ -2,7 +2,7 @@
 
 ## Now
 
-Audit the test suite. The first run counted 18,826 tests from two other copies of the project. Check that each file runs once, compare a clean checkout and keep every distinct input when combining tests. Reload application passed 14 checks on main in English and Arabic.
+The unit and integration tests now run in one checkout. They report 7,478 results, down from 13,279, and still check all 5,422 labels. Coverage matched in all seven packages. Reload application passed 14 checks on main in English and Arabic.
 
 Measure form reading and the dependency audit checkout. The index for saved runs follows the provider settings migration. Job links, Usage totals, the Usage chart and sidebar refreshes are faster on main. The Pi tests stop the helper on timeout and catch a missing first reply.
 
@@ -28,6 +28,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-26 The guard tests report all misread labels for each rule in a language. The tests of saved answers, stopping a tool and opening an application do less repeated work.
 - 2026-12-26 Bun ran tests from other checkouts under dist when their names matched. The unit, coverage and guard speed commands now use paths from the current checkout.
 - 2026-12-26 The title of an application that could not be opened reads whole in a narrow window. It goes under the sidebar button and Reload application when the three do not fit on one row.
 - 2026-12-26 A second click on Reload application no longer follows a link of the reopened application's header, and a long job search name stays inside that header.
@@ -57,4 +58,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-26 Kept surfaces neutral, made the main button blue in light and dark, and named its colour in one token.
 - 2026-12-26 The Usage page asks before a shorter time deletes counts. It says “No API key used” where “None” read as free, gives a model's cost with the tokens it covers, draws a bar only for a number it knows, and marks a limit that is reached or may run out with an icon.
 - 2026-12-26 Settings has a Usage page: tokens, cost and limits of each AI, for 24 hours to 90 days, by provider, model, application, account and day. The person can set the price of a model they pay for by the token, choose how long the counts are kept and delete them.
-- 2026-12-26 Counts a person deleted stay deleted, also while a turn is at work. The app keeps only what a tool said, never a 0 in its place, and a run it closed on lasts until the last thing saved of it.

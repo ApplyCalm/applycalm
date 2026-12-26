@@ -140,6 +140,7 @@ function toolIn(folder: string, provider: CliProvider, typed?: Typed) {
   const cwd = join(folder, "run");
   mkdirSync(cwd);
   const said: string[] = [];
+  const second = Promise.withResolvers<void>();
   const limits: (readonly LimitWindow[])[] = [];
   const used: (readonly ModelUse[])[] = [];
   const found: string[] = [];
@@ -153,6 +154,7 @@ function toolIn(folder: string, provider: CliProvider, typed?: Typed) {
     },
     said: async (words: string) => {
       said.push(words);
+      if (said.length === 2) second.resolve();
       await save?.();
     },
   };
@@ -167,6 +169,7 @@ function toolIn(folder: string, provider: CliProvider, typed?: Typed) {
   return {
     cwd,
     said,
+    secondReply: second.promise,
     found,
     limits,
     used,

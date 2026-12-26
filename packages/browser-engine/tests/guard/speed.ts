@@ -15,7 +15,7 @@ const READ_MS = 5_000;
 const JOB_TEXT = "Card number (optional) / رقم البطاقة: ١٢٣ ﷺ ".repeat(40_000);
 
 /** The CPU time this thread has spent so far, in milliseconds. */
-function cpuMs(): number {
+export function cpuMs(): number {
   const { user, system } = process.threadCpuUsage();
   return (user + system) / 1000;
 }

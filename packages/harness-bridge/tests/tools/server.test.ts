@@ -309,10 +309,8 @@ void test("a call goes through on the connection of the one before, however long
     assert.deepEqual([first.greeted, first.again], [true, false]);
     const [end] = ends;
     assert.ok(end);
-    // A limit the server set for a quiet connection passes at once here. None, which is 0, stays.
-    end.setTimeout(Math.min(end.timeout ?? 0, 1));
-    const passed = performance.now() + 5;
-    while (performance.now() < passed);
+    // Check the actual idle socket before making another call, which resets its timeout.
+    assert.equal(end.timeout ?? 0, 0, "the server would close a quiet connection");
     const second = await greet(server, agent);
     assert.deepEqual([second.greeted, second.again, ends.size], [true, true, 1]);
     const closed = once(second.kept, "close");

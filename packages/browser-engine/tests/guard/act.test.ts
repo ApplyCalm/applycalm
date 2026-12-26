@@ -204,18 +204,6 @@ void test("a multi-step advance button is allowed only behind a tested playbook'
     );
 });
 
-void test("Enter in a form hands the tab over, and only moving keys are pressed", () => {
-  assert.equal(
-    verdictOf({ kind: "press", ref: "e1", key: "Enter" }, FIELD),
-    "handoff:button_needs_human",
-  );
-  assert.equal(verdictOf({ kind: "press", ref: "e1", key: "Tab" }, FIELD), "allow");
-  assert.equal(
-    verdictOf({ kind: "press", ref: "e1", key: " " }, REVEAL),
-    "handoff:button_needs_human",
-  );
-});
-
 const keys = (key: string) => verdictOf({ kind: "press", ref: "e1", key }, FIELD);
 
 void test("a key goes only to a field, a list or a box the page builds in, so none passes through another element", () => {
@@ -233,6 +221,7 @@ void test("a key goes only to a field, a list or a box the page builds in, so no
   ])
     assert.equal(arrowOn(element), "refuse:not_focusable", element.tag);
   for (const element of [FIELD, CHOICE, BOX]) assert.equal(arrowOn(element), "allow");
+  assert.equal(keys("Tab"), "allow");
   assert.equal(
     verdictOf({ kind: "press", ref: "e1", key: " " }, REVEAL),
     "handoff:button_needs_human",

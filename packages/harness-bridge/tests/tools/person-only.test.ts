@@ -65,31 +65,24 @@ void slowTest(
     }),
 );
 
-void test("forAgent reads the shortest saved questions first, stops at its CPU budget, and resumes on the next call without handing over a sensitive question", () => {
-  const slow = ["0", "1", "2", "3"].map((tag) => ({
-    question: parted(tag),
-    answer: "Kept the books.",
-  }));
-  const passport = { question: `${parted("9")}\nPassport number`, answer: "K0000000" };
-  const notice = { question: "Notice period for budget check", answer: "4 weeks" };
-  const all = [...slow, passport, notice];
-  const batches: (readonly (typeof all)[number][])[] = [];
-  while ((batches.at(-1)?.length ?? 0) !== slow.length + 1 && batches.length < slow.length + 2) {
-    batches.push(forAgent(all, 5));
-  }
-  assert.ok(batches.length > 1, `${batches.length} batches`);
-  assert.ok(batches[0]?.some(({ question }) => question === notice.question));
-  batches.push(forAgent(all, 5));
-  assert.ok(batches.every((found) => found.every(({ answer }) => answer !== "K0000000")));
-  assert.deepEqual(
-    batches
-      .at(-1)
-      ?.map(({ question }) => question)
-      .toSorted((a, b) => a.localeCompare(b)),
-    [notice.question, ...slow.map(({ question }) => question)].toSorted((a, b) =>
-      a.localeCompare(b),
-    ),
-  );
+void test("forAgent reads the shortest saved questions first, stops at its CPU budget, and resumes on the next call without handing over a sensitive question", (t) => {
+  const notice = { question: "Notice in weeks?", answer: "4 weeks" };
+  const passport = { question: "Your passport number?", answer: "K0000000" };
+  const work = { question: "What did you do in your last role?", answer: "Kept the books." };
+  const start = { question: "When could you start if we made you an offer?", answer: "In March" };
+  const all = [start, work, passport, notice];
+  // Advance the CPU clock by 0.1 ms per reading so the longer question cannot finish in 5 ms.
+  let micros = 0;
+  t.mock.method(process, "threadCpuUsage", (since?: NodeJS.CpuUsage) => {
+    micros += 100;
+    return { user: micros - (since?.user ?? 0), system: 0 };
+  });
+  assert.deepEqual(forAgent([work, notice], 5), [notice]);
+  // The first unread question always gets its full time. Zero leaves none for a second.
+  assert.deepEqual(forAgent(all, 0), [notice]);
+  assert.deepEqual(forAgent(all, 0), [work, notice]);
+  assert.deepEqual(forAgent(all, 5), [start, work, notice]);
+  assert.deepEqual(forAgent(all, 0), [start, work, notice]);
 });
 
 const byQuestion = ([a = ""]: string[], [b = ""]: string[]) => a.localeCompare(b);
@@ -158,9 +151,6 @@ void slowTest(
   "ac_qa_lookup reads on past a saved question refused for its reads within the 5 s",
   () =>
     withFill(async ({ server, folder, other }) => {
-      // It passes the 100,000 reads in about 1 s here, so a computer three times slower reads on
-      // past it too; given 60 s, it is refused for its reads alone (Question 86).
-      assert.equal(personOnly({ question: PAST_READS_QUESTION }, 60_000), "long");
       const notices = Array.from(
         { length: 40 },
         (_, at) => `tell us about the notice you must give ${at}`,
