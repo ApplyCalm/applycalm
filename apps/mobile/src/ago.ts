@@ -26,8 +26,9 @@ export function agoOf(at: number, now: number): Ago {
   const past = now - at;
   if (past < MINUTE) return { kind: "now" };
   if (past < HOUR) return { kind: "minutes", count: Math.floor(past / MINUTE) };
-  if (past < DAY) return { kind: "hours", count: Math.floor(past / HOUR) };
   const count = dayNumber(now) - dayNumber(at);
+  // The day the clocks go back has 25 hours.
+  if (past < DAY || count === 0) return { kind: "hours", count: Math.floor(past / HOUR) };
   if (count < WEEK_DAYS) return { kind: "days", count, at };
   const sameYear = new Date(at).getFullYear() === new Date(now).getFullYear();
   return { kind: "date", at, sameYear };

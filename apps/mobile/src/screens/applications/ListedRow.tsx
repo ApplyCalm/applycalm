@@ -1,4 +1,3 @@
-import CalendarOff from "lucide-react-native/icons/calendar-off";
 import { useTranslation } from "react-i18next";
 import { Marked } from "../../parts/Marked.tsx";
 import { ApplicationRow, type RowTime } from "../ApplicationRow.tsx";
@@ -16,9 +15,8 @@ function Says({ says }: Pick<Row, "says">) {
       <Marked key={line} {...needMark(line)} text={needWords(t, line)} state />
     ));
   if (says.kind === "inLine") return <Marked {...WAITS} text={reasonOf(t, says)} state />;
-  if (says.kind === "closed")
-    return <Marked icon={CalendarOff} tone="inkMuted" text={t("record.postingClosed")} state />;
-  return <Marked {...STATUS_MARKS[says.status]} text={statusWords(t)[says.status]} state />;
+  const stands = says.kind === "closed" ? "closed" : says.status;
+  return <Marked {...STATUS_MARKS[stands]} text={statusWords(t)[stands]} state />;
 }
 
 interface ListedRowProps {

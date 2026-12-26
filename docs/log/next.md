@@ -754,3 +754,5 @@ The numbers from 648 to 684 and from 687 to 694 are left for other branches.
 
 768. Close a sheet by a swipe down or a press on the shaded page over it.
 769. Keep the search and the + of Applications in reach in a long list.
+770. Tell a link from letters of another script that follow it with no space, as in a Japanese text. The phone's Paste takes them as part of the link today, since an address can hold them too.
+771. Hide Android's tab bar while the keyboard is open. It stands over the keyboard today and takes a part of the list from a search.

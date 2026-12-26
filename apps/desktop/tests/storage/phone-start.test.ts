@@ -5,10 +5,12 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { agentChoiceOf } from "@applycalm/core/agent-choices";
 import { listApplications, statusOf } from "@applycalm/core/applications";
+import { runsOf } from "@applycalm/core/runs";
 import { waitingLine } from "@applycalm/core/waiting-line";
 import { Schema } from "effect";
 import { phoneAsker, Refused } from "../../src/main/asker.ts";
 import type { NextTurns } from "../../src/main/job-next.ts";
+import type { TurnScope } from "../../src/main/job-run.ts";
 import { startJob } from "../../src/main/job-start.ts";
 import { LinkSent, phoneStarts } from "../../src/main/phone-start.ts";
 import type { Workspace } from "../../src/main/workspace.ts";
@@ -26,6 +28,7 @@ async function startsOn(
   { access, workspace }: Pick<Desk, "access" | "workspace">,
   { folder, jobs }: Started,
   phone: number,
+  tools: TurnScope["tools"] = emptyServer,
 ) {
   const still = (await access.allowed(phone)) ?? assert.fail("The phone is allowed");
   const next: NextTurns = {
@@ -37,7 +40,7 @@ async function startsOn(
     // No tab is open here, so the turn has the tools of `started`'s own turns.
     runTurn: async (scope) => {
       assert.ok("link" in scope);
-      await jobs.turnThenFit({ ...scope, tools: emptyServer });
+      await jobs.turnThenFit({ ...scope, tools });
       return false;
     },
     runIfIdle: async () => false,
@@ -154,6 +157,25 @@ void test("a phone removed as its link is looked up adds no application", LIMIT,
     const start = await startsOn({ ...desk, workspace: removedMeanwhile }, app, phone);
     await assert.rejects(start(NEW), Refused);
     assert.deepEqual(await linksOf(desk), [LINK]);
+  }),
+);
+
+void test("a phone removed as the tools of its turn go up gets no harness started", LIMIT, (t) =>
+  withPhone(async (desk, phone) => {
+    const app = await started(desk, t.signal, false);
+    const start = await startsOn(desk, app, phone, async () => {
+      await desk.access.remove(phone);
+      return emptyServer();
+    });
+    const answer = await start(NEW);
+    assert.ok(answer.kind === "started");
+    const application = Number(answer.application);
+    const runs = () => desk.workspace(runsOf(application));
+    await app.until(async () => (await runs()).some(({ state }) => state !== "working"));
+    assert.equal(app.harnesses(), 0);
+    const [run] = await runs();
+    const ended = run?.events.find((event) => event.kind === "ended");
+    assert.equal(ended?.reason, "byPerson");
   }),
 );
 
