@@ -14,7 +14,7 @@ export interface Banner {
   readonly close: () => void;
 }
 
-export interface NoticeOptions {
+export interface NoticeOptions extends Again {
   readonly workspace: Workspace;
   readonly waits: WaitsNow;
   readonly mode: () => NoticeMode;
@@ -25,6 +25,10 @@ export interface NoticeOptions {
   readonly open: (application: number) => void;
   /** Tells the page that `application` came back from its snooze or from Settled. */
   readonly woke: (application: number) => void;
+}
+
+/** What a look that failed needs, to run once more before the person hears of it. */
+export interface Again {
   readonly failed: (error: unknown) => void;
   /** Runs `then` a moment later. */
   readonly later: (then: () => Promise<void>) => void;
@@ -51,7 +55,7 @@ type Check = (application: number, stopped: (error: unknown) => void) => Promise
  * Runs `check`, and a failed one once more in a moment. The person learns of a failure only when it
  * lasts: what failed with it, as their press, says so itself.
  */
-function twice({ later, failed }: NoticeOptions, check: Check): Notices["changed"] {
+export function twice({ later, failed }: Again, check: Check): Notices["changed"] {
   const again = new Set<number>();
   return (application) =>
     check(application, () => {

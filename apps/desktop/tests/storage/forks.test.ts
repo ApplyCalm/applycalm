@@ -15,7 +15,7 @@ import { listListedApplications, recordOf } from "../../src/main/applications-vi
 import { familyTold } from "../../src/main/family-told.ts";
 import { familyView } from "../../src/main/family-view.ts";
 import { forkSteps } from "../../src/main/fork-steps.ts";
-import { openWorkspace } from "../../src/main/workspace.ts";
+import { openWorkspace, type Workspace } from "../../src/main/workspace.ts";
 import { parseListedApplications } from "../../src/shared/applications.ts";
 import { FamilySchema } from "../../src/shared/forks.ts";
 import { parseRecord } from "../../src/shared/record.ts";
@@ -196,10 +196,53 @@ void test("another CV can be chosen for a fork once, and not while its agent goe
   assert.equal((await family(made)).chooseAnother, undefined);
 });
 
+/** Who hears of a change in the family, with a workspace whose next `broken` reads fail. */
+async function familyHears(name: string) {
+  const { workspace, first, made } = await forked(name);
+  const state = {
+    broken: 0,
+    heard: [] as number[],
+    failures: [] as unknown[],
+    waiting: [] as (() => Promise<void>)[],
+  };
+  const busy: Workspace = (effect) => {
+    if (state.broken === 0) return workspace(effect);
+    state.broken -= 1;
+    return Promise.reject(new Error("The workspace is busy"));
+  };
+  const told = familyTold(busy, (id) => void state.heard.push(id), {
+    failed: (error) => state.failures.push(error),
+    later: (then) => state.waiting.push(then),
+  });
+  /** The moment a failed read waits has passed. */
+  const again = () => Promise.all(state.waiting.splice(0).map((then) => then()));
+  return { workspace, first, made, state, told, again };
+}
+
+void test("a workspace that is busy for a moment tells nothing, and the others hear a moment later", async () => {
+  const { made, first, state, told, again } = await familyHears("forks-busy");
+  state.broken = 2;
+  await told.changed(first);
+  await told.changed(first);
+  assert.deepEqual([state.heard, state.failures, state.waiting.length], [[], [], 1]);
+  await again();
+  assert.deepEqual([state.heard, state.failures], [[made], []]);
+});
+
+void test("a family that cannot be read is told of once, however many changes come meanwhile", async () => {
+  const { made, first, state, told, again } = await familyHears("forks-broken");
+  state.broken = 4;
+  await Promise.all([told.changed(first), told.changed(first), told.changed(first)]);
+  assert.deepEqual(state.failures, []);
+  await again();
+  assert.deepEqual([state.failures.length, state.waiting.length], [1, 0]);
+  await told.changed(first);
+  assert.deepEqual([state.heard, state.failures.length], [[made], 1]);
+});
+
 void test("the others hear of a change that shows in them, once", async () => {
-  const { workspace, first, made } = await forked("forks-told");
-  const heard: number[] = [];
-  const told = familyTold(workspace, (id) => void heard.push(id));
+  const { workspace, first, made, state, told } = await familyHears("forks-told");
+  const { heard } = state;
   await told.changed(first);
   await told.changed(made);
   assert.deepEqual(heard, [made]);
