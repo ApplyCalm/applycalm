@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import type { Page } from "playwright-core";
+import type { Locator, Page } from "playwright-core";
 import { CLAUDE_WORK } from "../../src/renderer/preview/data/setups.ts";
 import {
   freshFolder,
@@ -268,6 +268,27 @@ void test("a new Codex account goes on to its sign-in", LIMIT, async () => {
 // Pictures of the pages and the steps in each language and look, at the usual and smallest size.
 const shots = join(import.meta.dirname, "../../dist/e2e/provider-accounts");
 
+/** In the page: each part of a dialog that its scrolling part cuts off, or scrolls sideways to. */
+function cutSideways(dialog: Element): string[] {
+  const scrolls = [...dialog.querySelectorAll("div")].filter(
+    (one) => getComputedStyle(one).overflowY === "auto",
+  );
+  if (scrolls.length === 0) return ["The dialog has no scrolling part."];
+  const cut = scrolls.flatMap((scrolling) => {
+    const { left, right } = scrolling.getBoundingClientRect();
+    return [...scrolling.querySelectorAll("*")].filter((part) => {
+      const at = part.getBoundingClientRect();
+      // A radio's own input is unseen and fixed to the window, so nothing here can cut it off.
+      const drawn = part.checkVisibility() && getComputedStyle(part).position !== "fixed";
+      return drawn && (at.left < left - 0.5 || at.right > right + 0.5);
+    });
+  });
+  return cut.map((part) => part.outerHTML.slice(0, 160));
+}
+
+const nothingCut = async (dialog: Locator) =>
+  assert.deepEqual(await dialog.evaluate(cutSideways), []);
+
 /** Opens Add provider's dialog on a preview page, and takes a picture of each of its steps. */
 async function stepShots(page: Page, words: Say, name: string) {
   const next = dialogOf(page, words).getByRole("button", {
@@ -281,9 +302,11 @@ async function stepShots(page: Page, words: Say, name: string) {
   await next.click();
   await shown(nameField(page, words));
   await page.screenshot({ path: join(shots, `${name}-step-2.png`) });
+  await nothingCut(dialogOf(page, words));
   await next.click();
   await shown(dialogOf(page, words).locator("[data-part=location]"));
   await page.screenshot({ path: join(shots, `${name}-step-3.png`) });
+  await nothingCut(dialogOf(page, words));
   await page.keyboard.press("Escape");
   await shown(dialogOf(page, words), { state: "hidden" });
 }

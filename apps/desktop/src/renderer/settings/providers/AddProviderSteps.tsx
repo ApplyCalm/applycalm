@@ -95,7 +95,7 @@ export function NameStep({ form }: StepProps) {
   };
   return (
     <>
-      <form onSubmit={onSubmit}>
+      <form onSubmit={onSubmit} className="border-b border-line pb-3">
         <TextField
           key={draft.provider}
           label={t("settings.providers.accountNameLabel")}
@@ -109,7 +109,8 @@ export function NameStep({ form }: StepProps) {
           onChange={(next) => look({ name: next })}
         />
       </form>
-      <div className="-mx-4 border-t border-line">
+      {/* The dialog gives the space that a row brings along on a page. */}
+      <div className="*:p-0">
         <ColourRow
           look={colour === null ? undefined : { colour }}
           onColour={(next) => look({ colour: next })}
@@ -140,7 +141,7 @@ export function ToolStep({ form }: StepProps) {
   return (
     <>
       <p className="text-small text-ink-muted">{signInWords(t, id)}</p>
-      <div className="-mx-4 flex flex-col divide-y divide-line border-t border-line" key={key}>
+      <div className="flex flex-col divide-y divide-line border-t border-line *:px-0" key={key}>
         <SettingsRow title={t("settings.providers.locationRow")} part="location">
           <PathField {...own} />
         </SettingsRow>

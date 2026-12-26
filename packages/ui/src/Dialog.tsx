@@ -59,9 +59,9 @@ export function Dialog(props: DialogProps) {
               {props.description}
             </BaseDialog.Description>
           )}
-          {/* Long content scrolls here, so the title and the buttons stay in the window. The space
-              around it holds the focus ring of a field, which the scrolling would cut. */}
-          <div className="-m-1 flex min-h-0 flex-col gap-3 overflow-y-auto p-1 empty:hidden">
+          {/* Long content scrolls here, so the title and the buttons stay in the window. It reaches the
+              dialog's sides, as the scrolling would cut a focus ring or a row that stands out there. */}
+          <div className="-mx-5 -my-1 flex min-h-0 flex-col gap-3 overflow-y-auto px-5 py-1 empty:hidden">
             {props.children}
           </div>
           <div className="mt-2 flex flex-wrap justify-end gap-2">{props.footer}</div>
