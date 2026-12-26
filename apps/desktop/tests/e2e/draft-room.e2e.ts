@@ -65,14 +65,17 @@ for (const language of ["en", "ar"] as const) {
             assert.ok((await findFacts(page)).inView, "The match must clear the Find bar");
           } else {
             const tailor = card.getByRole("button", { name: say("fit.tailor") });
-            await tailor.evaluate((button) => button.scrollIntoView({ block: "center" }));
+            await tailor.evaluate((button) => button.scrollIntoView({ block: "nearest" }));
             await shown(tailor);
             await attachmentShot(page, path);
             assert.ok(
               await tailor.evaluate((button) => {
                 const feed = button.closest("[data-part=feed]")?.getBoundingClientRect();
                 const own = button.getBoundingClientRect();
-                return feed !== undefined && own.top >= feed.top && own.bottom <= feed.bottom;
+                // A scroll stops up to half a pixel from the place it is asked for.
+                return (
+                  feed !== undefined && own.top >= feed.top - 0.5 && own.bottom <= feed.bottom + 0.5
+                );
               }),
               "The whole Tailor and fill button must fit",
             );

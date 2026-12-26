@@ -28,6 +28,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-27 The tests of the button Tailor and fill bring it into view as the keyboard does again, and allow half a pixel for the rounding of a scroll.
 - 2026-12-27 The check of the words on a screen counts them only as far as a part's clip lets them show, as the feed clips itself under Scroll to end. It used to report words that nobody sees.
 - 2026-12-27 Four end-to-end files pass on main again. A wide choice in Settings wraps before it takes its words' room, which also mends two rows on the list of `pseudo-known.ts`. The test of a message that was not sent no longer waits 30 seconds for a lock.
 - 2026-12-27 The shared-folder test looks for the new title of an account's page too.
@@ -57,4 +58,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-26 A provider can have several setups, each with its own name, colour, path, folder, arguments and variables. A pick, a job search, a helper and the fallback model name the one they run with, and checks, sign-ins, model lists and limits belong to one. Codex accounts and saved picks stay as they are.
 - 2026-12-26 The test of an AI tool that ignores the request to stop its sign-in gives the tool a shorter wait, so it ends in under a second.
 - 2026-12-26 A double click on Open on GitHub no longer passes the warning about private text. A report also finds a password in quotes or with Arabic vowel signs, a Windows path with forward slashes and a phone number without its town's code.
-- 2026-12-26 A report checks for private labels in Arabic, Spanish, French, German and Portuguese, and says when the saved profile could not be read. Changing, clearing or closing a report stops a GitHub page that has not opened yet, and a double press on Close no longer reaches the page behind it.
