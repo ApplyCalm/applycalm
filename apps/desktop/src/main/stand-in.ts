@@ -6,6 +6,7 @@ import { lastLimitEnd } from "@applycalm/core/limit-ends";
 import { limitEnd } from "@applycalm/core/limit-waits";
 import { runsOf } from "@applycalm/core/runs";
 import { searchAgents } from "@applycalm/core/search-agents";
+import type { LimitWindow } from "@applycalm/harness-bridge/usage-limits";
 import { Clock, Effect } from "effect";
 import { SqlClient } from "effect/sql";
 import { sameFallback } from "../shared/fallback.ts";
@@ -102,12 +103,17 @@ async function reachedUntil(services: StandIns, agent: RunAgent): Promise<string
   );
   // Usage paid for on top goes on past a full limit, as a run that worked after it was told does.
   const worked = (since: string) => last?.resetsAt === null && last.startedAt > since;
+  // Setups of one sign-in pay together, though each tells of its limits by itself.
+  const paid = (since: string) =>
+    known.some(({ paidAt }) => paidAt !== undefined && paidAt > since);
+  const full = (one: LimitWindow & { readonly heardAt: string }) =>
+    one.usedPercent >= 100 && !one.goesOn && !worked(one.heardAt) && !paid(one.heardAt);
   const told = known
     .flatMap((one) => one.windows)
-    .filter((one) => one.usedPercent >= 100 && !one.goesOn && !worked(one.heardAt))
+    .filter(full)
     .map(({ resetsAt, heardAt }) => ({ resetsAt, at: heardAt }));
   // An account whose run ended at its limit can go on later, once the person pays for more.
-  if (last && !known.some(({ paidAt }) => paidAt !== undefined && paidAt > last.endedAt))
+  if (last && !paid(last.endedAt))
     told.push({ resetsAt: last.resetsAt ?? undefined, at: last.endedAt });
   const now = await workspace(Clock.currentTimeMillis);
   const standing = await Promise.all(

@@ -118,16 +118,18 @@ export function onSameTool(place: Place, provider: ProviderId, account: string |
   return [account, ...others.filter((id) => id !== account && signedInAs(id) === mine)];
 }
 
+// The stamps go to a file, and a folder can be a value the person locked, so only a digest goes.
+const digest = (text: string) => createHash("sha256").update(text).digest("hex");
+
 export const stampIn =
   (place: Place) =>
   (provider: ProviderId, account: string | null): Stamp | undefined => {
     const home = homeOf(place, provider, account);
     if (home === undefined) return undefined;
     const mark = place.tools.for(account).mark(provider);
-    // The stamps go to a file, and a folder can be a value the person locked, so only a digest goes.
-    const about = () => createHash("sha256").update(`${home}\n${mark}`).digest("hex");
     return {
       ...fileAt(programOf(place, provider, account)),
-      home: mark === "" ? home : about(),
+      home: mark === "" ? home : digest(`${home}\n${mark}`),
+      folder: digest(home),
     };
   };

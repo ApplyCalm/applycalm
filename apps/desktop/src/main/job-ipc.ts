@@ -147,10 +147,13 @@ async function again(
   const id = Number(retry.application);
   const current =
     asker === THE_PAGE ? asked : await phoneTries(services, await jobView(services, id), asked);
-  const link = await services.workspace(sourceUrlOf(id));
-  const recipient = { searchModel: retry.searchModel };
-  const confirmed = link === null ? { recipient } : undefined;
-  if (current()) services.runs.goOn(id, link, confirmed, current).catch(services.actionFailed);
+  const { application, picked } = await services.workspace(storedJob(id));
+  // The account as it is at the press, since Settings can name another while the turn waits.
+  const searchAccount = services.agentOf(picked).account;
+  const recipient = { searchModel: retry.searchModel, searchAccount };
+  const confirmed = application.sourceUrl === null ? { recipient } : undefined;
+  if (current())
+    services.runs.goOn(id, application.sourceUrl, confirmed, current).catch(services.actionFailed);
 }
 
 /**

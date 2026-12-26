@@ -6,6 +6,7 @@ import { chordLabel, onMac } from "../shortcuts.ts";
 import { Note, Words } from "./AgentTraits.tsx";
 import { AccountMark, type Marks } from "./ProviderRail.tsx";
 import type { Item, ModelBrowser } from "./picker-models.ts";
+import { setupOf } from "./sources.ts";
 import { favoriteOf } from "./starred-models.ts";
 
 export interface ListProps {
@@ -82,6 +83,23 @@ function RowEnd({ item, picked, starred, shortcut }: RowEndProps) {
   );
 }
 
+/**
+ * The account a model is of, in a list that mixes several. Its group tells a screen reader, and the
+ * narrowest picker has room for the mark alone.
+ */
+function AccountName({ item, view }: { readonly item: Item; readonly view: string }) {
+  if (item.kind === "account" || setupOf(item.source.id) === null || view === item.source.id)
+    return null;
+  return (
+    <bdi
+      aria-hidden="true"
+      className="max-w-24 truncate text-meta text-ink-muted @max-[26rem]:hidden"
+    >
+      {item.source.name}
+    </bdi>
+  );
+}
+
 export function AgentRow({ item, list }: { readonly item: Item; readonly list: ListProps }) {
   const { t } = useTranslation();
   const picked = list.chosen.some((was) => was.key === item.key);
@@ -105,6 +123,7 @@ export function AgentRow({ item, list }: { readonly item: Item; readonly list: L
         <Lead item={item} list={list} />
         <span className="flex min-w-0 flex-1 items-center gap-2 @max-[26rem]:gap-1">
           <Words choice={item} />
+          <AccountName item={item} view={list.browser.view} />
           <Combobox.ItemIndicator>
             <Icon icon={Check} />
           </Combobox.ItemIndicator>

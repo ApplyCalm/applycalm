@@ -82,7 +82,8 @@ const valuesIn = (kept: () => Kept | null, { decrypt }: Pick<Encryption, "decryp
 });
 export type SecretValues = ReturnType<typeof valuesIn>;
 
-export function toolSecrets(file: string, encryption: Encryption) {
+/** What the file holds, read once, and written again where a value was taken away. */
+function keptIn(file: string) {
   let read: Kept | undefined;
   const all = () => (read ??= savedIn(file));
   // A file nobody can read, as one of another user, stops only the start that needs a value of it.
@@ -111,6 +112,24 @@ export function toolSecrets(file: string, encryption: Encryption) {
       if (!isFileError(error)) throw error;
     }
   };
+  return {
+    all,
+    readable,
+    write,
+    settle,
+    become: (kept: Kept) => {
+      read = kept;
+    },
+    /** Writes the file again as what now stands, at once or with the next save. */
+    rewrite: () => {
+      owed = true;
+      return settle();
+    },
+  };
+}
+
+export function toolSecrets(file: string, encryption: Encryption) {
+  const { all, readable, write, settle, become, rewrite } = keptIn(file);
   const { of, open } = valuesIn(readable, encryption);
   return {
     available: encryption.available,
@@ -119,6 +138,15 @@ export function toolSecrets(file: string, encryption: Encryption) {
     open,
     /** Takes a value out of the file that a save before this one could not. */
     settle,
+    /** Drops the values of a `key` the settings hold no more, now or at the next save. */
+    drop: async (key: ToolKey): Promise<void> => {
+      const kept = readable();
+      // Nothing can be taken out of a file nobody can read.
+      if (kept?.[key] === undefined) return;
+      const { [key]: _gone, ...others } = kept;
+      become(others);
+      await rewrite();
+    },
     /** The values as they are now, whatever is saved later. */
     now: (): SecretValues => {
       const kept = readable();
@@ -142,12 +170,11 @@ export function toolSecrets(file: string, encryption: Encryption) {
       }
       await write({ ...others, [key]: { ...before, ...values } });
       try {
-        await save(() => {
-          read = Object.keys(values).length === 0 ? others : { ...others, [key]: values };
-        });
+        await save(() =>
+          become(Object.keys(values).length === 0 ? others : { ...others, [key]: values }),
+        );
       } finally {
-        owed = true;
-        await settle();
+        await rewrite();
       }
     },
   };

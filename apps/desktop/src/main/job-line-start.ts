@@ -1,6 +1,7 @@
 // How an entry of the line starts once its turn comes (job-line.ts). What the person asked may be
 // minutes old by then, so the turn is the one the application is due now.
 import { sourceUrlOf } from "@applycalm/core/applications";
+import type { Waiting } from "@applycalm/core/waiting-line";
 import { type Confirmed, confirmedTurns, goOn, type NextTurns } from "./job-next.ts";
 import { noting } from "./job-going.ts";
 import { currentWhile, pageUsed } from "./fill-control.ts";
@@ -32,9 +33,10 @@ export interface Lined {
 /** What the person agreed to as they asked. A yes to a provider covers one run, so no file has it. */
 const agreedTo = (
   confirmed: Confirmed | undefined,
-  searchModel: string | null | undefined,
+  { searchModel, searchAccount }: Pick<Waiting, "searchModel" | "searchAccount">,
 ): Confirmed | undefined =>
-  confirmed ?? (searchModel === undefined ? undefined : { recipient: { searchModel } });
+  confirmed ??
+  (searchModel === undefined ? undefined : { recipient: { searchModel, searchAccount } });
 
 /** `next`, whose first turn starts only while the line still has its application. */
 function pickedTurns(next: NextTurns): NextTurns {
@@ -74,7 +76,7 @@ function entryStarts(
       picked: (next: NextTurns) => NextTurns,
     ]
   ) => {
-    const { application, handedBack, chosen, searchModel, phone } = one;
+    const { application, handedBack, chosen, phone } = one;
     const asks = currentWhile(stillCurrent(application), unused);
     const current = await askedInLine(runs, one, asks, asked);
     if (current === undefined) return;
@@ -84,7 +86,7 @@ function entryStarts(
       return afterHandBack(runs, application, ready, { unlessAtWork: turnsOf, gaveBack: true });
     }
     const link = await workspace(sourceUrlOf(application));
-    const agreed = agreedTo(confirmed, searchModel);
+    const agreed = agreedTo(confirmed, one);
     const base: NextTurns =
       again === true || phone?.again === true || agreed !== undefined
         ? retry(current)

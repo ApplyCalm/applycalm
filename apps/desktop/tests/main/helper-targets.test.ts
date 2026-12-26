@@ -6,6 +6,7 @@ import {
   helperTarget,
   recipientOf,
   type TargetSources,
+  typedRecipient,
 } from "../../src/main/helper-targets.ts";
 import { harnessOf, runAgent } from "../../src/main/run-agent.ts";
 import type { Settings } from "../../src/shared/settings.ts";
@@ -119,10 +120,23 @@ void test("another model of the agent's own Codex keeps its account and takes no
   assert.deepEqual([low.model, low.effort], [null, "low"]);
 });
 
+void test("a model the person typed is no way into a provider that lists none", async () => {
+  const tools = { opencode: { models: [{ id: "openai/made-up" }] } };
+  const { sources, parent } = sourcesOf({ directInPicker: true, tools });
+  const asks = { harness: "opencode", model: "openai/made-up" } as const;
+  assert.match(refusalOf(await helperTarget(sources, parent, asks)), /offers you no model/);
+});
+
 void test("a list the app cannot read refuses the provider, and says to go on without it", async () => {
   const { sources, parent } = sourcesOf({}, () => Promise.reject(new Error("Signed out")));
   const asks = { harness: "claude", model: "opus" };
   assert.match(refusalOf(await helperTarget(sources, parent, asks)), /not ready.*leave it out/is);
+});
+
+void test("what is typed for a provider's tool can name another address, so it is another recipient", () => {
+  const agent = sourcesOf({ cliModel: "claude/opus" }).parent;
+  assert.deepEqual(typedRecipient(agent, ""), { to: "claude" });
+  assert.deepEqual(typedRecipient(agent, "made-up-mark"), { to: "claude@made-up-mark" });
 });
 
 void test("a recipient is a provider's account, and through Pi or OpenCode the model's maker", () => {

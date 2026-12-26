@@ -80,6 +80,21 @@ void test("a removed value leaves the file at the next save when it could not at
   equal((await readFile(file, "utf8")).includes(sealed), false);
 });
 
+void test("the values of a removed setup go, at the next save where the file can't be written", async (context) => {
+  const file = await fileIn(context);
+  const secrets = toolSecrets(file, mirrored);
+  const sealed = secrets.encrypt("made-up-value");
+  await secrets.set("claude", { TOKEN: sealed });
+  await secrets.set("grok", { TOKEN: secrets.encrypt("another-value") });
+  await mkdir(`${file}.next`);
+  await secrets.drop("claude");
+  deepEqual(secrets.of("claude"), {});
+  await rmdir(`${file}.next`);
+  await secrets.settle();
+  equal((await readFile(file, "utf8")).includes(sealed), false);
+  equal(toolSecrets(file, mirrored).open("grok", "TOKEN"), "another-value");
+});
+
 void test("nothing is written while nothing changes", async (context) => {
   const file = await fileIn(context);
   await toolSecrets(file, mirrored).set("pi", {});

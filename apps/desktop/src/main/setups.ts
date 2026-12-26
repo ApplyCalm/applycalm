@@ -41,16 +41,21 @@ async function addAccount(services: SetupServices, add: SetupAdd): Promise<Setup
   if (made.kind !== "made") return made;
   const { account } = made;
   const { colour = null } = add;
+  // With nothing typed the account goes on with what Codex's own fields say (tool-setup.ts).
+  const typed = Object.keys(tool).some((field) => field !== "provider");
+  const listed = typed ? { ...account, tool: {} } : account;
   const adding = (current: Settings) =>
-    colourAccount(withAccount(current, account), { account: account.id, colour });
-  let added = false;
+    colourAccount(withAccount(current, listed), { account: account.id, colour });
   try {
-    const saved = await saveTool(services, { ...tool, setup: account.id }, adding);
-    if (saved.kind !== "saved") return saved;
-    added = true;
-    return { ...saved, kind: "added", id: account.id };
+    if (!typed) await services.editSettings(adding);
+    else {
+      const saved = await saveTool(services, { ...tool, setup: account.id }, adding);
+      if (saved.kind !== "saved") return saved;
+    }
+    return { kind: "added", settings: settings(), id: account.id };
   } finally {
-    if (!added) await deleteAccountFolder(data, account.id);
+    // What follows the save can fail too, and then the settings hold the account.
+    if (!setupNamed(settings(), account.id)) await deleteAccountFolder(data, account.id);
   }
 }
 
@@ -107,15 +112,15 @@ function withoutSetup(settings: Settings, id: string): Settings {
 }
 
 /** Drops the encrypted values of `id`, whose tool `settings` still named, once `save` is done. */
-export async function dropValues(
+async function dropValues(
   { secrets }: Pick<SetupServices, "secrets">,
   { settings, id }: { readonly settings: Settings; readonly id: string },
-  save?: Parameters<SetupServices["secrets"]["set"]>[2],
+  save: Parameters<SetupServices["secrets"]["set"]>[2] & {},
 ): Promise<void> {
   const locked = toolSetupOf(settings, id).variables?.some(({ sensitive }) => sensitive) === true;
   // The file of all the values is left alone, and may be unreadable, where none of them goes.
   if (locked) await secrets.set(id, {}, save);
-  else await save?.(() => {});
+  else await save(() => {});
 }
 
 /** Removes the setup `id` with what was typed for it. Its tool and the tool's folder stay. */

@@ -85,7 +85,7 @@ function setupChecks() {
     stop.signal,
   );
   const direct = () => directModels.get("opencode");
-  return { home, direct, checks, stop, known };
+  return { home, direct, directModels, checks, stop, known };
 }
 
 const discovery = { timeout: 30_000 };
@@ -154,6 +154,18 @@ void test("a scan during a public list check asks the installation again", disco
     assert.equal(calls.match(/session\/delete/g)?.length, 2);
     assert.equal(calls.includes("auth"), false);
     assert.equal(direct(), undefined);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+void test("a new window drops an added setup's list that the window before it read", () => {
+  const { home, checks, directModels } = setupChecks();
+  try {
+    const account = "opencode-0d8f2a6e-5b1c-4f7a-9e3d-000000000001";
+    directModels.set(account, new Map([["openai/sample", ["low"]]]));
+    checks.invalidate("navigation");
+    assert.deepEqual([...(directModels.get(account) ?? [])], []);
   } finally {
     rmSync(home, { recursive: true, force: true });
   }

@@ -119,7 +119,7 @@ function usualFolder(t: TFunction, id: ProviderId): string | undefined {
 }
 
 /** The tool's own folder, beside where the tool is, so nobody takes it for another account's. */
-export function FolderRow(props: ToolSetupProps) {
+export function FolderRow(props: ToolSetupProps & { readonly help?: string | undefined }) {
   const { id } = props;
   const { t } = useTranslation();
   const check = useToolCheck(props.setups, keyOfSetup(props));
@@ -135,7 +135,7 @@ export function FolderRow(props: ToolSetupProps) {
       ? t("settings.providers.own.homeInside", { name, variable })
       : t("settings.providers.own.homeHelp", { name, variable });
   return (
-    <SettingsRow title={title} description={help} part="tool-home">
+    <SettingsRow title={title} description={props.help ?? help} part="tool-home">
       <PlaceField
         {...props}
         field="home"

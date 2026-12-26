@@ -18,6 +18,8 @@ export const StampSchema = Schema.Struct({
   changed: Schema.Number,
   size: Schema.Number,
   home: Schema.String,
+  /** The home alone, whatever is typed for the tool. A file from before has none. */
+  folder: Schema.optionalKey(Schema.String),
 });
 export type Stamp = typeof StampSchema.Type;
 
@@ -171,9 +173,11 @@ export function knownProviders(options: KnownOptions) {
     },
     /** Drops what was read of the sign-in someone changed, in every setup on its home. */
     signInChanged: (provider: ProviderId, account: string | null = null) => {
-      const home = stampOf(provider, account)?.home;
+      const current = stampOf(provider, account);
+      const inHome = ({ home, folder }: Stamp) =>
+        home === current?.home || (folder !== undefined && folder === current?.folder);
       const about = ({ entry, stamp }: Kept) =>
-        entry.kind !== "tool" && providerOf(entry) === provider && stamp.home === home;
+        entry.kind !== "tool" && providerOf(entry) === provider && inHome(stamp);
       if (drop(about)) changed();
     },
     /** Drops the answers of a setup that is no longer in Settings. */

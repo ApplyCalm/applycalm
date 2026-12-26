@@ -7,6 +7,7 @@ import { onMac } from "../shortcuts.ts";
 import { useFrameData } from "../frame/frame-data.ts";
 import { ColourDot, FILLS } from "../account-colour.tsx";
 import type { ModelBrowser, Source } from "./picker-models.ts";
+import { initialOf } from "./initial.ts";
 import { cliOfSource, setupOf } from "./sources.ts";
 
 /** Each provider's own mark, which only the agent picker may draw (checks/tokens.ts). */
@@ -49,7 +50,6 @@ interface RailProps {
   readonly close: () => void;
 }
 
-const initials = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 /** The tab in view has T3 Code's slim bar of the link colour at the rail's edge, and no fill. */
 const ACTIVE =
   "relative aria-pressed:text-ink aria-pressed:after:absolute aria-pressed:after:-end-1 aria-pressed:after:h-5 aria-pressed:after:w-0.75 aria-pressed:after:rounded-full aria-pressed:after:bg-link";
@@ -70,7 +70,7 @@ export function AccountMark({ source, marks }: MarkProps) {
           data-colour={colour}
           className={`rounded-chip px-0.5 text-small font-medium leading-none! text-on-accent ring-2 in-data-[part=lead]:-ms-1 in-data-[part=lead]:self-end in-data-[part=agent-providers]:absolute in-data-[part=agent-providers]:end-0 in-data-[part=agent-providers]:bottom-0 ring-raised in-data-[part=agent-providers]:ring-sunken group-hover/account:ring-lit group-hover/row:ring-lit group-has-data-highlighted/row:ring-lit ${ground}`}
         >
-          {initials.segment(source.name.trim()).containing(0)?.segment.toUpperCase()}
+          {initialOf(source.name)}
         </span>
       ) : (
         <ColourDot colour={colour} className="absolute end-1 bottom-1" />

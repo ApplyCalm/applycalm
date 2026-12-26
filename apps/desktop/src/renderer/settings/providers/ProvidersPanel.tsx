@@ -151,6 +151,20 @@ function Head(props: Pick<ProvidersPanelProps, "checked" | "full" | "onRefresh" 
   );
 }
 
+/** Brings the settings of the provider the person chose into view where they stand under the list. */
+function useInView(selected: string | undefined) {
+  const list = useRef<HTMLUListElement>(null);
+  const detail = useRef<HTMLDivElement>(null);
+  const shown = useRef(selected);
+  useEffect(() => {
+    if (shown.current === selected) return;
+    shown.current = selected;
+    const under = (detail.current?.offsetTop ?? 0) > (list.current?.offsetTop ?? 0);
+    if (under) detail.current?.scrollIntoView({ block: "start" });
+  }, [selected]);
+  return { list, detail };
+}
+
 /**
  * Settings' Providers, as T3 Code lays them out: the list of providers at the start, and the
  * selected provider's settings beside it. Under 48 rem the settings drop under the list.
@@ -158,6 +172,7 @@ function Head(props: Pick<ProvidersPanelProps, "checked" | "full" | "onRefresh" 
 export function ProvidersPanel(props: ProvidersPanelProps) {
   const { t } = useTranslation();
   const heading = useId();
+  const { list, detail } = useInView(props.selected);
   return (
     <section
       aria-labelledby={heading}
@@ -172,6 +187,7 @@ export function ProvidersPanel(props: ProvidersPanelProps) {
       </div>
       <div className="flex flex-col overflow-hidden rounded-card border border-line bg-raised @min-[48rem]/providers:flex-row">
         <ul
+          ref={list}
           aria-label={t("settings.providers.listLabel")}
           className="flex shrink-0 flex-col divide-y divide-line border-b border-line @min-[48rem]/providers:w-64 @min-[48rem]/providers:border-e @min-[48rem]/providers:border-b-0"
         >
@@ -186,7 +202,7 @@ export function ProvidersPanel(props: ProvidersPanelProps) {
           ))}
         </ul>
         <News rows={props.rows} />
-        <div data-part="provider-detail" className="flex min-w-0 flex-1 flex-col">
+        <div ref={detail} data-part="provider-detail" className="flex min-w-0 flex-1 flex-col">
           {props.children}
         </div>
       </div>

@@ -1,4 +1,5 @@
-import { type RefObject, useCallback, useEffect, useRef } from "react";
+import { type RefObject, useCallback, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { Button, Dialog } from "@applycalm/ui";
 import { ADD_STEPS, type AddProviderStep } from "./add-provider.ts";
@@ -98,10 +99,13 @@ export function AddProviderDialog({ open, onClose, focusAfter, ...props }: AddPr
   const form = useAddProvider(props);
   const { step } = form.draft;
   const { hold, first, unfinished } = usePanes(step);
+  const [advanced, setAdvanced] = useState<boolean>();
   const onAdd = () => {
     const field = unfinished();
-    if (field === undefined) void form.add();
-    else field.focus();
+    if (field === undefined) return void form.add();
+    // Such a field can stand in a closed Advanced, where nothing takes the focus.
+    flushSync(() => setAdvanced(true));
+    return field.focus();
   };
   return (
     <Dialog
@@ -122,7 +126,7 @@ export function AddProviderDialog({ open, onClose, focusAfter, ...props }: AddPr
         <NameStep form={form} />
       </Pane>
       <Pane shown={step === "tool"} paneRef={hold("tool")}>
-        <ToolStep form={form} />
+        <ToolStep form={form} advanced={advanced} onAdvanced={setAdvanced} />
         <Refusal problem={form.problem} />
       </Pane>
     </Dialog>

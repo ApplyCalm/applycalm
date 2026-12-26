@@ -15,6 +15,8 @@ const Asked = Schema.Struct({
   chosen: Schema.optionalKey(AgentChoice),
   /** The model the person agreed to send a search's words to. */
   searchModel: Schema.optionalKey(Schema.NullOr(Schema.String)),
+  /** The account of it they agreed to, null for the provider's own. */
+  searchAccount: Schema.optionalKey(Schema.NullOr(Schema.String)),
   /** The paired phone that asked. An entry without one is the person's at the computer. */
   phone: Schema.optionalKey(
     Schema.Struct({
@@ -110,6 +112,9 @@ function askedAgain(before: Waiting | undefined, { phone, limit, ...given }: Ask
           ...(before?.chosen === undefined ? {} : { chosen: before.chosen }),
           ...(agreed && before?.searchModel !== undefined
             ? { searchModel: before.searchModel }
+            : {}),
+          ...(agreed && before?.searchAccount !== undefined
+            ? { searchAccount: before.searchAccount }
             : {}),
         };
   return {

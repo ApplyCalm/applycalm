@@ -176,7 +176,7 @@ void test(
       await status.screenshot({ path: join(shots, "unconfirmed.png") });
       unlinkSync(join(home, "before-read"));
       await side.click();
-      await shown(page.getByRole("heading", { name: "Side", exact: true }));
+      await shown(page.getByRole("heading", { name: "Codex · Side", exact: true }));
       await shown(status.getByText(say("settings.providers.checking")), { state: "hidden" });
       assert.equal(
         await status.getByText(say("settings.providers.state.codexReadyApiKey")).count(),
@@ -392,7 +392,7 @@ void test("an older check cannot undo a shared folder warning", LIMIT, async () 
     unlinkSync(wait);
     await page.evaluate(() => window.applycalm.getCodexOverview(null));
     await page.locator(`a[href$="settings/codex/${sideId}"]`).click();
-    await shown(page.getByRole("heading", { name: "Side", exact: true }));
+    await shown(page.getByRole("heading", { name: "Codex · Side", exact: true }));
     assert.equal(await changed.count(), 1);
     await status.screenshot({ path: join(shots, "changed.png") });
   } finally {

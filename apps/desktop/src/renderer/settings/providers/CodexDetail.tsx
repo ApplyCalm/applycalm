@@ -4,7 +4,7 @@ import { useRef, type ReactNode, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, IconButton } from "@applycalm/ui";
 import type { ProviderOverview } from "../../../shared/providers.ts";
-import type { AccountColour, AccountLook } from "../../../shared/account-look.ts";
+import { type AccountColour, type AccountLook, colourOf } from "../../../shared/account-look.ts";
 import type { CodexAccount } from "../../../shared/settings.ts";
 import type { CodexOverview } from "../../../shared/settings-info.ts";
 import { HomeRow, NameRow, RemoveRow, UseRow } from "./AccountRows.tsx";
@@ -377,7 +377,7 @@ function CodexModels({
         account={place.account?.id}
         setups={setups}
         disabled={props.busy !== "none"}
-        chosen={savedModel || undefined}
+        chosen={place.inUse ? savedModel || undefined : undefined}
       />
     </>
   );
@@ -405,7 +405,8 @@ export function CodexDetail(props: CodexDetailProps) {
     <>
       <DetailHeader
         id="codex"
-        title={account?.name}
+        account={account?.name}
+        colour={colourOf(look)}
         version={loaded?.version ?? provider.version}
         status={codexStatus(codex)}
         slow={props.slow}

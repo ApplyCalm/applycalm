@@ -311,7 +311,7 @@ void test("the Arabic default confirmation names an alias added in Settings", LI
       .fill("Work");
     await add.getByRole("textbox", { name: say("settings.providers.accountHomeLabel") }).fill(home);
     await add.getByRole("button", { name: say("settings.providers.continueAdd") }).click();
-    await shown(detail.getByRole("heading", { name: "Work", exact: true }));
+    await shown(detail.getByRole("heading", { name: "Codex · Work", exact: true }));
     await shown(ready);
     await page.locator('a[href$="settings/codex"]').click();
     await shown(ready);
