@@ -2,6 +2,7 @@ import { type RefObject, useCallback, useEffect, useRef, useState } from "react"
 import { flushSync } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { Button, Dialog } from "@applycalm/ui";
+import type { ProviderId } from "../../../shared/providers.ts";
 import { ADD_STEPS, type AddProviderStep } from "./add-provider.ts";
 import { NameStep, Pane, ProviderStep, Refusal, StepList, ToolStep } from "./AddProviderSteps.tsx";
 import { type AddProviderForm, type AddProviderProps, useAddProvider } from "./use-add-provider.ts";
@@ -97,9 +98,12 @@ interface AddProviderDialogProps extends AddProviderProps {
 export function AddProviderDialog({ open, onClose, focusAfter, ...props }: AddProviderDialogProps) {
   const { t } = useTranslation();
   const form = useAddProvider(props);
-  const { step } = form.draft;
+  const { step, provider } = form.draft;
   const { hold, first, unfinished } = usePanes(step);
-  const [advanced, setAdvanced] = useState<boolean>();
+  // Each provider's step opens as it does by itself, whatever the person did in another's.
+  const [pressed, setPressed] = useState<{ provider: ProviderId; open: boolean }>();
+  const setAdvanced = (now: boolean) => setPressed({ provider, open: now });
+  const advanced = pressed?.provider === provider ? pressed.open : undefined;
   const onAdd = () => {
     const field = unfinished();
     if (field === undefined) return void form.add();

@@ -28,6 +28,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-26 A yes to a helper also ends when its tool's folder or program path changes, and ApplyCalm compares it again just before the text goes. A Codex account added with empty fields still follows Codex's own.
 - 2026-12-26 A search or a helper that waits in line keeps the account it started with. The page of an added account names it, the last step of Add provider shows the folder first and the rest under Advanced, and a custom model can be removed from its row.
 - 2026-12-26 The end-to-end test of a Codex sign-in names the custom model's field among the six controls that can't change meanwhile.
 - 2026-12-26 The last step of Add provider no longer says that a variable is saved when the person leaves its field, as nothing is saved before the account is added.
@@ -57,4 +58,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-26 Tailoring a CV with two models names the model of each version, keeps only the version the person read, and says when both models made the same one. The dialog says that two models use about twice as much of the AI plan.
 - 2026-12-26 Removing a phone while the desktop reads the first message now stops the turn before the agent gets a task.
 - 2026-12-26 Paste on the phone keeps a link that was copied alone as it is, and leaves out the signs other scripts put around one. Every application stands under a choice besides All, and the list says when the computer did not send it again. A phone removed while a turn's tools start gets no agent started.
-- 2026-12-26 A sheet on an iPhone covers the tab bar. Applications groups yesterday and the rest of this month by themselves, and its search can be emptied with one press. Each status under More has its icon, its colour and its number. At the largest text the link field and Paste come before the explanation.

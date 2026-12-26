@@ -170,7 +170,8 @@ export function ToolStep({ form, advanced, onAdvanced }: ToolStepProps) {
         >
           <Icon
             icon={ChevronRight}
-            className="text-ink-muted group-data-panel-open:rotate-90 rtl:-scale-x-100"
+            pointing
+            className="text-ink-muted group-data-panel-open:rotate-90 rtl:group-data-panel-open:-rotate-90"
           />
           {t("settings.providers.wizard.advanced")}
         </Collapsible.Trigger>

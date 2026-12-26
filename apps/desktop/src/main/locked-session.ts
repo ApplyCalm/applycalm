@@ -12,7 +12,7 @@ import { Cause, Effect, Exit, Fiber } from "effect";
 import { type ConfirmedProvider, reasonOf } from "./cv-import-run.ts";
 import { destinationOf, type Recipient } from "./helper-targets.ts";
 import { forcedEnd } from "./forced-end.ts";
-import type { RunAgent } from "./run-agent.ts";
+import { harnessOf, type RunAgent } from "./run-agent.ts";
 import { turnEnds } from "./turn-ends.ts";
 import type { Workspace } from "./workspace.ts";
 
@@ -107,6 +107,16 @@ async function mayReach(
   return destinationOf(agent, confirmed) === to ? confirmed : undefined;
 }
 
+/** What the agent is told, unless its tool would now send it to another than the yes names. */
+async function taskOf(session: LockedSession, stopped: AbortSignal): Promise<string> {
+  const { options, agent, to } = session;
+  const task = await session.task();
+  // The settings can change while the task is read. A Codex's lockdown compares by itself.
+  if (to === undefined || harnessOf(agent) === "codex") return task;
+  if ((await options.providers.recipient(agent, stopped)).to !== to) throw new RecipientChanged();
+  return task;
+}
+
 /** Runs the session's one turn, which its deadline or a stop interrupts. */
 async function turnOf(
   session: LockedSession,
@@ -116,7 +126,7 @@ async function turnOf(
   const provider = await mayReach(session, stopped);
   // No text goes to the AI provider once the session was stopped.
   if (stopped.aborted) return { why: "noAnswer" };
-  const task = await session.task();
+  const task = await taskOf(session, stopped);
   if (stopped.aborted) return { why: "noAnswer" };
   const said: string[] = [];
   let timedOut = false;

@@ -284,6 +284,17 @@ void test("Add provider's steps keep the focus and what is typed", LIMIT, async 
     assert.equal(await nameField(page).inputValue(), "Research");
     await inDialog(page, say("settings.providers.wizard.next")).click();
     assert.equal(await path.inputValue(), "/made-up/grok");
+    // Another provider's step starts closed, though Grok's Advanced was opened.
+    const goes = async (step: "back" | "next") => {
+      for (const _ of [1, 2])
+        await inDialog(page, say(`settings.providers.wizard.${step}`)).click();
+    };
+    const pick = (name: string) => dialogOf(page).getByRole("radio", { name }).click();
+    await goes("back");
+    await pick(say("settings.providers.names.claude"));
+    await goes("next");
+    await shown(folder.and(focused(page)));
+    assert.equal(await path.isVisible(), false);
     await page.keyboard.press("Escape");
     await shown(dialogOf(page), { state: "hidden" });
     await shown(addButton(page).and(focused(page)));

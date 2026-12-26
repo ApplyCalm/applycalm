@@ -202,7 +202,7 @@ export function withTool(settings: Settings, change: ToolChange, home: string): 
  * The key whose fields the tool of `key` starts with. A Codex account goes with Codex's own until
  * the person types one for it, as every account did before accounts had fields.
  */
-export function heldBy({ codexAccounts }: Settings, key: ToolKey): ToolKey {
+export function heldBy({ codexAccounts }: Pick<Settings, "codexAccounts">, key: ToolKey): ToolKey {
   if (key === "codex" || providerOfKey(key) !== "codex") return key;
   return codexAccounts?.find(({ id }) => id === key)?.tool === undefined ? "codex" : key;
 }

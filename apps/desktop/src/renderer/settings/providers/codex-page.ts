@@ -1,8 +1,9 @@
 // What the page of the person's own Codex, or of an account added to it, shows and can do.
 import type { TFunction } from "i18next";
 import type { AccountColour } from "../../../shared/account-look.ts";
-import type { ProviderId } from "../../../shared/providers.ts";
+import type { ProviderId, ToolKey } from "../../../shared/providers.ts";
 import { cliOf, type CodexAccount } from "../../../shared/settings.ts";
+import { heldBy } from "../../../shared/tool-setup.ts";
 import type { CodexBusy, CodexDetailProps } from "./CodexDetail.tsx";
 import type { ProviderNotice } from "./DetailParts.tsx";
 import { addedOf, codexState, readOf } from "./provider-rows.ts";
@@ -46,6 +47,15 @@ const otherInUse = ({ piModel, openCode, cliModel }: InUse): ProviderId | undefi
 /** The setup of `provider` that Settings runs, or undefined for the provider's own. */
 export const setupInUse = (props: InUse, provider: ProviderId) =>
   addedOf(props, provider).find(({ id }) => id === props.added?.agentSetup);
+
+/**
+ * Whether new applications start with a model of the page `key`, while they start with Codex. An
+ * account with no fields of its own starts with Codex's.
+ */
+export function modelsInUse({ list, inUse }: Pick<AccountsView, "list" | "inUse">, key: ToolKey) {
+  const used = list.find(({ id }) => id === inUse)?.id ?? "codex";
+  return used === key || heldBy({ codexAccounts: list }, used) === key;
+}
 
 function otherName(props: InUse, provider: ProviderId, t: TFunction): string {
   const setup = setupInUse(props, provider);
@@ -115,6 +125,7 @@ export function codexPageProps(
       holdsDefault: accounts.holder === undefined ? undefined : accounts.holder === account?.id,
       anyAccount: accounts.list.length > 0 || provider !== undefined,
       inUse: !provider && (inUse?.id ?? null) === ref,
+      modelsInUse: !provider && modelsInUse(accounts, key),
       inUseName: provider
         ? otherName(props, provider, t)
         : (inUse?.name ?? t("settings.providers.ownCodex")),

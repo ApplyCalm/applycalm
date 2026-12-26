@@ -49,7 +49,7 @@ export interface Recipient {
 
 /**
  * Who gets it from a provider's own tool, where `mark` stands for what is typed for the tool. A
- * variable can name another address, so a yes ends as what is typed changes.
+ * variable, a folder or a program can lead to another address, so a yes ends as any of it changes.
  */
 export const typedRecipient = (agent: RunAgent, mark: string): Recipient => ({
   to: mark === "" ? recipientOf(agent) : `${recipientOf(agent)}@${mark}`,

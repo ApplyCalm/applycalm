@@ -110,6 +110,19 @@ void test("Codex's environment holds its folder and its variables, secrets too",
   });
 });
 
+void test("the mark of a start changes with the folder and the path too, and is none for nothing", () => {
+  const marks = [
+    {},
+    { home: "/work" },
+    { path: "/own/claude" },
+    { args: "--a" },
+    { args: "--a", home: "/work" },
+    { args: "--a", home: "/other" },
+  ].map((claude) => toolsWith({ claude }).startMark("claude"));
+  equal(marks[0], "");
+  equal(new Set(marks).size, marks.length);
+});
+
 void test("a home alone gives the tool nothing typed", () => {
   equal(toolsWith({ codex: { home: "/work" } }).anyTyped("codex"), false);
 });
