@@ -6,6 +6,7 @@ import { type Attention, canWait } from "@applycalm/core/attention";
 import { listKin } from "@applycalm/core/forks";
 import { routeOf, waitingFit } from "@applycalm/core/fit";
 import type { PhoneJob } from "@applycalm/core/phone-link/job";
+import { keptOff } from "@applycalm/core/page-waits";
 import { waitingQuestions } from "@applycalm/core/questions";
 import { waitingAsk } from "@applycalm/core/runs";
 import { waitingTailoring } from "@applycalm/core/tailor";
@@ -122,7 +123,7 @@ function changesCard(
     revision,
     language,
     sections,
-    off: asked?.dropped ?? [],
+    off: asked?.dropped ?? keptOff(events.findLast(isOf("tailor"))) ?? [],
     proposal: proposalOf(events),
     ...(asked === undefined ? {} : { asked: true as const, comments: ownWords(asked) }),
     pictured: true as const,

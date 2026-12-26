@@ -49,6 +49,12 @@ export type ForkNotice = typeof NoticeSchema.Type;
 export const NoBringBackSchema = Schema.Literals(["sent", "archived", "closed", "working", "form"]);
 export type NoBringBack = typeof NoBringBackSchema.Type;
 
+/** The copy that changes to a CV came from, by its number, and those off now (run-events.ts). */
+export const BroughtSchema = Schema.Struct({
+  fork: Schema.Int,
+  off: Schema.optionalKey(Schema.Array(Schema.Int)),
+});
+
 /** What the Workspace shows of an application's family. The record shows its members alone. */
 export const FamilySchema = Schema.Struct({
   /** The applications for the job, itself among them, the first first. */

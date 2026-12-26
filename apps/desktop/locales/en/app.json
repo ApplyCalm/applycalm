@@ -1612,7 +1612,6 @@
     "keptFirst": "“{{name}}” keeps its own version. Next, approve it on its CV card.",
     "keptApproved": "“{{name}}” keeps its own version, which you have approved.",
     "keptFork": "“{{name}}” has this version now. Next, approve it on its CV card.",
-    "keptAll": "The changes you turned off in the copy are on again there. You can turn them off on that card.",
     "deleteAsk": "You can delete the copy, “{{name}}”, now, or keep both applications.",
     "deleteGoes": "The copy’s messages, activity, tailored CV, answers for this job, attachments, downloads and recording are removed from your computer. If the agent is working on it, the agent stops. Its page in the browser closes.",
     "keepBoth": "Keep both applications",

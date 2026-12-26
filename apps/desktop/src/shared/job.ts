@@ -10,7 +10,7 @@ import type { HelperCalls } from "./helper-calls.ts";
 import { HelperSchema } from "./helpers.ts";
 import { ApprovalEventSchema, askFields } from "./approvals.ts";
 import { DownloadEventSchema } from "./download-event.ts";
-import { FamilySchema, TwoModelsOfferSchema } from "./forks.ts";
+import { BroughtSchema, FamilySchema, TwoModelsOfferSchema } from "./forks.ts";
 import { FormEventSchema } from "./sent-form.ts";
 import { RunEndSchema } from "./run-end.ts";
 import { clearFields, MessageNames, ShownFilesSchema, ShownMessageSchema } from "./job-message.ts";
@@ -301,8 +301,7 @@ export const FeedEventSchema = Schema.Union([
     kind: Schema.Literal("tailor"),
     cv: Schema.Int,
     patches: Schema.Array(PatchSchema),
-    /** They came from a copy of the application, by its number (run-events.ts). */
-    brought: Schema.optionalKey(Schema.Struct({ fork: Schema.Int })),
+    brought: Schema.optionalKey(BroughtSchema),
     ...at,
   }),
   /** The person sent comments on the changes, each about a line of the card (run-events.ts). */

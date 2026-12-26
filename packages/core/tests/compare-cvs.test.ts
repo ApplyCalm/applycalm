@@ -144,6 +144,25 @@ void test("two models that made the same version are told so, and a plain copy i
       assert.deepEqual(await beside(folder, id), { with: other, state: "alike", pressed: true });
   }));
 
+void test("two of a press are not called the same once one is approved, until one is kept", () =>
+  inFolder(async (folder) => {
+    const { application, given } = await carded(folder);
+    const made = await start(folder, application, given);
+    await tailors(folder, application, "gpt-5.4", ONE);
+    // With one change left out, what is left says the same as the other version.
+    await tailors(folder, made, "opus", CHANGES);
+    await approve(folder, made, [0]);
+    const ready = { state: "made", pressed: true };
+    assert.deepEqual(await beside(folder, application), { with: made, ...ready });
+    assert.deepEqual(await beside(folder, made), { with: application, ...ready });
+    assert.deepEqual(await versions(folder, application), [
+      [application, ONE, "gpt-5.4"],
+      [made, ONE, "opus"],
+    ]);
+    await atTime(folder, LATER, bringBack(made));
+    assert.equal((await beside(folder, made))?.state, "alike");
+  }));
+
 void test("a plain copy whose CV is the first one's has nothing beside it", () =>
   inFolder(async (folder) => {
     const id = await tailored(folder);

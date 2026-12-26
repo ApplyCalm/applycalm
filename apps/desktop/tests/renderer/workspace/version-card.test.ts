@@ -2,7 +2,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { CvVersion } from "../../../src/shared/two-models.ts";
-import { changesOn, versionCard } from "../../../src/renderer/workspace/version-card.ts";
+import {
+  changesOff,
+  changesOn,
+  versionCard,
+} from "../../../src/renderer/workspace/version-card.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
 const change = (index: number) => ({ index, sources: ["Kestrel Maps"] });
@@ -36,6 +40,13 @@ void test("a change the person turned off on the card is off in the comparison",
   assert.deepEqual(keptIn(card), [true, false, undefined]);
   assert.equal(changesOn(card), 1);
   assert.equal(changesOn(versionCard(WAITING, new Map(), "en")), 2);
+});
+
+void test("a change the app keeps as off is off in the comparison, until its switch is moved", () => {
+  const saved = { ...WAITING, off: [1] };
+  assert.deepEqual(changesOff(versionCard(saved, new Map(), "en")), [1]);
+  assert.deepEqual(changesOff(versionCard(saved, new Map([[1, true]]), "en")), []);
+  assert.deepEqual(changesOff(versionCard(saved, new Map([[0, false]]), "en")), [0, 1]);
 });
 
 void test("an approved version shows what was approved, whatever the switches say since", () => {

@@ -19,7 +19,7 @@ export const CV_COMMENT_MAX = 500;
 
 const ChangeIndex = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0));
 /** The places of the changes the person turned off. */
-const Dropped = Schema.Array(ChangeIndex).check(Schema.isMaxLength(100));
+export const Dropped = Schema.Array(ChangeIndex).check(Schema.isMaxLength(100));
 
 /** The person's Send comments: a comment on each change they want otherwise, and those turned off. */
 export const CvAskSchema = Schema.Struct({

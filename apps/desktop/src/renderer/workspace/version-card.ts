@@ -2,6 +2,7 @@
 import type { Language } from "../../shared/languages.ts";
 import type { CvVersion } from "../../shared/two-models.ts";
 import type { FeedItem } from "../preview/model.ts";
+import { isKept } from "./cv-keep.ts";
 import { cvCard, keptIn } from "./live-cv.ts";
 
 type CvItem = Extract<FeedItem, { kind: "cv" }>;
@@ -15,9 +16,13 @@ const changesIn = ({ sections }: CvItem) =>
 export const changesOn = (item: CvItem): number =>
   changesIn(item).filter(({ kept }) => kept).length;
 
-/** The card of a version: as it was approved, or else with the switches its person `moved`. */
+/** The places of the changes that are off. */
+export const changesOff = (item: CvItem): number[] =>
+  changesIn(item).flatMap(({ index, kept }) => (kept || index === undefined ? [] : [index]));
+
+/** The card of a version: as it was approved, or else with its switches as its own card has them. */
 export function versionCard(
-  { card, kept }: CvVersion,
+  { card, kept, off }: CvVersion,
   moved: ReadonlyMap<number, boolean>,
   language: Language,
 ): CvItem {
@@ -25,7 +30,7 @@ export function versionCard(
   const on =
     kept ??
     changesIn(item).flatMap(({ index }) =>
-      index === undefined || moved.get(index) === false ? [] : [index],
+      index === undefined || !isKept({ off }, { moved }, index) ? [] : [index],
     );
   return {
     ...item,

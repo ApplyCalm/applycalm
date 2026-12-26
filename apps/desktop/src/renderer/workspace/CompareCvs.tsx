@@ -7,9 +7,15 @@ import { useTranslation } from "react-i18next";
 import { isolated } from "../format.ts";
 import { CommandDismissed, CoversPage, useCommandCover } from "../frame/covered.ts";
 import { CompareColumns } from "./CompareColumns.tsx";
-import { CvKeepContext, useMoved } from "./cv-keep.ts";
+import { CvKeepContext } from "./cv-keep.ts";
 import { whyNot } from "./fork-words.ts";
-import { CompareContext, type Compared, type Pair, useComparison } from "./use-comparison.ts";
+import {
+  CompareContext,
+  type Compared,
+  type KeepAsked,
+  type Pair,
+  useComparison,
+} from "./use-comparison.ts";
 
 type Kept = Extract<Compared, { step: "kept" }>;
 type Choosing = Extract<Compared, { step: "choose" }>;
@@ -17,7 +23,7 @@ type Choosing = Extract<Compared, { step: "choose" }>;
 interface ChooseProps {
   readonly application: string;
   readonly shown: Choosing;
-  readonly keep: (pair: Pair, kept: Kept["kept"], event: Event) => Promise<void>;
+  readonly keep: (pair: Pair, asked: KeepAsked, event: Event) => Promise<void>;
   readonly onClose: (event: Event) => void;
 }
 
@@ -46,7 +52,7 @@ function Choose({ application, shown, keep, onClose }: ChooseProps) {
         <CompareColumns
           {...{ pair, application, busy }}
           refused={pair.refused && whyNot(t, pair.refused, name)}
-          onKeep={(kept, event) => void keep(pair, kept, event)}
+          onKeep={(asked, event) => void keep(pair, asked, event)}
         />
       </CvKeepContext>
     </Dialog>
@@ -56,8 +62,7 @@ function Choose({ application, shown, keep, onClose }: ChooseProps) {
 /** Which application has the version kept, and what comes next there. */
 function Where({ pair, kept }: Pick<Kept, "pair" | "kept">) {
   const { t } = useTranslation();
-  const { first, fork } = pair;
-  const moved = useMoved(fork.id, fork.proposal);
+  const { first } = pair;
   const name = isolated(first.name ?? t("start.newApplication"));
   if (kept === "first")
     return (
@@ -67,13 +72,7 @@ function Where({ pair, kept }: Pick<Kept, "pair" | "kept">) {
           : t("twoModels.keptApproved", { name })}
       </p>
     );
-  const someOff = fork.kept === undefined && [...moved.values()].includes(false);
-  return (
-    <>
-      <p>{t("twoModels.keptFork", { name })}</p>
-      {someOff ? <p>{t("twoModels.keptAll")}</p> : null}
-    </>
-  );
+  return <p>{t("twoModels.keptFork", { name })}</p>;
 }
 
 interface KeptProps {
