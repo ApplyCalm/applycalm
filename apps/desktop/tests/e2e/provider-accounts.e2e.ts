@@ -258,6 +258,10 @@ void test("Add provider's steps keep the focus and what is typed", LIMIT, async 
     await nameField(page).press("Enter");
     const path = dialogOf(page).getByRole("textbox", { name: say("settings.providers.pathLabel") });
     await shown(path.and(focused(page)));
+    // Nothing typed here is saved until the account is added.
+    const grok = { name: say("settings.providers.names.grok") };
+    const saves = dialogOf(page).getByText(say("settings.providers.own.variablesHelp", grok));
+    assert.equal(await saves.count(), 0);
     await path.fill("/made-up/grok");
     await inDialog(page, say("settings.providers.wizard.back")).click();
     assert.equal(await nameField(page).inputValue(), "Research");

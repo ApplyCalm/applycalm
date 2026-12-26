@@ -492,6 +492,7 @@
         "openQuote": "A quote is left open. Close it to save the arguments.",
         "variablesRow": "Variables",
         "variablesHelp": "API keys, base URLs and other settings {{name}} reads as it starts. A field saves when you leave it.",
+        "variablesUse": "API keys, base URLs and other settings {{name}} reads as it starts.",
         "addVariable": "Add variable",
         "variableName": "Name of variable {{number}}",
         "variableValue": "Value of variable {{number}}",

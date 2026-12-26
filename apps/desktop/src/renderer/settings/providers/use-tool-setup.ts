@@ -34,6 +34,8 @@ export interface ToolSetups {
   readonly check: (key: ToolKey) => Promise<ToolCheck>;
   /** The file or folder the person picks, or undefined when they cancel. */
   readonly browse: (kind: "file" | "folder") => Promise<string | undefined>;
+  /** Whether what is typed waits for the person to add the account. Omitted, a field saves itself. */
+  readonly waits?: true;
 }
 
 async function browse(kind: "file" | "folder"): Promise<string | undefined> {
