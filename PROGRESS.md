@@ -2,7 +2,7 @@
 
 ## Now
 
-Finish the [roadmap](./docs/ROADMAP.md). Until the app is built the agent merges every pull request, including those under rule 31. The Usage page and the new look are on main. The feed fix passed the desktop tests. Next, check it on main after the merge. Work continues on the three guard rules, steadier tests, applications on the phone, two models, traces, the bug report and provider settings. Finish these eight changes before starting the next set.
+Finish the [roadmap](./docs/ROADMAP.md). Until the app is built the agent merges every pull request, including those under rule 31. The Usage page, the new look, the feed fix and the option to limit CPU use during checks are on main. Next, verify that a single failed read during Take control still shows one error on main. Finish the three guard rules, test reliability, applications on the phone, two models, traces, the bug report and provider settings before starting the next set.
 
 The [score](./docs/ENGINEERING.md) on twenty forms without a playbook is 257 of 263, as [ENGINEERING §2.4](./docs/ENGINEERING.md) says why.
 
@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-26 Recorded the Take control error notice before and after the fix in English and Arabic. The pictures omit the local log path.
 - 2026-12-26 When the page of another application for the same job could not be told of a change, it is told again. An error that is over no longer makes a later one show too soon.
 - 2026-12-26 One fault of the workspace as you press Take control shows as one error in the notice, and no longer as three.
 - 2026-12-26 `APPLYCALM_CHECK_CORES` refuses a number too large to pass on exactly, and says which numbers it takes.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-25 An agent you use outside ApplyCalm can suggest a job, once you turn that on in Settings under Outside agents. The job waits in the sidebar and on its card for your yes, and Revoke cuts off every agent.
 - 2026-12-25 An agent outside the app gets two tools of its own, to suggest a job and to read how that suggestion stands. Nothing in the app starts them yet.
 - 2026-12-25 A stop of an agent's tools, also a helper's or the side chat's, now waits for their store to open and then closes it. A store that cannot open is told in the error log. One that hangs holds a stop for 8 seconds, and can still make its file after that.
-- 2026-12-25 The client the tests and the scripted agent call the tools with opens a connection for each request, so a long lookup no longer fails the next call.

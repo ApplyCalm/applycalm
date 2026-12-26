@@ -729,3 +729,12 @@ The numbers from 648 to 684 and from 687 to 694 are left for other branches.
 ## The feed
 
 858. Bring a helper's own row into view when more unsent messages stand under it than the feed shows, and move the feed for a new message also when an older one is removed in the same update. Both take a rare moment, and nobody has seen either.
+
+## Local checks
+
+859. Check the largest worker count each tool accepts. Test the highest supported value of `APPLYCALM_CHECK_CORES` and the first one above it. A tool may have a lower limit than JavaScript's largest safe integer.
+
+## Updates to copies of an application
+
+860. Check whether a copy can miss a change when its page fails to refresh and a second read updates the record for all copies. Include reads that finish in reverse order. The workspace uses one SQLite connection, and nobody has seen this happen in the app.
+861. Check whether a failed read can leave a retry scheduled after a newer read succeeds. Cover both a late failure and a successful retry that finishes while another retry waits. An extra retry could report a new error too soon.
