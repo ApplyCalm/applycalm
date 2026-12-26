@@ -6,8 +6,8 @@ import { ScrollView } from "react-native";
 import { Chip } from "../../parts/Chip.tsx";
 import { useLanguage } from "../../theme/look.tsx";
 import { SPACE } from "../../theme/tokens.ts";
-import { LOCALE } from "../../when.ts";
-import { type Choice, type Chosen, countsOf, isOther, othersOf, type Row } from "./rows.ts";
+import { counted } from "./counted.ts";
+import { type Choice, type Chosen, countsOf, othersOf, type Row } from "./rows.ts";
 import { StatusSheet } from "./StatusSheet.tsx";
 import { statusWords } from "./status-words.ts";
 
@@ -29,20 +29,22 @@ interface ChipsProps {
 export function Chips({ rows, chosen, onChoose }: ChipsProps) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
-  const number = new Intl.NumberFormat(LOCALE[useLanguage()]);
+  const language = useLanguage();
   const counts = countsOf(rows);
   const others = othersOf(rows, chosen);
   const labelOf = (choice: Choice) =>
-    choice === "all" || counts[choice] === 0
-      ? words(t)[choice]
-      : `${words(t)[choice]} ${number.format(counts[choice])}`;
-  const status = isOther(chosen) ? chosen : undefined;
+    counted(words(t)[choice], choice === "all" ? 0 : counts[choice], language);
+  const other = others.find(({ status }) => status === chosen);
   const behindMore =
     others.length === 0 ? null : (
       <Chip
         key="more"
-        label={status === undefined ? t("applications.more") : statusWords(t)[status]}
-        chosen={status !== undefined}
+        label={
+          other === undefined
+            ? t("applications.more")
+            : counted(statusWords(t)[other.status], other.count, language)
+        }
+        chosen={other !== undefined}
         opens={ChevronDown}
         onPress={() => setOpen(true)}
       />
@@ -60,7 +62,7 @@ export function Chips({ rows, chosen, onChoose }: ChipsProps) {
   return (
     <>
       <ScrollView
-        key={status === undefined ? "choices" : "status"}
+        key={other === undefined ? "choices" : "status"}
         horizontal
         accessibilityRole="radiogroup"
         accessibilityLabel={t("applications.show")}
@@ -69,7 +71,7 @@ export function Chips({ rows, chosen, onChoose }: ChipsProps) {
         style={{ flexGrow: 0, marginHorizontal: -SPACE.l }}
         contentContainerStyle={{ gap: SPACE.s, paddingHorizontal: SPACE.l }}
       >
-        {status === undefined ? [...chips, behindMore] : [chips[0], behindMore, ...chips.slice(1)]}
+        {other === undefined ? [...chips, behindMore] : [chips[0], behindMore, ...chips.slice(1)]}
       </ScrollView>
       {open ? (
         <StatusSheet

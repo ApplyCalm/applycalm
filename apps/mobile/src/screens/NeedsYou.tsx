@@ -13,7 +13,7 @@ import { useLanguage } from "../theme/look.tsx";
 import { SPACE } from "../theme/tokens.ts";
 import { QUIET_MS, useComputerNow, useHeld, useLinePresses, useLink } from "../use.ts";
 import { ToldBanner } from "./application/Told.tsx";
-import { AFTER_INITIAL } from "./ApplicationRow.tsx";
+import { useAfterInitial } from "./ApplicationRow.tsx";
 import { atWorkBeside } from "./line-rows.ts";
 import { LineCard } from "./LineCard.tsx";
 import { LoadingRows } from "./LoadingRows.tsx";
@@ -37,6 +37,7 @@ interface ListProps {
 function List({ waiting, now }: ListProps) {
   const { t } = useTranslation();
   const language = useLanguage();
+  const inset = useAfterInitial();
   const timeOf = ({ since: at }: Need) => waitingTime(t, { at, now, language });
   if (waiting.length === 0)
     return (
@@ -61,7 +62,7 @@ function List({ waiting, now }: ListProps) {
         </View>
       )}
       {answer.length === 0 ? null : (
-        <Card title={t("needs.answerGroup")} inset={AFTER_INITIAL}>
+        <Card title={t("needs.answerGroup")} inset={inset}>
           {answer.map((need) => (
             <NeedRow key={`${need.application} ${need.key}`} need={need} time={timeOf(need)} />
           ))}
@@ -80,6 +81,7 @@ interface ListsProps {
 /** Every application at work: those that wait for the person, for the agent and for nothing. */
 function Lists({ view, now }: ListsProps) {
   const { t } = useTranslation();
+  const inset = useAfterInitial();
   const { connection, waiting, line, old } = view;
   const { sending } = useLinePresses();
   const atWork = atWorkBeside(view.atWork, line);
@@ -94,7 +96,7 @@ function Lists({ view, now }: ListsProps) {
         />
       )}
       {atWork.length === 0 ? null : (
-        <Card title={t("needs.workingOn")} inset={AFTER_INITIAL}>
+        <Card title={t("needs.workingOn")} inset={inset}>
           {atWork.map(({ working, ...of }) => (
             <WorkingRow key={of.application} of={of} working={working === true} />
           ))}

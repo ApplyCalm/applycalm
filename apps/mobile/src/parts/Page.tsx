@@ -114,7 +114,8 @@ function LargeTitle({ children, action, onHeight }: LargeTitleProps) {
     >
       <View style={{ flexGrow: 1, flexShrink: 1 }}>
         <Outside>
-          <Words size="large" weight="bold" heading>
+          {/* A long word would break in two at the largest text. */}
+          <Words size="large" weight="bold" heading numberOfLines={1} adjustsFontSizeToFit>
             {children}
           </Words>
         </Outside>

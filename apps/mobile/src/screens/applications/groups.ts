@@ -2,7 +2,8 @@
 import { dayNumber } from "../../ago.ts";
 
 export type GroupOf =
-  | { readonly kind: "today" | "week" }
+  /** `thisMonth` is what of it came before this week and before yesterday. */
+  | { readonly kind: "today" | "yesterday" | "week" | "thisMonth" }
   | {
       readonly kind: "month";
       readonly year: number;
@@ -18,6 +19,18 @@ interface Group<Row> {
 
 const WEEK_DAYS = 7;
 
+function groupOf(changed: Date, now: Date, firstDay: number): GroupOf {
+  const [day, today] = [dayNumber(changed.getTime()), dayNumber(now.getTime())];
+  const intoWeek = (now.getDay() - firstDay + WEEK_DAYS) % WEEK_DAYS;
+  if (day >= today) return { kind: "today" };
+  if (day === today - 1) return { kind: "yesterday" };
+  if (day >= today - intoWeek) return { kind: "week" };
+  const [year, month] = [changed.getFullYear(), changed.getMonth() + 1];
+  const sameYear = year === now.getFullYear();
+  if (sameYear && month === now.getMonth() + 1) return { kind: "thisMonth" };
+  return { kind: "month", year, month, sameYear };
+}
+
 /** The groups of `rows`, which come with the one changed last first. `firstDay` is the day a week
  * begins on, from 0 for Sunday. */
 export function groupsOf<Row extends { readonly changedAt: string }>(
@@ -25,21 +38,10 @@ export function groupsOf<Row extends { readonly changedAt: string }>(
   now: number,
   firstDay: number,
 ): Group<Row>[] {
-  const today = dayNumber(now);
-  const intoWeek = (new Date(now).getDay() - firstDay + WEEK_DAYS) % WEEK_DAYS;
-  const thisYear = new Date(now).getFullYear();
   const groups = new Map<string, { readonly of: GroupOf; readonly rows: Row[] }>();
   for (const row of rows) {
-    const changed = new Date(row.changedAt);
-    const day = dayNumber(changed.getTime());
-    const [year, month] = [changed.getFullYear(), changed.getMonth() + 1];
-    const of: GroupOf =
-      day >= today
-        ? { kind: "today" }
-        : day >= today - intoWeek
-          ? { kind: "week" }
-          : { kind: "month", year, month, sameYear: year === thisYear };
-    const key = of.kind === "month" ? `${year}-${month}` : of.kind;
+    const of = groupOf(new Date(row.changedAt), new Date(now), firstDay);
+    const key = of.kind === "month" ? `${of.year}-${of.month}` : of.kind;
     const group = groups.get(key) ?? { of, rows: [] };
     group.rows.push(row);
     groups.set(key, group);

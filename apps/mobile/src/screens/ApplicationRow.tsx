@@ -3,16 +3,20 @@ import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import ChevronRight from "lucide-react-native/icons/chevron-right";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Pressable, View } from "react-native";
+import { Pressable, useWindowDimensions, View } from "react-native";
 import type { Screens } from "../screens.ts";
 import { Icon } from "../parts/Icon.tsx";
 import { Initial } from "../parts/Initial.tsx";
+import { useTileSide } from "../parts/Tile.tsx";
 import { Words } from "../parts/Words.tsx";
 import { useBeside, useColours } from "../theme/look.tsx";
 import { ROW_PRESSED, SIDE, SPACE } from "../theme/tokens.ts";
 
 /** Where the lines between rows start, which is where their names do. */
-export const AFTER_INITIAL = SPACE.l + SIDE.tile + SPACE.m;
+export function useAfterInitial(): number {
+  const side = useTileSide(SIDE.tile);
+  return useBeside() === "row" ? SPACE.l + side + SPACE.m : SPACE.l;
+}
 
 export interface RowTime {
   readonly short: string;
@@ -24,12 +28,21 @@ interface CompanyProps {
   readonly time: RowTime | undefined;
 }
 
-/** The company, with the row's time at the end of its line, or under it once the text is huge. */
+/** From this text size on, a time beside a name leaves too little room for a long word of it. */
+const LARGE_TEXT = 1.4;
+
+/** The company, with the row's time at the end of its line, or under it once the text is large. */
 function Company({ name, time }: CompanyProps) {
-  const beside = useBeside();
+  const beside = useWindowDimensions().fontScale < LARGE_TEXT;
   return (
-    <View style={{ flexDirection: beside, alignItems: "baseline", columnGap: SPACE.m }}>
-      <Words weight="strong" fills={beside === "row"}>
+    <View
+      style={{
+        flexDirection: beside ? "row" : "column",
+        alignItems: "baseline",
+        columnGap: SPACE.m,
+      }}
+    >
+      <Words weight="strong" fills={beside}>
         {name}
       </Words>
       {time === undefined ? null : (

@@ -1,6 +1,9 @@
+import LoaderCircle from "lucide-react-native/icons/loader-circle";
 import { ActivityIndicator, PixelRatio, View } from "react-native";
+import { useLessMotion } from "../native/less-motion.ts";
 import { useBeside, useColours, useLanguage } from "../theme/look.tsx";
 import { type Colours, ICON, LINE_HEIGHT, MOST, SIZE, type Size } from "../theme/tokens.ts";
+import { Icon } from "./Icon.tsx";
 
 /** The side the phone itself draws it at. */
 const DRAWN = 20;
@@ -17,6 +20,7 @@ export function Spinner({ tone = "progress", before }: SpinnerProps) {
   const colours = useColours();
   const language = useLanguage();
   const beside = useBeside() === "row";
+  const still = useLessMotion();
   const scale = PixelRatio.getFontScale();
   const side = ICON.text * Math.min(scale, MOST.mark);
   const line =
@@ -33,11 +37,16 @@ export function Spinner({ tone = "progress", before }: SpinnerProps) {
         ...(before === undefined ? { alignSelf: "center" as const } : {}),
       }}
     >
-      <ActivityIndicator
-        color={colours[tone]}
-        size="small"
-        style={{ transform: [{ scale: side / DRAWN }] }}
-      />
+      {still ? (
+        // Android would leave a speck of its own sign, which grows only as it turns.
+        <Icon icon={LoaderCircle} tone={tone} />
+      ) : (
+        <ActivityIndicator
+          color={colours[tone]}
+          size="small"
+          style={{ transform: [{ scale: side / DRAWN }] }}
+        />
+      )}
     </View>
   );
 }

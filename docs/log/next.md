@@ -752,4 +752,5 @@ The numbers from 648 to 684 and from 687 to 694 are left for other branches.
 
 ## The phone app
 
-766. Put the empty link field at the right side in Arabic on an iPhone whose own language is English, on the + sheet and on Connect. The words in the field start at the left there until the person types. React Native gives a text field no layout direction, so `start` doesn't help, and only `left` or `right` would, which the check of the layout refuses.
+768. Close a sheet by a swipe down or a press on the shaded page over it.
+769. Keep the search and the + of Applications in reach in a long list.

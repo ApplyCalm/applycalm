@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { PixelRatio, Text, type TextProps } from "react-native";
+import { PixelRatio, Platform, Text, type TextProps } from "react-native";
 import { faceLanguage } from "../languages.ts";
 import { useColours, useLanguage } from "../theme/look.tsx";
 import {
@@ -16,6 +16,7 @@ export interface WordsProps extends Pick<
   TextProps,
   | "accessibilityLabel"
   | "accessibilityLiveRegion"
+  | "adjustsFontSizeToFit"
   | "maxFontSizeMultiplier"
   | "numberOfLines"
   | "selectable"
@@ -39,6 +40,12 @@ export interface WordsProps extends Pick<
 const mostOf = (size: Size) =>
   size === "title" || size === "large" ? { maxFontSizeMultiplier: MOST[size] } : {};
 
+/** The part of its height a line keeps. Android lets it grow on where the text itself stops. */
+function lineShare(most: number | null | undefined): number {
+  if (Platform.OS !== "android" || typeof most !== "number") return 1;
+  return Math.min(1, most / PixelRatio.getFontScale());
+}
+
 /** Every text of the app, in the phone's own typeface and growing with its text size. */
 export function Words(props: WordsProps) {
   const {
@@ -54,11 +61,11 @@ export function Words(props: WordsProps) {
   } = props;
   const colours = useColours();
   const language = faceLanguage(props.children, useLanguage());
+  const limits = { ...mostOf(size), ...text };
   const below = Math.ceil(SIZE[size] * BELOW[language] * PixelRatio.getFontScale());
   return (
     <Text
-      {...mostOf(size)}
-      {...text}
+      {...limits}
       {...(heading === true ? { accessibilityRole: "header" as const } : {})}
       style={{
         color: colours[tone],
@@ -66,7 +73,9 @@ export function Words(props: WordsProps) {
         ...(fills === true ? { flexGrow: 1 } : {}),
         fontSize: SIZE[size],
         fontWeight: WEIGHT[weight],
-        lineHeight: Math.round(SIZE[size] * LINE_HEIGHT[language]),
+        lineHeight: Math.round(
+          SIZE[size] * LINE_HEIGHT[language] * lineShare(limits.maxFontSizeMultiplier),
+        ),
         paddingBottom: below,
         marginBottom: -below,
         ...(struck === true ? { textDecorationLine: "line-through" as const } : {}),
