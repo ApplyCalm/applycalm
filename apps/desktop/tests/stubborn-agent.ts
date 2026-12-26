@@ -31,14 +31,17 @@ export async function pidOnce(folder: string, name: string): Promise<number> {
   return Number(readFileSync(file, "utf8"));
 }
 
-/** The pid of each program that runs in `folder`, once all of them do and the orphan's parent ended. */
-export async function pidsOnce(folder: string): Promise<readonly number[]> {
+/**
+ * The pid of each program that runs in `folder`, once all of them do and the orphan's parent ended.
+ * `signal`, the test's own, calls the wait off.
+ */
+export async function pidsOnce(folder: string, signal?: AbortSignal): Promise<readonly number[]> {
   const pidOf = (name: string) => Number(readFileSync(join(folder, name), "utf8"));
   const running = () => {
     const there = new Set(readdirSync(folder));
     return [...PROGRAMS, "between"].every((name) => there.has(name)) && !runs(pidOf("between"));
   };
-  while (!running()) await setImmediate();
+  while (!running()) await setImmediate(undefined, { signal });
   return PROGRAMS.map(pidOf);
 }
 

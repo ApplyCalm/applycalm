@@ -39,6 +39,7 @@ function answerSaid(t: TFunction, answer: CollectorAnswer | "failed", locale: st
   // A status is a code, which every language writes as the protocol does.
   if (answer.kind === "rejected")
     return { dot: "bg-danger", words: t("settings.traces.rejected", { status: answer.status }) };
+  if (answer.kind === "webPage") return { dot: "bg-danger", words: t("settings.traces.webPage") };
   const words =
     answer.kind === "timedOut" ? t("settings.traces.timedOut") : t("settings.traces.unreachable");
   return { dot: "bg-danger", words };
@@ -56,6 +57,12 @@ function saidOf(t: TFunction, typed: string, tested: Tested | undefined, locale:
 /** Tests addresses, of which the last one asked about counts. */
 function useTest({ visible, testCollector }: TraceSettingsProps, saved: string) {
   const [tested, setTested] = useState<Tested>();
+  const [wasVisible, setWasVisible] = useState(visible);
+  // The page tests again each time it shows, so what it said last time no longer holds.
+  if (visible !== wasVisible) {
+    setWasVisible(visible);
+    setTested(undefined);
+  }
   const latest = useRef<Tested>(undefined);
   const ask = async (asked: Tested) => {
     latest.current = asked;
@@ -90,6 +97,7 @@ function useAddress(props: TraceSettingsProps) {
   const [draft, setDraft] = useState<string>();
   const [fault, setFault] = useState(false);
   const { tested, test } = useTest(props, saved);
+  const presses = useRef(0);
   const text = draft ?? saved;
   const typed = text.trim();
   const usable = () => {
@@ -110,7 +118,9 @@ function useAddress(props: TraceSettingsProps) {
     },
     test: () => {
       const address = usable();
-      if (address !== undefined) void test(address);
+      if (address === undefined) return;
+      presses.current += 1;
+      void test(address);
     },
     discard: () => {
       setDraft(undefined);
@@ -119,12 +129,15 @@ function useAddress(props: TraceSettingsProps) {
     save: async () => {
       if (typed === saved) return;
       if (typed !== "" && usable() === undefined) return;
+      presses.current += 1;
+      const press = presses.current;
       const kept = await state.saveWith(() =>
         window.applycalm.changeSettings({ traceAddress: typed }),
       );
       if (!kept) return;
       setDraft((now) => (now?.trim() === typed ? undefined : now));
-      if (typed !== "") void test(typed);
+      // A Test or a Save pressed since then is the one that counts.
+      if (typed !== "" && press === presses.current) void test(typed);
     },
   };
 }

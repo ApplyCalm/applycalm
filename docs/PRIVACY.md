@@ -134,7 +134,7 @@ ApplyCalm keeps and sends no traces until you save the address of an OpenTelemet
 
 A trace holds:
 
-- the names of steps: a turn of the agent, each tool the agent used, such as reading a page or attaching a file, each request that ApplyCalm's own pages or a phone you connected made, such as opening the list of applications, and each check whether a job is still open
+- the names of steps: a turn of the agent, each tool the agent used, such as reading a page or attaching a file, each request that ApplyCalm's own pages or a phone you connected made, such as opening the list of applications, and each check whether a job is still open. Left out are the agent's looks at your other applications, what it proposes from a CV you import, and Take control, Back, Forward and Reload on a phone
 - when each step started, how long it took and how many tools a turn used
 - how each step ended, as one word of a fixed list, and the kind of an error, also from a fixed list
 - which AI tool worked, and whether the app, a phone, you or ApplyCalm by itself asked for a step
@@ -142,7 +142,7 @@ A trace holds:
 
 It holds nothing you or the agent wrote, no text or address of a page or a job, no employer, no email address, no path of a file, no key and no value you set. Times and names of steps do show when you worked and what on, such as that the agent attached a file at noon.
 
-Whoever runs the collector can read the traces and sees your computer's internet address. With an `http://` address on another computer, others on the network in between can read them too. ApplyCalm holds the last few seconds of steps in memory and writes none to a file. When the collector is slow or gone, it drops them. To stop, clear the address and press **Save**. What the collector already has is deleted there.
+Whoever runs the collector can read the traces and sees your computer's internet address. With an `http://` address on another computer, others on the network in between can read them too. ApplyCalm holds the last few seconds of steps in memory and writes none to a file. When the collector is slow or gone, or when you quit, it drops them. To stop, clear the address and press **Save**. What the collector already has is deleted there.
 
 ## When you connect a phone
 

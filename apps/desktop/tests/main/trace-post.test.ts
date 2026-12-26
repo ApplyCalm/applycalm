@@ -22,6 +22,21 @@ void test(
   },
 );
 
+void test("Test says that a web page is no collector, whatever its status", LIMIT, async () => {
+  for (const type of ["text/html", "Text/HTML; charset=utf-8"]) {
+    // oxlint-disable-next-line eslint/no-await-in-loop -- one address after another
+    const page = await startCollector((response) =>
+      response.writeHead(200, { "content-type": type }).end("<h1>Orchard Lane</h1>"),
+    );
+    after(page.close);
+    // oxlint-disable-next-line eslint/no-await-in-loop -- one address after another
+    assert.deepEqual(await testCollector(page.address), { kind: "webPage" });
+  }
+  const plain = await startCollector((response) => response.writeHead(204).end());
+  after(plain.close);
+  assert.equal((await testCollector(plain.address)).kind, "connected");
+});
+
 void test(
   "Test says that a collector refused, moved, stayed silent or was not there",
   LIMIT,

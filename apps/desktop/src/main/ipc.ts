@@ -29,7 +29,7 @@ export function handlePhone<T, R>(
   const handler = checkedHandler(input, run);
   const step = pageStep(channel);
   phoneCalls.serve(channel, (raw, phone) =>
-    appTraces.timed(step, "phone", handler(true, raw, phone)),
+    appTraces.timed(step, "phone", () => handler(true, raw, phone)),
   );
 }
 
@@ -43,10 +43,16 @@ export function handle<T, R>(
   const work = workOf(channel);
   const step = pageStep(channel);
   ipcMain.handle(channel, (event, raw: unknown) =>
-    untilOver(work, appTraces.timed(step, "app", handler(isAppPage(senderOf(window, event)), raw))),
+    untilOver(
+      work,
+      appTraces.timed(step, "app", () => handler(isAppPage(senderOf(window, event)), raw)),
+    ),
   );
   phoneCalls.serve(channel, (raw, phone) =>
-    untilOver(work, appTraces.timed(step, "phone", handler(true, raw, phone))),
+    untilOver(
+      work,
+      appTraces.timed(step, "phone", () => handler(true, raw, phone)),
+    ),
   );
 }
 

@@ -35,6 +35,7 @@ interface OpenTurn {
   readonly trace: string;
   readonly id: string;
   readonly notes: Note[];
+  notesLeftOut: number;
   calls: number;
 }
 
@@ -52,19 +53,26 @@ function openTurns() {
   const turns = new Map<string, OpenTurn>();
   return {
     begin: (to: TraceSender, cwd: string, name: TurnStep, provider: Facts["provider"]) => {
-      const turn: OpenTurn = { to, trace: newId(16), id: newId(8), notes: [], calls: 0 };
+      const turn: OpenTurn = {
+        to,
+        trace: newId(16),
+        id: newId(8),
+        notes: [],
+        notesLeftOut: 0,
+        calls: 0,
+      };
       const began = mark();
       turns.set(cwd, turn);
       return (end: TurnEnd): void => {
         if (turns.get(cwd) === turn) turns.delete(cwd);
-        const { trace, id, notes, calls } = turn;
+        const { trace, id, notes, notesLeftOut, calls } = turn;
         to.add({
           trace,
           id,
           name,
           notes,
           ...since(began),
-          notesLeftOut: Math.max(0, calls - notes.length),
+          notesLeftOut,
           facts: {
             ...(provider === undefined ? {} : { provider }),
             ...end,
@@ -83,6 +91,7 @@ function openTurns() {
       const facts = { outcome: came };
       if (began === undefined) {
         if (turn.notes.length < MOST_NOTES) turn.notes.push({ name, atMs: Date.now(), facts });
+        else turn.notesLeftOut += 1;
         return;
       }
       const { trace, id: parent } = turn;
@@ -96,38 +105,50 @@ function openTurns() {
         failed: came === "failed",
       });
     },
+    /** Forgets the turns at work, so none of them counts on or tells of its end. */
+    drop: (): void => turns.clear(),
   };
 }
 
 export function traceKeeper(times: Partial<SenderTimes> = {}) {
   const turns = openTurns();
   let sending: { readonly address: string; readonly sender: TraceSender } | undefined;
+  let quitting = false;
+  const stop = () => {
+    sending?.sender.close();
+    sending = undefined;
+    turns.drop();
+  };
   return {
     mark,
     /** Sends to `address` from now on, and to no other. An empty one keeps and sends nothing. */
     sendTo: (address: string, about: About): void => {
-      if (address === (sending?.address ?? "")) return;
-      sending?.sender.close();
-      sending =
-        address === ""
-          ? undefined
-          : { address, sender: traceSender(address, about, { ...TIMES, ...times }) };
+      if (quitting || address === (sending?.address ?? "")) return;
+      stop();
+      if (address !== "")
+        sending = { address, sender: traceSender(address, about, { ...TIMES, ...times }) };
+    },
+    /** Sends nothing more, whatever still ends or is saved while the app quits. */
+    quit: (): void => {
+      quitting = true;
+      stop();
     },
     /** Begins the turn that works in the folder `cwd`, and gives what ends it, or nothing while off. */
     turn: (cwd: string, name: TurnStep, provider?: Facts["provider"]) =>
       sending === undefined ? undefined : turns.begin(sending.sender, cwd, name, provider),
     /** Tells of a call in the turn that works in `cwd`. */
     call: turns.call,
-    /** `work` as it is, with a step for how long it took and how it ended. */
+    /** Does `work`, with a step for how long it took from its start and how it ended. */
     timed: <T>(
       name: StepName,
       by: Facts["by"],
-      work: Promise<T>,
+      work: () => Promise<T>,
       outcomeOf?: (value: T) => Facts["outcome"],
     ): Promise<T> => {
       const to = sending?.sender;
-      if (to === undefined) return work;
+      if (to === undefined) return work();
       const began = mark();
+      const working = work();
       const ended = (more: Facts) => {
         const step: Step = {
           trace: newId(16),
@@ -141,16 +162,16 @@ export function traceKeeper(times: Partial<SenderTimes> = {}) {
       };
       const told = async () => {
         try {
-          const value = await work;
+          const value = await working;
           const outcome = outcomeOf?.(value);
           ended(outcome === undefined ? {} : { outcome });
         } catch (error) {
-          // The caller gets this error from `work` itself. The trace holds its kind alone.
+          // The caller gets this error from `working` itself. The trace holds its kind alone.
           ended({ error: errorKindOf(error) });
         }
       };
       void told();
-      return work;
+      return working;
     },
   };
 }

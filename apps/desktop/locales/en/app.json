@@ -765,6 +765,7 @@
       "testing": "Testing…",
       "connected": "Connected in {{ms}} ms",
       "rejected": "Refused with HTTP {{status}}",
+      "webPage": "Answered with a web page, so this is no collector",
       "timedOut": "No answer in time",
       "unreachable": "Can't be reached",
       "testFailed": "The test did not run. Try again.",

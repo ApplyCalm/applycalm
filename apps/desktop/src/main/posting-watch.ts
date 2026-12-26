@@ -83,11 +83,10 @@ function asker(options: PostingWatchOptions, misses: ReturnType<typeof missCount
     // A posting whose address is off the web is never asked about, so it stays unchecked.
     const request = requestable(address);
     if (request === undefined) return undefined;
-    const asked = answerOf(request, playbookFor(playbooks, request));
     const answer = await appTraces.timed(
       "posting.check",
       by,
-      asked,
+      () => answerOf(request, playbookFor(playbooks, request)),
       (said) => said ?? "unanswered",
     );
     if (answer !== undefined) misses.answered(application);

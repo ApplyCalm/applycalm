@@ -159,10 +159,10 @@ export function browserCalls(kept: Kept, scope: CallScope, base: BrowserRun): Br
   const keep = keeper(kept, scope);
   const keeping = async <Result extends SnapshotResult | NavigateResult | ActResult | AfterLook>(
     did: CallDid,
-    call: Promise<Result>,
+    call: () => Promise<Result>,
   ) => {
     const began = appTraces.mark();
-    const result = await call.catch(async (error: unknown) => {
+    const result = await call().catch(async (error: unknown) => {
       await keep(did, "failed", began);
       throw error;
     });
@@ -173,8 +173,8 @@ export function browserCalls(kept: Kept, scope: CallScope, base: BrowserRun): Br
   };
   return {
     handsOver: base.handsOver,
-    snapshot: () => keeping("readPage", base.snapshot()),
-    navigate: (target) => keeping("openPage", base.navigate(target)),
-    act: (action) => keeping(didOf(action), base.act(action)),
+    snapshot: () => keeping("readPage", () => base.snapshot()),
+    navigate: (target) => keeping("openPage", () => base.navigate(target)),
+    act: (action) => keeping(didOf(action), () => base.act(action)),
   };
 }
