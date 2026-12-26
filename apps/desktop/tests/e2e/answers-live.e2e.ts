@@ -39,6 +39,22 @@ async function answerSaving(page: Page, say: Say, question: string, text: string
   await shown(card.getByText(say("question.saved")), { timeout: STEP_MS });
 }
 
+/**
+ * The header's way to `question` is filled only while its answer is out of sight, as the answer has
+ * a filled button of its own.
+ */
+async function wayTo(page: Page, say: Say, question: string) {
+  const card = page.locator("article").filter({ hasText: question });
+  const way = page.locator("header").getByRole("button", { name: say("workspace.goToQuestion") });
+  const fold = card.getByRole("heading").getByRole("button");
+  await card.getByRole("textbox", { name: say("question.answer") }).scrollIntoViewIfNeeded();
+  await shown(way.and(page.locator(":not(.bg-action)")));
+  await fold.click();
+  await shown(way.and(page.locator(".bg-action")));
+  await fold.click();
+  await shown(way.and(page.locator(":not(.bg-action)")));
+}
+
 /** The questions of the rows Saved answers shows, top to bottom. */
 const questionsShown = (page: Page) =>
   page
@@ -54,7 +70,7 @@ async function searchBoth(page: Page, say: Say) {
   await search.fill("work");
   assert.deepEqual(await questionsShown(page), [WHY]);
   await search.fill("work march");
-  await shown(page.getByRole("status"));
+  await shown(page.getByRole("main").getByRole("status"));
   assert.deepEqual(await questionsShown(page), []);
   await search.press("Escape");
   assert.deepEqual(await questionsShown(page), [START, WHY]);
@@ -99,6 +115,7 @@ for (const language of ["en", "ar"] as const) {
         const { page } = app;
         await toFill(page, say, FORM);
         await answerSaving(page, say, WHY, ANSWER);
+        await wayTo(page, say, START);
         await answerSaving(page, say, START, FROM);
         await shown(page.locator("article").filter({ hasText: say("ready.filled") }), {
           timeout: STEP_MS,

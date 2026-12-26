@@ -1,6 +1,5 @@
-import { ChevronDown, MessageCircleQuestion } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import type { ReactNode } from "react";
-import { flushSync } from "react-dom";
 import { useTranslation } from "react-i18next";
 import type { Application, Status } from "../preview/model.ts";
 import { Button, Dot, Icon, NumberKept, SearchPicker, SidebarButton } from "@applycalm/ui";
@@ -10,9 +9,8 @@ import { atWork } from "../applications/live-record.ts";
 import { PostingMark } from "../applications/PostingMark.tsx";
 import { Crumbs } from "../applications/Crumbs.tsx";
 import { Facts } from "./Facts.tsx";
-import { focusAnswer } from "./QuestionCard.tsx";
+import { GoToQuestion } from "./GoToQuestion.tsx";
 import { useRunActions } from "./run-actions.ts";
-import { closeSide } from "./side-box.ts";
 import { SideChatButton } from "./SideChatButton.tsx";
 import { STATUSES, statusMark, statusWord } from "./words.ts";
 
@@ -70,18 +68,7 @@ function MainAction({ application }: { readonly application: Application }) {
   const offered = application.feed.some((item) => item.kind === "maybeSent" && item.asks === true);
   if (application.waiting === "ready" && atWork(application.status) && !offered)
     return <Button onClick={() => actions?.move("applied")}>{t("workspace.markApplied")}</Button>;
-  const goToQuestion = () => {
-    // The question stands under an open side chat, and takes the keys once it shows.
-    flushSync(() => closeSide(application.id));
-    focusAnswer();
-  };
-  if (application.waiting === "question")
-    return (
-      <Button kind="main" icon={MessageCircleQuestion} onClick={goToQuestion}>
-        {t("workspace.goToQuestion")}
-      </Button>
-    );
-  return null;
+  return application.waiting === "question" ? <GoToQuestion application={application.id} /> : null;
 }
 
 /** The company and the employer's site under the role, each once the agent has found it. */
@@ -93,6 +80,19 @@ function CompanyLine({ company, site }: { readonly company: string; readonly sit
       {company === "" || site === undefined ? null : <Dot />}
       {site === undefined ? null : <bdi dir="ltr">{site}</bdi>}
     </p>
+  );
+}
+
+/** Says that the agent runs with the person's own tools and skills. */
+function OwnSetupBadge() {
+  const { t } = useTranslation();
+  return (
+    <span
+      data-part="own-setup-badge"
+      className="rounded-control border border-line bg-sunken px-2 py-0.5 text-small text-ink-muted"
+    >
+      {t("workspace.ownSetup")}
+    </span>
   );
 }
 
@@ -139,14 +139,7 @@ export function AgentHeader({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-3">
           <StatusMenu status={application.status} onMove={actions?.move} />
-          {application.ownSetup === true ? (
-            <span
-              data-part="own-setup-badge"
-              className="rounded-control border border-line bg-sunken px-2 py-0.5 text-small text-ink-muted"
-            >
-              {t("workspace.ownSetup")}
-            </span>
-          ) : null}
+          {application.ownSetup === true ? <OwnSetupBadge /> : null}
           {closedBeforeApplying(application) ? <PostingMark /> : null}
         </div>
         <MainAction application={application} />

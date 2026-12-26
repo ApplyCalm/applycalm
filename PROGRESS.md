@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-26 Filled the header's way to a question only while its answer is out of sight.
 - 2026-12-26 Said the next step in fewer words in the sidebar, with the full words on hover.
 - 2026-12-26 Gave each page, settings section and kind of file one icon colour, and made company initials grey.
 - 2026-12-26 Kept surfaces neutral, made the main button blue in light and dark, and named its colour in one token.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-25 The computer tells the phone whether a form, an email or a CV with answers stands ready, and which step an application is at. Until then the phone offered Review and submit where no form was filled in.
 - 2026-12-25 The phone app has its new design: tabs for Needs you and Settings, the phone's own font, a card for each thing to do, and four steps on an application. It covers every screen in English and Arabic, light and dark. The pages for Applications, CVs and a new application come next.
 - 2026-12-25 A page that keeps each answer once its field is left, as Ashby's forms do, no longer stops the agent at the next tick, choice, button or file. The agent leaves the field first in a step of its own, and a request that carries the whole form still waits for the person.
-- 2026-12-25 The end-to-end tests of the phone's waiting line wait until the agent has its task and has read the job. A made-up form names the one address it can send to, as CodeQL asked.
