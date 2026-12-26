@@ -238,10 +238,13 @@ for (const language of ["en", "ar"] as const) {
         const tailor = card.getByRole("button", { name: say("fit.tailor") });
         const reachable = () =>
           tailor.evaluate((button) => {
-            button.scrollIntoView({ block: "center" });
+            button.scrollIntoView({ block: "nearest" });
             const room = button.closest("[data-part=feed]")?.getBoundingClientRect();
             const own = button.getBoundingClientRect();
-            return room !== undefined && own.top >= room.top && own.bottom <= room.bottom;
+            // A scroll stops up to half a pixel from the place it is asked for.
+            return (
+              room !== undefined && own.top >= room.top - 0.5 && own.bottom <= room.bottom + 0.5
+            );
           });
         assert.ok(await reachable(), "Tailor and fill needs room above the draft");
         await shown(tailor);
