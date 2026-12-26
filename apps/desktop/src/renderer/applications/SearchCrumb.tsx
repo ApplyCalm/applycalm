@@ -14,7 +14,7 @@ export function SearchCrumb({ search }: { readonly search: string | null }) {
   const known = useFrameData().searches?.find(({ id }) => id === search);
   if (known === undefined) return null;
   return (
-    <nav data-part="search-crumb" aria-label={t("searches.label")} className="flex">
+    <nav data-part="search-crumb" aria-label={t("searches.label")} className="flex min-w-0">
       <a
         href={searchHref(known.id)}
         className={`-ms-1 flex h-6 min-w-0 items-center gap-1 rounded-control px-1 text-small text-ink-muted hover:text-ink ${FOCUS}`}
