@@ -58,7 +58,7 @@ function SearchLinks({
               role="link"
               title={t("feed.openSource")}
               onClick={() => void visit(link)}
-              className={`min-h-6 max-w-full rounded-control text-start text-accent underline underline-offset-2 ${FOCUS}`}
+              className={`min-h-6 max-w-full rounded-control text-start text-link underline underline-offset-2 ${FOCUS}`}
             >
               <bdi dir="ltr" className="wrap-anywhere">
                 {link}
@@ -166,9 +166,7 @@ function StepMark({ live, failed }: { readonly live: boolean; readonly failed: b
     );
   if (!live) return null;
   if (waits) return <Icon icon={CirclePause} className="text-attention" />;
-  return (
-    <Icon icon={LoaderCircle} className="animate-spin text-accent motion-reduce:animate-none" />
-  );
+  return <Icon icon={LoaderCircle} className="animate-spin text-link motion-reduce:animate-none" />;
 }
 
 function Step(props: StepProps) {

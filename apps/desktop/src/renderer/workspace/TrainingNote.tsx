@@ -68,7 +68,7 @@ export function HandoverNote({ says, open }: HandoverNoteProps) {
           type="button"
           role="link"
           onClick={press}
-          className={`rounded-control text-start text-accent underline underline-offset-2 ${FOCUS}`}
+          className={`rounded-control text-start text-link underline underline-offset-2 ${FOCUS}`}
         >
           {t("training.link")}
         </button>

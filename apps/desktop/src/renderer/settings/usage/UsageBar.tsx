@@ -4,9 +4,12 @@
  */
 export function UsageBar({ share, mark }: { readonly share: number; readonly mark?: number }) {
   return (
-    <span aria-hidden="true" className="relative block h-2 w-full rounded-full bg-sunken">
+    <span
+      aria-hidden="true"
+      className="relative block h-2 w-full rounded-full bg-lit inset-ring inset-ring-line"
+    >
       <span
-        className={`absolute inset-y-0 start-0 rounded-full bg-accent ${share > 0 ? "min-w-1" : ""}`}
+        className={`absolute inset-y-0 start-0 rounded-full bg-link ${share > 0 ? "min-w-1" : ""}`}
         style={{ width: `${Math.min(1, share) * 100}%` }}
       />
       {mark === undefined ? null : (

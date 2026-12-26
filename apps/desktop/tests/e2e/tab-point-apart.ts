@@ -24,7 +24,7 @@ const AT_WORK = 2;
 const ask = (application: number, session: number) => ({
   application: String(application),
   session,
-  accent: "#c84200",
+  colour: "#c84200",
 });
 /** What the agent types while the person presses, long enough for many presses between its keys. */
 const TYPED = "Porto ".repeat(40).trim();

@@ -19,7 +19,7 @@ interface Props extends ComponentProps<"a"> {
   readonly controls?: ReactNode;
 }
 
-const ROW = `${ITEM} group-hover:bg-lit/60 aria-[current=page]:bg-lit data-over:bg-lit data-over:ring-1 data-over:ring-accent`;
+const ROW = `${ITEM} group-hover:bg-lit/60 aria-[current=page]:bg-lit data-over:bg-lit data-over:ring-1 data-over:ring-link`;
 
 /** One application of the sidebar. While it is renamed its name is a field, so nothing links. */
 export function JobRow({ row, menu, onPick, compact, drop, controls, children, ...link }: Props) {

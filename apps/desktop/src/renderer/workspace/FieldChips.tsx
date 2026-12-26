@@ -40,7 +40,7 @@ export function FieldChips({ fields, onRemove, className = "", list }: FieldChip
             title={t("point.titled", { name, kind })}
             className={`flex h-7 max-w-full min-w-0 items-center gap-1.5 rounded-chip border border-line bg-surface ps-2 text-small text-ink ${onRemove ? "pe-1" : "pe-2"}`}
           >
-            <Icon icon={MousePointerClick} className="text-accent" />
+            <Icon icon={MousePointerClick} className="text-link" />
             <FieldName words={said} />
             <span className="sr-only">{kind}</span>
             {onRemove === undefined ? null : (

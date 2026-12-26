@@ -233,7 +233,7 @@ export function wrapTab(event: KeyboardEvent<HTMLElement>): void {
   (event.shiftKey ? stops.at(-1) : stops[0])?.focus();
 }
 
-const SEGMENT = `flex h-6 max-w-full min-w-0 items-center gap-1 rounded-chip px-2 text-start text-small text-ink-muted outline-none hover:text-ink focus-visible:text-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent aria-checked:bg-accent-soft aria-checked:text-accent-ink`;
+const SEGMENT = `flex h-6 max-w-full min-w-0 items-center gap-1 rounded-chip px-2 text-start text-small text-ink-muted outline-none hover:text-ink focus-visible:text-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-link aria-checked:bg-lit aria-checked:text-ink aria-checked:ring-1 aria-checked:ring-link`;
 
 /** Standard and the speeds the picked model offers, side by side in the picker's foot. */
 export function SpeedSegments({

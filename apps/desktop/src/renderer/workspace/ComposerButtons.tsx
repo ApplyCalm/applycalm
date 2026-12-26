@@ -186,7 +186,7 @@ export function ComposerButtons(props: ComposerButtonsProps) {
           name={name}
           pointing={submit === "steer"}
           title={sendOff ? (reason ?? name) : says}
-          kind="main"
+          kind={written ? "main" : "outlined"}
           shape="round"
           disabled={sendOff}
           onClick={(event) => {

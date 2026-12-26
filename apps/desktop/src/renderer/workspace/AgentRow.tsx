@@ -121,7 +121,7 @@ export function AgentRow({ item, list }: { readonly item: Item; readonly list: L
           title={t("frame.withShortcut", { name, shortcut: t("composer.starKey") })}
           aria-keyshortcuts="Alt+ArrowDown"
           disabled={list.browser.favorites.unreadable}
-          className={`me-1 aria-pressed:text-accent aria-pressed:[&_svg]:fill-current ${starred ? "" : UNSTARRED}`}
+          className={`me-1 aria-pressed:text-link aria-pressed:[&_svg]:fill-current ${starred ? "" : UNSTARRED}`}
           onMouseDown={(event) => event.preventDefault()}
           onClick={() => {
             list.browser.browse(list.browser.view);

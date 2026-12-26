@@ -102,7 +102,7 @@ const cardOf = (page: Page, say: Say) =>
 /** The change of `card` whose line holds `text`. */
 const changeOf = (card: Locator, text: string) => card.locator("li").filter({ hasText: text });
 
-const isMain = (button: Locator) => button.evaluate((found) => found.matches(".bg-accent"));
+const isMain = (button: Locator) => button.evaluate((found) => found.matches(".bg-action"));
 
 /** Comments on the summary with the keyboard, after a box opened and closed with Escape. */
 async function writeComment(page: Page, say: Say, language: "en" | "ar") {

@@ -213,7 +213,7 @@ function Said({ mark, turn }: { readonly mark: RailMark | undefined; readonly tu
 }
 
 // The rail lies on the pane's edge, so its focus ring is drawn inside it.
-const RING = "outline-accent focus-visible:outline-2 focus-visible:-outline-offset-2";
+const RING = "outline-link focus-visible:outline-2 focus-visible:-outline-offset-2";
 
 /** One button for every mark, as T3 Code's: the pointer's height or the keys pick the mark. */
 function Marks(props: MarksProps) {

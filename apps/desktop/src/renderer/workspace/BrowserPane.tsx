@@ -99,8 +99,8 @@ interface DrivingProps {
 }
 
 const DRIVING = {
-  fills: { icon: PenLine, look: "border-accent bg-accent-soft text-accent-ink" },
-  reads: { icon: BookOpen, look: "border-accent bg-accent-soft text-accent-ink" },
+  fills: { icon: PenLine, look: "border-link bg-lit text-ink" },
+  reads: { icon: BookOpen, look: "border-link bg-lit text-ink" },
   waits: { icon: CirclePause, look: "border-attention bg-raised text-ink" },
   person: { icon: Hand, look: "border-line-strong bg-raised text-ink" },
 } as const;

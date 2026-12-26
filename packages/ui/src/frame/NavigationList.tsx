@@ -40,7 +40,7 @@ export function NavigationList({ navigation, onPick }: NavigationListProps) {
               href={item.href}
               onClick={onPick}
               aria-current={item.id === navigation.current ? "page" : undefined}
-              className={`${ITEM} min-h-8 py-1 text-body text-ink hover:bg-lit/60 aria-[current=page]:bg-lit aria-[current=page]:font-medium [&_svg]:text-ink-muted aria-[current=page]:[&_svg]:text-accent`}
+              className={`${ITEM} min-h-8 py-1 text-body text-ink hover:bg-lit/60 aria-[current=page]:bg-lit aria-[current=page]:font-medium [&_svg]:text-ink-muted aria-[current=page]:[&_svg]:text-link`}
             >
               <Icon icon={item.icon} />
               {item.name}

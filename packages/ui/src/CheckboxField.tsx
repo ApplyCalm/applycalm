@@ -38,7 +38,7 @@ export function CheckboxField({
         disabled={disabled}
         aria-describedby={describedBy}
         onCheckedChange={(next) => onCheckedChange?.(next)}
-        className={`grid size-4 shrink-0 place-items-center rounded-chip border border-line-strong bg-surface data-checked:border-accent data-checked:bg-accent data-checked:text-on-accent data-disabled:opacity-60 ${FOCUS}`}
+        className={`grid size-4 shrink-0 place-items-center rounded-chip border border-line-strong bg-surface data-checked:border-action data-checked:bg-action data-checked:text-on-action data-disabled:opacity-60 ${FOCUS}`}
       >
         <Checkbox.Indicator>
           <Icon icon={Check} />

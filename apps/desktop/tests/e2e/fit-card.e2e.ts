@@ -123,13 +123,13 @@ for (const language of ["en", "ar"] as const) {
         // it. The header offers no second one while the card waits (gap review, finding 5).
         const header = page.locator("header");
         assert.equal(await header.getByRole("button", { name: say("fit.tailor") }).count(), 0);
-        assert.equal(await header.locator("button.bg-accent").count(), 0);
+        assert.equal(await header.locator("button.bg-action").count(), 0);
         await card.getByRole("radio", { name: /Maps/ }).click();
         await changeDefault(page, say, app.userData);
         const maps = card.getByRole("radio", { name: /Maps/ });
         assert.equal(await maps.getAttribute("aria-checked"), "true");
         const tailor = card.getByRole("button", { name: say("fit.tailor") });
-        assert.equal(await tailor.evaluate((button) => button.matches(".bg-accent")), true);
+        assert.equal(await tailor.evaluate((button) => button.matches(".bg-action")), true);
         await tailor.click();
         await shown(card.getByText(say("fit.chosen"), { exact: true }), { timeout: STEP_MS });
         await shown(card.locator("[data-cv]").getByText("Maps"));

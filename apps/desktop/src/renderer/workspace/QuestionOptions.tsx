@@ -33,9 +33,9 @@ export function QuestionOptions(props: QuestionOptionsProps) {
           <span className="flex h-[1lh] shrink-0 items-center">
             <span
               aria-hidden="true"
-              className={`grid size-4 place-items-center rounded-full border ${option === chosen ? "border-accent bg-accent" : "border-line-strong bg-surface"}`}
+              className={`grid size-4 place-items-center rounded-full border ${option === chosen ? "border-action bg-action" : "border-line-strong bg-surface"}`}
             >
-              {option === chosen ? <span className="size-1.5 rounded-full bg-on-accent" /> : null}
+              {option === chosen ? <span className="size-1.5 rounded-full bg-on-action" /> : null}
             </span>
           </span>
           <span

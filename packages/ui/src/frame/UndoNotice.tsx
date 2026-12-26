@@ -20,7 +20,7 @@ export function UndoNotice({ undo }: { readonly undo: Undo }) {
       <button
         type="button"
         onClick={undo.onUndo}
-        className="flex h-6 items-center rounded-control px-1 font-medium text-ink outline-accent hover:bg-lit focus-visible:outline-2 focus-visible:-outline-offset-2"
+        className="flex h-6 items-center rounded-control px-1 font-medium text-ink outline-link hover:bg-lit focus-visible:outline-2 focus-visible:-outline-offset-2"
       >
         {undo.action}
       </button>

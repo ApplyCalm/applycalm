@@ -247,7 +247,7 @@ function Job({ named, added }: JobProps) {
   return (
     <a
       href={`#workspace/${added}`}
-      className={`min-w-0 rounded-control text-accent wrap-anywhere underline underline-offset-2 ${FOCUS}`}
+      className={`min-w-0 rounded-control text-link wrap-anywhere underline underline-offset-2 ${FOCUS}`}
     >
       {named}
     </a>

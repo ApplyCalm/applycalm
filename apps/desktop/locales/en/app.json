@@ -51,7 +51,7 @@
     "theme": {
       "label": "Colors",
       "description": "The colors of ApplyCalm's own screens, in light and dark. A site and a CV keep theirs.",
-      "paper": "Ember",
+      "paper": "ApplyCalm",
       "slate": "Slate",
       "pine": "Pine",
       "plum": "Plum"

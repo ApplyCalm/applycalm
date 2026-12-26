@@ -157,7 +157,7 @@ const READ = "bg-sunken px-3 py-2";
 // The padding is one step less, since the edge adds to the bubble's size.
 const EDGE = "border border-dashed px-2.5 py-1.5";
 const QUEUED = `${EDGE} border-line-strong`;
-const EDITED = `${EDGE} border-accent`;
+const EDITED = `${EDGE} border-link`;
 // One set aside keeps its edge alone, so the messages the agent still reads stand out.
 const ASIDE = "border border-line px-2.5 py-1.5 text-ink-muted";
 

@@ -3,7 +3,7 @@ import { FOCUS } from "./Button.tsx";
 /** The line itself is the box's own fill, thinner than the box, which takes a press above and below it. */
 const TRACK = "appearance-none bg-line-strong bg-clip-content py-3.5 rounded-control";
 const THUMB =
-  "[&::-webkit-slider-thumb]:size-4 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-accent disabled:[&::-webkit-slider-thumb]:bg-line-strong";
+  "[&::-webkit-slider-thumb]:size-4 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-link disabled:[&::-webkit-slider-thumb]:bg-line-strong";
 
 interface SliderProps {
   readonly label: string;

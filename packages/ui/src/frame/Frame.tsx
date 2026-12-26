@@ -56,7 +56,7 @@ export function SidebarButton() {
       {frame.names.waits === undefined ? null : (
         <span
           data-part="sidebar-waits"
-          className="pointer-events-none absolute end-1 top-1/2 size-1.5 -translate-y-3 rounded-full bg-accent"
+          className="pointer-events-none absolute end-1 top-1/2 size-1.5 -translate-y-3 rounded-full bg-link"
         />
       )}
       <span role="status" className="sr-only">

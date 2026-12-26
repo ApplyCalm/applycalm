@@ -345,7 +345,7 @@ function GroupedList({
     );
   return (
     <>
-      {shelf(pinned, Pin, t("applications.pinned"), "text-accent")}
+      {shelf(pinned, Pin, t("applications.pinned"), "text-link")}
       {groups.map((group) => (
         <Group key={group.status} status={group.status} rows={group.rows} {...list} />
       ))}

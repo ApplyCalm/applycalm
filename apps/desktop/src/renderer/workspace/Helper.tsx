@@ -46,7 +46,7 @@ function useCut(open: boolean, text: string | undefined) {
 export function StateIcon({ state }: Pick<HelperRow, "state">) {
   if (state === "working")
     return (
-      <Icon icon={LoaderCircle} className="animate-spin text-accent motion-reduce:animate-none" />
+      <Icon icon={LoaderCircle} className="animate-spin text-link motion-reduce:animate-none" />
     );
   if (state === "finished") return <Icon icon={Check} className="text-ink-muted" />;
   if (state === "failed") return <Icon icon={CircleAlert} className="text-danger" />;

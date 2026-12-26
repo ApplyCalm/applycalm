@@ -23,9 +23,16 @@
   --color-line: var(--line);
   --color-lit: var(--lit);
   --color-line-strong: var(--line-strong);
-  --color-accent: var(--accent);
-  --color-accent-soft: var(--accent-soft);
-  --color-accent-ink: var(--accent-ink);
+  /* Links, focus, spinners and the edge of what is chosen. It reads as text on every ground. */
+  --color-link: var(--link);
+  /* The one name of the main button's colour. A ticked box and a switch that is on take it too. */
+  --color-action: var(--action);
+  --color-action-lit: color-mix(in srgb, var(--action) 88%, black);
+  --color-on-action: var(--on-action);
+  /* The button that deletes, or that stops the agent. */
+  --color-stop: var(--stop);
+  --color-stop-lit: color-mix(in srgb, var(--stop) 88%, black);
+  /* Text on an account's colour. */
   --color-on-accent: var(--on-accent);
   --color-attention: var(--attention);
   --color-success: var(--success);
@@ -34,6 +41,14 @@
   --color-progress: var(--progress);
   --color-ready: var(--ready);
   --color-interview: var(--interview);
+  /* The colour of each page's icon, and of a route's and a file's (page-icon.ts). */
+  --color-hue-copper: var(--hue-copper);
+  --color-hue-indigo: var(--hue-indigo);
+  --color-hue-green: var(--hue-green);
+  --color-hue-pink: var(--hue-pink);
+  --color-hue-sky: var(--hue-sky);
+  --color-hue-teal: var(--hue-teal);
+  --color-hue-coral: var(--hue-coral);
   /* The AI companies' own colours, on their marks alone. Codex and Grok are black and white. */
   --color-mark-claude: var(--mark-claude);
   --color-mark-antigravity: var(--mark-antigravity);
@@ -96,7 +111,8 @@
   background-color: var(--attention);
 }
 
-/* T3 Code's clean greys with the peach of its picker, as the owner asked on 2026-12-23. */
+/* Every ground is a neutral grey. Colour is on icons, buttons, links and small marks alone, as the
+   owner chose on 2026-12-25. The accent is the orange of ApplyCalm's own mark. */
 /* A site draws its page in its own colours, and most forms are light, so the stand-in stays light. */
 /* A CV's sheet is a printed page, which stays light in dark mode too. */
 :root,
@@ -107,17 +123,27 @@
   --surface: #fcfcfc;
   --sunken: #f5f5f6;
   --raised: #ffffff;
-  --paper: #fffefb;
+  --paper: #ffffff;
   --ink: #18181b;
   --ink-muted: #55555e;
   --line: #e4e4e7;
   --lit: #e8e8eb;
   --line-strong: #80808a;
   --accent: #c84200;
-  --accent-soft: #fdebdf;
-  --accent-ink: #8f2f08;
   --on-accent: #ffffff;
+  --link: #1a60db;
+  --action: #1d61e8;
+  --on-action: #ffffff;
+  --stop: #cd2644;
+  --hue-copper: #9f3501;
+  --hue-indigo: #6545ce;
+  --hue-green: #4a9413;
+  --hue-pink: #b13da3;
+  --hue-sky: #028bc8;
+  --hue-teal: #019293;
+  --hue-coral: #c71e4a;
   --attention: #9f6000;
+  --attention-icon: #ac7204;
   --success: #0f6e3f;
   --danger: #be123c;
   --account-blue: #1f55c4;
@@ -136,9 +162,9 @@
   --mark-kiro: #8a45f0;
 }
 
-/* The other colours a person can choose in Settings: the grounds and the accent change, and the
-   colours of a status stay. A part that carries the attribute shows its colours on any theme. A dark
-   look keeps its neutral grounds (DESIGN.md) and takes the accent alone. */
+/* The other colours a person can choose in Settings: the grounds, the links and the buttons change,
+   and the colours of an icon and a status stay. A part that carries the attribute shows its colours
+   on any theme. A dark look keeps its neutral grounds (DESIGN.md) and takes the rest. */
 [data-theme="slate"] {
   --surface: #f8fafb;
   --sunken: #eff3f5;
@@ -149,10 +175,8 @@
   --line: #dde3e8;
   --lit: #e2e8ec;
   --line-strong: #78828c;
-  --accent: #0a6272;
-  --accent-soft: #dcf2f5;
-  --accent-ink: #0a4753;
-  --on-accent: #ffffff;
+  --link: #0a6272;
+  --action: #037687;
 }
 
 [data-theme="pine"] {
@@ -165,10 +189,8 @@
   --line: #dee5da;
   --lit: #e2e9de;
   --line-strong: #78826f;
-  --accent: #176a38;
-  --accent-soft: #def3e4;
-  --accent-ink: #114d28;
-  --on-accent: #ffffff;
+  --link: #176a38;
+  --action: #227c45;
 }
 
 [data-theme="plum"] {
@@ -181,13 +203,11 @@
   --line: #e9dfe5;
   --lit: #ece2e8;
   --line-strong: #8a7a84;
-  --accent: #9c2a63;
-  --accent-soft: #fbe3ee;
-  --accent-ink: #721d48;
-  --on-accent: #ffffff;
+  --link: #9c2a63;
+  --action: #ac3273;
 }
 
-/* More contrast, chosen in Settings: the same grounds, with text at 7 to 1 and lines at 3 to 1. A
+/* More contrast, chosen in Settings: the same grounds, with text at 7 to 1, icons at 4.5 and lines at 3. A
    site's page and a CV's sheet keep their own colours. */
 :root[data-contrast="more"] {
   --ink: #000000;
@@ -195,8 +215,17 @@
   --line: #85858e;
   --line-strong: #55555e;
   --accent: #8a2b05;
-  --accent-ink: #5e1d03;
+  --link: #123f9b;
+  --action: #0b49bd;
+  --stop: #a01232;
+  --hue-copper: #7a2600;
+  --hue-green: #357300;
+  --hue-pink: #a8349b;
+  --hue-sky: #016c9d;
+  --hue-teal: #057172;
+  --hue-coral: #c51b48;
   --attention: #643a00;
+  --attention-icon: #8c5c03;
   --success: #0a4c2b;
   --danger: #8c0d2c;
   --progress: #133f96;
@@ -205,18 +234,18 @@
 }
 
 :root[data-contrast="more"][data-theme="slate"] {
-  --accent: #074652;
-  --accent-ink: #05323b;
+  --link: #074652;
+  --action: #025d6b;
 }
 
 :root[data-contrast="more"][data-theme="pine"] {
-  --accent: #0f4b27;
-  --accent-ink: #0a351b;
+  --link: #0f4b27;
+  --action: #046431;
 }
 
 :root[data-contrast="more"][data-theme="plum"] {
-  --accent: #721b47;
-  --accent-ink: #501231;
+  --link: #721b47;
+  --action: #91125c;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -226,17 +255,27 @@
     --surface: #121212;
     --sunken: #0c0c0c;
     --raised: #1b1b1b;
-    --paper: #20201f;
+    --paper: #202020;
     --ink: #f4f4f5;
     --ink-muted: #a6a6ae;
     --line: #2a2a2c;
     --lit: #2b2b2b;
     --line-strong: #7a7a84;
     --accent: #f8b07a;
-    --accent-soft: #35241a;
-    --accent-ink: #ffd6b5;
     --on-accent: #17100b;
+    --link: #6ea9ff;
+    --action: #1d61e8;
+    --on-action: #ffffff;
+    --stop: #cd2644;
+    --hue-copper: #e07148;
+    --hue-indigo: #9583f9;
+    --hue-green: #aade70;
+    --hue-pink: #dd7ace;
+    --hue-sky: #53bbf8;
+    --hue-teal: #02afaf;
+    --hue-coral: #f46178;
     --attention: #fbbf24;
+    --attention-icon: #ffb84d;
     --success: #4ade80;
     --danger: #fb7f93;
     --account-blue: #7ab0ff;
@@ -256,21 +295,18 @@
   }
 
   [data-theme="slate"] {
-    --accent: #5fd0e0;
-    --accent-soft: #16292d;
-    --accent-ink: #b9ebf3;
+    --link: #5fd0e0;
+    --action: #037687;
   }
 
   [data-theme="pine"] {
-    --accent: #6fdc96;
-    --accent-soft: #182a1e;
-    --accent-ink: #c2f2d2;
+    --link: #6fdc96;
+    --action: #227c45;
   }
 
   [data-theme="plum"] {
-    --accent: #f59bc6;
-    --accent-soft: #331f29;
-    --accent-ink: #fdd3e6;
+    --link: #f59bc6;
+    --action: #b63b7b;
   }
 
   :root[data-contrast="more"] {
@@ -279,7 +315,10 @@
     --line: #6f6f78;
     --line-strong: #a6a6ae;
     --accent: #ffc99c;
-    --accent-ink: #ffe8d6;
+    --link: #aaccff;
+    --action: #aaccff;
+    --on-action: #121212;
+    --stop: #ffb3bf;
     --attention: #fdd35f;
     --success: #86efac;
     --danger: #ffb3bf;
@@ -289,18 +328,18 @@
   }
 
   :root[data-contrast="more"][data-theme="slate"] {
-    --accent: #a2e6f0;
-    --accent-ink: #dff7fa;
+    --link: #a2e6f0;
+    --action: #a2e6f0;
   }
 
   :root[data-contrast="more"][data-theme="pine"] {
-    --accent: #a8efc1;
-    --accent-ink: #e0f9e8;
+    --link: #a8efc1;
+    --action: #a8efc1;
   }
 
   :root[data-contrast="more"][data-theme="plum"] {
-    --accent: #fbc4dd;
-    --accent-ink: #feeaf3;
+    --link: #fbc4dd;
+    --action: #fbc4dd;
   }
 }
 
@@ -335,10 +374,21 @@ body {
   line-height: 1.5;
 }
 
-/* The Folded Folio mark, drawn in the colour of the text around it. */
+/* The Folded Folio mark, in its own orange with every color a person can choose. */
 .brand-mark {
-  background: currentColor;
+  background: var(--accent);
   mask: url("../../../assets/brand/applycalm-mark-mono.svg") center / contain no-repeat;
+}
+
+/* The icon of a page, a route or a file has a light fill inside its lines. A status has lines alone,
+   so the two stay apart without their colours too. */
+.page-icon {
+  fill: color-mix(in oklab, currentColor 18%, transparent);
+}
+
+/* Amber words need 4.5 to 1 and an amber icon 3 to 1, so the icon can be the livelier of the two. */
+svg.text-attention {
+  color: var(--attention-icon);
 }
 
 /* T3 Code's sidebar fades only as far as the rows extend beyond an edge. Keep keyboard focus clear. */

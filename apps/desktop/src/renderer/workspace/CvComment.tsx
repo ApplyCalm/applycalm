@@ -105,7 +105,7 @@ export function LineComment(props: CommentProps) {
     <div lang={language} dir={directionOf(language)}>
       {draft === undefined ? (
         <div data-comment="" className="mt-2 flex items-start gap-2 rounded-control bg-sunken p-2">
-          <Icon icon={MessageCircle} className="mt-0.5 text-accent" />
+          <Icon icon={MessageCircle} className="mt-0.5 text-link" />
           <div className="min-w-0 flex-1">
             <ContentText className="whitespace-pre-wrap wrap-anywhere">{text}</ContentText>
             <p className="text-ink-muted">{t("cv.commentUnsent")}</p>
