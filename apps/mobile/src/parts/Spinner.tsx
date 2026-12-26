@@ -11,7 +11,8 @@ interface SpinnerProps {
   readonly before?: Size;
 }
 
-/** The phone's own sign that something goes on, as large as an icon in its place would be. */
+/** The phone's own sign that something goes on, as large as an icon in its place would be. The words
+ * beside it say what does, so a screen reader passes over it. */
 export function Spinner({ tone = "progress", before }: SpinnerProps) {
   const colours = useColours();
   const language = useLanguage();
@@ -22,6 +23,8 @@ export function Spinner({ tone = "progress", before }: SpinnerProps) {
     before === undefined || !beside ? side : SIZE[before] * LINE_HEIGHT[language] * scale;
   return (
     <View
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
       style={{
         width: side,
         height: line,

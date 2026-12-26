@@ -1,4 +1,4 @@
-import { getLocales, useLocales } from "expo-localization";
+import { getCalendars, getLocales, useLocales } from "expo-localization";
 import { Platform } from "react-native";
 import { type Language, languageOf } from "../languages.ts";
 import { ownName } from "../own-name.ts";
@@ -18,3 +18,6 @@ const firstOf = (locales: ReturnType<typeof getLocales>): Language =>
 export const phoneLanguage = (): Language => firstOf(getLocales());
 /** The same for a part that stays, as Android changes the language of an app that runs. */
 export const usePhoneLanguage = (): Language => firstOf(useLocales());
+
+/** The day a week begins on here, from 0 for Sunday. Monday where the phone does not say. */
+export const firstWeekday = (): number => (getCalendars()[0]?.firstWeekday ?? 2) - 1;

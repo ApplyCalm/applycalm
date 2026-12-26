@@ -1,7 +1,7 @@
 // The tabs of the phone's own bar, in their order from the start. A new tab is one more name here,
 // with its icon, its title and its screens in PhoneTabs.tsx.
 
-export const TABS = ["needsYouTab", "settingsTab"] as const;
+export const TABS = ["needsYouTab", "applicationsTab", "settingsTab"] as const;
 export type Tab = (typeof TABS)[number];
 
 /** The tab of `name`, which the phone's own bar reports as text. */
@@ -14,3 +14,9 @@ export function badgeOf(count: number): string | undefined {
   if (count === 0) return undefined;
   return count > MOST ? `${MOST}+` : String(count);
 }
+
+/** A mark that no one sees. */
+const LEFT_TO_RIGHT = String.fromCodePoint(0x200e);
+
+/** A count that Android takes for a text. It would call a number so many new notifications. */
+export const asText = (badge: string): string => LEFT_TO_RIGHT + badge;

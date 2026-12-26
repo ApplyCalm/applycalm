@@ -1,6 +1,7 @@
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { TFunction } from "i18next";
+import CircleQuestionMark from "lucide-react-native/icons/circle-question-mark";
 import Languages from "lucide-react-native/icons/languages";
 import Lock from "lucide-react-native/icons/lock";
 import Moon from "lucide-react-native/icons/moon";
@@ -25,6 +26,7 @@ import { SPACE } from "../theme/tokens.ts";
 import { useLink, useSettings } from "../use.ts";
 import { ComputerRow } from "./settings/ComputerRow.tsx";
 import { Forget } from "./settings/Forget.tsx";
+import { PhoneNameRow } from "./settings/PhoneNameRow.tsx";
 
 const looks = (t: TFunction) =>
   [
@@ -33,25 +35,40 @@ const looks = (t: TFunction) =>
     { value: "dark", label: t("settings.dark"), icon: Moon },
   ] as const;
 
+interface ThisAppProps {
+  /** What the computer calls this phone, if it said so. */
+  readonly phone: string | undefined;
+}
+
 /** The pages about this app, each behind its own colour. */
-function ThisApp() {
+function ThisApp({ phone }: ThisAppProps) {
   const { t } = useTranslation();
   const language = useLanguage();
   const navigation = useNavigation<NativeStackNavigationProp<SettingsScreens>>();
   return (
-    <Card title={t("settings.app")} inset={AFTER_SQUARE}>
-      <LinkRow
-        mark={<Square icon={Languages} colour="blue" />}
-        label={t("settings.language")}
-        value={LANGUAGE_NAMES[language]}
-        onPress={() => navigation.navigate("language")}
-      />
-      <LinkRow
-        mark={<Square icon={Lock} colour="teal" />}
-        label={t("settings.keeps")}
-        onPress={() => navigation.navigate("keeps")}
-      />
-    </Card>
+    <>
+      <Card title={t("settings.app")} inset={AFTER_SQUARE}>
+        <LinkRow
+          mark={<Square icon={Languages} colour="blue" />}
+          label={t("settings.language")}
+          value={LANGUAGE_NAMES[language]}
+          onPress={() => navigation.navigate("language")}
+        />
+        {phone === undefined ? null : <PhoneNameRow name={phone} />}
+      </Card>
+      <Card inset={AFTER_SQUARE}>
+        <LinkRow
+          mark={<Square icon={Lock} colour="teal" />}
+          label={t("settings.keeps")}
+          onPress={() => navigation.navigate("keeps")}
+        />
+        <LinkRow
+          mark={<Square icon={CircleQuestionMark} colour="amber" />}
+          label={t("settings.help")}
+          onPress={() => navigation.navigate("help")}
+        />
+      </Card>
+    </>
   );
 }
 
@@ -89,7 +106,7 @@ export function Settings({ large }: { readonly large?: string }) {
           onChoose={chooseLook}
         />
       </View>
-      <ThisApp />
+      <ThisApp phone={view.state === "paired" ? view.phone : undefined} />
       {view.state === "paired" ? <Forget /> : null}
     </Page>
   );

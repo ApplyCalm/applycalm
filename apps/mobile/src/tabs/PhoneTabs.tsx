@@ -30,13 +30,15 @@ import { Fade } from "../parts/Fade.tsx";
 import { WindowInsets } from "../parts/window-insets.ts";
 import { useColours, useLanguage } from "../theme/look.tsx";
 import { onAndroid, onIPhone } from "./bar-look.ts";
-import { tabNamed } from "./tab-list.ts";
+import { asText, tabNamed } from "./tab-list.ts";
 
 interface TabOptions {
   readonly title?: string;
   readonly icon?: ImageSourcePropType;
   /** What waits on it, in a word of one or two digits. */
   readonly badge?: string | undefined;
+  /** What a screen reader says of the tab and of what waits on it, in place of its title. */
+  readonly spoken?: string | undefined;
 }
 
 type State = TabNavigationState<ParamListBase>;
@@ -67,6 +69,12 @@ function tabRouter(options: TabRouterOptions) {
       isAction(action) ? router.getStateForAction(state, action, now) : null,
   };
 }
+
+/** An iPhone says the number after the tab's title in words of its own. */
+const badged = ({ badge, spoken }: TabOptions) =>
+  Platform.OS === "android" && badge !== undefined
+    ? { badgeValue: asText(badge), tabBarItemAccessibilityLabel: spoken }
+    : { badgeValue: badge };
 
 /** How high the page fades behind an iPhone's tab bar. */
 const FADE = 104;
@@ -122,13 +130,13 @@ function TabNavigator(props: Props) {
       ios={{ tabBarTintColor: colours.link }}
     >
       {state.routes.map(({ key, name }) => {
-        const { title = name, icon, badge } = descriptors[key]?.options ?? {};
+        const { title = name, icon, ...marks } = descriptors[key]?.options ?? {};
         return (
           <Tabs.Screen
             key={key}
             screenKey={name}
             title={title}
-            badgeValue={badge}
+            {...badged(marks)}
             style={{ backgroundColor: colours.sunken }}
             {...(icon === undefined
               ? {}

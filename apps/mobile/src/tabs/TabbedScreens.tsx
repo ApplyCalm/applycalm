@@ -5,9 +5,11 @@ import {
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { useColorScheme } from "react-native";
+import briefcase from "../../assets/tabs/briefcase-business.png";
 import inbox from "../../assets/tabs/inbox.png";
 import cog from "../../assets/tabs/settings.png";
 import { barOptions } from "../bar-options.ts";
+import { Applications } from "../screens/Applications.tsx";
 import { NeedsYou } from "../screens/NeedsYou.tsx";
 import { SettingsTab } from "../screens/Settings.tsx";
 import { settingsPages } from "../screens/settings/pages.ts";
@@ -18,6 +20,7 @@ import { PhoneTabs } from "./PhoneTabs.tsx";
 import { badgeOf, type Tab, TABS } from "./tab-list.ts";
 
 const Needs = createNativeStackNavigator<{ readonly needsYou: undefined }>();
+const All = createNativeStackNavigator<{ readonly applications: undefined }>();
 const Settings = createNativeStackNavigator<SettingsScreens>();
 
 function useBar(): NativeStackNavigationOptions {
@@ -40,6 +43,19 @@ function NeedsStack() {
   );
 }
 
+function ApplicationsStack() {
+  const { t } = useTranslation();
+  return (
+    <All.Navigator screenOptions={useBar()}>
+      <All.Screen
+        name="applications"
+        component={Applications}
+        options={{ title: t("applications.title"), ...LARGE }}
+      />
+    </All.Navigator>
+  );
+}
+
 function SettingsStack() {
   const { t } = useTranslation();
   return (
@@ -58,19 +74,26 @@ function SettingsStack() {
 
 const titles = (t: TFunction): Readonly<Record<Tab, string>> => ({
   needsYouTab: t("needs.title"),
+  applicationsTab: t("applications.title"),
   settingsTab: t("settings.title"),
 });
-const ICONS: Readonly<Record<Tab, number>> = { needsYouTab: inbox, settingsTab: cog };
-const STACKS = { needsYouTab: NeedsStack, settingsTab: SettingsStack } as const;
+const ICONS: Readonly<Record<Tab, number>> = {
+  needsYouTab: inbox,
+  applicationsTab: briefcase,
+  settingsTab: cog,
+};
+const STACKS = {
+  needsYouTab: NeedsStack,
+  applicationsTab: ApplicationsStack,
+  settingsTab: SettingsStack,
+} as const;
 
 /** The first page of each tab, and the pages a tab opens under the bar. */
 export function TabbedScreens() {
   const { t } = useTranslation();
   const view = useLink();
-  const waiting = view.state === "paired" ? (view.waiting ?? []) : [];
-  const badges: Partial<Record<Tab, string | undefined>> = {
-    needsYouTab: badgeOf(waiting.length),
-  };
+  const count = view.state === "paired" ? (view.waiting ?? []).length : 0;
+  const marks = { badge: badgeOf(count), spoken: t("tab.waiting", { count }) };
   return (
     <PhoneTabs.Navigator>
       {TABS.map((tab) => (
@@ -78,7 +101,11 @@ export function TabbedScreens() {
           key={tab}
           name={tab}
           component={STACKS[tab]}
-          options={{ title: titles(t)[tab], icon: ICONS[tab], badge: badges[tab] }}
+          options={{
+            title: titles(t)[tab],
+            icon: ICONS[tab],
+            ...(tab === "needsYouTab" ? marks : {}),
+          }}
         />
       ))}
     </PhoneTabs.Navigator>

@@ -1,4 +1,5 @@
 // The one connection and the one set of choices of this app, on the phone's own safe.
+import { ApplicationList } from "./jobs/application-list.ts";
 import { JobDesk } from "./jobs/desk.ts";
 import { LinePresses } from "./jobs/line-presses.ts";
 import type { Clock } from "./link/clock.ts";
@@ -15,11 +16,13 @@ const clock: Clock = {
     const timer = setTimeout(run, ms);
     return () => clearTimeout(timer);
   },
+  steady: () => performance.now(),
 };
 
 export const link = new PhoneLink({ crypto: phoneCrypto, clock }, safeBox("computer"));
 export const landing = new Landing(clock);
 export const desk = new JobDesk(link);
+export const applicationList = new ApplicationList(link, clock);
 export const linePresses = new LinePresses(link);
 export const liveTabs = new LiveTabs(link, clock);
 const cut = new Set<number>();
@@ -27,5 +30,5 @@ const cut = new Set<number>();
 link.listen(() => link.view().state === "paired" || cut.clear());
 /** The page of `application`, for one screen that shows it. */
 export const livePage = (application: string) =>
-  new LivePage(application, { link, tabs: liveTabs, clock, now: () => performance.now(), cut });
+  new LivePage(application, { link, tabs: liveTabs, clock, now: clock.steady, cut });
 export const settings = new AppSettings(safeBox("settings"));

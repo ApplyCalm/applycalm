@@ -6,6 +6,7 @@ export type SettingsScreens = {
   readonly computer: undefined;
   readonly language: undefined;
   readonly keeps: undefined;
+  readonly help: undefined;
 };
 
 export type Screens = SettingsScreens & {

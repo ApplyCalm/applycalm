@@ -35,6 +35,8 @@ interface Paired {
   readonly host: string;
   /** What the computer calls itself, once it said so. */
   readonly name?: string;
+  /** What the computer calls this phone, once it said so. */
+  readonly phone?: string;
   /** Undefined until the computer said what waits, since the app started. */
   readonly waiting: NeedsYou["waiting"] | undefined;
   readonly line?: NeedsYou["line"];
@@ -93,6 +95,9 @@ export class PhoneLink {
   #host: string | undefined;
   /** The calls the computer carries out, as it said last. */
   #carriesOut: readonly string[] = FIRST_CALLS;
+  #phoneName: string | undefined;
+  /** The computer's time as it said it last, less the phone's steady count then. */
+  #ahead: number | undefined;
   #inFront = true;
   #failed = 0;
   /** Whether the computer said what waits on this connection. */
@@ -135,6 +140,20 @@ export class PhoneLink {
     if (!this.#carriesOut.includes(name)) return { state: "updateComputer" };
     return this.#calls.make(async (message) => call.send(message), name, input);
   };
+
+  /** Asks the computer to call this phone `name`, and shows the name once it does. */
+  readonly rename = async (name: string): Promise<CallEnd> => {
+    const end = await this.ask("renamePhone", { name });
+    if (end.state === "done" && this.#paired !== undefined) {
+      this.#phoneName = name;
+      this.#showPaired({});
+    }
+    return end;
+  };
+
+  /** The computer's time now, whatever the phone's own clock says. Undefined if it named none. */
+  readonly computerNow = (): number | undefined =>
+    this.#ahead === undefined ? undefined : this.#ahead + this.#tools.clock.steady();
 
   /** An answer is of a kind this app does not know, so it is as old as for a message it cannot read. */
   readonly outdated = (): void => {
@@ -235,6 +254,7 @@ export class PhoneLink {
       connection: change.connection ?? before?.connection ?? "calling",
       host: this.#host ?? this.#kept?.hosts[0] ?? "",
       ...(this.#kept?.name === undefined ? {} : { name: this.#kept.name }),
+      ...(this.#phoneName === undefined ? {} : { phone: this.#phoneName }),
       waiting,
       ...(line === undefined ? {} : { line }),
       ...(atWork === undefined ? {} : { atWork }),
@@ -258,6 +278,7 @@ export class PhoneLink {
     this.#saving = undefined;
     this.#paired = undefined;
     this.#host = undefined;
+    this.#ahead = undefined;
     this.#show({ state: "alone", removed });
   }
 
@@ -316,7 +337,7 @@ export class PhoneLink {
       const asked = again > 0 ? "lost" : "refused";
       this.#pairingFailed(digits === undefined ? "codeRefused" : asked);
     } else {
-      this.#carriesOut = message.calls ?? FIRST_CALLS;
+      this.#told(message);
       void this.#admitted({ ownKey: own.privateKey, key: invite.key, ...computerOf(message) });
     }
   }
@@ -374,10 +395,17 @@ export class PhoneLink {
       return;
     }
     if (message.state === "allowed") {
-      this.#carriesOut = message.calls ?? FIRST_CALLS;
+      this.#told(message);
       void this.#moved(computerOf(message));
       this.#connected();
     } else if (message.state === "refused") void this.#removed();
+  }
+
+  /** What the computer says on each connection, and the phone keeps only while the app runs. */
+  #told({ calls, now, phone }: Computer): void {
+    this.#carriesOut = calls ?? FIRST_CALLS;
+    this.#phoneName = phone;
+    this.#ahead = now === undefined ? undefined : now - this.#tools.clock.steady();
   }
 
   #connected(): void {

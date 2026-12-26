@@ -8,11 +8,16 @@ import { Words } from "../parts/Words.tsx";
 import type { Screens } from "../screens.ts";
 import { SPACE } from "../theme/tokens.ts";
 import { useJobTabs } from "../use.ts";
-import { ApplicationRow } from "./ApplicationRow.tsx";
+import { ApplicationRow, type RowTime } from "./ApplicationRow.tsx";
 import type { Need } from "./need-lines.ts";
 
+interface ReadyCardProps {
+  readonly need: Need;
+  readonly time: RowTime | undefined;
+}
+
 /** An application whose form is filled in, with the way to read it and submit it. */
-export function ReadyCard({ need }: { readonly need: Need }) {
+export function ReadyCard({ need, time }: ReadyCardProps) {
   const { t } = useTranslation();
   const { navigate } = useNavigation<NativeStackNavigationProp<Screens>>();
   const { application, company, role } = need;
@@ -20,7 +25,7 @@ export function ReadyCard({ need }: { readonly need: Need }) {
   return (
     <Card>
       <View>
-        <ApplicationRow of={need} />
+        <ApplicationRow of={need} time={time} />
         <View style={{ gap: SPACE.l, padding: SPACE.l, paddingTop: 0 }}>
           <Words size="small" tone="inkMuted">
             {t("needs.readyHelp")}

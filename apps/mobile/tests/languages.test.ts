@@ -48,13 +48,16 @@ function textsOf(messages: object): string[] {
   );
 }
 
+/** A number has no direction, so the word after it gives the message its own. */
+const afterNumber = (text: string) => text.replace(/^\{\{number\}\} /, "");
+
 void test("every message starts in its own script, which gives it its direction on a phone", () => {
   for (const [messages, script] of [
     [en, /^\p{Script=Latin}/u],
     [ar, /^[^\p{L}{]*\p{Script=Arabic}/u],
   ] as const)
     assert.deepEqual(
-      textsOf(messages).filter((text) => !script.test(text)),
+      textsOf(messages).filter((text) => !script.test(afterNumber(text))),
       [],
     );
 });

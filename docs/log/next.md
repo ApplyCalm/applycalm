@@ -749,3 +749,7 @@ The numbers from 648 to 684 and from 687 to 694 are left for other branches.
 
 866. Let a touch or a pen press the place where Reload application stood without a movement first. The place takes no press until the pointer moves off it or presses elsewhere, so a later tap on the same spot can stay ignored.
 867. Test Enter on Reload application followed by a click on the reopened header's link. The test covers a click on the button followed by Enter on the link.
+
+## The phone app
+
+766. Put the empty link field at the right side in Arabic on an iPhone whose own language is English, on the + sheet and on Connect. The words in the field start at the left there until the person types. React Native gives a text field no layout direction, so `start` doesn't help, and only `left` or `right` would, which the check of the layout refuses.

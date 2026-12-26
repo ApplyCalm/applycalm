@@ -1,14 +1,15 @@
 // How a screen follows the connection and the person's choices.
 import { useIsFocused } from "@react-navigation/native";
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { AppState } from "react-native";
 import { CvPages } from "./jobs/cv-pages.ts";
 import { approval, sendsSame } from "./jobs/cv-review.ts";
 import { writtenFromRight } from "./languages.ts";
 import type { LinkView } from "./link/phone-link.ts";
 import type { JobShown, OpenJob } from "./jobs/open-job.ts";
+import type { ListShown } from "./jobs/application-list.ts";
 import type { JobTabs } from "./live/tabs.ts";
-import { desk, linePresses, link, livePage, liveTabs, settings } from "./phone.ts";
+import { applicationList, desk, linePresses, link, livePage, liveTabs, settings } from "./phone.ts";
 import type { SettingsView } from "./settings/app-settings.ts";
 
 export const useLink = (): LinkView => useSyncExternalStore(link.listen, link.view);
@@ -55,6 +56,60 @@ function useBefore(leaves: () => void): boolean {
 export function useJobTabs(application: string): JobTabs | undefined {
   useSyncExternalStore(liveTabs.listen, liveTabs.said);
   return liveTabs.of(application);
+}
+
+const leavesList = () => applicationList.watched(false);
+/** Every application on the computer, kept new for as long as the screen is before the person. */
+export function useApplications(): ListShown {
+  const watched = useBefore(leavesList);
+  useEffect(() => {
+    applicationList.watched(watched);
+    return leavesList;
+  }, [watched]);
+  return useSyncExternalStore(applicationList.listen, applicationList.shown);
+}
+
+/** How often the times in a list run on. */
+const STEP_MS = 15_000;
+const everyStep = (changed: () => void) => {
+  const timer = setInterval(changed, STEP_MS);
+  const stop = link.listen(changed);
+  return () => {
+    clearInterval(timer);
+    stop();
+  };
+};
+const step = (now: number) => now - (now % STEP_MS);
+const stepNow = () => {
+  const now = link.computerNow();
+  return now === undefined ? undefined : step(now);
+};
+const stepHere = () => stepNow() ?? step(Date.now());
+/** The computer's time, in steps. Undefined where it named none, or `unsure` whether it is right. */
+export function useComputerNow(unsure: boolean): number | undefined {
+  const now = useSyncExternalStore(everyStep, stepNow);
+  return unsure ? undefined : now;
+}
+
+/** The time that says which day today is, by the phone's own clock where the computer named none. */
+export const useDayNow = (): number => useSyncExternalStore(everyStep, stepHere);
+
+/** Tells whether the part that asks is still there, once what it waited for came. */
+export function useIsHere(): () => boolean {
+  const here = useRef(true);
+  useEffect(() => {
+    here.current = true;
+    return () => {
+      here.current = false;
+    };
+  }, []);
+  return () => here.current;
+}
+
+/** Whether the computer could not be asked for a while. */
+export function useOffline(): boolean {
+  const view = useLink();
+  return useHeld(view.state !== "paired" || view.connection !== "open", QUIET_MS);
 }
 
 /** One application's page, live for as long as its screen is before the person. */
