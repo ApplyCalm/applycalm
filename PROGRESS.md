@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-26 Said the next step in fewer words in the sidebar, with the full words on hover.
 - 2026-12-26 Gave each page, settings section and kind of file one icon colour, and made company initials grey.
 - 2026-12-26 Kept surfaces neutral, made the main button blue in light and dark, and named its colour in one token.
 - 2026-12-26 The Usage page asks before a shorter time deletes counts. It says “No API key used” where “None” read as free, gives a model's cost with the tokens it covers, draws a bar only for a number it knows, and marks a limit that is reached or may run out with an icon.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-25 The phone app has its new design: tabs for Needs you and Settings, the phone's own font, a card for each thing to do, and four steps on an application. It covers every screen in English and Arabic, light and dark. The pages for Applications, CVs and a new application come next.
 - 2026-12-25 A page that keeps each answer once its field is left, as Ashby's forms do, no longer stops the agent at the next tick, choice, button or file. The agent leaves the field first in a step of its own, and a request that carries the whole form still waits for the person.
 - 2026-12-25 The end-to-end tests of the phone's waiting line wait until the agent has its task and has read the job. A made-up form names the one address it can send to, as CodeQL asked.
-- 2026-12-25 A notification tells when a refused button left a form with the person. Start now keeps a snooze or a settle that came first, and what a removed phone had pressed waits for the person's own Continue. The phone leads on only from an application that is done and at rest (council on `phone-line`, round 2). Start now and Continue on a phone open no form for an application whose copy was sent, as at the computer, and one in the line still gives that notice.

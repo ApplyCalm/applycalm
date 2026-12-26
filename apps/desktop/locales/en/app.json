@@ -2094,7 +2094,22 @@
     "page": "Site needs you",
     "form": "Form needs you",
     "goAhead": "Needs your OK",
-    "readySince": "Ready since {{time}}"
+    "readySince": "Ready since {{time}}",
+    "short": {
+      "site": "Confirm site",
+      "portal": "Check portal",
+      "frameSite": "Check site",
+      "fit": "Review fit",
+      "question": "Answer",
+      "approval": "Allow",
+      "suggestion": "Review",
+      "cvChanges": "Review CV",
+      "helper": "Allow helper",
+      "page": "Open page",
+      "form": "Open form",
+      "goAhead": "Give your OK",
+      "ready": "Ready"
+    }
   },
   "posting": {
     "closed": "Posting closed"

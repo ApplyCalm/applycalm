@@ -211,7 +211,7 @@ function useRows(openId: string | undefined) {
           : sinceShort(application.changed, now, locale),
         company: application.company,
         menuName: t("commands.jobMenu", { role: application.role }),
-        step: application.waiting ? <NextStep application={application} /> : null,
+        step: application.waiting ? <NextStep application={application} short /> : null,
       };
     })
     .toSorted(

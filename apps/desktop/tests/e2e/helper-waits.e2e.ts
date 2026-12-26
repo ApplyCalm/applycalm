@@ -97,7 +97,7 @@ async function waitsInSidebar(page: Page, say: Say, file: string) {
   const row = sidebarRow(page, JOB.role);
   await sidebarRow(page, OTHER).getByRole("link").click();
   await shown(page.locator('[aria-current="page"]').filter({ hasText: OTHER }));
-  await shown(row.locator("[data-next]").getByText(say("waiting.helper"), { exact: true }));
+  await shown(row.locator("[data-next]").getByText(say("waiting.short.helper"), { exact: true }));
   await picture(page, row, file);
   await row.getByRole("link").click();
 }
