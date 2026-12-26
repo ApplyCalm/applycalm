@@ -1,7 +1,7 @@
 // The two versions of a CV that two models made, as their dialog shows them (T3_FEATURES row 36), and
 // what the person's choice does.
 import { createContext, use, useEffect, useState } from "react";
-import type { CvPair, KeepCvAnswer } from "../../shared/two-models.ts";
+import type { CvPair, KeepCvAnswer, KeepCvAsk } from "../../shared/two-models.ts";
 import { deleteJob, useSaveJob } from "../frame/job-changes.tsx";
 import { PageAddressContext } from "../frame/page-address.ts";
 
@@ -9,6 +9,7 @@ import { PageAddressContext } from "../frame/page-address.ts";
 export const CompareContext = createContext<(() => void) | undefined>(undefined);
 
 export type Pair = NonNullable<CvPair>;
+export type KeepAsked = Pick<KeepCvAsk, "kept" | "off">;
 
 /** What the dialog shows: the versions, or, once the person kept one, what to do with the fork. */
 export type Compared =
@@ -60,7 +61,7 @@ export function useComparison(
       open = false;
     };
   }, [application]);
-  const keep = async (pair: Pair, kept: "first" | "fork", event: Event) => {
+  const keep = async (pair: Pair, { kept, off }: KeepAsked, event: Event) => {
     show({ step: "choose", pair, busy: true });
     try {
       const { first, fork } = pair;
@@ -68,6 +69,7 @@ export function useComparison(
         application,
         kept,
         revisions: { first: first.revision, fork: fork.revision },
+        off,
       });
       if (answer === "kept") pressed(event);
       show(answer === "kept" ? { step: "kept", pair, kept } : await readPair(application, answer));

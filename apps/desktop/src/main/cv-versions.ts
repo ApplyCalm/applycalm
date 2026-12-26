@@ -3,7 +3,9 @@
 import { bringBackOf, BringBackRefused } from "@applycalm/core/bring-back";
 import type { CvVersion as MadeVersion } from "@applycalm/core/compare-cvs";
 import { bothMade, keepVersion, type TwoMade, VersionsChanged } from "@applycalm/core/keep-version";
+import { keptOff } from "@applycalm/core/page-waits";
 import { runsOf } from "@applycalm/core/runs";
+import { tailorings } from "@applycalm/core/tailor";
 import { Effect } from "effect";
 import type { i18n } from "i18next";
 import { proposalOf } from "../shared/cv-ask.ts";
@@ -38,7 +40,9 @@ async function shownCard({ workspace, files }: Services, made: MadeVersion) {
     const waiting = await workspace(waitingOf(made, files.messages));
     if (waiting === null) return undefined;
     const { revision, ...card } = waiting;
-    return { card, revision };
+    const [last] = await workspace(tailorings(member.id));
+    const off = keptOff(last?.event);
+    return { card, revision, ...(off === undefined ? {} : { off }) };
   }
   const card = await savedCard(workspace, files.folder, member.id);
   const revision = await workspace(revisionOf(made, files.messages));
@@ -76,10 +80,11 @@ export async function cvPair(services: Services, id: number): Promise<CvPair> {
 /** Keeps the version the person chose, or none once either is another than the page showed. */
 export async function keepCv(
   services: Services,
-  { application, kept, revisions }: KeepCvAsk,
+  { application, kept, revisions, off }: KeepCvAsk,
 ): Promise<KeepCvAnswer> {
   const { workspace, changed, files } = services;
-  const two = await workspace(bothMade(Number(application)));
+  const asked = Number(application);
+  const two = await workspace(bothMade(asked));
   if (two === undefined) return "changed";
   const [first, fork] = [two.first.member.id, two.fork.member.id];
   if (kept === "fork" && busyIn(services)(first)) return "refused";
@@ -91,7 +96,8 @@ export async function keepCv(
       );
     });
   try {
-    await workspace(keepVersion(first, kept, asRead));
+    // By the application that asked, as the first one can stand in another pair too.
+    await workspace(keepVersion(asked, { which: kept, off }, asRead));
     return "kept";
   } catch (error) {
     if (error instanceof VersionsChanged) return "changed";

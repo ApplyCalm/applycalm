@@ -205,7 +205,8 @@ async function compares(page: Page, say: Say, language: Language, from: "first" 
     first: say(inCopy ? "twoModels.original" : "twoModels.here"),
     fork: say(inCopy ? "twoModels.hereCopyNumbered" : "twoModels.copyNumbered", { number: "2" }),
   };
-  const models = { first: SOL.displayName, fork: SECOND[language].name };
+  // Nobody picked a model for the first one, and its run keeps none, so it goes by its account.
+  const models = { first: say("twoModels.defaultModel"), fork: SECOND[language].name };
   const named = (which: "first" | "fork") => ({
     model: isolated(models[which]),
     place: places[which],
@@ -214,6 +215,7 @@ async function compares(page: Page, say: Say, language: Language, from: "first" 
     dialog.getByRole("region", { name: say("twoModels.versionNamed", named(which)), exact: true });
   await shown(column("first").getByText(WORDS[language].summary), { timeout: STEP_MS });
   await shown(column("fork").getByText(WORDS[language].otherSummary));
+  await shown(column("first").getByText(say("composer.ownCodex"), { exact: true }));
   assert.equal(await dialog.getByRole("switch").count(), 0);
   const widths = [await widthOf(column("first")), await widthOf(column("fork"))];
   const ground = await widthOf(dialog.locator("[data-part=ground]"));
@@ -274,7 +276,7 @@ async function keepsFirst(page: Page, say: Say, language: Language, origin: stri
   await shown(sidebarRow(page, copyOf(language)));
 }
 
-/** The copy's version takes the place of the first one's, and the copy goes in one press. */
+/** The copy's version takes the first one's place as it was read, and the copy goes in one press. */
 async function keepsSecond(page: Page, say: Say, language: Language, origin: string) {
   const words = WORDS[language];
   await turnsOff(page, say, words.added);
@@ -285,7 +287,6 @@ async function keepsSecond(page: Page, say: Say, language: Language, origin: str
   const asked = keptDialog(page, say);
   const name = isolated(words.role);
   await shown(asked.getByText(say("twoModels.keptFork", { name })), { timeout: STEP_MS });
-  await shown(asked.getByText(say("twoModels.keptAll")));
   await shown(page.locator("html[data-pressed]"));
   await pictures(page, join(shots, `${language}-kept`));
   await shown(asked);
@@ -296,7 +297,10 @@ async function keepsSecond(page: Page, say: Say, language: Language, origin: str
   await shown(card.getByText(words.otherSummary), { timeout: STEP_MS });
   await shown(card.getByText(say("fork.broughtDeleted")), { timeout: STEP_MS });
   await shown(card.getByRole("button", { name: say("workspace.approveCv") }));
-  assert.equal(await card.getByRole("switch", { checked: false }).count(), 0);
+  // Exactly the change turned off in the copy is off here.
+  const change = card.locator("li").filter({ hasText: words.added });
+  await shown(change.getByRole("switch", { checked: false }));
+  assert.equal(await card.getByRole("switch", { checked: false }).count(), 1);
 }
 
 for (const language of ["en", "ar"] as const)

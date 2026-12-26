@@ -4,9 +4,12 @@ import { useTranslation } from "react-i18next";
 import { knownCodex, useKnownProviders } from "../known-providers.ts";
 import { readCatalog } from "../settings/providers/use-codex-accounts.ts";
 import { accountOf } from "./codex-catalogs.ts";
-import { isTool, modelNamed, type Runs, sameModel } from "./two-agents.ts";
+import { isTool, modelNamed, modelRan, type Runs, sameModel } from "./two-agents.ts";
 
-/** Names the model an agent runs, and reads the list of a Codex account no check has told of yet. */
+/**
+ * Names the model an agent runs, or a past run of it ran on, and reads the list of a Codex account
+ * no check has told of yet.
+ */
 export function useModelNames(agents: readonly Runs[]) {
   const { t } = useTranslation();
   const known = useKnownProviders();
@@ -26,6 +29,7 @@ export function useModelNames(agents: readonly Runs[]) {
   }, [unread]);
   return {
     nameOf: (agent: Runs) => modelNamed(known, agent).name ?? t("twoModels.defaultModel"),
+    ranOn: (agent: Runs) => modelRan(known, agent) ?? t("twoModels.defaultModel"),
     same: (one: Runs, two: Runs) => sameModel(known, one, two),
   };
 }

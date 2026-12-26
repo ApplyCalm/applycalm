@@ -4,6 +4,7 @@ import { LanguageCode } from "@applycalm/core/languages";
 import { Schema } from "effect";
 import { ListedApplicationSchema } from "./applications.ts";
 import { NoBringBackSchema } from "./forks.ts";
+import { Dropped } from "./cv-ask.ts";
 import { ApplicationIdSchema, CvChoiceSchema, NamedAgentSchema } from "./job.ts";
 import { AgentSchema } from "./settings.ts";
 import { TailoredCvSchema } from "./tailored-cv.ts";
@@ -47,6 +48,8 @@ const VersionSchema = Schema.Struct({
   proposal: Schema.Int,
   /** The changes the person kept, by their places, once they approved it. */
   kept: Schema.optionalKey(Schema.Array(Schema.Int)),
+  /** The changes the app keeps as off while it waits (core's page-waits.ts). */
+  off: Schema.optionalKey(Schema.Array(Schema.Int)),
 });
 export type CvVersion = typeof VersionSchema.Type;
 
@@ -61,11 +64,12 @@ const CvPairSchema = Schema.NullOr(
 );
 export type CvPair = typeof CvPairSchema.Type;
 
-/** The version to keep, and the two as the person read them. */
+/** The version to keep, and the two as the person read them, with what is off in the fork's. */
 export const KeepCvAskSchema = Schema.Struct({
   application: ApplicationIdSchema,
   kept: Schema.Literals(["first", "fork"]),
   revisions: Schema.Struct({ first: RevisionSchema, fork: RevisionSchema }),
+  off: Dropped,
 });
 export type KeepCvAsk = typeof KeepCvAskSchema.Type;
 

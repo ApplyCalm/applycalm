@@ -3,7 +3,12 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Agent } from "../../../src/shared/job.ts";
 import type { KnownProviders } from "../../../src/shared/known-providers.ts";
-import { modelNamed, sameModel, withPick } from "../../../src/renderer/workspace/two-agents.ts";
+import {
+  modelNamed,
+  modelRan,
+  sameModel,
+  withPick,
+} from "../../../src/renderer/workspace/two-agents.ts";
 
 const CODEX: Agent = { account: null, model: "gpt-made-up", effort: "high", serviceTier: null };
 const NONE = { account: null, model: null, effort: null, serviceTier: null };
@@ -75,6 +80,12 @@ void test("a model no list holds goes by its id, and one nobody told of has no n
   assert.equal(modelNamed(KNOWN, { ...CODEX, model: "gpt-gone" }).name, "gpt-gone");
   assert.equal(modelNamed([], CLAUDE).name, "sample");
   assert.equal(modelNamed([], DEFAULT).name, null);
+});
+
+void test("a run that named no model is never named by what its account picks today", () => {
+  assert.equal(modelRan(KNOWN, DEFAULT), null);
+  assert.equal(modelRan(KNOWN, CODEX), "GPT Made-up");
+  assert.equal(modelRan(KNOWN, CLAUDE), "Sample 5");
 });
 
 void test("two agents on one model are the same, whatever their account, effort or speed", () => {

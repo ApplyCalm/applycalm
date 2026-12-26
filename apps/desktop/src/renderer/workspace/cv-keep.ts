@@ -39,7 +39,7 @@ interface Review {
   readonly revision: string | undefined;
   /** Which proposal the changes are (cv-ask.ts). A new one's switches and comments start over. */
   readonly proposal: number;
-  /** The changes the app keeps as off, once the person sent comments no turn has answered. */
+  /** The changes the app keeps as off (core's page-waits.ts). */
   readonly off: readonly number[] | undefined;
   readonly takesComments: boolean;
   /** Whether the person's own file goes while no change is kept, or undefined without one. */
@@ -78,8 +78,12 @@ const keeps = keptStore(
 
 type Change = (by: (now: Keeping) => Keeping) => void;
 
-const isKept = ({ off }: Review, { moved }: Pick<Keeping, "moved">, index: number): boolean =>
-  moved.get(index) ?? off?.includes(index) !== true;
+/** Whether the change at `index` is on: as the person moved its switch, or else as the app keeps it. */
+export const isKept = (
+  { off }: { readonly off?: readonly number[] | undefined },
+  { moved }: Pick<Keeping, "moved">,
+  index: number,
+): boolean => moved.get(index) ?? off?.includes(index) !== true;
 
 const droppedIn = (review: Review, now: Pick<Keeping, "moved">): number[] =>
   review.offered.filter((index) => !isKept(review, now, index));
@@ -151,8 +155,8 @@ export function useCvKeepOf(id: string, review: Review, reload: (() => void) | u
     const move = (by: (now: Keeping) => Pick<Keeping, "moved"> & Partial<Keeping>) => {
       const { moved } = by(current);
       change((now) => ({ ...now, ...by(now) }));
-      // The next try on comments already sent reads the switches. The page may not know of the
-      // comments yet, and without any the app keeps nothing.
+      // The next try on comments already sent reads the switches, and changes from a copy keep theirs.
+      // The page may not know of either yet, and without them the app keeps nothing.
       const dropped = droppedIn(review, { moved });
       void window.applycalm.keepCvSwitches({ application: id, dropped });
     };

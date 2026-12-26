@@ -13,7 +13,7 @@ import { useMoved } from "./cv-keep.ts";
 import { CvSheet } from "./CvSheet.tsx";
 import { wordsOf } from "./live-agent.ts";
 import { useModelNames } from "./use-model-names.ts";
-import { changesOn, versionCard } from "./version-card.ts";
+import { changesOff, changesOn, versionCard } from "./version-card.ts";
 import { sharedRows } from "./version-rows.ts";
 
 type Pair = NonNullable<CvPair>;
@@ -101,7 +101,8 @@ interface ColumnsProps {
   readonly busy: boolean;
   /** Why the copy's version can't be kept now, if so. */
   readonly refused: string | undefined;
-  readonly onKeep: (kept: Which, event: Event) => void;
+  /** `off` holds the changes that are off in the copy's version, as the person reads it. */
+  readonly onKeep: (asked: { kept: Which; off: readonly number[] }, event: Event) => void;
 }
 
 export function CompareColumns({ pair, application, busy, refused, onKeep }: ColumnsProps) {
@@ -119,10 +120,10 @@ export function CompareColumns({ pair, application, busy, refused, onKeep }: Col
     version: pair[which],
     item: items[which],
     rows: rows[which],
-    model: pair[which].agent ? models.nameOf(pair[which].agent) : undefined,
+    model: pair[which].agent ? models.ranOn(pair[which].agent) : undefined,
     place: placeOf(t, pair, which, application),
     busy,
-    onKeep: (event: Event) => onKeep(which, event),
+    onKeep: (event: Event) => onKeep({ kept: which, off: changesOff(items.fork) }, event),
   });
   return (
     <div

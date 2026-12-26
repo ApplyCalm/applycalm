@@ -1,6 +1,7 @@
 // The tailored CV in the live Workspace's feed (ARCHITECTURE §7, step 3): the card of the changes the
 // agent proposed, the comments the person sent on them, and whether the agent answered those.
 import { isLanguageCode } from "@applycalm/core/languages";
+import { keptOff } from "@applycalm/core/page-waits";
 import type { FeedEvent, JobView } from "../../shared/job.ts";
 import { type Language, SOURCE_LANGUAGE } from "../../shared/languages.ts";
 import { namedCvFile } from "../cv-file.ts";
@@ -36,10 +37,9 @@ export function goAheadWaits(view: JobView): boolean {
   return notice.form || lastOnTailoring(view)?.kind === "tailorApproved";
 }
 
-/** The places of the changes the person turned off, once they sent comments no turn has answered. */
+/** The places of the changes the app keeps as off (core's page-waits.ts). */
 export function turnedOff(view: JobView | undefined): readonly number[] | undefined {
-  const last = view && lastOnTailoring(view);
-  return last?.kind === "tailorAsked" ? (last.offNow ?? last.dropped) : undefined;
+  return keptOff(view && lastOnTailoring(view));
 }
 
 type Card = NonNullable<JobView["tailored"]>;

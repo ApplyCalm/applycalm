@@ -155,6 +155,20 @@ export function cvStep(runs: readonly ShownRun[]): CvStep {
   return steps.at(-1) ?? "tailoring";
 }
 
+interface LastOnCv {
+  readonly kind: string;
+  readonly dropped?: readonly number[];
+  readonly offNow?: readonly number[];
+  readonly brought?: { readonly off?: readonly number[] };
+}
+
+/**
+ * The changes the app keeps as off, by their place, where `last` came last of the changes, the
+ * comments on them and their approval. Undefined where it keeps none, so each one counts as on.
+ */
+export const keptOff = (last: LastOnCv | undefined): readonly number[] | undefined =>
+  last?.kind === "tailorAsked" ? (last.offNow ?? last.dropped) : last?.brought?.off;
+
 /** Whether the card of the CV waits on the person. */
 export const cvCardWaits = (runs: readonly ShownRun[]): boolean =>
   ["choice", "changes"].includes(cvStep(runs));

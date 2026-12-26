@@ -103,6 +103,21 @@ export type CvVersion = Exclude<Effect.Success<ReturnType<typeof versionOf>>, "d
 const same = (one: Tailored, two: Tailored) =>
   one.cv === two.cv && JSON.stringify(one.patches) === JSON.stringify(two.patches);
 
+interface Beside {
+  readonly pressed: boolean;
+  readonly kept: number | undefined;
+}
+
+/**
+ * Whether both say the same. Of a press nobody chose from yet, only two that wait can: an approved
+ * one stands as it was printed, without what its person left out or changed in the profile since.
+ */
+function alikeAre(one: CvVersion | "due", two: CvVersion | "due", { pressed, kept }: Beside) {
+  if (one === "due" || two === "due" || !same(one.cv, two.cv)) return false;
+  const waiting = one.approval === undefined && two.approval === undefined;
+  return waiting || !pressed || kept !== undefined;
+}
+
 const bothOf = (application: number) =>
   Effect.gen(function* () {
     const family = yield* familyOf(application);
@@ -110,13 +125,15 @@ const bothOf = (application: number) =>
     if (pair === undefined) return undefined;
     const [one, two] = [yield* versionOf(family, pair.first), yield* versionOf(family, pair.fork)];
     if (one === undefined || two === undefined) return undefined;
-    const alike = one !== "due" && two !== "due" && same(one.cv, two.cv);
-    return { ...pair, one, two, alike };
+    const kept = pair.pressed ? pressOf(yield* runsOf(pair.first.id))?.kept : undefined;
+    const alike = alikeAre(one, two, { pressed: pair.pressed, kept });
+    return { ...pair, one, two, kept, alike };
   });
 
 /**
  * The two versions to compare from `application`, a fork or one that has a fork, the first one's
  * first, each "due" while its agent has not made it. Undefined with fewer than two, or two alike.
+ * `pressed` says that the two are those of one press.
  */
 export const twoVersions = (application: number) =>
   Effect.map(bothOf(application), (both) =>
@@ -125,6 +142,7 @@ export const twoVersions = (application: number) =>
       : {
           first: { id: both.first.id, made: both.one },
           fork: { id: both.fork.id, made: both.two },
+          pressed: both.pressed,
         },
   );
 
@@ -148,10 +166,9 @@ export const comparison = (application: number) =>
   Effect.gen(function* () {
     const both = yield* bothOf(application);
     if (both === undefined || (both.alike && !both.pressed)) return undefined;
-    const { first, fork, one, two, pressed, alike } = both;
+    const { first, fork, one, two, pressed, kept, alike } = both;
     const [own, other, beside] = first.id === application ? [one, two, fork] : [two, one, first];
     if (own === "due") return undefined;
-    const kept = pressed ? pressOf(yield* runsOf(first.id))?.kept : undefined;
     const found: Comparison = {
       with: beside.id,
       state: other === "due" ? "due" : alike ? "alike" : "made",

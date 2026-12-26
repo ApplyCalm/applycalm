@@ -323,13 +323,17 @@ export const NewRunEvent = Schema.Union([
     kind: Schema.Literal("tailor"),
     cv: Schema.Int,
     patches: Schema.Array(KeptPatch),
-    /** They came from the fork `fork`, and what the application had before them (bring-back.ts). */
+    /**
+     * They came from the fork `fork`, and what the application had before them (bring-back.ts).
+     * `off` holds the ones off now, where the person kept them with some turned off.
+     */
     brought: Schema.optionalKey(
       Schema.Struct({
         fork: Schema.Int,
         cv: Schema.NullOr(Schema.Int),
         language: Schema.NullOr(Schema.String),
         status: WorkStatus,
+        off: Schema.optionalKey(Schema.Array(Schema.Int)),
       }),
     ),
     ...at,

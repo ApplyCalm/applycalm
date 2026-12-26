@@ -43,6 +43,13 @@ export function modelNamed(known: KnownProviders, agent: Runs): ModelNamed {
   return { id: `openai/${id}`, name: listed?.displayName ?? id };
 }
 
+/**
+ * The model a past run of `agent` used, or null where it ran on its account's own. No run keeps
+ * which one that was, and what the account picks today may be another.
+ */
+export const modelRan = (known: KnownProviders, agent: Runs): string | null =>
+  !isTool(agent) && agent.model === null ? null : modelNamed(known, agent).name;
+
 /** Whether both run one model, so there is nothing to compare. */
 export function sameModel(known: KnownProviders, one: Runs, two: Runs): boolean {
   const [first, second] = [modelNamed(known, one).id, modelNamed(known, two).id];

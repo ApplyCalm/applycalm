@@ -6,15 +6,26 @@ import { BringBackRefused } from "../src/bring-back.ts";
 import { comparison } from "../src/compare-cvs.ts";
 import { deletedIn, deleteApplication } from "../src/delete.ts";
 import { dueTurn } from "../src/fit.ts";
-import { keepVersion, type TwoMade, VersionsChanged } from "../src/keep-version.ts";
+import { keepVersion as keepsVersion, type TwoMade, VersionsChanged } from "../src/keep-version.ts";
 import { runsOf } from "../src/runs.ts";
-import { waitingTailoring } from "../src/tailor.ts";
+import { NoSuchChange, tailorings, waitingTailoring } from "../src/tailor.ts";
+import { keepSwitches } from "../src/tailor-ask.ts";
 import { approve, atTime, fork, inStore, startRun, tailored } from "./family.ts";
 import { failure } from "./filling.ts";
 import { inFolder } from "./folder.ts";
 import { compared, LATER, ONE, TWO } from "./two-cards.ts";
 
 const asRead = () => Effect.succeed(true);
+/** The person keeps the version `which`, with no change turned off. */
+const keepVersion = (
+  id: number,
+  which: "first" | "fork",
+  unchanged: Parameters<typeof keepsVersion>[2],
+) => keepsVersion(id, { which, off: [] }, unchanged);
+const offIn = async (folder: string, id: number) => {
+  const [last] = await inStore(folder, tailorings(id));
+  return last?.event.kind === "tailor" ? last.event.brought?.off : undefined;
+};
 const patches = async (folder: string, id: number) =>
   (await inStore(folder, waitingTailoring(id)))?.patches;
 const kept = async (folder: string, id: number) => (await inStore(folder, comparison(id)))?.kept;
@@ -81,4 +92,42 @@ void test("of a plain copy the first one's version is kept with no mark, as no p
     const before = await inStore(folder, runsOf(id));
     assert.equal(await inStore(folder, keepVersion(copy, "first", asRead)), id);
     assert.deepEqual(await inStore(folder, runsOf(id)), before);
+  }));
+
+void test("kept beside another copy, the first one's version leaves the two of the press unmarked", () =>
+  inFolder(async (folder) => {
+    const { application, made } = await compared(folder);
+    const third = await fork(folder, application);
+    await approve(folder, third, []);
+    const before = await inStore(folder, runsOf(application));
+    assert.equal(await inStore(folder, keepVersion(third, "first", asRead)), application);
+    assert.deepEqual(await inStore(folder, runsOf(application)), before);
+    for (const id of [application, made]) assert.equal(await kept(folder, id), undefined);
+  }));
+
+void test("a change turned off in the copy is off in the first one too, until its person turns it on", () =>
+  inFolder(async (folder) => {
+    const { application, made } = await compared(folder);
+    const past = async () => await inStore(folder, runsOf(application));
+    const before = await past();
+    const no = keepsVersion(application, { which: "fork", off: [TWO.length] }, asRead);
+    assert.ok((await failure(folder, no)) instanceof NoSuchChange);
+    assert.deepEqual(await past(), before);
+    await inStore(folder, keepsVersion(application, { which: "fork", off: [0] }, asRead));
+    // The change is there to turn on again, in its place.
+    assert.deepEqual(await patches(folder, application), TWO);
+    assert.deepEqual(await offIn(folder, application), [0]);
+    await inStore(folder, keepSwitches(application, []));
+    assert.deepEqual(await offIn(folder, application), []);
+    // The copy itself keeps what it had.
+    assert.equal(await offIn(folder, made), undefined);
+  }));
+
+void test("an approved copy goes back with what was approved alone, so none of it is off", () =>
+  inFolder(async (folder) => {
+    const { application, made } = await compared(folder);
+    await approve(folder, made, []);
+    await inStore(folder, keepsVersion(application, { which: "fork", off: [0] }, asRead));
+    assert.deepEqual(await patches(folder, application), []);
+    assert.equal(await offIn(folder, application), undefined);
   }));

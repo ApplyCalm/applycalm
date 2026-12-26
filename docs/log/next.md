@@ -726,6 +726,10 @@ The numbers from 648 to 684 and from 687 to 694 are left for other branches.
 855. Count the agent's time up to a normal quit. A turn at work when the person quits ends on the Usage page at the last thing saved of it, so its last seconds are missing.
 856. Keep the line that a cost may be too low when a tool told only some of its cache counts. Today such a count reads as complete.
 
+## Two models for one CV
+
+857. Bring an approved copy whose profile was edited since back as it was approved. Today "Bring this CV back" and "Keep this version" make it anew against the profile as it is now.
+
 ## The feed
 
 858. Bring a helper's own row into view when more unsent messages stand under it than the feed shows, and move the feed for a new message also when an older one is removed in the same update. Both take a rare moment, and nobody has seen either.

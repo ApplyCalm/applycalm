@@ -13,6 +13,7 @@ import { endYes } from "./limit-yes.ts";
 import { cvStep, sinceCard } from "./page-waits.ts";
 import { isKnownEvent, type RunEvent, WorkStatus } from "./run-events.ts";
 import { append, changeApplication, rewrite, runsOf, type StoredRun } from "./runs.ts";
+import { keptOf } from "./tailor.ts";
 
 /**
  * Why the CV can't go back: that application was sent or may have been, is archived, its posting
@@ -156,9 +157,9 @@ export const keepOwnCv = (application: number) =>
 /**
  * Puts the tailored CV of `fork` before the person in the application it came from, whose number it
  * answers. Nothing there changes until they approve it: `keepOwnCv` gives back what it had. A CV
- * brought before, and not approved, makes way first.
+ * brought before, and not approved, makes way first. The changes at the places `off` start off.
  */
-export const bringBack = (fork: number) =>
+export const bringBack = (fork: number, off: readonly number[] = []) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const at = yield* now;
@@ -182,9 +183,11 @@ export const bringBack = (fork: number) =>
       // The two of one press stay together, and this says which version of them the person kept.
       const press = pressOf(yield* runsOf(origin.id));
       const two = press?.with === fork ? { two: { with: fork, kept: fork } } : {};
+      yield* keptOf(tailored.patches, off);
+      const switched = off.length === 0 ? {} : { off };
       yield* append(last.id, [
         { kind: "cvChoice", cv: tailored.cv, ...two, at },
-        { kind: "tailor", ...tailored, brought: { fork, ...before, status }, at },
+        { kind: "tailor", ...tailored, brought: { fork, ...before, status, ...switched }, at },
       ]);
       const language = yield* applicationLanguage(fork);
       yield* changeApplication(origin.id, { cv_id: tailored.cv, language, status: "needs_you" });

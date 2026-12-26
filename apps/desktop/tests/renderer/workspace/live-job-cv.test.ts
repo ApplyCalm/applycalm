@@ -220,6 +220,10 @@ void test("the card starts from the switches the app keeps once comments were se
   assert.deepEqual(turnedOff(view([moved])), [0, 2]);
   const revised = run([{ kind: "tailor", cv: 3, patches: [], at: at(38) }], "ended", 3);
   assert.equal(turnedOff(view([moved, revised])), undefined);
+  // Changes kept from a copy come with what was off there.
+  const before = { fork: 9, off: [1] };
+  const brought = { kind: "tailor", cv: 3, patches: [], brought: before, at: at(33) } as const;
+  assert.deepEqual(turnedOff(view([moved, run([brought], "ended", 4)])), [1]);
 });
 
 void test("the card takes comments only while a turn could answer them", () => {

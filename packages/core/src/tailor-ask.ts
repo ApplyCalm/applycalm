@@ -5,6 +5,7 @@
 import { Clock, Data, Effect } from "effect";
 import { SqlClient } from "effect/sql";
 import { AT_WORK, statusOf } from "./applications.ts";
+import { keptOff } from "./page-waits.ts";
 import { closedBeforeApplying } from "./postings.ts";
 import type { NewRunEvent } from "./run-events.ts";
 import { changeStatus, rewriteEvents } from "./runs.ts";
@@ -62,20 +63,22 @@ const unanswered = (application: number) =>
 
 /**
  * Keeps which of the waiting changes are `off` now, once the person sent comments no turn has
- * answered, so the next try reads the switches as they stand. Without such comments it does nothing.
+ * answered, so the next try reads the switches as they stand, or where the changes came from a fork
+ * with some off. For any others it does nothing.
  */
 export const keepSwitches = (application: number, off: readonly number[]) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const keeping = Effect.gen(function* () {
-      const [last] = yield* unanswered(application);
-      if (last === undefined) return;
+      const [last] = yield* tailorings(application);
+      if (last === undefined || keptOff(last.event) === undefined) return;
       yield* keptOf((yield* shownTailoring(application)).patches, off);
-      yield* rewriteEvents(last.run, (event) =>
-        event.kind === "tailorAsked" && event.at === last.event.at
-          ? { ...event, offNow: off }
-          : event,
-      );
+      yield* rewriteEvents(last.run, (event) => {
+        if (event.kind !== last.event.kind || event.at !== last.event.at) return event;
+        if (event.kind === "tailorAsked") return { ...event, offNow: off };
+        if (event.kind !== "tailor" || event.brought === undefined) return event;
+        return { ...event, brought: { ...event.brought, off } };
+      });
     });
     yield* sql.withTransaction(keeping);
   });
@@ -106,7 +109,7 @@ export const askedTailoring = (application: number) =>
     const [last] = asks;
     if (last === undefined) return undefined;
     const { patches } = yield* shownTailoring(application);
-    const dropped = last.offNow ?? last.dropped;
+    const dropped = keptOff(last) ?? [];
     return { patches, comments: standing(asks, dropped), dropped };
   });
 
