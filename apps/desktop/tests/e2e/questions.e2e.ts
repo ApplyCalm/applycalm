@@ -27,6 +27,7 @@ import {
   HELD_TURN,
   longQuestion,
   TWO_QUESTIONS,
+  wayToQuestion,
   WIDE_QUESTION,
   WHY,
 } from "./question-steps.ts";
@@ -65,10 +66,10 @@ void test(
         box.scrollTop = box.scrollHeight;
       });
       await drawn(page);
-      await page
-        .locator("header")
-        .getByRole("button", { name: say("workspace.goToQuestion") })
-        .click();
+      // The first card is folded, and the Send of the second is the filled button in view.
+      const way = wayToQuestion(page, say);
+      await shown(way.and(page.locator(":not(.bg-action)")));
+      await way.click();
       await drawn(page);
       assert.ok(
         await card.getByRole("textbox").evaluate((field) => {
@@ -353,14 +354,13 @@ for (const language of ["en", "ar"] as const) {
         await toggle.click();
         await shown(yes, { state: "hidden" });
         await shown(card.getByText(HELD));
-        const way = page.locator("header").getByRole("button", {
-          name: say("workspace.goToQuestion"),
-        });
+        const way = wayToQuestion(page, say);
         await way.click();
         await shownWhen(page, () => document.activeElement?.hasAttribute("data-choice") === true);
         assert.equal(await save.isChecked(), true);
         // Yes and No are outlined, so the header's button stays the filled one with both in view.
         await shown(yes);
+        assert.equal(await card.locator("button.bg-action").count(), 0);
         await shown(way.and(page.locator(".bg-action")));
         await page.screenshot({ path: join(shots, `${language}-held.png`) });
         await yes.click();
