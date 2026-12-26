@@ -28,6 +28,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-26 A locked Codex can start a model the person added by name in Settings. Its entry in the locked catalog has the same tools switched off as a listed model's.
 - 2026-12-26 A turn, a sign-in or a sign-out of an account that was removed as it started ends there and never uses the provider's own account.
 - 2026-12-26 The Usage page counts each account the person added to a provider apart, and a price is one account's (migration 0042).
 - 2026-12-26 Settings has Add provider above the list of providers, with T3 Code's steps, and each added setup has a page of its own to change or delete it.
@@ -57,4 +58,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-26 Took the pictures of Traces for developers again with the new look, and gave the dot of a running test the colour of the other marks.
 - 2026-12-26 A trace now starts with the work it times, counts only the calls it had no room for, and stops for good as the app quits. Test says when a web page answers, and what it says is always of the last press (council on traces, round 1).
 - 2026-12-26 Developers can have ApplyCalm send traces to an OpenTelemetry collector of their own, under Settings, Advanced. It is off until an address is saved. A trace holds names of steps, times, counts and kinds of errors, and no text of the person, a page or a job.
-- 2026-12-26 Two tests that stop Pi after its first reply now fail when the reply never comes. Before, their fallback limit let them pass.
