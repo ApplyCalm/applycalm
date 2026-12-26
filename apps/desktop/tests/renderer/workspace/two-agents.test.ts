@@ -111,3 +111,20 @@ void test("two models are different, also when one of them is not known by name 
     assert.equal(sameModel(known, CODEX, other), false);
   assert.equal(sameModel([], DEFAULT, { ...NONE, pi: true }), false);
 });
+
+void test("a model of an added account goes by that account's list, or by the person's own name", () => {
+  const account = "claude-00000000-0000-4000-8000-000000000001";
+  const models = [{ id: "claude/sample", name: "Sample at work" }];
+  const work = { state: "models" as const, models };
+  const known: KnownProviders = [
+    ...KNOWN,
+    { kind: "cli", provider: "claude", account, catalog: work },
+  ];
+  assert.equal(modelNamed(known, { ...CLAUDE, account }).name, "Sample at work");
+  assert.equal(modelNamed(known, CLAUDE).name, "Sample 5");
+  const typed = { ...CLAUDE, model: "claude/mine" };
+  assert.equal(modelNamed(known, typed, "My model").name, "My model");
+  assert.equal(modelRan(known, { ...CODEX, model: "gpt-mine" }, "My model"), "My model");
+  // A name the provider's list gives comes first.
+  assert.equal(modelNamed(known, CLAUDE, "My model").name, "Sample 5");
+});

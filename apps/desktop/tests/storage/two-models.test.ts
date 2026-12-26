@@ -230,3 +230,46 @@ void test("each of the two says how the other stands, and both show the same two
   assert.equal(await compare(at.id), undefined);
   assert.equal(await cvPair(at.services, at.id), null);
 });
+
+const accountOf = (provider: string) => `${provider}-00000000-0000-4000-8000-000000000001`;
+const lists = async (_: unknown, account: string | null) =>
+  ["claude/work", "openai/work"].map((id) => ({ id, efforts: account === null ? [] : ["high"] }));
+const typed = (id: string) => ({ models: [{ id }] });
+
+void test("an added account tailors with the models of that account, and never with another's", async () => {
+  const setups = ["claude", "opencode", "pi"].map((one) => ({ id: accountOf(one), name: "Work" }));
+  const picks = [
+    { ...OWN, account: accountOf("claude"), cli: "claude", model: "claude/work", effort: "high" },
+    {
+      ...OWN,
+      account: accountOf("opencode"),
+      openCode: true,
+      model: "openai/work",
+      effort: "high",
+    },
+    { ...OWN, account: accountOf("pi"), pi: true, model: "openai/work", effort: "high" },
+  ] as const;
+  const settings = { setups, piInPicker: true, directInPicker: true } as const;
+  for (const [index, second] of picks.entries()) {
+    const at = await offered(`two-models-setup-${String(index)}`, { settings, lists });
+    // The provider's own account lists no such level.
+    assert.equal(await at.press({ second: { ...second, account: null } }), "changed");
+    assert.equal(await at.press({ second }), "started");
+    const kept = await at.workspace(agentChoiceOf(await made(at)));
+    assert.deepEqual([kept?.account, kept?.effort], [second.account, "high"]);
+  }
+});
+
+void test("a model the person typed tailors too, though no list holds it", async () => {
+  const tools = { codex: typed("gpt-mine"), claude: typed("claude/mine") };
+  const picks = [
+    { ...OWN, model: "gpt-mine" },
+    { ...OWN, cli: "claude", model: "claude/mine" },
+  ] as const;
+  for (const [index, second] of picks.entries()) {
+    const at = await offered(`two-models-typed-${String(index)}`, { settings: { tools } });
+    assert.equal(await at.press({ second }), "started");
+    const kept = await at.workspace(agentChoiceOf(await made(at)));
+    assert.equal(kept?.cliModel ?? kept?.model, second.model);
+  }
+});

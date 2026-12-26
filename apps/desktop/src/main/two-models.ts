@@ -10,10 +10,11 @@ import { NotForTwo, tailorWithTwo, twoModelsFor } from "@applycalm/core/two-mode
 import type { TwoModelsSite } from "../shared/forks.ts";
 import { recipientUsed } from "../shared/helper-recipient.ts";
 import type { Agent } from "../shared/job.ts";
+import type { ToolKey } from "../shared/providers.ts";
 import type { TwoModelsAnswer, TwoModelsAsk } from "../shared/two-models.ts";
 import { onAshby } from "./ashby-form.ts";
 import { type HelperModel, recipientOf } from "./helper-targets.ts";
-import { agentNamed, type PickServices } from "./job-agent.ts";
+import { agentNamed, isTypedModel, type PickServices } from "./job-agent.ts";
 import type { JobServices } from "./job-ipc.ts";
 import type { Current } from "./job-run.ts";
 import { choiceOf, harnessOf, type RunAgent, shownAgent } from "./run-agent.ts";
@@ -41,18 +42,24 @@ export async function twoModelsOffer(
 }
 
 /** `services` with `list` in place of what the app read before, which can be nothing yet. */
-const listing = (services: PickServices, list: readonly HelperModel[]): PickServices => {
+const listing = (
+  services: PickServices,
+  key: ToolKey,
+  list: readonly HelperModel[],
+): PickServices => {
   const levels = new Map(list.map(({ id, efforts }) => [id, efforts]));
   return {
     ...services,
     piLevels: () => levels,
     cliListed: (model) => levels.has(model),
     cliLevels: (model) => levels.get(model),
-    directModels: new Map([["opencode", levels]]),
+    directModels: new Map([[key, levels]]),
   };
 };
 
-type ToolPick = Pick<Agent, "pi" | "openCode" | "cli" | "effort"> & { readonly model: string };
+type ToolPick = Pick<Agent, "pi" | "openCode" | "cli" | "account" | "effort"> & {
+  readonly model: string;
+};
 
 /** The agent of a tool with models of its own, as its list has it now. */
 async function toolAgent(
@@ -62,8 +69,11 @@ async function toolAgent(
 ) {
   const provider = source.pi ? "pi" : source.openCode ? "opencode" : source.cli;
   if (provider === undefined) return undefined;
-  const list = await services.offered(provider, null, model);
-  const now = listing(services, list);
+  const { account } = source;
+  // No list holds a model the person typed, so none is asked for it.
+  const typed = isTypedModel(services, { provider, account, model });
+  const list = typed ? [] : await services.offered(provider, account, model);
+  const now = listing(services, account ?? provider, list);
   // A level counts for the model the application has, so the model is picked before it.
   const first = await agentNamed(now, { ...source, model }, picked);
   return first && agentNamed(now, { ...source, model, effort }, choiceOf(first));
@@ -71,7 +81,7 @@ async function toolAgent(
 
 /** The Codex agent the person picked, whose model its account still lists. */
 async function codexAgent(
-  { offered, ...services }: Models,
+  services: Models,
   { account, model, effort, serviceTier }: Agent,
   picked: AgentChoice | undefined,
 ) {
@@ -79,7 +89,8 @@ async function codexAgent(
   const own = services.agentOf(picked);
   const used = harnessOf(own) === "codex" && own.account === account && own.model === model;
   if (agent === undefined || model === null || used) return agent;
-  return (await offered("codex", account, model)).some(({ id }) => id === model)
+  if (isTypedModel(services, { provider: "codex", account, model })) return agent;
+  return (await services.offered("codex", account, model)).some(({ id }) => id === model)
     ? agent
     : undefined;
 }
@@ -100,7 +111,7 @@ async function agentShown(
   const tool = source.pi || source.openCode || source.cli;
   const agent =
     tool && model !== null
-      ? await toolAgent(services, { ...source, model, effort }, picked)
+      ? await toolAgent(services, { ...source, account, model, effort }, picked)
       : await codexAgent(services, asked, picked);
   const to = recipientUsed({ ...source, account, model });
   return agent && recipientOf(agent) === to ? agent : undefined;

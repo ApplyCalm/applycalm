@@ -46,7 +46,7 @@ interface Given {
   /** What the app read of the providers' lists by now, which is nothing right after it opened. */
   readonly read?: Partial<PickServices>;
   /** What a provider lists once it is asked. */
-  readonly lists?: (provider: HarnessId) => Promise<readonly HelperModel[]>;
+  readonly lists?: (provider: HarnessId, account: string | null) => Promise<readonly HelperModel[]>;
 }
 
 /** An application whose job and site are settled, so its CV is due, and what the app did. */

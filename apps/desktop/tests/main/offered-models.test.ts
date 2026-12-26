@@ -56,3 +56,20 @@ void test("a model the list lacks, or a list nobody read, is asked for anew", as
   );
   await assert.rejects(failing("pi", null, "openai/gpt-made-up"), /signed out/);
 });
+
+void test("the list of one account answers for that account alone, for every provider", async () => {
+  const account = "claude-00000000-0000-4000-8000-000000000001";
+  const model = { id: "claude/opus", name: "Opus", reasoningEfforts: ["low"] };
+  const work = { state: "models" as const, models: [model] };
+  const offered = offeredModels(
+    () => [...KNOWN, { kind: "cli", provider: "claude", account, catalog: work }],
+    async () => [],
+  );
+  assert.deepEqual(await offered("claude", account, model.id), [
+    { id: model.id, efforts: ["low"] },
+  ]);
+  assert.deepEqual(await offered("claude", null, model.id), [{ id: model.id, efforts: ["high"] }]);
+  // The provider's own list says nothing of an account nobody read.
+  assert.deepEqual(await offered("pi", "pi-1", "openai/gpt-made-up"), []);
+  assert.deepEqual(await offered("opencode", "opencode-1", "openai/gpt-made-up"), []);
+});
