@@ -5,16 +5,25 @@ import { useState } from "react";
 import type { Priced, UsagePrice } from "../../../shared/usage.ts";
 import { count, dollars } from "../../format.ts";
 import { providerName } from "../providers/provider-words.ts";
-import type { Figures } from "./figures.ts";
+import type { Figures, Period } from "./figures.ts";
 import { type Rate, RATES, readPrices, type Typed, typedOf } from "./price-form.ts";
 import { UsageKinds } from "./UsageKinds.tsx";
-import { amountWords, modelWords, paidWords, type Speak } from "./usage-words.ts";
+import {
+  amountWords,
+  costFor,
+  modelWords,
+  paidWords,
+  periodWords,
+  type Speak,
+} from "./usage-words.ts";
 import type { UsageActions } from "./use-usage.ts";
 
 interface ModelDialogProps {
   readonly speak: Speak;
   readonly of: Priced;
   readonly figures: Figures;
+  /** The period the figures are of. */
+  readonly days: Period;
   /** The price the person set, if they did. */
   readonly price: UsagePrice | undefined;
   /** Whether the person pays for this model by the token, so a price of theirs counts. */
@@ -66,18 +75,28 @@ function PriceFields({ speak: { t }, typed, wrong, onType, onDrop }: PriceFields
 /** How often the model worked, what it used and what that cost, each with its name. */
 function facts(speak: Speak, figures: Figures) {
   const { t, locale } = speak;
-  const { paid, listed, paidRate, listedRate } = figures;
-  const priced = (name: string, cost: number | null) =>
-    cost === null ? [] : [{ name, value: dollars(cost, locale) }];
+  const { paid, listed, paidRate, listedRate, paidTokens, listedTokens } = figures;
+  const costOf = (cost: number | null, tokens: number | null, words: string) =>
+    cost === null || tokens === null ? words : costFor(speak, cost, tokens);
+  // A rate stands only beside the tokens it is of, as not every run told its cost.
+  const rateOf = (name: string, rate: number | null, tokens: number | null) =>
+    rate === null || tokens === null ? [] : [{ name, value: dollars(rate, locale) }];
   return [
     { name: t("usage.turns"), value: count(figures.turns, locale) },
     { name: t("usage.used"), value: amountWords(speak, figures) },
-    ...(paid === null && figures.unpriced === 0
+    ...(figures.onKeys
+      ? [{ name: t("usage.paid"), value: costOf(paid, paidTokens, paidWords(speak, figures)) }]
+      : []),
+    ...rateOf(t("usage.paidPerMillion"), paidRate, paidTokens),
+    ...(listed === null
       ? []
-      : [{ name: t("usage.paid"), value: paidWords(speak, figures) }]),
-    ...priced(t("usage.paidPerMillion"), paidRate),
-    ...priced(t("usage.listed"), listed),
-    ...priced(t("usage.listedPerMillion"), listedRate),
+      : [
+          {
+            name: t("usage.listed"),
+            value: costOf(listed, listedTokens, dollars(listed, locale)),
+          },
+        ]),
+    ...rateOf(t("usage.listedPerMillion"), listedRate, listedTokens),
   ];
 }
 
@@ -115,8 +134,9 @@ function Buttons({ speak: { t }, onClose, onSave }: ButtonsProps) {
 }
 
 export function ModelDialog(props: ModelDialogProps) {
-  const { speak, of, figures, price, own, actions, onClose } = props;
+  const { speak, of, figures, days, price, own, actions, onClose } = props;
   const { t } = speak;
+  const tool = providerName(t, of.provider);
   const [typed, setTyped] = useState<Typed>(() => typedOf(price));
   const [wrong, setWrong] = useState<readonly Rate[]>([]);
   const [failed, setFailed] = useState(false);
@@ -140,11 +160,11 @@ export function ModelDialog(props: ModelDialogProps) {
       open
       onClose={onClose}
       title={modelWords(t, of.model)}
-      description={providerName(t, of.provider)}
+      description={t("usage.toolIn", { name: tool, period: periodWords(t, days) })}
       footer={<Buttons speak={speak} onClose={onClose} onSave={own ? save : undefined} />}
     >
       <Facts speak={speak} figures={figures} />
-      {figures.tokens === null ? null : <UsageKinds speak={speak} figures={figures} />}
+      {figures.tokens === null ? null : <UsageKinds speak={speak} figures={figures} tool={tool} />}
       {own ? (
         <PriceFields
           speak={speak}

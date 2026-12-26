@@ -59,8 +59,11 @@ export function SettingsWindow(props: SettingsWindowProps) {
             </p>
             <IconButton icon={X} name={t("settings.close")} onClick={onClose} />
           </div>
-          {/* Positioned, so the choices' hidden labels and inputs scroll with their rows. */}
-          <div className="relative min-h-0 flex-1 overflow-y-auto">
+          {/* Positioned, so the choices' hidden labels and inputs scroll with their rows. Usage changes
+              its height with each choice, so there the scroll bar has a place of its own. */}
+          <div
+            className={`relative min-h-0 flex-1 overflow-y-auto ${section === "usage" ? "[scrollbar-gutter:stable]" : ""}`}
+          >
             <div
               data-section={section}
               className="mx-auto flex w-full max-w-4xl flex-col gap-8 px-6 pt-6 pb-12"

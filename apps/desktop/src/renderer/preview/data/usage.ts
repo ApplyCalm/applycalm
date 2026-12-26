@@ -110,7 +110,10 @@ const limitsAt = (now: number): readonly AccountLimits[] => {
     {
       provider: "claude",
       account: null,
-      windows: [{ minutes: 300, usedPercent: 21, resetsAt: resetsAt(2), heardAt }],
+      windows: [
+        { minutes: 300, usedPercent: 21, resetsAt: resetsAt(2), heardAt },
+        { minutes: 10_080, usedPercent: 100, resetsAt: resetsAt(30), heardAt },
+      ],
     },
   ];
 };
@@ -149,5 +152,15 @@ const madeUpUsage = (first: boolean): UsageActions => ({
   onLimitsChanged: () => () => undefined,
 });
 
-export const MADE_UP_USAGE = madeUpUsage(false);
-export const NO_USAGE = madeUpUsage(true);
+const MADE_UP = madeUpUsage(false);
+const NONE = madeUpUsage(true);
+const FAILED: UsageActions = {
+  ...MADE_UP,
+  getUsage: () => Promise.reject(new Error("The made-up counts cannot be read.")),
+};
+
+/** The calls for a preview's address: a first run has no counts, and under failed/ none are read. */
+export function usageAt(route: string, first: boolean): UsageActions {
+  if (first) return NONE;
+  return route.endsWith("/usage/failed") ? FAILED : MADE_UP;
+}

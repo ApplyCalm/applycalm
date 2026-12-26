@@ -72,7 +72,6 @@ export function SettingsContent(props: SettingsContentProps) {
           <SaveFailed state={state} />
         </div>,
       )}
-      {part("usage", props.usage)}
       {part("general", <General state={state} />)}
       {part("shortcuts", <ShortcutsSettings state={state} />)}
       {part("browser", <BrowserSettings state={state} sites={props.sites} />)}
@@ -80,6 +79,8 @@ export function SettingsContent(props: SettingsContentProps) {
       {part("outside", props.outside)}
       {part("data", props.data)}
       {part("advanced", props.advanced)}
+      {/* Last, as its choices are in the page while hidden, and General's are found by their place. */}
+      {part("usage", props.usage)}
     </>
   );
 }

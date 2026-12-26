@@ -133,6 +133,17 @@ void test("a million tokens cost what the runs with a cost used, a key and a pla
   assert.deepEqual([none.paidRate, none.listedRate], [null, null]);
 });
 
+void test("a cost says how many tokens it is for, and nothing where a part has no count", () => {
+  const costed = row({ ownKey: true, costUsd: 0.9 });
+  const uncosted = row({ turn: "two", ownKey: true, model: "other" });
+  const plan = row({ turn: "three", costUsd: 0.45 });
+  const { tokens, paidTokens, listedTokens } = figuresOf([costed, uncosted, plan], []);
+  assert.deepEqual([tokens, paidTokens, listedTokens], [1350, 450, 450]);
+  const untold = row({ turn: "four", ...NONE, ownKey: true, costUsd: 7 });
+  assert.equal(figuresOf([costed, untold], []).paidTokens, null);
+  assert.equal(figuresOf([uncosted], []).paidTokens, null);
+});
+
 void test("a turn of two models counts once, and one that told nothing counts with no number", () => {
   const figures = figuresOf([row(), row({ model: "small" }), row({ turn: "quiet", ...NONE })], []);
   assert.equal(figures.turns, 2);

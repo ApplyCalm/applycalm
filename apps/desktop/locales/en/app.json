@@ -2769,8 +2769,10 @@
     "creditsToo": "Plus {{credits}} from Kiro, which doesn’t count tokens.",
     "untold": "Not reported",
     "none": "None",
+    "noKey": "No API key used",
     "noPrice": "No price set",
     "atLeast": "At least {{cost}}",
+    "costFor": "{{cost}} for {{tokens}} tokens",
     "providers": "Providers to count",
     "nothing": "Nothing",
     "total": "Total",
@@ -2778,8 +2780,8 @@
     "day": "Day",
     "tokensByHour": "Tokens by hour",
     "tokensByDay": "Tokens by day",
-    "costByHour": "Cost by hour",
-    "costByDay": "Cost by day",
+    "costByHour": "Paid by API key, by hour, in US dollars",
+    "costByDay": "Paid by API key, by day, in US dollars",
     "kinds": {
       "title": "Kinds of tokens",
       "kind": "Kind",
@@ -2790,7 +2792,9 @@
       "thinking": "Thinking",
       "written": "Output",
       "thinkingHidden": "Some tools don’t say how much of the output was thinking, so it’s counted under Output.",
-      "cacheHidden": "Some tools don’t report all of their cache use, so the cache counts may be too low."
+      "thinkingHiddenBy": "{{name}} doesn’t say how much of the output was thinking, so it’s counted under Output.",
+      "cacheHidden": "Some tools don’t report all of their cache use, so the cache counts may be too low.",
+      "cacheHiddenBy": "{{name}} doesn’t report all of its cache use, so the cache counts may be too low."
     },
     "by": {
       "title": "Details",
@@ -2811,6 +2815,7 @@
     "paid": "Paid by API key",
     "listed": "At API prices",
     "used": "Used",
+    "toolIn": "{{name}}, last {{period}}",
     "paidPerMillion": "Paid per million tokens",
     "listedPerMillion": "API price per million tokens",
     "close": "Close",
@@ -2836,6 +2841,7 @@
     },
     "limits": {
       "tab": "Limits",
+      "description": "How much of each AI account’s limit is used, including work outside ApplyCalm.",
       "none": "No tool has reported a limit yet.",
       "line": "The line on each bar shows how much of the time has passed.",
       "who": "Codex and Claude Code report their limits as they work. The other tools don’t."
@@ -2847,9 +2853,14 @@
     },
     "keeping": {
       "title": "Stored counts",
-      "description": "ApplyCalm stores numbers only: when, which AI, account and model, for which application, and how much. If you delete an application, its counts stay without its name.",
+      "description": "The counts say when an AI worked for you, which account and model it used, for which application, and how much. They don’t hold what the AI read or wrote. If you delete an application, its counts stay without its name.",
       "label": "Keep counts for",
-      "shorter": "A shorter time deletes the older counts now.",
+      "shorter": "A shorter time deletes the older counts. ApplyCalm asks you first.",
+      "shorterAsk": "Keep counts for {{time}}?",
+      "shorterWhat": "Counts older than {{time}} are deleted from this computer. You can’t undo this.",
+      "shorterConfirm": "Delete older counts",
+      "quarter": "3 months",
+      "year": "1 year",
       "always": "No limit",
       "clearTitle": "Delete all counts",
       "clearDescription": "Your API prices stay.",
