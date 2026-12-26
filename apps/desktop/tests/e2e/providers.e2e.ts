@@ -298,14 +298,14 @@ void test("no field of Codex can change while it signs in", LIMIT, async () => {
     for (const part of ["codex-model-picker", "codex-effort-picker", "codex-speed-picker"]) {
       assert.equal(await detail.locator(`[data-part=${part}]`).isDisabled(), true, part);
     }
-    // The path, the folder and the arguments. Two of them have Browse.
+    // The path, the folder, the arguments and a custom model. The first two have Browse.
     const browse = [
       say("settings.providers.own.browseBinary"),
       say("settings.providers.own.browseFolder"),
     ].map((name) => detail.getByRole("button", { name }));
     const fields = [...(await detail.getByRole("textbox").all()), ...browse];
     const off = await Promise.all(fields.map((each) => each.isDisabled()));
-    assert.deepEqual(off, [true, true, true, true, true]);
+    assert.deepEqual(off, [true, true, true, true, true, true]);
   } finally {
     await app.close();
   }
