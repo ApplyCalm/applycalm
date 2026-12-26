@@ -122,11 +122,16 @@ for await (const line of createInterface({ input: process.stdin })) {
           ? "aborted"
           : "stop",
     );
-    if (scenario === "pipe" || scenario === "crash") {
-      const child = spawn(process.execPath, [join(import.meta.dirname, "pipe.ts")], {
+    if (scenario === "pipe" || scenario === "crash" || scenario === "unheld") {
+      // With no file to watch, the program ends before it says it is ready.
+      const file = scenario === "unheld" ? "missing" : "calls";
+      const child = spawn(process.execPath, [join(import.meta.dirname, "pipe.ts"), file], {
         stdio: ["ignore", "inherit", "inherit", "ipc"],
       });
-      await new Promise<void>((done) => child.once("message", () => done()));
+      await new Promise<void>((done, fail) => {
+        child.once("message", () => done());
+        child.once("exit", () => fail(new Error("The program that holds the pipes did not start")));
+      });
       child.disconnect();
       child.unref();
     }

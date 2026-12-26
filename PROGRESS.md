@@ -2,7 +2,7 @@
 
 ## Now
 
-The job link, Usage and sidebar changes passed six desktop suites on the performance branch. Review the four changes together. Next, measure form parsing and the dependency audit checkout. The index for saved runs follows the provider settings migration.
+The job link, Usage and sidebar changes are on main. Verify the tests that stop Pi when a run times out. Next, measure form parsing and the dependency audit checkout. The index for saved runs follows the provider settings migration.
 
 Finish the [roadmap](./docs/ROADMAP.md). Until the app is built the agent merges every pull request, including those under rule 31. The Usage page, the new look, the feed fix and the option to limit CPU use during checks are on main. Take control now reports one error for a single failed read. Finish the three guard rules, test reliability, applications on the phone, two models, traces, the bug report and provider settings before starting the next set.
 
@@ -26,6 +26,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-26 A test of Pi that gives up now ends the Pi it started and fails. Before, the program stayed, and one such test kept the whole check from ending.
 - 2026-12-26 The sidebar keeps each job's next step without its feed. When jobs change together, the latest refresh includes every change and reads linked copies together.
 - 2026-12-26 The Usage chart and tables share one set of totals. Each row's timestamp is read once across all 90 days.
 - 2026-12-26 Usage totals the time for all included applications together. It finds the first interruption once per run and still excludes helpers and unanswered requests.
@@ -55,4 +56,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-25 A job an outside agent suggests stays apart from the copies you keep for the same job. It starts and sends none of them, and the agent hears nothing of them.
 - 2026-12-25 A suggestion's number from ApplyCalm to an outside agent stays with one posting. An answer, an Off or a key that couldn't be saved or deleted says so in Settings or on the card, also when two fail at once.
 - 2026-12-25 When another program holds the address of outside agents, Settings says to use another one if you don't know that program, because it may have your agents' key.
-- 2026-12-25 The key of outside agents is hidden until you press Show, and the text for an agent can be read before it is copied. Each trouble has its own button to try again. A suggested job stays in view while you search the sidebar, and the line after your answer says whether the job was added.
