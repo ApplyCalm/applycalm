@@ -52,11 +52,12 @@ export interface Structure {
 
 /**
  * Every visible text node, with its boxes cut to what the boxes that clip it let show. Text for
- * screen readers alone sits in a 1 px box that clips it, so none of it is left.
+ * screen readers alone sits in a 1 px box that clips it, so none of it is left. The feed clips
+ * itself by an inset, to leave nothing behind Scroll to end.
  */
 export function textRuns(): TextRun[] {
-  // A hit test passes through an inert part, but the part still covers what lies under it, as the
-  // sidebar covers the page behind an open dropdown. Each is lifted while the words are read.
+  // A hit test passes through an inert part, which still covers what lies under it, as the
+  // sidebar does behind an open dropdown. Each is lifted while the words are read.
   const inert = [...document.querySelectorAll<HTMLElement>("[inert]")];
   for (const part of inert) part.inert = false;
   try {
@@ -74,13 +75,16 @@ export function textRuns(): TextRun[] {
       if (text === "" || owner === null || !owner.checkVisibility()) continue;
       let view = { left: 0, top: 0, right: innerWidth, bottom: innerHeight };
       for (let box: Element | null = owner; box !== null; box = box.parentElement) {
-        if (getComputedStyle(box).overflow === "visible") continue;
+        const { overflow, clipPath } = getComputedStyle(box);
+        const inset = /^inset\(([\d.px ]+)\)$/.exec(clipPath)?.[1];
+        if (overflow === "visible" && inset === undefined) continue;
+        const [t = 0, r = t, b = t, l = r] = inset?.split(" ").map(Number.parseFloat) ?? [];
         const edge = box.getBoundingClientRect();
         view = {
-          left: Math.max(view.left, edge.left),
-          top: Math.max(view.top, edge.top),
-          right: Math.min(view.right, edge.right),
-          bottom: Math.min(view.bottom, edge.bottom),
+          left: Math.max(view.left, edge.left + l),
+          top: Math.max(view.top, edge.top + t),
+          right: Math.min(view.right, edge.right - r),
+          bottom: Math.min(view.bottom, edge.bottom - b),
         };
       }
       const range = document.createRange();
@@ -102,13 +106,12 @@ export function textRuns(): TextRun[] {
         at = at.parentElement;
       if (at !== null && !at.contains(owner)) continue;
       if (!owners.has(owner)) owners.set(owner, owners.size);
-      const style = getComputedStyle(owner);
       runs.push({
         text,
-        size: Number.parseFloat(style.fontSize),
+        size: Number.parseFloat(getComputedStyle(owner).fontSize),
         owner: owners.get(owner) ?? -1,
         boxes,
-        weight: Number.parseFloat(style.fontWeight),
+        weight: Number.parseFloat(getComputedStyle(owner).fontWeight),
         heavyAllowed: owner.closest('[data-part="page"], [data-part="agent"] h1') !== null,
       });
     }

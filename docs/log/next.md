@@ -761,6 +761,7 @@ The numbers from 648 to 684 and from 687 to 694 are left for other branches.
 870. Take a removed custom model off the favourites after two quick removals too (`forget` in `CustomModelsRow.tsx`).
 871. Keep Settings where the person scrolled it when the app opens another agent's page (`useInView` in `ProvidersPanel.tsx`).
 872. Line up the word before a folder's path that wraps in Arabic. `approvals.e2e.ts` finds it 3.5 px off its line or not by how long the path of the checkout is.
+873. Give the choices of "Read out by itself" a neater shape at 960 px. The third stands alone on a second line, with an empty space beside it (council on #526).
 
 ## The phone app
 
