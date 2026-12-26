@@ -43,6 +43,7 @@ import { CoveredContext } from "./covered.ts";
 import { Commands, useCommands } from "./Commands.tsx";
 import { useJobActions } from "./JobActions.tsx";
 import { ErrorNotice } from "./ErrorNotice.tsx";
+import { ReportContext } from "../report/report-context.ts";
 import { keepTogether } from "./families.ts";
 import { useForkMarks } from "./fork-marks.ts";
 import { useFrameData } from "./frame-data.ts";
@@ -321,6 +322,7 @@ export function AppFrame({ screen, current, openId, state, children }: AppFrameP
   const { base, threads } = useFrameData();
   // Under the Settings window, the window shows the notice where it can be read and dismissed.
   const covered = use(CoveredContext);
+  const reporting = use(ReportContext).open;
   const newApplication = useNewApplication(base);
   const active = isSettings(location.hash.slice(1)) ? undefined : openId;
   const { workingOn, waiting, line, commands, jobs, searches, notices, dialog } = useWorkingList(
@@ -368,7 +370,7 @@ export function AppFrame({ screen, current, openId, state, children }: AppFrameP
           isToggle={isToggle}
           notice={covered ? undefined : <FrameNotices saves={notices} />}
         >
-          <CoveredContext value={covered || commands.menu !== undefined || !!dialog}>
+          <CoveredContext value={covered || reporting || commands.menu !== undefined || !!dialog}>
             <NextWaitingContext value={waiting}>{children}</NextWaitingContext>
           </CoveredContext>
           {dialog}

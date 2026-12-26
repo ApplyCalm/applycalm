@@ -11,6 +11,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
+import { pathToFileURL } from "node:url";
 import { inspect } from "node:util";
 import { Effect } from "effect";
 import { errorLog } from "../../src/main/error-log.ts";
@@ -312,4 +313,31 @@ void test("a model check never hides a deletion warning for application data", (
   log.dismiss();
   log.write("session/delete", "openCodeCleanupModels", LATER);
   assert.equal(log.seen()?.openCodeCheckOnly, true);
+});
+
+void test("the last five errors are kept for a report, also once the notice is dismissed", () => {
+  const log = errorLog(freshFile());
+  assert.deepEqual(log.recent(), []);
+  for (const second of [0, 1, 2, 3, 4, 5])
+    log.write(new TypeError("Mona Haddad"), "jobAction", new Date(AT.getTime() + second * 1000));
+  log.dismiss();
+  const recent = log.recent();
+  assert.equal(recent.length, 5);
+  assert.equal(recent[0]?.at, "2026-12-04T11:14:04.120Z");
+  assert.equal(recent[4]?.at, "2026-12-04T11:14:08.120Z");
+  assert.deepEqual([recent[0]?.name, recent[0]?.kind], ["TypeError", "jobAction"]);
+  assert.ok(!JSON.stringify(recent).includes("Mona"));
+});
+
+void test("a report's places are those of the folder the app's files are in", () => {
+  const error = new Error("Made-up failure");
+  const recent = (app?: string) => {
+    const log = errorLog(freshFile(), app);
+    log.write(error, "start", AT);
+    return log.recent()[0]?.places;
+  };
+  error.stack = `Error: Made-up failure\n    at run (${pathToFileURL(join(folder, "main.js")).href}:1:2)`;
+  assert.deepEqual(recent(folder), ["main.js:1:2"]);
+  assert.deepEqual(recent(join(folder, "other")), []);
+  assert.deepEqual(recent(), []);
 });

@@ -5,6 +5,7 @@ import { Icon, IconButton, NavigationList, PageWindow } from "@applycalm/ui";
 import { ErrorNotice } from "../frame/ErrorNotice.tsx";
 import { useFrameData } from "../frame/frame-data.ts";
 import { JobLinkNotice } from "../frame/JobLinkNotice.tsx";
+import { ReportDialog } from "../report/ReportDialog.tsx";
 import { type Section, sectionItems } from "./sections.ts";
 
 interface SettingsWindowProps {
@@ -74,6 +75,8 @@ export function SettingsWindow(props: SettingsWindowProps) {
           </div>
         </div>
       </div>
+      {/* In the window's own tree, so a press or Escape in the dialog leaves Settings open. */}
+      <ReportDialog />
     </PageWindow>
   );
 }

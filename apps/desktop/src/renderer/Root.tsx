@@ -28,6 +28,8 @@ import { useWorkingOn } from "./frame/use-working-on.ts";
 import { DigitsContext } from "./i18n.ts";
 import { Preview } from "./preview/Preview.tsx";
 import { ProfileScreen } from "./profile/ProfileScreen.tsx";
+import { ReportContext, useReporting } from "./report/report-context.ts";
+import { ReportDialog } from "./report/ReportDialog.tsx";
 import { AdvancedSettings } from "./settings/AdvancedSettings.tsx";
 import { LiveSites } from "./settings/BrowserSettings.tsx";
 import { DataSettings } from "./settings/DataSettings.tsx";
@@ -260,6 +262,7 @@ export function Root({ initial, setAside }: RootProps) {
   const { behind, keep, address } = useBehind();
   const [find] = useState(findRequests);
   const cover = useCommandCover();
+  const reporting = useReporting();
   useEffect(() => {
     const follow = () => {
       const next = currentRoute();
@@ -279,22 +282,26 @@ export function Root({ initial, setAside }: RootProps) {
   return (
     <Chosen state={state}>
       <FindRequest value={find}>
-        {preview ? (
-          <Preview route={route.slice(PREVIEW.length - 1)} state={state} />
-        ) : (
-          <LiveFrame page={page} covered={settings}>
-            <CommandDismissed value={cover.dismissed}>
-              <CoveredContext value={settings || cover.held}>
-                <PageAddressContext value={address}>
-                  <AppPage route={page} state={state} />
-                </PageAddressContext>
-              </CoveredContext>
-            </CommandDismissed>
-            {settings ? (
-              <LiveSettings route={route} state={state} setAside={setAside} back={`#${behind}`} />
-            ) : null}
-          </LiveFrame>
-        )}
+        <ReportContext value={reporting}>
+          {preview ? (
+            <Preview route={route.slice(PREVIEW.length - 1)} state={state} />
+          ) : (
+            <LiveFrame page={page} covered={settings}>
+              <CommandDismissed value={cover.dismissed}>
+                <CoveredContext value={settings || cover.held}>
+                  <PageAddressContext value={address}>
+                    <AppPage route={page} state={state} />
+                  </PageAddressContext>
+                </CoveredContext>
+              </CommandDismissed>
+              {settings ? (
+                <LiveSettings route={route} state={state} setAside={setAside} back={`#${behind}`} />
+              ) : (
+                <ReportDialog />
+              )}
+            </LiveFrame>
+          )}
+        </ReportContext>
       </FindRequest>
     </Chosen>
   );

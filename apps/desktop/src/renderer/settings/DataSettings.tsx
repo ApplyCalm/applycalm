@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { use, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@applycalm/ui";
 import type { ApplyCalmBridge } from "../../shared/bridge.ts";
+import { ReportContext } from "../report/report-context.ts";
 import { SettingsRow } from "./providers/SettingsRow.tsx";
 import { SettingsSection } from "./SettingsSection.tsx";
 import { type RestoreActions, RestoreRow } from "./RestoreRow.tsx";
@@ -41,6 +42,24 @@ function DataFeedback({
         </p>
       )}
     </>
+  );
+}
+
+/** Opens the report the person writes themselves. */
+function ReportRow() {
+  const { t } = useTranslation();
+  const { start } = use(ReportContext);
+  return (
+    <SettingsRow
+      heading="h3"
+      title={t("report.title")}
+      description={t("settings.data.reportDescription")}
+      control={
+        <Button size="small" onClick={start}>
+          {t("settings.data.report")}
+        </Button>
+      }
+    />
   );
 }
 
@@ -100,6 +119,7 @@ export function DataSettings({ actions }: { readonly actions: DataActions }) {
           </Button>
         }
       />
+      <ReportRow />
     </SettingsSection>
   );
 }
