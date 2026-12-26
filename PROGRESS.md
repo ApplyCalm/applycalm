@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-26 `APPLYCALM_CHECK_CORES` refuses a number too large to pass on exactly, and says which numbers it takes.
 - 2026-12-26 `bun run check` runs the same checks on about three cores when `APPLYCALM_CHECK_CORES=3` is set, so a person can work on the computer meanwhile. CI sets nothing and runs as before.
 - 2026-12-26 The feed shows the message you send or the question you ask a helper, even when the site card fills the window.
 - 2026-12-26 Fixed the last points of the council on the new look: the header's way to a question is an outline while any question's Send shows, and it keeps one size.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-25 The client the tests and the scripted agent call the tools with opens a connection for each request, so a long lookup no longer fails the next call.
 - 2026-12-25 The end-to-end test of held forms could hang because it asked a frame's page for its title while the frame moved to its next page. That cause is gone, and a run that still hangs names the waits it knows of.
 - 2026-12-25 Settings has Background activity: Balanced, Performance or Battery saver say when the daily check of saved jobs waits, and Details holds each rule. Opening an application, the agent, reminders, phones and followed employers never wait.
-- 2026-12-25 Settings has Background activity: Balanced, Performance or Battery saver say how often ApplyCalm checks whether jobs are still open and what that waits for, and "Change the rules" holds each rule. Opening an application, the agent, reminders, phones and followed employers never wait.

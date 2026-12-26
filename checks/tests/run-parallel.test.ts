@@ -200,7 +200,9 @@ void test("runInOwnTemp runs one task at a time when told to", async () => {
 void test("APPLYCALM_CHECK_CORES is a whole number from 1, or not set", () => {
   assert.equal(checkCores({}), undefined);
   assert.equal(checkCores({ APPLYCALM_CHECK_CORES: "3" }), 3);
-  for (const wrong of ["", "0", "-1", "1.5", "three"]) {
+  // The last two are past what a number holds exactly, and a tool would read the last as 1e+21.
+  const tooLarge = ["9007199254740992", "1000000000000000000000"];
+  for (const wrong of ["", "0", "-1", "1.5", "three", ...tooLarge]) {
     assert.throws(() => checkCores({ APPLYCALM_CHECK_CORES: wrong }), /APPLYCALM_CHECK_CORES/);
   }
 });
