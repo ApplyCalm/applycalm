@@ -11,14 +11,14 @@ const listed = [
   ["kiro", { "kiro/one": [], "kiro/two": ["low", "medium", "high"] }],
 ] as const;
 
-void test("each tool says which levels each of its models takes", async () => {
+void test("each tool lists its models in order with the levels each takes", async () => {
   await Promise.all(
     listed.map(([provider, levels]) =>
       withTool(provider, async (tool) => {
         const models = await tool.models();
         assert.ok(Result.isSuccess(models), provider);
         const read = models.success.map(({ id, reasoningEfforts }) => [id, reasoningEfforts]);
-        assert.deepEqual(Object.fromEntries(read), levels);
+        assert.deepEqual(read, Object.entries(levels), provider);
       }),
     ),
   );
@@ -70,6 +70,7 @@ void test("a level is two words on a locked command line that is otherwise the s
   ] as const) {
     const plain = await withTool(provider, async (tool) => {
       assert.equal(await tool.run(model), "completed");
+      assert.deepEqual(tool.used, [], provider);
       return commandOf(await tool.kept("calls"), tool.cwd);
     });
     assert.ok(!plain.includes(flag), provider);

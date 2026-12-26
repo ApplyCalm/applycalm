@@ -1,4 +1,7 @@
-// Hold the launcher's pipes open until the test removes the file named here.
-import { watch } from "node:fs";
-const watcher = watch(process.argv[2] ?? "", () => watcher.close());
-process.send?.("ready");
+// Wait for EOF from the test, even if the launcher has already exited.
+import { connect } from "node:net";
+const port = process.env["TEST_PIPE_PORT"];
+if (!port) throw new Error("No test pipe to hold");
+const hold = connect(Number(port), "127.0.0.1");
+hold.once("connect", () => process.send?.("ready"));
+hold.resume();

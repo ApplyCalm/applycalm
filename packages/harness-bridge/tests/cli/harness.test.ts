@@ -56,7 +56,7 @@ void test("a stopped turn ends the tool at once and passes on no more words", (t
     assert.deepEqual(tool.said, ["First\u2028words", "https://jobs.example/role"]);
   }));
 
-void test("Grok Build runs with its own tools refused, and fails when it still used one or another server", async () => {
+void test("Grok Build starts with its own tools refused and takes no picture", async () => {
   await withTool("grok", async (tool) => {
     assert.equal(await tool.run("grok-one"), "completed");
     assert.deepEqual(tool.said, ["Filled"]);
@@ -71,15 +71,18 @@ void test("Grok Build runs with its own tools refused, and fails when it still u
     assert.match(env, /"GROK_HOME":"[^"]*\/run\/grok"/);
     assert.match(env, /"GROK_AUTH_PATH":"[^"]*(?<!\/run)\/\.grok\/auth\.json"/);
   });
+  await withTool("grok", async (tool) =>
+    assert.equal(await tool.run("grok-one", [picture]), "pictures"),
+  );
+});
+
+void test("Grok Build stops on use of its own tools, another server or a file", async () => {
   for (const model of ["shell", "read", "server", "file"])
     await withTool("grok", async (tool) => {
       assert.equal(await tool.run(model), "lockdown", model);
       // It is killed, not asked to wind down.
       await assert.rejects(tool.kept("wound-down"), model);
     });
-  await withTool("grok", async (tool) =>
-    assert.equal(await tool.run("grok-one", [picture]), "pictures"),
-  );
 });
 
 void test("Antigravity and Kiro take the model, the tools and the prompt over their protocol", async () => {
@@ -179,19 +182,6 @@ void test("a signed-out tool says so before a turn, and Kiro is asked nothing th
       },
       { signedOut: true },
     );
-});
-
-void test("each provider lists its models under its own name", async () => {
-  for (const [provider, id] of [
-    ["claude", "claude/opus"],
-    ["antigravity", "antigravity/one"],
-    ["grok", "grok/grok-one"],
-    ["kiro", "kiro/one"],
-  ] as const)
-    await withTool(provider, async (tool) => {
-      const models = await tool.models();
-      assert.equal(Result.isSuccess(models) && models.success[0]?.id, id);
-    });
 });
 
 void test("only Claude Code searches the web, and an unknown or missing provider runs nothing", async () => {

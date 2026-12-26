@@ -10,6 +10,7 @@ import { Effect, Exit, Fiber, Scope, Stream } from "effect";
 import { TestClock } from "effect/testing";
 import { CodexGone } from "../../src/codex/client.ts";
 import { linesOf, startCodex } from "../../src/codex/process.ts";
+import { TurnPrograms } from "../../src/turn-programs.ts";
 import { isGone, until } from "./processes.ts";
 
 const ENV = { PATH: "/usr/bin:/bin" };
@@ -170,7 +171,7 @@ void test("a run stopped as its Codex is spawned, a spawn that fails, leaves no 
   }
 });
 
-// A made-up Codex that closes its input, marks it, and runs on until its folder goes.
+// A made-up Codex that closes its input and finishes its diagnostic before the first send.
 const closesInput = join(
   dirname(fileURLToPath(import.meta.url)),
   "..",
@@ -189,13 +190,21 @@ void test("a send to a Codex that closed its input fails, says why, and leaves n
         Effect.gen(function* () {
           // The PATH that finds Bun, which runs the made-up Codex.
           const env = { PATH: process.env["PATH"] ?? "" };
+          const diagnostic = Promise.withResolvers<void>();
           const codex = yield* startCodex({
             program: closesInput,
             args: ["app-server"],
             cwd: bin,
             env,
-          });
-          yield* Effect.promise(() => until(() => existsSync(join(bin, "closed"))));
+          }).pipe(
+            Effect.provideService(TurnPrograms, {
+              started: (child) => {
+                assert.ok(child.stderr);
+                child.stderr.once("end", diagnostic.resolve);
+              },
+            }),
+          );
+          yield* Effect.promise(() => diagnostic.promise);
           const said = Effect.match(codex.send("{}\n"), {
             onSuccess: () => "sent",
             onFailure: (gone) => gone.message,
@@ -218,6 +227,7 @@ void test("a send to a Codex that closed its input fails, says why, and leaves n
     );
     assert.match(failed.first, /^Codex stopped: it closed its input: write EPIPE/);
     assert.match(failed.second, /^Codex stopped: it closed its input: write EPIPE/);
+    assert.match(failed.first, /\. x{1996}last$/);
     assert.deepEqual(uncaught, []);
   } finally {
     process.off("uncaughtException", keep);

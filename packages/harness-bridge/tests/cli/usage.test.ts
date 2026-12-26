@@ -120,7 +120,7 @@ void test("Grok Build's cost counts where only the turn as a whole has one", () 
   });
 });
 
-void test("each tool's counts reach the turn, and a turn whose tool says nothing hears nothing", async () => {
+void test("each tool's counts reach the turn", async () => {
   const tokens = { input: 10, cacheRead: 30, output: 20 };
   for (const provider of ["claude", "grok"] as const)
     await withTool(provider, async (tool) => {
@@ -133,8 +133,4 @@ void test("each tool's counts reach the turn, and a turn whose tool says nothing
       assert.equal(await tool.run("two"), "completed");
       assert.deepEqual(tool.used, [[{ model: "two", tokens }]]);
     });
-  await withTool("claude", async (tool) => {
-    assert.equal(await tool.run("opus"), "completed");
-    assert.deepEqual(tool.used, []);
-  });
 });
