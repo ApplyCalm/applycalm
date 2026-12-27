@@ -5,7 +5,6 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { fillAgain, handBack, handedOver, handOff, keepAttached, keepFilled } from "../src/fill.ts";
 import { dueByAnswers, dueTurn } from "../src/fit.ts";
-import { noteHeld, noteLetGo } from "../src/held-forms.ts";
 import { loadProfile, saveProfile } from "../src/profile.ts";
 import { keepMessage, startsOnMessage, takeMessages, toldMessages } from "../src/messages.ts";
 import { answerQuestion, askQuestion } from "../src/questions.ts";
@@ -263,18 +262,33 @@ void test("a form that may have been sent, or whose application left work, is no
     assert.equal(await inStore(folder, dueTurn(application)), "none");
   }));
 
-void test("a form Send it let go since it was ready is not filled again, whatever its site answered", () =>
+void test("a fill that a message made due notes the gone page too, on the button and on Hand back", () =>
+  inFolder(async (folder) => {
+    for (const press of [fillAgain, (id: number) => handBack(id, true)]) {
+      const application = await approved(folder);
+      const fill = await atTime(folder, NOW, startRun(application, "codex"));
+      await atTime(folder, NOW + MINUTE, handOff(fill, READY));
+      await atTime(folder, NOW + MINUTE, endRun(fill, "ended"));
+      await atTime(folder, NOW + 2 * MINUTE, keepMessage(application, "Is my phone in?"));
+      assert.equal(await inStore(folder, dueTurn(application)), "fill");
+      for (const minute of [3, 4]) await atTime(folder, NOW + minute * MINUTE, press(application));
+      const noted = [READY.reason, "formGone"];
+      const events = await lastEvents(folder, application, 2);
+      assert.deepEqual(
+        events?.map((event) => ("reason" in event ? event.reason : event.kind)),
+        noted,
+        "noted once",
+      );
+    }
+  }));
+
+void test("Hand back of a page still open notes nothing as gone", () =>
   inFolder(async (folder) => {
     const { application, fill } = await handedReady(folder);
     await atTime(folder, NOW + MINUTE, endRun(fill, "ended"));
-    const form = "4f0c";
-    await atTime(
-      folder,
-      NOW + 2 * MINUTE,
-      noteHeld(application, { form, site: "kestrel.example" }),
-    );
-    await atTime(folder, NOW + 3 * MINUTE, noteLetGo(application, form));
-    assert.equal(await atTime(folder, NOW + 4 * MINUTE, fillAgain(application)), false);
+    await atTime(folder, NOW + 2 * MINUTE, keepMessage(application, "Is my phone in?"));
+    await atTime(folder, NOW + 3 * MINUTE, handBack(application));
+    assert.equal((await lastEvents(folder, application, 1))?.[0]?.kind, "handoff");
   }));
 
 // Gap review of 2026-12-13, finding 1: a message after a form ready to submit was never read.

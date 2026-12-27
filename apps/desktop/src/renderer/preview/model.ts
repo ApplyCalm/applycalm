@@ -290,8 +290,13 @@ export type FeedItem =
       readonly waits?: true;
       /** Its form was sent, or may have been, so the card only keeps what was filled. */
       readonly sent?: "yes" | "maybe";
-      /** Its page is gone with all that was filled. `fills`: a press has the agent fill it again. */
-      readonly gone?: "fills" | "stays";
+      /**
+       * Its page is gone with all that was filled. `fills`: a press has the agent fill it again, and
+       * `opened`: also on the page that is open again. `filling`: it does, and `queued`: it will.
+       * `opens`: only its page opens again, and `stays`: a card about the site comes first. `over`: a
+       * later form took its place.
+       */
+      readonly gone?: "fills" | "opened" | "filling" | "queued" | "opens" | "stays" | "over";
     }
   /** The site a job link's turn asks the person to sign in to, as ApplyCalm's tab names it. */
   | { readonly kind: "signIn"; readonly at: Date; readonly site: string }
@@ -386,8 +391,14 @@ export type FeedItem =
    * is the status it had, while it is still Applied by that move.
    */
   | { readonly kind: "applied"; readonly at: Date; readonly site: string; readonly back?: Status }
-  /** The person sent a form on `site`. While it `asks`, its line offers Mark as applied. */
-  | { readonly kind: "maybeSent"; readonly at: Date; readonly site: string; readonly asks?: true }
+  /** The person sent a form on `site`. While it `asks`, its line offers Mark as applied, not as the main step once a newer form is `older`. */
+  | {
+      readonly kind: "maybeSent";
+      readonly at: Date;
+      readonly site: string;
+      readonly asks?: true;
+      readonly older?: true;
+    }
   /** The person's Codex sends runs to another provider, and ApplyCalm asks before the first. */
   | {
       readonly kind: "provider";

@@ -116,7 +116,7 @@ export function MaybeSent({ item }: { readonly item: Item<"maybeSent"> }) {
     >
       {item.asks === true ? (
         // The step the person takes next, so the ready card over it leads no more (live-fill.ts).
-        <Button kind="main" onClick={() => actions?.move("applied")}>
+        <Button kind={item.older ? "quiet" : "main"} onClick={() => actions?.move("applied")}>
           {t("workspace.markApplied")}
         </Button>
       ) : null}

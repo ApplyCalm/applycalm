@@ -1,5 +1,6 @@
 // What the browser asks of the rest of the app.
 import { type ProfilesStart, startProfiles } from "./browser-profiles-ipc.ts";
+import type { FormPageOptions } from "./form-page-ipc.ts";
 import type { JobRuns } from "./job-run.ts";
 import type { PersonReads } from "./page-point.ts";
 
@@ -8,15 +9,20 @@ import type { PersonReads } from "./page-point.ts";
  * until then no turn drives the tab.
  */
 export const askedByBrowser = async (
-  asking: ProfilesStart,
+  asking: ProfilesStart & Pick<FormPageOptions, "changed">,
   runs: () => JobRuns | undefined,
   { takeFailed }: { readonly takeFailed: (error: unknown) => void },
 ) => ({
+  changed: asking.changed,
   profiles: await startProfiles(asking, runs),
   noMoreBoxes: () => asking.text.t("browser.noMoreBoxes"),
   look: () => asking.settings.current().browserLook ?? "system",
   personDrives: () => runs()?.personDrives() ?? true,
   holdsPage: (application: number) => runs()?.holdsPage(application) ?? false,
+  goesOn: (application: number) => {
+    const { working = false, drives = false } = runs()?.activity(application) ?? {};
+    return working || drives || runs()?.goingOn(application) === true;
+  },
   personUses: (application: number) => runs()?.used(application),
   keptTabMoved: (application: number) => runs()?.keptTabMoved(application),
   pageClosed: () => void runs()?.line?.next().catch(takeFailed),

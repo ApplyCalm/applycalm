@@ -270,6 +270,13 @@ void test("the menu reads the list as it opens when it was never read or its las
   await openNow("stash-17", broken);
   await assert.rejects(readNow("stash-17", broken), /disk is full/);
   assert.equal(now("stash-17").problem, "read");
+  // Its Try again stands on those words, so they stay while the list is read once more.
+  const again = Promise.withResolvers<never>();
+  const reading = readNow("stash-17", { ...broken, stashedMessages: () => again.promise });
+  await Promise.resolve();
+  assert.equal(now("stash-17").problem, "read");
+  again.reject(new Error("The disk is full"));
+  await assert.rejects(reading, /disk is full/);
   await openNow("stash-17", callsOver(held("One.", "Two.")).calls);
   assert.deepEqual([now("stash-17").list, now("stash-17").problem], [["One.", "Two."], undefined]);
   // The words of another failure stand as the menu opens with them.

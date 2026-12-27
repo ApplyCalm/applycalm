@@ -10,9 +10,16 @@ import { closedBeforeApplying } from "./postings.ts";
 import { preferenceFacts } from "./preferences.ts";
 import { listEntries, loadProfile } from "./profile.ts";
 import { givenAnswers, plainOf, savedAnswers, waitingQuestions } from "./questions.ts";
-import type { NewRunEvent, PauseReason } from "./run-events.ts";
-import { byHand, maybeSentIn, pageWaitsAfter, questionWaits, readyStands } from "./page-waits.ts";
-import { append, atWork, changeStatus, runsOf, waitingAsk } from "./runs.ts";
+import type { NewRunEvent, PauseReason, RunEvent } from "./run-events.ts";
+import {
+  byHand,
+  maybeSentIn,
+  onThisForm,
+  pageWaitsAfter,
+  questionWaits,
+  readyStands,
+} from "./page-waits.ts";
+import { append, atWork, changeStatus, runsOf, type StoredRun, waitingAsk } from "./runs.ts";
 
 const now = Effect.map(Clock.currentTimeMillis, (millis) => new Date(millis).toISOString());
 
@@ -193,31 +200,52 @@ export const refusedSite = (application: number) =>
     return answer?.kind === "siteAnswer" && !answer.confirmed ? card.address : undefined;
   });
 
+// What a turn leaves in a form, or says of it.
+const ON_A_FORM: readonly RunEvent["kind"][] = ["filled", "attached", "handoff"];
+
+/**
+ * Notes on the last run of `application` that its form's page is gone, once for each form, so what
+ * was filled there counts no more and its handoff stands no more.
+ */
+const noteFormGone = (application: number) =>
+  Effect.gen(function* () {
+    const runs = yield* runsOf(application);
+    const last = runs.at(-1);
+    const since = onThisForm(runs.flatMap((run) => run.events));
+    if (last === undefined || !since.some(({ kind }) => ON_A_FORM.includes(kind))) return;
+    yield* append(last.id, [{ kind: "formGone", at: yield* now }]);
+  });
+
+/** Whether the fill of `application` may start over: its form was ready, and none of it was sent. */
+const startsOver = (application: number, runs: readonly StoredRun[]) =>
+  Effect.gen(function* () {
+    if (!AT_WORK.includes(yield* statusOf(application))) return false;
+    if (yield* closedBeforeApplying(application)) return false;
+    if (byHand(runs) || questionWaits(runs) || !readyStands(runs)) return false;
+    // Another application for the job holds this one back until the person says to go on.
+    return (yield* forkHold(application)) === undefined;
+  });
+
 /**
  * The person's word to fill again the form of `application`, handed over as ready on a page that is
  * gone, as after the app closed. The fill is due from then on. Gives false, and changes nothing,
  * while a turn works, and where no such form waits or one of it may have been sent, as filling it
- * again could send the application twice.
+ * again could send the application twice. Without `pageGone`, a fill that stopped on its new page
+ * goes on there.
  */
-export const fillAgain = (application: number) =>
+export const fillAgain = (application: number, pageGone = true) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
-    const at = yield* now;
     const filling = Effect.gen(function* () {
       const runs = yield* runsOf(application);
-      const last = runs.at(-1);
-      if (last === undefined || last.state === "working") return false;
+      if (runs.length === 0 || runs.at(-1)?.state === "working") return false;
       const events = runs.flatMap((run) => run.events);
       const ready = events.findLastIndex((event) => event.kind === "handoff");
       if (maybeSentIn(events.slice(ready + 1))) return false;
-      if ((yield* dueTurn(application)) === "fill") return true;
-      if (!AT_WORK.includes(yield* statusOf(application))) return false;
-      if (yield* closedBeforeApplying(application)) return false;
-      if (byHand(runs) || questionWaits(runs) || !readyStands(runs)) return false;
-      // Another application for the job holds this one back until the person says to go on.
-      if ((yield* forkHold(application)) !== undefined) return false;
-      yield* append(last.id, [{ kind: "formGone", at }]);
-      yield* changeStatus(application, "in_progress");
+      const due = (yield* dueTurn(application)) === "fill";
+      if (!due && !(yield* startsOver(application, runs))) return false;
+      if (pageGone || !due) yield* noteFormGone(application);
+      if (!due) yield* changeStatus(application, "in_progress");
       return true;
     });
     return yield* sql.withTransaction(filling);
@@ -225,7 +253,11 @@ export const fillAgain = (application: number) =>
 
 /**
  * The person's Hand back: the turn goes on, so an application that waited on them after a handoff
- * is in progress again. A form ready to submit stays ready.
+ * is in progress again. A form ready to submit stays ready. With `pageGone`, a fill that is due
+ * starts on a new page.
  */
-export const handBack = (application: number) =>
-  changeStatus(application, "in_progress", ["needs_you"]);
+export const handBack = (application: number, pageGone = false) =>
+  Effect.gen(function* () {
+    if (pageGone && (yield* dueTurn(application)) === "fill") yield* noteFormGone(application);
+    yield* changeStatus(application, "in_progress", ["needs_you"]);
+  });

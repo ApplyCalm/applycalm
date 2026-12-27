@@ -36,8 +36,8 @@ import { type KeptPages, type KeptTabs, keptTabs } from "./kept-tabs.ts";
 import { profilePages } from "./profile-pages.ts";
 import { serveFloating } from "./floating-tab.ts";
 import { type LiveTabs, tabsForPhone } from "./live-tabs.ts";
-import { isForm } from "./form-page.ts";
-import { serveJobPages } from "./form-page-ipc.ts";
+import type { FormTab } from "./form-page.ts";
+import { type FormPageOptions, formTab, serveJobPages } from "./form-page-ipc.ts";
 import { serveFind } from "./page-find.ts";
 import { agentHas } from "./tab-driver.ts";
 import type { Workspace } from "./workspace.ts";
@@ -50,7 +50,7 @@ import { looksAt, looksIn, type States, tabTells, type Tells } from "./tabs-told
 function serveNavigation(
   window: BrowserWindow,
   workspace: Workspace,
-  onShow: OnShow & { readonly states: States },
+  onShow: OnShow & FormPageOptions & { readonly states: States },
   byPerson: ByPerson,
 ) {
   const { persons } = onShow;
@@ -148,7 +148,7 @@ function serveKeys(window: BrowserWindow, reads: PersonReads, turned: () => void
   };
 }
 
-export interface BrowserOptions {
+export interface BrowserOptions extends FormPageOptions {
   /** Where each file a page of the tabs downloads is saved. */
   readonly downloads: PlaceDownload;
   /** Whether no turn of the agent's is at work, or the person took the tab, so a form may post. */
@@ -193,8 +193,8 @@ export interface ServedBrowser {
   /** The first page of each set of tabs. */
   readonly pages: () => readonly WebContents[];
   readonly kept: KeptPages;
-  /** Whether a tab holds the form that a turn of the application worked on. */
-  readonly holdsForm: (application: number) => boolean;
+  /** What the first tab of the application has of its form. */
+  readonly formTab: (application: number) => FormTab | undefined;
   readonly liveTabs: LiveTabs;
   /** The shown tab's latest state, or null while the open application has no page. */
   readonly currentTab: () => TabState | null;
@@ -450,7 +450,7 @@ export function serveBrowser(
     await Promise.all([agents ? options.personMoves(named) : undefined, move()]);
   };
   watchUses(options.personUses);
-  serveNavigation(window, workspace, { ...onShow, states }, byPerson);
+  serveNavigation(window, workspace, { ...options, ...onShow, states }, byPerson);
   servePlace(window, onShow.place);
   serveBar(window, now, byPerson);
   // The picture goes to the app's own page alone, and is written nowhere. One taken as the tab
@@ -468,7 +468,7 @@ export function serveBrowser(
     tab: () => tabs.agents().page,
     pages: () => tabs.all().map((one) => one.page),
     kept: keptPages({ ...onShow, states }, options.turned),
-    holdsForm: (application) => isForm(tabs.of(application)?.page),
+    formTab: (application) => formTab(onShow, application),
     liveTabs,
     currentTab: () => latest,
     openJob: onShow.open,

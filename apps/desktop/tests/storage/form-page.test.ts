@@ -1,12 +1,24 @@
-// The page of a filled form that the browser holds no more, as after the app closed (Next 888): what
-// the application's page is told, and the only address the person's press may open.
+// The page of a filled form that the browser holds no more, as after the app closed (Next 888): when
+// it counts as gone, and what the person's press may open.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { tabOwners } from "@applycalm/browser-engine/tab-owners";
-import { addApplication } from "@applycalm/core/applications";
-import { answerSite, askSite, proposeRoute, startRun, waitingAsk } from "@applycalm/core/runs";
+import type { Resolve } from "@applycalm/browser-engine/guard/public";
+import { addApplication, statusOf } from "@applycalm/core/applications";
+import { handOff } from "@applycalm/core/fill";
+import {
+  answerSite,
+  askSite,
+  endRun,
+  listConfirmedSites,
+  proposeRoute,
+  revokeConfirmedSite,
+  startRun,
+  waitingAsk,
+} from "@applycalm/core/runs";
+import { askSiteAgain } from "@applycalm/core/site-again";
 import type { FeedEvent } from "../../src/shared/job.ts";
-import { formAddress, formGone, isForm } from "../../src/main/form-page.ts";
+import { formGone, openForm, sameForm } from "../../src/main/form-page.ts";
+import type { Workspace } from "../../src/main/workspace.ts";
 import { withPhones } from "./phone-desk.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
@@ -16,60 +28,125 @@ const onWeb = async () => ["93.184.216.34"];
 const atHome = async () => ["192.168.1.1"];
 const at = "2026-12-27T08:00:00.000Z";
 
-void test("the form opens again only on the site the person confirmed, and only on the public web", () =>
-  withPhones(async ({ workspace }) => {
-    const application = await workspace(
-      addApplication({
-        company: "Orchard Lane",
-        roleTitle: "Garden planner",
-        location: null,
-        sourceUrl: `https://${HOST}/garden-planner`,
-        status: "in_progress",
-      }),
-    );
-    const run = await workspace(startRun(application, "codex"));
-    const evidence = "The posting links here.";
-    await workspace(proposeRoute(run, { kind: "employer_site", url: FORM, evidence }));
-    await workspace(askSite(run, HOST));
-    assert.equal(await formAddress(workspace, application, onWeb), undefined);
+/** An application whose form is on the site the person confirmed, or that still asks about it. */
+async function onForm(workspace: Workspace) {
+  const application = await workspace(
+    addApplication({
+      company: "Orchard Lane",
+      roleTitle: "Garden planner",
+      location: null,
+      sourceUrl: `https://${HOST}/garden-planner`,
+      status: "in_progress",
+    }),
+  );
+  const run = await workspace(startRun(application, "codex"));
+  const evidence = "The posting links here.";
+  await workspace(proposeRoute(run, { kind: "employer_site", url: FORM, evidence }));
+  await workspace(askSite(run, HOST));
+  const confirm = async () => {
     const asked = (await workspace(waitingAsk(application)))?.ask.at ?? "";
     await workspace(answerSite(application, { domain: HOST, asked, confirmed: true }));
-    assert.equal((await formAddress(workspace, application, onWeb))?.href, FORM);
-    assert.equal(await formAddress(workspace, application, atHome), undefined);
+  };
+  return { application, run, confirm };
+}
+
+/** The steps the button takes in the browser, with what they did. */
+function steps(resolve: Resolve = onWeb) {
+  const moved: string[] = [];
+  const now = { stands: true, shows: false };
+  return {
+    moved,
+    now,
+    with: {
+      resolve,
+      stands: () => now.stands,
+      shows: () => now.shows,
+      moves: async (address: URL) => void moved.push(address.href),
+    },
+  };
+}
+
+void test("the form opens again on the confirmed site alone, and on the public web alone", () =>
+  withPhones(async ({ workspace }) => {
+    const { application, confirm } = await onForm(workspace);
+    const early = steps();
+    assert.equal(await openForm(workspace, application, early.with), "notConfirmed");
+    await confirm();
+    const home = steps(atHome);
+    assert.equal(await openForm(workspace, application, home.with), "failed");
+    assert.deepEqual([...early.moved, ...home.moved], []);
+    const web = steps();
+    assert.equal(await openForm(workspace, application, web.with), "done");
+    assert.deepEqual(web.moved, [FORM]);
+    // The page that is open already is shown and not loaded over what the person typed.
+    web.now.shows = true;
+    assert.equal(await openForm(workspace, application, web.with), "done");
+    assert.deepEqual(web.moved, [FORM]);
   }));
 
-void test("a form handed over as ready is gone once no tab holds a page its turn worked on", () => {
-  const ready: FeedEvent = { kind: "handoff", reason: "ready_to_submit", message: "Read it.", at };
-  const signIn: FeedEvent = { ...ready, reason: "login_required" };
-  assert.deepEqual(
-    formGone([{ events: [ready] }], () => false),
-    { formGone: true },
-  );
-  assert.deepEqual(
-    formGone([{ events: [ready] }], () => true),
-    {},
-  );
-  // A page handed over for another reason waits for Hand back, which has its own words.
-  assert.deepEqual(
-    formGone([{ events: [ready] }, { events: [signIn] }], () => false),
-    {},
-  );
-  assert.deepEqual(
-    formGone([], () => false),
-    {},
-  );
+void test("a slow address moves no tab once the agent has the application", () =>
+  withPhones(async ({ workspace }) => {
+    const { application, confirm } = await onForm(workspace);
+    await confirm();
+    const slow = steps(async () => {
+      slow.now.stands = false;
+      return onWeb();
+    });
+    assert.equal(await openForm(workspace, application, slow.with), "done");
+    assert.deepEqual(slow.moved, []);
+  }));
+
+void test("a yes taken back while the address is looked up opens nothing", () =>
+  withPhones(async ({ workspace }) => {
+    const { application, confirm } = await onForm(workspace);
+    await confirm();
+    const slow = steps(async () => {
+      for (const { id } of await workspace(listConfirmedSites))
+        await workspace(revokeConfirmedSite(id));
+      return onWeb();
+    });
+    assert.equal(await openForm(workspace, application, slow.with), "notConfirmed");
+    assert.deepEqual(slow.moved, []);
+  }));
+
+void test("a site taken back in Settings is asked about again, and the yes leaves the form as it was", () =>
+  withPhones(async ({ workspace }) => {
+    const { application, run, confirm } = await onForm(workspace);
+    await confirm();
+    await workspace(handOff(run, { reason: "ready_to_submit", message: "Read it." }));
+    await workspace(endRun(run, "ended"));
+    assert.equal(await workspace(askSiteAgain(application)), false, "the yes stands");
+    for (const { id } of await workspace(listConfirmedSites))
+      await workspace(revokeConfirmedSite(id));
+    assert.equal(await openForm(workspace, application, steps().with), "notConfirmed");
+    assert.equal(await workspace(askSiteAgain(application)), true);
+    assert.equal(await workspace(askSiteAgain(application)), false, "the card waits already");
+    assert.equal(await workspace(statusOf(application)), "needs_you");
+    assert.equal((await workspace(waitingAsk(application)))?.ask.address, FORM);
+    await confirm();
+    assert.equal(await workspace(statusOf(application)), "ready");
+    assert.equal(await openForm(workspace, application, steps().with), "done");
+  }));
+
+void test("another posting of the same employer is not the form's page", () => {
+  const form = `https://${HOST}/garden-planner/apply?job=7`;
+  for (const same of [form, `${form}#top`, `https://${HOST}/garden-planner/apply/step-2?job=7&x=1`])
+    assert.equal(sameForm(form, same), true, same);
+  for (const other of [
+    `https://${HOST}/head-gardener/apply?job=7`,
+    `https://${HOST}/garden-planner/apply?job=8`,
+    `https://${HOST}/garden-planner/apply-now?job=7`,
+    `https://elsewhere.example/garden-planner/apply?job=7`,
+    "",
+  ])
+    assert.equal(sameForm(form, other), false, other);
 });
 
-void test("a page the person opened is no form the agent filled", () => {
-  const page = { id: 9731, isDestroyed: () => false };
-  try {
-    assert.equal(isForm(undefined), false);
-    tabOwners.bindPersons(page.id, 7);
-    assert.equal(isForm(page), false);
-    tabOwners.bindPrimary(page.id, 7);
-    assert.equal(isForm(page), true);
-    assert.equal(isForm({ ...page, isDestroyed: () => true }), false);
-  } finally {
-    tabOwners.forget(page.id);
-  }
+void test("a form once noted as gone stays gone in a tab the agent fills, until a new one is handed over", () => {
+  const ready: FeedEvent = { kind: "handoff", reason: "ready_to_submit", message: "Read it.", at };
+  const noted: FeedEvent = { kind: "formGone", at };
+  assert.equal(formGone([{ events: [ready] }], true), false);
+  assert.equal(formGone([{ events: [ready] }], false), true);
+  assert.equal(formGone([{ events: [ready, noted] }, { events: [] }], true), true);
+  assert.equal(formGone([{ events: [ready, noted] }, { events: [ready] }], true), false);
 });

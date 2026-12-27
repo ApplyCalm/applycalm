@@ -396,7 +396,7 @@ async function start(): Promise<void> {
   const last = { workspace, folder, journal: heldJournal(folder), failed: caught.actionFailed };
   const told = { ...last, changed, settings: settings.current };
   const { held, watches } = formWatches(told, () => runs);
-  const asks = await askedByBrowser({ ...last, window, settings, text }, () => runs, caught);
+  const asks = await askedByBrowser({ ...told, window, settings, text }, () => runs, caught);
   const browser = serveBrowser(window, workspace, { ...forTabs, downloads, ...watches, ...asks });
   serveSettings(window, loaded, settings, { text, browser, tell });
   serveProfile(window, last);

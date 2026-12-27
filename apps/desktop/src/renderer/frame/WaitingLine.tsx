@@ -183,12 +183,12 @@ function AfterRestart() {
 }
 
 /** Says what makes room for one that has none, while every tab holds a page for the person. */
-function NoRoom() {
+function NoRoom({ onPick }: Pick<WaitingLineProps, "onPick">) {
   const { noRoom } = useLineWords();
   return (
-    <div className="flex flex-col gap-1 px-2 pb-2">
+    <div className="flex flex-col gap-1 px-2 py-2">
       <p className="text-small text-pretty text-ink-muted">{noRoom}</p>
-      <RoomHolders />
+      <RoomHolders onPick={onPick} />
     </div>
   );
 }
@@ -224,7 +224,6 @@ function Line({
         <span className="font-normal tabular-nums">{count(rows.length, locale)}</span>
       </p>
       {rows.some(({ why }) => why === "restart") ? <AfterRestart /> : null}
-      {full.length > 0 && !full.some(({ id }) => id === strip) ? <NoRoom /> : null}
       <div
         ref={list}
         onScroll={(event) => measureEdges(event.currentTarget)}
@@ -235,6 +234,10 @@ function Line({
             <Row key={row.id} row={row} open={row.id === openId} steps={steps} {...picks} />
           ))}
         </ol>
+        {/* Under the rows, so what waits stays in sight, and it scrolls with them where it has no room. */}
+        {full.length > 0 && !full.some(({ id }) => id === strip) ? (
+          <NoRoom onPick={picks.onPick} />
+        ) : null}
       </div>
       <span role="status" className="sr-only">
         {steps.said}

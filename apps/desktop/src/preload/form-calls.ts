@@ -3,14 +3,21 @@
 import { ipcRenderer } from "electron";
 import { type ApplyCalmBridge, CHANNELS } from "../shared/bridge.ts";
 import { parsePictureAddress } from "../shared/job-pictures.ts";
+import { parseFormPress } from "../shared/sent-form.ts";
 import { answeredTrue } from "./send.ts";
 
-type Calls = Pick<ApplyCalmBridge, "formPicture" | "reviewForm" | "openForm" | "fillAgain">;
+type Calls = Pick<
+  ApplyCalmBridge,
+  "formPicture" | "reviewForm" | "openForm" | "fillAgain" | "askSiteAgain"
+>;
 
 export const formCalls: Calls = {
   formPicture: async (ask) =>
     parsePictureAddress(await ipcRenderer.invoke(CHANNELS.formPicture, ask)),
   reviewForm: (application) => answeredTrue(CHANNELS.reviewForm, application),
-  openForm: (application) => answeredTrue(CHANNELS.openForm, application),
-  fillAgain: (application) => answeredTrue(CHANNELS.fillAgain, application),
+  openForm: async (application) =>
+    parseFormPress(await ipcRenderer.invoke(CHANNELS.openForm, application)),
+  fillAgain: async (application) =>
+    parseFormPress(await ipcRenderer.invoke(CHANNELS.fillAgain, application)),
+  askSiteAgain: (application) => answeredTrue(CHANNELS.askSiteAgain, application),
 };

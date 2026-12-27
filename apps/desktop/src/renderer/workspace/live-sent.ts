@@ -27,8 +27,15 @@ const WORK: Readonly<Record<Extract<Sent, { kind: "applied" }>["from"], Status>>
 export function sentLine(sent: Sent, view: JobView): FeedItem {
   const { status } = view.application;
   const line = { at: new Date(sent.at), site: sent.site };
-  if (sent.kind === "maybeSent")
-    return { kind: "maybeSent", ...line, ...(atWork(status) ? { asks: true } : {}) };
+  if (sent.kind === "maybeSent") {
+    const events = view.runs.flatMap((run) => run.events);
+    // A form handed over since is the step the person is at, so this line leads no more.
+    const older = events
+      .slice(events.indexOf(sent))
+      .some((event) => event.kind === "handoff" && event.reason === "ready_to_submit");
+    const asks = atWork(status) ? { asks: true as const } : {};
+    return { kind: "maybeSent", ...line, ...asks, ...(older ? { older } : {}) };
+  }
   // A later move to Applied is the person's own, and takes the way back with it.
   const stands = status === "applied" && view.appliedAt === sent.at;
   const back = stands ? { back: WORK[sent.from] } : {};

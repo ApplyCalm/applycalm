@@ -6,7 +6,13 @@ import { useFrameData } from "./frame-data.ts";
 import { holdersOf } from "./line-rows.ts";
 import { useLineJobs } from "./line-words.ts";
 
-export function RoomHolders({ className = "" }: { readonly className?: string }) {
+interface RoomHoldersProps {
+  readonly className?: string;
+  /** Runs as a link is pressed, as a drawer that holds the line closes. */
+  readonly onPick?: (() => void) | undefined;
+}
+
+export function RoomHolders({ className = "", onPick }: RoomHoldersProps) {
   const { t } = useTranslation();
   const { line, base } = useFrameData();
   const known = useLineJobs();
@@ -22,6 +28,7 @@ export function RoomHolders({ className = "" }: { readonly className?: string })
         <li key={id} className="flex max-w-full min-w-0">
           <a
             href={`${base}workspace/${id}`}
+            onClick={onPick}
             className={`min-w-0 truncate rounded-control text-link underline underline-offset-2 ${FOCUS}`}
           >
             <bdi>{name}</bdi>
