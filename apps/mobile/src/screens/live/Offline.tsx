@@ -28,13 +28,20 @@ export function Offline({ away }: { readonly away: boolean }) {
         // At large text the button goes under the words, as there is no room for both.
         flexDirection: beside,
         alignItems: beside === "row" ? "center" : "stretch",
-        paddingTop: beside === "row" ? 0 : SPACE.s,
         paddingStart: SPACE.l,
         paddingEnd: SPACE.s,
         backgroundColor: colours.sunken,
       }}
     >
-      <View style={{ flexGrow: 1, flexShrink: 1, flexDirection: "row", gap: SPACE.s }}>
+      <View
+        style={{
+          flexGrow: 1,
+          flexShrink: 1,
+          flexDirection: "row",
+          gap: SPACE.s,
+          paddingVertical: SPACE.s,
+        }}
+      >
         <Spinner before="small" />
         <Said size="small" fills maxFontSizeMultiplier={MOST.bar}>
           {away ? t("live.old") : t("needs.calling")}

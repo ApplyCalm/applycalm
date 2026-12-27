@@ -94,4 +94,7 @@ void test("a page whose picture does not come says where to look instead", () =>
   // Why it does not come is said first, where the computer told.
   assert.equal(lineOf({ ...late, ended: "crashed" }), "crashedThere");
   assert.equal(lineOf({ ...late, locked: "pointing" }), "pointing");
+  // A form that waits for them is what they can still do something about.
+  assert.equal(lineOf({ ...late, held: true, yours: true }), "held");
+  assert.equal(lineOf({ ...late, yours: true }), "late");
 });

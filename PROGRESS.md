@@ -28,6 +28,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-27 The council's second round on [#531](https://github.com/ApplyCalm/applycalm/pull/531): the phone asks about a site only when the whole address matches, a late picture of the page before keeps its own address, and no button takes the place of another under a second tap.
 - 2026-12-27 The council on [#531](https://github.com/ApplyCalm/applycalm/pull/531) found that the phone could ask about a site under the picture of another page. It asks only under the very page the card names now, and a tap meant for the page presses no answer.
 - 2026-12-27 The phone's live page gives the page its room: one slim line while it is not connected, the company in its title, the site on one line, and only buttons that can do something. The site card is answered there too.
 - 2026-12-27 The council's second round on [#530](https://github.com/ApplyCalm/applycalm/pull/530): a page the person looks at keeps its tabs from another application's turn, does not open once they answered, is found again after a restart, and Hand back on the phone lets go of it alone.
@@ -57,4 +58,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-26 Each of the four new rules for a field's own words opens only what it knows in full. A name "as on" a document needs a document's whole name and nothing beside it, a list after a birth date needs a known question and no option that may be a date, and a Latin "i" reads the same in every word around a field.
 - 2026-12-26 A yes to a helper also ends when its tool's folder or program path changes, and ApplyCalm compares it again just before the text goes. A Codex account added with empty fields still follows Codex's own.
 - 2026-12-26 A search or a helper that waits in line keeps the account it started with. The page of an added account names it, the last step of Add provider shows the folder first and the rest under Advanced, and a custom model can be removed from its row.
-- 2026-12-26 The end-to-end test of a Codex sign-in names the custom model's field among the six controls that can't change meanwhile.

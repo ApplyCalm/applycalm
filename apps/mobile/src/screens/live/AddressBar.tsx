@@ -50,7 +50,7 @@ export function AddressBar({ page, shown, ready, closed, held, onTabs }: Address
       <View
         accessible
         accessibilityLabel={`${t("browser.address")}: ${tab?.address ?? ""}`}
-        style={{ flexGrow: 1, flexShrink: 1, flexDirection: "row" }}
+        style={{ flexGrow: 1, flexShrink: 1, flexDirection: "row", paddingVertical: SPACE.s }}
       >
         {/* One line, read from left to right. The path alone gives way. A site wider than the bar takes
             more lines, so no part of it is cut. */}

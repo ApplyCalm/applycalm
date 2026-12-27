@@ -298,7 +298,10 @@ void test("a picture keeps the address its page had, whatever the tab goes on to
     await names(guest, 5, { ...TAB, address: "https://elsewhere.example/" });
     const next = await shown(({ tab }) => tab?.address === "https://elsewhere.example/");
     assert.equal(next.drawn?.address, TAB.address);
-    await pictures(now, guest, { number: 2, document: 2 });
+    // One more of the page before was still on its way.
+    await pictures(now, guest, { number: 2 });
+    assert.equal(page.shown().drawn?.address, TAB.address);
+    await pictures(now, guest, { number: 3, document: 2 });
     assert.equal(page.shown().drawn?.address, "https://elsewhere.example/");
   }),
 );

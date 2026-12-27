@@ -843,3 +843,5 @@ The numbers from 648 to 684 and from 687 to 694 are left for other branches.
 915. Show the number of tabs in the tabs' button of the phone's live page. Its three sheets read as layers of a map (`AddressBar.tsx`).
 916. Leave the page more room at large text on the phone's live page, where the bar at the bottom takes over a third of the screen, and let the icons there grow as DESIGN.md says (`AskSite.tsx`, `IconButton.tsx`).
 917. Say on the phone's live page whether Take control can stop the agent. While it only reads a job, the computer refuses the press, and the phone says to try again (`#free` in `phone-live.ts`).
+918. Find why three runs of `phone-turns.e2e.ts` fail on the Mac used here since after 2026-12-24: `takes` and `frame-sites` get few or no pictures of a hidden tab, and `typed-sends` hangs or differs. They fail with the code that passed that evening too (724aac008), on the same Electron.
+919. Say "http" in the address bar of the phone's live page when a site has no encryption (`splitAddress` in `address.ts`).
