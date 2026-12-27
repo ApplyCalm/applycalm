@@ -168,7 +168,7 @@ export function opensPage(page: PageOfTab, url: string, by: "agent" | "person"):
   const openedIn = application === undefined ? tabOwners.ownerOf(page.id) : undefined;
   const shown = shownIn(page);
   // The first page of a tab made to look at one is that page. The person opens any after it.
-  const first = shown.entries.length === 0 && (shown.last === undefined || shown.last.url === url);
+  const first = shown.whose === NO_ONE && (shown.last === undefined || shown.last.url === url);
   const lookedFor = first ? tabOwners.sourceOf(page.id) : undefined;
   const whose = { application, persons: byPerson, openedIn, lookedFor };
   shown.last = { url, whose };
@@ -256,7 +256,7 @@ export function ownPage(
   // A page that crashed before it first showed left no address of its own.
   const never = shown.entries.length === 0 ? shown.last : undefined;
   const { url, whose } = shown.opening ?? never ?? { url: page.getURL(), whose: shown.whose };
-  if (whose.lookedFor === application) return true;
+  if (whose.lookedFor !== undefined) return whose.lookedFor === application;
   if (whose.application === application && !whose.persons) return true;
   if (whose.application !== undefined && !whose.persons) return false;
   const full = inFull(url);

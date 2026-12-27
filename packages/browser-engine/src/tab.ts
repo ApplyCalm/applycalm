@@ -512,7 +512,7 @@ export function openTab(window: BrowserWindow, options: TabOptions): BrowserTab 
       if (asked !== undefined) tabOwners.markAsked(child.id, { application, address: asked });
       return openIn(tabs, child, address).then(() => true);
     },
-    closeOtherSources: (application) => leaveSources(tabs, application),
+    closeOtherSources: (application) => leaveSources(tabs, application, () => report(tabs)),
     back: () => onShown((shown) => goesBy(shown, -1)),
     forward: () => onShown((shown) => goesBy(shown, 1)),
     reload: () =>

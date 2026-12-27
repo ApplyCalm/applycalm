@@ -284,11 +284,18 @@ void test("a page opened to look at goes with its application, and one the perso
   const tab = looksAt(1);
   tab.goes(REVIEW);
   assert.deepEqual([ownPage(tab, 1, []), ownPage(tab, 2, [])], [true, false]);
+  assert.equal(ownPage(tab, 2, [REVIEW]), false, "nor with a copy that has the same form");
   const popup = new Tab();
   inheritPage(tab, popup);
   followPages(popup);
   popup.goes(REVIEW);
   assert.equal(ownPage(popup, 1, []), true, "with the window its page opened");
+  const empty = new Tab();
+  tabOwners.bindSource(empty.id, 1);
+  inheritPage(tab, empty);
+  followPages(empty);
+  empty.opens(OTHER, "person");
+  assert.equal(ownPage(empty, 1, []), false, "but not what the person typed in an empty one");
   tab.opens(OTHER, "person");
   assert.equal(ownPage(tab, 1, []), false, "an address typed over it is the person's own page");
   tab.back();
