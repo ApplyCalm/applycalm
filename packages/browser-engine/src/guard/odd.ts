@@ -5,7 +5,7 @@
 // Japanese, Chinese, Korean or Hindi ones, and a joiner inside a Persian or Hindi word, are not, as
 // the owner chose on 2026-12-23.
 
-import { type CyrillicI, lettersFor, readWith } from "./cyrillic-i.ts";
+import { withCyrillicI } from "./cyrillic-i.ts";
 import { holdsOnly, mixesPlainly } from "./mixed-words.ts";
 import { nameAsOn } from "./name-as-on.ts";
 import { mayName } from "./private-words.ts";
@@ -180,18 +180,19 @@ const FIELD_ROLES = new Set(
   "checkbox combobox listbox option radio searchbox slider spinbutton switch textbox".split(" "),
 );
 
-/** `field` with its words' Latin "i" as the Cyrillic letter `own` (cyrillic-i.ts), but not a button's. */
-function inOneScript(field: OddWords, own: CyrillicI): OddWords {
-  const reads = (text: string) => readWith(text, own);
+/** `field` with its words' Latin "i" as the Cyrillic letter (cyrillic-i.ts), but not a button's. */
+function inOneScript(field: OddWords): OddWords {
   const { name, placeholder, groups, written, beside, role = "", tag } = field;
   if (!FIELD_ROLES.has(role) || tag?.toLowerCase() === "button") return field;
   return {
     ...field,
-    name: reads(name),
-    ...(placeholder === undefined ? {} : { placeholder: reads(placeholder) }),
-    ...(groups === undefined ? {} : { groups: groups.map(reads) }),
-    ...(beside === undefined ? {} : { beside: reads(beside) }),
-    ...(written === undefined || written === "unread" ? {} : { written: written.map(reads) }),
+    name: withCyrillicI(name),
+    ...(placeholder === undefined ? {} : { placeholder: withCyrillicI(placeholder) }),
+    ...(groups === undefined ? {} : { groups: groups.map(withCyrillicI) }),
+    ...(beside === undefined ? {} : { beside: withCyrillicI(beside) }),
+    ...(written === undefined || written === "unread"
+      ? {}
+      : { written: written.map(withCyrillicI) }),
   };
 }
 
@@ -207,21 +208,15 @@ function lessTheId(field: OddWords): OddWords {
 }
 
 /**
- * Whether only the person fills `field`, its words in one script: they hold an odd character, or
- * the guard reads them, or the words beside it in place of its name, or as a group's around a short
- * one, as such a field's, or it is a part of what the heading over its group names (heads.ts).
+ * Whether only the person fills the field `shown`: its words hold an odd character, or the guard reads them,
+ * or the words beside it in place of its name, or as a group's around a short one, as such a
+ * field's, or it is a part of what the heading over its group names (heads.ts).
  */
-function isTheirs(field: OddWords): boolean {
+export function isPersonsField(shown: OddWords): boolean {
+  const field = inOneScript(shown);
   if (field.under !== undefined || oddWords(field) || isSensitive(lessTheId(field))) return true;
   const { beside, groups = [], name } = field;
   if (beside === undefined) return false;
   if (holdsOdd(beside) || isSensitive({ ...field, name: beside })) return true;
   return isShortName(name) && isSensitive({ ...field, groups: [...groups, beside] });
-}
-
-/** Whether only the person fills the field `shown`, with either letter a Latin "i" in its words may be. */
-export function isPersonsField(shown: OddWords): boolean {
-  const { name, placeholder = "", groups = [], written = [], beside = "" } = shown;
-  const words = [name, placeholder, beside, ...groups, ...(written === "unread" ? [] : written)];
-  return lettersFor(words).some((own) => isTheirs(inOneScript(shown, own)));
 }

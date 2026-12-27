@@ -10,6 +10,8 @@ const bare = (text: string) =>
     .normalize("NFD")
     .replaceAll(/\p{Mn}|\p{Cf}|[*✱＊ـ]/gu, "")
     .toLowerCase()
+    // As the guard's own lists read the two (guard/fold.ts).
+    .replaceAll("и", "і")
     .trim();
 
 const squashed = (text: string) => bare(text).replaceAll(/\s/g, "");

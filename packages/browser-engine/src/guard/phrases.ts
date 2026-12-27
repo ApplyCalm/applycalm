@@ -82,8 +82,9 @@ const MOST_DROPPED = 2;
 /** The letters of `core` that stay when its language joins something to its end. */
 function stemOf(core: string, { endings = [], drops = "" }: LanguageWords): string {
   if (endings.length === 0) return core;
+  const dropped = wordOf(drops);
   let end = core.length;
-  while (end > core.length - MOST_DROPPED && drops.includes(core.charAt(end - 1))) end -= 1;
+  while (end > core.length - MOST_DROPPED && dropped.includes(core.charAt(end - 1))) end -= 1;
   return end < FEWEST_LETTERS ? core : core.slice(0, end);
 }
 

@@ -1,6 +1,7 @@
 // The words of a birth date and of nothing else, after which a list with no name takes its question
 // from its first option (first-option.ts; ARCHITECTURE §4.4). A change here is the owner's to read
 // line by line (AGENTS.md, rule 28).
+import { withCyrillicI } from "./cyrillic-i.ts";
 import { fold } from "./fold.ts";
 import { isAsking, isBareDate } from "./id-parts.ts";
 import { LANGUAGES } from "./languages/all.ts";
@@ -69,9 +70,12 @@ const IN_BRACKETS = /\(([^()]*)\)|\[([^[\]]*)\]/g;
 export function isBirthDate(text: string): boolean {
   if (text.length > LONGEST) return false;
   // A bracket may ask for more, as "(and passport number)" does, so only the form of a date goes.
-  const own = text.replaceAll(IN_BRACKETS, (whole, round?: string, square?: string) => {
-    return isBareDate(round ?? square ?? "") ? " " : whole;
-  });
+  const own = withCyrillicI(text).replaceAll(
+    IN_BRACKETS,
+    (whole, round?: string, square?: string) => {
+      return isBareDate(round ?? square ?? "") ? " " : whole;
+    },
+  );
   const folded = fold(own);
   return isOnlyBirth(folded) && !isAsking(folded);
 }

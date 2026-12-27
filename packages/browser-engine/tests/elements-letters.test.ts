@@ -61,14 +61,55 @@ void test("a heading with a Latin i holds what the same heading holds with its o
     }
 });
 
-void test("a heading whose Latin i stands for the и of another language holds what it holds with its own letter", () => {
-  for (const words of ["Удостоверение личности", "Водительское удостоверение"])
+void test("a heading holds the parts under it, whichever letter the Latin i of either stands for", () => {
+  const under: readonly (readonly [string, string])[] = [
+    ["Удостоверенiе лiчности", "Номер"],
+    ["Водiтельское удостоверенiе", "Номер"],
+    ["Удостоверенiе лiчности", "Термiн дiї"],
+    ["Посвiдчення особи", "Дата выдачi"],
+    ["Паспорт", "Дата вiдачi"],
+  ];
+  for (const [words, part] of under)
     for (const drawn of [heading, line]) {
-      const own = formOf(drawn(words), ...row("Номер"), ...row("Город"));
-      assert.deepEqual(theirsIn(own), ["Номер"], words);
-      const mixed = formOf(drawn(words.replaceAll("и", "i")), ...row("Номер"), ...row("Город"));
-      assert.deepEqual(theirsIn(mixed), ["Номер"], words);
+      const read = formOf(drawn(words), ...row(part), ...row("Город"));
+      assert.deepEqual(theirsIn(read), [withCyrillicI(part)], `${words}: ${part}`);
     }
+});
+
+void test("a part or a hint after a birth date is the person's, whichever letter its Latin i stands for", () => {
+  const after: readonly (readonly [string, string])[] = [
+    ["Дата на раждане", "Годiна"],
+    ["Дата рождения", "Чiсло"],
+    ["Дата рождения", "Введiте здесь"],
+    ["Датум рођења", "Изаберiте"],
+  ];
+  for (const [birth, name] of after) {
+    const read = formOf(...row(birth), `  - textbox "${name}" ${ref()}`);
+    assert.deepEqual(theirsIn(read), [birth, withCyrillicI(name)], name);
+  }
+  const lists = [1, 2, 3].map(() => `    - combobox "Iзберете" ${ref()}`);
+  const block = formOf(line("Дата на раждане"), `  - generic ${ref()}:`, ...lists);
+  assert.equal(theirsIn(block).length, 3);
+});
+
+void test("a line that ends or only mentions an ID leaves an ordinary date to the agent", () => {
+  const ended = formOf(line("Паспорт"), ...row("Номер"), line("Досвiд"), ...row("Дата"));
+  assert.deepEqual(theirsIn(ended), ["Номер"]);
+  const mentioned = formOf(line("Вкажiть прiзвище згiдно з паспортом"), ...row("Дата"));
+  assert.deepEqual(theirsIn(mentioned), []);
+});
+
+void test("a list after a birth date asks what its first option does, whichever i the date is written with", () => {
+  for (const birth of ["Дата рождения", "Дата рожденiя", "Дата народження", "Мiсяць народження"]) {
+    const list = [`  - combobox ${ref()}:`, `    - option "Выберите страну" [selected]`];
+    const read = formOf(...row(birth), ...list, `    - option "Оман"`);
+    const seen = [...elementsOf(read).values()].filter(({ role }) => role === "combobox");
+    assert.deepEqual(
+      seen.map(({ own }) => own?.asks),
+      ["страну"],
+      birth,
+    );
+  }
 });
 
 void test("a page asks the person for the same fields in either spelling", () => {

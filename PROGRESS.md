@@ -2,7 +2,7 @@
 
 ## Now
 
-Read a Latin "i" in a Cyrillic word of a field with "и" too, so that a private field of a Russian, Bulgarian or Serbian form stays with the person in that spelling (`fix/latin-i-two-ways`). The second audit of the tests is on main since [#528](https://github.com/ApplyCalm/applycalm/pull/528), and no other branch waits.
+Read "и" and "і" as one letter in the guard's lists, as a Latin "i" in a Cyrillic word may stand for either, so that a private field of a Russian, Bulgarian or Serbian form stays with the person in that spelling (`fix/latin-i-two-ways`). The second audit of the tests is on main since [#528](https://github.com/ApplyCalm/applycalm/pull/528), and no other branch waits.
 
 Next, go on with the roadmap, starting with the person's own CVs on the phone.
 
@@ -28,6 +28,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-27 The guard's lists read "и" and "і" as one letter, after the council on [#529](https://github.com/ApplyCalm/applycalm/pull/529) found private fields that reading a field twice still gave the agent, and ordinary ones that it took away.
 - 2026-12-27 The guard reads a Latin "i" in a Cyrillic word of a field as "и" as well as "і", and leaves the field to the person if either reading is private. Merged the second audit of the tests in #528: 1,098 of 10,259 tests are gone, and each screen is still looked at in English and Arabic.
 - 2026-12-27 Put back the test on #528 of Submit pressed just before Save and exit on a slow page, which must ask the person if it was sent. The council's third reviewer found that no other test held it.
 - 2026-12-27 The council's second round on #528 found about 30 screens whose Arabic look no test met any more. Their tests run in both languages again, and the sign-out of a Codex account below a linked data folder is tested again.
@@ -57,4 +58,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-26 The steps of Add provider fit in their dialog, with no sideways scrollbar and no colour cut off.
 - 2026-12-26 New applications start with an account added to a provider, when Settings names it.
 - 2026-12-26 Add provider starts its name step in the name field, and an added account's page takes the focus as the dialog closes.
-- 2026-12-26 The documents describe several setups of a provider, Add provider and custom models.
