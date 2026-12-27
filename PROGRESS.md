@@ -29,6 +29,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-28 An archived application's browser tabs go off show as another application opens (Next 890).
 - 2026-12-28 The waiting-line tests open an application from its own row in the sidebar, no longer from the Workspace row too.
 - 2026-12-28 A form held in a tab the person opened leaves the first tab to the agent, and the tabs an archived application left stay out of a new one (Next 890, council round 2).
 - 2026-12-28 Why a job's link stays closed stands under its button in the empty browser tab, in a wide pane too (Next 890).
@@ -58,4 +59,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-28 The end-to-end test of Find jobs opens each application by its own row, where it took the Workspace row, and the made-up AI answers the pay a posting shows.
 - 2026-12-28 A press meant for one application in the sidebar no longer opens another that came under the pointer a moment before, as in T3 Code. Next 992 is new.
 - 2026-12-28 When a job list goes on, ApplyCalm presses its Load more or Next page itself and reads on up to 40 jobs, says how far it is, stops as the person uses the page, and offers one button for the next 40.
-- 2026-12-28 An end-to-end test takes off all the person looks for while an AI's question stands, and goes on with new words.

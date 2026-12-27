@@ -52,7 +52,10 @@ export function takesTurn(
   return !owner.isPersons() || runs.control.get(application)?.owner === "agent";
 }
 
-/** Whether a turn's agent has tab `tabId`. One of no application, or one they opened, is the person's. */
+/**
+ * Whether a turn's agent has tab `tabId`. One of no application, or one the person opened, is the
+ * person's.
+ */
 export function agentHas(tabId: number): boolean {
   if (tabOwners.isOwn(tabId)) return false;
   const application = tabOwners.ownerOf(tabId);

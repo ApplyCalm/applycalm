@@ -52,7 +52,7 @@ export function closeOwn(
   return leaves.map(({ id }) => id);
 }
 
-/** Closes those as the tabs pass to `application`, and shows the first one in place of one of them. */
+/** Closes those as the tabs pass to `application`, and shows the first in place of one of them. */
 export function leaveOwn(
   tabs: TabViews & { shown: number },
   application: number | undefined,

@@ -1,6 +1,6 @@
-// A tab the person opened with the plus is none of the agent's (Next 890): it holds up no turn, closes
-// while the agent works, shows what its links open and stays behind when the tabs pass to another
-// application. The AI is the scripted stand-in and the pages come from the local server.
+// A tab the person opened with the plus is none of the agent's (Next 890): it holds up no turn,
+// closes while the agent works, shows what its links open and stays behind when the tabs pass to
+// another application. The AI is the scripted stand-in and the pages come from the local server.
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts own-tab
 import assert from "node:assert/strict";
 import { join } from "node:path";
