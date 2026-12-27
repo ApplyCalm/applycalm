@@ -35,6 +35,7 @@ import {
 import { attachmentShot, importCvs, importTurn } from "./fit-steps.ts";
 import { toldTasks } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
+import { goTo } from "./sign-steps.ts";
 
 const neverInFront = watchFront();
 const forms = await startFormServer();
@@ -51,7 +52,7 @@ const button = (page: Page, name: string) => main(page).getByRole("button", { na
 /** With no CV nothing starts, and the ticks are there still when the person comes back. */
 async function needsCv(page: Page, say: Say) {
   const list = new URL(page.url()).hash;
-  await jobRow(page, "Office Manager").getByRole("checkbox").click();
+  await jobRow(page, "Map Tiles Engineer").getByRole("checkbox").click();
   await main(page).locator("footer").getByRole("button").click();
   const dialog = page.getByRole("dialog");
   await shown(dialog.getByText(say("findJobs.start.noCv")));
@@ -61,7 +62,7 @@ async function needsCv(page: Page, say: Say) {
   // Adding it from the list leads back to the list, with the tick still there.
   await shownAt(page, new RegExp(`#cv/import/${list.slice(1)}$`, "u"));
   await page.goto(`applycalm://app/index.html${list}`);
-  await shown(jobRow(page, "Office Manager").getByRole("checkbox", { checked: true }));
+  await shown(jobRow(page, "Map Tiles Engineer").getByRole("checkbox", { checked: true }));
 }
 
 /** The list's own menu is the one of its folder. Removing says that its jobs go too. */
@@ -82,10 +83,10 @@ async function removes(page: Page, say: Say) {
 /** Settings takes the yes to a site back, and the next press asks for it again. */
 async function asksOnceMore(page: Page, say: Say) {
   const list = new URL(page.url()).hash;
-  await page.goto("applycalm://app/index.html#settings/browser");
+  // The card's link opens Settings at the sites.
+  await page.goto("applycalm://app/index.html#settings/browser/sites");
   const site = page.getByText(new RegExp(`^${SITE}:\\d+$`, "u"));
   await shown(site);
-  await site.scrollIntoViewIfNeeded();
   await attachmentShot(page, join(shots, "en-dark-settings.png"));
   await page.getByRole("button", { name: say("settings.sites.revoke"), exact: true }).click();
   await shown(site, { state: "detached" });
@@ -115,7 +116,7 @@ void test(
       await attachmentShot(page, join(shots, "en-dark-private.png"));
       await openList(page, say, listAt("jobs-drawn"));
       await pressAndAgree(page, say);
-      await shown(jobRow(page, "Office Manager").getByText("You run our office in Vienna."), {
+      await shown(jobRow(page, "Map Tiles Engineer").getByText("Asks for Rust"), {
         timeout: STEP_MS,
       });
       await attachmentShot(page, join(shots, "en-dark-drawn.png"));
@@ -152,6 +153,34 @@ void test(
   },
 );
 
+/** Starts a search for `words` from the box of Find jobs. */
+async function searches(page: Page, say: Say, words: string) {
+  await goTo(page, "#find");
+  await main(page).getByRole("textbox").first().fill(words);
+  await button(page, say("findJobs.next")).click();
+  await shown(main(page).getByRole("heading", { name: say("findJobs.state.newTitle") }));
+}
+
+/** Each search says how it ended, starts with what the person wrote, and can be removed there. */
+async function searchesSay(page: Page, say: Say) {
+  await searches(page, say, "Map designer");
+  await openList(page, say, listAt("jobs-drawn"));
+  await findHere(page, say).click();
+  await shown(main(page).getByText(say("findJobs.state.limit"), { exact: true }), {
+    timeout: STEP_MS,
+  });
+  await searches(page, say, "Illustrator");
+  await goTo(page, "#find");
+  const row = (name: string) => main(page).getByRole("listitem").filter({ hasText: name });
+  await shown(row("Map designer").getByText(say("findJobs.cutShort")));
+  await shown(row("Illustrator").getByText(say("findJobs.notYet")));
+  await row("Illustrator").locator("button[aria-haspopup=dialog]").click();
+  const asks = page.getByRole("alertdialog");
+  await shown(asks.getByText("Illustrator"));
+  await asks.getByRole("button", { name: say("commands.cancel"), exact: true }).click();
+  await shown(asks, { state: "detached" });
+}
+
 void test("a look that ends early keeps what it found and offers a way on", LIMIT, async () => {
   const say = messagesOf("en");
   const userData = freshFolder("find-jobs-ends");
@@ -165,6 +194,8 @@ void test("a look that ends early keeps what it found and offers a way on", LIMI
       limitAt: { ...limitAt, resetsAt: new Date(Date.now() + 7_200_000).toISOString() },
     },
     judgedTurn(DRAWN),
+    listedTurn(DRAWN, ["unknown"]),
+    { calls: [], limitAt },
   ]);
   const settings = { language: "en", appearance: "light" } as const;
   const app = await startApp(userData, settings, { siteHere: SITE });
@@ -181,13 +212,19 @@ void test("a look that ends early keeps what it found and offers a way on", LIMI
     await button(page, say("findJobs.tryAgain")).click();
     // The list is kept while the profile has no work to compare it with.
     await shown(notice("findJobs.state.noProfileTitle"), { timeout: STEP_MS });
-    await shown(jobRow(page, "Office Manager"));
+    await shown(jobRow(page, "Map Tiles Engineer"));
     await shown(main(page).getByRole("link", { name: say("findJobs.state.addCv") }));
     await picture("no-profile");
     await savePerson(page, "en");
+    // Comparing is offered once the profile has work.
+    assert.equal(await button(page, say("findJobs.state.compare")).count(), 0);
+    const list = new URL(page.url()).hash;
+    await goTo(page, "#find");
+    await shown(main(page).getByRole("link", { name: /Openings at Kestrel Maps/u }));
+    await goTo(page, list);
     await button(page, say("findJobs.state.compare")).click();
     await shown(notice("findJobs.state.limit"), { timeout: STEP_MS });
-    await shown(jobRow(page, "Office Manager"));
+    await shown(jobRow(page, "Map Tiles Engineer"));
     // Another agent is picked right there.
     await shown(main(page).locator("[data-part=run-fixes] [data-part=agent-picker]"));
     await picture("limit");
@@ -196,14 +233,28 @@ void test("a look that ends early keeps what it found and offers a way on", LIMI
     await shown(main(page).getByText(until), { timeout: STEP_MS });
     await picture("limit-time");
     await button(page, say("findJobs.tryAgain")).click();
-    await shown(jobRow(page, "Office Manager").getByText("You run our office in Vienna."), {
+    await shown(jobRow(page, "Map Tiles Engineer").getByText("Asks for Rust"), {
       timeout: STEP_MS,
     });
-    assert.equal(toldTasks(userData).length, 5);
+    await searchesSay(page, say);
+    await picture("searches");
+    assert.equal(toldTasks(userData).length, 7);
   } finally {
     await app.close();
   }
 });
+
+/** The one yes to ten jobs scrolls their lines, with its buttons in view. */
+async function asksForTen(page: Page, say: Say) {
+  await main(page).locator("footer").getByRole("button").click();
+  const lines = page.getByRole("dialog").getByRole("list", { name: say("findJobs.start.list") });
+  await shown(lines);
+  assert.equal(await lines.getByRole("listitem").count(), 10);
+  assert.ok(await lines.evaluate((list) => list.scrollHeight > list.clientHeight));
+  const yes = page.getByRole("dialog").getByRole("button", { name: say("findJobs.start.yes") });
+  const box = await yes.boundingBox();
+  assert.ok(box !== null && box.y + box.height < 760, JSON.stringify(box));
+}
 
 void test("ten jobs can be ticked, and one nobody compared stands apart", LIMIT, async () => {
   const say = messagesOf("en");
@@ -232,6 +283,10 @@ void test("ten jobs can be ticked, and one nobody compared stands apart", LIMIT,
     );
     assert.ok(await boxes.nth(10).isDisabled());
     await picture("ten-chosen");
+    await asksForTen(page, say);
+    await picture("yes-ten");
+    await page.keyboard.press("Escape");
+    await shown(page.getByRole("dialog"), { state: "detached" });
     await setPageSize(page, { width: 900, height: 700 });
     await shown(main(page).locator("footer").getByRole("button"));
     await picture("narrow");

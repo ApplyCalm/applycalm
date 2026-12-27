@@ -33,7 +33,6 @@ import { profileToJudge } from "./find-turns.ts";
 import { listedLook, shownLook } from "./find-view.ts";
 import { handle } from "./ipc.ts";
 import type { TabUsers } from "./job-readers.ts";
-import type { LookTold } from "./look-notice.ts";
 
 interface FindServices
   extends
@@ -43,7 +42,7 @@ interface FindServices
   /** The applications at work, whose start and page reads this uses. */
   readonly jobs: Pick<ChosenOptions, "start"> & Pick<TabUsers, "readOnce">;
   /** Tells the person how a look ended. */
-  readonly look: (told: LookTold) => void;
+  readonly look: FindFlowOptions["told"];
   /** Tells the page that an application is new. */
   readonly changed: (application: number) => void;
 }
@@ -95,15 +94,6 @@ function serveSites(window: BrowserWindow, workspace: FindServices["workspace"])
   handle(window, FIND_CHANNELS.forgetSite, SiteHostSchema, (site) => workspace(forgetSite(site)));
 }
 
-/** Tells the person how a look ended, by its search's name. */
-const tellsOf =
-  ({ workspace, look, failed }: FindServices): FindFlowOptions["told"] =>
-  (search, news) => {
-    workspace(lookOf(search))
-      .then(({ name, jobs }) => look({ search, name, news, jobs: jobs.length }))
-      .catch(failed);
-  };
-
 /** The page on show, with the one read of its list. */
 const pageOf =
   ({ find, jobs, failed }: FindServices): FindFlowOptions["page"] =>
@@ -118,7 +108,7 @@ const pageOf =
 
 /** Answers the page that finds jobs, and counts each look the app left at work as stopped. */
 export function serveFinds(window: BrowserWindow, services: FindServices): ServedFinds {
-  const { workspace, jobs, failed } = services;
+  const { workspace, jobs, look: told, failed } = services;
   const tell = (channel: string) => {
     if (!window.isDestroyed()) window.webContents.send(channel);
   };
@@ -126,7 +116,7 @@ export function serveFinds(window: BrowserWindow, services: FindServices): Serve
   const flow = findFlow({
     ...services,
     changed,
-    told: tellsOf(services),
+    told,
     page: pageOf(services),
   });
   const chosen = startsChosen({ ...services, start: jobs.start });

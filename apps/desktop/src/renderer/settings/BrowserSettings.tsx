@@ -115,6 +115,7 @@ export function Sites({ view, revokeFailed, ...calls }: SitesProps) {
       title={t("settings.sites.title")}
       description={t("settings.sites.description")}
       after={failed}
+      part="confirmed-sites"
     >
       <SiteRows view={view} {...calls} />
     </SettingsSection>
@@ -137,6 +138,12 @@ async function readSites(): Promise<SitesView> {
 export function LiveSites() {
   const [view, setView] = useState<SitesView | undefined>(undefined);
   const [revokeFailed, setRevokeFailed] = useState(false);
+  const read = view !== undefined;
+  // The card of a site links to this part of the page.
+  useEffect(() => {
+    if (!read || !location.hash.endsWith("/browser/sites")) return;
+    document.querySelector("[data-part=confirmed-sites]")?.scrollIntoView({ block: "start" });
+  }, [read]);
   const reads = useRef(latestReads(setView));
   useEffect(() => {
     const reader = latestReads(setView);

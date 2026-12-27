@@ -120,7 +120,7 @@ export function FindScreen({
               agent={<LookAgent state={state} onPick={pick.onPick} />}
             />
             <Ways sending={sending} openSite={openSite} />
-            <SavedLooks />
+            <SavedLooks settings={state.settings} />
           </div>
         </div>
       </div>

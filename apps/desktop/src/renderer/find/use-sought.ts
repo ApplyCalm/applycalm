@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Profile } from "../../shared/profile.ts";
 import { useLanguage, useLocale } from "../i18n.ts";
-import { chipsOf, partsOf, type SoughtChip, withWishes } from "./wishes.ts";
+import { chipsOf, partsOf, soughtIn, type SoughtChip } from "./wishes.ts";
 
 export interface Sought {
   readonly chips: readonly SoughtChip[];
@@ -55,8 +55,7 @@ export function useSought(): Sought {
   const said = { own, writes: text.trim() !== "", switched };
   const chips = chipsOf(profile?.preferences, { t, language, locale }, said);
   const join = (more: string) => {
-    const on = chips.filter((chip) => chip.on).map((chip) => chip.text);
-    const all = withWishes(on, partsOf(more));
+    const all = soughtIn(chips, more);
     setTrouble(typeof all === "string" ? all : undefined);
     return typeof all === "string" ? undefined : all;
   };

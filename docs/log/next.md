@@ -910,3 +910,7 @@ The numbers up to 979 are left for other branches.
 The number 966 is left for another branch.
 
 967. Say on the phone's CV card why it asks again though the person chose a CV in Find jobs. The computer's card says that the CV is gone, that it changed or which wish has a gap (`AsksAgain` in `Cards.tsx`).
+
+The numbers from 968 to 970 are left for other branches.
+
+971. Let a look for jobs go on by itself once its usage limit resets, as an application does. It says when the limit resets and waits for "Try again" (`find-flow.ts`, `LookNotice.tsx`).

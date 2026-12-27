@@ -54,6 +54,8 @@ interface Listed {
   readonly company: string;
   readonly place: string;
   readonly pay?: string;
+  /** What it says of each wish, where the jobs of the page differ in it. */
+  readonly holds?: readonly Holds[];
   readonly facts?: readonly { label: string; kind: "must" | "plus" | "is"; quote: string }[];
   readonly verdict: "good" | "look" | "out";
   readonly fits: { readonly text: string; readonly quote: string } | null;
@@ -150,7 +152,7 @@ const LISTS: Record<Language, readonly Listed[]> = {
     {
       title: "مطوّرة ويب أولى",
       company: "بستان الحي",
-      place: "الإسكندرية",
+      place: "القاهرة",
       facts: [{ label: "الألمانية", kind: "plus", quote: "الألمانية ميزة إضافية." }],
       verdict: "look",
       fits: { text: "JavaScript", quote: "خبرة ثماني سنوات في JavaScript." },
@@ -161,18 +163,36 @@ const LISTS: Record<Language, readonly Listed[]> = {
 export const jobsOf = (language: Language) => LISTS[language];
 
 /** The jobs of the page a script draws, as the stand-in hands them back. */
-export const DRAWN = [
-  ["Frontend Engineer, Maps", "Berlin", "React and TypeScript, 5 years."],
-  ["Map Tiles Engineer", "Remote", "Rust, and map tiles."],
-  ["Office Manager", "Vienna", "You run our office in Vienna."],
-].map(([title = "", place = "", quote = ""]) => ({
-  title,
-  place,
-  company: "Kestrel Maps",
-  verdict: "look" as const,
-  fits: { text: quote, quote },
-  gap: null,
-}));
+export const drawnFor = (language: Language): readonly Listed[] => [
+  {
+    title: "Frontend Engineer, Maps",
+    company: "Kestrel Maps",
+    place: "Berlin",
+    holds: ["yes", language === "en" ? "yes" : "no", "unknown"],
+    verdict: "good",
+    fits: { text: "React and TypeScript, 5 years", quote: "React and TypeScript, 5 years." },
+    gap: null,
+  },
+  {
+    title: "Map Tiles Engineer",
+    company: "Kestrel Maps",
+    place: "Remote",
+    holds: ["unknown", "yes", "unknown"],
+    verdict: "look",
+    fits: null,
+    gap: { text: "Asks for Rust", quote: "Rust, and map tiles." },
+  },
+  {
+    title: "Office Manager",
+    company: "Kestrel Maps",
+    place: "Vienna",
+    holds: ["unknown", "no", "unknown"],
+    verdict: "out",
+    fits: null,
+    gap: { text: "An office job, with no code", quote: "You run our office in Vienna." },
+  },
+];
+export const DRAWN = drawnFor("en");
 
 /** The twelve jobs of a longer list. */
 export const MANY = Array.from({ length: 12 }, (_, at) => ({
@@ -184,9 +204,9 @@ export const MANY = Array.from({ length: 12 }, (_, at) => ({
   gap: null,
 }));
 
-/** The turn that reads the list, with the same answer for each of the `wishes`, a no by its place. */
+/** The turn that reads the list, with the `wishes` for each job without its own, a no by its place. */
 export const listedTurn = (
-  jobs: readonly Pick<Listed, "title" | "company" | "place" | "pay" | "facts">[],
+  jobs: readonly Pick<Listed, "title" | "company" | "place" | "pay" | "facts" | "holds">[],
   wishes: readonly Holds[],
   questions: readonly string[] = [],
   total: number | null = null,
@@ -195,8 +215,11 @@ export const listedTurn = (
     {
       name: "ac_jobs_listed",
       arguments: {
-        jobs: jobs.map(({ title, company, place, pay = "", facts = [] }, at) => {
-          const answers = wishes.map((holds) => ({ holds, quote: holds === "no" ? place : "" }));
+        jobs: jobs.map(({ title, company, place, pay = "", facts = [], holds }, at) => {
+          const answers = wishes.map((every, wish) => {
+            const says = holds?.[wish] ?? every;
+            return { holds: says, quote: says === "no" ? place : "" };
+          });
           const row = { link: at + 1, title, company, place, pay, wishes: answers, facts };
           return row;
         }),

@@ -1,6 +1,6 @@
 // Find jobs here: the press that has ApplyCalm read the page on show, and why a page was not read
 // (ARCHITECTURE §6.6). The card a site gets before its first read is SiteCard.tsx.
-import { Button, Icon, IconButton } from "@applycalm/ui";
+import { Button, Icon, IconButton, type PickerGroup } from "@applycalm/ui";
 import { CircleAlert, ExternalLink, RotateCcw, SearchCheck, X } from "lucide-react";
 import { type ReactNode, use, useMemo } from "react";
 import { useTranslation } from "react-i18next";
@@ -57,20 +57,43 @@ function usePress({ state, list }: PressProps) {
   return { name: words[now], title, disabled: now !== "ready", onClick: here.press };
 }
 
-/** The browser's Find jobs here. A toolbar with no room for its words shows its icon alone. */
-export function FindHereButton({ state, list }: PressProps) {
+interface FindHereProps extends PressProps {
+  /** Whether the bar also says who drives an application's page and gives control. */
+  readonly crowded: boolean;
+}
+
+/**
+ * The browser's Find jobs here. A toolbar with no room for its words shows its icon alone, and a
+ * crowded one leaves it to the More menu.
+ */
+export function FindHereButton({ state, list, crowded }: FindHereProps) {
   const press = usePress({ state, list });
   if (press === undefined) return null;
   const { name, ...rest } = press;
-  // On an application's page the toolbar also says who drives and gives control.
-  const crowded = list === undefined;
   return (
-    <Button size="small" icon={SearchCheck} aria-label={name} data-part="find-here" {...rest}>
-      <span className={crowded ? "@max-[64em]/toolbar:hidden" : "@max-[44em]/toolbar:hidden"}>
+    <Button
+      size="small"
+      icon={SearchCheck}
+      aria-label={name}
+      data-part="find-here"
+      className={crowded ? "@max-[64em]/toolbar:hidden" : ""}
+      {...rest}
+    >
+      <span
+        className={list === undefined ? "@max-[64em]/toolbar:hidden" : "@max-[44em]/toolbar:hidden"}
+      >
         {name}
       </span>
     </Button>
   );
+}
+
+/** The same press in the browser's More menu, while a page can be read. */
+export function useFindInMenu(props: PressProps): readonly PickerGroup[] {
+  const press = usePress(props);
+  if (press === undefined || press.disabled) return [];
+  const choices = [{ value: "find-jobs", label: press.name }];
+  return [{ choices, selected: null, onPick: press.onClick }];
 }
 
 /** The same button in the steps that lead to it. */

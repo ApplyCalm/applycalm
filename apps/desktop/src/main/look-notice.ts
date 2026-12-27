@@ -1,19 +1,20 @@
 // The desktop notification of a look for jobs that ended, or that waits for the person's yes, while
 // they are elsewhere (ARCHITECTURE §6.6).
 import type { TFunction } from "i18next";
+import type { LookNow } from "../shared/searches.ts";
 import type { Settings } from "../shared/settings.ts";
 import type { Banner } from "./notices.ts";
 import { oneBanner, type OneBannerOptions } from "./one-banner.ts";
 
-/** How a look ended: with jobs, with none new, at a question, or cut short. */
-export type LookNews = "found" | "none" | "asks" | "cut";
+/** An end the person hears of. */
+export type LookNews = Exclude<LookNow, "reading" | "comparing" | "ended">;
 
 export interface LookTold {
   readonly search: number;
   /** The name of the search. */
   readonly name: string;
   readonly news: LookNews;
-  /** How many jobs its list holds. */
+  /** How many jobs it found or compared. */
   readonly jobs: number;
 }
 
@@ -21,6 +22,7 @@ function titleOf(t: TFunction, { news, jobs }: LookTold, { language, digits }: S
   const n = new Intl.NumberFormat(`${language}-u-nu-${digits ?? "latn"}`).format(jobs);
   const titles: Record<LookNews, string> = {
     found: t("notice.look.found", { count: jobs, n }),
+    compared: t("notice.look.compared", { count: jobs, n }),
     none: t("notice.look.none"),
     asks: t("notice.look.asks"),
     cut: t("notice.look.cut"),

@@ -1,0 +1,42 @@
+// How a look for jobs stands, in the one word the app has for it. Made-up data only (AGENTS.md,
+// rule 8).
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { listedLook, nowOf, searchLook } from "../../src/main/find-view.ts";
+
+const READ = { stage: "done", problem: null, found: 6, compared: null } as const;
+
+void test("each end of a look has a word of its own", () => {
+  const cases = [
+    ["ended", { ...READ, stage: "new", found: 0 }],
+    ["reading", { ...READ, stage: "reading" }],
+    ["comparing", { ...READ, stage: "judging" }],
+    ["found", READ],
+    ["none", { ...READ, problem: "nothingNew", found: 0 }],
+    ["none", { ...READ, stage: "failed", problem: "noList", found: 0 }],
+    ["compared", { ...READ, compared: 3 }],
+    // The jobs are there. What is missing is the work to compare them with.
+    ["found", { ...READ, stage: "failed", problem: "noProfile" }],
+    ["asks", { ...READ, stage: "stopped", problem: "asks" }],
+    ["cut", { ...READ, stage: "stopped" }],
+    ["cut", { ...READ, stage: "failed", problem: "usageLimit", compared: 3 }],
+  ] as const;
+  for (const [now, look] of cases) assert.equal(nowOf(look), now, JSON.stringify(look));
+});
+
+void test("the sidebar and the start page hear how it ended and how many jobs that is about", () => {
+  const AT = "2026-12-27T09:00:00.000Z";
+  const row = { id: 4, name: "Maps", pageUrl: "https://jobs.example.com/list", jobs: 40 };
+  const look = { ...row, ...READ, lookedAt: AT, endedAt: AT };
+  assert.deepEqual(searchLook(look), {
+    now: "found",
+    jobs: 40,
+    about: 6,
+    lookedAt: AT,
+    endedAt: AT,
+  });
+  assert.equal(searchLook({ ...look, compared: 3 })?.about, 3);
+  assert.equal(searchLook(undefined), null);
+  const { now, site } = listedLook({ ...look, stage: "stopped", problem: "asks" });
+  assert.deepEqual([now, site], ["asks", "jobs.example.com"]);
+});

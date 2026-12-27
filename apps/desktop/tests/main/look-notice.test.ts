@@ -30,9 +30,11 @@ async function told(mode: "off" | "sound" | "banner" | "both", isFront = false) 
 
 void test("it says how a look ended, and a newer one takes its place", async () => {
   const { tell, did } = await told("banner");
-  for (const news of ["found", "none", "asks", "cut"] as const) tell({ ...LOOK, news });
+  for (const news of ["found", "compared", "none", "asks", "cut"] as const) tell({ ...LOOK, news });
   assert.deepEqual(did, [
     "40 jobs found: Backend, remote",
+    "closed",
+    "40 jobs compared with your profile: Backend, remote",
     "closed",
     "No new jobs found: Backend, remote",
     "closed",

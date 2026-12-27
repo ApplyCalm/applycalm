@@ -2,7 +2,7 @@
 import { createContext, use, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { LookHere, LookRefused, LookStarted } from "../../shared/find-jobs.ts";
-import type { SavedSearch } from "../../shared/searches.ts";
+import type { LookNow } from "../../shared/searches.ts";
 import type { ShownAgent, StartsWith } from "../../shared/shown-agent.ts";
 import { PageAddressContext } from "../frame/page-address.ts";
 import { useLanguage, useLocale } from "../i18n.ts";
@@ -68,7 +68,7 @@ interface Pressed {
   /** Whether a press is at work. */
   readonly pressing: boolean;
   /** What the look of the list beside the page does, if there is one. */
-  readonly now: NonNullable<SavedSearch["look"]>["now"] | undefined;
+  readonly now: LookNow | undefined;
 }
 
 /** What Find jobs here does now. One look runs at a time, so the open list's own holds it. */

@@ -21,7 +21,7 @@ import {
 } from "./app.ts";
 import {
   applicationTurn,
-  DRAWN,
+  drawnFor,
   findHere,
   jobRow,
   jobsOf,
@@ -36,10 +36,11 @@ import {
   scriptTurns,
   SITE,
 } from "./find-jobs-steps.ts";
-import { TAILOR_TURN } from "./fill-steps.ts";
+import { tabsAt, TAILOR_TURN } from "./fill-steps.ts";
 import { attachmentShot, FIT_TURN, importCvs, importTurn } from "./fit-steps.ts";
 import { siteCard, toldTasks, untilKind } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
+import { opens } from "./profile-steps.ts";
 import { told, untilTold } from "./notice-steps.ts";
 import { goTo, pageRow, signIs } from "./sign-steps.ts";
 import { until } from "./until.ts";
@@ -54,6 +55,7 @@ const FORM = forms.pageUrl("greenhouse");
 const listAt = (page: Parameters<typeof forms.pageUrl>[0]) =>
   forms.pageUrl(page).replace("127.0.0.1", SITE);
 startedSites.push(new URL(listAt("jobs-en")).origin);
+const WINDOW = { width: 1280, height: 760 };
 const main = (page: Page) => page.locator("main");
 const groupOf = (page: Page, name: string) => main(page).getByRole("region", { name });
 const button = (page: Page, name: string) => main(page).getByRole("button", { name, exact: true });
@@ -63,6 +65,15 @@ interface Way {
   readonly say: Say;
   readonly language: Language;
   readonly picture: (name: string) => Promise<unknown>;
+}
+
+/** Where a person looks for a job first, a link leads to Find jobs. */
+async function leadsThere({ page, say, picture }: Way) {
+  for (const at of ["applications", "workspace/new"]) {
+    await goTo(page, `#${at}`);
+    await shown(main(page).getByRole("link", { name: say("findJobs.title"), exact: true }));
+    await picture(at.replace("/", "-"));
+  }
 }
 
 /** The start: the profile's chips, what the person adds, and the browser beside the steps. */
@@ -85,12 +96,17 @@ async function begins({ page, say, language, picture }: Way) {
   assert.match(new URL(page.url()).hash, /^#find\/\d+$/);
   assert.ok(await findHere(page, say).isDisabled());
   // The last step has the same button, and the first one's field has the cursor.
-  assert.ok(await button(page, say("findJobs.here.press")).isDisabled());
+  const steps = main(page).getByRole("group", { name: say("findJobs.look.list") });
+  assert.ok(await steps.getByRole("button", { name: say("findJobs.here.press") }).isDisabled());
   const field = page.getByRole("textbox", { name: say("browser.address") });
   await until("the cursor in the address field", async () =>
     (await field.evaluate((input) => input === document.activeElement)) ? true : undefined,
   );
   await picture("steps");
+  if (language === "en") return;
+  await setPageSize(page, { width: 900, height: 700 });
+  await picture("steps-narrow");
+  await setPageSize(page, WINDOW);
 }
 
 /** The site's card comes before anything is read. Not now reads nothing, and a yes reads once. */
@@ -118,6 +134,8 @@ async function leavesIt({ page, say, language, picture }: Way, userData: string)
     timeout: STEP_MS,
   });
   await signIs(page, say, "find", say("findJobs.atWork"));
+  // Rows in the shape of the list stand where the jobs come.
+  await shown(main(page).locator("[data-part=waiting-rows]"));
   const press = page.locator("[data-part=find-here]");
   assert.ok(await press.isDisabled());
   assert.equal(await press.getAttribute("aria-label"), say("findJobs.here.reading"));
@@ -140,7 +158,7 @@ async function leavesIt({ page, say, language, picture }: Way, userData: string)
   await untilTold(userData, 1);
   const { length } = jobsOf(language);
   const n = new Intl.NumberFormat(language).format(length);
-  const found = say(`notice.look.found_${new Intl.PluralRules(language).select(length)}`, { n });
+  const found = say(`notice.look.compared_${new Intl.PluralRules(language).select(length)}`, { n });
   const [notice] = told(userData);
   assert.ok(JSON.stringify(notice).includes(found), JSON.stringify(notice));
   await signIs(page, say, "find", found);
@@ -177,6 +195,12 @@ async function answers({ page, say, language, picture }: Way, userData: string) 
   const first = german[0]?.title ?? "";
   await shown(groupOf(page, say("findJobs.look.worth")).getByText(first, { exact: true }));
   await picture("list");
+  await main(page).locator("[data-part=list-filter]").click();
+  const hides = say("findJobs.look.hideMust", { label: "" });
+  await shown(page.getByRole("option").filter({ hasText: hides }));
+  await picture("filter");
+  await page.keyboard.press("Escape");
+  await shown(page.getByRole("listbox"), { state: "detached" });
   const form = new Intl.PluralRules(language).select(german.length);
   const n = new Intl.NumberFormat(language).format(german.length);
   const answer = button(page, say(`findJobs.look.leaveOutMust_${form}`, { n }));
@@ -193,18 +217,17 @@ async function answers({ page, say, language, picture }: Way, userData: string) 
   assert.equal(toldFor(userData).length, 2);
 }
 
-/** One CV stands for both jobs in English, to adjust. In Arabic each has its own, to go as it is. */
+/** Each job has a line with its CV. In English both go adjusted, and in Arabic as they are. */
 async function choosesCv(dialog: Locator, { page, say, language, picture }: Way) {
   const changes = dialog.locator("[data-part=start-cv]");
   assert.ok(await dialog.getByRole("checkbox").isChecked());
+  assert.equal(await changes.count(), 2);
   if (language === "en") {
-    await shown(dialog.getByText("Maps", { exact: true }));
-    await shown(dialog.getByText(say("findJobs.start.bestBoth"), { exact: true }));
-    assert.equal(await changes.count(), 1);
+    const best = dialog.getByText(say("findJobs.start.bestOne", { cv: "" }));
+    assert.equal(await best.count(), 2);
     await picture("yes");
     return;
   }
-  assert.equal(await changes.count(), 2);
   await picture("yes");
   await changes.nth(1).click();
   await page.getByRole("option", { name: "Maps" }).click();
@@ -288,10 +311,19 @@ async function inTheLine({ page, say, language, picture }: Way) {
 /** A list the person opens in the tab of an application is read, though its turn read there. */
 async function readsInItsTab({ page, say, picture }: Way, address: string) {
   assert.match(new URL(page.url()).hash, /^#workspace/);
-  await openList(page, say, address);
+  await opens(page, say, address);
+  await until("the list in the application's tab", () => tabsAt(page, address) === 1 || undefined);
+  const press = page.locator("[data-part=find-here]:not(:disabled)");
+  await shown(press, { state: "attached", timeout: STEP_MS });
+  // The bar beside an application has no room for it, so it stands in the More menu.
+  assert.ok(!(await press.isVisible()));
+  await page.getByRole("button", { name: say("browser.more"), exact: true }).click();
+  const choice = page.getByRole("option", { name: say("findJobs.here.press"), exact: true });
+  await shown(choice, { timeout: STEP_MS });
+  await picture("more-menu");
   // The person let the agent read lists on this site before.
-  await findHere(page, say).click();
-  await shown(jobRow(page, "Office Manager").getByText("You run our office in Vienna."), {
+  await choice.click();
+  await shown(jobRow(page, "Map Tiles Engineer").getByText("Asks for Rust"), {
     timeout: STEP_MS,
   });
   await picture("other-list");
@@ -327,8 +359,8 @@ for (const { language, list, appearance } of [
         // The CV that goes as it is needs no turn, so the fill comes next.
         language === "en" ? TAILOR_TURN : { calls: [] },
         // A new search starts with the profile's three wishes.
-        listedTurn(DRAWN, ["yes", "unknown", "unknown"]),
-        judgedTurn(DRAWN),
+        listedTurn(drawnFor(language), ["unknown", "unknown", "unknown"]),
+        judgedTurn(drawnFor(language)),
       ]);
       const app = await startApp(userData, { language, appearance }, { siteHere: SITE });
       const { page } = app;
@@ -336,9 +368,10 @@ for (const { language, list, appearance } of [
         attachmentShot(page, join(shots, `${language}-${appearance}-${name}.png`));
       const way: Way = { page, say: messagesOf(language), language, picture };
       try {
-        await setPageSize(page, { width: 1280, height: 760 });
+        await setPageSize(page, WINDOW);
         await importCvs(page);
         await savePerson(page, language);
+        await leadsThere(way);
         await begins(way);
         await agrees(way, listAt(list));
         await leavesIt(way, userData);

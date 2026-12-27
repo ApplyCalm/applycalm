@@ -34,7 +34,7 @@ export interface RowActions {
 interface FactProps {
   readonly icon: LucideIcon;
   readonly iconClass: string;
-  /** What the icon means, read aloud. */
+  /** What the icon means, in a word before the line. */
   readonly means?: string;
   /** The posting's own words. */
   readonly quote?: string;
@@ -45,8 +45,11 @@ function FactLine({ icon, iconClass, means, quote, children }: FactProps) {
   return (
     <p className="flex items-start gap-2 text-small" title={quote}>
       <Icon icon={icon} className={`mt-0.5 ${iconClass}`} />
-      {means === undefined ? null : <span className="sr-only">{means}</span>}
-      <span className="min-w-0 flex-1 wrap-anywhere">{children}</span>
+      <span className="min-w-0 flex-1 wrap-anywhere">
+        {means === undefined ? null : <span className="me-1 text-ink-muted">{means}</span>}
+        {/* A line of another language keeps its full stop at its own end. */}
+        <bdi>{children}</bdi>
+      </span>
     </p>
   );
 }
@@ -78,7 +81,6 @@ function whyWords(t: TFunction, { kind, what, count: many }: Counted, locale: Lo
 
 function Facts({ row }: { readonly row: ListRow }) {
   const { t } = useTranslation();
-  const language = useLanguage();
   const { job, missing } = row;
   const { fits, gap } = job;
   const reason = reasonOf(t, row);
@@ -111,7 +113,7 @@ function Facts({ row }: { readonly row: ListRow }) {
       )}
       {missing.length === 0 ? null : (
         <FactLine icon={CircleHelp} iconClass="text-ink-muted">
-          {t("findJobs.look.silent", { what: listed(missing.map(isolated), language) })}
+          {t("findJobs.look.silent", { what: missing.map(isolated).join(" · ") })}
         </FactLine>
       )}
     </>

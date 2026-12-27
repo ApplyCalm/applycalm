@@ -1,18 +1,18 @@
 // The one yes to every chosen job (screen 3 of the approved design): which CV goes with each,
 // whether the agent adjusts it, and who gets what. Each application still asks about its
 // employer's address before anything is typed.
-import { Button, CheckboxField, Dialog } from "@applycalm/ui";
+import { Button, CheckboxField, Dialog, Icon } from "@applycalm/ui";
 import type { TFunction } from "i18next";
-import { Play, RotateCcw } from "lucide-react";
+import { LoaderCircle, Play, RotateCcw } from "lucide-react";
 import { type RefObject, useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { FoundJob, StartChosen } from "../../shared/find-jobs.ts";
 import { shownAgentOf, type StartsWith } from "../../shared/shown-agent.ts";
-import { count, isolated, listed } from "../format.ts";
-import { useLanguage, useLocale } from "../i18n.ts";
+import { count } from "../format.ts";
+import { useLocale } from "../i18n.ts";
 import { latestReads } from "../latest.ts";
 import { recipientOf } from "./recipient.ts";
-import { type JobCv, jobCvs, type OfferedCv, type Picks } from "./start-cvs.ts";
+import { jobCvs, type OfferedCv, type Picks } from "./start-cvs.ts";
 import { AdjustChoice, NoCvYet, StartCvs } from "./StartCvs.tsx";
 
 interface StartDialogProps {
@@ -55,8 +55,7 @@ function useCvs(search: string, jobs: readonly FoundJob[]) {
     failed: read !== undefined && "failed" in read,
     again,
     chosen: jobCvs(jobs, cvs ?? [], picks),
-    pick: (rows: readonly JobCv[], cv: string) =>
-      setPicks(new Map([...picks, ...rows.map(({ job }) => [job.id, cv] as const)])),
+    pick: (job: string, cv: string) => setPicks(new Map([...picks, [job, cv]])),
   };
 }
 
@@ -88,18 +87,6 @@ function useStart(chosen: StartChosen, onStarted: StartDialogProps["onStarted"])
     setStarting(false);
   };
   return { starting, trouble, start };
-}
-
-/** The jobs by role and company, as one sentence. */
-function useNames(jobs: readonly FoundJob[]) {
-  const { t } = useTranslation();
-  const language = useLanguage();
-  const names = jobs.map(({ title, company }) =>
-    company === ""
-      ? isolated(title)
-      : t("findJobs.start.one", { title: isolated(title), company: isolated(company) }),
-  );
-  return t("findJobs.start.jobs", { count: jobs.length, jobs: listed(names, language) });
 }
 
 /** Who gets what, and what still waits for the person. */
@@ -186,9 +173,16 @@ function Answers({ cancel, starting, ready, onClose, onStart }: AnswersProps) {
       <Button ref={cancel} disabled={starting} onClick={onClose}>
         {t("findJobs.start.cancel")}
       </Button>
-      <Button kind="main" icon={Play} pointing disabled={starting || !ready} onClick={onStart}>
-        {t("findJobs.start.yes")}
-      </Button>
+      {starting ? (
+        <Button kind="main" disabled aria-busy>
+          <Icon icon={LoaderCircle} className="animate-spin motion-reduce:animate-none" />
+          {t("findJobs.start.starting")}
+        </Button>
+      ) : (
+        <Button kind="main" icon={Play} pointing disabled={!ready} onClick={onStart}>
+          {t("findJobs.start.yes")}
+        </Button>
+      )}
     </>
   );
 }
@@ -201,7 +195,7 @@ export function StartDialog({ search, jobs, agent, onClose, onStarted }: StartDi
   const [goOn, setGoOn] = useState(true);
   const read = useCvs(search, jobs);
   const { again } = read;
-  const { rows } = read.chosen;
+  const rows = read.chosen;
   const ask = {
     search,
     jobs: rows.map(({ job, cv }) => ({ job: job.id, cv: cv.id })),
@@ -223,7 +217,7 @@ export function StartDialog({ search, jobs, agent, onClose, onStarted }: StartDi
       }}
       focusFirst={cancel}
       title={t("findJobs.start.title", { count: many, n: count(many, locale) })}
-      description={useNames(jobs)}
+      description={many > 1 ? t("findJobs.start.inTurn") : undefined}
       footer={
         <Answers
           cancel={cancel}

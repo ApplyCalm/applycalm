@@ -5,7 +5,14 @@ import { createInstance } from "i18next";
 import ar from "../../../locales/ar/app.json" with { type: "json" };
 import en from "../../../locales/en/app.json" with { type: "json" };
 import { WISH_MAX, WISHES_MAX } from "../../../src/shared/find-jobs.ts";
-import { chipsOf, partsOf, wishesOf, withWishes } from "../../../src/renderer/find/wishes.ts";
+import { searchNameOf } from "../../../src/shared/searches.ts";
+import {
+  chipsOf,
+  partsOf,
+  soughtIn,
+  wishesOf,
+  withWishes,
+} from "../../../src/renderer/find/wishes.ts";
 
 const i18n = createInstance();
 await i18n.init({
@@ -59,6 +66,16 @@ void test("written words switch the profile's role and place off, and one press 
       [pay, "pay"],
     ],
   );
+});
+
+void test("a search is named by what the person wrote first, then by their profile", () => {
+  const salary = { low: 70_000, currency: "EUR", per: "year" as const };
+  const given = { roles: ["Office manager"], places: ["Vienna"], remote: false, salary };
+  const said = { own: ["no agencies"], writes: true, switched: new Map() };
+  const all = soughtIn(chipsOf(given, tongue("en"), said), "Frontend jobs in Berlin");
+  assert.ok(typeof all !== "string");
+  assert.equal(searchNameOf(all), "Frontend jobs in Berlin, no agencies, From €70,000 a year");
+  assert.equal(soughtIn([], "x".repeat(WISH_MAX + 1)), "tooLong");
 });
 
 void test("a comma inside a number of any script parts nothing", () => {

@@ -32,7 +32,15 @@ function More() {
         <div className="flex flex-col gap-2 text-small text-ink-muted">
           <p>{t("findJobs.site.compared")}</p>
           <p>{t("findJobs.site.refuses")}</p>
-          <p>{t("findJobs.site.once")}</p>
+          <p>
+            <span className="me-1">{t("findJobs.site.once")}</span>
+            <a
+              href="#settings/browser/sites"
+              className={`rounded-chip text-link underline ${FOCUS}`}
+            >
+              {t("findJobs.site.sites")}
+            </a>
+          </p>
         </div>
       </div>
     </div>
@@ -70,10 +78,14 @@ function SiteCard({ asks, agent }: SiteCardProps) {
   const unnamed = byAccount
     ? t("findJobs.site.codex", { name })
     : t("findJobs.site.settings", { name });
-  // It answers a press in the toolbar, so the keys go to it, and back there once it is gone.
+  // It answers a press in the toolbar, so the keys go to it, and back there or to the menu that has it.
   useEffect(() => {
     heading.current?.focus();
-    return () => document.querySelector<HTMLElement>("[data-part=find-here]")?.focus();
+    return () => {
+      const press = document.querySelector<HTMLElement>("[data-part=find-here]");
+      const more = document.querySelector<HTMLElement>("[data-part=browser] [data-part=more]");
+      (press?.checkVisibility() === true ? press : more)?.focus();
+    };
   }, []);
   return (
     <section

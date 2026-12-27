@@ -3,7 +3,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { Option, Schema } from "effect";
 import type { Look } from "../../shared/find-jobs.ts";
-import type { SavedSearch } from "../../shared/searches.ts";
+import type { LookNow, SavedSearch } from "../../shared/searches.ts";
 import { usePageShown } from "../page-shown.ts";
 import type { Listed } from "../preview/model.ts";
 
@@ -65,7 +65,7 @@ export const markUnread = (id: string): void => keep(withUnread(visitsNow(), id)
 const lookKey = (search: string): string => `look-${search}`;
 
 /** Whether a page is read for a list now, or its jobs are compared. */
-export const looksNow = ({ now }: Pick<NonNullable<SavedSearch["look"]>, "now">): boolean =>
+export const looksNow = ({ now }: { readonly now: LookNow }): boolean =>
   now === "reading" || now === "comparing";
 
 /** Whether a look of this search ended, and the person has not opened its list since. */
@@ -73,23 +73,18 @@ export function lookUnseen(
   visits: Visits,
   { id, look }: Pick<SavedSearch, "id" | "look">,
 ): boolean {
-  if (look === null || looksNow(look) || look.lookedAt === null) return false;
-  return visits[lookKey(id)] !== look.lookedAt;
+  if (look === null || looksNow(look) || look.endedAt === null) return false;
+  return visits[lookKey(id)] !== look.endedAt;
 }
 
 export const useSeen = (): Visits => readVisits(useSyncExternalStore(watch, kept));
 
 /** Counts the list of a look that ended as seen, once the person has it in view. */
-export function useSeesLook({
-  id,
-  stage,
-  lookedAt,
-}: Pick<Look, "id" | "stage" | "lookedAt">): void {
+export function useSeesLook({ id, endedAt }: Pick<Look, "id" | "endedAt">): void {
   const shown = usePageShown();
-  const ended = stage !== "reading" && stage !== "judging";
   useEffect(() => {
-    if (shown && ended && lookedAt !== null) keep(withVisit(visitsNow(), lookKey(id), lookedAt));
-  }, [shown, ended, id, lookedAt]);
+    if (shown && endedAt !== null) keep(withVisit(visitsNow(), lookKey(id), endedAt));
+  }, [shown, id, endedAt]);
 }
 
 /**
