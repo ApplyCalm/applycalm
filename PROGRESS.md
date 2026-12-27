@@ -29,6 +29,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-28 A form begun in the browser of a new application keeps its tab from another application's turn while it shows (Next 1010).
 - 2026-12-28 Hand back stands once in the browser: under the words of an empty or crashed tab that name it, and else in the toolbar.
 - 2026-12-28 The plus beside the browser's tabs opens a tab of the person's own, by a press or mod+T, and "No page open" has a button for the job's page or its form's (Next 890).
 - 2026-12-28 The made-up job list of the end-to-end tests picks its way on by name and no longer calls a function the address names, which code scanning flagged.
@@ -58,4 +59,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-28 With no new page found and one still unread, only that page's button is the main one.
 - 2026-12-28 What a second search for pages says comes into view, a page that opens has Cancel alone beside its mark, and Search again waits while one opens.
 - 2026-12-28 The pages Find jobs finds, after their first walk and council: new pages stay in view with how many are new, a page that opens says so with Cancel, one that asks to sign in lets the next lead, and no end hides a way on.
-- 2026-12-28 The end-to-end test of a listed page the person leaves while it opens waits for the page's address, as that page never ends loading.

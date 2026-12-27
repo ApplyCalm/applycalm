@@ -2,6 +2,7 @@
 // gives the agent's next turn (ARCHITECTURE §4.1).
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { forgetStarted, markStarted } from "@applycalm/browser-engine/page-started";
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
 import { formsBeside, keptTabs, MOST_KEPT, waitsApart } from "../../src/main/kept-tabs.ts";
 
@@ -67,6 +68,36 @@ void test("the next application works in the same tab until a page waits for the
     waiting.add(4);
     tabOwners.leaveOwner(2);
     assert.equal(turn(5), 9100);
+  } finally {
+    end();
+  }
+});
+
+/** A page with one document, as the engine reads it. */
+const document = (id: number) => ({
+  id,
+  navigationHistory: {
+    getAllEntries: () => [{ url: "https://orchard-lane.example/apply" }],
+    getActiveIndex: () => 0,
+  },
+});
+
+void test("a form begun on a new application keeps its tabs while it shows, and no left one's does", () => {
+  const { tabs, turn, end } = browser(9970);
+  try {
+    const { id } = tabs.persons(undefined).page;
+    markStarted(document(id));
+    assert.notEqual(turn(1), id, "the turn would load over what they typed");
+    assert.equal(tabs.waiting(1), 1);
+    // The page moved on or closed, so the place is free again.
+    forgetStarted(document(id));
+    assert.equal(tabs.waiting(1), 0);
+    // An archived application's form waits for nobody.
+    const left = tabs.persons(2).page.id;
+    markStarted(document(left));
+    tabOwners.leaveOwner(2);
+    assert.equal(tabs.waiting(1), 0);
+    forgetStarted(document(left));
   } finally {
     end();
   }
