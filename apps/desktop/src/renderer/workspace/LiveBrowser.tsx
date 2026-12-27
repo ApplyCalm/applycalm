@@ -6,6 +6,7 @@ import { Schema } from "effect";
 import { AddressTextSchema, pageOnShow, type TabState } from "../../shared/browser.ts";
 import type { Settings } from "../../shared/settings.ts";
 import { CoveredContext } from "../frame/covered.ts";
+import { FindHereButton, FindHereRow } from "../find/FindHere.tsx";
 import { useFrameData } from "../frame/frame-data.ts";
 import { PaneDragContext } from "../frame/pane-drag.ts";
 import { NO_DRAFT, opened, tabMoved, typed } from "./address-draft.ts";
@@ -394,6 +395,7 @@ export function LiveBrowserPane(props: PaneProps) {
         {outage ? <ActivityNotice /> : null}
         {agent === null ? null : <DrivingMark agent={agent} reads={reads} waits={asks} />}
         {control === undefined ? null : <ControlButton control={control} />}
+        <FindHereButton state={state} />
         <SaveJobButton state={state} busy={busy} onTrouble={onTrouble} />
         {application === undefined ? null : <PointButton pointing={pointing} placed={placed} />}
         <MoreMenu
@@ -405,6 +407,7 @@ export function LiveBrowserPane(props: PaneProps) {
         />
       </div>
       {find.asked === 0 ? null : <PageFindBar find={find} onTrouble={onTrouble} />}
+      <FindHereRow />
       <PointRow pointing={pointing} />
       <ProfileRow {...profile} />
       <CoveredContext value={covered || profile.asked !== undefined}>

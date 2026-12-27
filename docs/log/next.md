@@ -806,7 +806,7 @@ The numbers from 648 to 684 and from 687 to 694 are left for other branches.
 881. Done. The sidebar shows how many applications need the person, that the agent works, and that the AI for new applications is missing or signed out.
 882. Done. The agent picked in the message box starts new applications and CV imports too, a new application's page has the agent menu, and Settings picks no agent any more.
 883. Build the CV with the agent: it asks before it reads the person's own LinkedIn, puts what it finds through the import's review, and asks for the rest, as the owner asked on 2026-12-27.
-884. Find jobs on any page, as the owner asked on 2026-12-27: the person opens a site with jobs, such as LinkedIn, and asks the agent to look there for what fits them. The agent asks what to filter by, reads the list in the tab the person watches, and shows the jobs with why each one fits. The ones the person ticks each become an application of that job search and go into the waiting line.
+884. Step 1 of 7 done, on the desktop: the page Find jobs, Find jobs here, the list beside the browser and one yes for up to ten jobs. Find jobs on any page, as the owner asked on 2026-12-27: the person opens a site with jobs, such as LinkedIn, and asks the agent to look there for what fits them. The agent asks what to filter by, reads the list in the tab the person watches, and shows the jobs with why each one fits. The ones the person ticks each become an application of that job search and go into the waiting line.
 
 ## The walk of 2026-12-27 through every screen
 

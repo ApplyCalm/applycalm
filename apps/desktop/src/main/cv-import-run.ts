@@ -15,10 +15,10 @@ import { AcpFailure } from "@applycalm/harness-bridge/opencode/harness";
 import { CodexNotFound, CodexSignedOut, NoModel } from "@applycalm/harness-bridge/codex/probe";
 import { CatalogUnread } from "@applycalm/harness-bridge/codex/session";
 import { CodexTurnFailed } from "@applycalm/harness-bridge/codex/turn-failure";
-import type { Harness } from "@applycalm/harness-bridge/harness";
+import type { Harness, HarnessTurn } from "@applycalm/harness-bridge/harness";
 import type { ImportProposal } from "@applycalm/harness-bridge/tools/import";
 import { type ImportFileText, importTurn } from "@applycalm/harness-bridge/tools/import-task";
-import { startImportTools } from "@applycalm/harness-bridge/tools/server";
+import { startImportTools, type ToolServer } from "@applycalm/harness-bridge/tools/server";
 import { AgentStep } from "@applycalm/core/run-events";
 import { Effect, type Exit, Fiber, Result, Schema } from "effect";
 import type { RefusedReason } from "../shared/import.ts";
@@ -28,8 +28,8 @@ import { InvalidProviderFile } from "./codex-provider.ts";
 import { SignInLocked } from "./sign-in-file.ts";
 import { SecretUnreadable } from "./tool-secrets.ts";
 
-export type FindOutcome =
-  | { readonly kind: "found"; readonly proposal: ImportProposal }
+/** How a turn ended whose agent handed its tool nothing. */
+export type Unfound =
   | { readonly kind: "nothing" }
   | {
       readonly kind: "refused";
@@ -43,6 +43,8 @@ export type FindOutcome =
   | { readonly kind: "provider"; readonly provider: ConfirmedProvider }
   /** The person pressed Stop. */
   | { readonly kind: "cancelled" };
+
+export type FindOutcome = { readonly kind: "found"; readonly proposal: ImportProposal } | Unfound;
 
 /** Where a person's Codex sends its runs, as the lockdown reads it from their settings. */
 export type ConfirmedProvider = Provider;
@@ -135,7 +137,7 @@ export function reasonOf(error: unknown): RefusedReason {
   return known[1];
 }
 
-// How long the harness waits for the import tool. A proposal is checked and passed on at once.
+// How long the harness waits for the turn's tool. What it is given is checked and passed on at once.
 const TOOL_TIMEOUT_SEC = 60;
 
 /** Runs `turn`, interrupted once `stop` aborts, and gives how it ended. */
@@ -171,39 +173,42 @@ function onOneLine(proposal: ImportProposal): ImportProposal {
   return { ...proposal, entries };
 }
 
+/** A turn whose agent hands ApplyCalm one thing, through a tool made for the turn. */
+export interface ToolTurn<T> {
+  /** What the name of its folder begins with. */
+  readonly folder: string;
+  readonly words: Pick<HarnessTurn, "prompt" | "compactPrompt" | "task">;
+  /** Starts its tools, which give `keep` what the agent hands over. */
+  readonly tools: (keep: (found: T) => void) => Promise<ToolServer>;
+}
+
 /**
- * Runs the agent's one turn on `files`, in a new folder under `runs` that is gone after it.
- * A Stop through `stop` ends the turn.
+ * Runs the agent's one turn, in a new folder under `runs` that is gone after it. A Stop through
+ * `stop` ends the turn.
  */
-export async function findEntries<E>(
-  files: readonly ImportFileText[],
+export async function toolTurn<T, E>(
+  { folder, words, tools: startTools }: ToolTurn<T>,
   harness: Harness<E>,
   runs: string,
   stop: AbortSignal,
-): Promise<FindOutcome> {
+): Promise<{ readonly kind: "found"; readonly found: T } | Unfound> {
   if (stop.aborted) return { kind: "cancelled" };
-  const cwd = await mkdtemp(join(runs, "import-"));
-  let found: ImportProposal | undefined;
-  const tools = await startImportTools({
-    files: files.map((file) => file.name),
-    propose: (proposal) => {
-      found = onOneLine(proposal);
-    },
+  const cwd = await mkdtemp(join(runs, folder));
+  let found: T | undefined;
+  const tools = await startTools((given) => {
+    found = given;
   });
   try {
     // A Stop while the folder and the tools started ends the run before Codex starts.
     if (stop.aborted) return { kind: "cancelled" };
     const server = { ...tools, toolTimeoutSec: TOOL_TIMEOUT_SEC };
-    const exit = await stoppable(
-      Effect.result(harness.runTurn({ ...importTurn(files), cwd, server })),
-      stop,
-    );
-    // A Stop keeps nothing, even a proposal the tool took before it (owner, 2026-12-07).
+    const exit = await stoppable(Effect.result(harness.runTurn({ ...words, cwd, server })), stop);
+    // A Stop keeps nothing, even what the tool took before it (owner, 2026-12-07).
     if (stop.aborted) return { kind: "cancelled" };
     const ended = await Effect.runPromise(exit);
-    // A proposal the tool took is whole and checked, so it is kept however the turn ended after
-    // it, Codex stopping included, as the owner chose on 2026-12-02.
-    if (found !== undefined) return { kind: "found", proposal: found };
+    // What the tool took is whole and checked, so it is kept however the turn ended after it,
+    // Codex stopping included, as the owner chose for an import on 2026-12-02.
+    if (found !== undefined) return { kind: "found", found };
     if (Result.isFailure(ended)) {
       const { failure } = ended;
       if (failure instanceof ProviderNotConfirmed) {
@@ -226,4 +231,24 @@ export async function findEntries<E>(
     await tools.stop();
     await rm(cwd, { recursive: true, force: true });
   }
+}
+
+/** Runs the agent's one turn on the import's `files`. */
+export async function findEntries<E>(
+  files: readonly ImportFileText[],
+  harness: Harness<E>,
+  runs: string,
+  stop: AbortSignal,
+): Promise<FindOutcome> {
+  const turn: ToolTurn<ImportProposal> = {
+    folder: "import-",
+    words: importTurn(files),
+    tools: (keep) =>
+      startImportTools({
+        files: files.map((file) => file.name),
+        propose: (proposal) => keep(onOneLine(proposal)),
+      }),
+  };
+  const ended = await toolTurn(turn, harness, runs, stop);
+  return ended.kind === "found" ? { kind: "found", proposal: ended.found } : ended;
 }

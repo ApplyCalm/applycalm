@@ -34,6 +34,9 @@ import { ReportDialog } from "./report/ReportDialog.tsx";
 import { AdvancedSettings } from "./settings/AdvancedSettings.tsx";
 import { LiveSites } from "./settings/BrowserSettings.tsx";
 import { DataSettings } from "./settings/DataSettings.tsx";
+import { FindHereProvider } from "./find/FindHere.tsx";
+import { FindScreen } from "./find/FindScreen.tsx";
+import { ListScreen } from "./find/ListScreen.tsx";
 import { FallbackAgent } from "./settings/FallbackAgent.tsx";
 import { LiveOutsideAgents } from "./settings/outside/LiveOutsideAgents.tsx";
 import { LivePhones } from "./settings/phones/LivePhones.tsx";
@@ -72,7 +75,7 @@ const hashOf = (route: string): string => (route === "" ? "" : `#${route}`);
 const openedIn = (route: string): string | undefined => /^workspace\/(\d{1,9})$/.exec(route)?.[1];
 
 /** The pages the small view of the agent's tab may lie over. The Workspace has a tab of its own. */
-const FLOATS_OVER = /^(applications|cv|answers|profile)(\/|$)/;
+const FLOATS_OVER = /^((applications|cv|answers|profile)(\/|$)|find$)/;
 
 interface PageProps {
   readonly route: string;
@@ -136,6 +139,8 @@ function LiveSettings({ route, state, setAside, back }: PageProps & { readonly b
 function AppPage({ route, state }: Omit<PageProps, "setAside">) {
   if (route === "cv/import" || route.startsWith("cv/import/"))
     return <ImportScreen route={route} state={state} />;
+  if (route === "find") return <FindScreen route={route} state={state} />;
+  if (route.startsWith("find/")) return <ListScreen key={route} route={route} state={state} />;
   if (route === EMPLOYERS_ROUTE) return <EmployersScreen route={route} state={state} />;
   if (route === "applications" || route.startsWith("applications/"))
     return <ApplicationsScreen route={route} state={state} />;
@@ -292,7 +297,9 @@ export function Root({ initial, setAside }: RootProps) {
               <CommandDismissed value={cover.dismissed}>
                 <CoveredContext value={settings || cover.held}>
                   <PageAddressContext value={address}>
-                    <AppPage route={page} state={state} />
+                    <FindHereProvider agent={state.settings}>
+                      <AppPage route={page} state={state} />
+                    </FindHereProvider>
                   </PageAddressContext>
                 </CoveredContext>
               </CommandDismissed>

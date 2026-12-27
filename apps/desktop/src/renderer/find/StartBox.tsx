@@ -1,0 +1,151 @@
+// The box of Find jobs, where the person writes what they look for, with the chips of their
+// profile under it (screen 1 of the approved design). Nothing here goes to the AI yet.
+import { FOCUS, Icon, IconButton } from "@applycalm/ui";
+import { ArrowUp, Plus } from "lucide-react";
+import { type KeyboardEvent, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { WISH_MAX } from "../../shared/find-jobs.ts";
+import { count } from "../format.ts";
+import { useLocale } from "../i18n.ts";
+import { BOX, BOX_AT_REST, FIELD, FOOT } from "../workspace/composer-look.ts";
+import { ADD_CHIP, Chip, Chips } from "./Chips.tsx";
+import type { Sought } from "./use-sought.ts";
+
+/** The dashed button, which becomes a field for one more chip. */
+function AddChip({ onAdd }: { readonly onAdd: (text: string) => boolean }) {
+  const { t } = useTranslation();
+  const [draft, setDraft] = useState<string>();
+  const button = useRef<HTMLButtonElement>(null);
+  if (draft === undefined)
+    return (
+      <li>
+        <button ref={button} type="button" className={ADD_CHIP} onClick={() => setDraft("")}>
+          <Icon icon={Plus} />
+          {t("findJobs.add")}
+        </button>
+      </li>
+    );
+  const keep = () => {
+    if (draft.trim() === "" || onAdd(draft)) setDraft(undefined);
+  };
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (event.nativeEvent.isComposing) return;
+    if (event.key === "Escape") setDraft(undefined);
+    if (event.key !== "Enter") return;
+    event.preventDefault();
+    keep();
+  };
+  return (
+    <li>
+      <input
+        // The person pressed Add to write here.
+        ref={(field) => field?.focus()}
+        type="text"
+        dir="auto"
+        aria-label={t("findJobs.addName")}
+        value={draft}
+        onChange={(event) => setDraft(event.target.value)}
+        onBlur={keep}
+        onKeyDown={onKeyDown}
+        className={`h-8 w-48 rounded-control border border-line-strong bg-surface px-2 text-small text-ink ${FOCUS}`}
+      />
+    </li>
+  );
+}
+
+interface StartBoxProps {
+  readonly sought: Sought;
+  /** Saves the search with these wishes and opens the browser beside it. */
+  readonly onSend: (wishes: readonly string[]) => void;
+  readonly sending: boolean;
+}
+
+function WishField({ sought, onSend }: { readonly sought: Sought; readonly onSend: () => void }) {
+  const { t } = useTranslation();
+  const { text, setText, trouble } = sought;
+  return (
+    <textarea
+      dir="auto"
+      rows={2}
+      aria-labelledby="find-ask"
+      aria-describedby={trouble === undefined ? undefined : "find-trouble"}
+      placeholder={t("findJobs.placeholder")}
+      value={text}
+      onChange={(event) => setText(event.target.value)}
+      onKeyDown={(event) => {
+        if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
+        event.preventDefault();
+        onSend();
+      }}
+      className={`${FIELD} max-h-52`}
+    />
+  );
+}
+
+/** Why the words written last did not fit. */
+function Trouble({ why }: { readonly why: Sought["trouble"] }) {
+  const { t } = useTranslation();
+  const locale = useLocale();
+  return (
+    <p
+      id="find-trouble"
+      role="alert"
+      className={why === undefined ? "sr-only" : "text-small text-danger"}
+    >
+      {why === "most" ? t("findJobs.most") : null}
+      {why === "tooLong" ? t("findJobs.tooLong", { max: count(WISH_MAX, locale) }) : null}
+    </p>
+  );
+}
+
+export function StartBox({ sought, onSend, sending }: StartBoxProps) {
+  const { t } = useTranslation();
+  const { wishes, setWishes, text, trouble, join } = sought;
+  const ready = !sending && (text.trim() !== "" || wishes.length > 0);
+  const send = () => {
+    const all = ready ? join(text) : undefined;
+    if (all !== undefined && all.length > 0) onSend(all);
+  };
+  const add = (more: string) => {
+    const all = join(more);
+    if (all !== undefined) setWishes(all);
+    return all !== undefined;
+  };
+  return (
+    <section aria-labelledby="find-ask" className="flex flex-col gap-3">
+      <h2 id="find-ask" className="text-heading font-medium">
+        {t("findJobs.ask")}
+      </h2>
+      <form
+        className={`${BOX} ${BOX_AT_REST}`}
+        onSubmit={(event) => {
+          event.preventDefault();
+          send();
+        }}
+      >
+        <WishField sought={sought} onSend={send} />
+        <div className={`${FOOT} justify-end`}>
+          <IconButton
+            type="submit"
+            icon={ArrowUp}
+            shape="round"
+            kind={ready ? "main" : "outlined"}
+            name={t("findJobs.next")}
+            disabled={!ready}
+          />
+        </div>
+      </form>
+      <Trouble why={trouble} />
+      <Chips label={t("findJobs.yours")}>
+        {wishes.map((wish) => (
+          <Chip
+            key={wish}
+            name={wish}
+            onRemove={() => setWishes(wishes.filter((each) => each !== wish))}
+          />
+        ))}
+        <AddChip onAdd={add} />
+      </Chips>
+    </section>
+  );
+}

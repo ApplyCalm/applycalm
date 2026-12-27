@@ -183,10 +183,12 @@ function StepBody(props: StepProps) {
 type NoticeProps = Pick<StepProps, "view" | "actions" | "pick">;
 
 function RunNotice({ view, actions, pick }: NoticeProps) {
+  const { t } = useTranslation();
   const off = pick.saving;
   if (view.step === "provider")
     return (
       <ProviderQuestion
+        title={t("import.providerTitle")}
         provider={view.provider}
         eachTime={view.eachTime}
         confirm={actions?.confirmProvider}

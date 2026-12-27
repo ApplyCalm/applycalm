@@ -33,6 +33,12 @@ const LIVE_SETTINGS: Journey = {
     "live Settings shows the providers, saves a Codex path, and copies diagnostics in en and ar",
 };
 
+const FIND_JOBS: Journey = {
+  file: "find-jobs.e2e.ts",
+  title:
+    "in ${language}, a person finds jobs on a page, answers, ticks two and gets two applications",
+};
+
 export const JOURNEYS: Readonly<Record<string, Journey>> = {
   workspace: {
     file: "save-job.e2e.ts",
@@ -44,6 +50,8 @@ export const JOURNEYS: Readonly<Record<string, Journey>> = {
     title:
       "in ${language}, the fit card proposes a CV after the person's yes, and its Tailor and fill, the one main action, keeps the one picked",
   },
+  find: FIND_JOBS,
+  "find/<id>": FIND_JOBS,
   applications: {
     file: "applications-live.e2e.ts",
     title:

@@ -93,8 +93,8 @@ export interface BrowserTab extends KeyTab {
   readonly discard: () => void;
   /** Opens `address` in the tab on show, as back, forward and reload act on it. */
   readonly open: (address: URL) => Promise<void>;
-  /** Opens `address` beside the agent's tab, for the page `asked` of a site card where given. */
-  readonly openSource: (address: URL, application: number, asked?: string) => Promise<boolean>;
+  /** Opens `address` beside the first tab, as for the page `asked` of an application's site card. */
+  readonly openSource: (address: URL, application?: number, asked?: string) => Promise<boolean>;
   readonly closeOtherSources: (application: number | undefined) => void;
   readonly back: () => void;
   readonly forward: () => void;
@@ -508,8 +508,8 @@ export function openTab(window: BrowserWindow, options: TabOptions): BrowserTab 
     open: (address) => openIn(tabs, shownPage(tabs) ?? page, address),
     openSource: async (address, application, asked) => {
       if (tabs.views.length >= MOST_TABS) return false;
-      const child = adopt(tabs, application, isolatedView(options, own), false);
-      if (asked !== undefined) tabOwners.markAsked(child.id, { application, address: asked });
+      const child = adopt(tabs, application ?? page, isolatedView(options, own), false);
+      if (application && asked) tabOwners.markAsked(child.id, { application, address: asked });
       return openIn(tabs, child, address).then(() => true);
     },
     closeOtherSources: (application) => leaveSources(tabs, application, () => report(tabs)),

@@ -1,28 +1,10 @@
-import type { Preferences, Salary } from "@applycalm/core/preferences";
-import type { TFunction } from "i18next";
+import type { Preferences } from "@applycalm/core/preferences";
 import { Pencil, Plus } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { type Locale, money, moneyRange } from "../format.ts";
 import { useFrameData } from "../frame/frame-data.ts";
 import { useLocale } from "../i18n.ts";
 import { ActionLink, Fact, FactLines, Section } from "./parts.tsx";
-
-/** The range in words, or undefined for a salary with neither end. */
-function amounts(t: TFunction, locale: Locale, salary: Salary): string | undefined {
-  const { low, high, currency } = salary;
-  if (low !== undefined && high !== undefined) return moneyRange({ low, high, currency }, locale);
-  if (low !== undefined) return t("preferences.atLeast", { amount: money(low, currency, locale) });
-  if (high !== undefined) return t("preferences.upTo", { amount: money(high, currency, locale) });
-  return undefined;
-}
-
-function salaryText(t: TFunction, locale: Locale, salary: Salary): string | undefined {
-  const amount = amounts(t, locale, salary);
-  if (amount === undefined) return undefined;
-  return salary.per === "month"
-    ? t("preferences.aMonth", { amount })
-    : t("preferences.aYear", { amount });
-}
+import { salaryText } from "./salary-words.ts";
 
 function Given({ preferences }: { readonly preferences: Preferences }) {
   const { t } = useTranslation();

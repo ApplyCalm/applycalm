@@ -37,6 +37,7 @@ import { profilePages } from "./profile-pages.ts";
 import { serveFloating } from "./floating-tab.ts";
 import { type LiveTabs, tabsForPhone } from "./live-tabs.ts";
 import { type FormPageOptions, type FormPages, serveJobPages } from "./form-page-ipc.ts";
+import { type FindTabs, findTabs, showsList } from "./find-tabs.ts";
 import { serveFind } from "./page-find.ts";
 import { agentHas } from "./tab-driver.ts";
 import type { Workspace } from "./workspace.ts";
@@ -198,6 +199,8 @@ export interface ServedBrowser extends FormPages {
   readonly pages: () => readonly WebContents[];
   readonly kept: KeptPages;
   readonly liveTabs: LiveTabs;
+  /** The page on show for a look for jobs, and the tabs beside a list. */
+  readonly find: FindTabs;
   /** The shown tab's latest state, or null while the open application has no page. */
   readonly currentTab: () => TabState | null;
   /** The application whose Workspace is open. */
@@ -322,6 +325,10 @@ function madeTab(
   return tab;
 }
 
+/** A list of jobs stays as a page looked at does, while the applications made from it work. */
+const looksOrLists = (states: States) => (tab: BrowserTab) =>
+  showsList(tab) || looksIn(states)(tab);
+
 const given = (tab: BrowserTab, to?: number) => tab.closeOtherSources(to);
 
 /** The tabs of the window, one set on show at a time, whose state goes to `send`. */
@@ -345,7 +352,7 @@ function tabsOnShow(
     send(on);
   });
   const alone = (tab: BrowserTab) => (states.get(tab)?.tabs.length ?? 0) <= 1;
-  const looked = looksIn(states);
+  const looked = looksOrLists(states);
   const sets = { open: make, close, profileOf: profiles.of, alone, looked, given };
   const tabs = keptTabs(sets, holdsPage, (page) => childPagesOf(page), pageUser);
   /** Shows the tabs the open application has now. Those that `stay` were on show for it already. */
@@ -426,6 +433,11 @@ const keptPages = (
   showsAgents: () => now() !== undefined && now() === tabs.made(),
 });
 
+/** Nothing waits for the tellings: a tab whose renderer crashed is told when its next one comes. */
+function looksAll(tabs: readonly BrowserTab[], chosen: Look) {
+  for (const one of tabs) void one.lookAll(chosen);
+}
+
 /**
  * Answers the page's browser calls, and gives the agent's page to a run. The tabs are made when
  * the first page opens, by the person or by a run.
@@ -487,12 +499,10 @@ export function serveBrowser(
     kept: keptPages({ ...onShow, states }, options.turned),
     ...forms,
     liveTabs,
+    find: findTabs({ ...onShow, states, personDrives: options.personDrives }),
     currentTab: () => latest,
     openJob: onShow.open,
-    // Nothing waits for the tellings: a tab whose renderer crashed is told when its next one comes.
-    lookAll: (chosen) => {
-      for (const one of tabs.all()) void one.lookAll(chosen);
-    },
+    lookAll: (chosen) => looksAll(tabs.all(), chosen),
     adds: options.profiles.adds,
     copies: options.profiles.copies,
   };

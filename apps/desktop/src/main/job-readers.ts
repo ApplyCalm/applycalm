@@ -21,6 +21,8 @@ export interface ReaderManager {
   readonly readerFor: (application: number) => Promise<PageReader>;
   /** The tab's reader for the person of `application`, which takes no tab, or none while it has none. */
   readonly personReads: PersonReads;
+  /** Reads `page` once, with the reader it has, if any, for a list of jobs the person opened. */
+  readonly readOnce: ReadsOnce;
   /** Gives the tab `application`'s turn opened back to the application that had it before. */
   readonly giveBack: (application: number) => void;
   /** Names `application` the tab's last user no more, nor gives the tab back to it, as it left work. */
@@ -36,6 +38,12 @@ export interface ReaderManager {
    */
   readonly startEnded: (application: number, takes: boolean) => void;
 }
+
+/** Runs `use` with a reader of `page`, and closes the reader if it was made for that. */
+export type ReadsOnce = <T>(
+  page: WebContents,
+  use: (reader: PageReader) => Promise<T>,
+) => Promise<T>;
 
 /** A reader, with the page it reads and the application it reads for. */
 interface Reading {
@@ -83,10 +91,22 @@ function tabReaders() {
     tabOwners.ownerOf(page.id) === application
       ? inTurn(() => open("persons", page, application))
       : undefined;
+  const readOnce: ReadsOnce = (page, use) =>
+    inTurn(async () => {
+      const has = [now.agents, now.persons].find((one) => one?.page === page);
+      if (has !== undefined) return use(has.reader);
+      const reader = pageReaderFor(page, READ_LIMIT_MS);
+      try {
+        return await use(reader);
+      } finally {
+        await reader.close();
+      }
+    });
   return {
     agents: (page: WebContents, application: number) =>
       inTurn(() => open("agents", page, application)),
     personReads,
+    readOnce,
   };
 }
 
@@ -184,6 +204,7 @@ export function readerManager(
       return readers.agents(page, application);
     },
     personReads: readers.personReads,
+    readOnce: readers.readOnce,
     // The reader stays until the next turn asks for one, as no tool of a turn over reads with it.
     giveBack: (application) => {
       if (lent?.to !== application) return;
@@ -235,6 +256,7 @@ export interface TabUsers {
    */
   readonly returnToWork: (application: number) => void;
   readonly personReads: PersonReads;
+  readonly readOnce: ReadsOnce;
 }
 
 export const tabUsers = (readers: ReaderManager): TabUsers => ({
@@ -242,4 +264,5 @@ export const tabUsers = (readers: ReaderManager): TabUsers => ({
   sendsOn: readers.sendsOn,
   returnToWork: readers.returns,
   personReads: readers.personReads,
+  readOnce: readers.readOnce,
 });

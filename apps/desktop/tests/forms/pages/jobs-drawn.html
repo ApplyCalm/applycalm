@@ -1,0 +1,67 @@
+<!doctype html>
+<!-- A made-up company's own page of openings, which a script draws once the page has loaded. It
+     names no main part, no list and no rows. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Openings at Kestrel Maps</title>
+    <style>
+      body {
+        font-family: sans-serif;
+        margin: 0;
+        color: #1d2733;
+        background: #fff;
+      }
+      header,
+      footer {
+        padding: 12px 24px;
+        background: #eef1f4;
+      }
+      main {
+        padding: 16px 24px;
+      }
+      aside {
+        padding: 0 24px;
+      }
+      .job {
+        border: 1px solid #d5dbe1;
+        border-radius: 6px;
+        padding: 12px 16px;
+        margin: 0 0 12px;
+      }
+      .job h2 {
+        font-size: 17px;
+        margin: 0 0 4px;
+      }
+      .job p {
+        margin: 0 0 4px;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="openings"><p>Loading…</p></div>
+    <script>
+      const openings = [
+        ["maps", "Frontend Engineer, Maps", "Berlin", "React and TypeScript, 5 years."],
+        ["tiles", "Map Tiles Engineer", "Remote", "Rust, and map tiles."],
+        ["office", "Office Manager", "Vienna", "You run our office in Vienna."],
+      ];
+      const drawn = openings.map(([query, title, place, words]) => {
+        const job = document.createElement("div");
+        job.className = "job";
+        const link = document.createElement("a");
+        link.href = `employer?${query}`;
+        link.textContent = title;
+        const about = document.createElement("p");
+        about.textContent = `Kestrel Maps · ${place}`;
+        const more = document.createElement("p");
+        more.textContent = words;
+        job.append(link, about, more);
+        return job;
+      });
+      addEventListener("load", () => {
+        requestAnimationFrame(() => document.getElementById("openings").replaceChildren(...drawn));
+      });
+    </script>
+  </body>
+</html>

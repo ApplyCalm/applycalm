@@ -1,0 +1,90 @@
+// A search for jobs beside the browser (screen 2 of the design the owner approved on 2026-12-27):
+// the steps to a list, then the jobs read from it, which the person ticks and starts with one yes.
+import { Button } from "@applycalm/ui";
+import { RotateCcw } from "lucide-react";
+import { use, useState } from "react";
+import { useTranslation } from "react-i18next";
+import type { Look } from "../../shared/find-jobs.ts";
+import { AppFrame } from "../frame/AppFrame.tsx";
+import { CoveredContext } from "../frame/covered.ts";
+import type { SettingsState } from "../use-settings.ts";
+import { AgentPane } from "../workspace/AgentPane.tsx";
+import { LiveBrowserPane } from "../workspace/LiveBrowser.tsx";
+import { PageLink } from "../workspace/PageLink.tsx";
+import { FIND_ROUTE, lookInRoute, NEW_LOOK } from "./find-route.ts";
+import { ListHeader } from "./LookHead.tsx";
+import { LookPane } from "./LookPane.tsx";
+import { NewSteps } from "./LookNotice.tsx";
+import { useLook } from "./use-looks.ts";
+
+function Unread({ gone, again }: { readonly gone: boolean; readonly again: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <>
+      <ListHeader title={t("findJobs.title")} />
+      <div role="alert" className="flex flex-col items-start gap-3 px-4 pt-4">
+        <p className="text-body">{gone ? t("findJobs.look.gone") : t("findJobs.look.failed")}</p>
+        {gone ? (
+          <PageLink to={FIND_ROUTE} words={t("findJobs.look.back")} />
+        ) : (
+          <Button size="small" icon={RotateCcw} onClick={again}>
+            {t("findJobs.tryAgain")}
+          </Button>
+        )}
+      </div>
+    </>
+  );
+}
+
+interface SavedProps {
+  readonly search: string;
+  readonly state: SettingsState;
+  readonly cover: (covered: boolean) => void;
+}
+
+function SavedLook({ search, state, cover }: SavedProps) {
+  const { now, again } = useLook(search);
+  if (now === undefined) return null;
+  const look: Look | null | undefined = "value" in now ? now.value : undefined;
+  if (!look) return <Unread gone={look === null} again={again} />;
+  return <LookPane look={look} settings={state.settings} cover={cover} />;
+}
+
+function NewLook() {
+  const { t } = useTranslation();
+  return (
+    <>
+      <ListHeader title={t("findJobs.title")} />
+      <div className="px-4 pt-4">
+        <NewSteps />
+      </div>
+    </>
+  );
+}
+
+interface ListScreenProps {
+  readonly route: string;
+  readonly state: SettingsState;
+}
+
+/** The search `route` names. An address that names none is one no list was read for yet. */
+export function ListScreen({ route, state }: ListScreenProps) {
+  const search = lookInRoute(route) ?? NEW_LOOK;
+  const covered = use(CoveredContext);
+  // The browser's native view would paint over the list's own dialog.
+  const [asks, setAsks] = useState(false);
+  return (
+    <AppFrame screen={route} current="find" state={state}>
+      <AgentPane>
+        {search === NEW_LOOK ? (
+          <NewLook />
+        ) : (
+          <SavedLook search={search} state={state} cover={setAsks} />
+        )}
+      </AgentPane>
+      <CoveredContext value={covered || asks}>
+        <LiveBrowserPane settings={state.settings} />
+      </CoveredContext>
+    </AppFrame>
+  );
+}

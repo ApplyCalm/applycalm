@@ -13,6 +13,7 @@ import {
   BriefcaseBusiness,
   FileText,
   MessagesSquare,
+  SearchCheck,
   Settings,
   UserRound,
 } from "lucide-react";
@@ -64,10 +65,18 @@ import { useSearchFolders } from "./use-search-folders.tsx";
 import { isUnread, useVisits } from "./visits.ts";
 import { WaitingLine } from "./WaitingLine.tsx";
 
-export type Destination = "applications" | "workspace" | "profile" | "cv" | "answers" | "settings";
+export type Destination =
+  | "find"
+  | "applications"
+  | "workspace"
+  | "profile"
+  | "cv"
+  | "answers"
+  | "settings";
 
 export function destinationName(t: TFunction, destination: Destination): string {
   const names: Record<Destination, string> = {
+    find: t("frame.find"),
     applications: t("frame.applications"),
     workspace: t("frame.workspace"),
     profile: t("frame.profile"),
@@ -80,6 +89,7 @@ export function destinationName(t: TFunction, destination: Destination): string 
 
 function destinations(t: TFunction, base: string): NavigationItem[] {
   const items = [
+    { id: "find", icon: SearchCheck, hue: "copper", href: `${base}find` },
     { id: "applications", icon: BriefcaseBusiness, hue: "copper", href: `${base}applications` },
     { id: "workspace", icon: AppWindow, hue: "indigo", href: `${base}workspace` },
     { id: "profile", icon: UserRound, hue: "green", href: `${base}profile` },

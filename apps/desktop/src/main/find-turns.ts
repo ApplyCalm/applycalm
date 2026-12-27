@@ -1,0 +1,111 @@
+// The two turns of a look for jobs (ARCHITECTURE §6.6). The one that reads the page is told
+// nothing of the person but their wishes, and the one that judges the jobs has no browser.
+import { factsOf } from "@applycalm/core/job-groups";
+import type { JudgedJob, lookOf, ReadPage, toJudge } from "@applycalm/core/job-looks";
+import { listEntries, loadProfile } from "@applycalm/core/profile";
+import { judgeTurn, listTurn } from "@applycalm/harness-bridge/tools/find-jobs-task";
+import { startJudgeTools, startListTools } from "@applycalm/harness-bridge/tools/server";
+import { Effect } from "effect";
+import type { Settings } from "../shared/settings.ts";
+import { type AgentTurnOptions, agentTurn } from "./cv-import-flow.ts";
+import { type ToolTurn, toolTurn } from "./cv-import-run.ts";
+import type { PageRead } from "./find-page.ts";
+import type { Agreed } from "./run-agent.ts";
+
+type Page = Exclude<PageRead, { readonly refused: unknown }>;
+type Stored = Effect.Success<ReturnType<typeof lookOf>>;
+type Jobs = Effect.Success<ReturnType<typeof toJudge>>;
+
+/** How one turn is to run: until `stop` aborts, with the provider the person said yes to. */
+export interface TurnHow extends Agreed {
+  readonly stop: AbortSignal;
+}
+
+const turnOf = <T>(options: AgentTurnOptions, turn: ToolTurn<T>, { stop, ...agreed }: TurnHow) =>
+  agentTurn(
+    options,
+    options.agentOf(undefined),
+    (harness) => toolTurn(turn, harness, options.runs, stop),
+    agreed,
+  );
+
+const languageOf = (settings: () => Settings) => settings().language;
+
+/** Reads `page` for its jobs. */
+export function readingTurn(
+  options: AgentTurnOptions,
+  { address, title, page }: Page,
+  { wishes, jobs }: Pick<Stored, "wishes" | "jobs">,
+  how: TurnHow,
+) {
+  const sought = wishes.map(({ text }) => text);
+  const { text, cut } = page;
+  const words = listTurn({
+    page: { site: new URL(address).host, title, text, cut },
+    wishes: sought,
+    labels: factsOf(jobs).map(({ label }) => label),
+    language: languageOf(options.settings),
+  });
+  const turn: ToolTurn<ReadPage> = {
+    folder: "find-",
+    words,
+    tools: (keep) => startListTools({ page, wishes: sought, keep }),
+  };
+  return turnOf(options, turn, how);
+}
+
+/**
+ * What a judging turn is told of the person: their work, without their name, how to reach them or
+ * what they keep out of their CVs. Nothing when they saved no work yet.
+ */
+export const profileToJudge = Effect.gen(function* () {
+  const entries = (yield* listEntries).filter(({ useInCvs }) => useInCvs);
+  if (entries.length === 0) return undefined;
+  const saved = yield* loadProfile;
+  const about = saved && {
+    headline: saved.headline,
+    notice: saved.notice,
+    languages: saved.languages,
+    location: saved.location,
+    workAuthorization: saved.workAuthorization,
+    preferences: saved.preferences,
+  };
+  return {
+    ...about,
+    entries: entries.map(({ type, org, title, startDate, endDate, bullets, skills }) => ({
+      type,
+      org,
+      title,
+      startDate,
+      endDate,
+      bullets,
+      skills,
+    })),
+  };
+});
+
+/** Compares `jobs` with the person's profile. */
+export function judgingTurn(
+  options: AgentTurnOptions,
+  {
+    jobs,
+    profile,
+    wishes,
+  }: Pick<Stored, "wishes"> & {
+    readonly jobs: Jobs;
+    readonly profile: object;
+  },
+  how: TurnHow,
+) {
+  const turn: ToolTurn<ReadonlyMap<number, JudgedJob>> = {
+    folder: "judge-",
+    words: judgeTurn({
+      jobs,
+      profile,
+      wishes: wishes.filter(({ on }) => on).map(({ text }) => text),
+      language: languageOf(options.settings),
+    }),
+    tools: (keep) => startJudgeTools({ jobs, keep }),
+  };
+  return turnOf(options, turn, how);
+}

@@ -15,8 +15,10 @@ import { reviewOf } from "./cv-import-review.ts";
 import {
   type ConfirmedProvider,
   findEntries,
+  type FindOutcome,
   providerQuestion,
   reasonOf,
+  type Unfound,
 } from "./cv-import-run.ts";
 import { ChoiceRefused, NoName, saveImport } from "./cv-import-save.ts";
 import type { PickedCodex } from "./import-harness.ts";
@@ -33,7 +35,8 @@ import {
 } from "./run-agent.ts";
 import type { Workspace } from "./workspace.ts";
 
-export interface ImportFlowOptions {
+/** What any turn outside an application needs, as an import's or a look for jobs does. */
+export interface AgentTurnOptions {
   /** The harness for one run in the agent's home, locked down to the provider confirmed, if any. */
   readonly harness: (
     confirmed: ConfirmedProvider | undefined,
@@ -46,6 +49,9 @@ export interface ImportFlowOptions {
   readonly agentOf: (picked: undefined) => RunAgent;
   readonly settings: () => Settings;
   readonly recipientRevision: () => number;
+}
+
+export interface ImportFlowOptions extends AgentTurnOptions {
   readonly workspace: Workspace;
   /** The workspace's folder, where each CV's own file is kept. */
   readonly folder: string;
@@ -83,10 +89,10 @@ const reviewFor = (workspace: Workspace, found: ImportProposal) =>
   );
 
 /**
- * The import's run at work, which a Stop, a new import or a quit ends, and every look not yet
- * answered, which a quit waits for. After a quit, a run ends as it begins.
+ * The one run at work, which a Stop, the next run or a quit ends, and every answer still to come,
+ * which a quit waits for. After a quit, a run ends as it begins.
  */
-function importRuns() {
+export function openRuns() {
   let stopping = new AbortController();
   const open = new Set<Promise<unknown>>();
   let closed = false;
@@ -116,24 +122,38 @@ function importRuns() {
 // A save that failed ends the run as a turn that read the same file would.
 const refusedBy = (stop: TurnStop) => ({ kind: "refused", reason: reasonOf(stop) }) as const;
 
-async function readEntries(
-  options: ImportFlowOptions,
+/**
+ * Runs `turn` on `agent`, with the provider the person said yes to. One they did not comes back as
+ * the question to ask, kept for the account it is about.
+ */
+export async function agentTurn<O extends { readonly kind: "found" }>(
+  options: AgentTurnOptions,
   agent: RunAgent,
-  files: readonly ReadCvFile[],
-  { stop, unsaved, once }: Agreed & { readonly stop: AbortSignal },
+  turn: (harness: Harness<unknown>) => Promise<O | Unfound>,
+  { unsaved, once }: Agreed,
 ) {
   if (unsaved) return refusedBy(unsaved);
   const revision = options.recipientRevision();
   const confirmed = harnessOf(agent) !== "codex" ? undefined : await confirmedFor(agent, once);
   if (confirmed instanceof Error) return refusedBy(confirmed);
   const harness = options.harness(confirmed, false, setupOf(agent));
+  const outcome = await turn(harness);
+  if (outcome.kind !== "provider") return outcome;
+  if (revision !== options.recipientRevision()) return { kind: "cancelled" } as const;
+  const { account, providerFile: file } = agent;
+  return { kind: outcome.kind, ask: { provider: outcome.provider, account, file, revision } };
+}
+
+async function readEntries(
+  options: ImportFlowOptions,
+  agent: RunAgent,
+  files: readonly ReadCvFile[],
+  { stop, ...agreed }: Agreed & { readonly stop: AbortSignal },
+) {
   const texts = files.map(({ name, text }) => ({ name, text }));
-  const outcome = await findEntries(texts, harness, options.runs, stop);
-  if (outcome.kind === "provider") {
-    if (revision !== options.recipientRevision()) return { kind: "cancelled" } as const;
-    const { account, providerFile: file } = agent;
-    return { kind: outcome.kind, ask: { provider: outcome.provider, account, file, revision } };
-  }
+  const reads = (harness: Harness<unknown>): Promise<FindOutcome> =>
+    findEntries(texts, harness, options.runs, stop);
+  const outcome = await agentTurn(options, agent, reads, agreed);
   return outcome.kind === "found"
     ? { ...outcome, review: await reviewFor(options.workspace, outcome.proposal) }
     : outcome;
@@ -145,13 +165,14 @@ type FlowSaved =
   | Pick<Extract<SaveResult, { kind: "saved" }>, "kind" | "cvs">;
 
 /** The provider a run asked about, kept for the account that run used. */
-type PendingProvider = ProviderAsk & { readonly revision: number };
+export type PendingProvider = ProviderAsk & { readonly revision: number };
 
 // Once the app quits, a run's signal is stopped from the start, and a quit waits for no write.
-const keep = (options: ImportFlowOptions, ask: PendingProvider, stop: AbortSignal) =>
+export const keepYes = (options: AgentTurnOptions, ask: PendingProvider, stop: AbortSignal) =>
   stop.aborted ? Promise.resolve<Agreed>({}) : confirmAsk(ask, options.settings());
 
-function currentQuestion(options: ImportFlowOptions, ask: PendingProvider, agent: RunAgent) {
+/** Whether `ask` is still about the agent runs start with now. */
+export function currentQuestion(options: AgentTurnOptions, ask: PendingProvider, agent: RunAgent) {
   return ask.revision === options.recipientRevision() && acceptsConfirmation(agent, ask.file);
 }
 
@@ -202,7 +223,7 @@ async function saveFound(
 export function importFlow(options: ImportFlowOptions): ImportFlow {
   let found: Found | undefined;
   let asked: PendingProvider | undefined;
-  const runs = importRuns();
+  const runs = openRuns();
 
   const reset = () => {
     runs.stop();
@@ -241,7 +262,7 @@ export function importFlow(options: ImportFlowOptions): ImportFlow {
     const stop = begin();
     if (!ask || !currentQuestion(options, ask, agent)) return { kind: "cancelled" };
     return runs.track(
-      keep(options, ask, stop).then((agreed) =>
+      keepYes(options, ask, stop).then((agreed) =>
         look(files, agent, stop, { confirmed: ask, agreed }),
       ),
     );
