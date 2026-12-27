@@ -42,6 +42,7 @@
     "./remote-fields": "./src/remote-fields.ts",
     "./remote-press": "./src/remote-press.ts",
     "./send-watch": "./src/send-watch.ts",
+    "./show-more": "./src/show-more.ts",
     "./snapshot": "./src/snapshot.ts",
     "./tab": "./src/tab.ts",
     "./tab-keys": "./src/tab-keys.ts",

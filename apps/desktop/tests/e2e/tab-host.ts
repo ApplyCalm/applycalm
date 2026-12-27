@@ -130,6 +130,7 @@ if (userData === undefined || page === undefined || result === undefined) {
       if (run === "send-keys")
         return (await import("./tab-send-keys.ts")).sendKeysOfTab({ page, result });
       if (run === "steps") return (await import("./tab-steps.ts")).stepsOfTab({ page, result });
+      if (run === "more") return (await import("./tab-more.ts")).moreOfTab({ page, result });
       if (run === "slow-lists")
         return (await import("./tab-slow-lists.ts")).slowListsOfTab({ page, result });
       if (run === "settles")

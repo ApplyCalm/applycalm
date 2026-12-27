@@ -62,6 +62,7 @@ export type HostRun =
   | "holds"
   | "hold-gaps"
   | "steps"
+  | "more"
   | "send-keys"
   | "settles"
   | "find"
@@ -186,6 +187,9 @@ export const gapsInHost = (folder: string, address: string) =>
 
 /** Runs tab-host.ts's presses of a form's step buttons, which no playbook knows, on `address`. */
 export const stepsInHost = (folder: string, address: string) => runHost(folder, address, "steps");
+
+/** Runs tab-host.ts's presses of what shows more of the list of jobs at `address`. */
+export const moreInHost = (folder: string, address: string) => runHost(folder, address, "more");
 
 /** Runs tab-host.ts's forms the person sends with a key, on `address`, and gives how each ended. */
 export const sendKeysInHost = (folder: string, address: string) =>
