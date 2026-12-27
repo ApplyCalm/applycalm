@@ -873,3 +873,4 @@ The numbers from 648 to 684 and from 687 to 694 are left for other branches.
 945. Say on the phone why a Word file can't be shown beside the choice of the file employers get. "See your file" is left out there with no reason (`SentFile.tsx`).
 946. Drop the small pictures of the phone's CVs tab as the connection comes back. One of a CV that changed meanwhile stays until the person leaves the tab (`cv-covers.ts`).
 947. Show no clash on the phone for two orders of a CV's skills that print the same. The computer keeps an order only where it differs from the entries' (`merged` in `cv-draft.ts`).
+948. Give the phone's form of a CV that changed on the computer a button that takes the computer's version. The note says to go back and press Discard now, a step in words where the computer has the button "Use the newer CV" (`CvEdit.tsx`).
