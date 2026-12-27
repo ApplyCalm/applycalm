@@ -29,6 +29,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-28 A notice that says why the reading of a job list stopped has the only button for the next step, and the end-to-end tests cover a site that still loads, a list opened again and a next page with no job.
 - 2026-12-28 Showing more of a job list, after its first review and first walk: one tab is read and pressed to the end, a site that still loads is waited for, a page counts as read only once the AI read it, and the list says how it ended with one button for the next step.
 - 2026-12-28 The end-to-end test of failed saves names the control that gets the focus back after each of them.
 - 2026-12-28 The question before a page closes waits for the news of its tab, Try again after a failed Archive or Delete says that it was saved, and the focus is given back for two seconds at most.
@@ -58,4 +59,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-28 The turn that searches the web can be told to find pages with jobs, from what the person looks for alone.
 - 2026-12-28 A search for jobs can keep the pages a web search listed for it, and how many jobs each gave once it was read.
 - 2026-12-28 Find jobs names the CV of each job as a CV in the one yes, and its Filter menu says which jobs a pick hides
-- 2026-12-28 A CV added from Find jobs leads back to its search through the import that stays, also when the person opened that import again from another page.

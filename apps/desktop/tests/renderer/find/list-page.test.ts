@@ -49,7 +49,8 @@ void test("a reading that stopped early leads back to its page from its notice a
     const left = { ...look, goesOn };
     assert.ok(leadsBack(left, elsewhere) && !offersPage(left, elsewhere));
     // They showed the next jobs there themselves, and the press reads those.
-    assert.ok(!leadsBack(left, "https://jobs.example.com/jobs/page/2"));
+    const next = "https://jobs.example.com/jobs/page/2";
+    assert.ok(!leadsBack(left, next) && !offersPage(left, next));
   }
   assert.ok(!leadsBack({ ...look, goesOn: "more" }, elsewhere));
 });

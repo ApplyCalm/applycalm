@@ -24,10 +24,8 @@ export function leadsBack(look: Left, onShow: string | undefined): boolean {
 export function offersPage(look: Offers, onShow: string | undefined): boolean {
   const { page, problem, unlinked } = look;
   if (page === null || page === onShow || lookWorks(look)) return false;
-  // The notice over the jobs has that button, or the one that goes on from the page.
-  const why = stoppedEarly(look);
-  if (why === "taken" || why === "away" || why === "signIn" || leadsBack(look, onShow))
-    return false;
+  // The notice over the jobs has that button, or the one that goes on from the page on show.
+  if (stoppedEarly(look) !== undefined) return false;
   // The page of jobs without links is where the person opens one by hand.
   return problem !== "noList" || unlinked > 0;
 }
