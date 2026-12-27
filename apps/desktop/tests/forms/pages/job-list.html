@@ -255,6 +255,19 @@
         <li><a href="/links?job=63">Editor</a></li>
       </ul>
       <button type="button" class="other">Se fler</button>
+      <!-- Ten jobs, of which some have no box of their own, and fifteen kept back for the button. -->
+      <ul id="kept"></ul>
+      <button type="button" class="board">Ladda fler</button>
+      <p>
+        Our flour comes from a mill that a river has turned for two hundred years, and the baskets
+        for our bread are still woven by hand.
+      </p>
+      <div>
+        <a href="/links?job=71"><b>Weaver</b></a>
+        <a href="/links?job=72" style="display: none"><b>Potter</b></a>
+        <a href="/links?job=73" style="display: none"><b>Glazier</b></a>
+      </div>
+      <button type="button" class="other">Ladda mer</button>
       <!-- One that opens the page's first socket and tells the site something over it. -->
       <button type="button" id="talks">Weitere Ergebnisse laden</button>
       <!-- Names a page writes in parts. -->
@@ -296,6 +309,12 @@
           }
         },
       );
+      for (let job = 100; job < 125; job += 1) {
+        const item = document.createElement("li");
+        item.style.display = job < 105 ? "contents" : job < 110 ? "list-item" : "none";
+        item.innerHTML = `<a href="/links?job=${job}">Baker</a> `;
+        document.getElementById("kept").append(item);
+      }
       const elsewhere = location.origin.replace("127.0.0.1", "localhost");
       document.getElementById("elsewhere").href = `${elsewhere}/job-list?page=2`;
       on("loads", () => shows("loads"));

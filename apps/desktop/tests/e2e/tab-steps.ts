@@ -1,6 +1,6 @@
 // What tab-host.ts runs for steps.e2e.ts: presses the buttons that go to a form's next step on an
 // employer's own form, which no playbook knows, and tries the ones that are the person's.
-import { personActs, pressOn } from "@applycalm/browser-engine/agent-press";
+import { personActs, pressOn, talksBySocket } from "@applycalm/browser-engine/agent-press";
 import { dropForms, sendForm } from "@applycalm/browser-engine/held";
 import { navigateTab } from "@applycalm/browser-engine/navigate";
 import { personHandsBack } from "@applycalm/browser-engine/presses";
@@ -19,6 +19,7 @@ import {
   sitesOf,
   stays,
   type Tab,
+  talksAtPress,
   WORKS,
 } from "./tab-press.ts";
 
@@ -164,13 +165,47 @@ async function talks(tab: Tab) {
   const answer = await actOn(tab, { kind: "click", name: "Next message" });
   const before = await pressedIn(tab.page);
   const sent = sendForm(tab.held.at(-1)?.id ?? "");
+  // It may still connect, and the page talks by it all the same.
+  const counts = talksBySocket(tab.page);
   const after = await saidOnce(tab.page);
   // The page can talk by it from now on, so the agent presses nothing more there.
   const later = await press(tab, "Next");
   await openAt(tab.page, "");
   await inPage(tab.page, 'window.talks("itself"); null');
   const itself = await saidOnce(tab.page);
-  return { dropped, stopped, answer, sites: sitesOf(tab), before, sent, after, later, itself };
+  return {
+    dropped,
+    stopped,
+    answer,
+    sites: sitesOf(tab),
+    before,
+    sent,
+    counts,
+    after,
+    later,
+    itself,
+  };
+}
+
+/** A socket for another site than the line names, which the person's own press opens again. */
+async function hosts(tab: Tab) {
+  await openAt(tab.page, "");
+  const answer = await actOn(tab, { kind: "click", name: "Next office" });
+  const sites = sitesOf(tab);
+  await personSubmits(tab.page);
+  const heard = await saidOnce(tab.page);
+  dropForms();
+  personActs(tab.page);
+  tab.held.splice(0);
+  return { answer, sites, heard };
+}
+
+/** A socket that opens as the agent's press is to come. */
+async function late(tab: Tab) {
+  await openAt(tab.page, "");
+  await tab.reader.snapshot();
+  await talksAtPress(tab);
+  return { answer: await press(tab, "Next"), pressed: await pressedIn(tab.page) };
 }
 
 /** A worker of another site, in a tab of its own, sends while this tab's try waits. */
@@ -294,7 +329,7 @@ async function stepsIn(tab: Tab) {
     person: await person(tab),
     typed: await typed(tab),
   };
-  const talked = await talks(tab);
+  const talked = { ...(await talks(tab)), hosts: await hosts(tab), late: await late(tab) };
   const live = await nextAt(tab, "live");
   const hosted = await nextAt(tab, "hosted");
   const quiet = await nextAt(tab, "");

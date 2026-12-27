@@ -63,7 +63,7 @@ void test("a form with a file asks the same as another whose file has that name"
 
 const sentAs =
   (ask: string, script = true) =>
-  (request: number) => ({ request, ask, script });
+  (request: number) => ({ request, ask, script, url });
 const [draft, form, own] = [sentAs("draft"), sentAs("form"), sentAs("form", false)];
 const idsOf = (all: Parameters<typeof onceEach>[0]) => onceEach(all).map(({ request }) => request);
 
@@ -72,6 +72,15 @@ void test("only the newest try of each request goes, whatever came between", () 
   assert.deepEqual(idsOf([form(1), draft(2), form(3)]), [2, 3]);
   // Two sent at one moment, as by a page that listens to its button twice.
   assert.deepEqual(idsOf([form(1), form(2)]), [2]);
+});
+
+const talk = (request: number) => ({
+  ...sentAs("live")(request),
+  url: "wss://jobs.example/live",
+});
+
+void test("two sockets to one address are two talks, and both go", () => {
+  assert.deepEqual(idsOf([talk(1), form(2), talk(3)]), [1, 2, 3]);
 });
 
 void test("the browser's own form goes in place of every script's try of it", () => {

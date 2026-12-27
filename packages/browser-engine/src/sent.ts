@@ -5,6 +5,7 @@ import {
   letGoJust,
   noteSocket,
   noteWorkerSaved,
+  opensTalk,
   pageGone,
   pressedPages,
   sends,
@@ -134,7 +135,7 @@ export function weighOther(details: OnBeforeRequestListenerDetails, answer: Answ
   const sent: Sent = { id, method, url, type, body };
   if (page === undefined) return answer({ cancel: !weighWorkers(details, sent, at) });
   const pressed = mayPost(page, at);
-  const another = sends(sent) && forAnother(page, url);
+  const another = (sends(sent) || opensTalk(sent)) && forAnother(page, url);
   const fate = another ? "hold" : weighSent(page, { ...sent, pressed }, at);
   // What the page sends just after Send it is the person's too.
   const theirs = pressed || letGoJust(page, at);

@@ -31,6 +31,7 @@
       <button type="button" id="waits">Next topic</button>
       <button type="button" id="tells">Next unit</button>
       <button type="button" id="talks">Next message</button>
+      <button type="button" id="hosts">Next office</button>
       <form action="/applications" method="post" target="inner" id="drafts">
         <input type="hidden" name="step" value="1" />
         <button type="button" id="drafted">Save and proceed</button>
@@ -116,16 +117,25 @@
         post("/applications?by=worker").catch(() => window.pressed.push("stopped")),
       );
       // A page that opens its first socket for the press, and sends its form over it.
-      window.talks = (word) => {
-        const socket = new WebSocket(`ws://${location.host}/talks`);
-        const end = (how) => () => window.pressed.push(`${word} ${how}`);
-        socket.addEventListener("open", () => {
-          socket.send(`${word}: ${document.getElementById("name").value}`);
-          end("opened")();
-        });
-        socket.addEventListener("error", end("stopped"));
+      window.talks = (word, host = location.host) => {
+        const socket = new WebSocket(`ws://${host}/talks`);
+        const tell = (how) => () => window.pressed.push(`${word} ${how}`);
+        socket.addEventListener("open", () =>
+          socket.send(`${word}: ${document.getElementById("name").value}`),
+        );
+        socket.addEventListener("message", tell("heard"));
+        socket.addEventListener("error", tell("stopped"));
       };
       on("talks", () => window.talks("press"));
+      // A page that sends to its site and opens a socket to another, which its Submit tries again.
+      const hosted = location.host.replace("127.0.0.1", "localhost");
+      on("hosts", () => {
+        void post("/parts").catch(() => undefined);
+        window.talks("hosted", hosted);
+        document
+          .querySelector(".sends")
+          .addEventListener("click", () => window.talks("hosted", hosted));
+      });
       // Two requests, of which the site moves the second to another site.
       on("moves", () => {
         void post("/parts");

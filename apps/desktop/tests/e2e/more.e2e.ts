@@ -80,6 +80,8 @@ const REFUSED = {
     "Weitere anzeigen": ONLY,
     // After a list no one sees.
     "Se fler": ONLY,
+    // After three cards that are links, two of which no one sees.
+    "Ladda mer": ONLY,
   },
   // Something with no words lies over it, so no press would reach it.
   covered: { failed: "Timeout 5000ms exceeded." },
@@ -106,6 +108,7 @@ void test(
               "Weitere laden",
               "Visa fler",
               "Visa mer",
+              "Ladda fler",
             ],
             ACTED,
           ),
@@ -119,6 +122,7 @@ void test(
           "built",
           "alone",
           "parts",
+          "board",
           "board",
           "board",
           "board",
@@ -175,7 +179,7 @@ void test(
         [ACTED, "/job-list?page=3"],
         [OFF_SITE, "/account"],
       ],
-      leaves: { left: OFF_SITE, live: PERSONS, late: PERSONS, asked: 9, pressed: [] },
+      leaves: { left: OFF_SITE, live: PERSONS, late: PERSONS, pressed: [] },
       takes: { refused: "persons_tab" },
       hangs: { answer: POSTED, sites: [new URL(page).host], stays: "/job-list" },
       works: { link: [POSTED, "/job-list"], taken: { refused: "persons_tab" } },

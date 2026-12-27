@@ -85,9 +85,6 @@ interface OnControl {
   readonly posted: number;
 }
 
-/** Whether `page`, or one its scripts reach, has a socket open that could carry anything unseen. */
-const talks = (page: WebContents): boolean => [page, ...reachedFrom(page)].some(talksBySocket);
-
 /** What an act came to within the read, on the tab's page. */
 interface Done {
   readonly page: WebContents;
@@ -116,7 +113,7 @@ async function judged(element: ElementHandle, frame: Frame, on: OnControl) {
     page: await addressOf(frame),
     tab: page.getURL(),
     sites: turn.sites,
-    bySocket: talks(page),
+    bySocket: [page, ...reachedFrom(page)].some(talksBySocket),
     pressed: turn.pressed,
     most: turn.most,
   };
@@ -153,8 +150,6 @@ async function pressMore(
   }
   if (!(await stillNamed(tab, act.ref, seen))) return { refused: "unknown_element" };
   turn.stillAtWork();
-  // One may have opened since the control was read.
-  if (talks(page)) return NEEDS_HUMAN;
   turn.pressed += 1;
   const working = { ended: turn.stops, stillAtWork: turn.stillAtWork };
   const pressed = await pressStep(element, pressedByBrowser(control), page, working);
