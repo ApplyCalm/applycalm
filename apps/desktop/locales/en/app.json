@@ -2243,7 +2243,7 @@
     "stopped": "Agent stopped",
     "stoppedWhy": "Agent stopped. Open it to see why.",
     "tryAgain": "Try again",
-    "noCv": "CV needed",
+    "noCv": "Add a CV",
     "provider": "Provider to confirm",
     "readySince": "Ready since {{time}}",
     "short": {
@@ -2260,7 +2260,6 @@
       "form": "Open form",
       "goAhead": "Give your OK",
       "stopped": "Agent stopped",
-      "noCv": "Add a CV",
       "provider": "Confirm provider",
       "ready": "Ready"
     }

@@ -41,7 +41,10 @@ export interface Waits {
 const isReady = ({ waiting, status }: Pick<Listed, "waiting" | "status">): boolean =>
   waiting === "ready" || (waiting === "savedStatus" && status === "ready");
 
-/** How many of the rows wait on the person. One put aside until later does not count. */
+/**
+ * How many of the rows wait on the person. One put aside until later does not count. One in the
+ * waiting line has no row here, and counts while its helper waits for a yes.
+ */
 export function needYou(
   rows: readonly Row[],
   workingOn: readonly Pick<Listed, "id" | "waiting" | "status">[],
@@ -49,7 +52,9 @@ export function needYou(
   const waiting = rows.filter(({ step, snoozed }) => step !== null && !snoozed);
   const submits = new Set(workingOn.filter(isReady).map(({ id }) => id));
   const ready = waiting.filter(({ id }) => submits.has(id)).length;
-  return { asks: waiting.length - ready, ready };
+  const listed = new Set(rows.map(({ id }) => id));
+  const helpers = workingOn.filter((one) => one.waiting === "helper" && !listed.has(one.id));
+  return { asks: waiting.length - ready + helpers.length, ready };
 }
 
 /** Why the setup of `key` can't run, as the last check of it told. Codex's own finds its tool too. */

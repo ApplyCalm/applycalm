@@ -90,7 +90,7 @@ export function atWorkNow(
 /**
  * `rows` with what the agent does with each, and the next step and the status of each application
  * at work as the sidebar has them, which reads the whole of it. One in the `line` waits for the
- * agent, whatever its last turn left.
+ * agent, whatever its last turn left, unless its helper works or waits for a yes.
  */
 export function withSteps(
   rows: readonly Listed[],
@@ -98,7 +98,12 @@ export function withSteps(
   line: Line | undefined,
 ): readonly Listed[] {
   const known = new Map(workingOn.map((one) => [one.id, one]));
-  for (const { application } of line?.entries ?? []) known.delete(application);
+  for (const { application } of line?.entries ?? []) {
+    const one = known.get(application);
+    if (one === undefined || one.waiting === "helper") continue;
+    const { waiting: _answered, ...rest } = one;
+    known.set(application, rest);
+  }
   return rows.map((listed) => {
     const agent = agentOn(line, known.get(listed.id) ?? listed);
     const row = agent === undefined ? listed : { ...listed, agent };

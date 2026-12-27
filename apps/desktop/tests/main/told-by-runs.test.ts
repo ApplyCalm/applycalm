@@ -1,7 +1,7 @@
 // What a run tells of its provider: refused as the tool is missing or signed out, or that it worked,
 // which no check has to start a tool for. On made-up tools in a temporary folder.
 import assert from "node:assert/strict";
-import { copyFileSync } from "node:fs";
+import { copyFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { CliFailure } from "@applycalm/harness-bridge/cli/provider";
@@ -28,21 +28,18 @@ const SEARCH = {
 };
 type Ends = Effect.Effect<"completed", unknown>;
 const works: Ends = Effect.succeed("completed");
-
-/** The setups whose list of models in memory the runs had dropped. */
-const forgot: string[] = [];
+type TurnHow = [ends: Ends, picked?: PickedCodex, meanwhile?: (known: KnownStore) => void];
 
 /**
  * Runs one turn that ends as `ends` says, on the computer's store, with `picked`. The person does
- * `meanwhile` as it works.
+ * `meanwhile` as it works. Answers the setups whose list of models in memory it had dropped.
  */
-async function turn(
+async function forgets(
   on: ReturnType<typeof computer>,
-  ends: Ends,
-  picked?: PickedCodex,
-  meanwhile: (known: KnownStore) => void = () => undefined,
+  ...[ends, picked, meanwhile = () => undefined]: TurnHow
 ) {
   const known = on.start();
+  const forgot: string[] = [];
   const cliCatalog = { forget: (key: string) => void forgot.push(key) };
   const work = Effect.andThen(
     Effect.sync(() => meanwhile(known)),
@@ -59,16 +56,24 @@ async function turn(
   const run = tellsOfRuns(setup).harness(undefined, false, picked).runSearch(SEARCH);
   const exit = await Effect.runPromiseExit(run);
   assert.equal(Exit.isSuccess(exit), ends === works);
+  return forgot;
+}
+
+/** The same turn, with what is known at the next start of the app. */
+async function turn(on: ReturnType<typeof computer>, ...how: TurnHow) {
+  await forgets(on, ...how);
   return on.start().now();
 }
 
 const claudeFails = (step: string): Ends =>
   Effect.fail(new CliFailure({ provider: "claude", step }));
 const signedOut: Ends = Effect.fail(new CodexSignedOut({ inFile: true }));
+const noCodex: Ends = Effect.fail(new CodexNotFound({ message: "No Codex." }));
 
 void test("a run refused for a missing tool or a sign-in is known at the next start too", async () => {
-  const noCodex: Ends = Effect.fail(new CodexNotFound({ message: "No Codex." }));
-  assert.deepEqual(await turn(computer("run-missing"), noCodex), [
+  const gone = computer("run-missing");
+  rmSync(join(gone.bin, "codex"));
+  assert.deepEqual(await turn(gone, noCodex), [
     { kind: "refused", provider: "codex", why: "missing" },
   ]);
   assert.deepEqual(await turn(computer("run-signed-out"), signedOut, { account: WORK }), [
@@ -91,7 +96,25 @@ void test("a run refused for a missing tool or a sign-in is known at the next st
   assert.deepEqual(await turn(computer("run-no-key"), noKey, openCode), [
     { kind: "refused", provider: "opencode", vendor: "acme", why: "signedOut" },
   ]);
-  assert.deepEqual(forgot, ["codex", WORK, "claude", "claude", "pi", "opencode"]);
+});
+
+void test("a run that was refused drops the list of models in memory of its setup alone", async () => {
+  const on = computer("run-forgets");
+  assert.deepEqual(await forgets(on, signedOut), ["codex"]);
+  assert.deepEqual(await forgets(on, signedOut, { account: WORK }), [WORK]);
+  const claude = { cliModel: "claude/opus" };
+  assert.deepEqual(await forgets(on, claudeFails("missing"), claude), ["claude"]);
+  assert.deepEqual(await forgets(on, claudeFails("effort"), claude), []);
+  assert.deepEqual(await forgets(on, works, claude), []);
+});
+
+void test("a Codex that is there and gave no answer in time is not missing", async () => {
+  const on = computer("run-slow");
+  assert.deepEqual(await turn(on, noCodex), []);
+  // What a check said of the sign-in stands.
+  on.start().asking("codex")(codexEntry(null, codex));
+  await turn(on, noCodex);
+  assert.deepEqual(names(on.start()), ["codex own"]);
 });
 
 void test("a run with no pick is of the account Settings names", async () => {
@@ -154,10 +177,8 @@ void test("a refusal outlives a check that began before it, and ends what an ear
     catalog: { state: "models", models: [] },
   } as const;
   const checks: Told[] = [];
-  const begins = (known: KnownStore) => {
-    known.asking("claude")(said);
-    checks.push(known.asking("claude"));
-  };
+  const begins = (known: KnownStore) => void checks.push(known.asking("claude"));
+  on.start().asking("claude")(said);
   await turn(on, claudeFails("sign-in"), claude, begins);
   assert.deepEqual(names(on.start()), ["refused"]);
   checks[0]?.(said);
@@ -207,4 +228,46 @@ void test("a check of the same setup, a sign-in and a new version of the tool en
   await turn(on, signedOut);
   on.plant("codex", "echo a new version of Codex");
   assert.deepEqual(names(on.start()), []);
+});
+
+const signedOutOf = (account: string | null) =>
+  codexEntry(account, { ...codex, state: "signedOut" });
+
+void test("a run that ends well leaves a warning that came after it began", async () => {
+  const on = computer("run-older-worked");
+  await turn(on, works, undefined, (known) => known.asking("codex")(signedOutOf(null)));
+  assert.deepEqual(names(on.start()), ["codex own"]);
+  // Another run began later and met the missing sign-in first.
+  const other = computer("run-older-refused");
+  await turn(other, works, undefined, (known) => known.running("codex", null).refused("signedOut"));
+  assert.deepEqual(names(other.start()), ["refused"]);
+});
+
+void test("a run that fails says nothing over a sign-in that came after it began", async () => {
+  const checked = computer("run-older-checked");
+  await turn(checked, signedOut, undefined, (known) =>
+    known.asking("codex")(codexEntry(null, codex)),
+  );
+  assert.deepEqual(names(checked.start()), ["codex own"]);
+  const signsIn = computer("run-older-signed-in");
+  await turn(signsIn, signedOut, undefined, (known) => known.signInChanged("codex"));
+  assert.deepEqual(names(signsIn.start()), []);
+  // A sign-in of another account says nothing of this one, and neither does the tool's version.
+  const elsewhere = computer("run-older-elsewhere");
+  await turn(elsewhere, signedOut, undefined, (known) => {
+    known.signInChanged("codex", WORK);
+    toolTold(known, "codex")(tool("codex"));
+  });
+  assert.deepEqual(names(elsewhere.start()).toSorted(), ["refused", "tool codex"]);
+});
+
+void test("a missing tool ends what was said of each company's key", async () => {
+  const on = computer("run-missing-keys");
+  const noKey: Ends = Effect.fail(new PiFailure({ step: "sign-in" }));
+  await turn(on, noKey, { piModel: "mistral/plain" });
+  await turn(on, noKey, { piModel: "openai/plain" });
+  const noPi: Ends = Effect.fail(new PiFailure({ step: "missing" }));
+  assert.deepEqual(await turn(on, noPi, { piModel: "openai/plain" }), [
+    { kind: "refused", provider: "pi", why: "missing" },
+  ]);
 });

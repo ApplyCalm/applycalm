@@ -12,6 +12,7 @@ import { startHelperRun } from "../src/helpers.ts";
 import { noteHeld, noteHeldEnded } from "../src/held-forms.ts";
 import { waitForReset } from "../src/limit-waits.ts";
 import { endYes } from "../src/limit-yes.ts";
+import { waitsOrNext } from "../src/next-step.ts";
 import { keepEmailDraft, preparePack } from "../src/pack.ts";
 import { keepPostingAnswer } from "../src/postings.ts";
 import { answerQuestion, askQuestion } from "../src/questions.ts";
@@ -20,7 +21,7 @@ import { askSite, endRun, proposeRoute, startRun } from "../src/runs.ts";
 import { approveTailoring, keepTailoring } from "../src/tailor.ts";
 import { askForChanges } from "../src/tailor-ask.ts";
 import { moveApplication } from "../src/tracking.ts";
-import { approved, atTime, inStore, NOW } from "./filling.ts";
+import { approved, atTime, inStore, MINUTE, NOW } from "./filling.ts";
 import { FIT, HOST, ON_SITE, REASONS, recorded } from "./fit-job.ts";
 import { inFolder } from "./folder.ts";
 import { approve, fork, holdKey, readyFork, tailored } from "./family.ts";
@@ -186,6 +187,77 @@ for (const [name, note, kind] of ENDS)
       await inStore(folder, endRun(run, note === undefined ? "ended" : "failed", note));
       assert.equal((await waits(folder, application))?.kind, kind);
     }));
+
+const stops: RunEndNote = { kind: "ended", reason: "stopped" };
+
+/** An application whose agent stopped at `NOW`, and the key of what that asks. */
+async function stopped(folder: string) {
+  const application = await approved(folder);
+  const run = await atTime(folder, NOW, startRun(application, "codex"));
+  await atTime(folder, NOW, endRun(run, "failed", stops));
+  const failed = { kind: "failed", key: `ended:${run}` };
+  assert.deepEqual(await waits(folder, application), failed);
+  return { application, failed };
+}
+
+for (const status of ["ready", "in_progress", "needs_you"] as const)
+  void test(`a move to ${status} ends what the run before it asked, until the next one stops`, () =>
+    inFolder(async (folder) => {
+      const { application } = await stopped(folder);
+      // Saved as In progress, it shows Needs you, so the person can choose In progress too.
+      await atTime(folder, NOW + MINUTE, moveApplication(application, status));
+      assert.equal(await waits(folder, application), undefined);
+      assert.equal(await inStore(folder, waitsOrNext(application)), undefined);
+      const again = await atTime(folder, NOW + 2 * MINUTE, startRun(application, "codex"));
+      await atTime(folder, NOW + 2 * MINUTE, endRun(again, "failed", stops));
+      assert.deepEqual(await waits(folder, application), { kind: "failed", key: `ended:${again}` });
+    }));
+
+void test("an old failure is no news once the application comes back from Applied", () =>
+  inFolder(async (folder) => {
+    const { application } = await stopped(folder);
+    await atTime(folder, NOW + MINUTE, moveApplication(application, "applied"));
+    await atTime(folder, NOW + 2 * MINUTE, moveApplication(application, "in_progress"));
+    assert.equal(await waits(folder, application), undefined);
+  }));
+
+void test("a status set before the agent stopped leaves what it asks", () =>
+  inFolder(async (folder) => {
+    const application = await approved(folder);
+    await atTime(folder, NOW, moveApplication(application, "ready"));
+    const run = await atTime(folder, NOW, startRun(application, "codex"));
+    await atTime(folder, NOW + MINUTE, endRun(run, "failed", stops));
+    assert.equal((await waits(folder, application))?.kind, "failed");
+  }));
+
+void test("a handed-over form gives way to the person's status, and a question does not", () =>
+  inFolder(async (folder) => {
+    const application = await approved(folder);
+    const run = await atTime(folder, NOW, startRun(application, "codex"));
+    await atTime(folder, NOW, handOff(run, { reason: "login_required", message: "Sign in." }));
+    await atTime(folder, NOW, endRun(run, "ended"));
+    await atTime(folder, NOW + MINUTE, moveApplication(application, "ready"));
+    assert.equal(await waits(folder, application), undefined);
+    assert.equal(await inStore(folder, waitsOrNext(application)), undefined);
+    const asks = await atTime(folder, NOW + 2 * MINUTE, startRun(application, "codex"));
+    await atTime(folder, NOW + 2 * MINUTE, askQuestion(asks, { question: "Which city?" }));
+    await atTime(folder, NOW + 2 * MINUTE, endRun(asks, "ended"));
+    await atTime(folder, NOW + 3 * MINUTE, moveApplication(application, "in_progress"));
+    assert.equal((await waits(folder, application))?.kind, "question");
+  }));
+
+void test("a form ready to submit stays ready when the person says so too", () =>
+  inFolder(async (folder) => {
+    const application = await approved(folder);
+    const run = await atTime(folder, NOW, startRun(application, "codex"));
+    await atTime(folder, NOW, handOff(run, { reason: "ready_to_submit", message: "Read it." }));
+    await atTime(folder, NOW, endRun(run, "ended"));
+    await atTime(folder, NOW + MINUTE, moveApplication(application, "applied"));
+    await atTime(folder, NOW + 2 * MINUTE, moveApplication(application, "ready"));
+    assert.equal((await waits(folder, application))?.kind, "ready");
+    await atTime(folder, NOW + 3 * MINUTE, moveApplication(application, "in_progress"));
+    assert.equal(await waits(folder, application), undefined);
+  }));
 
 void test("one that goes on by itself at the reset of a usage limit waits on nobody until then", () =>
   inFolder(async (folder) => {
