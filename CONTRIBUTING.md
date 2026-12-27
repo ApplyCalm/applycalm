@@ -10,7 +10,7 @@ You need [Bun](https://bun.sh) 1.4.5 and git. The desktop end-to-end tests run o
 
 1. Run `bun install`. It also turns on the git hooks.
 2. Run `bun run desktop:dev` to start the app with hot reload.
-3. Run `bun run check` before you commit. It runs the formatter, the linter, the type checker, the tests and the repository's own rules.
+3. The commit hook runs `bun run check:changed`: the formatter, the linter, the type checker, the repository's own rules and the tests linked to what you changed. CI runs every test.
 
 `bun run fmt` fixes formatting. `bun run desktop:e2e` builds a test copy of the app and drives it.
 
