@@ -3,9 +3,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { addApplication } from "@applycalm/core/applications";
-import { endRun, runsOf, startRun } from "@applycalm/core/runs";
+import { askSite, endRun, proposeRoute, runsOf, startRun } from "@applycalm/core/runs";
 import type { BrowserRun } from "@applycalm/harness-bridge/tools/browser";
-import { actUnheard, browserCalls, toolCalls } from "../../src/main/job-calls.ts";
+import { actUnheard, browserCalls, sitesLinked, toolCalls } from "../../src/main/job-calls.ts";
 import { openWorkspace } from "../../src/main/workspace.ts";
 import { testFolder } from "./folder.ts";
 
@@ -202,4 +202,31 @@ void test("a look at another application keeps no call, and the open page hears 
   await toolCalls(kept, { application, run, cwd: "" })("ac_thread_list", true);
   assert.deepEqual(await calls(), []);
   assert.deepEqual(changed, [application]);
+});
+
+void test("a site card keeps whether the job's page or a link the agent read led there", async () => {
+  for (const [host, named, linked] of [
+    ["orchard-lane.example", [], true],
+    ["forms.example", ["forms.example"], true],
+    ["orchard-lane-careers.example", ["forms.example"], false],
+  ] as const) {
+    const { workspace, application, run, kept } = await setup();
+    const url = `https://${host}/apply`;
+    await workspace(proposeRoute(run, { kind: "employer_site", url, evidence: "Its page." }));
+    await workspace(askSite(run, host));
+    const cards = async () =>
+      (await workspace(runsOf(application)))
+        .flatMap(({ events }) => events)
+        .flatMap((event) => (event.kind === "site" ? [event.linked] : []));
+    const seen: (boolean | undefined)[] = [];
+    const heard = sitesLinked(
+      { options: kept, readers: { namedHosts: (id) => (id === application ? named : []) } },
+      { application, run, link },
+      async () => void seen.push(...(await cards())),
+    );
+    // A call the tool refused asked about nothing.
+    await heard("ac_site_confirm", false);
+    await heard("ac_site_confirm", true);
+    assert.deepEqual(seen, [undefined, linked], "kept before the page hears of the card");
+  }
 });

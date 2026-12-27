@@ -14,7 +14,7 @@ import type { WebContents } from "electron";
 import type { JobActivity } from "../shared/job.ts";
 import { type Approvals, approvals } from "./job-approvals.ts";
 import { browserRun, sentToLink, stoppedBySend, type TurnRun } from "./job-browser.ts";
-import { browserCalls, toolCalls } from "./job-calls.ts";
+import { browserCalls, sitesLinked, toolCalls } from "./job-calls.ts";
 import { goingTurns } from "./job-going.ts";
 import { turnHelpers } from "./helper-runs.ts";
 import type { ManagedHelperRunner } from "./job-helpers.ts";
@@ -494,7 +494,7 @@ async function turnWork(
     typeof turn === "function" ? Effect.promise((signal) => turn(signal)) : Effect.succeed(turn);
   const { workspace, changed } = runs.options;
   made.tools = await toolsOf(runs, scope, made);
-  made.tools.onCall(toolCalls(runs.options, scope));
+  made.tools.onCall(sitesLinked(runs, scope, toolCalls(runs.options, scope)));
   const server = { ...made.tools, toolTimeoutSec: TOOL_TIMEOUT_SEC };
   // Each answer the agent gives shows in the feed as it comes (PROGRESS, Questions 21).
   const said = async (words: string) => {

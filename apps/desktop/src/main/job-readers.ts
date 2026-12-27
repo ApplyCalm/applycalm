@@ -20,6 +20,8 @@ export interface ReaderManager {
    */
   readonly sendsOn: (tabId: number) => number | undefined;
   readonly readerFor: (application: number) => Promise<PageReader>;
+  /** The hosts the links of the pages read for `application` name, since the app started. */
+  readonly namedHosts: (application: number) => readonly string[];
   /** The tab's reader for the person of `application`, which takes no tab, or none while it has none. */
   readonly personReads: PersonReads;
   /** Reads `page` once for a list of jobs the person opened, whoever's reader it has. */
@@ -53,20 +55,28 @@ interface Reading {
   readonly reader: PageReader;
 }
 
+/** The hosts the pages each application read name in their links, once their reader is gone. */
+function namedHostsKept() {
+  const byApp = new Map<number, ReadonlySet<string>>();
+  const of = (application: number): readonly string[] => [...(byApp.get(application) ?? [])];
+  return {
+    of,
+    keep: ({ application, reader }: Reading) => {
+      byApp.set(application, new Set([...of(application), ...reader.namedHosts()]));
+    },
+  };
+}
+
 /**
  * The agent's reader, and the person's while they point at a page kept beside the agent's. A page
  * has one reader at most, so both use it where the page is the same. Each application's named
  * hosts are kept across switches.
  */
 function tabReaders() {
-  const hostsByApp = new Map<number, Set<string>>();
+  const hosts = namedHostsKept();
   const now: Record<"agents" | "persons", Reading | undefined> = {
     agents: undefined,
     persons: undefined,
-  };
-  const keepHosts = ({ application, reader }: Reading) => {
-    const named = hostsByApp.get(application) ?? [];
-    hostsByApp.set(application, new Set([...named, ...reader.namedHosts()]));
   };
   // A turn that starts as the person's reader opens waits, or it would get the one closing.
   const { inTurn } = oneAtATime();
@@ -81,12 +91,11 @@ function tabReaders() {
     // agent the task, which drops it, so a harness that fails before then leaves it (§4.4).
     for (const one of new Set(before)) {
       if (one === undefined) continue;
-      keepHosts(one);
+      hosts.keep(one);
       if (one !== now.agents && one !== now.persons) await one.reader.close();
     }
     if (fits !== undefined) return fits.reader;
-    const hosts = hostsByApp.get(application) ?? [];
-    const reader = pageReaderFor(page, READ_LIMIT_MS, hosts, application);
+    const reader = pageReaderFor(page, READ_LIMIT_MS, hosts.of(application), application);
     now[whose] = { application, page, reader };
     return reader;
   };
@@ -101,7 +110,7 @@ function tabReaders() {
     if (has === undefined || readableFor(page, has.application)) return has;
     if (now.agents === has) now.agents = undefined;
     if (now.persons === has) now.persons = undefined;
-    keepHosts(has);
+    hosts.keep(has);
     await has.reader.close();
     return undefined;
   };
@@ -121,6 +130,10 @@ function tabReaders() {
       inTurn(() => open("agents", page, application)),
     personReads,
     readOnce,
+    namedHosts: (application: number) => {
+      const reading = now.agents?.application === application ? now.agents.reader : undefined;
+      return [...hosts.of(application), ...(reading?.namedHosts() ?? [])];
+    },
   };
 }
 
@@ -186,7 +199,7 @@ export function readerManager(
   beside: Partial<KeptForms> = {},
 ): ReaderManager {
   const { kept } = beside;
-  const readers = tabReaders();
+  const { agents, ...shared } = tabReaders();
   const user = tabUser(tab, changed);
   const { bind } = user;
   let lent: Lent | undefined;
@@ -215,10 +228,9 @@ export function readerManager(
       const page = tab();
       // Lent before the reader it had closes, so a Send it pressed meanwhile finds the tab lent.
       lend(application);
-      return readers.agents(page, application);
+      return agents(page, application);
     },
-    personReads: readers.personReads,
-    readOnce: readers.readOnce,
+    ...shared,
     // The reader stays until the next turn asks for one, as no tool of a turn over reads with it.
     giveBack: (application) => {
       if (lent?.to !== application) return;

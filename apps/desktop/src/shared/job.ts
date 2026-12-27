@@ -275,6 +275,10 @@ export const FeedEventSchema = Schema.Union([
     framed: Schema.optionalKey(Schema.Literal(true)),
     /** The form is on Ashby, which saves each answer before Submit. */
     ashby: Schema.optionalKey(Schema.Literal(true)),
+    /** The person took back their yes in Settings and asked for the card again. */
+    again: Schema.optionalKey(Schema.Literal(true)),
+    /** Whether a page the agent read for the job led to this site. Older cards say nothing. */
+    linked: Schema.optionalKey(Schema.Boolean),
     ...at,
   }),
   Schema.Struct({ kind: Schema.Literal("siteAnswer"), confirmed: Schema.Boolean, ...at }),
