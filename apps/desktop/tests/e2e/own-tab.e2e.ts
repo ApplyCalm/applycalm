@@ -163,12 +163,15 @@ void test(
       // An address of a private network, which the app refuses before anything asks for it.
       await send(page, say, "http://10.20.30.40/jobs/1");
       await untilEnded(page, "ended");
-      await browserBar(page)
-        .getByRole("button", { name: say("browser.openJob") })
-        .click();
-      await shown(browserBar(page).getByText(say("browser.jobNotPublic"), { exact: true }), {
-        timeout: STEP_MS,
-      });
+      const opens = browserBar(page).getByRole("button", { name: say("browser.openJob") });
+      await opens.click();
+      const why = browserBar(page).getByText(say("browser.jobNotPublic"), { exact: true });
+      await shown(why, { timeout: STEP_MS });
+      const [button, words] = [await opens.boundingBox(), await why.boundingBox()];
+      assert.ok(
+        button && words && words.y >= button.y + button.height,
+        "it stands under the button",
+      );
       await picture("not-public");
       // What it said stays with that tab.
       await opensOwn(page, say, 2, 1);
