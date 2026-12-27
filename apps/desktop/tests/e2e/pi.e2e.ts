@@ -88,8 +88,9 @@ for (const [language, appearance] of [
       assert.equal(await popup.getByRole("option").filter({ hasText: piModel }).count(), 1);
       await popup.getByRole("option", { name: say("composer.ownCodex") }).click();
       await shown(picker.filter({ hasText: say("composer.ownCodex") }));
-      await popup.getByRole("option").filter({ hasText: piModel }).click();
-      await shown(picker.filter({ hasText: piModel }));
+      // Pi is missing here, so its model leaves the menu with the pick, and the menu says why.
+      await shown(popup.getByText(say("settings.providers.pi.failed")));
+      assert.equal(await popup.getByRole("option").filter({ hasText: piModel }).count(), 0);
       await page.screenshot({ path: join(shots, `${language}-picker.png`) });
     } finally {
       await app.close();
