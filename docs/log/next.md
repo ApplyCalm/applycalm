@@ -905,8 +905,10 @@ The numbers from 972 to 979 are left for other branches.
 984. Open the review of a CV import at its top after a long wait, whatever the page had scrolled to.
 985. Say in the set-up that Skip leaves a CV import at work, and where the person finds it again.
 986. Let a close of the window in the seconds while the app already quits do nothing. It hides the window or asks once more now (`window-close.ts`, `quit-ask.ts`).
+987. Keep a still picture of the page behind the question "Close this page?", as More does, in place of the empty pane.
+988. Close a browser tab with the middle button of the mouse, as browsers do.
+989. Show a sign on Try again over the page while a change is saved once more. It is off meanwhile, and a slow disk shows nothing (`SaveNotice.tsx`).
 
-The numbers from 987 to 989 are left for other branches.
 
 990. Let a web search for pages, and a look at a list, go on by themselves once a usage limit resets. Both wait for the person's press now, and the notice says so. An application has such a wait (`goOnAt` in `find-chosen.ts`), and a look has none (`find-flow.ts`).
 991. Stop a public page from sending the tab on to an address in the person's own network, for every page the person or the agent opens. Today such a page may be asked for, though ApplyCalm never reads it or sends it to the AI (`will-redirect` in `tab.ts`).

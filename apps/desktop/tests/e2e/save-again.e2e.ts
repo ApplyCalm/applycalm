@@ -10,7 +10,9 @@ import { DATABASE_FILE } from "@applycalm/core/storage";
 import type { Locator, Page } from "playwright-core";
 import { freshFolder, LIMIT, setPageSize, shown, startApp, STEP_MS, watchFront } from "./app.ts";
 import { keepSent, PLANNER, SENT } from "./follow-ups-steps.ts";
+import { isolated } from "../../src/renderer/format.ts";
 import { messagesOf, type Say } from "./messages.ts";
+import { until } from "./until.ts";
 
 const neverInFront = watchFront();
 const shots = join(import.meta.dirname, "../../dist/e2e/save-again");
@@ -26,17 +28,26 @@ function onDatabase(userData: string, sql: string) {
   }
 }
 
-const TABLES = ["thread_state", "follow_ups"] as const;
+/** What each change writes, by its table. */
+const WRITES = [
+  ["INSERT", "thread_state"],
+  ["INSERT", "follow_ups"],
+  ["UPDATE", "applications"],
+  ["DELETE", "applications"],
+] as const;
 const refuses = (userData: string) =>
   onDatabase(
     userData,
-    TABLES.map(
-      (table) =>
-        `CREATE TRIGGER refuse_${table} BEFORE INSERT ON ${table} BEGIN SELECT RAISE(ABORT, 'refused'); END;`,
+    WRITES.map(
+      ([act, table]) =>
+        `CREATE TRIGGER refuse_${act}_${table} BEFORE ${act} ON ${table} BEGIN SELECT RAISE(ABORT, 'refused'); END;`,
     ).join(" "),
   );
 const takesAgain = (userData: string) =>
-  onDatabase(userData, TABLES.map((table) => `DROP TRIGGER refuse_${table};`).join(" "));
+  onDatabase(
+    userData,
+    WRITES.map(([act, table]) => `DROP TRIGGER refuse_${act}_${table};`).join(" "),
+  );
 
 interface Looking {
   readonly page: Page;
@@ -45,19 +56,30 @@ interface Looking {
   readonly picture: (name: string) => Promise<unknown>;
 }
 
-/** Makes a change by `press` that can't be saved, tries it again twice, and waits until `saved`. */
+/** The line over the page that says a change of the application `role` was not saved. */
+const line = ({ page, say }: Looking, words: string, role: string) =>
+  page.getByRole("alert").filter({ hasText: say(words, { role: isolated(role) }) });
+
+/** Makes a change by `press` that can't be saved, and waits until `words` say so. */
+async function fails(looking: Looking, words: string, role: string, press: () => Promise<unknown>) {
+  refuses(looking.userData);
+  await press();
+  const notice = line(looking, words, role);
+  await shown(notice, { timeout: STEP_MS });
+  await looking.picture(words.replace("notSaved.", ""));
+  return notice;
+}
+
+/** The same, and Try again fails once more and then saves it, with the focus given back. */
 async function failsThenSaves(
-  { page, say, userData, picture }: Looking,
-  { role, name }: { readonly role: string; readonly name: string },
+  looking: Looking,
+  { words, role }: { readonly words: string; readonly role: string },
   press: () => Promise<unknown>,
   saved: () => Promise<boolean>,
 ) {
-  refuses(userData);
-  await press();
-  const notice = page.getByRole("alert").filter({ hasText: role });
-  await shown(notice, { timeout: STEP_MS });
-  assert.equal(await saved(), false, `${name} was saved`);
-  await picture(name);
+  const { page, say, userData } = looking;
+  const notice = await fails(looking, words, role, press);
+  assert.equal(await saved(), false, `${words} was saved`);
   const again = notice.getByRole("button", { name: say("run.tryAgain") });
   await again.click();
   const twice = say("run.failedAgain", { words: "" }).trim();
@@ -66,8 +88,15 @@ async function failsThenSaves(
   takesAgain(userData);
   await again.click();
   await shown(notice, { state: "detached", timeout: STEP_MS });
-  assert.equal(await saved(), true, `${name} was not saved`);
+  assert.equal(await saved(), true, `${words} was not saved`);
+  await focusStays(page);
 }
+
+/** The focus went with no button into nowhere. */
+const focusStays = (page: Page) =>
+  until("something with the focus", () =>
+    page.evaluate(() => (document.activeElement === document.body ? undefined : true)),
+  );
 
 const stateOf = (page: Page, id: string) =>
   page.evaluate(
@@ -85,21 +114,23 @@ const recordOf = async (page: Page, id: string): Promise<Locator> => {
   return record;
 };
 
+const FIRST = "Garden Planner";
+const SECOND = "Billing Analyst";
+
 /** Pin, Snooze and Settle on the record of `id`, and the reminder of the application `sent`. */
 async function onRecords(looking: Looking, id: string, sent: string) {
   const { page, say } = looking;
   const record = await recordOf(page, id);
   const press = (words: string) => record.getByRole("button", { name: say(words) }).click();
-  const role = PLANNER.roleTitle ?? "";
   await failsThenSaves(
     looking,
-    { role, name: "record-pin" },
+    { words: "notSaved.pinned", role: FIRST },
     () => press("record.pin"),
     async () => (await stateOf(page, id))?.pinned === true,
   );
   await failsThenSaves(
     looking,
-    { role, name: "record-snooze" },
+    { words: "notSaved.snoozed", role: FIRST },
     async () => {
       await record.getByRole("combobox", { name: say("record.snooze") }).click();
       await page.getByRole("option", { name: say("record.snoozeTomorrow") }).click();
@@ -108,14 +139,14 @@ async function onRecords(looking: Looking, id: string, sent: string) {
   );
   await failsThenSaves(
     looking,
-    { role, name: "record-settle" },
+    { words: "notSaved.settled", role: FIRST },
     () => press("record.settle"),
     async () => typeof (await stateOf(page, id))?.settledAt === "string",
   );
   const other = await recordOf(page, sent);
   await failsThenSaves(
     looking,
-    { role: SENT.roleTitle ?? "", name: "record-follow-up" },
+    { words: "notSaved.followUp", role: SENT.roleTitle ?? "" },
     async () => {
       await other.getByRole("combobox", { name: say("followUp.set") }).click();
       await page.getByRole("option").first().click();
@@ -130,13 +161,12 @@ async function onRecords(looking: Looking, id: string, sent: string) {
   );
 }
 
-/** Settle and Snooze in the row menu of the sidebar. */
-async function inRowMenu(looking: Looking, id: string) {
-  const { page, say } = looking;
-  const role = "Billing Analyst";
+/** The changes of the sidebar's row menu, of which the last to fail shows first. */
+async function inRowMenu(looking: Looking, id: string, search: string) {
+  const { page, say, userData, picture } = looking;
   const row = page
     .locator("[data-part=sidebar]")
-    .getByRole("link", { name: new RegExp(role, "u") });
+    .getByRole("link", { name: new RegExp(SECOND, "u") });
   const pick = async (words: string) => {
     await row.click({ button: "right" });
     await page
@@ -144,23 +174,64 @@ async function inRowMenu(looking: Looking, id: string) {
       .getByRole("option", { name: say(words), exact: true })
       .click();
   };
+  const dismiss = (notice: Locator) =>
+    notice.getByRole("button", { name: say("errors.dismiss") }).click();
   await failsThenSaves(
     looking,
-    { role, name: "row-snooze" },
+    { words: "notSaved.moved", role: SECOND },
     async () => {
-      await pick("record.snooze");
-      await page.getByRole("option", { name: say("record.snoozeTomorrow") }).click();
+      await pick("searches.move");
+      await page.getByRole("option", { name: search }).click();
     },
-    async () => typeof (await stateOf(page, id))?.snoozedUntil === "string",
+    async () => typeof (await stateOf(page, id))?.searchId === "string",
   );
-  // A snoozed row stands in a folded group, so it comes back first.
-  await page.evaluate((key) => window.applycalm.setSnoozed({ application: key, until: null }), id);
-  await failsThenSaves(
-    looking,
-    { role, name: "row-settle" },
-    () => pick("record.settle"),
-    async () => typeof (await stateOf(page, id))?.settledAt === "string",
-  );
+  // Two failures: the newer shows, says that there is one more, and gives way to the older.
+  const older = await fails(looking, "notSaved.renamed", SECOND, async () => {
+    await pick("commands.rename");
+    const field = page.getByRole("textbox", { name: say("commands.nameField") });
+    await field.fill("Billing");
+    await field.press("Enter");
+  });
+  await pick("record.pin");
+  const newer = line(looking, "notSaved.pinned", SECOND);
+  await shown(newer.getByText(say("notSaved.more_one")), { timeout: STEP_MS });
+  assert.equal(await older.count(), 0);
+  await picture("two");
+  await dismiss(newer);
+  await shown(older);
+  await dismiss(older);
+  await focusStays(page);
+  takesAgain(userData);
+  await asksEachTime(looking, pick, dismiss);
+}
+
+/** Archive and Delete ask before each try, also the one after a failure. */
+async function asksEachTime(
+  looking: Looking,
+  pick: (words: string) => Promise<void>,
+  dismiss: (notice: Locator) => Promise<void>,
+) {
+  const { page, say, userData } = looking;
+  const asked = page.getByRole("alertdialog");
+  const says = (words: string) => asked.getByRole("button", { name: say(words) }).click();
+  const archived = await fails(looking, "notSaved.archived", SECOND, async () => {
+    await pick("commands.archive");
+    await says("commands.archive");
+  });
+  await dismiss(archived);
+  takesAgain(userData);
+  const deleted = await fails(looking, "notSaved.deleted", SECOND, async () => {
+    await pick("commands.deleteAsk");
+    await says("commands.delete");
+  });
+  takesAgain(userData);
+  await deleted.getByRole("button", { name: say("run.tryAgain") }).click();
+  await shown(asked.getByText(say("commands.deleteTitle"), { exact: true }));
+  const rows = () => page.evaluate(async () => (await window.applycalm.listApplications()).length);
+  assert.equal(await rows(), 3, "the question deletes nothing");
+  await says("commands.delete");
+  await shown(deleted, { state: "detached", timeout: STEP_MS });
+  assert.equal(await rows(), 2);
 }
 
 for (const [language, appearance] of [
@@ -173,7 +244,7 @@ for (const [language, appearance] of [
     async () => {
       const userData = freshFolder(`save-again-${language}`);
       const atWork = { ...PLANNER, status: "in_progress" } as const;
-      const second = { ...atWork, roleTitle: "Billing Analyst", sourceUrl: "http://127.0.0.1:1/b" };
+      const second = { ...atWork, roleTitle: SECOND, sourceUrl: "http://127.0.0.1:1/b" };
       const [planner = "", analyst = "", sent = ""] = await keepSent(userData, [
         [atWork, undefined],
         [second, undefined],
@@ -187,7 +258,9 @@ for (const [language, appearance] of [
           page.screenshot({ path: join(shots, `${language}-${appearance}-${name}.png`) });
         const looking = { page, say: messagesOf(language), userData, picture };
         await onRecords(looking, planner, sent);
-        await inRowMenu(looking, analyst);
+        const search = "Garden jobs";
+        await page.evaluate((name) => window.applycalm.addSearch(name), search);
+        await inRowMenu(looking, analyst, search);
       } finally {
         await app.close();
       }

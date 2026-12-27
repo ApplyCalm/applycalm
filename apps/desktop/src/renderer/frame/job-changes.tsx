@@ -6,7 +6,8 @@ import { useTranslation } from "react-i18next";
 import { useFrameData } from "./frame-data.ts";
 import { offerArchive } from "./job-saves.ts";
 import { type PageAddress, PageAddressContext } from "./page-address.ts";
-import { type SaveJob, savesTo } from "./save-failure.ts";
+import { type Change, type SaveJob, savesTo } from "./save-failure.ts";
+import { saySaved } from "./saved-said.ts";
 import { undos } from "./undo.ts";
 
 /** An application as a question about it names it. */
@@ -18,13 +19,13 @@ export interface NamedJob {
 
 /** Makes changes of an application, and offers one that fails again in the notice (save-failure.ts). */
 export function useSaveJob(): SaveJob {
-  const { jobFailure } = useFrameData();
+  const { jobFailures } = useFrameData();
   // A preview page has no notice, so a failure there rises.
-  if (jobFailure === undefined)
-    return async (_role, change) => {
+  if (jobFailures === undefined)
+    return async (_about, _what, change) => {
       await change();
     };
-  return savesTo(jobFailure.set);
+  return savesTo(jobFailures.set, { focused: () => document.activeElement, saved: saySaved });
 }
 
 export async function archive({ id, role }: NamedJob, address: PageAddress) {
@@ -77,13 +78,14 @@ export function AskJob({ job, kind, onClose, finalFocus }: AskProps) {
   const save = useSaveJob();
   const asks: Record<
     AskedKind,
-    { title: string; confirm: string; body: ReactNode; run: typeof archive }
+    { title: string; confirm: string; body: ReactNode; run: typeof archive; what: Change }
   > = {
     archive: {
       title: t("commands.archiveTitle"),
       confirm: t("commands.archive"),
       body: <p>{t("commands.archiveReason")}</p>,
       run: archive,
+      what: "archived",
     },
     delete: {
       title: t("commands.deleteTitle"),
@@ -96,9 +98,10 @@ export function AskJob({ job, kind, onClose, finalFocus }: AskProps) {
         </>
       ),
       run: deleteJob,
+      what: "deleted",
     },
   };
-  const { title, confirm, body, run } = asks[kind];
+  const { title, confirm, body, run, what } = asks[kind];
   return (
     <ConfirmDialog
       open
@@ -111,7 +114,7 @@ export function AskJob({ job, kind, onClose, finalFocus }: AskProps) {
       }}
       onConfirm={(event) => {
         onClose(event);
-        void save(job.role, () => run(job, address));
+        void save(job, what, () => run(job, address));
       }}
     >
       <Named job={job} />

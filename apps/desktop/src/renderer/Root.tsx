@@ -207,15 +207,15 @@ function LiveFrame({ page, covered, children }: LiveFrameProps) {
   const jobLink = useJobLink(page, covered);
   const outside = useOutsideJob();
   const cvImport = useImportStatus();
-  const [failedJob, setFailedJob] = useState<JobFailure>();
+  const [failures, setFailures] = useState<readonly JobFailure[]>([]);
   const [failedSearch, setFailedSearch] = useState<string>();
-  const failures = {
-    jobFailure: { failed: failedJob, set: setFailedJob },
+  const notSaved = {
+    jobFailures: { failures, set: setFailures },
     searchFailure: { name: failedSearch, setName: setFailedSearch },
   };
   const waits = { errors, jobLink, outside, cvImport };
   return (
-    <FrameDataContext value={{ ...FIRST_RUN, person, ...workingOn, search, ...waits, ...failures }}>
+    <FrameDataContext value={{ ...FIRST_RUN, person, ...workingOn, search, ...waits, ...notSaved }}>
       {children}
       <FloatingTab open={openedIn(page)} shows={FLOATS_OVER.test(page)} />
       <UndoVoice />

@@ -1,32 +1,121 @@
-// A change of an application that could not be saved: what its notice says, and the same change
-// again for its Try again. It outlives the page the change was made on.
+// The changes of applications that could not be saved: what the notice says of each, and the same
+// change again for its Try again. They outlive the page a change was made on.
+import type { TFunction } from "i18next";
+import { isolated } from "../format.ts";
 
-export interface JobFailure {
-  /** The application's role, which names it in the notice. */
+export type Change =
+  | "pinned"
+  | "unpinned"
+  | "snoozed"
+  | "unsnoozed"
+  | "settled"
+  | "unsettled"
+  | "followUp"
+  | "followUpOff"
+  | "moved"
+  | "renamed"
+  | "archived"
+  | "deleted"
+  | "copied"
+  | "undone";
+
+/** An application a change is about, by the words that name it. */
+export interface About {
+  readonly id: string;
   readonly role: string;
-  /** Makes the same change once more. It ends when the change does, saved or not. */
-  readonly again: () => Promise<void>;
-  /** How often the person tried again since, so the notice says that it failed again. */
-  readonly tries: number;
+  readonly company?: string;
 }
 
-/** Replaces the failure on show by what `change` makes of it. */
-export type SetFailure = (change: (now: JobFailure | undefined) => JobFailure | undefined) => void;
+export interface JobFailure {
+  /** The application and what of it the change was about, which the next such change settles. */
+  readonly key: string;
+  readonly about: About;
+  readonly what: Change;
+  /** Makes the same change once more. It ends when the change does, saved or not. */
+  readonly again: () => Promise<void>;
+  /** How often it failed since, so the notice says that it failed again. */
+  readonly tries: number;
+  readonly trying: boolean;
+  /** What had the focus as the change was made. */
+  readonly from: Element | null;
+}
 
-/** Waits for a change of the application named `role`, and keeps it for the notice when it fails. */
-export type SaveJob = (role: string, change: () => Promise<unknown>) => Promise<void>;
+/** Changes the failures the frame holds, the one to show at the end. */
+export type SetFailures = (change: (now: readonly JobFailure[]) => readonly JobFailure[]) => void;
 
-export function savesTo(set: SetFailure): SaveJob {
-  const save = async (role: string, change: () => Promise<unknown>, tries: number) => {
-    try {
-      await change();
-    } catch (error) {
-      // The notice says so. The cause goes to the developer console.
-      console.error(error);
-      set(() => ({ role, tries, again: () => save(role, change, tries + 1) }));
-      return;
-    }
-    set((now) => (now?.role === role ? undefined : now));
+/** Makes a change of an application, and keeps it for the notice when it can't be saved. */
+export type SaveJob = (about: About, what: Change, change: () => Promise<unknown>) => Promise<void>;
+
+/** The change that puts back what another one did, as one of the two is what the person wants. */
+const OPPOSITE: Partial<Record<Change, Change>> = {
+  unpinned: "pinned",
+  unsnoozed: "snoozed",
+  unsettled: "settled",
+  followUpOff: "followUp",
+};
+
+interface Frame {
+  /** What has the focus now. */
+  readonly focused: () => Element | null;
+  /** Says that a change was saved after all. */
+  readonly saved: () => void;
+}
+
+/** `next` in the place it had among `now`, as the person may have the focus on it. */
+const inPlace = (now: readonly JobFailure[], next: JobFailure) =>
+  now.map((one) => (one.key === next.key ? next : one));
+
+export function savesTo(set: SetFailures, { focused, saved }: Frame): SaveJob {
+  return async (about, what, change) => {
+    const key = `${about.id} ${OPPOSITE[what] ?? what}`;
+    const from = focused();
+    const others = (now: readonly JobFailure[]) => now.filter((one) => one.key !== key);
+    /** Whether the change was saved. */
+    const tried = async (failed: (now: readonly JobFailure[], one: JobFailure) => JobFailure[]) => {
+      try {
+        await change();
+      } catch (error) {
+        // The notice says so. The cause goes to the developer console.
+        console.error(error);
+        set((now) => {
+          const tries = (now.find((one) => one.key === key)?.tries ?? -1) + 1;
+          return failed(now, { key, about, what, again, tries, trying: false, from });
+        });
+        return false;
+      }
+      set(others);
+      return true;
+    };
+    const again = async () => {
+      set((now) => now.map((one) => (one.key === key ? { ...one, trying: true } : one)));
+      if (await tried(inPlace)) saved();
+    };
+    await tried((now, one) => [...others(now), one]);
   };
-  return (role, change) => save(role, change, 0);
+}
+
+/** The question a change asks first, which its Try again asks too. */
+export const asksAgain = (what: Change): "archive" | "delete" | undefined =>
+  what === "archived" ? "archive" : what === "deleted" ? "delete" : undefined;
+
+/** Which change of which application was not saved. */
+export function failureWords(t: TFunction, { about, what }: JobFailure): string {
+  const role = isolated(about.role);
+  const words: Record<Change, () => string> = {
+    pinned: () => t("notSaved.pinned", { role }),
+    unpinned: () => t("notSaved.unpinned", { role }),
+    snoozed: () => t("notSaved.snoozed", { role }),
+    unsnoozed: () => t("notSaved.unsnoozed", { role }),
+    settled: () => t("notSaved.settled", { role }),
+    unsettled: () => t("notSaved.unsettled", { role }),
+    followUp: () => t("notSaved.followUp", { role }),
+    followUpOff: () => t("notSaved.followUpOff", { role }),
+    moved: () => t("notSaved.moved", { role }),
+    renamed: () => t("notSaved.renamed", { role }),
+    archived: () => t("notSaved.archived", { role }),
+    deleted: () => t("notSaved.deleted", { role }),
+    copied: () => t("notSaved.copied", { role }),
+    undone: () => t("notSaved.undone", { role }),
+  };
+  return words[what]();
 }

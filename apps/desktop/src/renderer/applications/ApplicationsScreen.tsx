@@ -8,7 +8,7 @@ import { useSaveJob } from "../frame/job-changes.tsx";
 import { offerArchive, pin, putInto, settle, snooze } from "../frame/job-saves.ts";
 import { copiesNamed } from "../frame/names.ts";
 import { byLink } from "../frame/line-rows.ts";
-import type { SaveJob } from "../frame/save-failure.ts";
+import type { Change, SaveJob } from "../frame/save-failure.ts";
 import { searchOf } from "../frame/search-groups.ts";
 import { undos } from "../frame/undo.ts";
 import { whyNoCopy } from "../frame/why-no-copy.ts";
@@ -114,7 +114,8 @@ function threadActionsOf(
   searches: Omit<SearchMoves, "onMove"> | undefined,
 ): ThreadActions {
   const { id } = application;
-  const save = (change: () => Promise<unknown>) => void saveJob(application.role, change);
+  const save = (what: Change, change: () => Promise<unknown>) =>
+    void saveJob(application, what, change);
   const settles = atWork(application.status) && !closedBeforeApplying(application);
   return {
     pinned: pinnedIds.has(id),
@@ -123,13 +124,14 @@ function threadActionsOf(
     rests: atRest(application, settledIds),
     noCopy,
     onTogglePin: () => {
-      save(() => pin(application, !pinnedIds.has(id)));
+      const pinned = pinnedIds.has(id);
+      save(pinned ? "unpinned" : "pinned", () => pin(application, !pinned));
     },
     onSnooze: (until) => {
-      save(() => snooze(application, until, before));
+      save(until === null ? "unsnoozed" : "snoozed", () => snooze(application, until, before));
     },
     onSettle: (settled) => {
-      save(() => settle(application, settled));
+      save(settled ? "settled" : "unsettled", () => settle(application, settled));
     },
     followUp:
       application.status === "applied"
@@ -137,14 +139,16 @@ function threadActionsOf(
             day: application.followUpOn,
             due: followUpDue(application, now),
             onSet: (day) => {
-              save(() => window.applycalm.setFollowUp({ application: id, day }));
+              save(day === null ? "followUpOff" : "followUp", () =>
+                window.applycalm.setFollowUp({ application: id, day }),
+              );
             },
           }
         : undefined,
     search: searches && {
       ...searches,
       onMove: (search) => {
-        save(() => putInto(application, search, searches.now));
+        save("moved", () => putInto(application, search, searches.now));
       },
     },
   };
