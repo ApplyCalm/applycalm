@@ -9,6 +9,14 @@ import { HttpRouter } from "effect/http";
 import { type BrowserRun, browserHandlers, BrowserToolkit } from "./browser.ts";
 import { emailHandlers, EmailToolkit } from "./email.ts";
 import {
+  judgeHandlers,
+  type JudgeRun,
+  JudgeToolkit,
+  listHandlers,
+  type ListRun,
+  ListToolkit,
+} from "./find-jobs.ts";
+import {
   type FirstHandoffCalls,
   firstHandoffHandlers,
   FirstHandoffToolkit,
@@ -189,6 +197,16 @@ export function serveTools(
 /** The tool of one import, which takes the agent's proposal for the files `run` names. */
 export function startImportTools(run: ImportRun): Promise<ToolServer> {
   return serveTools(McpServer.toolkit(ImportToolkit).pipe(Layer.provide(importHandlers(run))));
+}
+
+/** The one tool of a turn that reads a page for its jobs. It has no browser and no profile. */
+export function startListTools(run: ListRun): Promise<ToolServer> {
+  return serveTools(McpServer.toolkit(ListToolkit).pipe(Layer.provide(listHandlers(run))));
+}
+
+/** The one tool of a turn that compares found jobs with the profile. It has no browser. */
+export function startJudgeTools(run: JudgeRun): Promise<ToolServer> {
+  return serveTools(McpServer.toolkit(JudgeToolkit).pipe(Layer.provide(judgeHandlers(run))));
 }
 
 /** The tool of one tailoring, which takes the agent's changes to the CV `run` names. */
