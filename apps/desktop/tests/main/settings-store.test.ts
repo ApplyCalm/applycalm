@@ -103,14 +103,23 @@ void test("codexPath and codexModel save when set and clear cleanly when set to 
   const saved = await keeper.change({
     codexPath: "  /opt/custom/codex  ",
     codexModel: "gpt-6.2-astra",
+    codexEffort: " max ",
+    codexServiceTier: "priority",
   });
   assert.deepEqual(saved, {
     language: "en",
     appearance: "system",
     codexPath: "/opt/custom/codex",
     codexModel: "gpt-6.2-astra",
+    codexEffort: "max",
+    codexServiceTier: "priority",
   });
-  const cleared = await keeper.change({ codexPath: "", codexModel: "" });
+  const cleared = await keeper.change({
+    codexPath: "",
+    codexModel: "",
+    codexEffort: "",
+    codexServiceTier: "",
+  });
   assert.deepEqual(cleared, { language: "en", appearance: "system" });
   assert.deepEqual(JSON.parse(readFileSync(file, "utf8")), {
     language: "en",
@@ -118,32 +127,8 @@ void test("codexPath and codexModel save when set and clear cleanly when set to 
   });
 });
 
-void test("the reasoning effort and speed save when set and clear when set to empty strings", async () => {
-  const keeper = settingsKeeper(freshFile(), { language: "en", appearance: "system" });
-  const saved = await keeper.change({ codexEffort: " max ", codexServiceTier: "priority" });
-  assert.deepEqual(saved, {
-    language: "en",
-    appearance: "system",
-    codexEffort: "max",
-    codexServiceTier: "priority",
-  });
-  const cleared = await keeper.change({ codexEffort: "", codexServiceTier: "" });
-  assert.deepEqual(cleared, { language: "en", appearance: "system" });
-});
-
 const ACCOUNTS = [{ id: "codex-0d8f2a6e-5b1c-4f7a-9e3d-2c4b6a8f1e07", name: "Work" }];
-
-void test("a change keeps the Codex accounts and the account runs use", async () => {
-  const keeper = settingsKeeper(freshFile(), {
-    language: "en",
-    appearance: "system",
-    codexAccounts: ACCOUNTS,
-    codexAccount: "codex-0d8f2a6e-5b1c-4f7a-9e3d-2c4b6a8f1e07",
-  });
-  const saved = await keeper.change({ appearance: "dark" });
-  assert.deepEqual(saved.codexAccounts, ACCOUNTS);
-  assert.equal(saved.codexAccount, "codex-0d8f2a6e-5b1c-4f7a-9e3d-2c4b6a8f1e07");
-});
+const OTHER_ACCOUNT = "codex-7a1e9c3b-2d4f-4b6a-8c0e-5f7d9b1a3c2e";
 
 void test("an edit saves what it makes of the settings the change before it left", async () => {
   const file = freshFile();
@@ -184,36 +169,6 @@ void test("settings the schema refuses, such as a 21st Codex account, are neithe
   });
 });
 
-void test("the look of the browser's pages is saved, and stays through a change of something else", async () => {
-  const file = freshFile();
-  const keeper = settingsKeeper(file, { language: "en", appearance: "system" });
-  assert.deepEqual(await keeper.change({ browserLook: "dark" }), {
-    language: "en",
-    appearance: "system",
-    browserLook: "dark",
-  });
-  const expected = { language: "ar", appearance: "system", browserLook: "dark" };
-  assert.deepEqual(await keeper.change({ language: "ar" }), expected);
-  assert.deepEqual(await readSettings(file, ["en"]), { settings: expected });
-  // The app's own look is a choice as the others are, and is saved as one.
-  assert.deepEqual(await keeper.change({ browserLook: "system" }), {
-    ...expected,
-    browserLook: "system",
-  });
-});
-
-void test("the digits are saved, stay through another change, and only a known form is kept", async () => {
-  const file = freshFile();
-  const keeper = settingsKeeper(file, { language: "ar", appearance: "system" });
-  const expected = { language: "ar", appearance: "system", digits: "arab" };
-  assert.deepEqual(await keeper.change({ digits: "arab" }), expected);
-  await keeper.change({ appearance: "dark" });
-  assert.deepEqual(await readSettings(file, ["en"]), {
-    settings: { ...expected, appearance: "dark" },
-  });
-  assert.throws(() => parseSettings({ ...expected, digits: "roman" }));
-});
-
 void test("how the app tells of what waits, and the computer's sleep, are saved with the rest", async () => {
   const file = freshFile();
   const first: Settings = { language: "en", appearance: "system" };
@@ -226,24 +181,22 @@ void test("how the app tells of what waits, and the computer's sleep, are saved 
   await keeper.change({ keepAwake: false });
   await keeper.change({ settleAfterDays: 0 });
   await keeper.change({ followUpAfterDays: 0 });
+  await keeper.change({ digits: "arab" });
+  await keeper.change({ activity: "detailed" });
+  await keeper.change({ browserLook: "dark" });
   const saved = await keeper.change({ language: "ar" });
   assert.deepEqual(await readSettings(file, ["en"]), { settings: saved });
+  assert.equal(saved.digits, "arab");
+  assert.equal(saved.activity, "detailed");
+  assert.equal(saved.browserLook, "dark");
+  assert.throws(() => parseSettings({ ...saved, digits: "roman" }));
+  assert.throws(() => parseSettings({ ...saved, activity: "raw" }));
+  // The app's own look is a choice as the others are, and is saved as one.
+  assert.equal((await keeper.change({ browserLook: "system" })).browserLook, "system");
   assert.equal(noticesOf(saved), "off");
   assert.equal(keepsAwake(saved), false);
   assert.equal(settleDaysOf(saved), 0);
   assert.equal(followUpDaysOf(saved), 0);
-});
-
-void test("the activity view is saved, stays through another change, and only a known view is kept", async () => {
-  const file = freshFile();
-  const keeper = settingsKeeper(file, { language: "en", appearance: "system" });
-  const expected = { language: "en", appearance: "system", activity: "detailed" };
-  assert.deepEqual(await keeper.change({ activity: "detailed" }), expected);
-  await keeper.change({ appearance: "dark" });
-  assert.deepEqual(await readSettings(file, ["en"]), {
-    settings: { ...expected, appearance: "dark" },
-  });
-  assert.throws(() => parseSettings({ ...expected, activity: "raw" }));
 });
 
 void test("each provider's menu models are saved beside the others', and showing all drops them", async () => {
@@ -263,22 +216,17 @@ void test("each provider's menu models are saved beside the others', and showing
   assert.throws(() => parseSettings({ ...settings, menuModels: [{ ...codex, source: "other" }] }));
 });
 
-void test("OpenCode keeps the source and exact model across edits and restarts", async () => {
-  const file = freshFile();
-  const keeper = settingsKeeper(file, { language: "en", appearance: "dark", codexModel: "saved" });
-  const openCode = { source: "direct", model: "openai/sample" } as const;
-  await keeper.change({ openCode });
-  await keeper.change({ language: "ar" });
-  const saved = await readSettings(file, ["en"]);
-  assert.deepEqual(saved.settings.openCode, openCode);
-  assert.equal(saved.settings.codexModel, "saved");
-});
-
 void test("Settings cannot activate a held free model or an unreviewed direct provider", () => {
   const accepts = Schema.is(SettingsChangeSchema);
   assert.ok(accepts({ openCode: { source: "direct", model: "openai/sample" } }));
   assert.ok(!accepts({ openCode: { source: "free", model: "opencode/hy4-flash-free" } }));
   assert.ok(!accepts({ openCode: { source: "direct", model: "unknown/sample" } }));
+  const saved = { language: "en", appearance: "system" };
+  for (const openCode of [
+    { source: "free", model: "opencode/hy4-flash-free" },
+    { source: "direct", model: "unknown/sample" },
+  ])
+    assert.throws(() => parseSettings({ ...saved, openCode }));
 });
 
 void test("the active Pi model replaces OpenCode, invalidates consent and can be replaced", async () => {
@@ -383,18 +331,19 @@ void test("a model of a provider's own tool replaces the default before it, and 
     assert.throws(() => read({ cliModel }), Schema.SchemaError, cliModel);
 });
 
-void test("the look of the person's own Codex stays through a change of something else", async () => {
-  const file = freshFile();
-  const ownCodex = { colour: "blue", showDetails: true } as const;
-  const keeper = settingsKeeper(file, { language: "en", appearance: "system", ownCodex });
-  await keeper.change({ appearance: "dark" });
-  assert.deepEqual((await readSettings(file, ["en"])).settings.ownCodex, ownCodex);
-});
-
 void test("Phone access, Outside agents and their ports stay through a change of something else, and no page sets them", async () => {
   const file = freshFile();
   const kept = { phones: { on: true, port: 24_680 }, outsideAgents: { on: true, port: 24_681 } };
-  const start = { language: "en", appearance: "system", ...kept, toldItStays: true } as const;
+  const start = {
+    language: "en",
+    appearance: "system",
+    ...kept,
+    toldItStays: true,
+    codexAccounts: [...ACCOUNTS, { id: OTHER_ACCOUNT, name: "Side", home: "/made-up/home" }],
+    codexAccount: OTHER_ACCOUNT,
+    ownCodex: { colour: "blue", showDetails: true },
+    signedIn: { claude: "2026-12-03T11:00:00.000Z" },
+  } as const;
   await settingsKeeper(file, start).change({ appearance: "dark" });
   assert.deepEqual((await readSettings(file, ["en"])).settings, { ...start, appearance: "dark" });
   const change = Schema.decodeUnknownSync(SettingsChangeSchema)({ ...kept, toldItStays: false });

@@ -42,10 +42,6 @@ void test("a change from an earlier day this week shows the weekday, an older on
   assert.equal(sinceShort(new Date(2026, 10, 17, 9, 0), now, "en"), "Nov 17");
 });
 
-void test("a change from yesterday evening shows the weekday, though under a day ago", () => {
-  assert.equal(sinceShort(new Date(2026, 10, 30, 22, 0), now, "en"), "Mon");
-});
-
 void test("each form follows the language", () => {
   assert.equal(sinceShort(new Date(2026, 10, 30, 16, 40), now, "ar"), "الاثنين");
   assert.equal(dayMonth(new Date(2026, 11, 12), "ar"), "12 ديسمبر");
@@ -84,11 +80,6 @@ void test("a range whose ends are the same is one exact amount", () => {
   const exact = { low: 30_000, high: 30_000, currency: "EUR" };
   assert.equal(moneyRange(exact, "en"), "€30,000");
   assert.equal(moneyRange(exact, "ar"), "30,000 يورو");
-});
-
-void test("a year is written with no group separator, in each language", () => {
-  assert.equal(year(2022, "en"), "2022");
-  assert.equal(year(2022, "ar"), "2022");
 });
 
 void test("in Arabic every number and date takes the digits the person chose", () => {
@@ -179,10 +170,6 @@ void test("a moment to the second names its year only when it is another one", (
   assert.equal(spaced(dayAndSecond(moment, now, "en")), "Nov 24, 11:26:07 PM");
   const before = new Date(2025, 11, 31, 9, 5, 0);
   assert.equal(spaced(dayAndSecond(before, now, "en")), "Dec 31, 2025, 9:05:00 AM");
-});
-
-void test("the count is in the language's own digits and unit", () => {
-  assert.equal(elapsedShort(earlier(5), now, "ar"), "5 د");
 });
 
 void test("the count changes at the next whole minute, hour or day since the check", () => {

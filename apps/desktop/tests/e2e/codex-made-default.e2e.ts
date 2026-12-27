@@ -63,69 +63,55 @@ async function signInWithKey(page: Page, say: Say) {
   await shown(status(page).getByText(say("settings.providers.state.codexReadyApiKey")));
 }
 
-for (const language of ["en", "ar"] as const) {
-  void test(
-    `in ${language}, Sign out names the account ApplyCalm made whose home is the default folder`,
-    LIMIT,
-    async () => {
-      const { app, home, say } = await setup(language);
-      const { page } = app;
-      const ready = status(page).getByText(say("settings.providers.state.codexReadyChatGpt"));
-      try {
-        await page.goto("applycalm://app/index.html#settings/codex");
-        await shown(ready);
-        // Codex keeps one login in a folder, so signing out of either signs out both.
-        let dialog = await ask(page, say);
-        await shown(dialog.getByText("Work", { exact: true }));
-        await page.keyboard.press("Escape");
-        await shown(dialog, { state: "hidden" });
-        await open(page, say, WORK);
-        await shown(ready);
-        dialog = await ask(page, say);
-        await shown(dialog.getByText(say("settings.providers.names.codex"), { exact: true }));
-        assert.equal(readFileSync(join(home, "test-login"), "utf8"), "chatgpt");
-      } finally {
-        await app.close();
-      }
-    },
-  );
-}
+void test(
+  `in ar, Sign out names the account ApplyCalm made whose home is the default folder`,
+  LIMIT,
+  async () => {
+    const { app, home, say } = await setup("ar");
+    const { page } = app;
+    const ready = status(page).getByText(say("settings.providers.state.codexReadyChatGpt"));
+    try {
+      await page.goto("applycalm://app/index.html#settings/codex");
+      await shown(ready);
+      // Codex keeps one login in a folder, so signing out of either signs out both.
+      let dialog = await ask(page, say);
+      await shown(dialog.getByText("Work", { exact: true }));
+      await page.keyboard.press("Escape");
+      await shown(dialog, { state: "hidden" });
+      await open(page, say, WORK);
+      await shown(ready);
+      dialog = await ask(page, say);
+      await shown(dialog.getByText(say("settings.providers.names.codex"), { exact: true }));
+      assert.equal(readFileSync(join(home, "test-login"), "utf8"), "chatgpt");
+    } finally {
+      await app.close();
+    }
+  },
+);
 
-const orders = [
-  ["the default page", null, WORK],
-  ["Work's page", WORK, null],
-] as const;
-for (const language of ["en", "ar"] as const) {
-  for (const [from, first, second] of orders) {
-    void test(
-      `in ${language}, signing out and in on ${from} updates the other`,
-      LIMIT,
-      async () => {
-        const { app, home, say } = await setup(language);
-        const { page } = app;
-        try {
-          await page.goto("applycalm://app/index.html#settings/codex");
-          await open(page, say, first);
-          await shown(status(page).getByText(say("settings.providers.state.codexReadyChatGpt")));
-          await ask(page, say);
-          await page
-            .getByRole("alertdialog")
-            .getByRole("button", { name: say("settings.providers.signOut"), exact: true })
-            .click();
-          const signedOut = status(page).getByText(say("settings.providers.state.codexSignedOut"));
-          await shown(signedOut);
-          assert.equal(existsSync(join(home, "test-login")), false);
-          await open(page, say, second);
-          await shown(signedOut);
-          await signInWithKey(page, say);
-          await open(page, say, first);
-          await shown(status(page).getByText(say("settings.providers.state.codexReadyApiKey")));
-        } finally {
-          await app.close();
-        }
-      },
-    );
+void test("in en, signing out and in on the default page updates the other", LIMIT, async () => {
+  const { app, home, say } = await setup("en");
+  const { page } = app;
+  try {
+    await page.goto("applycalm://app/index.html#settings/codex");
+    await open(page, say, null);
+    await shown(status(page).getByText(say("settings.providers.state.codexReadyChatGpt")));
+    await ask(page, say);
+    await page
+      .getByRole("alertdialog")
+      .getByRole("button", { name: say("settings.providers.signOut"), exact: true })
+      .click();
+    const signedOut = status(page).getByText(say("settings.providers.state.codexSignedOut"));
+    await shown(signedOut);
+    assert.equal(existsSync(join(home, "test-login")), false);
+    await open(page, say, WORK);
+    await shown(signedOut);
+    await signInWithKey(page, say);
+    await open(page, say, null);
+    await shown(status(page).getByText(say("settings.providers.state.codexReadyApiKey")));
+  } finally {
+    await app.close();
   }
-}
+});
 
 void test("the app never came to the front while the tests ran", neverInFront);

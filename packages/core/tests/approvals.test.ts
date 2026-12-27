@@ -91,23 +91,6 @@ void test("a yes to a suggested application is kept with what it added, or neith
     ]);
   }));
 
-void test("steps in the page wait for a yes, and a yes the page overtook is kept as such", () =>
-  inFolder(async (folder) => {
-    const application = await approved(folder);
-    const run = await atTime(folder, NOW, startRun(application, "claude"));
-    const number = await atTime(folder, NOW, askApproval(run, { asks: "steps" }));
-    assert.deepEqual(await waits(folder, application), {
-      kind: "approval",
-      key: `approval:${run}:1`,
-      request: true,
-    });
-    await atTime(folder, NOW, answerApproval(run, number, "overtaken"));
-    assert.deepEqual(await lastEvents(folder, application, 2), [
-      { kind: "approval", number: 1, asks: "steps", at },
-      { kind: "approvalAnswer", number: 1, answer: "overtaken", at },
-    ]);
-  }));
-
 void test("a question of the agent's own setup waits as a question, not as a permission", () =>
   inFolder(async (folder) => {
     const { application, run, number } = await asked(folder);

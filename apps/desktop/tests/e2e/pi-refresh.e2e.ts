@@ -73,59 +73,51 @@ void test("a pending refresh cannot silently discard configured Pi reasoning", L
   }
 });
 
-for (const language of ["en", "ar"] as const) {
-  void test(
-    "Pi keeps a favorite omitted by a successful refresh in " + language,
-    LIMIT,
-    async () => {
-      const folder = freshFolder("pi-omitted-" + language);
-      const program = plantPi(join(providerRootOf(folder), "bin"));
-      const app = await startApp(
-        folder,
-        { ...settings, language, piInPicker: true },
-        { ...cues, MISTRAL_API_KEY: "synthetic" },
-      );
-      const { page } = app;
-      const words = messagesOf(language);
-      const plain = "mistral/plain";
-      try {
-        await page.evaluate(
-          (id) =>
-            localStorage.setItem(
-              "applycalm.model.favorites",
-              JSON.stringify([{ source: "pi", model: id }]),
-            ),
-          plain,
-        );
-        await send(page, words, "https://sample.example/jobs/7");
-        await page.locator("[data-part=agent-picker]").click();
-        const menu = page.locator("[data-part=agent-popup]");
-        const enabled = menu
-          .locator("[role=option]:not([aria-disabled=true])")
-          .filter({ hasText: plain });
-        await shown(enabled);
-        writeFileSync(program + ".ts.omit-plain", "");
-        await returned(page);
-        await shown(enabled, { state: "hidden" });
-        await shown(menu.getByText(words("composer.checkingModels")), { state: "hidden" });
-        const row = menu.getByRole("option").filter({ hasText: plain });
-        await attachmentShot(page, join(shots, language + "-omitted.png"));
-        assert.equal(await row.count(), 1);
-        assert.ok(await row.isDisabled());
-        assert.equal(await row.locator("kbd").count(), 0);
-        await shown(
-          menu.getByRole("button", { name: words("composer.unfavorite", { model: plain }) }),
-        );
-        renameSync(program + ".ts.omit-plain", program + ".restored");
-        await returned(page);
-        await shown(enabled);
-        assert.equal(await row.count(), 1);
-      } finally {
-        await app.close();
-      }
-    },
+void test("Pi keeps a favorite omitted by a successful refresh in ar", LIMIT, async () => {
+  const folder = freshFolder("pi-omitted-ar");
+  const program = plantPi(join(providerRootOf(folder), "bin"));
+  const app = await startApp(
+    folder,
+    { ...settings, language: "ar", piInPicker: true },
+    { ...cues, MISTRAL_API_KEY: "synthetic" },
   );
-}
+  const { page } = app;
+  const words = messagesOf("ar");
+  const plain = "mistral/plain";
+  try {
+    await page.evaluate(
+      (id) =>
+        localStorage.setItem(
+          "applycalm.model.favorites",
+          JSON.stringify([{ source: "pi", model: id }]),
+        ),
+      plain,
+    );
+    await send(page, words, "https://sample.example/jobs/7");
+    await page.locator("[data-part=agent-picker]").click();
+    const menu = page.locator("[data-part=agent-popup]");
+    const enabled = menu
+      .locator("[role=option]:not([aria-disabled=true])")
+      .filter({ hasText: plain });
+    await shown(enabled);
+    writeFileSync(program + ".ts.omit-plain", "");
+    await returned(page);
+    await shown(enabled, { state: "hidden" });
+    await shown(menu.getByText(words("composer.checkingModels")), { state: "hidden" });
+    const row = menu.getByRole("option").filter({ hasText: plain });
+    await attachmentShot(page, join(shots, "ar-omitted.png"));
+    assert.equal(await row.count(), 1);
+    assert.ok(await row.isDisabled());
+    assert.equal(await row.locator("kbd").count(), 0);
+    await shown(menu.getByRole("button", { name: words("composer.unfavorite", { model: plain }) }));
+    renameSync(program + ".ts.omit-plain", program + ".restored");
+    await returned(page);
+    await shown(enabled);
+    assert.equal(await row.count(), 1);
+  } finally {
+    await app.close();
+  }
+});
 
 void test("a burst of Pi refreshes shares the queued check", LIMIT, async () => {
   const folder = freshFolder("pi-burst");
@@ -161,7 +153,7 @@ void test("a burst of Pi refreshes shares the queued check", LIMIT, async () => 
   }
 });
 
-for (const action of ["return", "reload", "new-menu"]) {
+for (const action of ["reload", "new-menu"]) {
   void test("Pi rejects stale job picks after " + action, LIMIT, async () => {
     const folder = freshFolder("pi-old-" + action);
     const program = plantPi(join(providerRootOf(folder), "bin"));
@@ -177,7 +169,6 @@ for (const action of ["return", "reload", "new-menu"]) {
       await shown(menu, { state: "hidden" });
       const application = shownId(page);
       renameSync(program, program + ".away");
-      if (action === "return") await returned(page);
       if (action === "reload") {
         await page.reload();
         await shown(trigger);

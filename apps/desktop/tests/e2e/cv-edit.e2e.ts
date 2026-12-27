@@ -238,64 +238,62 @@ async function changeAgain(
   await shown(page.locator("[data-part=record]"), { timeout: STEP_MS });
 }
 
-for (const language of ["en", "ar"] as const) {
-  void test(
-    `in ${language}, a CV changed on its form prints so, and an application keeps the file it has`,
-    LIMIT,
-    async () => {
-      const appearance = language === "en" ? "light" : "dark";
-      const app = await appWith(`cv-edit-${language}`, language, turnsIn(language), appearance);
-      const say = messagesOf(language);
-      const text = WRITTEN[language];
-      try {
-        const { page } = app;
-        await setPageSize(page, { width: 1280, height: 768 });
-        await importCvs(page);
-        await addToProfile(page, language);
-        await openForm(page, say, SUPPORT.name);
-        await changeCv(page, say, language);
-        await formShots(page, say, language);
-        await saveOf(page, say).click();
-        await shown(page.locator("[data-part=record] h2").getByText(text.name), {
-          timeout: STEP_MS,
-        });
-        await shown(page.locator("[data-sheet] img"), { timeout: STEP_MS });
-        await shown(
-          page.locator("[data-part=record]").getByText(say("cvs.entriesHint"), { exact: true }),
-        );
-        await attachmentShot(page, join(shots, `saved-${language}.png`));
+void test(
+  "in ar, a CV changed on its form prints so, and an application keeps the file it has",
+  LIMIT,
+  async () => {
+    const appearance = "dark";
+    const app = await appWith("cv-edit-ar", "ar", turnsIn("ar"), appearance);
+    const say = messagesOf("ar");
+    const text = WRITTEN.ar;
+    try {
+      const { page } = app;
+      await setPageSize(page, { width: 1280, height: 768 });
+      await importCvs(page);
+      await addToProfile(page, "ar");
+      await openForm(page, say, SUPPORT.name);
+      await changeCv(page, say, "ar");
+      await formShots(page, say, "ar");
+      await saveOf(page, say).click();
+      await shown(page.locator("[data-part=record] h2").getByText(text.name), {
+        timeout: STEP_MS,
+      });
+      await shown(page.locator("[data-sheet] img"), { timeout: STEP_MS });
+      await shown(
+        page.locator("[data-part=record]").getByText(say("cvs.entriesHint"), { exact: true }),
+      );
+      await attachmentShot(page, join(shots, "saved-ar.png"));
 
-        await applyWithIt(page, say);
-        const folder = applicationFolder(app.userData);
-        // Read back as an application system reads it: the person's words, entries and skills.
-        assertInOrder(await readBack(folder, language), [
-          "Rana Example",
-          text.title,
-          text.summary,
-          LUMEN[language].title,
-          text.line,
-          text.drew,
-          text.study,
-          "WebGL",
-          "Rust",
-          "TypeScript",
-        ]);
+      await applyWithIt(page, say);
+      const folder = applicationFolder(app.userData);
+      // Read back as an application system reads it: the person's words, entries and skills.
+      assertInOrder(await readBack(folder, "ar"), [
+        "Rana Example",
+        text.title,
+        text.summary,
+        LUMEN.ar.title,
+        text.line,
+        text.drew,
+        text.study,
+        "WebGL",
+        "Rust",
+        "TypeScript",
+      ]);
 
-        const sent = readFileSync(join(folder, "resume.pdf"));
-        const other = language === "en" ? "ar" : "en";
-        await changeAgain(page, say, text, other);
-        const changed = await savedSupport(page);
-        assert.deepEqual(
-          [changed?.language, changed?.printable.summary, changed?.printable.skills],
-          [other, "", ["WebGL", "TypeScript"]],
-        );
-        assert.deepEqual(readFileSync(join(folder, "resume.pdf")), sent);
-      } finally {
-        await app.close();
-      }
-    },
-  );
-}
+      const sent = readFileSync(join(folder, "resume.pdf"));
+      const other = "en";
+      await changeAgain(page, say, text, other);
+      const changed = await savedSupport(page);
+      assert.deepEqual(
+        [changed?.language, changed?.printable.summary, changed?.printable.skills],
+        [other, "", ["WebGL", "TypeScript"]],
+      );
+      assert.deepEqual(readFileSync(join(folder, "resume.pdf")), sent);
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 void test("a CV with no name is not saved, and the form says what is missing", LIMIT, async () => {
   const app = await appWith("cv-edit-name", "en", [importTurn("en")]);

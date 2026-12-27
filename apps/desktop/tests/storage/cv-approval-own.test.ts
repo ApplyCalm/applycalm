@@ -123,19 +123,6 @@ void test("another file given for the CV is another review, during the print too
   assert.equal(existsSync(join(made.at, "resume.pdf")), false);
 });
 
-void test("an approval that fails takes the person's own file back out of the application's folder", async () => {
-  const made = await withFile();
-  mkdirSync(join(made.at, "original"));
-  writeFileSync(join(made.at, "original", "resume.pdf"), "of an earlier approval");
-  mkdirSync(join(made.at, "resume.json"));
-  await assert.rejects(made.approve(), /link or special file/);
-  assert.equal(
-    readFileSync(join(made.at, "original", "resume.pdf"), "utf8"),
-    "of an earlier approval",
-  );
-  assert.ok(await made.workspace(waitingTailoring(made.application)));
-});
-
 /** Leaves `names` in the folder of the person's own file, as approvals cut off or replaced do. */
 function leave(at: string, ...names: string[]) {
   const dir = join(at, "original");
@@ -172,6 +159,8 @@ void test("an approval that fails brings back every file it set aside", async ()
   mkdirSync(join(made.at, "resume.json"));
   await assert.rejects(made.approve(), /link or special file/);
   assert.deepEqual(readdirSync(dir).toSorted(), ["Rana CV.docx", "resume.pdf"]);
+  assert.equal(readFileSync(join(dir, "resume.pdf"), "utf8"), "the file of before");
+  assert.ok(await made.workspace(waitingTailoring(made.application)));
 });
 
 void test("the start removes each file of the person's that the approval does not name", async () => {
@@ -210,4 +199,5 @@ void test("an application folder that is a link gets nothing, not even a folder"
   const saving = made.workspace(saveApproval(made.folder, made.messages, approval, PRINT));
   await assert.rejects(saving, /missing, linked or outside/);
   assert.deepEqual(readdirSync(elsewhere), []);
+  assert.ok(await made.workspace(waitingTailoring(made.application)));
 });

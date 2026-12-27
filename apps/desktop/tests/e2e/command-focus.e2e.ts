@@ -122,9 +122,8 @@ async function settings(page: Page, say: Say) {
   await toggle(page);
   assert.equal(await search(page).count(), 1);
   await shown(search(page));
-  const language = await page.evaluate(() => document.documentElement.lang);
   await page.screenshot({
-    path: join(import.meta.dirname, "../../dist/e2e/commands", language + "-settings.png"),
+    path: join(import.meta.dirname, "../../dist/e2e/commands", "ar-settings.png"),
   });
   assert.equal(await page.getByRole("option", { name: say("find.label") }).count(), 0);
   await page.keyboard.press("Escape");
@@ -145,20 +144,18 @@ async function historyBack(page: Page, say: Say) {
   assert.equal(await search(page).count(), 0);
 }
 
-for (const language of ["en", "ar"] as const) {
-  for (const run of [resized, current, hide, words, heading, firstFrame, settings, historyBack]) {
-    void test(`in ${language}, command focus — ${run.name}`, LIMIT, async () => {
-      const app = await startApp(freshFolder(`focus-${language}-${run.name}`), {
-        language,
-        appearance: language === "ar" ? "dark" : "light",
-      });
-      try {
-        await run(app.page, messagesOf(language));
-      } finally {
-        await app.close();
-      }
+for (const run of [resized, current, hide, words, heading, firstFrame, settings, historyBack]) {
+  void test(`in ar, command focus — ${run.name}`, LIMIT, async () => {
+    const app = await startApp(freshFolder(`focus-ar-${run.name}`), {
+      language: "ar",
+      appearance: "dark",
     });
-  }
+    try {
+      await run(app.page, messagesOf("ar"));
+    } finally {
+      await app.close();
+    }
+  });
 }
 void test(
   "Find holds a newly opened activity feed across Strict Mode's second mount",

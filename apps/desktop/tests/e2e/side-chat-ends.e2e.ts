@@ -90,55 +90,57 @@ async function paletteOver(page: Page): Promise<void> {
   await hasKeys(page, "side-composer");
 }
 
-for (const language of ["en", "ar"] as const)
-  for (const appearance of ["light", "dark"] as const) {
-    const at = `${language}-${appearance}`;
-    const [say, words] = [messagesOf(language), WORDS[language]];
-    void test(
-      `in ${at}, the side chat says why a question got no answer, and holds a long one`,
-      LIMIT,
-      async () => {
-        const app = await connected(`side-ends-${at}`, { language, appearance }, [
-          ASKS,
-          { calls: [], failsWith: "The provider is busy." },
-          { calls: [], unconfirmedService: "Amazon Bedrock" },
-          { calls: [], says: words.long },
-        ]);
-        try {
-          const { page } = app;
-          await send(page, say, LINK);
-          await siteCard(page, say, FORM);
-          await sideButton(page).click();
-          const first = await ask(page, words.first);
-          await shown(first.getByText(say("feed.helper.noAnswer"), { exact: true }), {
-            timeout: STEP_MS,
-          });
-          const second = await ask(page, words.second);
-          await shown(second.getByText(say("side.providerUnconfirmed"), { exact: true }), {
-            timeout: STEP_MS,
-          });
-          await picture(page, `${at}-failed`);
-          const third = await ask(page, words.third);
-          await shown(third.getByText(words.long.split("\n").at(-1) ?? "", { exact: false }), {
-            timeout: STEP_MS,
-          });
-          await picture(page, `${at}-long`);
-          await paletteOver(page);
-          await setPageSize(page, { width: 960, height: 640 });
-          await sideField(page).pressSequentially("@haiku");
-          const models = page.getByRole("listbox", { name: say("composer.askModels") });
-          await shown(models.getByRole("option").filter({ hasText: "Haiku" }));
-          await sideField(page).press("Enter");
-          await sideField(page).pressSequentially(words.fourth);
-          await shown(side(page).locator("[data-part=asked-model]"));
-          await shown(side(page).getByText(say("side.waits"), { exact: true }));
-          await picture(page, `${at}-waits`);
-        } finally {
-          await app.close();
-        }
-      },
-    );
-  }
+for (const [language, appearance] of [
+  ["en", "light"],
+  ["ar", "dark"],
+] as const) {
+  const at = `${language}-${appearance}`;
+  const [say, words] = [messagesOf(language), WORDS[language]];
+  void test(
+    `in ${at}, the side chat says why a question got no answer, and holds a long one`,
+    LIMIT,
+    async () => {
+      const app = await connected(`side-ends-${at}`, { language, appearance }, [
+        ASKS,
+        { calls: [], failsWith: "The provider is busy." },
+        { calls: [], unconfirmedService: "Amazon Bedrock" },
+        { calls: [], says: words.long },
+      ]);
+      try {
+        const { page } = app;
+        await send(page, say, LINK);
+        await siteCard(page, say, FORM);
+        await sideButton(page).click();
+        const first = await ask(page, words.first);
+        await shown(first.getByText(say("feed.helper.noAnswer"), { exact: true }), {
+          timeout: STEP_MS,
+        });
+        const second = await ask(page, words.second);
+        await shown(second.getByText(say("side.providerUnconfirmed"), { exact: true }), {
+          timeout: STEP_MS,
+        });
+        await picture(page, `${at}-failed`);
+        const third = await ask(page, words.third);
+        await shown(third.getByText(words.long.split("\n").at(-1) ?? "", { exact: false }), {
+          timeout: STEP_MS,
+        });
+        await picture(page, `${at}-long`);
+        await paletteOver(page);
+        await setPageSize(page, { width: 960, height: 640 });
+        await sideField(page).pressSequentially("@haiku");
+        const models = page.getByRole("listbox", { name: say("composer.askModels") });
+        await shown(models.getByRole("option").filter({ hasText: "Haiku" }));
+        await sideField(page).press("Enter");
+        await sideField(page).pressSequentially(words.fourth);
+        await shown(side(page).locator("[data-part=asked-model]"));
+        await shown(side(page).getByText(say("side.waits"), { exact: true }));
+        await picture(page, `${at}-waits`);
+      } finally {
+        await app.close();
+      }
+    },
+  );
+}
 
 /** Presses "Delete side chat" and says yes. */
 async function deletes(page: Page, say: Say): Promise<void> {

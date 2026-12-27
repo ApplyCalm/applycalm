@@ -246,13 +246,6 @@ void test("an edited entry keeps its kind, its company and its dates", () => {
   });
 });
 
-void test("saving an entry's text unchanged keeps its bullets as they were", () => {
-  const shown = profileView(SAVED, [ORCHARD, PAGES], []).jobs[0]?.entries[0];
-  assert.ok(shown !== undefined);
-  const input = { jobId: "1", entryId: "3", ...shown };
-  assert.deepEqual(editedEntry(input, PAGES).bullets, PAGES.bullets);
-});
-
 void test("an entry saved before, with a line break or a blank bullet, keeps them when unchanged", () => {
   for (const bullets of [
     ["Wrote the help pages.\nCut the refund tickets."],

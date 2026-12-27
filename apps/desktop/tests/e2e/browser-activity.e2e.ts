@@ -63,168 +63,156 @@ async function checkAddress(page: Page, say: Say) {
   );
 }
 
-for (const language of ["en", "ar"] as const) {
-  void test(`Take control returns without another job change in ${language}`, LIMIT, async () => {
-    const say = messagesOf(language);
+void test(`Take control returns without another job change in ar`, LIMIT, async () => {
+  const say = messagesOf("ar");
+  const fill = { calls: [read, type("First name *", "Rana")], waits: true };
+  const app = await appWith("ar", "ar", turnsIn("ar", form, [fill]));
+  const { page } = app;
+  try {
+    await toFill(page, say, form);
+    const owner = shownId(page);
+    const bar = browserBar(page);
+    const take = bar.getByRole("button", { name: say("browser.takeControl") });
+    const save = bar.getByRole("button", { name: say("browser.saveJob") });
+    await shown(take);
+    const marker = join(app.userData, "workspace", "fail-browser-activity");
+    const reports: string[] = [];
+    page.on("pageerror", (error) => reports.push(error.message));
+    const failed = page.waitForEvent("pageerror", { timeout: STEP_MS });
+    writeFileSync(marker, "", { flag: "wx" });
+    // A fresh renderer has never seen a turn id. It must wait for a successful read.
+    await page.reload();
+    assert.match((await failed).message, /Browser activity unavailable/);
+    await shown(page.getByRole("heading", { name: JOB.role, exact: true }));
+    await shown(bar.getByRole("status"), { state: "detached" });
+    assert.equal(await take.count(), 0);
+    const outage = bar.getByRole("alert");
+    await checkOutage(page, say);
+    await attachmentShot(page, join(shots, `ar-missing.png`));
+    unlinkSync(marker);
+    await shown(take, { timeout: STEP_MS });
+    await shown(outage, { state: "detached" });
+    assert.equal(reports.length, 1);
+    await shown(bar.getByText(say("browser.agentDriving")));
+    assert.equal(await save.isDisabled(), true);
+    await attachmentShot(page, join(shots, `ar-recovered.png`));
+    await take.click();
+    await shown(bar.getByText(say("browser.personDriving")));
+    await untilEnded(page, "ended: tookControl");
+    const back = bar.getByRole("button", { name: say("browser.handBack") });
+    await shown(back);
+    const idleFailure = page.waitForEvent("pageerror", { timeout: STEP_MS });
+    writeFileSync(marker, "", { flag: "wx" });
+    await pinDuringOutage(page, owner);
+    assert.match((await idleFailure).message, /Browser activity unavailable/);
+    await shown(back, { state: "detached" });
+    await checkOutage(page, say);
+    unlinkSync(marker);
+    await shown(back, { timeout: STEP_MS });
+    await shown(outage, { state: "detached" });
+    assert.equal(reports.length, 2);
+    assert.equal(await save.isEnabled(), true);
+    assert.equal(await take.count(), 0);
+    assert.deepEqual(
+      forms.requests.filter((request) => request.submit),
+      [],
+    );
+  } finally {
+    await app.close();
+  }
+});
+
+void test("a known fill stays reachable across a workspace switch in en", LIMIT, async () => {
+  const say = messagesOf("en");
+  const fill = { calls: [read, type("First name *", "Rana")], waits: true };
+  const app = await appWith("switch-en", "en", turnsIn("en", form, [fill]));
+  const { page } = app;
+  try {
+    await toFill(page, say, form);
+    const owner = shownId(page);
+    const bar = browserBar(page);
+    const take = bar.getByRole("button", { name: say("browser.takeControl") });
+    await shown(take);
+    const marker = join(app.userData, "workspace", "fail-browser-activity");
+    writeFileSync(marker, "", { flag: "wx" });
+    const rows = await newWorkspace(page, say);
+    await checkOutage(page, say);
+    await attachmentShot(page, join(shots, "en-switch.png"));
+    // The fill is another application's, so a new one offers nothing of it.
+    assert.equal(await take.count(), 0);
+    await rows.locator(`a[href$="workspace/${owner}"]`).click();
+    await shown(take);
+    await take.click();
+    await shown(take, { state: "detached" });
+    await untilEnded(page, "ended: tookControl");
+    await checkOutage(page, say);
+    assert.equal(await take.count(), 0);
+    const back = bar.getByRole("button", { name: say("browser.handBack") });
+    assert.equal(await back.count(), 0);
+    unlinkSync(marker);
+    await shown(back, { timeout: STEP_MS });
+  } finally {
+    await app.close();
+  }
+});
+
+void test(
+  "Take control reaches the last known fill in the narrowest pane in ar",
+  LIMIT,
+  async () => {
+    const say = messagesOf("ar");
     const fill = { calls: [read, type("First name *", "Rana")], waits: true };
-    const app = await appWith(language, language, turnsIn(language, form, [fill]));
+    const app = await appWith("known-fill-ar", "ar", turnsIn("ar", form, [fill]));
     const { page } = app;
     try {
       await toFill(page, say, form);
-      const owner = shownId(page);
       const bar = browserBar(page);
       const take = bar.getByRole("button", { name: say("browser.takeControl") });
-      const save = bar.getByRole("button", { name: say("browser.saveJob") });
       await shown(take);
+      await setPageSize(page, { width: 1200, height: 800 });
+      await drag(page, await middle(agentEdge(page)), out("ar", 150));
+      await wide(page, "browser", 480);
+      const area = bar.locator('[data-part="page"]');
+      const before = await area.boundingBox();
+      assert.ok(before);
+      // Capture the first render without a driving mark, even if the retry runs before Playwright.
+      const first = await bar.evaluateHandle((node) => {
+        const result = Promise.withResolvers<boolean>();
+        const watch = new MutationObserver(() => {
+          if (node.querySelector('[role="status"]')) return;
+          watch.disconnect();
+          result.resolve(node.querySelector('[role="alert"]') !== null);
+        });
+        watch.observe(node, { childList: true, subtree: true });
+        return { alert: result.promise };
+      });
       const marker = join(app.userData, "workspace", "fail-browser-activity");
-      const reports: string[] = [];
-      page.on("pageerror", (error) => reports.push(error.message));
       const failed = page.waitForEvent("pageerror", { timeout: STEP_MS });
       writeFileSync(marker, "", { flag: "wx" });
-      // A fresh renderer has never seen a turn id. It must wait for a successful read.
-      await page.reload();
+      await pinDuringOutage(page, shownId(page));
       assert.match((await failed).message, /Browser activity unavailable/);
-      await shown(page.getByRole("heading", { name: JOB.role, exact: true }));
       await shown(bar.getByRole("status"), { state: "detached" });
-      assert.equal(await take.count(), 0);
-      const outage = bar.getByRole("alert");
+      const alert = first.evaluate((render) => render.alert);
+      assert.equal(await within(alert, "The bar never drew without the driving mark"), false);
+      await first.dispose();
+      assert.equal(await take.count(), 1);
       await checkOutage(page, say);
-      await attachmentShot(page, join(shots, `${language}-missing.png`));
-      unlinkSync(marker);
-      await shown(take, { timeout: STEP_MS });
-      await shown(outage, { state: "detached" });
-      assert.equal(reports.length, 1);
-      await shown(bar.getByText(say("browser.agentDriving")));
-      assert.equal(await save.isDisabled(), true);
-      await attachmentShot(page, join(shots, `${language}-recovered.png`));
+      await attachmentShot(page, join(shots, "ar-narrow.png"));
+      await checkAddress(page, say);
+      assert.deepEqual(await area.boundingBox(), before, "The notice moved the live form");
       await take.click();
-      await shown(bar.getByText(say("browser.personDriving")));
       await untilEnded(page, "ended: tookControl");
-      const back = bar.getByRole("button", { name: say("browser.handBack") });
-      await shown(back);
-      const idleFailure = page.waitForEvent("pageerror", { timeout: STEP_MS });
-      writeFileSync(marker, "", { flag: "wx" });
-      await pinDuringOutage(page, owner);
-      assert.match((await idleFailure).message, /Browser activity unavailable/);
-      await shown(back, { state: "detached" });
-      await checkOutage(page, say);
+      await shown(take, { state: "detached", timeout: STEP_MS });
       unlinkSync(marker);
-      await shown(back, { timeout: STEP_MS });
-      await shown(outage, { state: "detached" });
-      assert.equal(reports.length, 2);
-      assert.equal(await save.isEnabled(), true);
+      await shown(bar.getByRole("button", { name: say("browser.handBack") }), {
+        timeout: STEP_MS,
+      });
       assert.equal(await take.count(), 0);
-      assert.deepEqual(
-        forms.requests.filter((request) => request.submit),
-        [],
-      );
     } finally {
       await app.close();
     }
-  });
-}
-
-for (const language of ["en", "ar"] as const) {
-  void test(
-    `a known fill stays reachable across a workspace switch in ${language}`,
-    LIMIT,
-    async () => {
-      const say = messagesOf(language);
-      const fill = { calls: [read, type("First name *", "Rana")], waits: true };
-      const app = await appWith("switch-" + language, language, turnsIn(language, form, [fill]));
-      const { page } = app;
-      try {
-        await toFill(page, say, form);
-        const owner = shownId(page);
-        const bar = browserBar(page);
-        const take = bar.getByRole("button", { name: say("browser.takeControl") });
-        await shown(take);
-        const marker = join(app.userData, "workspace", "fail-browser-activity");
-        writeFileSync(marker, "", { flag: "wx" });
-        const rows = await newWorkspace(page, say);
-        await checkOutage(page, say);
-        await attachmentShot(page, join(shots, language + "-switch.png"));
-        // The fill is another application's, so a new one offers nothing of it.
-        assert.equal(await take.count(), 0);
-        await rows.locator(`a[href$="workspace/${owner}"]`).click();
-        await shown(take);
-        await take.click();
-        await shown(take, { state: "detached" });
-        await untilEnded(page, "ended: tookControl");
-        await checkOutage(page, say);
-        assert.equal(await take.count(), 0);
-        const back = bar.getByRole("button", { name: say("browser.handBack") });
-        assert.equal(await back.count(), 0);
-        unlinkSync(marker);
-        await shown(back, { timeout: STEP_MS });
-      } finally {
-        await app.close();
-      }
-    },
-  );
-
-  void test(
-    `Take control reaches the last known fill in the narrowest pane in ${language}`,
-    LIMIT,
-    async () => {
-      const say = messagesOf(language);
-      const fill = { calls: [read, type("First name *", "Rana")], waits: true };
-      const app = await appWith(
-        "known-fill-" + language,
-        language,
-        turnsIn(language, form, [fill]),
-      );
-      const { page } = app;
-      try {
-        await toFill(page, say, form);
-        const bar = browserBar(page);
-        const take = bar.getByRole("button", { name: say("browser.takeControl") });
-        await shown(take);
-        await setPageSize(page, { width: 1200, height: 800 });
-        await drag(page, await middle(agentEdge(page)), out(language, 150));
-        await wide(page, "browser", 480);
-        const area = bar.locator('[data-part="page"]');
-        const before = await area.boundingBox();
-        assert.ok(before);
-        // Capture the first render without a driving mark, even if the retry runs before Playwright.
-        const first = await bar.evaluateHandle((node) => {
-          const result = Promise.withResolvers<boolean>();
-          const watch = new MutationObserver(() => {
-            if (node.querySelector('[role="status"]')) return;
-            watch.disconnect();
-            result.resolve(node.querySelector('[role="alert"]') !== null);
-          });
-          watch.observe(node, { childList: true, subtree: true });
-          return { alert: result.promise };
-        });
-        const marker = join(app.userData, "workspace", "fail-browser-activity");
-        const failed = page.waitForEvent("pageerror", { timeout: STEP_MS });
-        writeFileSync(marker, "", { flag: "wx" });
-        await pinDuringOutage(page, shownId(page));
-        assert.match((await failed).message, /Browser activity unavailable/);
-        await shown(bar.getByRole("status"), { state: "detached" });
-        const alert = first.evaluate((render) => render.alert);
-        assert.equal(await within(alert, "The bar never drew without the driving mark"), false);
-        await first.dispose();
-        assert.equal(await take.count(), 1);
-        await checkOutage(page, say);
-        await attachmentShot(page, join(shots, language + "-narrow.png"));
-        await checkAddress(page, say);
-        assert.deepEqual(await area.boundingBox(), before, "The notice moved the live form");
-        await take.click();
-        await untilEnded(page, "ended: tookControl");
-        await shown(take, { state: "detached", timeout: STEP_MS });
-        unlinkSync(marker);
-        await shown(bar.getByRole("button", { name: say("browser.handBack") }), {
-          timeout: STEP_MS,
-        });
-        assert.equal(await take.count(), 0);
-      } finally {
-        await app.close();
-      }
-    },
-  );
-}
+  },
+);
 
 for (const start of ["approval", "answer"]) {
   void test(

@@ -67,17 +67,7 @@ function scriptedTurns(turns: readonly unknown[]) {
 
 void test("scripted turns can ask for a provider, call a tool and wait for Stop", async () => {
   const ask = { calls: [], unconfirmedProvider: "https://llm.example.com/v1" };
-  const turns = [ask, { calls: CALLS }, { calls: [], waits: true }];
-  assert.deepEqual(await scriptedTurns(turns), turns);
-});
-
-void test("a turn may end with Codex's word for a turn it stopped, after its calls", async () => {
-  const turns = [{ calls: CALLS, ended: "interrupted" }];
-  assert.deepEqual(await scriptedTurns(turns), turns);
-});
-
-void test("a turn may say words after its calls, as the agent answers the person", async () => {
-  const turns = [{ calls: CALLS, says: "Your CV has one job." }];
+  const turns = [ask, { calls: CALLS, ended: "interrupted" }, { calls: [], waits: true }];
   assert.deepEqual(await scriptedTurns(turns), turns);
 });
 
@@ -135,23 +125,6 @@ void test("a person's build writes no reply down, whatever the variable says", (
   assert.equal(fakeReplyLog({ APPLYCALM_FAKE_REPLIES: file }, false), undefined);
   assert.equal(fakeReplyLog({}, true), undefined);
   assert.equal(fakeReplyLog({ APPLYCALM_FAKE_REPLIES: "" }, true), undefined);
-});
-
-void test("a test build writes each fake call's reply as one line of the file the variable names", async () => {
-  const file = join(mkdtempSync(join(tmpdir(), "applycalm-replies-")), "replies.jsonl");
-  const write = fakeReplyLog({ APPLYCALM_FAKE_REPLIES: file }, true);
-  assert.notEqual(write, undefined);
-  const found = { tool: "ac_qa_lookup", reply: { result: { structuredContent: { answers: [] } } } };
-  const refused = { tool: "ac_nothing", reply: { error: { code: -32602, message: "No tool" } } };
-  await write?.(found);
-  await write?.(refused);
-  assert.deepEqual(
-    readFileSync(file, "utf8")
-      .trimEnd()
-      .split("\n")
-      .map((line): unknown => JSON.parse(line)),
-    [found, refused],
-  );
 });
 
 void test("a turn may end on the test's cue, a file the test makes once it is ready", async () => {
@@ -290,22 +263,6 @@ void test("a turn of the file may be a search: the addresses each search lists, 
   });
   assert.equal(await Effect.runPromise(search), "completed");
   assert.deepEqual(heard, [[posting], posting]);
-});
-
-void test("a search with no Codex found fails as missing, as any turn does", async () => {
-  const search = importHarness(
-    undefined,
-    {},
-    { codex: () => ({ program: null }) },
-  )(undefined).runSearch({
-    cwd: "/stand-in/run",
-    prompt: "APPLYCALM_PROMPT",
-    compactPrompt: "APPLYCALM_COMPACT_PROMPT",
-    task: "APPLYCALM_TASK",
-    found: () => Promise.resolve(),
-  });
-  const result = await Effect.runPromise(Effect.result(search));
-  assert.ok(Result.isFailure(result) && result.failure instanceof CodexNotFound);
 });
 
 /**

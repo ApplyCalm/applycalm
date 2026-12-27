@@ -58,7 +58,6 @@ const WORDS = {
     third: "راجع تواريخ كل وظيفة",
   },
 } as const;
-type Language = keyof typeof WORDS;
 
 const CLAUDE = { name: "Claude Code", vendor: "Anthropic" };
 const GROK = { name: "Grok Build", vendor: "xAI" };
@@ -183,207 +182,204 @@ async function worksByKeys(page: Page, say: Say, at: string) {
   await box(page).press("Enter");
 }
 
-for (const language of ["en", "ar"] as const)
-  for (const appearance of ["light", "dark"] as const) {
-    const at = `${language}-${appearance}`;
-    const words = WORDS[language];
-    const say = messagesOf(language);
+for (const [language, appearance] of [
+  ["en", "light"],
+  ["ar", "dark"],
+] as const) {
+  const at = `${language}-${appearance}`;
+  const words = WORDS[language];
+  const say = messagesOf(language);
 
-    void test(
-      `in ${at}, "@" picks a model by keys or pointer, and its helper answers in the feed while no agent works`,
-      LIMIT,
-      async () => {
-        const ends = join(freshFolder(`ask-model-cue-${at}`), "ends");
-        const app = await connected(`ask-model-${at}`, { language, appearance }, [
-          { calls: firstTurnCalls(FORM) },
-          { calls: [], says: words.answer, endsWhen: ends },
-        ]);
-        try {
-          const { page } = app;
-          await listen(page);
-          await send(page, say, LINK);
-          await siteCard(page, say, FORM);
-          await namesNone(page, say, words.address);
-          await box(page).pressSequentially(words.before);
-          await worksByKeys(page, say, at);
-          await shown(chip(page).getByText("Opus"));
-          assert.equal(await box(page).inputValue(), words.before);
-          await shown(notice(page).getByText(say("settings.providers.cli.sharing", CLAUDE)));
-
-          // Backspace before the words takes the model away, and the pointer picks another.
-          await box(page).press("Home");
-          await box(page).press("Backspace");
-          await shown(chip(page), gone);
-          assert.equal(await box(page).inputValue(), words.before);
-          await box(page).press("End");
-          await box(page).press("@");
-          await model(page, say, "grok-two").click();
-          await shown(chip(page).getByText("grok-two"));
-          await shown(notice(page).getByText(say("settings.providers.cli.sharing", GROK)));
-          await box(page).pressSequentially(words.after);
-          await attachmentShot(page, join(shots, `${at}-chip.png`));
-
-          const before = await viewOf(page);
-          await watchHeld(page);
-          await page.getByRole("button", { name: say("composer.ask"), exact: true }).click();
-          const row = rowOf(page, words.before.trim());
-          await stands(row, say, "feed.helper.working");
-          await shown(chip(page), gone);
-          assert.equal(await box(page).inputValue(), "");
-          assert.deepEqual(await heldThen(page), [words.before + words.after, true]);
-          await shown(row.getByText(say("feed.helper.yours"), { exact: true }));
-          await shown(row.getByText(GROK.name));
-          await attachmentShot(page, join(shots, `${at}-working.png`));
-          await clockMoves(page, row);
-          writeFileSync(ends, "");
-          await stands(row, say, "feed.helper.finished");
-          await shown(row.getByText(words.answer));
-          const asked = words.before + words.after;
-          await hears(page, say("announce.helperFinished", { task: asked }));
-          await attachmentShot(page, join(shots, `${at}-answer.png`));
-
-          // The helper was told the words, and no turn of the application's own agent began.
-          assert.match(
-            toldTasks(app.userData).at(-1) ?? "",
-            new RegExp(`TASK:\n.*${words.after.slice(0, 8)}`, "u"),
-          );
-          assert.deepEqual(await viewOf(page), { ...before, helpers: 1 });
-        } finally {
-          await app.close();
-        }
-      },
-    );
-
-    void test(
-      `in ${at}, the agent's helper on a new provider waits for the person's yes, and a no starts none`,
-      LIMIT,
-      async () => {
-        const cues = freshFolder(`ask-notice-cue-${at}`);
-        const [asksThird, proposes] = [join(cues, "asks-third"), join(cues, "proposes")];
-        const app = await connected(`ask-notice-${at}`, { language, appearance }, [
-          IMPORT_TURN,
-          { calls: firstTurnCalls(FORM) },
-          {
-            calls: [
-              delegate(words.first, "claude", "opus"),
-              delegate(words.second, "grok", "grok-two"),
-              { ...delegate(words.third, "claude", "haiku"), when: asksThird },
-              ...FIT_TURN.calls.map((call) => ({ ...call, when: proposes })),
-            ],
-          },
-          { calls: [], says: words.answer },
-        ]);
-        try {
-          const { page, userData } = app;
-          await listen(page);
-          await toFitTurn(page, say, LINK, FORM);
-          const [first, second] = [rowOf(page, words.first), rowOf(page, words.second)];
-          await shown(first.getByText(say("settings.providers.cli.sharing", CLAUDE)), {
-            timeout: STEP_MS,
-          });
-          await shown(second.getByText(say("settings.providers.cli.sharing", GROK)), {
-            timeout: STEP_MS,
-          });
-          await hears(page, say("announce.helperAsking", { task: words.first }));
-          await attachmentShot(page, join(shots, `${at}-notice.png`));
-          // No helper got a word yet: the import and two turns are all the harness was told.
-          assert.equal(toldTasks(userData).length, 3);
-
-          await second
-            .getByRole("button", { name: say("feed.helper.refuse"), exact: true })
-            .click();
-          await shown(second.getByText(say("feed.helper.declined"), { exact: true }), {
-            timeout: STEP_MS,
-          });
-          await first.getByRole("button", { name: say("feed.helper.allow"), exact: true }).click();
-          await stands(first, say, "feed.helper.finished");
-          await shown(first.getByText(words.answer));
-          // The yes holds for this provider, so its next helper starts at once.
-          writeFileSync(asksThird, "");
-          await stands(rowOf(page, words.third), say, "feed.helper.finished");
-          await attachmentShot(page, join(shots, `${at}-answered.png`));
-          const told = heard(userData, "ac_delegate").map(
-            (reply) => Schema.decodeUnknownSync(Delegated)(reply).structuredContent.status,
-          );
-          assert.deepEqual(told, ["waitingForPerson", "waitingForPerson", "working"]);
-          assert.equal(toldTasks(userData).length, 5);
-          writeFileSync(proposes, "");
-          if (appearance === "light") await readRecord(page, say, language);
-        } finally {
-          await app.close();
-        }
-      },
-    );
-  }
-
-const Delegated = Schema.Struct({ structuredContent: Schema.Struct({ status: Schema.String }) });
-
-/** The record names the provider and model of each helper under the agent that asked it. */
-async function readRecord(page: Page, say: Say, language: Language) {
-  const workers = await skipToRecord(page, say);
-  const helpers = workers.locator("li li");
-  await shown(helpers.filter({ hasText: WORDS[language].first }).getByText(CLAUDE.name));
-  await shown(helpers.filter({ hasText: WORDS[language].second }).getByText(GROK.name));
-  await picture(page, workers, join(shots, `${language}-record`));
-}
-
-for (const language of ["en", "ar"] as const)
   void test(
-    `in ${language}, a helper asked while the agent works answers, and Stop in the box ends the agent and its helpers`,
+    `in ${at}, "@" picks a model by keys or pointer, and its helper answers in the feed while no agent works`,
     LIMIT,
     async () => {
-      const say = messagesOf(language);
-      const words = WORDS[language];
-      const app = await connected(
-        `ask-model-working-${language}`,
-        { language, appearance: "light" },
-        [
-          IMPORT_TURN,
-          { calls: firstTurnCalls(FORM) },
-          { calls: [], waits: true },
-          { calls: [], says: words.answer },
-          { calls: [], waits: true },
-        ],
-      );
+      const ends = join(freshFolder(`ask-model-cue-${at}`), "ends");
+      const app = await connected(`ask-model-${at}`, { language, appearance }, [
+        { calls: firstTurnCalls(FORM) },
+        { calls: [], says: words.answer, endsWhen: ends },
+      ]);
       try {
         const { page } = app;
-        await toFitTurn(page, say, LINK, FORM);
-        const stop = page.getByRole("button", { name: say("composer.stop"), exact: true });
-        await shown(stop, { timeout: STEP_MS });
+        await listen(page);
+        await send(page, say, LINK);
+        await siteCard(page, say, FORM);
+        await namesNone(page, say, words.address);
+        await box(page).pressSequentially(words.before);
+        await worksByKeys(page, say, at);
+        await shown(chip(page).getByText("Opus"));
+        assert.equal(await box(page).inputValue(), words.before);
+        await shown(notice(page).getByText(say("settings.providers.cli.sharing", CLAUDE)));
+
+        // Backspace before the words takes the model away, and the pointer picks another.
+        await box(page).press("Home");
+        await box(page).press("Backspace");
+        await shown(chip(page), gone);
+        assert.equal(await box(page).inputValue(), words.before);
+        await box(page).press("End");
+        await box(page).press("@");
+        await model(page, say, "grok-two").click();
+        await shown(chip(page).getByText("grok-two"));
+        await shown(notice(page).getByText(say("settings.providers.cli.sharing", GROK)));
+        await box(page).pressSequentially(words.after);
+        await attachmentShot(page, join(shots, `${at}-chip.png`));
+
         const before = await viewOf(page);
-        const writes = async (text: string) => {
-          await box(page).pressSequentially("@haiku");
-          await shown(model(page, say, "Haiku"), { timeout: STEP_MS });
-          await box(page).press("Tab");
-          await box(page).pressSequentially(text);
-          await shown(page.getByRole("button", { name: say("composer.ask"), exact: true }));
-          await shown(stop);
-        };
-        await writes(words.first);
-        await picture(page, page.locator("form[data-draft]"), join(shots, `${language}-stop`));
-        await box(page).press("Enter");
-        const row = rowOf(page, words.first);
+        await watchHeld(page);
+        await page.getByRole("button", { name: say("composer.ask"), exact: true }).click();
+        const row = rowOf(page, words.before.trim());
+        await stands(row, say, "feed.helper.working");
+        await shown(chip(page), gone);
+        assert.equal(await box(page).inputValue(), "");
+        assert.deepEqual(await heldThen(page), [words.before + words.after, true]);
+        await shown(row.getByText(say("feed.helper.yours"), { exact: true }));
+        await shown(row.getByText(GROK.name));
+        await attachmentShot(page, join(shots, `${at}-working.png`));
+        await clockMoves(page, row);
+        writeFileSync(ends, "");
         await stands(row, say, "feed.helper.finished");
         await shown(row.getByText(words.answer));
-        await shown(stop);
-        assert.deepEqual(await viewOf(page), { ...before, helpers: 1 });
-        assert.equal(before.working, true);
+        const asked = words.before + words.after;
+        await hears(page, say("announce.helperFinished", { task: asked }));
+        await attachmentShot(page, join(shots, `${at}-answer.png`));
 
-        await writes(words.second);
-        await box(page).press("Enter");
-        await stands(rowOf(page, words.second), say, "feed.helper.working");
-        await shown(chip(page), gone);
-        // Stop is in reach while the person writes to another helper, and their words stay.
-        await writes(words.third);
-        await stop.click();
-        await stands(rowOf(page, words.second), say, "feed.helper.stoppedWithRun");
-        await shown(stop, gone);
-        assert.equal(await box(page).inputValue(), words.third);
-        assert.equal((await viewOf(page)).working, false);
+        // The helper was told the words, and no turn of the application's own agent began.
+        assert.match(
+          toldTasks(app.userData).at(-1) ?? "",
+          new RegExp(`TASK:\n.*${words.after.slice(0, 8)}`, "u"),
+        );
+        assert.deepEqual(await viewOf(page), { ...before, helpers: 1 });
       } finally {
         await app.close();
       }
     },
   );
+}
+
+void test(
+  "in ar-light, the agent's helper on a new provider waits for the person's yes, and a no starts none",
+  LIMIT,
+  async () => {
+    const words = WORDS.ar;
+    const say = messagesOf("ar");
+    const cues = freshFolder("ask-notice-cue");
+    const [asksThird, proposes] = [join(cues, "asks-third"), join(cues, "proposes")];
+    const app = await connected("ask-notice", { language: "ar", appearance: "light" }, [
+      IMPORT_TURN,
+      { calls: firstTurnCalls(FORM) },
+      {
+        calls: [
+          delegate(words.first, "claude", "opus"),
+          delegate(words.second, "grok", "grok-two"),
+          { ...delegate(words.third, "claude", "haiku"), when: asksThird },
+          ...FIT_TURN.calls.map((call) => ({ ...call, when: proposes })),
+        ],
+      },
+      { calls: [], says: words.answer },
+    ]);
+    try {
+      const { page, userData } = app;
+      await listen(page);
+      await toFitTurn(page, say, LINK, FORM);
+      const [first, second] = [rowOf(page, words.first), rowOf(page, words.second)];
+      await shown(first.getByText(say("settings.providers.cli.sharing", CLAUDE)), {
+        timeout: STEP_MS,
+      });
+      await shown(second.getByText(say("settings.providers.cli.sharing", GROK)), {
+        timeout: STEP_MS,
+      });
+      await hears(page, say("announce.helperAsking", { task: words.first }));
+      await attachmentShot(page, join(shots, "ar-light-notice.png"));
+      // No helper got a word yet: the import and two turns are all the harness was told.
+      assert.equal(toldTasks(userData).length, 3);
+
+      await second.getByRole("button", { name: say("feed.helper.refuse"), exact: true }).click();
+      await shown(second.getByText(say("feed.helper.declined"), { exact: true }), {
+        timeout: STEP_MS,
+      });
+      await first.getByRole("button", { name: say("feed.helper.allow"), exact: true }).click();
+      await stands(first, say, "feed.helper.finished");
+      await shown(first.getByText(words.answer));
+      // The yes holds for this provider, so its next helper starts at once.
+      writeFileSync(asksThird, "");
+      await stands(rowOf(page, words.third), say, "feed.helper.finished");
+      await attachmentShot(page, join(shots, "ar-light-answered.png"));
+      const told = heard(userData, "ac_delegate").map(
+        (reply) => Schema.decodeUnknownSync(Delegated)(reply).structuredContent.status,
+      );
+      assert.deepEqual(told, ["waitingForPerson", "waitingForPerson", "working"]);
+      assert.equal(toldTasks(userData).length, 5);
+      writeFileSync(proposes, "");
+      await readRecord(page, say);
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+const Delegated = Schema.Struct({ structuredContent: Schema.Struct({ status: Schema.String }) });
+
+/** The record names the provider and model of each helper under the agent that asked it. */
+async function readRecord(page: Page, say: Say) {
+  const workers = await skipToRecord(page, say);
+  const helpers = workers.locator("li li");
+  await shown(helpers.filter({ hasText: WORDS.ar.first }).getByText(CLAUDE.name));
+  await shown(helpers.filter({ hasText: WORDS.ar.second }).getByText(GROK.name));
+  await picture(page, workers, join(shots, "ar-record"));
+}
+
+void test(
+  "in en, a helper asked while the agent works answers, and Stop in the box ends the agent and its helpers",
+  LIMIT,
+  async () => {
+    const say = messagesOf("en");
+    const words = WORDS.en;
+    const app = await connected("ask-model-working-en", { language: "en", appearance: "light" }, [
+      IMPORT_TURN,
+      { calls: firstTurnCalls(FORM) },
+      { calls: [], waits: true },
+      { calls: [], says: words.answer },
+      { calls: [], waits: true },
+    ]);
+    try {
+      const { page } = app;
+      await toFitTurn(page, say, LINK, FORM);
+      const stop = page.getByRole("button", { name: say("composer.stop"), exact: true });
+      await shown(stop, { timeout: STEP_MS });
+      const before = await viewOf(page);
+      const writes = async (text: string) => {
+        await box(page).pressSequentially("@haiku");
+        await shown(model(page, say, "Haiku"), { timeout: STEP_MS });
+        await box(page).press("Tab");
+        await box(page).pressSequentially(text);
+        await shown(page.getByRole("button", { name: say("composer.ask"), exact: true }));
+        await shown(stop);
+      };
+      await writes(words.first);
+      await picture(page, page.locator("form[data-draft]"), join(shots, "en-stop"));
+      await box(page).press("Enter");
+      const row = rowOf(page, words.first);
+      await stands(row, say, "feed.helper.finished");
+      await shown(row.getByText(words.answer));
+      await shown(stop);
+      assert.deepEqual(await viewOf(page), { ...before, helpers: 1 });
+      assert.equal(before.working, true);
+
+      await writes(words.second);
+      await box(page).press("Enter");
+      await stands(rowOf(page, words.second), say, "feed.helper.working");
+      await shown(chip(page), gone);
+      // Stop is in reach while the person writes to another helper, and their words stay.
+      await writes(words.third);
+      await stop.click();
+      await stands(rowOf(page, words.second), say, "feed.helper.stoppedWithRun");
+      await shown(stop, gone);
+      assert.equal(await box(page).inputValue(), words.third);
+      assert.equal((await viewOf(page)).working, false);
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 void test("the app never came to the front while the tests ran", neverInFront);

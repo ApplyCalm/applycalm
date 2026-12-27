@@ -302,29 +302,6 @@ void test("the relay announces open and new child tabs, routes their commands an
   assert.equal(primary.detaches(), 1);
 });
 
-void test("the relay attaches a child tab on LinkedIn as one on any other site", async () => {
-  const primary = scriptedTab();
-  const boardChild = scriptedTab();
-  const boardTab: RelayTab = {
-    ...boardChild.tab,
-    url: () => "https://www.linkedin.com/jobs/1",
-  };
-  const group = scriptedChildren([boardTab]);
-  const relay = await openRelay(primary.tab, group.children);
-  const received: Record<string, unknown>[] = [];
-  Object.assign(relay, {
-    onmessage: (message: Record<string, unknown>) => received.push(message),
-    onclose: () => undefined,
-  });
-
-  relay.send({ id: 1, method: "Target.setAutoAttach", params: { autoAttach: true } });
-  await nextTurn();
-  await nextTurn();
-  assert.equal(boardTab.isAttached(), true);
-  assert.equal(received.filter((msg) => msg["method"] === "Target.attachedToTarget").length, 2);
-  relay.close();
-});
-
 void test("a child closed while attaching is never announced, and commands to a detached child fail instead of hitting primary", async () => {
   const primary = scriptedTab();
   let resolveTarget: ((value: unknown) => void) | undefined;

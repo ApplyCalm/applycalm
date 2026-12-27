@@ -6,7 +6,6 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import type { Page } from "playwright-core";
-import type { Language } from "../../src/shared/settings.ts";
 import { startFormServer } from "../forms/server.ts";
 import {
   assertNoErrorsLogged,
@@ -41,13 +40,13 @@ const goTo = (page: Page, hash: string) =>
 const savedSettings = (userData: string): unknown =>
   JSON.parse(readFileSync(join(userData, "settings.json"), "utf8"));
 
-for (const language of ["en", "ar"] as const satisfies readonly Language[]) {
-  const say = messagesOf(language);
+{
+  const say = messagesOf("ar");
 
-  void test(`a notification's press opens its application, in ${language}`, LIMIT, async () => {
-    const userData = freshFolder(`notices-${language}`);
+  void test(`a notification's press opens its application, in ar`, LIMIT, async () => {
+    const userData = freshFolder(`notices-ar`);
     writeFileSync(fakeHarnessFile(userData), JSON.stringify({ turns: [TURN] }));
-    const app = await startApp(userData, { language, appearance: "light" });
+    const app = await startApp(userData, { language: "ar", appearance: "light" });
     try {
       const { page } = app;
       await send(page, say, LINK);
@@ -69,42 +68,36 @@ for (const language of ["en", "ar"] as const satisfies readonly Language[]) {
     assertNoErrorsLogged(userData);
   });
 
-  void test(
-    `Settings turns the notifications and the hold off, in ${language}`,
-    LIMIT,
-    async () => {
-      const userData = freshFolder(`notices-off-${language}`);
-      writeFileSync(fakeHarnessFile(userData), JSON.stringify({ turns: [TURN] }));
-      const app = await startApp(userData, { language, appearance: "dark" });
-      try {
-        const { page } = app;
-        await openSettings(page, "general");
-        const notices = page.getByRole("radiogroup", { name: say("settings.notices.label") });
-        const awake = page.getByRole("radiogroup", { name: say("settings.keepAwake.label") });
-        const banner = notices.getByRole("radio", { name: say("settings.notices.banner") });
-        await shown(banner);
-        assert.equal(await banner.getAttribute("aria-checked"), "true");
-        await notices.getByRole("radio", { name: say("settings.notices.off") }).click();
-        await awake.getByRole("radio", { name: say("settings.keepAwake.off") }).click();
-        await shown(
-          awake.getByRole("radio", { name: say("settings.keepAwake.off"), checked: true }),
-        );
-        await goTo(page, "#workspace/new");
-        await send(page, say, LINK);
-        await siteCard(page, say, FORM);
-        assert.deepEqual(told(userData), []);
-        assert.deepEqual(savedSettings(userData), {
-          language,
-          appearance: "dark",
-          notices: "off",
-          keepAwake: false,
-        });
-      } finally {
-        await app.close();
-      }
-      assertNoErrorsLogged(userData);
-    },
-  );
+  void test(`Settings turns the notifications and the hold off, in ar`, LIMIT, async () => {
+    const userData = freshFolder(`notices-off-ar`);
+    writeFileSync(fakeHarnessFile(userData), JSON.stringify({ turns: [TURN] }));
+    const app = await startApp(userData, { language: "ar", appearance: "dark" });
+    try {
+      const { page } = app;
+      await openSettings(page, "general");
+      const notices = page.getByRole("radiogroup", { name: say("settings.notices.label") });
+      const awake = page.getByRole("radiogroup", { name: say("settings.keepAwake.label") });
+      const banner = notices.getByRole("radio", { name: say("settings.notices.banner") });
+      await shown(banner);
+      assert.equal(await banner.getAttribute("aria-checked"), "true");
+      await notices.getByRole("radio", { name: say("settings.notices.off") }).click();
+      await awake.getByRole("radio", { name: say("settings.keepAwake.off") }).click();
+      await shown(awake.getByRole("radio", { name: say("settings.keepAwake.off"), checked: true }));
+      await goTo(page, "#workspace/new");
+      await send(page, say, LINK);
+      await siteCard(page, say, FORM);
+      assert.deepEqual(told(userData), []);
+      assert.deepEqual(savedSettings(userData), {
+        language: "ar",
+        appearance: "dark",
+        notices: "off",
+        keepAwake: false,
+      });
+    } finally {
+      await app.close();
+    }
+    assertNoErrorsLogged(userData);
+  });
 }
 
 void test("the app never came to the front while the tests ran", neverInFront);

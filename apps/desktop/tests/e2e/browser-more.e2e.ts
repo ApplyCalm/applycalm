@@ -19,7 +19,6 @@ import {
   watchFront,
 } from "./app.ts";
 import {
-  AR,
   EN,
   marked,
   menuOf,
@@ -51,52 +50,48 @@ function toldPage(app: RunningApp): Page {
   return tab;
 }
 
-for (const [language, words] of [
-  ["en", EN],
-  ["ar", AR],
-] as const) {
-  void test(
-    `More opens over a still picture of the page and closes back to the live page (${language})`,
-    LIMIT,
-    async () => {
-      const app = await startApp(freshFolder(`more-still-${language}`), {
-        language,
-        appearance: "light",
-      });
-      try {
-        await setPageSize(app.page, { width: 960, height: 640 });
-        // Before a page opens there is no tab to change, so More is off.
-        assert.equal(await moreOf(app, words).isDisabled(), true);
-        // It keeps its name on hover, as the toolbar's other icon buttons do.
-        assert.equal(await moreOf(app, words).getAttribute("title"), words.more);
-        await openTold(app, words, TOLD);
-        assert.equal(await still(app).count(), 0);
-        // The menu draws only once the picture of the page lies under it.
-        const menu = await app.page.evaluateHandle(watchMenu, STEP_MS);
-        const looks = await openLooks(app, words);
-        assert.equal(await menu.evaluate((seen) => seen.over), true);
-        assert.deepEqual(
-          await looks.evaluateAll((items) => items.map((item) => item.textContent)),
-          [words.system, words.light, words.dark],
-        );
-        await shown(menuOf(app).getByText(words.appearance, { exact: true }));
-        // The picture is the page's, drawn, and lies exactly where the page did.
-        const drawn = await still(app).evaluate(
-          (one) => one instanceof HTMLImageElement && one.complete && one.naturalWidth > 0,
-        );
-        assert.equal(drawn, true);
-        const area = app.page.locator("[data-part=browser] [data-part=page]");
-        assert.deepEqual(await still(app).boundingBox(), await area.boundingBox());
-        await app.page.keyboard.press("Escape");
-        await shown(menuOf(app), { state: "detached" });
-        // The live page is back, and the picture is dropped.
-        await shown(still(app), { state: "detached" });
-      } finally {
-        await app.close();
-      }
-    },
-  );
-}
+void test(
+  "More opens over a still picture of the page and closes back to the live page (en)",
+  LIMIT,
+  async () => {
+    const app = await startApp(freshFolder("more-still-en"), {
+      language: "en",
+      appearance: "light",
+    });
+    try {
+      await setPageSize(app.page, { width: 960, height: 640 });
+      // Before a page opens there is no tab to change, so More is off.
+      assert.equal(await moreOf(app, EN).isDisabled(), true);
+      // It keeps its name on hover, as the toolbar's other icon buttons do.
+      assert.equal(await moreOf(app, EN).getAttribute("title"), EN.more);
+      await openTold(app, EN, TOLD);
+      assert.equal(await still(app).count(), 0);
+      // The menu draws only once the picture of the page lies under it.
+      const menu = await app.page.evaluateHandle(watchMenu, STEP_MS);
+      const looks = await openLooks(app, EN);
+      assert.equal(await menu.evaluate((seen) => seen.over), true);
+      assert.deepEqual(await looks.evaluateAll((items) => items.map((item) => item.textContent)), [
+        EN.system,
+        EN.light,
+        EN.dark,
+      ]);
+      await shown(menuOf(app).getByText(EN.appearance, { exact: true }));
+      // The picture is the page's, drawn, and lies exactly where the page did.
+      const drawn = await still(app).evaluate(
+        (one) => one instanceof HTMLImageElement && one.complete && one.naturalWidth > 0,
+      );
+      assert.equal(drawn, true);
+      const area = app.page.locator("[data-part=browser] [data-part=page]");
+      assert.deepEqual(await still(app).boundingBox(), await area.boundingBox());
+      await app.page.keyboard.press("Escape");
+      await shown(menuOf(app), { state: "detached" });
+      // The live page is back, and the picture is dropped.
+      await shown(still(app), { state: "detached" });
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 void test(
   "Appearance marks the tab's look, and Dark, the app's own and Light each reach the page",
@@ -161,24 +156,6 @@ void test(
       await shown(still(app), { state: "detached" });
       assert.ok(byPicture > HOLD_MS - 1, `the picture left ${byPicture} ms after the press on it`);
       assert.equal(await menuOf(app).count(), 0);
-    } finally {
-      await app.close();
-    }
-  },
-);
-
-void test(
-  "a wait for the live page ends, and says what the page saw, when no press comes",
-  LIMIT,
-  async () => {
-    const app = await startApp(freshFolder("more-late"), { language: "en", appearance: "light" });
-    try {
-      await openTold(app, EN, TOLD);
-      await openLooks(app, EN);
-      await assert.rejects(
-        awayAfter(app.page, () => Promise.resolve(), STILL_GONE, 200),
-        /not back within 200 ms\. .* heard no press, .*still\] was on it, and it had 1 open windows/,
-      );
     } finally {
       await app.close();
     }

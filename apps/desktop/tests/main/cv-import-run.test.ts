@@ -104,15 +104,6 @@ void test("a run Codex refuses over the person's provider names that provider", 
   });
 });
 
-void test("a provider the person is asked about keeps its ChatGPT address too", async () => {
-  const provider = { name: null, address: null, backend: "https://chatgpt.made-up.example/" };
-  const harness = fakeHarness([], { fails: new ProviderNotConfirmed(provider) });
-  assert.deepEqual(await findEntries(FILES, harness, runs(), going()), {
-    kind: "provider",
-    provider,
-  });
-});
-
 void test("the person is asked about each address their Codex settings name", () => {
   const backend = "https://chatgpt.made-up.example/";
   const address = "https://llm.example.com/v1";
@@ -218,16 +209,4 @@ void test("a run refused at a usage limit says when it resets, where the agent d
   const told = { kind: "refused", reason: "usageLimit" };
   assert.deepEqual(await refused({ said: "Limit", resetsAt }), { ...told, resetsAt });
   assert.deepEqual(await refused({ said: "Limit" }), told);
-});
-
-void test("a refused Pi reasoning level directs imports to the default in Settings", async () => {
-  const { PiFailure } = await import("@applycalm/harness-bridge/pi/harness");
-  assert.equal(reasonOf(new PiFailure({ step: "effort" })), "piEffort");
-});
-
-void test("a level a tool or OpenCode does not take has a reason of its own", async () => {
-  const { CliFailure } = await import("@applycalm/harness-bridge/cli/provider");
-  const { AcpFailure } = await import("@applycalm/harness-bridge/opencode/harness");
-  assert.equal(reasonOf(new CliFailure({ provider: "claude", step: "effort" })), "cliEffort");
-  assert.equal(reasonOf(new AcpFailure({ step: "effort" })), "openCodeEffort");
 });

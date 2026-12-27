@@ -79,19 +79,19 @@ async function checkNoControl(page: Page, say: Say, name: string, owner: string)
   assert.deepEqual(await activity(), before);
 }
 
-for (const language of ["en", "ar"] as const) {
-  const say = messagesOf(language);
+{
+  const say = messagesOf("ar");
   for (const destination of ["new", "saved"]) {
-    const name = `${language}-${destination}`;
+    const name = `ar-${destination}`;
     void test(
       `Take control stays with the application the agent fills for in ${name}`,
       LIMIT,
       async () => {
-        const turns = turnsIn(language, form, [fill]);
+        const turns = turnsIn("ar", form, [fill]);
         const saved = destination === "saved";
         const app = await appWith(
           name,
-          language,
+          "ar",
           saved ? [other, ...turns] : turns,
           saved ? "light" : "dark",
         );
@@ -276,17 +276,16 @@ for (const action of ["Space", "double click", "refusal"]) {
   });
 }
 
-for (const action of ["en", "ar", "retry", "driving"] as const) {
-  const language = action === "ar" ? "ar" : "en";
+for (const action of ["en", "retry", "driving"] as const) {
   void test(`Take control while the other job stops (${action})`, LIMIT, async () => {
-    const say = messagesOf(language);
+    const say = messagesOf("en");
     const folder = freshFolder("hand-back-" + action);
     const stopAsked = join(folder, "asked");
     const stopsWhen = join(folder, "release");
     const calls = action === "driving" ? fill.calls : [...fill.calls, click("Submit application")];
-    const next = turnsIn(language, second, [{ calls, waits: true, stopAsked, stopsWhen }, fill]);
-    const turns = [...turnsIn(language, form, [paused]), ...next.slice(1)];
-    const app = await appWith("hand-back-" + action + "-app", language, turns);
+    const next = turnsIn("en", second, [{ calls, waits: true, stopAsked, stopsWhen }, fill]);
+    const turns = [...turnsIn("en", form, [paused]), ...next.slice(1)];
+    const app = await appWith("hand-back-" + action + "-app", "en", turns);
     const { page } = app;
     const bar = browserBar(page);
     const take = bar.getByRole("button", { name: say("browser.takeControl") });
@@ -312,7 +311,7 @@ for (const action of ["en", "ar", "retry", "driving"] as const) {
       const activity = await page.evaluate(() => window.applycalm.getBrowserActivity());
       assert.ok(typeof activity === "object" && activity.application === first);
       await shown(take);
-      if (!retry) await attachmentShot(page, join(shots, language + "-starting.png"));
+      if (!retry) await attachmentShot(page, join(shots, "en-starting.png"));
       await take.click();
       assert.equal(await page.evaluate(() => window.applycalm.getBrowserActivity()), "person");
       await shown(bar.getByText(say("browser.personDriving")));

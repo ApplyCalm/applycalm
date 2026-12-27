@@ -162,14 +162,6 @@ void test("a page that saves each answer goes on, and an answer that sends elsew
   assert.equal(weighSent(stepped, sent({ url: save }), 110), "hold");
 });
 
-void test("after a pick in a list, the page saves where it saved before and sends nowhere else", () => {
-  const page = {};
-  weighSent(page, sent(), 0);
-  agentPressed(page, 100, { answers: true, picks: true });
-  assert.equal(weighSent(page, sent(), 110), "pass");
-  assert.equal(weighSent(page, sent({ url: OTHER }), 120), "hold");
-});
-
 void test("an address first used while the agent opens a list is none the page saves to", () => {
   const page = {};
   const pick = { answers: true, picks: true };

@@ -136,8 +136,6 @@ async function pick(page: Page, say: Say, choice: "simple" | "detailed", shot?: 
 
 for (const [language, appearance] of [
   ["en", "light"],
-  ["en", "dark"],
-  ["ar", "light"],
   ["ar", "dark"],
 ] as const) {
   const say = messagesOf(language);

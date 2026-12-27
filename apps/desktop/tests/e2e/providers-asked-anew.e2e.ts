@@ -9,7 +9,6 @@ import { freshFolder, LIMIT, setPageSize, shown, startApp, watchFront } from "./
 import {
   comeBack,
   computer,
-  fails,
   type HeldTool,
   hold,
   open,
@@ -307,6 +306,8 @@ void test("a cancelled install says so until the next visit's own answer", LIMIT
     await comeBack(page);
     await until("Claude Code asked", () => timesAsked(made, "claude", "version") > before);
     await shown(page.getByText(updating));
+    const refresh = page.getByRole("button", { name: say("settings.providers.refresh") });
+    assert.ok(await refresh.isEnabled());
     assert.equal(await cancelled.count(), 1);
     release(made, "claude", "version");
     await shown(cancelled, { state: "hidden" });
@@ -314,38 +315,6 @@ void test("a cancelled install says so until the next visit's own answer", LIMIT
     await app.close();
   }
 });
-
-void test(
-  "a return to the window says that it checks, and keeps Check again at hand",
-  LIMIT,
-  async () => {
-    const made = computer("anew-return");
-    fails(made, "opencode", "version");
-    const app = await open(made, look);
-    const { page } = app;
-    try {
-      const model = await pageOf(page, "antigravity");
-      await shown(model);
-      await shown(page.getByText(now));
-      const error = say("settings.providers.status.error");
-      const openCode = rowOf(page, say, "opencode");
-      await shown(openCode.getByText(error));
-      // A row that shows an old answer makes the header say that it updates.
-      for (const tool of ["opencode", "grok"] as const) hold(made, tool, "version");
-      await comeBack(page);
-      await shown(page.getByText(updating));
-      // "Not answering" may be over by now, so the row and the page say that they look.
-      await shown(openCode.getByText(say("settings.providers.status.checking")));
-      const refresh = page.getByRole("button", { name: say("settings.providers.refresh") });
-      assert.ok(await refresh.isEnabled());
-      for (const tool of ["opencode", "grok"] as const) release(made, tool, "version");
-      await shown(openCode.getByText(error));
-      await shown(page.getByText(now));
-    } finally {
-      await app.close();
-    }
-  },
-);
 
 void test("the keyboard goes to the page's heading when the model rows go", LIMIT, async () => {
   const made = computer("anew-focus");

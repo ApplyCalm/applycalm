@@ -13,7 +13,7 @@ import { LIMIT, shown, shownWhen, STEP_MS, watchFront } from "./app.ts";
 import { asking, cardOf, closeForms, keptAnswers } from "./approval-steps.ts";
 import { heldIn, pressInBox } from "./box-file.ts";
 import { CLOSE } from "./close-words.ts";
-import { choose, handoff, read, tabPage, turnsIn, type, untilEnded } from "./fill-steps.ts";
+import { handoff, read, tabPage, turnsIn, type, untilEnded } from "./fill-steps.ts";
 import { type Hand, handOn, SCREEN } from "./phone-hand.ts";
 import { fillsFrom, withPhone } from "./phone-person.ts";
 import { HERE, phoneRow, removePhone } from "./phone-steps.ts";
@@ -27,13 +27,8 @@ after(async () => {
 });
 const FORM = forms.pageUrl("phone-apply");
 const FRAMED = forms.pageUrl("phone-framed");
-/** A form whose own script sends it once a start date is chosen, so ApplyCalm holds it. */
-const SENDS = forms.pageUrl("choice-posts-here");
 const LEFT = "Fill in the form yourself, please.";
 const LEAVES = { calls: [read, handoff("unknown_question", LEFT)] };
-const HELD = {
-  calls: [read, choose("Start date", "March"), handoff("button_needs_human", LEFT)],
-};
 const submitted = () => forms.requests.filter((request) => request.submit).length;
 
 const shots = join(import.meta.dirname, "../../dist/phone-live");
@@ -82,41 +77,6 @@ function leftAlone(app: Parameters<typeof tabPage>[0], form: string): Page {
 }
 
 void test(
-  "the person fills a form in steps from their phone, in Japanese, and presses Submit there",
-  LIMIT,
-  async () => {
-    const { app, say, phone } = await withPhone("phone-live", "en", turnsIn("en", FORM, [LEAVES]));
-    try {
-      const hand = handOn(phone);
-      const before = submitted();
-      const application = await fillsFrom(hand, app.page, say, FORM);
-      assert.equal(await hand.waitsFor("form"), application);
-      const at = leftAlone(app, FORM);
-      const wide = await at.evaluate(() => innerWidth);
-      const tab = await hand.watches(application);
-      // They see the tab, and touch nothing in it before Take control.
-      assert.deepEqual([hand.last.control?.yours, hand.last.control?.locked], [false, null]);
-      assert.equal(await hand.taps(at.locator("#full_name")), "noControl");
-      await hand.takes(tab);
-      await untilWide(at, SCREEN.width);
-      await fillsForm(hand, at, "山田 花子", "大阪市");
-      keep(hand, "filled-ja");
-      assert.equal(submitted(), before);
-      assert.equal(await hand.taps(at.locator("#submit")), "sent");
-      await shown(at.getByText("Application received").first(), { timeout: STEP_MS });
-      assert.equal(submitted(), before + 1);
-      // The computer has the tab at its own size again once the phone looks away.
-      await phone.send({ type: "unwatch" });
-      await untilWide(at, wide);
-      await untilApplied(app.page);
-      await hand.untilNothing();
-    } finally {
-      await app.close();
-    }
-  },
-);
-
-void test(
   "with the window closed, the person fills the form from their phone and presses Submit there",
   LIMIT,
   async () => {
@@ -135,7 +95,8 @@ void test(
       await until("the icon of the closed app", () => heldIn(folder, "app-icon"));
       await hand.takes(await hand.watches(application));
       await untilWide(at, SCREEN.width);
-      await fillsForm(hand, at, "Rana Example", "大阪市");
+      await fillsForm(hand, at, "山田 花子", "大阪市");
+      keep(hand, "filled-ja");
       assert.equal(submitted(), before);
       assert.equal(await hand.taps(at.locator("#submit")), "sent");
       await shown(at.getByText("Application received").first(), { timeout: STEP_MS });
@@ -143,40 +104,6 @@ void test(
       await untilApplied(app.page);
       await hand.untilNothing();
       assert.ok(heldIn(folder, "app-icon"), "the window is closed still");
-    } finally {
-      await app.close();
-    }
-  },
-);
-
-void test(
-  "a form that waits for the person goes from the phone that holds its tab alone, and once",
-  LIMIT,
-  async () => {
-    const { app, say, phone } = await withPhone("phone-sends", "ar", turnsIn("ar", SENDS, [HELD]));
-    try {
-      const hand = handOn(phone);
-      const before = submitted();
-      const site = new URL(SENDS).host;
-      const application = await fillsFrom(hand, app.page, say, SENDS);
-      await hand.waitsFor("form");
-      const card = app.page.getByRole("article").filter({ hasText: say("feed.held", { site }) });
-      await shown(card, { timeout: STEP_MS });
-      const [held] = (await hand.job(application)).forms ?? [];
-      assert.deepEqual([held?.site, held?.ready], [site, true]);
-      const send = { application, form: held?.form ?? "" };
-      assert.equal((await hand.call("sendHeldForm", send)).done, false);
-      const tab = await hand.watches(application);
-      assert.equal(tab, held?.tab);
-      keep(hand, "held");
-      assert.equal((await hand.call("sendHeldForm", send)).done, false);
-      assert.equal(submitted(), before);
-      await hand.takes(tab);
-      assert.equal((await hand.call("sendHeldForm", send)).done, true);
-      await shown(app.page.getByText(say("feed.heldSent", { site })), { timeout: STEP_MS });
-      assert.equal((await hand.call("sendHeldForm", send)).done, false);
-      assert.equal(submitted(), before + 1);
-      assert.deepEqual((await hand.job(application)).forms, []);
     } finally {
       await app.close();
     }

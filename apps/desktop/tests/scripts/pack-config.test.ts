@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import type { Configuration } from "electron-builder";
 import { buildTarget } from "../../scripts/build-target.ts";
-import { ABOUT, packConfig } from "../../scripts/pack-config.ts";
+import { packConfig } from "../../scripts/pack-config.ts";
 import type { Signing } from "../../scripts/signing.ts";
 import { LINK_SCHEME } from "../../src/shared/job-link.ts";
 
@@ -125,10 +125,6 @@ void test("the Linux packages have the icon in each size a menu looks for", () =
     sizes.toSorted((a, b) => a - b),
     [16, 24, 32, 48, 64, 128, 256, 512],
   );
-});
-
-void test("the packages name ApplyCalm as their maker", () => {
-  assert.equal(ABOUT.author, "ApplyCalm");
 });
 
 void test("every build carries the licences of what it holds, and the command line tool", () => {

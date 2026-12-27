@@ -56,7 +56,7 @@ const open = async (page: Page) => {
 const tomorrow = (page: Page, say: Say) =>
   menu(page).getByRole("option", { name: say("record.snoozeTomorrow") });
 
-async function openMenu(page: Page, say: Say, language: string) {
+async function openMenu(page: Page, say: Say) {
   const job = row(page);
   await shown(job);
   const before = page.url();
@@ -79,7 +79,7 @@ async function openMenu(page: Page, say: Say, language: string) {
     "commands.deleteAsk",
   ])
     await shown(option(page, say(key)));
-  await page.screenshot({ path: join(shots, language + "-menu.png") });
+  await page.screenshot({ path: join(shots, "ar-menu.png") });
   await page.keyboard.press("Escape");
   await shown(menu(page), { state: "hidden" });
   assert.ok(await job.evaluate((el) => el === document.activeElement));
@@ -92,7 +92,7 @@ async function openMenu(page: Page, say: Say, language: string) {
   await shown(page.locator("[data-part=record]").getByRole("heading", { name }));
 }
 
-async function organize(page: Page, say: Say, id: string, language: string) {
+async function organize(page: Page, say: Say, id: string) {
   const job = row(page);
   await job.hover();
   await sidebar(page)
@@ -109,7 +109,7 @@ async function organize(page: Page, say: Say, id: string, language: string) {
   await job.press("Shift+F10");
   await shown(option(page, say("record.unpin")));
   await option(page, say("record.snooze")).click();
-  await page.screenshot({ path: join(shots, language + "-snooze.png") });
+  await page.screenshot({ path: join(shots, "ar-snooze.png") });
   await tomorrow(page, say).click();
   await shown(record.getByRole("button", { name: say("record.unsnooze") }));
   await shown(job.locator("svg.lucide-clock"));
@@ -128,12 +128,21 @@ async function organize(page: Page, say: Say, id: string, language: string) {
   await shownWhen(page, ({ key }) => location.hash === "#workspace/" + key, { key: id });
 }
 
-async function archive(page: Page, say: Say, id: string, language: string) {
+async function archive(page: Page, say: Say, id: string) {
   const field = sidebar(page).getByRole("searchbox");
   await field.fill("Garden");
   const results = page.getByRole("navigation", { name: say("frame.searchResults") });
   const job = results.getByRole("link", { name: /Garden Planner/u });
   await shown(job);
+  await job.hover();
+  const button = sidebar(page).getByRole("button", {
+    name: say("commands.jobMenu", { role: name }),
+  });
+  await button.click();
+  await shown(option(page, say("commands.archive")));
+  await page.keyboard.press("Escape");
+  await shown(menu(page), { state: "hidden" });
+  assert.ok(await button.evaluate((element) => element === document.activeElement));
   const confirm = page.getByRole("alertdialog");
   for (const keep of [true, false]) {
     await job.click({ button: "right" });
@@ -141,7 +150,7 @@ async function archive(page: Page, say: Say, id: string, language: string) {
     await shown(confirm);
     await shown(confirm.getByText(name, { exact: true }));
     if (keep) {
-      await page.screenshot({ path: join(shots, language + "-confirm.png") });
+      await page.screenshot({ path: join(shots, "ar-confirm.png") });
       const edges = await confirm.locator("bdi").evaluateAll((items) =>
         items.map((element) => {
           const range = document.createRange();
@@ -171,54 +180,47 @@ async function archive(page: Page, say: Say, id: string, language: string) {
   await shown(row(page), { state: "detached" });
 }
 
-for (const language of ["en", "ar"] as const) {
-  void test("sidebar job actions and archive confirmation in " + language, LIMIT, async () => {
-    const folder = freshFolder("job-menu-" + language);
-    const id = await seed(folder);
-    const app = await startApp(folder, {
-      language,
-      appearance: language === "en" ? "light" : "dark",
-    });
-    try {
-      const { page } = app;
-      const say = messagesOf(language);
-      await setPageSize(page, { width: 1280, height: 800 });
-      await openMenu(page, say, language);
-      await organize(page, say, id, language);
-      await archive(page, say, id, language);
-    } finally {
-      await app.close();
-    }
-  });
-}
-for (const language of ["en", "ar"] as const) {
-  void test("the overlay job menu uses the Context Menu key in " + language, LIMIT, async () => {
-    const folder = freshFolder("overlay-job-" + language);
-    await seed(folder);
-    const appearance = language === "en" ? "dark" : "light";
-    const app = await startApp(folder, { language, appearance });
-    const say = messagesOf(language);
-    try {
-      const { page } = app;
-      await setPageSize(page, { width: 960, height: 640 });
-      await page.locator("[data-part=sidebar-button]").click();
-      const job = row(page);
-      await shown(job);
-      await job.press("ContextMenu");
-      await shown(option(page, say("commands.archive")));
-      await page.screenshot({ path: join(shots, language + "-overlay.png") });
-      await option(page, say("commands.archive")).click();
-      const question = page.getByRole("alertdialog");
-      await shown(question);
-      await page.screenshot({ path: join(shots, language + "-overlay-confirm.png") });
-      await question.getByRole("button", { name: say("commands.cancel") }).click();
-      await shown(question, { state: "hidden" });
-      assert.equal(await page.locator("[data-overlay]").count(), 0);
-    } finally {
-      await app.close();
-    }
-  });
-}
+void test("sidebar job actions and archive confirmation in ar", LIMIT, async () => {
+  const folder = freshFolder("job-menu-ar");
+  const id = await seed(folder);
+  const app = await startApp(folder, { language: "ar", appearance: "dark" });
+  try {
+    const { page } = app;
+    const say = messagesOf("ar");
+    await setPageSize(page, { width: 1280, height: 800 });
+    await openMenu(page, say);
+    await organize(page, say, id);
+    await archive(page, say, id);
+  } finally {
+    await app.close();
+  }
+});
+
+void test("the overlay job menu uses the Context Menu key in ar", LIMIT, async () => {
+  const folder = freshFolder("overlay-job-ar");
+  await seed(folder);
+  const app = await startApp(folder, { language: "ar", appearance: "light" });
+  const say = messagesOf("ar");
+  try {
+    const { page } = app;
+    await setPageSize(page, { width: 960, height: 640 });
+    await page.locator("[data-part=sidebar-button]").click();
+    const job = row(page);
+    await shown(job);
+    await job.press("ContextMenu");
+    await shown(option(page, say("commands.archive")));
+    await page.screenshot({ path: join(shots, "ar-overlay.png") });
+    await option(page, say("commands.archive")).click();
+    const question = page.getByRole("alertdialog");
+    await shown(question);
+    await page.screenshot({ path: join(shots, "ar-overlay-confirm.png") });
+    await question.getByRole("button", { name: say("commands.cancel") }).click();
+    await shown(question, { state: "hidden" });
+    assert.equal(await page.locator("[data-overlay]").count(), 0);
+  } finally {
+    await app.close();
+  }
+});
 
 void test("a job with no company or next step uses one compact line", LIMIT, async () => {
   const folder = freshFolder("job-menu-compact");
@@ -238,11 +240,10 @@ void test("a job with no company or next step uses one compact line", LIMIT, asy
 });
 const say = messagesOf("en");
 type JobCheck = (page: Page, id: string, folder: string) => Promise<void>;
-async function withJob(check: JobCheck, language: "en" | "ar" = "en") {
+async function withJob(check: JobCheck) {
   const folder = freshFolder("job-menu-edge");
   const id = await seed(folder);
-  const appearance = language === "en" ? "light" : "dark";
-  const app = await startApp(folder, { language, appearance });
+  const app = await startApp(folder, { language: "en", appearance: "light" });
   try {
     await setPageSize(app.page, { width: 1280, height: 640 });
     await shown(row(app.page));
@@ -266,83 +267,41 @@ void test("Find from the active record opens the job activity", LIMIT, () =>
   }),
 );
 
-void test("Archive stays inside a short window and Escape returns to the menu button", LIMIT, () =>
-  withJob(async (page) => {
-    await sidebar(page).getByRole("searchbox").fill("Garden");
-    await shown(page.getByRole("navigation", { name: say("frame.searchResults") }));
-    await row(page).hover();
-    const button = sidebar(page).getByRole("button", {
-      name: say("commands.jobMenu", { role: name }),
-    });
-    await button.click();
-    const action = option(page, say("commands.archive"));
-    await shown(action);
-    assert.ok(
-      await action.evaluate((element) => element.getBoundingClientRect().bottom <= innerHeight),
-    );
-    await page.keyboard.press("Escape");
-    await shown(menu(page), { state: "hidden" });
-    assert.ok(await button.evaluate((element) => element === document.activeElement));
-  }),
-);
-
 function refuseThreadWrite(folder: string) {
   const db = new DatabaseSync(join(folder, "workspace", DATABASE_FILE));
   try {
     db.exec(
-      "CREATE TRIGGER refuse_pin BEFORE INSERT ON thread_state BEGIN SELECT RAISE(ABORT, 'refused'); END",
+      "CREATE TRIGGER refuse_write BEFORE INSERT ON thread_state BEGIN SELECT RAISE(ABORT, 'refused'); END",
     );
   } finally {
     db.close();
   }
 }
 
-void test("a refused pin tells the person the job did not change", LIMIT, () =>
+void test("a failed snooze names the previous job in en", LIMIT, () =>
   withJob(async (page, id, folder) => {
     refuseThreadWrite(folder);
+    await open(page);
+    const other = sidebar(page).locator('a[href^="#workspace/"]').filter({ hasNotText: name });
+    const next = await other.getAttribute("href");
+    assert.ok(next && next !== "#workspace/" + id);
     await row(page).press("Shift+F10");
-    await option(page, say("record.pin")).click();
-    await shown(page.getByRole("alert").filter({ hasText: /\S/u }), { timeout: 5000 });
-    assert.equal(
-      await page.evaluate(
-        async (key) =>
-          (await window.applycalm.listThreadStates()).some(
-            (state) => state.applicationId === key && state.pinned,
-          ),
-        id,
-      ),
-      false,
-    );
+    await option(page, say("record.snooze")).click();
+    await tomorrow(page, say).evaluate((element, href) => {
+      if (!(element instanceof HTMLElement)) throw new Error("Missing Snooze option");
+      element.click();
+      location.hash = href;
+    }, next);
+    await shown(other.and(page.locator('[aria-current="page"]')), { timeout: 5000 });
+    const alert = page.getByRole("alert").filter({ hasText: /\S/u });
+    await shown(alert, { timeout: 5000 });
+    assert.ok((await alert.textContent())?.includes(name));
+    await page.screenshot({ path: join(shots, "en-save-failed.png") });
+    await alert.getByRole("button", { name: say("errors.dismiss") }).click();
+    await shown(alert, { state: "detached" });
+    assert.equal((await page.evaluate(() => window.applycalm.listThreadStates())).length, 0);
   }),
 );
-
-for (const language of ["en", "ar"] as const) {
-  void test("a failed snooze names the previous job in " + language, LIMIT, () =>
-    withJob(async (page, id, folder) => {
-      const words = messagesOf(language);
-      refuseThreadWrite(folder);
-      await open(page);
-      const other = sidebar(page).locator('a[href^="#workspace/"]').filter({ hasNotText: name });
-      const next = await other.getAttribute("href");
-      assert.ok(next && next !== "#workspace/" + id);
-      await row(page).press("Shift+F10");
-      await option(page, words("record.snooze")).click();
-      await tomorrow(page, words).evaluate((element, href) => {
-        if (!(element instanceof HTMLElement)) throw new Error("Missing Snooze option");
-        element.click();
-        location.hash = href;
-      }, next);
-      await shown(other.and(page.locator('[aria-current="page"]')), { timeout: 5000 });
-      const alert = page.getByRole("alert").filter({ hasText: /\S/u });
-      await shown(alert, { timeout: 5000 });
-      assert.ok((await alert.textContent())?.includes(name));
-      await page.screenshot({ path: join(shots, language + "-save-failed.png") });
-      await alert.getByRole("button", { name: words("errors.dismiss") }).click();
-      await shown(alert, { state: "detached" });
-      assert.equal((await page.evaluate(() => window.applycalm.listThreadStates())).length, 0);
-    }, language),
-  );
-}
 
 void test("Settings closes on the record when archive finishes underneath it", LIMIT, () =>
   withJob(async (page, id) => {

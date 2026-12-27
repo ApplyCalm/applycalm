@@ -1,5 +1,5 @@
 // The buttons at the end of the message box's foot (docs/t3/composer.md §2), through the real app
-// with the scripted stand-in for the agent, in English and in Arabic: Stop while the box is empty,
+// with the scripted stand-in for the agent: Stop while the box is empty,
 // Queue once something is written, a pressed Stop until its run ends, a button that turns while a
 // message is on its way, and why Send is off. It keeps pictures in
 // apps/desktop/dist/e2e/composer-buttons.
@@ -19,7 +19,6 @@ import {
   fakeHarnessFile,
   freshFolder,
   LIMIT,
-  openScreen,
   shown,
   startApp,
   STEP_MS,
@@ -77,119 +76,96 @@ const heading = (page: Page, say: Say) =>
 /** A button at rest: its hover text is its name. */
 const on = (name: string) => ({ name, off: false, says: name });
 
-for (const language of ["en", "ar"] as const) {
-  void test(
-    `in ${language}, Stop stands alone while the box is empty, Queue takes its place once words are written, and a pressed Stop reads "Stopping…" until its run ends`,
-    LIMIT,
-    async () => {
-      const userData = freshFolder(`composer-buttons-stop-${language}`);
-      const lands = join(userData, "stop-lands");
-      const turns = [{ calls: firstTurnCalls(FORM).slice(0, 1), waits: true, stopsWhen: lands }];
-      writeFileSync(fakeHarnessFile(userData), `${JSON.stringify({ turns })}\n`);
-      const app = await startApp(userData, { language, appearance: "light" });
-      const say = messagesOf(language);
-      const sends = say("composer.send");
-      const queues = say("composer.queue");
-      const stops = say("composer.stop");
-      try {
-        const { page } = app;
-        await send(page, say, LINK);
-        const stop = page.getByRole("button", { name: say("composer.stop"), exact: true });
-        await shown(stop, { timeout: STEP_MS });
-        assert.deepEqual(await buttons(page, say), [on(stops)]);
-        await field(page, say).fill(WORDS[language]);
-        await shown(page.getByRole("button", { name: say("composer.queue") }));
-        assert.deepEqual(await buttons(page, say), [on(queues)]);
-        await page.screenshot({ path: join(shots, `${language}-queue.png`) });
-        await field(page, say).fill("");
-        await stop.click({ timeout: STEP_MS });
-        const stopping = { ...on(say("composer.stopping")), off: true };
-        await shown(page.getByTitle(say("composer.stopping"), { exact: true }));
-        await shown(heading(page, say));
-        assert.deepEqual(await buttons(page, say), [stopping]);
-        await page.screenshot({ path: join(shots, `${language}-stopping.png`) });
-        // What is written meanwhile gets its button, and the pressed Stop keeps the foot's end.
-        await field(page, say).fill(WORDS[language]);
-        await shown(page.getByRole("button", { name: say("composer.queue") }));
-        assert.deepEqual(await buttons(page, say), [on(queues), stopping]);
-        await page.screenshot({ path: join(shots, `${language}-stopping-queue.png`) });
-        assert.equal(await stopNote(page, say).count(), 0);
-        writeFileSync(lands, "");
-        await shown(stopNote(page, say), { timeout: STEP_MS });
-        await shown(page.getByRole("button", { name: say("composer.send") }));
-        assert.deepEqual(await buttons(page, say), [on(sends)]);
-        await field(page, say).fill("");
-        assert.deepEqual(await buttons(page, say), [{ ...on(sends), off: true }]);
-      } finally {
-        // A test that failed before its cue leaves no stop held.
-        writeFileSync(lands, "");
-        await app.close();
-      }
-    },
-  );
-
-  void test(
-    `in ${language}, an off Send says why in its hover text, an empty box gives no reason, and the button turns while a message with a picture is on its way`,
-    LIMIT,
-    async () => {
-      const turns = [IMPORT_TURN, { calls: firstTurnCalls(FORM) }, FIT_TURN];
-      const app = await appWith(`composer-buttons-why-${language}`, language, turns);
-      const say = messagesOf(language);
-      const sends = say("composer.send");
-      const off = (says: string) => ({ name: sends, off: true, says });
-      try {
-        const { page } = app;
-        await importCvs(page);
-        await toFitCard(page, say, { link: LINK, form: FORM });
-        assert.deepEqual(await buttons(page, say), [off(sends)]);
-        await field(page, say).fill("a".repeat(MESSAGE_MAX + 1));
-        const long = say("composer.off.long", { max: count(MESSAGE_MAX, language) });
-        assert.deepEqual(await buttons(page, say), [off(long)]);
-        await field(page, say).fill("a".repeat(MESSAGE_MAX));
-        assert.deepEqual(await buttons(page, say), [on(sends)]);
-        await field(page, say).fill("");
-        await page.evaluate(watchButton, [sends]);
-        await pick(page, [png("question.png", await drawnPng(page, "Why this job?"))]);
-        await holds(page, say, 1);
-        assert.deepEqual(await buttons(page, say), [off(say("composer.placeholderPictures"))]);
-        await field(page, say).fill(WORDS[language]);
-        assert.deepEqual(await buttons(page, say), [on(sends)]);
-        await field(page, say).press("Enter");
-        const bubbles = page.locator('[data-from="person"]');
-        await shown(bubbles.getByText(WORDS[language], { exact: true }), { timeout: STEP_MS });
-        await shown(page.getByTitle(sends, { exact: true }));
-        const states = await page.evaluate(watchedStates);
-        assert.ok(
-          states.includes(`off | idle | still | ${say("composer.off.reading")}`),
-          states.join("\n"),
-        );
-        assert.ok(
-          states.includes(`off | busy | turning | ${say("composer.sending")}`),
-          states.join("\n"),
-        );
-        assert.equal(states.at(-1), `off | idle | still | ${sends}`);
-      } finally {
-        await app.close();
-      }
-    },
-  );
-}
-
 void test(
-  "a drawn box, which sends nothing, keeps Stop whatever is written in it",
+  `in ar, Stop stands alone while the box is empty, Queue takes its place once words are written, and a pressed Stop reads "Stopping…" until its run ends`,
   LIMIT,
   async () => {
-    const app = await startApp(freshFolder("composer-buttons-drawn"), {
-      language: "en",
-      appearance: "light",
-    });
-    const say = messagesOf("en");
+    const userData = freshFolder("composer-buttons-stop-ar");
+    const lands = join(userData, "stop-lands");
+    const turns = [{ calls: firstTurnCalls(FORM).slice(0, 1), waits: true, stopsWhen: lands }];
+    writeFileSync(fakeHarnessFile(userData), `${JSON.stringify({ turns })}\n`);
+    const app = await startApp(userData, { language: "ar", appearance: "light" });
+    const say = messagesOf("ar");
+    const sends = say("composer.send");
+    const queues = say("composer.queue");
+    const stops = say("composer.stop");
     try {
       const { page } = app;
-      await openScreen(page, "workspace/kestrel/reading");
-      await shown(page.getByRole("button", { name: say("composer.stop"), exact: true }));
-      await field(page, say).fill(WORDS.en);
-      assert.deepEqual(await buttons(page, say), [on(say("composer.stop"))]);
+      await send(page, say, LINK);
+      const stop = page.getByRole("button", { name: say("composer.stop"), exact: true });
+      await shown(stop, { timeout: STEP_MS });
+      assert.deepEqual(await buttons(page, say), [on(stops)]);
+      await field(page, say).fill(WORDS.ar);
+      await shown(page.getByRole("button", { name: say("composer.queue") }));
+      assert.deepEqual(await buttons(page, say), [on(queues)]);
+      await page.screenshot({ path: join(shots, "ar-queue.png") });
+      await field(page, say).fill("");
+      await stop.click({ timeout: STEP_MS });
+      const stopping = { ...on(say("composer.stopping")), off: true };
+      await shown(page.getByTitle(say("composer.stopping"), { exact: true }));
+      await shown(heading(page, say));
+      assert.deepEqual(await buttons(page, say), [stopping]);
+      await page.screenshot({ path: join(shots, "ar-stopping.png") });
+      // What is written meanwhile gets its button, and the pressed Stop keeps the foot's end.
+      await field(page, say).fill(WORDS.ar);
+      await shown(page.getByRole("button", { name: say("composer.queue") }));
+      assert.deepEqual(await buttons(page, say), [on(queues), stopping]);
+      await page.screenshot({ path: join(shots, "ar-stopping-queue.png") });
+      assert.equal(await stopNote(page, say).count(), 0);
+      writeFileSync(lands, "");
+      await shown(stopNote(page, say), { timeout: STEP_MS });
+      await shown(page.getByRole("button", { name: say("composer.send") }));
+      assert.deepEqual(await buttons(page, say), [on(sends)]);
+      await field(page, say).fill("");
+      assert.deepEqual(await buttons(page, say), [{ ...on(sends), off: true }]);
+    } finally {
+      // A test that failed before its cue leaves no stop held.
+      writeFileSync(lands, "");
+      await app.close();
+    }
+  },
+);
+
+void test(
+  "in ar, an off Send says why in its hover text, an empty box gives no reason, and the button turns while a message with a picture is on its way",
+  LIMIT,
+  async () => {
+    const turns = [IMPORT_TURN, { calls: firstTurnCalls(FORM) }, FIT_TURN];
+    const app = await appWith("composer-buttons-why-ar", "ar", turns);
+    const say = messagesOf("ar");
+    const sends = say("composer.send");
+    const off = (says: string) => ({ name: sends, off: true, says });
+    try {
+      const { page } = app;
+      await importCvs(page);
+      await toFitCard(page, say, { link: LINK, form: FORM });
+      assert.deepEqual(await buttons(page, say), [off(sends)]);
+      await field(page, say).fill("a".repeat(MESSAGE_MAX + 1));
+      const long = say("composer.off.long", { max: count(MESSAGE_MAX, "ar") });
+      assert.deepEqual(await buttons(page, say), [off(long)]);
+      await field(page, say).fill("a".repeat(MESSAGE_MAX));
+      assert.deepEqual(await buttons(page, say), [on(sends)]);
+      await field(page, say).fill("");
+      await page.evaluate(watchButton, [sends]);
+      await pick(page, [png("question.png", await drawnPng(page, "Why this job?"))]);
+      await holds(page, say, 1);
+      assert.deepEqual(await buttons(page, say), [off(say("composer.placeholderPictures"))]);
+      await field(page, say).fill(WORDS.ar);
+      assert.deepEqual(await buttons(page, say), [on(sends)]);
+      await field(page, say).press("Enter");
+      const bubbles = page.locator('[data-from="person"]');
+      await shown(bubbles.getByText(WORDS.ar, { exact: true }), { timeout: STEP_MS });
+      await shown(page.getByTitle(sends, { exact: true }));
+      const states = await page.evaluate(watchedStates);
+      assert.ok(
+        states.includes(`off | idle | still | ${say("composer.off.reading")}`),
+        states.join("\n"),
+      );
+      assert.ok(
+        states.includes(`off | busy | turning | ${say("composer.sending")}`),
+        states.join("\n"),
+      );
+      assert.equal(states.at(-1), `off | idle | still | ${sends}`);
     } finally {
       await app.close();
     }

@@ -1,7 +1,6 @@
 // The person's own list of models in the agent menu (docs/T3_FEATURES.md §2: hide and reorder
 // models): made in Settings with the keyboard, then read in the menu of an application, on stand-in
-// tools that call no AI. Settings' list is drawn in English and Arabic, light and dark, into
-// apps/desktop/dist/e2e/menu-models.
+// tools that call no AI. Settings' list is drawn into apps/desktop/dist/e2e/menu-models.
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts menu-models
 import assert from "node:assert/strict";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
@@ -89,63 +88,62 @@ async function inMenu(page: Page, then?: (popup: Locator) => Promise<void>): Pro
   return listed.map((text) => text.trim());
 }
 
-for (const language of ["en", "ar"] as const)
-  void test(`the agent menu lists what Settings says, in ${language}`, LIMIT, async () => {
-    const say = messagesOf(language);
-    const app = await startApp(connected(`menu-models-${language}`), {
-      language,
-      appearance: "light",
-      cliModel: "grok/grok-one",
-    });
-    const { page } = app;
-    try {
-      await setPageSize(page, { width: 1280, height: 900 });
-      await page.goto("applycalm://app/index.html#settings/grok");
-      await openList(page, say);
-      const [first = "", second = "", third = ""] = await names(page);
-      assert.ok(first && second && third);
-      // The arrow keeps the focus as its row moves, so a second press moves it again.
-      const down = row(page).getByRole("button", {
-        name: say("settings.menuModels.down", { model: first }),
-      });
-      await down.focus();
-      await page.keyboard.press("Enter");
-      await shown(row(page).locator("li").nth(1).filter({ hasText: first }));
-      await shown(down.and(page.locator(":focus")));
-      const place = say("settings.menuModels.moved", { model: first, place: "2", all: "3" });
-      await shownWhen(
-        page,
-        ({ words }) =>
-          [...document.querySelectorAll("[role=status]")].some((one) => one.textContent === words),
-        { words: place },
-      );
-      assert.deepEqual(await names(page), [second, first, third]);
-      await row(page).getByRole("checkbox", { name: third }).click();
-      await shown(row(page).getByText(say("settings.menuModels.hidden", { number: "1" })));
-      await page.goto("applycalm://app/index.html#workspace");
-      await send(page, say, "https://sample.example/jobs/7");
-      const star = (popup: Locator) =>
-        popup.getByRole("button", { name: say("composer.favorite", { model: second }) }).click();
-      assert.deepEqual(await inMenu(page, star), [second, first]);
-      await page.goto("applycalm://app/index.html#settings/grok");
-      await openList(page, say);
-      await locked(page, first, say("settings.menuModels.default"));
-      await locked(page, second, say("settings.menuModels.favorite"));
-      // The page also names the tool's folder, which is this computer's own. Drawn whole, the row
-      // needs a window taller than the page above it.
-      await setPageSize(page, { width: 1280, height: 1300 });
-      await row(page).screenshot({ path: join(shots, `${language}-grok.png`) });
-      // Everything comes back in the tool's own order, and the settings are as they were.
-      await row(page)
-        .getByRole("button", { name: say("settings.menuModels.reset") })
-        .click();
-      await shown(row(page).locator("li").first().filter({ hasText: first }));
-      assert.deepEqual(await names(page), [first, second, third]);
-      assert.equal(await menuEntries(page), undefined);
-    } finally {
-      await app.close();
-    }
+void test("the agent menu lists what Settings says, in ar", LIMIT, async () => {
+  const say = messagesOf("ar");
+  const app = await startApp(connected("menu-models-ar"), {
+    language: "ar",
+    appearance: "light",
+    cliModel: "grok/grok-one",
   });
+  const { page } = app;
+  try {
+    await setPageSize(page, { width: 1280, height: 900 });
+    await page.goto("applycalm://app/index.html#settings/grok");
+    await openList(page, say);
+    const [first = "", second = "", third = ""] = await names(page);
+    assert.ok(first && second && third);
+    // The arrow keeps the focus as its row moves, so a second press moves it again.
+    const down = row(page).getByRole("button", {
+      name: say("settings.menuModels.down", { model: first }),
+    });
+    await down.focus();
+    await page.keyboard.press("Enter");
+    await shown(row(page).locator("li").nth(1).filter({ hasText: first }));
+    await shown(down.and(page.locator(":focus")));
+    const place = say("settings.menuModels.moved", { model: first, place: "2", all: "3" });
+    await shownWhen(
+      page,
+      ({ words }) =>
+        [...document.querySelectorAll("[role=status]")].some((one) => one.textContent === words),
+      { words: place },
+    );
+    assert.deepEqual(await names(page), [second, first, third]);
+    await row(page).getByRole("checkbox", { name: third }).click();
+    await shown(row(page).getByText(say("settings.menuModels.hidden", { number: "1" })));
+    await page.goto("applycalm://app/index.html#workspace");
+    await send(page, say, "https://sample.example/jobs/7");
+    const star = (popup: Locator) =>
+      popup.getByRole("button", { name: say("composer.favorite", { model: second }) }).click();
+    assert.deepEqual(await inMenu(page, star), [second, first]);
+    await page.goto("applycalm://app/index.html#settings/grok");
+    await openList(page, say);
+    await locked(page, first, say("settings.menuModels.default"));
+    await locked(page, second, say("settings.menuModels.favorite"));
+    // The page also names the tool's folder, which is this computer's own. Drawn whole, the row
+    // needs a window taller than the page above it.
+    await setPageSize(page, { width: 1280, height: 1300 });
+    await row(page).screenshot({ path: join(shots, "ar-grok.png") });
+    // Everything comes back in the tool's own order, and the settings are as they were.
+    await row(page)
+      .getByRole("button", { name: say("settings.menuModels.reset") })
+      .click();
+    await shown(row(page).locator("li").first().filter({ hasText: first }));
+    assert.deepEqual(await names(page), [first, second, third]);
+    assert.equal(await menuEntries(page), undefined);
+  } finally {
+    await app.close();
+  }
+});
 
 void test(
   "changes made at once all stay, and the last model a tool lists stays",
@@ -189,34 +187,29 @@ void test(
   },
 );
 
-for (const language of ["en", "ar"] as const)
-  for (const appearance of ["light", "dark"] as const)
-    void test(`Codex's list is drawn (${language}, ${appearance})`, LIMIT, async () => {
-      const say = messagesOf(language);
-      const app = await startApp(freshFolder(`menu-models-${language}-${appearance}`), {
-        language,
-        appearance,
-      });
-      const { page } = app;
-      try {
-        for (const size of [
-          { width: 1280, height: 900 },
-          { width: 960, height: 640 },
-        ]) {
-          await setPageSize(page, size);
-          await openScreen(page, "settings/codex");
-          await openList(page, say);
-          // New applications start with Codex's own model while Settings names none.
-          await locked(page, "GPT-6.2-Sol", say("settings.menuModels.default"));
-          const other = row(page).getByRole("checkbox").last();
-          if ((await other.getAttribute("aria-checked")) === "true") await other.click();
-          await shown(row(page).getByText(say("settings.menuModels.hidden", { number: "1" })));
-          await attachmentShot(
-            page,
-            join(shots, `${language}-${appearance}-codex-${String(size.width)}.png`),
-          );
-        }
-      } finally {
-        await app.close();
-      }
-    });
+void test("Codex's list is drawn (en, dark)", LIMIT, async () => {
+  const say = messagesOf("en");
+  const app = await startApp(freshFolder("menu-models-en-dark"), {
+    language: "en",
+    appearance: "dark",
+  });
+  const { page } = app;
+  try {
+    for (const size of [
+      { width: 1280, height: 900 },
+      { width: 960, height: 640 },
+    ]) {
+      await setPageSize(page, size);
+      await openScreen(page, "settings/codex");
+      await openList(page, say);
+      // New applications start with Codex's own model while Settings names none.
+      await locked(page, "GPT-6.2-Sol", say("settings.menuModels.default"));
+      const other = row(page).getByRole("checkbox").last();
+      if ((await other.getAttribute("aria-checked")) === "true") await other.click();
+      await shown(row(page).getByText(say("settings.menuModels.hidden", { number: "1" })));
+      await attachmentShot(page, join(shots, `en-dark-codex-${String(size.width)}.png`));
+    }
+  } finally {
+    await app.close();
+  }
+});

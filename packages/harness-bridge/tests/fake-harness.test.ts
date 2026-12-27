@@ -89,14 +89,6 @@ async function turnOf(
   }
 }
 
-void test("the fake harness calls ApplyCalm's tools over the run's server, as Codex does", async () => {
-  const { status, received } = await turnOf([
-    { name: "ac_profile_import_propose", arguments: PROPOSAL },
-  ]);
-  assert.equal(status, "completed");
-  assert.deepEqual(received, [PROPOSAL]);
-});
-
 void test("a proposal the tool refuses reaches nothing, and the turn still ends", async () => {
   const unread = { ...PROPOSAL, cvs: [{ ...PROPOSAL.cvs[0], file: "other.pdf" }] };
   const { status, received } = await turnOf([
@@ -104,27 +96,6 @@ void test("a proposal the tool refuses reaches nothing, and the turn still ends"
   ]);
   assert.equal(status, "completed");
   assert.deepEqual(received, []);
-});
-
-void test("a turn with no tool call ends with nothing handed back", async () => {
-  const { status, received } = await turnOf([]);
-  assert.equal(status, "completed");
-  assert.deepEqual(received, []);
-});
-
-void test("the fake hands each turn's task to the test that reads what the agent was told", async () => {
-  const seen: string[] = [];
-  const { status } = await turnOf(
-    [],
-    {},
-    {
-      told: async (task) => {
-        seen.push(task);
-      },
-    },
-  );
-  assert.equal(status, "completed");
-  assert.deepEqual(seen, ["APPLYCALM_TASK"]);
 });
 
 void test("a fake turn says it started before the agent has the task, and one that fails first never does", async () => {
@@ -267,31 +238,6 @@ void test("a fake turn can stop as Codex stops mid-turn, after its calls reached
   assert.deepEqual(received, [PROPOSAL]);
 });
 
-void test("a fake turn can wait after its calls until it is stopped, as a turn at work", async () => {
-  const { promise: reached, resolve } = Promise.withResolvers<void>();
-  const received: ImportProposal[] = [];
-  const propose = (proposal: ImportProposal) => {
-    received.push(proposal);
-    resolve();
-  };
-  const tools = await startImportTools({ files: [FILE], propose });
-  try {
-    const turn: HarnessTurn = {
-      ...TURN,
-      server: { url: tools.url, authorization: tools.authorization, toolTimeoutSec: 60 },
-    };
-    const calls = [{ name: "ac_profile_import_propose", arguments: PROPOSAL }];
-    const fiber = Effect.runFork(fakeHarness(calls, { waits: true }).runTurn(turn));
-    await reached;
-    await Effect.runPromise(Fiber.interrupt(fiber));
-    const exit = await Effect.runPromise(Fiber.await(fiber));
-    assert.equal(Exit.isFailure(exit) && Cause.hasInterruptsOnly(exit.cause), true);
-    assert.deepEqual(received, [PROPOSAL]);
-  } finally {
-    await tools.stop();
-  }
-});
-
 void test("a stopped fake turn can hold its end until the test lets it go, as Codex takes a while to exit", async () => {
   const { promise: reached, resolve: reach } = Promise.withResolvers<void>();
   const { promise: asked, resolve: ask } = Promise.withResolvers<void>();
@@ -322,18 +268,6 @@ void test("a stopped fake turn can hold its end until the test lets it go, as Co
   }
 });
 
-void test("a fake turn that ends by itself asks for no hold", async () => {
-  let asked = false;
-  const halted = () => {
-    asked = true;
-    return Promise.resolve();
-  };
-  const calls = [{ name: "ac_profile_import_propose", arguments: PROPOSAL }];
-  const { status } = await turnOf(calls, { halted });
-  assert.equal(status, "completed");
-  assert.equal(asked, false);
-});
-
 void test("a fake turn can end after its calls once the test releases it, as a turn that ends on cue", async () => {
   const { promise: asked, resolve: ask } = Promise.withResolvers<void>();
   const { promise: released, resolve: release } = Promise.withResolvers<void>();
@@ -360,18 +294,6 @@ void test("a fake turn can end after its calls once the test releases it, as a t
   } finally {
     await tools.stop();
   }
-});
-
-void test("a fake turn can fail as Codex fails, before it calls a tool", async () => {
-  const refusal = new ProviderNotConfirmed({ name: null, address: "https://llm.example.com/v1" });
-  const turn: HarnessTurn = {
-    ...TURN,
-    server: { url: "http://127.0.0.1:9/mcp", authorization: "Bearer none", toolTimeoutSec: 60 },
-  };
-  const failed = await Effect.runPromise(
-    Effect.flip(fakeHarness([], { fails: refusal }).runTurn(turn)),
-  );
-  assert.equal(failed, refusal);
 });
 
 /** The agent's act that types into the element `ref` names. */

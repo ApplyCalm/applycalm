@@ -86,13 +86,6 @@ void test("there is no profile before the person saves one", () =>
     assert.equal(await run(storageLayer(folder), loadProfile), undefined);
   }));
 
-void test("a saved profile is there after the folder is closed and opened again", () =>
-  inFolder(async (folder) => {
-    await run(withClock(folder), atNow(saveProfile(PROFILE)));
-    const loaded = await run(storageLayer(folder), loadProfile);
-    assert.deepEqual(loaded, { ...PROFILE, updatedAt: "2026-12-02T09:30:00.000Z" });
-  }));
-
 void test("saving the profile again changes the one profile, and its time", () =>
   inFolder(async (folder) => {
     await run(withClock(folder), saveProfile(PROFILE));

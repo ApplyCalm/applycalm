@@ -6,7 +6,6 @@ import { join } from "node:path";
 import { after, test } from "node:test";
 import { withoutAccount } from "../../src/main/codex-accounts.ts";
 import { runAgent } from "../../src/main/run-agent.ts";
-import { settingsKeeper, readSettings } from "../../src/main/settings-store.ts";
 import { signedInSince } from "../../src/main/signed-in-since.ts";
 import type { Settings } from "../../src/shared/settings.ts";
 import { toolsOf } from "./tools-of.ts";
@@ -61,13 +60,4 @@ void test("a removed Codex account takes the time of its sign-in along", () => {
   const signedIn = { codex: SIGNED_IN, [WORK]: SIGNED_IN };
   const settings: Settings = { ...SETTINGS, codexAccounts: [{ id: WORK, name: "Work" }], signedIn };
   assert.deepEqual(withoutAccount(settings, WORK).signedIn, { codex: SIGNED_IN });
-});
-
-void test("the time of a sign-in stays through a change of Settings and a restart", async () => {
-  const file = join(home, "settings.json");
-  const keeper = settingsKeeper(file, { language: "en", appearance: "system" });
-  const signedIn = { claude: SIGNED_IN };
-  await keeper.edit((current) => ({ ...current, signedIn }));
-  await keeper.change({ appearance: "dark" });
-  assert.deepEqual((await readSettings(file, ["en"])).settings.signedIn, signedIn);
 });

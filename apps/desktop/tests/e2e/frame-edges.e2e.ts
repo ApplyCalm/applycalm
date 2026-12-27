@@ -51,17 +51,6 @@ async function hide(page: Page): Promise<void> {
   await hidden(page);
 }
 
-void test("a click on the restore handle with no pointer near it shows nothing", LIMIT, () =>
-  inApp("frame-edges-click", async ({ page }) => {
-    await hide(page);
-    await page.evaluate(() => {
-      const handle = document.querySelector("[data-part=sidebar-restore] button");
-      handle?.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
-    });
-    assert.equal(await stillHidden(page), true);
-  }),
-);
-
 /** Drags as a pen does, through the page's DevTools connection, which Playwright's mouse cannot. */
 async function penDrag(page: Page, from: { x: number; y: number }, by: number): Promise<void> {
   const session = await page.context().newCDPSession(page);
@@ -81,28 +70,30 @@ async function penDrag(page: Page, from: { x: number; y: number }, by: number): 
   await session.detach();
 }
 
-void test("a pen's drag on the restore handle leaves the sidebar hidden", LIMIT, () =>
-  inApp("frame-edges-pen", async ({ page }) => {
-    await hide(page);
-    await penDrag(page, await middle(restore(page).locator("button")), 300);
-    assert.equal(await stillHidden(page), true);
-  }),
-);
-
-void test("Settings lies over the restore handle, as over the rest of the app", LIMIT, () =>
-  inApp("frame-edges-settings", async ({ page }) => {
-    await hide(page);
-    const at = await middle(restore(page).locator("button"));
-    await page.evaluate(() => {
-      location.hash = "settings/general";
-    });
-    await shown(page.locator("[data-page-window]"));
-    const handleOnTop = await page.evaluate(({ x, y }) => {
-      const found = document.elementFromPoint(x, y);
-      return found !== null && found.closest("[data-part=sidebar-restore]") !== null;
-    }, at);
-    assert.equal(handleOnTop, false);
-  }),
+void test(
+  "the hidden sidebar's restore handle shows nothing for a click with no pointer near it or a pen's drag, and lies under Settings",
+  LIMIT,
+  () =>
+    inApp("frame-edges-restore", async ({ page }) => {
+      await hide(page);
+      await page.evaluate(() => {
+        const handle = document.querySelector("[data-part=sidebar-restore] button");
+        handle?.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
+      });
+      assert.equal(await stillHidden(page), true);
+      const at = await middle(restore(page).locator("button"));
+      await penDrag(page, at, 300);
+      assert.equal(await stillHidden(page), true);
+      await page.evaluate(() => {
+        location.hash = "settings/general";
+      });
+      await shown(page.locator("[data-page-window]"));
+      const handleOnTop = await page.evaluate(({ x, y }) => {
+        const found = document.elementFromPoint(x, y);
+        return found !== null && found.closest("[data-part=sidebar-restore]") !== null;
+      }, at);
+      assert.equal(handleOnTop, false);
+    }),
 );
 
 void test("a sidebar dragged shut gives the focus to the button that brings it back", LIMIT, () =>
@@ -117,29 +108,28 @@ void test("a sidebar dragged shut gives the focus to the button that brings it b
   }),
 );
 
-void test("in a narrow window the header's button says the sidebar is hidden", LIMIT, () =>
-  inApp("frame-edges-narrow", async ({ page }) => {
-    const button = page.locator("[data-part=sidebar-button]");
-    await setPageSize(page, { width: 960, height: 640 });
-    await shown(button);
-    // A narrow window shows the sidebar only over the panes, whatever the wide one keeps.
-    assert.equal(await button.getAttribute("aria-expanded"), "false");
-  }),
-);
-
-void test("widened, the header's button stays while the sidebar is hidden", LIMIT, () =>
-  inApp("frame-edges-widened", async ({ page }) => {
-    const button = page.locator("[data-part=sidebar-button]");
-    await hide(page);
-    await setPageSize(page, { width: 960, height: 640 });
-    await button.click();
-    await shown(page.locator("[data-overlay]"));
-    assert.equal(await button.getAttribute("aria-expanded"), "true");
-    // Widened, the sidebar over the panes goes, and the button that brings the hidden one back stays.
-    await setPageSize(page, { width: 1280, height: 800 });
-    await shown(button);
-    assert.equal(await button.getAttribute("aria-expanded"), "false");
-  }),
+void test(
+  "the header's button says the sidebar is hidden in a narrow window, and stays once widened",
+  LIMIT,
+  () =>
+    inApp("frame-edges-widened", async ({ page }) => {
+      const button = page.locator("[data-part=sidebar-button]");
+      await setPageSize(page, { width: 960, height: 640 });
+      await shown(button);
+      // A narrow window shows the sidebar only over the panes, whatever the wide one keeps.
+      assert.equal(await button.getAttribute("aria-expanded"), "false");
+      await setPageSize(page, { width: 1280, height: 800 });
+      await shown(dock(page));
+      await hide(page);
+      await setPageSize(page, { width: 960, height: 640 });
+      await button.click();
+      await shown(page.locator("[data-overlay]"));
+      assert.equal(await button.getAttribute("aria-expanded"), "true");
+      // Widened, the sidebar over the panes goes, and the button that brings the hidden one back stays.
+      await setPageSize(page, { width: 1280, height: 800 });
+      await shown(button);
+      assert.equal(await button.getAttribute("aria-expanded"), "false");
+    }),
 );
 
 void test("a press the page cannot hold, as a script's, starts no drag", LIMIT, () =>

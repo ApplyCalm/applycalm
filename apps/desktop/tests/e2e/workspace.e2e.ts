@@ -56,30 +56,6 @@ function scrollFeedTo(top: number): Promise<void> {
   });
 }
 
-void test("each activity feed opens on its newest entry", LIMIT, async () => {
-  const app = await startApp(freshFolder("workspace-feed"), {
-    language: "en",
-    appearance: "light",
-  });
-  try {
-    const places: string[] = [];
-    for (const size of SIZES) {
-      await setPageSize(app.page, size);
-      for (const id of APPLICATIONS) {
-        await openScreen(app.page, `workspace/${id}`);
-        const { below } = await app.page.evaluate(changeFeed, 0);
-        places.push(`${id} at ${size.width} px: ${below > 0 ? `${below} px below` : "in view"}`);
-      }
-    }
-    assert.deepEqual(
-      places.filter((place) => !place.endsWith("in view")),
-      [],
-    );
-  } finally {
-    await app.close();
-  }
-});
-
 // Late fonts and a live run both make the feed taller after it opened.
 void test(
   "a feed follows its newest entry as it grows, until the person scrolls back",
@@ -320,21 +296,6 @@ void test("a message the person wrote sits at the feed's end edge", LIMIT, async
   }
 });
 
-void test("the Working on heading counts its applications", LIMIT, async () => {
-  const app = await startApp(freshFolder("workspace-count"), {
-    language: "en",
-    appearance: "light",
-  });
-  try {
-    await setPageSize(app.page, SIZES[0]);
-    await openScreen(app.page, "workspace");
-    const name = `Working on ${WORKING_ON.length}`;
-    assert.equal(await app.page.getByRole("navigation", { name }).count(), 1);
-  } finally {
-    await app.close();
-  }
-});
-
 void test(
   "an application whose posting closed leaves Working on, and asks nothing of the person",
   LIMIT,
@@ -350,6 +311,8 @@ void test(
         .locator("[data-part=sidebar] a[href^='#preview/workspace/']")
         .evaluateAll((links) => links.map((link) => link.getAttribute("href") ?? ""));
       assert.equal(rows.length, WORKING_ON.length);
+      const name = `Working on ${WORKING_ON.length}`;
+      assert.equal(await app.page.getByRole("navigation", { name }).count(), 1);
       assert.ok(!rows.includes("#preview/workspace/brightwater"), "it is still in Working on");
       assert.equal(
         await app.page.locator("h1").textContent(),
@@ -392,61 +355,47 @@ void test(
 );
 
 const NEW_WORDS = {
-  en: {
-    addJob: "Add job",
-    title: "New application",
-    ask: "Paste a job link, or name a company and role",
-    driving: "You have control",
-    address: "Address",
-    back: "Back",
-    newTab: "New tab",
-  },
-  ar: {
-    addJob: "إضافة وظيفة",
-    title: "طلب جديد",
-    ask: "الصق رابط وظيفة، أو اكتب اسم الشركة والوظيفة",
-    driving: "التحكم لك",
-    address: "العنوان",
-    back: "رجوع",
-    newTab: "علامة تبويب جديدة",
-  },
+  addJob: "إضافة وظيفة",
+  title: "طلب جديد",
+  ask: "الصق رابط وظيفة، أو اكتب اسم الشركة والوظيفة",
+  driving: "التحكم لك",
+  address: "العنوان",
+  back: "رجوع",
+  newTab: "علامة تبويب جديدة",
 } as const;
 
-for (const language of ["en", "ar"] as const) {
-  void test(
-    `in ${language}, Add job opens a new application that asks for the job`,
-    LIMIT,
-    async () => {
-      const words = NEW_WORDS[language];
-      const app = await startApp(freshFolder(`workspace-new-${language}`), {
-        language,
-        appearance: "light",
-      });
-      try {
-        await setPageSize(app.page, SIZES[0]);
-        await openScreen(app.page, "applications");
-        await app.page.getByRole("button", { name: words.addJob }).click();
-        await shown(app.page.locator('[data-screen="workspace/new"]'));
-        assert.equal(await app.page.locator("h1").textContent(), words.title);
-        const sidebar = app.page.locator("[data-part=sidebar]");
-        const open = sidebar.locator("[aria-current=page][href^='#preview/workspace/']");
-        assert.equal(await open.count(), 0, "a Working on row is open");
-        assert.equal(await app.page.locator("#composer").getAttribute("placeholder"), words.ask);
-        const browser = app.page.locator("[data-part=browser]");
-        assert.equal(await browser.getByRole("status").textContent(), words.driving);
-        const colour = (name: string) =>
-          browser
-            .locator(`button[aria-label="${name}"]`)
-            .evaluate((button) => getComputedStyle(button).color);
-        assert.notEqual(await colour(words.back), await colour(words.newTab), "back looks enabled");
-        const address = browser.getByRole("textbox", { name: words.address });
-        await address.fill("jobs.example.test/support-engineer");
-        assert.equal(await address.inputValue(), "jobs.example.test/support-engineer");
-      } finally {
-        await app.close();
-      }
-    },
-  );
-}
+void test("in ar, Add job opens a new application that asks for the job", LIMIT, async () => {
+  const app = await startApp(freshFolder("workspace-new-ar"), {
+    language: "ar",
+    appearance: "light",
+  });
+  try {
+    await setPageSize(app.page, SIZES[0]);
+    await openScreen(app.page, "applications");
+    await app.page.getByRole("button", { name: NEW_WORDS.addJob }).click();
+    await shown(app.page.locator('[data-screen="workspace/new"]'));
+    assert.equal(await app.page.locator("h1").textContent(), NEW_WORDS.title);
+    const sidebar = app.page.locator("[data-part=sidebar]");
+    const open = sidebar.locator("[aria-current=page][href^='#preview/workspace/']");
+    assert.equal(await open.count(), 0, "a Working on row is open");
+    assert.equal(await app.page.locator("#composer").getAttribute("placeholder"), NEW_WORDS.ask);
+    const browser = app.page.locator("[data-part=browser]");
+    assert.equal(await browser.getByRole("status").textContent(), NEW_WORDS.driving);
+    const colour = (name: string) =>
+      browser
+        .locator(`button[aria-label="${name}"]`)
+        .evaluate((button) => getComputedStyle(button).color);
+    assert.notEqual(
+      await colour(NEW_WORDS.back),
+      await colour(NEW_WORDS.newTab),
+      "back looks enabled",
+    );
+    const address = browser.getByRole("textbox", { name: NEW_WORDS.address });
+    await address.fill("jobs.example.test/support-engineer");
+    assert.equal(await address.inputValue(), "jobs.example.test/support-engineer");
+  } finally {
+    await app.close();
+  }
+});
 
 void test("the app never came to the front while the tests ran", neverInFront);

@@ -117,267 +117,247 @@ async function openAgain(page: Page, id: string): Promise<void> {
   await shown(feedOf(page), { timeout: STEP_MS });
 }
 
-for (const language of ["en", "ar"] as const) {
-  void test(
-    `in ${language}, a fill turn that stops before Codex starts keeps the held form, and Send it sends it once`,
-    LIMIT,
-    async () => {
-      const turns = turnsIn(language, FORM, [ASKS_TURN, NEXT_TURN]);
-      const app = await appWith(`held-turn-stop-${language}`, language, turns);
-      const say = messagesOf(language);
-      const before = sent();
-      try {
-        await toFill(app.page, say, FORM, "question");
-        const card = app.page
-          .getByRole("article")
-          .filter({ hasText: say("feed.held", { site: SITE }) });
-        await shown(card, { timeout: STEP_MS });
-        const mend = breakProvider(app.userData);
-        const question = app.page.locator("article").filter({ hasText: say("question.title") });
-        await question.getByRole("textbox", { name: say("question.answer") }).fill("In March.");
-        await question.getByRole("button", { name: say("question.send") }).click();
-        await inFeed(app.page, say("run.ended.stopped"));
-        assert.equal(await app.page.getByText(say("feed.heldNotSent", { site: SITE })).count(), 0);
-        mend();
-        await card.getByRole("button", { name: say("feed.sendIt") }).click();
-        await inFeed(app.page, say("feed.heldSent", { site: SITE }));
-        assert.equal(sent(), before + 1);
-      } finally {
-        await app.close();
-      }
-    },
-  );
-}
+void test(
+  `in ar, a fill turn that stops before Codex starts keeps the held form, and Send it sends it once`,
+  LIMIT,
+  async () => {
+    const turns = turnsIn("ar", FORM, [ASKS_TURN, NEXT_TURN]);
+    const app = await appWith(`held-turn-stop-ar`, "ar", turns);
+    const say = messagesOf("ar");
+    const before = sent();
+    try {
+      await toFill(app.page, say, FORM, "question");
+      const card = app.page
+        .getByRole("article")
+        .filter({ hasText: say("feed.held", { site: SITE }) });
+      await shown(card, { timeout: STEP_MS });
+      const mend = breakProvider(app.userData);
+      const question = app.page.locator("article").filter({ hasText: say("question.title") });
+      await question.getByRole("textbox", { name: say("question.answer") }).fill("In March.");
+      await question.getByRole("button", { name: say("question.send") }).click();
+      await inFeed(app.page, say("run.ended.stopped"));
+      assert.equal(await app.page.getByText(say("feed.heldNotSent", { site: SITE })).count(), 0);
+      mend();
+      await card.getByRole("button", { name: say("feed.sendIt") }).click();
+      await inFeed(app.page, say("feed.heldSent", { site: SITE }));
+      assert.equal(sent(), before + 1);
+    } finally {
+      await app.close();
+    }
+  },
+);
 
-for (const language of ["en", "ar"] as const) {
-  void test(
-    `in ${language}, a fill turn whose Codex fails before its turn starts keeps the held form, and Send it sends it once`,
-    LIMIT,
-    async () => {
-      const turns = turnsIn(language, FORM, [ASKS_TURN, REFUSED_TURN]);
-      const app = await appWith(`held-refused-${language}`, language, turns);
-      const say = messagesOf(language);
-      const before = sent();
-      try {
-        await toFill(app.page, say, FORM, "question");
-        const card = app.page
-          .getByRole("article")
-          .filter({ hasText: say("feed.held", { site: SITE }) });
-        await shown(card, { timeout: STEP_MS });
-        const id = shownId(app.page);
-        const question = app.page.locator("article").filter({ hasText: WHEN });
-        await question.getByRole("textbox", { name: say("question.answer") }).fill("In March.");
-        await question.getByRole("button", { name: say("question.send") }).click();
-        const yes = app.page.getByRole("button", { name: say("import.providerYes") });
-        await shown(yes, { timeout: STEP_MS });
-        // Codex stopped before the agent had the task, so no turn used the tab.
-        assert.deepEqual(await endsOf(app.page, id), []);
-        await card.getByRole("button", { name: say("feed.sendIt") }).click();
-        await inFeed(app.page, say("feed.heldSent", { site: SITE }));
-        assert.equal(sent(), before + 1);
-      } finally {
-        await app.close();
-      }
-    },
-  );
-}
+void test(
+  `in en, a fill turn whose Codex fails before its turn starts keeps the held form, and Send it sends it once`,
+  LIMIT,
+  async () => {
+    const turns = turnsIn("en", FORM, [ASKS_TURN, REFUSED_TURN]);
+    const app = await appWith(`held-refused-en`, "en", turns);
+    const say = messagesOf("en");
+    const before = sent();
+    try {
+      await toFill(app.page, say, FORM, "question");
+      const card = app.page
+        .getByRole("article")
+        .filter({ hasText: say("feed.held", { site: SITE }) });
+      await shown(card, { timeout: STEP_MS });
+      const id = shownId(app.page);
+      const question = app.page.locator("article").filter({ hasText: WHEN });
+      await question.getByRole("textbox", { name: say("question.answer") }).fill("In March.");
+      await question.getByRole("button", { name: say("question.send") }).click();
+      const yes = app.page.getByRole("button", { name: say("import.providerYes") });
+      await shown(yes, { timeout: STEP_MS });
+      // Codex stopped before the agent had the task, so no turn used the tab.
+      assert.deepEqual(await endsOf(app.page, id), []);
+      await card.getByRole("button", { name: say("feed.sendIt") }).click();
+      await inFeed(app.page, say("feed.heldSent", { site: SITE }));
+      assert.equal(sent(), before + 1);
+    } finally {
+      await app.close();
+    }
+  },
+);
 
-for (const language of ["en", "ar"] as const) {
-  void test(
-    `in ${language}, a form the page sends while the fill turn's harness starts stays held, and Send it sends it once`,
-    LIMIT,
-    async () => {
-      const files = startFiles(`held-starting-cue-${language}`);
-      const done = "Nothing more to fill.";
-      const starting = { calls: [], ...files, says: done };
-      const turns = turnsIn(language, LATE, [ASKS_LATE_TURN, starting]);
-      const app = await appWith(`held-starting-${language}`, language, turns);
-      const say = messagesOf(language);
-      const before = sent();
-      try {
-        await toFill(app.page, say, LATE, "question");
-        const id = shownId(app.page);
-        const question = app.page.locator("article").filter({ hasText: WHEN });
-        await question.getByRole("textbox", { name: say("question.answer") }).fill("In March.");
-        await question.getByRole("button", { name: say("question.send") }).click();
-        // The next turn's tools are up, and its harness waits to start.
-        await harnessStarting(files.startAsked);
-        await tabPage(app, LATE).evaluate(() => document.querySelector("form")?.requestSubmit());
-        const card = app.page
-          .getByRole("article")
-          .filter({ hasText: say("feed.held", { site: SITE }) });
-        await shown(card, { timeout: STEP_MS });
-        writeFileSync(files.startsWhen, "");
-        await inFeed(app.page, done);
-        // The form gave the tab to the person before the agent had the task, so it stays theirs.
-        assert.deepEqual(await endsOf(app.page, id), []);
-        await card.getByRole("button", { name: say("feed.sendIt") }).click();
-        await inFeed(app.page, say("feed.heldSent", { site: SITE }));
-        assert.equal(sent(), before + 1);
-      } finally {
-        await app.close();
-      }
-    },
-  );
-}
+void test(
+  `in ar, a form the page sends while the fill turn's harness starts stays held, and Send it sends it once`,
+  LIMIT,
+  async () => {
+    const files = startFiles(`held-starting-cue-ar`);
+    const done = "Nothing more to fill.";
+    const starting = { calls: [], ...files, says: done };
+    const turns = turnsIn("ar", LATE, [ASKS_LATE_TURN, starting]);
+    const app = await appWith(`held-starting-ar`, "ar", turns);
+    const say = messagesOf("ar");
+    const before = sent();
+    try {
+      await toFill(app.page, say, LATE, "question");
+      const id = shownId(app.page);
+      const question = app.page.locator("article").filter({ hasText: WHEN });
+      await question.getByRole("textbox", { name: say("question.answer") }).fill("In March.");
+      await question.getByRole("button", { name: say("question.send") }).click();
+      // The next turn's tools are up, and its harness waits to start.
+      await harnessStarting(files.startAsked);
+      await tabPage(app, LATE).evaluate(() => document.querySelector("form")?.requestSubmit());
+      const card = app.page
+        .getByRole("article")
+        .filter({ hasText: say("feed.held", { site: SITE }) });
+      await shown(card, { timeout: STEP_MS });
+      writeFileSync(files.startsWhen, "");
+      await inFeed(app.page, done);
+      // The form gave the tab to the person before the agent had the task, so it stays theirs.
+      assert.deepEqual(await endsOf(app.page, id), []);
+      await card.getByRole("button", { name: say("feed.sendIt") }).click();
+      await inFeed(app.page, say("feed.heldSent", { site: SITE }));
+      assert.equal(sent(), before + 1);
+    } finally {
+      await app.close();
+    }
+  },
+);
 
-for (const language of ["en", "ar"] as const) {
-  void test(
-    `in ${language}, Send it while the fill turn's harness starts gives the person the tab, and the form goes once`,
-    LIMIT,
-    async () => {
-      const files = startFiles(`held-send-starting-cue-${language}`);
-      const done = "Nothing more to fill.";
-      const starting = { calls: [read], ...files, says: done };
-      const turns = turnsIn(language, FORM, [ASKS_TURN, starting]);
-      const app = await appWith(`held-send-starting-${language}`, language, turns);
-      const say = messagesOf(language);
-      const before = sent();
-      try {
-        await toFill(app.page, say, FORM, "question");
-        const card = app.page
-          .getByRole("article")
-          .filter({ hasText: say("feed.held", { site: SITE }) });
-        await shown(card, { timeout: STEP_MS });
-        const question = app.page.locator("article").filter({ hasText: WHEN });
-        await question.getByRole("textbox", { name: say("question.answer") }).fill("In March.");
-        await question.getByRole("button", { name: say("question.send") }).click();
-        // The next turn's tools are up and drive the tab, and its harness waits to start.
-        await harnessStarting(files.startAsked);
-        const take = browserBar(app.page).getByRole("button", { name: say("browser.takeControl") });
-        await shown(take, { timeout: STEP_MS });
-        await card.getByRole("button", { name: say("feed.sendIt") }).click();
-        await inFeed(app.page, say("feed.heldSent", { site: SITE }));
-        // The person acted on the tab, so the turn finds it theirs once its harness starts.
-        await shown(take, { state: "hidden", timeout: STEP_MS });
-        writeFileSync(files.startsWhen, "");
-        await inFeed(app.page, done);
-        assert.equal(sent(), before + 1);
-      } finally {
-        await app.close();
-      }
-    },
-  );
-}
+void test(
+  `in en, Send it while the fill turn's harness starts gives the person the tab, and the form goes once`,
+  LIMIT,
+  async () => {
+    const files = startFiles(`held-send-starting-cue-en`);
+    const done = "Nothing more to fill.";
+    const starting = { calls: [read], ...files, says: done };
+    const turns = turnsIn("en", FORM, [ASKS_TURN, starting]);
+    const app = await appWith(`held-send-starting-en`, "en", turns);
+    const say = messagesOf("en");
+    const before = sent();
+    try {
+      await toFill(app.page, say, FORM, "question");
+      const card = app.page
+        .getByRole("article")
+        .filter({ hasText: say("feed.held", { site: SITE }) });
+      await shown(card, { timeout: STEP_MS });
+      const question = app.page.locator("article").filter({ hasText: WHEN });
+      await question.getByRole("textbox", { name: say("question.answer") }).fill("In March.");
+      await question.getByRole("button", { name: say("question.send") }).click();
+      // The next turn's tools are up and drive the tab, and its harness waits to start.
+      await harnessStarting(files.startAsked);
+      const take = browserBar(app.page).getByRole("button", { name: say("browser.takeControl") });
+      await shown(take, { timeout: STEP_MS });
+      await card.getByRole("button", { name: say("feed.sendIt") }).click();
+      await inFeed(app.page, say("feed.heldSent", { site: SITE }));
+      // The person acted on the tab, so the turn finds it theirs once its harness starts.
+      await shown(take, { state: "hidden", timeout: STEP_MS });
+      writeFileSync(files.startsWhen, "");
+      await inFeed(app.page, done);
+      assert.equal(sent(), before + 1);
+    } finally {
+      await app.close();
+    }
+  },
+);
 
-for (const language of ["en", "ar"] as const) {
-  void test(
-    `in ${language}, another application's turn its provider check stops keeps the held form, and Send it sends it once`,
-    LIMIT,
-    async () => {
-      const turns = turnsIn(language, FORM, [CHOICE_TURN]);
-      const app = await appWith(`held-other-stop-${language}`, language, turns);
-      const say = messagesOf(language);
-      const before = sent();
-      try {
-        await toFill(app.page, say, FORM, "handoff");
-        const card = app.page
-          .getByRole("article")
-          .filter({ hasText: say("feed.held", { site: SITE }) });
-        await shown(card, { timeout: STEP_MS });
-        const id = shownId(app.page);
-        const mend = breakProvider(app.userData);
-        await app.page.evaluate(() => {
-          location.hash = "#workspace";
-        });
-        await send(app.page, say, forms.pageUrl("employer"));
-        await inFeed(app.page, say("run.ended.stopped"));
-        // The turn that stopped took nothing over, so the first application still holds its form.
-        assert.deepEqual(await endsOf(app.page, id), []);
-        mend();
-        await openAgain(app.page, id);
-        await card.getByRole("button", { name: say("feed.sendIt") }).click();
-        await inFeed(app.page, say("feed.heldSent", { site: SITE }));
-        assert.equal(sent(), before + 1);
-      } finally {
-        await app.close();
-      }
-    },
-  );
-}
+void test(
+  `in ar, another application's turn its provider check stops keeps the held form, and Send it sends it once`,
+  LIMIT,
+  async () => {
+    const turns = turnsIn("ar", FORM, [CHOICE_TURN]);
+    const app = await appWith(`held-other-stop-ar`, "ar", turns);
+    const say = messagesOf("ar");
+    const before = sent();
+    try {
+      await toFill(app.page, say, FORM, "handoff");
+      const card = app.page
+        .getByRole("article")
+        .filter({ hasText: say("feed.held", { site: SITE }) });
+      await shown(card, { timeout: STEP_MS });
+      const id = shownId(app.page);
+      const mend = breakProvider(app.userData);
+      await app.page.evaluate(() => {
+        location.hash = "#workspace";
+      });
+      await send(app.page, say, forms.pageUrl("employer"));
+      await inFeed(app.page, say("run.ended.stopped"));
+      // The turn that stopped took nothing over, so the first application still holds its form.
+      assert.deepEqual(await endsOf(app.page, id), []);
+      mend();
+      await openAgain(app.page, id);
+      await card.getByRole("button", { name: say("feed.sendIt") }).click();
+      await inFeed(app.page, say("feed.heldSent", { site: SITE }));
+      assert.equal(sent(), before + 1);
+    } finally {
+      await app.close();
+    }
+  },
+);
 
-for (const language of ["en", "ar"] as const) {
-  void test(
-    `in ${language}, a fill turn that starts Codex drops the held form unsent, though it only asks the person`,
-    LIMIT,
-    async () => {
-      const turns = turnsIn(language, FORM, [ASKS_TURN, ASKS_ONLY_TURN]);
-      const app = await appWith(`held-asks-only-${language}`, language, turns);
-      const say = messagesOf(language);
-      const before = sent();
-      try {
-        await toFill(app.page, say, FORM, "question");
-        const card = app.page
-          .getByRole("article")
-          .filter({ hasText: say("feed.held", { site: SITE }) });
-        await shown(card, { timeout: STEP_MS });
-        const id = shownId(app.page);
-        const question = app.page.locator("article").filter({ hasText: WHEN });
-        await question.getByRole("textbox", { name: say("question.answer") }).fill("In March.");
-        await question.getByRole("button", { name: say("question.send") }).click();
-        await inFeed(app.page, "Which office would you work from?");
-        // Codex had the tab from its start, so the form dropped before the agent asked anything.
-        assert.deepEqual(await heldEnds(app.page, id), [false]);
-        assert.equal(await card.count(), 0, "the card gives way to its line");
-        assert.equal(sent(), before);
-      } finally {
-        await app.close();
-      }
-    },
-  );
-}
+void test(
+  `in en, a fill turn that starts Codex drops the held form unsent, though it only asks the person`,
+  LIMIT,
+  async () => {
+    const turns = turnsIn("en", FORM, [ASKS_TURN, ASKS_ONLY_TURN]);
+    const app = await appWith(`held-asks-only-en`, "en", turns);
+    const say = messagesOf("en");
+    const before = sent();
+    try {
+      await toFill(app.page, say, FORM, "question");
+      const card = app.page
+        .getByRole("article")
+        .filter({ hasText: say("feed.held", { site: SITE }) });
+      await shown(card, { timeout: STEP_MS });
+      const id = shownId(app.page);
+      const question = app.page.locator("article").filter({ hasText: WHEN });
+      await question.getByRole("textbox", { name: say("question.answer") }).fill("In March.");
+      await question.getByRole("button", { name: say("question.send") }).click();
+      await inFeed(app.page, "Which office would you work from?");
+      // Codex had the tab from its start, so the form dropped before the agent asked anything.
+      assert.deepEqual(await heldEnds(app.page, id), [false]);
+      assert.equal(await card.count(), 0, "the card gives way to its line");
+      assert.equal(sent(), before);
+    } finally {
+      await app.close();
+    }
+  },
+);
 
-for (const language of ["en", "ar"] as const) {
-  void test(
-    `in ${language}, another application's tailoring turn keeps the held form, as it has no tool on the tab`,
-    LIMIT,
-    async () => {
-      const other = forms.pageUrl("employer");
-      // The other application reaches its fit card first, and its tailoring turn comes last.
-      const toForm = turnsIn(language, FORM, [CHOICE_TURN]).slice(1);
-      const first = [importTurn(language), { calls: firstTurnCalls(other) }, FIT_TURN];
-      const app = await appWith(`held-other-tailor-${language}`, language, [
-        ...first,
-        ...toForm,
-        TAILOR_TURN,
-      ]);
-      const { page } = app;
-      const say = messagesOf(language);
-      const before = sent();
-      try {
-        await importCvs(page);
-        await toFitCard(page, say, { link: other, form: other });
-        const tailoring = shownId(page);
-        await page.evaluate(() => {
-          location.hash = "#workspace";
-        });
-        const fit = await toFitCard(page, say, { link: FORM, form: FORM });
-        await fit.getByRole("button", { name: say("fit.tailor") }).click({ timeout: STEP_MS });
-        await inFeed(page, SUMMARY);
-        await feedOf(page)
-          .getByRole("button", { name: say("workspace.approveCv") })
-          .click();
-        await untilKind(page, "handoff");
-        const card = page
-          .getByRole("article")
-          .filter({ hasText: say("feed.held", { site: SITE }) });
-        await shown(card, { timeout: STEP_MS });
-        const holding = shownId(page);
-        await openAgain(page, tailoring);
-        const otherFit = await fitCard(page, say);
-        await otherFit.getByRole("button", { name: say("fit.tailor") }).click({ timeout: STEP_MS });
-        await inFeed(page, SUMMARY);
-        // Codex started for the tailoring turn before it proposed the summary, and nothing ended.
-        assert.deepEqual(await endsOf(page, holding), []);
-        await openAgain(page, holding);
-        await card.getByRole("button", { name: say("feed.sendIt") }).click({ timeout: STEP_MS });
-        await inFeed(page, say("feed.heldSent", { site: SITE }));
-        assert.equal(sent(), before + 1);
-      } finally {
-        await app.close();
-      }
-    },
-  );
-}
+void test(
+  `in ar, another application's tailoring turn keeps the held form, as it has no tool on the tab`,
+  LIMIT,
+  async () => {
+    const other = forms.pageUrl("employer");
+    // The other application reaches its fit card first, and its tailoring turn comes last.
+    const toForm = turnsIn("ar", FORM, [CHOICE_TURN]).slice(1);
+    const first = [importTurn("ar"), { calls: firstTurnCalls(other) }, FIT_TURN];
+    const app = await appWith(`held-other-tailor-ar`, "ar", [...first, ...toForm, TAILOR_TURN]);
+    const { page } = app;
+    const say = messagesOf("ar");
+    const before = sent();
+    try {
+      await importCvs(page);
+      await toFitCard(page, say, { link: other, form: other });
+      const tailoring = shownId(page);
+      await page.evaluate(() => {
+        location.hash = "#workspace";
+      });
+      const fit = await toFitCard(page, say, { link: FORM, form: FORM });
+      await fit.getByRole("button", { name: say("fit.tailor") }).click({ timeout: STEP_MS });
+      await inFeed(page, SUMMARY);
+      await feedOf(page)
+        .getByRole("button", { name: say("workspace.approveCv") })
+        .click();
+      await untilKind(page, "handoff");
+      const card = page.getByRole("article").filter({ hasText: say("feed.held", { site: SITE }) });
+      await shown(card, { timeout: STEP_MS });
+      const holding = shownId(page);
+      await openAgain(page, tailoring);
+      const otherFit = await fitCard(page, say);
+      await otherFit.getByRole("button", { name: say("fit.tailor") }).click({ timeout: STEP_MS });
+      await inFeed(page, SUMMARY);
+      // Codex started for the tailoring turn before it proposed the summary, and nothing ended.
+      assert.deepEqual(await endsOf(page, holding), []);
+      await openAgain(page, holding);
+      await card.getByRole("button", { name: say("feed.sendIt") }).click({ timeout: STEP_MS });
+      await inFeed(page, say("feed.heldSent", { site: SITE }));
+      assert.equal(sent(), before + 1);
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 void test("the app never came to the front while the tests ran", neverInFront);

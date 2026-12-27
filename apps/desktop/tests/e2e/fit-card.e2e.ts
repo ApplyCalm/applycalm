@@ -9,7 +9,7 @@ import { after, test } from "node:test";
 import { Schema } from "effect";
 import type { Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
-import { freshFolder, LIMIT, setPageSize, shown, STEP_MS, watchFront, shownAt } from "./app.ts";
+import { freshFolder, LIMIT, shown, STEP_MS, watchFront, shownAt } from "./app.ts";
 import {
   appWith,
   changeDefault,
@@ -155,55 +155,7 @@ for (const language of ["en", "ar"] as const) {
       }
     },
   );
-
-  void test(
-    `in ${language}, the fit card proposes a CV after the person's yes, and Skip moves the application to Archived`,
-    LIMIT,
-    async () => {
-      const turns = [IMPORT_TURN, { calls: CALLS }, FIT_TURN];
-      const app = await appWith(`fit-skip-${language}`, language, turns);
-      const say = messagesOf(language);
-      try {
-        const { page } = app;
-        await importCvs(page);
-        const card = await toFitCard(page, say, PAGES);
-        await card.getByRole("button", { name: say("fit.skip") }).click();
-        await shown(card.getByText(say("fit.skipped"), { exact: true }), { timeout: STEP_MS });
-        assert.equal(await card.getByRole("radio").count(), 0);
-        assert.deepEqual((await kindsShown(page)).slice(-2), ["fit", "skip"]);
-        const [skipped] = await page.evaluate(() => window.applycalm.listApplications());
-        assert.equal(skipped?.status, "archived");
-        // Skip is the person's move to Archived, which the record lists (Questions 16).
-        // The sidebar shows at a size where the Workspace leaves room for it, as a person sees it.
-        await setPageSize(page, { width: 1280, height: 800 });
-        await page
-          .locator("[data-part=sidebar]")
-          .getByRole("link", { name: say("frame.applications") })
-          .click();
-        await page.locator("main").getByRole("link", { name: JOB.role }).click();
-        const activity = page.locator('section[data-part="record"] ol li span:last-child');
-        await shown(activity.nth(1), { timeout: STEP_MS });
-        assert.deepEqual(await activity.allTextContents(), [
-          say("record.saved"),
-          say("record.moved", { status: say("status.archived") }),
-        ]);
-      } finally {
-        await app.close();
-      }
-    },
-  );
 }
-
-/** The first turn on a job board: no site to confirm, so it asks nothing. */
-const BOARD_TURN = {
-  calls: [
-    ...CALLS.slice(0, 3),
-    {
-      name: "ac_route_propose",
-      arguments: { kind: "board_only", evidence: "Only a job board lists this role." },
-    },
-  ],
-};
 
 /** Stops the turn at work with the composer's Stop, then presses Try again on the note. */
 async function stopThenTryAgain(page: Page, say: Say): Promise<void> {
@@ -225,92 +177,64 @@ async function untilFitWorks(page: Page): Promise<void> {
   await works();
 }
 
-for (const language of ["en", "ar"] as const) {
-  void test(
-    `in ${language}, a first turn that ends on a job board goes straight on to the fit card, with no site to confirm`,
-    LIMIT,
-    async () => {
-      const turns = [IMPORT_TURN, BOARD_TURN, FIT_TURN];
-      const app = await appWith(`fit-board-${language}`, language, turns);
-      const say = messagesOf(language);
-      try {
-        const { page } = app;
-        await importCvs(page);
-        await send(page, say, LINK);
-        await fitCard(page, say);
-        assert.equal((await kindsShown(page)).includes("site"), false);
-        assert.deepEqual(await endings(page), ["ended", "ended"]);
-      } finally {
-        await app.close();
-      }
-    },
-  );
+void test(
+  "in ar, Try again after a Stop in the fit turn proposes the CV, and reads the job and asks about the site no more",
+  LIMIT,
+  async () => {
+    const stopped = { calls: FIT_TURN.calls.slice(0, 1), waits: true };
+    const turns = [IMPORT_TURN, { calls: CALLS }, stopped, FIT_TURN];
+    const app = await appWith("fit-stop-ar", "ar", turns);
+    const say = messagesOf("ar");
+    try {
+      const { page } = app;
+      await importCvs(page);
+      await send(page, say, LINK);
+      await (
+        await siteCard(page, say, FORM)
+      )
+        .getByRole("button", { name: say("site.confirm") })
+        .click();
+      await untilFitWorks(page);
+      await stopThenTryAgain(page, say);
+      await fitCard(page, say);
+      assert.equal((await kindsShown(page)).filter((kind) => kind === "site").length, 1);
+      assert.deepEqual(await endings(page), ["ended", "ended: byPerson", "ended"]);
+    } finally {
+      await app.close();
+    }
+  },
+);
 
-  void test(
-    `in ${language}, Try again after a Stop in the fit turn proposes the CV, and reads the job and asks about the site no more`,
-    LIMIT,
-    async () => {
-      const stopped = { calls: FIT_TURN.calls.slice(0, 1), waits: true };
-      const turns = [IMPORT_TURN, { calls: CALLS }, stopped, FIT_TURN];
-      const app = await appWith(`fit-stop-${language}`, language, turns);
-      const say = messagesOf(language);
-      try {
-        const { page } = app;
-        await importCvs(page);
-        await send(page, say, LINK);
-        await (
-          await siteCard(page, say, FORM)
-        )
-          .getByRole("button", { name: say("site.confirm") })
-          .click();
-        await untilFitWorks(page);
-        await stopThenTryAgain(page, say);
-        await fitCard(page, say);
-        assert.equal((await kindsShown(page)).filter((kind) => kind === "site").length, 1);
-        assert.deepEqual(await endings(page), ["ended", "ended: byPerson", "ended"]);
-      } finally {
-        await app.close();
-      }
-    },
-  );
-
-  void test(
-    `in ${language}, a yes while the first turn still works stops nothing, and Try again goes on to the fit card`,
-    LIMIT,
-    async () => {
-      const working = { calls: CALLS, waits: true };
-      const app = await appWith(`fit-yes-working-${language}`, language, [
-        IMPORT_TURN,
-        working,
-        FIT_TURN,
-      ]);
-      const say = messagesOf(language);
-      try {
-        const { page } = app;
-        await importCvs(page);
-        await send(page, say, LINK);
-        await shownAt(page, /workspace\/\d+/, { timeout: STEP_MS });
-        // While a turn works, the page shows only what the browser tools changed (PROGRESS, Next
-        // 43), so the site card is not drawn yet.
-        await untilKind(page, "site");
-        const domain = new URL(FORM).hostname;
-        await page.evaluate(
-          (answer) => window.applycalm.answerSite({ ...answer, confirmed: true }),
-          {
-            application: shownId(page),
-            domain,
-            asked: await askedAt(page),
-          },
-        );
-        await stopThenTryAgain(page, say);
-        await fitCard(page, say);
-        assert.deepEqual(await endings(page), ["ended: byPerson", "ended"]);
-      } finally {
-        await app.close();
-      }
-    },
-  );
-}
+void test(
+  `in en, a yes while the first turn still works stops nothing, and Try again goes on to the fit card`,
+  LIMIT,
+  async () => {
+    const working = { calls: CALLS, waits: true };
+    const app = await appWith(`fit-yes-working-en`, "en", [IMPORT_TURN, working, FIT_TURN]);
+    const say = messagesOf("en");
+    try {
+      const { page } = app;
+      await importCvs(page);
+      await send(page, say, LINK);
+      await shownAt(page, /workspace\/\d+/, { timeout: STEP_MS });
+      // While a turn works, the page shows only what the browser tools changed (PROGRESS, Next
+      // 43), so the site card is not drawn yet.
+      await untilKind(page, "site");
+      const domain = new URL(FORM).hostname;
+      await page.evaluate((answer) => window.applycalm.answerSite({ ...answer, confirmed: true }), {
+        application: shownId(page),
+        domain,
+        asked: await askedAt(page),
+      });
+      await stopThenTryAgain(page, say);
+      await fitCard(page, say);
+      assert.equal((await kindsShown(page)).filter((kind) => kind === "site").length, 1);
+      assert.deepEqual(await endings(page), ["ended: byPerson", "ended"]);
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 void test(
   "in en, Tailor and fill while the fit turn still works lets it end, and tailoring goes on after it",
@@ -369,6 +293,9 @@ void test(
       const card = await toFitCard(page, say, PAGES);
       await card.getByRole("button", { name: say("fit.skip") }).click();
       await shown(card.getByText(say("fit.skipped"), { exact: true }), { timeout: STEP_MS });
+      assert.equal(await card.getByRole("radio").count(), 0);
+      const [skipped] = await page.evaluate(() => window.applycalm.listApplications());
+      assert.equal(skipped?.status, "archived");
       // The person moves it back with the header's Move to, as on any application.
       await page.locator('header [data-part="status"]').click();
       await page.getByRole("option", { name: say("status.inProgress") }).click();

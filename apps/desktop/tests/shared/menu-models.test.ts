@@ -20,10 +20,6 @@ describe("the models of the agent menu", () => {
     expect(withMenuModels(saved, undefined)).toEqual(saved);
   });
 
-  test("an entry that says nothing is dropped, so the settings are as they were", () => {
-    expect(withMenuModels([pi], { source: "pi", hidden: [], order: [] })).toBeUndefined();
-  });
-
   test("the person's order comes first, and a new model comes after it in the provider's order", () => {
     const models = ["a", "new", "b", "newer", "c"];
     expect(inOrder(models, (id) => id, ["c", "a", "gone", "b"])).toEqual([

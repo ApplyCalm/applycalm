@@ -48,16 +48,6 @@ const columns = (folder: string) =>
     }),
   );
 
-void test("a posting is due when it was never checked, or last checked a day ago or more", () =>
-  inFolder(async (folder) => {
-    const application = await atTime(folder, NOW, addApplication(job("in_progress")));
-    const posting = { application, address: LINK };
-    assert.deepEqual(await atTime(folder, NOW, postingsDue(1)), [posting]);
-    await atTime(folder, NOW, keepPostingAnswer(application, "other"));
-    assert.deepEqual(await atTime(folder, NOW + 24 * HOUR - MINUTE, postingsDue(1)), []);
-    assert.deepEqual(await atTime(folder, NOW + 24 * HOUR, postingsDue(1)), [posting]);
-  }));
-
 void test("a posting is due after as many days as the person chose", () =>
   inFolder(async (folder) => {
     const application = await atTime(folder, NOW, addApplication(job("in_progress")));
@@ -193,10 +183,4 @@ void test("a closed posting stays closed, on the day it closed, whatever a later
         updatedAt: iso(NOW),
       },
     ]);
-  }));
-
-void test("an answer for an application that is not there is refused", () =>
-  inFolder(async (folder) => {
-    const missing = await failure(folder, keepPostingAnswer(99, "closed"));
-    assert.ok(missing instanceof ApplicationNotFound);
   }));

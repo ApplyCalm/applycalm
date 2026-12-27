@@ -47,27 +47,19 @@ async function saysAgain(phone: ScriptedPhone): Promise<string> {
   return heard.waiting[0]?.kind ?? (heard.atWork === undefined ? "aside" : "atWork");
 }
 
-for (const [how, page] of [
-  ["the person took", "taken"],
-  ["a refused button gave them", "refused"],
-] as const)
-  void test(`a form whose tab ${how} needs them in the page, and not the agent's next step`, () =>
-    withPhones(async (desk) => {
-      const { phone } = await paired(desk, "Rana’s phone");
-      const { application, last } = await stopsShort(desk);
-      desk.turns.page.set(application, page);
-      desk.access.jobChanged(application);
-      assert.deepEqual((await hearsList(phone)).atWork, [named(application)]);
-      desk.moment();
-      const waits = { ...named(application), kind: "form", key: `page:${last}` };
-      assert.deepEqual((await hearsList(phone)).waiting, [waits]);
-    }));
+void test("a form whose tab the person took needs them in the page, and not the agent's next step", () =>
+  withPhones(async (desk) => {
+    const { phone } = await paired(desk, "Rana’s phone");
+    const { application, last } = await stopsShort(desk);
+    desk.turns.page.set(application, "taken");
+    desk.access.jobChanged(application);
+    assert.deepEqual((await hearsList(phone)).atWork, [named(application)]);
+    desk.moment();
+    const waits = { ...named(application), kind: "form", key: `page:${last}` };
+    assert.deepEqual((await hearsList(phone)).waiting, [waits]);
+  }));
 
 const ASIDE = {
-  "its snooze and its end by the person": [
-    (id: number) => setSnoozed(id, "2100-01-01T09:00:00.000Z"),
-    (id: number) => setSnoozed(id, null),
-  ],
   "its place under Settled and the way back": [
     (id: number) => setSettled(id, true),
     (id: number) => setSettled(id, false),

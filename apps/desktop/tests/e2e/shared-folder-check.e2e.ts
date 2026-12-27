@@ -109,35 +109,33 @@ async function signInWithKey(page: Page, say: Say) {
   await shown(status(page).getByText(say("settings.providers.state.codexReadyApiKey")));
 }
 
-for (const language of ["en", "ar"] as const) {
-  void test(
-    `in ${language}, a sign-out and a sign-in through a shared folder leave the other account's own check`,
-    LIMIT,
-    async () => {
-      const { app, home, side, say } = await setup(`shared-check-${language}`, language);
-      const { page } = app;
-      const ready = say("settings.providers.state.codexReadyApiKey");
-      try {
-        await page.goto(`applycalm://app/index.html#settings/codex/${SIDE}`);
-        await shown(status(page).getByText(ready));
-        // Nothing checks Side again on its own, so only a new check can see its folder moved.
-        moveFolder(side, `shared-check-moved-${language}`);
-        await open(page, WORK, "Work");
-        await shown(status(page).getByText(ready));
-        await signOut(page, say);
-        assert.equal(existsSync(join(home, "test-login")), false);
-        await sideNamesItsFolder(page, say);
-        await open(page, WORK, "Work");
-        await signInWithKey(page, say);
-        assert.equal(existsSync(join(home, "test-login")), true);
-        await sideNamesItsFolder(page, say);
-        await page.screenshot({ path: join(shots, `${language}.png`) });
-      } finally {
-        await app.close();
-      }
-    },
-  );
-}
+void test(
+  `in ar, a sign-out and a sign-in through a shared folder leave the other account's own check`,
+  LIMIT,
+  async () => {
+    const { app, home, side, say } = await setup(`shared-check-ar`, "ar");
+    const { page } = app;
+    const ready = say("settings.providers.state.codexReadyApiKey");
+    try {
+      await page.goto(`applycalm://app/index.html#settings/codex/${SIDE}`);
+      await shown(status(page).getByText(ready));
+      // Nothing checks Side again on its own, so only a new check can see its folder moved.
+      moveFolder(side, `shared-check-moved-ar`);
+      await open(page, WORK, "Work");
+      await shown(status(page).getByText(ready));
+      await signOut(page, say);
+      assert.equal(existsSync(join(home, "test-login")), false);
+      await sideNamesItsFolder(page, say);
+      await open(page, WORK, "Work");
+      await signInWithKey(page, say);
+      assert.equal(existsSync(join(home, "test-login")), true);
+      await sideNamesItsFolder(page, say);
+      await page.screenshot({ path: join(shots, `ar.png`) });
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 /** Waits for the test Codex to leave `file`, as it does when it starts to hold a read. */
 async function until(file: string) {

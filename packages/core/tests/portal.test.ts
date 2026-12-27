@@ -66,10 +66,6 @@ void test("a state's job portal is one by its own words only on a government's h
   for (const host of others) assert.equal(isPortal(["state_portal"], host), false, host);
 });
 
-void test("a government's host with none of the signs is no portal", () => {
-  assert.equal(isPortal([], PORTAL), false);
-});
-
 /** An application whose job is on the portal's page, asked about with `signs`. */
 const asked = async (folder: string, signs: readonly PortalSign[]) => {
   const { application, runId } = await recorded(folder, false);
@@ -201,21 +197,6 @@ void test("the person can say it is no portal and that it is one again, and the 
     assert.deepEqual(await routeOf(folder), ["board_only"]);
     assert.deepEqual(await inStore(folder, confirmedHosts(application)), []);
     assert.equal(await inStore(folder, dueTurn(application)), "pack");
-  }));
-
-void test("a change before the CV is chosen leads to the same CV proposal", () =>
-  inFolder(async (folder) => {
-    const { application, runId } = await asked(folder, ["national_sign_in"]);
-    await atTime(folder, LATER, answered(application, false));
-    await atTime(folder, LATER, endRun(runId, "ended"));
-    const card = await shownCard(folder, application);
-    await atTime(
-      folder,
-      LATER,
-      keepSiteAnswer(application, { ...card, confirmed: true, change: true }),
-    );
-    assert.deepEqual(await routeOf(folder), ["employer_site"]);
-    assert.equal(await inStore(folder, dueTurn(application)), "fit");
   }));
 
 void test("a change is refused where the card is another, unanswered, no portal's, or its turn works", () =>

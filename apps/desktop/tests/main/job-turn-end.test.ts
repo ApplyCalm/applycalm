@@ -50,13 +50,6 @@ void test("a turn that completes ends the run with no note", async () => {
   assert.deepEqual(turnEnd(await ended(Effect.succeed("completed"))), { state: "ended" });
 });
 
-void test("a turn Codex ends another way fails the run, as stopped", async () => {
-  assert.deepEqual(turnEnd(await ended(Effect.succeed("interrupted"))), {
-    state: "failed",
-    note: { kind: "ended", reason: "stopped" },
-  });
-});
-
 void test("a turn Codex ended as failed fails the run with what Codex said of why", async () => {
   const said = "Selected model is at capacity. Please try a different model.";
   assert.deepEqual(turnEnd(await ended(Effect.fail(new CodexTurnFailed({ message: said })))), {
@@ -123,15 +116,6 @@ void test("a locked turn whose model is not in Codex's own list fails the run, s
   });
 });
 
-void test("another provider fails the run with its address, and the provider to confirm", async () => {
-  const provider = { name: "example", address: "https://llm.example", hash: "made-up" };
-  assert.deepEqual(turnEnd(await ended(Effect.fail(new ProviderNotConfirmed(provider)))), {
-    state: "failed",
-    note: { kind: "provider", provider: "https://llm.example" },
-    provider,
-  });
-});
-
 void test("a provider whose address ApplyCalm cannot tell fails the run with a question for each run", async () => {
   const provider = { name: "corp", address: null, service: "Amazon Bedrock", hash: "made-up" };
   assert.deepEqual(turnEnd(await ended(Effect.fail(new ProviderNotConfirmed(provider)))), {
@@ -156,13 +140,6 @@ const interrupted = async () => {
   return Effect.runPromise(Fiber.await(fiber));
 };
 
-void test("the person's Stop ends the run, and the feed says the person stopped it", async () => {
-  assert.deepEqual(turnEnd(await interrupted(), "byPerson"), {
-    state: "ended",
-    note: { kind: "ended", reason: "byPerson" },
-  });
-});
-
 // An older build reads the mark as a plain Stop, as it ignores fields it doesn't know.
 void test("a job link's turn the person's Send it stopped ends as their Stop, marked as sent", async () => {
   assert.deepEqual(turnEnd(await interrupted(), "sentForm"), {
@@ -175,13 +152,6 @@ void test("the person's Take control ends the run, and the feed says they took i
   assert.deepEqual(turnEnd(await interrupted(), "tookControl"), {
     state: "ended",
     note: { kind: "ended", reason: "tookControl" },
-  });
-});
-
-void test("a turn stopped as its posting closed ends the run, with the closing as its note", async () => {
-  assert.deepEqual(turnEnd(await interrupted(), "postingClosed"), {
-    state: "ended",
-    note: { kind: "ended", reason: "postingClosed" },
   });
 });
 
@@ -286,13 +256,14 @@ void test("a turn whose posting closed keeps that reason when it is stopped agai
 void test("a turn stopped as its posting closed ends the run with that note, whatever its harness did after", async () => {
   const closed = { state: "ended", note: { kind: "ended", reason: "postingClosed" } };
   const exits = [
+    await interrupted(),
     await ended(Effect.succeed("completed")),
     await ended(Effect.fail(new CodexTurnFailed({ message: "The tool call was cut off" }))),
     await ended(Effect.fail(new Error("socket hang up"))),
   ];
   assert.deepEqual(
     exits.map((exit) => turnEnd(exit, "postingClosed")),
-    [closed, closed, closed],
+    [closed, closed, closed, closed],
   );
   const own = new Error("the app's own mistake");
   assert.throws(() => turnEnd(Effect.runSyncExit(Effect.die(own)), "postingClosed"), own);

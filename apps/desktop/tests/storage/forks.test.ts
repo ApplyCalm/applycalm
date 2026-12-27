@@ -257,15 +257,6 @@ void test("a family that cannot be read is told of once, however many changes co
   assert.deepEqual([state.heard, state.failures.length], [[made], 1]);
 });
 
-void test("a page that could not be told hears of the change a moment later", async () => {
-  const { made, first, state, told, again } = await familyHears("forks-deaf");
-  state.deaf = 1;
-  await told.changed(first);
-  assert.deepEqual([state.heard, state.failures, state.waiting.length], [[], [], 1]);
-  await again();
-  assert.deepEqual([state.heard, state.failures], [[made], []]);
-});
-
 void test("a page that still cannot be told is one error, and hears of it at the next change", async () => {
   const { made, first, state, told, again } = await familyHears("forks-deaf-long");
   state.deaf = 2;

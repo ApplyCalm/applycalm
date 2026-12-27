@@ -55,45 +55,40 @@ void test(
   },
 );
 
-for (const language of ["en", "ar"] as const)
-  void test(
-    "a refused Codex identifier explains the failed save in " + language,
-    LIMIT,
-    async () => {
-      const home = realpathSync(freshFolder("long-home-" + language));
-      writeFileSync(join(home, "test-login"), "apiKey");
-      writeFileSync(join(home, "plain-model"), "");
-      writeFileSync(join(home, "long-model"), "");
-      const app = await startApp(
-        freshFolder("long-job-" + language),
-        {
-          language,
-          appearance: "light",
-          codexPath: join(import.meta.dirname, "../key-codex.ts"),
-        },
-        { CODEX_HOME: home },
-      );
-      const { page } = app;
-      const say = messagesOf(language);
-      try {
-        const errors: string[] = [];
-        page.on("pageerror", (error) => errors.push(error.message));
-        await send(page, say, link);
-        await page.locator("[data-part=agent-picker]").click();
-        const menu = page.locator("[data-part=agent-popup]");
-        await menu.getByRole("option").filter({ hasText: "Plain" }).click();
-        await shown(menu.getByText(say("settings.saveFailed")), { timeout: 4000 });
-        await attachmentShot(page, join(shots, language + "-pick.png"));
-        assert.deepEqual(errors, []);
-        assert.equal(
-          await page.evaluate(
-            async (id) => (await window.applycalm.getJob(id)).agent.model,
-            shownId(page),
-          ),
-          null,
-        );
-      } finally {
-        await app.close();
-      }
+void test("a refused Codex identifier explains the failed save in ar", LIMIT, async () => {
+  const home = realpathSync(freshFolder("long-home-ar"));
+  writeFileSync(join(home, "test-login"), "apiKey");
+  writeFileSync(join(home, "plain-model"), "");
+  writeFileSync(join(home, "long-model"), "");
+  const app = await startApp(
+    freshFolder("long-job-ar"),
+    {
+      language: "ar",
+      appearance: "light",
+      codexPath: join(import.meta.dirname, "../key-codex.ts"),
     },
+    { CODEX_HOME: home },
   );
+  const { page } = app;
+  const say = messagesOf("ar");
+  try {
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await send(page, say, link);
+    await page.locator("[data-part=agent-picker]").click();
+    const menu = page.locator("[data-part=agent-popup]");
+    await menu.getByRole("option").filter({ hasText: "Plain" }).click();
+    await shown(menu.getByText(say("settings.saveFailed")), { timeout: 4000 });
+    await attachmentShot(page, join(shots, "ar-pick.png"));
+    assert.deepEqual(errors, []);
+    assert.equal(
+      await page.evaluate(
+        async (id) => (await window.applycalm.getJob(id)).agent.model,
+        shownId(page),
+      ),
+      null,
+    );
+  } finally {
+    await app.close();
+  }
+});

@@ -24,12 +24,6 @@ const helds = (runs: readonly (readonly FeedEvent[])[], heldOpen: readonly strin
     NOW,
   ).feed.filter((item) => item.kind === "held");
 
-void test("a form held now, or let go by Send it and on its way, shows its line with Send it", () => {
-  assert.deepEqual(helds([[held("4f0c", 12)]], ["4f0c"]), [
-    { kind: "held", at: new Date(at(12)), site: SITE, form: "4f0c" },
-  ]);
-});
-
 void test("a form held whose tab another application's turn has shows its line with Send it waiting (Next 340)", () => {
   const shown = view([run([held("4f0c", 12)])], { heldOpen: ["4f0c"], heldWaiting: ["4f0c"] });
   const lines = applicationOf(shown, WORDS, NOW).feed.filter((item) => item.kind === "held");

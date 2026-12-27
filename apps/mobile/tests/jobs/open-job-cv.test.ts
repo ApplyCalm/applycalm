@@ -52,22 +52,16 @@ void test(
 );
 
 // Taken, they leave their fields and stay to be read under their changes.
-for (const [took, kept] of [
-  [true, { ...NEW_REVIEW, sent: COMMENTS.input.comments }],
-  [false, WRITTEN],
-] as const)
-  void test(
-    `comments the computer answered ${took} are ${took ? "shown as sent" : "still to send"}`,
-    LIMIT,
-    () =>
-      reviewed(async ({ guest, job, shown }) => {
-        job.set(WRITTEN);
-        void job.press(COMMENTS);
-        await give(guest, await callTo(guest, "askCvChanges"), took);
-        await give(guest, await callTo(guest, "getJob", 3), REVIEWING);
-        assert.deepEqual((await shown((one) => one.sending === undefined)).review, kept);
-      }),
-  );
+void test("comments the computer answered true are shown as sent", LIMIT, () =>
+  reviewed(async ({ guest, job, shown }) => {
+    job.set(WRITTEN);
+    void job.press(COMMENTS);
+    await give(guest, await callTo(guest, "askCvChanges"), true);
+    await give(guest, await callTo(guest, "getJob", 3), REVIEWING);
+    const kept = { ...NEW_REVIEW, sent: COMMENTS.input.comments };
+    assert.deepEqual((await shown((one) => one.sending === undefined)).review, kept);
+  }),
+);
 
 const HELD = COMMENTS.input.comments;
 const TAKEN = { ...NEW_REVIEW, sent: HELD };
@@ -78,7 +72,6 @@ const holding = (comments: typeof HELD | readonly [], off: readonly number[]) =>
 
 for (const [what, held, off, told, kept] of [
   ["them", HELD, [1], "answered", TAKEN],
-  ["others", [{ index: 0, text: "From before." }], [1], "notArrived", WRITTEN],
   // The same words from the computer's own page come with the switches as they stand there.
   ["them with other switches", HELD, [], "notArrived", WRITTEN],
 ] as const)

@@ -255,20 +255,6 @@ void test("the ready card names the CV file the form holds, and says whether it 
   assert.equal(named(own, "letter.pdf"), undefined);
 });
 
-void test("a form ready to submit with no CV to attach still shows the ready card, naming no CV", () => {
-  const events = [filled("First name", 3), filled("Email", 5), handoff("ready_to_submit", READY)];
-  const shown = applicationOf(view([run(events)], { fillDue: false, status: "ready" }), WORDS, NOW);
-  assert.deepEqual(shown.feed.at(-1), {
-    kind: "ready",
-    at: new Date(at(30)),
-    filled: 2,
-    fromProfile: 2,
-    fromSaved: 0,
-    answered: 0,
-    waits: true,
-  });
-});
-
 void test("after its handoff the person drives the tab, though the turn may still be ending", () => {
   const events = [...FILLING, handoff("ready_to_submit", READY)];
   const ending = view([run(events, "working")], { working: true, drives: true, fillDue: false });
@@ -307,22 +293,6 @@ void test("a form that goes on only after a button waits on the person, with Han
     at: new Date(at(30)),
     text: { en: NEXT, ar: NEXT },
   });
-});
-
-void test("a job link's turn that asked the person to sign in waits on them, with Hand back", () => {
-  const signIn = "Sign in on this job board, then press Hand back.";
-  const handed = {
-    kind: "handoff",
-    reason: "login_required",
-    message: signIn,
-    at: at(30),
-  } as const;
-  const waits = view([run([handed])], { status: "needsYou", fillDue: false });
-  const shown = applicationOf(waits, WORDS, NOW);
-  assert.deepEqual([shown.waiting, shown.handBack, shown.agentDriving], ["page", true, false]);
-  // Any other turn that is due, such as one that failed, has Try again and no Hand back.
-  const failed = applicationOf(view([run([])], { fillDue: false }), WORDS, NOW);
-  assert.deepEqual([failed.waiting, failed.handBack], [undefined, undefined]);
 });
 
 void test("a job link's turn that a Hand back started and that read nothing leaves Hand back to try once more", () => {
@@ -401,12 +371,6 @@ void test("the person's Take control ends the turn with its note, and Hand back 
     at: new Date(at(15)),
     reason: "tookControl",
   });
-});
-
-void test("a turn that reads, not fills, drives the tab only to read", () => {
-  const reading = view([run([], "working")], { working: true, drives: false, fillDue: false });
-  const shown = applicationOf(reading, WORDS, NOW);
-  assert.deepEqual([shown.agentDriving, shown.agentReads, shown.handBack], [true, true, undefined]);
 });
 
 const HELD = { kind: "held", form: "f1", site: "jobs.kestrelmaps.example", at: at(20) } as const;

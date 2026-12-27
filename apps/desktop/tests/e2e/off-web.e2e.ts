@@ -41,8 +41,6 @@ const CALLS = [
 
 for (const [language, appearance] of [
   ["en", "light"],
-  ["ar", "light"],
-  ["en", "dark"],
   ["ar", "dark"],
 ] as const) {
   void test(
@@ -87,77 +85,75 @@ for (const [language, appearance] of [
 const forms = await startFormServer();
 after(() => forms.close());
 
-for (const language of ["en", "ar"] as const) {
-  void test(
-    `in ${language}, a browser refusal leaves the site choice to the person without a retry`,
-    LIMIT,
-    async () => {
-      const form = forms.pageUrl("greenhouse");
-      const calls = [...firstTurnCalls(form).slice(2), JOB_LINK];
-      const app = await appWith(`off-web-site-${language}`, language, [{ calls }]);
-      const say = messagesOf(language);
-      try {
-        const { page } = app;
-        await send(page, say, LINK);
-        await untilEnded(page, "ended: notPublic");
-        const card = await siteCard(page, say, form);
-        const feed = page.locator("[data-part=feed]");
-        assert.equal(await feed.getByRole("button", { name: say("run.tryAgain") }).count(), 0);
-        await shown(feed.getByText(say("run.ended.notPublicSaved"), { exact: true }));
-        await page.screenshot({ path: join(shots, `${language}-site.png`) });
-        await card.getByRole("button", { name: say("site.confirm") }).click();
-        await shown(page.getByText(say("site.confirmed"), { exact: true }), { timeout: STEP_MS });
-        await shown(feed.getByText(say("run.ended.noCv")), { timeout: STEP_MS });
-        await shown(feed.getByText(say("run.ended.notPublicSaved"), { exact: true }));
-      } finally {
-        await app.close();
-      }
-    },
-  );
+void test(
+  "in ar, a browser refusal leaves the site choice to the person without a retry",
+  LIMIT,
+  async () => {
+    const form = forms.pageUrl("greenhouse");
+    const calls = [...firstTurnCalls(form).slice(2), JOB_LINK];
+    const app = await appWith("off-web-site-ar", "ar", [{ calls }]);
+    const say = messagesOf("ar");
+    try {
+      const { page } = app;
+      await send(page, say, LINK);
+      await untilEnded(page, "ended: notPublic");
+      const card = await siteCard(page, say, form);
+      const feed = page.locator("[data-part=feed]");
+      assert.equal(await feed.getByRole("button", { name: say("run.tryAgain") }).count(), 0);
+      await shown(feed.getByText(say("run.ended.notPublicSaved"), { exact: true }));
+      await page.screenshot({ path: join(shots, "ar-site.png") });
+      await card.getByRole("button", { name: say("site.confirm") }).click();
+      await shown(page.getByText(say("site.confirmed"), { exact: true }), { timeout: STEP_MS });
+      await shown(feed.getByText(say("run.ended.noCv")), { timeout: STEP_MS });
+      await shown(feed.getByText(say("run.ended.notPublicSaved"), { exact: true }));
+    } finally {
+      await app.close();
+    }
+  },
+);
 
-  void test(
-    `in ${language}, a question still needs an answer after the browser stops the agent`,
-    LIMIT,
-    async () => {
-      const form = forms.pageUrl("greenhouse");
-      const toForm = {
-        name: "ac_browser_navigate",
-        arguments: { target: { kind: "confirmed-form" } },
-      };
-      const fill = { calls: [toForm, ...ASK_TURN.calls, JOB_LINK] };
-      const turns = turnsIn(language, form, [fill, { calls: [toForm] }]);
-      // The agent finds the public form before it tries to open the job link.
-      turns[1] = { calls: firstTurnCalls(form).slice(2) };
-      const app = await appWith(`off-web-question-${language}`, language, turns);
-      const say = messagesOf(language);
-      try {
-        const { page } = app;
-        await importCvs(page);
-        const fit = await toFitCard(page, say, { link: LINK, form });
-        await fit.getByRole("button", { name: say("fit.tailor") }).click();
-        await shown(page.getByText(SUMMARY), { timeout: STEP_MS });
-        const feed = page.locator("[data-part=feed]");
-        await feed.getByRole("button", { name: say("workspace.approveCv") }).click();
-        await untilEnded(page, "ended: notPublic");
-        const card = feed.locator("article").filter({ hasText: WHY });
-        await shown(card, { timeout: STEP_MS });
-        assert.equal(await feed.getByRole("button", { name: say("run.tryAgain") }).count(), 0);
-        await shown(feed.getByText(say("run.ended.notPublicQuestion")));
-        await page.screenshot({ path: join(shots, `${language}-question.png`) });
-        await card.getByRole("textbox", { name: say("question.answer") }).fill(ANSWER);
-        await card.getByRole("button", { name: say("question.send") }).click();
-        // The stopped turn reads as plainly ended from the saved answer until the fifth one starts.
-        await untilEnded(page, "ended", 5);
-        assert.equal((await endings(page)).length, 5);
-        await shown(feed.getByText(say("run.ended.notPublicSaved"), { exact: true }));
-        assert.equal(await feed.getByRole("button", { name: say("run.tryAgain") }).count(), 0);
-        await page.screenshot({ path: join(shots, `${language}-answered.png`) });
-      } finally {
-        await app.close();
-      }
-    },
-  );
-}
+void test(
+  "in ar, a question still needs an answer after the browser stops the agent",
+  LIMIT,
+  async () => {
+    const form = forms.pageUrl("greenhouse");
+    const toForm = {
+      name: "ac_browser_navigate",
+      arguments: { target: { kind: "confirmed-form" } },
+    };
+    const fill = { calls: [toForm, ...ASK_TURN.calls, JOB_LINK] };
+    const turns = turnsIn("ar", form, [fill, { calls: [toForm] }]);
+    // The agent finds the public form before it tries to open the job link.
+    turns[1] = { calls: firstTurnCalls(form).slice(2) };
+    const app = await appWith("off-web-question-ar", "ar", turns);
+    const say = messagesOf("ar");
+    try {
+      const { page } = app;
+      await importCvs(page);
+      const fit = await toFitCard(page, say, { link: LINK, form });
+      await fit.getByRole("button", { name: say("fit.tailor") }).click();
+      await shown(page.getByText(SUMMARY), { timeout: STEP_MS });
+      const feed = page.locator("[data-part=feed]");
+      await feed.getByRole("button", { name: say("workspace.approveCv") }).click();
+      await untilEnded(page, "ended: notPublic");
+      const card = feed.locator("article").filter({ hasText: WHY });
+      await shown(card, { timeout: STEP_MS });
+      assert.equal(await feed.getByRole("button", { name: say("run.tryAgain") }).count(), 0);
+      await shown(feed.getByText(say("run.ended.notPublicQuestion")));
+      await page.screenshot({ path: join(shots, "ar-question.png") });
+      await card.getByRole("textbox", { name: say("question.answer") }).fill(ANSWER);
+      await card.getByRole("button", { name: say("question.send") }).click();
+      // The stopped turn reads as plainly ended from the saved answer until the fifth one starts.
+      await untilEnded(page, "ended", 5);
+      assert.equal((await endings(page)).length, 5);
+      await shown(feed.getByText(say("run.ended.notPublicSaved"), { exact: true }));
+      assert.equal(await feed.getByRole("button", { name: say("run.tryAgain") }).count(), 0);
+      await page.screenshot({ path: join(shots, "ar-answered.png") });
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 void test(
   "an answer sent during a refusal leaves one retry until the next turn starts",

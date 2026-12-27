@@ -31,14 +31,6 @@ void test("words added at the start and the end show apart from the rest", () =>
   ]);
 });
 
-void test("an Arabic line splits on its spaces as an English one does", () => {
-  assert.deepEqual(roundTrips("بنيت صفحة الحجز.", "بنيت صفحة الحجز السريعة."), [
-    { kind: "same", text: "بنيت صفحة " },
-    { kind: "removed", text: "الحجز." },
-    { kind: "added", text: "الحجز السريعة." },
-  ]);
-});
-
 void test("the same line is one piece, and an empty side is all added or all removed", () => {
   assert.deepEqual(roundTrips("Ran the design system.", "Ran the design system."), [
     { kind: "same", text: "Ran the design system." },

@@ -28,47 +28,41 @@ function clipAddress(box: Element, edge: "top" | "bottom") {
   };
 }
 
-for (const language of ["en", "ar"] as const) {
-  for (const edge of ["top", "bottom"] as const) {
-    void test(
-      `in ${language}, Find passes a match cut by the address box's ${edge} edge`,
-      LIMIT,
-      async () => {
-        const app = await startApp(freshFolder(`find-address-${language}-${edge}`), {
-          language,
-          appearance: language === "en" ? "light" : "dark",
-        });
-        const say = messagesOf(language);
-        try {
-          const { page } = app;
-          await openScreen(page, "workspace/kestrel");
-          const address = page.getByRole("region", { name: say("site.address") });
-          await shown(address);
-          await address.evaluate((box) => {
-            box.textContent = `https://apply.workable.com/job?id=${"7".repeat(700)}&team=marsh&state=${"8".repeat(700)}`;
-          });
-          await addToFeed(page, '<p id="message">team=marsh</p>');
-          await drawn(page);
-          await openFind(page, say);
-          const before = await address.evaluate(clipAddress, edge);
-          assert.ok(before.showing > 0 && before.showing < 4, JSON.stringify(before));
-          await fieldOf(page, say).fill("marsh");
-          await counted(page, 2);
-          const facts = await findFacts(page);
-          assert.deepEqual(facts.inHandIn, ["message"]);
-          assert.ok(facts.inView);
-          assert.equal(await address.evaluate((box) => box.scrollTop), before.top);
-          await page.keyboard.press("Shift+Enter");
-          await counted(page, 2, 1);
-          assert.ok((await findFacts(page)).inView);
-          assert.notEqual(await address.evaluate((box) => box.scrollTop), before.top);
-          await page.screenshot({ path: join(shots, `${language}-${edge}.png`) });
-        } finally {
-          await app.close();
-        }
-      },
-    );
-  }
+for (const edge of ["top", "bottom"] as const) {
+  void test(`in ar, Find passes a match cut by the address box's ${edge} edge`, LIMIT, async () => {
+    const app = await startApp(freshFolder(`find-address-ar-${edge}`), {
+      language: "ar",
+      appearance: "dark",
+    });
+    const say = messagesOf("ar");
+    try {
+      const { page } = app;
+      await openScreen(page, "workspace/kestrel");
+      const address = page.getByRole("region", { name: say("site.address") });
+      await shown(address);
+      await address.evaluate((box) => {
+        box.textContent = `https://apply.workable.com/job?id=${"7".repeat(700)}&team=marsh&state=${"8".repeat(700)}`;
+      });
+      await addToFeed(page, '<p id="message">team=marsh</p>');
+      await drawn(page);
+      await openFind(page, say);
+      const before = await address.evaluate(clipAddress, edge);
+      assert.ok(before.showing > 0 && before.showing < 4, JSON.stringify(before));
+      await fieldOf(page, say).fill("marsh");
+      await counted(page, 2);
+      const facts = await findFacts(page);
+      assert.deepEqual(facts.inHandIn, ["message"]);
+      assert.ok(facts.inView);
+      assert.equal(await address.evaluate((box) => box.scrollTop), before.top);
+      await page.keyboard.press("Shift+Enter");
+      await counted(page, 2, 1);
+      assert.ok((await findFacts(page)).inView);
+      assert.notEqual(await address.evaluate((box) => box.scrollTop), before.top);
+      await page.screenshot({ path: join(shots, `ar-${edge}.png`) });
+    } finally {
+      await app.close();
+    }
+  });
 }
 
 void test("the app never came to the front while the tests ran", neverInFront);

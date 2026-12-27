@@ -245,10 +245,6 @@ void test("an Enter that belongs to an input method is left to it", () => {
   assert.equal(does({ ...ENTER, keyCode: 229 }, "enter", LINE), "leave");
 });
 
-void test("a held Enter sends once and writes no line after it", () => {
-  assert.equal(does({ ...ENTER, repeat: true }, "enter", LINE), "nothing");
-});
-
 // T3 Code's Send messages with (settings.ts, sendShortcut; composerRequiresModifier).
 const WITH_MOD = { ...ENTER, metaKey: true };
 
@@ -308,10 +304,6 @@ void test("where it sends messages of several lines, Enter still sends a message
   assert.equal(does(ENTER, "modEnterForLines", "One line"), "send");
   assert.equal(does(ENTER, "modEnterForLines", "One line\nand another"), "leave");
   assert.equal(does(WITH_MOD, "modEnterForLines", "One line\nand another"), "send");
-});
-
-void test("Enter with Cmd or Ctrl sends whatever was chosen, as before", () => {
-  assert.equal(does(WITH_MOD, "enter", "One line\nand another"), "send");
 });
 
 void test("the second press of a double press that began on the send or queue button is no Stop", () => {

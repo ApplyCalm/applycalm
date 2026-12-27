@@ -155,50 +155,42 @@ async function keepsReminder(page: Page, application: string): Promise<void> {
   assert.deepEqual(days, { sent: days.sent, archived: "", back: days.sent });
 }
 
-for (const [language, appearance] of [
-  ["en", "light"],
-  ["ar", "dark"],
-] as const)
-  void test(
-    `an application put aside comes back with one press in ${language}`,
-    LIMIT,
-    async () => {
-      const folder = freshFolder(`sidebar-conveniences-undo-${language}`);
-      const [librarian, , planner] = await seed(folder);
-      assert.ok(librarian !== undefined && planner !== undefined);
-      await stored(folder, setSnoozed(librarian, ENDED));
-      const say = messagesOf(language);
-      const { page, close } = await startApp(folder, { language, appearance });
-      try {
-        await setPageSize(page, { width: 1280, height: 800 });
-        await undoesSnoozing(page, say);
-        await undoesSettling(page, say, `${language}-${appearance}`);
-        await undoesArchiving(page, say);
-        await undoesMove(page, say);
-        await leavesTyping(page, say);
-        await keepsReminder(page, String(planner));
-      } finally {
-        await close();
-      }
-    },
-  );
+void test(`an application put aside comes back with one press in ar`, LIMIT, async () => {
+  const folder = freshFolder(`sidebar-conveniences-undo-ar`);
+  const [librarian, , planner] = await seed(folder);
+  assert.ok(librarian !== undefined && planner !== undefined);
+  await stored(folder, setSnoozed(librarian, ENDED));
+  const say = messagesOf("ar");
+  const { page, close } = await startApp(folder, { language: "ar", appearance: "dark" });
+  try {
+    await setPageSize(page, { width: 1280, height: 800 });
+    await undoesSnoozing(page, say);
+    await undoesSettling(page, say, `ar-dark`);
+    await undoesArchiving(page, say);
+    await undoesMove(page, say);
+    await leavesTyping(page, say);
+    await keepsReminder(page, String(planner));
+  } finally {
+    await close();
+  }
+});
 
 const nameField = (page: Page, say: Say) =>
   sidebar(page).getByRole("textbox", { name: say("commands.nameField") });
-const NAMES = { en: "Maps, my first pick", ar: "الخرائط، خياري الأول" } as const;
+const NAME = "Maps, my first pick";
 
 /** The menu turns the row into a field, and the name given shows in the sidebar alone. */
-async function renames(page: Page, say: Say, language: "en" | "ar", shot: string): Promise<void> {
+async function renames(page: Page, say: Say, shot: string): Promise<void> {
   await open(page, "Map Editor");
   await choose(page, "Map Editor", say("commands.rename"));
   const field = nameField(page, say).and(page.locator(":focus"));
   await shown(field);
   assert.equal(await field.inputValue(), "Map Editor");
   // The field starts with its text selected, so typing takes its place.
-  await page.keyboard.type(NAMES[language]);
+  await page.keyboard.type(NAME);
   await page.screenshot({ path: join(shots, `rename-${shot}.png`) });
   await page.keyboard.press("Enter");
-  await shown(row(page, NAMES[language]).and(page.locator(":focus")));
+  await shown(row(page, NAME).and(page.locator(":focus")));
   await shown(page.getByRole("heading", { name: "Map Editor" }));
   assert.equal(await row(page, "Map Editor").count(), 0);
 }
@@ -261,48 +253,42 @@ const jobsIn = async (folder: string) =>
     roleTitle,
   }));
 
-for (const [language, appearance] of [
-  ["en", "dark"],
-  ["ar", "light"],
-] as const)
-  void test(
-    `an application takes a name of the person's own in the sidebar in ${language}`,
-    LIMIT,
-    async () => {
-      const folder = freshFolder(`sidebar-conveniences-rename-${language}`);
-      const [, editor] = await seed(folder);
-      assert.ok(editor !== undefined);
-      const before = await jobsIn(folder);
-      const say = messagesOf(language);
-      const { page, close } = await startApp(folder, { language, appearance });
-      try {
-        await setPageSize(page, { width: 1280, height: 800 });
-        await renames(page, say, language, `${language}-${appearance}`);
-        assert.deepEqual(await jobsIn(folder), before);
-        await keepsMenus(page, say);
-        await row(page, NAMES[language]).focus();
-        await namesBack(page, say, NAMES[language]);
-        await leavesRole(page, say, folder, editor);
-      } finally {
-        await close();
-      }
-    },
-  );
+void test(
+  "an application takes a name of the person's own in the sidebar in en",
+  LIMIT,
+  async () => {
+    const folder = freshFolder("sidebar-conveniences-rename-en");
+    const [, editor] = await seed(folder);
+    assert.ok(editor !== undefined);
+    const before = await jobsIn(folder);
+    const say = messagesOf("en");
+    const { page, close } = await startApp(folder, { language: "en", appearance: "dark" });
+    try {
+      await setPageSize(page, { width: 1280, height: 800 });
+      await renames(page, say, "en-dark");
+      assert.deepEqual(await jobsIn(folder), before);
+      await keepsMenus(page, say);
+      await row(page, NAME).focus();
+      await namesBack(page, say, NAME);
+      await leavesRole(page, say, folder, editor);
+    } finally {
+      await close();
+    }
+  },
+);
 
 const SAID = {
-  en: { person: "Lead with the map work.", agent: "I found the form on the employer's page." },
-  ar: { person: "ابدأ بعمل الخرائط.", agent: "وجدت النموذج في موقع جهة العمل." },
+  person: "ابدأ بعمل الخرائط.",
+  agent: "وجدت النموذج في موقع جهة العمل.",
 } as const;
 
-type Words = (typeof SAID)[keyof typeof SAID];
-
 /** One message of the person and one of the agent, in the application of `role`. */
-async function seedTalk(folder: string, application: number, language: "en" | "ar") {
+async function seedTalk(folder: string, application: number) {
   const talk = Effect.gen(function* () {
-    yield* keepMessage(application, SAID[language].person);
+    yield* keepMessage(application, SAID.person);
     const run = yield* startRun(application, "codex");
     yield* takeMessages(application);
-    yield* addRunEvent(run, { kind: "agent", text: SAID[language].agent });
+    yield* addRunEvent(run, { kind: "agent", text: SAID.agent });
     yield* endRun(run, "ended");
   });
   await stored(folder, talk);
@@ -312,10 +298,10 @@ async function seedTalk(folder: string, application: number, language: "en" | "a
 const copied = (folder: string) => readFileSync(join(folder, "copied"), "utf8");
 
 /** The button shows by the pointer or the keyboard on its message, and copies that message alone. */
-async function copiesMessages(page: Page, say: Say, folder: string, words: Words) {
+async function copiesMessages(page: Page, say: Say, folder: string) {
   const buttons = page.locator("[data-part=feed] [data-copy-message]");
   // The link that began the application is the person's first message.
-  const texts = [linkOf("Map Editor"), words.person, words.agent];
+  const texts = [linkOf("Map Editor"), SAID.person, SAID.agent];
   assert.equal(await buttons.count(), texts.length);
   for (const [at, text] of texts.entries()) {
     await page.locator("[data-part=feed]").getByText(text, { exact: true }).hover();
@@ -344,28 +330,24 @@ async function copiesId(page: Page, say: Say, folder: string, shot: string): Pro
   await shown(said.getByText(say("commands.idNotCopied")));
 }
 
-for (const [language, appearance] of [
-  ["en", "light"],
-  ["ar", "dark"],
-] as const)
-  void test(`a message and an application's ID can be copied in ${language}`, LIMIT, async () => {
-    const folder = freshFolder(`sidebar-conveniences-copy-${language}`);
-    const [, editor] = await seed(folder);
-    assert.ok(editor !== undefined);
-    await seedTalk(folder, editor, language);
-    const say = messagesOf(language);
-    const { page, close } = await startApp(folder, { language, appearance });
-    try {
-      await setPageSize(page, { width: 1280, height: 800 });
-      await open(page, "Map Editor");
-      await copiesMessages(page, say, folder, SAID[language]);
-      await copiesId(page, say, folder, `${language}-${appearance}`);
-    } finally {
-      await close();
-    }
-  });
+void test("a message and an application's ID can be copied in ar", LIMIT, async () => {
+  const folder = freshFolder("sidebar-conveniences-copy-ar");
+  const [, editor] = await seed(folder);
+  assert.ok(editor !== undefined);
+  await seedTalk(folder, editor);
+  const say = messagesOf("ar");
+  const { page, close } = await startApp(folder, { language: "ar", appearance: "dark" });
+  try {
+    await setPageSize(page, { width: 1280, height: 800 });
+    await open(page, "Map Editor");
+    await copiesMessages(page, say, folder);
+    await copiesId(page, say, folder, "ar-dark");
+  } finally {
+    await close();
+  }
+});
 
-const WORDS = { en: "I can start in March.", ar: "أستطيع البدء في مارس." } as const;
+const WORDS = "I can start in March.";
 
 /** The agent asked something about each of `applications`, and its turn ended. */
 const ask = (folder: string, applications: readonly number[]) =>
@@ -387,44 +369,36 @@ const messagesIn = (page: Page, application: number) =>
     String(application),
   );
 
-for (const [language, appearance] of [
-  ["en", "dark"],
-  ["ar", "light"],
-] as const)
-  void test(
-    `Cmd or Ctrl+Enter sends and opens the next one that waits in ${language}`,
-    LIMIT,
-    async () => {
-      const folder = freshFolder(`sidebar-conveniences-next-${language}`);
-      const [librarian, editor, planner] = await seed(folder);
-      assert.ok(librarian !== undefined && editor !== undefined && planner !== undefined);
-      await ask(folder, [librarian, planner]);
-      const say = messagesOf(language);
-      const { page, close } = await startApp(folder, { language, appearance });
-      try {
-        // A picture gives the page the window's own height again, so the test keeps to it.
-        await setPageSize(page, { width: 1280, height: 768 });
-        await open(page, "Garden Planner");
-        const box = page.getByRole("textbox", { name: say("composer.label") });
-        await box.fill(WORDS[language]);
-        await box.press(`${MOD}+Enter`);
-        // Map Editor waits on nothing, so it is passed over.
-        await shown(row(page, "Seed Librarian").and(page.locator('[aria-current="page"]')));
-        assert.deepEqual(await messagesIn(page, planner), [WORDS[language]]);
-        assert.deepEqual(await messagesIn(page, librarian), []);
-        assert.equal(await box.inputValue(), "");
-        // The next message can be written at once.
-        await shown(box.and(page.locator(":focus")));
-        await page.screenshot({ path: join(shots, `next-${language}-${appearance}.png`) });
-        // Enter alone sends and stays.
-        await box.fill(WORDS[language]);
-        await box.press("Enter");
-        await shown(page.locator("[data-from=person]").getByText(WORDS[language]));
-        await shown(row(page, "Seed Librarian").and(page.locator('[aria-current="page"]')));
-      } finally {
-        await close();
-      }
-    },
-  );
+void test("Cmd or Ctrl+Enter sends and opens the next one that waits in en", LIMIT, async () => {
+  const folder = freshFolder("sidebar-conveniences-next-en");
+  const [librarian, editor, planner] = await seed(folder);
+  assert.ok(librarian !== undefined && editor !== undefined && planner !== undefined);
+  await ask(folder, [librarian, planner]);
+  const say = messagesOf("en");
+  const { page, close } = await startApp(folder, { language: "en", appearance: "dark" });
+  try {
+    // A picture gives the page the window's own height again, so the test keeps to it.
+    await setPageSize(page, { width: 1280, height: 768 });
+    await open(page, "Garden Planner");
+    const box = page.getByRole("textbox", { name: say("composer.label") });
+    await box.fill(WORDS);
+    await box.press(`${MOD}+Enter`);
+    // Map Editor waits on nothing, so it is passed over.
+    await shown(row(page, "Seed Librarian").and(page.locator('[aria-current="page"]')));
+    assert.deepEqual(await messagesIn(page, planner), [WORDS]);
+    assert.deepEqual(await messagesIn(page, librarian), []);
+    assert.equal(await box.inputValue(), "");
+    // The next message can be written at once.
+    await shown(box.and(page.locator(":focus")));
+    await page.screenshot({ path: join(shots, "next-en-dark.png") });
+    // Enter alone sends and stays.
+    await box.fill(WORDS);
+    await box.press("Enter");
+    await shown(page.locator("[data-from=person]").getByText(WORDS));
+    await shown(row(page, "Seed Librarian").and(page.locator('[aria-current="page"]')));
+  } finally {
+    await close();
+  }
+});
 
 void test("the app never came to the front while the tests ran", neverInFront);

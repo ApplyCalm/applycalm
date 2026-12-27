@@ -1,6 +1,6 @@
-// What a beginner meets when the set-up's AI step goes wrong, in English and Arabic: the install
-// fails, they cancel the sign-in, it never finishes, or there is no internet. Every program is a
-// stand-in (setup-steps.ts).
+// What a beginner meets when the set-up's AI step goes wrong, in Arabic: the install fails, they
+// cancel the sign-in, it never finishes, or there is no internet. Every program is a stand-in
+// (setup-steps.ts).
 import assert from "node:assert/strict";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -16,12 +16,12 @@ const shots = join(import.meta.dirname, "../../dist/e2e/setup-failures");
 rmSync(shots, { recursive: true, force: true });
 mkdirSync(shots, { recursive: true });
 
-for (const language of ["en", "ar"] as const) {
-  const say = messagesOf(language);
-  const appearance = language === "en" ? "light" : "dark";
+{
+  const say = messagesOf("ar");
+  const appearance = "dark";
   const start = (folder: string, cues = {}) =>
-    startApp(folder, { language, appearance, setup: "welcome" }, cues);
-  const shot = (name: string) => join(shots, `${language}-${name}.png`);
+    startApp(folder, { language: "ar", appearance, setup: "welcome" }, cues);
+  const shot = (name: string) => join(shots, `ar-${name}.png`);
   // After a failure the card says what went wrong, and nothing beside it.
   const help = say("setup.ai.installHelp");
   const signedOut = (name: string) => say("settings.providers.tool.signedOut", { name });
@@ -29,8 +29,8 @@ for (const language of ["en", "ar"] as const) {
   const signIn = { name: say("settings.providers.signIn"), exact: true };
   const cancel = { name: say("settings.providers.cancelSignIn"), exact: true };
 
-  void test(`an install that fails can be tried again in ${language}`, LIMIT, async () => {
-    const folder = newPerson(`setup-no-install-${language}`, language);
+  void test(`an install that fails can be tried again in ar`, LIMIT, async () => {
+    const folder = newPerson(`setup-no-install-ar`, "ar");
     plant(join(providerRootOf(folder), "bin", "curl"), "echo 'echo no room >&2; exit 1'");
     const app = await start(folder);
     const { page } = app;
@@ -52,8 +52,8 @@ for (const language of ["en", "ar"] as const) {
     }
   });
 
-  void test(`a cancelled sign-in leaves every way open in ${language}`, LIMIT, async () => {
-    const folder = newPerson(`setup-cancel-${language}`, language);
+  void test(`a cancelled sign-in leaves every way open in ar`, LIMIT, async () => {
+    const folder = newPerson(`setup-cancel-ar`, "ar");
     const bin = hasTool(folder, "grok", false);
     const app = await start(folder);
     const { page } = app;
@@ -75,8 +75,8 @@ for (const language of ["en", "ar"] as const) {
     }
   });
 
-  void test(`a sign-in that never finishes ends by itself in ${language}`, LIMIT, async () => {
-    const folder = newPerson(`setup-expired-${language}`, language);
+  void test(`a sign-in that never finishes ends by itself in ar`, LIMIT, async () => {
+    const folder = newPerson(`setup-expired-ar`, "ar");
     hasTool(folder, "kiro", false, "kiro-cli");
     // The app waits ten minutes. This test gives it three seconds.
     const app = await start(folder, { APPLYCALM_SIGN_IN_MS: "3000" });
@@ -96,8 +96,8 @@ for (const language of ["en", "ar"] as const) {
     }
   });
 
-  void test(`with no internet the card says what to check in ${language}`, LIMIT, async () => {
-    const folder = newPerson(`setup-offline-${language}`, language);
+  void test(`with no internet the card says what to check in ar`, LIMIT, async () => {
+    const folder = newPerson(`setup-offline-ar`, "ar");
     // What curl says when it cannot reach the vendor.
     const words = "curl: (6) Could not resolve host: claude.ai";
     plant(join(providerRootOf(folder), "bin", "curl"), `echo '${words}' >&2\nexit 6`);

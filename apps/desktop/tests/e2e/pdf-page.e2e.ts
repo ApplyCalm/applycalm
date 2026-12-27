@@ -18,26 +18,29 @@ const given = (name: string) =>
 // An A4 page at 200 dots an inch.
 const A4 = { width: 1654, height: 2339 };
 
-for (const name of ["english", "arabic"] as const) {
-  void test(`every page of a CV printed in ${name} becomes a sharp picture`, LIMIT, async () => {
-    const { pages, after } = await drawnPages(name, await printed(name));
-    assert.ok(pages.length > 0);
-    assert.equal(after, "noPage");
-    for (const { pages: count, width, height, jpeg, dark } of pages) {
-      assert.equal(count, pages.length);
-      assert.ok(Math.abs(width - A4.width) <= 1 && Math.abs(height - A4.height) <= 2);
-      // The words are drawn: a page left blank has no dark place, and a broken one is all dark.
-      assert.ok(dark > 0.005 && dark < 0.3, `${name}: ${String(dark)}`);
-      // A phone on a home network has it in a moment.
-      assert.ok(jpeg.length < 1024 * 1024, String(jpeg.length));
-    }
-    assert.equal(new Set(pages.map(({ jpeg }) => jpeg)).size, pages.length);
-  });
+/** Draws the CV printed as `name`, fails unless each page is a sharp picture, and gives them. */
+async function sharpPages(name: "english" | "arabic") {
+  const { pages, after } = await drawnPages(name, await printed(name));
+  assert.ok(pages.length > 0);
+  assert.equal(after, "noPage");
+  for (const { pages: count, width, height, jpeg, dark } of pages) {
+    assert.equal(count, pages.length);
+    assert.ok(Math.abs(width - A4.width) <= 1 && Math.abs(height - A4.height) <= 2);
+    // The words are drawn: a page left blank has no dark place, and a broken one is all dark.
+    assert.ok(dark > 0.005 && dark < 0.3, `${name}: ${String(dark)}`);
+    // A phone on a home network has it in a moment.
+    assert.ok(jpeg.length < 1024 * 1024, String(jpeg.length));
+  }
+  assert.equal(new Set(pages.map(({ jpeg }) => jpeg)).size, pages.length);
+  return pages;
 }
 
+void test("every page of a CV printed in arabic becomes a sharp picture", LIMIT, async () => {
+  await sharpPages("arabic");
+});
+
 void test("a page comes with its words in reading order", LIMIT, async () => {
-  const { pages } = await drawnPages("words", await printed("english"));
-  const [first, second] = pages;
+  const [first, second] = await sharpPages("english");
   assert.match(first?.text ?? "", /^Maya Haddad\s+Frontend engineer/u);
   assert.match(second?.text ?? "", /Corvid Studio/u);
   assert.doesNotMatch(second?.text ?? "", /Maya Haddad/u);

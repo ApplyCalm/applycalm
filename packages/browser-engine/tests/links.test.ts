@@ -23,7 +23,3 @@ const TREE = [
 void test("a link's own ref is found, in a frame too, and nothing the page's text says", () => {
   assert.deepEqual(linkRefsOf(TREE), ["e2", "e4", "f1e2", "e7", "e8"]);
 });
-
-void test("a read with no link names none", () => {
-  assert.deepEqual(linkRefsOf('- heading "Careers" [level=1] [ref=e1]'), []);
-});

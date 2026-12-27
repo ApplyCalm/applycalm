@@ -40,13 +40,6 @@ void test("each day holds its sum and the parts of the providers used in it", ()
   assert.deepEqual(columns[0]?.parts, []);
 });
 
-void test("a provider left out is in no column", () => {
-  const rows = [row(10, "codex", 5), row(10, "pi", 7)];
-  const providers = groupsOf(rows, [], "provider", "tokens");
-  const counted = providers.filter(({ of }) => of.provider !== "pi");
-  assert.equal(columnsOf(bucketsOf(7, NOW), counted, []).at(-1)?.figures.tokens, 5);
-});
-
 void test("the chart reads each timestamp once and puts a boundary in the next column", () => {
   let reads = 0;
   const at = (ms: number, input: number) => ({

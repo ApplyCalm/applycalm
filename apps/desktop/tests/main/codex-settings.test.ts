@@ -94,19 +94,6 @@ function plantFailingCodex(name: string, stderr: string): string {
   return path;
 }
 
-void test("an account whose named home changed shows so, with no sign-in and no models", () => {
-  const changed = homeChangedOverview({
-    binaryPath: "/made-up/bin/codex",
-    configuredPath: null,
-    selectedModel: "gpt-6.2-sol",
-  });
-  assert.equal(changed.state, "homeChanged");
-  assert.equal(changed.binaryPath, "/made-up/bin/codex");
-  assert.equal(changed.signedIn, false);
-  assert.equal(changed.accountKind, null);
-  assert.deepEqual(changed.models, []);
-});
-
 const CHANGED = homeChangedOverview({
   binaryPath: null,
   configuredPath: null,
@@ -127,23 +114,6 @@ void test("a rejected key stays out of the IPC error and its console output", as
       },
     );
   }
-});
-
-void test("a sign-in in a named home that changed starts no Codex and ends showing the change", async () => {
-  let started = 0;
-  const result = await checkedSignIn({
-    sessions: codexSessions(),
-    method: "chatgpt",
-    env: () => Promise.resolve(undefined),
-    changed: () => CHANGED,
-    signIn: () => {
-      started += 1;
-      return Promise.resolve("signedIn");
-    },
-    overview: () => Promise.resolve(CHANGED),
-  });
-  assert.deepEqual(result, { kind: "homeChanged", overview: CHANGED });
-  assert.equal(started, 0);
 });
 
 void test("Cancel during the first folder check clears an outdated default account", async () => {

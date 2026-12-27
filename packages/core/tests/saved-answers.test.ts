@@ -77,20 +77,6 @@ void test("an edit keeps the person's new words in their language, first in the 
     ]);
   }));
 
-void test("a removed answer is gone from the list and from what the agent reads", () =>
-  inFolder(async (folder) => {
-    const { why, start } = await twoSaved(folder);
-    await inStore(folder, removeSavedAnswer(why.id));
-    const kept = await inStore(folder, listSavedAnswers);
-    assert.deepEqual(
-      kept.map(({ id }) => id),
-      [start.id],
-    );
-    assert.deepEqual(await forTheAgent(folder), [
-      { question: START, answer: "From 1 March", language: "en" },
-    ]);
-  }));
-
 void test("an edit or a removal of an answer no longer saved fails, and changes nothing", () =>
   inFolder(async (folder) => {
     const { why, start } = await twoSaved(folder);
@@ -99,6 +85,9 @@ void test("an edit or a removal of an answer no longer saved fails, and changes 
     assert.deepEqual(await failure(folder, editSavedAnswer(why.id, "Maps couriers read.")), gone);
     assert.deepEqual(await failure(folder, removeSavedAnswer(why.id)), gone);
     assert.deepEqual(await inStore(folder, listSavedAnswers), [start]);
+    assert.deepEqual(await forTheAgent(folder), [
+      { question: START, answer: "From 1 March", language: "en" },
+    ]);
   }));
 
 void test("an edit begun under a saved question's words fails once a card saves an answer to them in another case, and changes nothing", () =>

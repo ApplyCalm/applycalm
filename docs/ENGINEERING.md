@@ -97,7 +97,7 @@ Electrobun, a desktop framework that runs on Bun, is not an option for now. The 
 
 1. Tests use the local form server and the fake harness only.
 2. Tests never open a live employer site, never use a real AI, and never send an application anywhere.
-3. Every journey runs twice: in English (left to right) and in Arabic (right to left), with screenshots compared in both.
+3. Each behaviour runs once, in one language. Each distinct screen is checked once in English (left to right) and once in Arabic (right to left). The journeys that `checks/journeys.ts` names run in both. The owner chose this on 2026-12-26.
 
 **Scenarios in the first suite:**
 

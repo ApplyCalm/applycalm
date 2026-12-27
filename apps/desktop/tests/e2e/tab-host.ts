@@ -36,7 +36,6 @@ async function picturesRun(name: string, at: { page: string; result: string }): 
   if (name === "phone-stream-taps") return (await import("./tab-phone-taps.ts")).phoneTapsOfTab(at);
   const pictures = await import("./tab-phone-pictures.ts");
   if (name === "phone-pictures") return pictures.phonePicturesOfTab(at);
-  if (name === "phone-share") return pictures.phoneShareOfTab(at);
   throw new Error(`tab-host has no run ${name}`);
 }
 

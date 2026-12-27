@@ -43,44 +43,43 @@ async function numbers(page: Page, part: string): Promise<string[]> {
   return texts.filter((text) => /[0-9٠-٩]/.test(text));
 }
 
-for (const appearance of ["light", "dark"] as const)
-  void test(
-    `in Arabic, the digits a person picks are on every page and stay (${appearance})`,
-    LIMIT,
-    async () => {
-      const say = messagesOf("ar");
-      const folder = freshFolder(`digits-${appearance}`);
-      const app = await startApp(folder, { language: "ar", appearance });
-      try {
-        const { page } = app;
-        await setPageSize(page, { width: 1280, height: 900 });
-        await openSettings(page, "general");
-        const row = page.getByRole("radiogroup", { name: say("settings.digits.label") });
-        await shown(row.getByRole("radio", { name: "0123", checked: true }));
-        await row.getByRole("radio", { name: "٠١٢٣" }).click();
-        await shown(row.getByRole("radio", { name: "٠١٢٣", checked: true }));
-        await attachmentShot(page, join(shots, `${appearance}-settings.png`));
-        for (const [route, part] of PAGES) {
-          await preview(page, route);
-          const found = await numbers(page, part);
-          assert.ok(found.length > 0, `${route} shows no number`);
-          for (const text of found) assert.doesNotMatch(text, /[0-9]/, route);
-          await attachmentShot(page, join(shots, `${appearance}-${route.replace("/", "-")}.png`));
-        }
-      } finally {
-        await app.close();
+void test(
+  "in Arabic, the digits a person picks are on every page and stay (dark)",
+  LIMIT,
+  async () => {
+    const say = messagesOf("ar");
+    const folder = freshFolder("digits-dark");
+    const app = await startApp(folder, { language: "ar", appearance: "dark" });
+    try {
+      const { page } = app;
+      await setPageSize(page, { width: 1280, height: 900 });
+      await openSettings(page, "general");
+      const row = page.getByRole("radiogroup", { name: say("settings.digits.label") });
+      await shown(row.getByRole("radio", { name: "0123", checked: true }));
+      await row.getByRole("radio", { name: "٠١٢٣" }).click();
+      await shown(row.getByRole("radio", { name: "٠١٢٣", checked: true }));
+      await attachmentShot(page, join(shots, "dark-settings.png"));
+      for (const [route, part] of PAGES) {
+        await preview(page, route);
+        const found = await numbers(page, part);
+        assert.ok(found.length > 0, `${route} shows no number`);
+        for (const text of found) assert.doesNotMatch(text, /[0-9]/, route);
+        await attachmentShot(page, join(shots, `dark-${route.replace("/", "-")}.png`));
       }
-      const again = await startApp(folder);
-      try {
-        await openSettings(again.page, "general");
-        await shown(again.page.getByRole("radio", { name: "٠١٢٣", checked: true }));
-        await again.page.getByRole("radio", { name: "English" }).click();
-        await shown(again.page.locator("html[lang=en]"));
-        assert.equal(await again.page.getByRole("radio", { name: "٠١٢٣" }).count(), 0);
-      } finally {
-        await again.close();
-      }
-    },
-  );
+    } finally {
+      await app.close();
+    }
+    const again = await startApp(folder);
+    try {
+      await openSettings(again.page, "general");
+      await shown(again.page.getByRole("radio", { name: "٠١٢٣", checked: true }));
+      await again.page.getByRole("radio", { name: "English" }).click();
+      await shown(again.page.locator("html[lang=en]"));
+      assert.equal(await again.page.getByRole("radio", { name: "٠١٢٣" }).count(), 0);
+    } finally {
+      await again.close();
+    }
+  },
+);
 
 void test("the app never came to the front while the tests ran", neverInFront);

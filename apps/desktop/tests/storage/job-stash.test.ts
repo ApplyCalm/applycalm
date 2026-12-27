@@ -87,15 +87,6 @@ void test("messages put aside at the same moment are all kept, and one is taken 
   );
 });
 
-void test("what a message mentions is put aside with it", async () => {
-  const { id, stash, services } = await opened("job-stash-mentions");
-  const application = String(id);
-  const mentions = await mentioned(services);
-  await stash.put({ application, ...words("One."), mentions });
-  const [held] = parseStash(await stash.read(application));
-  assert.deepEqual(held?.mentions, mentions);
-});
-
 void test("what the person deletes leaves no name in the messages put aside, one put aside later too", async () => {
   const { id, stash, services, workspace, folder } = await opened("job-stash-deleted");
   const application = String(id);
@@ -129,7 +120,7 @@ void test("a draft is marked as it is read, so one a crash left with a deleted n
     await stash.put({ application, ...words(text), mentions: [entry, other] });
   // The app closed right after the delete, before it reached the drafts.
   await workspace(removeEntry(entry.id));
-  const read = await stash.read(application);
+  const read = parseStash(await stash.read(application));
   assert.deepEqual(
     read.map(({ mentions }) => mentions),
     [

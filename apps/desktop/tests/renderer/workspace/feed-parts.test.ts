@@ -58,16 +58,6 @@ void test("a Stop belongs to the run before it alone", () => {
   assert.equal(folds.get(2)?.stopped, true);
 });
 
-void test("a run stands open while it works and folds when it ends", () => {
-  assert.equal(foldOpen({ live: true, stopped: false, latest: true }, undefined), true);
-  assert.equal(foldOpen({ live: false, stopped: false, latest: true }, undefined), false);
-});
-
-void test("a run the person stopped stays open until a newer run starts", () => {
-  assert.equal(foldOpen({ live: false, stopped: true, latest: true }, undefined), true);
-  assert.equal(foldOpen({ live: false, stopped: true, latest: false }, undefined), false);
-});
-
 void test("the person folds and reopens a live run, and then it ends folded", () => {
   const working = { live: true, stopped: false, latest: true };
   assert.equal(foldOpen(working, { live: true, open: false }), false);
@@ -153,25 +143,6 @@ void test("a message with pictures joins only the one after it, as its pictures 
       [2, { before: true, after: false }],
     ],
   );
-});
-
-void test("a message about fields joins only the one after it, as their chips stand before its bubble", () => {
-  const page = "https://jobs.example.com/apply";
-  const fields = [{ question: "City", kind: "textbox" as const, nth: 1, of: 1, page }];
-  const pointed: FeedItem = { kind: "person", at, text: "Two", fields };
-  assert.deepEqual(
-    [...joinsOf([wrote("One"), pointed, wrote("Three")])],
-    [
-      [1, { before: false, after: true }],
-      [2, { before: true, after: false }],
-    ],
-  );
-});
-
-void test("an unfamiliar file leaves a gap between its message and the one before it", () => {
-  const otherFiles = [{ id: 1, name: "sample.example" }];
-  const sent: FeedItem = { kind: "person", at, text: "Two", otherFiles };
-  assert.equal(joinsOf([wrote("One"), sent]).size, 0);
 });
 
 // The council found a row keyed by its place lost the person's press when a row before it came

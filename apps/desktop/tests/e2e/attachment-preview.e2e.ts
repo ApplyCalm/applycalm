@@ -52,8 +52,6 @@ async function drawsPicture(dialog: Locator, name: string, at: string) {
 
 const LOOKS = [
   ["en", "light"],
-  ["en", "dark"],
-  ["ar", "light"],
   ["ar", "dark"],
 ] as const;
 
@@ -95,54 +93,53 @@ for (const [language, appearance] of LOOKS) {
       }
     },
   );
-
-  void test(
-    `in ${language} and ${appearance}, a PDF in the draft shows its pages before it is sent`,
-    LIMIT,
-    async () => {
-      const label = `${language}-${appearance}`;
-      const app = await appWith(`draft-pdf-${label}`, language, TURNS, appearance);
-      const say = messagesOf(language);
-      try {
-        const { page } = app;
-        await toFit(page, say);
-        await pick(page, [PDF]);
-        const opener = previewOf(page, say, PDF.name);
-        await shown(opener, { timeout: STEP_MS });
-        await attachmentShot(page, join(shots, `${label}-draft.png`));
-        await opener.press("Enter");
-        const dialog = page.getByRole("dialog", { name: PDF.name });
-        await shown(dialog.locator("[data-pdf][data-state=open]"), { timeout: STEP_MS });
-        const words = dialog.locator("[data-pdf-text][data-drawn]").first();
-        await shown(words, { timeout: STEP_MS });
-        assert.match((await words.textContent()) ?? "", /Rana Example/u);
-        // One worker reads the file and one paints it, and both end with the preview.
-        assert.equal(page.workers().length, 2);
-        await attachmentShot(page, join(shots, `${label}-pdf.png`));
-        await dialog.getByRole("button", { name: say("pdf.close") }).click();
-        await shown(dialog, { state: "detached" });
-        // PDF.js gets a moment to take its fonts out before both workers end.
-        await Promise.all(
-          page.workers().map((worker) => worker.waitForEvent("close", { timeout: STEP_MS })),
-        );
-        assert.equal(page.workers().length, 0);
-        assert.ok(await opener.evaluate((button) => button === document.activeElement));
-        // The preview takes a copy, so the bytes still go with the message.
-        await page.locator("#composer").fill(WORDS[language]);
-        await sendButton(page, say).click();
-        const feed = page.locator("[data-part=feed]");
-        await shown(
-          feed.getByRole("button", { name: say("feed.previewDocument", { name: PDF.name }) }),
-          {
-            timeout: STEP_MS,
-          },
-        );
-      } finally {
-        await app.close();
-      }
-    },
-  );
 }
+
+void test(
+  "in ar and dark, a PDF in the draft shows its pages before it is sent",
+  LIMIT,
+  async () => {
+    const app = await appWith("draft-pdf", "ar", TURNS, "dark");
+    const say = messagesOf("ar");
+    try {
+      const { page } = app;
+      await toFit(page, say);
+      await pick(page, [PDF]);
+      const opener = previewOf(page, say, PDF.name);
+      await shown(opener, { timeout: STEP_MS });
+      await attachmentShot(page, join(shots, "ar-dark-draft.png"));
+      await opener.press("Enter");
+      const dialog = page.getByRole("dialog", { name: PDF.name });
+      await shown(dialog.locator("[data-pdf][data-state=open]"), { timeout: STEP_MS });
+      const words = dialog.locator("[data-pdf-text][data-drawn]").first();
+      await shown(words, { timeout: STEP_MS });
+      assert.match((await words.textContent()) ?? "", /Rana Example/u);
+      // One worker reads the file and one paints it, and both end with the preview.
+      assert.equal(page.workers().length, 2);
+      await attachmentShot(page, join(shots, "ar-dark-pdf.png"));
+      await dialog.getByRole("button", { name: say("pdf.close") }).click();
+      await shown(dialog, { state: "detached" });
+      // PDF.js gets a moment to take its fonts out before both workers end.
+      await Promise.all(
+        page.workers().map((worker) => worker.waitForEvent("close", { timeout: STEP_MS })),
+      );
+      assert.equal(page.workers().length, 0);
+      assert.ok(await opener.evaluate((button) => button === document.activeElement));
+      // The preview takes a copy, so the bytes still go with the message.
+      await page.locator("#composer").fill(WORDS.ar);
+      await sendButton(page, say).click();
+      const feed = page.locator("[data-part=feed]");
+      await shown(
+        feed.getByRole("button", { name: say("feed.previewDocument", { name: PDF.name }) }),
+        {
+          timeout: STEP_MS,
+        },
+      );
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 void test("a picture sent alone opens with no way to another", LIMIT, async () => {
   const app = await appWith("sent-preview-one", "en", TURNS);

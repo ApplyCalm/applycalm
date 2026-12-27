@@ -137,113 +137,112 @@ for (const language of ["en", "ar"] as const) {
       }
     },
   );
-
-  void test(
-    `in ${language}, Shift and Enter start a new line in the message box, and Enter alone sends it, once`,
-    LIMIT,
-    async () => {
-      const userData = freshFolder(`composer-enter-${language}`);
-      writeFileSync(fakeHarnessFile(userData), `${JSON.stringify(firstTurnCalls(FORM))}\n`);
-      const app = await startApp(userData, { language, appearance: "light" });
-      const say = messagesOf(language);
-      try {
-        const { page } = app;
-        const box = boxOf(page, say);
-        await shown(box);
-        await box.fill(LINE);
-        await box.press("Shift+Enter");
-        assert.equal(await box.inputValue(), `${LINE}\n`);
-        // Nothing written sends nothing, and the box keeps what it holds.
-        await box.fill("  ");
-        await box.press("Enter");
-        assert.equal(await box.inputValue(), "  ");
-        // Send is an outline until there are words to send, then it is filled.
-        const send = page.getByRole("button", { name: say("composer.send"), exact: true });
-        await shown(send.and(page.locator(":not(.bg-action)")));
-        const edge = await send.evaluate((button) => {
-          const { borderTopColor, borderTopStyle, borderTopWidth } = getComputedStyle(button);
-          return { colour: borderTopColor, style: borderTopStyle, width: borderTopWidth };
-        });
-        assert.notEqual(edge.colour, "rgba(0, 0, 0, 0)");
-        assert.deepEqual([edge.style, edge.width], ["solid", "1px"]);
-        await box.fill(LINK);
-        await shown(send.and(page.locator(".bg-action")));
-        // An Enter that picks an input method's candidate, a held Enter and Alt with Enter send
-        // nothing (the council on 10784683).
-        for (const key of [{ keyCode: 229 }, { repeat: true }, { altKey: true }]) {
-          await box.dispatchEvent("keydown", { key: "Enter", ...key });
-          assert.equal(await box.inputValue(), LINK, JSON.stringify(key));
-        }
-        await box.press("Enter");
-        await siteCard(page, say, FORM);
-        assert.equal(await boxOf(page, say).inputValue(), "");
-        const clip = page.getByRole("button", { name: say("composer.attach"), exact: true });
-        await shown(clip);
-        const picker = page.locator("[data-part=agent-picker]");
-        await shown(picker);
-        await shown(page.getByRole("button", { name: say("composer.send"), exact: true }));
-        const paperclip = await clip.boundingBox();
-        const drafts = await page.locator("[data-part=stash]").boundingBox();
-        const mode = await page.locator("[data-part=step-mode]").boundingBox();
-        assert.ok(paperclip && drafts && mode);
-        const foot = await boxFacts(page);
-        assert.equal(foot.toEnd, 9);
-        // The drafts stand after the paperclip in both languages, and the mode picker after them.
-        const row = language === "ar" ? [mode, drafts, paperclip] : [paperclip, drafts, mode];
-        const gaps = row.flatMap((part, at) => {
-          const next = row[at + 1];
-          return next ? [next.x - part.x - part.width] : [];
-        });
-        assert.deepEqual(gaps.map(Math.round), [8, 8]);
-        if (language === "en") assert.equal(foot.pickerGap, 8);
-        await page.screenshot({ path: join(shots, `${language}-with-paperclip.png`) });
-        // One message of the person's is in the feed, and it is the link.
-        const sent = page.locator('[data-from="person"]');
-        assert.equal(await sent.count(), 1);
-        assert.equal(await sent.getByText(LINK, { exact: true }).count(), 1);
-      } finally {
-        await app.close();
-      }
-    },
-  );
-
-  void test(
-    `in ${language}, a message the app could not keep comes back to the box, with a line that says so`,
-    LIMIT,
-    async () => {
-      const userData = freshFolder(`composer-unsent-${language}`);
-      writeFileSync(fakeHarnessFile(userData), `${JSON.stringify(firstTurnCalls(FORM))}\n`);
-      const app = await startApp(userData, { language, appearance: "light" });
-      const say = messagesOf(language);
-      try {
-        const { page } = app;
-        const box = boxOf(page, say);
-        await shown(box);
-        // The link that starts the application is not kept either, and comes back.
-        await unsent(page, say, userData, LINK);
-        // A start that was not kept leaves no application behind.
-        assert.deepEqual(await page.evaluate(() => window.applycalm.listApplications()), []);
-        await box.press("Enter");
-        await siteCard(page, say, FORM);
-        await unsent(page, say, userData, LINE);
-        // A picture tried after it leaves the line, which goes only with the next send.
-        await pickFiles(page, [png("form.png", await drawnPng(page, "Made-up form"))]);
-        await shown(page.getByRole("alert").getByText(say("composer.refused.early")));
-        await shown(page.getByRole("alert").getByText(say("composer.notSent")));
-        await page.screenshot({ path: join(shots, `${language}-light-unsent.png`) });
-        const sent = page.locator('[data-from="person"]');
-        assert.equal(await sent.getByText(LINE, { exact: true }).count(), 0);
-        // Sent again once the store is free, the message is kept and the line goes.
-        await box.press("Enter");
-        await shown(sent.getByText(LINE, { exact: true }), { timeout: STEP_MS });
-        assert.equal(await box.inputValue(), "");
-        assert.equal(await page.getByText(say("composer.notSent")).count(), 0);
-      } finally {
-        await app.close();
-      }
-    },
-  );
 }
+
+void test(
+  "in ar, Shift and Enter start a new line in the message box, and Enter alone sends it, once",
+  LIMIT,
+  async () => {
+    const userData = freshFolder("composer-enter-ar");
+    writeFileSync(fakeHarnessFile(userData), `${JSON.stringify(firstTurnCalls(FORM))}\n`);
+    const app = await startApp(userData, { language: "ar", appearance: "light" });
+    const say = messagesOf("ar");
+    try {
+      const { page } = app;
+      const box = boxOf(page, say);
+      await shown(box);
+      await box.fill(LINE);
+      await box.press("Shift+Enter");
+      assert.equal(await box.inputValue(), `${LINE}\n`);
+      // Nothing written sends nothing, and the box keeps what it holds.
+      await box.fill("  ");
+      await box.press("Enter");
+      assert.equal(await box.inputValue(), "  ");
+      // Send is an outline until there are words to send, then it is filled.
+      const send = page.getByRole("button", { name: say("composer.send"), exact: true });
+      await shown(send.and(page.locator(":not(.bg-action)")));
+      const edge = await send.evaluate((button) => {
+        const { borderTopColor, borderTopStyle, borderTopWidth } = getComputedStyle(button);
+        return { colour: borderTopColor, style: borderTopStyle, width: borderTopWidth };
+      });
+      assert.notEqual(edge.colour, "rgba(0, 0, 0, 0)");
+      assert.deepEqual([edge.style, edge.width], ["solid", "1px"]);
+      await box.fill(LINK);
+      await shown(send.and(page.locator(".bg-action")));
+      // An Enter that picks an input method's candidate, a held Enter and Alt with Enter send
+      // nothing (the council on 10784683).
+      for (const key of [{ keyCode: 229 }, { repeat: true }, { altKey: true }]) {
+        await box.dispatchEvent("keydown", { key: "Enter", ...key });
+        assert.equal(await box.inputValue(), LINK, JSON.stringify(key));
+      }
+      await box.press("Enter");
+      await siteCard(page, say, FORM);
+      assert.equal(await boxOf(page, say).inputValue(), "");
+      const clip = page.getByRole("button", { name: say("composer.attach"), exact: true });
+      await shown(clip);
+      const picker = page.locator("[data-part=agent-picker]");
+      await shown(picker);
+      await shown(page.getByRole("button", { name: say("composer.send"), exact: true }));
+      const paperclip = await clip.boundingBox();
+      const drafts = await page.locator("[data-part=stash]").boundingBox();
+      const mode = await page.locator("[data-part=step-mode]").boundingBox();
+      assert.ok(paperclip && drafts && mode);
+      const foot = await boxFacts(page);
+      assert.equal(foot.toEnd, 9);
+      // The drafts stand after the paperclip in both languages, and the mode picker after them.
+      const row = [mode, drafts, paperclip];
+      const gaps = row.flatMap((part, at) => {
+        const next = row[at + 1];
+        return next ? [next.x - part.x - part.width] : [];
+      });
+      assert.deepEqual(gaps.map(Math.round), [8, 8]);
+      await page.screenshot({ path: join(shots, "ar-with-paperclip.png") });
+      // One message of the person's is in the feed, and it is the link.
+      const sent = page.locator('[data-from="person"]');
+      assert.equal(await sent.count(), 1);
+      assert.equal(await sent.getByText(LINK, { exact: true }).count(), 1);
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+void test(
+  "in en, a message the app could not keep comes back to the box, with a line that says so",
+  LIMIT,
+  async () => {
+    const userData = freshFolder("composer-unsent-en");
+    writeFileSync(fakeHarnessFile(userData), `${JSON.stringify(firstTurnCalls(FORM))}\n`);
+    const app = await startApp(userData, { language: "en", appearance: "light" });
+    const say = messagesOf("en");
+    try {
+      const { page } = app;
+      const box = boxOf(page, say);
+      await shown(box);
+      // The link that starts the application is not kept either, and comes back.
+      await unsent(page, say, userData, LINK);
+      // A start that was not kept leaves no application behind.
+      assert.deepEqual(await page.evaluate(() => window.applycalm.listApplications()), []);
+      await box.press("Enter");
+      await siteCard(page, say, FORM);
+      await unsent(page, say, userData, LINE);
+      // A picture tried after it leaves the line, which goes only with the next send.
+      await pickFiles(page, [png("form.png", await drawnPng(page, "Made-up form"))]);
+      await shown(page.getByRole("alert").getByText(say("composer.refused.early")));
+      await shown(page.getByRole("alert").getByText(say("composer.notSent")));
+      await page.screenshot({ path: join(shots, "en-light-unsent.png") });
+      const sent = page.locator('[data-from="person"]');
+      assert.equal(await sent.getByText(LINE, { exact: true }).count(), 0);
+      // Sent again once the store is free, the message is kept and the line goes.
+      await box.press("Enter");
+      await shown(sent.getByText(LINE, { exact: true }), { timeout: STEP_MS });
+      assert.equal(await box.inputValue(), "");
+      assert.equal(await page.getByText(say("composer.notSent")).count(), 0);
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 /** Reads the application the page shows until no turn of it works. */
 async function untilIdle(page: Page): Promise<void> {
@@ -281,38 +280,41 @@ async function unsent(page: Page, say: Say, userData: string, text: string): Pro
   assert.equal(await box.inputValue(), text);
 }
 
-for (const language of ["en", "ar"] as const)
-  for (const appearance of ["light", "dark"] as const)
-    void test(
-      `the message box and Scroll to end pass the design review in ${language}, ${appearance}`,
-      LIMIT,
-      async () => {
-        const app = await startApp(freshFolder(`composer-look-${language}-${appearance}`), {
-          language,
-          appearance,
-        });
-        const say = messagesOf(language);
-        try {
-          const { page } = app;
-          for (const size of SIZES) {
-            const name = `${language}-${appearance}-${size.width}`;
-            await setPageSize(page, size);
-            // An agent at work: Stop takes the send button's place.
-            await openScreen(page, "workspace/kestrel/reading");
-            await shown(page.getByRole("button", { name: say("composer.stop"), exact: true }));
-            await page.screenshot({ path: join(shots, `${name}-working.png`) });
-            // An agent that waits: Send, three lines written, and the feed read back from its end.
-            await openScreen(page, "workspace/tallbird");
-            await shown(page.getByRole("button", { name: say("composer.send") }));
-            await boxOf(page, say).fill(lines(3));
-            await page.evaluate(readBack, 300);
-            await shown(page.getByRole("button", { name: say("feed.toEnd") }));
-            await page.screenshot({ path: join(shots, `${name}-read-back.png`) });
-          }
-        } finally {
-          await app.close();
+for (const [language, appearance] of [
+  ["en", "light"],
+  ["ar", "dark"],
+] as const) {
+  void test(
+    `the message box and Scroll to end pass the design review in ${language}, ${appearance}`,
+    LIMIT,
+    async () => {
+      const app = await startApp(freshFolder(`composer-look-${language}-${appearance}`), {
+        language,
+        appearance,
+      });
+      const say = messagesOf(language);
+      try {
+        const { page } = app;
+        for (const size of SIZES) {
+          const name = `${language}-${appearance}-${size.width}`;
+          await setPageSize(page, size);
+          // An agent at work: Stop takes the send button's place.
+          await openScreen(page, "workspace/kestrel/reading");
+          await shown(page.getByRole("button", { name: say("composer.stop"), exact: true }));
+          await page.screenshot({ path: join(shots, `${name}-working.png`) });
+          // An agent that waits: Send, three lines written, and the feed read back from its end.
+          await openScreen(page, "workspace/tallbird");
+          await shown(page.getByRole("button", { name: say("composer.send") }));
+          await boxOf(page, say).fill(lines(3));
+          await page.evaluate(readBack, 300);
+          await shown(page.getByRole("button", { name: say("feed.toEnd") }));
+          await page.screenshot({ path: join(shots, `${name}-read-back.png`) });
         }
-      },
-    );
+      } finally {
+        await app.close();
+      }
+    },
+  );
+}
 
 void test("the app never came to the front while the tests ran", neverInFront);

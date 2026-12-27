@@ -1,7 +1,7 @@
 // The choices of General (docs/T3_FEATURES.md §11: font size, contrast, motion, time format, send
-// key and confirmations), each made as a person makes it and then seen at work on made-up data, in
-// English and Arabic, light and dark. The screens are then drawn at the largest text with the
-// strongest contrast. It keeps a picture of each in apps/desktop/dist/e2e/choices.
+// key and confirmations), each made as a person makes it and then seen at work on made-up data. The
+// screens are then drawn in English and Arabic at the largest text with the strongest contrast. It
+// keeps a picture of each in apps/desktop/dist/e2e/choices.
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts choices
 import assert from "node:assert/strict";
 import { mkdirSync, rmSync } from "node:fs";
@@ -195,72 +195,62 @@ async function archivesAtOnce(page: Page, say: Say, id: string): Promise<void> {
   assert.equal(record.application.status, "archived");
 }
 
+void test("each choice of General is at work once made, and stays (ar, dark)", LIMIT, async () => {
+  const say = messagesOf("ar");
+  const folder = freshFolder("choices-ar");
+  const id = await seed(folder);
+  const app = await startApp(folder, { language: "ar", appearance: "dark" });
+  try {
+    const { page } = app;
+    await setPageSize(page, { width: 1280, height: 900 });
+    await openSettings(page, "general");
+    await attachmentShot(page, join(shots, "ar-dark-general-default.png"));
+    assert.equal((await rootLook(page)).size, "14px");
+    await change(page, say);
+    assert.deepEqual(await rootLook(page), {
+      size: "18px",
+      ink: "rgb(255, 255, 255)",
+    });
+    await openScreen(page, "workspace");
+    const times = await page.locator(TIMES).allInnerTexts();
+    assert.ok(
+      times.some((time) => /^\d\d:\d\d$/.test(time)),
+      times.join(),
+    );
+    assert.ok(
+      times.every((time) => !/[AP]M|[صم]$/.test(time)),
+      times.join(),
+    );
+    await sendsWithMod(page, say);
+    await archivesAtOnce(page, say, id);
+  } finally {
+    await app.close();
+  }
+  const again = await startApp(folder);
+  try {
+    await shownWhen(again.page, () => document.documentElement.dataset["motion"] === "less");
+    assert.equal((await rootLook(again.page)).size, "18px");
+  } finally {
+    await again.close();
+  }
+});
+
 for (const [language, appearance] of [
   ["en", "light"],
   ["ar", "dark"],
 ] as const)
-  void test(
-    `each choice of General is at work once made, and stays (${language}, ${appearance})`,
-    LIMIT,
-    async () => {
-      const say = messagesOf(language);
-      const folder = freshFolder(`choices-${language}`);
-      const id = await seed(folder);
-      const app = await startApp(folder, { language, appearance });
-      try {
-        const { page } = app;
-        await setPageSize(page, { width: 1280, height: 900 });
-        await openSettings(page, "general");
-        await attachmentShot(page, join(shots, `${language}-${appearance}-general-default.png`));
-        assert.equal((await rootLook(page)).size, "14px");
-        await change(page, say);
-        assert.deepEqual(await rootLook(page), {
-          size: "18px",
-          ink: appearance === "light" ? "rgb(0, 0, 0)" : "rgb(255, 255, 255)",
-        });
-        await openScreen(page, "workspace");
-        const times = await page.locator(TIMES).allInnerTexts();
-        assert.ok(
-          times.some((time) => /^\d\d:\d\d$/.test(time)),
-          times.join(),
-        );
-        assert.ok(
-          times.every((time) => !/[AP]M|[صم]$/.test(time)),
-          times.join(),
-        );
-        await sendsWithMod(page, say);
-        await archivesAtOnce(page, say, id);
-      } finally {
-        await app.close();
-      }
-      const again = await startApp(folder);
-      try {
-        await shownWhen(again.page, () => document.documentElement.dataset["motion"] === "less");
-        assert.equal((await rootLook(again.page)).size, "18px");
-      } finally {
-        await again.close();
-      }
-    },
-  );
-
-for (const language of ["en", "ar"] as const)
-  for (const appearance of ["light", "dark"] as const)
-    void test(
-      `every screen holds the largest text (${language}, ${appearance})`,
-      LIMIT,
-      async () => {
-        const app = await startApp(freshFolder(`choices-${language}-${appearance}`), {
-          language,
-          appearance,
-          textSize: "larger",
-          contrast: "more",
-        });
-        try {
-          await drawAll(app.page, `${language}-${appearance}`);
-        } finally {
-          await app.close();
-        }
-      },
-    );
+  void test(`every screen holds the largest text (${language}, ${appearance})`, LIMIT, async () => {
+    const app = await startApp(freshFolder(`choices-${language}-${appearance}`), {
+      language,
+      appearance,
+      textSize: "larger",
+      contrast: "more",
+    });
+    try {
+      await drawAll(app.page, `${language}-${appearance}`);
+    } finally {
+      await app.close();
+    }
+  });
 
 void test("the app never came to the front while the tests ran", neverInFront);

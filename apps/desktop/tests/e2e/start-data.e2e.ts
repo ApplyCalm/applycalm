@@ -50,67 +50,63 @@ const speaks = (userData: string, language: "en" | "ar") =>
 const asideIn = (userData: string) =>
   readdirSync(userData).filter((name) => name.startsWith("workspace-before-restore-"));
 
-for (const language of ["en", "ar"] as const)
-  void test(
-    `in ${language}, a start on damaged data says so, and restores the copy the person picks`,
-    LIMIT,
-    async () => {
-      const say = messagesOf(language);
-      const { userData, folder, copy } = await madeUp(`damaged-${language}`);
-      speaks(userData, language);
-      const database = join(folder, DATABASE_FILE);
-      const damaged = Buffer.alloc(8192, "damaged ");
-      writeFileSync(database, damaged);
-      const ended = exitCodeOf(userData);
-      try {
-        // A folder that is no copy changes nothing, and the person may pick another.
-        writeFileSync(join(userData, "chosen-folder"), freshFolder(`start-data-empty-${language}`));
-        await pressInBox(userData, say("errors.startDamaged"), "return");
-        await pressInBox(userData, say("settings.data.restoreRefused.notWorkspace"), 0);
-        assert.deepEqual(readFileSync(database), damaged);
-        writeFileSync(join(userData, "chosen-folder"), copy);
-        await pressInBox(userData, say("errors.startDamaged"), 0);
-        await pressInBox(userData, say("settings.data.restoreAsk"), 0);
-        await ended;
-        // The start that works with the restored workspace takes the mark of the restore away.
-        await until("start on the copy", () =>
-          asideIn(userData).length === 1 && !existsSync(join(userData, "workspace-restore-tried"))
-            ? true
-            : undefined,
-        );
-      } finally {
-        await ended.catch(() => null);
-        await endAgain(userData);
-      }
-      assert.deepEqual(await links(folder), [JOB]);
-      const [aside = ""] = asideIn(userData);
-      assert.deepEqual(readFileSync(join(userData, aside, DATABASE_FILE)), damaged);
-      assert.deepEqual(await links(copy), [JOB]);
-    },
-  );
-
-for (const language of ["en", "ar"] as const)
-  void test(
-    `in ${language}, a start on data from a newer build says so, and changes nothing in it`,
-    LIMIT,
-    async () => {
-      const { userData, folder } = await madeUp(`newer-${language}`);
-      speaks(userData, language);
-      const file = join(folder, DATABASE_FILE);
-      const database = new DatabaseSync(file);
-      database.exec(
-        "INSERT INTO effect_sql_migrations (migration_id, name) VALUES (9000, 'later')",
+void test(
+  `in ar, a start on damaged data says so, and restores the copy the person picks`,
+  LIMIT,
+  async () => {
+    const say = messagesOf("ar");
+    const { userData, folder, copy } = await madeUp(`damaged-ar`);
+    speaks(userData, "ar");
+    const database = join(folder, DATABASE_FILE);
+    const damaged = Buffer.alloc(8192, "damaged ");
+    writeFileSync(database, damaged);
+    const ended = exitCodeOf(userData);
+    try {
+      // A folder that is no copy changes nothing, and the person may pick another.
+      writeFileSync(join(userData, "chosen-folder"), freshFolder(`start-data-empty-ar`));
+      await pressInBox(userData, say("errors.startDamaged"), "return");
+      await pressInBox(userData, say("settings.data.restoreRefused.notWorkspace"), 0);
+      assert.deepEqual(readFileSync(database), damaged);
+      writeFileSync(join(userData, "chosen-folder"), copy);
+      await pressInBox(userData, say("errors.startDamaged"), 0);
+      await pressInBox(userData, say("settings.data.restoreAsk"), 0);
+      await ended;
+      // The start that works with the restored workspace takes the mark of the restore away.
+      await until("start on the copy", () =>
+        asideIn(userData).length === 1 && !existsSync(join(userData, "workspace-restore-tried"))
+          ? true
+          : undefined,
       );
-      database.close();
-      const before = readFileSync(file);
-      const ended = exitCodeOf(userData);
-      // The box advises the newest version, so Return quits and opens no chooser.
-      await pressInBox(userData, messagesOf(language)("errors.startNewer"), "return");
-      assert.equal(await ended, 1);
-      assert.deepEqual(readFileSync(file), before);
-      assert.deepEqual(asideIn(userData), []);
-    },
-  );
+    } finally {
+      await ended.catch(() => null);
+      await endAgain(userData);
+    }
+    assert.deepEqual(await links(folder), [JOB]);
+    const [aside = ""] = asideIn(userData);
+    assert.deepEqual(readFileSync(join(userData, aside, DATABASE_FILE)), damaged);
+    assert.deepEqual(await links(copy), [JOB]);
+  },
+);
+
+void test(
+  `in en, a start on data from a newer build says so, and changes nothing in it`,
+  LIMIT,
+  async () => {
+    const { userData, folder } = await madeUp(`newer-en`);
+    speaks(userData, "en");
+    const file = join(folder, DATABASE_FILE);
+    const database = new DatabaseSync(file);
+    database.exec("INSERT INTO effect_sql_migrations (migration_id, name) VALUES (9000, 'later')");
+    database.close();
+    const before = readFileSync(file);
+    const ended = exitCodeOf(userData);
+    // The box advises the newest version, so Return quits and opens no chooser.
+    await pressInBox(userData, messagesOf("en")("errors.startNewer"), "return");
+    assert.equal(await ended, 1);
+    assert.deepEqual(readFileSync(file), before);
+    assert.deepEqual(asideIn(userData), []);
+  },
+);
 
 void test("a second start while the box is open brings up no blank window", LIMIT, async () => {
   const { userData, folder } = await madeUp("again");

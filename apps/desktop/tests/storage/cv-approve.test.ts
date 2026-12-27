@@ -77,14 +77,6 @@ void test("a phone that approves a file the person replaced since hears that the
     assert.equal(await approvals(), 0);
   }));
 
-void test("a phone that approves a CV an entry was kept out of since hears that the card changed", () =>
-  withPhones(async (desk) => {
-    const { exclude, workspace, read, approves, approvals } = await onPhone(desk);
-    await exclude(workspace);
-    assert.deepEqual(await approves({ ...read, kept: [], own: true }), refused(1, "changed"));
-    assert.equal(await approvals(), 0);
-  }));
-
 void test("a phone that approves what the computer approved before it hears that nothing waits", () =>
   withPhones(async (desk) => {
     const { workspace, folder, messages, application, read, approves, approvals } =

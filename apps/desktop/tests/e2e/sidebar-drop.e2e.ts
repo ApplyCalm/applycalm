@@ -102,136 +102,135 @@ async function twoApplications(page: Page, say: Say) {
   return { first, second };
 }
 
-for (const language of ["en", "ar"] as const) {
-  void test(
-    `in ${language}, files dropped on an application's row open it with them in its box`,
-    LIMIT,
-    async () => {
-      const app = await appWith(`sidebar-drop-${language}`, language, TURNS);
-      const say = messagesOf(language);
-      try {
-        const { page } = app;
-        const { first, second } = await twoApplications(page, say);
-        const form = await drawnPng(page, "Why do you want this job?");
-        // A drag of text marks no row, as T3 Code's rows take only files.
-        await dragOn(rowOf(page, say, first), "Some words", false);
-        await drawn(page);
-        assert.equal(await marked(page).count(), 0);
-        await dragOn(rowOf(page, say, first), png("held.png", form), false);
-        await shown(marked(page), { timeout: STEP_MS });
-        assert.equal(
-          await marked(page).getAttribute("href"),
-          await rowOf(page, say, first).getAttribute("href"),
-        );
-        await page.screenshot({ path: join(shots, `${language}-held.png`) });
-        await dragOn(rowOf(page, say, first), png("dropped.png", form), true);
-        await atApplication(page, first);
-        await holds(page, say, 1);
-        assert.deepEqual(await held(page, say), ["dropped.png"]);
-        await shown(marked(page), { state: "hidden" });
-        // The open application's row takes a drop too, and its mark shows over its own ring.
-        const open = rowOf(page, say, first);
-        const ring = await ringOf(open);
-        await dragOn(open, png("again.png", form), false);
-        await shown(marked(page), { timeout: STEP_MS });
-        assert.notEqual(await ringOf(open), ring);
-        await page.screenshot({ path: join(shots, `${language}-held-open.png`) });
-        // Files taken off the row, or dropped on the page already open, leave no mark.
-        await leave(open, png("again.png", form));
-        await shown(marked(page), { state: "hidden" });
-        await dragOn(open, png("again.png", form), true);
-        await holds(page, say, 2);
-        assert.deepEqual(await held(page, say), ["dropped.png", "again.png"]);
-        await shown(marked(page), { state: "hidden" });
-        // An application whose site is not yet confirmed says so, as a drop on its box does.
-        await open.hover();
-        const more = open.locator("..").getByRole("button");
-        await shown(more);
-        await dragOn(more, png("menu.png", form), false);
-        assert.equal(await marked(page).count(), 1);
-        await leave(more, png("menu.png", form));
-        await dragOn(rowOf(page, say, second), png("early.png", form), true);
-        await atApplication(page, second);
-        await refusal(page, say("composer.refused.early"));
-        assert.deepEqual(await held(page, say), []);
-        await page.screenshot({ path: join(shots, `${language}-early.png`) });
-        // In a narrow window the list lies over the page, and a drop closes it as a click does.
-        await setPageSize(page, { width: 960, height: 640 });
-        await page.locator("[data-part=sidebar-button]").click();
-        await shown(page.locator("[data-overlay]"));
-        await dragOn(rowOf(page, say, second), png("narrow.png", form), true);
-        await shown(page.locator("[data-overlay]"), { state: "hidden" });
-        await refusal(page, say("composer.refused.early"));
-      } finally {
-        await app.close();
-      }
-    },
-  );
-}
-
-for (const language of ["en", "ar"] as const) {
-  for (const appearance of ["light", "dark"] as const) {
-    const name = `retry-${language}-${appearance}`;
-    void test(`a failed workspace read keeps a drop for retry in ${name}`, LIMIT, async () => {
-      const app = await appWith(name, language, TURNS, appearance);
+void test(
+  "in en, files dropped on an application's row open it with them in its box",
+  LIMIT,
+  async () => {
+    const app = await appWith("sidebar-drop-en", "en", TURNS);
+    const say = messagesOf("en");
+    try {
       const { page } = app;
-      const say = messagesOf(language);
-      try {
-        const { first, second } = await twoApplications(page, say);
-        const picture = await drawnPng(page, "Availability");
-        const before = await page.evaluate((id) => window.applycalm.getJob(id), first);
-        const pictures = join(app.userData, "workspace", "attachments");
-        mkdirSync(pictures, { recursive: true });
-        const blocked = join(pictures, first);
-        writeFileSync(blocked, "", { flag: "wx" });
-        const pane = page.locator("[data-part=agent]");
-        const retry = pane.getByRole("button", { name: say("workspace.reload") });
-        const pending = pane.getByText(say("workspace.pendingDrop"), { exact: true });
-        if (appearance === "dark") {
-          await dragOn(rowOf(page, say, first), png("left-behind.png", picture), true);
-          await shown(pending);
-          await rowOf(page, say, second).click();
-          await siteCard(page, say, FORM);
-          assert.deepEqual(await held(page, say), []);
-          await rowOf(page, say, first).click();
-          await shown(retry);
-          assert.equal(await pending.count(), 0);
-        }
-        await dragOn(rowOf(page, say, first), png("availability.png", picture), true);
-        await atApplication(page, first);
-        await shown(retry, { timeout: STEP_MS });
-        await shown(pane.getByRole("alert").filter({ hasText: say("workspace.readFailed") }));
+      const { first, second } = await twoApplications(page, say);
+      const form = await drawnPng(page, "Why do you want this job?");
+      // A drag of text marks no row, as T3 Code's rows take only files.
+      await dragOn(rowOf(page, say, first), "Some words", false);
+      await drawn(page);
+      assert.equal(await marked(page).count(), 0);
+      await dragOn(rowOf(page, say, first), png("held.png", form), false);
+      await shown(marked(page), { timeout: STEP_MS });
+      assert.equal(
+        await marked(page).getAttribute("href"),
+        await rowOf(page, say, first).getAttribute("href"),
+      );
+      await page.screenshot({ path: join(shots, "en-held.png") });
+      await dragOn(rowOf(page, say, first), png("dropped.png", form), true);
+      await atApplication(page, first);
+      await holds(page, say, 1);
+      assert.deepEqual(await held(page, say), ["dropped.png"]);
+      await shown(marked(page), { state: "hidden" });
+      // The open application's row takes a drop too, and its mark shows over its own ring.
+      const open = rowOf(page, say, first);
+      const ring = await ringOf(open);
+      await dragOn(open, png("again.png", form), false);
+      await shown(marked(page), { timeout: STEP_MS });
+      assert.notEqual(await ringOf(open), ring);
+      await page.screenshot({ path: join(shots, "en-held-open.png") });
+      // Files taken off the row, or dropped on the page already open, leave no mark.
+      await leave(open, png("again.png", form));
+      await shown(marked(page), { state: "hidden" });
+      await dragOn(open, png("again.png", form), true);
+      await holds(page, say, 2);
+      assert.deepEqual(await held(page, say), ["dropped.png", "again.png"]);
+      await shown(marked(page), { state: "hidden" });
+      // An application whose site is not yet confirmed says so, as a drop on its box does.
+      await open.hover();
+      const more = open.locator("..").getByRole("button");
+      await shown(more);
+      await dragOn(more, png("menu.png", form), false);
+      assert.equal(await marked(page).count(), 1);
+      await leave(more, png("menu.png", form));
+      await dragOn(rowOf(page, say, second), png("early.png", form), true);
+      await atApplication(page, second);
+      await refusal(page, say("composer.refused.early"));
+      assert.deepEqual(await held(page, say), []);
+      await page.screenshot({ path: join(shots, "en-early.png") });
+      // In a narrow window the list lies over the page, and a drop closes it as a click does.
+      await setPageSize(page, { width: 960, height: 640 });
+      await page.locator("[data-part=sidebar-button]").click();
+      await shown(page.locator("[data-overlay]"));
+      await dragOn(rowOf(page, say, second), png("narrow.png", form), true);
+      await shown(page.locator("[data-overlay]"), { state: "hidden" });
+      await refusal(page, say("composer.refused.early"));
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+for (const [language, appearance] of [
+  ["en", "light"],
+  ["ar", "dark"],
+] as const) {
+  const name = `retry-${language}-${appearance}`;
+  void test(`a failed workspace read keeps a drop for retry in ${name}`, LIMIT, async () => {
+    const app = await appWith(name, language, TURNS, appearance);
+    const { page } = app;
+    const say = messagesOf(language);
+    try {
+      const { first, second } = await twoApplications(page, say);
+      const picture = await drawnPng(page, "Availability");
+      const before = await page.evaluate((id) => window.applycalm.getJob(id), first);
+      const pictures = join(app.userData, "workspace", "attachments");
+      mkdirSync(pictures, { recursive: true });
+      const blocked = join(pictures, first);
+      writeFileSync(blocked, "", { flag: "wx" });
+      const pane = page.locator("[data-part=agent]");
+      const retry = pane.getByRole("button", { name: say("workspace.reload") });
+      const pending = pane.getByText(say("workspace.pendingDrop"), { exact: true });
+      if (appearance === "dark") {
+        await dragOn(rowOf(page, say, first), png("left-behind.png", picture), true);
         await shown(pending);
-        await attachmentShot(page, join(shots, `${name}.png`));
-        const failed = page.waitForEvent("pageerror", { timeout: STEP_MS });
-        await retry.press("Enter");
-        await failed;
-        await shown(retry.and(pane.locator('[aria-busy="false"]')));
-        assert.equal(await retry.isEnabled(), true);
-        await shown(pending);
-        assert.deepEqual(await held(page, say), []);
-        unlinkSync(blocked);
-        await retry.press("Enter");
-        await fitCard(page, say);
-        await holds(page, say, 1);
-        assert.deepEqual(await held(page, say), ["availability.png"]);
-        assert.deepEqual(
-          (await runsShown(page)).map((run) => run.id),
-          before.runs.map((run) => run.id),
-        );
-        assert.equal(await retry.count(), 0);
-        await attachmentShot(page, join(shots, `${name}-recovered.png`));
-        const composer = pane.getByRole("textbox", { name: say("composer.label") });
-        assert.equal(await composer.evaluate((box) => box === document.activeElement), true);
         await rowOf(page, say, second).click();
-        await atApplication(page, second);
         await siteCard(page, say, FORM);
         assert.deepEqual(await held(page, say), []);
-      } finally {
-        await app.close();
+        await rowOf(page, say, first).click();
+        await shown(retry);
+        assert.equal(await pending.count(), 0);
       }
-    });
-  }
+      await dragOn(rowOf(page, say, first), png("availability.png", picture), true);
+      await atApplication(page, first);
+      await shown(retry, { timeout: STEP_MS });
+      await shown(pane.getByRole("alert").filter({ hasText: say("workspace.readFailed") }));
+      await shown(pending);
+      await attachmentShot(page, join(shots, `${name}.png`));
+      const failed = page.waitForEvent("pageerror", { timeout: STEP_MS });
+      await retry.press("Enter");
+      await failed;
+      await shown(retry.and(pane.locator('[aria-busy="false"]')));
+      assert.equal(await retry.isEnabled(), true);
+      await shown(pending);
+      assert.deepEqual(await held(page, say), []);
+      unlinkSync(blocked);
+      await retry.press("Enter");
+      await fitCard(page, say);
+      await holds(page, say, 1);
+      assert.deepEqual(await held(page, say), ["availability.png"]);
+      assert.deepEqual(
+        (await runsShown(page)).map((run) => run.id),
+        before.runs.map((run) => run.id),
+      );
+      assert.equal(await retry.count(), 0);
+      await attachmentShot(page, join(shots, `${name}-recovered.png`));
+      const composer = pane.getByRole("textbox", { name: say("composer.label") });
+      assert.equal(await composer.evaluate((box) => box === document.activeElement), true);
+      await rowOf(page, say, second).click();
+      await atApplication(page, second);
+      await siteCard(page, say, FORM);
+      assert.deepEqual(await held(page, say), []);
+    } finally {
+      await app.close();
+    }
+  });
 }
 
 for (const language of ["en", "ar"] as const) {

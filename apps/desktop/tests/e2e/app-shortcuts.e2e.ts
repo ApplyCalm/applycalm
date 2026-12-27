@@ -125,51 +125,52 @@ async function parts(page: Page, say: Say): Promise<void> {
   assert.equal(await partNow(page), "NAV", "The list of shortcuts holds nothing to press");
 }
 
-for (const language of ["en", "ar"] as const)
-  void test(`the shortcuts work on the app's own screens (${language})`, LIMIT, async () => {
+void test(`the shortcuts work on the app's own screens (ar)`, LIMIT, async () => {
+  const say = messagesOf("ar");
+  const app = await startApp(freshFolder(`shortcuts-ar`), {
+    language: "ar",
+    appearance: "light",
+  });
+  try {
+    const { page } = app;
+    await setPageSize(page, { width: 1280, height: 900 });
+    await walks(page, say);
+    await parts(page, say);
+  } finally {
+    await app.close();
+  }
+});
+
+for (const [language, appearance] of [
+  ["en", "dark"],
+  ["ar", "light"],
+] as const)
+  void test(`Settings lists every shortcut (${language}, ${appearance})`, LIMIT, async () => {
     const say = messagesOf(language);
-    const app = await startApp(freshFolder(`shortcuts-${language}`), {
-      language,
-      appearance: "light",
-    });
+    const folder = freshFolder(`shortcuts-${language}-${appearance}`);
+    const app = await startApp(folder, { language, appearance, sendKey: "modEnterForLines" });
     try {
       const { page } = app;
-      await setPageSize(page, { width: 1280, height: 900 });
-      await walks(page, say);
-      await parts(page, say);
+      for (const [width, height] of [
+        [1280, 1100],
+        [960, 640],
+      ] as const) {
+        await setPageSize(page, { width, height });
+        await openScreen(page, "settings/shortcuts");
+        await shown(page.getByRole("heading", { name: say("settings.shortcuts.anywhere") }));
+        const paste = say("settings.shortcuts.paste");
+        await shown(page.getByRole("heading", { name: paste, exact: true }));
+        const file = `${language}-${appearance}-${String(width)}.png`;
+        await attachmentShot(page, join(shots, file));
+      }
+      assert.equal(await page.locator("kbd").count(), 31);
+      // The keys of the message box stand last, out of the first view.
+      await page.locator("kbd").last().scrollIntoViewIfNeeded();
+      await attachmentShot(page, join(shots, `${language}-${appearance}-960-end.png`));
     } finally {
       await app.close();
     }
   });
-
-for (const language of ["en", "ar"] as const)
-  for (const appearance of ["light", "dark"] as const)
-    void test(`Settings lists every shortcut (${language}, ${appearance})`, LIMIT, async () => {
-      const say = messagesOf(language);
-      const folder = freshFolder(`shortcuts-${language}-${appearance}`);
-      const app = await startApp(folder, { language, appearance, sendKey: "modEnterForLines" });
-      try {
-        const { page } = app;
-        for (const [width, height] of [
-          [1280, 1100],
-          [960, 640],
-        ] as const) {
-          await setPageSize(page, { width, height });
-          await openScreen(page, "settings/shortcuts");
-          await shown(page.getByRole("heading", { name: say("settings.shortcuts.anywhere") }));
-          const paste = say("settings.shortcuts.paste");
-          await shown(page.getByRole("heading", { name: paste, exact: true }));
-          const file = `${language}-${appearance}-${String(width)}.png`;
-          await attachmentShot(page, join(shots, file));
-        }
-        assert.equal(await page.locator("kbd").count(), 31);
-        // The keys of the message box stand last, out of the first view.
-        await page.locator("kbd").last().scrollIntoViewIfNeeded();
-        await attachmentShot(page, join(shots, `${language}-${appearance}-960-end.png`));
-      } finally {
-        await app.close();
-      }
-    });
 
 for (const language of ["en", "ar"] as const)
   void test(

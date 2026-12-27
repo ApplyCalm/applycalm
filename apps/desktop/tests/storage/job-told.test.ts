@@ -90,19 +90,9 @@ async function changedLate(reads: Reads, change: (made: Made) => Promise<void>) 
   return reads(changing(made.workspace, seen.reads, () => change(made)).watched, made);
 }
 
-const EVERY: Readonly<Record<string, Reads>> = {
-  ...Object.fromEntries(
-    Object.entries(TURNS).map(([name, turnOf]): [string, Reads] => [
-      name,
-      async (workspace, { folder, application }) =>
-        dataOf(await turnOf(nextOf(folder, workspace), application)),
-    ]),
-  ),
-  fit: async (workspace, { folder, application }) =>
-    toldAfterSiteTo(nextOf(folder, workspace), application),
-};
-
-for (const [name, reads] of Object.entries(EVERY)) {
+for (const [name, turnOf] of Object.entries(TURNS)) {
+  const reads: Reads = async (workspace, { folder, application }) =>
+    dataOf(await turnOf(nextOf(folder, workspace), application));
   void test(`the ${name} turn tells nothing of an entry removed just before its last read`, async () => {
     const told = await changedLate(reads, async ({ workspace, first }) => {
       await workspace(removeEntry(first));

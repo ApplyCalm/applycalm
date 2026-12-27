@@ -8,7 +8,7 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { freshFolder, LIMIT, openScreen, shown, shownWhen, startApp, watchFront } from "./app.ts";
-import { addToFeed, drawn, fieldOf, openFind } from "./find-steps.ts";
+import { addToFeed, drawn, openFind } from "./find-steps.ts";
 import { messagesOf } from "./messages.ts";
 import { arrived, railFacts, scrolledTo } from "./rail-steps.ts";
 
@@ -35,27 +35,45 @@ async function onScreen(
   }
 }
 
-void test("the rail marks each place the person spoke or was asked", LIMIT, async () => {
-  await onScreen("rail-marks", "workspace/saffron", async (page) => {
-    await shown(page.locator("[data-part=rail]"));
-    const facts = await railFacts(page);
-    // The person's link, then the site, fit, CV and question cards.
-    assert.deepEqual(facts.entries, [0, 2, 4, 6, 9]);
-    // At rest each strip lies in the feed's inset, clear of its words.
-    const edges = await page.evaluate(() => {
-      const list = document.querySelector("[data-part=feed] > ol > li");
-      const strips = [...document.querySelectorAll("[data-part=rail] [data-mark]")];
-      return {
-        button: document.querySelector("[data-part=rail-marks]")?.getBoundingClientRect().width,
-        words: Math.round(list?.getBoundingClientRect().left ?? Number.NaN),
-        strips: strips.map((strip) => Math.round(strip.getBoundingClientRect().right)),
-      };
+/** Opens the status menu, and says how far its `side` lies from that of the feed's column. */
+async function menuFromColumn(page: Page, side: "left" | "right"): Promise<number> {
+  await page.locator("[data-part=status]").click();
+  await shown(page.locator("[data-part=picker]"));
+  return page.evaluate((edge) => {
+    const menu = document.querySelector("[data-part=picker]")?.getBoundingClientRect();
+    const column = document.querySelector("[data-part=feed] > ol > li")?.getBoundingClientRect();
+    if (menu === undefined || column === undefined) throw new Error("No menu or no column");
+    return Math.round(menu[edge]) - Math.round(column[edge]);
+  }, side);
+}
+
+void test(
+  "the rail marks each place the person spoke or was asked, and the status menu opens clear of it",
+  LIMIT,
+  async () => {
+    await onScreen("rail-marks", "workspace/saffron", async (page) => {
+      await shown(page.locator("[data-part=rail]"));
+      const facts = await railFacts(page);
+      // The person's link, then the site, fit, CV and question cards.
+      assert.deepEqual(facts.entries, [0, 2, 4, 6, 9]);
+      // At rest each strip lies in the feed's inset, clear of its words.
+      const edges = await page.evaluate(() => {
+        const list = document.querySelector("[data-part=feed] > ol > li");
+        const strips = [...document.querySelectorAll("[data-part=rail] [data-mark]")];
+        return {
+          button: document.querySelector("[data-part=rail-marks]")?.getBoundingClientRect().width,
+          words: Math.round(list?.getBoundingClientRect().left ?? Number.NaN),
+          strips: strips.map((strip) => Math.round(strip.getBoundingClientRect().right)),
+        };
+      });
+      for (const strip of edges.strips)
+        assert.ok(strip <= edges.words, `${strip} > ${edges.words}`);
+      // The pointer's strip is T3 Code's for a narrow inset: no wider than the strips at rest.
+      assert.equal(edges.button, 8);
+      assert.equal(await menuFromColumn(page, "left"), 0);
     });
-    for (const strip of edges.strips) assert.ok(strip <= edges.words, `${strip} > ${edges.words}`);
-    // The pointer's strip is T3 Code's for a narrow inset: no wider than the strips at rest.
-    assert.equal(edges.button, 8);
-  });
-});
+  },
+);
 
 void test("a feed with one mark has no rail", LIMIT, async () => {
   await onScreen("rail-none", "workspace/kestrel", async (page) => {
@@ -229,21 +247,6 @@ void test("a press with no pointer goes to the mark the button names", LIMIT, as
   });
 });
 
-void test("Escape closes an open preview and leaves find open", LIMIT, async () => {
-  await onScreen("rail-escape", "workspace/saffron", async (page) => {
-    const marks = page.locator("[data-part=rail-marks]");
-    const preview = page.locator("[data-part=rail-preview]");
-    await shown(marks);
-    await openFind(page, say);
-    await marks.focus();
-    await shown(preview);
-    await page.keyboard.press("Escape");
-    await shown(preview, { state: "detached" });
-    await shown(fieldOf(page, say));
-    assert.equal(await marks.evaluate((button) => button === document.activeElement), true);
-  });
-});
-
 /** Waits until the strips are as wide as `widths`, each in px, joined by commas. */
 const widened = (page: Page, widths: string) =>
   shownWhen(
@@ -368,52 +371,35 @@ void test("the wheel over the rail scrolls the feed", LIMIT, async () => {
   });
 });
 
-void test("in Arabic and dark the rail lies at the feed's start edge", LIMIT, async () => {
-  const app = await startApp(freshFolder("rail-ar-dark"), { language: "ar", appearance: "dark" });
-  try {
-    const { page } = app;
-    await openScreen(page, "workspace/saffron");
-    await shown(page.locator("[data-part=rail]"));
-    const edges = await page.evaluate(() => {
-      const feed = document.querySelector("[data-part=feed]")?.getBoundingClientRect();
-      const strips = [...document.querySelectorAll("[data-part=rail] [data-mark]")];
-      return {
-        feed: Math.round(feed?.right ?? Number.NaN),
-        strips: strips.map((strip) => Math.round(strip.getBoundingClientRect().right)),
-      };
-    });
-    assert.deepEqual(edges.strips, [edges.feed, edges.feed, edges.feed, edges.feed, edges.feed]);
-    const third = (await railFacts(page)).at[2];
-    assert.ok(third !== undefined);
-    await page.mouse.move(third.x, third.y);
-    await widened(page, "10,16,24,16,10");
-    await shown(page.locator("[data-part=rail-preview]"));
-    assert.equal(await previewInside(page), true);
-    await page.screenshot({ path: join(shots, "rail-ar-dark.png") });
-  } finally {
-    await app.close();
-  }
-});
-
 void test(
-  "the status menu opens in line with the feed's column, clear of the rail",
+  "in Arabic and dark the rail lies at the feed's start edge, and the status menu opens clear of it",
   LIMIT,
   async () => {
-    await onScreen("rail-status-menu", "workspace/saffron", async (page) => {
+    const app = await startApp(freshFolder("rail-ar-dark"), { language: "ar", appearance: "dark" });
+    try {
+      const { page } = app;
+      await openScreen(page, "workspace/saffron");
       await shown(page.locator("[data-part=rail]"));
-      await page.locator("[data-part=status]").click();
-      await shown(page.locator("[data-part=picker]"));
-      const starts = await page.evaluate(() => ({
-        menu: Math.round(
-          document.querySelector("[data-part=picker]")?.getBoundingClientRect().left ?? -1,
-        ),
-        column: Math.round(
-          document.querySelector("[data-part=feed] > ol > li")?.getBoundingClientRect().left ?? -2,
-        ),
-      }));
-      assert.equal(starts.menu, starts.column);
-      await page.screenshot({ path: join(shots, "rail-status-menu.png") });
-    });
+      const edges = await page.evaluate(() => {
+        const feed = document.querySelector("[data-part=feed]")?.getBoundingClientRect();
+        const strips = [...document.querySelectorAll("[data-part=rail] [data-mark]")];
+        return {
+          feed: Math.round(feed?.right ?? Number.NaN),
+          strips: strips.map((strip) => Math.round(strip.getBoundingClientRect().right)),
+        };
+      });
+      assert.deepEqual(edges.strips, [edges.feed, edges.feed, edges.feed, edges.feed, edges.feed]);
+      const third = (await railFacts(page)).at[2];
+      assert.ok(third !== undefined);
+      await page.mouse.move(third.x, third.y);
+      await widened(page, "10,16,24,16,10");
+      await shown(page.locator("[data-part=rail-preview]"));
+      assert.equal(await previewInside(page), true);
+      await page.screenshot({ path: join(shots, "rail-ar-dark.png") });
+      assert.equal(await menuFromColumn(page, "right"), 0);
+    } finally {
+      await app.close();
+    }
   },
 );
 

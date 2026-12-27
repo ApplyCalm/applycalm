@@ -104,6 +104,7 @@ void test("a proposal keeps the CV and why in the run's feed, and the fit card w
       at: iso(NOW + MINUTE),
     });
     assert.deepEqual(await columns(folder), [{ status: "needs_you", cv: null }]);
+    assert.equal(await dueOf(folder, application), "none");
   }));
 
 void test("a CV that is not the person's, or a job not read yet, is refused, and nothing is kept", () =>
@@ -163,6 +164,7 @@ void test("a proposal waits for a route, and on the employer's site for the pers
     const { application, runId, maps } = await recorded(folder, false);
     const proposal = { cv: maps, reasons: REASONS, fit: FIT };
     assert.ok((await failure(folder, proposeCv(runId, proposal))) instanceof NoRouteYet);
+    assert.equal(await run(storageLayer(folder), jobFit(application)), null);
     const onSite = { kind: "employer_site" as const, url: FORM, evidence: "Its careers page." };
     await atTime(folder, NOW, proposeRoute(runId, onSite));
     assert.ok((await failure(folder, proposeCv(runId, proposal))) instanceof SiteNotConfirmed);
@@ -190,6 +192,7 @@ void test("the person's choice sets the application's CV, marks it used, and the
     const [kept] = await run(storageLayer(folder), runsOf(application));
     assert.deepEqual(kept?.events.at(-1), { kind: "cvChoice", cv: maps, at: iso(NOW + MINUTE) });
     assert.deepEqual(await columns(folder), [{ status: "in_progress", cv: maps }]);
+    assert.equal(await dueOf(folder, application), "tailor");
     const used = await run(storageLayer(folder), listCvs);
     assert.deepEqual(
       used.map((cv) => [cv.id, cv.lastUsedAt]),
@@ -279,16 +282,6 @@ void test("an application started from words is due its search until a link is k
     await atTime(folder, NOW, keepMessage(moved, "Kestrel Maps, frontend engineer"));
     await atTime(folder, NOW, moveApplication(moved, "archived"));
     assert.equal(await dueOf(folder, moved), "none");
-  }));
-
-void test("once a CV is proposed no fit turn is due again: none while its card waits, then tailoring", () =>
-  inFolder(async (folder) => {
-    const { application, runId, maps } = await recorded(folder);
-    assert.equal(await dueOf(folder, application), "fit");
-    await atTime(folder, NOW, proposeCv(runId, { cv: maps, reasons: REASONS, fit: FIT }));
-    assert.equal(await dueOf(folder, application), "none");
-    await atTime(folder, NOW, chooseCv(application, maps, "en"));
-    assert.equal(await dueOf(folder, application), "tailor");
   }));
 
 void test("Skip closes the fit card and archives the application, so a choice after it changes nothing", () =>
@@ -392,14 +385,6 @@ void test("with no CV to propose, the application's last run says so, at the tim
     const [first, second] = await run(storageLayer(folder), runsOf(application));
     assert.deepEqual(first?.events, []);
     assert.deepEqual(second?.events, [{ kind: "noCv", at: iso(NOW + MINUTE) }]);
-  }));
-
-void test("a proposal refused keeps no fit", () =>
-  inFolder(async (folder) => {
-    const { application, runId, maps } = await recorded(folder, false);
-    const proposal = { cv: maps, reasons: REASONS, fit: FIT };
-    assert.ok((await failure(folder, proposeCv(runId, proposal))) instanceof NoRouteYet);
-    assert.equal(await run(storageLayer(folder), jobFit(application)), null);
   }));
 
 void test("the recorded job reads back as the agent kept it, and keeping it again leaves the fit", () =>

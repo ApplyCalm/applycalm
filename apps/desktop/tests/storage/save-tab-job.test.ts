@@ -63,23 +63,6 @@ void test("no open page, a failed page, or a non-web address saves nothing", asy
     assert.deepEqual(await save(current), { result: { kind: "none" }, started: [], changed: [] });
 });
 
-void test("Save this job starts a run with the page address and tab title", async () => {
-  const saved = await save(
-    tab("https://orchard-lane.example/careers/support", "Support Engineer at Orchard Lane"),
-  );
-  assert.deepEqual(saved, {
-    result: { kind: "started", application: "12" },
-    started: [
-      {
-        link: "https://orchard-lane.example/careers/support",
-        title: "Support Engineer at Orchard Lane",
-        search: null,
-      },
-    ],
-    changed: [12],
-  });
-});
-
 void test("on LinkedIn or Indeed, Save this job starts a run as on any other site", async () => {
   const linkedIn = await save(
     tab("https://www.linkedin.com/jobs/view/987654", "  Staff Engineer - Orchard Lane  "),

@@ -31,7 +31,6 @@ import {
   connected,
   dismissError,
   goTo,
-  LOOKS,
   NARROW,
   shotsOf,
 } from "./outside-steps.ts";
@@ -44,7 +43,6 @@ const JOBS = {
   en: {
     first: { company: "Harbor Grid", role: "Product Designer" },
     second: { company: "Tern Instruments", role: "Interface Designer" },
-    third: { company: "Cedar Loom", role: "Visual Designer" },
   },
   ar: {
     first: { company: "شبكة الميناء", role: "مصممة منتجات" },
@@ -52,6 +50,7 @@ const JOBS = {
     third: { company: "نول الأرز", role: "مصممة بصرية" },
   },
 } as const;
+const ARABIC = BOTH[1];
 const LINK = "https://harbor-grid.example/jobs/7";
 const DRAFT = "https://jobs.example.com/half-written";
 
@@ -110,7 +109,7 @@ async function addsIt({ page }: RunningApp, say: Say, name: string) {
   assert.deepEqual(await runsShown(page), []);
 }
 
-for (const look of LOOKS)
+for (const look of BOTH)
   void test(
     `in ${look.language} and ${look.appearance}, an agent outside the app suggests a job, and only the person's yes adds it`,
     LIMIT,
@@ -196,72 +195,71 @@ async function refusesUnsaved(page: Page, say: Say, inTheWay: string, name: stri
   rmdirSync(inTheWay);
 }
 
-for (const look of BOTH)
-  void test(
-    `in ${look.language}, an answer that can't be kept, a suggestion that ended and an added job each say so`,
-    LIMIT,
-    async () => {
-      const { first, second, third } = JOBS[look.language];
-      const userData = freshFolder(`outside-lines-${look.language}`);
-      const { page, close } = await startApp(userData, look);
-      const say = messagesOf(look.language);
-      const shot = shotsOf(page, look);
-      const card = cardOf(page);
-      try {
-        await openSettings(page, "outside");
-        await choice(page, say, "on").click();
-        const { address, key } = await connected(page, say, userData);
-        const agent = await outsideAgent({ address, key });
-        await goTo(page, "#workspace/new");
+void test(
+  "in ar, an answer that can't be kept, a suggestion that ended and an added job each say so",
+  LIMIT,
+  async () => {
+    const { first, second, third } = JOBS.ar;
+    const userData = freshFolder("outside-lines-ar");
+    const { page, close } = await startApp(userData, ARABIC);
+    const say = messagesOf("ar");
+    const shot = shotsOf(page, ARABIC);
+    const card = cardOf(page);
+    try {
+      await openSettings(page, "outside");
+      await choice(page, say, "on").click();
+      const { address, key } = await connected(page, say, userData);
+      const agent = await outsideAgent({ address, key });
+      await goTo(page, "#workspace/new");
 
-        const failing = under(agent.propose({ ...first, link: LINK }));
-        await on(card, say("approval.addApplication"));
-        await kept(userData, 1);
-        const inTheWay = join(userData, "outside-agents.json.next");
-        mkdirSync(inTheWay);
-        await press(card, say("approval.addApplication"));
-        const failed = page.getByText(say("outsideJob.failed", { name: nameOf(say, first) }));
-        await shown(failed);
-        await failing;
-        await dismissError(page, say);
-        await shot("add-failed");
-        rmdirSync(inTheWay);
-        brokeOnPurpose(userData, /EISDIR|EPERM|EACCES/, key);
+      const failing = under(agent.propose({ ...first, link: LINK }));
+      await on(card, say("approval.addApplication"));
+      await kept(userData, 1);
+      const inTheWay = join(userData, "outside-agents.json.next");
+      mkdirSync(inTheWay);
+      await press(card, say("approval.addApplication"));
+      const failed = page.getByText(say("outsideJob.failed", { name: nameOf(say, first) }));
+      await shown(failed);
+      await failing;
+      await dismissError(page, say);
+      await shot("add-failed");
+      rmdirSync(inTheWay);
+      brokeOnPurpose(userData, /EISDIR|EPERM|EACCES/, key);
 
-        const adding = under(agent.propose({ ...first, link: LINK }));
-        await on(card, say("approval.addApplication"));
-        assert.equal(await failed.count(), 0, "an old line leaves the page to the next card");
-        await press(card, say("approval.addApplication"));
-        const added = page.getByRole("status").getByRole("link", { name: nameOf(say, first) });
-        await shown(added);
-        await adding;
-        await added.focus();
-        await shot("added");
+      const adding = under(agent.propose({ ...first, link: LINK }));
+      await on(card, say("approval.addApplication"));
+      assert.equal(await failed.count(), 0, "an old line leaves the page to the next card");
+      await press(card, say("approval.addApplication"));
+      const added = page.getByRole("status").getByRole("link", { name: nameOf(say, first) });
+      await shown(added);
+      await adding;
+      await added.focus();
+      await shot("added");
 
-        const refusing = under(agent.propose(third));
-        await on(card, say("approval.addNothing"));
-        await kept(userData, 2);
-        await refusesUnsaved(page, say, inTheWay, nameOf(say, third));
-        assert.match(await refusalOf(refusing), /said no to this job/);
-        await shot("refused-not-saved");
-        brokeOnPurpose(userData, /EISDIR|EPERM|EACCES/, key);
+      const refusing = under(agent.propose(third));
+      await on(card, say("approval.addNothing"));
+      await kept(userData, 2);
+      await refusesUnsaved(page, say, inTheWay, nameOf(say, third));
+      assert.match(await refusalOf(refusing), /said no to this job/);
+      await shot("refused-not-saved");
+      brokeOnPurpose(userData, /EISDIR|EPERM|EACCES/, key);
 
-        const ending = agent.propose(second).catch(() => "cut off");
-        await on(card, say("approval.addApplication"));
-        // The switch goes off in the moment before the press.
-        await page.evaluate((name) => {
-          void window.applycalm.turnOutsideAgents(false);
-          const all = [...document.querySelectorAll("[data-part=approval] button")];
-          const yes = all.find(({ textContent }) => textContent === name);
-          if (yes instanceof HTMLElement) yes.click();
-        }, say("approval.addApplication"));
-        await shown(page.getByText(say("outsideJob.gone", { name: nameOf(say, second) })));
-        assert.equal(await ending, "cut off");
-        await shot("ended");
-      } finally {
-        await close();
-      }
-    },
-  );
+      const ending = agent.propose(second).catch(() => "cut off");
+      await on(card, say("approval.addApplication"));
+      // The switch goes off in the moment before the press.
+      await page.evaluate((name) => {
+        void window.applycalm.turnOutsideAgents(false);
+        const all = [...document.querySelectorAll("[data-part=approval] button")];
+        const yes = all.find(({ textContent }) => textContent === name);
+        if (yes instanceof HTMLElement) yes.click();
+      }, say("approval.addApplication"));
+      await shown(page.getByText(say("outsideJob.gone", { name: nameOf(say, second) })));
+      assert.equal(await ending, "cut off");
+      await shot("ended");
+    } finally {
+      await close();
+    }
+  },
+);
 
 void test("the app never came to the front while the tests ran", neverInFront);

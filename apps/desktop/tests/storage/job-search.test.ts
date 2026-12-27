@@ -49,13 +49,17 @@ async function searching(name: string) {
 }
 
 void test("the found step keeps only distinct web addresses from search results, in order", async () => {
-  const { scope, run, kept } = await searching("sources");
+  const { scope, run, kept, changed } = await searching("sources");
   await scope.search.found([BOARD, "file:///example", "not a URL", "https://name@jobs.example/"]);
   await scope.search.found([BOARD, POSTING, "https://jobs.example/" + "x".repeat(2000)]);
   await scope.search.said("Other answer");
   await scope.search.said(POSTING);
   assert.equal(await scope.search.settle(run), undefined);
-  const { steps } = await kept();
+  const { link, steps } = await kept();
+  assert.equal(link, POSTING);
+  assert.equal(scope.search.link(), POSTING);
+  assert.ok(changed.length > 0);
+  assert.equal(steps.length, 1);
   const [found] = steps;
   assert.ok(found);
   assert.deepEqual(found, {
@@ -97,24 +101,6 @@ void test("a search says when its agent gets the task, and one that fails before
   const failing = fakeHarness([], { fails: new Error("no harness") });
   await assert.rejects(Effect.runPromise(work(failing, () => heard.push("failed"))));
   assert.deepEqual(heard, ["got the task"]);
-});
-
-void test("an answer one of the turn's searches listed becomes the link, and a step of the run", async () => {
-  const { scope, run, kept, changed } = await searching("found");
-  await scope.search.found([BOARD]);
-  await scope.search.found([POSTING]);
-  // Only the last words count: Codex hands on each answer the agent gives.
-  await scope.search.said("NONE");
-  await scope.search.said(POSTING);
-  assert.equal(await scope.search.settle(run), undefined);
-  const { link, steps } = await kept();
-  assert.equal(link, POSTING);
-  assert.deepEqual(
-    steps.map((step) => step.kind === "step" && [step.step, step.detail]),
-    [["foundJob", "orchard-lane.example/careers/support-engineer"]],
-  );
-  assert.equal(scope.search.link(), POSTING);
-  assert.ok(changed.length > 0);
 });
 
 void test("an answer no search listed keeps no link, and the run ends saying no page was found", async () => {

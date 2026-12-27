@@ -7,7 +7,6 @@ import { chooseCv, proposeCv } from "../src/fit.ts";
 import { leaveLine } from "../src/leave-line.ts";
 import { nextStep, waitsOrNext } from "../src/next-step.ts";
 import { keepPostingAnswer } from "../src/postings.ts";
-import type { RunEndNote } from "../src/run-events.ts";
 import { tabWithPerson } from "../src/resume.ts";
 import { endRun, runsOf, startRun } from "../src/runs.ts";
 import { setSettled } from "../src/settle.ts";
@@ -73,20 +72,13 @@ void test("a form whose page the person has waits for their Hand back, and says 
     assert.deepEqual(await atTime(folder, NOW, nextStep(chooses, "refused")), step);
   }));
 
-const ENDS: Readonly<Record<string, RunEndNote>> = {
-  "that failed": { kind: "ended", reason: "stopped" },
-  "that the person stopped": { kind: "ended", reason: "byPerson" },
-  "that the person took the tab from": { kind: "ended", reason: "tookControl" },
-  "that the app closed on": { kind: "ended", reason: "stopped", cutOff: "agent" },
-};
-for (const [what, note] of Object.entries(ENDS))
-  void test(`a turn ${what} leaves no next step`, () =>
-    inFolder(async (folder) => {
-      const { application } = await chosen(folder);
-      const run = await atTime(folder, NOW + MINUTE, startRun(application, "codex"));
-      await atTime(folder, NOW + MINUTE, endRun(run, "failed", note));
-      assert.equal(await next(folder, application), undefined);
-    }));
+void test("a turn that failed leaves no next step", () =>
+  inFolder(async (folder) => {
+    const { application } = await chosen(folder);
+    const run = await atTime(folder, NOW + MINUTE, startRun(application, "codex"));
+    await atTime(folder, NOW + MINUTE, endRun(run, "failed", { kind: "ended", reason: "stopped" }));
+    assert.equal(await next(folder, application), undefined);
+  }));
 
 void test("a step in the line or of an application put aside waits on purpose", () =>
   inFolder(async (folder) => {

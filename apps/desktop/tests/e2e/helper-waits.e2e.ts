@@ -1,7 +1,8 @@
-// A helper that waits for the person's yes (ARCHITECTURE §3.7), through the real app in English and
-// Arabic: its application's row says so from another application, and a Codex helper names the place
-// its settings send to, and says when that is another one. The smallest window shows a model with a
-// long name. The agents are scripted, and Codex and the providers' tools call no AI.
+// A helper that waits for the person's yes (ARCHITECTURE §3.7), through the real app: its
+// application's row says so from another application, and a Codex helper names the place its
+// settings send to, and says when that is another one. The smallest window shows a model with a
+// long name, in English and Arabic. The agents are scripted, and Codex and the providers' tools
+// call no AI.
 // It keeps pictures in apps/desktop/dist/e2e/helper-waits.
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts helper-waits
 import assert from "node:assert/strict";
@@ -51,12 +52,7 @@ const PLACE = "https://llm.made-up.example";
 const NEXT_PLACE = "https://second-place.made-up.example";
 const LONG = "grok-made-up-model-with-a-very-long-name-for-reasoning-and-search-preview-2026-12";
 const WORDS = {
-  en: {
-    first: "Compare the profile with the posting, line by line",
-    second: "Check the dates of each role",
-    third: "List what the posting asks for",
-    answer: "The posting asks for garden planning software. Your profile does not show it.",
-  },
+  en: { third: "List what the posting asks for" },
   ar: {
     first: "قارن الملف بالإعلان سطرًا بعد سطر",
     second: "راجع تواريخ كل وظيفة",
@@ -129,75 +125,77 @@ async function waitsInSidebar(page: Page, say: Say, file: string) {
   await row.getByRole("link").click();
 }
 
+void test(
+  "in ar, a Codex helper names where it would send the details, in its row and from the sidebar",
+  LIMIT,
+  async () => {
+    const say = messagesOf("ar");
+    const words = WORDS.ar;
+    const cues = freshFolder("helper-waits-cue-ar");
+    const home = freshFolder("helper-waits-home-ar");
+    const [moves, proposes] = [join(cues, "moves"), join(cues, "proposes")];
+    for (const [file, text] of [
+      ["test-login", "apiKey"],
+      ["plain-model", ""],
+      ["runs-address", `${PLACE}/v1`],
+    ] as const)
+      writeFileSync(join(home, file), text);
+    const app = await connected(
+      "helper-waits-ar",
+      { language: "ar", appearance: "light", cliModel: "claude/opus", codexPath: CODEX },
+      [
+        IMPORT_TURN,
+        { calls: firstTurnCalls(FORM) },
+        {
+          calls: [
+            toCodex(words.first),
+            { ...toCodex(words.second), when: moves },
+            ...FIT_TURN.calls.map((call) => ({ ...call, when: proposes })),
+          ],
+        },
+        { calls: [], says: words.answer },
+      ],
+      { seed: addOther, cues: { CODEX_HOME: home } },
+    );
+    try {
+      const { page } = app;
+      await toFitTurn(page, say, LINK, FORM);
+      const [first, second] = [rowOf(page, words.first), rowOf(page, words.second)];
+      await shown(first.getByText(say("feed.helper.toPlace")), { timeout: STEP_MS });
+      await shown(first.locator("[data-part=helper-place]").getByText(PLACE, { exact: true }));
+      await shown(first.getByText(say("feed.helper.askCodex")));
+      assert.equal(await first.getByText(say("feed.helper.moved")).count(), 0);
+      await picture(page, first, join(shots, "ar-place"));
+      await waitsInSidebar(page, say, join(shots, "ar-sidebar"));
+
+      await first.getByRole("button", { name: say("feed.helper.allow"), exact: true }).click();
+      await stands(first, say, "feed.helper.finished");
+      const row = sidebarRow(page, JOB.role);
+      await shown(row.locator("[data-next]"), { state: "detached", timeout: STEP_MS });
+
+      // The account's settings now send elsewhere, so the yes to the first place does not count.
+      writeFileSync(join(home, "runs-address"), `${NEXT_PLACE}/v1`);
+      writeFileSync(moves, "");
+      await shown(
+        second.locator("[data-part=helper-place]").getByText(NEXT_PLACE, { exact: true }),
+        { timeout: STEP_MS },
+      );
+      await shown(second.getByText(say("feed.helper.moved")));
+      await picture(page, second, join(shots, "ar-moved"));
+      await second.getByRole("button", { name: say("feed.helper.refuse"), exact: true }).click();
+      await shown(second.getByText(say("feed.helper.declined"), { exact: true }), {
+        timeout: STEP_MS,
+      });
+      writeFileSync(proposes, "");
+    } finally {
+      await app.close();
+    }
+  },
+);
+
 for (const language of ["en", "ar"] as const) {
   const say = messagesOf(language);
   const words = WORDS[language];
-
-  void test(
-    `in ${language}, a Codex helper names where it would send the details, in its row and from the sidebar`,
-    LIMIT,
-    async () => {
-      const cues = freshFolder(`helper-waits-cue-${language}`);
-      const home = freshFolder(`helper-waits-home-${language}`);
-      const [moves, proposes] = [join(cues, "moves"), join(cues, "proposes")];
-      for (const [file, text] of [
-        ["test-login", "apiKey"],
-        ["plain-model", ""],
-        ["runs-address", `${PLACE}/v1`],
-      ] as const)
-        writeFileSync(join(home, file), text);
-      const app = await connected(
-        `helper-waits-${language}`,
-        { language, appearance: "light", cliModel: "claude/opus", codexPath: CODEX },
-        [
-          IMPORT_TURN,
-          { calls: firstTurnCalls(FORM) },
-          {
-            calls: [
-              toCodex(words.first),
-              { ...toCodex(words.second), when: moves },
-              ...FIT_TURN.calls.map((call) => ({ ...call, when: proposes })),
-            ],
-          },
-          { calls: [], says: words.answer },
-        ],
-        { seed: addOther, cues: { CODEX_HOME: home } },
-      );
-      try {
-        const { page } = app;
-        await toFitTurn(page, say, LINK, FORM);
-        const [first, second] = [rowOf(page, words.first), rowOf(page, words.second)];
-        await shown(first.getByText(say("feed.helper.toPlace")), { timeout: STEP_MS });
-        await shown(first.locator("[data-part=helper-place]").getByText(PLACE, { exact: true }));
-        await shown(first.getByText(say("feed.helper.askCodex")));
-        assert.equal(await first.getByText(say("feed.helper.moved")).count(), 0);
-        await picture(page, first, join(shots, `${language}-place`));
-        await waitsInSidebar(page, say, join(shots, `${language}-sidebar`));
-
-        await first.getByRole("button", { name: say("feed.helper.allow"), exact: true }).click();
-        await stands(first, say, "feed.helper.finished");
-        const row = sidebarRow(page, JOB.role);
-        await shown(row.locator("[data-next]"), { state: "detached", timeout: STEP_MS });
-
-        // The account's settings now send elsewhere, so the yes to the first place does not count.
-        writeFileSync(join(home, "runs-address"), `${NEXT_PLACE}/v1`);
-        writeFileSync(moves, "");
-        await shown(
-          second.locator("[data-part=helper-place]").getByText(NEXT_PLACE, { exact: true }),
-          { timeout: STEP_MS },
-        );
-        await shown(second.getByText(say("feed.helper.moved")));
-        await picture(page, second, join(shots, `${language}-moved`));
-        await second.getByRole("button", { name: say("feed.helper.refuse"), exact: true }).click();
-        await shown(second.getByText(say("feed.helper.declined"), { exact: true }), {
-          timeout: STEP_MS,
-        });
-        writeFileSync(proposes, "");
-      } finally {
-        await app.close();
-      }
-    },
-  );
 
   void test(
     `in ${language}, the smallest window shows a model with a long name in the list, the box and the row`,

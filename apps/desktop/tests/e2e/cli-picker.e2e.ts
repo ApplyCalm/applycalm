@@ -82,37 +82,37 @@ for (const language of ["en", "ar"] as const) {
       await app.close();
     }
   });
-
-  void test(`Settings makes a tool's model the default in ${language}`, LIMIT, async () => {
-    const say = messagesOf(language);
-    const app = await startApp(connected("cli-settings-" + language), {
-      language,
-      appearance: "light",
-    });
-    const { page } = app;
-    try {
-      await setPageSize(page, { width: 1280, height: 800 });
-      await page.goto("applycalm://app/index.html#settings/antigravity");
-      const detail = page.locator("[data-part=provider-detail]");
-      const picker = detail.locator("[data-part=cli-model]");
-      await shown(picker);
-      await picker.click();
-      await page.getByRole("option", { name: "two", exact: true }).click();
-      await attachmentShot(page, join(shots, language + "-settings.png"));
-      const use = say("settings.providers.useForApplications");
-      await detail.getByRole("button", { name: use }).click();
-      await shown(detail.getByText(say("settings.providers.openCode.active")));
-      const saved = await page.evaluate(
-        async () => (await window.applycalm.getSettings()).settings.cliModel,
-      );
-      assert.equal(saved, "antigravity/two");
-      await page.goto("applycalm://app/index.html#workspace");
-      const words = { name: "Antigravity", vendor: "Google" };
-      await shown(page.getByText(say("training.cli", words)));
-      await shown(page.getByPlaceholder(say("start.askLink")));
-      await attachmentShot(page, join(shots, language + "-link-only.png"));
-    } finally {
-      await app.close();
-    }
-  });
 }
+
+void test("Settings makes a tool's model the default in ar", LIMIT, async () => {
+  const say = messagesOf("ar");
+  const app = await startApp(connected("cli-settings-ar"), {
+    language: "ar",
+    appearance: "light",
+  });
+  const { page } = app;
+  try {
+    await setPageSize(page, { width: 1280, height: 800 });
+    await page.goto("applycalm://app/index.html#settings/antigravity");
+    const detail = page.locator("[data-part=provider-detail]");
+    const picker = detail.locator("[data-part=cli-model]");
+    await shown(picker);
+    await picker.click();
+    await page.getByRole("option", { name: "two", exact: true }).click();
+    await attachmentShot(page, join(shots, "ar-settings.png"));
+    const use = say("settings.providers.useForApplications");
+    await detail.getByRole("button", { name: use }).click();
+    await shown(detail.getByText(say("settings.providers.openCode.active")));
+    const saved = await page.evaluate(
+      async () => (await window.applycalm.getSettings()).settings.cliModel,
+    );
+    assert.equal(saved, "antigravity/two");
+    await page.goto("applycalm://app/index.html#workspace");
+    const words = { name: "Antigravity", vendor: "Google" };
+    await shown(page.getByText(say("training.cli", words)));
+    await shown(page.getByPlaceholder(say("start.askLink")));
+    await attachmentShot(page, join(shots, "ar-link-only.png"));
+  } finally {
+    await app.close();
+  }
+});

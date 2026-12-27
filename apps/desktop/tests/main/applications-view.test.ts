@@ -34,30 +34,6 @@ void test("a row carries the job, its route and status in the page's words, and 
   });
 });
 
-void test("each status and route has its word on the page", () => {
-  const statuses = [
-    ["inbox", "inbox"],
-    ["in_progress", "inProgress"],
-    ["needs_you", "needsYou"],
-    ["ready", "ready"],
-    ["applied", "applied"],
-    ["interview", "interview"],
-    ["offer", "offer"],
-    ["archived", "archived"],
-  ] as const;
-  for (const [stored, shown] of statuses)
-    assert.equal(listedOf({ ...KESTREL, status: stored }).status, shown);
-  const routes = [
-    ["employer_site", "site"],
-    ["board_form", "board"],
-    ["board_only", "board"],
-    ["email", "email"],
-    [null, null],
-  ] as const;
-  for (const [stored, shown] of routes)
-    assert.equal(listedOf({ ...KESTREL, route: stored }).route, shown);
-});
-
 void test("each status the page sends is the one its row shows", () => {
   const statuses = [
     "inbox",

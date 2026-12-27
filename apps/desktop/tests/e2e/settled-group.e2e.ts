@@ -87,29 +87,25 @@ async function comesBack(page: Page, say: Say) {
   await shown(record.getByRole("button", { name: say("record.settle"), exact: true }));
 }
 
-for (const [language, appearance] of [
-  ["en", "light"],
-  ["ar", "dark"],
-] as const)
-  void test(`applications settle and come back in ${language}`, LIMIT, async () => {
-    const folder = freshFolder(`settled-group-${language}`);
-    await seed(folder);
-    const settings = { language, appearance } as const;
-    const say = messagesOf(language);
-    let app = await startApp(folder, settings);
-    try {
-      await setPageSize(app.page, { width: 1280, height: 800 });
-      await settles(app.page, say);
-      await app.page.screenshot({ path: join(shots, `${language}.png`) });
-      await comesBack(app.page, say);
-      await app.close();
-      // The next start keeps the group open and settles nothing the person brought back.
-      app = await startApp(folder, settings);
-      await shown(inSettled(app.page, /Garden Planner/u));
-      await shown(working(app.page).getByRole("link", { name: /Seed Librarian/u }));
-    } finally {
-      await app.close();
-    }
-  });
+void test(`applications settle and come back in ar`, LIMIT, async () => {
+  const folder = freshFolder(`settled-group-ar`);
+  await seed(folder);
+  const settings = { language: "ar", appearance: "dark" } as const;
+  const say = messagesOf("ar");
+  let app = await startApp(folder, settings);
+  try {
+    await setPageSize(app.page, { width: 1280, height: 800 });
+    await settles(app.page, say);
+    await app.page.screenshot({ path: join(shots, `ar.png`) });
+    await comesBack(app.page, say);
+    await app.close();
+    // The next start keeps the group open and settles nothing the person brought back.
+    app = await startApp(folder, settings);
+    await shown(inSettled(app.page, /Garden Planner/u));
+    await shown(working(app.page).getByRole("link", { name: /Seed Librarian/u }));
+  } finally {
+    await app.close();
+  }
+});
 
 void test("the app never came to the front while the tests ran", neverInFront);

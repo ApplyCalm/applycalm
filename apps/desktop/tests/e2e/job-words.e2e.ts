@@ -180,84 +180,84 @@ for (const language of ["en", "ar"] as const) {
       }
     },
   );
-
-  void test(
-    `in ${language}, a company and role run a search, and the page it found is read as a link is`,
-    LIMIT,
-    async () => {
-      const app = await appWith(`job-words-${language}`, language, [FOUND, READS]);
-      const say = messagesOf(language);
-      try {
-        const { page, userData } = app;
-        const before = forms.requests.length;
-        await send(page, say, ` ${WORDS[language]} `);
-        await shown(page.getByRole("heading", { name: JOB.role }), { timeout: STEP_MS });
-        await siteCard(page, say, FORM);
-        await page.screenshot({ path: join(shots, `found-${language}.png`) });
-        // The person's one line is their words. The link is the agent's, a step of its search.
-        const lines = await personLines(page);
-        assert.equal(lines.length, 1);
-        assert.ok(lines[0]?.includes(WORDS[language]));
-        assert.deepEqual((await steps(page))[0], [`foundJob ${shownLink}`]);
-        // The job's first turn is told the app's language, which the agent writes to the person in.
-        const told = toldData(userData);
-        const first = { link: LINK, messages: [WORDS[language]], newMessages: [] };
-        assert.deepEqual(told, [
-          JSON.stringify({ words: WORDS[language] }),
-          JSON.stringify({ ...first, appLanguage: language }),
-        ]);
-        // The search's line opens on its one step. A line the page drew while its run was live is
-        // open already, and a click would fold it.
-        const worked = say("feed.worked", { duration: "" }).trim();
-        const line = page.getByRole("button").filter({ hasText: worked }).first();
-        if ((await line.getAttribute("aria-expanded")) !== "true") await line.click();
-        await shown(page.getByText(say("feed.foundJob"), { exact: true }));
-        await page.screenshot({ path: join(shots, `found-open-${language}.png`) });
-        // The tab opened the page the search found.
-        assert.ok(forms.requests.slice(before).some((request) => request.path === "/employer"));
-        assert.equal(
-          forms.requests.some((request) => request.submit),
-          false,
-        );
-      } finally {
-        await app.close();
-      }
-    },
-  );
-
-  void test(
-    `in ${language}, a search that names no page says so, and Try again searches the words again`,
-    LIMIT,
-    async () => {
-      const app = await appWith(`job-words-none-${language}`, language, [NO_PAGE, FOUND, READS]);
-      const say = messagesOf(language);
-      try {
-        const { page, userData } = app;
-        await send(page, say, WORDS[language]);
-        await shown(page.getByText(say("run.ended.noPage")), { timeout: STEP_MS });
-        await page.screenshot({ path: join(shots, `no-page-${language}.png`) });
-        assert.deepEqual(await endings(page), ["failed: noPage"]);
-        // A later message is kept for the turn that reads the posting, and starts no search.
-        await send(page, say, LATER);
-        await shown(page.getByText(LATER, { exact: true }), { timeout: STEP_MS });
-        assert.deepEqual(await endings(page), ["failed: noPage"]);
-        assert.equal(toldData(userData).length, 1);
-        await page.getByRole("button", { name: say("run.tryAgain") }).click();
-        await siteCard(page, say, FORM);
-        const search = JSON.stringify({ words: WORDS[language] });
-        const messages = [WORDS[language], LATER];
-        assert.deepEqual(toldData(userData), [
-          search,
-          search,
-          JSON.stringify({ link: LINK, messages, newMessages: [LATER], appLanguage: language }),
-        ]);
-        assert.deepEqual(await personLines(page).then((lines) => lines.length), 2);
-      } finally {
-        await app.close();
-      }
-    },
-  );
 }
+
+void test(
+  "in ar, a company and role run a search, and the page it found is read as a link is",
+  LIMIT,
+  async () => {
+    const app = await appWith("job-words-ar", "ar", [FOUND, READS]);
+    const say = messagesOf("ar");
+    try {
+      const { page, userData } = app;
+      const before = forms.requests.length;
+      await send(page, say, ` ${WORDS.ar} `);
+      await shown(page.getByRole("heading", { name: JOB.role }), { timeout: STEP_MS });
+      await siteCard(page, say, FORM);
+      await page.screenshot({ path: join(shots, "found-ar.png") });
+      // The person's one line is their words. The link is the agent's, a step of its search.
+      const lines = await personLines(page);
+      assert.equal(lines.length, 1);
+      assert.ok(lines[0]?.includes(WORDS.ar));
+      assert.deepEqual((await steps(page))[0], [`foundJob ${shownLink}`]);
+      // The job's first turn is told the app's language, which the agent writes to the person in.
+      const told = toldData(userData);
+      const first = { link: LINK, messages: [WORDS.ar], newMessages: [] };
+      assert.deepEqual(told, [
+        JSON.stringify({ words: WORDS.ar }),
+        JSON.stringify({ ...first, appLanguage: "ar" }),
+      ]);
+      // The search's line opens on its one step. A line the page drew while its run was live is
+      // open already, and a click would fold it.
+      const worked = say("feed.worked", { duration: "" }).trim();
+      const line = page.getByRole("button").filter({ hasText: worked }).first();
+      if ((await line.getAttribute("aria-expanded")) !== "true") await line.click();
+      await shown(page.getByText(say("feed.foundJob"), { exact: true }));
+      await page.screenshot({ path: join(shots, "found-open-ar.png") });
+      // The tab opened the page the search found.
+      assert.ok(forms.requests.slice(before).some((request) => request.path === "/employer"));
+      assert.equal(
+        forms.requests.some((request) => request.submit),
+        false,
+      );
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+void test(
+  "in ar, a search that names no page says so, and Try again searches the words again",
+  LIMIT,
+  async () => {
+    const app = await appWith("job-words-none-ar", "ar", [NO_PAGE, FOUND, READS]);
+    const say = messagesOf("ar");
+    try {
+      const { page, userData } = app;
+      await send(page, say, WORDS.ar);
+      await shown(page.getByText(say("run.ended.noPage")), { timeout: STEP_MS });
+      await page.screenshot({ path: join(shots, "no-page-ar.png") });
+      assert.deepEqual(await endings(page), ["failed: noPage"]);
+      // A later message is kept for the turn that reads the posting, and starts no search.
+      await send(page, say, LATER);
+      await shown(page.getByText(LATER, { exact: true }), { timeout: STEP_MS });
+      assert.deepEqual(await endings(page), ["failed: noPage"]);
+      assert.equal(toldData(userData).length, 1);
+      await page.getByRole("button", { name: say("run.tryAgain") }).click();
+      await siteCard(page, say, FORM);
+      const search = JSON.stringify({ words: WORDS.ar });
+      const messages = [WORDS.ar, LATER];
+      assert.deepEqual(toldData(userData), [
+        search,
+        search,
+        JSON.stringify({ link: LINK, messages, newMessages: [LATER], appLanguage: "ar" }),
+      ]);
+      assert.deepEqual(await personLines(page).then((lines) => lines.length), 2);
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 void test(
   "a search whose searches list nothing says so, and keeps no link though it answered one",

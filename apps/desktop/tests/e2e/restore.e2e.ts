@@ -278,56 +278,50 @@ for (const language of ["en", "ar"] as const) {
 const ASIDE = "workspace-before-restore-20261222-101530";
 const FAILED = "workspace-restore-failed-20261222-101530";
 
-for (const language of ["en", "ar"] as const) {
-  void test(
-    `in ${language}, a start says that it went back from a restored workspace`,
-    LIMIT,
-    async () => {
-      const say = messagesOf(language);
-      const userData = freshFolder(`restore-undone-${language}`);
-      const folder = join(userData, "workspace");
-      for (const [place, company] of [
-        [folder, "Orchard Lane"],
-        [join(userData, ASIDE), "Alder Works"],
-      ] as const) {
-        mkdirSync(place);
-        await inWorkspace(place, addApplication(kept(company)));
-      }
-      // As the start before this one left it, cut off before it got through the restored workspace.
-      writeFileSync(join(userData, "workspace-restore-tried"), ASIDE);
-      const app = await startApp(userData, { language, appearance: "light" });
-      try {
-        const { page } = app;
-        await page.evaluate(() => {
-          location.hash = "applications";
-        });
-        const notice = page.locator("[data-part=error-notice]");
-        await shown(notice.getByText(say("errors.restoreUndone")), { timeout: STEP_MS });
-        await shown(page.getByText("Alder Works").first(), { timeout: STEP_MS });
-        assert.equal(await page.getByText("Orchard Lane").count(), 0);
-        const log = notice.locator("bdi");
-        assert.equal(await log.textContent(), join(userData, "logs", "errors.log"));
-        await log.evaluate((line) => {
-          line.textContent = "/Users/sample/Library/Application Support/ApplyCalm/logs/errors.log";
-        });
-        await page.screenshot({ path: join(shots, `${language}-undone.png`) });
-        await notice.getByRole("button", { name: say("errors.dismiss") }).click();
-        await shownWhen(page, () => document.querySelector("[data-part=error-notice]") === null);
-        // The app logs this one entry, and the close fails on any other.
-        const said = join(userData, "expected.log");
-        renameSync(join(userData, "logs", "errors.log"), said);
-        const entries = readFileSync(said, "utf8");
-        assert.equal(entries.match(/^\S+Z \w+$/gm)?.length, 1);
-        assert.ok(entries.includes(join(userData, FAILED)));
-      } finally {
-        await app.close();
-      }
-      assert.deepEqual(await companies(folder), ["Alder Works"]);
-      const failed = join(userData, FAILED);
-      assert.deepEqual(await companies(failed), ["Orchard Lane"]);
-    },
-  );
-}
+void test("in ar, a start says that it went back from a restored workspace", LIMIT, async () => {
+  const say = messagesOf("ar");
+  const userData = freshFolder("restore-undone-ar");
+  const folder = join(userData, "workspace");
+  for (const [place, company] of [
+    [folder, "Orchard Lane"],
+    [join(userData, ASIDE), "Alder Works"],
+  ] as const) {
+    mkdirSync(place);
+    await inWorkspace(place, addApplication(kept(company)));
+  }
+  // As the start before this one left it, cut off before it got through the restored workspace.
+  writeFileSync(join(userData, "workspace-restore-tried"), ASIDE);
+  const app = await startApp(userData, { language: "ar", appearance: "light" });
+  try {
+    const { page } = app;
+    await page.evaluate(() => {
+      location.hash = "applications";
+    });
+    const notice = page.locator("[data-part=error-notice]");
+    await shown(notice.getByText(say("errors.restoreUndone")), { timeout: STEP_MS });
+    await shown(page.getByText("Alder Works").first(), { timeout: STEP_MS });
+    assert.equal(await page.getByText("Orchard Lane").count(), 0);
+    const log = notice.locator("bdi");
+    assert.equal(await log.textContent(), join(userData, "logs", "errors.log"));
+    await log.evaluate((line) => {
+      line.textContent = "/Users/sample/Library/Application Support/ApplyCalm/logs/errors.log";
+    });
+    await page.screenshot({ path: join(shots, "ar-undone.png") });
+    await notice.getByRole("button", { name: say("errors.dismiss") }).click();
+    await shownWhen(page, () => document.querySelector("[data-part=error-notice]") === null);
+    // The app logs this one entry, and the close fails on any other.
+    const said = join(userData, "expected.log");
+    renameSync(join(userData, "logs", "errors.log"), said);
+    const entries = readFileSync(said, "utf8");
+    assert.equal(entries.match(/^\S+Z \w+$/gm)?.length, 1);
+    assert.ok(entries.includes(join(userData, FAILED)));
+  } finally {
+    await app.close();
+  }
+  assert.deepEqual(await companies(folder), ["Alder Works"]);
+  const failed = join(userData, FAILED);
+  assert.deepEqual(await companies(failed), ["Orchard Lane"]);
+});
 
 for (const { when, other, tried } of [
   { when: "waits", other: "workspace-restoring-20261222-101530", tried: false },

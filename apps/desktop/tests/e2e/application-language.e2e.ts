@@ -38,8 +38,6 @@ mkdirSync(shots, { recursive: true });
 const WIDE = { width: 1280, height: 768 };
 const LOOKS = [
   ["en", "light", "German"],
-  ["en", "dark", "German"],
-  ["ar", "light", "الألمانية"],
   ["ar", "dark", "الألمانية"],
 ] as const;
 
@@ -149,12 +147,12 @@ const TRANSLATED_ASK = {
   ],
 };
 
-const SAVED_LOOKS = LOOKS.flatMap(([language, appearance]) => [
-  { language, appearance, typed: ARABIC_ANSWER, picture: "question", known: true },
-  { language, appearance, typed: PERSIAN_ANSWER, picture: "unknown", known: false },
-]);
+const SAVED = [
+  { language: "ar", appearance: "dark", typed: ARABIC_ANSWER, picture: "question", known: true },
+  { language: "en", appearance: "light", typed: PERSIAN_ANSWER, picture: "unknown", known: false },
+] as const;
 
-for (const { language, appearance, typed, picture, known } of SAVED_LOOKS)
+for (const { language, appearance, typed, picture, known } of SAVED)
   void test(
     `a saved answer in ${known ? "another language" : "a language nobody knows"} comes as a translated draft beside it (${language}, ${appearance})`,
     LIMIT,

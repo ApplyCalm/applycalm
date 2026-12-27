@@ -97,57 +97,31 @@ async function feedLine(page: Page, words: string, file: string): Promise<void> 
   await shown(line, { timeout: STEP_MS });
 }
 
-for (const language of ["en", "ar"] as const) {
-  void test(
-    `in ${language}, a file the person opens in the tab is kept in the application's downloads folder, and a second of that name takes the next name`,
-    LIMIT,
-    async () => {
-      const userData = freshFolder(`downloads-person-${language}`);
-      writeFileSync(fakeHarnessFile(userData), `${JSON.stringify(firstTurnCalls(FORM))}\n`);
-      const app = await startApp(userData, { language, appearance: "light" });
-      const sayIn = messagesOf(language);
-      try {
-        const { page } = app;
-        await send(page, sayIn, LINK);
-        await siteCard(page, sayIn, FORM);
-        await openInTab(page, sayIn, FILE);
-        await feedLine(page, sayIn("feed.downloaded"), "cv.pdf");
-        await openInTab(page, sayIn, FILE);
-        await feedLine(page, sayIn("feed.downloaded"), "cv (1).pdf");
-        assert.deepEqual(await untilDownloads(page, 2), [
-          { file: "cv.pdf", kept: true },
-          { file: "cv (1).pdf", kept: true },
-        ]);
-        const [dir, files] = Object.entries(keptIn(userData))[0] ?? [];
-        assert.deepEqual(files, ["cv (1).pdf", "cv.pdf"]);
-        const downloads = join(workspaceOf(userData).applications, dir ?? "", "downloads");
-        for (const file of files ?? [])
-          assert.equal(readFileSync(join(downloads, file), "utf8"), "%PDF-1.4");
-        assert.deepEqual(stillComing(userData), []);
-      } finally {
-        await app.close();
-      }
-    },
-  );
-}
-
 void test(
-  "a file the application's folder cannot take is noted as not saved, and nothing is left coming",
+  "in en, a file the person opens in the tab is kept in the application's downloads folder, and a second of that name takes the next name",
   LIMIT,
   async () => {
-    const userData = freshFolder("downloads-blocked");
+    const userData = freshFolder("downloads-person-en");
     writeFileSync(fakeHarnessFile(userData), `${JSON.stringify(firstTurnCalls(FORM))}\n`);
     const app = await startApp(userData, { language: "en", appearance: "light" });
+    const sayIn = messagesOf("en");
     try {
       const { page } = app;
-      await send(page, say, LINK);
-      await siteCard(page, say, FORM);
-      // A file where the downloads folder belongs, so no folder can be made there.
-      const [dir] = Object.keys(keptIn(userData));
-      writeFileSync(join(workspaceOf(userData).applications, dir ?? "", "downloads"), "");
-      await openInTab(page, say, FILE);
-      await feedLine(page, say("feed.notDownloaded"), "cv.pdf");
-      assert.deepEqual(await untilDownloads(page, 1), [{ file: "cv.pdf", kept: false }]);
+      await send(page, sayIn, LINK);
+      await siteCard(page, sayIn, FORM);
+      await openInTab(page, sayIn, FILE);
+      await feedLine(page, sayIn("feed.downloaded"), "cv.pdf");
+      await openInTab(page, sayIn, FILE);
+      await feedLine(page, sayIn("feed.downloaded"), "cv (1).pdf");
+      assert.deepEqual(await untilDownloads(page, 2), [
+        { file: "cv.pdf", kept: true },
+        { file: "cv (1).pdf", kept: true },
+      ]);
+      const [dir, files] = Object.entries(keptIn(userData))[0] ?? [];
+      assert.deepEqual(files, ["cv (1).pdf", "cv.pdf"]);
+      const downloads = join(workspaceOf(userData).applications, dir ?? "", "downloads");
+      for (const file of files ?? [])
+        assert.equal(readFileSync(join(downloads, file), "utf8"), "%PDF-1.4");
       assert.deepEqual(stillComing(userData), []);
     } finally {
       await app.close();
@@ -185,36 +159,32 @@ void test(
   },
 );
 
-for (const language of ["en", "ar"] as const) {
-  void test(
-    `in ${language}, a file of no declared length that comes past 100 MB is stopped, noted as too large, and nothing is left coming`,
-    LIMIT,
-    async () => {
-      const userData = freshFolder(`downloads-large-${language}`);
-      writeFileSync(fakeHarnessFile(userData), `${JSON.stringify(firstTurnCalls(FORM))}\n`);
-      const app = await startApp(userData, { language, appearance: "light" });
-      const sayIn = messagesOf(language);
-      try {
-        const { page } = app;
-        await send(page, sayIn, LINK);
-        await siteCard(page, sayIn, FORM);
-        await openInTab(page, sayIn, new URL("/large.bin", LINK).href);
-        const size = new Intl.NumberFormat(language, { style: "unit", unit: "megabyte" }).format(
-          100,
-        );
-        await feedLine(page, sayIn("feed.downloadTooLarge", { size }), "large.bin");
-        await page.screenshot({ path: join(shots, `${language}-large.png`) });
-        assert.deepEqual(await untilDownloads(page, 1), [
-          { file: "large.bin", kept: false, why: "tooLarge" },
-        ]);
-        assert.deepEqual(Object.values(keptIn(userData)), [[]]);
-        assert.deepEqual(stillComing(userData), []);
-      } finally {
-        await app.close();
-      }
-    },
-  );
-}
+void test(
+  "in ar, a file of no declared length that comes past 100 MB is stopped, noted as too large, and nothing is left coming",
+  LIMIT,
+  async () => {
+    const userData = freshFolder("downloads-large-ar");
+    writeFileSync(fakeHarnessFile(userData), `${JSON.stringify(firstTurnCalls(FORM))}\n`);
+    const app = await startApp(userData, { language: "ar", appearance: "light" });
+    const sayIn = messagesOf("ar");
+    try {
+      const { page } = app;
+      await send(page, sayIn, LINK);
+      await siteCard(page, sayIn, FORM);
+      await openInTab(page, sayIn, new URL("/large.bin", LINK).href);
+      const size = new Intl.NumberFormat("ar", { style: "unit", unit: "megabyte" }).format(100);
+      await feedLine(page, sayIn("feed.downloadTooLarge", { size }), "large.bin");
+      await page.screenshot({ path: join(shots, "ar-large.png") });
+      assert.deepEqual(await untilDownloads(page, 1), [
+        { file: "large.bin", kept: false, why: "tooLarge" },
+      ]);
+      assert.deepEqual(Object.values(keptIn(userData)), [[]]);
+      assert.deepEqual(stillComing(userData), []);
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 void test(
   "a download the network broke off is cancelled, noted as not saved, and nothing is left coming",

@@ -338,28 +338,6 @@ void test("a blank PDF or damaged DOCX leaves the whole message unsent", () =>
     assert.deepEqual(await workspace(shownMessages(application)), []);
   }));
 
-void test("the page's message is kept with its pictures, and what refuses them comes back as its reason", () =>
-  inFolder(async (folder, workspace) => {
-    const { application } = await ready(folder, workspace, ON_SITE);
-    const sent = { application: String(application), text: ASKS, pictures: [PICTURE] };
-    assert.deepEqual(await keptPictures(workspace, folder, sent), { kept: true });
-    assert.deepEqual(
-      (await workspace(shownMessages(application))).map(({ text, pictures }) => ({
-        text,
-        pictures,
-      })),
-      [{ text: ASKS, pictures: [{ id: 1, name: NAME }] }],
-    );
-    // A CV is no picture, whatever the page says of it.
-    const cv = { name: "cv.png", bytes: new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d]) };
-    assert.deepEqual(await keptPictures(workspace, folder, { ...sent, pictures: [PICTURE, cv] }), {
-      kept: false,
-      reason: "kind",
-      picture: "cv.png",
-    });
-    assert.equal((await workspace(shownMessages(application))).length, 1);
-  }));
-
 void test("before the site is confirmed the page's pictures are refused as too early, and its words are not kept", () =>
   inFolder(async (folder, workspace) => {
     const application = await workspace(
@@ -400,6 +378,13 @@ void test("a kept message is answered as kept even when what follows it fails, a
       picture: "cv.png",
     });
     assert.deepEqual(followed, [application]);
+    assert.deepEqual(
+      (await workspace(shownMessages(application))).map(({ text, pictures }) => ({
+        text,
+        pictures,
+      })),
+      [{ text: ASKS, pictures: [{ id: 1, name: NAME }] }],
+    );
   }));
 
 void test("attachments sent to an application that is gone fail, as any message to it does", () =>

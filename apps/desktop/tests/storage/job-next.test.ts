@@ -334,23 +334,6 @@ async function named(folder: string, listed: readonly string[]) {
   return { application, next, ran };
 }
 
-void test("a search that found the page goes on to the job's first turn, which reads the words", async () => {
-  const folder = mkdtempSync(join(tmpdir(), "applycalm-job-next-"));
-  try {
-    const { application, next, ran } = await named(folder, [POSTING]);
-    await searchThenJob(next, application);
-    const data = JSON.stringify({
-      link: POSTING,
-      messages: [WORDS],
-      newMessages: [],
-      appLanguage: "ar",
-    });
-    assert.deepEqual(ran, [SEARCH, `${POSTING} ${data}`]);
-  } finally {
-    rmSync(folder, { recursive: true, force: true });
-  }
-});
-
 void test("a search that found no page starts no other turn, and Try again searches once more", async () => {
   const folder = mkdtempSync(join(tmpdir(), "applycalm-job-next-"));
   try {

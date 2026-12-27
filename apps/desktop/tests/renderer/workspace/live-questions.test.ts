@@ -120,16 +120,6 @@ void test("the application waits on the person until every question is answered"
   );
 });
 
-void test("a question asked with a handoff ready to submit waits as a question, not as a ready form", () => {
-  const events = [filled("First name", 3), attached, asked(1, WHY, 20), ready];
-  const shown = applicationOf(
-    view([run(events)], { fillDue: false, status: "needsYou" }),
-    WORDS,
-    NOW,
-  );
-  assert.equal(shown.waiting, "question");
-});
-
 void test("the ready card counts the fields filled from a saved answer and from the person's answers", () => {
   const first = run([approval, asked(1, WHY, 20), answer(1, ANSWER, 30)]);
   const events = [

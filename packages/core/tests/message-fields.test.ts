@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Schema } from "effect";
 import { addApplication } from "../src/applications.ts";
-import { keepPictures, removeMessage, shownMessages } from "../src/attachments.ts";
+import { removeMessage, shownMessages } from "../src/attachments.ts";
 import { clearWords } from "../src/message-clear.ts";
 import { FIELDS_MOST, type PointedField, PointedFields } from "../src/message-fields.ts";
 import { wordsToSteer } from "../src/message-steer.ts";
@@ -96,13 +96,6 @@ void test("a message with fields waits for the next turn, as one with files does
     assert.deepEqual((await inStore(folder, toldMessages(application))).pointed, [
       { words: "Make it Berlin.", fields },
     ]);
-  }));
-
-void test("fields go with a message that has files too", () =>
-  inFolder(async (folder) => {
-    const application = await started(folder);
-    await inStore(folder, keepPictures(folder, application, { text: WRONG, fields: [CITY] }, []));
-    assert.deepEqual((await inStore(folder, shownMessages(application)))[0]?.fields, [CITY]);
   }));
 
 void test("a clear keeps the fields from later turns, and a removal takes them", () =>

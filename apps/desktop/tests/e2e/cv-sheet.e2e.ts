@@ -86,24 +86,6 @@ const sheetOf = async (
   pictureOf(await app.page.evaluate((sent) => window.applycalm.cvSheet(sent), { cv, scale }));
 
 void test(
-  "a CV's sheet is a picture of its printed page, as wide as A4 and as long as the CV",
-  LIMIT,
-  async () => {
-    const app = await startApp(freshFolder("cv-sheet"), { language: "en", appearance: "light" });
-    try {
-      const sheet = await sheetOf(app, PRINT_CVS.english);
-      assert.equal(sheet.width, A4.width * SCALE);
-      // The English CV runs onto a second page when printed, so its sheet is longer than one page.
-      assert.ok(sheet.height > A4.height * SCALE, `${sheet.height} pixels high`);
-      // The page's own ground is clear, so the sheet's paper colour shows behind the text.
-      assert.equal(sheet.alpha(0, 0), 0);
-    } finally {
-      await app.close();
-    }
-  },
-);
-
-void test(
   "an Arabic CV's sheet keeps the print margins, its lines starting at the right one",
   LIMIT,
   async () => {
@@ -146,19 +128,28 @@ const LONG: PrintableCv = {
   })),
 };
 
-void test("a long CV's sheet holds all of it, down to its last line", LIMIT, async () => {
-  const app = await startApp(freshFolder("cv-sheet-long"), { language: "en", appearance: "light" });
-  try {
-    const sheet = await sheetOf(app, LONG);
-    assert.equal(sheet.width, A4.width * SCALE);
-    assert.ok(sheet.height > 16_384, `${sheet.height} pixels high`);
-    // The last line, the skills, sits just above the bottom margin of 16 mm, 60 CSS pixels.
-    const bottom = sheet.height - 60 * SCALE;
-    assert.ok(inkOnRows(sheet, bottom - 40 * SCALE, bottom), "no ink above the bottom margin");
-  } finally {
-    await app.close();
-  }
-});
+void test(
+  "a long CV's sheet is as wide as A4 on a clear ground, and holds all of it, down to its last line",
+  LIMIT,
+  async () => {
+    const app = await startApp(freshFolder("cv-sheet-long"), {
+      language: "en",
+      appearance: "light",
+    });
+    try {
+      const sheet = await sheetOf(app, LONG);
+      assert.equal(sheet.width, A4.width * SCALE);
+      assert.ok(sheet.height > 16_384, `${sheet.height} pixels high`);
+      // The page's own ground is clear, so the sheet's paper colour shows behind the text.
+      assert.equal(sheet.alpha(0, 0), 0);
+      // The last line, the skills, sits just above the bottom margin of 16 mm, 60 CSS pixels.
+      const bottom = sheet.height - 60 * SCALE;
+      assert.ok(inkOnRows(sheet, bottom - 40 * SCALE, bottom), "no ink above the bottom margin");
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 /** How many lines cross the page from margin to margin, each at least `least` opaque throughout. */
 function linesAcross(picture: Picture, margin: number, least: number): number {

@@ -30,10 +30,6 @@ void test("a press when nothing works changes nothing", () => {
   assert.equal(pressed(idle, false), idle);
 });
 
-void test("a pending Stop holds no phase once its run has ended", () => {
-  assert.deepEqual(seen(pending, RUN, false), { run: RUN, phase: undefined });
-});
-
 void test("a pending Stop takes a press again after 10 seconds without an end", () => {
   assert.equal(PENDING_MS, 10_000);
   const late = waited(pending);
@@ -48,24 +44,10 @@ void test("a newer run starts with no phase", () => {
   assert.deepEqual(seen(pending, NEXT, false), { run: NEXT, phase: undefined });
 });
 
-void test("another application starts with no phase, whether it works or not", () => {
-  assert.deepEqual(seen(pending, OTHER, true), { run: OTHER, phase: undefined });
-  assert.deepEqual(seen(pending, OTHER, false), { run: OTHER, phase: undefined });
-});
-
-void test("an application that has not loaded holds no phase", () => {
-  assert.deepEqual(seen(pending, undefined, false), { run: undefined, phase: undefined });
-});
-
 void test("a wait that ends after its phase has gone changes nothing", () => {
   const ended = seen(pending, RUN, false);
   assert.equal(waited(ended), ended);
   assert.equal(waited(working), working);
-});
-
-void test("a look that changes nothing gives the same state back", () => {
-  assert.equal(seen(working, RUN, true), working);
-  assert.equal(seen(seen(START, RUN, false), RUN, false).phase, undefined);
 });
 
 void test("a stop that failed gives the button back at once, for the run it was asked of", () => {

@@ -51,68 +51,65 @@ async function findEntries(page: Page, say: Say): Promise<void> {
 
 // Scripted Codex keeps its sign-in elsewhere, so it says signed out, as Codex does at a file it
 // can't read.
-for (const language of ["en", "ar"] as const) {
-  void test(
-    `Settings names a Codex sign-in file the person can't open, and offers no Sign in, in ${language}`,
-    LIMIT,
-    async () => {
-      const { home, file } = lockedHome(`sign-in-file-${language}`);
-      const app = await startApp(
-        freshFolder(`sign-in-file-app-${language}`),
-        { language, appearance: "light", codexPath },
-        { CODEX_HOME: home },
-      );
-      const { page } = app;
-      const say = messagesOf(language);
-      const detail = page.locator("[data-part=provider-detail]");
-      const status = detail.locator("[data-part=status]");
-      const signIn = page.getByRole("button", { name: say("settings.providers.signIn") });
-      try {
-        await page.goto("applycalm://app/index.html#settings/codex");
-        await shown(status.getByText(say("settings.providers.state.codexSignInLocked")));
-        await shown(
-          detail.getByText(say("settings.providers.status.signInLocked"), { exact: true }),
-        );
-        // Codex would fail to save a new sign-in over the file.
-        assert.equal(await signIn.count(), 0);
-        chmodSync(file, 0o600);
-        await page.getByRole("button", { name: say("settings.providers.refresh") }).click();
-        await shown(status.getByText(say("settings.providers.state.codexSignedOut")));
-        await shown(signIn);
-      } finally {
-        chmodSync(file, 0o600);
-        await app.close();
-      }
-    },
-  );
 
-  void test(
-    `a run and a CV import name a Codex sign-in file the person can't open, in ${language}`,
-    LIMIT,
-    async () => {
-      const { home, file } = lockedHome(`sign-in-run-${language}`);
-      const app = await startApp(
-        freshFolder(`sign-in-run-app-${language}`),
-        { language, appearance: "light", codexPath },
-        { CODEX_HOME: home, ...SCRIPTED },
-      );
-      const { page } = app;
-      const say = messagesOf(language);
-      try {
-        await send(page, say, link);
-        await shown(page.getByText(say("run.ended.signInLocked")), { timeout: STEP_MS });
-        await shown(page.getByRole("button", { name: say("run.tryAgain") }));
-        await page.screenshot({ path: join(shots, `${language}-run.png`) });
-        await findEntries(page, say);
-        await shown(page.getByText(say("import.refused.signInLocked")), { timeout: STEP_MS });
-        await page.screenshot({ path: join(shots, `${language}-import.png`) });
-      } finally {
-        chmodSync(file, 0o600);
-        await app.close();
-      }
-    },
-  );
-}
+void test(
+  `Settings names a Codex sign-in file the person can't open, and offers no Sign in, in ar`,
+  LIMIT,
+  async () => {
+    const { home, file } = lockedHome(`sign-in-file-ar`);
+    const app = await startApp(
+      freshFolder(`sign-in-file-app-ar`),
+      { language: "ar", appearance: "light", codexPath },
+      { CODEX_HOME: home },
+    );
+    const { page } = app;
+    const say = messagesOf("ar");
+    const detail = page.locator("[data-part=provider-detail]");
+    const status = detail.locator("[data-part=status]");
+    const signIn = page.getByRole("button", { name: say("settings.providers.signIn") });
+    try {
+      await page.goto("applycalm://app/index.html#settings/codex");
+      await shown(status.getByText(say("settings.providers.state.codexSignInLocked")));
+      await shown(detail.getByText(say("settings.providers.status.signInLocked"), { exact: true }));
+      // Codex would fail to save a new sign-in over the file.
+      assert.equal(await signIn.count(), 0);
+      chmodSync(file, 0o600);
+      await page.getByRole("button", { name: say("settings.providers.refresh") }).click();
+      await shown(status.getByText(say("settings.providers.state.codexSignedOut")));
+      await shown(signIn);
+    } finally {
+      chmodSync(file, 0o600);
+      await app.close();
+    }
+  },
+);
+
+void test(
+  `a run and a CV import name a Codex sign-in file the person can't open, in ar`,
+  LIMIT,
+  async () => {
+    const { home, file } = lockedHome(`sign-in-run-ar`);
+    const app = await startApp(
+      freshFolder(`sign-in-run-app-ar`),
+      { language: "ar", appearance: "light", codexPath },
+      { CODEX_HOME: home, ...SCRIPTED },
+    );
+    const { page } = app;
+    const say = messagesOf("ar");
+    try {
+      await send(page, say, link);
+      await shown(page.getByText(say("run.ended.signInLocked")), { timeout: STEP_MS });
+      await shown(page.getByRole("button", { name: say("run.tryAgain") }));
+      await page.screenshot({ path: join(shots, `ar-run.png`) });
+      await findEntries(page, say);
+      await shown(page.getByText(say("import.refused.signInLocked")), { timeout: STEP_MS });
+      await page.screenshot({ path: join(shots, `ar-import.png`) });
+    } finally {
+      chmodSync(file, 0o600);
+      await app.close();
+    }
+  },
+);
 
 // Codex keeps no sign-in in auth.json in keyring mode, so a locked file there is not the cause.
 void test(

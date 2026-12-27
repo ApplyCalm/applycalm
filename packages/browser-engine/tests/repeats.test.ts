@@ -74,11 +74,6 @@ void test("only the newest try of each request goes, whatever came between", () 
   assert.deepEqual(idsOf([form(1), form(2)]), [2]);
 });
 
-void test("an answer saved as yes, no and yes ends as yes", () => {
-  const saves = ["yes", "no", "yes"].map((ask, at) => sentAs(ask)(at + 1));
-  assert.deepEqual(idsOf(saves), [2, 3]);
-});
-
 void test("the browser's own form goes in place of every script's try of it", () => {
   assert.deepEqual(idsOf([own(1), form(2), draft(3), form(4)]), [1, 3]);
   assert.deepEqual(idsOf([form(1), draft(2), own(3)]), [2, 3]);

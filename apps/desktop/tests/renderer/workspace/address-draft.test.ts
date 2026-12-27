@@ -21,14 +21,6 @@ void test("a draft typed while an address was being sent stays when that address
   assert.equal(tabMoved(draft).typed, "https://orchard-lane.example/apply");
 });
 
-void test("a draft typed after the sent address opened stays when the tab moves", () => {
-  const draft = typed(
-    opened(typed(NO_DRAFT, SENT), SENT, false),
-    "https://orchard-lane.example/apply",
-  );
-  assert.equal(tabMoved(draft).typed, "https://orchard-lane.example/apply");
-});
-
 void test("a draft nothing sent stays while the tab moves", () => {
   const draft = typed(NO_DRAFT, "orchard");
   assert.deepEqual(tabMoved(tabMoved(draft)), draft);

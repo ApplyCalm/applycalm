@@ -122,16 +122,6 @@ void test("two drafts can read independently, with one read each and no third so
   assert.equal(reads.get("a"), 0);
 });
 
-void test("a read begun in an application's box is under way for the box drawn after a switch, until it ends", async () => {
-  const held = Promise.withResolvers<void>();
-  const reading = whileRead("7", () => held.promise);
-  assert.equal(reads.get("7"), 1);
-  assert.equal(reads.get("8"), 0);
-  held.resolve();
-  await reading;
-  assert.equal(reads.get("7"), 0);
-});
-
 void test("a preparing photo keeps an otherwise empty draft across a switch", () => {
   const preparing = { name: "item.heic", key: "photo", stop: new AbortController() };
   const empty = boxes.get("photo-only");

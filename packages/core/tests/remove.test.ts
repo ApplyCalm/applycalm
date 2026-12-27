@@ -93,14 +93,6 @@ void test("removing an entry leaves the person's order of the skills a CV still 
     assert.deepEqual([kept?.entryIds, kept?.skillOrder], [[ids.role], ["Zendesk", "SQL"]]);
   }));
 
-void test("removing the only entry a CV shows leaves the CV with none", () =>
-  inFolder(async (folder) => {
-    const ids = await run(storageLayer(folder), profile);
-    await run(storageLayer(folder), removeEntry(ids.study));
-    const { cvs } = await run(storageLayer(folder), left);
-    assert.deepEqual(cvs, { Support: [ids.role, ids.pages, ids.refunds], Study: [] });
-  }));
-
 void test("removing an entry the profile does not hold fails and changes nothing", () =>
   inFolder(async (folder) => {
     const ids = await run(storageLayer(folder), profile);

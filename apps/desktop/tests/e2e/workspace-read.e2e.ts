@@ -98,20 +98,15 @@ async function refreshAfterTake(page: Page, say: Say, folder: string, language: 
   await shown(handBack);
 }
 
-for (const language of ["en", "ar"] as const) {
-  const say = messagesOf(language);
+{
+  const say = messagesOf("ar");
   const reading = { calls: firstTurnCalls(form).slice(0, 3), waits: true };
   for (const open of [true, false]) {
     void test(
-      `Stop follows a reading turn after a failed ${open ? "open" : "refresh"} in ${language}`,
+      `Stop follows a reading turn after a failed ${open ? "open" : "refresh"} in ar`,
       LIMIT,
       async () => {
-        const app = await appWith(
-          `stop-${open}-${language}`,
-          language,
-          [reading],
-          open ? "dark" : "light",
-        );
+        const app = await appWith(`stop-${open}-ar`, "ar", [reading], open ? "dark" : "light");
         const { page } = app;
         try {
           await send(page, say, link);
@@ -121,7 +116,7 @@ for (const language of ["en", "ar"] as const) {
           const stop = page.getByRole("button", { name: say("composer.stop"), exact: true });
           if (open) {
             await reopen(page, say, id);
-            await attachmentShot(page, join(shots, `${language}-stop.png`));
+            await attachmentShot(page, join(shots, `ar-stop.png`));
             assert.equal(await stop.count(), 1);
             await page.locator("#composer").fill(draft);
           } else {
@@ -134,7 +129,7 @@ for (const language of ["en", "ar"] as const) {
           await shown(browserBar(page).getByText(say("browser.personDriving")), {
             timeout: STEP_MS,
           });
-          if (!open) await attachmentShot(page, join(shots, `${language}-ended.png`));
+          if (!open) await attachmentShot(page, join(shots, `ar-ended.png`));
           assert.equal(await stop.count(), 0);
           assert.equal(
             await page.getByRole("button", { name: say("composer.send") }).isDisabled(),
@@ -160,63 +155,56 @@ for (const language of ["en", "ar"] as const) {
     );
   }
 
-  void test(
-    `an agent reading the job stays visible after a failed open in ${language}`,
-    LIMIT,
-    async () => {
-      const lands = join(freshFolder(`reading-cue-${language}`), "stop");
-      const heldRead = { ...reading, stopsWhen: lands };
-      const app = await appWith(`reading-${language}`, language, [heldRead], "dark");
-      const { page } = app;
-      try {
-        await send(page, say, link);
-        // Recording the job triggers another read that can dismiss Reload before the click.
-        await shown(page.getByRole("heading", { name: JOB.role }), { timeout: STEP_MS });
-        const bar = browserBar(page);
-        const mark = bar.getByText(say("browser.agentReading"));
-        await shown(mark, { timeout: STEP_MS });
-        const id = shownId(page);
-        const unblock = blockAttachments(app.userData, id);
-        await reopen(page, say, id);
-        await shown(mark);
-        assert.equal(
-          await bar.getByRole("button", { name: say("browser.takeControl") }).count(),
-          0,
-        );
-        assert.equal(
-          await bar.getByRole("button", { name: say("browser.saveJob") }).isDisabled(),
-          true,
-        );
-        const stop = page.getByRole("button", { name: say("composer.stop"), exact: true });
-        await stop.click();
-        // The run's own line reads so too, before the button.
-        const stopping = page
-          .getByRole("button", { name: say("composer.stopping"), exact: true })
-          .last();
-        await shown(stopping);
-        unblock();
-        await page.getByRole("button", { name: say("workspace.reload") }).click();
-        await shown(page.getByRole("heading", { name: JOB.role }));
-        await shown(stopping);
-        // A stopped turn reads nothing more, so the page is the person's while it ends.
-        await shown(bar.getByText(say("browser.personDriving")));
-        assert.equal(await mark.count(), 0);
-        assert.equal(await stopping.isDisabled(), true);
-        writeFileSync(lands, "");
-        await shown(stopNote(page, say));
-      } finally {
-        writeFileSync(lands, "");
-        await app.close();
-      }
-    },
-  );
+  void test(`an agent reading the job stays visible after a failed open in ar`, LIMIT, async () => {
+    const lands = join(freshFolder(`reading-cue-ar`), "stop");
+    const heldRead = { ...reading, stopsWhen: lands };
+    const app = await appWith(`reading-ar`, "ar", [heldRead], "dark");
+    const { page } = app;
+    try {
+      await send(page, say, link);
+      // Recording the job triggers another read that can dismiss Reload before the click.
+      await shown(page.getByRole("heading", { name: JOB.role }), { timeout: STEP_MS });
+      const bar = browserBar(page);
+      const mark = bar.getByText(say("browser.agentReading"));
+      await shown(mark, { timeout: STEP_MS });
+      const id = shownId(page);
+      const unblock = blockAttachments(app.userData, id);
+      await reopen(page, say, id);
+      await shown(mark);
+      assert.equal(await bar.getByRole("button", { name: say("browser.takeControl") }).count(), 0);
+      assert.equal(
+        await bar.getByRole("button", { name: say("browser.saveJob") }).isDisabled(),
+        true,
+      );
+      const stop = page.getByRole("button", { name: say("composer.stop"), exact: true });
+      await stop.click();
+      // The run's own line reads so too, before the button.
+      const stopping = page
+        .getByRole("button", { name: say("composer.stopping"), exact: true })
+        .last();
+      await shown(stopping);
+      unblock();
+      await page.getByRole("button", { name: say("workspace.reload") }).click();
+      await shown(page.getByRole("heading", { name: JOB.role }));
+      await shown(stopping);
+      // A stopped turn reads nothing more, so the page is the person's while it ends.
+      await shown(bar.getByText(say("browser.personDriving")));
+      assert.equal(await mark.count(), 0);
+      assert.equal(await stopping.isDisabled(), true);
+      writeFileSync(lands, "");
+      await shown(stopNote(page, say));
+    } finally {
+      writeFileSync(lands, "");
+      await app.close();
+    }
+  });
 
   void test(
-    `Take control stays available when a filling application cannot reopen in ${language}`,
+    `Take control stays available when a filling application cannot reopen in ar`,
     LIMIT,
     async () => {
       const fill = { calls: [read, type("First name *", "Rana")], waits: true };
-      const app = await appWith(`control-${language}`, language, turnsIn(language, form, [fill]));
+      const app = await appWith(`control-ar`, "ar", turnsIn("ar", form, [fill]));
       const { page } = app;
       try {
         await toFill(page, say, form);
@@ -226,7 +214,7 @@ for (const language of ["en", "ar"] as const) {
         await shown(take, { timeout: STEP_MS });
         const unblock = blockAttachments(app.userData, id);
         await reopen(page, say, id);
-        await attachmentShot(page, join(shots, `${language}-control.png`));
+        await attachmentShot(page, join(shots, `ar-control.png`));
         assert.equal(await bar.getByText(say("browser.personDriving")).count(), 0);
         await shown(bar.getByText(say("browser.agentDriving")));
         await shown(take);
@@ -241,7 +229,7 @@ for (const language of ["en", "ar"] as const) {
         unblock();
         await page.getByRole("button", { name: say("workspace.reload") }).click();
         await untilEnded(page, "ended: tookControl");
-        await refreshAfterTake(page, say, app.userData, language);
+        await refreshAfterTake(page, say, app.userData, "ar");
         assert.deepEqual(
           forms.requests.filter((request) => request.submit),
           [],
@@ -253,104 +241,68 @@ for (const language of ["en", "ar"] as const) {
   );
 
   for (const action of ["drop", "paste", "paperclip"]) {
-    void test(
-      `the message box explains a failed open on ${action} in ${language}`,
-      LIMIT,
-      async () => {
-        const app = await appWith(`unopened-${action}-${language}`, language, turns);
-        const { page } = app;
-        try {
-          const unblock = await blockRead(page, say, app.userData);
-          const id = shownId(page);
-          const file = png("availability.png", await drawnPng(page, "Availability"));
-          await reopen(page, say, id);
-          assert.equal(await page.locator("[data-part=attach-refused]").textContent(), "");
-          if (action === "drop") await drop(page, file);
-          else if (action === "paste") assert.equal(await paste(page, file), true);
-          else await page.getByRole("button", { name: say("composer.attach") }).click();
-          await refusal(page, say("composer.refused.unopened"));
-          if (action === "drop") await attachmentShot(page, join(shots, `${language}-open.png`));
-          assert.deepEqual(await held(page, say), []);
-          await recover(page, say, unblock);
-          assert.deepEqual(await held(page, say), []);
-        } finally {
-          await app.close();
-        }
-      },
-    );
-  }
-
-  for (const when of ["before", "during"]) {
-    void test(
-      `a refusal ${when} a failed open stays with that attempt in ${language}`,
-      LIMIT,
-      async () => {
-        const app = await appWith(`refusal-${when}-${language}`, language, turns);
-        const { page } = app;
-        try {
-          await importCvs(page);
-          await send(page, say, link);
-          await siteCard(page, say, form);
-          const id = shownId(page);
-          const attach = page.getByRole("button", { name: say("composer.attach") });
-          const notice = page.locator("[data-part=attach-refused]");
-          if (when === "before") {
-            await attach.click();
-            await refusal(page, say("composer.refused.early"));
-          }
-          const unblock = blockAttachments(app.userData, id);
-          await reopen(page, say, id);
-          assert.equal(await notice.textContent(), "");
-          if (when === "during") {
-            await attach.click();
-            await refusal(page, say("composer.refused.unopened"));
-          }
-          unblock();
-          await page.getByRole("button", { name: say("workspace.reload") }).click();
-          await siteCard(page, say, form);
-          assert.equal(await notice.textContent(), "");
-          await attach.click();
-          await refusal(page, say("composer.refused.early"));
-        } finally {
-          await app.close();
-        }
-      },
-    );
-  }
-
-  void test(
-    `a failed refresh after Settings keeps the feed and offers retry in ${language}`,
-    LIMIT,
-    async () => {
-      const app = await appWith(`refresh-${language}`, language, turns);
+    void test(`the message box explains a failed open on ${action} in ar`, LIMIT, async () => {
+      const app = await appWith(`unopened-${action}-ar`, "ar", turns);
       const { page } = app;
       try {
         const unblock = await blockRead(page, say, app.userData);
-        const dark = await darkOption(page, say);
-        const failed = page.waitForEvent("pageerror", { timeout: STEP_MS });
-        await dark.click();
-        await failed;
-        await shown(dark.and(page.locator("[aria-checked=true]")));
-        await closeSettings(page, say);
-        await fitCard(page, say);
-        await attachmentShot(page, join(shots, `${language}-refresh.png`));
-        assert.equal(
-          await page.getByRole("button", { name: say("composer.send") }).getAttribute("title"),
-          say("composer.off.unavailable"),
-        );
-        await shown(page.getByText(say("workspace.refreshFailed"), { exact: true }));
+        const id = shownId(page);
+        const file = png("availability.png", await drawnPng(page, "Availability"));
+        await reopen(page, say, id);
+        assert.equal(await page.locator("[data-part=attach-refused]").textContent(), "");
+        if (action === "drop") await drop(page, file);
+        else if (action === "paste") assert.equal(await paste(page, file), true);
+        else await page.getByRole("button", { name: say("composer.attach") }).click();
+        await refusal(page, say("composer.refused.unopened"));
+        if (action === "drop") await attachmentShot(page, join(shots, `ar-open.png`));
+        assert.deepEqual(await held(page, say), []);
         await recover(page, say, unblock);
+        assert.deepEqual(await held(page, say), []);
       } finally {
         await app.close();
       }
-    },
-  );
+    });
+  }
+
+  for (const when of ["before", "during"]) {
+    void test(`a refusal ${when} a failed open stays with that attempt in ar`, LIMIT, async () => {
+      const app = await appWith(`refusal-${when}-ar`, "ar", turns);
+      const { page } = app;
+      try {
+        await importCvs(page);
+        await send(page, say, link);
+        await siteCard(page, say, form);
+        const id = shownId(page);
+        const attach = page.getByRole("button", { name: say("composer.attach") });
+        const notice = page.locator("[data-part=attach-refused]");
+        if (when === "before") {
+          await attach.click();
+          await refusal(page, say("composer.refused.early"));
+        }
+        const unblock = blockAttachments(app.userData, id);
+        await reopen(page, say, id);
+        assert.equal(await notice.textContent(), "");
+        if (when === "during") {
+          await attach.click();
+          await refusal(page, say("composer.refused.unopened"));
+        }
+        unblock();
+        await page.getByRole("button", { name: say("workspace.reload") }).click();
+        await siteCard(page, say, form);
+        assert.equal(await notice.textContent(), "");
+        await attach.click();
+        await refusal(page, say("composer.refused.early"));
+      } finally {
+        await app.close();
+      }
+    });
+  }
 
   void test(
-    `a successful Settings refresh never announces an earlier read failure in ${language}`,
+    `a successful Settings refresh never announces an earlier read failure in ar`,
     LIMIT,
     async () => {
-      const app = await appWith(`prior-${language}`, language, turns);
+      const app = await appWith(`prior-ar`, "ar", turns);
       const { page } = app;
       try {
         const unblock = await blockRead(page, say, app.userData);
@@ -374,6 +326,37 @@ for (const language of ["en", "ar"] as const) {
         await closeSettings(page, say);
         await shown(page.locator("[data-part=agent-picker]"));
         assert.equal(await header.getAttribute("data-announced"), null);
+      } finally {
+        await app.close();
+      }
+    },
+  );
+}
+
+for (const language of ["en", "ar"] as const) {
+  const say = messagesOf(language);
+  void test(
+    `a failed refresh after Settings keeps the feed and offers retry in ${language}`,
+    LIMIT,
+    async () => {
+      const app = await appWith(`refresh-${language}`, language, turns);
+      const { page } = app;
+      try {
+        const unblock = await blockRead(page, say, app.userData);
+        const dark = await darkOption(page, say);
+        const failed = page.waitForEvent("pageerror", { timeout: STEP_MS });
+        await dark.click();
+        await failed;
+        await shown(dark.and(page.locator("[aria-checked=true]")));
+        await closeSettings(page, say);
+        await fitCard(page, say);
+        await attachmentShot(page, join(shots, `${language}-refresh.png`));
+        assert.equal(
+          await page.getByRole("button", { name: say("composer.send") }).getAttribute("title"),
+          say("composer.off.unavailable"),
+        );
+        await shown(page.getByText(say("workspace.refreshFailed"), { exact: true }));
+        await recover(page, say, unblock);
       } finally {
         await app.close();
       }

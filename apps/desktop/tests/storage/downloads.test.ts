@@ -122,23 +122,6 @@ void test("past the number an application may start, one line says so and the re
   }
 });
 
-void test("a download the application's downloads folder has no room for is not kept, and the feed says so", async () => {
-  const run = await setUp({ ...LIMITS, room: { files: 1, bytes: 100, free: 0 } });
-  try {
-    cameWhole(placed(run.place("first.pdf")), 3);
-    await run.noted(1);
-    const second = placed(run.place("second.pdf"));
-    cameWhole(second, 3);
-    assert.deepEqual(await run.noted(2), [
-      { file: "first.pdf", kept: true, why: undefined },
-      { file: "second.pdf", kept: false, why: "full" },
-    ]);
-    assert.equal(existsSync(second.path), false);
-  } finally {
-    run.close();
-  }
-});
-
 void test("downloads that end together are kept one at a time, so the folder's room holds", async () => {
   const run = await setUp({ ...LIMITS, room: { files: 1, bytes: 100, free: 0 } });
   try {

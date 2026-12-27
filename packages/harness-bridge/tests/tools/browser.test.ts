@@ -47,25 +47,6 @@ void test("after a look at another application, the agent hears what it may stil
     assert.match(words, /still open the job link or the confirmed form, and fill fields/);
 });
 
-// A link off the confirmed sites leaves the tab where it was, so the fill goes on there, and hands
-// over only when the form itself goes on at that page (Question 73). Opening the form again loads
-// it afresh, so the words keep the agent on the page it was on, and every step of the hand over
-// stands under that one condition, so a footer's link never ends the fill. It fills the page first,
-// asks only of fields where ApplyCalm took its value, and keeps every earlier refusal (council of
-// fill-goes-on).
-void test("a field in words ApplyCalm cannot read is tried again with what it asks, in English", () => {
-  for (const handsOver of [true, false])
-    assert.match(
-      actRefusal("needs_meaning", handsOver),
-      /Take the same act again with means: what the field asks for, in a few plain English words/,
-    );
-  const { description } = BrowserToolkit.tools.ac_browser_act;
-  assert.match(
-    description ?? "",
-    /another language than English or Arabic, give type, select, check/,
-  );
-});
-
 void test("the fill prompt has the agent say in English what each field of another language asks", () => {
   const { prompt } = fillTurn({
     job: { company: "Orchard Lane", role: "Shift lead", description: "", language: "sw" },
@@ -98,6 +79,12 @@ void test("the act tool takes what a field asks with each act on a field, and as
   assert.equal(takes({ action: { kind: "type", ref: "e1", text: "Rana", means: 1 } }), false);
 });
 
+// A link off the confirmed sites leaves the tab where it was, so the fill goes on there, and hands
+// over only when the form itself goes on at that page (Question 73). Opening the form again loads
+// it afresh, so the words keep the agent on the page it was on, and every step of the hand over
+// stands under that one condition, so a footer's link never ends the fill. It fills the page first,
+// asks only of fields where ApplyCalm took its value, and keeps every earlier refusal (council of
+// fill-goes-on).
 void test("a link to a site not confirmed keeps the agent filling on the page the tab stays on", () => {
   const words = moveRefusal("unconfirmed_host");
   assert.match(
@@ -174,13 +161,6 @@ void test("a read of a page whose host could not be found tells the agent to go 
   assert.equal(
     readRefusal("host_not_found"),
     "The tab shows no page: its address is on a host that could not be found, as a dead link's is. Go on with your task without that page.",
-  );
-});
-
-void test("a key refused on an element the read shows as a field says which fields take keys", () => {
-  assert.match(
-    actRefusal("not_focusable", true),
-    /an input, a select list or a text area.*even one the read shows as a field or a choice/,
   );
 });
 

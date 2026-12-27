@@ -19,43 +19,39 @@ const system = new Error("EPERM: operation not permitted");
 const notMade = new NotPrivate(FOLDER, false, system);
 const notAlone = new NotPrivate(FOLDER, true, system);
 
-for (const language of ["en", "ar"] as const) {
-  void test(`in ${language}, the box says whether the data folder could not be made or not made the person's alone, and names it before the log file`, async () => {
-    const text = await startMainI18n(language);
-    const after = ["", text.t("errors.logged"), LOG];
-    const log = { written: true, file: LOG };
-    assert.deepEqual(startFailureWords(notMade, text, log).split("\n"), [
-      text.t("errors.startNoFolder"),
-      FOLDER,
-      ...after,
-    ]);
-    assert.deepEqual(startFailureWords(notAlone, text, log).split("\n"), [
-      text.t("errors.startNotPrivate"),
-      FOLDER,
-      ...after,
-    ]);
-    assert.notEqual(text.t("errors.startNoFolder"), "errors.startNoFolder");
-    assert.notEqual(text.t("errors.startNotPrivate"), "errors.startNotPrivate");
-    assert.notEqual(text.t("errors.startNoFolder"), text.t("errors.startNotPrivate"));
-  });
-}
+void test("the box says whether the data folder could not be made or not made the person's alone, and names it before the log file", async () => {
+  const text = await startMainI18n("en");
+  const after = ["", text.t("errors.logged"), LOG];
+  const log = { written: true, file: LOG };
+  assert.deepEqual(startFailureWords(notMade, text, log).split("\n"), [
+    text.t("errors.startNoFolder"),
+    FOLDER,
+    ...after,
+  ]);
+  assert.deepEqual(startFailureWords(notAlone, text, log).split("\n"), [
+    text.t("errors.startNotPrivate"),
+    FOLDER,
+    ...after,
+  ]);
+  assert.notEqual(text.t("errors.startNoFolder"), "errors.startNoFolder");
+  assert.notEqual(text.t("errors.startNotPrivate"), "errors.startNotPrivate");
+  assert.notEqual(text.t("errors.startNoFolder"), text.t("errors.startNotPrivate"));
+});
 
-for (const language of ["en", "ar"] as const) {
-  void test(`in ${language}, the box says which package opens when this one may not`, async () => {
-    const text = await startMainI18n(language);
-    const log = { written: true, file: LOG };
-    const where = `${text.t("errors.logged")}\n${LOG}`;
-    const unsigned = startFailureWords(new SignInsEncrypted(FOLDER), text, log);
-    assert.equal(unsigned, `${text.t("errors.startUnsigned")}\n\n${where}`);
-    assert.match(unsigned, /Releases/);
-    const open = startFailureWords(new NoSandbox(), text, log);
-    assert.equal(open, `${text.t("errors.startNoSandbox")}\n\n${where}`);
-    assert.match(open, /\.deb/);
-    // A refused start never reached the restored workspace, so the box blames the package alone.
-    assert.equal(startFailureWords(new SignInsEncrypted(FOLDER), text, log, true), unsigned);
-    assert.equal(startFailureWords(new NoSandbox(), text, log, true), open);
-  });
-}
+void test("the box says which package opens when this one may not", async () => {
+  const text = await startMainI18n("en");
+  const log = { written: true, file: LOG };
+  const where = `${text.t("errors.logged")}\n${LOG}`;
+  const unsigned = startFailureWords(new SignInsEncrypted(FOLDER), text, log);
+  assert.equal(unsigned, `${text.t("errors.startUnsigned")}\n\n${where}`);
+  assert.match(unsigned, /Releases/);
+  const open = startFailureWords(new NoSandbox(), text, log);
+  assert.equal(open, `${text.t("errors.startNoSandbox")}\n\n${where}`);
+  assert.match(open, /\.deb/);
+  // A refused start never reached the restored workspace, so the box blames the package alone.
+  assert.equal(startFailureWords(new SignInsEncrypted(FOLDER), text, log, true), unsigned);
+  assert.equal(startFailureWords(new NoSandbox(), text, log, true), open);
+});
 
 void test("any other failed start names the log file alone, or says the details are lost", async () => {
   const text = await startMainI18n("en");
@@ -87,28 +83,26 @@ void test("the two languages say why in their own words", async () => {
   assert.notEqual(ar.t("errors.startNoFolder"), en.t("errors.startNoFolder"));
 });
 
-for (const language of ["en", "ar"] as const) {
-  void test(`in ${language}, the box says whether the saved work is damaged or from a newer version`, async () => {
-    const text = await startMainI18n(language);
-    const where = `${text.t("errors.logged")}\n${LOG}`;
-    const log = { written: true, file: LOG };
-    const damaged = workspaceTroubleWords("damaged", text, log);
-    const newer = workspaceTroubleWords("newer", text, log);
-    assert.deepEqual(damaged, {
-      message: text.t("errors.startDamaged"),
-      detail: `${text.t("errors.startDamagedDetail")}\n\n${where}`,
-      quitFirst: false,
-    });
-    assert.deepEqual(newer, {
-      message: text.t("errors.startNewer"),
-      detail: `${text.t("errors.startNewerDetail")}\n\n${where}`,
-      quitFirst: true,
-    });
-    assert.match(newer.detail, /Releases/);
-    // With no copy to restore, the person still reads where to turn.
-    assert.match(damaged.detail, /GitHub/);
+void test("the box says whether the saved work is damaged or from a newer version", async () => {
+  const text = await startMainI18n("en");
+  const where = `${text.t("errors.logged")}\n${LOG}`;
+  const log = { written: true, file: LOG };
+  const damaged = workspaceTroubleWords("damaged", text, log);
+  const newer = workspaceTroubleWords("newer", text, log);
+  assert.deepEqual(damaged, {
+    message: text.t("errors.startDamaged"),
+    detail: `${text.t("errors.startDamagedDetail")}\n\n${where}`,
+    quitFirst: false,
   });
-}
+  assert.deepEqual(newer, {
+    message: text.t("errors.startNewer"),
+    detail: `${text.t("errors.startNewerDetail")}\n\n${where}`,
+    quitFirst: true,
+  });
+  assert.match(newer.detail, /Releases/);
+  // With no copy to restore, the person still reads where to turn.
+  assert.match(damaged.detail, /GitHub/);
+});
 
 void test("a start that stopped for its folder or its package never looks at the workspace", () => {
   for (const cause of [notMade, notAlone, new SignInsEncrypted(FOLDER), new NoSandbox()])

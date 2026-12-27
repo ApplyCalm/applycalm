@@ -8,7 +8,6 @@ import { block, drawn, field, heading, heldIn, label, yesNo } from "./read-lines
 
 const licence = "Do you have a driving licence?";
 const help = '- button "Help"';
-const upload = '- button "Upload a scan"';
 
 /** What a form shows, its lines, and the names of the fields and choices only the person fills. */
 const CASES: readonly (readonly [string, readonly string[], readonly string[]])[] = [
@@ -30,26 +29,6 @@ const CASES: readonly (readonly [string, readonly string[], readonly string[]])[
   [
     "a heading over a yes or no, then another heading",
     [heading("Driving licence"), ...yesNo, heading("Education"), field("School"), field("Year")],
-    [],
-  ],
-  [
-    "a heading over an upload, then another heading",
-    [heading("Passport"), upload, heading("Education"), field("School"), field("Year")],
-    [],
-  ],
-  [
-    "the steps of a form over its heading",
-    [
-      ...block(
-        "list",
-        ...["Personal details", "Education", "Passport", "Review"].map(
-          (step) => `- listitem: ${step}`,
-        ),
-      ),
-      heading("Education"),
-      field("School"),
-      field("Year"),
-    ],
     [],
   ],
   [
@@ -297,7 +276,7 @@ const CASES: readonly (readonly [string, readonly string[], readonly string[]])[
     ),
     ["Town", "State"],
   ],
-  ...["Reisepassnummer", "Paspoortnummer", "护照号码", "パスポート番号", "여권번호"].map(
+  ...["Reisepassnummer", "护照号码"].map(
     (name) =>
       [
         `one field for ${name}, then a house`,

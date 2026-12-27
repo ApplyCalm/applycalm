@@ -78,17 +78,11 @@ void test("Send it stays disabled while the correction waits even after the othe
   const events = [heldNote("4f0c"), { kind: "heldLetGo", form: "4f0c" }];
   assert.deepEqual(await readOf(lined), [[], ["4f0c"], events]);
   assert.deepEqual(await readOf(lined), [["4f0c"], [], [heldNote("4f0c")]]);
+  // The press that failed told its caller, so no retry reports it again.
+  assert.deepEqual(lined.failures, []);
   assert.deepEqual(sentBy, [application]);
   await held.send(application, "4f0c");
   assert.deepEqual(sentBy, [application, application]);
-});
-
-void test("a correction already reported to the caller gives no second notice on retry", async () => {
-  const lined = await pendingCorrection(3);
-  await readOf(lined);
-  assert.deepEqual(lined.failures, []);
-  await readOf(lined);
-  assert.deepEqual(await lined.notes(), [heldNote("4f0c")]);
 });
 
 void test("Quit saves a pending correction before the timer fires and accepts no more presses", async () => {
@@ -100,18 +94,6 @@ void test("Quit saves a pending correction before the timer fires and accepts no
   await held.send(application, "4f0c");
   assert.deepEqual(sentBy, [application]);
   assert.deepEqual(await notes(), [heldNote("4f0c")]);
-});
-
-void test("Quit waits for the end queued behind a failed correction", async () => {
-  const { held, retries, untilTold, told } = await pendingCorrection(4);
-  await untilTold(2);
-  held.watch.ended(form("4f0c"), "unsent");
-  await untilTold(3);
-  const quitting = held.quit();
-  await setImmediate();
-  retries.shift()?.();
-  await quitting;
-  assert.equal(told.length, 5, "the correction and the end both finished");
 });
 
 void test("Quit tries a blocked cancellation once after the final correction fails", async () => {
@@ -290,16 +272,6 @@ void test("a note that is never kept holds up the later notes of its own applica
   assert.equal(failures.length, 1);
 });
 
-void test("a note not kept holds up its application's later notes, so they are kept in the order told", async () => {
-  const lined = await lines((id) => id);
-  lined.held.watch.held(form("4f0c"), undefined);
-  await lined.untilTold(1);
-  lined.refusing.writes = 2;
-  lined.held.watch.held(form("9a1b"), "4f0c");
-  lined.held.watch.held(form("c3d4"), "9a1b");
-  assert.deepEqual(await readOf(lined), [["c3d4"], [], [heldNote("c3d4")]]);
-});
-
 void test("a newer form's note waits for a Send it pressed before it, so no let-go note outlives its form", async () => {
   const lined = await lines((id) => id);
   const { application, held, during, untilTold } = lined;
@@ -364,17 +336,6 @@ void test("a note not kept is tried again a while later until it is kept, though
   await untilTold(3);
   const ended4f0c = { kind: "heldEnded", form: "4f0c", sent: true };
   assert.deepEqual([await notes(), retries], [[heldNote("4f0c"), ended4f0c], []]);
-});
-
-void test("an error while a note is kept is reported, not lost", async () => {
-  const lined = await lines((id) => id);
-  const { held, during, failures } = lined;
-  during.change = () => {
-    throw new Error("The page is gone");
-  };
-  held.watch.held(form("4f0c"), undefined);
-  assert.deepEqual(await readOf(lined), [["4f0c"], [], [heldNote("4f0c")]]);
-  assert.deepEqual(failures, ["Error: The page is gone"]);
 });
 
 void test("a page that cannot be told of a note leaves a retry set, and a read of the job still reads", async () => {

@@ -46,13 +46,6 @@ const fillWith = (file: string) => ({
     handoff("ready_to_submit", READY),
   ],
 });
-const LOOKS = [
-  ["en", "light"],
-  ["en", "dark"],
-  ["ar", "light"],
-  ["ar", "dark"],
-] as const;
-
 /** The card's two files, its switch for the one change, and the file chosen on it. */
 function cardOf(page: Page, say: Say) {
   const files = page.getByRole("radiogroup", { name: say("cv.file"), exact: true });
@@ -139,145 +132,126 @@ const readsWhole = (name: Locator) =>
     return box !== undefined && drawn.left >= box.left - 1 && drawn.right <= box.right + 1;
   });
 
-for (const [language, appearance] of LOOKS) {
-  void test(
-    `in ${language}, ${appearance}, the person sends their own CV file, and the form gets its bytes`,
-    LIMIT,
-    async () => {
-      const turns = turnsIn(language, FORM, [fillWith("original/support.pdf")]);
-      const app = await appWith(`fill-own-${language}-${appearance}`, language, turns, appearance);
-      const { page, userData } = app;
-      const say = messagesOf(language);
-      const shot = (name: string) =>
-        attachmentShot(page, join(shots, `${name}-${language}-${appearance}.png`));
-      try {
-        const card = await toCard(page, say);
-        await setPageSize(page, { width: 1440, height: 1000 });
-        await shown(card.madeGoes);
-        await shown(card.changeKept);
-        await shot("card-made");
-        await turnBoth(card);
-        await shot("card-own");
-        const ready = await toReady(page, say);
-        for (const words of [say("sentFile.own"), "support.pdf"]) {
-          await shown(approvedLine(page, say).getByText(words));
-          await shown(ready.getByText(words));
-        }
-        await shot("ready");
-        const held = await heldBy(tabPage(app, FORM));
-        assert.equal(held.name, "support.pdf");
-        assert.ok(Buffer.from(held.bytes).equals(GIVEN));
-
-        const jobs = join(userData, "workspace", "applications");
-        const [folder = ""] = readdirSync(jobs);
-        assert.ok(readFileSync(join(jobs, folder, "original", "support.pdf")).equals(GIVEN));
-        const beside = readdirSync(join(jobs, folder)).filter((name) => name.startsWith("resume."));
-        assert.deepEqual(beside.toSorted(), ["resume.docx", "resume.json", "resume.pdf"]);
-
-        const record = await toRecord(page);
-        await shown(record.getByText("support.pdf", { exact: true }), { timeout: STEP_MS });
-        await shown(record.getByText(say("sentFile.own"), { exact: true }));
-        await shown(record.getByRole("button", { name: say("record.showCvFile") }));
-        assert.equal(await record.getByRole("button", { name: say("record.showCv") }).count(), 0);
-        await shot("record");
-        assert.deepEqual(
-          forms.requests.filter((request) => request.submit),
-          [],
-        );
-      } finally {
-        await app.close();
+void test(
+  `in ar, dark, the person sends their own CV file, and the form gets its bytes`,
+  LIMIT,
+  async () => {
+    const turns = turnsIn("ar", FORM, [fillWith("original/support.pdf")]);
+    const app = await appWith(`fill-own-ar-dark`, "ar", turns, "dark");
+    const { page, userData } = app;
+    const say = messagesOf("ar");
+    const shot = (name: string) => attachmentShot(page, join(shots, `${name}-ar-dark.png`));
+    try {
+      const card = await toCard(page, say);
+      await setPageSize(page, { width: 1440, height: 1000 });
+      await shown(card.madeGoes);
+      await shown(card.changeKept);
+      await shot("card-made");
+      await turnBoth(card);
+      await shot("card-own");
+      const ready = await toReady(page, say);
+      for (const words of [say("sentFile.own"), "support.pdf"]) {
+        await shown(approvedLine(page, say).getByText(words));
+        await shown(ready.getByText(words));
       }
-    },
-  );
-}
+      await shot("ready");
+      const held = await heldBy(tabPage(app, FORM));
+      assert.equal(held.name, "support.pdf");
+      assert.ok(Buffer.from(held.bytes).equals(GIVEN));
 
-// The person keeps the change, or the agent finds that the form takes only the Word file.
-for (const language of ["en", "ar"] as const)
-  for (const [file, whose, appearance] of [
-    ["resume.pdf", "sentFile.made", "light"],
-    ["resume.docx", "sentFile.madeWord", "dark"],
-  ] as const)
-    void test(
-      `in ${language}, the card, the form and the record say that ${file} is ApplyCalm's`,
-      LIMIT,
-      async () => {
-        const turns = turnsIn(language, FORM, [fillWith(file)]);
-        const app = await appWith(
-          `fill-made-${language}-${appearance}`,
-          language,
-          turns,
-          appearance,
-        );
-        const { page } = app;
-        const say = messagesOf(language);
-        const shot = (name: string) =>
-          attachmentShot(page, join(shots, `${file}-${name}-${language}-${appearance}.png`));
-        try {
-          const card = await toCard(page, say);
-          await setPageSize(page, { width: 1440, height: 1000 });
-          if (file === "resume.docx") await card.own.click();
-          const ready = await toReady(page, say);
-          // Two boxes, as an Arabic label's last letter would join the word after it in one.
-          const line = await approvedLine(page, say).innerText();
-          assert.ok(line.startsWith(`${say("cv.file")}\n${say(whose)}`), line);
-          for (const words of [say(whose), file]) {
-            await shown(approvedLine(page, say).getByText(words));
-            await shown(ready.getByText(words));
-          }
-          await shot("ready");
-          assert.equal((await heldBy(tabPage(app, FORM))).name, file);
-          const record = await toRecord(page);
-          await shown(record.getByText(file, { exact: true }), { timeout: STEP_MS });
-          await shown(record.getByText(say(whose), { exact: true }));
-          await shot("record");
-        } finally {
-          await app.close();
-        }
-      },
-    );
+      const jobs = join(userData, "workspace", "applications");
+      const [folder = ""] = readdirSync(jobs);
+      assert.ok(readFileSync(join(jobs, folder, "original", "support.pdf")).equals(GIVEN));
+      const beside = readdirSync(join(jobs, folder)).filter((name) => name.startsWith("resume."));
+      assert.deepEqual(beside.toSorted(), ["resume.docx", "resume.json", "resume.pdf"]);
+
+      const record = await toRecord(page);
+      await shown(record.getByText("support.pdf", { exact: true }), { timeout: STEP_MS });
+      await shown(record.getByText(say("sentFile.own"), { exact: true }));
+      await shown(record.getByRole("button", { name: say("record.showCvFile") }));
+      assert.equal(await record.getByRole("button", { name: say("record.showCv") }).count(), 0);
+      await shot("record");
+      assert.deepEqual(
+        forms.requests.filter((request) => request.submit),
+        [],
+      );
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+// The agent finds that the form takes only the Word file.
+void test(
+  "in en, the card, the form and the record say that resume.docx is ApplyCalm's",
+  LIMIT,
+  async () => {
+    const turns = turnsIn("en", FORM, [fillWith("resume.docx")]);
+    const app = await appWith("fill-made-en-dark", "en", turns, "dark");
+    const { page } = app;
+    const say = messagesOf("en");
+    const shot = (name: string) =>
+      attachmentShot(page, join(shots, `resume.docx-${name}-en-dark.png`));
+    try {
+      const card = await toCard(page, say);
+      await setPageSize(page, { width: 1440, height: 1000 });
+      await card.own.click();
+      const ready = await toReady(page, say);
+      // Two boxes, as an Arabic label's last letter would join the word after it in one.
+      const line = await approvedLine(page, say).innerText();
+      assert.ok(line.startsWith(`${say("cv.file")}\n${say("sentFile.madeWord")}`), line);
+      for (const words of [say("sentFile.madeWord"), "resume.docx"]) {
+        await shown(approvedLine(page, say).getByText(words));
+        await shown(ready.getByText(words));
+      }
+      await shot("ready");
+      assert.equal((await heldBy(tabPage(app, FORM))).name, "resume.docx");
+      const record = await toRecord(page);
+      await shown(record.getByText("resume.docx", { exact: true }), { timeout: STEP_MS });
+      await shown(record.getByText(say("sentFile.madeWord"), { exact: true }));
+      await shot("record");
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 const LONG =
   "Rana-Example-Support-Engineer-CV-for-Greenhouse-forms-December-2026-final-version.pdf";
-for (const language of ["en", "ar"] as const)
-  void test(
-    `in ${language}, a long file name reads whole in the narrowest pane`,
-    LIMIT,
-    async () => {
-      const [, ...rest] = turnsIn(language, FORM, [fillWith(`original/${LONG}`)]);
-      const turns = [importTurn(language, [], undefined, LONG), ...rest];
-      const app = await appWith(`fill-long-${language}`, language, turns);
-      const { page } = app;
-      const say = messagesOf(language);
-      const shot = (name: string) =>
-        attachmentShot(page, join(shots, `narrow-${name}-${language}-light.png`));
-      try {
-        const card = await toCard(page, say, LONG);
-        // Under 1200 px the agent pane is at its narrowest, 360 px.
-        await setPageSize(page, { width: 1100, height: 800 });
-        await wide(page, "agent", 360);
-        await card.own.click();
-        await shown(card.ownGoes);
-        const approve = page.getByRole("button", { name: say("workspace.approveCv") });
-        await approve.scrollIntoViewIfNeeded();
-        await shown(approve);
-        await shot("card");
-        const ready = await toReady(page, say);
-        await ready.scrollIntoViewIfNeeded();
-        assert.ok(await readsWhole(ready.getByText(LONG)));
-        await shot("ready");
-        const approved = approvedLine(page, say);
-        await approved.scrollIntoViewIfNeeded();
-        assert.ok(await readsWhole(approved.getByText(LONG)));
-        await shot("approved");
-        const record = await toRecord(page);
-        const sent = record.getByText(LONG, { exact: true });
-        await shown(sent, { timeout: STEP_MS });
-        assert.ok(await readsWhole(sent));
-        await shot("record");
-      } finally {
-        await app.close();
-      }
-    },
-  );
+void test("in ar, a long file name reads whole in the narrowest pane", LIMIT, async () => {
+  const [, ...rest] = turnsIn("ar", FORM, [fillWith(`original/${LONG}`)]);
+  const turns = [importTurn("ar", [], undefined, LONG), ...rest];
+  const app = await appWith("fill-long-ar", "ar", turns);
+  const { page } = app;
+  const say = messagesOf("ar");
+  const shot = (name: string) => attachmentShot(page, join(shots, `narrow-${name}-ar-light.png`));
+  try {
+    const card = await toCard(page, say, LONG);
+    // Under 1200 px the agent pane is at its narrowest, 360 px.
+    await setPageSize(page, { width: 1100, height: 800 });
+    await wide(page, "agent", 360);
+    await card.own.click();
+    await shown(card.ownGoes);
+    const approve = page.getByRole("button", { name: say("workspace.approveCv") });
+    await approve.scrollIntoViewIfNeeded();
+    await shown(approve);
+    await shot("card");
+    const ready = await toReady(page, say);
+    await ready.scrollIntoViewIfNeeded();
+    assert.ok(await readsWhole(ready.getByText(LONG)));
+    await shot("ready");
+    const approved = approvedLine(page, say);
+    await approved.scrollIntoViewIfNeeded();
+    assert.ok(await readsWhole(approved.getByText(LONG)));
+    await shot("approved");
+    const record = await toRecord(page);
+    const sent = record.getByText(LONG, { exact: true });
+    await shown(sent, { timeout: STEP_MS });
+    assert.ok(await readsWhole(sent));
+    await shot("record");
+  } finally {
+    await app.close();
+  }
+});
 
 void test("the app never came to the front while the tests ran", neverInFront);

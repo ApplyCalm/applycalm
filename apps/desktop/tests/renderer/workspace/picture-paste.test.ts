@@ -3,7 +3,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  besidePastedText,
   pasteAttaches,
   pasteDoes,
   pasteNotReady,
@@ -14,42 +13,14 @@ import {
 const png = (name = "image.png", size = 64) => ({ name, type: "image/png", size });
 const pdf = { name: "cv.pdf", type: "application/pdf", size: 64 };
 
-void test("a picture pasted with no text attaches", () => {
-  assert.ok(pasteAttaches({ files: [png()], plainText: "", htmlIsOnlyImage: false }));
-});
-
 void test("a file that is no picture, pasted with no text, is taken too, so the box can say why not", () => {
   assert.ok(pasteAttaches({ files: [pdf], plainText: "", htmlIsOnlyImage: false }));
-});
-
-void test("text pasted with no file pastes as text", () => {
-  assert.ok(!pasteAttaches({ files: [], plainText: "Lead with the maps", htmlIsOnlyImage: false }));
-  assert.ok(!pasteAttaches({ files: [], plainText: "", htmlIsOnlyImage: false }));
-});
-
-void test("a browser's Copy Image, whose text is the picture's address, attaches the picture", () => {
-  const plainText = "https://kestrelmaps.example/form.png";
-  assert.ok(pasteAttaches({ files: [png()], plainText, htmlIsOnlyImage: true }));
 });
 
 void test("files copied in the file manager, whose text is their names, attach", () => {
   const files = [png("question.png"), png("form.png")];
   const plainText = "question.png\r\nform.png\n";
   assert.ok(pasteAttaches({ files, plainText, htmlIsOnlyImage: false }));
-});
-
-void test("text from a word processor, which adds a picture of the text, pastes as text", () => {
-  const plainText = "Built the map renderer couriers use in 12 cities";
-  assert.ok(!pasteAttaches({ files: [png()], plainText, htmlIsOnlyImage: false }));
-  assert.deepEqual(besidePastedText({ files: [png()], plainText, htmlHasImageAndText: false }), []);
-});
-
-void test("a chat message copied with its picture pastes its text and attaches its picture", () => {
-  const files = [png(), pdf];
-  const plainText = "The form asks this";
-  assert.ok(!pasteAttaches({ files, plainText, htmlIsOnlyImage: false }));
-  assert.deepEqual(besidePastedText({ files, plainText, htmlHasImageAndText: true }), [png()]);
-  assert.deepEqual(besidePastedText({ files, plainText: "", htmlHasImageAndText: true }), []);
 });
 
 void test("a picture still on its way from another device is not ready: an item with no file, or an empty file", () => {

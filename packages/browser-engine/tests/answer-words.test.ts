@@ -8,7 +8,15 @@ import { fewestMs, speedTest, within } from "./guard/speed.ts";
 const DATES: Readonly<Record<string, readonly string[]>> = {
   de: ["Geburtsdatum", "Tag", "Monat", "Jahr", "TT.MM.JJJJ", "Bitte wählen"],
   fr: ["Date de naissance", "Jour", "Mois", "Année", "jj/mm/aaaa", "Veuillez sélectionner"],
-  es: ["Fecha de nacimiento", "Día", "Mes", "Año", "dd/mm/aaaa", "Seleccione..."],
+  es: [
+    "Fecha de nacimiento",
+    "Día",
+    "Mes",
+    "Año",
+    "dd/mm/aaaa",
+    "Seleccione...",
+    "Seleccione una opción",
+  ],
   pt: ["Data de nascimento", "Dia", "Mês", "Ano", "dd/mm/aaaa", "Selecione"],
   pl: ["Data urodzenia", "Dzień", "Miesiąc", "Rok", "DD.MM.RRRR", "Wybierz"],
   ru: ["Дата рождения", "День", "Месяц", "Год", "ДД.ММ.ГГГГ", "Выберите"],

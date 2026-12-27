@@ -104,85 +104,82 @@ async function pickBoth(page: Page, say: Say, shot: string) {
   assert.equal(settings.openCode, undefined);
 }
 
-for (const language of ["en", "ar"] as const) {
-  for (const appearance of ["light", "dark"] as const) {
-    const name = language + "-" + appearance;
-    void test("Pi and OpenCode favourites survive a new default in " + name, LIMIT, async () => {
-      const folder = installed("access-" + name);
-      const say = messagesOf(language);
-      const app = await startApp(folder, { language, appearance }, cues);
-      const { page } = app;
-      const size =
-        appearance === "light" ? { width: 1280, height: 800 } : { width: 960, height: 640 };
-      try {
-        await setPageSize(page, size);
-        await enable(page, say, "pi", name + "-pi");
-        await enable(page, say, "opencode", name + "-direct");
-        await page.goto("applycalm://app/index.html#workspace");
-        await send(page, say, "https://sample.example/jobs/7");
-        await shown(trigger(page).filter({ hasText: say("composer.ownCodex") }));
-        await trigger(page).click();
-        await star(page, say, "Pi", model);
-        await star(page, say, "OpenCode", other);
-        await page.evaluate(async () => {
-          await window.applycalm.changeSettings({ piModel: "openai/sample" });
-          await window.applycalm.chooseCodexAccount(null);
-        });
-      } finally {
-        await app.close();
-      }
-      const again = await startApp(folder, undefined, cues);
-      try {
-        if (appearance === "dark") await setPageSize(again.page, size);
-        await again.page.goto("applycalm://app/index.html#workspace");
-        await send(again.page, say, "https://sample.example/jobs/8");
-        await pickBoth(again.page, say, name);
-      } finally {
-        await again.close();
-      }
-    });
-  }
+for (const [language, appearance] of [
+  ["en", "light"],
+  ["ar", "dark"],
+] as const) {
+  const name = language + "-" + appearance;
+  void test("Pi and OpenCode favourites survive a new default in " + name, LIMIT, async () => {
+    const folder = installed("access-" + name);
+    const say = messagesOf(language);
+    const app = await startApp(folder, { language, appearance }, cues);
+    const { page } = app;
+    const size =
+      appearance === "light" ? { width: 1280, height: 800 } : { width: 960, height: 640 };
+    try {
+      await setPageSize(page, size);
+      await enable(page, say, "pi", name + "-pi");
+      await enable(page, say, "opencode", name + "-direct");
+      await page.goto("applycalm://app/index.html#workspace");
+      await send(page, say, "https://sample.example/jobs/7");
+      await shown(trigger(page).filter({ hasText: say("composer.ownCodex") }));
+      await trigger(page).click();
+      await star(page, say, "Pi", model);
+      await star(page, say, "OpenCode", other);
+      await page.evaluate(async () => {
+        await window.applycalm.changeSettings({ piModel: "openai/sample" });
+        await window.applycalm.chooseCodexAccount(null);
+      });
+    } finally {
+      await app.close();
+    }
+    const again = await startApp(folder, undefined, cues);
+    try {
+      if (appearance === "dark") await setPageSize(again.page, size);
+      await again.page.goto("applycalm://app/index.html#workspace");
+      await send(again.page, say, "https://sample.example/jobs/8");
+      await pickBoth(again.page, say, name);
+    } finally {
+      await again.close();
+    }
+  });
 }
 
-for (const language of ["en", "ar"] as const) {
-  void test(
-    "a kept Pi with no key explains what is missing and can be removed in " + language,
-    LIMIT,
-    async () => {
-      const folder = installed("access-no-key-" + language);
-      const say = messagesOf(language);
-      const app = await startApp(folder, { language, appearance: "light", piInPicker: true });
-      const { page } = app;
-      try {
-        await send(page, say, "https://sample.example/jobs/7");
-        await trigger(page).click();
-        const menu = popup(page);
-        await shown(menu.getByText(say("composer.checkingModels")), { state: "hidden" });
-        assert.equal(await menu.getByText(say("settings.providers.pi.signIn")).count(), 0);
-        await menu.getByRole("button", { name: "Pi", exact: true }).click();
-        await shown(menu.getByText(say("composer.checkingModels")), { state: "hidden" });
-        await shown(menu.getByText(say("settings.providers.pi.signIn")));
-        assert.equal(await menu.getByText(say("settings.providers.pi.signIn")).count(), 1);
-        assert.equal(await menu.getByText(say("picker.none")).count(), 0);
-        await attachmentShot(page, join(shots, language + "-no-key.png"));
-        await setPageSize(page, { width: 960, height: 640 });
-        await shown(menu.getByText(say("settings.providers.pi.signIn")));
-        await page.keyboard.press("Escape");
-        await page.goto("applycalm://app/index.html#settings/pi");
-        await page.getByRole("button", { name: say("settings.providers.unkeep") }).click();
-        await shown(page.locator("[data-part=keep-provider]"), { state: "hidden" });
-        assert.equal(
-          await page.evaluate(
-            async () => (await window.applycalm.getSettings()).settings.piInPicker,
-          ),
-          undefined,
-        );
-      } finally {
-        await app.close();
-      }
-    },
-  );
-}
+void test(
+  "a kept Pi with no key explains what is missing and can be removed in ar",
+  LIMIT,
+  async () => {
+    const folder = installed("access-no-key-ar");
+    const say = messagesOf("ar");
+    const app = await startApp(folder, { language: "ar", appearance: "light", piInPicker: true });
+    const { page } = app;
+    try {
+      await send(page, say, "https://sample.example/jobs/7");
+      await trigger(page).click();
+      const menu = popup(page);
+      await shown(menu.getByText(say("composer.checkingModels")), { state: "hidden" });
+      assert.equal(await menu.getByText(say("settings.providers.pi.signIn")).count(), 0);
+      await menu.getByRole("button", { name: "Pi", exact: true }).click();
+      await shown(menu.getByText(say("composer.checkingModels")), { state: "hidden" });
+      await shown(menu.getByText(say("settings.providers.pi.signIn")));
+      assert.equal(await menu.getByText(say("settings.providers.pi.signIn")).count(), 1);
+      assert.equal(await menu.getByText(say("picker.none")).count(), 0);
+      await attachmentShot(page, join(shots, "ar-no-key.png"));
+      await setPageSize(page, { width: 960, height: 640 });
+      await shown(menu.getByText(say("settings.providers.pi.signIn")));
+      await page.keyboard.press("Escape");
+      await page.goto("applycalm://app/index.html#settings/pi");
+      await page.getByRole("button", { name: say("settings.providers.unkeep") }).click();
+      await shown(page.locator("[data-part=keep-provider]"), { state: "hidden" });
+      assert.equal(
+        await page.evaluate(async () => (await window.applycalm.getSettings()).settings.piInPicker),
+        undefined,
+      );
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 void test(
   "removing both providers blocks stale picks even after a catalog read",

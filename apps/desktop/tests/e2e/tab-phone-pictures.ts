@@ -101,29 +101,3 @@ export async function phonePicturesOfTab({ page: address, result }: Run): Promis
   };
   writeFileSync(result, JSON.stringify(seen));
 }
-
-/** What the phone's stream and the agent's reader do to each other on the tab's one debugger. */
-export async function phoneShareOfTab({ page: address, result }: Run): Promise<void> {
-  const place = "never-shown";
-  // The phone holds the debugger, and the agent's reader comes after it.
-  const phoneFirst = await inPhoneTab({ address, place, reader: "nobody" }, ({ reader }) =>
-    reader.snapshot().then(
-      (read) => Object.keys(read),
-      (cause: unknown) => String(cause),
-    ),
-  );
-  // The agent's reader closes, as at the end of a turn, while the phone watches.
-  const agentFirst = await inPhoneTab(
-    { address, place, reader: "agent" },
-    async ({ page, reader }) => {
-      await inPage(page, MOVES);
-      // An answer to a picture could outlive the debugger, so none is given.
-      const stream = await streamOf(page, false);
-      await inPage(page, DRAWS);
-      const during = stream.pictures() > 0;
-      await reader.close();
-      return { during, attached: page.debugger.isAttached() };
-    },
-  );
-  writeFileSync(result, JSON.stringify({ phoneFirst, agentFirst }));
-}

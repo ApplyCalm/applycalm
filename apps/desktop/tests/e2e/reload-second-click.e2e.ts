@@ -186,48 +186,50 @@ async function keepsNothingElse(journey: Journey, link: Locator) {
   await follows(page, link, () => page.mouse.click(...spot));
 }
 
-for (const language of ["en", "ar"] as const)
-  for (const textSize of ["standard", "larger"] as const)
-    void test(
-      `a second click on Reload application follows no link in ${language}, in ${textSize} text`,
-      LIMIT,
-      async () => {
-        const name = `reload-second-click-${language}-${textSize}`;
-        const userData = freshFolder(name);
-        const turns = [{ calls: firstTurnCalls(FORM) }, { calls: firstTurnCalls(FORM) }];
-        writeFileSync(fakeHarnessFile(userData), `${JSON.stringify({ turns })}\n`);
-        const app = await startApp(userData, { language, appearance: "light", textSize });
-        const { page } = app;
-        const say = messagesOf(language);
-        try {
-          await setPageSize(page, { width: 960, height: 640 });
-          const first = await starts(page, say);
-          const second = await starts(page, say);
-          const pictures = join(userData, "workspace", "attachments");
-          mkdirSync(pictures, { recursive: true });
-          const journey = { page, say, first, second, blocked: join(pictures, second) };
-          const search = await page.evaluate(
-            (called) => window.applycalm.addSearch(called),
-            SEARCH[language],
-          );
-          const put = (application: string, into: typeof search | null) =>
-            page.evaluate((move) => window.applycalm.putInSearch(move), {
-              application,
-              search: into,
-            });
-          await put(first, search);
-          await put(second, search);
-          const folder = page.locator("[data-part=search-crumb] a");
-          await keepsFromLink(journey, folder, `${name}-search`);
-          await keepsNothingElse(journey, folder);
-          await put(second, null);
-          makeCopy(userData, first, second);
-          const origin = page.locator("[data-part=fork-crumb] a");
-          await keepsFromLink(journey, origin, `${name}-copy`);
-        } finally {
-          await app.close();
-        }
-      },
-    );
+for (const [language, textSize] of [
+  ["en", "larger"],
+  ["ar", "standard"],
+] as const)
+  void test(
+    `a second click on Reload application follows no link in ${language}, in ${textSize} text`,
+    LIMIT,
+    async () => {
+      const name = `reload-second-click-${language}-${textSize}`;
+      const userData = freshFolder(name);
+      const turns = [{ calls: firstTurnCalls(FORM) }, { calls: firstTurnCalls(FORM) }];
+      writeFileSync(fakeHarnessFile(userData), `${JSON.stringify({ turns })}\n`);
+      const app = await startApp(userData, { language, appearance: "light", textSize });
+      const { page } = app;
+      const say = messagesOf(language);
+      try {
+        await setPageSize(page, { width: 960, height: 640 });
+        const first = await starts(page, say);
+        const second = await starts(page, say);
+        const pictures = join(userData, "workspace", "attachments");
+        mkdirSync(pictures, { recursive: true });
+        const journey = { page, say, first, second, blocked: join(pictures, second) };
+        const search = await page.evaluate(
+          (called) => window.applycalm.addSearch(called),
+          SEARCH[language],
+        );
+        const put = (application: string, into: typeof search | null) =>
+          page.evaluate((move) => window.applycalm.putInSearch(move), {
+            application,
+            search: into,
+          });
+        await put(first, search);
+        await put(second, search);
+        const folder = page.locator("[data-part=search-crumb] a");
+        await keepsFromLink(journey, folder, `${name}-search`);
+        await keepsNothingElse(journey, folder);
+        await put(second, null);
+        makeCopy(userData, first, second);
+        const origin = page.locator("[data-part=fork-crumb] a");
+        await keepsFromLink(journey, origin, `${name}-copy`);
+      } finally {
+        await app.close();
+      }
+    },
+  );
 
 void test("the app never came to the front while the tests ran", neverInFront);

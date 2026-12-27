@@ -129,23 +129,14 @@ for (const [press, answer, now, told] of [
   [APPROVAL, "changed", JOB, "cvChanged"],
   [APPROVAL, "notWaiting", ANSWERED, "changed"],
   [APPROVAL, "agentAtWork", { ...JOB, cvChanges: CHANGES }, "cvAtWork"],
-  [COMMENTS, true, ANSWERED, undefined],
   // The computer answers comments with false for both reasons.
   [COMMENTS, false, JOB, "cvChanged"],
   [COMMENTS, false, { ...JOB, cvChanges: CHANGES }, "cvAtWork"],
-  [
-    COMMENTS,
-    false,
-    { ...JOB, cvChanges: { ...CHANGES, comments: COMMENTS.input.comments } },
-    "cvAtWork",
-  ],
   [START, true, ANSWERED, undefined],
   // No page is free for it, so it waits on.
   [START, false, TURN, "notTaken"],
   [START, false, ANSWERED, "changed"],
-  [APPLIED, true, { ...READY, waits: null }, undefined],
   [APPLIED, false, READY, "notTaken"],
-  [APPLIED, false, ANSWERED, "changed"],
 ] as const)
   void test(`${press.name} answered ${String(answer)} is told as ${told}`, LIMIT, () =>
     opened(async ({ guest, job, shown }) => {

@@ -278,30 +278,6 @@ void test("a message while a fill that asked hands over as ready makes no fill g
     assert.equal(await inStore(folder, dueByAnswers(application)), "none");
   }));
 
-void test("a message sent while the fill turn works keeps the fill due after it hands the form over as ready", () =>
-  inFolder(async (folder) => {
-    const application = await approved(folder);
-    const fill = await atTime(folder, NOW, startRun(application, "codex"));
-    await atTime(folder, NOW + MINUTE, keepMessage(application, "Use my work email."));
-    const ready = { reason: "ready_to_submit" as const, message: "Read it, then submit." };
-    await atTime(folder, NOW + 2 * MINUTE, handOff(fill, ready));
-    await atTime(folder, NOW + 2 * MINUTE, endRun(fill, "ended"));
-    assert.equal(await inStore(folder, dueTurn(application)), "fill");
-  }));
-
-void test("a handoff for another reason waits on the person, and the fill turn is due again", () =>
-  inFolder(async (folder) => {
-    const application = await approved(folder);
-    const fill = await atTime(folder, NOW, startRun(application, "codex"));
-    const next = {
-      reason: "button_needs_human" as const,
-      message: "Press Next to see the questions.",
-    };
-    await atTime(folder, NOW + MINUTE, handOff(fill, next));
-    assert.deepEqual(await status(folder), [{ status: "needs_you" }]);
-    assert.equal(await inStore(folder, dueTurn(application)), "fill");
-  }));
-
 void test("a run counts as handed over only once its agent handed the tab to the person", () =>
   inFolder(async (folder) => {
     const application = await approved(folder);
@@ -331,6 +307,8 @@ void test("Hand back after a handoff that waits on the person puts the applicati
     const fill = await atTime(folder, NOW, startRun(application, "codex"));
     const next = { reason: "button_needs_human" as const, message: "Press Next." };
     await atTime(folder, NOW + MINUTE, handOff(fill, next));
+    assert.deepEqual(await status(folder), [{ status: "needs_you" }]);
+    assert.equal(await inStore(folder, dueTurn(application)), "fill");
     await atTime(folder, NOW + MINUTE, endRun(fill, "ended"));
     await inStore(folder, handBack(application));
     assert.deepEqual(await status(folder), [{ status: "in_progress" }]);

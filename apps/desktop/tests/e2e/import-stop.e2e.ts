@@ -1,6 +1,6 @@
-// A Stop on the CV import, in English and in Arabic (ENGINEERING §2.3): while the agent sorts the
-// files, Stop ends its run and the page goes back to the files with nothing saved, as the owner
-// chose on 2026-12-07. Read my CVs then runs again.
+// A Stop on the CV import (ENGINEERING §2.3): while the agent sorts the files, Stop ends its run
+// and the page goes back to the files with nothing saved, as the owner chose on 2026-12-07. Read my
+// CVs then runs again.
 import assert from "node:assert/strict";
 import { chmodSync, existsSync, mkdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -76,57 +76,50 @@ async function proposed(userData: string): Promise<unknown> {
   return heard(userData, PROPOSE)[0];
 }
 
-for (const [language, file] of [
-  ["en", "lina.pdf"],
-  ["ar", "لينا.pdf"],
-] as const) {
-  void test(
-    `in ${language}, Stop ends the sorting, keeps nothing, and Read my CVs runs again`,
-    LIMIT,
-    async () => {
-      const say = messagesOf(language);
-      const userData = freshFolder(`import-stop-${language}`);
-      const propose = [{ name: PROPOSE, arguments: proposal(file) }];
-      // The first turn proposes and keeps working until it is stopped. The second ends.
-      const turns = [{ calls: propose, waits: true }, { calls: propose }];
-      writeFileSync(fakeHarnessFile(userData), `${JSON.stringify({ turns })}\n`);
-      const app = await startApp(userData, { language, appearance: "light" });
-      try {
-        await setPageSize(app.page, { width: 1280, height: 800 });
-        await findEntries(app.page, say, file);
-        const stop = app.page.getByRole("button", { name: say("import.stop") });
-        await shown(stop, { timeout: STEP_MS });
-        // The tool has taken the proposal, and the turn goes on, when the person presses Stop.
-        assert.notEqual(await proposed(userData), undefined, "the tool refused the proposal");
-        await app.page.screenshot({ path: join(shots, `${language}-sorting.png`) });
-        await stop.click();
-        await shown(app.page.getByText(say("import.readyNote"), { exact: true }), {
-          timeout: STEP_MS,
-        });
-        assert.equal(await stop.count(), 0);
-        assert.equal(await app.page.getByText(say("import.found"), { exact: true }).count(), 0);
-        const profile = await app.page.evaluate(() => window.applycalm.getProfile());
-        assert.deepEqual(profile.jobs, []);
-        const save = {
-          cvs: [{ file, name: "Shop", title: "Bookseller" }],
-          contact: {},
-          keep: ["shop"],
-        };
-        const saved = await app.page.evaluate(
-          (input) => window.applycalm.saveCvImport(input),
-          save,
-        );
-        assert.deepEqual(saved, { kind: "refused" });
-        await app.page.getByRole("button", { name: say("import.find") }).click();
-        await shown(app.page.getByText(say("import.found"), { exact: true }), {
-          timeout: STEP_MS,
-        });
-      } finally {
-        await app.close();
-      }
-    },
-  );
-}
+void test(
+  "in ar, Stop ends the sorting, keeps nothing, and Read my CVs runs again",
+  LIMIT,
+  async () => {
+    const say = messagesOf("ar");
+    const file = "لينا.pdf";
+    const userData = freshFolder("import-stop-ar");
+    const propose = [{ name: PROPOSE, arguments: proposal(file) }];
+    // The first turn proposes and keeps working until it is stopped. The second ends.
+    const turns = [{ calls: propose, waits: true }, { calls: propose }];
+    writeFileSync(fakeHarnessFile(userData), `${JSON.stringify({ turns })}\n`);
+    const app = await startApp(userData, { language: "ar", appearance: "light" });
+    try {
+      await setPageSize(app.page, { width: 1280, height: 800 });
+      await findEntries(app.page, say, file);
+      const stop = app.page.getByRole("button", { name: say("import.stop") });
+      await shown(stop, { timeout: STEP_MS });
+      // The tool has taken the proposal, and the turn goes on, when the person presses Stop.
+      assert.notEqual(await proposed(userData), undefined, "the tool refused the proposal");
+      await app.page.screenshot({ path: join(shots, "ar-sorting.png") });
+      await stop.click();
+      await shown(app.page.getByText(say("import.readyNote"), { exact: true }), {
+        timeout: STEP_MS,
+      });
+      assert.equal(await stop.count(), 0);
+      assert.equal(await app.page.getByText(say("import.found"), { exact: true }).count(), 0);
+      const profile = await app.page.evaluate(() => window.applycalm.getProfile());
+      assert.deepEqual(profile.jobs, []);
+      const save = {
+        cvs: [{ file, name: "Shop", title: "Bookseller" }],
+        contact: {},
+        keep: ["shop"],
+      };
+      const saved = await app.page.evaluate((input) => window.applycalm.saveCvImport(input), save);
+      assert.deepEqual(saved, { kind: "refused" });
+      await app.page.getByRole("button", { name: say("import.find") }).click();
+      await shown(app.page.getByText(say("import.found"), { exact: true }), {
+        timeout: STEP_MS,
+      });
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 void test(
   "an active CV import prevents logout through a second name for the same folder",

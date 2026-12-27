@@ -37,6 +37,14 @@ const colourOf = (part: Locator) =>
 const isFocused = (element: Element) => document.activeElement === element;
 const toggle = (page: Page) => page.keyboard.press("ControlOrMeta+k");
 
+/** The open palette's Hide sidebar has its icon the way the language runs. */
+async function sidebarIcon(page: Page, say: Say, language: string) {
+  const icon = page.getByRole("option", { name: say("frame.hideSidebar") }).locator("svg");
+  await shown(icon);
+  const scale = await icon.evaluate((svg) => getComputedStyle(svg).scale);
+  assert.equal(scale.startsWith("-1"), language === "ar");
+}
+
 async function fromRow(page: Page, say: Say, language: string) {
   await openScreen(page, "workspace/saffron");
   const row = page.getByRole("link", { name: /Kestrel Maps/ });
@@ -59,6 +67,7 @@ async function fromRow(page: Page, say: Say, language: string) {
   await toggle(page);
   await shown(palette(page));
   await shot(page, language + "-palette");
+  await sidebarIcon(page, say, language);
   // A page's icon has one colour in the sidebar and in the palette.
   for (const id of ["applications", "workspace", "profile", "cv", "answers", "settings"]) {
     const link = page.locator(`nav a[href="#preview/${id}"]`).first();
@@ -221,16 +230,6 @@ async function arabicDigit(page: Page, say: Say) {
   await shown(fieldOf(page, say));
 }
 
-async function sidebarIcon(page: Page, say: Say, language: string) {
-  await openScreen(page, "workspace/kestrel");
-  await toggle(page);
-  await shown(palette(page));
-  const icon = page.getByRole("option", { name: say("frame.hideSidebar") }).locator("svg");
-  await shown(icon);
-  const scale = await icon.evaluate((svg) => getComputedStyle(svg).scale);
-  assert.equal(scale.startsWith("-1"), language === "ar");
-}
-
 void test(
   "a press outside the palette or on Find keeps the native page away for the second press",
   LIMIT,
@@ -313,71 +312,63 @@ void test("a job awaiting its name has a named menu", LIMIT, async () => {
   }
 });
 
-for (const language of ["en", "ar"] as const) {
-  void test(
-    `in ${language}, Find waits for a saved feed and the browser yields to the palette`,
-    LIMIT,
-    async () => {
-      const say = messagesOf(language);
-      const form = forms.pageUrl("greenhouse");
-      const app = await appWith(`commands-live-${language}`, language, [
-        { calls: firstTurnCalls(form) },
-      ]);
-      try {
-        const { page } = app;
-        await send(page, say, forms.pageUrl("employer"));
-        await siteCard(page, say, form);
-        const id = shownId(page);
-        assert.ok(id);
-        const browser = page.locator("[data-part=page]");
-        await shown(browser);
-        await toggle(page);
-        await shown(palette(page));
-        await shown(browser, { state: "hidden" });
-        await palette(page).fill(say("frame.profile"));
-        await page.getByRole("option", { name: say("frame.profile"), exact: true }).click();
-        await shownWhen(page, () => location.hash === "#profile");
-        const row = page.locator(`a[href="#workspace/${id}"]`);
-        await shown(row);
-        await row.click({ button: "right" });
-        await shown(palette(page));
-        const find = () => page.getByRole("option", { name: say("find.label") }).click();
-        const duration = await awayAfter(page, find, PAGE_THERE);
-        assert.ok(
-          duration >= HOLD_MS - 1,
-          `The application opened its browser after ${duration} ms`,
-        );
-        await shown(fieldOf(page, say));
-        assert.equal(shownId(page), id);
-        assert.equal(await fieldOf(page, say).evaluate(isFocused), true);
-        await shown(browser);
-        await shot(page, language + "-live");
-      } finally {
-        await app.close();
-      }
-    },
-  );
-  for (const run of [
-    fromRow,
-    fromPalette,
-    keys,
-    paletteDismiss,
-    rowKeys,
-    firstView,
-    arabicDigit,
-    sidebarIcon,
-  ]) {
-    void test(`in ${language}, application menu and palette — ${run.name}`, LIMIT, async () => {
-      const app = await startApp(freshFolder(`commands-${language}-${run.name}`), {
-        language,
-        appearance: language === "ar" ? "dark" : "light",
-      });
-      try {
-        await run(app.page, messagesOf(language), language);
-      } finally {
-        await app.close();
-      }
+void test(
+  "in ar, Find waits for a saved feed and the browser yields to the palette",
+  LIMIT,
+  async () => {
+    const say = messagesOf("ar");
+    const form = forms.pageUrl("greenhouse");
+    const app = await appWith("commands-live-ar", "ar", [{ calls: firstTurnCalls(form) }]);
+    try {
+      const { page } = app;
+      await send(page, say, forms.pageUrl("employer"));
+      await siteCard(page, say, form);
+      const id = shownId(page);
+      assert.ok(id);
+      const browser = page.locator("[data-part=page]");
+      await shown(browser);
+      await toggle(page);
+      await shown(palette(page));
+      await shown(browser, { state: "hidden" });
+      await palette(page).fill(say("frame.profile"));
+      await page.getByRole("option", { name: say("frame.profile"), exact: true }).click();
+      await shownWhen(page, () => location.hash === "#profile");
+      const row = page.locator(`a[href="#workspace/${id}"]`);
+      await shown(row);
+      await row.click({ button: "right" });
+      await shown(palette(page));
+      const find = () => page.getByRole("option", { name: say("find.label") }).click();
+      const duration = await awayAfter(page, find, PAGE_THERE);
+      assert.ok(duration >= HOLD_MS - 1, `The application opened its browser after ${duration} ms`);
+      await shown(fieldOf(page, say));
+      assert.equal(shownId(page), id);
+      assert.equal(await fieldOf(page, say).evaluate(isFocused), true);
+      await shown(browser);
+      await shot(page, "ar-live");
+    } finally {
+      await app.close();
+    }
+  },
+);
+/** Runs `run` on an app in `language` of its own. */
+function drawn(
+  language: "en" | "ar",
+  run: (page: Page, say: Say, language: "en" | "ar") => Promise<void>,
+) {
+  void test(`in ${language}, application menu and palette — ${run.name}`, LIMIT, async () => {
+    const app = await startApp(freshFolder(`commands-${language}-${run.name}`), {
+      language,
+      appearance: language === "ar" ? "dark" : "light",
     });
-  }
+    try {
+      await run(app.page, messagesOf(language), language);
+    } finally {
+      await app.close();
+    }
+  });
 }
+
+drawn("en", fromRow);
+for (const run of [fromRow, fromPalette, keys, paletteDismiss, rowKeys, firstView, arabicDigit])
+  drawn("ar", run);
 void test("the app never came to the front while the tests ran", neverInFront);

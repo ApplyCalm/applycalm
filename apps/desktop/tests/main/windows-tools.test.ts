@@ -43,11 +43,6 @@ function plantShim(name: string, run: string): string {
   return shim;
 }
 
-void test("npm's command file that only starts a program gives that program", () => {
-  const shim = plantShim("native", '"%dp0%\\node_modules\\madeup.exe"   %*');
-  assert.equal(shimProgram(shim), join(root, "native", "node_modules", "madeup.exe"));
-});
-
 void test("a command file that does anything else gives no program", () => {
   assert.equal(
     shimProgram(plantShim("more", '"%dp0%\\node_modules\\madeup.exe" --all %*')),

@@ -21,7 +21,6 @@ import {
 } from "../src/resume.ts";
 import {
   addRunEvent,
-  answerSite,
   askSite,
   endRun,
   keepFound,
@@ -117,26 +116,6 @@ void test("a fill the app left after the person sent a form that may have arrive
     assert.deepEqual(await goingOn(folder), []);
   }));
 
-void test("a fill whose tab was the person's at the quit waits for Continue", () =>
-  inFolder(async (folder) => {
-    const application = await approved(folder);
-    const fill = await atTime(folder, NOW + MINUTE, startRun(application, "codex"));
-    await atTime(
-      folder,
-      NOW + 2 * MINUTE,
-      endRun(fill, "failed", { kind: "ended", reason: "stopped", cutOff: "person" }),
-    );
-    assert.deepEqual(await goingOn(folder), []);
-  }));
-
-void test("a fill that waits on an answer starts nothing", () =>
-  inFolder(async (folder) => {
-    const application = await approved(folder);
-    const fill = await atTime(folder, NOW + MINUTE, startRun(application, "codex"));
-    await atTime(folder, NOW + MINUTE, askQuestion(fill, { question: "When can you start?" }));
-    assert.deepEqual(await goingOn(folder), []);
-  }));
-
 void test("a snoozed application and one out of work stay as they are", () =>
   inFolder(async (folder) => {
     const add = () => atTime(folder, NOW, addApplication({ ...WORDS, sourceUrl: LINK }));
@@ -200,25 +179,6 @@ void test("a turn the person's choice made due and nothing started is left over"
     await atTime(folder, NOW, endRun(runId, "ended"));
     assert.equal(await next(folder, application), false);
     await atTime(folder, NOW + MINUTE, chooseCv(application, maps, "en"));
-    assert.equal(await next(folder, application), true);
-  }));
-
-void test("the person's yes on the site, and an approved CV with no fill yet, are left over", () =>
-  inFolder(async (folder) => {
-    const { application, runId } = await recorded(folder, false);
-    await atTime(folder, NOW, proposeRoute(runId, ON_SITE));
-    await atTime(folder, NOW, askSite(runId, "apply.workable.example"));
-    await atTime(folder, NOW, endRun(runId, "ended"));
-    assert.equal(await next(folder, application), false);
-    await atTime(
-      folder,
-      NOW + MINUTE,
-      answerSite(application, {
-        domain: "apply.workable.example",
-        asked: iso(NOW),
-        confirmed: true,
-      }),
-    );
     assert.equal(await next(folder, application), true);
   }));
 
@@ -306,15 +266,10 @@ const question = { question: "When can you start?", draft: "In March" };
 /** Whether a fill that went through `steps` left the tab to the person. */
 const LEAVES: readonly (readonly [string, boolean, ...Step[]])[] = [
   ["ended well", false, well],
-  ["failed", false, (_id, run) => endRun(run, "failed", { kind: "ended", reason: "stopped" })],
-  ["was stopped", false, stop],
   ["was stopped with a question asked", false, (_id, run) => askQuestion(run, question), stop],
-  // The guard refused a button, and the agent ended with no handoff.
-  ["was refused a button", true, tabWithPerson, well],
+  // The guard refused a button, and the agent handed nothing over.
   ["was refused a button and stopped", true, tabWithPerson, stop],
-  ["held a form", true, (id) => noteHeld(id, { form: "a", site: HOST }), well],
   ["held a form and was stopped", true, (id) => noteHeld(id, { form: "a", site: HOST }), stop],
-  ["handed the form over", true, (_id, run) => handOff(run, READY), well],
   ["handed the form over and was stopped", true, (_id, run) => handOff(run, READY), stop],
   ["was taken", true, (_id, run) => endRun(run, "ended", { kind: "ended", reason: "tookControl" })],
   [

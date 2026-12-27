@@ -43,7 +43,6 @@ const WORDS = "Lead with the map work.";
 /** A job named in words, and a job board's result for it, which no turn opens. */
 const SOUGHT = "Orchard Lane, garden planner engineer";
 const BOARD = "https://jobs.example.com/orchard-lane/garden-planner";
-const LANGUAGES = ["en", "ar"] as const;
 
 const sent = () => forms.requests.filter((request) => request.submit).length;
 
@@ -128,93 +127,87 @@ async function offersForce(page: Page, say: Say) {
   await field.fill("");
 }
 
-for (const language of LANGUAGES)
-  void test(
-    `in ${language}, Force stop takes the place of an unanswered Stop, ends the agent's programs alone, and the next turn starts a new agent`,
-    LIMIT,
-    async () => {
-      const [mine, other] = [stubborn(`force-${language}`), stubborn(`other-${language}`)];
-      const theirs = spawn(other.program, { stdio: "ignore" });
-      const calls = firstTurnCalls(FORM).slice(0, 3);
-      const turns = [{ calls, waits: true, program: mine.program }, NEXT];
-      const app = await appWith(`force-stop-${language}`, language, turns);
-      const { page, userData } = app;
-      const say = messagesOf(language);
-      try {
-        await send(page, say, LINK);
-        const title = page.getByRole("heading", { name: "Garden Planner Engineer" });
-        await shown(title, { timeout: STEP_MS });
-        const [mineRun, othersRun] = [await mine.pids(), await other.pids()];
-        const force = await stopUnheard(page, say);
-        await offersForce(page, say);
-        await inBoth(page, `offered-${language}`);
-        assert.deepEqual(running(mineRun), mineRun, "The agent answered Stop");
-        await force.click();
-        await shown(page.getByText(say("run.ended.forced"), { exact: true }), { timeout: STEP_MS });
-        assert.deepEqual(running(mineRun), []);
-        assert.deepEqual(running(othersRun), othersRun);
-        assert.equal(theirs.exitCode, null);
-        // The box is as it is after any stop.
-        assert.equal(await force.count(), 0);
-        assert.equal(await notice(page).innerText(), "");
-        await inBoth(page, `ended-${language}`);
-        await button(page, say("run.tryAgain")).click();
-        await siteCard(page, say, FORM);
-        assert.equal((await endings(page))[0], "ended: byPerson");
-        // The new agent starts from the link, as any does before the person confirmed the site.
-        assert.deepEqual(
-          toldData(userData).map((data) => data.includes(LINK)),
-          [true, true],
-        );
-      } finally {
-        mine.clear();
-        other.clear();
-        await app.close();
-      }
-    },
-  );
-
-for (const language of LANGUAGES)
-  void test(
-    `in ${language}, a form held before a Force stop is sent only by the person, who has the tab`,
-    LIMIT,
-    async () => {
-      const agent = stubborn(`force-held-${language}`);
-      const fill = {
-        calls: [read, choose("Start date", "March")],
-        waits: true,
-        program: agent.program,
-      };
-      const app = await appWith(
-        `force-held-${language}`,
-        language,
-        turnsIn(language, POSTS, [fill]),
+void test(
+  "in ar, Force stop takes the place of an unanswered Stop, ends the agent's programs alone, and the next turn starts a new agent",
+  LIMIT,
+  async () => {
+    const [mine, other] = [stubborn("force-ar"), stubborn("other-ar")];
+    const theirs = spawn(other.program, { stdio: "ignore" });
+    const calls = firstTurnCalls(FORM).slice(0, 3);
+    const turns = [{ calls, waits: true, program: mine.program }, NEXT];
+    const app = await appWith("force-stop-ar", "ar", turns);
+    const { page, userData } = app;
+    const say = messagesOf("ar");
+    try {
+      await send(page, say, LINK);
+      const title = page.getByRole("heading", { name: "Garden Planner Engineer" });
+      await shown(title, { timeout: STEP_MS });
+      const [mineRun, othersRun] = [await mine.pids(), await other.pids()];
+      const force = await stopUnheard(page, say);
+      await offersForce(page, say);
+      await inBoth(page, "offered-ar");
+      assert.deepEqual(running(mineRun), mineRun, "The agent answered Stop");
+      await force.click();
+      await shown(page.getByText(say("run.ended.forced"), { exact: true }), { timeout: STEP_MS });
+      assert.deepEqual(running(mineRun), []);
+      assert.deepEqual(running(othersRun), othersRun);
+      assert.equal(theirs.exitCode, null);
+      // The box is as it is after any stop.
+      assert.equal(await force.count(), 0);
+      assert.equal(await notice(page).innerText(), "");
+      await inBoth(page, "ended-ar");
+      await button(page, say("run.tryAgain")).click();
+      await siteCard(page, say, FORM);
+      assert.equal((await endings(page))[0], "ended: byPerson");
+      // The new agent starts from the link, as any does before the person confirmed the site.
+      assert.deepEqual(
+        toldData(userData).map((data) => data.includes(LINK)),
+        [true, true],
       );
-      const { page } = app;
-      const say = messagesOf(language);
-      const site = new URL(POSTS).host;
-      const before = sent();
-      try {
-        await toFill(page, say, POSTS);
-        const card = page.getByRole("article").filter({ hasText: say("feed.held", { site }) });
-        await shown(card, { timeout: STEP_MS });
-        const pids = await agent.pids();
-        await (await stopUnheard(page, say)).click();
-        await untilEnded(page, "ended: byPerson");
-        assert.deepEqual(running(pids), []);
-        assert.equal(await button(page, say("browser.takeControl")).count(), 0);
-        assert.equal(await browserBar(page).count(), 1);
-        assert.equal(sent(), before);
-        await inBoth(page, `held-${language}`);
-        await card.getByRole("button", { name: say("feed.sendIt") }).click();
-        await shown(page.getByText(say("feed.heldSent", { site })), { timeout: STEP_MS });
-        assert.equal(sent(), before + 1);
-      } finally {
-        agent.clear();
-        await app.close();
-      }
-    },
-  );
+    } finally {
+      mine.clear();
+      other.clear();
+      await app.close();
+    }
+  },
+);
+
+void test(
+  "in en, a form held before a Force stop is sent only by the person, who has the tab",
+  LIMIT,
+  async () => {
+    const agent = stubborn("force-held-en");
+    const fill = {
+      calls: [read, choose("Start date", "March")],
+      waits: true,
+      program: agent.program,
+    };
+    const app = await appWith("force-held-en", "en", turnsIn("en", POSTS, [fill]));
+    const { page } = app;
+    const say = messagesOf("en");
+    const site = new URL(POSTS).host;
+    const before = sent();
+    try {
+      await toFill(page, say, POSTS);
+      const card = page.getByRole("article").filter({ hasText: say("feed.held", { site }) });
+      await shown(card, { timeout: STEP_MS });
+      const pids = await agent.pids();
+      await (await stopUnheard(page, say)).click();
+      await untilEnded(page, "ended: byPerson");
+      assert.deepEqual(running(pids), []);
+      assert.equal(await button(page, say("browser.takeControl")).count(), 0);
+      assert.equal(await browserBar(page).count(), 1);
+      assert.equal(sent(), before);
+      await inBoth(page, "held-en");
+      await card.getByRole("button", { name: say("feed.sendIt") }).click();
+      await shown(page.getByText(say("feed.heldSent", { site })), { timeout: STEP_MS });
+      assert.equal(sent(), before + 1);
+    } finally {
+      agent.clear();
+      await app.close();
+    }
+  },
+);
 
 void test(
   "a question asked before a Force stop takes an answer, which a new agent hears after Hand back",
@@ -253,7 +246,7 @@ void test(
   },
 );
 
-for (const language of LANGUAGES)
+for (const language of ["en", "ar"] as const)
   void test(
     `in ${language}, Force stop has room beside a written message in a small window, and a press right after it landed does nothing`,
     LIMIT,

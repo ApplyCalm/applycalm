@@ -24,10 +24,9 @@ const LONG = {
   en: "Kestrel Maps asks for a page on one project.\n".repeat(120),
   ar: "تطلب خرائط المثال صفحة عن مشروع واحد.\n".repeat(120),
 };
+
 const LOOKS = [
   ["en", "light"],
-  ["en", "dark"],
-  ["ar", "light"],
   ["ar", "dark"],
 ] as const;
 

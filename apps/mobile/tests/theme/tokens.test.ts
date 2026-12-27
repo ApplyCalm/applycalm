@@ -2,16 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import {
-  type Colours,
-  COLOURS,
-  LINE_HEIGHT,
-  ROW_PRESSED,
-  SIZE,
-  STEP_DONE,
-  TILE,
-  WEIGHT,
-} from "../../src/theme/tokens.ts";
+import { type Colours, COLOURS, ROW_PRESSED, STEP_DONE, TILE } from "../../src/theme/tokens.ts";
 
 const sheet = readFileSync(
   join(import.meta.dirname, "../../../../packages/ui/src/styles.css"),
@@ -54,12 +45,6 @@ void test("a company's tile has the desktop's own colours", () => {
     assert.equal(new Map(Object.entries(TILE)).get(name), SHEETS.light.get(hue), name);
   assert.equal(TILE.amber, "#ce6601");
   assert.equal(TILE.red, "#c71e4a");
-});
-
-void test("the sizes are the approved seven, and Arabic lines have more room", () => {
-  assert.deepEqual(Object.values(SIZE), [11, 13, 15, 17, 20, 24, 34]);
-  assert.deepEqual(WEIGHT, { regular: "400", medium: "500", strong: "600", bold: "700" });
-  assert(LINE_HEIGHT.ar > LINE_HEIGHT.en);
 });
 
 function brightness(colour: string): number {

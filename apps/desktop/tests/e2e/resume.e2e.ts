@@ -52,23 +52,23 @@ async function during<T>(
   }
 }
 
-for (const language of ["en", "ar"] as const) {
-  const say = messagesOf(language);
+{
+  const say = messagesOf("ar");
 
   void test(
-    `a turn the app closed on goes on by itself at the next start, in ${language}`,
+    `a turn the app closed on goes on by itself at the next start, in ar`,
     LIMIT,
     async () => {
-      const userData = freshFolder(`resume-alone-${language}`);
+      const userData = freshFolder(`resume-alone-ar`);
       // The job is kept before the app closes, and the route and the site are still to come.
       script(userData, [{ calls: CALLS.slice(0, 3), waits: true }]);
-      const id = await during(userData, language, async (page) => {
+      const id = await during(userData, "ar", async (page) => {
         await send(page, say, LINK);
         await shown(page.getByRole("heading", { name: JOB.role }), { timeout: STEP_MS });
         return shownId(page);
       });
       script(userData, [{ calls: CALLS.slice(3) }]);
-      await during(userData, language, async (page) => {
+      await during(userData, "ar", async (page) => {
         await open(page, id);
         await siteCard(page, say, FORM);
         await shown(page.getByText(say("run.ended.wentOn"), { exact: true }));
@@ -77,7 +77,7 @@ for (const language of ["en", "ar"] as const) {
         assert.equal((await endings(page)).length, 2);
       });
       // The card waits on the person, so a third start goes on with nothing.
-      await during(userData, language, async (page) => {
+      await during(userData, "ar", async (page) => {
         await open(page, id);
         await siteCard(page, say, FORM);
         assert.equal((await endings(page)).length, 2);
@@ -87,10 +87,10 @@ for (const language of ["en", "ar"] as const) {
     },
   );
 
-  void test(`a step that never started waits for Continue, in ${language}`, LIMIT, async () => {
-    const userData = freshFolder(`resume-continue-${language}`);
+  void test(`a step that never started waits for Continue, in ar`, LIMIT, async () => {
+    const userData = freshFolder(`resume-continue-ar`);
     script(userData, [{ calls: CALLS.slice(0, 3) }]);
-    const id = await during(userData, language, async (page) => {
+    const id = await during(userData, "ar", async (page) => {
       await send(page, say, LINK);
       await shown(page.getByRole("heading", { name: JOB.role }), { timeout: STEP_MS });
       await shownWhen(
@@ -104,7 +104,7 @@ for (const language of ["en", "ar"] as const) {
       return shownId(page);
     });
     script(userData, [{ calls: CALLS.slice(3) }]);
-    await during(userData, language, async (page) => {
+    await during(userData, "ar", async (page) => {
       await open(page, id);
       const goOn = page.getByRole("button", { name: say("run.continue"), exact: true });
       await shown(goOn, { timeout: STEP_MS });

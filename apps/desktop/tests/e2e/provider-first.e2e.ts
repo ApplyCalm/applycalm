@@ -59,24 +59,15 @@ const BREAKS = [
 const stopOf = (page: Page, say: Say) =>
   page.getByRole("button", { name: say("composer.stop"), exact: true });
 
-const CASES = (
-  [
-    ["en", "light"],
-    ["ar", "dark"],
-  ] as const
-).flatMap(([language, appearance]) =>
-  BREAKS.map(([what, broken]) => ({ language, appearance, what, broken })),
-);
-
-for (const { language, appearance, what, broken } of CASES) {
+for (const [what, broken] of BREAKS) {
   void test(
-    `in ${language}, a start on another application whose provider file ${what} leaves the turn at work going`,
+    `a start on another application whose provider file ${what} leaves the turn at work going`,
     LIMIT,
     async () => {
-      const userData = freshFolder(`provider-first-${what.replaceAll(" ", "-")}-${language}`);
+      const userData = freshFolder(`provider-first-${what.replaceAll(" ", "-")}`);
       writeFileSync(fakeHarnessFile(userData), `${JSON.stringify({ turns: [WAITS] })}\n`);
-      const app = await startApp(userData, { language, appearance });
-      const say = messagesOf(language);
+      const app = await startApp(userData, { language: "en", appearance: "light" });
+      const say = messagesOf("en");
       try {
         const { page } = app;
         await send(page, say, LINK);

@@ -41,7 +41,6 @@ const GIF = filled([0x47, 0x49, 0x46, 0x38, 0x39, 0x61], 64);
 const WEBP = filled([0x52, 0x49, 0x46, 0x46, 0x38, 0, 0, 0, 0x57, 0x45, 0x42, 0x50], 64);
 const PDF = filled([0x25, 0x50, 0x44, 0x46, 0x2d], 64);
 const SVG = new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg"/>');
-const MIB = 1024 * 1024;
 const ASKS = "The form asks this, in the picture.";
 /** The pictures the run at work is told, once it took what was queued. */
 const toldPictures = (folder: string, application: number) =>
@@ -180,38 +179,6 @@ void test("a picture past the size of one is refused, and one at it is kept", ()
     assert.equal((await inStore(folder, toldPictures(folder, application))).length, 1);
   }));
 
-void test("an application's pictures stop at their size together, over every message", () =>
-  inFolder(async (folder) => {
-    const application = await approved(folder);
-    const part = Math.floor(PICTURES_BYTES_MAX / 3);
-    await atTime(folder, NOW, keepPictures(folder, application, ASKS, one("a.png", part)));
-    await atTime(folder, NOW, keepPictures(folder, application, ASKS, one("b.png", part)));
-    assert.deepEqual(
-      await failure(folder, keepPictures(folder, application, ASKS, one("c.png", part + 3 * MIB))),
-      new PictureRefused({ reason: "total" }),
-    );
-    assert.equal((await inStore(folder, messagesOf(application))).length, 2);
-    assert.deepEqual(filesIn(stored(folder, application)), ["1.png", "2.png"]);
-  }));
-
-void test("an application's pictures stop at their count, over every message", () =>
-  inFolder(async (folder) => {
-    const application = await approved(folder);
-    const many = Array.from({ length: PICTURES_MAX }, (_, at) => ({
-      name: `${at}.png`,
-      bytes: png(),
-    }));
-    await atTime(folder, NOW, keepPictures(folder, application, ASKS, many));
-    assert.deepEqual(
-      await failure(
-        folder,
-        keepPictures(folder, application, ASKS, [{ name: "more.png", bytes: png() }]),
-      ),
-      new PictureRefused({ reason: "count" }),
-    );
-    assert.equal((await inStore(folder, toldPictures(folder, application))).length, PICTURES_MAX);
-  }));
-
 void test("more pictures in one message than an application may hold are refused before any is read", () =>
   inFolder(async (folder) => {
     const application = await approved(folder);
@@ -252,23 +219,6 @@ void test("no picture is kept before the job, its route and its site are ready",
     );
   }));
 
-void test("a turn is told no picture once the site is no longer confirmed", () =>
-  inFolder(async (folder) => {
-    const application = await approved(folder);
-    const sent = [{ name: "question.png", bytes: png() }];
-    await atTime(folder, NOW, keepPictures(folder, application, ASKS, sent));
-    const [site] = await inStore(folder, listConfirmedSites);
-    assert.ok(site !== undefined);
-    await inStore(folder, revokeConfirmedSite(site.id));
-    assert.deepEqual(await inStore(folder, toldPictures(folder, application)), []);
-    // The picture stays the person's: it is kept, and only not told.
-    assert.deepEqual(filesIn(stored(folder, application)), ["1.png"]);
-    assert.deepEqual(
-      await failure(folder, keepPictures(folder, application, ASKS, sent)),
-      new PictureRefused({ reason: "early" }),
-    );
-  }));
-
 void test("an application holds pictures up to its size together, and not one past it", () =>
   inFolder(async (folder) => {
     const application = await approved(folder);
@@ -296,21 +246,6 @@ void test("a message without a picture is kept as any message, before the site t
       ]);
       assert.equal(existsSync(stored(folder, application)), false);
     }
-  }));
-
-// The person can take a file out of their own folder. The turns go on with the pictures left.
-void test("a picture whose file is gone is left out of what a turn is told", () =>
-  inFolder(async (folder) => {
-    const application = await approved(folder);
-    const sent = [
-      { name: "gone.png", bytes: png() },
-      { name: "kept.jpg", bytes: JPEG },
-    ];
-    await atTime(folder, NOW, keepPictures(folder, application, ASKS, sent));
-    rmSync(join(stored(folder, application), "1.png"));
-    assert.deepEqual(await inStore(folder, toldPictures(folder, application)), [
-      { name: "kept.jpg", kind: "jpeg", bytes: JPEG },
-    ]);
   }));
 
 void test("two messages sent at once each keep their own pictures, within the application's count", () =>

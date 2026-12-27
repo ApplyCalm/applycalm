@@ -182,151 +182,143 @@ void test("holding Enter on Retry cannot switch to OpenCode", LIMIT, async () =>
   }
 });
 
-for (const language of ["en", "ar"] as const) {
-  void test("Retry fits beside Pi reasoning in " + language, LIMIT, async () => {
-    const folder = freshFolder("retry-effort-" + language);
-    plantPi(join(providerRootOf(folder), "bin"));
-    const app = await startApp(
-      folder,
-      { language, appearance: "dark", piModel: pi, directInPicker: true },
-      { OPENAI_API_KEY: "synthetic" },
-    );
-    const { page } = app;
-    const say = messagesOf(language);
-    try {
-      await setPageSize(page, { width: 960, height: 640 });
-      await saveFavorites(page);
-      await send(page, say, "https://sample.example/jobs/7");
-      await page.getByRole("textbox", { name: say("composer.label") }).fill("sample\n".repeat(30));
-      await page.locator("[data-part=agent-picker]").click();
-      const menu = page.locator("[data-part=agent-popup]");
-      await shown(
-        menu.getByRole("radio", { name: say("settings.providers.effort.low"), exact: true }),
-      );
-      const retry = menu.getByRole("button", { name: say("settings.providers.openCode.retry") });
-      await shown(retry);
-      await attachmentShot(page, join(shots, language + "-effort.png"));
-      assert.ok(await retry.evaluate((node) => node.scrollHeight <= node.clientHeight));
-      const warning = menu.getByText(say("settings.providers.openCode.failed"));
-      assert.ok(
-        await warning.evaluate((node) => {
-          const panel = node.parentElement;
-          return panel && panel.scrollHeight <= panel.clientHeight;
-        }),
-      );
-      assert.ok(await menu.getByRole("listbox").evaluate((node) => node.clientHeight > 0));
-    } finally {
-      await app.close();
-    }
-  });
-
-  void test(
-    "a full draft leaves room for saved models during retry in " + language,
-    LIMIT,
-    async () => {
-      const folder = freshFolder("full-draft-" + language);
-      const app = await startApp(
-        folder,
-        { language, appearance: "dark", piInPicker: true, directInPicker: true },
-        { OPENAI_API_KEY: "synthetic" },
-      );
-      const { page } = app;
-      const say = messagesOf(language);
-      try {
-        await page.evaluate(() =>
-          localStorage.setItem(
-            "applycalm.model.favorites",
-            JSON.stringify([
-              { source: "pi", model: "openai/sample" },
-              { source: "pi", model: "anthropic/sample" },
-              { source: "openCode", model: "mistral/example" },
-              { source: "openCode", model: "anthropic/example" },
-              { source: "codex", model: "plain" },
-            ]),
-          ),
-        );
-        await send(page, say, "https://sample.example/jobs/7");
-        await page
-          .getByRole("textbox", { name: say("composer.label") })
-          .fill("sample\n".repeat(30));
-        await page.locator("[data-part=agent-picker]").click();
-        const menu = page.locator("[data-part=agent-popup]");
-        await shown(menu.getByText(say("settings.providers.pi.failed")));
-        await shown(menu.getByText(say("settings.providers.openCode.failed")));
-        await shown(menu.getByText(say("composer.modelsFailed")));
-        const retry = await checkSmallWindow(menu, language);
-        writeFileSync(plantPi(join(providerRootOf(folder), "bin")) + ".ts.stall", "");
-        await retry.click();
-        await shown(menu.getByText(say("composer.checkingModels")));
-        const saved = menu.getByRole("option").filter({ hasText: pi });
-        assert.equal(await saved.count(), 1);
-        assert.equal(await saved.isDisabled(), true);
-      } finally {
-        await app.close();
-      }
-    },
+void test("Retry fits beside Pi reasoning in ar", LIMIT, async () => {
+  const folder = freshFolder("retry-effort-ar");
+  plantPi(join(providerRootOf(folder), "bin"));
+  const app = await startApp(
+    folder,
+    { language: "ar", appearance: "dark", piModel: pi, directInPicker: true },
+    { OPENAI_API_KEY: "synthetic" },
   );
-
-  void test("retrying failed providers keeps Favorites open in " + language, LIMIT, async () => {
-    const folder = freshFolder("picker-retry-" + language);
-    const bin = join(providerRootOf(folder), "bin");
-    const say = messagesOf(language);
-    const app = await startApp(
-      folder,
-      {
-        language,
-        appearance: "light",
-        piInPicker: true,
-        directInPicker: true,
-      },
-      { OPENAI_API_KEY: "synthetic" },
+  const { page } = app;
+  const say = messagesOf("ar");
+  try {
+    await setPageSize(page, { width: 960, height: 640 });
+    await saveFavorites(page);
+    await send(page, say, "https://sample.example/jobs/7");
+    await page.getByRole("textbox", { name: say("composer.label") }).fill("sample\n".repeat(30));
+    await page.locator("[data-part=agent-picker]").click();
+    const menu = page.locator("[data-part=agent-popup]");
+    await shown(
+      menu.getByRole("radio", { name: say("settings.providers.effort.low"), exact: true }),
     );
-    const { page } = app;
-    try {
-      await saveFavorites(page);
-      await send(page, say, "https://sample.example/jobs/7");
-      const trigger = page.locator("[data-part=agent-picker]");
-      await trigger.click();
-      const menu = page.locator("[data-part=agent-popup]");
-      const failedPi = menu.getByText(say("settings.providers.pi.failed"));
-      const failedDirect = menu.getByText(say("settings.providers.openCode.failed"));
-      await shown(failedPi);
-      await shown(failedDirect);
-      await attachmentShot(page, join(shots, language + "-failed.png"));
-      const savedPi = menu.getByRole("option").filter({ hasText: pi });
-      assert.equal(await savedPi.count(), 1);
-      assert.equal(await savedPi.isDisabled(), true);
-      assert.equal(await savedPi.locator("kbd").count(), 0);
-      const retry = await checkSmallWindow(menu, language);
-      plantPi(bin);
-      plantOpenCode(bin);
-      writeFileSync(join(bin, "mistral"), "");
-      await menu.getByRole("combobox").press("Tab");
-      assert.equal(await retry.evaluate((node) => document.activeElement === node), true);
-      await page.keyboard.press("Enter");
-      const enabled = menu.locator("[role=option]:not([aria-disabled=true])");
-      await shown(enabled.filter({ hasText: pi }));
-      await shown(enabled.filter({ hasText: direct }));
-      await shown(
-        menu.getByRole("button", { name: say("composer.favorites"), exact: true, pressed: true }),
-      );
-      await shown(menu.locator("[role=combobox]:focus"));
-      assert.equal(await retry.or(failedPi).or(failedDirect).count(), 0);
-      const agent = await page.evaluate(
-        async (id) => (await window.applycalm.getJob(id)).agent,
-        shownId(page),
-      );
-      assert.equal(agent.model, null);
-      await setPageSize(page, { width: 1280, height: 768 });
-      await shown(enabled.filter({ hasText: pi }));
-      await attachmentShot(page, join(shots, language + "-recovered.png"));
-      await enabled.filter({ hasText: pi }).click();
-      await shown(trigger.filter({ hasText: pi }));
-    } finally {
-      await app.close();
-    }
-  });
-}
+    const retry = menu.getByRole("button", { name: say("settings.providers.openCode.retry") });
+    await shown(retry);
+    await attachmentShot(page, join(shots, "ar-effort.png"));
+    assert.ok(await retry.evaluate((node) => node.scrollHeight <= node.clientHeight));
+    const warning = menu.getByText(say("settings.providers.openCode.failed"));
+    assert.ok(
+      await warning.evaluate((node) => {
+        const panel = node.parentElement;
+        return panel && panel.scrollHeight <= panel.clientHeight;
+      }),
+    );
+    assert.ok(await menu.getByRole("listbox").evaluate((node) => node.clientHeight > 0));
+  } finally {
+    await app.close();
+  }
+});
+
+void test("a full draft leaves room for saved models during retry in ar", LIMIT, async () => {
+  const folder = freshFolder("full-draft-ar");
+  const app = await startApp(
+    folder,
+    { language: "ar", appearance: "dark", piInPicker: true, directInPicker: true },
+    { OPENAI_API_KEY: "synthetic" },
+  );
+  const { page } = app;
+  const say = messagesOf("ar");
+  try {
+    await page.evaluate(() =>
+      localStorage.setItem(
+        "applycalm.model.favorites",
+        JSON.stringify([
+          { source: "pi", model: "openai/sample" },
+          { source: "pi", model: "anthropic/sample" },
+          { source: "openCode", model: "mistral/example" },
+          { source: "openCode", model: "anthropic/example" },
+          { source: "codex", model: "plain" },
+        ]),
+      ),
+    );
+    await send(page, say, "https://sample.example/jobs/7");
+    await page.getByRole("textbox", { name: say("composer.label") }).fill("sample\n".repeat(30));
+    await page.locator("[data-part=agent-picker]").click();
+    const menu = page.locator("[data-part=agent-popup]");
+    await shown(menu.getByText(say("settings.providers.pi.failed")));
+    await shown(menu.getByText(say("settings.providers.openCode.failed")));
+    await shown(menu.getByText(say("composer.modelsFailed")));
+    const retry = await checkSmallWindow(menu, "ar");
+    writeFileSync(plantPi(join(providerRootOf(folder), "bin")) + ".ts.stall", "");
+    await retry.click();
+    await shown(menu.getByText(say("composer.checkingModels")));
+    const saved = menu.getByRole("option").filter({ hasText: pi });
+    assert.equal(await saved.count(), 1);
+    assert.equal(await saved.isDisabled(), true);
+  } finally {
+    await app.close();
+  }
+});
+
+void test("retrying failed providers keeps Favorites open in ar", LIMIT, async () => {
+  const folder = freshFolder("picker-retry-ar");
+  const bin = join(providerRootOf(folder), "bin");
+  const say = messagesOf("ar");
+  const app = await startApp(
+    folder,
+    {
+      language: "ar",
+      appearance: "light",
+      piInPicker: true,
+      directInPicker: true,
+    },
+    { OPENAI_API_KEY: "synthetic" },
+  );
+  const { page } = app;
+  try {
+    await saveFavorites(page);
+    await send(page, say, "https://sample.example/jobs/7");
+    const trigger = page.locator("[data-part=agent-picker]");
+    await trigger.click();
+    const menu = page.locator("[data-part=agent-popup]");
+    const failedPi = menu.getByText(say("settings.providers.pi.failed"));
+    const failedDirect = menu.getByText(say("settings.providers.openCode.failed"));
+    await shown(failedPi);
+    await shown(failedDirect);
+    await attachmentShot(page, join(shots, "ar-failed.png"));
+    const savedPi = menu.getByRole("option").filter({ hasText: pi });
+    assert.equal(await savedPi.count(), 1);
+    assert.equal(await savedPi.isDisabled(), true);
+    assert.equal(await savedPi.locator("kbd").count(), 0);
+    const retry = await checkSmallWindow(menu, "ar");
+    plantPi(bin);
+    plantOpenCode(bin);
+    writeFileSync(join(bin, "mistral"), "");
+    await menu.getByRole("combobox").press("Tab");
+    assert.equal(await retry.evaluate((node) => document.activeElement === node), true);
+    await page.keyboard.press("Enter");
+    const enabled = menu.locator("[role=option]:not([aria-disabled=true])");
+    await shown(enabled.filter({ hasText: pi }));
+    await shown(enabled.filter({ hasText: direct }));
+    await shown(
+      menu.getByRole("button", { name: say("composer.favorites"), exact: true, pressed: true }),
+    );
+    await shown(menu.locator("[role=combobox]:focus"));
+    assert.equal(await retry.or(failedPi).or(failedDirect).count(), 0);
+    const agent = await page.evaluate(
+      async (id) => (await window.applycalm.getJob(id)).agent,
+      shownId(page),
+    );
+    assert.equal(agent.model, null);
+    await setPageSize(page, { width: 1280, height: 768 });
+    await shown(enabled.filter({ hasText: pi }));
+    await attachmentShot(page, join(shots, "ar-recovered.png"));
+    await enabled.filter({ hasText: pi }).click();
+    await shown(trigger.filter({ hasText: pi }));
+  } finally {
+    await app.close();
+  }
+});
 
 void test(
   "a failed Pi retry keeps the search and leaves a working OpenCode alone",

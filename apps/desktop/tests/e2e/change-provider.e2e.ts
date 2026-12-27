@@ -40,78 +40,74 @@ const Told = Schema.fromJsonString(
 );
 
 // Made-up data only (AGENTS.md, rule 8).
-const WORDS = {
-  en: { early: "I can start in March.", late: "Keep every answer short." },
-  ar: { early: "يمكنني أن أبدأ في مارس.", late: "اجعل كل إجابة قصيرة." },
-} as const;
+const WORDS = { early: "يمكنني أن أبدأ في مارس.", late: "اجعل كل إجابة قصيرة." } as const;
 
-for (const language of ["en", "ar"] as const)
-  void test(
-    `in ${language}, an application that moves from Codex to Claude Code goes on from its record, answers and messages`,
-    LIMIT,
-    async () => {
-      const say = messagesOf(language);
-      const { early, late } = WORDS[language];
-      const app = await connected(
-        `change-provider-${language}`,
-        { language, appearance: "light" },
-        turnsIn(language, FORM, [ASK_TURN, ANSWERED_TURN]),
+void test(
+  "in ar, an application that moves from Codex to Claude Code goes on from its record, answers and messages",
+  LIMIT,
+  async () => {
+    const say = messagesOf("ar");
+    const { early, late } = WORDS;
+    const app = await connected(
+      "change-provider-ar",
+      { language: "ar", appearance: "light" },
+      turnsIn("ar", FORM, [ASK_TURN, ANSWERED_TURN]),
+    );
+    try {
+      const { page, userData } = app;
+      await toFitTurn(page, say, FORM, FORM);
+      const fit = await fitCard(page, say);
+      await send(page, say, early);
+      await fit.getByRole("button", { name: say("fit.tailor") }).click({ timeout: STEP_MS });
+      await shown(page.getByText(SUMMARY), { timeout: STEP_MS });
+      const feed = page.locator("[data-part=feed]");
+      await feed.getByRole("button", { name: say("workspace.approveCv") }).click();
+      const card = page.locator("article").filter({ hasText: say("question.title") });
+      await shown(card.getByText(WHY), { timeout: STEP_MS });
+      await untilEnded(page, "ended");
+
+      await page.locator("[data-part=agent-picker]").click();
+      const popup = page.locator("[data-part=agent-popup]");
+      await popup.getByRole("option").filter({ hasText: "Opus" }).click();
+      await shown(page.locator("[data-part=agent-picker]").filter({ hasText: "Claude Code" }));
+      await page.keyboard.press("Escape");
+      await shown(popup, { state: "hidden" });
+      await send(page, say, late);
+      await card.getByRole("textbox", { name: say("question.answer") }).fill(ANSWER);
+      await card.getByRole("button", { name: say("question.send") }).click();
+      await shown(page.locator("article").filter({ hasText: say("ready.filled") }), {
+        timeout: STEP_MS,
+      });
+
+      const changed = page.locator("[data-part=agent-changed]");
+      await shown(changed.getByText("Claude Code"));
+      assert.equal(await changed.count(), 1);
+      await attachmentShot(page, join(shots, "ar-changed.png"));
+      const read = Schema.decodeUnknownSync(Told);
+      const [codex, claude] = toldData(userData)
+        .slice(-2)
+        .map((told) => read(told));
+      assert.deepEqual([codex?.messages, codex?.newMessages, codex?.answers], [[early], [], []]);
+      assert.ok(claude);
+      assert.deepEqual(
+        [claude.job.company, claude.job.role, claude.form, claude.cv],
+        [JOB.company, JOB.role, FORM, codex?.cv],
       );
-      try {
-        const { page, userData } = app;
-        await toFitTurn(page, say, FORM, FORM);
-        const fit = await fitCard(page, say);
-        await send(page, say, early);
-        await fit.getByRole("button", { name: say("fit.tailor") }).click({ timeout: STEP_MS });
-        await shown(page.getByText(SUMMARY), { timeout: STEP_MS });
-        const feed = page.locator("[data-part=feed]");
-        await feed.getByRole("button", { name: say("workspace.approveCv") }).click();
-        const card = page.locator("article").filter({ hasText: say("question.title") });
-        await shown(card.getByText(WHY), { timeout: STEP_MS });
-        await untilEnded(page, "ended");
+      assert.deepEqual(claude.answers, [{ question: WHY, answer: ANSWER }]);
+      assert.deepEqual([claude.messages, claude.newMessages], [[early, late], [late]]);
 
-        await page.locator("[data-part=agent-picker]").click();
-        const popup = page.locator("[data-part=agent-popup]");
-        await popup.getByRole("option").filter({ hasText: "Opus" }).click();
-        await shown(page.locator("[data-part=agent-picker]").filter({ hasText: "Claude Code" }));
-        await page.keyboard.press("Escape");
-        await shown(popup, { state: "hidden" });
-        await send(page, say, late);
-        await card.getByRole("textbox", { name: say("question.answer") }).fill(ANSWER);
-        await card.getByRole("button", { name: say("question.send") }).click();
-        await shown(page.locator("article").filter({ hasText: say("ready.filled") }), {
-          timeout: STEP_MS,
-        });
-
-        const changed = page.locator("[data-part=agent-changed]");
-        await shown(changed.getByText("Claude Code"));
-        assert.equal(await changed.count(), 1);
-        await attachmentShot(page, join(shots, `${language}-changed.png`));
-        const read = Schema.decodeUnknownSync(Told);
-        const [codex, claude] = toldData(userData)
-          .slice(-2)
-          .map((told) => read(told));
-        assert.deepEqual([codex?.messages, codex?.newMessages, codex?.answers], [[early], [], []]);
-        assert.ok(claude);
-        assert.deepEqual(
-          [claude.job.company, claude.job.role, claude.form, claude.cv],
-          [JOB.company, JOB.role, FORM, codex?.cv],
-        );
-        assert.deepEqual(claude.answers, [{ question: WHY, answer: ANSWER }]);
-        assert.deepEqual([claude.messages, claude.newMessages], [[early, late], [late]]);
-
-        // The answer went into the form the first provider had begun, and nobody sent it.
-        const tab = tabPage(app, FORM);
-        assert.equal(await tab.locator("#question_why").inputValue(), ANSWER);
-        assert.equal(await tab.locator("#first_name").inputValue(), "Rana");
-        assert.deepEqual(
-          forms.requests.filter((request) => request.submit),
-          [],
-        );
-      } finally {
-        await app.close();
-      }
-    },
-  );
+      // The answer went into the form the first provider had begun, and nobody sent it.
+      const tab = tabPage(app, FORM);
+      assert.equal(await tab.locator("#question_why").inputValue(), ANSWER);
+      assert.equal(await tab.locator("#first_name").inputValue(), "Rana");
+      assert.deepEqual(
+        forms.requests.filter((request) => request.submit),
+        [],
+      );
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 void test("the app never came to the front while the tests ran", neverInFront);

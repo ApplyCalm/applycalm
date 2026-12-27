@@ -28,6 +28,11 @@ void test("the app opens on a new application, with an address to type into", LI
     await setPageSize(app.page, { width: 1280, height: 800 });
     assert.equal(await app.page.locator("h1").textContent(), "New application");
     assert.equal(await app.page.getByText("Nothing in progress").count(), 1);
+    // What does nothing yet is off: the message box's Send, and closing or adding a tab.
+    assert.equal(await app.page.getByRole("button", { name: "Send" }).isDisabled(), true);
+    const browser = app.page.locator("[data-part=browser]");
+    assert.equal(await browser.locator('button[aria-label="Close tab"]').isDisabled(), true);
+    assert.equal(await browser.locator('button[aria-label="New tab"]').isDisabled(), true);
     await app.page.getByRole("link", { name: "Settings" }).click();
     // Settings opens over the page, on its first section, as T3 Code's does.
     const settings = app.page.getByRole("dialog", { name: "Settings" });
@@ -162,22 +167,6 @@ for (const visit of VISITS)
       await app.close();
     }
   });
-
-void test(
-  "what does nothing yet is off: the message box's Send, and closing or adding a tab",
-  LIMIT,
-  async () => {
-    const app = await startApp(freshFolder("browser-off"), { language: "en", appearance: "light" });
-    try {
-      assert.equal(await app.page.getByRole("button", { name: "Send" }).isDisabled(), true);
-      const browser = app.page.locator("[data-part=browser]");
-      assert.equal(await browser.locator('button[aria-label="Close tab"]').isDisabled(), true);
-      assert.equal(await browser.locator('button[aria-label="New tab"]').isDisabled(), true);
-    } finally {
-      await app.close();
-    }
-  },
-);
 
 void test("an address the browser may not open is refused, and nothing loads", LIMIT, async () => {
   const app = await startApp(freshFolder("browser-refuse"), {

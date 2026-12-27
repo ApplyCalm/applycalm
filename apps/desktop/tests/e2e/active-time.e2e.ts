@@ -124,30 +124,24 @@ void test(
   },
 );
 
-for (const language of ["en", "ar"] as const)
-  for (const appearance of ["light", "dark"] as const)
-    void test(
-      `the record says how long the person was active in ${language} ${appearance}`,
-      LIMIT,
-      async () => {
-        const folder = freshFolder(`active-record-${language}-${appearance}`);
-        const id = await seed(folder, sentByItself);
-        const app = await startApp(folder, { language, appearance });
-        try {
-          const { page } = app;
-          await setPageSize(page, { width: 1280, height: 800 });
-          await page.evaluate((of) => {
-            location.hash = `#applications/${of}`;
-          }, String(id));
-          const time = minutesLong(14, language);
-          const say = messagesOf(language);
-          await shown(page.getByText(say("record.active", { time })), { timeout: STEP_MS });
-          await shown(page.getByText(say("record.appliedByItself", { site: SITE })));
-          await page.screenshot({ path: join(shots, `record-${language}-${appearance}.png`) });
-        } finally {
-          await app.close();
-        }
-      },
-    );
+void test("the record says how long the person was active in ar dark", LIMIT, async () => {
+  const folder = freshFolder("active-record-ar-dark");
+  const id = await seed(folder, sentByItself);
+  const app = await startApp(folder, { language: "ar", appearance: "dark" });
+  try {
+    const { page } = app;
+    await setPageSize(page, { width: 1280, height: 800 });
+    await page.evaluate((of) => {
+      location.hash = `#applications/${of}`;
+    }, String(id));
+    const time = minutesLong(14, "ar");
+    const say = messagesOf("ar");
+    await shown(page.getByText(say("record.active", { time })), { timeout: STEP_MS });
+    await shown(page.getByText(say("record.appliedByItself", { site: SITE })));
+    await page.screenshot({ path: join(shots, "record-ar-dark.png") });
+  } finally {
+    await app.close();
+  }
+});
 
 void test("the app never came to the front while the tests ran", neverInFront);

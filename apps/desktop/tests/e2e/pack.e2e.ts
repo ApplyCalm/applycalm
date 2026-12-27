@@ -121,31 +121,6 @@ void test("board_only route prepares a pack after Approve CV and passes the desi
   }
 });
 
-void test("email route drafts an application email after Approve CV and passes the design review", async () => {
-  const say = messagesOf("en");
-  const emailCall = {
-    name: "ac_email_draft",
-    arguments: {
-      to: "careers@cedarloom.example",
-      subject: "Application: Frontend Engineer",
-      body: "Hello Cedar Loom team,\n\nPlease find my tailored CV attached.",
-    },
-  };
-  const running = await appWith("pack-email", "en", routeTurns("email", emailCall));
-  try {
-    await approveAfterFit(running.page, say);
-    const card = running.page.locator('[data-part="email-draft-card"]');
-    await shown(card);
-    assert.equal(await card.getByText(say("emailDraft.heading")).isVisible(), true);
-    assert.equal(await card.getByText("careers@cedarloom.example").isVisible(), true);
-    const emailPath = join(applicationFolder(running.userData), "email.json");
-    assert.equal(existsSync(emailPath), true);
-    assert.match(readFileSync(emailPath, "utf8"), /careers@cedarloom\.example/);
-  } finally {
-    await running.close();
-  }
-});
-
 void test("email route in Arabic renders EmailDraftCard and passes the RTL design review", async () => {
   const say = messagesOf("ar");
   const emailCall = {
@@ -356,49 +331,45 @@ void test("a message sent while the email turn works makes another turn read it 
   }
 });
 
-const routes: readonly ("board_only" | "email")[] = ["board_only", "email"];
-for (const route of routes) {
-  void test(route + " waits its turn when a newer job started before approval", async () => {
-    const say = messagesOf("en");
-    const work = { calls: firstTurnCalls(LINK).slice(0, 1), waits: true };
-    const made = { calls: [route === "email" ? EMAIL_CALL : PACK_CALL] };
-    const turns = [...routeTurns(route, PACK_CALL).slice(0, 4), work, made];
-    const { page, userData, close } = await appWith("approval-" + route, "en", turns);
-    try {
-      await toApproval(page, say);
-      await untilEnded(page, "ended");
-      const result = await page.evaluate(
-        async ({ application, file, link, review }) => {
-          const api = window.applycalm;
-          const pictures = [{ name: "Proof.pdf", bytes: new Uint8Array(file) }];
-          const sending = api.sendJobPictures({ application, pictures, text: "Include proof." });
-          const approval = api.approveCv(review);
-          const other = await api.startJob(link, { provider: "codex", model: null });
-          const [saved] = await Promise.all([sending, approval]);
-          const view = await api.getJob(application);
-          const working = other.kind === "started" && (await api.getJob(other.application)).working;
-          const approved = view.runs.some((run) =>
-            run.events.some((e) => e.kind === "tailorApproved"),
-          );
-          return { saved, working, approved };
-        },
-        {
-          application: shownId(page),
-          file: [...readFileSync(pdf)],
-          link: LINK + "?second",
-          review: await approvalOf(page, []),
-        },
-      );
-      assert.deepEqual(result, { saved: { kept: true }, working: true, approved: true });
-      await startNow(page, say);
-      const card = route === "email" ? '[data-part="email-draft-card"]' : '[data-part="pack-card"]';
-      await shown(page.locator(card), { timeout: STEP_MS });
-      assert.ok(toldData(userData).at(-1)?.includes("Proof.pdf"));
-    } finally {
-      await close();
-    }
-  });
-}
+void test("email waits its turn when a newer job started before approval", async () => {
+  const say = messagesOf("en");
+  const work = { calls: firstTurnCalls(LINK).slice(0, 1), waits: true };
+  const made = { calls: [EMAIL_CALL] };
+  const turns = [...routeTurns("email", EMAIL_CALL).slice(0, 4), work, made];
+  const { page, userData, close } = await appWith("approval-email", "en", turns);
+  try {
+    await toApproval(page, say);
+    await untilEnded(page, "ended");
+    const result = await page.evaluate(
+      async ({ application, file, link, review }) => {
+        const api = window.applycalm;
+        const pictures = [{ name: "Proof.pdf", bytes: new Uint8Array(file) }];
+        const sending = api.sendJobPictures({ application, pictures, text: "Include proof." });
+        const approval = api.approveCv(review);
+        const other = await api.startJob(link, { provider: "codex", model: null });
+        const [saved] = await Promise.all([sending, approval]);
+        const view = await api.getJob(application);
+        const working = other.kind === "started" && (await api.getJob(other.application)).working;
+        const approved = view.runs.some((run) =>
+          run.events.some((e) => e.kind === "tailorApproved"),
+        );
+        return { saved, working, approved };
+      },
+      {
+        application: shownId(page),
+        file: [...readFileSync(pdf)],
+        link: LINK + "?second",
+        review: await approvalOf(page, []),
+      },
+    );
+    assert.deepEqual(result, { saved: { kept: true }, working: true, approved: true });
+    await startNow(page, say);
+    await shown(page.locator('[data-part="email-draft-card"]'), { timeout: STEP_MS });
+    assert.ok(toldData(userData).at(-1)?.includes("Proof.pdf"));
+  } finally {
+    await close();
+  }
+});
 
 void test("the app never came to the front while the tests ran", () => {
   neverInFront();

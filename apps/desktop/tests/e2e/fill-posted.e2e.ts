@@ -13,7 +13,6 @@ import {
   choose,
   click,
   handoff,
-  press,
   read,
   tabPage,
   together,
@@ -113,7 +112,10 @@ void test(
       await browserBar(app.page)
         .getByRole("button", { name: say("browser.handBack") })
         .click();
+      const site = new URL(HERE).host;
+      await shown(app.page.getByText(say("feed.heldNotSent", { site })), { timeout: STEP_MS });
       await shown(app.page.getByText(AGAIN), { timeout: STEP_MS });
+      assert.equal(await app.page.getByRole("button", { name: say("feed.sendIt") }).count(), 0);
       const tab = tabPage(app, HERE);
       assert.equal(await tab.locator("#start").inputValue(), "March");
       const send = await tab.getByRole("button", { name: "Send" }).boundingBox();
@@ -134,8 +136,10 @@ void test(
 
 // The owner chose on 2026-12-04 that a button the guard refuses gives the person the tab at once,
 // so ApplyCalm never waits on the agent to hand it over (§4.4).
+// The owner chose on 2026-12-04, after Claude's review of #115, that the agent reads the tab no
+// more once it is the person's, so it reads nothing the person types there (§4.3).
 void test(
-  "a button the guard refuses gives the person the tab at once, and the agent's next act is refused",
+  "a button the guard refuses gives the person the tab at once, and the agent's next act and reads are refused, as after its handoff",
   LIMIT,
   async () => {
     const turn = {
@@ -143,34 +147,20 @@ void test(
         read,
         click("Send"),
         choose("Start date", "January"),
+        read,
         handoff("button_needs_human", LEFT),
+        read,
       ],
     };
-    const app = await appWith("fill-refused-button", "en", turnsIn("en", HERE, [turn]));
+    const app = await appWith("fill-refused-read", "en", turnsIn("en", HERE, [turn]));
     try {
       await toFill(app.page, messagesOf("en"), HERE, "handoff");
+      await untilEnded(app.page, "ended");
       const [clicked, chose, ...more] = heard(app.userData, "ac_browser_act");
       assert.deepEqual(more, []);
       assert.match(JSON.stringify(clicked), /This is for the person/);
       assert.match(JSON.stringify(chose), /The tab is the person's now/);
       assert.equal(await tabPage(app, HERE).locator("#start").inputValue(), "");
-    } finally {
-      await app.close();
-    }
-  },
-);
-
-// The owner chose on 2026-12-04, after Claude's review of #115, that the agent reads the tab no
-// more once it is the person's, so it reads nothing the person types there (§4.3).
-void test(
-  "once a refused button or the agent's handoff gives the person the tab, a read of it is refused",
-  LIMIT,
-  async () => {
-    const turn = { calls: [read, click("Send"), read, handoff("button_needs_human", LEFT), read] };
-    const app = await appWith("fill-refused-read", "en", turnsIn("en", HERE, [turn]));
-    try {
-      await toFill(app.page, messagesOf("en"), HERE, "handoff");
-      await untilEnded(app.page, "ended");
       // The fill turn's three reads, after the first turn's own.
       const [first, ...later] = heard(app.userData, "ac_browser_snapshot").slice(-3);
       assert.doesNotMatch(JSON.stringify(first), /the person's now/);
@@ -206,61 +196,6 @@ void test(
       assert.equal(more.length, 1);
       assert.match(JSON.stringify(chose), /a list the page draws itself/);
       assert.doesNotMatch(JSON.stringify(chose), /the person's now/);
-      assert.equal(await tabPage(app, DRAWN).locator("#city").inputValue(), "Valencia");
-    } finally {
-      await app.close();
-    }
-  },
-);
-
-// The owner chose on 2026-12-04, after CodeRabbit on #115, that a click on such a list is refused
-// as choosing in it is.
-void test(
-  "a click on a list the page draws itself is refused, the tab stays the agent's, and it fills the field after it",
-  LIMIT,
-  async () => {
-    const turn = {
-      calls: [
-        read,
-        click("Country", "combobox"),
-        type("City", "Valencia"),
-        handoff("button_needs_human", LIST_LEFT),
-      ],
-    };
-    const app = await appWith("fill-drawn-click", "en", turnsIn("en", DRAWN, [turn]));
-    try {
-      await toFill(app.page, messagesOf("en"), DRAWN, "handoff");
-      const [clicked, ...more] = heard(app.userData, "ac_browser_act");
-      assert.equal(more.length, 1);
-      assert.match(JSON.stringify(clicked), /a list the page draws itself/);
-      assert.equal(await tabPage(app, DRAWN).locator("#city").inputValue(), "Valencia");
-    } finally {
-      await app.close();
-    }
-  },
-);
-
-// The owner chose on 2026-12-04, after Claude's review of #115, that a key which can press no
-// button is refused, and the tab stays the agent's (§4.4).
-void test(
-  "a key that presses no button is refused, the tab stays the agent's, and it fills the field after it",
-  LIMIT,
-  async () => {
-    const turn = {
-      calls: [
-        read,
-        press("City", "Backspace"),
-        type("City", "Valencia"),
-        handoff("button_needs_human", LIST_LEFT),
-      ],
-    };
-    const app = await appWith("fill-key", "en", turnsIn("en", DRAWN, [turn]));
-    try {
-      await toFill(app.page, messagesOf("en"), DRAWN, "handoff");
-      const [pressed, ...more] = heard(app.userData, "ac_browser_act");
-      assert.equal(more.length, 1);
-      assert.match(JSON.stringify(pressed), /presses only Tab/);
-      assert.doesNotMatch(JSON.stringify(pressed), /the person's now/);
       assert.equal(await tabPage(app, DRAWN).locator("#city").inputValue(), "Valencia");
     } finally {
       await app.close();

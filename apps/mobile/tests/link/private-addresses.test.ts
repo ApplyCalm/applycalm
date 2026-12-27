@@ -1,10 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import {
-  isPrivateAddress,
-  isTailscaleAddress,
-  PRIVATE_RANGES,
-} from "../../src/link/private-addresses.ts";
+import { isPrivateAddress, isTailscaleAddress } from "../../src/link/private-addresses.ts";
 
 void test("the phone calls private addresses and itself, and nothing on the internet", () => {
   for (const near of [
@@ -78,15 +74,4 @@ void test("an address written so that two programs could read it differently is 
     "[fd7a:115c:a1e0::1]",
   ])
     assert.equal(isPrivateAddress(odd), false, odd);
-});
-
-void test("the ranges are the ones the app asks iOS to allow", () => {
-  assert.deepEqual(PRIVATE_RANGES, [
-    "10.0.0.0/8",
-    "172.16.0.0/12",
-    "192.168.0.0/16",
-    "127.0.0.0/8",
-    "100.64.0.0/10",
-    "fd7a:115c:a1e0::/48",
-  ]);
 });

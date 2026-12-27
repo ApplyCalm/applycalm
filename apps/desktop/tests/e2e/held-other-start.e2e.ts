@@ -122,32 +122,34 @@ async function otherRefused(page: Page, say: Say): Promise<string> {
   return id;
 }
 
-for (const language of ["en", "ar"] as const) {
-  void test(
-    `in ${language}, another application's turn whose Codex fails before its turn starts keeps the held form, and Send it sends it once`,
-    LIMIT,
-    async () => {
-      const turns = [...turnsIn(language, FORM, [CHOICE_TURN]), REFUSED_TURN];
-      const app = await appWith(`held-other-refused-${language}`, language, turns);
-      const say = messagesOf(language);
-      const before = sent();
-      try {
-        const id = await otherRefused(app.page, say);
-        // The other application's Codex stopped before its agent had the task, so the form stays.
-        assert.deepEqual(await endsOf(app.page, id), []);
-        await openAgain(app.page, id);
-        const card = app.page
-          .getByRole("article")
-          .filter({ hasText: say("feed.held", { site: SITE }) });
-        await card.getByRole("button", { name: say("feed.sendIt") }).click({ timeout: STEP_MS });
-        await shown(app.page.getByText(say("feed.heldSent", { site: SITE })), { timeout: STEP_MS });
-        assert.equal(sent(), before + 1);
-      } finally {
-        await app.close();
-      }
-    },
-  );
-}
+void test(
+  "in ar, another application's turn whose Codex fails before its turn starts keeps the held form, Review the form shows it, and Send it sends it once",
+  LIMIT,
+  async () => {
+    const turns = [...turnsIn("ar", FORM, [CHOICE_TURN]), REFUSED_TURN];
+    const app = await appWith(`held-other-refused-ar`, "ar", turns);
+    const say = messagesOf("ar");
+    const before = sent();
+    try {
+      const id = await otherRefused(app.page, say);
+      // The other application's Codex stopped before its agent had the task, so the form stays.
+      assert.deepEqual(await endsOf(app.page, id), []);
+      await openAgain(app.page, id);
+      // Opened again, the first application shows its own tab with its form as it was.
+      const shows = await app.page.evaluate((of) => window.applycalm.reviewForm(of), id);
+      assert.equal(shows, true);
+      assert.deepEqual(await endsOf(app.page, id), []);
+      const card = app.page
+        .getByRole("article")
+        .filter({ hasText: say("feed.held", { site: SITE }) });
+      await card.getByRole("button", { name: say("feed.sendIt") }).click({ timeout: STEP_MS });
+      await shown(app.page.getByText(say("feed.heldSent", { site: SITE })), { timeout: STEP_MS });
+      assert.equal(sent(), before + 1);
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 void test(
   "in en, a form another application's failed start left held drops unsent when its own application leaves work",
@@ -173,64 +175,41 @@ void test(
 );
 
 void test(
-  "in en, Review the form after the other's failed start shows the first application's form",
+  `in en, a held form stays through another application's turn, and Send it then sends it once`,
   LIMIT,
   async () => {
-    const turns = [...turnsIn("en", FORM, [CHOICE_TURN]), REFUSED_TURN];
-    const app = await appWith("held-other-review", "en", turns);
+    const folder = freshFolder(`held-other-stays-en`);
+    const files = { startAsked: join(folder, "asked"), startsWhen: join(folder, "start") };
+    const turns = [...turnsIn("en", FORM, [CHOICE_TURN]), { calls: [], ...files }];
+    const app = await appWith(`held-other-stays-en`, "en", turns, "light");
+    const say = messagesOf("en");
+    const before = sent();
     try {
-      const id = await otherRefused(app.page, messagesOf("en"));
-      // Opened again, the first application shows its own tab with its form as it was.
-      await openAgain(app.page, id);
-      const shows = await app.page.evaluate((of) => window.applycalm.reviewForm(of), id);
-      assert.equal(shows, true);
+      await setPageSize(app.page, { width: 1280, height: 768 });
+      await toFill(app.page, say, FORM, "handoff");
+      const id = shownId(app.page);
+      const card = app.page
+        .getByRole("article")
+        .filter({ hasText: say("feed.held", { site: SITE }) });
+      await shown(card, { timeout: STEP_MS });
+      const other = await otherStarts(app.page, files.startAsked);
+      const press = card.getByRole("button", { name: say("feed.sendIt") });
+      assert.equal(await press.isEnabled(), true);
+      await attachmentShot(app.page, join(shots, `stays-en.png`));
+      // The other harness hands its agent the task, and its turn runs to its end.
+      writeFileSync(files.startsWhen, "");
+      await untilOver(app.page, other);
       assert.deepEqual(await endsOf(app.page, id), []);
+      assert.equal(sent(), before);
+      await press.click({ timeout: STEP_MS });
+      await shown(app.page.getByText(say("feed.heldSent", { site: SITE })), { timeout: STEP_MS });
+      assert.equal(sent(), before + 1);
+      assert.equal(await card.count(), 0, "the card gives way to its line");
     } finally {
       await app.close();
     }
   },
 );
-
-for (const [language, appearance] of [
-  ["en", "light"],
-  ["ar", "dark"],
-] as const) {
-  void test(
-    `in ${language}, a held form stays through another application's turn, and Send it then sends it once`,
-    LIMIT,
-    async () => {
-      const folder = freshFolder(`held-other-stays-${language}`);
-      const files = { startAsked: join(folder, "asked"), startsWhen: join(folder, "start") };
-      const turns = [...turnsIn(language, FORM, [CHOICE_TURN]), { calls: [], ...files }];
-      const app = await appWith(`held-other-stays-${language}`, language, turns, appearance);
-      const say = messagesOf(language);
-      const before = sent();
-      try {
-        await setPageSize(app.page, { width: 1280, height: 768 });
-        await toFill(app.page, say, FORM, "handoff");
-        const id = shownId(app.page);
-        const card = app.page
-          .getByRole("article")
-          .filter({ hasText: say("feed.held", { site: SITE }) });
-        await shown(card, { timeout: STEP_MS });
-        const other = await otherStarts(app.page, files.startAsked);
-        const press = card.getByRole("button", { name: say("feed.sendIt") });
-        assert.equal(await press.isEnabled(), true);
-        await attachmentShot(app.page, join(shots, `stays-${language}.png`));
-        // The other harness hands its agent the task, and its turn runs to its end.
-        writeFileSync(files.startsWhen, "");
-        await untilOver(app.page, other);
-        assert.deepEqual(await endsOf(app.page, id), []);
-        assert.equal(sent(), before);
-        await press.click({ timeout: STEP_MS });
-        await shown(app.page.getByText(say("feed.heldSent", { site: SITE })), { timeout: STEP_MS });
-        assert.equal(sent(), before + 1);
-      } finally {
-        await app.close();
-      }
-    },
-  );
-}
 
 void test(
   "in en, Send it on a held form while another application's harness starts sends it once",

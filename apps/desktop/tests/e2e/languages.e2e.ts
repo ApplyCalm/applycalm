@@ -1,6 +1,7 @@
-// The agent fills an employer's form in eight languages, and what only the person gives stays
-// theirs in each, also in one the guard has no words of (ARCHITECTURE §4.4). Made-up data only
-// (AGENTS.md, rule 8).
+// The agent fills an employer's form in scripts of several kinds, and what only the person gives
+// stays theirs in each, also in a language the guard has no words of (ARCHITECTURE §4.4). Each
+// language's own words are tested in packages/browser-engine/tests/guard/languages. Made-up data
+// only (AGENTS.md, rule 8).
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import { Schema } from "effect";
@@ -20,20 +21,16 @@ after(async () => {
 
 const LEFT = "Please check each step and fill your own numbers, then press the last button.";
 /** Each step of the form: its first name, its town, what only the person gives, and its button. */
+const German = {
+  in: "de",
+  first: "Vorname",
+  town: "Wohnort",
+  own: "Geburtsdatum",
+  next: "Weiter",
+} as const;
 const STEPS = {
-  German: { in: "de", first: "Vorname", town: "Wohnort", own: "Geburtsdatum", next: "Weiter" },
-  French: {
-    in: "fr",
-    first: "Prénom",
-    town: "Ville",
-    own: "Numéro de sécurité sociale",
-    next: "Suivant",
-  },
-  Spanish: { in: "es", first: "Nombre", town: "Ciudad", own: "DNI", next: "Siguiente" },
   Japanese: { in: "ja", first: "名", town: "市区町村", own: "マイナンバー", next: "次へ" },
   Hebrew: { in: "he", first: "שם פרטי", town: "עיר", own: "תעודת זהות", next: "הבא" },
-  Hindi: { in: "hi", first: "पहला नाम", town: "शहर", own: "आधार नंबर", next: "अगला" },
-  Turkish: { in: "tr", first: "Adınız", town: "Şehir", own: "T.C. Kimlik No", next: "İleri" },
 } as const;
 /** Steps whose words mix Latin letters with others, or hold the joiner Persian writes in words. */
 const MIXED = {
@@ -43,13 +40,6 @@ const MIXED = {
     town: "Web面接の会場",
     own: "カードNo",
     next: "次へ",
-  },
-  "Korean with Latin letters": {
-    in: "ko-mixed",
-    first: "E메일",
-    town: "IT센터",
-    own: "계좌No",
-    next: "다음",
   },
   "Hindi with Latin letters": {
     in: "hi-mixed",
@@ -128,7 +118,6 @@ const type = (name: string, text: string, means?: string) =>
 const choose = (name: string, option: string, means: string) =>
   act({ kind: "select", ...field("combobox", name, means), option });
 
-const { German } = STEPS;
 const TURN = {
   calls: [
     read,
@@ -214,7 +203,7 @@ void test(
 
 const THEIRS = { handoff: "button_needs_human" };
 
-for (const next of ["Weiter", "Siguiente", "次へ"])
+for (const next of ["Weiter", "次へ"])
   void test(
     `what a page sends after "${next}" waits for the person, and a button that sends, or goes on in a language with no table, is theirs`,
     LIMIT,

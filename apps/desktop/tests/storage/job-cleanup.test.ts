@@ -49,7 +49,7 @@ const refuseEnd = Effect.gen(function* () {
               BEGIN SELECT RAISE(ABORT, 'Cannot save run'); END`;
 });
 
-for (const stage of ["startup", "harness", "save", "harness and save"]) {
+for (const stage of ["startup", "save", "harness and save"]) {
   void test(`a failed tool close preserves errors during ${stage} and removes the turn folder`, () =>
     inWorkspace(async (workspace, folder) => {
       const failure = new Error("Harness failed");

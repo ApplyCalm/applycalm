@@ -15,7 +15,7 @@ import { storageLayer } from "@applycalm/core/storage";
 import { Effect } from "effect";
 import type { Locator, Page } from "playwright-core";
 import type { PowerState } from "../../src/shared/background.ts";
-import { type Language, parseSettings } from "../../src/shared/settings.ts";
+import { parseSettings } from "../../src/shared/settings.ts";
 import { startFormServer } from "../forms/server.ts";
 import {
   freshFolder,
@@ -36,7 +36,7 @@ const forms = await startFormServer();
 after(async () => {
   await forms.close();
 });
-const LANGUAGES = ["en", "ar"] as const satisfies readonly Language[];
+
 const MAIN = join(import.meta.dirname, "wake-main.ts");
 
 const savedChoice = (userData: string) =>
@@ -126,47 +126,46 @@ async function onlyOpened(page: Page, window: Locator, say: Say): Promise<void> 
   }
 }
 
-for (const language of LANGUAGES)
-  void test(
-    `in ${language}, a profile is one press, and the person's own rules stay until they go back`,
-    LIMIT,
-    async () => {
-      const say = messagesOf(language);
-      const userData = freshFolder(`background-choice-${language}`);
-      const app = await startApp(userData, { language, appearance: "light" });
-      try {
-        const { page } = app;
-        await openSettings(page, "general");
-        await pickSaver(page, say, userData);
-        const window = await openRules(page, say);
-        await ownRules(page, window, say);
-        const own = { locked: false, lowPower: true, battery: false, checkDays: 3 };
-        assert.deepEqual(savedChoice(userData), own);
-        const done = say("settings.background.done");
-        await button(window, say, "settings.background.done").click();
-        await shown(window, { state: "detached" });
-        await holds(page, say, LABEL, say("settings.background.own"));
-        await focusOn(page, say("settings.background.change"));
-        assert.equal((await profileLines(page, say)).length, 4);
+void test(
+  `in ar, a profile is one press, and the person's own rules stay until they go back`,
+  LIMIT,
+  async () => {
+    const say = messagesOf("ar");
+    const userData = freshFolder(`background-choice-ar`);
+    const app = await startApp(userData, { language: "ar", appearance: "light" });
+    try {
+      const { page } = app;
+      await openSettings(page, "general");
+      await pickSaver(page, say, userData);
+      const window = await openRules(page, say);
+      await ownRules(page, window, say);
+      const own = { locked: false, lowPower: true, battery: false, checkDays: 3 };
+      assert.deepEqual(savedChoice(userData), own);
+      const done = say("settings.background.done");
+      await button(window, say, "settings.background.done").click();
+      await shown(window, { state: "detached" });
+      await holds(page, say, LABEL, say("settings.background.own"));
+      await focusOn(page, say("settings.background.change"));
+      assert.equal((await profileLines(page, say)).length, 4);
 
-        const again = await openRules(page, say);
-        await onlyOpened(page, again, say);
-        assert.deepEqual(savedChoice(userData), { ...own, checkDays: 0 });
-        const reset = button(again, say, "settings.background.reset");
-        await reset.focus();
-        await page.keyboard.press("Enter");
-        await holds(page, say, LOCKED, say("settings.background.on"));
-        await shown(reset, { state: "detached" });
-        await focusOn(page, done);
-        assert.equal(savedChoice(userData), "balanced");
-        await page.keyboard.press("Enter");
-        await shown(again, { state: "detached" });
-        assert.equal((await profileLines(page, say)).length, 3);
-      } finally {
-        await app.close();
-      }
-    },
-  );
+      const again = await openRules(page, say);
+      await onlyOpened(page, again, say);
+      assert.deepEqual(savedChoice(userData), { ...own, checkDays: 0 });
+      const reset = button(again, say, "settings.background.reset");
+      await reset.focus();
+      await page.keyboard.press("Enter");
+      await holds(page, say, LOCKED, say("settings.background.on"));
+      await shown(reset, { state: "detached" });
+      await focusOn(page, done);
+      assert.equal(savedChoice(userData), "balanced");
+      await page.keyboard.press("Enter");
+      await shown(again, { state: "detached" });
+      assert.equal((await profileLines(page, say)).length, 3);
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 void test(
   "a choice that could not be saved says so under the section and in the window",

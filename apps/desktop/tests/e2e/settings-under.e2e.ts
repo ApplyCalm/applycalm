@@ -1,13 +1,11 @@
 // Work that ends just after Settings opens over the page: a link sent from a new application, a
 // tab saved as a job, a CV import's Save, and a move out of work and back. The page stays drawn
-// under Settings, so the page the work opens is the page that Close goes back to. In English and
-// Arabic.
+// under Settings, so the page the work opens is the page that Close goes back to.
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts settings-under
 import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { after, test } from "node:test";
 import type { Locator, Page } from "playwright-core";
-import type { Language } from "../../src/shared/settings.ts";
 import { startFormServer } from "../forms/server.ts";
 import {
   fakeHarnessFile,
@@ -33,7 +31,6 @@ after(async () => {
 });
 const EMPLOYER_LINK = forms.pageUrl("employer");
 const FORM_LINK = forms.pageUrl("greenhouse");
-const LANGUAGES = ["en", "ar"] as const satisfies readonly Language[];
 
 /** Presses `control` and opens Settings in the same task, so the work's end comes under it. */
 const pressUnderSettings = (control: Locator) =>
@@ -50,33 +47,32 @@ async function closeSettings(page: Page, say: Say): Promise<void> {
   await settings.getByRole("button", { name: say("settings.close") }).click();
 }
 
-/** A fresh app in `language` whose fake harness answers the job's first turn. */
-function startWithJob(name: string, language: Language): Promise<RunningApp> {
-  const userData = freshFolder(`${name}-${language}`);
+/** A fresh app whose fake harness answers the job's first turn. */
+function startWithJob(name: string): Promise<RunningApp> {
+  const userData = freshFolder(name);
   writeFileSync(fakeHarnessFile(userData), `${JSON.stringify(firstTurnCalls(FORM_LINK))}\n`);
-  return startApp(userData, { language, appearance: "light" });
+  return startApp(userData, { language: "en", appearance: "light" });
 }
 
-/** Runs `journey` in English and in Arabic, each on a fresh app that `open` starts. */
-function inBoth(
+/** Runs `journey` in English on the app that `open` starts. */
+function inEnglish(
   title: string,
-  open: (language: Language) => Promise<RunningApp>,
+  open: () => Promise<RunningApp>,
   journey: (page: Page, say: Say) => Promise<void>,
 ): void {
-  for (const language of LANGUAGES)
-    void test(`in ${language}, ${title}`, LIMIT, async () => {
-      const app = await open(language);
-      try {
-        await journey(app.page, messagesOf(language));
-      } finally {
-        await app.close();
-      }
-    });
+  void test(`in en, ${title}`, LIMIT, async () => {
+    const app = await open();
+    try {
+      await journey(app.page, messagesOf("en"));
+    } finally {
+      await app.close();
+    }
+  });
 }
 
-inBoth(
+inEnglish(
   "a link sent as Settings opens opens its application when Settings closes",
-  (language) => startWithJob("settings-under-send", language),
+  () => startWithJob("settings-under-send"),
   async (page, say) => {
     const box = page.getByRole("textbox", { name: say("composer.label") });
     await shown(box);
@@ -89,9 +85,9 @@ inBoth(
   },
 );
 
-inBoth(
+inEnglish(
   "a tab saved as Settings opens opens its application when Settings closes",
-  (language) => startWithJob("settings-under-save", language),
+  () => startWithJob("settings-under-save"),
   async (page, say) => {
     const address = page.getByRole("textbox", { name: say("browser.address") });
     await shown(address);
@@ -118,9 +114,9 @@ inBoth(
   },
 );
 
-inBoth(
+inEnglish(
   "a CV import saved as Settings opens opens My profile when Settings closes",
-  (language) => appWith(`settings-under-import-${language}`, language, [IMPORT_TURN]),
+  () => appWith("settings-under-import", "en", [IMPORT_TURN]),
   async (page, say) => {
     await page
       .locator("[data-part=sidebar]")
@@ -143,9 +139,9 @@ inBoth(
   },
 );
 
-inBoth(
+inEnglish(
   "a move out of work, and one back, made as Settings opens open their pages when it closes",
-  (language) => startWithJob("settings-under-move", language),
+  () => startWithJob("settings-under-move"),
   async (page, say) => {
     await send(page, say, EMPLOYER_LINK);
     await siteCard(page, say, FORM_LINK);

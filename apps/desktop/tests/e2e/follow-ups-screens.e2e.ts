@@ -133,44 +133,46 @@ async function setting({ page, say, picture }: Looking, [first, second]: readonl
   assert.equal(await send(second), dayAfter(new Date(), 14));
 }
 
-for (const language of ["en", "ar"] as const)
-  for (const appearance of ["light", "dark"] as const)
-    void test(
-      `in ${language} ${appearance}, a due reminder shows in every row, and its record, menu and setting change it`,
-      LIMIT,
-      async () => {
-        const userData = freshFolder(`follow-ups-screens-${language}-${appearance}`);
-        const [sent = "", planner = "", analyst = ""] = await keepSent(userData, [
-          [SENT, inDays(-1)],
-          [PLANNER, inDays(20)],
-          [ANALYST, undefined],
-        ]);
-        const app = await startApp(userData, { language, appearance });
-        const { page } = app;
-        const say = messagesOf(language);
-        const picture = (name: string) =>
-          page.screenshot({ path: join(shots, `${name}-${language}-${appearance}.png`) });
-        const looking: Looking = { page, say, language, picture };
-        try {
-          await setPageSize(page, { width: 1280, height: 800 });
-          await rows(looking);
-          await record(looking, sent);
-          await page.evaluate(
-            ([application, day]) => window.applycalm.setFollowUp({ application, day }),
-            [planner, inDays(-2)] as const,
-          );
-          await menu(looking, planner);
-          await page.evaluate(
-            (application) => window.applycalm.moveApplication({ application, status: "interview" }),
-            sent,
-          );
-          await shown(line(page, say), { state: "detached" });
-          await setting(looking, [planner, analyst]);
-        } finally {
-          await app.close();
-        }
-        assertNoErrorsLogged(userData);
-      },
-    );
+for (const [language, appearance] of [
+  ["en", "light"],
+  ["ar", "dark"],
+] as const)
+  void test(
+    `in ${language} ${appearance}, a due reminder shows in every row, and its record, menu and setting change it`,
+    LIMIT,
+    async () => {
+      const userData = freshFolder(`follow-ups-screens-${language}-${appearance}`);
+      const [sent = "", planner = "", analyst = ""] = await keepSent(userData, [
+        [SENT, inDays(-1)],
+        [PLANNER, inDays(20)],
+        [ANALYST, undefined],
+      ]);
+      const app = await startApp(userData, { language, appearance });
+      const { page } = app;
+      const say = messagesOf(language);
+      const picture = (name: string) =>
+        page.screenshot({ path: join(shots, `${name}-${language}-${appearance}.png`) });
+      const looking: Looking = { page, say, language, picture };
+      try {
+        await setPageSize(page, { width: 1280, height: 800 });
+        await rows(looking);
+        await record(looking, sent);
+        await page.evaluate(
+          ([application, day]) => window.applycalm.setFollowUp({ application, day }),
+          [planner, inDays(-2)] as const,
+        );
+        await menu(looking, planner);
+        await page.evaluate(
+          (application) => window.applycalm.moveApplication({ application, status: "interview" }),
+          sent,
+        );
+        await shown(line(page, say), { state: "detached" });
+        await setting(looking, [planner, analyst]);
+      } finally {
+        await app.close();
+      }
+      assertNoErrorsLogged(userData);
+    },
+  );
 
 void test("the app never came to the front while the tests ran", neverInFront);

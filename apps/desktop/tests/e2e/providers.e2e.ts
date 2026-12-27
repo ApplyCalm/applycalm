@@ -244,10 +244,10 @@ const EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
 const itemOf = (page: Page, name: string) =>
   page.getByRole("option").filter({ has: page.getByText(name, { exact: true }) });
 
-async function traitMenusIn(language: "en" | "ar"): Promise<void> {
-  const say = messagesOf(language);
-  const app = await startApp(freshFolder(`providers-traits-${language}`), {
-    language,
+void test("Codex's Reasoning and Speed offer the model's own levels", LIMIT, async () => {
+  const say = messagesOf("en");
+  const app = await startApp(freshFolder("providers-traits"), {
+    language: "en",
     appearance: "light",
   });
   try {
@@ -275,15 +275,7 @@ async function traitMenusIn(language: "en" | "ar"): Promise<void> {
   } finally {
     await app.close();
   }
-}
-
-void test("Codex's Reasoning and Speed offer the model's own levels, in English", LIMIT, () =>
-  traitMenusIn("en"),
-);
-
-void test("Codex's Reasoning and Speed offer the model's own levels, in Arabic", LIMIT, () =>
-  traitMenusIn("ar"),
-);
+});
 
 void test("no field of Codex can change while it signs in", LIMIT, async () => {
   const say = messagesOf("en");

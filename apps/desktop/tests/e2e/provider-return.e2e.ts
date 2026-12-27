@@ -44,14 +44,14 @@ const tools = [
 
 const returned = (page: Page) => page.evaluate(() => window.dispatchEvent(new Event("focus")));
 
-for (const language of ["en", "ar"] as const) {
-  const words = messagesOf(language);
+{
+  const words = messagesOf("ar");
   const missing = words("settings.providers.status.missing");
   const found = words("settings.providers.status.found");
-  void test("Providers detects new and removed tools on return in " + language, LIMIT, async () => {
-    const folder = freshFolder("return-tools-" + language);
+  void test("Providers detects new and removed tools on return in ar", LIMIT, async () => {
+    const folder = freshFolder("return-tools-ar");
     const bin = join(providerRootOf(folder), "bin");
-    const app = await startApp(folder, { language, appearance: "light" });
+    const app = await startApp(folder, { language: "ar", appearance: "light" });
     const { page } = app;
     try {
       await setPageSize(page, { width: 1280, height: 800 });
@@ -68,7 +68,7 @@ for (const language of ["en", "ar"] as const) {
       await returned(page);
       await shown(rowOf(page, words, "pi").getByText(found));
       await shown(source);
-      await attachmentShot(page, join(shots, language + "-installed.png"));
+      await attachmentShot(page, join(shots, "ar-installed.png"));
       assert.equal(await source.count(), 1);
       for (const [id, name] of tools) {
         await shown(rowOf(page, words, id).getByText(found));
@@ -80,7 +80,7 @@ for (const language of ["en", "ar"] as const) {
       assert.equal(await source.count(), 0);
       for (const [id] of tools)
         assert.equal(await rowOf(page, words, id).getByText(missing).count(), 1);
-      await attachmentShot(page, join(shots, language + "-removed.png"));
+      await attachmentShot(page, join(shots, "ar-removed.png"));
     } finally {
       await app.close();
     }
@@ -156,53 +156,47 @@ void test("a second return supersedes a slow OpenCode version check", LIMIT, asy
   }
 });
 
-for (const removed of [true, false])
-  void test(
-    (removed ? "removing OpenCode" : "disconnecting a provider") +
-      " revokes its models while another provider is selected",
-    LIMIT,
-    async () => {
-      const folder = freshFolder("return-direct-" + String(removed));
-      const bin = join(providerRootOf(folder), "bin");
-      const program = plantOpenCode(bin);
-      writeFileSync(join(bin, "mistral"), "");
-      const openCode = { source: "direct", model: "openai/sample" } as const;
-      const app = await startApp(folder, { language: "en", appearance: "light", openCode });
-      const { page } = app;
-      const words = messagesOf("en");
-      try {
-        await send(page, words, "https://sample.example/jobs/7");
-        await shown(page.locator("[data-part=agent-picker]"));
-        const application = shownId(page);
-        await page.goto("applycalm://app/index.html#settings/opencode");
-        const picker = page.locator("[data-part=opencode-model]");
-        await shown(picker);
-        await picker.click();
-        await shown(page.getByRole("option").filter({ hasText: "Mistral / Harbour" }));
-        await page.keyboard.press("Escape");
-        await rowOf(page, words, "claude").click();
-        await shown(picker, { state: "hidden" });
-        const file = removed ? program : join(bin, "mistral");
-        renameSync(file, file + ".away");
-        await returned(page);
-        if (removed)
-          await shown(
-            rowOf(page, words, "opencode").getByText(words("settings.providers.status.missing")),
-          );
-        const accepted = await page.evaluate((pick) => window.applycalm.pickJobAgent(pick), {
-          application,
-          openCode: true as const,
-          model: "mistral/example",
-        });
-        assert.equal(accepted, false);
-        const log = join(freshFolder("removed-direct-" + String(removed)), "errors.log");
-        renameSync(join(folder, "logs", "errors.log"), log);
-        assert.match(readFileSync(log, "utf8"), /Unknown OpenCode direct model/);
-      } finally {
-        await app.close();
-      }
-    },
-  );
+void test(
+  "disconnecting a provider revokes its models while another provider is selected",
+  LIMIT,
+  async () => {
+    const folder = freshFolder("return-direct");
+    const bin = join(providerRootOf(folder), "bin");
+    plantOpenCode(bin);
+    writeFileSync(join(bin, "mistral"), "");
+    const openCode = { source: "direct", model: "openai/sample" } as const;
+    const app = await startApp(folder, { language: "en", appearance: "light", openCode });
+    const { page } = app;
+    const words = messagesOf("en");
+    try {
+      await send(page, words, "https://sample.example/jobs/7");
+      await shown(page.locator("[data-part=agent-picker]"));
+      const application = shownId(page);
+      await page.goto("applycalm://app/index.html#settings/opencode");
+      const picker = page.locator("[data-part=opencode-model]");
+      await shown(picker);
+      await picker.click();
+      await shown(page.getByRole("option").filter({ hasText: "Mistral / Harbour" }));
+      await page.keyboard.press("Escape");
+      await rowOf(page, words, "claude").click();
+      await shown(picker, { state: "hidden" });
+      const file = join(bin, "mistral");
+      renameSync(file, file + ".away");
+      await returned(page);
+      const accepted = await page.evaluate((pick) => window.applycalm.pickJobAgent(pick), {
+        application,
+        openCode: true as const,
+        model: "mistral/example",
+      });
+      assert.equal(accepted, false);
+      const log = join(freshFolder("removed-direct"), "errors.log");
+      renameSync(join(folder, "logs", "errors.log"), log);
+      assert.match(readFileSync(log, "utf8"), /Unknown OpenCode direct model/);
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 for (const gap of [true, false])
   void test(
@@ -323,29 +317,6 @@ void test("an install starts a new full check even during a pending refresh", LI
   }
 });
 
-void test("a manual installation retires the earlier cancellation", LIMIT, async () => {
-  const folder = freshFolder("cancel-found");
-  const bin = join(providerRootOf(folder), "bin");
-  const words = messagesOf("en");
-  plant(join(bin, "curl"), "while :; do sleep 0.05; done");
-  const app = await startApp(folder, { language: "en", appearance: "light" });
-  const { page } = app;
-  try {
-    await page.goto("applycalm://app/index.html#settings/claude");
-    const detail = detailOf(page);
-    await detail.getByRole("button", { name: words("settings.providers.install") }).click();
-    await detail.getByRole("button", { name: words("settings.providers.cancelInstall") }).click();
-    const cancelled = detail.getByText(words("settings.providers.installCancelled"));
-    await shown(cancelled);
-    await shown(rowOf(page, words, "claude").getByText(words("settings.providers.status.missing")));
-    plant(join(bin, "claude"), "echo 2.1.4");
-    await returned(page);
-    await shown(rowOf(page, words, "claude").getByText("2.1.4"));
-    assert.equal(await cancelled.count(), 0);
-  } finally {
-    await app.close();
-  }
-});
 void test(
   "a later full refresh cannot bring back a contradicted install notice",
   LIMIT,

@@ -47,80 +47,57 @@ const ENGLISH = { language: "en", appearance: "light" } as const;
 const USUAL = { width: 1280, height: 800 };
 const SMALLEST = { width: 960, height: 640 };
 
-for (const [language, appearance, words] of [
-  ["en", "light", "Orchard Lane, support engineer"],
-  ["ar", "dark", "أورتشارد لين، مهندس دعم"],
-] as const) {
-  const say = messagesOf(language);
-  const name = `${language}-${appearance}`;
-  void test(
-    `a link that starts the app fills the box, and a draft stays until the person replaces it (${name})`,
-    LIMIT,
-    async () => {
-      const userData = freshFolder(`open-link-${name}`);
-      const app = await startApp(userData, { language, appearance }, { words: [linkTo(JOB)] });
-      try {
-        const { page } = app;
-        await setPageSize(page, USUAL);
-        await boxReads(page, JOB);
-        await noticeGone(page);
-        // Send waits for the person, and an Enter typed as the window comes up goes nowhere.
-        assert.ok(await nothingFocused(page));
-        await shown(page.getByRole("button", { name: say("composer.send"), exact: true }));
-        await shot(page, `${name}-box`);
-        await nothingStarted(page, userData);
-
-        await boxOf(page, say).fill(words);
-        await openLinks(userData, linkTo(OTHER));
-        await shown(noticeOf(page).getByText(OTHER, { exact: true }));
-        await shown(noticeOf(page).getByText(say("jobLink.words")));
-        await boxReads(page, words);
-        await shot(page, `${name}-draft`);
-        await setPageSize(page, SMALLEST);
-        await shown(noticeOf(page));
-        await attachmentShot(page, join(shots, `${name}-draft-smallest.png`));
-        await setPageSize(page, USUAL);
-
-        await press(page, say, "errors.dismiss");
-        await noticeGone(page);
-        await boxReads(page, words);
-
-        await openLinks(userData, linkTo(OTHER));
-        await press(page, say, "jobLink.replace");
-        await noticeGone(page);
-        await boxReads(page, OTHER);
-        // The person asked for the box, so they can write in it at once.
-        assert.equal(await page.evaluate(() => document.activeElement?.id), "composer");
-        await nothingStarted(page, userData);
-      } finally {
-        await app.close();
-      }
-    },
-  );
-
-  void test(`a link the app refuses says so, and changes nothing (${name})`, LIMIT, async () => {
-    const userData = freshFolder(`open-link-refused-${name}`);
-    const app = await startApp(userData, { language, appearance });
+void test(
+  "a link that starts the app fills the box, and a draft stays until the person replaces it (ar-dark)",
+  LIMIT,
+  async () => {
+    const say = messagesOf("ar");
+    const name = "ar-dark";
+    const words = "أورتشارد لين، مهندس دعم";
+    const userData = freshFolder(`open-link-${name}`);
+    const app = await startApp(
+      userData,
+      { language: "ar", appearance: "dark" },
+      { words: [linkTo(JOB)] },
+    );
     try {
       const { page } = app;
       await setPageSize(page, USUAL);
-      await page.goto("applycalm://app/index.html#applications");
-      await shown(page.locator("[data-screen=applications]"));
-      const settings = settingsOf(userData);
-      await openLinks(userData, linkTo("javascript:alert(1)"));
-      await shown(noticeOf(page).getByText(say("jobLink.refused"), { exact: true }));
-      await shot(page, `${name}-refused`);
-      assert.equal(await noticeOf(page).getByRole("button").count(), 1);
+      await boxReads(page, JOB);
+      await noticeGone(page);
+      // Send waits for the person, and an Enter typed as the window comes up goes nowhere.
+      assert.ok(await nothingFocused(page));
+      await shown(page.getByRole("button", { name: say("composer.send"), exact: true }));
+      await shot(page, `${name}-box`);
+      await nothingStarted(page, userData);
+
+      await boxOf(page, say).fill(words);
+      await openLinks(userData, linkTo(OTHER));
+      await shown(noticeOf(page).getByText(OTHER, { exact: true }));
+      await shown(noticeOf(page).getByText(say("jobLink.words")));
+      await boxReads(page, words);
+      await shot(page, `${name}-draft`);
+      await setPageSize(page, SMALLEST);
+      await shown(noticeOf(page));
+      await attachmentShot(page, join(shots, `${name}-draft-smallest.png`));
+      await setPageSize(page, USUAL);
+
       await press(page, say, "errors.dismiss");
       await noticeGone(page);
-      assert.equal(await routeOf(page), "applications");
-      assert.equal(settingsOf(userData), settings);
+      await boxReads(page, words);
+
+      await openLinks(userData, linkTo(OTHER));
+      await press(page, say, "jobLink.replace");
+      await noticeGone(page);
+      await boxReads(page, OTHER);
+      // The person asked for the box, so they can write in it at once.
+      assert.equal(await page.evaluate(() => document.activeElement?.id), "composer");
       await nothingStarted(page, userData);
     } finally {
       await app.close();
     }
-  });
-}
+  },
+);
 
 void test("hostile links put nothing in the box and move no page", LIMIT, async () => {
   const say = messagesOf("en");
@@ -132,6 +109,7 @@ void test("hostile links put nothing in the box and move no page", LIMIT, async 
     await shown(page.locator("[data-screen=applications]"));
     const settings = settingsOf(userData);
     for (const links of [
+      [linkTo("javascript:alert(1)")],
       [linkTo("file:///Users/rana/cv.pdf")],
       [linkTo("https://rana:secret@orchard-lane.example/careers")],
       [linkTo(`https://orchard-lane.example/${"a".repeat(3000)}`)],
@@ -143,6 +121,7 @@ void test("hostile links put nothing in the box and move no page", LIMIT, async 
     ]) {
       await openLinks(userData, ...links);
       await shown(noticeOf(page).getByText(say("jobLink.refused"), { exact: true }));
+      assert.equal(await noticeOf(page).getByRole("button").count(), 1);
       await press(page, say, "errors.dismiss");
       await noticeGone(page);
     }
@@ -183,15 +162,12 @@ void test("macOS's links come before the app is ready and while it runs", LIMIT,
   }
 });
 
-for (const [language, appearance] of [
-  ["en", "dark"],
-  ["ar", "light"],
-] as const) {
-  const say = messagesOf(language);
-  const name = `${language}-${appearance}`;
+{
+  const say = messagesOf("ar");
+  const name = "ar-light";
   void test(`an open dialog, Settings and a form stay as they are (${name})`, LIMIT, async () => {
     const userData = freshFolder(`open-link-covered-${name}`);
-    const app = await startApp(userData, { language, appearance });
+    const app = await startApp(userData, { language: "ar", appearance: "light" });
     try {
       const { page } = app;
       await setPageSize(page, USUAL);

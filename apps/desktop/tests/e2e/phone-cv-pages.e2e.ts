@@ -93,60 +93,58 @@ void test(
   },
 );
 
-for (const language of ["en", "ar"] as const) {
-  void test(
-    `in ${language}, a phone sees each page of the CV it then approves, and the form gets that CV`,
-    LIMIT,
-    async () => {
-      const done = "Read the form, then submit.";
-      const turns = turnsIn(language, FORM, [{ calls: [read, handoff("ready_to_submit", done)] }]);
-      const name = `phone-pages-${language}`;
-      const { app, say, person, folder } = await withPhone(name, language, turns, { start: AWAY });
-      const { call, waitsFor, job } = person;
-      try {
-        await send(app.page, say, FORM);
-        const application = await confirmsSite(person, FORM);
-        const { revision, sections, pictured } = await readsChanges(person, application);
-        assert.equal(pictured, true);
-        const lines = sections.flatMap((section) => section.lines);
-        const kept = [...new Set(lines.flatMap(({ change }) => (change ? [change.index] : [])))];
-        const approval = { application, kept, revision, own: false };
-        const tailored = await seen(person, { ...approval, page: 1 });
-        assert.ok(tailored.text.includes(SUMMARY));
-        await firstClose(app.page, say, folder, 0);
-        await iconShown(folder);
-        // Each choice of the card makes a file of its own, and the picture follows it.
-        const without = await seen(person, { ...approval, kept: [], page: 1 });
-        assert.ok(!without.text.includes(SUMMARY));
-        const own = await seen(person, { ...approval, kept: [], own: true, page: 1 });
-        const [given] = (await drawnPages(`given-${language}`, GIVEN)).pages;
-        assert.equal(own.jpeg, given?.jpeg);
-        // A page the CV has not, and a card that changed since, show nothing.
-        assert.equal((await call("cvPage", { ...approval, page: tailored.pages + 1 })).done, false);
-        const old = { ...approval, revision: "0".repeat(64), page: 1 };
-        assert.deepEqual(await call("cvPage", old).then((one) => one.done && one.value), "changed");
+void test(
+  `in ar, a phone sees each page of the CV it then approves, and the form gets that CV`,
+  LIMIT,
+  async () => {
+    const done = "Read the form, then submit.";
+    const turns = turnsIn("ar", FORM, [{ calls: [read, handoff("ready_to_submit", done)] }]);
+    const name = `phone-pages-ar`;
+    const { app, say, person, folder } = await withPhone(name, "ar", turns, { start: AWAY });
+    const { call, waitsFor, job } = person;
+    try {
+      await send(app.page, say, FORM);
+      const application = await confirmsSite(person, FORM);
+      const { revision, sections, pictured } = await readsChanges(person, application);
+      assert.equal(pictured, true);
+      const lines = sections.flatMap((section) => section.lines);
+      const kept = [...new Set(lines.flatMap(({ change }) => (change ? [change.index] : [])))];
+      const approval = { application, kept, revision, own: false };
+      const tailored = await seen(person, { ...approval, page: 1 });
+      assert.ok(tailored.text.includes(SUMMARY));
+      await firstClose(app.page, say, folder, 0);
+      await iconShown(folder);
+      // Each choice of the card makes a file of its own, and the picture follows it.
+      const without = await seen(person, { ...approval, kept: [], page: 1 });
+      assert.ok(!without.text.includes(SUMMARY));
+      const own = await seen(person, { ...approval, kept: [], own: true, page: 1 });
+      const [given] = (await drawnPages(`given-ar`, GIVEN)).pages;
+      assert.equal(own.jpeg, given?.jpeg);
+      // A page the CV has not, and a card that changed since, show nothing.
+      assert.equal((await call("cvPage", { ...approval, page: tailored.pages + 1 })).done, false);
+      const old = { ...approval, revision: "0".repeat(64), page: 1 };
+      assert.deepEqual(await call("cvPage", old).then((one) => one.done && one.value), "changed");
 
-        assert.equal(await approves(person, approval), true);
-        await waitsFor("ready");
-        const saved = await call("savedCvPdf", application);
-        assert.ok(saved.done);
-        const sent = Buffer.from(Schema.decodeUnknownSync(Schema.String)(saved.value), "base64");
-        const { pages } = await drawnPages(`sent-${language}`, sent);
-        assert.equal(pages.length, tailored.pages);
-        assert.equal(pages[0]?.jpeg, tailored.jpeg);
-        // What was approved waits no more, so its pages are not to be had.
-        const late = await call("cvPage", { ...approval, page: 1 });
-        assert.deepEqual(late.done && late.value, "notWaiting");
-        assert.equal((await job(application)).cvSaved, true);
-        assert.deepEqual(
-          forms.requests.filter((request) => request.submit),
-          [],
-        );
-      } finally {
-        await app.close();
-      }
-    },
-  );
-}
+      assert.equal(await approves(person, approval), true);
+      await waitsFor("ready");
+      const saved = await call("savedCvPdf", application);
+      assert.ok(saved.done);
+      const sent = Buffer.from(Schema.decodeUnknownSync(Schema.String)(saved.value), "base64");
+      const { pages } = await drawnPages(`sent-ar`, sent);
+      assert.equal(pages.length, tailored.pages);
+      assert.equal(pages[0]?.jpeg, tailored.jpeg);
+      // What was approved waits no more, so its pages are not to be had.
+      const late = await call("cvPage", { ...approval, page: 1 });
+      assert.deepEqual(late.done && late.value, "notWaiting");
+      assert.equal((await job(application)).cvSaved, true);
+      assert.deepEqual(
+        forms.requests.filter((request) => request.submit),
+        [],
+      );
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 void test("the app never came to the front while the tests ran", neverInFront);

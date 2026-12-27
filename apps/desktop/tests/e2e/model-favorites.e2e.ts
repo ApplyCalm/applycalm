@@ -103,7 +103,6 @@ const cases = [
     accountFocus,
   ],
   ["the checked account can cancel a pending switch", "agentPicksLater", reverse],
-  ["a shortcut searches the open account first", "agent", jump],
   ["changing tabs keeps the provider column still", "agent", stable],
   ["a model without levels has room for its explanation", "agent", noLevels],
   ["two picks keep the last account while the screen waits", "agentPicksLater", quickPicks],
@@ -179,16 +178,6 @@ async function reverse(page: Page, say: Say) {
   await page.evaluate((name) => dispatchEvent(new Event(name)), PICKS_LATER);
   await shown(picker.getByRole("combobox"));
   assert.equal(await trigger(page).getByText("Work").count(), 1);
-}
-
-async function jump(page: Page) {
-  const picker = menu(page);
-  await picker.getByRole("button", { name: "Side projects", exact: true }).click();
-  await shown(picker.getByRole("option", { name: model }));
-  await picker.getByRole("combobox").fill("lumen");
-  await page.keyboard.press("ControlOrMeta+1");
-  await shown(trigger(page).getByText(model));
-  assert.equal(await trigger(page).getByText("Side projects").count(), 1);
 }
 
 async function stable(page: Page, say: Say) {
@@ -317,96 +306,91 @@ for (const [title, screen, run] of cases) {
   });
 }
 
-for (const language of ["en", "ar"] as const) {
-  void test(
-    `in ${language}, keyboard browsing never changes the agent and search can leave Favorites`,
-    LIMIT,
-    async () => {
-      const app = await startApp(freshFolder(`model-keys-${language}`), {
-        language,
-        appearance: "light",
-      });
-      try {
-        const { page } = app;
-        const say = messagesOf(language);
-        const picker = menu(page);
-        await openScreen(page, "workspace/kestrel/agent");
-        await trigger(page).click();
-        const search = picker.getByRole("combobox");
-        await shown(picker.getByRole("option", { name: model }));
-        await search.press("Alt+ArrowUp");
-        assert.equal(await picker.locator("[role=toolbar] button:focus").count(), 1);
-        await page.keyboard.press(language === "ar" ? "ArrowLeft" : "ArrowRight");
-        assert.equal(await search.evaluate((input) => document.activeElement === input), true);
-        await search.fill("lumen");
-        await page.keyboard.press("Alt+ArrowDown");
-        await shown(picker.getByRole("button", { name: say("composer.unfavorite", { model }) }));
-        await page.keyboard.press("ControlOrMeta+Shift+ArrowDown");
-        await shown(activeTab(page, say("composer.ownCodex")));
-        assert.equal(await search.inputValue(), "");
-        await shown(trigger(page).getByText("Work"));
-        await page.keyboard.press("ControlOrMeta+Shift+m");
-        await shown(picker, { state: "hidden" });
-        await trigger(page).click();
-        await shown(activeTab(page, say("composer.favorites")));
-        await search.fill("  GPT-6.2-Mini ");
-        assert.equal(await picker.getByRole("option", { name: "GPT-6.2-Mini" }).count(), 1);
-        await page.keyboard.press("Enter");
-        await shown(trigger(page).getByText("GPT-6.2-Mini"));
-        await shown(trigger(page).getByText("Work"));
-      } finally {
-        await app.close();
-      }
-    },
-  );
+void test(
+  "in ar, keyboard browsing never changes the agent and search can leave Favorites",
+  LIMIT,
+  async () => {
+    const app = await startApp(freshFolder("model-keys-ar"), {
+      language: "ar",
+      appearance: "light",
+    });
+    try {
+      const { page } = app;
+      const say = messagesOf("ar");
+      const picker = menu(page);
+      await openScreen(page, "workspace/kestrel/agent");
+      await trigger(page).click();
+      const search = picker.getByRole("combobox");
+      await shown(picker.getByRole("option", { name: model }));
+      await search.press("Alt+ArrowUp");
+      assert.equal(await picker.locator("[role=toolbar] button:focus").count(), 1);
+      await page.keyboard.press("ArrowLeft");
+      assert.equal(await search.evaluate((input) => document.activeElement === input), true);
+      await search.fill("lumen");
+      await page.keyboard.press("Alt+ArrowDown");
+      await shown(picker.getByRole("button", { name: say("composer.unfavorite", { model }) }));
+      await page.keyboard.press("ControlOrMeta+Shift+ArrowDown");
+      await shown(activeTab(page, say("composer.ownCodex")));
+      assert.equal(await search.inputValue(), "");
+      await shown(trigger(page).getByText("Work"));
+      await page.keyboard.press("ControlOrMeta+Shift+m");
+      await shown(picker, { state: "hidden" });
+      await trigger(page).click();
+      await shown(activeTab(page, say("composer.favorites")));
+      await search.fill("  GPT-6.2-Mini ");
+      assert.equal(await picker.getByRole("option", { name: "GPT-6.2-Mini" }).count(), 1);
+      await page.keyboard.press("Enter");
+      await shown(trigger(page).getByText("GPT-6.2-Mini"));
+      await shown(trigger(page).getByText("Work"));
+    } finally {
+      await app.close();
+    }
+  },
+);
 
-  void test(
-    `in ${language}, a favourite keeps its account across restarts and a shortcut picks it`,
-    LIMIT,
-    async () => {
-      const folder = freshFolder(`model-favorites-${language}`);
-      const settings = { language, appearance: "dark" as const };
-      const say = messagesOf(language);
-      const first = await startApp(folder, settings);
-      try {
-        await openScreen(first.page, "workspace/kestrel/agent");
-        await browse(first.page, say);
-      } finally {
-        await first.close();
-      }
-      const app = await startApp(folder, settings);
-      try {
-        const { page } = app;
-        const picker = menu(page);
-        await openScreen(page, "workspace/kestrel/agent");
-        await trigger(page).click();
-        await shown(activeTab(page, say("composer.favorites")));
-        await shown(picker.getByRole("option", { name: model }));
-        assert.equal(await picker.getByRole("option").count(), 1);
-        await page.keyboard.press("ControlOrMeta+1");
-        await shown(trigger(page).getByText("Side projects"));
-        await shown(trigger(page).getByText(model));
-        const heading = picker.locator("[data-part=agent-efforts] bdi");
-        await shown(heading);
-        assert.equal(await heading.textContent(), model);
-        assert.equal(
-          await heading.evaluate((line) => line.scrollHeight <= line.clientHeight),
-          true,
-        );
-        await page.screenshot({ path: join(shots, `${language}-favorite.png`) });
-        await picker.getByRole("button", { name: say("composer.unfavorite", { model }) }).click();
-        await shown(picker.getByText(say("composer.noFavorites")));
-        await picker.getByRole("button", { name: say("composer.allModels") }).click();
-        const search = picker.getByRole("combobox");
-        await search.fill("astra");
-        await page.keyboard.press("ControlOrMeta+1");
-        await shown(trigger(page).getByText("GPT-6.2-Astra"));
-        await picker.getByRole("button", { name: say("composer.manageProviders") }).click();
-        await shown(picker, { state: "hidden" });
-        await shown(page.getByRole("heading", { name: say("settings.providers.title") }).first());
-      } finally {
-        await app.close();
-      }
-    },
-  );
-}
+void test(
+  "in ar, a favourite keeps its account across restarts and a shortcut picks it",
+  LIMIT,
+  async () => {
+    const folder = freshFolder("model-favorites-ar");
+    const settings = { language: "ar", appearance: "dark" } as const;
+    const say = messagesOf("ar");
+    const first = await startApp(folder, settings);
+    try {
+      await openScreen(first.page, "workspace/kestrel/agent");
+      await browse(first.page, say);
+    } finally {
+      await first.close();
+    }
+    const app = await startApp(folder, settings);
+    try {
+      const { page } = app;
+      const picker = menu(page);
+      await openScreen(page, "workspace/kestrel/agent");
+      await trigger(page).click();
+      await shown(activeTab(page, say("composer.favorites")));
+      await shown(picker.getByRole("option", { name: model }));
+      assert.equal(await picker.getByRole("option").count(), 1);
+      await page.keyboard.press("ControlOrMeta+1");
+      await shown(trigger(page).getByText("Side projects"));
+      await shown(trigger(page).getByText(model));
+      const heading = picker.locator("[data-part=agent-efforts] bdi");
+      await shown(heading);
+      assert.equal(await heading.textContent(), model);
+      assert.equal(await heading.evaluate((line) => line.scrollHeight <= line.clientHeight), true);
+      await page.screenshot({ path: join(shots, "ar-favorite.png") });
+      await picker.getByRole("button", { name: say("composer.unfavorite", { model }) }).click();
+      await shown(picker.getByText(say("composer.noFavorites")));
+      await picker.getByRole("button", { name: say("composer.allModels") }).click();
+      const search = picker.getByRole("combobox");
+      await search.fill("astra");
+      await page.keyboard.press("ControlOrMeta+1");
+      await shown(trigger(page).getByText("GPT-6.2-Astra"));
+      await picker.getByRole("button", { name: say("composer.manageProviders") }).click();
+      await shown(picker, { state: "hidden" });
+      await shown(page.getByRole("heading", { name: say("settings.providers.title") }).first());
+    } finally {
+      await app.close();
+    }
+  },
+);

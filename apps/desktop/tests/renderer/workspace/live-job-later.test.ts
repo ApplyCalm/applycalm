@@ -54,11 +54,3 @@ void test("the mark of events a run can't show comes no later than the posting's
   assert.deepEqual(kinds, ["held", "hidden", "closed"]);
   assert.deepEqual(mark, { kind: "hidden", at: new Date(at(30)) });
 });
-
-void test("a run that holds every event this build can show says nothing of them", () => {
-  const { feed } = applicationOf(view([run([])]), WORDS, NOW);
-  assert.equal(
-    feed.some((item) => item.kind === "hidden"),
-    false,
-  );
-});

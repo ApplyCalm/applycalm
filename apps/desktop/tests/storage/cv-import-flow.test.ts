@@ -152,15 +152,6 @@ void test("Save keeps the file the run read, byte for byte, and the agent gets i
   );
 });
 
-void test("a run that ends after the import started again leaves nothing to save", async () => {
-  const { flow, workspace } = flowOn(() => fakeHarness(PROPOSE));
-  const left = flow.find(FILES);
-  flow.reset();
-  await left;
-  assert.deepEqual(await flow.save(SAVE), { kind: "refused" });
-  assert.equal((await workspace(listEntries)).length, 0);
-});
-
 void test("a Stop ends the run at work, and what it found is not kept for Save", async () => {
   // The person presses Stop once the tool has taken the proposal, while the turn goes on.
   const press = new AbortController();
@@ -195,28 +186,6 @@ void test("a Stop pressed as Find's answer is on its way leaves nothing for Save
   flow.stop();
   assert.deepEqual(await flow.save(SAVE), { kind: "refused" });
   assert.equal((await workspace(listEntries)).length, 0);
-});
-
-void test("a new import ends the run an earlier visit left at work, which hands nothing back", async () => {
-  // The person left the page while the agent sorted, and opened the import again.
-  const press = new AbortController();
-  const { flow } = flowOn(() =>
-    fakeHarness(PROPOSE, {}, undefined, () => {
-      press.abort();
-      return Promise.resolve();
-    }),
-  );
-  press.signal.addEventListener("abort", () => flow.reset());
-  assert.deepEqual(await flow.find(FILES), { kind: "cancelled" });
-});
-
-void test("a Stop while the provider is confirmed ends the run after it, and keeps the provider", async () => {
-  const { flow, providerOf } = flowOn(asks);
-  assert.equal((await flow.find(FILES)).kind, "provider");
-  const confirming = flow.confirmProvider(FILES);
-  flow.stop();
-  assert.deepEqual(await confirming, { kind: "cancelled" });
-  assert.deepEqual(await providerOf(WORK.id), { name: null, address: ADDRESS });
 });
 
 void test("a question about the provider from a run left behind confirms nothing", async () => {
@@ -268,21 +237,6 @@ void test("switching back requires a fresh question, changing appearance does no
   await use({ ...SETTINGS, appearance: "dark" });
   assert.equal((await flow.confirmProvider(FILES)).kind, "found");
   assert.deepEqual(await providerOf(WORK.id), { name: null, address: ADDRESS });
-});
-
-void test("a provider confirmed for an account removed since is kept for none", async () => {
-  const { flow, use, providerOf } = flowOn(asks);
-  assert.equal((await flow.find(FILES)).kind, "provider");
-  await use({ ...SETTINGS, codexAccounts: [SIDE], codexAccount: SIDE.id });
-  await flow.confirmProvider([]);
-  assert.equal(await providerOf(WORK.id), undefined);
-  assert.equal(await providerOf(SIDE.id), undefined);
-});
-
-void test("Save before Read my CVs saves nothing", async () => {
-  const { flow, workspace } = flowOn(() => fakeHarness(PROPOSE));
-  assert.deepEqual(await flow.save(SAVE), { kind: "refused" });
-  assert.equal((await workspace(listEntries)).length, 0);
 });
 
 void test("a choice the review did not offer is refused, and Save can be pressed again", async () => {
@@ -392,17 +346,4 @@ void test("a provider confirmed once the app quits is not kept", async () => {
   await flow.quit();
   assert.deepEqual(await flow.confirmProvider(FILES), { kind: "cancelled" });
   assert.equal(await providerOf(WORK.id), undefined);
-});
-
-void test("a quit with no run at work ends at once, and starts none after", async () => {
-  let turns = 0;
-  const { flow } = flowOn(() =>
-    fakeHarness(PROPOSE, {}, () => {
-      turns += 1;
-      return Promise.resolve();
-    }),
-  );
-  await flow.quit();
-  assert.deepEqual(await flow.find(FILES), { kind: "cancelled" });
-  assert.equal(turns, 0);
 });

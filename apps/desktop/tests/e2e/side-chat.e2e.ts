@@ -117,84 +117,86 @@ async function asksClaude(page: Page, say: Say, language: "en" | "ar", at: strin
   await picture(page, `${at}-answers`);
 }
 
-for (const language of ["en", "ar"] as const)
-  for (const appearance of ["light", "dark"] as const) {
-    const at = `${language}-${appearance}`;
-    const words = WORDS[language];
-    const say = messagesOf(language);
+for (const [language, appearance] of [
+  ["en", "light"],
+  ["ar", "dark"],
+] as const) {
+  const at = `${language}-${appearance}`;
+  const words = WORDS[language];
+  const say = messagesOf(language);
 
-    void test(
-      `in ${at}, a question beside the agent's work gets its answer, and the work goes on as it was`,
-      LIMIT,
-      async () => {
-        const cues = freshFolder(`side-chat-cue-${at}`);
-        const [ends, proposes] = [join(cues, "ends"), join(cues, "proposes")];
-        const app = await connected(`side-chat-${at}`, { language, appearance }, [
-          ...turnsBeside(FORM, proposes),
-          { calls: [], says: words.answer, endsWhen: ends },
-          { calls: [], says: words.another },
-        ]);
-        try {
-          const { page, userData } = app;
-          await importCvs(page);
-          await beforeSite(page, say, at);
-          await works(page, say);
-          const before = await standing(page);
-          assert.equal(before.working, true);
-          await box(page).fill(`/side ${words.first}`);
-          await box(page).press("Enter");
-          const first = asked(page, words.first);
-          await shown(first.getByText(say("side.working"), { exact: true }), { timeout: STEP_MS });
-          assert.equal(await box(page).inputValue(), "");
-          await picture(page, `${at}-working`);
-          // It goes on while the side chat is closed, and the button says so.
-          await sideButton(page).click();
-          await shown(side(page), gone);
-          await shown(page.getByRole("button", { name: say("side.openWorking"), exact: true }));
-          await works(page, say);
-          writeFileSync(ends, "");
-          await sideSaid(page, say("side.saidAnswer"));
-          const news = page.getByRole("button", { name: say("side.openNew"), exact: true });
-          await shown(news, { timeout: STEP_MS });
-          await picture(page, `${at}-new`);
-          await news.click();
-          await shown(first.getByText(words.answer, { exact: true }));
+  void test(
+    `in ${at}, a question beside the agent's work gets its answer, and the work goes on as it was`,
+    LIMIT,
+    async () => {
+      const cues = freshFolder(`side-chat-cue-${at}`);
+      const [ends, proposes] = [join(cues, "ends"), join(cues, "proposes")];
+      const app = await connected(`side-chat-${at}`, { language, appearance }, [
+        ...turnsBeside(FORM, proposes),
+        { calls: [], says: words.answer, endsWhen: ends },
+        { calls: [], says: words.another },
+      ]);
+      try {
+        const { page, userData } = app;
+        await importCvs(page);
+        await beforeSite(page, say, at);
+        await works(page, say);
+        const before = await standing(page);
+        assert.equal(before.working, true);
+        await box(page).fill(`/side ${words.first}`);
+        await box(page).press("Enter");
+        const first = asked(page, words.first);
+        await shown(first.getByText(say("side.working"), { exact: true }), { timeout: STEP_MS });
+        assert.equal(await box(page).inputValue(), "");
+        await picture(page, `${at}-working`);
+        // It goes on while the side chat is closed, and the button says so.
+        await sideButton(page).click();
+        await shown(side(page), gone);
+        await shown(page.getByRole("button", { name: say("side.openWorking"), exact: true }));
+        await works(page, say);
+        writeFileSync(ends, "");
+        await sideSaid(page, say("side.saidAnswer"));
+        const news = page.getByRole("button", { name: say("side.openNew"), exact: true });
+        await shown(news, { timeout: STEP_MS });
+        await picture(page, `${at}-new`);
+        await news.click();
+        await shown(first.getByText(words.answer, { exact: true }));
 
-          await asksClaude(page, say, language, at);
-          assert.deepEqual(await standing(page), before);
+        await asksClaude(page, say, language, at);
+        assert.deepEqual(await standing(page), before);
 
-          // The two were told the job once the site was confirmed, and the second the first.
-          const told = toldTasks(userData).slice(3);
-          assert.equal(told.length, 2);
-          assert.ok(told.every((task) => task.includes(JOB.description)));
-          assert.ok(told[0]?.endsWith(`QUESTION:\n${words.first}`));
-          assert.ok(told[1]?.includes(JSON.stringify(words.answer)));
+        // The two were told the job once the site was confirmed, and the second the first.
+        const told = toldTasks(userData).slice(3);
+        assert.equal(told.length, 2);
+        assert.ok(told.every((task) => task.includes(JOB.description)));
+        assert.ok(told[0]?.endsWith(`QUESTION:\n${words.first}`));
+        assert.ok(told[1]?.includes(JSON.stringify(words.answer)));
 
-          // The quote goes to the message box, and nothing is sent by itself.
-          await first.getByRole("button", { name: say("side.quote"), exact: true }).click();
-          await shown(side(page), gone);
-          await boxReads(page, `> ${words.answer}\n\n`);
-          // The empty line after the quote starts on the side the quote reads from.
-          const reads = await box(page).evaluate((field) => {
-            const { direction, unicodeBidi } = getComputedStyle(field);
-            return `${direction} ${unicodeBidi}`;
-          });
-          assert.equal(reads, language === "ar" ? "rtl isolate" : "ltr isolate");
-          assert.deepEqual(await standing(page), before);
-          await picture(page, `${at}-quote`);
-          writeFileSync(proposes, "");
-          await fitCard(page, say);
-        } finally {
-          await app.close();
-        }
-      },
-    );
-  }
+        // The quote goes to the message box, and nothing is sent by itself.
+        await first.getByRole("button", { name: say("side.quote"), exact: true }).click();
+        await shown(side(page), gone);
+        await boxReads(page, `> ${words.answer}\n\n`);
+        // The empty line after the quote starts on the side the quote reads from.
+        const reads = await box(page).evaluate((field) => {
+          const { direction, unicodeBidi } = getComputedStyle(field);
+          return `${direction} ${unicodeBidi}`;
+        });
+        assert.equal(reads, language === "ar" ? "rtl isolate" : "ltr isolate");
+        assert.deepEqual(await standing(page), before);
+        await picture(page, `${at}-quote`);
+        writeFileSync(proposes, "");
+        await fitCard(page, say);
+      } finally {
+        await app.close();
+      }
+    },
+  );
+}
 
 /** The side chat as the last start left it, and its delete, which the person can take back once. */
-async function afterRestart(userData: string, language: "en" | "ar", id: string): Promise<void> {
-  const [say, words] = [messagesOf(language), WORDS[language]];
-  const again = await startApp(userData, { language, appearance: "light" });
+async function afterRestart(userData: string, id: string): Promise<void> {
+  const [say, words] = [messagesOf("ar"), WORDS.ar];
+  const again = await startApp(userData, { language: "ar", appearance: "light" });
   try {
     const { page } = again;
     await openAt(page, id);
@@ -202,11 +204,11 @@ async function afterRestart(userData: string, language: "en" | "ar", id: string)
     const [first, second] = [asked(page, words.first), asked(page, words.second)];
     await shown(first.getByText(say("side.stopped"), { exact: true }));
     await shown(second.getByText(say("side.appClosed"), { exact: true }));
-    await picture(page, `${language}-restarted`);
+    await picture(page, "ar-restarted");
     await sideNamed(page, say, "side.deleteChat").click();
     const question = page.getByRole("alertdialog");
     await shown(question.getByText(say("side.deleteHelp"), { exact: true }));
-    await picture(page, `${language}-delete`);
+    await picture(page, "ar-delete");
     await question.getByRole("button", { name: say("side.keep"), exact: true }).click();
     await shown(question, gone);
     await shown(first.getByText(say("side.stopped"), { exact: true }));
@@ -244,8 +246,8 @@ async function secondPress(page: Page, at: Locator): Promise<void> {
 }
 
 /** Words written while a question is at work wait, and a double press on Stop never sends them. */
-async function stopsFirst(page: Page, say: Say, language: "en" | "ar", id: string): Promise<void> {
-  const words = WORDS[language];
+async function stopsFirst(page: Page, say: Say, id: string): Promise<void> {
+  const words = WORDS.ar;
   const [first, field] = [asked(page, words.first), sideField(page)];
   const [stops, sends] = [sideNamed(page, say, "side.stop"), sideNamed(page, say, "side.send")];
   await shown(first.getByText(say("side.working"), { exact: true }), { timeout: STEP_MS });
@@ -257,7 +259,7 @@ async function stopsFirst(page: Page, say: Say, language: "en" | "ar", id: strin
   assert.equal(await stops.count(), 0);
   assert.ok(await sends.isDisabled());
   assert.equal(await sends.getAttribute("title"), say("side.busy"));
-  await picture(page, `${language}-small`);
+  await picture(page, "ar-small");
   await field.fill("");
   await stops.click();
   await shown(first.getByText(say("side.stopped"), { exact: true }), { timeout: STEP_MS });
@@ -269,46 +271,45 @@ async function stopsFirst(page: Page, say: Say, language: "en" | "ar", id: strin
   assert.equal(kept.length, 1);
 }
 
-for (const language of ["en", "ar"] as const)
-  void test(
-    `in ${language}, each Stop ends its own agent, and the side chat stands after a restart until it is deleted`,
-    LIMIT,
-    async () => {
-      const [say, words] = [messagesOf(language), WORDS[language]];
-      const settings = { language, appearance: "light" } as const;
-      const never = join(freshFolder(`side-chat-never-${language}`), "never");
-      const waits = { calls: [], waits: true };
-      const app = await connected(`side-chat-stops-${language}`, settings, [
-        ...turnsBeside(FORM, never),
-        waits,
-        waits,
-        { calls: [], says: words.another },
-      ]);
-      let id = "";
-      try {
-        const { page } = app;
-        await toFitTurn(page, say, LINK, FORM);
-        await works(page, say);
-        id = shownId(page);
-        // "/btw" is the same command, and the small window holds the side chat too.
-        await setPageSize(page, { width: 960, height: 640 });
-        await box(page).fill(`/btw ${words.first}`);
-        await box(page).press("Enter");
-        const second = asked(page, words.second);
-        await stopsFirst(page, say, language, id);
-        assert.equal((await standing(page)).working, true);
-        await sideNamed(page, say, "side.send").click();
-        await shown(second.getByText(say("side.working"), { exact: true }), { timeout: STEP_MS });
-        await sideNamed(page, say, "side.close").click();
-        await page.getByRole("button", { name: say("composer.stop"), exact: true }).click();
-        await shown(page.getByRole("button", { name: say("composer.stop"), exact: true }), gone);
-        await shown(page.getByRole("button", { name: say("side.openWorking"), exact: true }));
-        assert.equal((await standing(page)).working, false);
-      } finally {
-        await app.close();
-      }
-      await afterRestart(app.userData, language, id);
-    },
-  );
+void test(
+  "in ar, each Stop ends its own agent, and the side chat stands after a restart until it is deleted",
+  LIMIT,
+  async () => {
+    const [say, words] = [messagesOf("ar"), WORDS.ar];
+    const settings = { language: "ar", appearance: "light" } as const;
+    const never = join(freshFolder("side-chat-never-ar"), "never");
+    const waits = { calls: [], waits: true };
+    const app = await connected("side-chat-stops-ar", settings, [
+      ...turnsBeside(FORM, never),
+      waits,
+      waits,
+      { calls: [], says: words.another },
+    ]);
+    let id = "";
+    try {
+      const { page } = app;
+      await toFitTurn(page, say, LINK, FORM);
+      await works(page, say);
+      id = shownId(page);
+      // "/btw" is the same command, and the small window holds the side chat too.
+      await setPageSize(page, { width: 960, height: 640 });
+      await box(page).fill(`/btw ${words.first}`);
+      await box(page).press("Enter");
+      const second = asked(page, words.second);
+      await stopsFirst(page, say, id);
+      assert.equal((await standing(page)).working, true);
+      await sideNamed(page, say, "side.send").click();
+      await shown(second.getByText(say("side.working"), { exact: true }), { timeout: STEP_MS });
+      await sideNamed(page, say, "side.close").click();
+      await page.getByRole("button", { name: say("composer.stop"), exact: true }).click();
+      await shown(page.getByRole("button", { name: say("composer.stop"), exact: true }), gone);
+      await shown(page.getByRole("button", { name: say("side.openWorking"), exact: true }));
+      assert.equal((await standing(page)).working, false);
+    } finally {
+      await app.close();
+    }
+    await afterRestart(app.userData, id);
+  },
+);
 
 void test("the app never came to the front while the tests ran", neverInFront);

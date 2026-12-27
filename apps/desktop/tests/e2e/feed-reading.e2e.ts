@@ -143,48 +143,46 @@ const shrinkBoxAndGrow = (): void => {
 const focused = (): string | undefined => document.activeElement?.id;
 
 // T3 Code's timeline offers "Scroll to end" once the person has read back from its newest entry.
-for (const language of ["en", "ar"] as const) {
-  void test(
-    `in ${language}, a feed read back from its end offers Scroll to end, which goes there and follows again`,
-    LIMIT,
-    async () => {
-      const app = await startApp(freshFolder(`workspace-to-end-${language}`), {
-        language,
-        appearance: "light",
-      });
-      const say = messagesOf(language);
-      try {
-        const { page } = app;
-        await setPageSize(page, SMALLEST);
-        await openScreen(page, "workspace/tallbird");
-        const toEnd = page.getByRole("button", { name: say("feed.toEnd") });
-        assert.equal(await toEnd.count(), 0);
-        await page.getByRole("textbox", { name: say("composer.label") }).focus();
-        await page.evaluate(readBack, 300);
-        await shown(toEnd);
-        await toEnd.click();
-        await shown(toEnd, { state: "detached" });
-        // The feed goes there in a smooth move, as T3 Code's, so its end comes a moment later.
-        await shownWhen(page, atEnd);
-        // A press with the pointer leaves the focus where the person had it, as in T3 Code.
-        assert.equal(await page.evaluate(focused), "composer");
-        await page.evaluate(growNewest);
-        await shownWhen(page, atEnd);
-        assert.equal(await toEnd.count(), 0);
-        // A press with the keyboard removes the button that had the focus, which goes to the
-        // message box, as the focus does when T3 Code's find bar closes.
-        await page.evaluate(readBack, 300);
-        await shown(toEnd);
-        await toEnd.focus();
-        await toEnd.press("Enter");
-        await shown(toEnd, { state: "detached" });
-        assert.equal(await page.evaluate(focused), "composer");
-      } finally {
-        await app.close();
-      }
-    },
-  );
-}
+void test(
+  "in ar, a feed read back from its end offers Scroll to end, which goes there and follows again",
+  LIMIT,
+  async () => {
+    const app = await startApp(freshFolder("workspace-to-end-ar"), {
+      language: "ar",
+      appearance: "light",
+    });
+    const say = messagesOf("ar");
+    try {
+      const { page } = app;
+      await setPageSize(page, SMALLEST);
+      await openScreen(page, "workspace/tallbird");
+      const toEnd = page.getByRole("button", { name: say("feed.toEnd") });
+      assert.equal(await toEnd.count(), 0);
+      await page.getByRole("textbox", { name: say("composer.label") }).focus();
+      await page.evaluate(readBack, 300);
+      await shown(toEnd);
+      await toEnd.click();
+      await shown(toEnd, { state: "detached" });
+      // The feed goes there in a smooth move, as T3 Code's, so its end comes a moment later.
+      await shownWhen(page, atEnd);
+      // A press with the pointer leaves the focus where the person had it, as in T3 Code.
+      assert.equal(await page.evaluate(focused), "composer");
+      await page.evaluate(growNewest);
+      await shownWhen(page, atEnd);
+      assert.equal(await toEnd.count(), 0);
+      // A press with the keyboard removes the button that had the focus, which goes to the
+      // message box, as the focus does when T3 Code's find bar closes.
+      await page.evaluate(readBack, 300);
+      await shown(toEnd);
+      await toEnd.focus();
+      await toEnd.press("Enter");
+      await shown(toEnd, { state: "detached" });
+      assert.equal(await page.evaluate(focused), "composer");
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 // The end the feed was sent to had moved on by the time it arrived, and it stopped following.
 void test("Scroll to end follows an entry that comes as the feed arrives", LIMIT, async () => {

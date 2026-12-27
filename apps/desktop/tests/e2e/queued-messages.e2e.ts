@@ -75,104 +75,101 @@ async function queue(page: Page, say: Say, text: string): Promise<void> {
 const pencil = (page: Page, say: Say, text: string) =>
   entry(page, text).getByRole("button", { name: say("feed.editQueued") });
 
-for (const language of ["en", "ar"] as const)
-  for (const appearance of ["light", "dark"] as const) {
-    const at = `${language}-${appearance}`;
-    const words = WORDS[language];
-    const say = messagesOf(language);
+void test(
+  "in ar-dark, a queued message says it is unread, can be changed and removed, and survives a restart until a turn reads it",
+  LIMIT,
+  async () => {
+    const words = WORDS.ar;
+    const say = messagesOf("ar");
+    const userData = freshFolder("queued-messages-ar-dark");
+    writeFileSync(fakeHarnessFile(userData), `${JSON.stringify(firstTurnCalls(FORM))}\n`);
+    const first = await startApp(userData, { language: "ar", appearance: "dark" });
+    let route = "";
+    try {
+      const { page } = first;
+      await send(page, say, LINK);
+      await siteCard(page, say, FORM);
+      await queue(page, say, words.first);
+      await queue(page, say, words.second);
+      await page.screenshot({ path: join(shots, "ar-dark-queued.png") });
+      // The change opens over what the person was writing, which comes back after.
+      await box(page).fill(words.draft);
+      await pencil(page, say, words.first).click();
+      await shown(entry(page, words.first).getByText(say("feed.editingQueued")));
+      assert.equal(await box(page).inputValue(), words.first);
+      assert.equal(await box(page).evaluate((field) => field === document.activeElement), true);
+      await box(page).fill(words.changed);
+      const update = page.getByRole("button", { name: say("composer.update") });
+      await shown(update);
+      assert.equal(await pencil(page, say, words.second).isDisabled(), true);
+      await page.screenshot({ path: join(shots, "ar-dark-editing.png") });
+      await update.click();
+      await shown(entry(page, words.changed).getByText(say("feed.unread")));
+      assert.equal(await box(page).inputValue(), words.draft);
+      await entry(page, words.second)
+        .getByRole("button", { name: say("feed.removeQueued") })
+        .click();
+      await shown(entry(page, words.second), { state: "detached", timeout: STEP_MS });
+      route = page.url().slice(page.url().indexOf("#"));
+    } finally {
+      await first.close();
+    }
+    const again = await startApp(userData, { language: "ar", appearance: "dark" });
+    try {
+      const { page } = again;
+      await page.evaluate((hash) => {
+        location.hash = hash;
+      }, route);
+      await shown(entry(page, words.changed).getByText(say("feed.unread")), {
+        timeout: STEP_MS,
+      });
+      const card = await siteCard(page, say, FORM);
+      await card.getByRole("button", { name: say("site.reject") }).click();
+      await shown(page.getByText(say("site.refused"), { exact: true }), { timeout: STEP_MS });
+      await shown(page.locator("[data-part=queued]"), { state: "detached", timeout: STEP_MS });
+      await siteCard(page, say, FORM);
+      await shown(entry(page, words.changed));
+      // The turn is over, and its message stays read.
+      assert.equal(await page.locator("[data-part=queued]").count(), 0);
+      assert.deepEqual(told(userData), [[], [words.changed]]);
+    } finally {
+      await again.close();
+    }
+  },
+);
 
-    void test(
-      `in ${at}, a queued message says it is unread, can be changed and removed, and survives a restart until a turn reads it`,
-      LIMIT,
-      async () => {
-        const userData = freshFolder(`queued-messages-${at}`);
-        writeFileSync(fakeHarnessFile(userData), `${JSON.stringify(firstTurnCalls(FORM))}\n`);
-        const first = await startApp(userData, { language, appearance });
-        let route = "";
-        try {
-          const { page } = first;
-          await send(page, say, LINK);
-          await siteCard(page, say, FORM);
-          await queue(page, say, words.first);
-          await queue(page, say, words.second);
-          await page.screenshot({ path: join(shots, `${at}-queued.png`) });
-          // The change opens over what the person was writing, which comes back after.
-          await box(page).fill(words.draft);
-          await pencil(page, say, words.first).click();
-          await shown(entry(page, words.first).getByText(say("feed.editingQueued")));
-          assert.equal(await box(page).inputValue(), words.first);
-          assert.equal(await box(page).evaluate((field) => field === document.activeElement), true);
-          await box(page).fill(words.changed);
-          const update = page.getByRole("button", { name: say("composer.update") });
-          await shown(update);
-          assert.equal(await pencil(page, say, words.second).isDisabled(), true);
-          await page.screenshot({ path: join(shots, `${at}-editing.png`) });
-          await update.click();
-          await shown(entry(page, words.changed).getByText(say("feed.unread")));
-          assert.equal(await box(page).inputValue(), words.draft);
-          await entry(page, words.second)
-            .getByRole("button", { name: say("feed.removeQueued") })
-            .click();
-          await shown(entry(page, words.second), { state: "detached", timeout: STEP_MS });
-          route = page.url().slice(page.url().indexOf("#"));
-        } finally {
-          await first.close();
-        }
-        const again = await startApp(userData, { language, appearance });
-        try {
-          const { page } = again;
-          await page.evaluate((hash) => {
-            location.hash = hash;
-          }, route);
-          await shown(entry(page, words.changed).getByText(say("feed.unread")), {
-            timeout: STEP_MS,
-          });
-          const card = await siteCard(page, say, FORM);
-          await card.getByRole("button", { name: say("site.reject") }).click();
-          await shown(page.getByText(say("site.refused"), { exact: true }), { timeout: STEP_MS });
-          await shown(page.locator("[data-part=queued]"), { state: "detached", timeout: STEP_MS });
-          await siteCard(page, say, FORM);
-          await shown(entry(page, words.changed));
-          // The turn is over, and its message stays read.
-          assert.equal(await page.locator("[data-part=queued]").count(), 0);
-          assert.deepEqual(told(userData), [[], [words.changed]]);
-        } finally {
-          await again.close();
-        }
-      },
-    );
-
-    void test(
-      `in ${at}, a change to a message the agent read meanwhile comes back to the box with a line that says so`,
-      LIMIT,
-      async () => {
-        const userData = freshFolder(`queued-messages-late-${at}`);
-        writeFileSync(fakeHarnessFile(userData), `${JSON.stringify(firstTurnCalls(FORM))}\n`);
-        const app = await startApp(userData, { language, appearance });
-        try {
-          const { page } = app;
-          await send(page, say, LINK);
-          const card = await siteCard(page, say, FORM);
-          await queue(page, say, words.first);
-          await box(page).fill(words.draft);
-          await pencil(page, say, words.first).click();
-          await shown(entry(page, words.first).getByText(say("feed.editingQueued")));
-          await box(page).fill(words.changed);
-          await card.getByRole("button", { name: say("site.reject") }).click();
-          await shown(page.getByText(say("composer.alreadyRead"), { exact: true }), {
-            timeout: STEP_MS,
-          });
-          assert.equal(await box(page).inputValue(), `${words.draft}\n\n${words.changed}`);
-          assert.equal(await page.locator("[data-part=queued]").count(), 0);
-          await page.screenshot({ path: join(shots, `${at}-late.png`) });
-          await shown(page.getByText(say("site.refused"), { exact: true }), { timeout: STEP_MS });
-          await siteCard(page, say, FORM);
-          assert.deepEqual(told(userData), [[], [words.first]]);
-        } finally {
-          await app.close();
-        }
-      },
-    );
-  }
+void test(
+  "in en-light, a change to a message the agent read meanwhile comes back to the box with a line that says so",
+  LIMIT,
+  async () => {
+    const words = WORDS.en;
+    const say = messagesOf("en");
+    const userData = freshFolder("queued-messages-late-en-light");
+    writeFileSync(fakeHarnessFile(userData), `${JSON.stringify(firstTurnCalls(FORM))}\n`);
+    const app = await startApp(userData, { language: "en", appearance: "light" });
+    try {
+      const { page } = app;
+      await send(page, say, LINK);
+      const card = await siteCard(page, say, FORM);
+      await queue(page, say, words.first);
+      await box(page).fill(words.draft);
+      await pencil(page, say, words.first).click();
+      await shown(entry(page, words.first).getByText(say("feed.editingQueued")));
+      await box(page).fill(words.changed);
+      await card.getByRole("button", { name: say("site.reject") }).click();
+      await shown(page.getByText(say("composer.alreadyRead"), { exact: true }), {
+        timeout: STEP_MS,
+      });
+      assert.equal(await box(page).inputValue(), `${words.draft}\n\n${words.changed}`);
+      assert.equal(await page.locator("[data-part=queued]").count(), 0);
+      await page.screenshot({ path: join(shots, "en-light-late.png") });
+      await shown(page.getByText(say("site.refused"), { exact: true }), { timeout: STEP_MS });
+      await siteCard(page, say, FORM);
+      assert.deepEqual(told(userData), [[], [words.first]]);
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 void test("the app never came to the front while the tests ran", neverInFront);

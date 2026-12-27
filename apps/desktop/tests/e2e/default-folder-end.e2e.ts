@@ -44,13 +44,15 @@ const FOLDERS = {
   },
   "is append-only": { make: appendOnlyFolder, mend: openFolder },
 } as const;
-const CASES = (["en", "ar"] as const).flatMap((language) =>
-  (["job", "import"] as const).flatMap((flow) =>
-    Object.entries(FOLDERS).map(([kind, folder]) => ({ language, flow, kind, folder })),
-  ),
-);
+// Both flows meet the folder in one check, so each kind of folder needs one of them.
+const CASES = [
+  { language: "en", flow: "job", kind: "is gone" },
+  { language: "ar", flow: "import", kind: "is read-only" },
+  { language: "ar", flow: "job", kind: "is append-only" },
+] as const;
 
-for (const { language, flow, kind, folder } of CASES) {
+for (const { language, flow, kind } of CASES) {
+  const folder = FOLDERS[kind];
   void test(
     `${NAMED[flow]} on a default Codex folder that ${kind} names the folder in ${language}`,
     LIMIT,

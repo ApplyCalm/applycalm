@@ -123,32 +123,6 @@ void test(
   },
 );
 
-void test("a fresh test profile quits without saving shaders", LIMIT, async () => {
-  const { app, userData, id } = await turnAtWork("quit-shaders");
-  await app.close();
-  assert.deepEqual(await lastEnding(userData, id), STOPPED);
-  assertNoShaderData(userData);
-});
-
-void test(
-  "closing the window stops the turn and records it, then the app exits",
-  LIMIT,
-  async () => {
-    const { app, userData, id } = await turnAtWork("quit-window");
-    try {
-      await app.page.evaluate(() => {
-        setTimeout(() => {
-          window.close();
-        }, 0);
-      });
-      await app.quits();
-    } finally {
-      await app.close();
-    }
-    assert.deepEqual(await lastEnding(userData, id), STOPPED);
-  },
-);
-
 void test(
   "closing the window as the agent opens a page stops the turn while the tab is still there",
   LIMIT,
@@ -166,6 +140,7 @@ void test(
       await app.close();
     }
     assert.deepEqual(await lastEnding(userData, id), STOPPED);
+    assertNoShaderData(userData);
   },
 );
 

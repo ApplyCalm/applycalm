@@ -1,61 +1,13 @@
 // How the My profile preview and its entry form behave, beyond what the measured pass looks at.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { WORKING_ON } from "../../src/renderer/preview/data/index.ts";
 import { findEntry, PROFILE } from "../../src/renderer/preview/data/profile.ts";
-import { freshFolder, LIMIT, openScreen, setPageSize, shown, startApp, watchFront } from "./app.ts";
+import { freshFolder, LIMIT, openScreen, setPageSize, startApp, watchFront } from "./app.ts";
 
 const neverInFront = watchFront();
 const ENGLISH = { language: "en", appearance: "light" } as const;
 const ARABIC = { language: "ar", appearance: "light" } as const;
 const USUAL = { width: 1280, height: 800 } as const;
-
-/** Every profile entry an English CV in the preview cites, such as "Corvid Studio · Storefront". */
-function citedEntries(): string[] {
-  const sources = WORKING_ON.flatMap((application) => application.feed)
-    .flatMap((item) => (item.kind === "cv" && item.language === "en" ? item.sections : []))
-    .flatMap((section) => section.lines)
-    .flatMap((line) => (line.change === undefined ? [] : [line.change.source]));
-  return [...new Set(sources)].toSorted();
-}
-
-void test("every entry a CV cites is in the profile", LIMIT, async () => {
-  const app = await startApp(freshFolder("profile-entries"), ENGLISH);
-  try {
-    await setPageSize(app.page, USUAL);
-    await openScreen(app.page, "profile");
-    const listed = await app.page
-      .locator("[data-entry]")
-      .evaluateAll((entries) => entries.map((entry) => entry.getAttribute("data-entry") ?? ""));
-    const cited = citedEntries();
-    assert.ok(cited.length > 0, "no CV cites an entry");
-    assert.deepEqual(
-      cited.filter((entry) => !listed.includes(entry)),
-      [],
-    );
-  } finally {
-    await app.close();
-  }
-});
-
-void test("an entry's Edit opens its form, filled with that entry", LIMIT, async () => {
-  const app = await startApp(freshFolder("profile-form"), ENGLISH);
-  try {
-    await setPageSize(app.page, USUAL);
-    await openScreen(app.page, "profile");
-    await app.page.locator('[data-entry="Corvid Studio · Clinic booking"] a').click();
-    await shown(app.page.locator('[data-screen="profile/clinic-booking"]'));
-    assert.equal(await app.page.getByLabel("Name", { exact: true }).inputValue(), "Clinic booking");
-    assert.match(
-      await app.page.getByLabel("What you did").inputValue(),
-      /booking flow for 30 dental clinics/,
-    );
-    // The page names the entry once, in the field that changes it.
-    assert.equal(await app.page.getByText("Clinic booking", { exact: true }).count(), 0);
-  } finally {
-    await app.close();
-  }
-});
 
 void test("in Arabic, each language the person speaks is a line of its own", LIMIT, async () => {
   const app = await startApp(freshFolder("profile-languages"), ARABIC);
@@ -85,6 +37,8 @@ void test("in Arabic, the form holds the entry as it is written", LIMIT, async (
       );
     const { name, text, skills } = found.entry;
     assert.deepEqual(values, [name, text, skills.join(", ")]);
+    // The page names the entry once, in the field that changes it.
+    assert.equal(await app.page.getByText(name, { exact: true }).count(), 0);
   } finally {
     await app.close();
   }

@@ -23,37 +23,32 @@ const named = (press: Press) => {
   return typeof landed === "string" ? landed : landed.said.pressed;
 };
 
-for (const [name, first, second] of [
-  ["Submit, then Save", SUBMIT, SAVE],
-  ["Save, then Submit", SAVE, SUBMIT],
-] as const) {
-  void test(`${name} 250 ms apart each keep their own button, though the page tells late`, () => {
-    const presses = pressesIn();
-    const one = presses.lands(1_000);
-    const two = presses.lands(1_250);
-    presses.told({ ...MAIN, at: 999.6, said: first });
-    presses.told({ ...MAIN, at: 1_249.7, said: second });
-    assert.deepEqual([named(one), named(two)], [first.pressed, second.pressed]);
-  });
+void test("Submit, then Save 250 ms apart each keep their own button, though the page tells late", () => {
+  const presses = pressesIn();
+  const one = presses.lands(1_000);
+  const two = presses.lands(1_250);
+  presses.told({ ...MAIN, at: 999.6, said: SUBMIT });
+  presses.told({ ...MAIN, at: 1_249.7, said: SAVE });
+  assert.deepEqual([named(one), named(two)], [SUBMIT.pressed, SAVE.pressed]);
+});
 
-  void test(`${name} are both in doubt when a busy app heard them at once`, () => {
-    const presses = pressesIn();
-    const one = presses.lands(1_400);
-    const two = presses.lands(1_402);
-    presses.told({ ...MAIN, at: 1_000, said: first });
-    presses.told({ ...MAIN, at: 1_250, said: second });
-    assert.deepEqual([named(one), named(two)], ["doubt", "doubt"]);
-  });
+void test("Submit, then Save are both in doubt when a busy app heard them at once", () => {
+  const presses = pressesIn();
+  const one = presses.lands(1_400);
+  const two = presses.lands(1_402);
+  presses.told({ ...MAIN, at: 1_000, said: SUBMIT });
+  presses.told({ ...MAIN, at: 1_250, said: SAVE });
+  assert.deepEqual([named(one), named(two)], ["doubt", "doubt"]);
+});
 
-  void test(`${name} are both in doubt when a busy app heard the first as the second came`, () => {
-    const presses = pressesIn();
-    const one = presses.lands(1_210);
-    const two = presses.lands(1_400);
-    presses.told({ ...MAIN, at: 1_000, said: first });
-    presses.told({ ...MAIN, at: 1_200, said: second });
-    assert.deepEqual([named(one), named(two)], ["doubt", "doubt"]);
-  });
-}
+void test("Submit, then Save are both in doubt when a busy app heard the first as the second came", () => {
+  const presses = pressesIn();
+  const one = presses.lands(1_210);
+  const two = presses.lands(1_400);
+  presses.told({ ...MAIN, at: 1_000, said: SUBMIT });
+  presses.told({ ...MAIN, at: 1_200, said: SAVE });
+  assert.deepEqual([named(one), named(two)], ["doubt", "doubt"]);
+});
 
 void test("a double click a busy app heard late names the one button both clicks name", () => {
   const presses = pressesIn();
@@ -107,17 +102,13 @@ void test("the app keeps no more than the last few presses in a page", () => {
   assert.deepEqual([named(first), named(second)], ["untold", "Submit application"]);
 });
 
-for (const [name, second] of [
-  ["the same button", SUBMIT],
-  ["another button", SAVE],
-] as const)
-  void test(`two presses heard at once are in doubt when two frames tell of ${name}`, () => {
-    const presses = pressesIn();
-    const both = [presses.lands(1_400), presses.lands(1_402)];
-    presses.told({ ...MAIN, at: 1_000, said: SUBMIT });
-    presses.told({ ...INSIDE, at: 1_250, said: second });
-    assert.deepEqual(both.map(named), ["doubt", "doubt"]);
-  });
+void test("two presses heard at once are in doubt when two frames tell of the same button", () => {
+  const presses = pressesIn();
+  const both = [presses.lands(1_400), presses.lands(1_402)];
+  presses.told({ ...MAIN, at: 1_000, said: SUBMIT });
+  presses.told({ ...INSIDE, at: 1_250, said: SUBMIT });
+  assert.deepEqual(both.map(named), ["doubt", "doubt"]);
+});
 
 for (const [name, address, end] of [
   ["went to another site", "http://ads.example/form", "doubt"],

@@ -49,76 +49,74 @@ async function submits(app: RunningApp, say: Say, form: string) {
   await tabPage(app, form).getByRole("button", { name: "Submit application" }).click();
 }
 
-for (const language of ["en", "ar"] as const) {
-  void test(
-    `in ${language}, a form the site confirms moves its application to Applied, and the line moves it back`,
-    LIMIT,
-    async () => {
-      const form = `${PAGE}#script=/sent/json`;
-      const app = await appWith(`applied-${language}`, language, turnsIn(language, form, [FILL]));
-      const say = messagesOf(language);
-      try {
-        const { page } = app;
-        await submits(app, say, form);
-        await shown(line(page).getByText(say("feed.applied", { site: SITE })), {
-          timeout: STEP_MS,
-        });
-        assert.equal(await statusNow(page), "applied");
-        assert.equal(await said(page), say("feed.applied", { site: SITE }));
-        await pictures(page, `applied-${language}`);
-        const mark = page.getByRole("button", { name: say("workspace.markApplied") });
-        assert.equal(await mark.count(), 0, "an application in Applied has nothing to mark");
-        // The record keeps the day, the CV sent and the job, and says the site confirmed it.
-        const id = await page.evaluate(
-          async () => (await window.applycalm.listApplications())[0]?.id ?? "",
-        );
-        const record = await page.evaluate((of) => window.applycalm.getRecord(of), id);
-        assert.equal(record.moves.at(-1)?.site, SITE);
-        assert.equal(record.cv?.file, "resume.pdf");
-        assert.ok(record.job !== null);
-        const back = say("feed.moveBack", { status: say("status.ready") });
-        await line(page).getByRole("button", { name: back }).click();
-        await shown(line(page).getByRole("button"), { state: "detached", timeout: STEP_MS });
-        assert.equal(await statusNow(page), "ready");
-        // Opened again, the application reads no old line out.
-        await page.evaluate(() => {
-          location.hash = "#applications";
-        });
-        await shown(page.locator('[data-screen="applications"]'), { timeout: STEP_MS });
-        await page.locator(`[data-part=sidebar] a[href="#workspace/${id}"]`).click();
-        await shown(line(page), { timeout: STEP_MS });
-        assert.equal(await said(page), "");
-      } finally {
-        await app.close();
-      }
-    },
-  );
+void test(
+  "in ar, a form the site confirms moves its application to Applied, and the line moves it back",
+  LIMIT,
+  async () => {
+    const form = `${PAGE}#script=/sent/json`;
+    const app = await appWith("applied-ar", "ar", turnsIn("ar", form, [FILL]));
+    const say = messagesOf("ar");
+    try {
+      const { page } = app;
+      await submits(app, say, form);
+      await shown(line(page).getByText(say("feed.applied", { site: SITE })), {
+        timeout: STEP_MS,
+      });
+      assert.equal(await statusNow(page), "applied");
+      assert.equal(await said(page), say("feed.applied", { site: SITE }));
+      await pictures(page, "applied-ar");
+      const mark = page.getByRole("button", { name: say("workspace.markApplied") });
+      assert.equal(await mark.count(), 0, "an application in Applied has nothing to mark");
+      // The record keeps the day, the CV sent and the job, and says the site confirmed it.
+      const id = await page.evaluate(
+        async () => (await window.applycalm.listApplications())[0]?.id ?? "",
+      );
+      const record = await page.evaluate((of) => window.applycalm.getRecord(of), id);
+      assert.equal(record.moves.at(-1)?.site, SITE);
+      assert.equal(record.cv?.file, "resume.pdf");
+      assert.ok(record.job !== null);
+      const back = say("feed.moveBack", { status: say("status.ready") });
+      await line(page).getByRole("button", { name: back }).click();
+      await shown(line(page).getByRole("button"), { state: "detached", timeout: STEP_MS });
+      assert.equal(await statusNow(page), "ready");
+      // Opened again, the application reads no old line out.
+      await page.evaluate(() => {
+        location.hash = "#applications";
+      });
+      await shown(page.locator('[data-screen="applications"]'), { timeout: STEP_MS });
+      await page.locator(`[data-part=sidebar] a[href="#workspace/${id}"]`).click();
+      await shown(line(page), { timeout: STEP_MS });
+      assert.equal(await said(page), "");
+    } finally {
+      await app.close();
+    }
+  },
+);
 
-  void test(
-    `in ${language}, a form that comes back with errors moves nothing, and its line offers Mark as applied`,
-    LIMIT,
-    async () => {
-      const form = `${PAGE}#loads=/sent/error`;
-      const app = await appWith(`unclear-${language}`, language, turnsIn(language, form, [FILL]));
-      const say = messagesOf(language);
-      try {
-        const { page } = app;
-        await submits(app, say, form);
-        const asks = say("feed.maybeSent", { site: SITE });
-        await shown(line(page).getByText(asks), { timeout: STEP_MS });
-        assert.equal(await statusNow(page), "ready");
-        assert.equal(await said(page), asks);
-        await pictures(page, `unclear-${language}`);
-        const mark = page.getByRole("button", { name: say("workspace.markApplied") });
-        assert.equal(await mark.count(), 1, "the header leaves the button to the line");
-        await mark.click();
-        await shown(page.locator('section[data-part="record"]'), { timeout: STEP_MS });
-        assert.equal(await statusNow(page), "applied");
-      } finally {
-        await app.close();
-      }
-    },
-  );
-}
+void test(
+  "in en, a form that comes back with errors moves nothing, and its line offers Mark as applied",
+  LIMIT,
+  async () => {
+    const form = `${PAGE}#loads=/sent/error`;
+    const app = await appWith("unclear-en", "en", turnsIn("en", form, [FILL]));
+    const say = messagesOf("en");
+    try {
+      const { page } = app;
+      await submits(app, say, form);
+      const asks = say("feed.maybeSent", { site: SITE });
+      await shown(line(page).getByText(asks), { timeout: STEP_MS });
+      assert.equal(await statusNow(page), "ready");
+      assert.equal(await said(page), asks);
+      await pictures(page, "unclear-en");
+      const mark = page.getByRole("button", { name: say("workspace.markApplied") });
+      assert.equal(await mark.count(), 1, "the header leaves the button to the line");
+      await mark.click();
+      await shown(page.locator('section[data-part="record"]'), { timeout: STEP_MS });
+      assert.equal(await statusNow(page), "applied");
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 void test("the app never came to the front while the tests ran", neverInFront);

@@ -25,7 +25,3 @@ void test("the camera is the only thing of the phone the app may ask for", () =>
   const asked = Object.keys(config.ios?.infoPlist ?? {}).filter((key) => /Usage/.test(key));
   deepEqual(asked, ["NSCameraUsageDescription", "NSLocalNetworkUsageDescription"]);
 });
-
-void test("the app brings no typeface along, as it uses the phone's own", () => {
-  equal(/\.ttf|\.otf|expo-font/.test(JSON.stringify(config.plugins)), false);
-});

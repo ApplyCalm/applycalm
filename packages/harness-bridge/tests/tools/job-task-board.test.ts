@@ -56,7 +56,10 @@ void test("a search for another page after Hand back keeps the page the person t
 
 void test("the first turn leaves a board's Apply link alone and gives the posting's address", () => {
   const { prompt } = jobTurn(LINK, NONE);
-  assert.match(prompt, /On a job board, open no link that applies, such as Apply or Easy Apply/);
+  assert.match(
+    prompt,
+    /On a job board, open no link that applies, such as Apply or Easy Apply, in whatever language/,
+  );
   assert.match(prompt, /give the posting's own address/);
 });
 

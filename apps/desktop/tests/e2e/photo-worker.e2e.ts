@@ -56,22 +56,6 @@ async function open(name: string, language: "en" | "ar") {
   return startDevApp(data, new URL(address).origin);
 }
 
-void test("the development app loads its HEIC worker from Vite", LIMIT, async () => {
-  const app = await open("photo-worker", "en");
-  const say = messagesOf("en");
-  try {
-    const { page } = app;
-    await shown(page.locator("[data-screen]"), { timeout: STEP_MS });
-    await importCvs(page);
-    await toFitCard(page, say, { link, form });
-    await pick(page, [blocks, png("end.png", await drawnPng(page, "Form"))]);
-    await shown(page.getByRole("img", { name: "end.png" }), { timeout: STEP_MS });
-    assert.deepEqual(await held(page, say), ["blocks.jpg", "end.png"]);
-  } finally {
-    await app.close();
-  }
-});
-
 void test(
   "Remove lets the next file through while the decoder import is stalled",
   LIMIT,
@@ -192,198 +176,193 @@ for (const language of ["en", "ar"] as const) {
       }
     },
   );
-  void test(
-    `in ${language}, preparing another photo keeps the focused Remove button visible`,
-    LIMIT,
-    async () => {
-      const app = await open(`photo-focus-${language}`, language);
-      const say = messagesOf(language);
-      const release = Promise.withResolvers<void>();
-      try {
-        const { page } = app;
-        await shown(page.locator("[data-screen]"), { timeout: STEP_MS });
-        await importCvs(page);
-        await toFitCard(page, say, { link, form });
-        const bytes = await drawnPng(page, "Form");
-        const pictures = Array.from({ length: 8 }, (_, i) => png(`form-${i}.png`, bytes));
-        await pick(page, pictures);
-        await holds(page, say, pictures.length);
-        const first = page.getByRole("button", {
-          name: say("composer.removePicture", { name: "form-0.png" }),
-        });
-        await first.focus();
-        const visible = () =>
-          first.evaluate((button) => {
-            const row = button.closest("ul")?.getBoundingClientRect();
-            const rect = button.getBoundingClientRect();
-            return (
-              document.activeElement === button &&
-              row &&
-              rect.x >= row.x &&
-              rect.x + rect.width <= row.x + row.width
-            );
-          });
-        assert.ok(await visible());
-        const started = await holdWorker(page, release.promise);
-        await pick(page, [blocks]);
-        await started();
-        await shown(page.locator("[data-part=preparing-photo]"));
-        await page.screenshot({
-          path: join(desktop, "dist/e2e/composer-photos", language + "-focus.png"),
-        });
-        assert.ok(await visible());
-        await page.keyboard.press("Space");
-        assert.deepEqual(
-          await held(page, say),
-          pictures.slice(1).map((item) => item.name),
-        );
-        release.resolve();
-        await holds(page, say, pictures.length);
-      } finally {
-        release.resolve();
-        await app.close();
-      }
-    },
-  );
-  void test(
-    `in ${language}, cancel waiting files while keeping the photo already converting`,
-    LIMIT,
-    async () => {
-      const app = await open(`photo-wait-${language}`, language);
-      const say = messagesOf(language);
-      const release = Promise.withResolvers<void>();
-      try {
-        const { page } = app;
-        await shown(page.locator("[data-screen]"), { timeout: STEP_MS });
-        await importCvs(page);
-        await toFitCard(page, say, { link, form });
-        const later = png("later.png", await drawnPng(page, "Later"));
-        const started = await holdWorker(page, release.promise);
-        await pick(page, [blocks]);
-        await started();
-        const preparing = page.locator("[data-part=preparing-photo]");
-        assert.equal(await preparing.count(), 1);
-        await shown(preparing.getByText(say("composer.preparing"), { exact: true }));
-        assert.equal(await preparing.locator("bdi").textContent(), blocks.name);
-        const notice = page.locator("#draft-files-note");
-        assert.equal(await notice.textContent({ timeout: STEP_MS }), say("composer.draftFiles"));
-        assert.deepEqual(await held(page, say), []);
-        await pick(page, [later]);
-        const cancel = page.locator("[data-part=cancel-waiting]");
-        assert.equal(await cancel.count(), 1);
-        await shown(cancel);
-        assert.equal(await notice.count(), 1);
-        await page.screenshot({
-          path: join(desktop, "dist/e2e/composer-photos", language + "-waiting.png"),
-        });
-        await cancel.click();
-        await shown(cancel, { state: "hidden" });
-        const field = page.getByRole("textbox", { name: say("composer.label") });
-        assert.equal(await field.evaluate((el) => el === document.activeElement), true);
-        await field.fill("Please check the photo.");
-        const send = page.getByRole("button", { name: say("composer.send") });
-        assert.equal(await send.isEnabled(), false);
-        const tile = await preparing.locator("..").elementHandle();
-        release.resolve();
-        await holds(page, say, 1);
-        assert.equal(await preparing.count(), 0);
-        assert.equal(await tile.evaluate((el) => el.querySelector("img")?.alt), "blocks.jpg");
-        assert.deepEqual(await held(page, say), ["blocks.jpg"]);
-        assert.ok(await send.isEnabled());
-      } finally {
-        release.resolve();
-        await app.close();
-      }
-    },
-  );
-  void test(
-    `in ${language}, remove a converting photo after returning to its draft and keep the next file`,
-    LIMIT,
-    async () => {
-      const app = await open(`photo-remove-${language}`, language);
-      const say = messagesOf(language);
-      const release = Promise.withResolvers<void>();
-      try {
-        const { page } = app;
-        await shown(page.locator("[data-screen]"), { timeout: STEP_MS });
-        await importCvs(page);
-        await toFitCard(page, say, { link, form });
-        const id = shownId(page);
-        const started = await holdWorker(page, release.promise);
-        const name = "نموذج الطلب (work copy).heic";
-        const later = png("later.png", await drawnPng(page, "Later"));
-        await pick(page, [{ ...blocks, name }, later]);
-        await started();
-        const preparing = page.locator("[data-part=preparing-photo]");
-        assert.equal(await preparing.count(), 1);
-        const notice = page.locator("#draft-files-note");
-        assert.equal(await notice.count(), 1);
-        await openNew(page, say);
-        await shown(preparing, { state: "hidden" });
-        assert.equal(await notice.count(), 0);
-        await openRow(page, id);
-        await shown(preparing.getByText(name, { exact: true }));
-        assert.equal(await notice.count(), 1);
-        await page.screenshot({
-          path: join(desktop, "dist/e2e/composer-photos", language + "-preparing.png"),
-        });
-        await page.getByRole("button", { name: say("composer.removePicture", { name }) }).click();
-        await holds(page, say, 1);
-        assert.deepEqual(await held(page, say), ["later.png"]);
-        assert.equal(await notice.count(), 1);
-        assert.equal(await preparing.count(), 0);
-        assert.equal(await page.locator("[data-part=attach-refused]").textContent(), "");
-        const field = page.getByRole("textbox", { name: say("composer.label") });
-        assert.equal(await field.evaluate((el) => el === document.activeElement), true);
-        await field.fill("Check the second photo.");
-        assert.ok(await page.getByRole("button", { name: say("composer.send") }).isEnabled());
-      } finally {
-        release.resolve();
-        await app.close();
-      }
-    },
-  );
-  void test(
-    `in ${language}, a worker that fails to start cannot block later attachments`,
-    LIMIT,
-    async () => {
-      const app = await open(`photo-worker-failure-${language}`, language);
-      const say = messagesOf(language);
-      try {
-        const { page } = app;
-        await shown(page.locator("[data-screen]"), { timeout: STEP_MS });
-        await importCvs(page);
-        await toFitCard(page, say, { link, form });
-        await page.context().route(/worker_file/u, (route) => route.abort(), { times: 1 });
-        await pick(page, [blocks]);
-        const message = page.locator("[data-part=attach-refused]").filter({ hasText: blocks.name });
-        await shown(message, { timeout: STEP_MS });
-        assert.notEqual(
-          await message.textContent(),
-          say("composer.refused.kind", { name: blocks.name }),
-        );
-        await refusal(page, say("composer.refused.conversion", { name: blocks.name }));
-        assert.equal(await page.locator("[data-part=preparing-photo]").count(), 0);
-        await page.screenshot({ path: join(desktop, "dist", `photo-failure-${language}.png`) });
-        await pick(page, [
-          { ...blocks, name: "new.heif" },
-          png("after.png", await drawnPng(page, "Next")),
-        ]);
-        await holds(page, say, 2);
-        assert.deepEqual(await held(page, say), ["new.jpg", "after.png"]);
-        await page
-          .getByRole("textbox", { name: say("composer.label") })
-          .fill("Check these pictures.");
-        assert.equal(
-          await page.getByRole("button", { name: say("composer.send") }).isEnabled(),
-          true,
-        );
-      } finally {
-        await app.close();
-      }
-    },
-  );
 }
+
+void test(
+  "in ar, preparing another photo keeps the focused Remove button visible",
+  LIMIT,
+  async () => {
+    const app = await open("photo-focus-ar", "ar");
+    const say = messagesOf("ar");
+    const release = Promise.withResolvers<void>();
+    try {
+      const { page } = app;
+      await shown(page.locator("[data-screen]"), { timeout: STEP_MS });
+      await importCvs(page);
+      await toFitCard(page, say, { link, form });
+      const bytes = await drawnPng(page, "Form");
+      const pictures = Array.from({ length: 8 }, (_, i) => png(`form-${i}.png`, bytes));
+      await pick(page, pictures);
+      await holds(page, say, pictures.length);
+      const first = page.getByRole("button", {
+        name: say("composer.removePicture", { name: "form-0.png" }),
+      });
+      await first.focus();
+      const visible = () =>
+        first.evaluate((button) => {
+          const row = button.closest("ul")?.getBoundingClientRect();
+          const rect = button.getBoundingClientRect();
+          return (
+            document.activeElement === button &&
+            row &&
+            rect.x >= row.x &&
+            rect.x + rect.width <= row.x + row.width
+          );
+        });
+      assert.ok(await visible());
+      const started = await holdWorker(page, release.promise);
+      await pick(page, [blocks]);
+      await started();
+      await shown(page.locator("[data-part=preparing-photo]"));
+      await page.screenshot({
+        path: join(desktop, "dist/e2e/composer-photos", "ar-focus.png"),
+      });
+      assert.ok(await visible());
+      await page.keyboard.press("Space");
+      assert.deepEqual(
+        await held(page, say),
+        pictures.slice(1).map((item) => item.name),
+      );
+      release.resolve();
+      await holds(page, say, pictures.length);
+    } finally {
+      release.resolve();
+      await app.close();
+    }
+  },
+);
+
+void test(
+  "in en, cancel waiting files while keeping the photo already converting",
+  LIMIT,
+  async () => {
+    const app = await open("photo-wait-en", "en");
+    const say = messagesOf("en");
+    const release = Promise.withResolvers<void>();
+    try {
+      const { page } = app;
+      await shown(page.locator("[data-screen]"), { timeout: STEP_MS });
+      await importCvs(page);
+      await toFitCard(page, say, { link, form });
+      const later = png("later.png", await drawnPng(page, "Later"));
+      const started = await holdWorker(page, release.promise);
+      await pick(page, [blocks]);
+      await started();
+      const preparing = page.locator("[data-part=preparing-photo]");
+      assert.equal(await preparing.count(), 1);
+      await shown(preparing.getByText(say("composer.preparing"), { exact: true }));
+      assert.equal(await preparing.locator("bdi").textContent(), blocks.name);
+      const notice = page.locator("#draft-files-note");
+      assert.equal(await notice.textContent({ timeout: STEP_MS }), say("composer.draftFiles"));
+      assert.deepEqual(await held(page, say), []);
+      await pick(page, [later]);
+      const cancel = page.locator("[data-part=cancel-waiting]");
+      assert.equal(await cancel.count(), 1);
+      await shown(cancel);
+      assert.equal(await notice.count(), 1);
+      await page.screenshot({
+        path: join(desktop, "dist/e2e/composer-photos", "en-waiting.png"),
+      });
+      await cancel.click();
+      await shown(cancel, { state: "hidden" });
+      const field = page.getByRole("textbox", { name: say("composer.label") });
+      assert.equal(await field.evaluate((el) => el === document.activeElement), true);
+      await field.fill("Please check the photo.");
+      const send = page.getByRole("button", { name: say("composer.send") });
+      assert.equal(await send.isEnabled(), false);
+      const tile = await preparing.locator("..").elementHandle();
+      release.resolve();
+      await holds(page, say, 1);
+      assert.equal(await preparing.count(), 0);
+      assert.equal(await tile.evaluate((el) => el.querySelector("img")?.alt), "blocks.jpg");
+      assert.deepEqual(await held(page, say), ["blocks.jpg"]);
+      assert.ok(await send.isEnabled());
+    } finally {
+      release.resolve();
+      await app.close();
+    }
+  },
+);
+
+void test(
+  "in ar, remove a converting photo after returning to its draft and keep the next file",
+  LIMIT,
+  async () => {
+    const app = await open("photo-remove-ar", "ar");
+    const say = messagesOf("ar");
+    const release = Promise.withResolvers<void>();
+    try {
+      const { page } = app;
+      await shown(page.locator("[data-screen]"), { timeout: STEP_MS });
+      await importCvs(page);
+      await toFitCard(page, say, { link, form });
+      const id = shownId(page);
+      const started = await holdWorker(page, release.promise);
+      const name = "نموذج الطلب (work copy).heic";
+      const later = png("later.png", await drawnPng(page, "Later"));
+      await pick(page, [{ ...blocks, name }, later]);
+      await started();
+      const preparing = page.locator("[data-part=preparing-photo]");
+      assert.equal(await preparing.count(), 1);
+      const notice = page.locator("#draft-files-note");
+      assert.equal(await notice.count(), 1);
+      await openNew(page, say);
+      await shown(preparing, { state: "hidden" });
+      assert.equal(await notice.count(), 0);
+      await openRow(page, id);
+      await shown(preparing.getByText(name, { exact: true }));
+      assert.equal(await notice.count(), 1);
+      await page.screenshot({
+        path: join(desktop, "dist/e2e/composer-photos", "ar-preparing.png"),
+      });
+      await page.getByRole("button", { name: say("composer.removePicture", { name }) }).click();
+      await holds(page, say, 1);
+      assert.deepEqual(await held(page, say), ["later.png"]);
+      assert.equal(await notice.count(), 1);
+      assert.equal(await preparing.count(), 0);
+      assert.equal(await page.locator("[data-part=attach-refused]").textContent(), "");
+      const field = page.getByRole("textbox", { name: say("composer.label") });
+      assert.equal(await field.evaluate((el) => el === document.activeElement), true);
+      await field.fill("Check the second photo.");
+      assert.ok(await page.getByRole("button", { name: say("composer.send") }).isEnabled());
+    } finally {
+      release.resolve();
+      await app.close();
+    }
+  },
+);
+
+void test("in en, a worker that fails to start cannot block later attachments", LIMIT, async () => {
+  const app = await open("photo-worker-failure-en", "en");
+  const say = messagesOf("en");
+  try {
+    const { page } = app;
+    await shown(page.locator("[data-screen]"), { timeout: STEP_MS });
+    await importCvs(page);
+    await toFitCard(page, say, { link, form });
+    await page.context().route(/worker_file/u, (route) => route.abort(), { times: 1 });
+    await pick(page, [blocks]);
+    const message = page.locator("[data-part=attach-refused]").filter({ hasText: blocks.name });
+    await shown(message, { timeout: STEP_MS });
+    assert.notEqual(
+      await message.textContent(),
+      say("composer.refused.kind", { name: blocks.name }),
+    );
+    await refusal(page, say("composer.refused.conversion", { name: blocks.name }));
+    assert.equal(await page.locator("[data-part=preparing-photo]").count(), 0);
+    await page.screenshot({ path: join(desktop, "dist", "photo-failure-en.png") });
+    await pick(page, [
+      { ...blocks, name: "new.heif" },
+      png("after.png", await drawnPng(page, "Next")),
+    ]);
+    await holds(page, say, 2);
+    assert.deepEqual(await held(page, say), ["new.jpg", "after.png"]);
+    await page.getByRole("textbox", { name: say("composer.label") }).fill("Check these pictures.");
+    assert.equal(await page.getByRole("button", { name: say("composer.send") }).isEnabled(), true);
+  } finally {
+    await app.close();
+  }
+});
 
 for (const action of ["remove", "replace", "cancel active"] as const) {
   void test(`${action} replacement during photo preparation`, LIMIT, async () => {

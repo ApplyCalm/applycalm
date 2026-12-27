@@ -57,21 +57,6 @@ const ENGLISH_LIGHT: Settings = { language: "en", appearance: "light" };
 const prefersDark = (page: Page) =>
   page.evaluate(() => matchMedia("(prefers-color-scheme: dark)").matches);
 
-void test(
-  "the appearance control names light, dark and the system's, with one current",
-  LIMIT,
-  async () => {
-    const app = await startOnSettings(freshFolder("appearance-names"), ENGLISH);
-    try {
-      const names = await radios(app.page, "Appearance").allInnerTexts();
-      assert.deepEqual(names, ["Light", "Dark", "Follow the system"]);
-      assert.deepEqual(await checkedNames(app.page, "Appearance"), ["Follow the system"]);
-    } finally {
-      await app.close();
-    }
-  },
-);
-
 void test("the browser's pages start on the app's own look, of three", LIMIT, async () => {
   const app = await startOnSettings(freshFolder("browser-look-names"), ENGLISH, "browser");
   try {

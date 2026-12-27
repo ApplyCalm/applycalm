@@ -56,30 +56,31 @@ for (const language of ["en", "ar"] as const) {
     for (const said of words.slice(0, 5))
       assert.ok(said.includes(time.replaceAll(/\s/gu, String.fromCharCode(160))), said);
   });
-
-  void test(`in ${language}, a helper stopped before the person's yes says that it never started`, () => {
-    const { notStarted, workingNow } = { en, ar }[language].feed.helper;
-    for (const state of ["byPerson", "turnEnded"] as const)
-      assert.equal(standingOf(t, row(state, null), language), notStarted);
-    assert.equal(standingOf(t, row("working", null), language), workingNow);
-  });
-
-  void test(`in ${language}, a failed helper says why in place of an answer, and an old one says nothing`, () => {
-    const failed = row("failed");
-    const words = [
-      answerOf(t, { ...failed, why: "outOfTime" }),
-      answerOf(t, { ...failed, why: "noAnswer" }),
-      answerOf(t, { ...failed, why: "notReady" }),
-      answerOf(t, { ...failed, why: "providerChanged" }),
-      answerOf(t, { ...failed, why: "siteTakenBack" }),
-    ];
-    const { outOfTime, noAnswer, notReady, providerChanged, siteTakenBack } = { en, ar }[language]
-      .feed.helper;
-    assert.deepEqual(words, [outOfTime, noAnswer, notReady, providerChanged, siteTakenBack]);
-    assert.equal(answerOf(t, failed), undefined);
-    assert.equal(answerOf(t, { ...row("finished"), result: "No gap." }), "No gap.");
-  });
 }
+
+void test("a helper stopped before the person's yes says that it never started", () => {
+  const t = i18n.getFixedT("en");
+  const { notStarted, workingNow } = en.feed.helper;
+  for (const state of ["byPerson", "turnEnded"] as const)
+    assert.equal(standingOf(t, row(state, null), "en"), notStarted);
+  assert.equal(standingOf(t, row("working", null), "en"), workingNow);
+});
+
+void test("a failed helper says why in place of an answer, and an old one says nothing", () => {
+  const t = i18n.getFixedT("en");
+  const failed = row("failed");
+  const words = [
+    answerOf(t, { ...failed, why: "outOfTime" }),
+    answerOf(t, { ...failed, why: "noAnswer" }),
+    answerOf(t, { ...failed, why: "notReady" }),
+    answerOf(t, { ...failed, why: "providerChanged" }),
+    answerOf(t, { ...failed, why: "siteTakenBack" }),
+  ];
+  const { outOfTime, noAnswer, notReady, providerChanged, siteTakenBack } = en.feed.helper;
+  assert.deepEqual(words, [outOfTime, noAnswer, notReady, providerChanged, siteTakenBack]);
+  assert.equal(answerOf(t, failed), undefined);
+  assert.equal(answerOf(t, { ...row("finished"), result: "No gap." }), "No gap.");
+});
 
 void test("a screen reader hears nothing of a helper at work, then its end with its task made brief", () => {
   const t = i18n.getFixedT("en");

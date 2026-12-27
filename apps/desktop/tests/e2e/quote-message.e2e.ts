@@ -96,76 +96,78 @@ const select = (page: Page, text: string, part: string) =>
     document.getSelection()?.setBaseAndExtent(node, at, node, at + words.length);
   }, part);
 
-for (const language of ["en", "ar"] as const)
-  for (const appearance of ["light", "dark"] as const) {
-    const at = `${language}-${appearance}`;
-    const words = WORDS[language];
-    const say = messagesOf(language);
+for (const [language, appearance] of [
+  ["en", "light"],
+  ["ar", "dark"],
+] as const) {
+  const at = `${language}-${appearance}`;
+  const words = WORDS[language];
+  const say = messagesOf(language);
 
-    void test(
-      `in ${at}, a reply goes into the box as a quote, and the agent gets it with the comment`,
-      LIMIT,
-      async () => {
-        const userData = freshFolder(`quote-message-${at}`);
-        const turns = [{ calls: firstTurnCalls(FORM), says: words.reply }];
-        writeFileSync(
-          fakeHarnessFile(userData),
-          JSON.stringify({ turns: [...turns, { calls: firstTurnCalls(FORM) }] }),
+  void test(
+    `in ${at}, a reply goes into the box as a quote, and the agent gets it with the comment`,
+    LIMIT,
+    async () => {
+      const userData = freshFolder(`quote-message-${at}`);
+      const turns = [{ calls: firstTurnCalls(FORM), says: words.reply }];
+      writeFileSync(
+        fakeHarnessFile(userData),
+        JSON.stringify({ turns: [...turns, { calls: firstTurnCalls(FORM) }] }),
+      );
+      const { page, close } = await startApp(userData, { language, appearance });
+      try {
+        await send(page, say, LINK);
+        await siteCard(page, say, FORM);
+        await shown(reply(page, words.reply), { timeout: STEP_MS });
+        await reply(page, words.reply).hover();
+        await page.screenshot({ path: join(shots, `${at}-button.png`) });
+        assert.ok((await apart(page, say, words.reply)) >= 24);
+        await button(page, say, words.reply).click();
+        await boxReads(page, `> ${words.reply}\n\n`);
+        assert.deepEqual(await inBox(page), { focused: true, atEnd: true });
+        await box(page).pressSequentially(words.comment);
+        // The part the person selected, under what they have written.
+        await select(page, words.reply, words.part);
+        await reply(page, words.reply).hover();
+        await button(page, say, words.reply).click();
+        const both = `> ${words.reply}\n\n${words.comment}\n\n> ${words.part}\n\n`;
+        await boxReads(page, both);
+        await box(page).pressSequentially(words.second);
+        await page.screenshot({ path: join(shots, `${at}-box.png`) });
+        await box(page).press("Enter");
+        const mine = feed(page).locator('li:has([data-from="person"])').last();
+        await shown(mine.getByText(words.second, { exact: true }), { timeout: STEP_MS });
+        assert.deepEqual(await mine.locator("blockquote").allInnerTexts(), [
+          words.reply,
+          words.part,
+        ]);
+        await page.screenshot({ path: join(shots, `${at}-sent.png`) });
+        await standsOut(mine, words.second, row(page, words.reply).locator("p").first());
+        // By keys alone, into the queued message while the person changes it.
+        await mine.getByRole("button", { name: say("feed.editQueued") }).click();
+        await boxReads(page, `${both}${words.second}`);
+        await page.evaluate(() => document.getSelection()?.removeAllRanges());
+        await row(page, words.reply)
+          .getByRole("button", { name: say("feed.copyMessage") })
+          .focus();
+        await page.keyboard.press("Tab");
+        await page.keyboard.press("Enter");
+        await boxReads(page, `${both}${words.second}\n\n> ${words.reply}\n\n`);
+        await page.getByRole("button", { name: say("composer.update") }).click();
+        await boxReads(page, "");
+        const card = await siteCard(page, say, FORM);
+        await card.getByRole("button", { name: say("site.reject") }).click();
+        await shown(page.locator("[data-part=queued]"), { state: "detached", timeout: STEP_MS });
+        await siteCard(page, say, FORM);
+        assert.deepEqual(
+          toldData(userData).map((data) => readData(data).messages),
+          [[], [`${both}${words.second}\n\n> ${words.reply}`]],
         );
-        const { page, close } = await startApp(userData, { language, appearance });
-        try {
-          await send(page, say, LINK);
-          await siteCard(page, say, FORM);
-          await shown(reply(page, words.reply), { timeout: STEP_MS });
-          await reply(page, words.reply).hover();
-          await page.screenshot({ path: join(shots, `${at}-button.png`) });
-          assert.ok((await apart(page, say, words.reply)) >= 24);
-          await button(page, say, words.reply).click();
-          await boxReads(page, `> ${words.reply}\n\n`);
-          assert.deepEqual(await inBox(page), { focused: true, atEnd: true });
-          await box(page).pressSequentially(words.comment);
-          // The part the person selected, under what they have written.
-          await select(page, words.reply, words.part);
-          await reply(page, words.reply).hover();
-          await button(page, say, words.reply).click();
-          const both = `> ${words.reply}\n\n${words.comment}\n\n> ${words.part}\n\n`;
-          await boxReads(page, both);
-          await box(page).pressSequentially(words.second);
-          await page.screenshot({ path: join(shots, `${at}-box.png`) });
-          await box(page).press("Enter");
-          const mine = feed(page).locator('li:has([data-from="person"])').last();
-          await shown(mine.getByText(words.second, { exact: true }), { timeout: STEP_MS });
-          assert.deepEqual(await mine.locator("blockquote").allInnerTexts(), [
-            words.reply,
-            words.part,
-          ]);
-          await page.screenshot({ path: join(shots, `${at}-sent.png`) });
-          await standsOut(mine, words.second, row(page, words.reply).locator("p").first());
-          // By keys alone, into the queued message while the person changes it.
-          await mine.getByRole("button", { name: say("feed.editQueued") }).click();
-          await boxReads(page, `${both}${words.second}`);
-          await page.evaluate(() => document.getSelection()?.removeAllRanges());
-          await row(page, words.reply)
-            .getByRole("button", { name: say("feed.copyMessage") })
-            .focus();
-          await page.keyboard.press("Tab");
-          await page.keyboard.press("Enter");
-          await boxReads(page, `${both}${words.second}\n\n> ${words.reply}\n\n`);
-          await page.getByRole("button", { name: say("composer.update") }).click();
-          await boxReads(page, "");
-          const card = await siteCard(page, say, FORM);
-          await card.getByRole("button", { name: say("site.reject") }).click();
-          await shown(page.locator("[data-part=queued]"), { state: "detached", timeout: STEP_MS });
-          await siteCard(page, say, FORM);
-          assert.deepEqual(
-            toldData(userData).map((data) => readData(data).messages),
-            [[], [`${both}${words.second}\n\n> ${words.reply}`]],
-          );
-        } finally {
-          await close();
-        }
-      },
-    );
-  }
+      } finally {
+        await close();
+      }
+    },
+  );
+}
 
 void test("the app never came to the front while the tests ran", neverInFront);

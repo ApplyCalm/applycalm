@@ -176,15 +176,6 @@ void test("a failed read that nobody waits for is an error of the page, once for
   assert.equal(now("stash-23").problem, "read");
 });
 
-void test("a deleted message never reaches the box", async () => {
-  const { calls } = callsOver(held("One.", "Two."));
-  await readNow("stash-6", calls);
-  const [one] = stashes.get("stash-6").held;
-  assert.ok(one !== undefined);
-  await deleteNow("stash-6", one, calls);
-  assert.deepEqual(now("stash-6"), { text: "", list: ["Two."], problem: undefined });
-});
-
 /** What the menu offers to put back, by its words. */
 const offered = (key: string) => stashes.get(key).deleted.map(({ text }) => text);
 

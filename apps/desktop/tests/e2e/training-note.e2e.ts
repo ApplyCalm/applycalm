@@ -25,37 +25,41 @@ async function noted(page: Page, say: Say, within: string): Promise<void> {
   await shown(screen.getByRole("button", { name: say("training.link") }), { timeout: STEP_MS });
 }
 
-for (const language of ["en", "ar"] as const)
-  for (const appearance of ["light", "dark"] as const)
-    void test(
-      `in ${language}, ${appearance}, a new application and the CV import say a personal ChatGPT plan may train on what Codex sends, with a link to its data controls`,
-      LIMIT,
-      async () => {
-        const say = messagesOf(language);
-        const app = await startApp(freshFolder(`training-${language}-${appearance}`), {
-          language,
-          appearance,
+const LOOKS = [
+  ["en", "light"],
+  ["ar", "dark"],
+] as const;
+
+for (const [language, appearance] of LOOKS)
+  void test(
+    `in ${language}, ${appearance}, a new application and the CV import say a personal ChatGPT plan may train on what Codex sends, with a link to its data controls`,
+    LIMIT,
+    async () => {
+      const say = messagesOf(language);
+      const app = await startApp(freshFolder(`training-${language}-${appearance}`), {
+        language,
+        appearance,
+      });
+      try {
+        await setPageSize(app.page, { width: 1280, height: 800 });
+        await noted(app.page, say, "workspace");
+        await app.page.screenshot({ path: join(shots, `${language}-${appearance}-new.png`) });
+        await app.page
+          .locator("[data-part=sidebar]")
+          .getByRole("link", { name: say("frame.cv") })
+          .click();
+        await app.page.getByRole("button", { name: say("cvs.add") }).click();
+        await dropFile(app.page, "lina.pdf");
+        await shown(app.page.getByText(say("import.readyNote"), { exact: true }), {
+          timeout: STEP_MS,
         });
-        try {
-          await setPageSize(app.page, { width: 1280, height: 800 });
-          await noted(app.page, say, "workspace");
-          await app.page.screenshot({ path: join(shots, `${language}-${appearance}-new.png`) });
-          await app.page
-            .locator("[data-part=sidebar]")
-            .getByRole("link", { name: say("frame.cv") })
-            .click();
-          await app.page.getByRole("button", { name: say("cvs.add") }).click();
-          await dropFile(app.page, "lina.pdf");
-          await shown(app.page.getByText(say("import.readyNote"), { exact: true }), {
-            timeout: STEP_MS,
-          });
-          await noted(app.page, say, "cv/import");
-          await app.page.screenshot({ path: join(shots, `${language}-${appearance}-import.png`) });
-        } finally {
-          await app.close();
-        }
-      },
-    );
+        await noted(app.page, say, "cv/import");
+        await app.page.screenshot({ path: join(shots, `${language}-${appearance}-import.png`) });
+      } finally {
+        await app.close();
+      }
+    },
+  );
 
 // The note stands above the files, so ten of them on the smallest window cannot push it out of
 // sight while Read my CVs waits in the header (council on #213).

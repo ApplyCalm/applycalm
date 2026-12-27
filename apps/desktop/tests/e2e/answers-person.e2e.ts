@@ -26,53 +26,51 @@ const forms = await startFormServer();
 after(async () => forms.close());
 const form = forms.pageUrl("greenhouse");
 
-for (const language of ["en", "ar"] as const) {
-  for (const action of ["take", "login"]) {
-    void test(`in ${language}, an answer after ${action} waits for Hand back`, LIMIT, async () => {
-      const first =
-        action === "take"
-          ? { ...ASK_TURN, waits: true }
-          : { calls: [...ASK_TURN.calls, handoff("login_required", "Please sign in.")] };
-      const turns = turnsIn(language, form, [first, ANSWERED_TURN]);
-      const app = await appWith(`answers-${action}-${language}`, language, turns);
-      const say = messagesOf(language);
-      try {
-        const { page } = app;
-        await toFill(page, say, form, "question");
-        const bar = browserBar(page);
-        if (action === "take")
-          await bar.getByRole("button", { name: say("browser.takeControl") }).click();
-        await untilEnded(page, action === "take" ? "ended: tookControl" : "ended");
-        const before = (await runsShown(page)).length;
-        const card = page.locator("article").filter({ hasText: WHY });
-        const answer = card.getByRole("textbox", { name: say("question.answer") });
-        await shown(answer);
-        await answer.fill(ANSWER);
-        await card.getByRole("button", { name: say("question.send") }).click();
-        await shown(card.getByText(ANSWER));
-        const back = bar.getByRole("button", { name: say("browser.handBack") });
-        await shown(back, { timeout: STEP_MS });
-        const field = tabPage(app, form).locator("#question_why");
-        assert.equal(await field.inputValue(), "");
-        assert.equal((await runsShown(page)).length, before);
-        const [waiting] = await page.evaluate(() => window.applycalm.listApplications());
-        assert.equal(waiting?.status, "needsYou");
-        await back.click();
-        await shown(page.locator("article").filter({ hasText: say("ready.filled") }), {
-          timeout: STEP_MS,
-        });
-        await untilEnded(page, "ended");
-        assert.equal((await runsShown(page)).length, before + 1);
-        assert.equal(await field.inputValue(), ANSWER);
-        assert.deepEqual(
-          forms.requests.filter((request) => request.submit),
-          [],
-        );
-      } finally {
-        await app.close();
-      }
-    });
-  }
+for (const action of ["take", "login"]) {
+  void test(`in ar, an answer after ${action} waits for Hand back`, LIMIT, async () => {
+    const first =
+      action === "take"
+        ? { ...ASK_TURN, waits: true }
+        : { calls: [...ASK_TURN.calls, handoff("login_required", "Please sign in.")] };
+    const turns = turnsIn("ar", form, [first, ANSWERED_TURN]);
+    const app = await appWith(`answers-${action}-ar`, "ar", turns);
+    const say = messagesOf("ar");
+    try {
+      const { page } = app;
+      await toFill(page, say, form, "question");
+      const bar = browserBar(page);
+      if (action === "take")
+        await bar.getByRole("button", { name: say("browser.takeControl") }).click();
+      await untilEnded(page, action === "take" ? "ended: tookControl" : "ended");
+      const before = (await runsShown(page)).length;
+      const card = page.locator("article").filter({ hasText: WHY });
+      const answer = card.getByRole("textbox", { name: say("question.answer") });
+      await shown(answer);
+      await answer.fill(ANSWER);
+      await card.getByRole("button", { name: say("question.send") }).click();
+      await shown(card.getByText(ANSWER));
+      const back = bar.getByRole("button", { name: say("browser.handBack") });
+      await shown(back, { timeout: STEP_MS });
+      const field = tabPage(app, form).locator("#question_why");
+      assert.equal(await field.inputValue(), "");
+      assert.equal((await runsShown(page)).length, before);
+      const [waiting] = await page.evaluate(() => window.applycalm.listApplications());
+      assert.equal(waiting?.status, "needsYou");
+      await back.click();
+      await shown(page.locator("article").filter({ hasText: say("ready.filled") }), {
+        timeout: STEP_MS,
+      });
+      await untilEnded(page, "ended");
+      assert.equal((await runsShown(page)).length, before + 1);
+      assert.equal(await field.inputValue(), ANSWER);
+      assert.deepEqual(
+        forms.requests.filter((request) => request.submit),
+        [],
+      );
+    } finally {
+      await app.close();
+    }
+  });
 }
 
 async function untilRefused(app: Awaited<ReturnType<typeof appWith>>) {

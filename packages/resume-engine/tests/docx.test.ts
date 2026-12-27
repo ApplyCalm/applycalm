@@ -95,16 +95,6 @@ function assertInOrder(text: string, lines: readonly string[]) {
 
 const spaced = (text: string) => text.replace(/\s+/g, " ").trim();
 
-void test("a reader gets every line of an English CV back, in order, and nothing more", async () => {
-  const text = await textOf({ kind: "docx", bytes: cvDocx(ENGLISH) });
-  assert.equal(spaced(text), spaced(linesOf(ENGLISH).join(" ")));
-});
-
-void test("a reader gets every Arabic word back as it was written, marks and all", async () => {
-  const text = await textOf({ kind: "docx", bytes: cvDocx(ARABIC) });
-  assert.equal(spaced(text), spaced(linesOf(ARABIC).join(" ")));
-});
-
 for (const template of CV_TEMPLATES)
   void test(`in ${template}, a reader gets a long CV and a bare one back whole, in either language`, async () => {
     for (const written of Object.values(LONG_CVS)) {

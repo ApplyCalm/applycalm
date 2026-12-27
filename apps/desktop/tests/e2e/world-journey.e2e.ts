@@ -83,17 +83,6 @@ const JOURNEYS: readonly Journey[] = [
     job: { company: "שביל הפרדס", role: "גנן", description: "עבודה בחיפה, משרה מלאה." },
     asks: ["תאריך תחילת עבודה אפשרי", "תאריך תחילת עבודה אפשרי", "01/03/2031"],
   },
-  {
-    name: "hi",
-    app: "ar",
-    host: "bagicha.example",
-    job: { company: "बगीचा गली", role: "माली", description: "जयपुर में पूर्णकालिक काम।" },
-    asks: [
-      "आप हमारे साथ काम क्यों करना चाहते हैं?",
-      "आप हमारे साथ काम क्यों करना चाहते हैं?",
-      "मुझे बगीचों में काम करना अच्छा लगता है।",
-    ],
-  },
 ];
 
 // The German form takes no application without a CV.

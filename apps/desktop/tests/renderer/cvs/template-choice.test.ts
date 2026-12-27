@@ -62,17 +62,6 @@ void test("a template saved after a newer choice leaves the page to that one", a
   assert.equal(shown.get("1"), "modern");
 });
 
-void test("a template that was not saved goes back to the saved one, and its choice fails", async () => {
-  const { choose, saves, reads, shown } = choices();
-  const failed = assert.rejects(choose("1", "compact"), REFUSED);
-  assert.equal(shown.get("1"), "compact");
-  saves[0]?.reject(REFUSED);
-  await tick();
-  reads[0]?.resolve();
-  await failed;
-  assert.equal(shown.get("1"), "clean-classic");
-});
-
 void test("a save that fails after a newer choice changes nothing on the page", async () => {
   const { choose, saves, reads, shown, lost } = choices();
   const first = choose("1", "compact");
@@ -108,6 +97,7 @@ void test("a newer choice made while the saved one is read stays on the page", a
 void test("a choice on another CV leaves a failed one its message", async () => {
   const { choose, saves, reads, shown } = choices();
   const failed = assert.rejects(choose("1", "compact"), REFUSED);
+  assert.equal(shown.get("1"), "compact");
   const other = choose("2", "modern");
   saves[0]?.reject(REFUSED);
   saves[1]?.resolve();

@@ -13,7 +13,7 @@ import {
 } from "@applycalm/core/saved-answers";
 import { packTurn } from "../../src/tools/job-task.ts";
 import { askRead, refusalOf, savedForAgent, stillSaved } from "../../src/tools/person-reader.ts";
-import { call, Found, kinds, looked, saved, slowTest, store, withRun } from "./fill-run.ts";
+import { call, Found, looked, saved, slowTest, store, withRun } from "./fill-run.ts";
 import { PAST_READS, parted } from "./person-shapes.ts";
 
 const msOf = ({ user, system }: NodeJS.CpuUsage) => (user + system) / 1000;
@@ -56,19 +56,6 @@ async function duringLookup<A, E>(
     await db.dispose();
   }
 }
-
-void slowTest("the app takes its next turn while a long question is read", async () => {
-  const reading = refusalOf({ question: parted("a") });
-  assert.equal(await firstOf(reading), "turn");
-  assert.equal(await reading, undefined);
-});
-
-void slowTest("the app takes its next turn while saved questions are read", async () => {
-  const answers = [{ question: parted("b"), answer: "Kept the books." }];
-  const reading = savedForAgent(answers);
-  assert.equal(await firstOf(reading), "turn");
-  assert.deepEqual(await reading, answers);
-});
 
 void test("a read the reader cannot finish fails with every read it owes, and the next read starts a new reader", async () => {
   // Past the 1,000 characters ac_ask_user takes, which the reader refuses to read.
@@ -262,22 +249,6 @@ void test("stillSaved keeps each answer handed on that is saved now unchanged, i
   assert.deepEqual(stillSaved(handed, now), [now[0], now[3]]);
 });
 
-void test("the reader refuses a question for the person only and keeps an ordinary one", async () => {
-  assert.equal(await refusalOf({ question: "What is your passport number?" }), "question");
-  assert.equal(
-    await refusalOf({
-      question: "Your details",
-      draft: "Passport number: K0000000",
-    }),
-    "draft",
-  );
-  const answers = [
-    { question: "What is your passport number?", answer: "K0000000" },
-    { question: "Notice period", answer: "4 weeks" },
-  ];
-  assert.deepEqual(await savedForAgent(answers), [answers[1]]);
-});
-
 void test("the reader says that a question whether the person holds a passport takes only Yes or No, and refuses one whether they hold a bank account", async () => {
   const held = { question: "Do you have a valid UK passport?" };
   assert.deepEqual(await askRead(held), { refusal: undefined, yesNo: true });
@@ -300,23 +271,5 @@ void slowTest(
       assert.equal(result?.isError, false);
       assert.ok(own < all / 4, `${own} ms of the app's own thread, ${all} ms in all`);
       assert.equal(asked(), 1);
-    }),
-);
-
-void slowTest(
-  "a draft whose short names take the reader past its 100,000 reads of the guard is refused in words of its own",
-  () =>
-    withRun("person-reader", async ({ server, folder, application, asked }) => {
-      const since = process.cpuUsage();
-      const result = await call(server, "ac_ask_user", PAST_READS);
-      // The reader refuses it at its 100,000th read, in about 1 s of its work on the owner's computer.
-      assert.ok(msOf(process.cpuUsage(since)) < 5_000, `${msOf(process.cpuUsage(since))} ms`);
-      assert.equal(result?.isError, true);
-      assert.match(
-        result?.content[0]?.text ?? "",
-        /ApplyCalm reads no question or draft with so many parts/,
-      );
-      assert.deepEqual(await kinds(folder, application), []);
-      assert.equal(asked(), 0);
     }),
 );

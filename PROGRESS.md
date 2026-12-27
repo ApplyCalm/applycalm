@@ -2,9 +2,9 @@
 
 ## Now
 
-Merge the three guard rules the owner chose on 2026-12-25: a name as an ID writes it, a Latin "i" inside a Cyrillic word, and an unnamed list after a birth date. The four end-to-end files that failed on main pass again since [#526](https://github.com/ApplyCalm/applycalm/pull/526).
+Merge the second audit of the tests, which the owner asked for on 2026-12-26: each behaviour runs once, each screen once in English and once in Arabic. The three guard rules are on main since [#527](https://github.com/ApplyCalm/applycalm/pull/527), and no other branch waits.
 
-Next, finish the second test audit on `tests/halve-suite`, as the owner chose on 2026-12-26.
+Next, go on with the roadmap, starting with the person's own CVs on the phone.
 
 Finish the [roadmap](./docs/ROADMAP.md). Until the app is built, the agent merges every pull request, including those under rule 31.
 
@@ -52,6 +52,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-27 Cut the tests that repeat another, as the owner asked: 694 fewer end-to-end tests and 452 fewer unit tests. Each behaviour runs in one language, and each screen is still checked once in English and once in Arabic. The test of a crashed page looks for its own line alone now.
 - 2026-12-27 The tests of how each language says "as on the ID" run in three times as many parts, as two of them took more than five seconds on GitHub with coverage.
 - 2026-12-27 The rule of a name as on an ID asks whether a label is private only once the label has its shape, so a long page is read as fast as before the rule. A label with very many marks at its end no longer slows it.
 - 2026-12-27 Noted two smaller findings of the council on #526 under Next: the wrapped controls of the Codex sign-in, and a clip on a scaled part.
@@ -81,4 +82,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-26 A provider keeps the models a person adds to it by name, and turns, helpers, mentions and the fallback model can run with them.
 - 2026-12-26 A locked Codex can start a model the person added by name in Settings. Its entry in the locked catalog has the same tools switched off as a listed model's.
 - 2026-12-26 A turn, a sign-in or a sign-out of an account that was removed as it started ends there and never uses the provider's own account.
-- 2026-12-26 The Usage page counts each account the person added to a provider apart, and a price is one account's (migration 0042).

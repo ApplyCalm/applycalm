@@ -2,10 +2,8 @@ import assert from "node:assert/strict";
 import {
   chmodSync,
   existsSync,
-  mkdirSync,
   readFileSync,
   realpathSync,
-  renameSync,
   statSync,
   symlinkSync,
   unlinkSync,
@@ -191,66 +189,6 @@ void test(
     }
   },
 );
-
-void test(
-  "a managed folder replaced after Codex saves a key needs a new account",
-  LIMIT,
-  async () => {
-    const data = freshFolder("managed-switch");
-    const home = join(data, "codex-accounts", account, "home");
-    mkdirSync(home, { recursive: true, mode: 0o700 });
-    writeFileSync(join(home, "after-save"), "");
-    const app = await startApp(
-      data,
-      {
-        language: "en",
-        appearance: "light",
-        codexPath,
-        codexAccounts: [{ id: account, name: "Work" }],
-      },
-      { HOME: freshFolder("managed-user") },
-    );
-    try {
-      const pending = app.page.evaluate(
-        (id) => window.applycalm.signInCodexKey(id, "made-up-key-0001"),
-        account,
-      );
-      await waitForCue(home, "saved", STEP_MS);
-      renameSync(home, home + "-moved");
-      writeFileSync(home, "");
-      assert.equal((await pending).kind, "homeChanged");
-    } finally {
-      await app.close();
-    }
-  },
-);
-
-void test("an app-managed login works below a linked data folder", LIMIT, async () => {
-  const data = freshFolder("data");
-  const linked = join(freshFolder("links"), "data");
-  symlinkSync(data, linked, "dir");
-  const home = join(data, "codex-accounts", account, "home");
-  mkdirSync(home, { recursive: true, mode: 0o700 });
-  const marker = join(home, "test-login");
-  writeFileSync(marker, "chatgpt");
-  const app = await startApp(
-    linked,
-    {
-      language: "en",
-      appearance: "light",
-      codexPath,
-      codexAccounts: [{ id: account, name: "Work" }],
-    },
-    { HOME: freshFolder("user") },
-  );
-  try {
-    const result = await app.page.evaluate((id) => window.applycalm.signOutCodex(id), account);
-    assert.equal(result.kind, "signedOut");
-    assert.ok(!existsSync(marker));
-  } finally {
-    await app.close();
-  }
-});
 
 void test(
   "Codex can use its linked default folder without a CODEX_HOME override",

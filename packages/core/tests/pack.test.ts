@@ -222,98 +222,75 @@ const DRAFT = {
   subject: "Application: Frontend Engineer",
   body: "Hello Cedar Loom team,\n\nPlease find my tailored CV attached.",
 };
-const ROUTES = [
-  { kind: "board_only", turn: "pack", made: "pack" },
-  { kind: "email", turn: "email", made: "email draft" },
-] as const;
-
-/** Keeps the pack or the email draft of run `runId`, as its turn's tool does. */
-async function keep(folder: string, route: (typeof ROUTES)[number], runId: number) {
-  if (route.kind === "board_only")
-    await atTime(folder, NOW + 9000, preparePack(folder, runId, PACK));
-  else await atTime(folder, NOW + 9000, keepEmailDraft(folder, runId, DRAFT));
-}
+/** Keeps the pack of run `runId`, as its turn's tool does. */
+const keepPack = (folder: string, runId: number) =>
+  atTime(folder, NOW + 9000, preparePack(folder, runId, PACK));
 
 // Another CV approved since (bring-back.ts) makes the pack or the draft of the one before it stale.
-for (const route of ROUTES)
-  void test(`the ${route.made} made for an earlier CV holds back none for the next one`, () =>
-    inFolder(async (folder) => {
-      const { application, runId } = await setup(folder, route.kind);
-      await keep(folder, route, runId);
-      await atTime(folder, NOW + 9500, endRun(runId, "ended"));
-      const { cv } = await atTime(folder, NOW + 9500, tailoringOf(application));
-      const patches = [{ kind: "replace_summary" as const, text: "Accessible web.", cites: [1] }];
-      const next = [
-        { kind: "cvChoice" as const, cv, at: new Date(NOW + 10_000).toISOString() },
-        { kind: "tailor" as const, cv, patches, at: new Date(NOW + 10_000).toISOString() },
-      ];
-      await atTime(folder, NOW + 10_000, append(runId, next));
-      assert.equal(await atTime(folder, NOW + 10_000, latestEmailDraft(application)), undefined);
-      await atTime(folder, NOW + 11_000, approveTailoring(application, [0], "resume-2.pdf"));
-      assert.equal(await atTime(folder, NOW + 11_000, dueTurn(application)), route.turn);
-      const again = await atTime(folder, NOW + 12_000, startRun(application, "codex"));
-      const kept = await atTime(
-        folder,
-        NOW + 12_000,
-        route.kind === "board_only"
-          ? Effect.map(preparePack(folder, again, PACK), ({ file }) => file)
-          : Effect.map(keepEmailDraft(folder, again, DRAFT), ({ file }) => file),
-      );
-      assert.equal(kept, "resume-2.pdf");
-    }));
+void test("the email draft made for an earlier CV holds back none for the next one", () =>
+  inFolder(async (folder) => {
+    const { application, runId } = await setup(folder, "email");
+    await atTime(folder, NOW + 9000, keepEmailDraft(folder, runId, DRAFT));
+    await atTime(folder, NOW + 9500, endRun(runId, "ended"));
+    const { cv } = await atTime(folder, NOW + 9500, tailoringOf(application));
+    const patches = [{ kind: "replace_summary" as const, text: "Accessible web.", cites: [1] }];
+    const next = [
+      { kind: "cvChoice" as const, cv, at: new Date(NOW + 10_000).toISOString() },
+      { kind: "tailor" as const, cv, patches, at: new Date(NOW + 10_000).toISOString() },
+    ];
+    await atTime(folder, NOW + 10_000, append(runId, next));
+    assert.equal(await atTime(folder, NOW + 10_000, latestEmailDraft(application)), undefined);
+    await atTime(folder, NOW + 11_000, approveTailoring(application, [0], "resume-2.pdf"));
+    assert.equal(await atTime(folder, NOW + 11_000, dueTurn(application)), "email");
+    const again = await atTime(folder, NOW + 12_000, startRun(application, "codex"));
+    const kept = await atTime(folder, NOW + 12_000, keepEmailDraft(folder, again, DRAFT));
+    assert.equal(kept.file, "resume-2.pdf");
+  }));
 
 // Gap review of 2026-12-13, finding 1: a message after the pack or the draft was never read.
-for (const route of ROUTES)
-  void test(`a message after the ${route.made} is kept starts the ${route.turn} turn again, which reads it`, () =>
-    inFolder(async (folder) => {
-      const { application, runId } = await setup(folder, route.kind);
-      await keep(folder, route, runId);
-      await atTime(folder, NOW + 9500, endRun(runId, "ended"));
-      assert.equal(await atTime(folder, NOW + 10_000, dueTurn(application)), "none");
-      await atTime(folder, NOW + 11_000, keepMessage(application, "Shorten the first answer."));
-      assert.equal(await atTime(folder, NOW + 12_000, dueTurn(application)), route.turn);
-      assert.equal(await atTime(folder, NOW + 12_000, startsOnMessage(application)), true);
-      // The turn that starts after the message reads it, so none is due once it did.
-      const reply = await atTime(folder, NOW + 13_000, startRun(application, "codex"));
-      await atTime(folder, NOW + 13_000, takeMessages(application));
-      assert.equal(await atTime(folder, NOW + 14_000, dueTurn(application)), "none");
-      // A second pack or draft that turn tries is refused, as already kept.
-      const second = await failure(
-        folder,
-        route.kind === "board_only"
-          ? Effect.asVoid(preparePack(folder, reply, PACK))
-          : Effect.asVoid(keepEmailDraft(folder, reply, DRAFT)),
-      );
-      assert.ok(second instanceof AlreadyPrepared, String(second));
-    }));
+void test("a message after the pack is kept starts the pack turn again, which reads it", () =>
+  inFolder(async (folder) => {
+    const { application, runId } = await setup(folder, "board_only");
+    await keepPack(folder, runId);
+    await atTime(folder, NOW + 9500, endRun(runId, "ended"));
+    assert.equal(await atTime(folder, NOW + 10_000, dueTurn(application)), "none");
+    await atTime(folder, NOW + 11_000, keepMessage(application, "Shorten the first answer."));
+    assert.equal(await atTime(folder, NOW + 12_000, dueTurn(application)), "pack");
+    assert.equal(await atTime(folder, NOW + 12_000, startsOnMessage(application)), true);
+    // The turn that starts after the message reads it, so none is due once it did.
+    const reply = await atTime(folder, NOW + 13_000, startRun(application, "codex"));
+    await atTime(folder, NOW + 13_000, takeMessages(application));
+    assert.equal(await atTime(folder, NOW + 14_000, dueTurn(application)), "none");
+    // A second pack or draft that turn tries is refused, as already kept.
+    const second = await failure(folder, preparePack(folder, reply, PACK));
+    assert.ok(second instanceof AlreadyPrepared, String(second));
+  }));
 
-for (const route of ROUTES)
-  void test(`a message stays unread while the ${route.turn} turn that reads it is stopped`, () =>
-    inFolder(async (folder) => {
-      const { application, runId } = await setup(folder, route.kind);
-      await keep(folder, route, runId);
-      await atTime(folder, NOW + 9500, endRun(runId, "ended"));
-      await atTime(folder, NOW + 11_000, keepMessage(application, "Shorten the first answer."));
-      const next = await atTime(folder, NOW + 13_000, startRun(application, "codex"));
-      await atTime(folder, NOW + 13_000, takeMessages(application));
-      const stopped = { kind: "ended" as const, reason: "byPerson" as const };
-      await atTime(folder, NOW + 14_000, endRun(next, "ended", stopped));
-      assert.equal(await atTime(folder, NOW + 15_000, dueTurn(application)), route.turn);
-      // Try again's turn is told the message as new, as the stopped turn gave no answer.
-      const told = await atTime(folder, NOW + 15_000, toldMessages(application));
-      assert.deepEqual(told.newMessages, ["Shorten the first answer."]);
-    }));
+void test("a message stays unread while the pack turn that reads it is stopped", () =>
+  inFolder(async (folder) => {
+    const { application, runId } = await setup(folder, "board_only");
+    await keepPack(folder, runId);
+    await atTime(folder, NOW + 9500, endRun(runId, "ended"));
+    await atTime(folder, NOW + 11_000, keepMessage(application, "Shorten the first answer."));
+    const next = await atTime(folder, NOW + 13_000, startRun(application, "codex"));
+    await atTime(folder, NOW + 13_000, takeMessages(application));
+    const stopped = { kind: "ended" as const, reason: "byPerson" as const };
+    await atTime(folder, NOW + 14_000, endRun(next, "ended", stopped));
+    assert.equal(await atTime(folder, NOW + 15_000, dueTurn(application)), "pack");
+    // Try again's turn is told the message as new, as the stopped turn gave no answer.
+    const told = await atTime(folder, NOW + 15_000, toldMessages(application));
+    assert.deepEqual(told.newMessages, ["Shorten the first answer."]);
+  }));
 
-for (const route of ROUTES)
-  void test(`a message sent while the ${route.turn} turn worked is read by the next one`, () =>
-    inFolder(async (folder) => {
-      const { application, runId } = await setup(folder, route.kind);
-      // The turn read the person's messages as it started, at NOW + 7000, before this one.
-      await atTime(folder, NOW + 8000, keepMessage(application, "Mention the Lisbon office."));
-      await keep(folder, route, runId);
-      await atTime(folder, NOW + 9500, endRun(runId, "ended"));
-      assert.equal(await atTime(folder, NOW + 10_000, dueTurn(application)), route.turn);
-    }));
+void test("a message sent while the pack turn worked is read by the next one", () =>
+  inFolder(async (folder) => {
+    const { application, runId } = await setup(folder, "board_only");
+    // The turn read the person's messages as it started, at NOW + 7000, before this one.
+    await atTime(folder, NOW + 8000, keepMessage(application, "Mention the Lisbon office."));
+    await keepPack(folder, runId);
+    await atTime(folder, NOW + 9500, endRun(runId, "ended"));
+    assert.equal(await atTime(folder, NOW + 10_000, dueTurn(application)), "pack");
+  }));
 
 void test("mailtoUrl omits body when long Arabic draft exceeds URL length cap", () => {
   const arabicBody = "مرحبا بفريق العمل ".repeat(40);

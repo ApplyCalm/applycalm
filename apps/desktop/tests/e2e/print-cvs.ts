@@ -55,18 +55,6 @@ const ENGLISH: PrintableCv = {
   ],
 };
 
-const HOSTILE: PrintableCv = {
-  ...ENGLISH,
-  sections: [
-    {
-      heading: "Experience",
-      entries: [
-        { ...ROLE, bullets: ['Wrote <b>bold</b> & <img src="https://example.com/x.png">'] },
-      ],
-    },
-  ],
-};
-
 const ARABIC: PrintableCv = {
   template: "clean-classic",
   language: "ar",
@@ -131,7 +119,6 @@ export const WIDE_WORD = "WWWWWWWWWWW-MMMMMMMMMMMM-WWWWWWWWWWW";
 /** The CVs print-cv.e2e.ts prints, by the name print-host.ts takes. */
 export const PRINT_CVS = {
   english: ENGLISH,
-  hostile: HOSTILE,
   arabic: ARABIC,
   mixed: MIXED,
   sections: SECTIONS,

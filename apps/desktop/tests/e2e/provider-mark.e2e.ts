@@ -56,38 +56,32 @@ async function checkName(page: Page, language: "en" | "ar", account: string) {
   assert.equal(label.split(say("settings.providers.names.codex")).length - 1, 1, label);
 }
 
-for (const language of ["en", "ar"] as const)
-  for (const appearance of ["light", "dark"] as const)
-    void test(
-      `the ${language} picker starts with the provider mark in ${appearance} mode`,
-      LIMIT,
-      async () => {
-        const app = await startApp(freshFolder(`provider-mark-${language}-${appearance}`), {
-          language,
-          appearance,
-        });
-        try {
-          await openScreen(app.page, "workspace/kestrel/agent");
-          const button = app.page.locator("[data-part=agent-picker]");
-          await shown(button);
-          await checkName(app.page, language, "Work");
-          assert.deepEqual(await app.page.evaluate(markFacts), WANTED);
-          await app.page.screenshot({ path: join(shots, `${language}-${appearance}-usual.png`) });
-          await setPageSize(app.page, { width: 960, height: 640 });
-          await shown(button.locator("[data-provider-mark]"));
-          assert.deepEqual(await app.page.evaluate(markFacts), WANTED);
-          await app.page.screenshot({
-            path: join(shots, `${language}-${appearance}-smallest.png`),
-          });
-          await button.locator("[data-provider-mark] path").evaluateAll((paths) => {
-            for (const path of paths) path.removeAttribute("d");
-          });
-          assert.equal((await app.page.evaluate(markFacts)).inkOfButton, false);
-        } finally {
-          await app.close();
-        }
-      },
-    );
+void test("the Arabic picker starts with the provider mark in dark mode", LIMIT, async () => {
+  const app = await startApp(freshFolder("provider-mark-ar-dark"), {
+    language: "ar",
+    appearance: "dark",
+  });
+  try {
+    await openScreen(app.page, "workspace/kestrel/agent");
+    const button = app.page.locator("[data-part=agent-picker]");
+    await shown(button);
+    await checkName(app.page, "ar", "Work");
+    assert.deepEqual(await app.page.evaluate(markFacts), WANTED);
+    await app.page.screenshot({ path: join(shots, "ar-dark-usual.png") });
+    await setPageSize(app.page, { width: 960, height: 640 });
+    await shown(button.locator("[data-provider-mark]"));
+    assert.deepEqual(await app.page.evaluate(markFacts), WANTED);
+    await app.page.screenshot({
+      path: join(shots, "ar-dark-smallest.png"),
+    });
+    await button.locator("[data-provider-mark] path").evaluateAll((paths) => {
+      for (const path of paths) path.removeAttribute("d");
+    });
+    assert.equal((await app.page.evaluate(markFacts)).inkOfButton, false);
+  } finally {
+    await app.close();
+  }
+});
 
 /** Whether the mark shows, whether the name is cut, and how far the agent's words spill. */
 const roomFacts = () => {
@@ -133,60 +127,59 @@ async function chooseEffort(page: Page, level: string) {
   await shown(button.getByText(level));
 }
 
-for (const language of ["en", "ar"] as const)
-  void test(
-    `in ${language}, on the narrowest agent pane the mark gives way before the name is cut`,
-    LIMIT,
-    async () => {
-      const app = await startApp(freshFolder(`provider-mark-narrow-${language}`), {
-        language,
-        appearance: "light",
+void test(
+  "on the narrowest agent pane the mark gives way before the name is cut",
+  LIMIT,
+  async () => {
+    const app = await startApp(freshFolder("provider-mark-narrow"), {
+      language: "en",
+      appearance: "light",
+    });
+    const say = messagesOf("en");
+    try {
+      await openScreen(app.page, "workspace/kestrel/agent");
+      await setPageSize(app.page, { width: 1280, height: 800 });
+      const button = app.page.locator("[data-part=agent-picker]");
+      await shown(button);
+      assert.deepEqual(await app.page.evaluate(markFacts), WANTED);
+      const high = say("settings.providers.effort.xhigh");
+      await chooseEffort(app.page, high);
+      assert.equal(await widthOf(agent(app.page)), 400);
+      assert.deepEqual(await app.page.evaluate(markFacts), WANTED);
+      await drag(app.page, await middle(agentEdge(app.page)), out("en", -200));
+      await wide(app.page, "agent", 360);
+      await shown(button.locator("[data-provider-mark]"), { state: "hidden" });
+      await checkName(app.page, "en", "Work");
+      await setPageSize(app.page, { width: 960, height: 640 });
+      await wide(app.page, "agent", 360);
+      assert.deepEqual(await app.page.evaluate(roomFacts), {
+        markShown: false,
+        nameCut: false,
+        spills: 0,
       });
-      const say = messagesOf(language);
-      try {
-        await openScreen(app.page, "workspace/kestrel/agent");
-        await setPageSize(app.page, { width: 1280, height: 800 });
-        const button = app.page.locator("[data-part=agent-picker]");
-        await shown(button);
-        assert.deepEqual(await app.page.evaluate(markFacts), WANTED);
-        const high = say("settings.providers.effort.xhigh");
-        await chooseEffort(app.page, high);
-        assert.equal(await widthOf(agent(app.page)), 400);
-        assert.deepEqual(await app.page.evaluate(markFacts), WANTED);
-        await drag(app.page, await middle(agentEdge(app.page)), out(language, -200));
-        await wide(app.page, "agent", 360);
-        await shown(button.locator("[data-provider-mark]"), { state: "hidden" });
-        await checkName(app.page, language, "Work");
-        await setPageSize(app.page, { width: 960, height: 640 });
-        await wide(app.page, "agent", 360);
-        assert.deepEqual(await app.page.evaluate(roomFacts), {
-          markShown: false,
-          nameCut: false,
-          spills: 0,
-        });
-        await app.page.screenshot({ path: join(shots, `${language}-narrow.png`) });
-        // Changing the words can free up space even if the pane stays the same width.
-        await chooseEffort(app.page, say("settings.providers.effort.low"));
-        await shown(button.locator("[data-provider-mark]"));
-        assert.deepEqual(await app.page.evaluate(markFacts), WANTED);
-        await checkFractionalFit(app.page);
-        await chooseEffort(app.page, high);
-        await shown(button.locator("[data-provider-mark]"), { state: "hidden" });
-        await drag(app.page, await middle(agentEdge(app.page)), out(language, 200));
-        await shown(button.locator("[data-provider-mark]"));
-        assert.deepEqual(await app.page.evaluate(markFacts), WANTED);
-        await button.click();
-        const own = say("composer.ownCodex");
-        const option = app.page.getByRole("option", { name: own });
-        await shown(option);
-        await option.click();
-        await app.page.keyboard.press("Escape");
-        await shown(button.getByText(own));
-        await checkName(app.page, language, own);
-      } finally {
-        await app.close();
-      }
-    },
-  );
+      await app.page.screenshot({ path: join(shots, "en-narrow.png") });
+      // Changing the words can free up space even if the pane stays the same width.
+      await chooseEffort(app.page, say("settings.providers.effort.low"));
+      await shown(button.locator("[data-provider-mark]"));
+      assert.deepEqual(await app.page.evaluate(markFacts), WANTED);
+      await checkFractionalFit(app.page);
+      await chooseEffort(app.page, high);
+      await shown(button.locator("[data-provider-mark]"), { state: "hidden" });
+      await drag(app.page, await middle(agentEdge(app.page)), out("en", 200));
+      await shown(button.locator("[data-provider-mark]"));
+      assert.deepEqual(await app.page.evaluate(markFacts), WANTED);
+      await button.click();
+      const own = say("composer.ownCodex");
+      const option = app.page.getByRole("option", { name: own });
+      await shown(option);
+      await option.click();
+      await app.page.keyboard.press("Escape");
+      await shown(button.getByText(own));
+      await checkName(app.page, "en", own);
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 void test("the app never came to the front while the tests ran", neverInFront);

@@ -15,10 +15,6 @@ void test("an address names the provider after settings, and Codex when it names
   assert.deepEqual(providerInRoute("preview/first/settings"), { id: "codex", rest: [] });
 });
 
-void test("an address that names no provider ApplyCalm lists shows Codex", () => {
-  assert.deepEqual(providerInRoute("settings/not-a-provider"), { id: "codex", rest: [] });
-});
-
 void test("an address names the agent that failed after settings and others", () => {
   assert.equal(failedInRoute("settings/others/codex"), "codex");
   assert.equal(failedInRoute("preview/settings/others/claude"), "claude");

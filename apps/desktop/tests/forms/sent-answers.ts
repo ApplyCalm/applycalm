@@ -11,7 +11,6 @@ const FORM =
 
 const PAGES: Readonly<Record<string, string>> = {
   "/sent/thanks": page("Orchard Lane", "<h1>Thank you for applying</h1><p>We read every form.</p>"),
-  "/sent/arabic": page("بستان", "<h1>تم استلام طلبك</h1><p>سنراجعه خلال أسبوع.</p>", "ar"),
   // The words of thanks stand on it too, as a condition.
   "/sent/error": page(
     "Orchard Lane",

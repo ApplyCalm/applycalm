@@ -118,18 +118,6 @@ void test("a site taken back as the question's session starts ends the question"
     assert.deepEqual(await at.chat(), [{ state: "failed", why: "siteTakenBack", answer: null }]);
   }));
 
-void test("a question already told what a site gives ends once the site is taken back", async () => {
-  const told = cue();
-  const starts = async () => told.resolve();
-  await besideIn({ starts, waits: true }, async (at) => {
-    await onSite(at);
-    await at.ask(PAY);
-    await told.promise;
-    await takeBack(at);
-    assert.deepEqual(await at.chat(), [{ state: "failed", why: "siteTakenBack", answer: null }]);
-  });
-});
-
 void test("a site taken back leaves a question of an application that never had one", () =>
   besideIn({ says: "I can't see the posting yet." }, async (at) => {
     await at.ask(PAY);
@@ -276,21 +264,6 @@ void test("the agent of a question after a delete reads none of what was deleted
     assert.ok(task.endsWith(HOURS));
     assert.match(task, /"earlier":\[\]/);
     for (const gone of [PAY, "It names no pay."]) assert.ok(!task.includes(gone));
-  }));
-
-void test("a side chat takes no question while it is being deleted", () =>
-  besideIn({ says: "It names no pay." }, async (at) => {
-    await at.ask(PAY);
-    await at.settled();
-    const { sideChats } = at.jobs;
-    const own = runAgent(at.folder, { language: "en", appearance: "light" }, undefined);
-    const deleting = sideChats.clear(at.application);
-    assert.equal(await sideChats.ask(at.application, HOURS, own), "deleting");
-    await deleting;
-    assert.deepEqual(await at.chat(), []);
-    assert.equal(await sideChats.ask(at.application, HOURS, own), "asked");
-    await at.settled();
-    assert.equal((await at.chat()).length, 1);
   }));
 
 void test("a side chat takes no question until what is left of the deleted one is wiped", () =>

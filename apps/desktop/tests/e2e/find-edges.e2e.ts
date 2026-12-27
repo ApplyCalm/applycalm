@@ -95,16 +95,6 @@ void test("words are found as the page shows them", LIMIT, async () => {
   });
 });
 
-void test("a match in the feed's first lines shows under the bar", LIMIT, async () => {
-  await withFind("find-first-line", "workspace/kestrel/stopped", async (page) => {
-    await fieldOf(page, say).fill("kestrelmaps.com");
-    await counted(page, 1, 1);
-    const facts = await findFacts(page);
-    assert.deepEqual({ top: facts.top, inView: facts.inView }, { top: 0, inView: true });
-    await page.screenshot({ path: join(shots, "find-first-lines.png") });
-  });
-});
-
 const MATCH = (id: string): string => `<p id="${id}">a pellwick here</p>`;
 
 void test("the match in hand stays the same one when a match before it goes", LIMIT, async () => {
@@ -157,24 +147,11 @@ void test("a held feed near its end keeps its place when an entry above grows", 
   });
 });
 
-void test("each search and step is said anew, though its count is the same", LIMIT, async () => {
-  await withFind("find-said", "workspace/kestrel/stopped", async (page) => {
-    await fieldOf(page, say).fill("kestrelmaps.com");
-    await counted(page, 1, 1);
-    const live = page.locator("[data-part=find] [aria-live]");
-    await heard(page, say("find.said", { at: "1", of: "1" }));
-    const said = await live.evaluateHandle((region) => region.firstChild);
-    await page.keyboard.press("Enter");
-    await heard(page, say("find.said", { at: "1", of: "1" }));
-    assert.equal(await said.evaluate((node) => node?.isConnected ?? false), false);
-  });
-});
-
 void test(
-  "a phrase's outcome is said once the typing settles, and not per letter",
+  "a phrase's outcome is said once the typing settles, each step says it anew, and a match in the feed's first lines shows under the bar",
   LIMIT,
   async () => {
-    await withFind("find-settle", "workspace/kestrel/stopped", async (page) => {
+    await withFind("find-said", "workspace/kestrel/stopped", async (page) => {
       // The letter and the reading of what is said are one step of the page, so no time passes.
       const atOnce = await fieldOf(page, say).evaluate((field) => {
         // The field's own setter, so the page hears the letter as it hears one typed.
@@ -187,6 +164,14 @@ void test(
       });
       assert.deepEqual(atOnce, { count: "1/1", said: "" });
       await heard(page, say("find.said", { at: "1", of: "1" }));
+      const facts = await findFacts(page);
+      assert.deepEqual({ top: facts.top, inView: facts.inView }, { top: 0, inView: true });
+      await page.screenshot({ path: join(shots, "find-first-lines.png") });
+      const live = page.locator("[data-part=find] [aria-live]");
+      const said = await live.evaluateHandle((region) => region.firstChild);
+      await page.keyboard.press("Enter");
+      await heard(page, say("find.said", { at: "1", of: "1" }));
+      assert.equal(await said.evaluate((node) => node?.isConnected ?? false), false);
     });
   },
 );
@@ -327,67 +312,66 @@ void test("a font that comes late counts the cut lines again", LIMIT, async () =
   });
 });
 
-for (const language of ["en", "ar"] as const)
-  void test(
-    `in ${language}, Find starts on the visible message before a hidden site address match`,
-    LIMIT,
-    async () => {
-      const app = await startApp(freshFolder(`find-site-${language}`), {
-        language,
-        appearance: language === "en" ? "light" : "dark",
+void test(
+  "in ar, Find starts on the visible message before a hidden site address match",
+  LIMIT,
+  async () => {
+    const app = await startApp(freshFolder("find-site-ar"), {
+      language: "ar",
+      appearance: "dark",
+    });
+    const words = messagesOf("ar");
+    try {
+      const { page } = app;
+      await openScreen(page, "workspace/kestrel");
+      const address = page.getByRole("region", { name: words("site.address") });
+      await shown(address);
+      await address.evaluate((box) => {
+        box.textContent = `https://apply.workable.com/job?state=${"7".repeat(1500)}&team=marsh`;
       });
-      const words = messagesOf(language);
-      try {
-        const { page } = app;
-        await openScreen(page, "workspace/kestrel");
-        const address = page.getByRole("region", { name: words("site.address") });
-        await shown(address);
-        await address.evaluate((box) => {
-          box.textContent = `https://apply.workable.com/job?state=${"7".repeat(1500)}&team=marsh`;
-        });
-        await openFind(page, words);
-        await addToFeed(page, '<p id="later">job?state … team=marsh</p>');
-        await addToFeed(page, `<p>${"Kestrel Maps ".repeat(150)}</p>`);
-        const field = fieldOf(page, words);
-        for (const above of [true, false]) {
-          await field.clear();
-          await address.evaluate((box, offscreen) => {
-            const feed = box.closest("[data-part=feed]");
-            if (!feed) throw new Error("No feed around the address");
-            box.scrollTop = 0;
-            const rect = box.getBoundingClientRect();
-            const edge = offscreen ? rect.bottom + 1 : rect.top - 72;
-            feed.scrollTop += edge - feed.getBoundingClientRect().top;
-          }, above);
-          await drawn(page);
-          await field.fill("team=marsh");
-          await counted(page, 2);
-          assert.deepEqual((await findFacts(page)).inHandIn, ["later"]);
-          assert.equal(await address.evaluate((box) => box.scrollTop), 0);
-          if (!above) await page.screenshot({ path: join(shots, `message-${language}.png`) });
-          await page.keyboard.press("Shift+Enter");
-          await counted(page, 2, 1);
-          assert.ok((await findFacts(page)).inView);
-          assert.ok(await address.evaluate((box) => box.scrollTop > 0));
-          // Now the same address match is visible. A fresh search starts there.
-          await field.clear();
-          await field.fill("team=marsh");
-          await counted(page, 2);
-          assert.equal((await findFacts(page)).count, "1/2");
-        }
-        await page.screenshot({ path: join(shots, `address-${language}.png`) });
-        // The first line of the address is now above its box.
-        await field.fill("job?state");
+      await openFind(page, words);
+      await addToFeed(page, '<p id="later">job?state … team=marsh</p>');
+      await addToFeed(page, `<p>${"Kestrel Maps ".repeat(150)}</p>`);
+      const field = fieldOf(page, words);
+      for (const above of [true, false]) {
+        await field.clear();
+        await address.evaluate((box, offscreen) => {
+          const feed = box.closest("[data-part=feed]");
+          if (!feed) throw new Error("No feed around the address");
+          box.scrollTop = 0;
+          const rect = box.getBoundingClientRect();
+          const edge = offscreen ? rect.bottom + 1 : rect.top - 72;
+          feed.scrollTop += edge - feed.getBoundingClientRect().top;
+        }, above);
         await drawn(page);
+        await field.fill("team=marsh");
+        await counted(page, 2);
         assert.deepEqual((await findFacts(page)).inHandIn, ["later"]);
-        await page.keyboard.press("Enter");
-        await counted(page, 2, 1);
-        assert.deepEqual((await findFacts(page)).inHand, ["job?state"]);
         assert.equal(await address.evaluate((box) => box.scrollTop), 0);
-      } finally {
-        await app.close();
+        if (!above) await page.screenshot({ path: join(shots, "message-ar.png") });
+        await page.keyboard.press("Shift+Enter");
+        await counted(page, 2, 1);
+        assert.ok((await findFacts(page)).inView);
+        assert.ok(await address.evaluate((box) => box.scrollTop > 0));
+        // Now the same address match is visible. A fresh search starts there.
+        await field.clear();
+        await field.fill("team=marsh");
+        await counted(page, 2);
+        assert.equal((await findFacts(page)).count, "1/2");
       }
-    },
-  );
+      await page.screenshot({ path: join(shots, "address-ar.png") });
+      // The first line of the address is now above its box.
+      await field.fill("job?state");
+      await drawn(page);
+      assert.deepEqual((await findFacts(page)).inHandIn, ["later"]);
+      await page.keyboard.press("Enter");
+      await counted(page, 2, 1);
+      assert.deepEqual((await findFacts(page)).inHand, ["job?state"]);
+      assert.equal(await address.evaluate((box) => box.scrollTop), 0);
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 void test("the app never came to the front while the tests ran", neverInFront);

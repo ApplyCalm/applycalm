@@ -94,37 +94,28 @@ async function leaveWork(page: Page, id: string): Promise<void> {
   await page.reload();
 }
 
-for (const [language, appearance] of [
-  ["en", "light"],
-  ["ar", "dark"],
-] as const) {
-  void test(
-    `a run's end names only a step the person can take now, in ${language}`,
-    LIMIT,
-    async () => {
-      const say = messagesOf(language);
-      const { userData, idOf } = await savedEnds(language, say, postingOf);
-      const app = await startApp(userData, { language, appearance });
-      const { page } = app;
-      try {
-        await setPageSize(page, { width: 1280, height: 768 });
-        const working = atWork(say);
-        for (const name of NAMES) {
-          const shot = `${name}-${language}`;
-          await endReads(page, say, { id: idOf(name), end: working[name], name: shot });
-        }
-        const left = leftWork(say);
-        for (const name of NAMES) {
-          const end = left[name];
-          if (end === undefined) continue;
-          await leaveWork(page, idOf(name));
-          await endReads(page, say, { id: idOf(name), end, name: `${name}-left-${language}` });
-        }
-      } finally {
-        await app.close();
-      }
-    },
-  );
-}
+void test("a run's end names only a step the person can take now, in ar", LIMIT, async () => {
+  const say = messagesOf("ar");
+  const { userData, idOf } = await savedEnds("ar", say, postingOf);
+  const app = await startApp(userData, { language: "ar", appearance: "dark" });
+  const { page } = app;
+  try {
+    await setPageSize(page, { width: 1280, height: 768 });
+    const working = atWork(say);
+    for (const name of NAMES) {
+      const shot = `${name}-ar`;
+      await endReads(page, say, { id: idOf(name), end: working[name], name: shot });
+    }
+    const left = leftWork(say);
+    for (const name of NAMES) {
+      const end = left[name];
+      if (end === undefined) continue;
+      await leaveWork(page, idOf(name));
+      await endReads(page, say, { id: idOf(name), end, name: `${name}-left-ar` });
+    }
+  } finally {
+    await app.close();
+  }
+});
 
 void test("the app stayed in the background", neverInFront);

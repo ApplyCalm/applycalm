@@ -52,12 +52,17 @@ void test("a test build looks for the phones' addresses each time, and a person'
 });
 
 void test("a test build runs in the background and in the folder the test names", () => {
-  assert.deepEqual(readRun(set, true), {
+  const env = {
+    ...set,
+    APPLYCALM_PROVIDER_ROOT: "/tmp/applycalm-providers",
+    APPLYCALM_LOCAL_SITES: LOCAL,
+  };
+  assert.deepEqual(readRun(env, true), {
     background: true,
     userData: "/tmp/applycalm-test",
     fail: undefined,
-    providerRoot: undefined,
-    localSites: [],
+    providerRoot: "/tmp/applycalm-providers",
+    localSites: ["http://127.0.0.1:4173", "http://localhost:4173"],
     phoneAddresses: [],
   });
 });
@@ -113,20 +118,6 @@ void test("a test build fails on cue as it starts, or at each move to another pa
   assert.equal(testRun({ APPLYCALM_FAIL: "start" }, true).fail, "start");
   assert.equal(testRun({ APPLYCALM_FAIL: "moves" }, true).fail, "moves");
   assert.equal(testRun({ APPLYCALM_FAIL: "later" }, true).fail, undefined);
-});
-
-void test("a test build looks for providers' tools only in the folder the test names", () => {
-  assert.equal(
-    testRun({ APPLYCALM_PROVIDER_ROOT: "/tmp/applycalm-providers" }, true).providerRoot,
-    "/tmp/applycalm-providers",
-  );
-});
-
-void test("a test build lets the agent open the sites of its own form servers, each named alone", () => {
-  assert.deepEqual(testRun({ APPLYCALM_LOCAL_SITES: LOCAL }, true).localSites, [
-    "http://127.0.0.1:4173",
-    "http://localhost:4173",
-  ]);
 });
 
 void test("a test build never asks a live system for a job list, and a person's build does", () => {

@@ -120,57 +120,51 @@ async function openRecord(page: Page, say: Say) {
   return record;
 }
 
-for (const language of ["en", "ar"] as const) {
-  void test(
-    `in ${language}, a removed CV leaves the person's CVs, and an application keeps it and its file`,
-    LIMIT,
-    async () => {
-      const appearance = language === "en" ? "light" : "dark";
-      const app = await appWith(`cv-remove-${language}`, language, turnsIn(language), appearance);
-      const say = messagesOf(language);
-      try {
-        const { page } = app;
-        await setPageSize(page, { width: 1280, height: 768 });
-        await importCvs(page);
-        await page.goto("applycalm://app/index.html#workspace");
-        await toFitCard(page, say, PAGES);
-        const job = await page.evaluate(() => location.hash);
+void test(
+  "in ar, a removed CV leaves the person's CVs, and an application keeps it and its file",
+  LIMIT,
+  async () => {
+    const appearance = "dark";
+    const app = await appWith("cv-remove-ar", "ar", turnsIn("ar"), appearance);
+    const say = messagesOf("ar");
+    try {
+      const { page } = app;
+      await setPageSize(page, { width: 1280, height: 768 });
+      await importCvs(page);
+      await page.goto("applycalm://app/index.html#workspace");
+      await toFitCard(page, say, PAGES);
+      const job = await page.evaluate(() => location.hash);
 
-        // Keep changes nothing.
-        const dialog = await askRemoval(page, say, SUPPORT);
-        await attachmentShot(page, join(shots, `dialog-${language}.png`));
-        await dialog.getByRole("button", { name: say("remove.cancel") }).click();
-        assert.deepEqual((await cvNames(page)).toSorted(), ["Maps", "Support"]);
+      // Keep changes nothing.
+      const dialog = await askRemoval(page, say, SUPPORT);
+      await attachmentShot(page, join(shots, "dialog-ar.png"));
+      await dialog.getByRole("button", { name: say("remove.cancel") }).click();
+      assert.deepEqual((await cvNames(page)).toSorted(), ["Maps", "Support"]);
 
-        await removeCv(page, say, SUPPORT);
-        assert.deepEqual(await cvNames(page), ["Maps"]);
-        await go(page, job);
-        await applyWithMaps(page, say, `fit-${language}.png`);
+      await removeCv(page, say, SUPPORT);
+      assert.deepEqual(await cvNames(page), ["Maps"]);
+      await go(page, job);
+      await applyWithMaps(page, say, "fit-ar.png");
 
-        const folder = applicationFolder(app.userData);
-        const sent = readFileSync(join(folder, "resume.pdf"));
-        await removeCv(page, say, MAPS);
-        assert.deepEqual(await cvNames(page), []);
-        await shown(page.getByText(say("cvs.none"), { exact: true }), { timeout: STEP_MS });
-        await go(page, job);
-        const record = await openRecord(page, say);
-        // Among the facts at its head, and beside its file.
-        const named = record.locator("[data-cv-version]").filter({ hasText: MAPS.name });
-        await shown(named.last());
-        assert.equal(await named.count(), 2);
-        await attachmentShot(page, join(shots, `record-${language}.png`));
-        assert.deepEqual(readFileSync(join(folder, "resume.pdf")), sent);
-        assertInOrder(await readBack(folder, language), [
-          "Rana Example",
-          LUMEN[language].title,
-          LINE[language],
-        ]);
-      } finally {
-        await app.close();
-      }
-    },
-  );
-}
+      const folder = applicationFolder(app.userData);
+      const sent = readFileSync(join(folder, "resume.pdf"));
+      await removeCv(page, say, MAPS);
+      assert.deepEqual(await cvNames(page), []);
+      await shown(page.getByText(say("cvs.none"), { exact: true }), { timeout: STEP_MS });
+      await go(page, job);
+      const record = await openRecord(page, say);
+      // Among the facts at its head, and beside its file.
+      const named = record.locator("[data-cv-version]").filter({ hasText: MAPS.name });
+      await shown(named.last());
+      assert.equal(await named.count(), 2);
+      await attachmentShot(page, join(shots, "record-ar.png"));
+      assert.deepEqual(readFileSync(join(folder, "resume.pdf")), sent);
+      assertInOrder(await readBack(folder, "ar"), ["Rana Example", LUMEN.ar.title, LINE.ar]);
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 void test("a fit card with no CV left sends the person to add one", LIMIT, async () => {
   const app = await appWith("cv-remove-none", "en", turnsIn("en"));

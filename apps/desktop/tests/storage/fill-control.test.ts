@@ -98,13 +98,6 @@ for (const reason of ["button", "post"] as const)
     assert.equal(await afterCrash(application), "person");
   });
 
-void test("a tab the person took is theirs after a crash", async () => {
-  const { application, runs, driven } = await filling();
-  runs.working.set(application, Effect.runFork(Effect.never));
-  await tookControl(runs, application, driven);
-  assert.equal(await afterCrash(application), "person");
-});
-
 void test("the tab is not theirs by a Stop, and is once they took it, before or after", async () => {
   const { application, run, runs, driven } = await filling();
   const theirs = () => heldTabs(runs, () => undefined).personHasTab(application);

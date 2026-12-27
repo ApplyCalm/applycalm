@@ -261,12 +261,6 @@ const CASES: readonly Case[] = [
   },
   { what: "half a swap", typed: [to("SECOND")], saves: STAY, issues: ["twice"] },
   {
-    what: "half a swap, and then a wrong name in the other row",
-    typed: [to("SECOND"), to("1-SAMPLE")],
-    saves: STAY,
-    issues: ["taken", "name"],
-  },
-  {
     what: "a chain of three",
     typed: [to("SECOND", "one"), to("THIRD", "two"), to("FOURTH", "three")],
     saves: [
@@ -282,7 +276,6 @@ const CASES: readonly Case[] = [
     saves: STAY,
     issues: ["taken", "taken", "name"],
   },
-  { what: "a cleared name", typed: [to("")], saves: STAY, issues: ["name"] },
   {
     what: "one new name for two rows",
     typed: [to("FOURTH", "one"), to("FOURTH", "two")],
@@ -299,18 +292,6 @@ const CASES: readonly Case[] = [
     added: [to("FIRST")],
     saves: STAY,
     issues: ["name", undefined, undefined, "taken"],
-  },
-  {
-    what: "a new row under the name another one left",
-    typed: [to("FOURTH", "one")],
-    added: [to("FIRST", "new")],
-    saves: [
-      ["FOURTH", "one"],
-      ["SECOND", null],
-      ["THIRD", null],
-      ["FIRST", "new"],
-    ],
-    issues: [],
   },
   {
     what: "on Windows, a new row in another spelling of a name that is still saved",
@@ -357,25 +338,24 @@ const LOCKED_CASES: readonly Case[] = [
   },
 ];
 
-const wasSaved = (name: string, sensitive: boolean) =>
-  sensitive ? { name, sensitive } : { name, sensitive, value: `${name} as saved` };
 const typedInto = (row: VariableRow, patches: Patches = []) => patches.reduce(changed, row);
 
-for (const sensitive of [true, false])
-  for (const one of sensitive ? [...CASES, ...LOCKED_CASES] : CASES)
-    void test(`${sensitive ? "locked" : "plain"}: ${one.what}`, () => {
-      const saved = STAY.map(([name]) => wasSaved(name, sensitive));
-      const rows = [
-        ...rowsOf(saved).map((row, index) => typedInto(row, one.typed[index])),
-        ...(one.added ?? []).map((patches) => typedInto(changed(newRow(), { sensitive }), patches)),
-      ];
-      const expected = one.saves.map(([name, value]) =>
-        value === null ? wasSaved(name, sensitive) : { name, sensitive, value },
-      );
-      assert.deepEqual(savedBy(rows, one.place), expected);
-      const issues = issuesOf(rows, one.place);
-      assert.deepEqual(
-        rows.map(({ id }) => issues.get(id)),
-        rows.map((_, index) => one.issues[index]),
-      );
-    });
+for (const one of [...CASES, ...LOCKED_CASES])
+  void test(`locked: ${one.what}`, () => {
+    const saved = STAY.map(([name]) => ({ name, sensitive: true }));
+    const rows = [
+      ...rowsOf(saved).map((row, index) => typedInto(row, one.typed[index])),
+      ...(one.added ?? []).map((patches) => typedInto(newRow(), patches)),
+    ];
+    const expected = one.saves.map(([name, value]) => ({
+      name,
+      sensitive: true,
+      ...(value === null ? {} : { value }),
+    }));
+    assert.deepEqual(savedBy(rows, one.place), expected);
+    const issues = issuesOf(rows, one.place);
+    assert.deepEqual(
+      rows.map(({ id }) => issues.get(id)),
+      rows.map((_, index) => one.issues[index]),
+    );
+  });

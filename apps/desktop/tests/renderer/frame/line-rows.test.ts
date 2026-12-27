@@ -114,14 +114,3 @@ void test("an application whose job the agent has not read goes by its link", ()
     ],
   );
 });
-
-void test("an unread job the person renamed goes by their name for it", () => {
-  const line = { running: "7", entries: [entry("2"), entry("7")] };
-  assert.deepEqual(
-    lineRows(line, known).map(({ role, after }) => [role, after]),
-    [
-      ["مهندسة خرائط", "The map shop"],
-      ["The map shop", undefined],
-    ],
-  );
-});

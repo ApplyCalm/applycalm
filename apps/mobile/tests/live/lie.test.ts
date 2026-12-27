@@ -18,16 +18,6 @@ void test("a whole picture is as wide as the room, and a tap lands on the page's
   assert.equal(placeAt({ x: -1, y: 10 }, WHOLE, ROOM, WIDE), undefined);
 });
 
-void test("a tap on a picture zoomed in lands where the finger was, also near an edge", () => {
-  const corner: Lie = { zoom: 2, x: -400, y: -600 };
-  assert.deepEqual(placeAt({ x: 399, y: 599 }, corner, ROOM, NARROW), { x: 399, y: 599 });
-  assert.deepEqual(placeAt({ x: 0, y: 0 }, corner, ROOM, NARROW), { x: 200, y: 300 });
-  assert.deepEqual(placeAt({ x: 100, y: 50 }, { zoom: 4, x: -30, y: -10 }, ROOM, NARROW), {
-    x: 32,
-    y: 15,
-  });
-});
-
 void test("two fingers zoom in on what lies between them, and no edge comes into the room", () => {
   const from = { centre: { x: 100, y: 200 }, apart: 50 };
   const twice = pinched(WHOLE, from, { centre: { x: 100, y: 200 }, apart: 100 });

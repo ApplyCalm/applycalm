@@ -46,162 +46,125 @@ async function archiveWorkspace(page: Page, say: Say) {
   await page.getByRole("option", { name: say("status.archived") }).click();
 }
 
-for (const language of ["en", "ar"] as const) {
-  void test("a missing record has no posting to check in " + language, LIMIT, async () => {
-    const app = await startApp(freshFolder("missing-posting-" + language), {
-      language,
-      appearance: "light",
+void test("a missing record has no posting to check in ar", LIMIT, async () => {
+  const app = await startApp(freshFolder("missing-posting-ar"), {
+    language: "ar",
+    appearance: "light",
+  });
+  const { page } = app;
+  const say = messagesOf("ar");
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  try {
+    await page.evaluate(() => {
+      location.hash = "#applications/999";
     });
-    const { page } = app;
-    const say = messagesOf(language);
+    await shown(page.getByText(say("applications.none"), { exact: true }));
+    await attachmentShot(page, join(shots, "ar-missing.png"));
+    assert.equal(await page.evaluate(() => window.applycalm.getErrors()), undefined);
+    assert.deepEqual(errors, []);
+  } finally {
+    await app.close();
+  }
+});
+
+void test("two failed Archives keep both messages visible in ar", LIMIT, async () => {
+  const say = messagesOf("ar");
+  const second = firstTurnCalls(form).map((call) =>
+    call.name === "ac_job_record" ? { ...call, arguments: { ...JOB, role: "Botanist" } } : call,
+  );
+  const app = await appWith("two-errors-ar", "ar", [
+    { calls: firstTurnCalls(form) },
+    { calls: second },
+  ]);
+  const { page, userData } = app;
+  const db = new DatabaseSync(join(userData, "workspace", DATABASE_FILE));
+  try {
+    refuseSave(db, "archive");
+    const url = forms.pageUrl("employer");
+    await send(page, say, url + "?planner");
+    await siteCard(page, say, form);
+    const id = shownId(page);
+    const rows = page.getByRole("navigation", { name: say("frame.workingOn") });
+    await rows.getByRole("button", { name: say("start.newApplication"), exact: true }).click();
+    await shown(page.getByRole("heading", { name: say("start.newApplication"), exact: true }));
+    await send(page, say, url + "?botanist");
+    await siteCard(page, say, form);
+    await shown(rows.getByRole("link").filter({ hasText: "Botanist" }));
+    const before = page.url();
+    await archiveRow(page, say);
+    const named = page.getByRole("alert").filter({ hasText: JOB.role });
+    await shown(named);
+    assert.equal(page.url(), before);
+    const record = await page.evaluate((key) => window.applycalm.getRecord(key), id);
+    assert.equal(record.application.status, "needsYou");
+    await archiveWorkspace(page, say);
+    const notice = page.locator('[data-part="error-notice"]');
+    await shown(notice);
+    renameSync(join(userData, "logs", "errors.log"), join(userData, "expected.log"));
+    await attachmentShot(page, join(shots, "ar-both.png"));
+    assert.equal(await named.count(), 1);
+    await setPageSize(page, { width: 960, height: 640 });
+    await shown(named);
+    await shown(notice);
+    await attachmentShot(page, join(shots, "ar-small.png"));
+    const dismiss = { name: say("errors.dismiss") };
+    await named.getByRole("button", dismiss).click();
+    await shown(named, { state: "detached" });
+    await shown(notice);
+    assert.equal((await page.evaluate(() => window.applycalm.getErrors()))?.count, 1);
+    await notice.getByRole("button", dismiss).click();
+    await shown(notice, { state: "detached" });
+  } finally {
+    db.close();
+    await app.close();
+  }
+});
+
+for (const action of ["archive", "posting"] as const) {
+  void test(`a failed ${action} save leaves the workspace open in ar`, LIMIT, async () => {
+    const say = messagesOf("ar");
+    const posting = `${forms.pageUrl("employer")}?posting=${action}-ar`;
+    const app = await appWith(`${action}-error-ar`, "ar", [{ calls: firstTurnCalls(form) }]);
+    const { page, userData } = app;
+    const db = new DatabaseSync(join(userData, "workspace", DATABASE_FILE));
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
     try {
-      await page.evaluate(() => {
-        location.hash = "#applications/999";
-      });
-      await shown(page.getByText(say("applications.none"), { exact: true }));
-      await attachmentShot(page, join(shots, language + "-missing.png"));
-      assert.equal(await page.evaluate(() => window.applycalm.getErrors()), undefined);
-      assert.deepEqual(errors, []);
-    } finally {
-      await app.close();
-    }
-  });
-
-  void test("two failed Archives keep both messages visible in " + language, LIMIT, async () => {
-    const say = messagesOf(language);
-    const second = firstTurnCalls(form).map((call) =>
-      call.name === "ac_job_record" ? { ...call, arguments: { ...JOB, role: "Botanist" } } : call,
-    );
-    const app = await appWith("two-errors-" + language, language, [
-      { calls: firstTurnCalls(form) },
-      { calls: second },
-    ]);
-    const { page, userData } = app;
-    const db = new DatabaseSync(join(userData, "workspace", DATABASE_FILE));
-    try {
-      refuseSave(db, "archive");
-      const url = forms.pageUrl("employer");
-      await send(page, say, url + "?planner");
-      await siteCard(page, say, form);
-      const rows = page.getByRole("navigation", { name: say("frame.workingOn") });
-      await rows.getByRole("button", { name: say("start.newApplication"), exact: true }).click();
-      await shown(page.getByRole("heading", { name: say("start.newApplication"), exact: true }));
-      await send(page, say, url + "?botanist");
-      await siteCard(page, say, form);
-      await shown(rows.getByRole("link").filter({ hasText: "Botanist" }));
-      await archiveRow(page, say);
-      const named = page.getByRole("alert").filter({ hasText: JOB.role });
-      await shown(named);
-      await archiveWorkspace(page, say);
-      const notice = page.locator('[data-part="error-notice"]');
-      await shown(notice);
-      renameSync(join(userData, "logs", "errors.log"), join(userData, "expected.log"));
-      await attachmentShot(page, join(shots, language + "-both.png"));
-      assert.equal(await named.count(), 1);
-      await setPageSize(page, { width: 960, height: 640 });
-      await shown(named);
-      await shown(notice);
-      await attachmentShot(page, join(shots, language + "-small.png"));
-      const dismiss = { name: say("errors.dismiss") };
-      await named.getByRole("button", dismiss).click();
-      await shown(named, { state: "detached" });
-      await shown(notice);
-      assert.equal((await page.evaluate(() => window.applycalm.getErrors()))?.count, 1);
-      await notice.getByRole("button", dismiss).click();
-      await shown(notice, { state: "detached" });
-    } finally {
-      db.close();
-      await app.close();
-    }
-  });
-
-  void test("a failed sidebar Archive names the previous job in " + language, LIMIT, async () => {
-    const say = messagesOf(language);
-    const app = await appWith("row-archive-" + language, language, [
-      { calls: firstTurnCalls(form) },
-    ]);
-    const { page, userData } = app;
-    const db = new DatabaseSync(join(userData, "workspace", DATABASE_FILE));
-    try {
-      refuseSave(db, "archive");
-      await send(page, say, forms.pageUrl("employer"));
+      refuseSave(db, action);
+      await send(page, say, posting);
       await siteCard(page, say, form);
       const id = shownId(page);
-      const rows = page.getByRole("navigation", { name: say("frame.workingOn") });
-      await rows.getByRole("button", { name: say("start.newApplication"), exact: true }).click();
-      await shown(page.getByRole("heading", { name: say("start.newApplication"), exact: true }));
-      const before = page.url();
-      await archiveRow(page, say);
-      const alert = page.getByRole("alert").filter({ hasText: /\S/u });
-      await shown(alert);
-      assert.ok((await alert.textContent())?.includes(JOB.role));
-      assert.equal(page.url(), before);
-      const record = await page.evaluate((key) => window.applycalm.getRecord(key), id);
-      assert.equal(record.application.status, "needsYou");
-      await attachmentShot(page, join(shots, language + "-row.png"));
-      await alert.getByRole("button", { name: say("errors.dismiss") }).click();
-      await shown(alert, { state: "detached" });
+      if (action === "archive") await archiveWorkspace(page, say);
+      const notice = page.locator('[data-part="error-notice"]');
+      await shown(notice, { timeout: STEP_MS });
+      await attachmentShot(page, join(shots, `ar-${action}.png`));
+      assert.deepEqual(errors, []);
+      const log = join(userData, "expected.log");
+      renameSync(join(userData, "logs", "errors.log"), log);
+      const expected =
+        action === "archive" ? / jobAction\n.*Archive refused/s : / jobAction\n.*Posting refused/s;
+      assert.match(readFileSync(log, "utf8"), expected);
+      assert.equal((await page.evaluate(() => window.applycalm.getErrors()))?.count, 1);
+      assert.equal(shownId(page), id);
+      const view = await page.evaluate((job) => window.applycalm.getJob(job), id);
+      assert.equal(view.application.status, "needsYou");
+      db.exec("DROP TRIGGER refuse_save");
+      await notice.getByRole("button", { name: say("errors.dismiss") }).click();
+      await shown(notice, { state: "detached" });
+      if (action === "archive") {
+        await archiveWorkspace(page, say);
+        await shown(page.locator('[data-part="record"]'));
+      } else {
+        forms.closePosting(posting);
+        await page.evaluate((job) => window.applycalm.checkPosting(job), id);
+        await shown(page.locator("header [data-posting]"));
+      }
     } finally {
       db.close();
       await app.close();
     }
   });
-
-  for (const action of ["archive", "posting"] as const) {
-    void test(
-      `a failed ${action} save leaves the workspace open in ${language}`,
-      LIMIT,
-      async () => {
-        const say = messagesOf(language);
-        const posting = `${forms.pageUrl("employer")}?posting=${action}-${language}`;
-        const app = await appWith(`${action}-error-${language}`, language, [
-          { calls: firstTurnCalls(form) },
-        ]);
-        const { page, userData } = app;
-        const db = new DatabaseSync(join(userData, "workspace", DATABASE_FILE));
-        const errors: string[] = [];
-        page.on("pageerror", (error) => errors.push(error.message));
-        try {
-          refuseSave(db, action);
-          await send(page, say, posting);
-          await siteCard(page, say, form);
-          const id = shownId(page);
-          if (action === "archive") await archiveWorkspace(page, say);
-          const notice = page.locator('[data-part="error-notice"]');
-          await shown(notice, { timeout: STEP_MS });
-          await attachmentShot(page, join(shots, `${language}-${action}.png`));
-          assert.deepEqual(errors, []);
-          const log = join(userData, "expected.log");
-          renameSync(join(userData, "logs", "errors.log"), log);
-          const expected =
-            action === "archive"
-              ? / jobAction\n.*Archive refused/s
-              : / jobAction\n.*Posting refused/s;
-          assert.match(readFileSync(log, "utf8"), expected);
-          assert.equal((await page.evaluate(() => window.applycalm.getErrors()))?.count, 1);
-          assert.equal(shownId(page), id);
-          const view = await page.evaluate((job) => window.applycalm.getJob(job), id);
-          assert.equal(view.application.status, "needsYou");
-          db.exec("DROP TRIGGER refuse_save");
-          await notice.getByRole("button", { name: say("errors.dismiss") }).click();
-          await shown(notice, { state: "detached" });
-          if (action === "archive") {
-            await archiveWorkspace(page, say);
-            await shown(page.locator('[data-part="record"]'));
-          } else {
-            forms.closePosting(posting);
-            await page.evaluate((job) => window.applycalm.checkPosting(job), id);
-            await shown(page.locator("header [data-posting]"));
-          }
-        } finally {
-          db.close();
-          await app.close();
-        }
-      },
-    );
-  }
 }
 
 void test("the app never came to the front", background);

@@ -135,8 +135,6 @@ async function colour(page: Page, name: string): Promise<void> {
 
 for (const [language, appearance] of [
   ["en", "light"],
-  ["en", "dark"],
-  ["ar", "light"],
   ["ar", "dark"],
 ] as const) {
   const name = `${language}-${appearance}`;
@@ -381,8 +379,6 @@ const dotOf = (part: Locator) => part.locator("[data-colour]");
 
 for (const [language, appearance] of [
   ["en", "light"],
-  ["en", "dark"],
-  ["ar", "light"],
   ["ar", "dark"],
 ] as const) {
   const name = `${language}-${appearance}`;

@@ -1,6 +1,6 @@
 // The Settings window, as T3 Code's: it opens over the page it was opened from, and Close, Escape
 // and a press beside it go back to that page. A dialog inside it closes alone on one Escape, and
-// the next Escape closes the window. In English and Arabic. The page behind keeps its own saves
+// the next Escape closes the window. The page behind keeps its own saves
 // and leaves its keys alone. The preview's Advanced saves nothing of the person's.
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts settings-window
 import assert from "node:assert/strict";
@@ -13,7 +13,6 @@ import { endRun, startRun } from "@applycalm/core/runs";
 import { storageLayer } from "@applycalm/core/storage";
 import { Effect } from "effect";
 import type { Locator, Page } from "playwright-core";
-import type { Language } from "../../src/shared/settings.ts";
 import { startFormServer } from "../forms/server.ts";
 import {
   fakeHarnessFile,
@@ -37,7 +36,6 @@ after(async () => {
   await forms.close();
 });
 const ENGLISH = { language: "en", appearance: "light" } as const;
-const LANGUAGES = ["en", "ar"] as const satisfies readonly Language[];
 
 const windowOf = (page: Page, say: Say) =>
   page.getByRole("dialog", { name: say("frame.settings"), exact: true });
@@ -54,76 +52,74 @@ const saveUnderSettings = (save: Locator) =>
 const focused = (locator: Locator) =>
   locator.evaluate((element) => element === document.activeElement);
 
-for (const language of LANGUAGES)
-  void test(
-    `in ${language}, Close, Escape and a press beside Settings go back to the page behind it`,
-    LIMIT,
-    async () => {
-      const say = messagesOf(language);
-      const app = await startApp(freshFolder(`settings-window-${language}`), {
-        language,
-        appearance: "light",
-      });
-      try {
-        const { page } = app;
-        const settings = windowOf(page, say);
-        const link = page.getByRole("link", { name: say("frame.settings"), exact: true });
-        const open = async () => {
-          await page.evaluate(() => {
-            location.hash = "answers";
-          });
-          await shownAt(page, /#answers$/);
-          await link.focus();
-          await page.keyboard.press("Enter");
-          await shown(settings.getByRole("heading", { name: say("settings.providers.title") }));
-        };
-        const closed = async () => {
-          await shown(settings, { state: "hidden" });
-          await shownAt(page, /#answers$/);
-        };
-        await open();
-        await settings.getByRole("button", { name: say("settings.close") }).click();
-        await closed();
-        await open();
-        await page.keyboard.press("Escape");
-        await closed();
-        // As T3 Code's, the window gives the keyboard back to what opened it.
-        assert.equal(await focused(link), true);
-        await open();
-        const height = await page.evaluate(() => innerHeight);
-        await page.mouse.click(8, height - 8);
-        await closed();
-      } finally {
-        await app.close();
-      }
-    },
-  );
-
-for (const language of LANGUAGES)
-  void test(
-    `in ${language}, Settings opened as the app starts lies over a new application, which Close shows`,
-    LIMIT,
-    async () => {
-      const say = messagesOf(language);
-      const app = await startApp(freshFolder(`settings-window-start-${language}`), {
-        language,
-        appearance: "light",
-      });
-      try {
-        const { page } = app;
-        // The query makes it a load of the page, as at the app's start, not a move inside it.
-        await page.goto("applycalm://app/index.html?start#settings/general");
-        const settings = windowOf(page, say);
-        await shown(settings.locator("[data-section=general]"));
-        assert.equal(await page.locator("h1").textContent(), say("start.newApplication"));
-        await settings.getByRole("button", { name: say("settings.close") }).click();
+void test(
+  `in ar, Close, Escape and a press beside Settings go back to the page behind it`,
+  LIMIT,
+  async () => {
+    const say = messagesOf("ar");
+    const app = await startApp(freshFolder(`settings-window-ar`), {
+      language: "ar",
+      appearance: "light",
+    });
+    try {
+      const { page } = app;
+      const settings = windowOf(page, say);
+      const link = page.getByRole("link", { name: say("frame.settings"), exact: true });
+      const open = async () => {
+        await page.evaluate(() => {
+          location.hash = "answers";
+        });
+        await shownAt(page, /#answers$/);
+        await link.focus();
+        await page.keyboard.press("Enter");
+        await shown(settings.getByRole("heading", { name: say("settings.providers.title") }));
+      };
+      const closed = async () => {
         await shown(settings, { state: "hidden" });
-        await shown(page.getByRole("heading", { level: 1, name: say("start.newApplication") }));
-      } finally {
-        await app.close();
-      }
-    },
-  );
+        await shownAt(page, /#answers$/);
+      };
+      await open();
+      await settings.getByRole("button", { name: say("settings.close") }).click();
+      await closed();
+      await open();
+      await page.keyboard.press("Escape");
+      await closed();
+      // As T3 Code's, the window gives the keyboard back to what opened it.
+      assert.equal(await focused(link), true);
+      await open();
+      const height = await page.evaluate(() => innerHeight);
+      await page.mouse.click(8, height - 8);
+      await closed();
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+void test(
+  `in en, Settings opened as the app starts lies over a new application, which Close shows`,
+  LIMIT,
+  async () => {
+    const say = messagesOf("en");
+    const app = await startApp(freshFolder(`settings-window-start-en`), {
+      language: "en",
+      appearance: "light",
+    });
+    try {
+      const { page } = app;
+      // The query makes it a load of the page, as at the app's start, not a move inside it.
+      await page.goto("applycalm://app/index.html?start#settings/general");
+      const settings = windowOf(page, say);
+      await shown(settings.locator("[data-section=general]"));
+      assert.equal(await page.locator("h1").textContent(), say("start.newApplication"));
+      await settings.getByRole("button", { name: say("settings.close") }).click();
+      await shown(settings, { state: "hidden" });
+      await shown(page.getByRole("heading", { level: 1, name: say("start.newApplication") }));
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 /** A dialog that opens inside Settings: the page it is on, the button that opens it, and it. */
 const INSIDE = [
@@ -131,39 +127,38 @@ const INSIDE = [
   ["settings/codex/custom", "settings.providers.resetCodex", "alertdialog", "resetCodexTitle"],
 ] as const;
 
-for (const language of LANGUAGES)
-  void test(
-    `in ${language}, one Escape closes a dialog inside Settings, and the next closes Settings`,
-    LIMIT,
-    async () => {
-      const say = messagesOf(language);
-      const app = await startApp(freshFolder(`settings-window-inside-${language}`), {
-        language,
-        appearance: "light",
-      });
-      try {
-        const { page } = app;
-        const settings = windowOf(page, say);
-        for (const [screen, opener, role, title] of INSIDE) {
-          await openScreen(page, screen);
-          const button = settings.getByRole("button", { name: say(opener) });
-          await button.focus();
-          await page.keyboard.press("Enter");
-          const inside = page.getByRole(role, { name: say(`settings.providers.${title}`) });
-          await shown(inside);
-          await page.keyboard.press("Escape");
-          await shown(inside, { state: "hidden" });
-          assert.equal(await settings.isVisible(), true, `Escape closed Settings on ${screen}`);
-          assert.equal(await focused(button), true);
-          await page.keyboard.press("Escape");
-          await shown(settings, { state: "hidden" });
-          await shownAt(page, /#preview\/workspace\/new$/);
-        }
-      } finally {
-        await app.close();
+void test(
+  `in ar, one Escape closes a dialog inside Settings, and the next closes Settings`,
+  LIMIT,
+  async () => {
+    const say = messagesOf("ar");
+    const app = await startApp(freshFolder(`settings-window-inside-ar`), {
+      language: "ar",
+      appearance: "light",
+    });
+    try {
+      const { page } = app;
+      const settings = windowOf(page, say);
+      for (const [screen, opener, role, title] of INSIDE) {
+        await openScreen(page, screen);
+        const button = settings.getByRole("button", { name: say(opener) });
+        await button.focus();
+        await page.keyboard.press("Enter");
+        const inside = page.getByRole(role, { name: say(`settings.providers.${title}`) });
+        await shown(inside);
+        await page.keyboard.press("Escape");
+        await shown(inside, { state: "hidden" });
+        assert.equal(await settings.isVisible(), true, `Escape closed Settings on ${screen}`);
+        assert.equal(await focused(button), true);
+        await page.keyboard.press("Escape");
+        await shown(settings, { state: "hidden" });
+        await shownAt(page, /#preview\/workspace\/new$/);
       }
-    },
-  );
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 void test("the preview's Advanced draws its warning when its address names it", LIMIT, async () => {
   const say = messagesOf("en");
@@ -250,41 +245,40 @@ void test(
   },
 );
 
-for (const language of LANGUAGES)
-  void test(
-    `in ${language}, a profile save that ends under Settings leaves the form, as one before it`,
-    LIMIT,
-    async () => {
-      const say = messagesOf(language);
-      const app = await startApp(freshFolder(`settings-window-save-${language}`), {
-        language,
-        appearance: "light",
+void test(
+  `in en, a profile save that ends under Settings leaves the form, as one before it`,
+  LIMIT,
+  async () => {
+    const say = messagesOf("en");
+    const app = await startApp(freshFolder(`settings-window-save-en`), {
+      language: "en",
+      appearance: "light",
+    });
+    try {
+      const { page } = app;
+      await page.evaluate(() => {
+        location.hash = "profile/contact";
       });
-      try {
-        const { page } = app;
-        await page.evaluate(() => {
-          location.hash = "profile/contact";
-        });
-        const save = page.getByRole("button", { name: say("contact.save") });
-        await shown(save);
-        // Made-up data only (AGENTS.md, rule 8).
-        await page.getByLabel(say("contact.name")).fill("Rana Example");
-        await page.getByLabel(say("profile.email")).fill("rana@example.com");
-        await page.getByLabel(say("profile.languages")).fill("Arabic, native");
-        await saveUnderSettings(save);
-        // The save's end draws My profile behind the window, which stays open over it.
-        const profile = page.locator('[data-screen="profile"]').getByText("Rana Example");
-        await shown(profile, { timeout: STEP_MS });
-        const settings = windowOf(page, say);
-        await shown(settings.locator("[data-section=general]"));
-        await settings.getByRole("button", { name: say("settings.close") }).click();
-        await shownAt(page, /#profile$/);
-        await shown(profile);
-      } finally {
-        await app.close();
-      }
-    },
-  );
+      const save = page.getByRole("button", { name: say("contact.save") });
+      await shown(save);
+      // Made-up data only (AGENTS.md, rule 8).
+      await page.getByLabel(say("contact.name")).fill("Rana Example");
+      await page.getByLabel(say("profile.email")).fill("rana@example.com");
+      await page.getByLabel(say("profile.languages")).fill("Arabic, native");
+      await saveUnderSettings(save);
+      // The save's end draws My profile behind the window, which stays open over it.
+      const profile = page.locator('[data-screen="profile"]').getByText("Rana Example");
+      await shown(profile, { timeout: STEP_MS });
+      const settings = windowOf(page, say);
+      await shown(settings.locator("[data-section=general]"));
+      await settings.getByRole("button", { name: say("settings.close") }).click();
+      await shownAt(page, /#profile$/);
+      await shown(profile);
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 /** Saves one made-up answer in the store of `userData`, before the app opens it. */
 async function answerSavedBefore(userData: string): Promise<void> {
@@ -301,39 +295,38 @@ async function answerSavedBefore(userData: string): Promise<void> {
   await Effect.runPromise(Effect.provide(saving, storageLayer(folder)));
 }
 
-for (const language of LANGUAGES)
-  void test(
-    `in ${language}, an answer's save that ends under Settings leaves its form too`,
-    LIMIT,
-    async () => {
-      const say = messagesOf(language);
-      const folder = freshFolder(`settings-window-answer-${language}`);
-      await answerSavedBefore(folder);
-      const app = await startApp(folder, { language, appearance: "light" });
-      try {
-        const { page } = app;
-        const [saved] = await page.evaluate(() => window.applycalm.listSavedAnswers());
-        if (saved === undefined) throw new Error("The answer was not saved before the app opened");
-        await page.evaluate((id) => {
-          location.hash = `answers/${id}`;
-        }, saved.id);
-        const answer = page.getByRole("textbox", { name: say("answers.answer") });
-        await shown(answer);
-        await answer.fill("From 1 February.");
-        await saveUnderSettings(page.getByRole("button", { name: say("answers.save") }));
-        // The save's end draws the list behind the window, which stays open over it.
-        const listed = page.locator("main ul > li").getByText("From 1 February.", { exact: true });
-        await shown(listed, { timeout: STEP_MS });
-        const settings = windowOf(page, say);
-        await shown(settings.locator("[data-section=general]"));
-        await settings.getByRole("button", { name: say("settings.close") }).click();
-        await shownAt(page, /#answers$/);
-        await shown(listed);
-      } finally {
-        await app.close();
-      }
-    },
-  );
+void test(
+  `in ar, an answer's save that ends under Settings leaves its form too`,
+  LIMIT,
+  async () => {
+    const say = messagesOf("ar");
+    const folder = freshFolder(`settings-window-answer-ar`);
+    await answerSavedBefore(folder);
+    const app = await startApp(folder, { language: "ar", appearance: "light" });
+    try {
+      const { page } = app;
+      const [saved] = await page.evaluate(() => window.applycalm.listSavedAnswers());
+      if (saved === undefined) throw new Error("The answer was not saved before the app opened");
+      await page.evaluate((id) => {
+        location.hash = `answers/${id}`;
+      }, saved.id);
+      const answer = page.getByRole("textbox", { name: say("answers.answer") });
+      await shown(answer);
+      await answer.fill("From 1 February.");
+      await saveUnderSettings(page.getByRole("button", { name: say("answers.save") }));
+      // The save's end draws the list behind the window, which stays open over it.
+      const listed = page.locator("main ul > li").getByText("From 1 February.", { exact: true });
+      await shown(listed, { timeout: STEP_MS });
+      const settings = windowOf(page, say);
+      await shown(settings.locator("[data-section=general]"));
+      await settings.getByRole("button", { name: say("settings.close") }).click();
+      await shownAt(page, /#answers$/);
+      await shown(listed);
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 void test("a choice in Providers that could not be saved says so there", LIMIT, async () => {
   const say = messagesOf("en");

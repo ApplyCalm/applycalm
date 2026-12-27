@@ -19,12 +19,6 @@ import {
   paired,
 } from "./phone-here.ts";
 
-void test("a phone that knows no computer says so", LIMIT, () =>
-  here(async ({ link }) => {
-    assert.deepEqual(link.view(), { state: "alone", removed: false });
-  }),
-);
-
 void test(
   "a phone shows the computer's digits, waits for Allow and then what needs the person",
   LIMIT,
@@ -171,16 +165,6 @@ void test("a phone started in the background calls nobody until it is in front",
     again.front();
     await at.computer.guest(2);
     again.back();
-  }),
-);
-
-void test("the person can stop pairing, and the computer sees the phone leave", LIMIT, () =>
-  here(async ({ link, computer }) => {
-    link.pair(computer.invite(), NAME);
-    const guest = await computer.guest();
-    link.stopPairing();
-    assert.deepEqual(link.view(), { state: "alone", removed: false });
-    await until(() => guest.gone);
   }),
 );
 

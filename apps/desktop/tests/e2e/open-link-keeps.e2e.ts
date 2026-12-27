@@ -70,83 +70,74 @@ async function boxTook(page: Page, address: string): Promise<void> {
 
 const started = (page: Page) => page.evaluate(() => window.applycalm.listApplications());
 
-for (const [language, appearance] of [
-  ["en", "light"],
-  ["ar", "dark"],
-] as const)
-  void test(
-    `links leave an open application, its search tab and the first address (${language})`,
-    LIMIT,
-    async () => {
-      const say = messagesOf(language);
-      const app = await appWith(
-        `open-link-keeps-${language}`,
-        language,
-        [SEARCH, READS],
-        appearance,
-      );
-      try {
-        const { page, userData } = app;
-        await setPageSize(page, { width: 1280, height: 800 });
-        await send(page, say, "Orchard Lane, garden planner");
-        await siteCard(page, say, form);
-        const application = shownId(page);
-        const ask = { application, link: form };
-        assert.ok(await page.evaluate((request) => window.applycalm.openSearchLink(request), ask));
-        const tabs = page.getByRole("list", { name: say("browser.tabs") }).getByRole("listitem");
-        await shown(tabs.nth(1).getByText("Job Application"), { timeout: STEP_MS });
-        const field = formTab(app).getByRole("textbox").first();
-        await field.fill("Rana");
-        // A window the result opened leaves with it, so its words are at stake too.
-        await formTab(app).evaluate((address) => void window.open(address), helper);
-        await shown(tabs.nth(2), { timeout: STEP_MS });
-        const helperField = tabAt(app, helper).getByRole("textbox").first();
-        await helperField.fill("Lina");
+void test(
+  `links leave an open application, its search tab and the first address (ar)`,
+  LIMIT,
+  async () => {
+    const say = messagesOf("ar");
+    const app = await appWith(`open-link-keeps-ar`, "ar", [SEARCH, READS], "dark");
+    try {
+      const { page, userData } = app;
+      await setPageSize(page, { width: 1280, height: 800 });
+      await send(page, say, "Orchard Lane, garden planner");
+      await siteCard(page, say, form);
+      const application = shownId(page);
+      const ask = { application, link: form };
+      assert.ok(await page.evaluate((request) => window.applycalm.openSearchLink(request), ask));
+      const tabs = page.getByRole("list", { name: say("browser.tabs") }).getByRole("listitem");
+      await shown(tabs.nth(1).getByText("Job Application"), { timeout: STEP_MS });
+      const field = formTab(app).getByRole("textbox").first();
+      await field.fill("Rana");
+      // A window the result opened leaves with it, so its words are at stake too.
+      await formTab(app).evaluate((address) => void window.open(address), helper);
+      await shown(tabs.nth(2), { timeout: STEP_MS });
+      const helperField = tabAt(app, helper).getByRole("textbox").first();
+      await helperField.fill("Lina");
 
-        await openLinks(userData, linkTo(JOB));
+      await openLinks(userData, linkTo(JOB));
+      await shown(noticeOf(page).getByText(JOB, { exact: true }));
+      await shown(noticeOf(page).getByText(say("jobLink.application")));
+      assert.equal(await noticeOf(page).getByText(say("jobLink.later")).count(), 0);
+      await page.screenshot({ path: join(shots, `ar-application.png`) });
+
+      // Neither another address nor a refused link takes the place of the one that waits.
+      for (const link of [linkTo("javascript:alert(1)"), linkTo(OTHER)]) {
+        await openLinks(userData, link);
+        await shown(noticeOf(page).getByText(say("jobLink.later")));
         await shown(noticeOf(page).getByText(JOB, { exact: true }));
-        await shown(noticeOf(page).getByText(say("jobLink.application")));
-        assert.equal(await noticeOf(page).getByText(say("jobLink.later")).count(), 0);
-        await page.screenshot({ path: join(shots, `${language}-application.png`) });
-
-        // Neither another address nor a refused link takes the place of the one that waits.
-        for (const link of [linkTo("javascript:alert(1)"), linkTo(OTHER)]) {
-          await openLinks(userData, link);
-          await shown(noticeOf(page).getByText(say("jobLink.later")));
-          await shown(noticeOf(page).getByText(JOB, { exact: true }));
-          assert.equal(await noticeOf(page).getByText(OTHER).count(), 0);
-        }
-        await page.screenshot({ path: join(shots, `${language}-later.png`) });
-        await setPageSize(page, { width: 960, height: 640 });
-        await shown(noticeOf(page));
-        await attachmentShot(page, join(shots, `${language}-later-smallest.png`));
-
-        assert.equal(await routeOf(page), `workspace/${application}`);
-        assert.equal(await field.inputValue(), "Rana");
-        assert.equal(await helperField.inputValue(), "Lina");
-        assert.equal(await tabs.count(), 3);
-
-        // The press is the person's own way out of the application, which ends its search tabs.
-        await press(page, say, "jobLink.open");
-        await boxTook(page, JOB);
-        assert.equal(await routeOf(page), "workspace/new");
-        // The person asked for the box, so they can write in it at once.
-        await shownWhen(page, () => document.activeElement?.id === "composer");
-        assert.equal((await started(page)).length, 1);
-
-        // The Applications page has a picker with a choice in it, which is nothing typed.
-        await boxOf(page, say).fill("");
-        await page.evaluate((name) => window.applycalm.addSearch(name), "Orchard");
-        await page.reload();
-        await page.goto("applycalm://app/index.html#applications");
-        await shown(page.locator("[data-part=search-filter]").first());
-        await openLinks(userData, linkTo(OTHER));
-        await boxTook(page, OTHER);
-      } finally {
-        await app.close();
+        assert.equal(await noticeOf(page).getByText(OTHER).count(), 0);
       }
-    },
-  );
+      await page.screenshot({ path: join(shots, `ar-later.png`) });
+      await setPageSize(page, { width: 960, height: 640 });
+      await shown(noticeOf(page));
+      await attachmentShot(page, join(shots, `ar-later-smallest.png`));
+
+      assert.equal(await routeOf(page), `workspace/${application}`);
+      assert.equal(await field.inputValue(), "Rana");
+      assert.equal(await helperField.inputValue(), "Lina");
+      assert.equal(await tabs.count(), 3);
+
+      // The press is the person's own way out of the application, which ends its search tabs.
+      await press(page, say, "jobLink.open");
+      await boxTook(page, JOB);
+      assert.equal(await routeOf(page), "workspace/new");
+      // The person asked for the box, so they can write in it at once.
+      await shownWhen(page, () => document.activeElement?.id === "composer");
+      assert.equal((await started(page)).length, 1);
+
+      // The Applications page has a picker with a choice in it, which is nothing typed.
+      await boxOf(page, say).fill("");
+      await page.evaluate((name) => window.applycalm.addSearch(name), "Orchard");
+      await page.reload();
+      await page.goto("applycalm://app/index.html#applications");
+      await shown(page.locator("[data-part=search-filter]").first());
+      await openLinks(userData, linkTo(OTHER));
+      await boxTook(page, OTHER);
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 void test("an Enter goes to no form and no draft once a link comes", LIMIT, async () => {
   const say = messagesOf("en");

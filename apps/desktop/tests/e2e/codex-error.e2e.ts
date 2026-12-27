@@ -43,38 +43,36 @@ const FORM = forms.pageUrl("greenhouse");
 const SAID =
   "Selected model is at capacity. See https://status.made-up.example for when it is back.";
 
-for (const language of ["en", "ar"] as const) {
-  void test(
-    `in ${language}, a turn Codex ends as failed shows what Codex said, and Try again goes on`,
-    LIMIT,
-    async () => {
-      const userData = freshFolder(`codex-error-${language}`);
-      // The first turn opens the job, then Codex ends it as failed. The next asks about the site.
-      const calls = firstTurnCalls(FORM);
-      const turns = [{ calls: calls.slice(0, 1), failsWith: SAID }, { calls }];
-      writeFileSync(fakeHarnessFile(userData), `${JSON.stringify({ turns })}\n`);
-      const app = await startApp(userData, { language, appearance: "light" });
-      const say = messagesOf(language);
-      try {
-        const { page } = app;
-        await send(page, say, LINK);
-        await shown(page.getByText(say("run.ended.codexError")), { timeout: STEP_MS });
-        const said = page.getByText(SAID, { exact: true });
-        await shown(said);
-        await shown(page.getByText(say("run.ended.codexSaid"), { exact: true }));
-        // Codex's words are its own: they run in their own direction, and nothing in them opens.
-        assert.equal(await said.getAttribute("dir"), "auto");
-        assert.equal(await page.getByRole("link", { name: /status\.made-up/ }).count(), 0);
-        assert.deepEqual(await endings(page), ["failed: codexError"]);
-        await page.screenshot({ path: join(shots, `${language}-failed.png`) });
-        await page.getByRole("button", { name: say("run.tryAgain") }).click();
-        await siteCard(page, say, FORM);
-      } finally {
-        await app.close();
-      }
-    },
-  );
-}
+void test(
+  `in ar, a turn Codex ends as failed shows what Codex said, and Try again goes on`,
+  LIMIT,
+  async () => {
+    const userData = freshFolder(`codex-error-ar`);
+    // The first turn opens the job, then Codex ends it as failed. The next asks about the site.
+    const calls = firstTurnCalls(FORM);
+    const turns = [{ calls: calls.slice(0, 1), failsWith: SAID }, { calls }];
+    writeFileSync(fakeHarnessFile(userData), `${JSON.stringify({ turns })}\n`);
+    const app = await startApp(userData, { language: "ar", appearance: "light" });
+    const say = messagesOf("ar");
+    try {
+      const { page } = app;
+      await send(page, say, LINK);
+      await shown(page.getByText(say("run.ended.codexError")), { timeout: STEP_MS });
+      const said = page.getByText(SAID, { exact: true });
+      await shown(said);
+      await shown(page.getByText(say("run.ended.codexSaid"), { exact: true }));
+      // Codex's words are its own: they run in their own direction, and nothing in them opens.
+      assert.equal(await said.getAttribute("dir"), "auto");
+      assert.equal(await page.getByRole("link", { name: /status\.made-up/ }).count(), 0);
+      assert.deepEqual(await endings(page), ["failed: codexError"]);
+      await page.screenshot({ path: join(shots, `ar-failed.png`) });
+      await page.getByRole("button", { name: say("run.tryAgain") }).click();
+      await siteCard(page, say, FORM);
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 // Codex's details can hold a request id with no space in it, and more than one line.
 const LONG = `Codex could not reach the model.\nRequest made-up-${"a1b2c3d4".repeat(40)}`;

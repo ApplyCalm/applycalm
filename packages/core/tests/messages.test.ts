@@ -31,25 +31,6 @@ const job = (path: string) => ({
   status: "in_progress" as const,
 });
 
-void test("each message is kept with when the person sent it, the first first", () =>
-  inFolder(async (folder) => {
-    const application = await atTime(folder, NOW, addApplication(job("kestrel/frontend")));
-    await atTime(folder, NOW + MINUTE, keepMessage(application, LEAD));
-    await atTime(folder, NOW + 2 * MINUTE, keepMessage(application, ARABIC));
-    assert.deepEqual(await inStore(folder, messagesOf(application)), [
-      { text: LEAD, sentAt: iso(NOW + MINUTE) },
-      { text: ARABIC, sentAt: iso(NOW + 2 * MINUTE) },
-    ]);
-  }));
-
-void test("an application reads only its own messages", () =>
-  inFolder(async (folder) => {
-    const first = await atTime(folder, NOW, addApplication(job("kestrel/frontend")));
-    const second = await atTime(folder, NOW, addApplication(job("orchard-lane/support")));
-    await atTime(folder, NOW + MINUTE, keepMessage(first, LEAD));
-    assert.deepEqual(await inStore(folder, messagesOf(second)), []);
-  }));
-
 void test("a message to an application that does not exist is not kept", () =>
   inFolder(async (folder) => {
     assert.deepEqual(

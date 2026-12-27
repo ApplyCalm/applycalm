@@ -324,7 +324,7 @@ void test("Reset takes every field of the person's own Codex away", LIMIT, async
   }
 });
 
-// Pictures of the fields in each language and look, at the usual and the smallest size.
+// Pictures of the fields in English and light and in Arabic and dark, at the usual and the smallest size.
 const shots = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "dist", "e2e", "own-setup");
 
 const addRow = (page: Page, words: Say) =>
@@ -347,40 +347,38 @@ const SCREENS: readonly (readonly [string, ((page: Page, words: Say) => Promise<
   ["codex/own"],
 ];
 
-for (const language of ["en", "ar"] as const)
-  for (const appearance of ["light", "dark"] as const)
-    void test(
-      `the fields pass the design review in ${language}, ${appearance}`,
-      LIMIT,
-      async () => {
-        mkdirSync(shots, { recursive: true });
-        const words = messagesOf(language);
-        const app = await startApp(freshFolder(`own-${language}-${appearance}`), {
-          language,
-          appearance,
-        });
-        const { page } = app;
-        try {
-          for (const size of [
-            { width: 1280, height: 800 },
-            { width: 960, height: 640 },
-          ])
-            for (const [screen, act] of SCREENS) {
-              await setPageSize(page, size);
-              await openScreen(page, `settings/${screen}`);
-              const name = `${language}-${appearance}-${screen.replace("/", "-")}-${size.width}`;
-              const path = detailOf(page).getByLabel(words("settings.providers.pathLabel"));
-              await path.scrollIntoViewIfNeeded();
-              await shown(path);
-              await page.screenshot({ path: join(shots, `${name}.png`) });
-              await act?.(page, words);
-              const last = detailOf(page).locator("[data-part=tool-own]");
-              await last.scrollIntoViewIfNeeded();
-              await shown(last);
-              await page.screenshot({ path: join(shots, `${name}-end.png`) });
-            }
-        } finally {
-          await app.close();
+for (const [language, appearance] of [
+  ["en", "light"],
+  ["ar", "dark"],
+] as const)
+  void test(`the fields pass the design review in ${language}, ${appearance}`, LIMIT, async () => {
+    mkdirSync(shots, { recursive: true });
+    const words = messagesOf(language);
+    const app = await startApp(freshFolder(`own-${language}-${appearance}`), {
+      language,
+      appearance,
+    });
+    const { page } = app;
+    try {
+      for (const size of [
+        { width: 1280, height: 800 },
+        { width: 960, height: 640 },
+      ])
+        for (const [screen, act] of SCREENS) {
+          await setPageSize(page, size);
+          await openScreen(page, `settings/${screen}`);
+          const name = `${language}-${appearance}-${screen.replace("/", "-")}-${size.width}`;
+          const path = detailOf(page).getByLabel(words("settings.providers.pathLabel"));
+          await path.scrollIntoViewIfNeeded();
+          await shown(path);
+          await page.screenshot({ path: join(shots, `${name}.png`) });
+          await act?.(page, words);
+          const last = detailOf(page).locator("[data-part=tool-own]");
+          await last.scrollIntoViewIfNeeded();
+          await shown(last);
+          await page.screenshot({ path: join(shots, `${name}-end.png`) });
         }
-      },
-    );
+    } finally {
+      await app.close();
+    }
+  });
