@@ -96,13 +96,16 @@ export async function pressHeld(tab: Tab, name: string) {
 
 /** Opens a socket of the page's own in the instant before the next press on it, once all is read. */
 export async function talksAtPress({ page, reader }: Tab): Promise<void> {
+  await reader.snapshot();
   const view: unknown = await reader.inRead(async (tab) => tab);
   const on: unknown =
     typeof view === "object" && view !== null ? Reflect.get(view, "on") : undefined;
   if (typeof on !== "function") throw new Error("The page was not read");
   // Playwright's page tells of each listener added to it, and a press adds this one first of all.
+  let opens = true;
   const added = (name: unknown) => {
-    if (name === "filechooser") noteSocket(page, "wss://orchard-lane.example/live");
+    if (opens && name === "filechooser") noteSocket(page, "wss://orchard-lane.example/live");
+    opens &&= name !== "filechooser";
   };
   Reflect.apply(on, view, ["newListener", added]);
 }

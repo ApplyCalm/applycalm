@@ -30,7 +30,7 @@ const BEYOND_THE_PAGE = {
     // One the page opens by itself, with no press of the agent's before it, is its own.
     itself: ["itself heard"],
     // The line named the page's site alone, so the person's own press opens no other's.
-    hosts: { answer: POSTED, sites: [SITE], heard: [] },
+    hosts: { answer: POSTED, asked: ["asked"], sites: [SITE], heard: [] },
     late: { answer: PERSONS, pressed: [] },
   },
   // A window the page opened before is held with it, as the page's scripts reach it.
