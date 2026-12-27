@@ -93,33 +93,25 @@ interface PageAreaProps extends PlacedProps, Pick<EmptyPaneProps, "application" 
   readonly state: TabState | undefined;
   /** Every tab, of which the agent works in the first alone. */
   readonly tabs: TabState | undefined;
-  readonly control: Control | undefined;
   readonly trouble: boolean;
-  /** Whether Hand back, while it is on show, has the agent fill the page again. */
-  readonly refills: boolean;
+  /** The application whose form Hand back fills again, where the page area offers it. */
+  readonly fills: string | undefined;
 }
 
 /** The page area: the native view's place once a page is open, or what the app says instead. */
 function PageArea({ state, trouble, opens, ...rest }: PageAreaProps) {
-  const { tabs, control, application, ...placed } = rest;
-  const first = (tabs?.shown ?? 0) === 0;
-  const refills = rest.refills && offersBack(control);
+  const { tabs, fills, application, ...placed } = rest;
+  const first = isFirst(tabs);
   const { t } = useTranslation();
   if (trouble) return <NoPage text={t("browser.trouble")} />;
-  if (state === undefined) return <EmptyPane {...{ application, opens, refills, first }} />;
+  if (state === undefined) return <EmptyPane {...{ application, opens, fills, first }} />;
   if (state.failed !== undefined) return <NoPage text={t("browser.notOpened")} />;
-  if (state.crashed === true)
-    return <Crashed fills={refills && first ? application : undefined} {...placed} />;
+  if (state.crashed === true) return <Crashed fills={fills} {...placed} />;
   return <Placed {...placed} />;
 }
 
-interface CrashedProps {
-  /** The application whose form Hand back fills again, if it does. */
-  readonly fills: string | undefined;
-}
-
 /** What the pane says of a page that crashed, and the Reload that opens it again. */
-function Crashed({ fills, onTrouble }: Pick<PlacedProps, "onTrouble"> & CrashedProps) {
+function Crashed({ fills, onTrouble }: Pick<PageAreaProps, "fills" | "onTrouble">) {
   const { t } = useTranslation();
   return (
     <NoPage text={t("browser.crashed")}>
@@ -195,9 +187,21 @@ function Placed({ more, tab, onTrouble }: PlacedProps) {
 const offersBack = (control: Control | undefined): boolean =>
   control !== undefined && "handBack" in control;
 
+const isFirst = (tabs: TabState | undefined): boolean => (tabs?.shown ?? 0) === 0;
+
+/**
+ * Whether the page area can name Hand back, as the agent's tab has no page or a crashed one. Its one
+ * button then stands under those words and not in the bar.
+ */
+function namesHandBack(tabs: TabState | undefined): boolean {
+  const page = tabWithPage(tabs);
+  return isFirst(tabs) && (page === undefined || page.crashed === true);
+}
+
 /** The button that gives the tab to the person, or back to the agent. */
-function ControlButton({ control }: { readonly control: Control }) {
+function ControlButton({ control }: { readonly control: Control | undefined }) {
   const { t } = useTranslation();
+  if (control === undefined) return null;
   // A held Space must not activate a replacement button when the turn changes.
   if ("handBack" in control) {
     const { handBack } = control;
@@ -293,9 +297,9 @@ export function LiveBrowserPane(props: PaneProps) {
   const find = usePageFind(placed);
   const pointing = usePointing(application, placed, onTrouble);
   const profile = usePaneProfile(application, settings);
-  const profiles = useProfileGroup(profile);
   const closing = usePageClosing(tabs);
-  const area = { more, tab, tabs, onTrouble, application, refills, control };
+  const fills = refills && offersBack(control) && namesHandBack(tabs) ? application : undefined;
+  const area = { more, tab, tabs, onTrouble, application, fills };
   return (
     <section
       data-part="browser"
@@ -310,7 +314,7 @@ export function LiveBrowserPane(props: PaneProps) {
         <LiveAddress field={address} />
         {outage ? <ActivityNotice /> : null}
         <LiveMark agent={list === undefined ? agent : null} reads={reads} waits={asks} />
-        {control === undefined ? null : <ControlButton control={control} />}
+        <ControlButton control={fills === undefined ? control : undefined} />
         <FindHereButton state={state} list={list} crowded={application !== undefined} />
         <SaveJobButton state={state} busy={busy} onTrouble={onTrouble} />
         {application === undefined ? null : <PointButton pointing={pointing} placed={placed} />}
@@ -319,7 +323,7 @@ export function LiveBrowserPane(props: PaneProps) {
           more={more}
           onFind={find.ask}
           reads={application === undefined ? undefined : state}
-          profiles={profiles}
+          profiles={useProfileGroup(profile)}
           onTrouble={onTrouble}
         />
       </div>
