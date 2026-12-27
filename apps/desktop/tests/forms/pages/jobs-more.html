@@ -110,8 +110,8 @@
         pager.append(link);
         return pager;
       };
-      const ways = {
-        load: () => {
+      const makes = (kind) => {
+        if (kind === "load") {
           const button = document.createElement("button");
           button.type = "button";
           button.textContent = words.load;
@@ -127,32 +127,31 @@
             document.addEventListener("rows", shows, { once: true });
           });
           return button;
-        },
-        next: () => {
+        }
+        if (kind === "next") {
           const link = document.createElement("a");
           asked.set("page", String(page + 1));
           link.href = `?${asked}`;
           link.textContent = words.next;
           return nav(link);
-        },
-        script: () => {
-          const link = document.createElement("a");
-          link.href = "#";
-          link.textContent = words.next;
-          link.addEventListener("click", (event) => {
-            event.preventDefault();
-            page += 1;
-            list.replaceChildren(...rows());
-            goesOn();
-            scrollTo(0, 0);
-          });
-          return nav(link);
-        },
+        }
+        // A link that only a script follows.
+        const link = document.createElement("a");
+        link.href = "#";
+        link.textContent = words.next;
+        link.addEventListener("click", (event) => {
+          event.preventDefault();
+          page += 1;
+          list.replaceChildren(...rows());
+          goesOn();
+          scrollTo(0, 0);
+        });
+        return nav(link);
       };
       document.querySelector("#gate label").textContent = words.gate;
       const goesOn = () => {
         document.getElementById("gate").hidden = page !== Number(asked.get("gate"));
-        way.replaceChildren(...(page * each < total ? [ways[asked.get("way")]()] : []));
+        way.replaceChildren(...(page * each < total ? [makes(asked.get("way"))] : []));
       };
       if (asked.has("hops") && sessionStorage.getItem("hopped") === null) {
         sessionStorage.setItem("hopped", "yes");
