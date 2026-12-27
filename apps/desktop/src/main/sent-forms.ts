@@ -6,8 +6,8 @@ import type { SendEnd, SendWatch } from "@applycalm/browser-engine/send-watch";
 import { type Asked, tabOwners } from "@applycalm/browser-engine/tab-owners";
 import { ApplicationNotFound, AT_WORK, statusOf } from "@applycalm/core/applications";
 import { noteNotApplication } from "@applycalm/core/held-forms";
-import { confirmedSite } from "@applycalm/core/runs";
-import { appliedByItself, lastMoveOf, noteMaybeSent } from "@applycalm/core/sent-forms";
+import { confirmedSite, runsOf } from "@applycalm/core/runs";
+import { appliedByItself, lastMoveOf, noteMaybeSent, wordOnPage } from "@applycalm/core/sent-forms";
 import { Effect } from "effect";
 import type { Settings } from "../shared/settings.ts";
 import { firstReminder } from "./follow-up-watch.ts";
@@ -79,6 +79,21 @@ async function moves(options: SentOptions, { application, site, since, latest }:
   if (kept !== true) await workspace(noteMaybeSent(application, site));
 }
 
+/**
+ * The addresses whose site is `application`'s for a form the person sent, and whether they said
+ * of the page they `asked` to see that it is not the employer's.
+ */
+async function sitesFor(workspace: Workspace, application: number, asked: Asked | undefined) {
+  const { sites } = await workspace(confirmedSite(application));
+  if (asked === undefined) return { sites, refused: false };
+  const word = wordOnPage(await workspace(runsOf(application)), asked.address);
+  // Their own press sends a form there, so that page needs no yes on the card to be theirs.
+  return {
+    sites: word === "theirs" ? [...sites, asked.address] : sites,
+    refused: word === "refused",
+  };
+}
+
 /** Settles how the form of `application` ended. Its last move kept as it left may be unknown. */
 async function settle(
   options: SentOptions,
@@ -95,9 +110,7 @@ async function settle(
   const atWork = AT_WORK.includes(status);
   // One archived meanwhile moves nowhere, but the others for its job still tell that it may have gone.
   if (!atWork && status !== "archived") return;
-  const confirmed = await workspace(confirmedSite(application));
-  // Their own press sends a form there, so that page needs no yes on the card to be theirs.
-  const sites = asked === undefined ? confirmed.sites : [...confirmed.sites, asked.address];
+  const { sites, refused } = await sitesFor(workspace, application, asked);
   const onSite = end.from.some((address) => onConfirmedSite(address, sites));
   const arrived = end.outcome === "applied";
   // A step the person went on from, or a form on some other site with no word that an application
@@ -107,7 +120,7 @@ async function settle(
     await workspace(noteNotApplication(application, end.held));
     return options.changed(application);
   }
-  const own = onSite && !otherPosting([...end.from, ...end.shownAt], sites);
+  const own = onSite && !refused && !otherPosting([...end.from, ...end.shownAt], sites);
   const stands = since !== undefined && (await workspace(lastMoveOf(application))) === since;
   if (atWork && arrived && own && stands)
     await moves(options, { application, site: end.site, since, latest });
@@ -129,9 +142,11 @@ export const sentForms = (options: SentOptions): SendWatch => ({
       options.failed(error);
       return undefined;
     });
+    // The tab may be another application's by now.
+    const own = page?.application === application ? page : undefined;
     return (end) => {
       const settling = since.then((last) =>
-        settle(options, end, { application, latest, since: last, asked: page }),
+        settle(options, end, { application, latest, since: last, asked: own }),
       );
       void untilOver(options.underWay, settling).catch((error: unknown) => {
         // The person deleted the application meanwhile, so there is none to move or to ask about.

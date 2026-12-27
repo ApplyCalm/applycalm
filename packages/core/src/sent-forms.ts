@@ -6,7 +6,7 @@ import { keepMove, statusOf } from "./applications.ts";
 import { followMove } from "./follow-ups.ts";
 import { familyOf } from "./fork-hold.ts";
 import { type NewRunEvent, WorkStatus } from "./run-events.ts";
-import { append, changeApplication, rewriteEvents, runsOf } from "./runs.ts";
+import { append, changeApplication, rewriteEvents, runsOf, type StoredRun } from "./runs.ts";
 
 const now = Effect.map(Clock.currentTimeMillis, (millis) => new Date(millis).toISOString());
 
@@ -87,3 +87,25 @@ export const noteMaybeSent = (application: number, site: string) =>
     });
     yield* sql.withTransaction(noting);
   });
+
+/**
+ * What the person's last word on the card of the page `address` makes of a form they send there
+ * themselves. Until they answer it is the application's, and so it stays on a job board they said
+ * they apply on by hand. A yes leaves it to the sites they still hold, and any other no refuses it.
+ */
+export function wordOnPage(
+  runs: readonly StoredRun[],
+  address: string,
+): "theirs" | "asConfirmed" | "refused" {
+  const events = runs.flatMap((each) => each.events);
+  const at = events.findLastIndex(
+    (event) => event.kind === "site" && URL.parse(event.address)?.href === address,
+  );
+  const card = events[at];
+  if (card?.kind !== "site") return "asConfirmed";
+  // A site ask waits alone, so the first answer after it is its own.
+  const answer = events.slice(at).find((event) => event.kind === "siteAnswer");
+  if (answer?.kind !== "siteAnswer") return "theirs";
+  if (answer.confirmed) return "asConfirmed";
+  return card.board === true && card.framed !== true ? "theirs" : "refused";
+}

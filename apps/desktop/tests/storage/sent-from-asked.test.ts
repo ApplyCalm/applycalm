@@ -1,10 +1,19 @@
 // A form the person sends on the page they opened from the site card, before the agent filled one:
 // it counts for that card's application (PRD, Journey B steps 3 and 9).
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { afterEach, test } from "node:test";
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
 import { addApplication, statusOf } from "@applycalm/core/applications";
-import { askSite, proposeRoute, runsOf, startRun } from "@applycalm/core/runs";
+import {
+  answerSite,
+  askSite,
+  listConfirmedSites,
+  proposeRoute,
+  revokeConfirmedSite,
+  runsOf,
+  startRun,
+  waitingAsk,
+} from "@applycalm/core/runs";
 import { sentForms } from "../../src/main/sent-forms.ts";
 import type { Workspace } from "../../src/main/workspace.ts";
 import { withPhones } from "./phone-desk.ts";
@@ -12,10 +21,16 @@ import { withPhones } from "./phone-desk.ts";
 // Made-up data only (AGENTS.md, rule 8).
 const SITE = "jobs.orchard.example";
 const FORM = `https://${SITE}/garden-planner/apply`;
-const [LOOKED_AT, POPUP, SEARCHED] = [9701, 9702, 9703];
+/** Another posting on the same site, with no number in either address to tell them apart. */
+const OTHER = `https://${SITE}/head-gardener/apply`;
+const [LOOKED_AT, POPUP, SEARCHED, AGENTS] = [9701, 9702, 9703, 9704];
+const EVIDENCE = "The posting links here.";
 
 /** An application that waits on its person to say whose site `FORM` is on. */
-async function onCard(workspace: Workspace) {
+async function onCard(
+  workspace: Workspace,
+  kind: "employer_site" | "board_form" = "employer_site",
+) {
   const application = await workspace(
     addApplication({
       company: "Orchard Lane",
@@ -26,11 +41,27 @@ async function onCard(workspace: Workspace) {
     }),
   );
   const run = await workspace(startRun(application, "codex"));
-  const evidence = "The posting links here.";
-  await workspace(proposeRoute(run, { kind: "employer_site", url: FORM, evidence }));
+  await workspace(proposeRoute(run, { kind, url: FORM, evidence: EVIDENCE }));
   await workspace(askSite(run, SITE));
-  return application;
+  return { application, run };
 }
+
+/** The person's answer to the card that waits. */
+async function says(workspace: Workspace, application: number, confirmed: boolean) {
+  const waiting = await workspace(waitingAsk(application));
+  assert.ok(waiting !== undefined);
+  const { domain, at } = waiting.ask;
+  await workspace(answerSite(application, { domain, asked: at, confirmed }));
+}
+
+/** Opens the page of the card, as its button does. */
+function opens(application: number) {
+  tabOwners.bindSource(LOOKED_AT, application);
+  tabOwners.markAsked(LOOKED_AT, { application, address: FORM });
+}
+afterEach(() => {
+  for (const tab of [LOOKED_AT, POPUP, SEARCHED, AGENTS]) tabOwners.forget(tab);
+});
 
 /** The status and the lines of `application` once a form at `from` left the tab `tab`. */
 async function sends(
@@ -94,13 +125,60 @@ for (const [what, sent, kept] of [
 ] as const)
   void test(`on a page opened from the site card, ${what}`, () =>
     withPhones(async ({ workspace }) => {
-      const application = await onCard(workspace);
-      tabOwners.bindAsked(LOOKED_AT, { application, address: FORM });
+      const { application } = await onCard(workspace);
+      opens(application);
       tabOwners.inheritChild(LOOKED_AT, POPUP);
       tabOwners.bindSource(SEARCHED, application);
-      try {
-        assert.deepEqual(await sends(workspace, application, sent), kept);
-      } finally {
-        for (const tab of [LOOKED_AT, POPUP, SEARCHED]) tabOwners.forget(tab);
-      }
+      assert.deepEqual(await sends(workspace, application, sent), kept);
     }));
+
+const ARRIVED = { tab: LOOKED_AT, from: FORM, outcome: "applied" } as const;
+const APPLIED = { status: "applied", lines: ["applied"] };
+
+void test("a page the person said is not the employer's moves no application, whichever they confirmed since", () =>
+  withPhones(async ({ workspace }) => {
+    const { application, run } = await onCard(workspace);
+    opens(application);
+    await says(workspace, application, false);
+    const asks = { status: "in_progress", lines: ["maybeSent"] };
+    assert.deepEqual(await sends(workspace, application, ARRIVED), asks);
+    const url = OTHER;
+    await workspace(proposeRoute(run, { kind: "employer_site", url, evidence: EVIDENCE }));
+    await workspace(askSite(run, SITE));
+    await says(workspace, application, true);
+    assert.equal((await sends(workspace, application, ARRIVED)).status, "in_progress");
+  }));
+
+void test("a job board the person said they apply on themselves takes their form", () =>
+  withPhones(async ({ workspace }) => {
+    const { application } = await onCard(workspace, "board_form");
+    opens(application);
+    await says(workspace, application, false);
+    assert.deepEqual(await sends(workspace, application, ARRIVED), APPLIED);
+  }));
+
+void test("a site confirmed on the card counts until the person takes it back in Settings", () =>
+  withPhones(async ({ workspace }) => {
+    const { application } = await onCard(workspace);
+    opens(application);
+    await says(workspace, application, true);
+    const [site] = await workspace(listConfirmedSites);
+    assert.ok(site !== undefined);
+    await workspace(revokeConfirmedSite(site.id));
+    const { status, lines } = await sends(workspace, application, ARRIVED);
+    assert.deepEqual([status, lines], ["in_progress", ["maybeSent"]]);
+  }));
+
+void test("on the agent's own tab, the card's page counts for its application alone", () =>
+  withPhones(async ({ workspace }) => {
+    const { application } = await onCard(workspace);
+    const other = await onCard(workspace);
+    const sent = { ...ARRIVED, tab: AGENTS };
+    tabOwners.bindPrimary(AGENTS, other.application);
+    tabOwners.markAsked(AGENTS, { application, address: FORM });
+    const asks = { status: "needs_you", lines: ["maybeSent"] };
+    assert.deepEqual(await sends(workspace, other.application, sent), asks);
+    tabOwners.bindPrimary(AGENTS, application);
+    tabOwners.markAsked(AGENTS, { application, address: FORM });
+    assert.deepEqual(await sends(workspace, application, sent), APPLIED);
+  }));

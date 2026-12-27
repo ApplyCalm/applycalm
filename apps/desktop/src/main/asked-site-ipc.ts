@@ -42,23 +42,21 @@ export function serveAskedSite(
     follow();
     const key = `${card.application} ${card.asked}`;
     const pages = () => states.get(tab)?.tabs ?? [];
-    const at = pages().findIndex(
-      ({ id, address: now }) => id === opened.get(key) || now === address.href,
-    );
-    if (at >= 0) {
-      tab.show(at);
+    const shows = ({ id, address: now }: { readonly id: number; readonly address: string }) =>
+      id === opened.get(key) || now === address.href;
+    const there = pages().find(shows);
+    if (there !== undefined) {
+      // A form the person sends there is this application's, as in a tab opened for the card.
+      tabOwners.markAsked(there.id, { application, address: address.href });
+      tab.show(pages().indexOf(there));
       return true;
     }
     const before = new Set(pages().map(({ id }) => id));
-    const opening = tab.openSource(address, application);
+    const opening = tab.openSource(address, application, address.href);
     // The last one, as tabs that opened no page yet told of none and have a blank first one.
     const page = pages().findLast(({ id }) => !before.has(id));
     // Known at once, so a second press while the page loads shows this one.
-    if (page !== undefined) {
-      opened.set(key, page.id);
-      // A form the person sends there is this application's.
-      tabOwners.bindAsked(page.id, { application, address: address.href });
-    }
+    if (page !== undefined) opened.set(key, page.id);
     return opening;
   });
 }
