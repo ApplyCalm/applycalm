@@ -164,9 +164,13 @@ async function keeps(tab: Tab) {
 async function framed(tab: Tab) {
   const inner = tab.run.page.replace("127.0.0.1", "localhost");
   await navigateTab(tab.page, tab.reader, `${tab.run.page}?holds`, { kind: "job-link" });
+  const pressed = async () => {
+    const list = tab.page.mainFrame.frames.find(({ url }) => url.startsWith(inner));
+    return list?.executeJavaScript("window.pressed.splice(0)");
+  };
   const said = [];
   for (const sites of [[inner], [tab.run.page], [inner, tab.run.page]])
-    said.push(await turnOn(tab, { sites })("Next page of results"));
+    said.push([await turnOn(tab, { sites })("Next page of results"), await pressed()]);
   await goBack(tab);
   return said;
 }

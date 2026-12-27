@@ -18,9 +18,17 @@
       .far {
         height: 3000px;
       }
+      /* Larger than the control in it, so what it holds is not the control's own wrapper. */
       .wide {
         width: 600px;
         height: 60px;
+        padding: 20px;
+      }
+      .wide > :last-child {
+        inset: 20px;
+      }
+      .wide > span {
+        display: block;
       }
       .faint {
         opacity: 0.1;
