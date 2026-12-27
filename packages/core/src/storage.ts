@@ -45,6 +45,7 @@ import forks from "./migrations/0040_forks.ts";
 import usage from "./migrations/0041_usage.ts";
 import usagePriceAccounts from "./migrations/0042_usage_price_accounts.ts";
 import jobLooks from "./migrations/0043_job_looks.ts";
+import lookPages from "./migrations/0044_look_pages.ts";
 import cliModel from "./migrations/0018_cli_model.ts";
 import piModel from "./migrations/0017_pi_model.ts";
 import openCodeModel from "./migrations/0016_opencode_model.ts";
@@ -95,6 +96,7 @@ const MIGRATIONS = {
   "0041_usage": usage,
   "0042_usage_price_accounts": usagePriceAccounts,
   "0043_job_looks": jobLooks,
+  "0044_look_pages": lookPages,
 };
 const migrations = SqliteMigrator.fromRecord(MIGRATIONS);
 

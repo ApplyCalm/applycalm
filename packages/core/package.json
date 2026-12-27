@@ -84,6 +84,7 @@
     "./job-address": "./src/job-address.ts",
     "./job-groups": "./src/job-groups.ts",
     "./job-looks": "./src/job-looks.ts",
+    "./look-pages": "./src/look-pages.ts",
     "./job-yes": "./src/job-yes.ts",
     "./followed-employers": "./src/followed-employers.ts",
     "./paired-devices": "./src/paired-devices.ts",

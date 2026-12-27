@@ -1,0 +1,137 @@
+// The pages with jobs a web search listed for a look (ARCHITECTURE §6.6). Each waits until the
+// person has it read, and says then how many jobs it gave.
+import { Clock, Effect, Schema } from "effect";
+import { SqlClient, SqlSchema } from "effect/sql";
+import { plainAddress } from "./job-address.ts";
+import { Wish } from "./job-groups.ts";
+import { SearchNotFound } from "./searches.ts";
+
+/** The most pages one web search gives. */
+export const PAGES_MAX = 6;
+
+export interface FoundPage {
+  readonly address: string;
+  readonly title: string;
+  /** Why the page fits, in the agent's words. */
+  readonly why: string;
+}
+
+const StoredPage = Schema.Struct({
+  id: Schema.Int,
+  address: Schema.String,
+  title: Schema.String,
+  why: Schema.String,
+  readAt: Schema.NullOr(Schema.String),
+  /** How many of its jobs the look has since it was read last, or null before that. */
+  jobs: Schema.NullOr(Schema.Int),
+  /** Whether it is the page the look read last, or reads now. */
+  last: Schema.BooleanFromBit,
+});
+
+/** The pages of a look, in the order the search gave them. */
+export const pagesOf = (search: number) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const list = SqlSchema.findAll({
+      Request: Schema.Int,
+      Result: StoredPage,
+      execute: (id) => sql`
+        SELECT p.id, p.address, p.title, p.why, p.read_at AS readAt, p.jobs,
+          p.id IS l.page_id AS last
+        FROM look_pages p JOIN job_looks l ON l.search_id = p.search_id
+        WHERE p.search_id = ${id} ORDER BY p.id
+      `,
+    });
+    return yield* list(search);
+  });
+
+/** Counts a web search of `search` as at work. What it read before stays. */
+export const beginSearch = (search: number) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const begun = {
+      stage: "searching",
+      searched: 1,
+      page_id: null,
+      problem: null,
+      resets_at: null,
+      ended_at: null,
+      found: 0,
+      compared: null,
+    };
+    yield* sql`UPDATE job_looks SET ${sql.update(begun)} WHERE search_id = ${search}`;
+  });
+
+/** Keeps the pages a web search listed, in place of those of an earlier one that nobody read. */
+export const keepPages = (search: number, pages: readonly FoundPage[]) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const keeping = Effect.gen(function* () {
+      // The person may have removed the search while the web was searched for it.
+      const look = yield* sql`SELECT 1 FROM job_looks WHERE search_id = ${search}`;
+      if (look.length === 0) return yield* new SearchNotFound({ id: search });
+      yield* sql`DELETE FROM look_pages WHERE search_id = ${search} AND read_at IS NULL`;
+      for (const { address, title, why } of pages.slice(0, PAGES_MAX)) {
+        const row = { search_id: search, address, title, why };
+        yield* sql`
+          INSERT INTO look_pages ${sql.insert(row)} ON CONFLICT (search_id, address) DO NOTHING
+        `;
+      }
+    });
+    yield* sql.withTransaction(keeping);
+  });
+
+/** A page about to be read. A site may give a listed page another address, so its row is named. */
+export interface PageAt {
+  readonly address: string;
+  readonly title: string;
+  /** The page of the look the person chose. */
+  readonly row?: number | undefined;
+}
+
+/** The page of `search` that is read now, with the title it has itself, or null for one not listed. */
+export const pageRead = (search: number, { address, title, row }: PageAt) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const pages = yield* pagesOf(search);
+    const same = plainAddress(address);
+    const page =
+      pages.find(({ id }) => id === row) ??
+      pages.find((each) => plainAddress(each.address) === same);
+    if (page === undefined) return null;
+    const own = title.trim();
+    if (own !== "") yield* sql`UPDATE look_pages SET title = ${own} WHERE id = ${page.id}`;
+    return page.id;
+  });
+
+/** Counts the page the look reads as read, with how many of its `jobs` the look has. */
+export const countRead = (search: number, jobs: number) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const read = { jobs, read_at: new Date(yield* Clock.currentTimeMillis).toISOString() };
+    yield* sql`
+      UPDATE look_pages SET ${sql.update(read)}
+      WHERE id = (SELECT page_id FROM job_looks WHERE search_id = ${search})
+    `;
+  });
+
+const Stored = Schema.Struct({ wishes: Schema.fromJsonString(Schema.Array(Wish)) });
+
+/**
+ * Puts `words` in place of what the person looks for. A wish they had taken off before, and did not
+ * write again, stays off.
+ */
+export const changeWishes = (search: number, words: readonly string[]) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const find = SqlSchema.findOne({
+      Request: Schema.Int,
+      Result: Stored,
+      execute: (id) => sql`SELECT wishes_json AS wishes FROM job_looks WHERE search_id = ${id}`,
+    });
+    const { wishes } = yield* find(search);
+    const now = [...new Set(words)];
+    const off = wishes.filter(({ text, on }) => !on && !now.includes(text));
+    const changed = JSON.stringify([...now.map((text) => ({ text, on: true })), ...off]);
+    yield* sql`UPDATE job_looks SET wishes_json = ${changed} WHERE search_id = ${search}`;
+  });
