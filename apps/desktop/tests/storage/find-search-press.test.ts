@@ -134,6 +134,32 @@ void test("a wish taken off while the AI's question stands is not looked for, an
   assert.doesNotMatch(told.join(), /no agencies/);
 });
 
+void test("the words that are searched for are those the search was begun with", async () => {
+  const told: string[] = [];
+  const on: Awaited<ReturnType<typeof flowOn>> = await flowOn({
+    turns: [finds((task) => Promise.resolve(void told.push(task)))],
+    // The person takes a wish off right before the AI starts.
+    atOnline: () => void on.workspace(setWish(1, WORDS[1] ?? "", false)),
+  });
+  const search = started(await on.flow.search(ASK));
+  assert.equal((await on.look(search)).otherWords, true);
+  assert.match(told.join(), /no agencies/);
+});
+
+void test("a search that is removed takes its question along, and leaves that of another", async () => {
+  const { flow, look } = await flowOn({
+    turns: [() => fakeHarness([], { fails: new ProviderNotConfirmed(PROVIDER) })],
+  });
+  const other = started(await flow.search(ASK));
+  await look(other);
+  const search = started(await flow.search({ ...ASK, wishes: ["Oslo"] }));
+  await look(search);
+  await flow.remove(String(other));
+  assert.notEqual(flow.asks(search), null);
+  await flow.remove(String(search));
+  assert.equal(flow.asks(search), null);
+});
+
 void test("the words go to the AI that was checked, though another is picked right after", async () => {
   let settings: Settings = { language: "en", appearance: "system" };
   const picked: unknown[] = [];

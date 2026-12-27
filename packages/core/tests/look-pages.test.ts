@@ -127,7 +127,8 @@ void test("a new search puts its pages in place of those nobody read", () =>
       (await pagesNow(folder, search)).map(({ title, jobs, last }) => [title, jobs, last]),
       [
         ["Jobs at saffron", null, false],
-        ["Jobs at kestrel", 1, false],
+        // It is still the page the list was read from.
+        ["Jobs at kestrel", 1, true],
       ],
     );
   }));
@@ -151,6 +152,31 @@ void test("a search tells how many of its pages are new, and one the person has 
     assert.equal(all.length, 3);
     assert.equal(await inStore(folder, keepPages(search, [page("kestrel")])), 0);
     assert.deepEqual(await titles(), all);
+  }));
+
+void test("a page nobody read stays the same one as it is found again beside a new one", () =>
+  inFolder(async (folder) => {
+    const search = await searched(folder, ["kestrel", "orchard"]);
+    const [first] = (await inStore(folder, lookOf(search))).pages;
+    assert.ok(first);
+    await inStore(folder, asksSignIn(search, first.id));
+    const again = { ...page("kestrel"), title: "Kestrel, all jobs", why: "It has more now" };
+    assert.equal(await inStore(folder, keepPages(search, [page("saffron"), again])), 1);
+    const { pages } = await inStore(folder, lookOf(search));
+    assert.deepEqual(pages[0], { ...first, title: again.title, why: again.why, signIn: true });
+    assert.deepEqual(
+      pages.map(({ title }) => title),
+      ["Kestrel, all jobs", "Jobs at saffron"],
+    );
+  }));
+
+void test("a comparison after a web search counts no page of it as a new job", () =>
+  inFolder(async (folder) => {
+    const search = await judgedSearch(folder);
+    await inStore(folder, beginSearch(search));
+    await inStore(folder, keepPages(search, [page("saffron")]));
+    await inStore(folder, beginJudge(search));
+    assert.equal((await inStore(folder, lookOf(search))).found, 0);
   }));
 
 void test("a page that asks to sign in says so until it is read", () =>

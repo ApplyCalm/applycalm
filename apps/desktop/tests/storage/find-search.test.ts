@@ -275,11 +275,14 @@ void test(
   async () => {
     const never = new Promise(() => {});
     for (const end of ["stop", "quit"] as const) {
-      const { flow, seen, search, ask } = await withPages({ opening: never });
+      const { promise: opens, resolve: atOpen } = Promise.withResolvers<void>();
+      const { flow, seen, search, ask } = await withPages({ opening: never, atOpen });
       const press = flow.here(ask);
       const busy = { kind: "busy", search: String(search) };
       assert.deepEqual(await flow.here({ ...ask, page: "2" }), busy);
       assert.deepEqual(await flow.search({ ...ASK, search: String(search) }), busy);
+      // Before that there is no opening to end.
+      await opens;
       await flow[end](String(search));
       assert.deepEqual(await press, { kind: "refused", why: "cancelled" });
       assert.deepEqual([seen.reads, seen.held], [0, 0]);

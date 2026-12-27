@@ -130,7 +130,7 @@ export function FindScreen({
               {can ? <SearchNote settings={state.settings} /> : null}
               <SearchTrouble web={web} />
             </div>
-            <Ways sending={sending} openSite={openSite} />
+            <Ways sending={sending || web.asking} openSite={openSite} />
             <SavedLooks settings={state.settings} />
           </div>
         </div>

@@ -175,7 +175,7 @@ function Status({ look, list, actions }: LookHeadProps) {
   const { now } = useFrameData();
   // The browser says itself when it does not answer.
   const onShow = useTabState(window.reportError)?.address;
-  const opens = offersPage(look, onShow) && !rowsHavePage(look);
+  const opens = offersPage(look, onShow) && !rowsHavePage(look.pages);
   const { stage, lookedAt } = look;
   const does = statusWords(t, look, list.unjudged, locale);
   const words =

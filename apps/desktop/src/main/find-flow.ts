@@ -47,7 +47,6 @@ import { readDrawn } from "./find-open.ts";
 import { onePage, type OpenPage, type PageRead, refusalOf } from "./find-page.ts";
 import { searchingTurn } from "./find-pages.ts";
 import { leadsToSignIn, signIns } from "./find-sign-in.ts";
-import { nowOf } from "./find-view.ts";
 import {
   cvsToJudge,
   judgingTurn,
@@ -56,7 +55,7 @@ import {
   type TurnHow,
 } from "./find-turns.ts";
 import { looksFor, toSearch } from "./find-words.ts";
-import { isEnd, type LookTold } from "./look-notice.ts";
+import { type LookTold, newsOf } from "./look-notice.ts";
 import { oneAtATime } from "./one-at-a-time.ts";
 import { type Agreed, shownAgent } from "./run-agent.ts";
 import { stillShown } from "./stand-in.ts";
@@ -103,6 +102,8 @@ type Rest = (how: TurnHow) => Promise<LookEnd | Asked>;
 interface Asked {
   readonly ask: PendingProvider;
   readonly rest: Rest;
+  /** The same for a web search, with what the person looks for by then. */
+  readonly anew?: (sought: readonly string[]) => Rest;
   /** What the look goes on with. */
   readonly stage: "searching" | "reading" | "judging";
 }
@@ -169,31 +170,22 @@ function stepsOf(options: FindFlowOptions, search: number) {
       const isNew = found.jobs.some(({ address }) => !had.has(address));
       return isNew || ended.stage !== "done" ? ended : { stage: "done", problem: "nothingNew" };
     };
-  const searches: Rest = async (how) => {
-    if (linkOnly(shownAgent(options.agentOf(undefined)))) return failedBy("noSearch");
-    if (!options.online()) return failedBy("offline");
-    const { wishes } = await workspace(lookOf(search));
-    const sought = wishes.filter(({ on }) => on).map(({ text }) => text);
-    const turned = await searchingTurn(options, sought, how);
-    if (turned.kind === "refused" && turned.reason !== "usageLimit" && !options.online())
-      return failedBy("offline");
-    if (turned.kind !== "found") return endOf(turned, { rest: searches, stage: "searching" });
-    if ("none" in turned.found) return failedBy(turned.found.none);
-    const fresh = await workspace(keepPages(search, turned.found.pages));
-    return fresh === 0 ? failedBy("noPages") : { stage: "done" };
-  };
+  const searches =
+    (sought: readonly string[]): Rest =>
+    async (how) => {
+      if (linkOnly(shownAgent(options.agentOf(undefined)))) return failedBy("noSearch");
+      if (!options.online()) return failedBy("offline");
+      const turned = await searchingTurn(options, sought, how);
+      if (turned.kind === "refused" && turned.reason !== "usageLimit" && !options.online())
+        return failedBy("offline");
+      if (turned.kind !== "found")
+        return endOf(turned, { rest: searches(sought), anew: searches, stage: "searching" });
+      if ("none" in turned.found) return failedBy(turned.found.none);
+      const fresh = await workspace(keepPages(search, turned.found.pages));
+      return fresh === 0 ? failedBy("noPages") : { stage: "done" };
+    };
   return { searches, reads, judges: judges(new Set()) };
 }
-
-/** What the person hears of a look that ended, and nothing of one they stopped. */
-const newsOf = (search: number) =>
-  Effect.map(lookOf(search), (look): LookTold | undefined => {
-    const { name, stage, problem, found, compared } = look;
-    const now = nowOf(look);
-    if (!isEnd(now)) return undefined;
-    if (stage === "stopped" && problem !== ASKS) return undefined;
-    return { search, name, news: now, jobs: compared ?? found, pages: found };
-  });
 
 interface Work {
   readonly search: number;
@@ -227,6 +219,10 @@ function works({ workspace, changed, told, failed }: FindFlowOptions) {
     busy: () => now?.search,
     closed: () => closed,
     waits: (search: number) => (waits?.search === search ? waits : undefined),
+    /** Lets go of the question of `search`, which is gone. */
+    drop: (search: number) => {
+      if (waits?.search === search) waits = undefined;
+    },
     begin: (search: number, rest: Rest, agreed: Agreed = {}) => {
       waits = undefined;
       const stop = new AbortController();
@@ -319,21 +315,20 @@ async function confirms(
   work: ReturnType<typeof works>,
   search: string,
 ): Promise<LookStarted> {
-  const { workspace } = options;
   const id = Number(search);
   const asked = work.waits(id);
   // An answer to a question about another agent is no yes to this one.
   // They may have taken off all they look for since.
-  if (asked?.stage === "searching" && !(await workspace(looksFor(id)))) return refused("noWords");
+  if (asked?.stage === "searching" && !(await options.workspace(looksFor(id))))
+    return refused("noWords");
   if (!asked || !currentQuestion(options, asked.ask, options.agentOf(undefined)))
     await work.forget();
   else {
     const agreed = await keepYes(options, asked.ask, new AbortController().signal);
     // What they took off since is not searched for, so the pages are those of the words now.
-    await workspace(
-      asked.stage === "searching" ? beginSearch(id) : endLook(id, { stage: asked.stage }),
-    );
-    work.begin(id, asked.rest, agreed);
+    const sought = asked.anew && (await options.workspace(beginSearch(id)));
+    if (sought === undefined) await options.workspace(endLook(id, { stage: asked.stage }));
+    work.begin(id, (sought && asked.anew?.(sought)) ?? asked.rest, agreed);
   }
   return looking(id);
 }
@@ -386,10 +381,11 @@ function starters(
     // The words go to the AI the page named, and to no other.
     const agent = options.agentOf(undefined);
     if (!stillShown(agent, ask.to)) return refused("agentChanged");
-    const id = await workspace(toSearch(ask));
-    if (id === undefined) return refused("noWords");
-    work.begin(id, stepsOf({ ...options, agentOf: () => agent }, id).searches);
-    return looking(id);
+    const begun = await workspace(toSearch(ask));
+    if (begun === undefined) return refused("noWords");
+    const steps = stepsOf({ ...options, agentOf: () => agent }, begun.id);
+    work.begin(begun.id, steps.searches(begun.sought));
+    return looking(begun.id);
   };
   return { searchWeb, here, judge, addsWish };
 }
@@ -439,6 +435,7 @@ export function findFlow(options: FindFlowOptions): FindFlow {
       await presses.inTurn(async () => {
         await work.stop(Number(search));
         await workspace(removeSearch(Number(search)));
+        work.drop(Number(search));
       });
     },
     holds: listed.holds,

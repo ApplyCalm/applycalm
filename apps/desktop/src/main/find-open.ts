@@ -72,13 +72,14 @@ async function loaded(
 async function offWeb(
   { resolve, shown }: Pick<Opener, "resolve" | "shown">,
   address: string,
-  stop: AbortSignal,
+  { hold, stop }: { readonly hold: LoadingHold; readonly stop: AbortSignal },
 ): Promise<NotOpened | undefined> {
   const end = shown()?.address ?? address;
   // The listed host was looked up before anything opened.
   if (URL.parse(end)?.host === URL.parse(address)?.host) return undefined;
   const found = await Promise.race([publicOrFailed(end, resolve, LOOKUP_MS), stopped(stop)]);
   if (stop.aborted) return "cancelled";
+  if (!hold.stands()) return "away";
   return found === true ? undefined : "notOpened";
 }
 
@@ -97,8 +98,10 @@ export async function opensPage(
   if (hold === undefined) return "away";
   // The tab may be there from a try that failed.
   if (shown()?.failed !== undefined) await reload();
-  const why = (await loaded(opener, hold, { stop, most })) ?? (await offWeb(opener, address, stop));
+  const lost = await loaded(opener, hold, { stop, most });
+  // From here on any other document is another page.
   hold.loaded();
+  const why = lost ?? (await offWeb(opener, address, { hold, stop }));
   if (why === undefined) return hold;
   hold.end();
   return why;

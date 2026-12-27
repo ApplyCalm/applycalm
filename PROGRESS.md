@@ -29,6 +29,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-28 Eight small things in the web search for pages: a page found again keeps its sign-in mark, a removed search takes its question along, and the privacy page says that the AI's own search may open a site. Next 993 is new.
 - 2026-12-28 The end-to-end test of Find jobs opens each application by its own row, where it took the Workspace row, and the made-up AI answers the pay a posting shows.
 - 2026-12-28 A press meant for one application in the sidebar no longer opens another that came under the pointer a moment before, as in T3 Code. Next 992 is new.
 - 2026-12-28 An end-to-end test takes off all the person looks for while an AI's question stands, and goes on with new words.
@@ -58,4 +59,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-27 What the reader knew of the person's fields leaves memory as their page is destroyed. Next 963 is new.
 - 2026-12-27 Open page on the site card stands level with the address in every text size, in English and Arabic.
 - 2026-12-27 The default folder test presses the import's retry button by its own name, as Arabic has two buttons that start alike.
-- 2026-12-27 The agent's last read of a page leaves the app's memory as its turn ends or the page closes (Next 939).
