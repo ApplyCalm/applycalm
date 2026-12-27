@@ -811,7 +811,7 @@ The numbers from 648 to 684 and from 687 to 694 are left for other branches.
 ## The walk of 2026-12-27 through every screen
 
 885. Keep a CV import when the person leaves its page. Each visit starts a new one now, and the files and entries of the last are gone (`ImportScreen.tsx`, `cv-import-ipc.ts`).
-886. Mark the row of an application whose agent stopped, as the phone does. It looks the same as one at work now (`NextStep.tsx`, `preview/model.ts`).
+886. Done. The row of an application whose agent stopped says "Agent stopped" in the sidebar and the Applications list, under Needs you.
 887. Give every reason a run ends with its own button: My profile for an entry kept out of CVs, a new application where the text asks for one (`run-fixes.ts`). Give Settings and My profile a link wherever a text names them, as in `RunNotice.tsx`, `ModelsStatus.tsx` and `CvChanges.tsx`.
 888. Lead on from a filled form whose page closed with the app. "Review the form" answers that the page is no longer open, and nothing opens it again (`Cards.tsx`).
 889. Done. The phone's card of a stopped run has its next step: a button that opens the sheet for a job link, the time a usage limit resets, or where on the computer to sign in.
@@ -827,7 +827,7 @@ The numbers from 648 to 684 and from 687 to 694 are left for other branches.
 899. Say what a message sent at a ready form waits for. It stands in the queue with no reason now (B24 of that walk).
 900. Done. The phone's live page has the room: one slim line while it is not connected, the company in its title, the site on one line, and only buttons that can do something.
 901. Go back to the application that waits once a CV added from it is saved. Save leads to My profile now (`ImportScreen.tsx`).
-902. Say "Needs you" on an application that waits for a CV, in its header and on its row in the sidebar. It says "In progress" now. Do it with Next 881.
+902. Done. An application that waits for a CV says "Needs you" in its header, and its row says "Add a CV".
 903. Retitle the "Ready to submit" card once the application is sent, and take its button away (`Cards.tsx`).
 904. Say on the site card that many employers use an outside service for their forms, and what each answer leads to, on both apps. The owner approves the words.
 905. Done. The phone's live page has the site card's two answers under a page of that site.

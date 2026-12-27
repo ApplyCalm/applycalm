@@ -28,6 +28,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-27 An application whose agent stopped, or that waits for a CV or a provider, says so in the sidebar, the Applications list and its header, by the rule the phones are told by (Next 886 and 902).
 - 2026-12-27 A press that shows more jobs no longer waits for ever on a page held for the person, answers that the tab is theirs once they take it, and reads a list whose cards end in a footer of links.
 - 2026-12-27 A turn that looks for jobs no longer goes by a page's number, reads every word inside a control and refuses one over a frame or a shadow root, and knows a board's list whose cards end with a link to each company.
 - 2026-12-27 A turn that looks for jobs presses Load more only right after a list, leaves the page where it is until the guard lets a control through, and refuses one the person can't see. The tab and the frame both have to be on a site they asked for. Its made-up list holds a trap for each of these that the engine before pressed.
@@ -57,4 +58,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-27 The site card opens the page it asks about, on the computer and from the phone, and three more messages have the button for the step they name. A page opened that way, or from another one, shows on the phone also while the computer is on another screen.
 - 2026-12-27 The tax number "ПИБ" as on an ID stays the person's with any mark in or after it too, as in "ПИБ:" and "П-И-Б" ([#529](https://github.com/ApplyCalm/applycalm/pull/529)).
 - 2026-12-27 The council's second round on [#529](https://github.com/ApplyCalm/applycalm/pull/529) found that "ПИБ (as on ID card)", a Serbian tax number, went to the agent as a Ukrainian full name, and that "Iзберете година" hid the birth date over it from the guard. Both are the person's now, and a button named "Дали" is no step.
-- 2026-12-27 The guard's lists read "и" and "і" as one letter, after the council on [#529](https://github.com/ApplyCalm/applycalm/pull/529) found private fields that reading a field twice still gave the agent, and ordinary ones that it took away.

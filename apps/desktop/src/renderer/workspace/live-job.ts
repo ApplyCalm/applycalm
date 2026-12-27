@@ -42,6 +42,7 @@ import {
   withMessages,
   withWordsWanted,
 } from "./live-messages.ts";
+import { approvalWaits, withStanding } from "./live-stands.ts";
 import { settledSite, siteOf, withChange, withClosed } from "./live-portal.ts";
 import { isSent, isWord, sentLine } from "./live-sent.ts";
 import { isCodexSource, sourceOf } from "./pending-picks.ts";
@@ -425,14 +426,6 @@ const readyByPack = (view: JobView): boolean =>
     run.events.some((event) => event.kind === "pack" || event.kind === "emailDraft"),
   );
 
-/** What the agent's first request waits for: an answer, a look at its suggestion, or a yes or a no. */
-function approvalWaits({ approvals = [] }: JobView): Pick<Application, "waiting"> {
-  const kind = approvals[0]?.ask.kind;
-  if (kind === undefined) return {};
-  if (kind === "questions") return { waiting: "question" };
-  return { waiting: kind === "application" ? "suggestion" : "approval" };
-}
-
 /** Whether any run of this application ran with the person's own Codex setup (§3.3). */
 const ranWithOwnSetup = (view: JobView): boolean =>
   view.runs.some((run) => run.events.some((event) => event.kind === "ownSetup"));
@@ -445,7 +438,7 @@ export function jobSummary(
 ): Omit<Application, "tabs" | "feed"> {
   const { application } = view;
   const site = siteOf(view);
-  return {
+  return withStanding(view, {
     id: application.id,
     role: forkName(view.family, application.id) ?? application.role ?? untitled,
     company: application.company ?? "",
@@ -466,7 +459,7 @@ export function jobSummary(
     ...(application.postingClosedAt === null
       ? {}
       : { postingClosed: date(application.postingClosedAt) }),
-  };
+  });
 }
 
 /**

@@ -89,6 +89,7 @@ export async function jobView(services: JobServices, id: number): Promise<JobVie
     ...runs.activity(id),
     ...dueShown(stored, runs.touched(id), place),
     goingOn: runs.goingOn(id),
+    ...(stored.needs === undefined ? {} : { needs: stored.needs }),
     ...(await limitShown(services, stored)),
     ...(await fallbackShown(services, stored)),
     messages: stored.messages,

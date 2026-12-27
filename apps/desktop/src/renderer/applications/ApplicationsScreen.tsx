@@ -18,7 +18,7 @@ import type { ThreadActions } from "./Organize.tsx";
 import type { SavedCv } from "./Record.tsx";
 import type { RecordingCalls } from "./Recording.tsx";
 import { closedBeforeApplying } from "./closed-posting.ts";
-import { atRest, atWork, hrefOf, keptOf, listedOf, settledIn } from "./live-record.ts";
+import { atRest, atWork, hrefOf, keptOf, listedOf, settledIn, withSteps } from "./live-record.ts";
 import { useApplicationSearch } from "./search.ts";
 import { followUpDue } from "./follow-up-days.ts";
 import { applicationsAt } from "./search-route.ts";
@@ -201,13 +201,21 @@ export function ApplicationsScreen({
   const loaded = useApplications(selectedId, moves);
   const untitled = t("start.newApplication");
   const rows = loaded !== undefined && "rows" in loaded ? loaded : undefined;
-  const applications = useMemo(
-    () => rows && copiesNamed(rows.rows, rows.states).map((row) => listedOf(row, untitled)),
-    [rows, untitled],
-  );
+  const { workingOn, line, now } = useFrameData();
+  const applications = useMemo(() => {
+    const listed = rows && copiesNamed(rows.rows, rows.states);
+    return (
+      listed &&
+      withSteps(
+        listed.map((row) => listedOf(row, untitled)),
+        workingOn,
+        line,
+      )
+    );
+  }, [rows, untitled, workingOn, line]);
   const record = rows?.record?.application.id === selectedId ? rows?.record : undefined;
   const selected = applications?.find((application) => application.id === selectedId);
-  const controls = useThreadControls(selected, rows, useFrameData().now);
+  const controls = useThreadControls(selected, rows, now);
   const { filter, waits } = useSearchFilter(route, rows?.states);
   const address = useContext(PageAddressContext);
   const move = async (status: Status) => {
@@ -227,7 +235,7 @@ export function ApplicationsScreen({
       readFailed={loaded !== undefined && "failed" in loaded}
       now={rows?.now ?? opened}
       selectedId={selectedId}
-      kept={record === undefined ? undefined : keptOf(record, untitled)}
+      kept={record && { ...keptOf(record, untitled), ...(selected && { status: selected.status }) }}
       savedCv={SAVED_CV}
       recording={RECORDING}
       controls={{ ...controls, filter }}

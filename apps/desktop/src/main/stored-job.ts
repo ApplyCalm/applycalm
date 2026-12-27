@@ -2,6 +2,7 @@
 import { agentChoiceOf } from "@applycalm/core/agent-choices";
 import { shownAnswerFiles } from "@applycalm/core/answer-files";
 import { ApplicationNotFound, appliedAtOf, listApplications } from "@applycalm/core/applications";
+import { type Attention, attentionOf, isHold } from "@applycalm/core/attention";
 import { shownMessages, takesPictures } from "@applycalm/core/attachments";
 import { dueTurn, jobFit } from "@applycalm/core/fit";
 import { helpersOf } from "@applycalm/core/helpers";
@@ -13,6 +14,13 @@ import { stepModeOf } from "@applycalm/core/step-modes";
 import { Effect } from "effect";
 import { cvsOfJob } from "./job-cvs.ts";
 import { withLookedNames } from "./looked-names.ts";
+
+/** What of `waits` no card of the application may ask, so its row and its header say it (Next 886). */
+function standsFor(waits: Attention | undefined) {
+  if (waits === undefined || isHold(waits)) return undefined;
+  const { kind } = waits;
+  return kind === "failed" || kind === "agent" || kind === "form" ? kind : undefined;
+}
 
 /** The application `id` as stored, and its runs, the first first. */
 export const storedJob = (id: number) =>
@@ -29,6 +37,7 @@ export const storedJob = (id: number) =>
     const mode = yield* stepModeOf(id);
     const suggested = yield* suggestedAt(id);
     const outside = yield* suggestedOutside(id);
+    const needs = standsFor(yield* attentionOf(id));
     return {
       application: found,
       appliedAt: yield* appliedAtOf(id),
@@ -44,6 +53,7 @@ export const storedJob = (id: number) =>
       answerFiles: yield* shownAnswerFiles(id),
       takesPictures: yield* takesPictures(id),
       picked,
+      ...(needs === undefined ? {} : { needs }),
       ...(mode === undefined ? {} : { stepMode: mode }),
       ...(suggested === undefined ? {} : { suggestedAt: suggested }),
       ...(outside ? { suggestedOutside: true as const } : {}),

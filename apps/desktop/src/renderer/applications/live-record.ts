@@ -3,6 +3,7 @@
 import type { ListedApplication, Status } from "../../shared/applications.ts";
 import type { KeptRecord } from "../../shared/record.ts";
 import type { ThreadState } from "../../shared/threads.ts";
+import type { LineEntry } from "../../shared/waiting-line.ts";
 import { namedCvFile } from "../cv-file.ts";
 import type { Kept, Listed, RecordEvent } from "../preview/model.ts";
 import { forkName, type Kin } from "../workspace/fork-item.ts";
@@ -60,6 +61,24 @@ export function listedOf(row: ListedApplication, untitled: string): Listed {
     ...(row.followUpOn === undefined ? {} : { followUpOn: row.followUpOn }),
     ...kinOf(row),
   };
+}
+
+/**
+ * `rows` with the next step and the status of each application at work as the sidebar has them,
+ * which reads the whole of it. One in the `line` waits for the agent, whatever its last turn left.
+ */
+export function withSteps(
+  rows: readonly Listed[],
+  workingOn: readonly Listed[],
+  line: { readonly entries: readonly Pick<LineEntry, "application">[] } | undefined,
+): readonly Listed[] {
+  const known = new Map(workingOn.map((one) => [one.id, one]));
+  for (const { application } of line?.entries ?? []) known.delete(application);
+  return rows.map((row) => {
+    const { waiting, status } = known.get(row.id) ?? {};
+    if (waiting === undefined || status === undefined || !atWork(row.status)) return row;
+    return { ...row, waiting, status };
+  });
 }
 
 /** Where a row opens: an application the agent works on in the Workspace, any other its record. */
