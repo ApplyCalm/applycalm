@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { plantPi } from "../../../../packages/harness-bridge/tests/pi/installation.ts";
-import { agentPicker, pickAgent, runsRow, toMessageBox } from "./agent-menu.ts";
+import { addToMenu, agentPicker, pickAgent, runsRow, toMessageBox } from "./agent-menu.ts";
 import {
   fakeHarnessFile,
   freshFolder,
@@ -37,6 +37,7 @@ void test("Pi direct models in ar", LIMIT, async () => {
     await detail.evaluate((element) => element.scrollIntoView({ block: "start" }));
     await shown(detail.locator("[data-part=menu-models]").filter({ hasText: "Scripted" }));
     await page.screenshot({ path: join(shots, "ar-settings.png") });
+    await addToMenu(page, say);
     await toMessageBox(page, say);
     await pickAgent(page, "openai/sample", { level: say("settings.providers.effort.high") });
     await page.goto("applycalm://app/index.html#settings/pi");
@@ -111,6 +112,17 @@ void test("Pi setup in ar, installed true", LIMIT, async () => {
     await detail.evaluate((element) => element.scrollIntoView({ block: "start" }));
     await page.screenshot({ path: join(shots, "ar-key.png") });
     assert.equal(await detail.locator("[data-part=menu-models]").count(), 0);
+    // With no key there is nothing to choose, so the row leads to what Pi needs.
+    await shown(runsRow(page).getByText(say("settings.providers.runsSetUp")));
+    assert.equal(await runsRow(page).getByRole("link").count(), 0);
+    const lead = { name: say("settings.providers.runsMissing"), exact: true };
+    await runsRow(page).getByRole("button", lead).click();
+    const again = detail.getByRole("button", { name: say("settings.providers.openCode.retry") });
+    await shown(again.and(page.locator(":focus")));
+    const { piInPicker } = await page.evaluate(
+      async () => (await window.applycalm.getSettings()).settings,
+    );
+    assert.equal(piInPicker, undefined);
   } finally {
     await app.close();
   }

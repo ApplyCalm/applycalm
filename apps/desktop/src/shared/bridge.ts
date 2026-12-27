@@ -340,7 +340,8 @@ export interface ApplyCalmBridge
   /** Takes a file out of the import and answers with the files left. */
   readonly removeCvFile: (id: string) => Promise<readonly CvFileRow[]>;
   /** Runs the agent on the files the import read, and answers with what it found. */
-  readonly findCvEntries: () => Promise<FindResult>;
+  /** Reads the CVs with `to`, the agent the page names, or answers that it is no longer that one. */
+  readonly findCvEntries: (to: Agent) => Promise<FindResult>;
   /** Keeps the provider the last run asked about, as the person confirmed it, and finds again. */
   readonly confirmCodexProvider: () => Promise<FindResult>;
   /** Ends the run at work. Its Find then answers that it was cancelled, with nothing kept. */

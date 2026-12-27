@@ -1,7 +1,7 @@
 // The IPC handlers of the run a job link or a company and role starts. Each parses what the page sends before it is used
 // (rule 26), and the page names an application only by its id.
 import { archiveUndone, moved, requestOrder } from "./job-request-order.ts";
-import { pickAgent, pickNewAgent } from "./job-agent.ts";
+import { agentPicks, withOffers } from "./job-agent.ts";
 import { pickStepMode } from "./job-step-mode.ts";
 import type { AgentChoice } from "@applycalm/core/agent-choices";
 import { ApplicationNotFound, sourceUrlOf } from "@applycalm/core/applications";
@@ -85,7 +85,7 @@ import type { RunAgent } from "./run-agent.ts";
 import { saveTabJob } from "./save-tab-job.ts";
 import { chosenFallback, type StandIns } from "./stand-in.ts";
 import { serveSearches } from "./searches-ipc.ts";
-import type { SettingsKeeper } from "./settings-store.ts";
+import type { DefaultServices } from "./default-agent.ts";
 import { serveMentions } from "./mention-ipc.ts";
 import { serveSideChat } from "./side-chat-ipc.ts";
 import { serveStash } from "./stash-ipc.ts";
@@ -95,6 +95,7 @@ import type { Workspace } from "./workspace.ts";
 
 export interface JobServices
   extends Pick<StandIns, "signedInSince" | "heard" | "providers">, OffersModels, FormPages {
+  readonly editSettings: DefaultServices["editSettings"];
   readonly directModels: ReadonlyMap<ToolKey, ReadonlyMap<string, readonly string[] | undefined>>;
   readonly cliListed: (model: string, account: string | null) => boolean;
   readonly cliLevels: (model: string, account: string | null) => readonly string[] | undefined;
@@ -112,7 +113,6 @@ export interface JobServices
   /** The agent a turn of an application runs with: its pick, or Settings' while it has none. */
   readonly agentOf: (picked: AgentChoice | undefined) => RunAgent;
   readonly settings: () => Settings;
-  readonly editSettings: SettingsKeeper["edit"];
   /**
    * Where the tailored CV's files go, and what prints them. `drawing` is the folder of the hidden
    * page that draws a PDF for a phone.
@@ -406,10 +406,9 @@ function serveJobActions(window: BrowserWindow, services: JobServices, ordered: 
       )
       .catch(services.actionFailed),
   );
-  handle(window, CHANNELS.pickJobAgent, AgentPickSchema, (pick) =>
-    pickAgent(services, pick).catch(services.actionFailed),
-  );
-  handle(window, CHANNELS.pickNewAgent, NewAgentPickSchema, (pick) => pickNewAgent(services, pick));
+  const picks = agentPicks(services);
+  handle(window, CHANNELS.pickJobAgent, AgentPickSchema, picks.inApplication);
+  handle(window, CHANNELS.pickNewAgent, NewAgentPickSchema, picks.forNew);
   handle(window, CHANNELS.pickStepMode, StepModePickSchema, (pick) =>
     pickStepMode(services, pick).catch(services.actionFailed),
   );
@@ -432,13 +431,14 @@ export function serveJobs(window: BrowserWindow, services: JobServices): void {
     ...tabNow(services, application),
     tabOf: services.held.tabOf,
   }));
-  handle(window, CHANNELS.startJob, StartJobSchema, (job) => startShown(services, job));
+  const named = withOffers(services);
+  handle(window, CHANNELS.startJob, StartJobSchema, (job) => startShown(named, job));
   const { workspace } = services;
   handlePhone(START_LINK, LinkSent, phoneStarts({ workspace, start: runs.start }));
   const saving = { ...services, busy: runs.anyWorking, start: runs.start };
   handle(window, CHANNELS.saveTabJob, SaveTabJobSchema, (job) =>
     savingTab.inTurn(async () =>
-      saveTabJob(saving, searchNumber(job.search), await chosenFallback(services, job)),
+      saveTabJob(saving, searchNumber(job.search), await chosenFallback(named, job)),
     ),
   );
   handle(window, CHANNELS.stopJob, StopJobSchema, stop);

@@ -119,7 +119,8 @@ const answers = {
 function eachChangedByItself(notes: Notes, say: Say) {
   const status = rowWords(say);
   assert.equal(saidBy(notes, "place").length, 1, "nothing moved");
-  assert.equal(saidBy(notes, "page").length, 1, "the row of models said one thing");
+  const list = ["title", "help", "choose"].map((part) => say(`settings.menuModels.${part}`));
+  assert.deepEqual(saidBy(notes, "page"), [list.join("\n")]);
   for (const id of ["codex", "antigravity", "kiro", "pi"] as const)
     assert.deepEqual(saidBy(notes, id), [status(id, last[id])]);
   for (const id of ["opencode", "grok", "claude"] as const)

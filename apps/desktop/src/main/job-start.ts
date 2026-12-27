@@ -145,6 +145,8 @@ export function startsOf(next: NextTurns, agentOf: (picked: undefined) => RunAge
 }
 
 interface Starts extends Pick<StandIns, "settings"> {
+  /** Whether the person can pick the agent a page named itself. */
+  readonly offers: (choice: AgentChoice) => Promise<boolean>;
   readonly workspace: NextTurns["workspace"];
   readonly agentOf: (picked: AgentChoice | undefined) => RunAgent;
   readonly runs: {

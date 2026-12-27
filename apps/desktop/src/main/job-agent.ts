@@ -2,17 +2,19 @@ import { type AgentChange, type AgentChoice, changeAgent } from "@applycalm/core
 import { changeSearchAgent } from "@applycalm/core/search-agents";
 import type { HelperAsk, HelperAsked } from "../shared/helper-calls.ts";
 import type { Agent, AgentPick } from "../shared/job.ts";
+import { sameFallback } from "../shared/fallback.ts";
+import { rememberedTraits } from "../shared/model-levels.ts";
 import type { NewAgentPick } from "../shared/new-agent.ts";
 import type { SearchAgentPick } from "../shared/searches.ts";
 import { type ProviderId, providerOfKey } from "../shared/providers.ts";
-import { cliOf } from "../shared/settings.ts";
+import { cliOf, type Settings } from "../shared/settings.ts";
 import { settingsSetup, setupNamed } from "../shared/setups.ts";
 import { toolSetupOf } from "../shared/tool-setup.ts";
 import { type DefaultServices, rememberedLevel, startNewWith } from "./default-agent.ts";
 import { recipientOf } from "./helper-targets.ts";
+import { oneAtATime } from "./one-at-a-time.ts";
 import type { JobServices } from "./job-ipc.ts";
-import { harnessOf, type RunAgent, shownAgent } from "./run-agent.ts";
-import { choiceOfFallback } from "./stand-in.ts";
+import { choiceOfShown, harnessOf, type RunAgent, shownAgent } from "./run-agent.ts";
 import { storedJob } from "./stored-job.ts";
 
 const OWN_CODEX: AgentChoice = { account: null, model: null, effort: null, serviceTier: null };
@@ -148,7 +150,7 @@ function levelOf({ model, effort, current, saved, levels }: LevelFrom): string |
  * so a pick made before the page showed the one before it keeps both. The page names an account
  * Settings lists, or none. New applications and CV imports start with the pick from then on.
  */
-export async function pickAgent(
+async function pickAgent(
   services: StickyServices & Pick<JobServices, "changed">,
   { application, ...change }: AgentPick,
 ) {
@@ -163,21 +165,80 @@ export async function pickAgent(
   }
 }
 
+/** The levels the lists tell for the model of `choice`, or undefined while none does. */
+function levelsFor(services: PickServices, choice: AgentChoice): readonly string[] | undefined {
+  const { account, piModel, openCodeModel, cliModel } = choice;
+  if (piModel !== undefined) return services.piLevels(account)?.get(piModel);
+  if (openCodeModel !== undefined)
+    return services.directModels.get(account ?? "opencode")?.get(openCodeModel);
+  return cliModel === undefined ? undefined : services.cliLevels(cliModel, account);
+}
+
+/**
+ * Whether the person can pick `choice` now, whole: the agent new applications start with, or one
+ * whose model and level pass as a pick in the agent menu does. A page may name any other.
+ */
+async function offersChoice(services: PickServices, choice: AgentChoice): Promise<boolean> {
+  const agent = services.agentOf(choice);
+  if (agent.removed) return false;
+  const { account, model, effort, pi, openCode, cli } = shownAgent(agent);
+  if (sameFallback(shownAgent(services.agentOf(undefined)), shownAgent(agent))) return true;
+  const tool = {
+    ...(pi ? { pi } : {}),
+    ...(openCode ? { openCode } : {}),
+    ...(cli ? { cli } : {}),
+  };
+  try {
+    await savePick(
+      services,
+      { ...tool, account, model },
+      async (_change, base) => void base(undefined),
+    );
+  } catch (error) {
+    if (error instanceof GonePick || error instanceof StalePick) return false;
+    throw error;
+  }
+  const levelled = effort !== null && harnessOf(agent) !== "codex";
+  return !levelled || levelsFor(services, choice)?.includes(effort) === true;
+}
+
+/** `services` for a start that a page names the agent of, which is checked as a pick is. */
+export const withOffers = <S extends PickServices>(services: S) => ({
+  ...services,
+  offers: (choice: AgentChoice) => offersChoice(services, choice),
+});
+
 /**
  * Keeps the agent the person picked where no application is open yet, for new applications and CV
- * imports, on top of the one the page showed. Answers it whole, or null for a page out of date.
+ * imports. It builds on the one the page showed while that one is on offer, and else on the usual
+ * one. Answers it whole, or null for a page out of date.
  */
-export async function pickNewAgent(
+async function pickNewAgent(
   services: StickyServices,
   { shown, ...change }: NewAgentPick,
 ): Promise<Agent | null> {
+  if (Object.keys(change).length === 0) return null;
+  const from = choiceOfShown(shown);
+  const stored = (await offersChoice(services, from)) ? from : undefined;
   let picked: Agent | null = null;
   await takesPick(services, change, async (next, base) => {
-    const choice = { ...base(choiceOfFallback(shown)), ...next };
+    const choice = { ...base(stored), ...next };
     await startNewWith(services, choice, change);
     picked = shownAgent(services.agentOf(choice));
   });
   return picked;
+}
+
+/** The picks of a message box and of an import, each on what the one before it left. */
+export function agentPicks(
+  services: Parameters<typeof pickAgent>[0] & Pick<JobServices, "actionFailed">,
+) {
+  const picking = oneAtATime();
+  return {
+    inApplication: (pick: AgentPick) =>
+      picking.inTurn(() => pickAgent(services, pick)).catch(services.actionFailed),
+    forNew: (pick: NewAgentPick) => picking.inTurn(() => pickNewAgent(services, pick)),
+  };
 }
 
 /** Keeps the part of the agent the person picked for a job search's new applications. */
@@ -233,6 +294,40 @@ async function takesPick(services: PickServices, change: Picked, keep: Keep): Pr
   }
 }
 
+/** Codex on `account` as Settings keep it, also while they name another provider's model. */
+function savedCodex(settings: Settings, account: string | null): AgentChoice | undefined {
+  const { codexAccount = null, codexModel, codexEffort, codexServiceTier } = settings;
+  if (codexAccount !== account) return undefined;
+  return {
+    account,
+    model: codexModel || null,
+    effort: codexEffort || null,
+    serviceTier: codexServiceTier || null,
+  };
+}
+
+/** What a pick of Codex changes: the agent shown, at the level and speed its next model had. */
+function codexBase(settings: Settings, agent: RunAgent, { account, model }: Picked): AgentChoice {
+  const onCodex = harnessOf(agent) === "codex";
+  if (!onCodex && account === undefined) throw new StalePick();
+  const now = onCodex
+    ? { account: agent.account, model: agent.model }
+    : (savedCodex(settings, account ?? null) ?? OWN_CODEX);
+  const before = onCodex ? { effort: agent.effort, serviceTier: agent.serviceTier } : {};
+  const next = {
+    account: account === undefined ? now.account : account,
+    model: model === undefined ? now.model : model,
+  };
+  const same = next.account === now.account && next.model === now.model;
+  if (onCodex && same) return { ...OWN_CODEX, ...next, ...before };
+  const saved = savedCodex(settings, next.account);
+  const had =
+    saved?.model === next.model
+      ? { effort: saved.effort, serviceTier: saved.serviceTier }
+      : rememberedTraits(settings, next.account ?? "codex", next.model);
+  return { ...OWN_CODEX, ...next, ...before, ...had };
+}
+
 async function savePick(services: PickServices, change: Picked, keep: Keep) {
   if (change.pi) {
     await keep({}, (stored) => piSelection(services, change, stored));
@@ -250,14 +345,5 @@ async function savePick(services: PickServices, change: Picked, keep: Keep) {
   if (account !== undefined && account !== null)
     if (services.agentOf({ ...OWN_CODEX, account }).removed)
       throw new GonePick(`Codex account ${account} is not in the settings.`);
-  const shown = (stored: AgentChoice | undefined): AgentChoice => {
-    const agent = services.agentOf(stored);
-    if (harnessOf(agent) !== "codex") {
-      if (account === undefined) throw new StalePick();
-      return OWN_CODEX;
-    }
-    const { account: selected, model, effort, serviceTier } = agent;
-    return { account: selected, model, effort, serviceTier };
-  };
-  await keep(change, shown);
+  await keep(change, (stored) => codexBase(services.settings(), services.agentOf(stored), change));
 }

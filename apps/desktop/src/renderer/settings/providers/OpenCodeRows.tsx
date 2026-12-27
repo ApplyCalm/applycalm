@@ -7,12 +7,14 @@ import type { ToolKey } from "../../../shared/providers.ts";
 import { ChoicePicker } from "./CodexControls.tsx";
 import { PickerRow, type PickerAccess } from "./PickerRow.tsx";
 import { MenuModels } from "./MenuModels.tsx";
+import type { RunsOf } from "./RunsRow.tsx";
 import { SettingsRow } from "./SettingsRow.tsx";
 
 interface OpenCodeProps extends PickerAccess {
   readonly generation?: number | undefined;
-  /** Whether new applications start with a model of this page, which is a direct one. */
-  readonly inUse: boolean;
+  /** Whether the person uses OpenCode's direct models already, so the page starts on them. */
+  readonly direct: boolean;
+  readonly runs: RunsOf;
 }
 
 type ModelProps = OpenCodeProps & {
@@ -73,6 +75,7 @@ function Models(props: ModelProps) {
         <SettingsRow title={title} description={t("settings.providers.checking")} />
       ) : (
         <SettingsRow
+          part="no-models"
           title={title}
           description={why}
           control={
@@ -88,6 +91,9 @@ function Models(props: ModelProps) {
         available={available}
         checking={checking}
       />
+      {source === "free"
+        ? props.runs(false, "opencode-source")
+        : props.runs(available || (checking ? undefined : false), "no-models")}
     </>
   );
 }
@@ -144,7 +150,9 @@ export function OpenCodeRows(
   },
 ) {
   const { t } = useTranslation();
-  const [source, setSource] = useState<ModelSource | undefined>(props.inUse ? "direct" : undefined);
+  const [source, setSource] = useState<ModelSource | undefined>(
+    props.direct ? "direct" : undefined,
+  );
   const [selected, select] = useState<string>();
   const remove = (
     <PickerRow pickerState={props.pickerState} provider="opencode" available={false} />
@@ -183,7 +191,11 @@ export function OpenCodeRows(
       {source ? (
         <Models key={source} {...props} source={source} selected={selected} select={select} />
       ) : (
-        remove
+        <>
+          {remove}
+          {/* The source comes first, as it says what a run costs and who gets the details. */}
+          {props.runs(false, "opencode-source")}
+        </>
       )}
     </>
   );

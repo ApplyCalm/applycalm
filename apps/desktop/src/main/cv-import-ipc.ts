@@ -11,6 +11,7 @@ import {
   RowIdSchema,
 } from "../shared/import.ts";
 import { ImportSaveSchema } from "../shared/import-review.ts";
+import { AgentSchema } from "../shared/settings.ts";
 import { addChosen } from "./cv-chosen.ts";
 import { type CvImport, openCvImport } from "./cv-files.ts";
 import type { ImportFlow } from "./cv-import-flow.ts";
@@ -30,7 +31,7 @@ export function serveCvImport(window: BrowserWindow, text: i18n, flow: ImportFlo
     run = openCvImport();
     flow.reset();
   });
-  handle(window, CHANNELS.findCvEntries, Schema.Undefined, () => flow.find(run.read()));
+  handle(window, CHANNELS.findCvEntries, AgentSchema, (to) => flow.find(run.read(), to));
   handle(window, CHANNELS.confirmCodexProvider, Schema.Undefined, () =>
     flow.confirmProvider(run.read()),
   );

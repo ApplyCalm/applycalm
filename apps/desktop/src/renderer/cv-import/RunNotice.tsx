@@ -42,6 +42,8 @@ interface ProviderQuestionProps {
   /** ApplyCalm cannot tell the provider's address, so it asks before every run. */
   readonly eachTime: true | undefined;
   readonly confirm: (() => void) | undefined;
+  /** Off while another agent is saved in this one's place. */
+  readonly off: boolean;
 }
 
 /**
@@ -49,7 +51,7 @@ interface ProviderQuestionProps {
  * once before the first run, and again when the setting changes, or before every run when it cannot
  * tell the address (ARCHITECTURE §3.3).
  */
-export function ProviderQuestion({ provider, eachTime, confirm }: ProviderQuestionProps) {
+export function ProviderQuestion({ provider, eachTime, confirm, off }: ProviderQuestionProps) {
   const { t } = useTranslation();
   return (
     <Notice icon={Globe} iconClass="text-attention" title={t("import.providerTitle")}>
@@ -58,7 +60,14 @@ export function ProviderQuestion({ provider, eachTime, confirm }: ProviderQuesti
       <p className="text-small text-ink-muted">
         {eachTime ? t("import.providerEachTime") : t("import.providerOnce")}
       </p>
-      <Button kind="main" icon={Send} pointing className="mt-2 w-fit" onClick={confirm}>
+      <Button
+        kind="main"
+        icon={Send}
+        pointing
+        className="mt-2 w-fit"
+        disabled={off}
+        onClick={confirm}
+      >
         {t("import.providerYes")}
       </Button>
     </Notice>
@@ -68,13 +77,15 @@ export function ProviderQuestion({ provider, eachTime, confirm }: ProviderQuesti
 /** Reads the files again, where the person reads that it failed. */
 export interface AgainProps {
   readonly again: (() => void) | undefined;
+  /** Off while a pick of another agent is saved. */
+  readonly off: boolean;
 }
 
-function Again({ again }: AgainProps) {
+function Again({ again, off }: AgainProps) {
   const { t } = useTranslation();
   if (again === undefined) return null;
   return (
-    <Button size="small" icon={RotateCcw} onClick={again}>
+    <Button size="small" icon={RotateCcw} disabled={off} onClick={again}>
       {t("import.findAgain")}
     </Button>
   );
@@ -82,9 +93,9 @@ function Again({ again }: AgainProps) {
 
 interface RunRefusedProps extends AgainProps {
   readonly refused: Extract<ImportView, { step: "refused" }>;
-  /** The provider with its own command line tool that Settings names, if it names one. */
+  /** The provider with its own command line tool that ran, if one did. */
   readonly cli: CliProvider | undefined;
-  /** The account the person added that Settings names, if it names one. */
+  /** The account the person added that ran, if one did. */
   readonly account: string | undefined;
 }
 
@@ -98,7 +109,7 @@ function useLimitWords(resetsAt: Date | undefined): string {
 }
 
 /** The agent would not run, why, and what the person can do before pressing Read my CVs again. */
-export function RunRefused({ refused, cli, account, again }: RunRefusedProps) {
+export function RunRefused({ refused, cli, account, again, off }: RunRefusedProps) {
   const { t } = useTranslation();
   const { reason, resetsAt } = refused;
   const limit = useLimitWords(resetsAt);
@@ -148,8 +159,21 @@ export function RunRefused({ refused, cli, account, again }: RunRefusedProps) {
         </div>
       ) : null}
       <div className="mt-2 flex flex-wrap items-center gap-2 empty:hidden">
-        <Again again={again} />
+        <Again again={again} off={off} />
         <RunFixes reason={reason} cli={cli} account={account} />
+      </div>
+    </Notice>
+  );
+}
+
+/** The usual agent changed since the page named one, so nobody got the files. */
+export function AgentChanged({ again, off }: AgainProps) {
+  const { t } = useTranslation();
+  return (
+    <Notice icon={CircleAlert} iconClass="text-attention" title={t("import.agentChangedTitle")}>
+      <p className="text-small text-ink-muted">{t("import.agentChangedHelp")}</p>
+      <div className="mt-2 empty:hidden">
+        <Again again={again} off={off} />
       </div>
     </Notice>
   );
@@ -185,7 +209,7 @@ export function SaveFailed() {
 }
 
 /** A step failed in the app itself: nothing was saved, and Read my CVs starts again. */
-export function StepFailed({ again }: AgainProps) {
+export function StepFailed({ again, off }: AgainProps) {
   const { t } = useTranslation();
   return (
     <Notice icon={CircleAlert} iconClass="text-danger" title={t("import.failedTitle")}>
@@ -193,7 +217,7 @@ export function StepFailed({ again }: AgainProps) {
         {again === undefined ? t("import.failedFiles") : t("import.failedHelp")}
       </p>
       <div className="mt-2 empty:hidden">
-        <Again again={again} />
+        <Again again={again} off={off} />
       </div>
     </Notice>
   );

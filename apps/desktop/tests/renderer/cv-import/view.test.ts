@@ -47,3 +47,11 @@ void test("a refusal goes with the agent it was of, once the person picks anothe
   const ready = { step: "ready", files } as const;
   assert.equal(afterPick(ready, codex, { ...codex, effort: "high" }), ready);
 });
+
+void test("an agent that changed under the page says so, and Read my CVs stays", async () => {
+  const { viewOf } = await import("../../../src/renderer/cv-import/live.ts");
+  const { BEFORE_RUN } = await import("../../../src/renderer/cv-import/view.ts");
+  const view = viewOf({ kind: "agentChanged" }, []);
+  assert.deepEqual(view, { step: "agentChanged", files: [] });
+  assert.ok(BEFORE_RUN.has(view.step));
+});

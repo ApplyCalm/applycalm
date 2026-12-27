@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { wordOf } from "../../workspace/live-agent.ts";
-import { type Choice, ChoicePicker } from "./CodexControls.tsx";
+import type { Choice } from "./CodexControls.tsx";
 import type { EffortRow, SpeedRow } from "./codex-traits.ts";
 
 /** The efforts T3 Code names. Codex may list one this misses, which shows by Codex's own id. */
@@ -31,12 +31,6 @@ export function useSpeedWords(): Readonly<Partial<Record<string, string>>> {
 const named = (label: string | undefined, fromCodex: string) =>
   label === undefined ? { label: fromCodex, fromCodex: true } : { label };
 
-interface PickerProps<Row> {
-  readonly row: Row;
-  readonly onPick: (value: string) => void;
-  readonly disabled: boolean;
-}
-
 /** The efforts the model offers, its own default marked. */
 export function useEffortChoices(row: EffortRow): readonly Choice[] {
   const { t } = useTranslation();
@@ -57,41 +51,4 @@ export function useSpeedChoices(row: SpeedRow): readonly Choice[] {
     value: speed.id,
     ...named(wordOf(words, speed.id), speed.name),
   }));
-}
-
-/**
- * How long the model thinks before it acts, from the efforts it offers. With none named anywhere,
- * the run sends none and Codex uses its own.
- */
-export function EffortPicker({ row, onPick, disabled }: PickerProps<EffortRow>) {
-  const { t } = useTranslation();
-  const choices = useEffortChoices(row);
-  const unset = { value: "", label: t("settings.providers.effortUnset") };
-  return (
-    <ChoicePicker
-      part="codex-effort-picker"
-      label={t("settings.providers.reasoningRow")}
-      choices={choices}
-      selected={row.selected}
-      {...(row.selected === null ? { shown: unset } : {})}
-      onPick={onPick}
-      disabled={disabled}
-    />
-  );
-}
-
-/** Standard, or a faster speed the model offers. */
-export function SpeedPicker({ row, onPick, disabled }: PickerProps<SpeedRow>) {
-  const { t } = useTranslation();
-  const choices = useSpeedChoices(row);
-  return (
-    <ChoicePicker
-      part="codex-speed-picker"
-      label={t("settings.providers.speedRow")}
-      choices={choices}
-      selected={row.selected}
-      onPick={onPick}
-      disabled={disabled}
-    />
-  );
 }

@@ -62,6 +62,18 @@ void test("the default account picked as the first fallback is named whole, so a
   await saving;
 });
 
+void test("Codex's account picked from another provider names no model, and is done once shown", async () => {
+  const claude: Agent = { ...agent, cli: "claude", model: "claude/opus" };
+  const change = changeFor(claude, onAccount("codex"));
+  assert.deepEqual(change, { account: null });
+  const pending = pendingPicks();
+  await pending.save(change ?? {}, async () => true);
+  assert.notEqual(pending.latest(), undefined);
+  // Codex comes back with the model it had.
+  pending.shown(agent);
+  assert.equal(pending.latest(), undefined);
+});
+
 void test("the current direct model needs no save, even if Settings no longer offers it", () => {
   for (const kind of ["pi", "openCode"] as const) {
     const direct = { ...model, kind, source: { id: kind, name: kind, kind } };
@@ -141,7 +153,8 @@ void test("a model of an added setup is picked with the setup, and the provider'
 
 void test("Codex picked from an added setup of another provider starts on the account of the row", () => {
   const onWork: Agent = { ...agent, account: WORK, cli: "claude", model: "claude/opus" };
-  assert.deepEqual(changeFor(onWork, onAccount("codex")), { account: null, model: null });
+  // It names no model, so Codex comes back with the one it had (job-agent.ts).
+  assert.deepEqual(changeFor(onWork, onAccount("codex")), { account: null });
 });
 
 void test("a favorite of an added setup stays while its provider is off the menu, and goes with it", () => {

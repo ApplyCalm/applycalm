@@ -21,7 +21,7 @@ export function inMenu(settings: Settings, provider: ProviderId): boolean {
   return !settings.offMenu?.includes(provider);
 }
 
-export function menuChange(provider: ProviderId, shown: boolean): SettingsChange {
+function menuChange(provider: ProviderId, shown: boolean): SettingsChange {
   if (provider === "pi") return { piInPicker: shown };
   if (provider === "opencode") return { directInPicker: shown };
   return { menu: { provider, shown } };

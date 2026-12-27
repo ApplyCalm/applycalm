@@ -14,6 +14,7 @@ import type { ConfirmedProvider } from "../../src/main/cv-import-run.ts";
 import { runAgent } from "../../src/main/run-agent.ts";
 import { settingsKeeper } from "../../src/main/settings-store.ts";
 import { openWorkspace, type Workspace } from "../../src/main/workspace.ts";
+import { defaultAgent } from "../../src/shared/fallback.ts";
 import type { Settings } from "../../src/shared/settings.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
@@ -338,6 +339,20 @@ void test("a quit as the provider is confirmed waits until it is kept and the ru
   await confirming;
   assert.deepEqual(steps, ["find cancelled", "quit"]);
   assert.deepEqual(await providerOf(WORK.id), { name: null, address: ADDRESS });
+});
+
+void test("Read my CVs sends nothing to another agent than the page names", async () => {
+  let runs = 0;
+  const { flow, use } = flowOn(() => {
+    runs += 1;
+    return fakeHarness(PROPOSE);
+  });
+  const named = defaultAgent(SETTINGS);
+  await use({ ...SETTINGS, codexAccount: SIDE.id });
+  assert.deepEqual(await flow.find(FILES, named), { kind: "agentChanged" });
+  assert.equal(runs, 0);
+  const now = defaultAgent({ ...SETTINGS, codexAccount: SIDE.id });
+  assert.equal((await flow.find(FILES, now)).kind, "found");
 });
 
 void test("a provider confirmed once the app quits is not kept", async () => {

@@ -276,17 +276,11 @@
       "signInLinkCopied": "Sign-in link copied. Open it in your browser to finish signing in.",
       "signInLinkNotCopied": "Could not copy the sign-in link.",
       "modelRow": "Model",
-      "modelHelp": "Use Codex's own default or pick a model for ApplyCalm runs.",
       "modelDefault": "Codex default",
       "modelDefaultNamed": "Codex default ({{model}})",
-      "reasoningRow": "Reasoning",
-      "reasoningHelp": "How long the model thinks before it acts. Longer thinking takes more time.",
       "effortToolDefault": "Default",
       "effortRetired": "This model no longer offers that level. Choose another level or Default.",
-      "speedRow": "Speed",
-      "speedHelp": "Fast finishes sooner and counts more against your plan's usage limits.",
       "effortDefault": "default",
-      "effortUnset": "Codex default",
       "effort": {
         "none": "None",
         "minimal": "Minimal",
@@ -419,6 +413,10 @@
       "runsThis": "New applications and CV imports start with this agent.",
       "runsPick": "To use this agent, choose it in a message box. New applications and CV imports then start with it too.",
       "runsOpen": "Choose in the message box",
+      "runsSetUp": "This agent isn’t ready yet. Finish its setup, then choose it in a message box.",
+      "runsMissing": "Show what’s missing",
+      "runsAdd": "This agent isn’t in the model menu. Add it there, then choose it in a message box.",
+      "runsToMenu": "Go to the model menu",
       "ownCodex": "your own Codex",
       "removeRow": "Remove",
       "removeHelp": "Removes this account from ApplyCalm. Your default Codex sign-in won’t change.",
@@ -2081,7 +2079,7 @@
     "homeChanged": "This account’s Codex folder was moved or changed, or other users of this computer can change it. Choose another account or agent here, or open this account in Settings to see what to do.",
     "accountFolderChanged": "The folder ApplyCalm keeps for this account was moved, changed or deleted. Choose another account or agent here, or open this account in Settings to see what to do.",
     "folderUnusable": "ApplyCalm can’t open your Codex folder or save files in it. Choose another account or agent here, or open Codex in Settings and add an account, which gets a folder of its own.",
-    "nextTurn": "Applies from the agent's next turn. New applications and CV imports start with it too."
+    "nextTurn": "Applies from the agent's next turn. A model you pick also starts new applications and CV imports. A job search with its own agent keeps that one."
   },
   "side": {
     "name": "Side chat",
@@ -2131,7 +2129,7 @@
     "next": "The agent then looks for the employer's own application page, or the job board's form if there is none, and shows you its address before it types anything",
     "askLink": "Paste a job link",
     "ask": "Paste a job link, or name a company and role",
-    "agentApplies": "Starts this application. Later ones and CV imports start with it too."
+    "agentApplies": "Starts this application. A model you pick also starts later ones and CV imports. A job search with its own agent keeps that one."
   },
   "training": {
     "pi": "Pi sends this job and your application details to {{model}}. API charges may apply.",
@@ -2464,7 +2462,9 @@
     "save": "Save to My profile",
     "find": "Read my CVs",
     "agent": "Agent that reads your CVs",
-    "agentApplies": "Reads your CVs. New applications start with it too.",
+    "agentApplies": "Reads your CVs. New applications start with it too, except in a job search with its own agent.",
+    "agentChangedTitle": "Your agent changed",
+    "agentChangedHelp": "Nothing was sent. Check the agent below, then press Read my CVs again.",
     "findAgain": "Read my CVs again",
     "addFiles": "Add files",
     "piTitle": "Pi couldn’t finish",

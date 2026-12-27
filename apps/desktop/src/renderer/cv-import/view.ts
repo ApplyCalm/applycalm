@@ -49,6 +49,8 @@ export type ImportView =
       /** For `usageLimit`: when the limit resets, where the tool said. */
       readonly resetsAt?: Date;
     }
+  /** The agent changed since the page named it, so nothing was sent. */
+  | { readonly step: "agentChanged"; readonly files: readonly ImportFile[] }
   | { readonly step: "nothing"; readonly files: readonly ImportFile[] }
   /** A step that failed in the app itself, with nothing saved. */
   | { readonly step: "failed"; readonly files: readonly ImportFile[] }
@@ -77,6 +79,7 @@ export interface ImportActions {
 export const BEFORE_RUN: ReadonlySet<ImportView["step"]> = new Set([
   "ready",
   "refused",
+  "agentChanged",
   "nothing",
   "failed",
 ]);
@@ -138,6 +141,8 @@ export function forProvider(
     : view;
 }
 
-/** The page once the person picked `now` in place of `ran`, which a refusal was of. */
-export const afterPick = (view: ImportView, ran: Agent, now: Agent): ImportView =>
-  view.step === "refused" && !sameFallback(ran, now) ? { step: "ready", files: view.files } : view;
+/** The page once the person picked `now` in place of `since`, the agent it named as a refusal came. */
+export const afterPick = (view: ImportView, since: Agent, now: Agent): ImportView =>
+  view.step === "refused" && !sameFallback(since, now)
+    ? { step: "ready", files: view.files }
+    : view;

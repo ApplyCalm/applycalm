@@ -13,9 +13,9 @@ import type { LimitWindow } from "@applycalm/harness-bridge/usage-limits";
 import { heardLimits } from "../../src/main/heard-limits.ts";
 import { startShown } from "../../src/main/job-start.ts";
 import { fallbackShown } from "../../src/main/job-view.ts";
-import { agentUsed, runAgent } from "../../src/main/run-agent.ts";
+import { type PickServices, withOffers } from "../../src/main/job-agent.ts";
+import { agentUsed, choiceOfShown, runAgent } from "../../src/main/run-agent.ts";
 import {
-  choiceOfFallback,
   chosenFallback,
   goOnWith,
   fallbackShares,
@@ -43,7 +43,7 @@ const NAMED = { ...CLAUDE, accountName: null };
 /** A run of `application` on `agent`, which ended at a limit that resets at `resetsAt`, or worked. */
 async function ran(workspace: Workspace, application: number, agent: Agent, resetsAt?: string) {
   const run = await workspace(startRun(application, "codex"));
-  const as = runAgent("", CODEX, choiceOfFallback(agent));
+  const as = runAgent("", CODEX, choiceOfShown(agent));
   await workspace(addRunEvent(run, agentUsed(as)));
   if (resetsAt === undefined) await workspace(endRun(run, "ended"));
   else await workspace(endRun(run, "failed", { kind: "ended", reason: "usageLimit", resetsAt }));
@@ -55,22 +55,32 @@ after(() => rmSync(data, { recursive: true, force: true }));
 const codexHome = join(data, "codex");
 mkdirSync(codexHome);
 
+/** What the agent menu lists: Claude Code's Opus, and Pi while the person has it in the menu. */
+const LISTS = {
+  piLevels: () => new Map([["openai/sample", ["low"]]]),
+  cliListed: (model: string) => model === "claude/opus",
+  cliLevels: () => ["low", "high"],
+  directModels: new Map(),
+} satisfies Partial<PickServices>;
+
 const servicesOf = (
   workspace: Workspace,
   settings: Settings,
   more: Partial<StandIns> = {},
-): StandIns => ({
-  workspace,
-  settings: () => settings,
-  agentOf: (pick) => runAgent("", settings, pick),
-  heard: () => [],
-  providers: {
-    data,
-    searchRoots: { pathDirs: [], home: data, appDirs: [], platform: "darwin" },
-    tools: toolsOf({ CODEX_HOME: codexHome }, () => settings),
-  },
-  ...more,
-});
+): StandIns & ReturnType<typeof withOffers> =>
+  withOffers({
+    ...LISTS,
+    workspace,
+    settings: () => settings,
+    agentOf: (pick) => runAgent("", settings, pick),
+    heard: () => [],
+    providers: {
+      data,
+      searchRoots: { pathDirs: [], home: data, appDirs: [], platform: "darwin" },
+      tools: toolsOf({ CODEX_HOME: codexHome }, () => settings),
+    },
+    ...more,
+  });
 
 /** One application whose last run on the default agent met a limit that resets in three hours. */
 const limited = (
@@ -202,7 +212,7 @@ void test("paid usage told of after a run met the limit ends it, though the next
     const { application } = await setup(workspace, folder, () => assert.fail("no turn runs here"));
     await ran(workspace, application, CLAUDE, inHours(2));
     const later = await workspace(startRun(application, "codex"));
-    const as = runAgent("", CODEX, choiceOfFallback(CLAUDE));
+    const as = runAgent("", CODEX, choiceOfShown(CLAUDE));
     await workspace(addRunEvent(later, agentUsed(as)));
     await workspace(endRun(later, "failed", { kind: "ended", reason: "noResults" }));
     const stands = (ago: number) =>
@@ -264,7 +274,7 @@ void test("a Codex account in the person's own Codex folder is at the same limit
     const services = servicesOf(workspace, { ...WITH_CLAUDE, codexAccounts: [SAME] });
     const asWork: StandIns = {
       ...services,
-      agentOf: (pick) => runAgent("", services.settings(), pick ?? choiceOfFallback(fallback)),
+      agentOf: (pick) => runAgent("", services.settings(), pick ?? choiceOfShown(fallback)),
     };
     assert.equal((await standInOf(asWork, null))?.agent.account, WORK.id);
     // Settings says so by the same rule, though the two accounts have other names.
@@ -289,7 +299,7 @@ void test("a fallback agent at a limit of its own, on the same one or on a remov
 void test("a job search is asked about its own agent", () =>
   limited(async ({ workspace }) => {
     const search = await workspace(addSearch("Backend roles, remote"));
-    await workspace(changeSearchAgent(search, {}, () => choiceOfFallback(GROK)));
+    await workspace(changeSearchAgent(search, {}, () => choiceOfShown(GROK)));
     const services = servicesOf(workspace, WITH_CLAUDE);
     assert.equal(await standInOf(services, String(search)), null);
     assert.notEqual(await standInOf(services, null), null);
@@ -318,7 +328,7 @@ void test("the press gives the application to the agent it named, and to no othe
     assert.equal(await pick(), undefined);
     const services = servicesOf(workspace, WITH_CLAUDE);
     assert.equal(await goOnWith(services, ask), true);
-    assert.deepEqual({ ...(await pick()) }, choiceOfFallback(CLAUDE));
+    assert.deepEqual({ ...(await pick()) }, choiceOfShown(CLAUDE));
     // A later run began since the page showed the end.
     await ran(workspace, application, CLAUDE);
     assert.equal(await goOnWith(services, ask), false);
@@ -360,11 +370,11 @@ void test("a new application goes to the fallback agent the page named whole, an
     // The one it stands in for is no longer the one that would start the application.
     assert.equal(await start({ ...WITH_CLAUDE, codexAccount: WORK.id }, CLAUDE), "agentChanged");
     const search = await workspace(addSearch("Backend roles, remote"));
-    await workspace(changeSearchAgent(search, {}, () => choiceOfFallback(GROK)));
+    await workspace(changeSearchAgent(search, {}, () => choiceOfShown(GROK)));
     assert.equal(await start(WITH_CLAUDE, CLAUDE, String(search)), "agentChanged");
     assert.deepEqual(sent, []);
     assert.equal(await start({ ...WITH_CLAUDE, codexModel: "gpt-made-up" }, CLAUDE), "started");
-    assert.deepEqual(sent, [choiceOfFallback(CLAUDE)]);
+    assert.deepEqual(sent, [choiceOfShown(CLAUDE)]);
   }));
 
 void test("a job saved from the browser's bar is refused once either agent has changed", () =>
@@ -373,7 +383,7 @@ void test("a job saved from the browser's bar is refused once either agent has c
     const chosen = (settings: Settings, named: { to?: typeof to } = { to }) =>
       chosenFallback(servicesOf(workspace, settings), { search: null, ...named });
     assert.equal(await chosen(CODEX, {}), undefined);
-    assert.deepEqual(await chosen(WITH_CLAUDE), choiceOfFallback(CLAUDE));
+    assert.deepEqual(await chosen(WITH_CLAUDE), choiceOfShown(CLAUDE));
     await assert.rejects(chosen(CODEX));
     await assert.rejects(chosen({ ...WITH_CLAUDE, codexAccount: WORK.id }));
   }));
@@ -392,6 +402,7 @@ void test("a fallback agent whose account is removed while its search is read is
       workspace: removing,
       settings: () => settings,
       agentOf: (pick: Parameters<StandIns["agentOf"]>[0]) => runAgent("", settings, pick),
+      offers: () => assert.fail("no pick of a page is checked"),
     };
     const to = { fallback: work, instead: { ...CLAUDE, effort: null, accountName: null } };
     await assert.rejects(chosenFallback(services, { search, to }));
@@ -401,11 +412,11 @@ void test("nothing stands in for a search whose account was removed as the perso
   inWorkspace(async (workspace) => {
     const work: Agent = { ...OWN, account: WORK.id };
     const search = await workspace(addSearch("Backend roles, remote"));
-    await workspace(changeSearchAgent(search, {}, () => choiceOfFallback(work)));
+    await workspace(changeSearchAgent(search, {}, () => choiceOfShown(work)));
     const to = { fallback: CLAUDE, instead: { ...work, accountName: WORK.name } };
     const shown = { search: String(search), to };
     const chosen = (settings: Settings) => chosenFallback(servicesOf(workspace, settings), shown);
-    assert.deepEqual(await chosen(WITH_CLAUDE), choiceOfFallback(CLAUDE));
+    assert.deepEqual(await chosen(WITH_CLAUDE), choiceOfShown(CLAUDE));
     const removed = { ...WITH_CLAUDE, codexAccounts: [] };
     await assert.rejects(chosen(removed), /has changed/);
     const runs = { send: () => assert.fail("no application starts") };
@@ -422,22 +433,24 @@ void test("the agent picked on a new application's page starts it, in place of i
       return { kind: "started" as const, application: 4 };
     };
     const search = String(await workspace(addSearch("Backend roles, remote")));
-    await workspace(changeSearchAgent(Number(search), {}, () => choiceOfFallback(GROK)));
+    await workspace(changeSearchAgent(Number(search), {}, () => choiceOfShown(GROK)));
     const work: Agent = { ...OWN, account: WORK.id };
-    const job = { sent: "https://orchard-lane.example/jobs/1", search };
-    const start = (settings: Settings, picked: Agent) =>
-      startShown(
-        { ...servicesOf(workspace, settings), runs: { send } },
-        { ...job, to: { picked } },
-      );
-    assert.equal((await start(CODEX, CLAUDE)).kind, "started");
-    assert.equal((await start(CODEX, work)).kind, "started");
+    const start = async (settings: Settings, picked: Agent) => {
+      const services = { ...servicesOf(workspace, settings), runs: { send } };
+      const job = { sent: "https://orchard-lane.example/jobs/1", search, to: { picked } };
+      return (await startShown(services, job)).kind;
+    };
+    for (const made of [CLAUDE, work]) assert.equal(await start(CODEX, made), "started");
+    // A page can name what no menu offers: a model, a level, or Pi while it is off the menu.
+    const pi: Agent = { ...OWN, pi: true, model: "openai/sample" };
+    for (const made of [{ ...CLAUDE, model: "claude/made-up" }, { ...CLAUDE, effort: "max" }, pi])
+      assert.equal(await start(CODEX, made), "agentChanged");
     // The person removed the account since, so nobody named who gets the details instead.
     const removed = { ...CODEX, codexAccounts: [] };
-    assert.equal((await start(removed, work)).kind, "agentChanged");
-    assert.deepEqual(sent, [CLAUDE, work].map(choiceOfFallback));
+    assert.equal(await start(removed, work), "agentChanged");
+    assert.deepEqual(sent, [CLAUDE, work].map(choiceOfShown));
     const saved = (settings: Settings) =>
       chosenFallback(servicesOf(workspace, settings), { search, to: { picked: work } });
-    assert.deepEqual(await saved(CODEX), choiceOfFallback(work));
+    assert.deepEqual(await saved(CODEX), choiceOfShown(work));
     await assert.rejects(saved(removed), /has changed/);
   }));

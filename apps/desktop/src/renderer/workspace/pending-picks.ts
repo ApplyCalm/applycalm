@@ -27,20 +27,22 @@ export function usePickResult(pick: PickPart) {
 }
 
 export function pendingPicks() {
-  const pending: { choice: Agent; accepted: boolean }[] = [];
+  const pending: { choice: Agent; accepted: boolean; anyModel: boolean }[] = [];
   let displayed: Agent | undefined;
-  const matches = (choice: Agent) =>
-    displayed && sourceOf(choice) === sourceOf(displayed) && choice.model === displayed.model;
+  const matches = ({ choice, anyModel }: (typeof pending)[number]) =>
+    displayed !== undefined &&
+    sourceOf(choice) === sourceOf(displayed) &&
+    (anyModel || choice.model === displayed.model);
   return {
     latest: () => pending.at(-1)?.choice,
     shown(agent: Agent) {
       displayed = agent;
       const first = pending[0];
-      if (first?.accepted && matches(first.choice)) pending.shift();
+      if (first?.accepted && matches(first)) pending.shift();
     },
     async save(change: Partial<Agent>, pick: PickPart) {
       const choice = { account: null, model: null, effort: null, serviceTier: null, ...change };
-      const next = { choice, accepted: false };
+      const next = { choice, accepted: false, anyModel: change.model === undefined };
       pending.push(next);
       try {
         next.accepted = (await pick(change)) !== false;
@@ -49,7 +51,7 @@ export function pendingPicks() {
         // Only an accepted pick supersedes earlier clicks. The job can refresh before its reply.
         const index = pending.indexOf(next);
         if (index >= 0) {
-          if (next.accepted) pending.splice(0, matches(choice) ? index + 1 : index);
+          if (next.accepted) pending.splice(0, matches(next) ? index + 1 : index);
           else pending.splice(index, 1);
         }
       }

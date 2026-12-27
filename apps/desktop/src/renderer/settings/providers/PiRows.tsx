@@ -5,6 +5,7 @@ import type { ToolKey } from "../../../shared/providers.ts";
 import type { PiModels } from "../../../shared/settings.ts";
 import { PickerRow, type PickerAccess } from "./PickerRow.tsx";
 import { MenuModels } from "./MenuModels.tsx";
+import type { RunsOf } from "./RunsRow.tsx";
 import { SettingsRow } from "./SettingsRow.tsx";
 
 interface PiRowsProps extends PickerAccess {
@@ -12,6 +13,7 @@ interface PiRowsProps extends PickerAccess {
   readonly toolKey: ToolKey;
   readonly installed: boolean;
   readonly checking: boolean;
+  readonly runs: RunsOf;
   readonly generation?: number | undefined;
 }
 
@@ -35,6 +37,7 @@ export function PiRows(props: PiRowsProps) {
         <SettingsRow title={title} description={t("settings.providers.checking")} />
       ) : (
         <SettingsRow
+          part="no-models"
           title={title}
           description={why}
           control={
@@ -50,6 +53,9 @@ export function PiRows(props: PiRowsProps) {
         available={available}
         checking={checking}
       />
+      {props.installed
+        ? props.runs(available || (checking ? undefined : false), "no-models")
+        : null}
     </>
   );
 }

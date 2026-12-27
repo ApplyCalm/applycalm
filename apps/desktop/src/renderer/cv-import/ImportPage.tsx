@@ -3,7 +3,7 @@ import { FileSearch } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ImportReview } from "../../shared/import-review.ts";
-import { defaultAgent } from "../../shared/fallback.ts";
+import type { Agent } from "../../shared/job.ts";
 import { cliOf } from "../../shared/settings.ts";
 import { AppFrame } from "../frame/AppFrame.tsx";
 import { useFrameData } from "../frame/frame-data.ts";
@@ -11,12 +11,13 @@ import type { Fields } from "../profile/form-values.ts";
 import type { SettingsState } from "../use-settings.ts";
 import { Button, PageHeader } from "@applycalm/ui";
 import { ChooseFiles } from "./ChooseFiles.tsx";
-import { ImportAgent } from "./ImportAgent.tsx";
+import { ImportAgent, useImportPick } from "./ImportAgent.tsx";
 import type { EntryEditing } from "./FoundRow.tsx";
 import { readSave } from "./live.ts";
 import { ReadingFiles } from "./ReadingFiles.tsx";
 import { ReviewFound } from "./ReviewFound.tsx";
 import {
+  AgentChanged,
   NothingFound,
   ProviderQuestion,
   RunRefused,
@@ -34,6 +35,8 @@ export interface ImportPageProps {
   /** The entry open for editing as the page starts, for the preview's picture of one. */
   readonly opened?: string | undefined;
   readonly state: SettingsState;
+  /** The agent whose answer the page shows, which a notice names. */
+  readonly ran?: Agent | undefined;
   /** Another page the import is a part of, as the set-up's. Left out, it has the CVs' own page. */
   readonly around?: ((parts: ImportParts) => ReactNode) | undefined;
 }
@@ -68,9 +71,9 @@ function useReviewFields(review: ImportReview | undefined) {
 
 type ReviewState = ReturnType<typeof useReviewFields>;
 
-interface StepProps extends Pick<ImportPageProps, "state"> {
+interface StepProps extends Pick<ImportPageProps, "state" | "ran"> {
+  readonly pick: ReturnType<typeof useImportPick>;
   readonly cli?: CliProvider | undefined;
-  readonly account?: string | undefined;
   readonly piModel?: string | undefined;
   readonly openCodeModel?: string | undefined;
   readonly view: ImportView;
@@ -80,7 +83,7 @@ interface StepProps extends Pick<ImportPageProps, "state"> {
 }
 
 function StepBody(props: StepProps) {
-  const { view, actions, editing, fields, openCodeModel, piModel, cli, account, state } = props;
+  const { view, actions, editing, fields, openCodeModel, piModel, cli, state, pick } = props;
   if (view.step === "choose") return <ChooseFiles actions={actions} />;
   if (view.step === "review")
     return (
@@ -102,9 +105,9 @@ function StepBody(props: StepProps) {
   return (
     <div className="flex flex-col gap-6">
       {view.step === "ready" ? null : (
-        <RunNotice view={view} actions={actions} cli={cli} account={account} />
+        <RunNotice view={view} actions={actions} ran={props.ran} pick={pick} />
       )}
-      {actions === undefined ? null : <ImportAgent state={state} />}
+      {actions === undefined ? null : <ImportAgent state={state} onPick={pick.onPick} />}
       {piModel || openCodeModel || cli || asking ? null : (
         <TrainingNote
           open={actions === undefined ? undefined : () => window.applycalm.openDataControls()}
@@ -123,21 +126,31 @@ function StepBody(props: StepProps) {
   );
 }
 
-type NoticeProps = Pick<StepProps, "view" | "actions" | "cli" | "account">;
+type NoticeProps = Pick<StepProps, "view" | "actions" | "ran" | "pick">;
 
-function RunNotice({ view, actions, cli, account }: NoticeProps) {
+function RunNotice({ view, actions, ran, pick }: NoticeProps) {
+  const off = pick.saving;
   if (view.step === "provider")
     return (
       <ProviderQuestion
         provider={view.provider}
         eachTime={view.eachTime}
         confirm={actions?.confirmProvider}
+        off={off}
       />
     );
   const again = canFind(view) ? () => actions?.find() : undefined;
   if (view.step === "refused")
-    return <RunRefused refused={view} cli={cli} account={account} again={again} />;
-  if (view.step === "failed") return <StepFailed again={again} />;
+    return (
+      <RunRefused
+        refused={view}
+        cli={ran?.cli}
+        account={ran?.account ?? undefined}
+        {...{ again, off }}
+      />
+    );
+  if (view.step === "agentChanged") return <AgentChanged again={again} off={off} />;
+  if (view.step === "failed") return <StepFailed again={again} off={off} />;
   return <NothingFound />;
 }
 
@@ -153,7 +166,7 @@ function unnamedEntry(review: ImportReview, problems: Readonly<Record<string, "r
 
 const canAct = (view: ImportView): boolean => view.step === "review" || canFind(view);
 
-function MainAction({ view, actions, editing, fields }: StepProps) {
+function MainAction({ view, actions, editing, fields, pick }: StepProps) {
   const { t } = useTranslation();
   if (view.step === "review") {
     const save = () => {
@@ -170,7 +183,7 @@ function MainAction({ view, actions, editing, fields }: StepProps) {
     );
   }
   return (
-    <Button kind="main" icon={FileSearch} onClick={actions?.find}>
+    <Button kind="main" icon={FileSearch} disabled={pick.saving} onClick={actions?.find}>
       {t("import.find")}
     </Button>
   );
@@ -206,7 +219,8 @@ export function ImportPage(props: ImportPageProps) {
   const [open, setOpen] = useState(opened);
   const step = {
     cli: cliOf(state.settings.cliModel),
-    account: defaultAgent(state.settings).account ?? undefined,
+    ran: props.ran,
+    pick: useImportPick(state),
     piModel: state.settings.piModel,
     openCodeModel: state.settings.openCode?.model,
     state,

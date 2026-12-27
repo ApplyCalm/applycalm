@@ -13,6 +13,7 @@ import { connected } from "./helper-steps.ts";
 import { firstTurnCalls, send, siteCard } from "./job-steps.ts";
 import type { Say } from "./messages.ts";
 import type { StartOptions } from "./start-options.ts";
+import { usualAgent } from "./usual-agent.ts";
 
 export type Language = "en" | "ar";
 const [work] = ACCOUNTS;
@@ -226,16 +227,17 @@ export async function twoAgents(
 async function imports(page: Page, language: Language): Promise<void> {
   const { cvs, titles } = WORDS[language];
   const saved = await page.evaluate(
-    async ({ files, bytes }) => {
+    async ({ files, bytes, to }) => {
       await window.applycalm.startCvImport();
       await window.applycalm.addCvFiles(
         files.map(({ file }) => ({ name: file, bytes: new Uint8Array(bytes) })),
       );
-      await window.applycalm.findCvEntries();
+      await window.applycalm.findCvEntries(to);
       return window.applycalm.saveCvImport({ cvs: files, contact: {}, keep: ["lumen"] });
     },
     {
       bytes: CV_PDF,
+      to: await usualAgent(page),
       files: FILES.map((file, index) => ({
         file,
         name: cvs[index] ?? "",

@@ -23,7 +23,7 @@ import { PiRows } from "./PiRows.tsx";
 import type { CheckPhase } from "./provider-status.ts";
 import { type ProviderStatus, providerName } from "./provider-words.ts";
 import { OpenCodeRows } from "./OpenCodeRows.tsx";
-import { RunsRow } from "./RunsRow.tsx";
+import { RunsRow, type RunsOf } from "./RunsRow.tsx";
 import { SettingsRow } from "./SettingsRow.tsx";
 import { FolderRow, PathField, ToolSetupRows } from "./ToolSetupRows.tsx";
 import { type ToolSetups, useUnreadable } from "./use-tool-setup.ts";
@@ -112,6 +112,15 @@ function ModelRows(props: ProviderDetailProps & { readonly openCodeKey: string |
   const toolKey = account ?? provider.id;
   // Whether the menu lists a provider is chosen on the provider's own page, for all its setups.
   const pickerState = account === undefined ? props.pickerState : undefined;
+  const inUse = props.starts !== undefined;
+  const runs: RunsOf = (ready, missing) => (
+    <RunsRow
+      provider={provider.id}
+      added={account !== undefined}
+      pickerState={props.pickerState}
+      {...{ inUse, ready, missing }}
+    />
+  );
   return provider.id === "pi" ? (
     <PiRows
       key={phase === "answered" && provider.state === "missing" ? `${toolKey} missing` : toolKey}
@@ -120,6 +129,7 @@ function ModelRows(props: ProviderDetailProps & { readonly openCodeKey: string |
       pickerState={pickerState}
       installed={provider.state === "found"}
       checking={refreshing || phase === "checking"}
+      runs={runs}
     />
   ) : provider.id === "opencode" ? (
     <OpenCodeRows
@@ -129,7 +139,8 @@ function ModelRows(props: ProviderDetailProps & { readonly openCodeKey: string |
       generation={props.generation}
       pickerState={pickerState}
       available={provider.state === "found"}
-      inUse={props.starts !== undefined}
+      direct={inUse || props.pickerState?.settings.directInPicker === true}
+      runs={runs}
     />
   ) : isCliProvider(provider.id) ? (
     <CliRows
@@ -139,6 +150,7 @@ function ModelRows(props: ProviderDetailProps & { readonly openCodeKey: string |
       generation={props.generation}
       installed={provider.state === "found"}
       pickerState={pickerState}
+      runs={runs}
     />
   ) : null;
 }
@@ -216,13 +228,6 @@ export function ProviderDetail(props: ProviderDetailProps) {
         <FolderRow key={`${key} folder`} {...own} />
         <ModelRows {...props} openCodeKey={openCodeKey} />
         <CustomModelsRow key={`${key} models`} {...own} chosen={props.starts} />
-        {provider.state === "found" ? (
-          <RunsRow
-            provider={provider.id}
-            inUse={props.starts !== undefined}
-            pickerState={props.pickerState}
-          />
-        ) : null}
         {provider.state === "missing" ? null : (
           <LimitRow provider={provider.id} account={account?.id} />
         )}

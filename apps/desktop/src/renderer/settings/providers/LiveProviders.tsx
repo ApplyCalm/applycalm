@@ -329,13 +329,6 @@ function useSignInOverview(
 /** The model new applications start with, when it is not one of Codex's. */
 const startsWith = ({ piModel, cliModel, openCode }: Settings) => ({ piModel, cliModel, openCode });
 
-/** The model Codex runs, and how it runs it. */
-const codexPicks = ({ choose }: SettingsState) => ({
-  onPickModel: (codexModel: string) => choose({ codexModel }),
-  onPickEffort: (codexEffort: string) => choose({ codexEffort }),
-  onPickSpeed: (codexServiceTier: string) => choose({ codexServiceTier }),
-});
-
 const savedCodex = ({ settings }: SettingsState) => ({
   savedModel: settings.codexModel ?? "",
   savedEffort: settings.codexEffort ?? "",
@@ -395,7 +388,6 @@ export function useLiveProviders({
       ...installs.actions,
       ...signIns.actions,
       ...askAgainAfter(state, { ...signIns.actions, onSignOut }),
-      ...codexPicks(state),
       onReset: own.onResetCodex,
       ...accountActions,
       ...setupActions,

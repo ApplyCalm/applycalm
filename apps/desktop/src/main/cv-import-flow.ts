@@ -5,6 +5,8 @@ import type { Harness } from "@applycalm/harness-bridge/harness";
 import type { ImportProposal } from "@applycalm/harness-bridge/tools/import";
 import { Effect, Result } from "effect";
 import type { FindResult, ImportSave, SaveResult } from "../shared/import-review.ts";
+import { sameFallback } from "../shared/fallback.ts";
+import type { Agent } from "../shared/job.ts";
 import type { Settings } from "../shared/settings.ts";
 import type { TurnStop } from "./codex-provider.ts";
 import type { ReadCvFile } from "./cv-files.ts";
@@ -26,6 +28,7 @@ import {
   type RunAgent,
   setupOf,
   harnessOf,
+  shownAgent,
 } from "./run-agent.ts";
 import type { Workspace } from "./workspace.ts";
 
@@ -48,7 +51,8 @@ export interface ImportFlowOptions {
 }
 
 export interface ImportFlow {
-  readonly find: (files: readonly ReadCvFile[]) => Promise<FindResult>;
+  /** Reads the files with `to`, the agent the page names, and with no other. */
+  readonly find: (files: readonly ReadCvFile[], to?: Agent) => Promise<FindResult>;
   /** Keeps the provider the last Read my CVs asked about, then finds again. */
   readonly confirmProvider: (files: readonly ReadCvFile[]) => Promise<FindResult>;
   readonly save: (input: ImportSave) => Promise<SaveResult>;
@@ -214,7 +218,12 @@ export function importFlow(options: ImportFlowOptions): ImportFlow {
   };
 
   return {
-    find: (files) => runs.track(look(files, begin())),
+    find: async (files, to) => {
+      const stop = begin();
+      const agent = shownAgent(options.agentOf(undefined));
+      if (to !== undefined && !sameFallback(agent, to)) return { kind: "agentChanged" };
+      return runs.track(look(files, stop));
+    },
     confirmProvider,
     save,
     reset,

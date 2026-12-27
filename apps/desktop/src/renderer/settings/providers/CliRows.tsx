@@ -9,6 +9,7 @@ import { type PickerAccess, PickerRow } from "./PickerRow.tsx";
 import { asksSignIn, useProviderSignIn } from "./provider-sign-in.ts";
 import { cliWords } from "./provider-words.ts";
 import { MenuModels } from "./MenuModels.tsx";
+import type { RunsOf } from "./RunsRow.tsx";
 import { SettingsRow } from "./SettingsRow.tsx";
 
 interface CliRowsProps extends PickerAccess {
@@ -16,15 +17,19 @@ interface CliRowsProps extends PickerAccess {
   /** The setup the person added, whose page this is. */
   readonly account?: string | undefined;
   readonly installed: boolean;
+  readonly runs: RunsOf;
   readonly generation?: number | undefined;
 }
 
 /** The account and the models of a provider with its own command line tool. */
-export function CliRows({ provider, account, installed, pickerState, generation }: CliRowsProps) {
+export function CliRows(props: CliRowsProps) {
+  const { provider, account, installed, pickerState, generation } = props;
   const key = account ?? provider;
   const { viewOf, waiting, retry } = useCliModels([key], installed, { generation });
   const view = viewOf(key);
   if (!installed) return null;
+  const ready = view === "loading" ? undefined : view.state === "models" && view.models.length > 0;
+  const signsIn = view !== "loading" && view.state === "signedOut";
   return (
     <>
       <CliAccount provider={provider} account={account} view={view} waiting={waiting(key)} />
@@ -39,6 +44,7 @@ export function CliRows({ provider, account, installed, pickerState, generation 
         <LoadedCli provider={provider} models={view.models} />
       )}
       <PickerRow pickerState={pickerState} provider={provider} available />
+      {props.runs(ready, signsIn ? "cli-account" : "no-models")}
     </>
   );
 }
@@ -56,6 +62,7 @@ export function NoModelsRow({ provider, account, state, retry }: NoModelsProps) 
   const told = asksSignIn(useProviderSignIn(account ?? provider).state) && state === "failed";
   return (
     <SettingsRow
+      part="no-models"
       title={t("settings.providers.modelRow")}
       description={told ? undefined : <CliStatusLine provider={provider} state={state} empty />}
       control={
