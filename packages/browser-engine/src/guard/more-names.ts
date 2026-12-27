@@ -8,10 +8,12 @@ import { oddOnAButton } from "./odd.ts";
 // No name or label of the lists is as long, and folding a page's own text takes time.
 const LONGEST = 200;
 const NUMBERS = /\d+/g;
+// Letters in circles, squares and flags, most of which read as signs and not as the word they show.
+const DRAWN_LETTERS = /[\u{1F130}-\u{1F1FF}]/u;
 
 /** The letters of `name` with nothing between them, or undefined when it can't be read plainly. */
 const lettersOf = (name: string): string | undefined =>
-  name.length > LONGEST || oddOnAButton(name)
+  name.length > LONGEST || DRAWN_LETTERS.test(name) || oddOnAButton(name)
     ? undefined
     : fold(name).squashed.replaceAll(NUMBERS, "");
 

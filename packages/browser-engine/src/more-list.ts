@@ -55,18 +55,36 @@ function afterListOnPage(node: unknown, { kit, menu, ends, fewest, most }: Asked
       return site !== "null" && Math.min(cards, pages.size) >= fewest && cards * 2 >= items.length;
     });
   };
+  // A card's own footer may list its tags, and the site's header is an item of nothing.
+  const isEnd = (of: unknown, item: unknown): boolean =>
+    isList(of) &&
+    (call("Element", "closest", of, ends) ?? null) === null &&
+    call("Element", "matches", item, ends) !== true;
   let item: unknown = last;
   let list = call("Node", "parentElement", item) ?? null;
-  while (list !== null && !isList(list)) {
+  while (list !== null && !isEnd(list, item)) {
     if (holds(list, node) || state.unread) return false;
     [item, list] = [list, call("Node", "parentElement", list) ?? null];
   }
-  if (list === null || (call("Element", "closest", list, ends) ?? null) !== null) return false;
-  const between = call("Document", "createRange", call("Node", "ownerDocument", node));
-  call("Range", "setStartAfter", between, item);
-  call("Range", "setEndBefore", between, node);
-  const words = String(call("Range", "toString", between)).replaceAll(/\s/g, "");
-  return !state.unread && words.length <= most;
+  // What a person sees between the two, so no style, script or text the page hides.
+  let both = list;
+  while (both !== null && !holds(both, node)) both = call("Node", "parentElement", both) ?? null;
+  if (both === null) return false;
+  const TEXTS = 4;
+  const doc = call("Node", "ownerDocument", node);
+  const walk = call("Document", "createTreeWalker", doc, both, TEXTS);
+  const next = () => (state.unread ? null : (call("TreeWalker", "nextNode", walk) ?? null));
+  const seen = { opacityProperty: true, visibilityProperty: true };
+  let letters = 0;
+  for (let text = next(); text !== null && isBefore(text); text = next()) {
+    kit.charge(1);
+    const isPast = (Number(call("Node", "compareDocumentPosition", item, text)) & 4) !== 0;
+    const parent = call("Node", "parentElement", text);
+    if (!isPast || holds(item, text) || call("Element", "checkVisibility", parent, seen) !== true)
+      continue;
+    letters += String(call("Node", "textContent", text)).replaceAll(/\s/g, "").length;
+  }
+  return !state.unread && letters <= most;
 }
 
 /** Whether `element` stands right after a list of links. What can't be read is no list. */

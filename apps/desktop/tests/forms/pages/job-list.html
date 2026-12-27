@@ -188,6 +188,49 @@
         </div>
       </div>
       <button type="button" class="board">Weitere laden</button>
+      <!-- Cards that end in a footer of three links, with text no one sees before the button. -->
+      <div>
+        <div>
+          <h3><a href="/links?job=41">Driver</a></h3>
+          <footer>
+            <p><a href="/links?kind=1">Transport</a></p>
+            <p><a href="/links?place=1">Cork</a></p>
+            <p><a href="/links?tag=1">Full time</a></p>
+          </footer>
+        </div>
+        <div>
+          <h3><a href="/links?job=42">Loader</a></h3>
+          <footer>
+            <p><a href="/links?kind=2">Storage</a></p>
+            <p><a href="/links?place=2">Galway</a></p>
+            <p><a href="/links?tag=2">Part time</a></p>
+          </footer>
+        </div>
+        <div>
+          <h3><a href="/links?job=43">Clerk</a></h3>
+          <footer>
+            <p><a href="/links?kind=3">Office</a></p>
+            <p><a href="/links?place=3">Dublin</a></p>
+            <p><a href="/links?tag=3">Evenings</a></p>
+          </footer>
+        </div>
+      </div>
+      <button type="button" class="board">Visa fler</button>
+      <ul>
+        <li><a href="/links?job=51">Tailor</a></li>
+        <li><a href="/links?job=52">Painter</a></li>
+        <li><a href="/links?job=53">Welder</a></li>
+      </ul>
+      <style>
+        .no-one-reads-the-text-of-a-style-sheet-as-words-of-the-page {
+          color: inherit;
+        }
+      </style>
+      <script type="application/json">
+        { "note": "nor the text of a script, however long it is and wherever it stands" }
+      </script>
+      <p hidden>Nor what the page hides, as a message it shows once every job has been listed.</p>
+      <button type="button" class="board">Visa mer</button>
       <!-- The site's own header is a menu. -->
       <header>
         <div>
@@ -197,6 +240,10 @@
         </div>
       </header>
       <button type="button" class="other">Weitere anzeigen</button>
+      <!-- One in a frame of the page's own, which moves the whole tab with a field's name. -->
+      <iframe
+        srcdoc="<input name=q><button type=button onclick='top.location.assign(&quot;/job-list?q=1&quot;)'>Weitere Stellenangebote anzeigen</button>"
+      ></iframe>
       <!-- Names a page writes in parts. -->
       <button type="button" id="parts">
         <span>View</span> <span>more</span> <span>results</span>
