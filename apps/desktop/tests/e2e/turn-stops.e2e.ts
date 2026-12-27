@@ -25,6 +25,7 @@ import {
 import {
   endings,
   firstTurnCalls,
+  jobRow,
   send,
   stopNote,
   shownId,
@@ -112,7 +113,7 @@ void test(
       await sendOther(page, say, first);
       await startNow(page, say);
       await shown(stopOf(page, say), { timeout: STEP_MS });
-      await page.locator(`nav a[href$='workspace/${first}']`).click();
+      await jobRow(page, first).click();
       const line = page.getByText(say("run.ended.otherApplication"));
       await shown(line, { timeout: STEP_MS });
       assert.deepEqual(await endings(page), ["ended: otherApplication"]);
@@ -190,7 +191,7 @@ void test(
       writeFileSync(ends, "");
       await until(() => toldTasks(userData).length === 3, "the first application's new turn");
       assert.deepEqual(readNew(toldData(userData).at(-1) ?? "").newMessages, TWO);
-      await page.locator(`nav a[href$='workspace/${first}']`).click();
+      await jobRow(page, first).click();
       await shown(stopOf(page, say), { timeout: STEP_MS });
       assert.deepEqual(await endings(page), ["ended: byPerson", "working"]);
       assert.equal(toldTasks(userData).length, 3);

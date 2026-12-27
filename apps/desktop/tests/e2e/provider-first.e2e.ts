@@ -19,7 +19,15 @@ import {
   STEP_MS,
   watchFront,
 } from "./app.ts";
-import { breakProvider, endings, firstTurnCalls, send, shownId, startNow } from "./job-steps.ts";
+import {
+  breakProvider,
+  endings,
+  firstTurnCalls,
+  jobRow,
+  send,
+  shownId,
+  startNow,
+} from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 
 const neverInFront = watchFront();
@@ -80,7 +88,7 @@ for (const [what, broken] of BREAKS) {
         await startNow(page, say);
         await shown(page.getByText(say("run.ended.stopped")), { timeout: STEP_MS });
         mend();
-        await page.locator(`nav a[href$='workspace/${first}']`).click();
+        await jobRow(page, first).click();
         await shown(stopOf(page, say), { timeout: STEP_MS });
         assert.deepEqual(await endings(page), ["working"]);
         assert.equal(await page.getByText(say("run.ended.otherApplication")).count(), 0);

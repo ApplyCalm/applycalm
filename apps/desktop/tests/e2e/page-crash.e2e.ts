@@ -13,7 +13,7 @@ import { freshFolder, LIMIT, shown, startApp, STEP_MS, watchFront } from "./app.
 import { crash, endTabs, loaded, tabAgain } from "./crash-steps.ts";
 import { choose, handoff, read, tabPage, toFill, turnsIn, type, untilEnded } from "./fill-steps.ts";
 import { appWith } from "./fit-steps.ts";
-import { endings, firstTurnCalls, heard, send, shownId, siteCard } from "./job-steps.ts";
+import { endings, firstTurnCalls, heard, jobRow, send, shownId, siteCard } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 import { crashesInHost } from "./tab-host-run.ts";
 import { ANSWER, ANSWERED_TURN, ASK_TURN, WHY } from "./question-steps.ts";
@@ -260,7 +260,7 @@ void test("a job's page that crashes ends no run of another job", LIMIT, async (
   const turn = { calls: [read], waits: true };
   const opened = await withNewJob("page-crash-other", form, [turn]);
   const { page, userData, say, first, close } = opened;
-  const openJob = (id: string) => page.locator(`nav a[href$='workspace/${id}']`).click();
+  const openJob = (id: string) => jobRow(page, id).click();
   const reads = () => heard(userData, "ac_browser_snapshot").length;
   const before = reads();
   try {

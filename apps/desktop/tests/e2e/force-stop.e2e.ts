@@ -19,7 +19,16 @@ import { freshFolder, LIMIT, setPageSize, shown, shownWhen, STEP_MS, watchFront 
 import { pressedButton, pressFoot } from "./composer-buttons-steps.ts";
 import { browserBar, choose, read, toFill, turnsIn, untilEnded } from "./fill-steps.ts";
 import { appWith, attachmentShot } from "./fit-steps.ts";
-import { endings, firstTurnCalls, JOB, send, shownId, siteCard, toldData } from "./job-steps.ts";
+import {
+  endings,
+  firstTurnCalls,
+  JOB,
+  jobRow,
+  send,
+  shownId,
+  siteCard,
+  toldData,
+} from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 import { until } from "./until.ts";
 
@@ -379,7 +388,7 @@ void test("the next application of the line starts after a Force stop", LIMIT, a
     const waits = page.locator("[data-part=waits-in-line]");
     await shown(waits, { timeout: STEP_MS });
     const next = shownId(page);
-    const open = () => page.locator(`nav a[href$='workspace/${first}']`).click();
+    const open = () => jobRow(page, first).click();
     await open();
     await button(page, say("composer.stop")).click({ timeout: STEP_MS });
     // The Stop pressed before the person looked elsewhere is still off as they come back.
