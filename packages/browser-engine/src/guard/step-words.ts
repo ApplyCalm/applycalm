@@ -1,6 +1,6 @@
 // Reads a button's name in every language that has a table (languages/): whether it goes a step on,
 // and whether it sends (ARCHITECTURE §4.4). English and Arabic are in steps.ts and sends.ts.
-import { fold, type Folded } from "./fold.ts";
+import { fold, type Folded, foldedWords } from "./fold.ts";
 import { LANGUAGES } from "./languages/all.ts";
 import { phrasesOf } from "./languages/shape.ts";
 import {
@@ -63,6 +63,22 @@ const STEPS = LANGUAGES.map((words) => {
     isOnlyAdding: madeOf(listed(add, addLast, things, next, ...around)),
   };
 });
+const lettersIn = (text: string): readonly string[] =>
+  text
+    .normalize("NFKC")
+    .toLowerCase()
+    .match(/[\p{L}\p{M}]+/gu) ?? [];
+// The words of a step with "и" or "і", each with its spellings by its folded letters.
+const SPELLINGS = new Map<string, Set<string>>();
+for (const { next, add = "", addLast = "", saves, before, parts, things, and } of LANGUAGES)
+  for (const word of lettersIn([next, add, addLast, saves, before, parts, things, and].join(" "))) {
+    if (!/[иі]/u.test(word)) continue;
+    const folded = foldedWords(word);
+    SPELLINGS.set(folded, (SPELLINGS.get(folded) ?? new Set()).add(word));
+  }
+/** Whether `name` holds a word that is a step's only as the guard reads "и" and "і" as one. */
+const isMisspelt = (name: string): boolean =>
+  lettersIn(name).some((word) => SPELLINGS.get(foldedWords(word))?.has(word) === false);
 const startsSending = startOf(SENDS, BEFORE);
 const endsSending = endOf(SENDS);
 const sendsToo = followedOf(JOINING, SENDS, 2);
@@ -93,6 +109,7 @@ export function isRefused(name: string): boolean {
  * each of its words one that language's table knows as harmless. One more word may say that it sends.
  */
 export function stepsOn(name: string): boolean {
+  if (isMisspelt(name)) return false;
   const folded = fold(name);
   return STEPS.some(
     ({ goes, isOnlyGoing, adds, isOnlyAdding }) =>

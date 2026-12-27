@@ -27,6 +27,14 @@ void test("a button in no language the guard reads goes to the person", () => {
   }
 });
 
+void test("a step's word with another of the letters the guard reads as one is another word", () => {
+  // The Russian for "gave" or Dalí, and the Ukrainian for "next".
+  for (const name of ["Дали", "ДАЛИ", "Зберегти і дали"])
+    assert.equal(namesStep(name), false, name);
+  for (const name of ["Далі", "ДАЛІ", "Зберегти і продовжити", "Продолжить"])
+    assert.equal(namesStep(name), true, name);
+});
+
 void test("a button that sends, moves on or saves is no answer", () => {
   for (const name of ["Absenden", "Weiter", "Speichern", "Enviar candidatura", "提出する"])
     assert.equal(namesSending(name, "button"), true, name);

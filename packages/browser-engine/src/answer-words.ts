@@ -2,6 +2,7 @@
 // (ARCHITECTURE §12): which part of an answer goes in a field, how to answer, and "Choose your …".
 // Each only sends the search for a field's question further out, so more of them hide no question.
 // Words with an odd character are none of these, so the guard still sees it (guard/odd.ts).
+import { withCyrillicI } from "./guard/cyrillic-i.ts";
 import { holdsOdd } from "./guard/odd.ts";
 
 /** `text` with no accents, vowel marks, direction marks or marks of a required field. */
@@ -127,4 +128,5 @@ const CHOOSE =
   /^\s*(?:(?:please|يرجى|الرجاء)\s+)?(?:select|choose|pick|tick|check|mark|indicate|اختر|اختاري?|اختيار|حدد|حددي|تحديد)(?![\p{L}\p{M}])/iu;
 
 /** Whether `text` starts by saying what to choose, in any language. */
-export const asksToChoose = (text: string): boolean => CHOOSE.test(text) || saysChoose(text);
+export const asksToChoose = (text: string): boolean =>
+  CHOOSE.test(text) || saysChoose(withCyrillicI(text));

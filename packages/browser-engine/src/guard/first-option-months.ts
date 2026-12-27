@@ -1,5 +1,5 @@
 // The words of the names of months, long and short, with the forms beside a day, a line for each
-// language in the order of its first use. They are in the guard's folded letters (fold.ts), and a
+// language in the order of its first use. The guard folds them as it does an option (fold.ts), and a
 // word two languages share stands once. A list that holds one may be a date, so more of them only
 // hold more (first-option.ts). They come from Node's and Bun's own data, which spell some in other
 // ways, and stand here because Electron's holds fewer languages. A test compares them.
