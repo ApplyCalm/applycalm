@@ -24,6 +24,8 @@ export function heldFor(
   tabId?: number,
   kept?: KeptPages,
 ): number | undefined {
+  // No turn has a tab the person opened, so its form waits for them whatever the agent does.
+  if (tabId !== undefined && apart(tabId)) return tabOwners.ownerOf(tabId);
   if (tabId !== undefined && (tabOwners.isChild(tabId) || waitsApart(kept, tabId))) {
     const owner = tabOwners.ownerOf(tabId);
     if (owner === undefined) return undefined;
@@ -47,10 +49,13 @@ export interface HeldTabs extends PagesKept {
    * its handoff, so the form is cancelled.
    */
   readonly heldFor: (tabId?: number) => number | undefined;
-  /** Gives the person the tab `application`'s turn drives (or all when omitted), for a form on `tabId`. */
+  /**
+   * Gives the person the tab `application`'s turn drives (or all when omitted), for a form on `tabId`.
+   * One in a tab they opened takes nothing from the agent, which works on in the first.
+   */
   readonly givePersonTab: (application?: number, tabId?: number) => void;
-  /** Gives the person the tab of `application`'s turn still starting, as their Send it does. */
-  readonly sentByPerson: (application: number) => void;
+  /** Gives the person the tab of `application`'s turn still starting, as their Send it on `tabId` does. */
+  readonly sentByPerson: (application: number, tabId?: number) => void;
   /** Whether the person has `application`'s tab since its last turn, by more than their Stop. */
   readonly personHasTab: (application: number) => boolean;
   /** How they came to a page of it they have now, by the same rule. */
@@ -130,6 +135,9 @@ function pagesHand(runs: Pick<Runs, "control">, application: number): PagesHand 
   return personHasTab(runs, application) ? "taken" : undefined;
 }
 
+/** Whether `tabId` is one the person opened, where no turn works. */
+const apart = (tabId?: number) => tabId !== undefined && tabOwners.isOwn(tabId);
+
 /**
  * What the held lines ask of the turns, the last tab user read from `lastUser`. `used` hears that
  * the person sent a form of an application, whose page is theirs again.
@@ -142,8 +150,11 @@ export function heldTabs(
   return {
     ...pagesKept(runs),
     heldFor: (tabId?: number) => heldFor(runs, lastUser(), tabId, runs.options.kept),
-    givePersonTab: (id?: number, tabId?: number) => givePersonTab(runs, id, tabId),
-    sentByPerson: (application: number) => {
+    givePersonTab: (id?: number, tabId?: number) => {
+      if (!apart(tabId)) givePersonTab(runs, id, tabId);
+    },
+    sentByPerson: (application: number, tabId?: number) => {
+      if (apart(tabId)) return;
       sentByPerson(runs, application);
       used?.(application, "sent");
     },

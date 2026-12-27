@@ -37,8 +37,9 @@ export const keptPages = (
   given: (id) => {
     const shows = id === open() ? now() : undefined;
     const own = tabs.onShow(id, shows);
-    // The agent works in the first tab alone, so the person sees it take over there.
-    if (own !== undefined && own === shows && !onFirst(own)) own.show(0);
+    // The agent works in the first tab alone, so the person sees it take over there, also once they
+    // come back to an application they gave from their phone.
+    if (own !== undefined && !onFirst(own)) own.show(0);
     // A tab whose page the person closed gives no page, so the turn opens its own.
     return own !== undefined && states.get(own)?.emptied ? undefined : tabs.given(id, shows);
   },

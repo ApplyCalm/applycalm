@@ -1,6 +1,7 @@
 // The buttons that open a page of an application's own: a site card's, and the form's once the
 // browser holds it no more. Opening the form fills nothing. That takes the person's other press,
 // which starts a fill as Hand back does (job-hand-back.ts).
+import { personsUses } from "@applycalm/browser-engine/box-owner";
 import { failedLoadOf } from "@applycalm/browser-engine/failed-load";
 import { LOAD_LIMIT_MS } from "@applycalm/browser-engine/navigate";
 import type { BrowserTab } from "@applycalm/browser-engine/tab";
@@ -91,7 +92,13 @@ function serveForm(
     follow();
     return tab;
   };
+  /** The first tab of `application`, and how often the person used or moved it. */
+  const usesOf = (application: number) => {
+    const page = tabs.of(application)?.page;
+    return page && !page.isDestroyed() ? `${page.id} ${personsUses(page)}` : undefined;
+  };
   const opens = async (application: number) => {
+    const before = usesOf(application);
     const pressed = await openForm(workspace, application, {
       // By the sign-ins its tab will have, with no tab made before the address is known to be good.
       resolve: profiles.resolveIn(profiles.of(application)),
@@ -104,6 +111,8 @@ function serveForm(
         return true;
       },
       moves: async (address, form) => {
+        // What they sent the tab to during the lookup stays.
+        if (usesOf(application) !== before) return true;
         const tab = first(tabs.persons(application));
         // Marked before it loads, so what ends the mark meanwhile stands. Once the person used the
         // page no other application takes its tab, as with the page of a site card (tabs-told.ts).

@@ -46,7 +46,8 @@ import type { PageClosing } from "./job-page-close.ts";
 import { type ClosesPages, servePageClose } from "./page-close-ipc.ts";
 import { panePlace } from "./pane-place.ts";
 import { serveJobPage } from "./job-page-ipc.ts";
-import { type NewTabOptions, serveNewTab } from "./new-tab-ipc.ts";
+import type { NewTabOptions } from "./new-tab.ts";
+import { serveNewTab } from "./new-tab-ipc.ts";
 import { leavesPage, takenByApp } from "./page-keys.ts";
 import { type PersonReads, type ServedPointing, servePointing } from "./page-point.ts";
 import { watchUses } from "./page-uses.ts";
@@ -381,7 +382,7 @@ function tabsOnShow(
   return {
     tabs,
     persons: () => {
-      const tab = tabs.persons(open);
+      const tab = tabs.persons(open, shown);
       follow();
       return tab;
     },

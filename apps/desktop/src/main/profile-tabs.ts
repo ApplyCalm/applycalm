@@ -4,6 +4,7 @@ import { type Asked, tabOwners } from "@applycalm/browser-engine/tab-owners";
 import type { TabState } from "../shared/browser.ts";
 import type { ProfileCloses, ProfileKept } from "../shared/profile-calls.ts";
 import type { GivesUp } from "./job-profile.ts";
+import { isBlank } from "./tabs-told.ts";
 
 /** A first tab with those its pages opened beside it. */
 export interface TabSet {
@@ -43,7 +44,7 @@ export interface TabsBrowser<T extends TabSet> {
 /** The tabs of an application: those that show its page, and each tab opened, wherever it stands. */
 interface Found<T> {
   readonly from: T | undefined;
-  readonly opened: readonly { readonly tab: T; readonly id: number }[];
+  readonly opened: readonly { readonly tab: T; readonly id: number; readonly blank: boolean }[];
 }
 
 /** The site at `address`, or nothing where a tab shows none. */
@@ -63,7 +64,9 @@ function foundWith<T extends TabSet>(
   application: number | undefined,
 ): Found<T> {
   const openedIn = (tab: T) =>
-    (states.get(tab)?.tabs ?? []).flatMap(({ id }) => (id === tab.page.id ? [] : [{ tab, id }]));
+    (states.get(tab)?.tabs ?? []).flatMap((one) =>
+      one.id === tab.page.id ? [] : [{ tab, id: one.id, blank: isBlank(one) }],
+    );
   // Beside its page, a tab that was nobody's is its too, as one opened before it began.
   const own = from === undefined ? [] : openedIn(from);
   const mine = own.filter(({ id }) => [undefined, application].includes(whose(id)));
@@ -99,7 +102,9 @@ function closingOf<T extends TabSet>(
   const answers = siteAt(page?.address) !== undefined;
   const instead = answers ? "answer" : "none";
   const opens = before === page?.address ? "again" : "before";
-  const pages = opened.length + (first?.address === undefined ? 0 : 1);
+  // An empty tab the person opened closes too, and nothing is lost with it.
+  const pages =
+    opened.filter(({ blank }) => !blank).length + (first?.address === undefined ? 0 : 1);
   return {
     closes: {
       pages,

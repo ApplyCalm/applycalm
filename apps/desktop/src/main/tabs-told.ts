@@ -30,9 +30,9 @@ interface Hearing {
   readonly pageClosed: (left?: number) => void;
 }
 
-/** Whether `one` is a tab the person opened that has no page yet. */
-const isBlank = ({ id, address }: TabState["tabs"][number]): boolean =>
-  address === "" && tabOwners.isOwn(id);
+/** Whether `one` is a tab the person opened that has no page yet, nor one on its way. */
+export const isBlank = ({ id, address, loading }: TabState["tabs"][number]): boolean =>
+  address === "" && loading !== true && tabOwners.isOwn(id);
 
 /** Whether `tab` holds pages, besides its first one and empty tabs the person opened. */
 export const holdsMore = <T extends Told>(states: States<T>, tab: T): boolean =>
@@ -45,10 +45,7 @@ export const holdsMore = <T extends Told>(states: States<T>, tab: T): boolean =>
 export function ownPages<T extends Told>(states: States<T>, tab: T): boolean {
   const { id } = tab.page;
   if (tabOwners.ownerOf(id) === undefined && tabOwners.lastOwnerOf(id) !== undefined) return false;
-  const { tabs = [], shown, loading } = states.get(tab) ?? {};
-  return tabs.some(
-    (one, at) => tabOwners.isOwn(one.id) && (!isBlank(one) || (at === shown && loading)),
-  );
+  return (states.get(tab)?.tabs ?? []).some((one) => tabOwners.isOwn(one.id) && !isBlank(one));
 }
 
 /** Whether the tab on show in `tab` is one the person opened, where the agent never works. */
