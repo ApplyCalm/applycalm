@@ -206,50 +206,54 @@ void test("a finished sign-in that lists no models says so in ar", LIMIT, async 
   }
 });
 
-void test("Claude Code signs in the way the person picks in en", LIMIT, async () => {
-  const say = messagesOf("en");
-  const names = buttons(say);
-  const { folder, bin } = signedOut("claude-sign-in-en", "claude");
-  writeFileSync(join(folder, "no-browser"), "");
-  const app = await startApp(folder, { language: "en", appearance: "light" });
-  const { page } = app;
-  try {
-    const { account } = await openProvider(page, "claude");
-    await account.locator("[data-part=claude-method]").click();
-    await page
-      .getByRole("option", { name: say("settings.providers.tool.methods.console") })
-      .click();
-    await account.getByRole("button", names.signIn).click();
-    // ApplyCalm opens Claude Code's page, and says so when this computer has no browser for it.
-    await shown(account.getByText(say("settings.providers.signInPageNotOpened")));
-    // The words above ask the person to copy the link, so the button says it in words.
-    const copy = account.getByRole("button", names.copy).getByText(names.copy.name);
-    await shown(copy);
-    // Three buttons with words leave no room beside the words, so they stand under them.
-    const line = await account.getByRole("alert").boundingBox();
-    const under = await copy.boundingBox();
-    assert.ok(line && under && under.y >= line.y + line.height);
-    await attachmentShot(page, join(shots, "en-no-browser.png"));
-    rmSync(join(folder, "no-browser"));
-    await account.getByRole("button", names.open).click();
-    const notOpened = say("settings.providers.signInPageNotOpened");
-    await shown(account.filter({ hasNotText: notOpened }));
-    assert.equal(await copy.count(), 0);
-    await shown(account.getByRole("button", names.copy));
-    const [link = ""] = openedLinks(folder);
-    assert.match(link, /^https:\/\/claude\.com\/.*localhost/u);
-    assert.match(readFileSync(join(bin, "calls"), "utf8"), /"auth","login","--console"/u);
-    await account.getByRole("button", names.cancel).click();
-    await shown(account.getByText(say("settings.providers.signInCancelled")));
-    writeFileSync(join(bin, "refuse-sign-in"), "");
-    await account.getByRole("button", names.signIn).click();
-    const failed = say("settings.providers.tool.failed", { name: "Claude Code" });
-    await shown(account.getByText(failed));
-    await attachmentShot(page, join(shots, "en-failed.png"));
-  } finally {
-    await app.close();
-  }
-});
+for (const [language, appearance] of [
+  ["en", "light"],
+  ["ar", "dark"],
+] as const)
+  void test(`Claude Code signs in the way the person picks in ${language}`, LIMIT, async () => {
+    const say = messagesOf(language);
+    const names = buttons(say);
+    const { folder, bin } = signedOut(`claude-sign-in-${language}`, "claude");
+    writeFileSync(join(folder, "no-browser"), "");
+    const app = await startApp(folder, { language, appearance });
+    const { page } = app;
+    try {
+      const { account } = await openProvider(page, "claude");
+      await account.locator("[data-part=claude-method]").click();
+      await page
+        .getByRole("option", { name: say("settings.providers.tool.methods.console") })
+        .click();
+      await account.getByRole("button", names.signIn).click();
+      // ApplyCalm opens Claude Code's page, and says so when this computer has no browser for it.
+      await shown(account.getByText(say("settings.providers.signInPageNotOpened")));
+      // The words above ask the person to copy the link, so the button says it in words.
+      const copy = account.getByRole("button", names.copy).getByText(names.copy.name);
+      await shown(copy);
+      // Three buttons with words leave no room beside the words, so they stand under them.
+      const line = await account.getByRole("alert").boundingBox();
+      const under = await copy.boundingBox();
+      assert.ok(line && under && under.y >= line.y + line.height);
+      await attachmentShot(page, join(shots, `${language}-no-browser.png`));
+      rmSync(join(folder, "no-browser"));
+      await account.getByRole("button", names.open).click();
+      const notOpened = say("settings.providers.signInPageNotOpened");
+      await shown(account.filter({ hasNotText: notOpened }));
+      assert.equal(await copy.count(), 0);
+      await shown(account.getByRole("button", names.copy));
+      const [link = ""] = openedLinks(folder);
+      assert.match(link, /^https:\/\/claude\.com\/.*localhost/u);
+      assert.match(readFileSync(join(bin, "calls"), "utf8"), /"auth","login","--console"/u);
+      await account.getByRole("button", names.cancel).click();
+      await shown(account.getByText(say("settings.providers.signInCancelled")));
+      writeFileSync(join(bin, "refuse-sign-in"), "");
+      await account.getByRole("button", names.signIn).click();
+      const failed = say("settings.providers.tool.failed", { name: "Claude Code" });
+      await shown(account.getByText(failed));
+      await attachmentShot(page, join(shots, `${language}-failed.png`));
+    } finally {
+      await app.close();
+    }
+  });
 
 void test(
   "quitting during a sign-in ends it and leaves no page address behind",

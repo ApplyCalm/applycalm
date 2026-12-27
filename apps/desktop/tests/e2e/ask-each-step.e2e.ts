@@ -178,63 +178,68 @@ void test(`in ar, each step waits for a yes, and Submit gets no card`, LIMIT, as
 
 const ENGLISH: Look = { language: "en", appearance: "light" };
 
-void test(
-  "in en, a card holds a long list and a very long answer, and shows all before a yes",
-  LIMIT,
-  async () => {
-    const app = await appIn("ask-steps-long-en", ENGLISH, [
-      together(
-        type("First name *", "Rana"),
-        upload("Resume/CV *", "original/support.pdf"),
-        type("Last name *", "Example"),
-        type("Email *", EMAIL),
-        type("Phone", "020 7946 0000"),
-        type("LinkedIn profile", "https://www.linkedin.com/in/rana-example"),
-        choose(WORKS, "Yes"),
-        type(WHY_NAME, WHY),
-      ),
-      type(WHY_NAME, VERY_LONG),
-    ]);
-    const { page, say } = app;
-    try {
-      await toCv(page, say, FORM);
-      // Their own file lies in a folder of the application's, so its card has a path to show.
-      await page
-        .getByRole("radiogroup", { name: say("cv.file"), exact: true })
-        .getByRole("radio", { name: new RegExp(`^${say("sentFile.own")}`, "u") })
-        .click();
-      await approveCv(page, say, "approval");
-      const shot = shotsOf(page, ENGLISH);
-      const list = await askingAll(page, say, 8);
-      await on(list, say("approval.allowAllSteps"));
-      await shown(list.getByText("original/support.pdf", { exact: true }));
-      await shown(list.getByText(say("approval.moreBelow"), { exact: true }));
-      await shot("steps-list");
-      const box = list.getByRole("region", { name: say("approval.stepsLabel") });
-      await box.evaluate((area) => area.scrollTo({ top: area.scrollHeight }));
-      assert.ok((await belowIn(box)) <= 1);
-      await press(list, say("approval.allowAllSteps"));
+for (const [language, appearance] of [
+  ["en", "light"],
+  ["ar", "dark"],
+] as const)
+  void test(
+    `in ${language}, a card holds a long list and a very long answer, and shows all before a yes`,
+    LIMIT,
+    async () => {
+      const look: Look = { language, appearance };
+      const app = await appIn(`ask-steps-long-${language}`, look, [
+        together(
+          type("First name *", "Rana"),
+          upload("Resume/CV *", "original/support.pdf"),
+          type("Last name *", "Example"),
+          type("Email *", EMAIL),
+          type("Phone", "020 7946 0000"),
+          type("LinkedIn profile", "https://www.linkedin.com/in/rana-example"),
+          choose(WORKS, "Yes"),
+          type(WHY_NAME, WHY),
+        ),
+        type(WHY_NAME, VERY_LONG),
+      ]);
+      const { page, say } = app;
+      try {
+        await toCv(page, say, FORM);
+        // Their own file lies in a folder of the application's, so its card has a path to show.
+        await page
+          .getByRole("radiogroup", { name: say("cv.file"), exact: true })
+          .getByRole("radio", { name: new RegExp(`^${say("sentFile.own")}`, "u") })
+          .click();
+        await approveCv(page, say, "approval");
+        const shot = shotsOf(page, look);
+        const list = await askingAll(page, say, 8);
+        await on(list, say("approval.allowAllSteps"));
+        await shown(list.getByText("original/support.pdf", { exact: true }));
+        await shown(list.getByText(say("approval.moreBelow"), { exact: true }));
+        await shot("steps-list");
+        const box = list.getByRole("region", { name: say("approval.stepsLabel") });
+        await box.evaluate((area) => area.scrollTo({ top: area.scrollHeight }));
+        assert.ok((await belowIn(box)) <= 1);
+        await press(list, say("approval.allowAllSteps"));
 
-      const long = cardOf(page).filter({ hasText: say("approval.partly") });
-      await shown(long, { timeout: STEP_MS });
-      const yes = long.getByRole("button", { name: say("approval.allowSteps"), exact: true });
-      await on(long, say("approval.refuse"));
-      assert.equal(await yes.isDisabled(), true, "a yes came before all of it was shown");
-      await shot("steps-more");
-      const more = long.getByRole("button", { name: say("approval.showMore"), exact: true });
-      await more.scrollIntoViewIfNeeded();
-      await shot("steps-show-more", "pressed");
-      await more.click();
-      await press(cardOf(page), say("approval.allowSteps"));
-      await untilHeard(app, 9);
-      assert.equal(await valueOf(app, "question_why"), VERY_LONG);
-      assert.equal(await valueOf(app, "question_authorized"), "1");
-      assert.deepEqual(await keptAnswers(page), ["allowed", "allowed"]);
-    } finally {
-      await app.close();
-    }
-  },
-);
+        const long = cardOf(page).filter({ hasText: say("approval.partly") });
+        await shown(long, { timeout: STEP_MS });
+        const yes = long.getByRole("button", { name: say("approval.allowSteps"), exact: true });
+        await on(long, say("approval.refuse"));
+        assert.equal(await yes.isDisabled(), true, "a yes came before all of it was shown");
+        await shot("steps-more");
+        const more = long.getByRole("button", { name: say("approval.showMore"), exact: true });
+        await more.scrollIntoViewIfNeeded();
+        await shot("steps-show-more", "pressed");
+        await more.click();
+        await press(cardOf(page), say("approval.allowSteps"));
+        await untilHeard(app, 9);
+        assert.equal(await valueOf(app, "question_why"), VERY_LONG);
+        assert.equal(await valueOf(app, "question_authorized"), "1");
+        assert.deepEqual(await keptAnswers(page), ["allowed", "allowed"]);
+      } finally {
+        await app.close();
+      }
+    },
+  );
 
 void test("a second press on a no does not refuse the next card unread", LIMIT, async () => {
   const steps = [type("First name *", "Rana"), type("Last name *", "Example")];

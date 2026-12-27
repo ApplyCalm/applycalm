@@ -31,46 +31,51 @@ after(async () => {
 const FORM = forms.pageUrl("greenhouse");
 const PAGES = { link: forms.pageUrl("employer"), form: FORM };
 
-void test("in en, a window that crashed comes back on its application", LIMIT, async () => {
-  const say = messagesOf("en");
-  const turns = [importTurn("en"), { calls: firstTurnCalls(FORM) }, FIT_TURN];
-  const app = await appWith("window-crash-en", "en", turns);
-  const { userData } = app;
-  try {
-    await importCvs(app.page);
-    await toFitCard(app.page, say, PAGES);
-    const place = app.page.url();
-    await crashWindow(userData);
-    const { page, close } = await windowAgain(userData);
-    try {
-      await shown(notice(page).getByText(say("errors.windowBack")), { timeout: STEP_MS });
-      await shown(notice(page).getByText(say("errors.windowBackDetail"), { exact: true }));
-      assert.equal(page.url(), place);
-      await fitCard(page, say);
-      for (const appearance of ["light", "dark"] as const) {
-        await appearIn(page, appearance);
-        await notice(page)
-          .locator("bdi")
-          .evaluate((line) => {
-            line.textContent =
-              "/Users/sample/Library/Application Support/ApplyCalm/logs/errors.log";
-          });
-        await page.screenshot({ path: join(shots, `en-${appearance}.png`) });
+for (const language of ["en", "ar"] as const)
+  void test(
+    `in ${language}, a window that crashed comes back on its application`,
+    LIMIT,
+    async () => {
+      const say = messagesOf(language);
+      const turns = [importTurn(language), { calls: firstTurnCalls(FORM) }, FIT_TURN];
+      const app = await appWith(`window-crash-${language}`, language, turns);
+      const { userData } = app;
+      try {
+        await importCvs(app.page);
+        await toFitCard(app.page, say, PAGES);
+        const place = app.page.url();
+        await crashWindow(userData);
+        const { page, close } = await windowAgain(userData);
+        try {
+          await shown(notice(page).getByText(say("errors.windowBack")), { timeout: STEP_MS });
+          await shown(notice(page).getByText(say("errors.windowBackDetail"), { exact: true }));
+          assert.equal(page.url(), place);
+          await fitCard(page, say);
+          for (const appearance of ["light", "dark"] as const) {
+            await appearIn(page, appearance);
+            await notice(page)
+              .locator("bdi")
+              .evaluate((line) => {
+                line.textContent =
+                  "/Users/sample/Library/Application Support/ApplyCalm/logs/errors.log";
+              });
+            await page.screenshot({ path: join(shots, `${language}-${appearance}.png`) });
+          }
+          await notice(page)
+            .getByRole("button", { name: say("errors.dismiss") })
+            .click();
+          await shown(notice(page), { state: "detached", timeout: STEP_MS });
+        } finally {
+          await close();
+        }
+        assert.match(takeLog(userData, `window-crash-${language}`), /windowBack\n.*crashed/);
+      } finally {
+        // The log names the crash, which the app's close would take for the test's failure.
+        takeLog(userData, `window-crash-left-${language}`);
+        await app.close();
       }
-      await notice(page)
-        .getByRole("button", { name: say("errors.dismiss") })
-        .click();
-      await shown(notice(page), { state: "detached", timeout: STEP_MS });
-    } finally {
-      await close();
-    }
-    assert.match(takeLog(userData, "window-crash-en"), /windowBack\n.*crashed/);
-  } finally {
-    // The log names the crash, which the app's close would take for the test's failure.
-    takeLog(userData, "window-crash-left-en");
-    await app.close();
-  }
-});
+    },
+  );
 
 // Chromium calls no page stuck while DevTools is on it, so this one runs outside the app, in a
 // window with no test connected to it.

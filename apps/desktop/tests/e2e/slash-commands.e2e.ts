@@ -180,44 +180,45 @@ for (const [language, appearance] of [
   );
 }
 
-void test(
-  "in en, a search whose words were cleared waits for new ones and never sends the old",
-  LIMIT,
-  async () => {
-    const say = messagesOf("en");
-    const search = { calls: [], finds: [[BOARD]], says: "NONE" };
-    const app = await appWith("slash-commands-search-en", "en", [search, search]);
-    try {
-      const { page } = app;
-      const feed = page.locator("[data-part=feed]");
-      const retry = feed.getByRole("button", { name: say("run.tryAgain") });
-      await send(page, say, NAMED);
-      await shown(retry, { timeout: STEP_MS });
-      await box(page).fill("/clear");
-      await box(page).press("Enter");
-      await shown(feed.getByText(say("feed.clearedSearch")), { timeout: STEP_MS });
-      assert.equal(await retry.count(), 0);
-      await page.screenshot({ path: join(shots, "en-search-cleared.png") });
-      await send(page, say, AGAIN);
-      await shown(retry, { timeout: STEP_MS });
-      assert.equal(await feed.getByText(say("feed.clearedSearch")).count(), 0);
-      // A later message is for the turn that reads the posting, and no search is told it.
-      await send(page, say, WORDS.en.after);
-      await shown(feed.getByText(WORDS.en.after, { exact: true }), { timeout: STEP_MS });
-      await retry.click();
-      await shown(feed.getByText(say("run.ended.noPage")).nth(1), { timeout: STEP_MS });
-      assert.deepEqual(toldData(app.userData), [
-        JSON.stringify({ words: NAMED }),
-        JSON.stringify({ words: AGAIN }),
-      ]);
-      // The new words were read by their search, so they can be cleared too.
-      await box(page).fill("/clear");
-      await box(page).press("Enter");
-      await shown(feed.getByText(say("feed.clearedSearch")), { timeout: STEP_MS });
-    } finally {
-      await app.close();
-    }
-  },
-);
+for (const language of ["en", "ar"] as const)
+  void test(
+    `in ${language}, a search whose words were cleared waits for new ones and never sends the old`,
+    LIMIT,
+    async () => {
+      const say = messagesOf(language);
+      const search = { calls: [], finds: [[BOARD]], says: "NONE" };
+      const app = await appWith(`slash-commands-search-${language}`, language, [search, search]);
+      try {
+        const { page } = app;
+        const feed = page.locator("[data-part=feed]");
+        const retry = feed.getByRole("button", { name: say("run.tryAgain") });
+        await send(page, say, NAMED);
+        await shown(retry, { timeout: STEP_MS });
+        await box(page).fill("/clear");
+        await box(page).press("Enter");
+        await shown(feed.getByText(say("feed.clearedSearch")), { timeout: STEP_MS });
+        assert.equal(await retry.count(), 0);
+        await page.screenshot({ path: join(shots, `${language}-search-cleared.png`) });
+        await send(page, say, AGAIN);
+        await shown(retry, { timeout: STEP_MS });
+        assert.equal(await feed.getByText(say("feed.clearedSearch")).count(), 0);
+        // A later message is for the turn that reads the posting, and no search is told it.
+        await send(page, say, WORDS[language].after);
+        await shown(feed.getByText(WORDS[language].after, { exact: true }), { timeout: STEP_MS });
+        await retry.click();
+        await shown(feed.getByText(say("run.ended.noPage")).nth(1), { timeout: STEP_MS });
+        assert.deepEqual(toldData(app.userData), [
+          JSON.stringify({ words: NAMED }),
+          JSON.stringify({ words: AGAIN }),
+        ]);
+        // The new words were read by their search, so they can be cleared too.
+        await box(page).fill("/clear");
+        await box(page).press("Enter");
+        await shown(feed.getByText(say("feed.clearedSearch")), { timeout: STEP_MS });
+      } finally {
+        await app.close();
+      }
+    },
+  );
 
 void test("the app never came to the front while the tests ran", neverInFront);

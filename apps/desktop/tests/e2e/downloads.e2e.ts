@@ -97,37 +97,41 @@ async function feedLine(page: Page, words: string, file: string): Promise<void> 
   await shown(line, { timeout: STEP_MS });
 }
 
-void test(
-  "in en, a file the person opens in the tab is kept in the application's downloads folder, and a second of that name takes the next name",
-  LIMIT,
-  async () => {
-    const userData = freshFolder("downloads-person-en");
-    writeFileSync(fakeHarnessFile(userData), `${JSON.stringify(firstTurnCalls(FORM))}\n`);
-    const app = await startApp(userData, { language: "en", appearance: "light" });
-    const sayIn = messagesOf("en");
-    try {
-      const { page } = app;
-      await send(page, sayIn, LINK);
-      await siteCard(page, sayIn, FORM);
-      await openInTab(page, sayIn, FILE);
-      await feedLine(page, sayIn("feed.downloaded"), "cv.pdf");
-      await openInTab(page, sayIn, FILE);
-      await feedLine(page, sayIn("feed.downloaded"), "cv (1).pdf");
-      assert.deepEqual(await untilDownloads(page, 2), [
-        { file: "cv.pdf", kept: true },
-        { file: "cv (1).pdf", kept: true },
-      ]);
-      const [dir, files] = Object.entries(keptIn(userData))[0] ?? [];
-      assert.deepEqual(files, ["cv (1).pdf", "cv.pdf"]);
-      const downloads = join(workspaceOf(userData).applications, dir ?? "", "downloads");
-      for (const file of files ?? [])
-        assert.equal(readFileSync(join(downloads, file), "utf8"), "%PDF-1.4");
-      assert.deepEqual(stillComing(userData), []);
-    } finally {
-      await app.close();
-    }
-  },
-);
+for (const [language, appearance] of [
+  ["en", "light"],
+  ["ar", "dark"],
+] as const)
+  void test(
+    `in ${language}, a file the person opens in the tab is kept in the application's downloads folder, and a second of that name takes the next name`,
+    LIMIT,
+    async () => {
+      const userData = freshFolder(`downloads-person-${language}`);
+      writeFileSync(fakeHarnessFile(userData), `${JSON.stringify(firstTurnCalls(FORM))}\n`);
+      const app = await startApp(userData, { language, appearance });
+      const sayIn = messagesOf(language);
+      try {
+        const { page } = app;
+        await send(page, sayIn, LINK);
+        await siteCard(page, sayIn, FORM);
+        await openInTab(page, sayIn, FILE);
+        await feedLine(page, sayIn("feed.downloaded"), "cv.pdf");
+        await openInTab(page, sayIn, FILE);
+        await feedLine(page, sayIn("feed.downloaded"), "cv (1).pdf");
+        assert.deepEqual(await untilDownloads(page, 2), [
+          { file: "cv.pdf", kept: true },
+          { file: "cv (1).pdf", kept: true },
+        ]);
+        const [dir, files] = Object.entries(keptIn(userData))[0] ?? [];
+        assert.deepEqual(files, ["cv (1).pdf", "cv.pdf"]);
+        const downloads = join(workspaceOf(userData).applications, dir ?? "", "downloads");
+        for (const file of files ?? [])
+          assert.equal(readFileSync(join(downloads, file), "utf8"), "%PDF-1.4");
+        assert.deepEqual(stillComing(userData), []);
+      } finally {
+        await app.close();
+      }
+    },
+  );
 
 void test(
   "a file with no place to come into is noted as not saved, and the next one is kept",

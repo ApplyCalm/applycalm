@@ -93,30 +93,31 @@ void test(
   },
 );
 
-void test(
-  "in en, a form that comes back with errors moves nothing, and its line offers Mark as applied",
-  LIMIT,
-  async () => {
-    const form = `${PAGE}#loads=/sent/error`;
-    const app = await appWith("unclear-en", "en", turnsIn("en", form, [FILL]));
-    const say = messagesOf("en");
-    try {
-      const { page } = app;
-      await submits(app, say, form);
-      const asks = say("feed.maybeSent", { site: SITE });
-      await shown(line(page).getByText(asks), { timeout: STEP_MS });
-      assert.equal(await statusNow(page), "ready");
-      assert.equal(await said(page), asks);
-      await pictures(page, "unclear-en");
-      const mark = page.getByRole("button", { name: say("workspace.markApplied") });
-      assert.equal(await mark.count(), 1, "the header leaves the button to the line");
-      await mark.click();
-      await shown(page.locator('section[data-part="record"]'), { timeout: STEP_MS });
-      assert.equal(await statusNow(page), "applied");
-    } finally {
-      await app.close();
-    }
-  },
-);
+for (const language of ["en", "ar"] as const)
+  void test(
+    `in ${language}, a form that comes back with errors moves nothing, and its line offers Mark as applied`,
+    LIMIT,
+    async () => {
+      const form = `${PAGE}#loads=/sent/error`;
+      const app = await appWith(`unclear-${language}`, language, turnsIn(language, form, [FILL]));
+      const say = messagesOf(language);
+      try {
+        const { page } = app;
+        await submits(app, say, form);
+        const asks = say("feed.maybeSent", { site: SITE });
+        await shown(line(page).getByText(asks), { timeout: STEP_MS });
+        assert.equal(await statusNow(page), "ready");
+        assert.equal(await said(page), asks);
+        await pictures(page, `unclear-${language}`);
+        const mark = page.getByRole("button", { name: say("workspace.markApplied") });
+        assert.equal(await mark.count(), 1, "the header leaves the button to the line");
+        await mark.click();
+        await shown(page.locator('section[data-part="record"]'), { timeout: STEP_MS });
+        assert.equal(await statusNow(page), "applied");
+      } finally {
+        await app.close();
+      }
+    },
+  );
 
 void test("the app never came to the front while the tests ran", neverInFront);

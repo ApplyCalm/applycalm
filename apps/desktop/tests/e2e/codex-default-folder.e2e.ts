@@ -20,32 +20,36 @@ const neverInFront = watchFront();
 const codexPath = fileURLToPath(new URL("../key-codex.ts", import.meta.url));
 const SIGN_OUT = "settings.providers.signOut";
 
-void test(
-  "Settings names a missing default Codex folder as the problem, in en",
-  LIMIT,
-  async () => {
-    const home = join(freshFolder("default-home-missing-en"), "codex");
-    const app = await startApp(
-      freshFolder("default-folder-missing-en"),
-      { language: "en", appearance: "light", codexPath },
-      { CODEX_HOME: home },
-    );
-    const { page } = app;
-    const say = messagesOf("en");
-    const status = page.locator("[data-part=provider-detail] [data-part=status]");
-    try {
-      await page.goto("applycalm://app/index.html#settings/codex");
-      await shown(status.getByText(say("settings.providers.state.codexDefaultUnusable")));
-      // Settings names the folder, not a failed Codex check.
-      assert.equal(await status.getByText(say("settings.providers.state.codexError")).count(), 0);
-      mkdirSync(home, { mode: 0o700 });
-      await page.getByRole("button", { name: say("settings.providers.refresh") }).click();
-      await shown(status.getByText(say("settings.providers.state.codexSignedOut")));
-    } finally {
-      await app.close();
-    }
-  },
-);
+for (const [language, appearance] of [
+  ["en", "light"],
+  ["ar", "dark"],
+] as const)
+  void test(
+    `Settings names a missing default Codex folder as the problem, in ${language}`,
+    LIMIT,
+    async () => {
+      const home = join(freshFolder(`default-home-missing-${language}`), "codex");
+      const app = await startApp(
+        freshFolder(`default-folder-missing-${language}`),
+        { language, appearance, codexPath },
+        { CODEX_HOME: home },
+      );
+      const { page } = app;
+      const say = messagesOf(language);
+      const status = page.locator("[data-part=provider-detail] [data-part=status]");
+      try {
+        await page.goto("applycalm://app/index.html#settings/codex");
+        await shown(status.getByText(say("settings.providers.state.codexDefaultUnusable")));
+        // Settings names the folder, not a failed Codex check.
+        assert.equal(await status.getByText(say("settings.providers.state.codexError")).count(), 0);
+        mkdirSync(home, { mode: 0o700 });
+        await page.getByRole("button", { name: say("settings.providers.refresh") }).click();
+        await shown(status.getByText(say("settings.providers.state.codexSignedOut")));
+      } finally {
+        await app.close();
+      }
+    },
+  );
 
 void test("Sign out names a default Codex folder removed after the check", LIMIT, async () => {
   const home = realpathSync(freshFolder("default-sign-out"));

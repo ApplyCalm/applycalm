@@ -209,35 +209,39 @@ void test(
   },
 );
 
-void test(
-  "in en, a yes comes too late once a file stands where the change writes",
-  LIMIT,
-  async () => {
-    const path = join(freshFolder("approvals-letters-en"), "letter.md");
-    const changes = [{ path, kind: { type: "add" }, diff: "Dear made-up reader,\n" }];
-    const starts = { type: "fileChange", id: "files", status: "inProgress", changes };
-    const app = await askedApp("approvals-late-en", [{ ...FILES, starts }], {
-      language: "en",
-      appearance: "light",
-    });
-    const { page, say, userData } = app;
-    try {
-      const files = await asking(page, say("approval.files"));
-      writeFileSync(path, "Another made-up letter\n");
-      await press(files, say("approval.allow"));
-      const why = page.getByText(say("approval.overtaken"), { exact: true });
-      await shown(why, { timeout: STEP_MS });
-      await fitCard(page, say);
-      assert.deepEqual(heard(userData, FILES.method), [{ decision: "decline" }]);
-      assert.deepEqual(await keptAnswers(page), ["overtaken"]);
-      await why.scrollIntoViewIfNeeded();
-      await attachmentShot(page, join(PICTURES, "late-en-light.png"));
-      assertNoErrorsLogged(userData);
-    } finally {
-      await app.close();
-    }
-  },
-);
+for (const [language, appearance] of [
+  ["en", "light"],
+  ["ar", "dark"],
+] as const)
+  void test(
+    `in ${language}, a yes comes too late once a file stands where the change writes`,
+    LIMIT,
+    async () => {
+      const path = join(freshFolder(`approvals-letters-${language}`), "letter.md");
+      const changes = [{ path, kind: { type: "add" }, diff: "Dear made-up reader,\n" }];
+      const starts = { type: "fileChange", id: "files", status: "inProgress", changes };
+      const app = await askedApp(`approvals-late-${language}`, [{ ...FILES, starts }], {
+        language,
+        appearance,
+      });
+      const { page, say, userData } = app;
+      try {
+        const files = await asking(page, say("approval.files"));
+        writeFileSync(path, "Another made-up letter\n");
+        await press(files, say("approval.allow"));
+        const why = page.getByText(say("approval.overtaken"), { exact: true });
+        await shown(why, { timeout: STEP_MS });
+        await fitCard(page, say);
+        assert.deepEqual(heard(userData, FILES.method), [{ decision: "decline" }]);
+        assert.deepEqual(await keptAnswers(page), ["overtaken"]);
+        await why.scrollIntoViewIfNeeded();
+        await attachmentShot(page, join(PICTURES, `late-${language}-${appearance}.png`));
+        assertNoErrorsLogged(userData);
+      } finally {
+        await app.close();
+      }
+    },
+  );
 
 void test("Stop while a request waits is a no, and its card asks nothing more", LIMIT, async () => {
   const app = await askedApp("approvals-stop", [COMMAND]);

@@ -67,47 +67,51 @@ void test("Pi direct models in ar", LIMIT, async () => {
   }
 });
 
-void test("Pi needs a link and names the CV recipient in en", LIMIT, async () => {
-  const folder = freshFolder("pi-use-en");
-  const piModel = "openai/sample";
-  const app = await startApp(folder, { language: "en", appearance: "light", piModel });
-  const say = messagesOf("en");
-  const { page } = app;
-  try {
-    await setPageSize(page, { width: 1280, height: 800 });
-    await shown(page.getByText(say("settings.providers.pi.link")));
-    await page.screenshot({ path: join(shots, "en-new.png") });
-    const box = page.getByRole("textbox", { name: say("composer.label") });
-    await box.fill("Sample Shop support");
-    assert.ok(await page.getByRole("button", { name: say("composer.send") }).isDisabled());
-    await box.fill("");
-    await page
-      .locator("[data-part=sidebar]")
-      .getByRole("link", { name: say("frame.cv") })
-      .click();
-    await page.getByRole("button", { name: say("cvs.add") }).click();
-    await dropFile(page, "lina.pdf");
-    await shown(page.getByText(say("import.piNote", { model: piModel })));
-    await page.screenshot({ path: join(shots, "en-import.png") });
-    await page.getByRole("button", { name: say("import.find") }).click();
-    await shown(page.getByText(say("import.nothing")));
-    await page.goto("applycalm://app/index.html#workspace");
-    await send(page, say, "https://sample.example/jobs/7");
-    const picker = page.locator("[data-part=agent-picker]");
-    await shown(picker.filter({ hasText: piModel }));
-    await picker.click();
-    const popup = page.locator("[data-part=agent-popup]");
-    await shown(popup.getByText(say("settings.providers.pi.failed")));
-    assert.equal(await popup.getByRole("option").filter({ hasText: piModel }).count(), 1);
-    await popup.getByRole("option", { name: say("composer.ownCodex") }).click();
-    await shown(picker.filter({ hasText: say("composer.ownCodex") }));
-    await popup.getByRole("option").filter({ hasText: piModel }).click();
-    await shown(picker.filter({ hasText: piModel }));
-    await page.screenshot({ path: join(shots, "en-picker.png") });
-  } finally {
-    await app.close();
-  }
-});
+for (const [language, appearance] of [
+  ["en", "light"],
+  ["ar", "dark"],
+] as const)
+  void test(`Pi needs a link and names the CV recipient in ${language}`, LIMIT, async () => {
+    const folder = freshFolder(`pi-use-${language}`);
+    const piModel = "openai/sample";
+    const app = await startApp(folder, { language, appearance, piModel });
+    const say = messagesOf(language);
+    const { page } = app;
+    try {
+      await setPageSize(page, { width: 1280, height: 800 });
+      await shown(page.getByText(say("settings.providers.pi.link")));
+      await page.screenshot({ path: join(shots, `${language}-new.png`) });
+      const box = page.getByRole("textbox", { name: say("composer.label") });
+      await box.fill("Sample Shop support");
+      assert.ok(await page.getByRole("button", { name: say("composer.send") }).isDisabled());
+      await box.fill("");
+      await page
+        .locator("[data-part=sidebar]")
+        .getByRole("link", { name: say("frame.cv") })
+        .click();
+      await page.getByRole("button", { name: say("cvs.add") }).click();
+      await dropFile(page, "lina.pdf");
+      await shown(page.getByText(say("import.piNote", { model: piModel })));
+      await page.screenshot({ path: join(shots, `${language}-import.png`) });
+      await page.getByRole("button", { name: say("import.find") }).click();
+      await shown(page.getByText(say("import.nothing")));
+      await page.goto("applycalm://app/index.html#workspace");
+      await send(page, say, "https://sample.example/jobs/7");
+      const picker = page.locator("[data-part=agent-picker]");
+      await shown(picker.filter({ hasText: piModel }));
+      await picker.click();
+      const popup = page.locator("[data-part=agent-popup]");
+      await shown(popup.getByText(say("settings.providers.pi.failed")));
+      assert.equal(await popup.getByRole("option").filter({ hasText: piModel }).count(), 1);
+      await popup.getByRole("option", { name: say("composer.ownCodex") }).click();
+      await shown(picker.filter({ hasText: say("composer.ownCodex") }));
+      await popup.getByRole("option").filter({ hasText: piModel }).click();
+      await shown(picker.filter({ hasText: piModel }));
+      await page.screenshot({ path: join(shots, `${language}-picker.png`) });
+    } finally {
+      await app.close();
+    }
+  });
 
 void test("Pi setup in ar, installed true", LIMIT, async () => {
   const folder = freshFolder("pi-setup-ar");

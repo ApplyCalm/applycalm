@@ -44,46 +44,50 @@ mkdirSync(shots, { recursive: true });
 const piModel = "openai/sample";
 const cues = { OPENAI_API_KEY: "synthetic", MISTRAL_API_KEY: "synthetic" } as const;
 
-void test("Pi keeps the default effort after restarting in en", LIMIT, async () => {
-  const say = messagesOf("en");
-  const high = say("settings.providers.effort.high");
-  const folder = freshFolder("pi-default-en");
-  plantPi(join(providerRootOf(folder), "bin"));
-  const settings = { language: "en", appearance: "light", piModel } as const;
-  const app = await startApp(folder, settings, cues);
-  const { page } = app;
-  try {
-    await setPageSize(page, { width: 1280, height: 800 });
-    await page.goto("applycalm://app/index.html#settings/pi");
-    const detail = page.locator("[data-part=provider-detail]");
-    await shown(detail.getByText(say("settings.providers.pi.active")));
-    await detail.evaluate((element) => element.scrollIntoView({ block: "start" }));
-    await page.screenshot({ path: join(shots, "en-settings.png") });
-    const effort = detail.locator("[data-part=pi-effort]");
-    assert.equal(await effort.count(), 1);
-    await effort.click();
-    const options = page.getByRole("option");
-    assert.equal(
-      await options.filter({ hasText: say("settings.providers.effort.minimal") }).count(),
-      0,
-    );
-    await options.getByText(high, { exact: true }).click();
-    await shown(effort.filter({ hasText: high }));
-    await setPageSize(page, { width: 960, height: 640 });
-    await shown(effort);
-    await effort.scrollIntoViewIfNeeded();
-    await attachmentShot(page, join(shots, "en-small.png"));
-  } finally {
-    await app.close();
-  }
-  const again = await startApp(folder, undefined, cues);
-  try {
-    await send(again.page, say, "https://sample.example/jobs/7");
-    await shown(again.page.locator("[data-part=agent-picker]").filter({ hasText: high }));
-  } finally {
-    await again.close();
-  }
-});
+for (const [language, appearance] of [
+  ["en", "light"],
+  ["ar", "dark"],
+] as const)
+  void test(`Pi keeps the default effort after restarting in ${language}`, LIMIT, async () => {
+    const say = messagesOf(language);
+    const high = say("settings.providers.effort.high");
+    const folder = freshFolder(`pi-default-${language}`);
+    plantPi(join(providerRootOf(folder), "bin"));
+    const settings = { language, appearance, piModel } as const;
+    const app = await startApp(folder, settings, cues);
+    const { page } = app;
+    try {
+      await setPageSize(page, { width: 1280, height: 800 });
+      await page.goto("applycalm://app/index.html#settings/pi");
+      const detail = page.locator("[data-part=provider-detail]");
+      await shown(detail.getByText(say("settings.providers.pi.active")));
+      await detail.evaluate((element) => element.scrollIntoView({ block: "start" }));
+      await page.screenshot({ path: join(shots, `${language}-settings.png`) });
+      const effort = detail.locator("[data-part=pi-effort]");
+      assert.equal(await effort.count(), 1);
+      await effort.click();
+      const options = page.getByRole("option");
+      assert.equal(
+        await options.filter({ hasText: say("settings.providers.effort.minimal") }).count(),
+        0,
+      );
+      await options.getByText(high, { exact: true }).click();
+      await shown(effort.filter({ hasText: high }));
+      await setPageSize(page, { width: 960, height: 640 });
+      await shown(effort);
+      await effort.scrollIntoViewIfNeeded();
+      await attachmentShot(page, join(shots, `${language}-small.png`));
+    } finally {
+      await app.close();
+    }
+    const again = await startApp(folder, undefined, cues);
+    try {
+      await send(again.page, say, "https://sample.example/jobs/7");
+      await shown(again.page.locator("[data-part=agent-picker]").filter({ hasText: high }));
+    } finally {
+      await again.close();
+    }
+  });
 
 void test("Pi lists configured models and keeps effort per job in ar", LIMIT, async () => {
   const say = messagesOf("ar");

@@ -253,29 +253,33 @@ const jobsIn = async (folder: string) =>
     roleTitle,
   }));
 
-void test(
-  "an application takes a name of the person's own in the sidebar in en",
-  LIMIT,
-  async () => {
-    const folder = freshFolder("sidebar-conveniences-rename-en");
-    const [, editor] = await seed(folder);
-    assert.ok(editor !== undefined);
-    const before = await jobsIn(folder);
-    const say = messagesOf("en");
-    const { page, close } = await startApp(folder, { language: "en", appearance: "dark" });
-    try {
-      await setPageSize(page, { width: 1280, height: 800 });
-      await renames(page, say, "en-dark");
-      assert.deepEqual(await jobsIn(folder), before);
-      await keepsMenus(page, say);
-      await row(page, NAME).focus();
-      await namesBack(page, say, NAME);
-      await leavesRole(page, say, folder, editor);
-    } finally {
-      await close();
-    }
-  },
-);
+for (const [language, appearance] of [
+  ["en", "light"],
+  ["ar", "dark"],
+] as const)
+  void test(
+    `an application takes a name of the person's own in the sidebar in ${language}`,
+    LIMIT,
+    async () => {
+      const folder = freshFolder(`sidebar-conveniences-rename-${language}`);
+      const [, editor] = await seed(folder);
+      assert.ok(editor !== undefined);
+      const before = await jobsIn(folder);
+      const say = messagesOf(language);
+      const { page, close } = await startApp(folder, { language, appearance });
+      try {
+        await setPageSize(page, { width: 1280, height: 800 });
+        await renames(page, say, `${language}-${appearance}`);
+        assert.deepEqual(await jobsIn(folder), before);
+        await keepsMenus(page, say);
+        await row(page, NAME).focus();
+        await namesBack(page, say, NAME);
+        await leavesRole(page, say, folder, editor);
+      } finally {
+        await close();
+      }
+    },
+  );
 
 const SAID = {
   person: "ابدأ بعمل الخرائط.",
