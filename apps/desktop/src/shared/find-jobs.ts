@@ -50,6 +50,8 @@ const ListedPageSchema = Schema.Struct({
   jobs: Schema.NullOr(Schema.Int),
   /** Whether it is the page the look read last, or reads now. */
   last: Schema.Boolean,
+  /** Whether it asked for a password when it was to be read. */
+  signIn: Schema.Boolean,
 });
 export type ListedPage = typeof ListedPageSchema.Type;
 
@@ -93,6 +95,8 @@ const LookSchema = Schema.Struct({
   endedAt: Schema.NullOr(Schema.String),
   total: Schema.NullOr(Schema.Int),
   unlinked: Schema.Int,
+  /** How many new jobs the page read last gave, or new pages the last web search. */
+  found: Schema.Int,
   /** How many jobs of the page read last are in the list, and how many like them are not yet. */
   onPage: Schema.Int,
   leftOnPage: Schema.Int,
@@ -146,7 +150,7 @@ export type SearchWeb = typeof SearchWebSchema.Type;
 export const SiteHostSchema = Schema.String.check(Schema.isPattern(/^[^\s/]{1,255}$/));
 export const parseSites = Schema.decodeUnknownSync(Schema.Array(Schema.String));
 
-/** The person pressed Find jobs here, or Look here on a page the web search listed. */
+/** The person pressed Find jobs here, or Read its jobs on a page the web search listed. */
 export const LookHereSchema = Schema.Struct({
   /** The search whose list the page shows, or null for a new one. */
   search: Schema.NullOr(SearchIdSchema),

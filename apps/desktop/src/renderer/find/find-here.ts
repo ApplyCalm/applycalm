@@ -55,15 +55,24 @@ async function askOf(route: string, tongue: Tongue): Promise<LookHere> {
   return { ...NOTHING_YET, wishes: wishesOf(preferences, tongue) };
 }
 
+/** What still holds as an answer to a press comes. */
+interface Stays {
+  readonly route: boolean;
+  readonly page: boolean;
+  /** Whether the press was the yes to a site's card. */
+  readonly agreed?: boolean;
+}
+
+/** What a page says of itself after it moved on, as after a yes it may lead to a sign-in. */
+const ownMove = ({ agreed }: Stays): readonly LookRefused[] =>
+  agreed ? ["unreadable", "signIn", "private"] : ["unreadable"];
+
 /**
  * Whether the person sees what came of a press, on the `route` of the app and the `page` of the
  * browser they pressed on. A page that moved on by itself still says that it could not be read.
  */
-export function shownHere(
-  result: Refusal | Asks,
-  stays: { readonly route: boolean; readonly page: boolean },
-): boolean {
-  const moved = result.kind === "refused" && result.why === "unreadable";
+export function shownHere(result: Refusal | Asks, stays: Stays): boolean {
+  const moved = result.kind === "refused" && ownMove(stays).includes(result.why);
   return stays.route && (stays.page || moved);
 }
 
@@ -83,27 +92,45 @@ export function pressNow({ page, pressing, now }: Pressed) {
   return page ? "ready" : "noPage";
 }
 
-/** Calls `left` once the person goes to another page, of the app or in the browser. */
-function useLeaves(left: () => void) {
+/** Calls `left` once the person goes to another page of the app, or in the `browser`. */
+function useLeaves(left: (where: "app" | "browser") => void) {
   useEffect(() => {
+    const inApp = () => left("app");
     let open: string | undefined;
     const stop = window.applycalm.onTabState((state) => {
       const address = state?.address;
-      if (open !== undefined && address !== open) left();
+      if (open !== undefined && address !== open) left("browser");
       open = address;
     });
-    addEventListener("hashchange", left);
+    addEventListener("hashchange", inApp);
     return () => {
       stop();
-      removeEventListener("hashchange", left);
+      removeEventListener("hashchange", inApp);
     };
   }, [left]);
 }
+
+const leftPage = (now: Refusal | undefined): boolean =>
+  now?.kind === "refused" && now.why === "away";
 
 interface Asked {
   readonly ask: LookHere;
   readonly about: Omit<Asks, "kind">;
   readonly from: string;
+}
+
+/** Opens the page the open list was read from. */
+function useOpensList(clear: () => void, refuses: (why: Refusal) => void) {
+  const address = use(PageAddressContext);
+  return useCallback(() => {
+    const search = lookInRoute(address.current());
+    clear();
+    if (search === undefined || search === NEW_LOOK) return;
+    window.applycalm.openLookJob({ search, job: null }).catch((error: unknown) => {
+      window.reportError(error);
+      refuses({ kind: "failed" });
+    });
+  }, [address, clear, refuses]);
 }
 
 /** The one press at work, the site it asks a yes for, and why it read nothing. */
@@ -120,10 +147,12 @@ function usePressing() {
     setAsked(undefined);
   }, []);
   useLeaves(
-    useCallback(() => {
+    useCallback((where) => {
       lefts.current += 1;
-      clear();
-    }, [clear]),
+      setAsked(undefined);
+      // That they left the page is what it says, so it stands while the next one comes.
+      setRefusal((now) => (where === "browser" && leftPage(now) ? now : undefined));
+    }, []),
   );
   const run = useCallback(
     async (from: string, asks: () => Promise<LookHere>, opening?: string) => {
@@ -138,11 +167,13 @@ function usePressing() {
         // The app moves the browser itself to a listed page, and tells when the person left it.
         page: opening !== undefined || lefts.current === before,
       });
+      let agreed = false;
       const refuses = (why: Refusal) => {
-        if (shownHere(why, stays())) setRefusal(why);
+        if (shownHere(why, { ...stays(), agreed })) setRefusal(why);
       };
       try {
         const ask = await asks();
+        agreed = ask.agreed !== null;
         const result = await window.applycalm.lookHere(ask);
         if (result.kind === "looking") {
           if (stays().route) address.go(lookHash(result.search));
@@ -158,15 +189,7 @@ function usePressing() {
     },
     [address, clear],
   );
-  const openList = useCallback(() => {
-    const search = lookInRoute(address.current());
-    clear();
-    if (search === undefined || search === NEW_LOOK) return;
-    window.applycalm.openLookJob({ search, job: null }).catch((error: unknown) => {
-      window.reportError(error);
-      setRefusal({ kind: "failed" });
-    });
-  }, [address, clear]);
+  const openList = useOpensList(clear, setRefusal);
   const [pressing, opening] = [at !== undefined, at?.opening];
   return { pressing, opening, asked, refusal, clear, run, openList };
 }
@@ -198,7 +221,11 @@ export function useFindHere() {
     if (asked === undefined) return undefined;
     const { ask, about, from } = asked;
     const yes = (to: ShownAgent) => Promise.resolve({ ...ask, agreed: { site: about.site, to } });
-    return { ...about, onYes: (to) => void run(from, () => yes(to)), onNo: clear };
+    return {
+      ...about,
+      onYes: (to) => void run(from, () => yes(to), ask.page ?? undefined),
+      onNo: clear,
+    };
   }, [asked, run, clear]);
   return { press, more, openList, lookAt, pressing, opening, refusal, dismiss: clear, asks };
 }

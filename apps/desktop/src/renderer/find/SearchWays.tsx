@@ -1,0 +1,99 @@
+// The ways on from a web search for pages, under its pages and where it ended with none: the same
+// words again, other words or a site, with who gets the words (ARCHITECTURE §6.6).
+import { Button } from "@applycalm/ui";
+import { Globe, PencilLine, Search } from "lucide-react";
+import { type ReactNode, useState } from "react";
+import { useTranslation } from "react-i18next";
+import type { Look } from "../../shared/find-jobs.ts";
+import { useImportPick } from "../cv-import/ImportAgent.tsx";
+import type { SettingsState } from "../use-settings.ts";
+import { searchesWeb } from "./can-search.ts";
+import { ChangeWords } from "./ChangeWords.tsx";
+import { LookAgent } from "./LookAgent.tsx";
+import { SearchNote } from "./SearchNote.tsx";
+import { SearchTrouble } from "./SearchTrouble.tsx";
+import { useWebSearch } from "./use-web-search.ts";
+
+const looksFor = ({ wishes }: Look): boolean => wishes.some(({ on }) => on);
+
+/** What stands in the way of the words as they are, or what they no longer say of the pages. */
+function WordsNow({ look }: { readonly look: Look }) {
+  const { t } = useTranslation();
+  const says = !looksFor(look)
+    ? t("findPages.allOff")
+    : look.otherWords && look.pages.length > 0
+      ? t("findPages.otherWords")
+      : undefined;
+  return says === undefined ? null : <p className="text-small">{says}</p>;
+}
+
+interface SearchWaysProps {
+  readonly look: Look;
+  readonly state: SettingsState;
+  /** Whether other words are the way on, as these gave no page. */
+  readonly wordsFirst?: boolean;
+  /** Whether another AI can help, so its menu stands here. */
+  readonly menu?: boolean;
+  /** Shows the steps to a site, where that is a way on. */
+  readonly onSite?: (() => void) | undefined;
+}
+
+export function SearchWays({ look, state, wordsFirst, menu, onSite }: SearchWaysProps) {
+  const { t } = useTranslation();
+  const { settings } = state;
+  const web = useWebSearch(settings);
+  const pick = useImportPick(state);
+  const [changes, setChanges] = useState(false);
+  const can = searchesWeb(settings);
+  if (changes)
+    return (
+      <div className="flex flex-col gap-3">
+        <SearchTrouble web={web} />
+        <ChangeWords look={look} web={web} settings={settings} onClose={() => setChanges(false)} />
+      </div>
+    );
+  const again = (
+    <Button
+      key="again"
+      size="small"
+      icon={Search}
+      disabled={!can || pick.saving || web.asking || !looksFor(look)}
+      onClick={() => void web.ask({ search: look.id, wishes: [] })}
+    >
+      {t("findPages.again")}
+    </Button>
+  );
+  const words = (
+    <Button
+      key="words"
+      kind={wordsFirst ? "main" : "quiet"}
+      size="small"
+      icon={PencilLine}
+      onClick={() => setChanges(true)}
+    >
+      {t("findPages.change")}
+    </Button>
+  );
+  return (
+    <div className="@container/ways flex flex-col gap-3">
+      <SearchTrouble web={web} />
+      <WordsNow look={look} />
+      {menu || !can ? <LookAgent state={state} onPick={pick.onPick} /> : null}
+      <Side three={onSite !== undefined}>
+        {wordsFirst ? [words, again] : [again, words]}
+        {onSite === undefined ? null : (
+          <Button size="small" icon={Globe} onClick={onSite}>
+            {t("findJobs.siteOpen")}
+          </Button>
+        )}
+      </Side>
+      {looksFor(look) ? <SearchNote settings={settings} /> : null}
+    </div>
+  );
+}
+
+/** Buttons beside each other, or each on a line of its own where one would wrap alone. */
+function Side({ three, children }: { readonly three: boolean; readonly children: ReactNode }) {
+  const beside = three ? "@min-[28rem]/ways:flex-row" : "@min-[20rem]/ways:flex-row";
+  return <div className={`flex flex-col gap-2 ${beside}`}>{children}</div>;
+}

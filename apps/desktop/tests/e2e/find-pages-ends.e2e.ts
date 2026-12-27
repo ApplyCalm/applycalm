@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
+import type { Page } from "playwright-core";
 import { freshFolder, LIMIT, setPageSize, shown, startApp, STEP_MS, watchFront } from "./app.ts";
 import { listCard, listedTurn, scriptTurns, SITE } from "./find-jobs-steps.ts";
 import { at, button, forms, main, pageRow, searchTurn } from "./find-pages-steps.ts";
@@ -17,6 +18,34 @@ const neverInFront = watchFront();
 after(() => forms.close());
 const shots = join(import.meta.dirname, "../../dist/e2e/find-pages");
 mkdirSync(shots, { recursive: true });
+
+interface Way {
+  readonly page: Page;
+  readonly say: Say;
+  readonly picture: (name: string) => Promise<unknown>;
+}
+
+/** With an AI that can't search, each press that would search is off, with the reason and the menu. */
+async function withNoSearch({ page, say, picture }: Way) {
+  await page.evaluate(() => window.applycalm.changeSettings({ cliModel: "grok/sample" }));
+  await page.goto("applycalm://app/index.html#find");
+  // The setting changed from outside the app's own controls, which it reads as it opens.
+  await page.reload();
+  const cannot = main(page).getByText(say("findPages.note.cannot", { name: "Grok Build" }));
+  await shown(cannot);
+  assert.ok(await button(page, say("findJobs.next")).isDisabled());
+  await picture("cannot-start");
+  await main(page)
+    .getByRole("link", { name: /Map makers, Leeds/u })
+    .click();
+  await shown(main(page).getByText(say("findPages.end.stopped"), { exact: true }), {
+    timeout: STEP_MS,
+  });
+  assert.ok(await button(page, say("findPages.again")).isDisabled());
+  await shown(cannot);
+  await shown(main(page).locator("[data-part=agent-picker]"));
+  await picture("cannot");
+}
 
 void test(
   "a search that gives nothing leads on: other words, a site, an AI that can",
@@ -46,6 +75,9 @@ void test(
       await button(page, say("findJobs.next")).click();
       await says("findPages.end.noPagesTitle");
       await picture("no-pages");
+      await setPageSize(page, { width: 900, height: 760 });
+      await picture("no-pages-narrow");
+      await setPageSize(page, { width: 1280, height: 760 });
       await button(page, say("findPages.change")).click();
       const field = main(page).getByRole("textbox", { name: say("findJobs.ask") });
       assert.equal(await field.inputValue(), "Map makers");
@@ -63,19 +95,11 @@ void test(
       await says("findJobs.state.newTitle");
       const address = page.getByRole("textbox", { name: say("browser.address") });
       assert.ok(await address.evaluate((input) => input === document.activeElement));
-      await page.evaluate(() => window.applycalm.changeSettings({ cliModel: "grok/sample" }));
-      await page.goto("applycalm://app/index.html#find");
-      // The setting changed from outside the app's own controls, which it reads as it opens.
-      await page.reload();
-      await shown(main(page).getByText(say("findPages.note.cannot", { name: "Grok Build" })));
-      await picture("cannot-start");
-      await main(page)
-        .getByRole("link", { name: /Map makers, Leeds/u })
-        .click();
-      await button(page, say("findPages.again")).click();
-      await says("findPages.end.noSearch");
-      await shown(main(page).locator("[data-part=agent-picker]"));
-      await picture("cannot");
+      // The other ways stay under the steps.
+      await shown(button(page, say("findPages.again")));
+      await shown(button(page, say("findPages.change")));
+      await picture("steps");
+      await withNoSearch({ page, say, picture });
       // Nothing ran for it.
       assert.equal(toldTasks(userData).length, 3);
     } finally {
@@ -92,8 +116,10 @@ void test(
     const userData = freshFolder("find-pages-left");
     // This page never ends loading, so what the person does meets it on its way.
     const slow = { address: at("slow"), title: "Slow board", why: "" };
+    const empty = { address: at("jobs-drawn"), title: "Careers at Orchard Lane", why: "" };
+    const says = `I found two: ${JSON.stringify([slow, empty])}`;
     scriptTurns(userData, [
-      { calls: [], finds: [[slow.address]], says: `I found one: ${JSON.stringify([slow])}` },
+      { calls: [], finds: [[slow.address, empty.address]], says },
       listedTurn([], []),
     ]);
     const settings = { language: "en", appearance: "light" } as const;
@@ -124,10 +150,24 @@ void test(
       // A list the person goes to on the same site is theirs, and no listed page.
       await opens(page, say, at("jobs-en"));
       await unread();
+      await shown(page.getByRole("alert").filter({ hasText: say("findPages.away") }));
       await look.click();
-      await shown(look.and(page.locator(":disabled")));
-      await page.evaluate(() => window.applycalm.stopLook("1"));
+      const row = pageRow(page, slow.title);
+      await shown(row.getByText(say("findPages.opening")));
+      await attachmentShot(page, join(shots, "en-light-opening.png"));
+      await row.getByRole("button", { name: say("findJobs.start.cancel") }).click();
       await unread();
+      // One with no job in it says so, and the other page still waits.
+      await pageRow(page, empty.title)
+        .getByRole("button", { name: new RegExp(`^${say("findPages.look")}`, "u") })
+        .click();
+      const yes = listCard(page).getByRole("button", { name: say("findJobs.site.yes") });
+      await shown(yes, { timeout: STEP_MS });
+      await yes.click();
+      await shown(main(page).getByText(say("findJobs.state.noListTitle")), { timeout: STEP_MS });
+      await shown(main(page).getByText(say("findPages.readNone")));
+      await shown(look);
+      await attachmentShot(page, join(shots, "en-light-no-jobs.png"));
     } finally {
       await app.close();
     }

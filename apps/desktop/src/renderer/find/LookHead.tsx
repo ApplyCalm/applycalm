@@ -9,7 +9,7 @@ import {
   SidebarButton,
 } from "@applycalm/ui";
 import type { TFunction } from "i18next";
-import { ArrowLeft, Ellipsis, ExternalLink, LoaderCircle, Plus, Square } from "lucide-react";
+import { ArrowLeft, Ellipsis, ExternalLink, Plus, Square } from "lucide-react";
 import { type ReactNode, use } from "react";
 import { useTranslation } from "react-i18next";
 import { type Look, lookWorks, WISH_MAX, WISHES_MAX } from "../../shared/find-jobs.ts";
@@ -26,6 +26,8 @@ import { ADD_CHIP, ADD_ITEM, Chip, Chips } from "./Chips.tsx";
 import { FIND_ROUTE } from "./find-route.ts";
 import type { Chip as Used, FoundList, Offer } from "./found-list.ts";
 import { offersPage } from "./list-page.ts";
+import { rowsHavePage } from "./page-list.ts";
+import { Turning } from "./Turning.tsx";
 import type { LookActions } from "./look-actions.ts";
 
 interface ListHeaderProps {
@@ -173,7 +175,7 @@ function Status({ look, list, actions }: LookHeadProps) {
   const { now } = useFrameData();
   // The browser says itself when it does not answer.
   const onShow = useTabState(window.reportError)?.address;
-  const opens = offersPage(look, onShow);
+  const opens = offersPage(look, onShow) && !rowsHavePage(look);
   const { stage, lookedAt } = look;
   const does = statusWords(t, look, list.unjudged, locale);
   const words =
@@ -188,13 +190,7 @@ function Status({ look, list, actions }: LookHeadProps) {
       className={words === undefined && !opens ? "hidden" : "flex min-h-8 items-center gap-2 px-4"}
     >
       <div role="status" className="flex min-w-0 flex-1 items-center gap-2 text-small">
-        {lookWorks(look) ? (
-          // The drawing turns in its icon, whose own box would grow and stand off the line.
-          <Icon
-            icon={LoaderCircle}
-            className="text-link *:origin-center *:animate-spin motion-reduce:*:animate-none"
-          />
-        ) : null}
+        {lookWorks(look) ? <Turning /> : null}
         {words === undefined ? null : (
           <span className="min-w-0 text-ink-muted wrap-anywhere">{words}</span>
         )}

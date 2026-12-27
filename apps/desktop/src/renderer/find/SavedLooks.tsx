@@ -75,7 +75,7 @@ function About({ look }: { readonly look: ListedLook }) {
   const none =
     pages === 0
       ? t("findJobs.notYet")
-      : t("findPages.found", { count: pages, n: count(pages, locale) });
+      : t("findPages.toLookAt", { count: pages, n: count(pages, locale) });
   const looked =
     site === null || when === undefined
       ? none

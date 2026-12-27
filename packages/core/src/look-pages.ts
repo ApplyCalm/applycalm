@@ -26,9 +26,11 @@ const StoredPage = Schema.Struct({
   jobs: Schema.NullOr(Schema.Int),
   /** Whether it is the page the look read last, or reads now. */
   last: Schema.BooleanFromBit,
+  /** Whether it asked for a password when it was to be read. */
+  signIn: Schema.BooleanFromBit,
 });
 
-/** The pages of a look, in the order the search gave them. */
+/** The pages of a look in the order the search gave them, those nobody read first. */
 export const pagesOf = (search: number) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
@@ -37,9 +39,9 @@ export const pagesOf = (search: number) =>
       Result: StoredPage,
       execute: (id) => sql`
         SELECT p.id, p.address, p.title, p.why, p.read_at AS readAt, p.jobs,
-          p.id IS l.page_id AS last
+          p.id IS l.page_id AS last, p.sign_in AS signIn
         FROM look_pages p JOIN job_looks l ON l.search_id = p.search_id
-        WHERE p.search_id = ${id} ORDER BY p.id
+        WHERE p.search_id = ${id} ORDER BY p.read_at IS NOT NULL, p.id
       `,
     });
     return yield* list(search);
@@ -95,7 +97,10 @@ export const beginSearch = (search: number) =>
     yield* sql.withTransaction(beginning);
   });
 
-/** Keeps the pages a web search listed, in place of those of an earlier one that nobody read. */
+/**
+ * Keeps the pages a web search listed, in place of those of an earlier one that nobody read, and
+ * answers how many of them the list did not have.
+ */
 export const keepPages = (search: number, pages: readonly FoundPage[]) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
@@ -103,15 +108,20 @@ export const keepPages = (search: number, pages: readonly FoundPage[]) =>
       // The person may have removed the search while the web was searched for it.
       const look = yield* sql`SELECT 1 FROM job_looks WHERE search_id = ${search}`;
       if (look.length === 0) yield* new SearchNotFound({ id: search });
+      const had = new Set((yield* pagesOf(search)).map(({ address }) => address));
+      const listed = pages.slice(0, PAGES_MAX);
       yield* sql`DELETE FROM look_pages WHERE search_id = ${search} AND read_at IS NULL`;
-      for (const { address, title, why } of pages.slice(0, PAGES_MAX)) {
+      for (const { address, title, why } of listed) {
         const row = { search_id: search, address, title, why };
         yield* sql`
           INSERT INTO look_pages ${sql.insert(row)} ON CONFLICT (search_id, address) DO NOTHING
         `;
       }
+      const found = listed.filter(({ address }) => !had.has(address)).length;
+      yield* sql`UPDATE job_looks SET found = ${found} WHERE search_id = ${search}`;
+      return found;
     });
-    yield* sql.withTransaction(keeping);
+    return yield* sql.withTransaction(keeping);
   });
 
 /** A page about to be read. A site may give a listed page another address, so its row is named. */
@@ -137,11 +147,20 @@ export const pageRead = (search: number, { address, title, row }: PageAt) =>
     return page.id;
   });
 
+/** Notes that the page `row` asked for a password, and answers its address, if it is listed. */
+export const asksSignIn = (search: number, row: number) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    yield* sql`UPDATE look_pages SET sign_in = 1 WHERE id = ${row} AND search_id = ${search}`;
+    return (yield* pagesOf(search)).find(({ id }) => id === row)?.address;
+  });
+
 /** Counts the page the look reads as read, with how many of its `jobs` the look has. */
 export const countRead = (search: number, jobs: number) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
-    const read = { jobs, read_at: new Date(yield* Clock.currentTimeMillis).toISOString() };
+    const read_at = new Date(yield* Clock.currentTimeMillis).toISOString();
+    const read = { jobs, read_at, sign_in: 0 };
     yield* sql`
       UPDATE look_pages SET ${sql.update(read)}
       WHERE id = (SELECT page_id FROM job_looks WHERE search_id = ${search})

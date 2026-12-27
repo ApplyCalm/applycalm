@@ -31,7 +31,7 @@ import {
 import { SearchIdSchema, searchNameOf } from "../shared/searches.ts";
 import { type ChosenOptions, startsChosen } from "./find-chosen.ts";
 import { type FindFlow, type FindFlowOptions, findFlow } from "./find-flow.ts";
-import { readList } from "./find-page.ts";
+import { asksToSignIn, readList } from "./find-page.ts";
 import { opensListed } from "./find-listed.ts";
 import type { ListTabs } from "./find-open.ts";
 import { profileToJudge } from "./find-turns.ts";
@@ -147,6 +147,8 @@ const pageOf =
     if (shown === undefined) return undefined;
     return {
       ...shown,
+      tab: shown.page,
+      asksSignIn: () => jobs.readOnce(shown.page, (reader) => asksToSignIn(reader, failed)),
       read: (had) => jobs.readOnce(shown.page, (reader) => readList(reader, had, failed)),
     };
   };

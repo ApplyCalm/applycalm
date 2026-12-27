@@ -134,6 +134,19 @@ function Refused({ look, state, actions }: NoticeProps) {
   );
 }
 
+/** The jobs that wait to be compared, with the press for it. */
+export function Unjudged({ list, actions }: Pick<NoticeProps, "list" | "actions">) {
+  const { t } = useTranslation();
+  const locale = useLocale();
+  const { unjudged } = list;
+  const left = t("findJobs.state.unjudged", { count: unjudged, n: count(unjudged, locale) });
+  return (
+    <Notice icon={Scale} iconClass="text-ink-muted" title={left}>
+      <TryAgain actions={actions} unjudged={unjudged} />
+    </Notice>
+  );
+}
+
 /** What stands over the list, or in its place. */
 export function LookNotice(props: NoticeProps) {
   const { look, list, actions } = props;
@@ -164,12 +177,7 @@ export function LookNotice(props: NoticeProps) {
       </Notice>
     );
   if (stage !== "done") return null;
-  if (unjudged > 0)
-    return (
-      <Notice icon={Scale} iconClass="text-ink-muted" title={left}>
-        <TryAgain actions={actions} unjudged={unjudged} />
-      </Notice>
-    );
+  if (unjudged > 0) return <Unjudged list={list} actions={actions} />;
   if (problem === "nothingNew")
     return (
       <Notice

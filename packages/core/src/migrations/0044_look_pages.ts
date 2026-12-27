@@ -5,7 +5,8 @@ import { SqlClient } from "effect/sql";
 
 export default Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
-  // The title is the search's until the page is read, and `why` is the agent's own line.
+  // The title is the search's until the page is read, and `why` is the agent's own line. `sign_in`
+  // says that the page asked for a password when the person had it read.
   yield* sql`
     CREATE TABLE look_pages (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -15,6 +16,7 @@ export default Effect.gen(function* () {
       why TEXT NOT NULL,
       read_at TEXT,
       jobs INTEGER,
+      sign_in INTEGER NOT NULL DEFAULT 0,
       UNIQUE (search_id, address)
     )
   `;

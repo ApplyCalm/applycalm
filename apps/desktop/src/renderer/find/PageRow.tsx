@@ -1,0 +1,109 @@
+// One page a web search listed: what became of it, and the press that has its jobs read into the
+// list (ARCHITECTURE §6.6).
+import { Button } from "@applycalm/ui";
+import { ExternalLink, SearchCheck, X } from "lucide-react";
+import { use } from "react";
+import { useTranslation } from "react-i18next";
+import { type ListedPage, type Look, lookWorks } from "../../shared/find-jobs.ts";
+import { count, isolated } from "../format.ts";
+import { useLocale } from "../i18n.ts";
+import { FindHereContext } from "./find-here.ts";
+import { Turning } from "./Turning.tsx";
+
+/** What became of a page: read with so many jobs, being opened or read, or not read yet. */
+function PageState({ page, at }: { readonly page: ListedPage; readonly at: string | undefined }) {
+  const { t } = useTranslation();
+  const locale = useLocale();
+  if (at !== undefined)
+    return (
+      <span role="status" className="inline-flex items-center gap-1.5">
+        <Turning />
+        {at}
+      </span>
+    );
+  if (page.jobs === null) return t("findPages.unread");
+  return page.jobs === 0
+    ? t("findPages.readNone")
+    : t("findPages.read", { count: page.jobs, n: count(page.jobs, locale) });
+}
+
+function stopsOpening(search: string): void {
+  window.applycalm.stopLook(search).catch((error: unknown) => window.reportError(error));
+}
+
+interface PageRowProps {
+  readonly page: ListedPage;
+  readonly look: Look;
+  /** Whether it is the one to read next, whose button is the main one. */
+  readonly next: boolean;
+  readonly open: (page: string) => void;
+}
+
+/** The press that has the page read, off with the reason while something else is at work. */
+function ReadButton({ page, look, next }: Omit<PageRowProps, "open">) {
+  const { t } = useTranslation();
+  const here = use(FindHereContext);
+  const working = lookWorks(look);
+  const pressing = here?.pressing === true;
+  const read = page.jobs !== null;
+  const title = isolated(page.title);
+  const why = working ? t("findPages.waits") : pressing ? t("findPages.waitsOpening") : undefined;
+  return (
+    <Button
+      kind={next ? "main" : "quiet"}
+      size="small"
+      icon={SearchCheck}
+      aria-label={read ? t("findPages.lookAgainAt", { title }) : t("findPages.lookAt", { title })}
+      title={why}
+      disabled={working || pressing || here === undefined}
+      onClick={() => here?.lookAt(look.id, page.id)}
+    >
+      {read ? t("findPages.lookAgain") : t("findPages.look")}
+    </Button>
+  );
+}
+
+export function PageRow({ page, look, next, open }: PageRowProps) {
+  const { t } = useTranslation();
+  const opening = use(FindHereContext)?.opening === page.id;
+  const reading = page.last && look.stage === "reading";
+  const at = opening ? t("findPages.opening") : reading ? t("findPages.reading") : undefined;
+  const site = `${isolated(page.site)} · `;
+  return (
+    <li data-part="found-page" className="flex flex-col gap-1 border-b border-line px-4 py-3">
+      <p className="text-body font-medium wrap-anywhere">
+        <bdi>{page.title}</bdi>
+      </p>
+      <p className="text-small text-ink-muted wrap-anywhere">
+        {site}
+        <PageState page={page} at={at} />
+      </p>
+      {/* The search's own line may name more jobs than the page gave, once it was read. */}
+      {page.why === "" || page.jobs !== null ? null : (
+        <p className="text-small wrap-anywhere">
+          <bdi>{page.why}</bdi>
+        </p>
+      )}
+      {page.signIn ? <p className="text-small">{t("findPages.signIn")}</p> : null}
+      <div className="mt-1 flex flex-wrap gap-2">
+        {opening ? (
+          <Button size="small" icon={X} onClick={() => stopsOpening(look.id)}>
+            {t("findJobs.start.cancel")}
+          </Button>
+        ) : (
+          <ReadButton page={page} look={look} next={next} />
+        )}
+        <Button
+          kind="plain"
+          size="small"
+          icon={ExternalLink}
+          aria-label={t("findPages.openNamed", { title: isolated(page.title) })}
+          disabled={opening}
+          onClick={() => open(page.id)}
+        >
+          {t("findPages.open")}
+        </Button>
+      </div>
+    </li>
+  );
+}

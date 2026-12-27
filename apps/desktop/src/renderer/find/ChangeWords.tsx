@@ -4,9 +4,12 @@ import { Search } from "lucide-react";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { type Look, WISH_MAX } from "../../shared/find-jobs.ts";
+import type { Settings } from "../../shared/settings.ts";
 import { count } from "../format.ts";
 import { useLocale } from "../i18n.ts";
 import { linesOf, wishesIn } from "./changed-words.ts";
+import { searchesWeb } from "./can-search.ts";
+import { SearchNote } from "./SearchNote.tsx";
 import type { WebSearch } from "./use-web-search.ts";
 
 const focused = (field: HTMLTextAreaElement | null) => field?.focus();
@@ -14,10 +17,12 @@ const focused = (field: HTMLTextAreaElement | null) => field?.focus();
 interface ChangeWordsProps {
   readonly look: Look;
   readonly web: WebSearch;
+  /** Which AI gets the words. */
+  readonly settings: Settings;
   readonly onClose: () => void;
 }
 
-export function ChangeWords({ look, web, onClose }: ChangeWordsProps) {
+export function ChangeWords({ look, web, settings, onClose }: ChangeWordsProps) {
   const { t } = useTranslation();
   const locale = useLocale();
   const id = useId();
@@ -29,7 +34,8 @@ export function ChangeWords({ look, web, onClose }: ChangeWordsProps) {
       : wishes === "tooLong"
         ? t("findJobs.tooLong", { max: count(WISH_MAX, locale) })
         : undefined;
-  const ready = typeof wishes !== "string" && wishes.length > 0 && !web.asking;
+  const ready =
+    searchesWeb(settings) && typeof wishes !== "string" && wishes.length > 0 && !web.asking;
   return (
     <form
       className="flex flex-col gap-2"
@@ -68,6 +74,7 @@ export function ChangeWords({ look, web, onClose }: ChangeWordsProps) {
           {t("findJobs.start.cancel")}
         </Button>
       </div>
+      <SearchNote settings={settings} />
     </form>
   );
 }

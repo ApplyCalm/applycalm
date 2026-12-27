@@ -6,6 +6,20 @@ import { type ListedPage, listedPage } from "@applycalm/browser-engine/listed-pa
 import type { PageReader } from "@applycalm/browser-engine/snapshot";
 import { jobAddresses } from "@applycalm/core/job-address";
 
+/** Whether the page asks for a password. One that can't be read says so once it is to be read. */
+export async function asksToSignIn(
+  reader: Pick<PageReader, "aside">,
+  failed: (error: unknown) => void,
+): Promise<boolean> {
+  try {
+    const asked = await reader.aside(asksPassword);
+    return "value" in asked && asked.value;
+  } catch (error) {
+    failed(error);
+    return false;
+  }
+}
+
 export type PageRead =
   | { readonly address: string; readonly title: string; readonly page: ListedPage }
   /** `signIn`: the page asks for a password. `unreadable`: it gave nothing, or moved meanwhile. */
@@ -19,6 +33,10 @@ export interface OpenPage {
   readonly profile: string;
   /** Whether a turn of an application's agent works in it now. */
   readonly agentAtWork: boolean;
+  /** Its tab, which stays the same as the page in it changes. */
+  readonly tab: object;
+  /** Whether it asks for a password now. */
+  readonly asksSignIn: () => Promise<boolean>;
   /** Reads it without the rows of the jobs the search `had`, by their addresses. */
   readonly read: (had: ReadonlySet<string>) => Promise<PageRead>;
   /** Keeps the page beside the list, so no application's turn takes its tab. */

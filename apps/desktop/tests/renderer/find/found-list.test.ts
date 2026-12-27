@@ -50,6 +50,7 @@ const look = (jobs: readonly FoundJob[], given: Partial<Look> = {}): Look => ({
   unlinked: 0,
   onPage: 0,
   leftOnPage: 0,
+  found: 0,
   searched: false,
   otherWords: false,
   pages: [],

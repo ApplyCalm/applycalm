@@ -58,8 +58,8 @@ export function listLine(
   const { now, jobs, about } = look;
   if (looksNow(look)) return t("findJobs.atWork");
   if (now === "asks") return t("notice.look.asks");
+  if (now === "pages") return t("findPages.toLookAt", { count: about, n: count(about, locale) });
   if (jobs > 0) return t("notice.look.found", { count: jobs, n: count(jobs, locale) });
-  if (now === "pages") return t("notice.look.pages", { count: about, n: count(about, locale) });
   if (now === "noPages") return t("notice.look.noPages");
   return now === "cut" ? t("notice.look.cut") : t("notice.look.none");
 }
