@@ -148,7 +148,17 @@ void test("a radio button beside a word that may be Latin or Cyrillic is the per
 });
 
 void test("a Serbian tax number as on an ID is no Ukrainian full name", () => {
-  const theirs = ["ПИБ (as on ID card)", "П И Б (as on ID card)", "П.И.Б. (as on national ID)"];
+  const theirs = [
+    "ПИБ",
+    "П И Б",
+    "П.И.Б.",
+    "ПИБ:",
+    "ПИБ*",
+    "П-И-Б",
+    "П/И/Б",
+    "«пиб»",
+    "ПИ\u0306Б",
+  ].map((words) => `${words} (as on ID card)`);
   assert.deepEqual(agents([...theirs, "ПІБ (as on ID card)"]), ["ПІБ (as on ID card)"]);
 });
 
