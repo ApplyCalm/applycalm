@@ -8,20 +8,26 @@ const SIZES = {
   small: "min-h-8 gap-1.5 px-2 text-small",
 } as const;
 
+const KINDS = {
+  main: "bg-action text-on-action hover:bg-action-lit",
+  quiet: "border border-line-strong bg-raised text-ink hover:bg-lit",
+} as const;
+
 export interface PageLinkProps {
   readonly icon?: LucideIcon | undefined;
+  readonly kind?: keyof typeof KINDS;
   readonly size?: keyof typeof SIZES;
   /** The page, such as `applications`. */
   readonly to: string;
   readonly words: string;
 }
 
-export function PageLink({ icon, size = "small", to, words }: PageLinkProps) {
+export function PageLink({ icon, kind = "quiet", size = "small", to, words }: PageLinkProps) {
   const { base } = useFrameData();
   return (
     <a
       href={`${base}${to}`}
-      className={`inline-flex w-fit items-center rounded-control border border-line-strong bg-raised text-ink ${SIZES[size]} hover:bg-lit ${FOCUS}`}
+      className={`inline-flex w-fit items-center rounded-control ${KINDS[kind]} ${SIZES[size]} ${FOCUS}`}
     >
       {icon === undefined ? null : <Icon icon={icon} />}
       {words}

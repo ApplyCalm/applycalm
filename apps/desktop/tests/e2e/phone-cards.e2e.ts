@@ -6,6 +6,7 @@
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import { startFormServer } from "../forms/server.ts";
+import type { ScriptedPhone } from "../scripted-phone.ts";
 import { LIMIT, shown, STEP_MS, watchFront } from "./app.ts";
 import { browserBar, choose, handoff, read, tabPage, tabsAt, turnsIn, type } from "./fill-steps.ts";
 import { firstTurnCalls, JOB, runsShown, send, siteCard, untilStatus } from "./job-steps.ts";
@@ -19,7 +20,6 @@ import {
   HELD,
   WHY,
 } from "./question-steps.ts";
-import { until } from "./until.ts";
 
 const neverInFront = watchFront();
 const forms = await startFormServer();
@@ -269,19 +269,59 @@ void test(
   },
 );
 
+/** What `phone` hears of the tab on show and of the last picture, and the button of a site card. */
+function looksAt(phone: ScriptedPhone) {
+  let onShow: { readonly id: number; readonly address: string } | undefined;
+  let pictured: number | undefined;
+  const person = personOn(phone, (heard) => {
+    if (heard.type === "picture") pictured = heard.tab;
+    if (heard.type === "browserState")
+      onShow = heard.tabs.find(({ id }) => id === heard.shown[0]?.tab);
+  });
+  const heard = untilOf(person);
+  /** Opens the page at `form` that the card of `application` asks about, and waits for its picture. */
+  const opens = async (application: string, form: string) => {
+    const { site } = await person.job(application);
+    assert.ok(site !== null);
+    const { domain, asked } = site;
+    const opened = await person.call("openAskedSite", { application, domain, asked });
+    assert.deepEqual(opened.done && opened.value, true);
+    const tab = await heard(() => (onShow?.address === form ? onShow.id : undefined));
+    await phone.send({ type: "watch", tab, ...SCREEN });
+    await heard(() => pictured === tab || undefined);
+    return tab;
+  };
+  /** Waits until another tab than `tab` is on show. */
+  const leaves = (tab: number) =>
+    heard(() => (onShow !== undefined && onShow.id !== tab) || undefined);
+  return { person, opens, leaves };
+}
+
+void test(
+  "a phone looks at the site of a job it started, on a computer that showed none",
+  LIMIT,
+  async () => {
+    const { app, phone } = await withPhone("phone-first-look", "en", turnsIn("en", FORM, []));
+    try {
+      await app.page.evaluate(() => {
+        location.hash = "#applications";
+      });
+      const { person, opens } = looksAt(phone);
+      assert.equal((await person.call("startJob", { sent: EMPLOYER })).done, true);
+      await opens(await person.waitsFor("site"), FORM);
+    } finally {
+      await app.close();
+    }
+  },
+);
+
 void test(
   "a phone reads that Ashby saves each answer, turns that site down and gets the next one",
   LIMIT,
   async () => {
     const turns = turnsIn("ar", FORM, []).toSpliced(1, 0, { calls: firstTurnCalls(ON_ASHBY) });
     const { app, say, phone } = await withPhone("phone-ashby", "ar", turns);
-    let onShow: { readonly id: number; readonly address: string } | undefined;
-    let pictured: number | undefined;
-    const person = personOn(phone, (heard) => {
-      if (heard.type === "picture") pictured = heard.tab;
-      if (heard.type === "browserState")
-        onShow = heard.tabs.find(({ id }) => id === heard.shown[0]?.tab);
-    });
+    const { person, opens, leaves } = looksAt(phone);
     try {
       await send(app.page, say, EMPLOYER);
       const ashby = { form: ON_ASHBY, warned: { ashby: true }, confirmed: false };
@@ -302,17 +342,19 @@ void test(
       });
       assert.deepEqual(old.done && old.value, false);
       assert.equal(tabsAt(app.page, FORM), 0);
-      const opened = await person.call("openAskedSite", card);
-      assert.deepEqual(opened.done && opened.value, true);
-      await until(
-        "tab of the page the phone asked for",
-        () => tabsAt(app.page, FORM) === 1 || undefined,
-      );
-      const heard = untilOf(person);
-      const tab = await heard(() => (onShow?.address === FORM ? onShow.id : undefined));
-      await phone.send({ type: "watch", tab, ...SCREEN });
-      await heard(() => pictured === tab || undefined);
+      const tab = await opens(application, FORM);
+      // The page stays while the phone holds it, wherever the person at the computer goes.
+      assert.equal((await person.call("takeControl", { tab })).done, true);
+      await app.page.evaluate(() => {
+        location.hash = "#cv";
+      });
+      await shown(app.page.locator('[data-screen="cv"]'));
+      assert.equal(tabsAt(app.page, FORM), 1);
+      await phone.send({ type: "unwatch" });
       assert.equal(await confirmsSite(person, FORM), application);
+      await choosesCv(person, application);
+      // The agent fills in its own tab, so that one comes back on show.
+      await leaves(tab);
     } finally {
       await app.close();
     }

@@ -31,7 +31,7 @@ export function OpenAskedSite({ card, off, onOpen }: OpenAskedSiteProps) {
   const words = opening ? t("job.openingSite") : t("job.openSite");
   return (
     <View style={{ gap: SPACE.s }}>
-      <Button label={words} disabled={off || opening} onPress={() => void press()} />
+      <Button kind="quiet" label={words} disabled={off || opening} onPress={() => void press()} />
       {came === "failed" || came === "updateComputer" ? (
         <Words size="small" tone="danger" accessibilityLiveRegion="polite">
           {came === "failed" ? t("site.openFailed") : t("job.openSiteTooOld")}

@@ -133,11 +133,14 @@ export class PhoneLink {
     if (this.isOpen()) void Promise.allSettled([this.#call?.send(message)]);
   };
 
+  /** Whether the computer carries `name` out. One from before the call does not. */
+  readonly carries = (name: CallName): boolean => this.#carriesOut.includes(name);
+
   /** Asks the computer for one thing, once. A connection that is not open leaves it not known. */
   readonly ask = async (name: CallName, input?: Schema.Json): Promise<CallEnd> => {
     const call = this.#call;
     if (call === undefined || this.#paired?.connection !== "open") return { state: "unknown" };
-    if (!this.#carriesOut.includes(name)) return { state: "updateComputer" };
+    if (!this.carries(name)) return { state: "updateComputer" };
     return this.#calls.make(async (message) => call.send(message), name, input);
   };
 

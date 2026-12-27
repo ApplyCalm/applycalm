@@ -85,7 +85,13 @@ export function AppliedByItself({ item }: { readonly item: Item<"applied"> }) {
           <div className="flex flex-wrap items-center gap-2">
             <PageLink icon={Briefcase} to="applications" words={t("feed.seeApplications")} />
             <PageLink icon={SquarePen} to="workspace/new" words={t("feed.another")} />
-            <Button size="small" icon={Undo2} pointing onClick={() => actions?.move(back)}>
+            <Button
+              kind="plain"
+              size="small"
+              icon={Undo2}
+              pointing
+              onClick={() => actions?.move(back)}
+            >
               {t("feed.moveBack", { status: statusWord(t, back) })}
             </Button>
           </div>

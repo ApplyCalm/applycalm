@@ -37,18 +37,24 @@ async function addDropped(files: readonly File[]): Promise<readonly CvFileRow[] 
   return rows;
 }
 
-/** Runs one step at a time, and turns a step that fails into the failure notice. */
-function useAttempt(fail: () => void): (work: () => Promise<void>) => void {
+/** The review after Save failed, with what the person changed in it, so they can press it again. */
+const unsaved = (now: Phase): Phase =>
+  now.kind === "shown" && now.view.step === "review"
+    ? { ...now, view: { ...now.view, saveFailed: true } }
+    : now;
+
+/** Runs one step at a time, and turns a step that fails into the failure notice, or runs `failed`. */
+function useAttempt(fail: () => void) {
   // A second press while a step still runs would run it twice.
   const busy = useRef(false);
-  return (work) => {
+  return (work: () => Promise<void>, failed = fail): void => {
     if (busy.current) return;
     busy.current = true;
     work()
       .catch((error: unknown) => {
         // The page says the step failed and nothing was saved. The cause goes to the console.
         console.error(error);
-        fail();
+        failed();
       })
       .finally(() => {
         busy.current = false;
@@ -78,6 +84,11 @@ function useVisit(setPhase: (phase: Phase) => void): { readonly current: boolean
 interface ImportScreenProps extends Pick<ImportPageProps, "route" | "state" | "around"> {
   /** Where the person goes once the entries are saved. Left out, to My profile. */
   readonly onSaved?: () => void;
+}
+
+async function saves(input: ImportSave): Promise<void> {
+  const result = await window.applycalm.saveCvImport(input);
+  if (result.kind !== "saved") throw new Error(`The import's Save was ${result.kind}`);
 }
 
 /** The import on the main process's files: what its page shows and what its buttons do. */
@@ -119,14 +130,14 @@ function useImport({ route, state, onSaved }: ImportScreenProps): {
     });
 
   const saved = async (input: ImportSave) => {
-    const result = await window.applycalm.saveCvImport(input);
-    if (result.kind !== "saved") throw new Error(`The import's Save was ${result.kind}`);
+    await saves(input);
     // A Save that ends after the person left the page takes them nowhere.
     if (!open.current || address.current() !== `#${route}`) return;
     if (onSaved === undefined) address.go("#profile");
     else onSaved();
   };
 
+  const keeps = () => setPhase(unsaved);
   const actions: ImportActions = {
     choose: () => attempt(async () => filesChanged(await window.applycalm.chooseCvFiles())),
     drop: (files) => {
@@ -143,7 +154,7 @@ function useImport({ route, state, onSaved }: ImportScreenProps): {
         if (open.current) setPhase({ kind: "failed" });
       });
     },
-    save: (input) => attempt(() => saved(input)),
+    save: (input) => attempt(() => saved(input), keeps),
   };
 
   return { view: viewFor(rows, phase), actions };

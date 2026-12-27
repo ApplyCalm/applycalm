@@ -177,6 +177,7 @@ function maybeSent(events: readonly FeedEvent[], atWork: boolean): Pick<PhoneJob
 }
 
 function endedOf(last: FeedEvent | undefined): PhoneJob["ended"] {
+  if (last?.kind === "noCv") return { reason: "noCv" };
   if (last?.kind !== "ended") return null;
   return { reason: last.reason, ...(last.said === undefined ? {} : { said: last.said }) };
 }

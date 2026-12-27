@@ -7,7 +7,7 @@ import { askApproval, endTurn } from "@applycalm/core/approvals";
 import { listCvs } from "@applycalm/core/cvs";
 import { keepOriginal, withOriginals } from "@applycalm/core/cv-originals";
 import { handOff } from "@applycalm/core/fill";
-import { proposeCv } from "@applycalm/core/fit";
+import { noteNoCv, proposeCv } from "@applycalm/core/fit";
 import { noteHeld, noteLetGo } from "@applycalm/core/held-forms";
 import { keepMessage } from "@applycalm/core/messages";
 import { askQuestion } from "@applycalm/core/questions";
@@ -45,6 +45,14 @@ const NOTHING = {
   ended: null,
   cvSaved: false,
 };
+
+void test("a phone hears that a run found no CV", () =>
+  inWorkspace(async (workspace, folder) => {
+    const application = await approvedFill(workspace, folder, [ORCHARD]);
+    await workspace(noteNoCv(application));
+    const { ended } = await phoneViewOf(workspace, await viewOf(workspace, application));
+    assert.deepEqual(ended, { reason: "noCv" });
+  }));
 
 void test("a phone sees each question that waits, and nothing of the person's profile or record", () =>
   inWorkspace(async (workspace, folder) => {

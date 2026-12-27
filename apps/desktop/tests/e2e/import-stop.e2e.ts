@@ -115,6 +115,17 @@ void test(
       await shown(app.page.getByText(say("import.found"), { exact: true }), {
         timeout: STEP_MS,
       });
+      // The main process has let go of what it found, so Save fails. What the person typed stays.
+      const title = app.page.getByLabel(say("import.cvTitle")).first();
+      await title.fill("بائعة كتب");
+      await app.page.evaluate(() => window.applycalm.startCvImport());
+      await app.page.getByRole("button", { name: say("import.save") }).click();
+      await shown(app.page.getByText(say("import.saveFailed"), { exact: true }), {
+        timeout: STEP_MS,
+      });
+      assert.equal(await title.inputValue(), "بائعة كتب");
+      await shown(app.page.getByRole("button", { name: say("import.save") }));
+      await app.page.screenshot({ path: join(shots, "ar-save-failed.png") });
     } finally {
       await app.close();
     }

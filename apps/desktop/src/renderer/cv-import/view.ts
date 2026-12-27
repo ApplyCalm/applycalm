@@ -50,7 +50,12 @@ export type ImportView =
   | { readonly step: "nothing"; readonly files: readonly ImportFile[] }
   /** A step that failed in the app itself, with nothing saved. */
   | { readonly step: "failed"; readonly files: readonly ImportFile[] }
-  | { readonly step: "review"; readonly review: ImportReview };
+  | {
+      readonly step: "review";
+      readonly review: ImportReview;
+      /** Save failed, and what the person changed is still on the page. */
+      readonly saveFailed?: true;
+    };
 
 /** What the page's buttons do. The preview pages pass none, so their buttons do nothing. */
 export interface ImportActions {

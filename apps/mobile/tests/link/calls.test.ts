@@ -73,6 +73,10 @@ void test("a computer that names its calls is asked for those alone", LIMIT, () 
       const view = at.link.view();
       return view.state === "paired" && view.waiting !== undefined;
     });
+    assert.deepEqual(
+      [at.link.carries("listApplications"), at.link.carries("getJob")],
+      [true, false],
+    );
     void at.link.ask("listApplications", { after: null });
     assert.deepEqual((await callTo(guest, "listApplications")).input, { after: null });
     assert.deepEqual(await at.link.ask("getJob", "7"), { state: "updateComputer" });

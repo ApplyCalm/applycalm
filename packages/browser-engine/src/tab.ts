@@ -511,7 +511,8 @@ export function openTab(window: BrowserWindow, options: TabOptions): BrowserTab 
       await openIn(tabs, child, address);
       return true;
     },
-    closeOtherSources: (application) => closeOtherSources(pagesOf(tabs), application),
+    closeOtherSources: (application) =>
+      closeOtherSources(pagesOf(tabs), application, tabs.sized?.page),
     back: () => onShown((shown) => goesBy(shown, -1)),
     forward: () => onShown((shown) => goesBy(shown, 1)),
     reload: () =>

@@ -15,7 +15,13 @@ import type { EntryEditing } from "./FoundRow.tsx";
 import { readSave } from "./live.ts";
 import { ReadingFiles } from "./ReadingFiles.tsx";
 import { ReviewFound } from "./ReviewFound.tsx";
-import { NothingFound, ProviderQuestion, RunRefused, StepFailed } from "./RunNotice.tsx";
+import {
+  NothingFound,
+  ProviderQuestion,
+  RunRefused,
+  SaveFailed,
+  StepFailed,
+} from "./RunNotice.tsx";
 import { TrainingNote } from "../workspace/TrainingNote.tsx";
 import { BEFORE_RUN, FIELD, type ImportActions, type ImportView, startingFields } from "./view.ts";
 
@@ -77,13 +83,16 @@ function StepBody(props: StepProps) {
   if (view.step === "choose") return <ChooseFiles actions={actions} />;
   if (view.step === "review")
     return (
-      <ReviewFound
-        review={view.review}
-        editing={editing}
-        fields={fields.fields}
-        change={fields.change}
-        problems={fields.problems}
-      />
+      <div className="flex flex-col gap-6">
+        {view.saveFailed ? <SaveFailed /> : null}
+        <ReviewFound
+          review={view.review}
+          editing={editing}
+          fields={fields.fields}
+          change={fields.change}
+          problems={fields.problems}
+        />
+      </div>
     );
   if (view.step === "reading") return <ReadingFiles files={view.files} actions={actions} />;
   // The notes on Read my CVs and OpenAI say nothing of the service the question is about.

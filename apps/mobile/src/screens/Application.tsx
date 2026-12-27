@@ -11,6 +11,7 @@ import { View } from "react-native";
 import type { Screens } from "../screens.ts";
 import type { Connection } from "../link/phone-link.ts";
 import { Banner } from "../parts/Banner.tsx";
+import { link } from "../phone.ts";
 import { Button } from "../parts/Button.tsx";
 import { Card } from "../parts/Card.tsx";
 import { type Mark, Marked } from "../parts/Marked.tsx";
@@ -324,7 +325,8 @@ function Opened({ route, navigation }: Props) {
   // Back leads to the list, and not through every application before it.
   const onNext = (application: string) => navigation.replace("application", { application });
   // A card that is about a page has the button itself, and that of a site opens another page.
-  const inCard = job.site !== null || inPage(job, hasPage) !== undefined || looksOnly(job, hasPage);
+  const opensSite = job.site !== null && link.carries("openAskedSite");
+  const inCard = opensSite || inPage(job, hasPage) !== undefined || looksOnly(job, hasPage);
   return (
     <Page pinned={<Pinned {...{ now, connection }} />}>
       <Head job={job} />
