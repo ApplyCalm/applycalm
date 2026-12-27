@@ -20,6 +20,11 @@ export function socketWords(server: Server): readonly string[] {
   const open = new Set<Duplex>();
   server.on("upgrade", (request, socket) => {
     const key = request.headers["sec-websocket-key"];
+    // A site that knows no such socket says so and hangs up.
+    if (request.url === "/no-talks") {
+      socket.end("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n");
+      return;
+    }
     if (!/^\/talks\b/.test(request.url ?? "") || key === undefined) {
       socket.destroy();
       return;

@@ -5,6 +5,7 @@ import { beforeEach, test } from "node:test";
 import {
   agentPressed,
   noteSocket,
+  pageLeft,
   personActs,
   pressedPages,
   type PressKind,
@@ -13,6 +14,7 @@ import {
   waitsStill,
   weighSent,
 } from "../src/agent-press.ts";
+import { personOpens } from "../src/opening.ts";
 
 const SITE = "wss://orchard-lane.example/live";
 const HOUR = 60 * 60_000;
@@ -69,6 +71,17 @@ void test("a tab the press reached stays held at a socket it was stopped from, t
   // The person answers the pressed page alone, and the other was stopped there.
   personActs(page);
   assert.equal(weighSent(opened, socket(), HOUR), "hold");
+});
+
+void test("a socket a page was stopped from waits on its next page, whatever that one opened since", () => {
+  const page = pressed();
+  assert.equal(weighSent(page, socket(), 10), "hold");
+  personOpens(page, "https://orchard-lane.example/jobs/2");
+  pageLeft(page);
+  noteSocket(page, "wss://orchard-lane.example/news");
+  assert.equal(weighSent(page, socket(), HOUR), "hold");
+  assert.equal(weighSent(page, socket("wss://orchard-lane.example/other"), HOUR), "pass");
+  personActs(page);
 });
 
 const ANSWERS = { names: ["name"], values: ["Mira Haddad"] };

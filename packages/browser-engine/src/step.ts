@@ -87,7 +87,7 @@ export async function pressStep(
 ): Promise<boolean> {
   return withNoDialog(element, async () => {
     state.stillAtWork();
-    // Nothing is waited for between this and the hold, so no socket can open unseen in between.
+    // Nothing is waited for between this look and the hold of the pages it names.
     const reached = reachedFrom(page);
     if ([page, ...reached].some(talksBySocket)) return false;
     agentUses(page);
@@ -95,7 +95,10 @@ export async function pressStep(
     agentPressed(page, Date.now(), { form: null }, reached);
     const form = await formOf(element, browsers);
     state.stillAtWork();
-    agentPressed(page, Date.now(), { form }, reachedFrom(page));
+    // One that came while the form was read was in no hold, and may have opened a socket.
+    const now = reachedFrom(page);
+    if (now.some(talksBySocket)) return false;
+    agentPressed(page, Date.now(), { form }, now);
     const pressed = await pressEnded(
       page,
       browsers ? element.evaluate(clickSubmitter) : element.evaluate(dispatchClick, null),

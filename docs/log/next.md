@@ -887,11 +887,12 @@ The numbers from 648 to 684 and from 687 to 694 are left for other branches.
 The numbers from 958 to 962 are left for other branches.
 
 963. Give the first read after Hand back something to compare with. The turn before forgot its read (Next 939), so on a page that blocks its fields for a moment that read waits less for them (`lostRef` in `settled.ts`), and it can show filled values as hidden. The next read is right again.
-The numbers 964 and 965 are left for other branches.
+964. Say that a saved pick was kept when only the reading of the settings after it fails. The menu says that it was not saved now (`keptPick` in `kept-pick.ts`).
+965. Undo or tell of an application's new agent when the settings can't be written after it. The application has the pick then, and new applications keep the one before (`pickAgent` in `job-agent.ts`).
 966. Keep the tab with the agent after Hand back when the page only connects again by itself. Each time it does, the tab goes back to the person, as it does for a request the page repeats.
+
 The number 967 is left for another branch.
+
 968. Tell of what a page sends between two acts of a turn that looks for jobs. Neither act does now. A press refused at the last look also counts to the turn's limit, though nothing was pressed (`show-more.ts`).
 969. Keep the line of a held request when the page gives up a socket that was held with it. The line ends with the socket now (`held.ts`).
 970. Count no list whose cards stand in a box of no height that cuts off what is in it, before a button that shows more jobs (`more-list.ts`).
-964. Say that a saved pick was kept when only the reading of the settings after it fails. The menu says that it was not saved now (`keptPick` in `kept-pick.ts`).
-965. Undo or tell of an application's new agent when the settings can't be written after it. The application has the pick then, and new applications keep the one before (`pickAgent` in `job-agent.ts`).

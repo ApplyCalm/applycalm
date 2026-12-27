@@ -469,7 +469,7 @@ function waitFor(id: number, at: number, on: Iterable<Press>): void {
  */
 function weighOwn(page: object, sent: Sent, at: number): "pass" | "hold" {
   const again = owed.get(page)?.has(sent.url) === true;
-  if (again && (sends(sent) || NAVIGATIONS.has(sent.type) || startsTalk(page, sent))) return "hold";
+  if (again && (sends(sent) || NAVIGATIONS.has(sent.type) || opensTalk(sent))) return "hold";
   noteSaved(page, sent, at);
   return "pass";
 }
