@@ -52,6 +52,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-27 The tests of how each language says "as on the ID" run in three times as many parts, as two of them took more than five seconds on GitHub with coverage.
 - 2026-12-27 The rule of a name as on an ID asks whether a label is private only once the label has its shape, so a long page is read as fast as before the rule. A label with very many marks at its end no longer slows it.
 - 2026-12-27 Noted two smaller findings of the council on #526 under Next: the wrapped controls of the Codex sign-in, and a clip on a scaled part.
 - 2026-12-27 The tests of the button Tailor and fill bring it into view as the keyboard does again, and allow half a pixel for the rounding of a scroll.
@@ -81,4 +82,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-26 A locked Codex can start a model the person added by name in Settings. Its entry in the locked catalog has the same tools switched off as a listed model's.
 - 2026-12-26 A turn, a sign-in or a sign-out of an account that was removed as it started ends there and never uses the provider's own account.
 - 2026-12-26 The Usage page counts each account the person added to a provider apart, and a price is one account's (migration 0042).
-- 2026-12-26 Settings has Add provider above the list of providers, with T3 Code's steps, and each added setup has a page of its own to change or delete it.
