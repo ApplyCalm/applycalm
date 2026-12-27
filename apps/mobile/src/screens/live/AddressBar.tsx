@@ -48,22 +48,30 @@ export function AddressBar({ page, shown, drives, held, onTabs }: AddressBarProp
       <View
         accessible
         accessibilityLabel={`${t("browser.address")}: ${tab?.address ?? ""}`}
-        style={{ flexGrow: 1, flexShrink: 1 }}
+        style={{ flexGrow: 1, flexShrink: 1, flexDirection: "row" }}
       >
-        <Words size="small" weight="strong" address maxFontSizeMultiplier={MOST.bar}>
-          {site}
-        </Words>
-        {rest === "" ? null : (
-          <Words
-            size="small"
-            tone="inkMuted"
-            address
-            numberOfLines={1}
-            maxFontSizeMultiplier={MOST.bar}
-          >
-            {rest}
-          </Words>
-        )}
+        {/* One line, read from left to right. The path alone gives way. A site wider than the bar takes
+            more lines, so no part of it is cut. */}
+        <View style={{ flexShrink: 1, flexDirection: "row", direction: "ltr" }}>
+          <View style={{ flexShrink: 0, maxWidth: "100%" }}>
+            <Words size="small" weight="strong" address maxFontSizeMultiplier={MOST.bar}>
+              {site}
+            </Words>
+          </View>
+          {rest === "" ? null : (
+            <View style={{ flexShrink: 1 }}>
+              <Words
+                size="small"
+                tone="inkMuted"
+                address
+                numberOfLines={1}
+                maxFontSizeMultiplier={MOST.bar}
+              >
+                {rest}
+              </Words>
+            </View>
+          )}
+        </View>
       </View>
       {tabs.length > 1 ? (
         <IconButton icon={Layers} label={t("browser.tabs")} onPress={onTabs} />
@@ -89,7 +97,8 @@ function Zoom({ page, off }: { readonly page: LivePage; readonly off: boolean })
   );
 }
 
-/** Reload, or a spinner in its place while the page loads. It is off while a form waits. */
+/** Reload for whoever has control, or a spinner in its place while the page loads. It is off while a
+ * form waits. */
 function Reload({
   page,
   bar,
@@ -108,11 +117,12 @@ function Reload({
         <Spinner />
       </View>
     );
+  if (!drives) return null;
   return (
     <IconButton
       icon={RotateCw}
       label={t("browser.reload")}
-      disabled={!drives || held || bar === undefined}
+      disabled={held || bar === undefined}
       onPress={() => void page.reload()}
     />
   );

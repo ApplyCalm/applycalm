@@ -13,6 +13,7 @@ import { IconButton } from "../../parts/IconButton.tsx";
 import { Said } from "../../parts/Said.tsx";
 import { useColours, useLanguage } from "../../theme/look.tsx";
 import { HAIRLINE, ICON, LINE_HEIGHT, MOST, SIZE, SPACE, TOUCH } from "../../theme/tokens.ts";
+import { AskSite, type SiteAsk } from "./AskSite.tsx";
 import { KeyBar } from "./KeyBar.tsx";
 import { lineLooks } from "./line-words.ts";
 
@@ -23,14 +24,14 @@ interface ToldProps {
   readonly onHeight: (height: number) => void;
 }
 
-/** Room for two lines, and for the most it ever needed, as the page changes size with it. */
+/** Room for the most it ever needed, as the page changes size with it, and none before it says a thing. */
 function Told({ line, most, onHeight }: ToldProps) {
   const { t } = useTranslation();
   const language = useLanguage();
   const row =
     Math.round(SIZE.small * LINE_HEIGHT[language]) * Math.min(PixelRatio.getFontScale(), MOST.bar);
-  // A phone draws two lines a part of a point higher than they are, and that must not move the page.
-  const room = Math.ceil(row * 2) + 1;
+  // A phone draws a line a part of a point higher than it is, and that must not move the page.
+  const room = line === undefined ? 0 : Math.ceil(row) + 1;
   const look = line === undefined ? undefined : lineLooks(t)[line];
   return (
     <View
@@ -55,21 +56,29 @@ interface ControlBarProps {
   readonly line: Line | undefined;
   /** Whether the computer hears the phone, and no button's answer is still to come. */
   readonly ready: boolean;
+  /** Whether the connection is gone for longer than a moment, so no button here could do a thing. */
+  readonly closed: boolean;
+  /** The site card's question, while the page before the person is of that site. */
+  readonly ask: SiteAsk | undefined;
   /** Whether the keyboard stands under it. */
   readonly raised: boolean;
   /** Asks about the form the page tried to send, while one waits. */
   readonly onSend: (() => void) | undefined;
 }
 
-/** Who drives, and the buttons that change it or move the page. While the person types, the page has
- * that room, and the keys their keyboard lacks stand here. */
-export function ControlBar({ page, shown, line, ready, raised, onSend }: ControlBarProps) {
+/**
+ * Who drives, and the buttons that change it or move the page. While the person types, the page has
+ * that room, and the keys their keyboard lacks stand here. Without a connection it is left out.
+ */
+export function ControlBar(props: ControlBarProps) {
+  const { page, shown, line, ready, closed, ask, raised, onSend } = props;
   const colours = useColours();
   const { bottom } = useSafeAreaInsets();
   const { typing } = shown;
   // It is kept here, as the line itself goes while the person types.
   const [most, setMost] = useState(0);
   const onHeight = (height: number) => setMost((before) => Math.max(before, height));
+  if (closed && line === undefined) return null;
   return (
     <View
       style={{
@@ -86,7 +95,10 @@ export function ControlBar({ page, shown, line, ready, raised, onSend }: Control
         <>
           <Told {...{ line, most, onHeight }} />
           {onSend === undefined || !shown.yours ? null : <SendIt ready={ready} onSend={onSend} />}
-          {shown.locked === "ownSetup" ? null : <Buttons {...{ page, shown, ready }} />}
+          {ask === undefined || closed ? null : <AskSite {...ask} />}
+          {shown.locked === "ownSetup" || closed ? null : (
+            <Buttons {...{ page, shown, ready }} second={ask !== undefined} />
+          )}
         </>
       ) : (
         <KeyBar page={page} />
@@ -108,10 +120,26 @@ function SendIt({ ready, onSend }: { readonly ready: boolean; readonly onSend: (
   );
 }
 
-function Buttons({ page, shown, ready }: Pick<ControlBarProps, "page" | "shown" | "ready">) {
+interface ButtonsProps extends Pick<ControlBarProps, "page" | "shown" | "ready"> {
+  /** Whether another button is the main one. */
+  readonly second: boolean;
+}
+
+/** Take control, or Hand back for whoever has it, after an arrow for each way the page can go. */
+function Buttons({ page, shown, ready, second }: ButtonsProps) {
   const { t } = useTranslation();
   const { yours, locked, bar, drawn } = shown;
-  const drives = ready && yours;
+  const moves = bar?.canGoBack === true || bar?.canGoForward === true;
+  if (!yours)
+    return (
+      <Button
+        kind={second ? "text" : "main"}
+        label={t("browser.takeControl")}
+        disabled={!ready || locked !== null || drawn === undefined}
+        maxFontSizeMultiplier={MOST.bar}
+        onPress={() => void page.takeControl()}
+      />
+    );
   return (
     <View
       style={{
@@ -119,40 +147,36 @@ function Buttons({ page, shown, ready }: Pick<ControlBarProps, "page" | "shown" 
         alignItems: "center",
         gap: SPACE.s,
         // The arrow lines up with the line above it, and its button reaches past the edge.
-        marginStart: -(TOUCH - ICON.alone) / 2,
+        marginStart: moves ? -(TOUCH - ICON.alone) / 2 : 0,
       }}
     >
-      <IconButton
-        icon={ArrowLeft}
-        pointing
-        label={t("browser.back")}
-        disabled={!drives || bar?.canGoBack !== true}
-        onPress={() => void page.goBack()}
-      />
-      <IconButton
-        icon={ArrowRight}
-        pointing
-        label={t("browser.forward")}
-        disabled={!drives || bar?.canGoForward !== true}
-        onPress={() => void page.goForward()}
-      />
+      {bar?.canGoBack === true ? (
+        <IconButton
+          icon={ArrowLeft}
+          pointing
+          label={t("browser.back")}
+          disabled={!ready}
+          onPress={() => void page.goBack()}
+        />
+      ) : null}
+      {bar?.canGoForward === true ? (
+        <IconButton
+          icon={ArrowRight}
+          pointing
+          label={t("browser.forward")}
+          disabled={!ready}
+          onPress={() => void page.goForward()}
+        />
+      ) : null}
       <View style={{ flexGrow: 1, flexShrink: 1 }}>
-        {yours ? (
-          <Button
-            label={t("browser.handBack")}
-            disabled={!ready}
-            maxFontSizeMultiplier={MOST.bar}
-            onPress={() => void page.handBack()}
-          />
-        ) : (
-          <Button
-            kind="main"
-            label={t("browser.takeControl")}
-            disabled={!ready || locked !== null || drawn === undefined}
-            maxFontSizeMultiplier={MOST.bar}
-            onPress={() => void page.takeControl()}
-          />
-        )}
+        <Button
+          // Beside the two answers a grey button would look like the no.
+          kind={second ? "text" : "plain"}
+          label={t("browser.handBack")}
+          disabled={!ready}
+          maxFontSizeMultiplier={MOST.bar}
+          onPress={() => void page.handBack()}
+        />
       </View>
     </View>
   );

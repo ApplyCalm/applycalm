@@ -14,13 +14,13 @@ export type Line =
   | "asks"
   | "message"
   | "messageThere"
+  | "late"
   | "held"
   | "takeToSend"
   | "stands"
   | "review"
   | "yours"
-  | "working"
-  | "free";
+  | "working";
 
 /** Nothing is over while the tab loads its page again. */
 export function endedOf(bar: PageShown["bar"]): Ended | undefined {
@@ -41,10 +41,10 @@ interface Now extends Pick<PageShown, "locked" | "told" | "yours" | "box"> {
   readonly working: boolean;
   /** Whether a picture of the page is there, as nobody takes control without one. */
   readonly drawn: boolean;
+  /** Whether no picture came for so long that the person may wait for nothing. */
+  readonly late: boolean;
   /** Whether the form is filled in and waits for the person to send it. */
   readonly review: boolean;
-  /** Whether a screen reader is on, whose own line says that it can use no page here. */
-  readonly reader: boolean;
 }
 
 /** What `ended` leaves the person to do. Without control, they have to take it first. */
@@ -67,8 +67,9 @@ export function lineOf(now: Now): Line | undefined {
   if (page !== undefined) return page;
   // Whoever has the page reads its message over it.
   if (box !== undefined && !yours) return now.drawn ? "message" : "messageThere";
+  if (now.late) return "late";
   if (held) return yours ? "held" : "takeToSend";
   if (yours) return now.review ? "review" : "yours";
-  if (working) return "working";
-  return now.reader ? undefined : "free";
+  // Take control stands under it, and says all there is of a page nobody holds.
+  return working ? "working" : undefined;
 }

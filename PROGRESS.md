@@ -2,9 +2,9 @@
 
 ## Now
 
-Give each message that names a next step the button for it, as the owner asked on 2026-12-27 (`feat/open-asked-site`): the card about the employer's site opens the page it asks about, on the computer and the phone, a run with no CV leads to adding one, a failed CV import has Try again, and the line after a sent application leads on.
+Give the phone's live page its room, as the owner asked on 2026-12-27 (`feat/live-page-room`): one slim line while it is not connected, the company in the title, the site on one line, no button that can't do anything, and the site card's answers under the page.
 
-Then come Next 900, 881, 882 and 884, then the person's own CVs on the phone, whose computer half waits on `feat/phone-my-cvs`.
+Then come Next 910, 881 with 902, 882 and 884, then the person's own CVs on the phone, whose computer half waits on `feat/phone-my-cvs`.
 
 Finish the [roadmap](./docs/ROADMAP.md). Until the app is built, the agent merges every pull request, including those under rule 31.
 
@@ -28,6 +28,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-27 The phone's live page gives the page its room: one slim line while it is not connected, the company in its title, the site on one line, and only buttons that can do something. The site card is answered there too.
 - 2026-12-27 The council's second round on [#530](https://github.com/ApplyCalm/applycalm/pull/530): a page the person looks at keeps its tabs from another application's turn, does not open once they answered, is found again after a restart, and Hand back on the phone lets go of it alone.
 - 2026-12-27 The button that opens the page stands beside the address on the site card, as its own row pushed the answer out of sight under a very long address. GitHub's macOS run found it.
 - 2026-12-27 The council on [#530](https://github.com/ApplyCalm/applycalm/pull/530) found that the page opened from the site card hid the form being filled, closed under a phone's hand and could be on the person's own network, and that a failed Save of an import lost what the person changed. All are fixed, and a phone says when there is no CV.
@@ -57,4 +58,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-26 A search or a helper that waits in line keeps the account it started with. The page of an added account names it, the last step of Add provider shows the folder first and the rest under Advanced, and a custom model can be removed from its row.
 - 2026-12-26 The end-to-end test of a Codex sign-in names the custom model's field among the six controls that can't change meanwhile.
 - 2026-12-26 The last step of Add provider no longer says that a variable is saved when the person leaves its field, as nothing is saved before the account is added.
-- 2026-12-26 The agent menu and its button call a model the person named by that name, for every provider and before the tool's own list is there.

@@ -13,8 +13,8 @@ const NOW = {
   yours: false,
   working: false,
   drawn: true,
+  late: false,
   review: false,
-  reader: false,
 } as const;
 
 void test("the line under the page says why nobody can tap, then what a tap did, then who drives", () => {
@@ -22,7 +22,8 @@ void test("the line under the page says why nobody can tap, then what a tap did,
   assert.equal(lineOf({ ...NOW, told: "missed", yours: true }), "missed");
   assert.equal(lineOf({ ...NOW, yours: true, working: true }), "yours");
   assert.equal(lineOf({ ...NOW, working: true }), "working");
-  assert.equal(lineOf(NOW), "free");
+  // Take control under it says all there is of a page nobody holds.
+  assert.equal(lineOf(NOW), undefined);
 });
 
 void test("a form that ApplyCalm held is said before who drives, and after what a tap did", () => {
@@ -69,16 +70,9 @@ void test("a page that did not open or stopped working is named, whoever drives"
 
 void test("a form that is ready is the person's to send, once they have control", () => {
   const review = { ...NOW, review: true };
-  assert.equal(lineOf(review), "free");
+  assert.equal(lineOf(review), undefined);
   assert.equal(lineOf({ ...review, yours: true }), "review");
   assert.equal(lineOf({ ...review, yours: true, held: true }), "held");
-});
-
-void test("a screen reader's own line says all there is of a page nobody holds", () => {
-  const reader = { ...NOW, reader: true };
-  assert.equal(lineOf(reader), undefined);
-  assert.equal(lineOf({ ...reader, working: true }), "working");
-  assert.equal(lineOf({ ...reader, held: true }), "takeToSend");
 });
 
 void test("a button the computer has not answered yet is said over who drives", () => {
@@ -91,4 +85,13 @@ void test("without a connection it says nothing of who drives, only what may be 
   assert.equal(lineOf({ ...NOW, ready: false, working: true }), undefined);
   assert.equal(lineOf({ ...NOW, ready: false, told: "lost" }), "lost");
   assert.equal(lineOf({ ...NOW, ready: false, told: "cut" }), "cut");
+});
+
+void test("a page whose picture does not come says where to look instead", () => {
+  const late = { ...NOW, drawn: false, late: true };
+  assert.equal(lineOf(late), "late");
+  assert.equal(lineOf({ ...late, working: true }), "late");
+  // Why it does not come is said first, where the computer told.
+  assert.equal(lineOf({ ...late, ended: "crashed" }), "crashedThere");
+  assert.equal(lineOf({ ...late, locked: "pointing" }), "pointing");
 });

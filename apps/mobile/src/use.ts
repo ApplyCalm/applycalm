@@ -18,7 +18,8 @@ export const useSettings = (): SettingsView => useSyncExternalStore(settings.lis
 export const useLinePresses = () => useSyncExternalStore(linePresses.listen, linePresses.shown);
 
 /** An application as the phone last read it, and what the person can do with it. */
-export function useJob(application: string): JobShown & { readonly open: OpenJob } {
+export type JobNow = JobShown & { readonly open: OpenJob };
+export function useJob(application: string): JobNow {
   const open = desk.job(application);
   return { ...useSyncExternalStore(open.listen, open.shown), open };
 }

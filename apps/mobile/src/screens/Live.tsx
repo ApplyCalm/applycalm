@@ -9,6 +9,7 @@ import type { Screens } from "../screens.ts";
 import type { LivePage } from "../live/live-page.ts";
 import { endedOf, lineOf } from "../live/line.ts";
 import type { PageShown } from "../live/page-shown.ts";
+import { siteHere } from "../live/site-here.ts";
 import { landing } from "../phone.ts";
 import { Banner } from "../parts/Banner.tsx";
 import { Button } from "../parts/Button.tsx";
@@ -18,15 +19,17 @@ import { useKeyboard } from "../parts/use-keyboard.ts";
 import { useScreenReader } from "../parts/use-screen-reader.ts";
 import { useColours } from "../theme/look.tsx";
 import { HAIRLINE } from "../theme/tokens.ts";
-import { QUIET_MS, useHeld, useJob, useLink, useLivePage } from "../use.ts";
+import { type JobNow, QUIET_MS, useHeld, useJob, useLink, useLivePage } from "../use.ts";
 import { AddressBar } from "./live/AddressBar.tsx";
 import { formReady, heldOn } from "./application/waits.ts";
 import { ControlBar } from "./live/ControlBar.tsx";
 import { LiveSheet, type Over } from "./live/LiveSheet.tsx";
+import { Offline } from "./live/Offline.tsx";
+import type { SiteAsk } from "./live/AskSite.tsx";
 import { PageField } from "./live/PageField.tsx";
 import { PagePicture } from "./live/PagePicture.tsx";
 import { NextNeed } from "./NextNeed.tsx";
-import { Away, isOutdated, OldBanner, OutdatedNotice } from "./Unreached.tsx";
+import { Away, isOutdated, OutdatedNotice } from "./Unreached.tsx";
 
 type Props = NativeStackScreenProps<Screens, "live">;
 
@@ -74,12 +77,15 @@ interface Around {
   readonly ready: boolean;
   readonly held: boolean;
   readonly job: PhoneJob | undefined;
-  readonly reader: boolean;
 }
+
+/** A page draws within a second or two, also over a slow connection. */
+const LATE_MS = 10_000;
 
 /** The line under the page. */
 function useLine(shown: PageShown, { job, ...around }: Around) {
   const asks = useHeld(shown.asking !== undefined, QUIET_MS);
+  const late = useHeld(around.ready && shown.drawn === undefined, LATE_MS);
   return lineOf({
     ...shown,
     ...around,
@@ -87,8 +93,32 @@ function useLine(shown: PageShown, { job, ...around }: Around) {
     ended: endedOf(shown.bar),
     working: typeof job?.turn === "number",
     drawn: shown.drawn !== undefined,
+    late,
     review: job !== undefined && formReady(job),
   });
+}
+
+/** The company in the bar at the top, once the computer named one. */
+function useCompany(job: PhoneJob | undefined, navigation: Props["navigation"]) {
+  const { t } = useTranslation();
+  const title = job?.company ?? t("live.title");
+  useEffect(() => navigation.setOptions({ title }), [navigation, title]);
+}
+
+/** The site card's question, and back to the application with its answer, where the rest shows. */
+function askOf(now: JobNow, shown: PageShown, leaves: () => void): SiteAsk | undefined {
+  const { job, open, old, sending } = now;
+  const site = siteHere(job?.site ?? null, shown);
+  if (job === undefined || site === undefined) return undefined;
+  const { domain, asked } = site;
+  const answers = (confirmed: boolean) => {
+    void open.press({
+      name: "answerSite",
+      input: { application: job.application, domain, asked, confirmed },
+    });
+    leaves();
+  };
+  return { site, off: old || sending !== undefined, answers };
 }
 
 /** One application's page, live from the computer, which the person can take and use. */
@@ -98,7 +128,9 @@ export function Live({ route, navigation }: Props) {
   const view = useLink();
   const { application } = route.params;
   const { page, shown } = useLivePage(application);
-  const { job } = useJob(application);
+  const now = useJob(application);
+  const { job } = now;
+  useCompany(job, navigation);
   const keyboard = useKeyboard();
   const reader = useScreenReader();
   const [over, setOver] = useState<Over>();
@@ -108,7 +140,7 @@ export function Live({ route, navigation }: Props) {
   const connection = view.state === "paired" ? view.connection : "away";
   const open = connection === "open";
   const closed = useHeld(!open, QUIET_MS);
-  const line = useLine(shown, { ready: open, held: form !== undefined, job, reader });
+  const line = useLine(shown, { ready: open, held: form !== undefined, job });
   useEffect(() => page.drewLine(line));
   const empty = useHeld(shown.tabs?.length === 0, QUIET_MS);
   if (isOutdated(connection))
@@ -131,7 +163,7 @@ export function Live({ route, navigation }: Props) {
       onStartShouldSetResponderCapture={landing.holds}
       style={{ flex: 1, paddingBottom: under.room, backgroundColor: colours.sunken }}
     >
-      {closed ? <OldBanner away={connection === "away"} text={t("live.old")} /> : null}
+      {closed ? <Offline away={connection === "away"} /> : null}
       {reader ? <Banner icon={EyeOff} text={t("live.reader")} /> : null}
       <View style={{ height: HAIRLINE, backgroundColor: colours.line }} />
       <AddressBar
@@ -142,7 +174,8 @@ export function Live({ route, navigation }: Props) {
       />
       <PagePicture {...{ page, shown }} typing={keyboard.up || shown.typing !== undefined} />
       <ControlBar
-        {...{ page, shown, ready, line }}
+        {...{ page, shown, ready, closed, line }}
+        ask={askOf(now, shown, () => navigation.popTo("application", route.params))}
         raised={under.up}
         onSend={form && (() => setOver({ form: form.form }))}
       />
