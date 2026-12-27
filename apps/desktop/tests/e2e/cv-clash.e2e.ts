@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import type { Page } from "playwright-core";
+import type { Locator, Page } from "playwright-core";
 import { LIMIT, shown, shownWhen, STEP_MS, watchFront } from "./app.ts";
 import { appWith, attachmentShot, importCvs, importTurn } from "./fit-steps.ts";
 import { messagesOf } from "./messages.ts";
@@ -18,6 +18,27 @@ const SUMMARY = {
   en: "Answers the couriers who read the maps.",
   ar: "تجيب السعاة الذين يقرؤون الخرائط.",
 };
+/** Waits for the form's answer to a save: the card takes the focus with each refusal, and the page
+ * of the CV comes once it is saved. */
+const answered = (page: Page) =>
+  shownWhen(
+    page,
+    () =>
+      document.activeElement?.getAttribute("data-part") === "cv-clash" ||
+      document.querySelector("[data-part=record]") !== null,
+    undefined,
+    { timeout: STEP_MS },
+  );
+/** Whether all of `card` is in the part of the page that scrolls. */
+const inView = (card: Locator) =>
+  card.evaluate((element) => {
+    const [box, page] = [element, element.closest("form") ?? element].map((one) =>
+      one.getBoundingClientRect(),
+    );
+    return (
+      box !== undefined && page !== undefined && box.top >= page.top && box.bottom <= page.bottom
+    );
+  });
 const supportOf = (page: Page) =>
   page.evaluate(async () => (await window.applycalm.listCvs()).find((cv) => cv.id === "2"));
 
@@ -52,16 +73,18 @@ for (const language of ["en", "ar"] as const)
         const clash = page.locator("[data-part=cv-clash]");
         await summary.fill(SUMMARY[language]);
         await changesElsewhere(page, "Support lead");
-        await save.click();
+        // Enter in a field is the form's usual Save. It never chooses between the two.
+        await title.press("Enter");
         await shown(clash.getByText("Support lead", { exact: true }), { timeout: STEP_MS });
-        assert.equal((await supportOf(page))?.printable.summary, "");
+        for (const again of [() => title.press("Enter"), () => save.click()]) {
+          await again();
+          await answered(page);
+          const there = await supportOf(page);
+          assert.deepEqual([there?.title, there?.printable.summary], ["Support lead", ""]);
+          assert.equal(await inView(clash), true);
+        }
         assert.equal(await summary.inputValue(), SUMMARY[language]);
-        await clash.scrollIntoViewIfNeeded();
         await attachmentShot(page, join(shots, `clash-${language}.png`));
-        // A press on the usual Save still saves nothing over the newer one.
-        await save.click();
-        await shown(clash, { timeout: STEP_MS });
-        assert.equal((await supportOf(page))?.title, "Support lead");
 
         await clash.getByRole("button", { name: say("cvs.clash.take") }).click();
         await shownWhen(
@@ -90,5 +113,30 @@ for (const language of ["en", "ar"] as const)
       }
     },
   );
+
+void test("a CV removed elsewhere leaves what was typed, and a way to the CVs", LIMIT, async () => {
+  const app = await appWith("cv-clash-gone", "en", [importTurn("en")]);
+  const say = messagesOf("en");
+  try {
+    const { page } = app;
+    await importCvs(page);
+    const save = page.getByRole("button", { name: say("cvs.save") });
+    await page.goto("applycalm://app/index.html#cv/2/edit");
+    await shown(save, { timeout: STEP_MS });
+    const summary = page.getByLabel(say("cvs.summary"), { exact: true });
+    await summary.fill(SUMMARY.en);
+    await page.evaluate(() => window.applycalm.removeCv("2"));
+    await save.click();
+    await shown(page.getByText(say("cvs.clash.goneTitle"), { exact: true }), { timeout: STEP_MS });
+    await answered(page);
+    assert.equal(await summary.inputValue(), SUMMARY.en);
+    await attachmentShot(page, join(shots, "gone-en.png"));
+    await page.getByRole("button", { name: say("cvs.clash.leave") }).click();
+    await shown(page.locator('[data-part=list] a[href="#cv/1"]'), { timeout: STEP_MS });
+    assert.equal(await page.locator('[data-part=list] a[href="#cv/2"]').count(), 0);
+  } finally {
+    await app.close();
+  }
+});
 
 void test("the app never came to the front while the tests ran", neverInFront);

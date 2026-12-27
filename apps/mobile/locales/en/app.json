@@ -371,7 +371,10 @@
       "limitOn": "It resets on {{date}} at {{time}}. Try again after that, or choose another agent in ApplyCalm on your computer.",
       "limitUnknown": "The agent didn’t say when it resets. Try again later, or choose another agent in ApplyCalm on your computer.",
       "limitOver": "The limit has reset. Press Try again to go on.",
-      "limitOverThere": "The limit has reset. Go on in ApplyCalm on your computer."
+      "limitOverThere": "The limit has reset. Go on in ApplyCalm on your computer.",
+      "limitUnknownThere": "The agent didn’t say when it resets. Go on later in ApplyCalm on your computer, or choose another agent there.",
+      "limitTodayThere": "It resets today at {{time}}. After that, go on in ApplyCalm on your computer, or choose another agent there now.",
+      "limitOnThere": "It resets on {{date}} at {{time}}. After that, go on in ApplyCalm on your computer, or choose another agent there now."
     }
   },
   "browser": {
@@ -608,7 +611,7 @@
     "addEntry": "Add entry",
     "noEntries": "This CV shows no entries yet.",
     "skills": "Skills, in order",
-    "skillsHint": "These come from the CV’s entries. To change a skill, edit its entry in My profile on your computer. Save CV keeps this order.",
+    "skillsHint": "These come from the CV’s entries. To change a skill, edit its entry in My profile on your computer. To keep this order, go back and press Save CV.",
     "noSkills": "The entries name no skills.",
     "place": "Place {{place}} of {{total}}",
     "moveHint": "Opens the ways to move it",
@@ -630,14 +633,19 @@
     "told": {
       "saved": "Saved. Your computer has the changes.",
       "changedSince": "This CV changed on your computer, so your last press did nothing. Below is the CV as it is now.",
-      "changedForm": "This CV or an entry it shows changed on your computer, so your last press did nothing. Your changes are still here. Check the form, then press again.",
+      "changedForm": "This CV or an entry it shows changed on your computer, so your last press did nothing. Your changes are still here. Check the form and press again. For the CV as it is there, go back and press Discard.",
       "notArrived": "Your computer has not taken this. Press it again.",
       "notRemoved": "This CV changed on your computer, so it was not removed. Look at it again before you remove it.",
-      "notRemovedFile": "This CV changed on your computer, so it was not removed. It has your file {{file}} now. Look at it again before you remove it."
+      "notRemovedFile": "This CV changed on your computer, so it was not removed. It has your file {{file}} now. Look at it again before you remove it.",
+      "savedMade": "Saved. Employers now get ApplyCalm’s PDF, because your own file does not have the change. You can choose your file again under File employers get.",
+      "changedBoth": "This CV changed on your computer, so your last press did nothing. Where a part changed both here and there, the computer’s words stand under yours. To keep yours, press Save CV. For the computer’s CV, go back and press Discard."
     },
     "pageLater": "This page shows once your computer is reached again.",
     "usedMore": "Applications that used this CV: {{total}}. The last {{shown}} are here, and the others are on your computer.",
-    "removeFile": "Your file {{file}} goes with it."
+    "removeFile": "Your file {{file}} goes with it.",
+    "goneHere": "You removed it. Applications that used it keep their copy.",
+    "fileUnread": "Your file can’t be opened on your computer right now. Open this CV there to check it.",
+    "old": "Not connected. This may be out of date, and nothing can be changed."
   },
   "start": {
     "open": "Start an application",

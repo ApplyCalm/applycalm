@@ -33,15 +33,17 @@ function Instead({ text }: { readonly text: string }) {
 interface FirstPageProps {
   readonly cv: PhoneCv;
   readonly open: OpenCv;
+  /** The CV is from a connection that is over, so no page can be asked for. */
+  readonly old: boolean;
 }
 
-interface PictureProps extends Pick<FirstPageProps, "cv" | "open"> {
+interface PictureProps extends FirstPageProps {
   readonly pages: CvPages;
   readonly onOpen: () => void;
 }
 
 /** The first page as wide as its card, which opens all of them. */
-function Picture({ pages, cv: { mark }, open, onOpen }: PictureProps) {
+function Picture({ pages, cv: { mark }, open, old, onOpen }: PictureProps) {
   const { t } = useTranslation();
   const { shown, ready } = usePages(pages);
   useEffect(() => {
@@ -80,6 +82,7 @@ function Picture({ pages, cv: { mark }, open, onOpen }: PictureProps) {
       accessibilityRole="imagebutton"
       accessibilityLabel={t("pdf.page", { at: 1, of: page.pages })}
       accessibilityHint={t("job.pages.see")}
+      disabled={old}
       onPress={onOpen}
       style={({ pressed }) => ({ ...shape, opacity: pressed ? PRESSED : 1 })}
     >
@@ -95,23 +98,23 @@ function Picture({ pages, cv: { mark }, open, onOpen }: PictureProps) {
 
 /** The first page of the file employers get, and the way to all of them. The computer has no picture
  * of a Word file. */
-export function FirstPage({ cv, open }: FirstPageProps) {
+export function FirstPage({ cv, open, old }: FirstPageProps) {
   const { id, file } = cv;
   const { t } = useTranslation();
   const own = file?.goes === true;
   const navigation = useNavigation<NativeStackNavigationProp<Screens>>();
   const [pages] = useState(() => new CvPages(link.ask, { id, own }));
   const opens = () => navigation.navigate("cvFile", { id, own });
-  if (own && file.kind === "docx")
+  if (own && (file.kind === "docx" || file.unread === true))
     return (
       <Card>
-        <Instead text={t("cvs.wordFile")} />
+        <Instead text={file.unread === true ? t("cvs.fileUnread") : t("cvs.wordFile")} />
       </Card>
     );
   return (
     <Card inset={0}>
-      <Picture {...{ pages, cv, open }} onOpen={opens} />
-      <LinkRow label={t("job.pages.see")} onPress={opens} />
+      <Picture {...{ pages, cv, open, old }} onOpen={opens} />
+      <LinkRow label={t("job.pages.see")} disabled={old} onPress={opens} />
     </Card>
   );
 }

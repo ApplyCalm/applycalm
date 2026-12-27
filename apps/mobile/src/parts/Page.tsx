@@ -49,6 +49,14 @@ function useLift(frame: Part) {
         }),
       );
     });
+    typed.bringsBy(({ current: part }) => {
+      if (part === null) return;
+      frame.current?.measureInWindow((_x, top) =>
+        part.measureInWindow((_partX, partTop) =>
+          scroll.current?.scrollTo({ y: Math.max(0, offsetRef.current + partTop - top - SPACE.l) }),
+        ),
+      );
+    });
     const shown = Keyboard.addListener("keyboardDidShow", typed.roomChanged);
     return () => shown.remove();
   }, [frame, typed]);

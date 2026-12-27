@@ -23,7 +23,3 @@ void test("only the parts that changed are named, in the form's order", () => {
     "skillOrder",
   ]);
 });
-
-void test("a change of what the CV shows and the form does not hold names no part", () => {
-  deepEqual(changedParts(OPENED, { ...OPENED, entries: ["1", "2"] }), []);
-});

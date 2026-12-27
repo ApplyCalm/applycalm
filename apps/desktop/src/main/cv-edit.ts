@@ -94,6 +94,10 @@ export const saveCvEdit = (input: CvEditInput) =>
     return yield* sql.withTransaction(saving);
   });
 
+/** As `saveCvEdit`, for the form on the computer's page, which says that the CV was removed. */
+export const saveCvForm = (input: CvEditInput) =>
+  saveCvEdit(input).pipe(Effect.catchTag("CvNotFound", () => Effect.succeed("gone" as const)));
+
 /** Saves the template the person chose for a CV on its page, and changes nothing else of it. */
 export const saveCvTemplate = ({ id, template }: CvTemplateInput) =>
   Effect.gen(function* () {

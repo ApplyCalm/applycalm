@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Keyboard, View } from "react-native";
 import { Button } from "../../parts/Button.tsx";
@@ -20,6 +20,9 @@ interface TextPartProps {
   readonly editable: boolean;
   /** Why it cannot be saved like this. */
   readonly problem?: string | undefined;
+  /** How often the person pressed Save while this was the first thing to mend. The page then moves
+   * here, as Save stands far below. */
+  readonly tries?: number;
   /** What the computer has now, where the person changed it too. */
   readonly theirs?: string | undefined;
   readonly onChange: (text: string) => void;
@@ -31,11 +34,14 @@ const onOneLine = (text: string) => text.replaceAll(/\s*[\r\n]+\s*/g, " ");
 /** One text of the CV under its name, which the page keeps over the keyboard while it is typed. */
 export function TextPart(props: TextPartProps) {
   const { label, hint, value, short = false, maxLength, editable, problem, theirs } = props;
-  const { onChange } = props;
+  const { tries = 0, onChange } = props;
   const { t } = useTranslation();
-  const { part, onLayout, typing } = useOverKeyboard();
+  const { part, onLayout, brings, typing } = useOverKeyboard();
   const [typed, setTyped] = useState(false);
   useEndOfTyping(typing);
+  useEffect(() => {
+    if (tries > 0) brings();
+  }, [tries, brings]);
   const turn = (on: boolean) => {
     setTyped(on);
     (on ? typing.onFocus : typing.onBlur)();

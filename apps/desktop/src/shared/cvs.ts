@@ -58,8 +58,8 @@ export const CvEditInputSchema = Schema.Struct({
 });
 export type CvEditInput = typeof CvEditInputSchema.Type;
 
-/** What a save came to: done, or nothing, as the CV is another than the form was opened on. */
-const CvSavedSchema = Schema.Literals(["done", "changedSince"]);
+/** What a save came to: done, or nothing, as the CV is another than the form was opened on, or gone. */
+const CvSavedSchema = Schema.Literals(["done", "changedSince", "gone"]);
 export type CvSaved = typeof CvSavedSchema.Type;
 export const parseCvSaved = Schema.decodeUnknownSync(CvSavedSchema);
 

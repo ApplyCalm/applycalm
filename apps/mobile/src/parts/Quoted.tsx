@@ -2,6 +2,7 @@ import { View } from "react-native";
 import { directionOf } from "../languages.ts";
 import { useColours, useDirection } from "../theme/look.tsx";
 import { CORNER, SPACE } from "../theme/tokens.ts";
+import { Outside } from "./Outside.tsx";
 import { Words } from "./Words.tsx";
 
 interface QuotedProps {
@@ -18,11 +19,14 @@ export function Quoted({ title, text, site, onPage = false }: QuotedProps) {
   const colours = useColours();
   const own = directionOf(text, useDirection());
   const address = site !== undefined;
+  const label = (
+    <Words size="small" weight="strong" tone="inkMuted">
+      {title}
+    </Words>
+  );
   return (
     <View style={{ gap: SPACE.xs }}>
-      <Words size="small" weight="strong" tone="inkMuted">
-        {title}
-      </Words>
+      {onPage ? <Outside>{label}</Outside> : label}
       <View
         style={{
           gap: SPACE.xs,

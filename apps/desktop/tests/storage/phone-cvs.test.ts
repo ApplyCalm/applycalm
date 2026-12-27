@@ -81,12 +81,14 @@ void test("a phone opens a CV with the entries it can show, the person's file an
     assert.equal(await value("cvToEdit", "99"), null);
   }));
 
-void test("a file of the person's that is gone from the disk is not named, and is not chosen", () =>
+void test("a file of the person's that cannot be read is named as such, and is not chosen", () =>
   withPhoneAndCv(async ({ opened, value, cv, gives, folder }) => {
     await gives();
     rmSync(join(folder, "cvs", cv), { recursive: true });
     const { read, form } = await opened(cv);
-    assert.equal(read.file, undefined);
+    // The CV's removal takes its record and what is left of it, so the phone has to name it.
+    const { name, unread } = read.file ?? assert.fail("The file is named");
+    assert.deepEqual([name, unread], ["Rana.pdf", true]);
     const { id, mark } = form;
     assert.equal(await value("chooseCvSent", { id, own: true, mark }), "changedSince");
   }));
@@ -225,6 +227,12 @@ void test("a page names the CV it was drawn from, also when that changed as it w
     await changing;
     assert.deepEqual(drawn, { ...DRAWN, mark: before });
     assert.notEqual((await opened(cv)).form.mark, before);
+  }));
+
+void test("a page past the end of a CV that got shorter is told apart from a refusal", () =>
+  withPhoneAndCv(async ({ value, cv, drawing }) => {
+    drawing.answer = () => "noPage";
+    assert.equal(readPicture(await value("cvPicture", { id: cv, own: false, page: 2 })), "noPage");
   }));
 
 void test("a CV that more applications used than fit one answer says how many there are", () =>

@@ -17,11 +17,18 @@ export const liftOver = (part: Span, room: Span): number =>
 export function typedPart<Part>() {
   let typed: Part | undefined;
   let lift: ((part: Part) => void) | undefined;
+  let bring: ((part: Part) => void) | undefined;
   return {
     /** How the page moves until a part stands over the keyboard. */
     movesBy: (moves: (part: Part) => void): void => {
       lift = moves;
     },
+    /** How the page moves until a part starts at its top. */
+    bringsBy: (moves: (part: Part) => void): void => {
+      bring = moves;
+    },
+    /** Moves the page to `part`, which has something to say. */
+    brings: (part: Part): void => bring?.(part),
     typesIn: (part: Part): void => {
       typed = part;
       lift?.(part);

@@ -14,7 +14,7 @@ import type { Ask } from "./open-job.ts";
 
 /** Why there are no pages: the CV changed, is gone or waits no more, the agent is at work, or the
  * file is one the computer draws no pages of. */
-export type NoPages = Extract<CvPage | CvPicture, string>;
+export type NoPages = Exclude<Extract<CvPage | CvPicture, string>, "noPage">;
 
 export interface PagesShown {
   /** How many pages the phone shows, once the computer said. */
@@ -131,6 +131,7 @@ export class CvPages {
   #took(page: number, came: Option.Option<CvPage | CvPicture>): void {
     const { pictures, failed } = this.#shown;
     if (Option.isNone(came)) this.#show({ failed: new Set([...failed, page]) });
+    else if (came.value === "noPage") this.#shorter(page);
     else if (typeof came.value === "string") this.#show({ pictures: new Map(), none: came.value });
     else {
       const { pages } = came.value;
@@ -145,6 +146,16 @@ export class CvPages {
         mark,
       });
     }
+  }
+
+  /** The file has fewer pages than the phone was told, so it is another one by now. */
+  #shorter(page: number): void {
+    if (page === 1) {
+      this.#show({ failed: new Set([page]) });
+      return;
+    }
+    this.#wanted = [1];
+    this.#show(EMPTY);
   }
 
   #show(change: Partial<PagesShown>): void {

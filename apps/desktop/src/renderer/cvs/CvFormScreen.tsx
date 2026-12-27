@@ -3,6 +3,7 @@ import type { CvEditInput, CvToEdit } from "../../shared/cvs.ts";
 import { PageAddressContext } from "../frame/page-address.ts";
 import { formShowing } from "../profile/saves.ts";
 import type { SettingsState } from "../use-settings.ts";
+import type { Found } from "./CvClash.tsx";
 import { CvForm } from "./CvForm.tsx";
 import { Cvs } from "./Cvs.tsx";
 
@@ -20,24 +21,23 @@ interface OpenedProps extends Pick<CvFormScreenProps, "route" | "state"> {
   readonly onTake: (cv: CvToEdit) => void;
 }
 
-/** The form on `cv`, whose save keeps nothing once the CV is another one. */
+/** The form on `cv`, whose save keeps nothing once the CV is another one or gone. */
 function Opened({ route, state, cv, goes, onTake }: OpenedProps) {
   const { id } = cv;
-  const [newer, setNewer] = useState<CvToEdit>();
+  const [there, setThere] = useState<Found["there"]>();
   const save = async (input: CvEditInput) => {
     if ((await window.applycalm.saveCv(input)) === "done") {
       goes(`#cv/${id}`);
       return undefined;
     }
-    const there = await window.applycalm.cvToEdit(id);
-    if (there === null) goes("#cv");
-    else setNewer(there);
+    const found = await window.applycalm.cvToEdit(id);
+    setThere((before) => ({ cv: found, save: (before?.save ?? 0) + 1 }));
     return "stays" as const;
   };
   return (
     <CvForm
       {...{ route, state, cv, save }}
-      clash={newer && { opened: cv, newer, take: () => onTake(newer) }}
+      elsewhere={there && { there, onTake, onLeave: () => goes("#cv") }}
       remove={async () => {
         await window.applycalm.removeCv(id);
         goes("#cv");

@@ -128,17 +128,18 @@ void test("a phone that holds no tab reaches the other calls of the list alone",
       ...site,
       after: null,
     };
-    const tried = await Promise.allSettled(
-      CallName.literals.map((name) => calls.make({ name, input }, CALLER, readOf(workspace))),
-    );
-    const others = CallName.literals.filter((name) => !ON_TAB.includes(name));
-    assert.deepEqual(others.toSorted(), Object.keys(ALLOWED));
-    const refused = CallName.literals.filter((_name, at) => {
-      const end = tried[at];
-      return end?.status === "rejected" && end.reason instanceof Refused;
-    });
+    const refused: string[] = [];
+    const heard: Record<string, string | undefined> = {};
+    for (const name of CallName.literals) {
+      reached.clear();
+      const [end] = await Promise.allSettled([
+        calls.make({ name, input }, CALLER, readOf(workspace)),
+      ]);
+      if (end.status === "rejected" && end.reason instanceof Refused) refused.push(name);
+      else heard[name] = [...reached].join();
+    }
     assert.deepEqual(refused, ON_TAB);
-    assert.deepEqual([...reached].toSorted(), Object.values(ALLOWED).toSorted());
+    assert.deepEqual(heard, ALLOWED);
   }));
 
 void test("a phone reads that a form is the computer's while the person's own setup is on", () =>

@@ -42,13 +42,19 @@ interface Limit {
 /** When a usage limit resets, and what to do until then. */
 export function limitWords(t: TFunction, limit: Limit): string {
   const { resetsAt, now, canRetry, language } = limit;
-  if (resetsAt === undefined) return t("job.after.limitUnknown");
+  if (resetsAt === undefined)
+    return canRetry ? t("job.after.limitUnknown") : t("job.after.limitUnknownThere");
   const at = Date.parse(resetsAt);
   if (at <= now) return canRetry ? t("job.after.limitOver") : t("job.after.limitOverThere");
   const as = (style: Intl.DateTimeFormatOptions) =>
     new Intl.DateTimeFormat(LOCALE[language], style).format(at);
   const time = as({ hour: "numeric", minute: "2-digit" });
-  return dayNumber(at) === dayNumber(now)
-    ? t("job.after.limitToday", { time })
-    : t("job.after.limitOn", { date: as({ day: "numeric", month: "long" }), time });
+  if (dayNumber(at) === dayNumber(now))
+    return canRetry
+      ? t("job.after.limitToday", { time })
+      : t("job.after.limitTodayThere", { time });
+  const date = as({ day: "numeric", month: "long" });
+  return canRetry
+    ? t("job.after.limitOn", { date, time })
+    : t("job.after.limitOnThere", { date, time });
 }

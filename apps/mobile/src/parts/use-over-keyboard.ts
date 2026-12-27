@@ -12,6 +12,8 @@ export function useOverKeyboard() {
     () => ({
       part,
       onLayout: () => typed.changed(part),
+      /** Moves the page to the part, for what it has to say. */
+      brings: () => typed.brings(part),
       typing: { onFocus: () => typed.typesIn(part), onBlur: () => typed.left(part) },
     }),
     [typed],
