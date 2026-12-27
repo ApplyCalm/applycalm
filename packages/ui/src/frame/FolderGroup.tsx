@@ -7,7 +7,7 @@ import {
   SquarePen,
 } from "lucide-react";
 import { type ReactNode, useId, useRef } from "react";
-import { IconButton } from "../Button.tsx";
+import { FOCUS, IconButton } from "../Button.tsx";
 import { CutText } from "../CutText.tsx";
 import { Icon } from "../Icon.tsx";
 import type { RowMenu } from "./JobRow.tsx";
@@ -23,6 +23,8 @@ export interface Folder<R extends { readonly id: string }> {
   readonly onOpen: (open: boolean) => void;
   /** Said in place of the rows of an open folder that has none. */
   readonly empty: string;
+  /** Where that line leads, if anywhere. */
+  readonly emptyHref?: string | undefined;
   /** What goes on in the folder itself, said while it is open too. */
   readonly doing?: ReactNode;
   /** What a row folded away asks of the person. */
@@ -154,7 +156,17 @@ export function FolderGroup<R extends { readonly id: string }>(props: FolderGrou
       <Heading folder={folder} list={list} menu={menu} onPick={onPick} />
       {folder.open && rows.length === 0 ? (
         <p id={list} className="ps-8 pe-2 pb-1 text-small text-ink-muted">
-          {folder.empty}
+          {folder.emptyHref === undefined ? (
+            folder.empty
+          ) : (
+            <a
+              href={folder.emptyHref}
+              onClick={onPick}
+              className={`rounded-chip text-link underline ${FOCUS}`}
+            >
+              {folder.empty}
+            </a>
+          )}
         </p>
       ) : (
         <ul

@@ -3,13 +3,13 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createInstance } from "i18next";
 import en from "../../../locales/en/app.json" with { type: "json" };
-import { lookSign } from "../../../src/renderer/frame/look-sign.ts";
+import { listLine, lookSign } from "../../../src/renderer/frame/look-sign.ts";
 import type { SavedSearch } from "../../../src/shared/searches.ts";
 
 const AT = "2026-12-27T09:00:00.000Z";
 const one = (id: string, look: Partial<NonNullable<SavedSearch["look"]>> = {}) => ({
   id,
-  look: { works: false, cut: false, jobs: 12, lookedAt: AT, ...look },
+  look: { now: "ended" as const, jobs: 12, lookedAt: AT, ...look },
 });
 
 async function signs(searches: Parameters<typeof lookSign>[2], visits = {}) {
@@ -19,7 +19,7 @@ async function signs(searches: Parameters<typeof lookSign>[2], visits = {}) {
 }
 
 void test("one at work comes first, and leads to its list", async () => {
-  const found = await signs([one("1"), one("2", { works: true })]);
+  const found = await signs([one("1"), one("2", { now: "reading" })]);
   assert.deepEqual(found, { sign: { kind: "works", words: "Looking now" }, search: "2" });
 });
 
@@ -40,10 +40,25 @@ void test("two lists count together, and name no single one", async () => {
 });
 
 void test("one that stopped early says so, and a search with no list says nothing", async () => {
-  const cut = await signs([one("1", { cut: true, jobs: 0 })]);
+  const cut = await signs([one("1", { now: "cut", jobs: 0 })]);
   assert.deepEqual(cut, {
     sign: { kind: "warning", words: "Looking for jobs stopped early" },
     search: "1",
   });
   assert.equal(await signs([{ id: "1", look: null }, one("2", { lookedAt: null })]), undefined);
+});
+
+void test("a folder with no application says what its list holds, and one with no list nothing", async () => {
+  const i18n = createInstance();
+  await i18n.init({ lng: "en", resources: { en: { translation: en } } });
+  const line = (look: Partial<NonNullable<SavedSearch["look"]>>) =>
+    listLine(i18n.t, "en", one("1", look).look);
+  assert.equal(line({ now: "reading", jobs: 0 }), "Looking now");
+  assert.equal(line({ now: "comparing" }), "Looking now");
+  assert.equal(line({ jobs: 6 }), "6 jobs found");
+  assert.equal(line({ now: "cut", jobs: 6 }), "6 jobs found");
+  assert.equal(line({ now: "cut", jobs: 0 }), "Looking for jobs stopped early");
+  assert.equal(line({ jobs: 0 }), "No new jobs found");
+  assert.equal(line({ jobs: 0, lookedAt: null }), undefined);
+  assert.equal(listLine(i18n.t, "en", null), undefined);
 });

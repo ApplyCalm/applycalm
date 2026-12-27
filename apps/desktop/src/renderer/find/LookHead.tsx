@@ -10,9 +10,11 @@ import { RowMenuContext } from "../frame/row-menu.ts";
 import { searchMenuId } from "../frame/SearchActions.tsx";
 import { useLocale } from "../i18n.ts";
 import { pickerWords } from "../picker-words.ts";
+import { useTabState } from "../workspace/LiveBrowser.tsx";
 import { ADD_CHIP, ADD_ITEM, Chip, Chips } from "./Chips.tsx";
 import { FIND_ROUTE } from "./find-route.ts";
 import type { Chip as Used, FoundList, Offer } from "./found-list.ts";
+import { offersPage } from "./list-page.ts";
 import type { LookActions } from "./look-actions.ts";
 
 interface ListHeaderProps {
@@ -149,6 +151,8 @@ export function LookHead({ look, list, actions }: LookHeadProps) {
   const { t } = useTranslation();
   const locale = useLocale();
   const working = isWorking(look);
+  // The browser says itself when it does not answer.
+  const onShow = useTabState(window.reportError)?.address;
   const status = statusWords(t, look, list.unjudged, locale);
   const { chips, offers } = list;
   const add =
@@ -175,13 +179,13 @@ export function LookHead({ look, list, actions }: LookHeadProps) {
       {working ? (
         <p className="px-4 text-small text-ink-muted">{t("findJobs.look.goesOn")}</p>
       ) : null}
-      {look.site === null || working ? null : (
+      {offersPage(look, onShow) ? (
         <div className="px-4">
           <Button size="small" icon={ExternalLink} onClick={actions.openPage}>
             {t("findJobs.look.page")}
           </Button>
         </div>
-      )}
+      ) : null}
       {chips.length === 0 && !filters ? null : (
         <div className="px-4">
           <Chips label={t("findJobs.look.filterName")}>

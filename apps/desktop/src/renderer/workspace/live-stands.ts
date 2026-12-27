@@ -14,6 +14,10 @@ export function approvalWaits({
   return { waiting: kind === "application" ? "suggestion" : "approval", agentAsks: true };
 }
 
+/** Whether a turn is due that only Continue starts, as the last one ended with words alone. */
+export const stoppedShort = (view: JobView): boolean =>
+  view.askedNothing === true && view.turnDue && !view.goingOn && view.waitsInLine !== true;
+
 function standsFor(view: JobView): Waiting | undefined {
   if (view.working || view.goingOn || view.waitsInLine === true) return undefined;
   if (view.needs === "form" || view.needs === "refill") return view.needs;
@@ -22,8 +26,9 @@ function standsFor(view: JobView): Waiting | undefined {
   if (view.needs === "again") return "tryAgain";
   if (view.needs === "agent")
     return view.runs.at(-1)?.events.at(-1)?.kind === "noCv" ? "noCv" : "provider";
-  // Its header says the saved status, as after the person took it out of the waiting line.
   const { status, postingClosedAt } = view.application;
+  if (status === "inProgress" && postingClosedAt === null && stoppedShort(view)) return "stopped";
+  // Its header says the saved status, as after the person took it out of the waiting line.
   const saved = postingClosedAt === null && (status === "needsYou" || status === "ready");
   return saved ? "savedStatus" : undefined;
 }

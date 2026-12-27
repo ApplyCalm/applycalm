@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { FoundJob, Look } from "../../../src/shared/find-jobs.ts";
 import {
+  answersTo,
   foundList,
   namesPay,
   stillTicked,
@@ -39,6 +40,7 @@ const look = (jobs: readonly FoundJob[], given: Partial<Look> = {}): Look => ({
   problem: null,
   resetsAt: null,
   provider: null,
+  page: "https://jobs.example.com/jobs",
   site: "jobs.example.com",
   elsewhere: false,
   lookedAt: "2026-12-03T14:00:00.000Z",
@@ -131,6 +133,35 @@ void test("a question waits until its page was read, and then stands alone", () 
   assert.equal(foundList(look(jobs, { filters })).question?.label, "German");
   assert.equal(foundList(look(jobs, { filters, stage: "reading" })).question, undefined);
   assert.equal(foundList(look(jobs, { filters, stage: "judging" })).question?.label, "German");
+});
+
+/** What each answer to the question about German leaves out, which the list then does. */
+const answered = (jobs: readonly FoundJob[]) => {
+  const asked = foundList(look(jobs, { filters: [{ label: "German", keep: "ask" }] })).question;
+  const answers = asked === undefined ? [] : answersTo(asked);
+  for (const { keep, out } of answers) {
+    const then = foundList(look(jobs, { filters: [{ label: "German", keep }] }));
+    assert.equal(then.out.length, out, keep);
+  }
+  return answers.map(({ keep, out }) => [keep, out]);
+};
+
+void test("each answer to the question leaves out as many jobs as it says", () => {
+  const [first, second] = [job("1", { facts: [german] }), job("2", { facts: [german] })];
+  const welcomes = job("3", { facts: [plus] });
+  assert.deepEqual(answered([first, second, welcomes, job("4")]), [
+    ["plus", 2],
+    ["out", 3],
+    ["show", 0],
+  ]);
+  assert.deepEqual(answered([first, second, job("4")]), [
+    ["out", 2],
+    ["show", 0],
+  ]);
+  assert.deepEqual(answered([welcomes, job("4")]), [
+    ["out", 1],
+    ["show", 0],
+  ]);
 });
 
 void test("a tick is the person's, at most ten, and never on a job applied to already", () => {

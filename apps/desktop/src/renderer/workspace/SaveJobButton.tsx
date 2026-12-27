@@ -11,7 +11,7 @@ import { canSavePage } from "./save-page.ts";
 import { StandInContext } from "./stand-in.ts";
 
 /** Saves the current tab as a job, at most one save in flight, without overriding navigation. */
-function useSaveJob(onTrouble: () => void): {
+export function useSaveJob(onTrouble: () => void): {
   readonly saving: boolean;
   readonly save: () => void;
 } {

@@ -8,8 +8,11 @@ import { count } from "../format.ts";
 import { useLocale } from "../i18n.ts";
 import type { Listed } from "../preview/model.ts";
 import { statusMark, statusWord } from "../workspace/words.ts";
+import type { SavedSearch } from "../../shared/searches.ts";
+import { lookHash } from "../find/find-route.ts";
 import { useFrameData } from "./frame-data.ts";
 import { FolderLook } from "./FolderLook.tsx";
+import { listLine } from "./look-sign.ts";
 import { useFoldedSearches } from "./pane-store.ts";
 import { searchMenuId } from "./SearchActions.tsx";
 import { NO_SEARCH, searchFolders } from "./search-groups.ts";
@@ -45,6 +48,10 @@ function Waiting({ applications }: { readonly applications: readonly Listed[] })
   );
 }
 
+/** Where the line of an empty folder leads: to the list of its search, once a page was read. */
+const listHref = (search: SavedSearch | undefined): string | undefined =>
+  search?.look?.lookedAt ? lookHash(search.id) : undefined;
+
 /** A folder for each job search and one for the rest, or undefined while the person has no search. */
 export function useSearchFolders<R extends Row>(rows: readonly R[]): Folder<R>[] | undefined {
   const { t } = useTranslation();
@@ -61,7 +68,8 @@ export function useSearchFolders<R extends Row>(rows: readonly R[]): Folder<R>[]
       rows: held,
       open: !folded.has(id),
       onOpen: (open) => fold(id, open),
-      empty: t("frame.nothingInProgress"),
+      empty: listLine(t, locale, search?.look ?? null) ?? t("frame.nothingInProgress"),
+      emptyHref: listHref(search),
       doing: search && <FolderLook search={search} />,
       waiting: <Waiting applications={workingOn.filter((job) => ids.has(job.id))} />,
       actions:

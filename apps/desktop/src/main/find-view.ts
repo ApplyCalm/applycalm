@@ -23,8 +23,9 @@ export const listedLook = ({ id, name, stage, pageUrl, lookedAt, jobs }: Listed)
 export function searchLook(look: Listed | undefined): SavedSearch["look"] {
   if (look === undefined) return null;
   const { stage, jobs, lookedAt } = look;
-  const works = stage === "reading" || stage === "judging";
-  return { works, cut: stage === "failed" || stage === "stopped", jobs, lookedAt };
+  const at = { reading: "reading", judging: "comparing", failed: "cut", stopped: "cut" } as const;
+  const now = stage === "new" || stage === "done" ? "ended" : at[stage];
+  return { now, jobs, lookedAt };
 }
 
 /** The look as the page draws it, with the provider it `asks` a yes for, if any. */
@@ -35,6 +36,7 @@ export const shownLook = (look: Stored, asks: Look["provider"]): Look | null => 
     ...rest,
     id: String(id),
     provider: asks,
+    page: pageUrl,
     site,
     elsewhere: jobs.some(({ address }) => siteOf(address) !== site),
     jobs: jobs.map(({ application, cv, ...job }) => ({

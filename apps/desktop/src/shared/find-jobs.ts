@@ -64,7 +64,8 @@ const LookSchema = Schema.Struct({
       eachTime: Schema.Boolean,
     }),
   ),
-  /** The site of the page read last. */
+  /** The address of the page read last, and its site. */
+  page: Schema.NullOr(Schema.String),
   site: Schema.NullOr(Schema.String),
   /** Whether some of its jobs are on another site than that. */
   elsewhere: Schema.Boolean,

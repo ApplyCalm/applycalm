@@ -138,6 +138,8 @@ void test(
       const address = page.getByRole("textbox", { name: say("browser.address") });
       await shown(page.locator("[data-part=find-here]:not(:disabled)"), { timeout: STEP_MS });
       assert.equal(await address.inputValue(), listAt("jobs-drawn"));
+      // The page is on show now, so nothing offers to open it.
+      await shown(button(page, say("findJobs.look.page")), { state: "detached" });
       assert.equal(toldTasks(userData).length, 2);
       await asksOnceMore(page, say);
       await listCard(page)

@@ -64,12 +64,16 @@ export const markUnread = (id: string): void => keep(withUnread(visitsNow(), id)
 
 const lookKey = (search: string): string => `look-${search}`;
 
+/** Whether a page is read for a list now, or its jobs are compared. */
+export const looksNow = ({ now }: Pick<NonNullable<SavedSearch["look"]>, "now">): boolean =>
+  now === "reading" || now === "comparing";
+
 /** Whether a look of this search ended, and the person has not opened its list since. */
 export function lookUnseen(
   visits: Visits,
   { id, look }: Pick<SavedSearch, "id" | "look">,
 ): boolean {
-  if (look === null || look.works || look.lookedAt === null) return false;
+  if (look === null || looksNow(look) || look.lookedAt === null) return false;
   return visits[lookKey(id)] !== look.lookedAt;
 }
 

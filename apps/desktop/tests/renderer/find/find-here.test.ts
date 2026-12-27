@@ -1,7 +1,7 @@
 // What came of a press on Find jobs here, once the person may have gone on (ARCHITECTURE §6.6).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { shownHere } from "../../../src/renderer/find/find-here.ts";
+import { pressNow, shownHere } from "../../../src/renderer/find/find-here.ts";
 
 const why = (reason: "unreadable" | "private") => ({ kind: "refused", why: reason }) as const;
 const ASK = {
@@ -22,4 +22,15 @@ void test("an answer for a page the person left shows nothing on the next one", 
 void test("a page that moved on by itself still says that it could not be read", () => {
   assert.ok(shownHere(why("unreadable"), { route: true, page: false }));
   assert.ok(!shownHere(why("unreadable"), { route: false, page: false }));
+});
+
+const list = (now: "reading" | "comparing" | "ended") => ({ page: true, pressing: false, now });
+
+void test("Find jobs here is off while the list that is open is read or compared", () => {
+  assert.equal(pressNow(list("reading")), "reading");
+  assert.equal(pressNow(list("comparing")), "comparing");
+  assert.equal(pressNow(list("ended")), "ready");
+  assert.equal(pressNow({ page: true, pressing: false, now: undefined }), "ready");
+  assert.equal(pressNow({ page: true, pressing: true, now: undefined }), "reading");
+  assert.equal(pressNow({ page: false, pressing: false, now: "ended" }), "noPage");
 });
