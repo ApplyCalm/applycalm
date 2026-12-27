@@ -908,15 +908,13 @@ The numbers from 972 to 979 are left for other branches.
 987. Keep a still picture of the page behind the question "Close this page?", as More does, in place of the empty pane.
 988. Close a browser tab with the middle button of the mouse, as browsers do.
 989. Show a sign on Try again over the page while a change is saved once more. It is off meanwhile, and a slow disk shows nothing (`SaveNotice.tsx`).
-
-
 990. Let a web search for pages, and a look at a list, go on by themselves once a usage limit resets. Both wait for the person's press now, and the notice says so. An application has such a wait (`goOnAt` in `find-chosen.ts`), and a look has none (`find-flow.ts`).
 991. Stop a public page from sending the tab on to an address in the person's own network, for every page the person or the agent opens. Today such a page may be asked for, though ApplyCalm never reads it or sends it to the AI (`will-redirect` in `tab.ts`).
-992. Say why a change of an application could not be saved where the app knows it, as with a full disk or a status that changed meanwhile (`save-failure.ts`).
-993. Let a screen reader hear "Saved" also while the sidebar offers an undo (`UndoVoice.tsx`).
-994. Keep the first browser tab empty when an address typed there turns out a download. It counts as a tab with a page from then on (`tab.ts`).
-995. Close an error page and a crashed page with no question. The form they stand in for is gone (`page-started.ts`).
-996. Say so over the page when a status moved on the record can't be saved, as the other changes there do (`onMove` in `ApplicationsScreen.tsx`).
 992. Say in a list that the AI's no had no proof, and not that the posting doesn't say it. ApplyCalm counts a no as unknown when the row does not hold its words, so a job that shows its pay can say “Doesn't say” of the wish for one (`provenJobs` in `tools/find-jobs.ts`, `Facts` in `JobRows.tsx`).
 993. Let Stop end a listed page also while its new tab sets up its colours. It takes effect only after that now, up to 30 seconds later (`openAddress`, `first-page.ts`).
 994. Open the page of a list at the address a sign-in led to. “Open the page” goes to the address that was listed, where the site may ask to sign in once more (`page_url`, `find-sign-in.ts`).
+995. Say why a change of an application could not be saved where the app knows it, as with a full disk or a status that changed meanwhile (`save-failure.ts`).
+996. Let a screen reader hear "Saved" also while the sidebar offers an undo (`UndoVoice.tsx`).
+997. Keep the first browser tab empty when an address typed there turns out a download. It counts as a tab with a page from then on (`tab.ts`).
+998. Close an error page and a crashed page with no question. The form they stand in for is gone (`page-started.ts`).
+999. Say so over the page when a status moved on the record can't be saved, as the other changes there do (`onMove` in `ApplicationsScreen.tsx`).
