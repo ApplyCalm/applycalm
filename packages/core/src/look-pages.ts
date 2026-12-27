@@ -89,8 +89,7 @@ export const beginSearch = (search: number) =>
         ended_at: null,
         found: 0,
         compared: null,
-        // The list says since when it searches, and the start page puts it first.
-        looked_at: new Date(yield* Clock.currentTimeMillis).toISOString(),
+        searched_at: new Date(yield* Clock.currentTimeMillis).toISOString(),
       };
       yield* sql`UPDATE job_looks SET ${sql.update(begun)} WHERE search_id = ${search}`;
     });
@@ -99,7 +98,7 @@ export const beginSearch = (search: number) =>
 
 /**
  * Keeps the pages a web search listed, in place of those of an earlier one that nobody read, and
- * answers how many of them the list did not have.
+ * answers how many of them the list did not have. With none that is new, those from before stay.
  */
 export const keepPages = (search: number, pages: readonly FoundPage[]) =>
   Effect.gen(function* () {
@@ -110,6 +109,8 @@ export const keepPages = (search: number, pages: readonly FoundPage[]) =>
       if (look.length === 0) yield* new SearchNotFound({ id: search });
       const had = new Set((yield* pagesOf(search)).map(({ address }) => address));
       const listed = pages.slice(0, PAGES_MAX);
+      const found = listed.filter(({ address }) => !had.has(address)).length;
+      if (found === 0) return found;
       yield* sql`DELETE FROM look_pages WHERE search_id = ${search} AND read_at IS NULL`;
       for (const { address, title, why } of listed) {
         const row = { search_id: search, address, title, why };
@@ -117,7 +118,6 @@ export const keepPages = (search: number, pages: readonly FoundPage[]) =>
           INSERT INTO look_pages ${sql.insert(row)} ON CONFLICT (search_id, address) DO NOTHING
         `;
       }
-      const found = listed.filter(({ address }) => !had.has(address)).length;
       yield* sql`UPDATE job_looks SET found = ${found} WHERE search_id = ${search}`;
       return found;
     });
@@ -130,17 +130,21 @@ export interface PageAt {
   readonly title: string;
   /** The page of the look the person chose. */
   readonly row?: number | undefined;
+  /** The page that asked for a password in this tab, whose sign-in may have led here. */
+  readonly after?: number | undefined;
 }
 
 /** The page of `search` that is read now, with the title it has itself, or null for one not listed. */
-export const pageRead = (search: number, { address, title, row }: PageAt) =>
+export const pageRead = (search: number, { address, title, row, after }: PageAt) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const pages = yield* pagesOf(search);
     const same = plainAddress(address);
     const page =
       pages.find(({ id }) => id === row) ??
-      pages.find((each) => plainAddress(each.address) === same);
+      pages.find((each) => plainAddress(each.address) === same) ??
+      // Once it was read, that tab may show any other page.
+      pages.find(({ id, signIn }) => id === after && signIn);
     if (page === undefined) return null;
     const own = title.trim();
     if (own !== "") yield* sql`UPDATE look_pages SET title = ${own} WHERE id = ${page.id}`;

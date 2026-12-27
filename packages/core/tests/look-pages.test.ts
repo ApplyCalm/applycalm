@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   addLook,
+  beginJudge,
   beginRead,
   endLook,
   keepJudged,
@@ -62,7 +63,9 @@ void test("a search keeps its pages in their order, six at most, and none is rea
     const names = ["a", "b", "c", "d", "e", "f", "g"];
     const search = await searched(folder, names);
     const look = await inStore(folder, lookOf(search));
-    assert.deepEqual([look.stage, look.searched, look.lookedAt], ["done", true, at]);
+    // No page was looked at yet. The web was searched.
+    const times = [look.lookedAt, look.searchedAt];
+    assert.deepEqual([look.stage, look.searched, ...times], ["done", true, null, at]);
     assert.equal(PAGES_MAX, 6);
     assert.deepEqual(
       await pagesNow(folder, search),
@@ -142,6 +145,12 @@ void test("a search tells how many of its pages are new, and one the person has 
     assert.equal(await inStore(folder, keepPages(search, pages)), 1);
     assert.equal(await found(), 1);
     assert.equal(await inStore(folder, keepPages(search, pages)), 0);
+    // With none that is new, those from before stay, as the page says.
+    const titles = async () => (await pagesNow(folder, search)).map(({ title }) => title);
+    const all = await titles();
+    assert.equal(all.length, 3);
+    assert.equal(await inStore(folder, keepPages(search, [page("kestrel")])), 0);
+    assert.deepEqual(await titles(), all);
   }));
 
 void test("a page that asks to sign in says so until it is read", () =>
@@ -158,6 +167,25 @@ void test("a page that asks to sign in says so until it is read", () =>
     assert.equal(await inStore(folder, asksSignIn(search, 999)), undefined);
   }));
 
+void test("a page a sign-in led to counts for the one that asked, unless it is listed itself", () =>
+  inFolder(async (folder) => {
+    const reads = async (search: number, address: string, after: number) => {
+      await inStore(folder, beginRead(search, { ...PROFILE, address, title: "", after }));
+      await inStore(folder, keepRead(search, read([JOB])));
+      const { pages } = await inStore(folder, lookOf(search));
+      return pages.find(({ last }) => last)?.title;
+    };
+    const search = await searched(folder, ["kestrel", "orchard"]);
+    const first = (await inStore(folder, lookOf(search))).pages[0]?.id ?? 0;
+    const LED = "https://kestrel.example.com/all";
+    assert.equal(await reads(search, LED, first), undefined, "it asked for no password");
+    await inStore(folder, asksSignIn(search, first));
+    assert.equal(await reads(search, page("orchard").address, first), "Jobs at orchard");
+    assert.equal(await reads(search, LED, first), "Jobs at kestrel");
+    // It was read, so the next page in that tab is another one.
+    assert.equal(await reads(search, LED, first), undefined);
+  }));
+
 void test("a search that failed or that the app's end cut short is known as a search", () =>
   inFolder(async (folder) => {
     const search = await searched(folder, []);
@@ -165,7 +193,8 @@ void test("a search that failed or that the app's end cut short is known as a se
     await inStore(folder, stopLeftLooks);
     const cut = await inStore(folder, lookOf(search));
     assert.deepEqual([cut.stage, cut.searched], ["stopped", true]);
-    await inStore(folder, endLook(search, { stage: "judging" }));
+    // What comes of a comparison after it is told as a comparison.
+    await inStore(folder, beginJudge(search));
     await inStore(folder, endLook(search, { stage: "failed", problem: "usageLimit" }));
     assert.equal((await inStore(folder, lookOf(search))).searched, false);
   }));

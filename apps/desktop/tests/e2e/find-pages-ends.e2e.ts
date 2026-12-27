@@ -6,13 +6,24 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import type { Page } from "playwright-core";
-import { freshFolder, LIMIT, setPageSize, shown, startApp, STEP_MS, watchFront } from "./app.ts";
+import {
+  freshFolder,
+  LIMIT,
+  type RunningApp,
+  setPageSize,
+  shown,
+  startApp,
+  STEP_MS,
+  watchFront,
+} from "./app.ts";
 import { listCard, listedTurn, scriptTurns, SITE } from "./find-jobs-steps.ts";
 import { at, button, forms, main, pageRow, searchTurn } from "./find-pages-steps.ts";
+import { tabPage, tabsAt } from "./fill-steps.ts";
 import { attachmentShot } from "./fit-steps.ts";
 import { toldTasks } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 import { opens } from "./profile-steps.ts";
+import { until } from "./until.ts";
 
 const neverInFront = watchFront();
 after(() => forms.close());
@@ -33,6 +44,10 @@ async function withNoSearch({ page, say, picture }: Way) {
   await page.reload();
   const cannot = main(page).getByText(say("findPages.note.cannot", { name: "Grok Build" }));
   await shown(cannot);
+  // With nothing written it would be off all the same.
+  await main(page)
+    .getByRole("textbox", { name: say("findJobs.ask") })
+    .fill("Map makers");
   assert.ok(await button(page, say("findJobs.next")).isDisabled());
   await picture("cannot-start");
   await main(page)
@@ -58,7 +73,6 @@ void test(
       searchTurn("en", { says: "[]" }),
       { calls: [], limitAt },
       { calls: [], waits: true },
-      searchTurn("en"),
     ]);
     const settings = { language: "en", appearance: "dark" } as const;
     const app = await startApp(userData, settings, { siteHere: SITE });
@@ -108,6 +122,38 @@ void test(
   },
 );
 
+/** Reads a page with no job in it, which says so. Its site changes its address while the card waits. */
+async function readsNone(
+  app: RunningApp,
+  say: Say,
+  empty: { address: string; title: string },
+  userData: string,
+) {
+  const { page } = app;
+  await pageRow(page, empty.title)
+    .getByRole("button", { name: new RegExp(`^${say("findPages.look")}`, "u") })
+    .click();
+  const yes = listCard(page).getByRole("button", { name: say("findJobs.site.yes") });
+  await shown(yes, { timeout: STEP_MS });
+  // The site notes something in the address of the page that stays, and the card stays with it.
+  const noted = `${empty.address}?view=all`;
+  await tabPage(app, empty.address).evaluate((url) => history.replaceState({}, "", url), noted);
+  await shown(page.locator(`[data-part=browser] input[value="${noted}"]`), {
+    timeout: STEP_MS,
+  });
+  assert.ok(await page.evaluate(() => window.applycalm.holdsLookPage({ search: "1", page: "2" })));
+  await yes.click();
+  await shown(main(page).getByText(say("findJobs.state.noListTitle")), { timeout: STEP_MS });
+  await shown(main(page).getByText(say("findPages.readNone")));
+  await attachmentShot(page, join(shots, "en-light-no-jobs.png"));
+  // Read again shows the tab it stands in, and opens no other.
+  await main(page)
+    .getByRole("button", { name: new RegExp(`^${say("findPages.lookAgain")}`, "u") })
+    .click();
+  await until("the second read", () => (toldTasks(userData).length === 3 ? true : undefined));
+  assert.deepEqual([tabsAt(page, noted), tabsAt(page, empty.address)], [1, 0]);
+}
+
 void test(
   "a page the person leaves while it opens is not read, and Stop ends one",
   LIMIT,
@@ -120,6 +166,7 @@ void test(
     const says = `I found two: ${JSON.stringify([slow, empty])}`;
     scriptTurns(userData, [
       { calls: [], finds: [[slow.address, empty.address]], says },
+      listedTurn([], []),
       listedTurn([], []),
     ]);
     const settings = { language: "en", appearance: "light" } as const;
@@ -157,17 +204,8 @@ void test(
       await attachmentShot(page, join(shots, "en-light-opening.png"));
       await row.getByRole("button", { name: say("findJobs.start.cancel") }).click();
       await unread();
-      // One with no job in it says so, and the other page still waits.
-      await pageRow(page, empty.title)
-        .getByRole("button", { name: new RegExp(`^${say("findPages.look")}`, "u") })
-        .click();
-      const yes = listCard(page).getByRole("button", { name: say("findJobs.site.yes") });
-      await shown(yes, { timeout: STEP_MS });
-      await yes.click();
-      await shown(main(page).getByText(say("findJobs.state.noListTitle")), { timeout: STEP_MS });
-      await shown(main(page).getByText(say("findPages.readNone")));
+      await readsNone(app, say, empty, userData);
       await shown(look);
-      await attachmentShot(page, join(shots, "en-light-no-jobs.png"));
     } finally {
       await app.close();
     }

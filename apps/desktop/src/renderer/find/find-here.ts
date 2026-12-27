@@ -88,7 +88,7 @@ interface Pressed {
 /** What Find jobs here does now. One look runs at a time, so the open list's own holds it. */
 export function pressNow({ page, pressing, now }: Pressed) {
   if (pressing || now === "reading") return "reading";
-  if (now === "comparing") return "comparing";
+  if (now === "searching" || now === "comparing") return now;
   return page ? "ready" : "noPage";
 }
 
@@ -119,6 +119,34 @@ interface Asked {
   readonly from: string;
 }
 
+/** Whether the listed page `asked` is about is still on show, as its site may change its address. */
+async function stillThere({ ask: { search, page } }: Asked): Promise<boolean> {
+  if (search === null || page === null) return false;
+  try {
+    return await window.applycalm.holdsLookPage({ search, page });
+  } catch (error) {
+    window.reportError(error);
+    return false;
+  }
+}
+
+/** The card a site gets, which goes once the browser shows another page than the one it is about. */
+function useCard() {
+  const [asked, setAsked] = useState<Asked>();
+  const now = useRef<Asked>(undefined);
+  const setCard = useCallback((next: Asked | undefined) => {
+    now.current = next;
+    setAsked(next);
+  }, []);
+  const leaves = useCallback(async () => {
+    const card = now.current;
+    if (card === undefined || (await stillThere(card))) return;
+    // Another card may stand there by now.
+    if (now.current === card) setCard(undefined);
+  }, [setCard]);
+  return { asked, setCard, leaves };
+}
+
 /** Opens the page the open list was read from. */
 function useOpensList(clear: () => void, refuses: (why: Refusal) => void) {
   const address = use(PageAddressContext);
@@ -137,22 +165,26 @@ function useOpensList(clear: () => void, refuses: (why: Refusal) => void) {
 function usePressing() {
   const address = use(PageAddressContext);
   const [at, setAt] = useState<{ readonly opening: string | undefined }>();
-  const [asked, setAsked] = useState<Asked>();
+  const { asked, setCard, leaves } = useCard();
   const [refusal, setRefusal] = useState<Refusal>();
   const inFlight = useRef(false);
   /** How often the person left a page. */
   const lefts = useRef(0);
   const clear = useCallback(() => {
     setRefusal(undefined);
-    setAsked(undefined);
-  }, []);
+    setCard(undefined);
+  }, [setCard]);
   useLeaves(
-    useCallback((where) => {
-      lefts.current += 1;
-      setAsked(undefined);
-      // That they left the page is what it says, so it stands while the next one comes.
-      setRefusal((now) => (where === "browser" && leftPage(now) ? now : undefined));
-    }, []),
+    useCallback(
+      (where) => {
+        lefts.current += 1;
+        if (where === "browser") void leaves();
+        else setCard(undefined);
+        // That they left the page is what it says, so it stands while the next one comes.
+        setRefusal((now) => (where === "browser" && leftPage(now) ? now : undefined));
+      },
+      [leaves, setCard],
+    ),
   );
   const run = useCallback(
     async (from: string, asks: () => Promise<LookHere>, opening?: string) => {
@@ -178,7 +210,7 @@ function usePressing() {
         if (result.kind === "looking") {
           if (stays().route) address.go(lookHash(result.search));
         } else if (result.kind !== "ask") refuses(result);
-        else if (shownHere(result, stays())) setAsked({ ask, about: result, from });
+        else if (shownHere(result, stays())) setCard({ ask, about: result, from });
       } catch (error) {
         window.reportError(error);
         refuses({ kind: "failed" });
@@ -187,7 +219,7 @@ function usePressing() {
         setAt(undefined);
       }
     },
-    [address, clear],
+    [address, clear, setCard],
   );
   const openList = useOpensList(clear, setRefusal);
   const [pressing, opening] = [at !== undefined, at?.opening];

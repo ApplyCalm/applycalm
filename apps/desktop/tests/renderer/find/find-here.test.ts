@@ -35,9 +35,14 @@ void test("after the yes to a site, a page that moved on by itself says that it 
   assert.ok(!shownHere(ASK, { ...moved, agreed: true }));
 });
 
-const list = (now: "reading" | "comparing" | "ended") => ({ page: true, pressing: false, now });
+const list = (now: "searching" | "reading" | "comparing" | "ended") => ({
+  page: true,
+  pressing: false,
+  now,
+});
 
 void test("Find jobs here is off while the list that is open is read or compared", () => {
+  assert.equal(pressNow(list("searching")), "searching");
   assert.equal(pressNow(list("reading")), "reading");
   assert.equal(pressNow(list("comparing")), "comparing");
   assert.equal(pressNow(list("ended")), "ready");

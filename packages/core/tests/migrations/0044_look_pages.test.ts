@@ -44,7 +44,7 @@ void test("a look from before keeps its page and stage, and has searched for non
       const sql = yield* SqlClient.SqlClient;
       return {
         looks: plain(
-          yield* sql`SELECT stage, page_url, searched, page_id, searched_for FROM job_looks`,
+          yield* sql`SELECT stage, page_url, searched, page_id, searched_for, searched_at FROM job_looks`,
         ),
         pages: yield* sql`SELECT * FROM look_pages`,
       };
@@ -58,6 +58,7 @@ void test("a look from before keeps its page and stage, and has searched for non
           searched: 0,
           page_id: null,
           searched_for: null,
+          searched_at: null,
         },
       ],
       pages: [],

@@ -8,7 +8,6 @@ import {
   listSearches,
   moveSearch,
   putInSearch,
-  removeSearch,
   renameSearch,
 } from "@applycalm/core/searches";
 import { CHANNELS } from "../shared/bridge.ts";
@@ -57,10 +56,6 @@ export function serveSearches(window: BrowserWindow, services: JobServices): voi
   });
   handle(window, CHANNELS.moveSearch, MoveSearchSchema, async ({ search, before }) => {
     await workspace(moveSearch(Number(search), searchNumber(before)));
-    send(CHANNELS.searchesChanged);
-  });
-  handle(window, CHANNELS.removeSearch, SearchIdSchema, async (search) => {
-    await workspace(removeSearch(Number(search)));
     send(CHANNELS.searchesChanged);
   });
   handle(window, CHANNELS.putInSearch, PutInSearchSchema, async ({ application, search }) => {

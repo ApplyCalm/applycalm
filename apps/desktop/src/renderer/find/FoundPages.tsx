@@ -26,21 +26,25 @@ interface FoundPagesProps {
 function useOpens(search: string) {
   const [trouble, setTrouble] = useState<Exclude<PageShown, "opened" | "away">>();
   const latest = useRef(0);
+  const [opening, setOpening] = useState<string>();
   const open = (page: string) => {
     setTrouble(undefined);
+    setOpening(page);
     latest.current += 1;
     const mine = latest.current;
     // An answer about a page pressed before says nothing of this one.
     const says = (shown: PageShown) => {
       const opened = shown === "opened" || shown === "away";
-      if (mine === latest.current) setTrouble(opened ? undefined : shown);
+      if (mine !== latest.current) return;
+      setTrouble(opened ? undefined : shown);
+      setOpening(undefined);
     };
     window.applycalm.openLookPage({ search, page }).then(says, (error: unknown) => {
       window.reportError(error);
       says("notOpened");
     });
   };
-  return { open, trouble };
+  return { open, opening, trouble };
 }
 
 /** How many of the pages the last search found, until one of them is read. */
@@ -58,7 +62,7 @@ function NewPages({ look }: { readonly look: Look }) {
 
 function PageRows({ look, state }: FoundPagesProps) {
   const { t } = useTranslation();
-  const { open, trouble } = useOpens(look.id);
+  const { open, opening, trouble } = useOpens(look.id);
   const next = nextPage(look.pages);
   return (
     <>
@@ -73,7 +77,14 @@ function PageRows({ look, state }: FoundPagesProps) {
       )}
       <ul>
         {look.pages.map((page) => (
-          <PageRow key={page.id} page={page} look={look} next={page === next} open={open} />
+          <PageRow
+            key={page.id}
+            page={page}
+            look={look}
+            next={page === next}
+            open={open}
+            opens={opening === page.id}
+          />
         ))}
       </ul>
       {/* A search that ended with none has these ways in its notice over the pages. */}

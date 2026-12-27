@@ -104,7 +104,7 @@ const openListed = async (
 function servePages(
   window: BrowserWindow,
   services: FindServices,
-  { search }: Pick<FindFlow, "search">,
+  { search, holds }: Pick<FindFlow, "search" | "holds">,
   named: () => void,
 ) {
   handle(window, FIND_CHANNELS.search, SearchWebSchema, async (ask) => {
@@ -113,6 +113,7 @@ function servePages(
     if (answer.kind === "looking" && ask.wishes.length > 0) named();
     return answer;
   });
+  handle(window, FIND_CHANNELS.holdsPage, PageRowIdSchema, holds);
   handle(window, FIND_CHANNELS.openPage, PageRowIdSchema, (page) => openListed(services, page));
   handle(window, FIND_CHANNELS.open, JobRowIdSchema, (row) => openRow(services, row));
 }
@@ -194,6 +195,11 @@ export function serveFinds(window: BrowserWindow, services: FindServices): Serve
   handle(window, FIND_CHANNELS.addWish, AddWishSchema, flow.addWish);
   handle(window, FIND_CHANNELS.confirm, SearchIdSchema, flow.confirm);
   handle(window, FIND_CHANNELS.stop, SearchIdSchema, flow.stop);
+  // Here, as an AI at work on it has to end first.
+  handle(window, CHANNELS.removeSearch, SearchIdSchema, async (search) => {
+    await flow.remove(search);
+    tell(CHANNELS.searchesChanged);
+  });
   serveChoices(window, workspace, changed);
   serveSites(window, workspace);
   handle(window, FIND_CHANNELS.start, StartChosenSchema, async (ask) => {

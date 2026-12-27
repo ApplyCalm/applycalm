@@ -1,7 +1,6 @@
 // A look for jobs on the page the person has open (ARCHITECTURE §6.6): their press, the site's
 // card, the turn that reads the page and the one that judges its jobs, and before them the web
 // search that finds such pages. One runs at a time.
-import { isPrivatePage } from "@applycalm/browser-engine/private-page";
 import { JOBS_MAX } from "@applycalm/core/job-groups";
 import {
   addLook,
@@ -20,8 +19,8 @@ import {
   stopLeftLooks,
   toJudge,
 } from "@applycalm/core/job-looks";
-import { keepPages } from "@applycalm/core/look-pages";
-import { listSearches, renameSearch, SearchNotFound } from "@applycalm/core/searches";
+import { beginSearch, keepPages } from "@applycalm/core/look-pages";
+import { listSearches, removeSearch, renameSearch, SearchNotFound } from "@applycalm/core/searches";
 import { Effect } from "effect";
 import {
   type AddWish,
@@ -30,6 +29,7 @@ import {
   type LookProblem,
   type LookRefused,
   type LookStarted,
+  type PageRowId,
   type SearchWeb,
   WISHES_MAX,
 } from "../shared/find-jobs.ts";
@@ -44,9 +44,9 @@ import {
 import { providerLabel, type Unfound } from "./cv-import-run.ts";
 import { listedPages, type Opened, type OpensListed } from "./find-listed.ts";
 import { readDrawn } from "./find-open.ts";
-import type { OpenPage, PageRead } from "./find-page.ts";
+import { onePage, type OpenPage, type PageRead, refusalOf } from "./find-page.ts";
 import { searchingTurn } from "./find-pages.ts";
-import { signIns } from "./find-sign-in.ts";
+import { leadsToSignIn, signIns } from "./find-sign-in.ts";
 import { nowOf } from "./find-view.ts";
 import {
   cvsToJudge,
@@ -87,6 +87,10 @@ export interface FindFlow {
   readonly confirm: (search: string) => Promise<LookStarted>;
   /** Ends the look of `search`, and answers once it has ended. */
   readonly stop: (search: string) => Promise<void>;
+  /** Removes `search`, once what is at work on it has ended. */
+  readonly remove: (search: string) => Promise<void>;
+  /** Whether the listed page whose card waits is still the one on show. */
+  readonly holds: (page: PageRowId) => boolean;
   /** Counts each look the app left at work when it closed as stopped. */
   readonly start: () => Promise<void>;
   /** Ends once no look is at work. */
@@ -254,18 +258,6 @@ function works({ workspace, changed, told, failed }: FindFlowOptions) {
 
 const refused = (why: LookRefused) => ({ kind: "refused", why }) as const;
 
-/** Why the page at `address` is not read, if it is not. */
-function refusalOf(address: string): LookRefused | undefined {
-  if (!URL.canParse(address) || !/^https?:$/.test(new URL(address).protocol)) return "noPage";
-  return isPrivatePage(address) ? "private" : undefined;
-}
-
-/** Whether two addresses are of one page. A site may note the job looked at in the rest of it. */
-const onePage = (address: string, other: string): boolean => {
-  const [one, two] = [new URL(address), new URL(other)];
-  return one.host === two.host && one.pathname === two.pathname;
-};
-
 /** The search a press reads into, or nothing for a new one or one the person removed meanwhile. */
 const openLook = (search: number | null) =>
   search === null
@@ -281,7 +273,9 @@ async function readHere(
   const { workspace, page: onShow, agentOf } = options;
   const page = onShow();
   const why = page === undefined ? "noPage" : refusalOf(page.address);
-  if (page === undefined || why !== undefined) return refused(why ?? "noPage");
+  if (page === undefined || why === "noPage") return refused("noPage");
+  if (why !== undefined)
+    return (await leadsToSignIn(page, opened)) ? ({ kind: "signIn", page } as const) : refused(why);
   const look = await workspace(openLook(searchNumber(search)));
   if (more && (!look?.pageUrl || !onePage(page.address, look.pageUrl))) return refused("otherPage");
   if (page.agentAtWork) return refused("agentAtWork");
@@ -290,14 +284,15 @@ async function readHere(
   const says = agreed?.site === site && stillShown(agentOf(undefined), agreed.to);
   if (says) await workspace(agreeToSite(site));
   else if (!(await workspace(siteAgreed(site)))) {
-    if (await page.asksSignIn()) return refused("signIn");
+    if (await page.asksSignIn()) return { kind: "signIn", page } as const;
     const { title, address } = page;
     return { kind: "ask", site, title, address } as const;
   }
   const had = new Set(look?.jobs.map(({ address }) => address));
   const reads = () => page.read(had);
   const read = await (opened === undefined ? reads() : readDrawn(reads, opened.hold, opened));
-  if ("refused" in read) return refused(read.refused);
+  if ("refused" in read)
+    return read.refused === "signIn" ? ({ kind: "signIn", page } as const) : refused(read.refused);
   // The page can move on by itself while it is read, to one the person said no yes for.
   const moved = refusalOf(read.address);
   if (moved !== undefined) return refused(moved);
@@ -318,6 +313,31 @@ const beginsAt = (id: number, page: Parameters<typeof beginRead>[1]) =>
 
 const looking = (search: number) => ({ kind: "looking", search: String(search) }) as const;
 
+/** Goes on with the look of `search` after the person's yes to the provider it asked about. */
+async function confirms(
+  options: FindFlowOptions,
+  work: ReturnType<typeof works>,
+  search: string,
+): Promise<LookStarted> {
+  const { workspace } = options;
+  const id = Number(search);
+  const asked = work.waits(id);
+  // An answer to a question about another agent is no yes to this one.
+  // They may have taken off all they look for since.
+  if (asked?.stage === "searching" && !(await workspace(looksFor(id)))) return refused("noWords");
+  if (!asked || !currentQuestion(options, asked.ask, options.agentOf(undefined)))
+    await work.forget();
+  else {
+    const agreed = await keepYes(options, asked.ask, new AbortController().signal);
+    // What they took off since is not searched for, so the pages are those of the words now.
+    await workspace(
+      asked.stage === "searching" ? beginSearch(id) : endLook(id, { stage: asked.stage }),
+    );
+    work.begin(id, asked.rest, agreed);
+  }
+  return looking(id);
+}
+
 /** What each press of the person's starts, once no other look is at work. */
 function starters(
   options: FindFlowOptions,
@@ -330,11 +350,14 @@ function starters(
     const { search, wishes } = ask;
     const known = searchNumber(search);
     const page = await listed.reads(ask, stop, (opened) => readHere(options, ask, opened));
-    if (page.kind === "refused" && page.why === "signIn") await passwords.notes(ask);
+    if (page.kind === "signIn") {
+      await passwords.notes(ask, page.page);
+      return refused("signIn");
+    }
     if (page.kind !== "read") return page;
     const { read, site } = page;
     const { stays, profile } = page.page;
-    const at = { ...read, profile, row: passwords.rowOf(ask, page.page) };
+    const at = { ...read, profile, ...passwords.placeOf(ask, page.page) };
     const begins = (id: number) => beginsAt(id, at);
     const adds = Effect.flatMap(addLook(searchNameOf(wishes, read.title, site), wishes), begins);
     // One the person removed meanwhile makes way for a new one.
@@ -359,30 +382,16 @@ function starters(
     await workspace(addWish(id, text));
     return judge(search);
   };
-  const confirm = async (search: string): Promise<LookStarted> => {
-    const id = Number(search);
-    const asked = work.waits(id);
-    // An answer to a question about another agent is no yes to this one.
-    // They may have taken off all they look for since.
-    if (asked?.stage === "searching" && !(await workspace(looksFor(id)))) return refused("noWords");
-    if (!asked || !currentQuestion(options, asked.ask, options.agentOf(undefined)))
-      await work.forget();
-    else {
-      const agreed = await keepYes(options, asked.ask, new AbortController().signal);
-      await workspace(endLook(id, { stage: asked.stage }));
-      work.begin(id, asked.rest, agreed);
-    }
-    return looking(id);
-  };
   const searchWeb = async (ask: SearchWeb): Promise<LookStarted> => {
     // The words go to the AI the page named, and to no other.
-    if (!stillShown(options.agentOf(undefined), ask.to)) return refused("agentChanged");
+    const agent = options.agentOf(undefined);
+    if (!stillShown(agent, ask.to)) return refused("agentChanged");
     const id = await workspace(toSearch(ask));
     if (id === undefined) return refused("noWords");
-    work.begin(id, stepsOf(options, id).searches);
+    work.begin(id, stepsOf({ ...options, agentOf: () => agent }, id).searches);
     return looking(id);
   };
-  return { searchWeb, here, judge, addsWish, confirm };
+  return { searchWeb, here, judge, addsWish };
 }
 
 export function findFlow(options: FindFlowOptions): FindFlow {
@@ -402,7 +411,7 @@ export function findFlow(options: FindFlowOptions): FindFlow {
     const search = listed.busy();
     return search === undefined ? step() : Promise.resolve({ kind: "busy", search });
   };
-  const { searchWeb, here, judge, addsWish, confirm } = starters(options, work, listed);
+  const { searchWeb, here, judge, addsWish } = starters(options, work, listed);
   const never = new AbortController().signal;
   return {
     search: (ask) => free(() => inTurn(() => searchWeb(ask))),
@@ -419,11 +428,20 @@ export function findFlow(options: FindFlowOptions): FindFlow {
       if (provider === undefined) return null;
       return { places: providerLabel(provider), eachTime: provider.service !== undefined };
     },
-    confirm: (search) => free(() => inTurn(() => confirm(search))),
+    confirm: (search) => free(() => inTurn(() => confirms(options, work, search))),
     stop: async (search) => {
       await listed.stop(search);
       await work.stop(Number(search));
     },
+    remove: async (search) => {
+      await listed.stop(search);
+      // In turn, so no press starts it again on the way.
+      await presses.inTurn(async () => {
+        await work.stop(Number(search));
+        await workspace(removeSearch(Number(search)));
+      });
+    },
+    holds: listed.holds,
     start: () => workspace(stopLeftLooks),
     settled: async () => {
       await presses.idle();

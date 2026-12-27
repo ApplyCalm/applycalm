@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { listedPage } from "@applycalm/browser-engine/listed-page";
-import { opensPage, readDrawn } from "../../src/main/find-open.ts";
+import { opensPage, readDrawn, standsAt } from "../../src/main/find-open.ts";
 import type { PageRead } from "../../src/main/find-page.ts";
 
 const LIST = "https://jobs.example.com/list";
@@ -13,6 +13,8 @@ const atHome = () => Promise.resolve(["192.168.1.1"]);
 
 interface Tab {
   readonly loading: boolean;
+  /** Where the site led to by then. */
+  readonly address?: string;
   readonly failed?: string;
   /** Whether the person went elsewhere by then. */
   readonly away?: true;
@@ -30,7 +32,7 @@ function browser(states: readonly Tab[]) {
     },
     shown: () => {
       now = states[Math.min(at++, states.length - 1)];
-      return now;
+      return now && { address: LIST, ...now };
     },
     holds: () => ({
       stands: () => now?.away !== true,
@@ -100,6 +102,40 @@ void test("nothing opens off the public web, nor with as many tabs as the browse
   assert.deepEqual(tab.did, []);
   const full = { ...tab, open: () => Promise.resolve(false) };
   assert.equal(await opensPage({ ...full, resolve: onWeb }, LIST), "noTab");
+});
+
+/** A browser whose page the site sends on to `address`. */
+const led = (address: string) => browser([{ loading: true }, { loading: false, address }]);
+const resolve = (host: string) => (host === "intranet.example.com" ? atHome() : onWeb());
+
+void test("a page led to a host that is not on the public web is let go", async () => {
+  const home = led("https://intranet.example.com/list");
+  assert.equal(await opensPage({ ...home, resolve }, LIST), "notOpened");
+  assert.deepEqual(home.did, [LIST, "loaded", "let go"]);
+  const other = led("https://careers.example.org/list");
+  assert.equal(typeof (await opensPage({ ...other, resolve }, LIST)), "object");
+});
+
+void test("a page whose site changed its address is shown in its tab, while it stands there", () => {
+  let [at, stands] = [LIST, true];
+  const places = standsAt(() => at);
+  const hold = places.follow(LIST, { stands: () => stands, end: () => (stands = false) });
+  at = `${LIST}?view=all`;
+  hold.end();
+  const open = (address: string) => address === `${LIST}?view=all`;
+  assert.equal(places.last(LIST, open), `${LIST}?view=all`);
+  assert.equal(
+    places.last(LIST, () => false),
+    LIST,
+    "its tab was closed or shows another page",
+  );
+  // One the person went away from is no place of this page.
+  [at, stands] = ["https://jobs.example.com/job/7", false];
+  hold.end();
+  assert.equal(
+    places.last(LIST, () => true),
+    `${LIST}?view=all`,
+  );
 });
 
 const LINKS = new Map([["e3", "https://jobs.example.com/1"]]);

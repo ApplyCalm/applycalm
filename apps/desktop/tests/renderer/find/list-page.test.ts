@@ -14,6 +14,7 @@ void test("the page of a list is offered while another page is on show, or none"
 
 void test("nothing is offered before a page was read, while one is, or on one with no jobs", () => {
   assert.ok(!offersPage({ ...look, page: null }, undefined));
+  assert.ok(!offersPage({ ...look, stage: "searching" }, undefined));
   assert.ok(!offersPage({ ...look, stage: "reading" }, undefined));
   assert.ok(!offersPage({ ...look, stage: "judging" }, undefined));
   const empty = { ...look, stage: "failed", problem: "noList" } as const;

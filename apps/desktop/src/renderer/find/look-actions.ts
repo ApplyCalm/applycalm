@@ -4,8 +4,14 @@ import type { Look, LookStarted, SetFilter } from "../../shared/find-jobs.ts";
 import { FindHereContext } from "./find-here.ts";
 import type { Chip, Offer } from "./found-list.ts";
 
-/** `busy` is the search whose list is still being read. */
-type Trouble = "save" | "open" | { readonly busy: string };
+/** `busy` is the search whose list is still being read, and `noWords` that nothing is looked for. */
+type Trouble = "save" | "open" | "noWords" | { readonly busy: string };
+
+/** Why a press that goes on with a look did not, or nothing once it did. */
+export function stoppedBy(result: LookStarted): Trouble | undefined {
+  if (result.kind === "busy") return { busy: result.search };
+  return result.kind === "refused" && result.why === "noWords" ? "noWords" : undefined;
+}
 
 export interface LookActions {
   readonly trouble: Trouble | undefined;
@@ -37,11 +43,7 @@ export function useLookActions({ id: search }: Look, unjudged: number): LookActi
     });
   }, []);
   const save = (change: Promise<void>) => run("save", () => change.then(() => undefined));
-  const goOn = (start: Promise<LookStarted>) =>
-    run("save", async () => {
-      const result = await start;
-      return result.kind === "busy" ? { busy: result.search } : undefined;
-    });
+  const goOn = (start: Promise<LookStarted>) => run("save", async () => stoppedBy(await start));
   const open = (job: string | null) =>
     run("open", async () =>
       (await window.applycalm.openLookJob({ search, job })) ? undefined : "open",

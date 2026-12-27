@@ -2144,6 +2144,7 @@
     "toLookAt_other": "{{n}} pages to look at",
     "otherWords": "These pages were found with other words.",
     "allOff": "Everything you look for is off. Change the words to search again.",
+    "searchingNow": "Searching the web…",
     "end": {
       "noPagesTitle": "No pages found for these words",
       "noPages": "Try fewer or other words, or open a site you know.",

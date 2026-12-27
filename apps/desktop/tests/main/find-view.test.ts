@@ -41,7 +41,7 @@ void test("each end of a look has a word of its own", () => {
 void test("the sidebar and the start page hear how it ended and how many jobs that is about", () => {
   const AT = "2026-12-27T09:00:00.000Z";
   const row = { id: 4, name: "Maps", pageUrl: "https://jobs.example.com/list", jobs: 40 };
-  const look = { ...row, ...READ, lookedAt: AT, endedAt: AT };
+  const look = { ...row, ...READ, lookedAt: AT, searchedAt: null, endedAt: AT };
   assert.deepEqual(searchLook(look), {
     now: "found",
     jobs: 40,
@@ -51,6 +51,10 @@ void test("the sidebar and the start page hear how it ended and how many jobs th
   });
   assert.equal(searchLook({ ...look, compared: 3 })?.about, 3);
   assert.equal(searchLook({ ...look, ...SEARCHED, pages: 4 })?.about, 4);
+  // A list keeps the time its page was read, whenever the web was searched since.
+  const LATER = "2026-12-28T09:00:00.000Z";
+  assert.equal(listedLook({ ...look, searchedAt: LATER }).lookedAt, AT);
+  assert.equal(searchLook({ ...look, lookedAt: null, searchedAt: LATER })?.lookedAt, LATER);
   assert.equal(searchLook(undefined), null);
   const { now, site } = listedLook({ ...look, stage: "stopped", problem: "asks" });
   assert.deepEqual([now, site], ["asks", "jobs.example.com"]);

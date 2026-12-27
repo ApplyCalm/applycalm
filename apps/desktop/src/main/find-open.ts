@@ -40,7 +40,7 @@ interface Opener {
   /** Holds the page on show, opened at that address, or nothing once another shows. */
   readonly holds: (address: string) => LoadingHold | undefined;
   /** What the tab on show says of its load. */
-  readonly shown: () => Pick<TabState, "loading" | "failed"> | undefined;
+  readonly shown: () => Pick<TabState, "loading" | "failed" | "address"> | undefined;
   readonly reload: () => void | Promise<void>;
 }
 
@@ -68,6 +68,20 @@ async function loaded(
   return undefined;
 }
 
+/** Why the page `address` led to does not stand, or nothing where its host is on the public web. */
+async function offWeb(
+  { resolve, shown }: Pick<Opener, "resolve" | "shown">,
+  address: string,
+  stop: AbortSignal,
+): Promise<NotOpened | undefined> {
+  const end = shown()?.address ?? address;
+  // The listed host was looked up before anything opened.
+  if (URL.parse(end)?.host === URL.parse(address)?.host) return undefined;
+  const found = await Promise.race([publicOrFailed(end, resolve, LOOKUP_MS), stopped(stop)]);
+  if (stop.aborted) return "cancelled";
+  return found === true ? undefined : "notOpened";
+}
+
 /** Opens the page at `address` for the person, and answers once it has loaded or `stop` aborts. */
 export async function opensPage(
   opener: Opener,
@@ -83,11 +97,41 @@ export async function opensPage(
   if (hold === undefined) return "away";
   // The tab may be there from a try that failed.
   if (shown()?.failed !== undefined) await reload();
-  const why = await loaded(opener, hold, { stop, most });
+  const why = (await loaded(opener, hold, { stop, most })) ?? (await offWeb(opener, address, stop));
   hold.loaded();
   if (why === undefined) return hold;
   hold.end();
   return why;
+}
+
+/**
+ * Where each listed page stood last. A site may change the address of a page that stays open, and
+ * the next press shows that tab then, where it would open one more.
+ */
+export function standsAt(now: () => string | undefined) {
+  const stood = new Map<string, string>();
+  return {
+    /** The address to open `address` at: where it stood last, while a tab is there still. */
+    last: (address: string, isOpen: (address: string) => boolean): string => {
+      const last = stood.get(address);
+      return last !== undefined && isOpen(last) ? last : address;
+    },
+    /** `hold`, which notes where its page stands now and as it is let go. */
+    follow: (address: string, hold: PageHold): PageHold => {
+      const notes = () => {
+        const at = now();
+        if (at !== undefined && hold.stands()) stood.set(address, at);
+      };
+      notes();
+      return {
+        stands: hold.stands,
+        end: () => {
+          notes();
+          hold.end();
+        },
+      };
+    },
+  };
 }
 
 type Tabs = Parameters<typeof findTabs<BrowserTab, WebContents>>[0] & {
@@ -117,11 +161,14 @@ export function listTabsOf(options: Tabs): ListTabs {
     if (last !== undefined && last !== address) return undefined;
     return holdOf({ address, tells: tellsOf(page), onShow: () => idOnShow() === id });
   };
-  const openPage = (address: string, profile: string, stop?: AbortSignal) =>
-    opensPage(
+  const places = standsAt(() => shown()?.address);
+  const isOpen = (address: string) =>
+    states.get(own())?.tabs.some((one) => one.address === address) === true;
+  const openPage = async (address: string, profile: string, stop?: AbortSignal) => {
+    const opened = await opensPage(
       {
         resolve: options.profiles.resolveIn(profile),
-        open: (one) => find.openJob(one, profile),
+        open: (one) => find.openJob(places.last(one, isOpen), profile),
         holds,
         shown,
         reload: () => own().reload(),
@@ -129,6 +176,8 @@ export function listTabsOf(options: Tabs): ListTabs {
       address,
       { stop },
     );
+    return typeof opened === "string" ? opened : places.follow(address, opened);
+  };
   return { ...find, openPage };
 }
 

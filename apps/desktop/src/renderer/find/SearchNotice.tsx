@@ -17,7 +17,7 @@ import { Notice, ProviderQuestion, RunRefused } from "../cv-import/RunNotice.tsx
 import { searchesWeb } from "./can-search.ts";
 import { NewSteps } from "./NewSteps.tsx";
 import { recipientOf } from "./recipient.ts";
-import { SearchWays } from "./SearchWays.tsx";
+import { looksFor, SearchWays } from "./SearchWays.tsx";
 
 interface SearchNoticeProps {
   readonly look: Look;
@@ -166,6 +166,8 @@ export function SearchNotice({ look, state, confirm }: SearchNoticeProps) {
   const { t } = useTranslation();
   const [toSite, setToSite] = useState(false);
   const { problem, provider } = look;
+  // With nothing to send there is nothing to ask. It comes back with a word put back.
+  if (provider !== null && !looksFor(look)) return <SearchWays look={look} state={state} />;
   if (provider !== null)
     return (
       <ProviderQuestion
