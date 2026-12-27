@@ -253,7 +253,7 @@ function ModelList({ id, entry, models, ids, stays }: ListProps) {
   );
 }
 
-/** The one model a provider lists, which leaves nothing to hide or order. Codex's has its own row. */
+/** The one model a provider lists, which leaves nothing to hide or order. */
 function OnlyModel({ model, waits }: { readonly model: Model; readonly waits: ReactNode }) {
   const { t } = useTranslation();
   const name = <bdi className="wrap-anywhere">{model.name}</bdi>;
@@ -281,7 +281,7 @@ export function MenuModels(props: MenuModelsProps) {
     <span className="text-small text-ink-muted">{t("settings.providers.checking")}</span>
   ) : undefined;
   const [first] = models;
-  if (first === undefined || (source === "codex" && models.length < 2)) return null;
+  if (first === undefined) return null;
   if (models.length < 2) return <OnlyModel model={first} waits={waits} />;
   const entry = entryOf(entries, source);
   const why = staysIn(defaults, agent, favorites.entries, isCustom);

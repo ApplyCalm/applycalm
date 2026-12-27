@@ -122,7 +122,8 @@ export function changeFor(
   if (item.kind === "openCode") return { openCode: true, ...setup, model };
   const cli = cliOfSource(item.source.id);
   if (cli) return { cli, ...setup, model };
-  return { account, model: item.kind === "account" ? null : model };
+  // The account alone takes the model Codex had there before another provider was picked.
+  return item.kind === "account" ? { account } : { account, model };
 }
 
 /** Until storage answers, a second pick can undo the first even if it still looks checked. */

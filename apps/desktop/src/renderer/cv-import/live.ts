@@ -34,7 +34,8 @@ export function viewOf(
 ): ImportView {
   if (stopped || result.kind === "cancelled") return { step: "ready", files };
   if (result.kind === "found") return { step: "review", review: result.review };
-  if (result.kind === "nothing") return { step: "nothing", files };
+  if (result.kind === "nothing" || result.kind === "agentChanged")
+    return { step: result.kind, files };
   if (result.kind === "provider") {
     const { provider, eachTime } = result;
     return { step: "provider", files, provider, ...(eachTime ? { eachTime } : {}) };

@@ -3,9 +3,10 @@
 import { isDeepStrictEqual } from "node:util";
 import { type AgentChoice, keepForFollowers } from "@applycalm/core/agent-choices";
 import { defaultAgent, sameModel } from "../shared/fallback.ts";
-import type { AgentPick } from "../shared/job.ts";
+import type { Agent, AgentPick } from "../shared/job.ts";
+import { levelKey, rememberedTraits } from "../shared/model-levels.ts";
 import { parseSettings, type Settings } from "../shared/settings.ts";
-import { settingsSetup } from "../shared/setups.ts";
+import { settingsSetup, setupNamed } from "../shared/setups.ts";
 import { chooseAccount } from "./codex-accounts.ts";
 import { choiceOf, type RunAgent, shownAgent } from "./run-agent.ts";
 import type { SettingsKeeper } from "./settings-store.ts";
@@ -17,20 +18,15 @@ export interface DefaultServices {
   readonly editSettings: SettingsKeeper["edit"];
 }
 
-const levelKey = (setup: string, model: string) => `${setup} ${model}`;
-
-/** The level `model` had on `setup` as the person picked another, as T3 Code remembers it. */
-export const rememberedLevel = ({ levels }: Settings, setup: string, model: string) =>
-  levels?.[levelKey(setup, model)];
+/** The level of a provider other than Codex, which has no speeds. */
+export const rememberedLevel = (settings: Settings, setup: string, model: string) =>
+  rememberedTraits(settings, setup, model)?.effort ?? undefined;
 
 /** The levels to remember once `settings` start new applications with another model than now. */
-function levelsAfter(settings: Settings): Pick<Settings, "levels"> {
-  const { account, model, effort, pi, openCode, cli } = defaultAgent(settings);
-  const provider = pi ? "pi" : openCode ? "opencode" : cli;
-  if (provider === undefined || model === null) return {};
-  const key = levelKey(account ?? provider, model);
-  const { [key]: _before, ...others } = settings.levels ?? {};
-  return { levels: effort === null ? others : { ...others, [key]: effort } };
+function levelsAfter(settings: Settings): NonNullable<Settings["levels"]> {
+  const { account, model, effort, serviceTier, pi, openCode, cli } = defaultAgent(settings);
+  const provider = pi ? "pi" : openCode ? "opencode" : (cli ?? "codex");
+  return { ...settings.levels, [levelKey(account ?? provider, model)]: { effort, serviceTier } };
 }
 
 /** `settings` with `choice` of Codex, on the account it names. */
@@ -78,11 +74,19 @@ function startingWith(settings: Settings, choice: AgentChoice): Settings {
     return isDeepStrictEqual(picked, settings) ? settings : picked;
   return {
     ...picked,
-    ...levelsAfter(settings),
+    levels: levelsAfter(settings),
     // The agent menu lists Pi and OpenCode while one is the default, and goes on to.
     ...(settings.piModel === undefined ? {} : { piInPicker: true }),
     ...(settings.openCode === undefined ? {} : { directInPicker: true }),
   };
+}
+
+/** Whether a pick of `change` made `next` the agent of new applications too, on what is saved now. */
+function startsNew(settings: Settings, next: Agent, change: Omit<AgentPick, "application">) {
+  // Nothing new starts on an account the person removed. Its own application asks what to do.
+  if (next.account !== null && setupNamed(settings, next.account) === undefined) return false;
+  const part = change.effort !== undefined || change.serviceTier !== undefined;
+  return !part || sameModel(defaultAgent(settings), next);
 }
 
 /**
@@ -95,11 +99,10 @@ export async function startNewWith(
   choice: AgentChoice,
   change: Omit<AgentPick, "application">,
 ): Promise<void> {
-  const [now, next] = [agentOf(undefined), agentOf(choice)];
-  // Nothing new starts on an account the person removed. Its own application asks what to do.
-  if (next.removed) return;
-  const part = change.effort !== undefined || change.serviceTier !== undefined;
-  if (part && !sameModel(shownAgent(now), shownAgent(next))) return;
-  await workspace(keepForFollowers(choiceOf(now)));
-  await editSettings((settings) => startingWith(settings, choice));
+  const next = shownAgent(agentOf(choice));
+  // The followers keep what they follow now, whatever the settings come to in their own turn.
+  await workspace(keepForFollowers(choiceOf(agentOf(undefined))));
+  await editSettings((settings) =>
+    startsNew(settings, next, change) ? startingWith(settings, choice) : settings,
+  );
 }

@@ -71,6 +71,22 @@ void test("a typed model is saved with no new check of the tool or its account",
   assert.deepEqual(told, ["anew claude"]);
 });
 
+void test("a typed model taken away leaves no level behind, and the others keep theirs", async () => {
+  const { file, services } = computer();
+  const level = { effort: "high", serviceTier: null };
+  const [mine, opus] = [{ id: "claude/made-up" }, { id: "claude/other" }];
+  await services.editSettings((settings) => ({
+    ...settings,
+    tools: { claude: { models: [mine, opus] } },
+    levels: { "claude claude/made-up": level, "claude claude/other": level },
+  }));
+  await saveTool(services, { provider: "claude", models: [opus] });
+  assert.deepEqual(services.settings().levels, { "claude claude/other": level });
+  await saveTool(services, { provider: "claude", models: [] });
+  assert.equal(services.settings().levels, undefined);
+  assert.equal(readFileSync(file, "utf8").includes("made-up"), false);
+});
+
 void test("a sensitive variable sent with no value keeps its own, and one taken away loses it", async () => {
   const { services } = computer();
   const { secrets, tools } = services;

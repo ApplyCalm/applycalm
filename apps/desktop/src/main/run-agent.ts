@@ -5,6 +5,7 @@ import {
   isCliProvider,
 } from "@applycalm/harness-bridge/cli/provider";
 import type { AgentChoice } from "@applycalm/core/agent-choices";
+import type { Agent } from "../shared/job.ts";
 import { cliOf, type Settings, type OpenCodeChoice } from "../shared/settings.ts";
 import { setupNamed } from "../shared/setups.ts";
 import { providerOfKey } from "../shared/providers.ts";
@@ -111,6 +112,14 @@ export function runAgent(
     effort: kept(pick.effort),
     serviceTier: kept(pick.serviceTier),
   };
+}
+
+/** An agent a page shows, as an application keeps its pick. */
+export function choiceOfShown({ pi, openCode, cli, model, ...rest }: Agent): AgentChoice {
+  if (model === null || !(pi || openCode || cli)) return { ...rest, model };
+  const tool = { ...rest, model: null };
+  if (pi) return { ...tool, piModel: model };
+  return openCode ? { ...tool, openCodeModel: model } : { ...tool, cliModel: model };
 }
 
 /** The pick that runs as `agent` does, whatever Settings names later. */

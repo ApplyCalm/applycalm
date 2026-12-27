@@ -19,7 +19,7 @@ const choicesOf = (page: Page) => page.getByRole("option").allInnerTexts();
 /** A dropdown on the app's page and one in Settings, by the screen that shows each. */
 const PICKERS = [
   ["workspace/tallbird", "[data-part=agent] [data-part=status]"],
-  ["settings", "[data-part=codex-effort-picker]"],
+  ["settings/opencode", "[data-part=opencode-source]"],
 ] as const;
 
 /**
@@ -239,17 +239,17 @@ void test("in en, Settings waits behind a list opened in it", LIMIT, async () =>
   const say = messagesOf("en");
   try {
     const { page } = app;
-    await openScreen(page, "settings");
+    await openScreen(page, "settings/opencode");
     const where = await page.getByRole("button", { name: say("settings.close") }).boundingBox();
     assert.ok(where !== null);
-    await page.locator("[data-part=codex-effort-picker]").click();
+    await page.locator("[data-part=opencode-source]").click();
     await searchOf(page, say);
     const settings = page.locator("[data-page-window]");
     assert.equal(await settings.evaluate((window) => window.closest("[inert]") !== null), true);
     // A press on Settings' Close only closes the list, as a press beside a dialog would.
     await page.mouse.click(where.x + where.width / 2, where.y + where.height / 2);
     await shownWhen(page, () => document.querySelector("[role=listbox]") === null);
-    assert.match(page.url(), /#preview\/settings$/);
+    assert.match(page.url(), /#preview\/settings\/opencode$/);
     assert.equal(await settings.evaluate((window) => window.closest("[inert]") === null), true);
   } finally {
     await app.close();
@@ -289,21 +289,24 @@ void test("in en, a list in Settings keeps the keys as Settings draws again", LI
   const say = messagesOf("en");
   try {
     const { page } = app;
-    await openScreen(page, "settings");
-    await page.locator("[data-part=codex-effort-picker]").click();
+    await openScreen(page, "settings/opencode");
+    await page.locator("[data-part=opencode-source]").click();
     const search = await searchOf(page, say);
-    // A new address draws Settings again, as a turn's news does, and Codex stays shown.
+    // A new address draws Settings again, as a turn's news does, and OpenCode stays shown.
     await page.evaluate(() => {
-      location.hash = "#preview/settings/codex";
+      location.hash = "#preview/settings/opencode/own-empty";
     });
-    await shownWhen(page, () => document.querySelector('[data-screen="settings/codex"]') !== null);
+    await shownWhen(
+      page,
+      () => document.querySelector('[data-screen="settings/opencode/own-empty"]') !== null,
+    );
     assert.equal(await inert(search), false);
     assert.equal(await search.evaluate((field) => field === document.activeElement), true);
     await page.keyboard.press("Escape");
     await shownWhen(page, () => document.querySelector("[role=listbox]") === null);
     assert.equal(await inert(page.locator("[data-page-window]")), false);
     // Escape closes the list alone: Settings stays, at the page it showed.
-    assert.equal(await page.evaluate(() => location.hash), "#preview/settings/codex");
+    assert.equal(await page.evaluate(() => location.hash), "#preview/settings/opencode/own-empty");
   } finally {
     await app.close();
   }

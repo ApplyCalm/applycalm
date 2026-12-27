@@ -18,6 +18,7 @@ import {
 } from "./app.ts";
 import { send, siteCard } from "./job-steps.ts";
 import type { Say } from "./messages.ts";
+import { usualAgent } from "./usual-agent.ts";
 
 // Made-up CVs only (AGENTS.md, rule 8), the CV engine's own test file under two names.
 const packages = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..", "packages");
@@ -145,12 +146,12 @@ export async function assertFromStart(card: Locator) {
  */
 export async function importCvs(page: Page, support = SUPPORT): Promise<void> {
   const saved = await page.evaluate(
-    async ({ maps, support: file, bytes }) => {
+    async ({ maps, support: file, bytes, to }) => {
       await window.applycalm.startCvImport();
       await window.applycalm.addCvFiles(
         [maps, file].map((name) => ({ name, bytes: new Uint8Array(bytes) })),
       );
-      await window.applycalm.findCvEntries();
+      await window.applycalm.findCvEntries(to);
       return window.applycalm.saveCvImport({
         cvs: [
           { file: maps, name: "Maps", title: "Map front-end engineer" },
@@ -160,7 +161,7 @@ export async function importCvs(page: Page, support = SUPPORT): Promise<void> {
         keep: ["lumen"],
       });
     },
-    { maps: MAPS, support, bytes: CV_PDF },
+    { maps: MAPS, support, bytes: CV_PDF, to: await usualAgent(page) },
   );
   assert.deepEqual(saved, { kind: "saved" });
   // The turns' scripts name Support, and the job both show, by the ids the workspace gives them.

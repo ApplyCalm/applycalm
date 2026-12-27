@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { plantOpenCode } from "../../../../packages/harness-bridge/tests/opencode/installation.ts";
 import type { Page } from "playwright-core";
 import { test } from "node:test";
-import { pickAgent, runsRow, toMessageBox } from "./agent-menu.ts";
+import { addToMenu, pickAgent, runsRow, toMessageBox } from "./agent-menu.ts";
 import {
   freshFolder,
   openScreen,
@@ -16,7 +16,7 @@ import {
   watchFront,
 } from "./app.ts";
 import { dropFile } from "./cv-drop.ts";
-import { send, endings } from "./job-steps.ts";
+import { endings, send, shownId } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 
 const neverInFront = watchFront();
@@ -55,7 +55,7 @@ for (const [language, appearance] of [
       await chooseModel(page, say, bin, language + "-" + appearance);
       assert.match(readFileSync(join(folder, "settings.json"), "utf8"), /openai\/sample/);
       await page.goto("applycalm://app/index.html#settings/codex");
-      await toMessageBox(page, say);
+      await page.goto("applycalm://app/index.html#workspace/new");
       await pickAgent(page, say("composer.ownCodex"));
       await page.goto("applycalm://app/index.html#settings/codex");
       await shown(runsRow(page).getByText(say("settings.providers.runsThis")));
@@ -98,6 +98,11 @@ void test(`OpenCode names the recipients before a search or import in ar`, LIMIT
     await page.goto("applycalm://app/index.html#settings/opencode");
     await shown(page.getByText(say("settings.providers.state.missing"), { exact: true }));
     await page.keyboard.press("Escape");
+    // The application keeps OpenCode once the person picks Codex for a new one.
+    const application = shownId(page);
+    await page.goto("applycalm://app/index.html#workspace/new");
+    await pickAgent(page, say("composer.ownCodex"));
+    await page.goto(`applycalm://app/index.html#workspace/${application}`);
     await shown(picker.filter({ hasText: openCode.model }), { timeout: 3000 });
   } finally {
     await app.close();
@@ -149,6 +154,10 @@ async function chooseModel(page: Page, say: Say, bin: string, shot: string) {
   const model = page.locator("[data-part=opencode-model]");
   const option = (title: string) => page.getByRole("option").filter({ hasText: title });
   await shown(source.filter({ hasText: say("settings.providers.openCode.choose") }));
+  // The way to the message box starts at the source, which says what a run costs.
+  const lead = { name: say("settings.providers.runsMissing"), exact: true };
+  await runsRow(page).getByRole("button", lead).click();
+  await shown(source.and(page.locator(":focus")));
   await source.click();
   await option(say("settings.providers.openCode.free")).click();
   await shown(page.getByText(say("settings.providers.openCode.hold")));
@@ -180,11 +189,12 @@ async function chooseModel(page: Page, say: Say, bin: string, shot: string) {
   const width = await disclosure.evaluate((el) => el.getBoundingClientRect().width);
   assert.ok(width > 400, "The storage warning needs a full row");
   await runsRow(page).evaluate((el) => el.scrollIntoView({ block: "center" }));
-  await shown(runsRow(page).getByText(say("settings.providers.runsPick")));
+  await shown(runsRow(page).getByText(say("settings.providers.runsAdd")));
+  assert.equal(await runsRow(page).getByRole("link").count(), 0);
   await page.screenshot({ path: join(shots, shot + "-direct.png") });
   await page.getByRole("button", { name: say("settings.providers.refresh") }).click();
   await shown(listed);
-  // The press puts OpenCode in the agent menu, where the person picks the model.
+  await addToMenu(page, say);
   await toMessageBox(page, say);
   await pickAgent(page, "openai/sample");
   await page.goto("applycalm://app/index.html#settings/opencode");

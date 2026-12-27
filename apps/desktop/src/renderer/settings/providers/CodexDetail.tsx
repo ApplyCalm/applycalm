@@ -10,7 +10,6 @@ import type { CodexOverview } from "../../../shared/settings-info.ts";
 import { HomeRow, NameRow, RemoveRow } from "./AccountRows.tsx";
 import { ColourRow, DetailsRow } from "./AccountLookRows.tsx";
 import { AccountsRow } from "./AddAccountRow.tsx";
-import { ModelRows } from "./CodexModelRows.tsx";
 import {
   KeyForm,
   type KeySignInState,
@@ -31,6 +30,7 @@ import { codexStatus, type CodexView } from "./provider-status.ts";
 import { providerName } from "./provider-words.ts";
 import { type PickerAccess, PickerRow } from "./PickerRow.tsx";
 import { LimitRow } from "./LimitRow.tsx";
+import { MenuModels } from "./MenuModels.tsx";
 import { ResetCodex } from "./ResetCodex.tsx";
 import { RunsRow } from "./RunsRow.tsx";
 import { useFocusAfterReset } from "./reset-focus.ts";
@@ -103,9 +103,6 @@ export interface CodexActions {
   readonly onInstall: () => void;
   readonly onCancelInstall: () => void;
   readonly onGuide: () => void;
-  readonly onPickModel: (model: string) => void;
-  readonly onPickEffort: (effort: string) => void;
-  readonly onPickSpeed: (speed: string) => void;
   /** Takes all that is saved for the person's own Codex away. */
   readonly onReset: () => void;
   /** Opens Add account's dialog. */
@@ -311,7 +308,17 @@ function PlaceRows({ props }: { readonly props: CodexDetailProps }) {
   const { actions } = props;
   const busy = props.busy !== "none";
   const own = { id: "codex", account: account?.id, setups: props.setups, disabled: busy } as const;
-  const runs = <RunsRow provider="codex" inUse={inUse} pickerState={props.pickerState} />;
+  const status = codexStatus(props.codex);
+  const runs = (
+    <RunsRow
+      provider="codex"
+      added={account !== undefined}
+      inUse={inUse}
+      ready={status === "checking" ? undefined : status === "ready"}
+      missing="status"
+      pickerState={props.pickerState}
+    />
+  );
   if (account !== undefined) {
     // What the check found for the person's own Codex is not where this account's own path leads.
     const { path } = props.setups.of(account.id);
@@ -362,7 +369,14 @@ function CodexModels({
   return (
     <>
       {loaded === undefined ? null : (
-        <ModelRows overview={andCustomCodex(loaded, custom)} props={props} />
+        <MenuModels
+          source="codex"
+          models={andCustomCodex(loaded, custom).models.map((one) => ({
+            id: one.id,
+            name: one.displayName,
+          }))}
+          own={loaded.ownModel}
+        />
       )}
       <CustomModelsRow
         key={`${key} models`}
@@ -378,7 +392,7 @@ function CodexModels({
 
 /**
  * Codex, the provider ApplyCalm runs applications with, in the person's own home or an account's:
- * sign-in, model, effort, speed, and where Codex keeps the sign-in.
+ * sign-in, the models in the agent menu, and where Codex keeps the sign-in.
  */
 export function CodexDetail(props: CodexDetailProps) {
   const { provider, codex } = props;

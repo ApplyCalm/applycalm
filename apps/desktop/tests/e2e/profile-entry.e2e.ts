@@ -11,6 +11,7 @@ import { ENTRY_TEXT_MAX } from "../../src/shared/profile.ts";
 import { LIMIT, setPageSize, shown, STEP_MS, watchFront } from "./app.ts";
 import { appWith } from "./fit-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
+import { usualAgent } from "./usual-agent.ts";
 
 const neverInFront = watchFront();
 const here = dirname(fileURLToPath(import.meta.url));
@@ -74,17 +75,17 @@ const IMPORT_TURN = {
 
 async function importCv(page: Page): Promise<void> {
   const saved = await page.evaluate(
-    async ({ file, bytes }) => {
+    async ({ file, bytes, to }) => {
       await window.applycalm.startCvImport();
       await window.applycalm.addCvFiles([{ name: file, bytes: new Uint8Array(bytes) }]);
-      await window.applycalm.findCvEntries();
+      await window.applycalm.findCvEntries(to);
       return window.applycalm.saveCvImport({
         cvs: [{ file, name: "Maps", title: "Frontend engineer" }],
         contact: {},
         keep: ["lumen", "charts"],
       });
     },
-    { file: FILE, bytes: CV_PDF },
+    { file: FILE, bytes: CV_PDF, to: await usualAgent(page) },
   );
   assert.deepEqual(saved, { kind: "saved" });
 }

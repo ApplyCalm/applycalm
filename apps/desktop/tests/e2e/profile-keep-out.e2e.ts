@@ -11,6 +11,7 @@ import { isolated } from "../../src/renderer/format.ts";
 import { LIMIT, setPageSize, shown, STEP_MS, watchFront } from "./app.ts";
 import { appWith } from "./fit-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
+import { usualAgent } from "./usual-agent.ts";
 
 const neverInFront = watchFront();
 
@@ -63,12 +64,12 @@ const cvsOf = (page: Page) =>
 
 async function importCvs(page: Page): Promise<void> {
   const saved = await page.evaluate(
-    async ({ names, bytes }) => {
+    async ({ names, bytes, to }) => {
       await window.applycalm.startCvImport();
       await window.applycalm.addCvFiles(
         names.map((name) => ({ name, bytes: new Uint8Array(bytes) })),
       );
-      await window.applycalm.findCvEntries();
+      await window.applycalm.findCvEntries(to);
       return window.applycalm.saveCvImport({
         cvs: [
           { file: "maps.pdf", name: "Maps", title: "Frontend engineer" },
@@ -78,7 +79,7 @@ async function importCvs(page: Page): Promise<void> {
         keep: ["lumen", "charts"],
       });
     },
-    { names: FILES, bytes: CV_PDF },
+    { names: FILES, bytes: CV_PDF, to: await usualAgent(page) },
   );
   assert.deepEqual(saved, { kind: "saved" });
   assert.deepEqual(await cvsOf(page), {

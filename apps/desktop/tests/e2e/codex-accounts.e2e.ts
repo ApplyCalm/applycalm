@@ -17,7 +17,7 @@ import { fileURLToPath } from "node:url";
 import type { Locator, Page } from "playwright-core";
 import { ACCOUNTS, STILL_ADDING } from "../../src/renderer/preview/data/providers.ts";
 import { parseSettings, type Settings } from "../../src/shared/settings.ts";
-import { pickAgent, toMessageBox } from "./agent-menu.ts";
+import { pickAgent } from "./agent-menu.ts";
 import {
   freshFolder,
   LIMIT,
@@ -154,7 +154,8 @@ async function accountPage(page: Page, say: Say, made: boolean): Promise<void> {
   const name = detail.getByRole("textbox", { name: say("settings.providers.accountNameLabel") });
   await shown(name);
   assert.equal(await name.inputValue(), account.name);
-  const use = made ? say("settings.providers.runsThis") : say("settings.providers.runsPick");
+  // Side is signed out, so its page leads to the sign-in first.
+  const use = made ? say("settings.providers.runsThis") : say("settings.providers.runsSetUp");
   await shown(detail.getByText(use));
   const home = made ? say("settings.providers.homeMade") : say("settings.providers.homeNamed");
   await shown(detail.getByText(home));
@@ -251,7 +252,9 @@ void test(
       await detail.getByRole("button", { name: say("settings.providers.saveName") }).click();
       await shown(detail.getByRole("heading", { name: "Job search" }));
       assert.deepEqual(savedIn(folder).codexAccounts, [{ id, name: "Job search" }]);
-      await toMessageBox(app.page, say);
+      // The test app has no Codex, so the account's page leads to its status and not further.
+      await shown(detail.getByText(say("settings.providers.runsSetUp")));
+      await app.page.goto("applycalm://app/index.html#workspace/new");
       await pickAgent(app.page, "Job search");
       assert.equal(savedIn(folder).codexAccount, id);
       await app.page.goto(`applycalm://app/index.html#settings/codex/${id}`);

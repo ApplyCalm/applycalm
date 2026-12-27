@@ -77,19 +77,27 @@ export const chooseAgent = (application: number, choice: AgentChoice) =>
 
 /**
  * Keeps `choice` for each application that has a run or waits in the line and has no pick, so a new
- * agent in Settings takes none of them along. An entry of the line that names its agent has one.
+ * agent in Settings takes none of them along. A place in the line can name the agent the person sent
+ * the job to, which then stands in for `choice`.
  */
 export const keepForFollowers = (choice: AgentChoice) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const { account, model, effort, serviceTier } = choice;
-    yield* sql`
+    const inLine = sql`
+      INSERT INTO agent_choices (application_id, account_id, model, effort, service_tier, opencode_model, pi_model, cli_model)
+      SELECT application_id, asked_json ->> '$.chosen.account', asked_json ->> '$.chosen.model', asked_json ->> '$.chosen.effort', asked_json ->> '$.chosen.serviceTier', asked_json ->> '$.chosen.openCodeModel', asked_json ->> '$.chosen.piModel', asked_json ->> '$.chosen.cliModel'
+      FROM waiting_line
+      WHERE json_type(asked_json, '$.chosen') = 'object' AND application_id NOT IN (SELECT application_id FROM agent_choices)
+    `;
+    const others = sql`
       INSERT INTO agent_choices (application_id, account_id, model, effort, service_tier, opencode_model, pi_model, cli_model)
       SELECT id, ${account}, ${model}, ${effort}, ${serviceTier}, ${choice.openCodeModel ?? null}, ${choice.piModel ?? null}, ${choice.cliModel ?? null}
       FROM applications
       WHERE id NOT IN (SELECT application_id FROM agent_choices)
-        AND (id IN (SELECT application_id FROM agent_runs) OR id IN (SELECT application_id FROM waiting_line WHERE json_extract(asked_json, '$.chosen') IS NULL))
+        AND (id IN (SELECT application_id FROM agent_runs) OR id IN (SELECT application_id FROM waiting_line))
     `;
+    yield* sql.withTransaction(Effect.andThen(inLine, others));
   });
 
 /** Runs `adding`, which makes an application, and keeps `choice` for what it made, or neither. */

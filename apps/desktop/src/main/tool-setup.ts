@@ -2,6 +2,7 @@
 import { statSync } from "node:fs";
 import { isCliProvider } from "@applycalm/harness-bridge/cli/provider";
 import { accountOfKey, type ProviderId, providerOfKey, type ToolKey } from "../shared/providers.ts";
+import { withoutLevels } from "../shared/model-levels.ts";
 import type { Settings } from "../shared/settings.ts";
 import type { ToolCheck, ToolSaved } from "../shared/tool-calls.ts";
 import {
@@ -118,7 +119,16 @@ export async function saveTool(
   const saved = tool.variables ?? [];
   const was = accountOf(services, key);
   const save = (stand?: () => void) =>
-    editSettings((current) => withTool(adding(current), change, searchRoots.home), stand);
+    editSettings((current) => {
+      const next = withTool(adding(current), change, searchRoots.home);
+      const listed = (of: Settings) => (toolSetupOf(of, key).models ?? []).map(({ id }) => id);
+      const left = new Set(listed(next));
+      return withoutLevels(
+        next,
+        key,
+        listed(current).filter((id) => !left.has(id)),
+      );
+    }, stand);
   // The first field of a Codex account takes the others along from what it went with, locked ones too.
   const variables = change.variables ?? (heldBy(before, key) === key ? undefined : saved);
   if (variables !== undefined && [...saved, ...variables].some(({ sensitive }) => sensitive)) {

@@ -108,6 +108,8 @@ export const FindResultSchema = Schema.Union([
     provider: Schema.String,
     eachTime: Schema.optionalKey(Schema.Literal(true)),
   }),
+  /** The page named another agent than new applications start with, so nothing was sent. */
+  Schema.Struct({ kind: Schema.Literal("agentChanged") }),
   /** The person pressed Stop, and the run kept nothing. */
   Schema.Struct({ kind: Schema.Literal("cancelled") }),
 ]);

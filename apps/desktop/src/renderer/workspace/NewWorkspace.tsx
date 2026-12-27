@@ -11,7 +11,6 @@ import { useFrameData } from "../frame/frame-data.ts";
 import { AgentPane } from "./AgentPane.tsx";
 import { PageAddressContext } from "../frame/page-address.ts";
 import { cliOf } from "../../shared/settings.ts";
-import { defaultAgent } from "../../shared/fallback.ts";
 import {
   linkOnly,
   shownAgentOf,
@@ -167,17 +166,17 @@ function useStarter(search: string | null) {
 function useNewAgent(search: string | null, state: SettingsState, live: boolean) {
   const { searches } = useFrameData();
   const { standIn, to, ...reading } = useStandIn(search, state.settings, live);
-  const { picked, pick } = usePickedHere(search, state);
   const own = searches?.find(({ id, ownAgent }) => id === search && ownAgent)?.agent;
-  const usual = own ?? defaultAgent(state.settings);
+  const over = { own, standIn: standIn?.fallback };
+  const { picked, named, onPick } = usePickedHere(search, state, over);
   const instead = picked === undefined ? standIn : undefined;
-  const agent = picked ?? instead?.fallback ?? usual;
+  const agent = picked ?? standIn?.fallback ?? named;
   return {
     ...reading,
     agent,
     standIn: instead,
     to: picked === undefined ? to : { picked },
-    onPick: pick(agent),
+    onPick,
   };
 }
 

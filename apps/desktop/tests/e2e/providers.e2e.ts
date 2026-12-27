@@ -238,52 +238,6 @@ void test(
   },
 );
 
-const EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
-
-/** A choice of the open picker, by the name it shows, apart from any quiet words after it. */
-const itemOf = (page: Page, name: string) =>
-  page.getByRole("option").filter({ has: page.getByText(name, { exact: true }) });
-
-for (const language of ["en", "ar"] as const)
-  void test(
-    `Codex's Reasoning and Speed offer the model's own levels, in ${language}`,
-    LIMIT,
-    async () => {
-      const say = messagesOf(language);
-      const app = await startApp(freshFolder("providers-traits"), {
-        language,
-        appearance: "dark",
-      });
-      try {
-        await openScreen(app.page, "settings");
-        const detail = detailOf(app.page);
-        const reasoning = detail.getByRole("group", {
-          name: say("settings.providers.reasoningRow"),
-        });
-        const effort = reasoning.locator("[data-part=codex-effort-picker]");
-        await shown(effort.filter({ hasText: say("settings.providers.effort.low") }));
-        await effort.click();
-        for (const level of EFFORTS) {
-          await shown(itemOf(app.page, say(`settings.providers.effort.${level}`)));
-        }
-        // Codex's ultra hands work to its own agents, which a locked run switches off.
-        assert.equal(await app.page.getByRole("option").count(), EFFORTS.length);
-        const low = itemOf(app.page, say("settings.providers.effort.low"));
-        await shown(low.getByText(say("settings.providers.effortDefault"), { exact: true }));
-        await app.page.keyboard.press("Escape");
-        const speedRow = detail.getByRole("group", { name: say("settings.providers.speedRow") });
-        const speed = speedRow.locator("[data-part=codex-speed-picker]");
-        await shown(speed.filter({ hasText: say("settings.providers.speed.standard") }));
-        await speed.click();
-        await shown(itemOf(app.page, say("settings.providers.speed.fast")));
-        assert.equal(await app.page.getByRole("option").count(), 2);
-        await app.page.keyboard.press("Escape");
-      } finally {
-        await app.close();
-      }
-    },
-  );
-
 void test("no field of Codex can change while it signs in", LIMIT, async () => {
   const say = messagesOf("en");
   const app = await startApp(freshFolder("providers-signing-in"), {
@@ -294,9 +248,6 @@ void test("no field of Codex can change while it signs in", LIMIT, async () => {
     await openScreen(app.page, "settings/codex/signing-in");
     const detail = detailOf(app.page);
     await shown(detail.getByRole("button", { name: say("settings.providers.cancelSignIn") }));
-    for (const part of ["codex-model-picker", "codex-effort-picker", "codex-speed-picker"]) {
-      assert.equal(await detail.locator(`[data-part=${part}]`).isDisabled(), true, part);
-    }
     // The path, the folder, the arguments and a custom model. The first two have Browse.
     const browse = [
       say("settings.providers.own.browseBinary"),

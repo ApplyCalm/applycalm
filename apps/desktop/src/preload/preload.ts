@@ -157,7 +157,8 @@ const bridge: ApplyCalmBridge & FollowUpBridge & ScoutBridge = {
   addCvFiles: async (files) =>
     parseCvFileRows(await ipcRenderer.invoke(CHANNELS.addCvFiles, files)),
   removeCvFile: async (id) => parseCvFileRows(await ipcRenderer.invoke(CHANNELS.removeCvFile, id)),
-  findCvEntries: async () => parseFindResult(await ipcRenderer.invoke(CHANNELS.findCvEntries)),
+  findCvEntries: async (to) =>
+    parseFindResult(await ipcRenderer.invoke(CHANNELS.findCvEntries, to)),
   confirmCodexProvider: async () =>
     parseFindResult(await ipcRenderer.invoke(CHANNELS.confirmCodexProvider)),
   stopCvImport: () => done(CHANNELS.stopCvImport),

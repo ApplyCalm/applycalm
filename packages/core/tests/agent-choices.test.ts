@@ -105,6 +105,25 @@ void test("a Pi model or a tool's model stays with its application until replace
     }
   }));
 
+void test("a place in the line keeps the agent the job was sent to, and not the one followed since", () =>
+  inFolder(async (folder) => {
+    const own = { account: null, model: null, effort: null, serviceTier: null };
+    const sentTo = { ...own, effort: "high", cliModel: "claude/opus" };
+    const seen = await run(
+      storageLayer(folder),
+      Effect.gen(function* () {
+        const [older, picked] = yield* Effect.all([addApplication(job), addApplication(job)]);
+        // An older build kept the agent in the line alone.
+        yield* joinLine(older, { chosen: sentTo });
+        yield* joinLine(picked, { chosen: sentTo });
+        yield* chooseAgent(picked, own);
+        yield* keepForFollowers(WORK);
+        return yield* Effect.all([older, picked].map(agentChoiceOf));
+      }),
+    );
+    assert.deepEqual(seen, [sentTo, own]);
+  }));
+
 void test("each application the agent worked on keeps the agent it followed, and no other does", () =>
   inFolder(async (folder) => {
     const layer = storageLayer(folder);

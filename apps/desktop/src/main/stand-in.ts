@@ -20,7 +20,7 @@ import type { HeardLimits } from "./heard-limits.ts";
 import type { JobRunOptions } from "./job-run.ts";
 import { onSameTool } from "./known-stamps.ts";
 import type { SignInAccounts } from "./limit-sign-ins.ts";
-import { harnessOf, namedAgent, type RunAgent } from "./run-agent.ts";
+import { choiceOfShown, harnessOf, namedAgent, type RunAgent } from "./run-agent.ts";
 import type { Workspace } from "./workspace.ts";
 
 export interface StandIns extends Pick<JobRunOptions, "signedInSince">, Pick<HeardLimits, "heard"> {
@@ -31,24 +31,22 @@ export interface StandIns extends Pick<JobRunOptions, "signedInSince">, Pick<Hea
   readonly providers: SignInAccounts["providers"];
 }
 
-/** The fallback agent as an application keeps its pick. */
-export function choiceOfFallback({ pi, openCode, cli, model, ...rest }: Agent): AgentChoice {
-  if (model === null || !(pi || openCode || cli)) return { ...rest, model };
-  const tool = { ...rest, model: null };
-  if (pi) return { ...tool, piModel: model };
-  return openCode ? { ...tool, openCodeModel: model } : { ...tool, cliModel: model };
-}
-
 /** Whether `fallback`, which a page showed, is still the one in Settings. */
 export const stillFallback = ({ settings }: Pick<StandIns, "settings">, fallback: Agent) => {
   const saved = settings().fallback;
   return saved !== undefined && sameFallback(saved, fallback);
 };
 
-type NewIn = Pick<StandIns, "workspace" | "settings" | "agentOf">;
+interface NewIn extends Pick<StandIns, "workspace" | "settings" | "agentOf"> {
+  /** Whether the person can pick `choice` now, as a pick in the agent menu is checked. */
+  readonly offers: (choice: AgentChoice) => Promise<boolean>;
+}
 
 /** The agent a new application in `search` starts with: the search's own, or Settings'. */
-export async function agentIn({ workspace, agentOf }: NewIn, search: string | null) {
+export async function agentIn(
+  { workspace, agentOf }: Pick<NewIn, "workspace" | "agentOf">,
+  search: string | null,
+) {
   const id = searchNumber(search);
   return agentOf(id === null ? undefined : (await workspace(searchAgents)).get(id));
 }
@@ -64,13 +62,11 @@ async function stillStandsIn(services: NewIn, to: ToFallback, search: string | n
 
 /** The agent a page named itself, as the application keeps it. */
 export const choiceNamed = (to: ToNamed): AgentChoice =>
-  choiceOfFallback("picked" in to ? to.picked : to.fallback);
+  choiceOfShown("picked" in to ? to.picked : to.fallback);
 
 /** Whether the agent a page named itself can start an application in `search` still. */
 export const stillNamed = async (services: NewIn, to: ToNamed, search: string | null) =>
-  "picked" in to
-    ? services.agentOf(choiceNamed(to)).removed !== true
-    : stillStandsIn(services, to, search);
+  "picked" in to ? services.offers(choiceNamed(to)) : stillStandsIn(services, to, search);
 
 /** The agent a page named for a job it saves, as the application keeps it, if it did. */
 export async function chosenFallback(
@@ -86,7 +82,7 @@ export async function chosenFallback(
 function fallbackOf({ settings, agentOf }: StandIns): RunAgent | undefined {
   const saved = settings().fallback;
   if (saved === undefined) return undefined;
-  const agent = agentOf(choiceOfFallback(saved));
+  const agent = agentOf(choiceOfShown(saved));
   return agent.removed ? undefined : agent;
 }
 
@@ -183,7 +179,7 @@ export async function goOnWith(
     const runs = yield* runsOf(id);
     if (runs.at(-1)?.id !== run || limitEnd(runs) === undefined) return false;
     if (!stillFallback(services, fallback)) return false;
-    yield* chooseAgent(id, choiceOfFallback(fallback));
+    yield* chooseAgent(id, choiceOfShown(fallback));
     return true;
   });
   // One transaction, so no run starts between the reading and the pick.

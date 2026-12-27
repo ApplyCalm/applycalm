@@ -1,7 +1,6 @@
 import { ChevronDown } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Icon, SearchPicker } from "@applycalm/ui";
-import type { CodexOverview } from "../../../shared/settings-info.ts";
 import { pickerWords } from "../../picker-words.ts";
 
 /** One item of a picker. A name Codex gives, such as a model's, reads left to right. */
@@ -72,48 +71,6 @@ export function ChoicePicker({
       side="bottom"
       align="end"
       popupClass="min-w-56"
-    />
-  );
-}
-
-interface ModelPickerProps {
-  readonly overview: CodexOverview;
-  readonly selected: string;
-  readonly onPick: (model: string) => void;
-  readonly disabled: boolean;
-}
-
-/** The model ApplyCalm's runs use: Codex's own default, or one Codex lists. */
-export function ModelPicker({ overview, selected, onPick, disabled }: ModelPickerProps) {
-  const { t } = useTranslation();
-  const models = overview.models.map((item): Choice => ({
-    value: item.id,
-    label: item.displayName,
-    fromCodex: true,
-  }));
-  const named = overview.activeModel;
-  // A saved model Codex no longer lists still shows, by its id.
-  const shown: Choice | undefined =
-    selected === ""
-      ? {
-          value: "",
-          label:
-            named === null
-              ? t("settings.providers.modelDefault")
-              : t("settings.providers.modelDefaultNamed", { model: named }),
-        }
-      : models.some((model) => model.value === selected)
-        ? undefined
-        : { value: selected, label: selected, fromCodex: true };
-  return (
-    <ChoicePicker
-      part="codex-model-picker"
-      label={t("settings.providers.modelRow")}
-      choices={[{ value: "", label: t("settings.providers.modelDefault") }, ...models]}
-      selected={selected}
-      {...(shown === undefined ? {} : { shown })}
-      onPick={onPick}
-      disabled={disabled}
     />
   );
 }

@@ -35,6 +35,17 @@ export async function pickAgent(page: Page, model: string, { account, level }: P
 /** The row of a provider's page that says whether new applications start with it. */
 export const runsRow = (page: Page) => page.locator("[data-part=provider-detail] [data-part=runs]");
 
+/** Puts the provider of the page in the agent menu, where the row that says so leads. */
+export async function addToMenu(page: Page, say: Say) {
+  const lead = { name: say("settings.providers.runsToMenu"), exact: true };
+  await runsRow(page).getByRole("button", lead).click();
+  const add = page.getByRole("button", { name: say("settings.providers.keep"), exact: true });
+  await shown(add.and(page.locator(":focus")));
+  // The button waits, still in place, while the models are checked anew.
+  await shown(add.and(page.locator("[aria-disabled=false]")));
+  await page.keyboard.press("Enter");
+}
+
 /** Goes from a provider's page to the message box where the person picks it. */
 export async function toMessageBox(page: Page, say: Say) {
   await runsRow(page)
