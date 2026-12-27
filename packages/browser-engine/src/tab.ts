@@ -113,7 +113,7 @@ export interface BrowserTab extends KeyTab, TabLooks {
   /** Gives the tab of the page `id` the size of the phone that holds it, or its own size back. */
   readonly sizeFor: (id: number, phone: PhoneSize | undefined) => void;
   /** Closes the page `id` with its tab. The first tab stays, empty, for the agent. */
-  readonly close: (id: number) => Promise<void>;
+  readonly close: (id: number, over?: AbortSignal) => Promise<void>;
 }
 
 export interface TabOptions extends KeyOptions, SiteTabOptions {
@@ -268,6 +268,8 @@ function report(tabs: Tabs): void {
 /** Reports each change of `page` with the tabs' state, and its titles once a turn. */
 function follow(tabs: Tabs, page: WebContents): void {
   const changed = () => report(tabs);
+  // Before what reports, so the state names the page on show.
+  followStarted(page);
   page.on("did-start-navigation", (details) => {
     if (!details.isMainFrame || details.isSameDocument) return;
     tabs.failed.delete(page);
@@ -289,7 +291,6 @@ function follow(tabs: Tabs, page: WebContents): void {
   followCrash(page, changed, tabs.options.onCrash);
   followOpenings(page);
   followPages(page);
-  followStarted(page);
 }
 
 /** Drops a tab whose page closed, as one a page closes itself, and shows another if it showed. */
@@ -500,7 +501,7 @@ export function openTab(window: BrowserWindow, options: TabOptions): BrowserTab 
         openIn(tabs, shown, tabs.failed.get(shown)?.retry ?? crashedAddress(shown)),
       ),
     focus: () => tabs.bounds !== undefined && onShown((shown) => giveKeys(window, shown)) === true,
-    close: (id) => closePage(tabs, id, () => report(tabs)),
+    close: (id, over) => closePage(tabs, id, () => report(tabs), over),
     ...viewCalls(tabs),
     ...lookCalls(tabs, () => report(tabs)),
   };

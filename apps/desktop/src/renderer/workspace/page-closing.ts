@@ -27,6 +27,20 @@ export interface PageClosing {
   readonly dismiss: () => void;
 }
 
+/**
+ * What the pane says of `said`. Why a page stays shows with that tab alone, as its words name buttons
+ * of the bar, which act on the tab on show.
+ */
+export function troubleOf(
+  said: Said | undefined,
+  state: Pick<TabState, "tabs" | "shown"> | undefined,
+  keptBy: (tab: number) => PageKept | undefined,
+): PageKept | "failed" | undefined {
+  if (said?.what === "failed") return "failed";
+  const onShow = said?.what === "stays" && state?.tabs[state.shown]?.id === said.tab;
+  return onShow ? keptBy(said.tab) : undefined;
+}
+
 /** Whether the first tab of `state` has a page, also one that failed or is on its way. */
 export const firstHasPage = (state: TabState | undefined): boolean =>
   state !== undefined &&
@@ -114,11 +128,10 @@ export function usePageClosing(state: TabState | undefined): PageClosing {
   };
   const keptBy = (tab: number) => kept.find((one) => one.tab === tab)?.why;
   const about = tabs.find(({ id }) => id === said?.tab);
-  const failed = said?.what === "failed" ? "failed" : undefined;
   return {
     keptBy,
     asks: said?.what === "asks",
-    trouble: said?.what === "stays" ? keptBy(said.tab) : failed,
+    trouble: troubleOf(said, state, keptBy),
     close: (tab) => void press(tab, null),
     answer: (yes) => {
       setSaid(undefined);

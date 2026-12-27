@@ -89,6 +89,19 @@ void test("the same change that fails anew shows first, and says that it failed 
   ]);
 });
 
+void test("a later change that is saved ends a failed undo, which would put back an older state", async () => {
+  const { save, left } = frame();
+  await save(FIRST, "undone", failing(1).change);
+  await save(SECOND, "undone", failing(1).change);
+  await save(FIRST, "renamed", failing(1).change);
+  assert.equal(left().length, 3, "one that failed changed nothing");
+  await save(FIRST, "pinned", failing(0).change);
+  assert.deepEqual(left(), [
+    ["2", "undone", 0],
+    ["1", "renamed", 0],
+  ]);
+});
+
 void test("a delete and an archive ask again, and nothing else does", () => {
   assert.deepEqual([asksAgain("deleted"), asksAgain("archived")], ["delete", "archive"]);
   assert.equal(asksAgain("pinned"), undefined);

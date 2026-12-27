@@ -70,6 +70,9 @@ export function savesTo(set: SetFailures, { focused, saved }: Frame): SaveJob {
     const key = `${about.id} ${OPPOSITE[what] ?? what}`;
     const from = focused();
     const others = (now: readonly JobFailure[]) => now.filter((one) => one.key !== key);
+    // An undo that failed before would now put back a state older than this change.
+    const settled = (now: readonly JobFailure[]) =>
+      others(now).filter((one) => one.about.id !== about.id || one.what !== "undone");
     /** Whether the change was saved. */
     const tried = async (failed: (now: readonly JobFailure[], one: JobFailure) => JobFailure[]) => {
       try {
@@ -83,7 +86,7 @@ export function savesTo(set: SetFailures, { focused, saved }: Frame): SaveJob {
         });
         return false;
       }
-      set(others);
+      set(settled);
       return true;
     };
     const again = async () => {

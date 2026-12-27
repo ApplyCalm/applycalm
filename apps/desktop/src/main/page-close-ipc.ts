@@ -38,10 +38,12 @@ export function servePageClose(window: BrowserWindow, tabs: Tabs): void {
       visit: () => visitOf(page),
       started: () => startedOn(page),
       sending: () => stillSending([id]),
-      close: async () => {
+      used: () => {
         const application = tabOwners.ownerOf(id);
         if (application !== undefined) tabs.personUses(application);
-        await tab.close(id);
+      },
+      close: async (over) => {
+        await tab.close(id, over);
         return tab.page.id === id && states.get(tab)?.emptied === true;
       },
     };

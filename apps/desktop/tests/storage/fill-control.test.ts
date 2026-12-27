@@ -4,6 +4,8 @@ import assert from "node:assert/strict";
 import { join } from "node:path";
 import { test } from "node:test";
 import type { TabOwner } from "@applycalm/browser-engine/owner";
+import { forgetStarted, markStarted } from "@applycalm/browser-engine/page-started";
+import { tabOwners } from "@applycalm/browser-engine/tab-owners";
 import { addApplication } from "@applycalm/core/applications";
 import { cutOff, endWorkingRuns } from "@applycalm/core/resume";
 import { runsOf, startRun } from "@applycalm/core/runs";
@@ -211,6 +213,31 @@ void test("a page whose form was held stays its application's as the person send
   // No turn drives the page, and no form of it is held any more once theirs is on its way.
   givePersonTab(runs, application);
   assert.equal(holdsPage(application), true);
+});
+
+void test("a page the person began a form on by hand stays its application's while it shows", async () => {
+  const { application, runs } = await filling();
+  runs.driven.delete(application);
+  const { holdsPage } = heldTabs(runs, () => undefined);
+  const history = { urls: ["https://orchard-lane.example/apply"] };
+  const page = {
+    id: 9700,
+    navigationHistory: {
+      getAllEntries: () => history.urls.map((url) => ({ url })),
+      getActiveIndex: () => 0,
+    },
+  };
+  tabOwners.bindPersons(page.id, application);
+  try {
+    assert.equal(holdsPage(application), false);
+    markStarted(page);
+    assert.equal(holdsPage(application), true);
+    assert.equal(holdsPage(application + 1), false);
+    forgetStarted(page);
+    assert.equal(holdsPage(application), false);
+  } finally {
+    tabOwners.forget(page.id);
+  }
 });
 
 void test("their move of the tab a fill is about to take, by the browser bar, starts no fill", async () => {
