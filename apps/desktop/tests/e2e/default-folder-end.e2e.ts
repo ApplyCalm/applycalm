@@ -67,14 +67,13 @@ for (const { language, flow, kind } of CASES) {
       const app = await startApp(data, { language, appearance: "light" }, { CODEX_HOME: home });
       const say = messagesOf(language);
       const { page } = app;
-      const find = page.getByRole("button", { name: say("import.find") });
       try {
         await setPageSize(page, { width: 1280, height: 800 });
         if (flow === "job") await send(page, say, forms.pageUrl("employer"));
         else {
           await page.goto("applycalm://app/index.html#cv/import");
           await dropFile(page, "lina.pdf");
-          await find.click();
+          await page.getByRole("button", { name: say("import.find"), exact: true }).click();
         }
         await shown(page.getByText(say(NOTICE[flow])), { timeout: STEP_MS });
         assert.equal(await page.getByText(say(STOPPED[flow])).count(), 0);
@@ -85,7 +84,8 @@ for (const { language, flow, kind } of CASES) {
           await page.getByRole("button", { name: say("run.tryAgain") }).click();
           await siteCard(page, say, form);
         } else {
-          await find.click();
+          const again = { name: say("import.findAgain"), exact: true };
+          await page.getByRole("button", again).click();
           await shown(page.getByText(say("import.nothing")), { timeout: STEP_MS });
         }
       } finally {
