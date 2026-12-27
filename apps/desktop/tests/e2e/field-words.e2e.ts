@@ -77,10 +77,11 @@ void test("a Latin i in a Cyrillic word leaves a private word private", LIMIT, a
       type("Ваше мiсто", "Київ", "Your city"),
       type("Iдентифiкацiйний код", "Київ", "Your city"),
       type("ВIС", "Київ", "Your city"),
+      type("Дата рожденiя", "Київ", "Your city"),
     ],
   );
-  assert.deepEqual(answers, [ACTED, THEIRS, THEIRS]);
-  assert.deepEqual(kept, ["Київ", "", ""]);
+  assert.deepEqual(answers, [ACTED, THEIRS, THEIRS, THEIRS]);
+  assert.deepEqual(kept, ["Київ", "", "", ""]);
 });
 
 /** What a pick of `option` in the list with no name gives on the page `show`, and what it holds. */

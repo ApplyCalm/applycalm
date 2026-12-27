@@ -60,6 +60,22 @@ void test("a private word is the person's in both spellings", () => {
   assert.deepEqual(agents(names.map(withCyrillicI)), []);
 });
 
+void test("a private word whose Latin i stands for the и of another language is the person's", () => {
+  const names = [
+    "Дата рожденiя",
+    "Iдентiфiкацiонный номер",
+    "Матiчнi број",
+    "Серiя i номер паспорта",
+    "Банковскiе реквiзiты",
+  ];
+  assert.deepEqual(agents(names), []);
+  for (const words of names) {
+    assert.equal(isPersonsField(box("Поле", { placeholder: words })), true, words);
+    assert.equal(isPersonsField(box("", { beside: words })), true, words);
+  }
+  assert.equal(isPersonsField(box("День", { groups: ["Дата рожденiя"] })), true);
+});
+
 void test("a word that may read as a Latin one, or holds another Latin letter, stays the person's", () => {
   assert.deepEqual(
     agents([

@@ -800,3 +800,4 @@ The numbers from 648 to 684 and from 687 to 694 are left for other branches.
 
 876. Give the speed test "many marks inside a hint" (`packages/browser-engine/tests/answer-words.test.ts`) more room, or measure it another way. In a coverage run on GitHub it once took 71.1 ms of processor time where 68 was allowed (#528).
 877. Test that a CV approval undoes its work when the record can't be written. The two tests named for it, in `cv-approval.test.ts` and `cv-approval-own.test.ts`, stop before anything is written (council on #528).
+878. Make the `ac_qa_lookup` tests that read a slow question hold on a slow computer (`person-only.test.ts` and `person-reader.test.ts`). Two failed once on GitHub, and one on `main` before them, when the lookup passed the 5 s the app gives it. It takes about 1.1 s on the owner's computer.
