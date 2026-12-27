@@ -2,6 +2,7 @@
 // page gets a tab of its own beside the agent's, so the agent's tab stays where it is.
 import { resolverOf } from "@applycalm/browser-engine/resolver";
 import type { BrowserTab, TabState } from "@applycalm/browser-engine/tab";
+import { tabOwners } from "@applycalm/browser-engine/tab-owners";
 import type { BrowserWindow } from "electron";
 import { CHANNELS } from "../shared/bridge.ts";
 import { AskedSiteSchema } from "../shared/asked-site.ts";
@@ -53,7 +54,11 @@ export function serveAskedSite(
     // The last one, as tabs that opened no page yet told of none and have a blank first one.
     const page = pages().findLast(({ id }) => !before.has(id));
     // Known at once, so a second press while the page loads shows this one.
-    if (page !== undefined) opened.set(key, page.id);
+    if (page !== undefined) {
+      opened.set(key, page.id);
+      // A form the person sends there is this application's.
+      tabOwners.bindAsked(page.id, { application, address: address.href });
+    }
     return opening;
   });
 }

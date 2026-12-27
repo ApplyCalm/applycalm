@@ -123,4 +123,37 @@ void test(
   },
 );
 
+void test(
+  "an application the person sends on the opened page moves to Applied by itself",
+  LIMIT,
+  async () => {
+    const form = `${forms.pageUrl("person-sends")}#script=/sent/json`;
+    const folder = freshFolder("next-steps-own-send");
+    writeFileSync(fakeHarnessFile(folder), `${JSON.stringify(firstTurnCalls(form))}\n`);
+    const app = await startApp(folder, { language: "en", appearance: "light" });
+    const { page } = app;
+    const say = messagesOf("en");
+    try {
+      await send(page, say, LINK);
+      const card = await siteCard(page, say, form);
+      await card.getByRole("button", { name: say("site.open"), exact: true }).click();
+      await shown(tabs(page, say).nth(1).locator("[aria-current]"), { timeout: STEP_MS });
+      await shown(tabs(page, say).nth(1).getByText("Field engineer"), { timeout: STEP_MS });
+      const opened = tabPage(app, form);
+      await opened.getByRole("textbox", { name: "Full name" }).fill("Rana Example");
+      await opened.getByRole("button", { name: "Submit application" }).click();
+      const site = new URL(form).host;
+      const line = page.locator('[data-part="sent-form"]');
+      await shown(line.getByText(say("feed.applied", { site })), { timeout: STEP_MS });
+      const [only] = await page.evaluate(() => window.applycalm.listApplications());
+      assert.equal(only?.status, "applied");
+      // Nothing asks whose site it is any more, so no yes fills the same form again.
+      assert.equal(await card.getByRole("button", { name: say("site.confirm") }).count(), 0);
+      await page.screenshot({ path: join(shots, "en-light-own-send.png") });
+    } finally {
+      await app.close();
+    }
+  },
+);
+
 void test("the app never came to the front while the tests ran", neverInFront);

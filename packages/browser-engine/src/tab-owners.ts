@@ -2,6 +2,12 @@
 // Child tabs inherit their opener's application and keep it even when the primary tab moves on to
 // another application, so their held forms and downloads always land on the right application.
 
+/** The page a site card asks about, which the person opened to look at. */
+export interface Asked {
+  readonly application: number;
+  readonly address: string;
+}
+
 export interface TabOwners {
   /** Binds the primary tab `tabId` to `application` (replaces any prior primary owner). */
   readonly bindPrimary: (tabId: number, application: number) => void;
@@ -14,6 +20,9 @@ export interface TabOwners {
   /** Search results leave with the application, but have no job for forms or downloads. */
   readonly bindSource: (tabId: number, application: number) => void;
   readonly sourceOf: (tabId: number) => number | undefined;
+  /** Such a source too, whose page can be the application's own form. */
+  readonly bindAsked: (tabId: number, asked: Asked) => void;
+  readonly askedOn: (tabId: number) => Asked | undefined;
   /** The application bound to `tabId`, or undefined when none is bound. */
   readonly ownerOf: (tabId: number) => number | undefined;
   /** The one bound to `tabId` last, also once that one left work or its posting closed. */
@@ -75,11 +84,43 @@ function bindings(bound: (tabId: number, application: number) => void) {
   };
 }
 
+/** The tabs that hold a page to look at, each with the application it was opened for. */
+function lookedAt(children: Set<number>) {
+  const sources = new Map<number, number>();
+  const asked = new Map<number, Asked>();
+  const bindSource = (tabId: number, application: number) => {
+    children.add(tabId);
+    sources.set(tabId, application);
+  };
+  return {
+    calls: {
+      bindSource,
+      sourceOf: (tabId: number) => sources.get(tabId),
+      bindAsked: (tabId: number, page: Asked) => {
+        bindSource(tabId, page.application);
+        asked.set(tabId, page);
+      },
+      askedOn: (tabId: number) => asked.get(tabId),
+    },
+    /** A page that `openerTabId` opened is of the same kind. */
+    passesOn: (openerTabId: number, childTabId: number) => {
+      const source = sources.get(openerTabId);
+      if (source !== undefined) sources.set(childTabId, source);
+      const page = asked.get(openerTabId);
+      if (page !== undefined) asked.set(childTabId, page);
+    },
+    forget: (tabId: number) => {
+      sources.delete(tabId);
+      asked.delete(tabId);
+    },
+  };
+}
+
 /** Creates an isolated tab-ownership registry. */
 export function createTabOwners(): TabOwners {
   const owners = new Map<number, number>();
-  const sources = new Map<number, number>();
   const children = new Set<number>();
+  const looked = lookedAt(children);
   // The tabs of each application that left work, until another has them.
   const left = new Map<number, number>();
   const last = new Map<number, number>();
@@ -94,16 +135,11 @@ export function createTabOwners(): TabOwners {
   });
   return {
     ...binds,
-    bindSource: (tabId, application) => {
-      children.add(tabId);
-      sources.set(tabId, application);
-    },
-    sourceOf: (tabId) => sources.get(tabId),
+    ...looked.calls,
     inheritChild: (openerTabId, childTabId) => {
       children.add(childTabId);
       if (persons.has(openerTabId)) persons.add(childTabId);
-      const source = sources.get(openerTabId);
-      if (source !== undefined) sources.set(childTabId, source);
+      looked.passesOn(openerTabId, childTabId);
       const openerOwner = owners.get(openerTabId);
       if (openerOwner !== undefined) own(childTabId, openerOwner);
     },
@@ -118,7 +154,7 @@ export function createTabOwners(): TabOwners {
     forget: (tabId) => {
       owners.delete(tabId);
       last.delete(tabId);
-      sources.delete(tabId);
+      looked.forget(tabId);
       children.delete(tabId);
       left.delete(tabId);
       persons.delete(tabId);

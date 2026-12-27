@@ -42,7 +42,7 @@ import {
   withMessages,
   withWordsWanted,
 } from "./live-messages.ts";
-import { siteOf, withChange, withClosed } from "./live-portal.ts";
+import { settledSite, siteOf, withChange, withClosed } from "./live-portal.ts";
 import { isSent, isWord, sentLine } from "./live-sent.ts";
 import { isCodexSource, sourceOf } from "./pending-picks.ts";
 import {
@@ -380,7 +380,7 @@ function feedOf(
   );
   if (closing === undefined) {
     const left = withLeftOver(view, withMessages(places, placed).items);
-    const feed = workOn ? withWordsWanted(view, withUnanswered(view, left)) : left;
+    const feed = workOn ? withWordsWanted(view, withUnanswered(view, left)) : settledSite(left);
     return linkOnly(view.agent) && view.application.sourceUrl === null
       ? linkOnlyHistory(feed, view.agent)
       : feed;

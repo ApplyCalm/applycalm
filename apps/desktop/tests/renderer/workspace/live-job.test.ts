@@ -81,6 +81,17 @@ void test("a site ask waits on the person, with the address's host and path and 
   });
 });
 
+void test("an application that is applied asks about its site no more", () => {
+  const waits = view([run([opened, ask])]);
+  const sentIn = { ...waits, application: { ...waits.application, status: "applied" as const } };
+  const { feed, site, waiting } = applicationOf(sentIn, WORDS, NOW);
+  assert.deepEqual(
+    feed.map(({ kind }) => kind),
+    ["person", "run"],
+  );
+  assert.deepEqual([site, waiting], [undefined, undefined]);
+});
+
 void test("the person's answer folds the card into one line, and only a yes keeps the site", () => {
   const answer = (confirmed: boolean): FeedEvent => ({ kind: "siteAnswer", confirmed, at: at(22) });
   const refused = applicationOf(view([run([opened, ask, answer(false)])]), WORDS, NOW);
