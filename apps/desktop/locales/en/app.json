@@ -1498,7 +1498,7 @@
   "site": {
     "question": "Is this the employer's site?",
     "address": "The whole address",
-    "open": "Open this page in ApplyCalm",
+    "open": "Open page",
     "openFailed": "Couldn’t open this page. If all tabs are in use, close one and try again.",
     "ashby": "Ashby, a service employers use for job forms, saves each answer on its server as it is filled in, before you press Submit.",
     "confirm": "This is the employer's site",
