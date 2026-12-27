@@ -155,6 +155,7 @@ export const CHANNELS = {
   pictureTab: "browser:picture",
   reviewForm: "browser:review-form",
   openForm: "browser:open-form",
+  openJobPage: "browser:open-job-page",
   fillAgain: "job:fill-again",
   findOnPage: "browser:find",
   stopFind: "browser:stop-find",

@@ -32,6 +32,11 @@ const FormPressSchema = Schema.Literals(["done", "failed", "notConfirmed", "othe
 export type FormPress = typeof FormPressSchema.Type;
 export const parseFormPress = Schema.decodeUnknownSync(FormPressSchema);
 
+/** What a press on the job's page did, as one on a form's page. */
+const JobPagePressSchema = Schema.Literals(["done", "failed", "notPublic"]);
+export type JobPagePress = typeof JobPagePressSchema.Type;
+export const parseJobPagePress = Schema.decodeUnknownSync(JobPagePressSchema);
+
 /** What the page asks of an application's form. */
 export interface FormCalls extends FormAsks {
   /**
@@ -44,6 +49,8 @@ export interface FormCalls extends FormAsks {
    * filled in.
    */
   readonly openForm: (application: string) => Promise<FormPress>;
+  /** Opens the page of the job of `application` in the tab on show, when it is on the public web. */
+  readonly openJobPage: (application: string) => Promise<JobPagePress>;
   /**
    * Has the agent open and fill again a form whose page is gone, as Hand back does. It fails when no
    * fill is due, as once a form may have been sent.

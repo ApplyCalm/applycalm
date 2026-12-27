@@ -257,6 +257,11 @@ void test("a page the person opens takes no tab the agent or another application
     // At the most the app keeps, it takes a tab no page needs, but never the agent's.
     assert.equal(opens(99), 9601);
     assert.equal(tabs.all().length, MOST_KEPT + 1);
+    // A new application has nothing to bind such a tab to, so it would not show there.
+    tabOwners.bindPrimary(9602, 98);
+    shows.set(9602, 98);
+    const made = opens();
+    assert.equal(tabs.onShow(undefined)?.page.id, made);
   } finally {
     end();
   }

@@ -82,11 +82,11 @@ function useKept(tabs: readonly Tab[], heard: (kept: readonly KeptTab[]) => void
 /**
  * Whether `said` still tells of a tab here. A reason holds for the tab, whatever page it shows, and
  * ends with what keeps it. The rest is about one page, which the answer can tell of before the state of
- * the tabs does.
+ * the tabs does. No room for another tab lasts until one closes.
  */
-export const stands = (said: Said, tabs: readonly Tab[]): boolean =>
+export const stands = (said: Said, { tabs, full }: Pick<TabState, "tabs" | "full">): boolean =>
   said.what === "noTab" ||
-  said.what === "full" ||
+  (said.what === "full" && full === true) ||
   tabs.some(({ id, visit }) => id === said.tab && (said.what === "stays" || visit <= said.visit));
 
 const browserPane = () => document.querySelector("[data-part=browser]");
@@ -126,7 +126,7 @@ export function usePageClosing(state: TabState | undefined): PageClosing {
   const { kept, read } = useKept(tabs, (now) => {
     if (said?.what === "stays" && !now.some(({ tab }) => tab === said.tab)) setSaid(undefined);
   });
-  if (said !== undefined && !stands(said, tabs)) setSaid(undefined);
+  if (said !== undefined && !stands(said, state ?? { tabs })) setSaid(undefined);
   const now = useRef(state);
   useEffect(() => {
     now.current = state;

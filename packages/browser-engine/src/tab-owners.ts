@@ -20,6 +20,12 @@ export interface TabOwners {
   readonly onBind: (hear: () => void) => () => void;
   /** Marks `childTabId` as a child of `openerTabId`, inheriting its owner if one is bound. */
   readonly inheritChild: (openerTabId: number, childTabId: number) => void;
+  /**
+   * Notes that the person opened `tabId` themselves. It is their own from then on, with each tab a
+   * page there opens: its application's, but none of the agent's.
+   */
+  readonly markOwn: (tabId: number) => void;
+  readonly isOwn: (tabId: number) => boolean;
   /** Search results leave with the application, but have no job for forms or downloads. */
   readonly bindSource: (tabId: number, application: number) => void;
   readonly sourceOf: (tabId: number) => number | undefined;
@@ -178,6 +184,42 @@ function filledIn() {
   };
 }
 
+/** The tabs the person opened by themselves, and those opened from them. */
+function ownTabs() {
+  const opened = new Set<number>();
+  return {
+    calls: {
+      markOwn: (tabId: number) => void opened.add(tabId),
+      isOwn: (tabId: number) => opened.has(tabId),
+    },
+    passesOn: (openerTabId: number, childTabId: number) => {
+      if (opened.has(openerTabId)) opened.add(childTabId);
+    },
+    forget: (tabId: number) => void opened.delete(tabId),
+  };
+}
+
+/** The application of each tab, and the one it had last. */
+function ownersOf() {
+  const owners = new Map<number, number>();
+  const last = new Map<number, number>();
+  const own = (tabId: number, application: number) => {
+    owners.set(tabId, application);
+    last.set(tabId, application);
+  };
+  return {
+    owners,
+    last,
+    own,
+    /** A tab opened after its application left work is of that one still. */
+    passesOn: (openerTabId: number, childTabId: number) => {
+      const [owner, before] = [owners.get(openerTabId), last.get(openerTabId)];
+      if (before !== undefined) last.set(childTabId, before);
+      if (owner !== undefined) own(childTabId, owner);
+    },
+  };
+}
+
 /** What a tab still has of the forms done there, and how each is over. */
 function formsLeft(looked: ReturnType<typeof lookedAt>, filled: ReturnType<typeof filledIn>) {
   return {
@@ -194,17 +236,13 @@ function formsLeft(looked: ReturnType<typeof lookedAt>, filled: ReturnType<typeo
 
 /** Creates an isolated tab-ownership registry. */
 export function createTabOwners(): TabOwners {
-  const owners = new Map<number, number>();
+  const { owners, last, own, passesOn } = ownersOf();
   const children = new Set<number>();
   const looked = lookedAt(children);
   const filled = filledIn();
   // The tabs of each application that left work, until another has them.
   const left = new Map<number, number>();
-  const last = new Map<number, number>();
-  const own = (tabId: number, application: number) => {
-    owners.set(tabId, application);
-    last.set(tabId, application);
-  };
+  const theirs = ownTabs();
   const { persons, ...binds } = bindings((tabId, application) => {
     children.delete(tabId);
     left.delete(tabId);
@@ -216,13 +254,14 @@ export function createTabOwners(): TabOwners {
     ...binds,
     ...looked.calls,
     ...filled.calls,
+    ...theirs.calls,
     ...formsLeft(looked, filled),
     inheritChild: (openerTabId, childTabId) => {
       children.add(childTabId);
       if (persons.has(openerTabId)) persons.add(childTabId);
       looked.passesOn(openerTabId, childTabId);
-      const openerOwner = owners.get(openerTabId);
-      if (openerOwner !== undefined) own(childTabId, openerOwner);
+      theirs.passesOn(openerTabId, childTabId);
+      passesOn(openerTabId, childTabId);
     },
     ownerOf: (tabId) => owners.get(tabId),
     lastOwnerOf: (tabId) => last.get(tabId),
@@ -240,6 +279,7 @@ export function createTabOwners(): TabOwners {
       children.delete(tabId);
       left.delete(tabId);
       persons.delete(tabId);
+      theirs.forget(tabId);
     },
     forgetOwner: (application) => {
       handOver(application, owners, left);

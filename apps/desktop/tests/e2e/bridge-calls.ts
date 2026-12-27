@@ -225,6 +225,7 @@ export const CALLS: Record<keyof Window["applycalm"], true> = {
   renameSearch: true,
   reviewForm: true,
   openForm: true,
+  openJobPage: true,
   fillAgain: true,
   askSiteAgain: true,
   notArrived: true,

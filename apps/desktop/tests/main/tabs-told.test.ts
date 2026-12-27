@@ -3,7 +3,16 @@
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
-import { leftEmpty, looksIn, type States, tabTells, withPages } from "../../src/main/tabs-told.ts";
+import {
+  holdsMore,
+  leftEmpty,
+  looksIn,
+  ownOnShow,
+  ownPages,
+  type States,
+  tabTells,
+  withPages,
+} from "../../src/main/tabs-told.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
 const [AGENTS, OPENED] = [8901, 8902];
@@ -141,4 +150,32 @@ void test("a phone hears of no tab the person opened until it has a page", () =>
   );
   const empty = withPages({ ...now, tabs, shown: 1 });
   assert.equal(empty.tabs[empty.shown], undefined, "the one on show is the empty one");
+});
+
+void test("a page in a tab the person opened keeps the set, and an empty tab does not", () => {
+  const empty = { id: OPENED, address: "", title: "", visit: 0 };
+  const both = state([AGENTS, OPENED], 1);
+  const [first] = both.tabs;
+  assert.ok(first);
+  const blank = { ...both, address: "", tabs: [first, empty] };
+  const states: States<Tab> = new Map([[tab, blank]]);
+  const keeps = () => [ownPages(states, tab), holdsMore(states, tab)];
+  tabOwners.bindPrimary(AGENTS, 1);
+  tabOwners.inheritChild(AGENTS, OPENED);
+  states.set(tab, both);
+  assert.deepEqual(
+    [keeps(), ownOnShow(states, tab)],
+    [[false, true], false],
+    "a page opened this one",
+  );
+  tabOwners.markOwn(OPENED);
+  assert.deepEqual([keeps(), ownOnShow(states, tab)], [[true, true], true]);
+  states.set(tab, blank);
+  assert.deepEqual(keeps(), [false, false]);
+  states.set(tab, { ...blank, loading: true });
+  assert.deepEqual(keeps(), [true, false], "its page is on the way");
+  states.set(tab, { ...both, shown: 0 });
+  assert.deepEqual([keeps(), ownOnShow(states, tab)], [[true, true], false]);
+  tabOwners.leaveOwner(1);
+  assert.equal(ownPages(states, tab), false, "an archived application's page waits for nobody");
 });

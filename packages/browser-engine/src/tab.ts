@@ -20,7 +20,7 @@ import { boxIsPersons, byPerson, followHands, inheritHands } from "./box-owner.t
 import { watchBoxes } from "./boxes.ts";
 import { partitionOf } from "./browser-profiles.ts";
 import { presentAsChrome, sendHints } from "./chrome-agent.ts";
-import { leaveSources, registerChildTab } from "./child-tabs.ts";
+import { leaveOwn, leaveSources, registerChildTab } from "./child-tabs.ts";
 import { crashedAddress, crashMark, followCrash } from "./crashed.ts";
 import { place, type PlaceDownload, placing } from "./downloads.ts";
 import { type Look, lookOf, setLook } from "./look.ts";
@@ -51,11 +51,11 @@ import { carrySend, type SendWatch } from "./send-watch.ts";
 import { sendersOf, unhashed } from "./senders.ts";
 import { holdsOnFailure, letFormGo, refuse, watchedBy, watchSent, weighOther } from "./sent.ts";
 import { isolatedView, openedBy, type SiteTabOptions } from "./site-tab.ts";
-import { besideOf, type ClosableTabs, closePage, isEmptied } from "./tab-close.ts";
+import { afterClosed, type ClosableTabs, closePage, isEmptied, openedFrom } from "./tab-close.ts";
 import { lookCalls, type TabLooks } from "./tab-looks.ts";
 import { tabOwners } from "./tab-owners.ts";
 import type { PhoneSize } from "./tab-size.ts";
-import { arrange, closeAll, isFull, pageOf, sizeFor, startsAsFirst } from "./tab-views.ts";
+import { arrange, closeAll, isFull, pageOf, startsAsFirst, viewCalls } from "./tab-views.ts";
 
 /** One of the application's tabs, as the tab strip names it. */
 export interface TabName {
@@ -107,6 +107,8 @@ export interface BrowserTab extends KeyTab, TabLooks {
   /** Opens an empty tab of the person's own and shows it, or gives false with too many open. */
   readonly openNew: () => boolean;
   readonly closeOtherSources: (application: number | undefined) => void;
+  /** Closes the person's own tabs of another application, as these tabs pass to `application`. */
+  readonly closeOtherOwn: (application: number | undefined) => void;
   readonly back: () => void;
   readonly forward: () => void;
   readonly reload: () => void | Promise<void>;
@@ -301,7 +303,7 @@ function drop(tabs: Tabs, view: WebContentsView): void {
   if (index < 1) return;
   tabs.views.splice(index, 1);
   if (!tabs.window.isDestroyed()) tabs.window.contentView.removeChildView(view);
-  if (tabs.shown === index) tabs.shown = besideOf(tabs, index);
+  if (tabs.shown === index) tabs.shown = afterClosed(tabs, view, index);
   else if (tabs.shown > index) tabs.shown -= 1;
   arrange(tabs);
   report(tabs);
@@ -309,9 +311,9 @@ function drop(tabs: Tabs, view: WebContentsView): void {
 
 /**
  * Makes the page Chromium opened for a popup a tab after the others, on the same session, so
- * `window.opener` still reaches the page that opened it. It shows at once only to the person. It
- * `carries` the press that opened it, unless the guard refused the form it posts, which it holds. One
- * the person opened `beside` the first page has no opener to take anything from.
+ * `window.opener` still reaches the page that opened it. It shows at once only to the person, as one
+ * opened from a tab beside the agent's while they look at it does. It `carries` the press that opened it, unless the guard refused the form it posts, which it holds. One
+ * the person opened `beside` the first page has no opener to take anything from, and is their own.
  */
 function adopt(
   tabs: Tabs,
@@ -327,9 +329,11 @@ function adopt(
   const opener = typeof from === "object" && "beside" in from ? from.beside : from;
   if (typeof opener === "number") tabOwners.bindSource(page.id, opener);
   else tabOwners.inheritChild(opener.id, page.id);
+  if (typeof opener !== "number" && opener !== from) tabOwners.markOwn(page.id);
   const first = tabs.views[0]?.webContents;
-  const unregisterChild =
-    first && tabOwners.sourceOf(page.id) === undefined ? registerChildTab(first, page) : undefined;
+  // The agent hears of the tabs its own pages opened alone.
+  const apart = tabOwners.sourceOf(page.id) !== undefined || tabOwners.isOwn(page.id);
+  const unregisterChild = first && !apart ? registerChildTab(first, page) : undefined;
   // A tab a page opens looks as the tab that opened it does.
   const parent = typeof opener === "number" ? first : opener;
   if (parent && lookOf(parent) !== "system") void setLook(page, lookOf(parent));
@@ -340,48 +344,34 @@ function adopt(
     carrySend(opener, page, carries);
     pressCarried(opener, page);
     inheritHands(opener, page);
+    openedFrom(view, opener);
   }
   page.once("destroyed", () => {
     unregisterChild?.();
     tabOwners.forget(page.id);
     drop(tabs, view);
   });
-  if (typeof opener === "number" || tabs.options.personDrives()) tabs.shown = tabs.views.length - 1;
+  const beside = tabs.shown > 0 && shownPage(tabs) === opener;
+  if (typeof opener === "number" || beside || tabs.options.personDrives())
+    tabs.shown = tabs.views.length - 1;
   arrange(tabs);
   report(tabs);
   return page;
 }
 
 /**
- * Makes `view` a tab the person opened by themselves. It is the first tab's child as one a page
- * opened is, so it has its application, its profile and its locks. No page opened it, so it takes
- * over no press, no form and no site card.
+ * Opens a tab the person asked for by themselves, in the view `make` gives. It has the first tab's
+ * application, profile and locks, and is none of the agent's. No page opened it, so it takes over no
+ * press, no form and no site card.
  */
-function openNew(tabs: Tabs, view: WebContentsView): boolean {
+function openNew(tabs: Tabs, make: () => WebContentsView): boolean {
   const first = tabs.views[0]?.webContents;
   if (isFull(tabs) || first === undefined) return false;
-  const page = adopt(tabs, { beside: first }, view, false);
+  const page = adopt(tabs, { beside: first }, make(), false);
   tabOwners.movesOn(page.id);
   byPerson(page);
-  viewCalls(tabs).show(tabs.views.length - 1);
+  viewCalls(tabs, () => report(tabs)).show(tabs.views.length - 1);
   return true;
-}
-
-/** The tabs' calls for where the one on show lies, which one that is, and the size of a phone's. */
-function viewCalls(tabs: Tabs): Pick<BrowserTab, "place" | "show" | "sizeFor"> {
-  return {
-    place: (bounds) => {
-      tabs.bounds = bounds;
-      arrange(tabs);
-    },
-    show: (index) => {
-      if (index < 0 || index >= tabs.views.length) return;
-      tabs.shown = index;
-      arrange(tabs);
-      report(tabs);
-    },
-    sizeFor: (id, phone) => sizeFor(tabs, id, phone),
-  };
 }
 
 /**
@@ -430,8 +420,11 @@ function lockPage(tabs: Tabs, page: WebContents): void {
     () => boxIsPersons(page, agentHas),
     () => {
       const read = first();
-      // The agent hears of the tabs of its own application alone.
-      const same = read && tabOwners.ownerOf(read.id) === tabOwners.ownerOf(page.id);
+      // The agent hears of the tabs of its own application alone, and of none of the person's own.
+      const same =
+        read &&
+        !tabOwners.isOwn(page.id) &&
+        tabOwners.ownerOf(read.id) === tabOwners.ownerOf(page.id);
       return same ? read : undefined;
     },
   );
@@ -512,8 +505,9 @@ export function openTab(window: BrowserWindow, options: TabOptions): BrowserTab 
       if (application && asked) tabOwners.markAsked(child.id, { application, address: asked });
       return openIn(tabs, child, address).then(() => true);
     },
-    openNew: () => openNew(tabs, isolatedView(options, own)),
+    openNew: () => openNew(tabs, () => isolatedView(options, own)),
     closeOtherSources: (application) => leaveSources(tabs, application, () => report(tabs)),
+    closeOtherOwn: (application) => leaveOwn(tabs, application, () => report(tabs)),
     back: () => onShown((shown) => goesBy(shown, -1)),
     forward: () => onShown((shown) => goesBy(shown, 1)),
     reload: () =>
@@ -522,7 +516,7 @@ export function openTab(window: BrowserWindow, options: TabOptions): BrowserTab 
       ),
     focus: () => tabs.bounds !== undefined && onShown((shown) => giveKeys(window, shown)) === true,
     close: (id, over) => closePage(tabs, id, () => report(tabs), over),
-    ...viewCalls(tabs),
+    ...viewCalls(tabs, () => report(tabs)),
     ...lookCalls(tabs, () => report(tabs)),
   };
 }

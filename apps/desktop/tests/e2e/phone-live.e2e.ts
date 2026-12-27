@@ -13,7 +13,16 @@ import { LIMIT, shown, shownWhen, STEP_MS, watchFront } from "./app.ts";
 import { asking, cardOf, closeForms, keptAnswers } from "./approval-steps.ts";
 import { heldIn, pressInBox } from "./box-file.ts";
 import { CLOSE } from "./close-words.ts";
-import { handoff, read, tabPage, turnsIn, type, untilEnded } from "./fill-steps.ts";
+import {
+  browserBar,
+  findTab,
+  handoff,
+  read,
+  tabPage,
+  turnsIn,
+  type,
+  untilEnded,
+} from "./fill-steps.ts";
 import { type Hand, handOn, SCREEN } from "./phone-hand.ts";
 import { fillsFrom, withPhone } from "./phone-person.ts";
 import { HERE, phoneRow, removePhone } from "./phone-steps.ts";
@@ -210,6 +219,45 @@ void test(
       await noCard();
       assert.equal(await field.inputValue(), "Rana");
       assert.deepEqual(await keptAnswers(app.page), ["unanswered", "unanswered"]);
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+void test(
+  "a phone that takes a tab the person opened leaves the agent's fill as it is",
+  LIMIT,
+  async () => {
+    const works = { calls: [read, type("Full name", "Noor")], waits: true };
+    const turns = turnsIn("en", FORM, [works]);
+    const { app, say, phone } = await withPhone("phone-own-tab", "en", turns);
+    const { page } = app;
+    try {
+      const hand = handOn(phone);
+      const application = await fillsFrom(hand, page, say, FORM);
+      const field = leftAlone(app, FORM).locator("#full_name");
+      await until("the agent's fill", async () =>
+        (await field.inputValue()) === "Noor" ? true : undefined,
+      );
+      await browserBar(page)
+        .getByRole("button", { name: say("browser.newTab"), exact: true })
+        .last()
+        .click();
+      const address = page.getByRole("textbox", { name: say("browser.address") });
+      await until("an empty tab", async () =>
+        (await address.inputValue()) === "" ? true : undefined,
+      );
+      const links = forms.pageUrl("popups");
+      await address.fill(links);
+      await address.press("Enter");
+      await shown(browserBar(page).getByText("Orchard Lane links"), { timeout: STEP_MS });
+      await hand.takes(await hand.watches(application, links));
+      const link = tabPage(app, links).getByRole("link", { name: "The job in a new tab" });
+      assert.equal(await hand.taps(link), "sent");
+      await until("the page of the link", () => findTab(app, forms.pageUrl("greenhouse")));
+      await shown(browserBar(page).getByText(say("browser.agentDriving")));
+      assert.equal(await field.inputValue(), "Noor");
     } finally {
       await app.close();
     }

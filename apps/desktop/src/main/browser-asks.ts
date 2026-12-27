@@ -3,6 +3,7 @@ import { type ProfilesStart, startProfiles } from "./browser-profiles-ipc.ts";
 import type { FormPageOptions } from "./form-page-ipc.ts";
 import type { PageClosing } from "./job-page-close.ts";
 import type { JobRuns } from "./job-run.ts";
+import type { OneAtATime } from "./one-at-a-time.ts";
 import type { PersonReads } from "./page-point.ts";
 
 /**
@@ -24,6 +25,8 @@ export const askedByBrowser = async (
     const { working = false, drives = false } = runs()?.activity(application) ?? {};
     return working || drives || runs()?.goingOn(application) === true;
   },
+  // Before the runs are served no turn starts.
+  betweenTurns: ((step) => runs()?.betweenTurns(step) ?? step()) satisfies OneAtATime["inTurn"],
   personUses: (application: number) => runs()?.used(application),
   keptTabMoved: (application: number) => runs()?.keptTabMoved(application),
   keepsPage: ((tab, page) =>

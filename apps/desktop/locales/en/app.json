@@ -2532,6 +2532,7 @@
     "tabsFull": "No more tabs fit. Close one, then open a new tab.",
     "newTabFailed": "A new tab could not be opened.",
     "openJob": "Open the job’s page",
+    "jobNotPublic": "ApplyCalm did not open this link, as it leads to your computer or your private network and not to a public site.",
     "back": "Back",
     "forward": "Forward",
     "reload": "Reload",

@@ -57,7 +57,8 @@ export function pageClosing(runs: Turns, starting: OneAtATime): PageClosing {
   const keepsPage: PageClosing["keepsPage"] = (tab, { sending }) => {
     const application = tabOwners.ownerOf(tab);
     if (application !== undefined) {
-      if (activityOf(runs, application).working) return "working";
+      // The agent works in no tab the person opened.
+      if (!tabOwners.isOwn(tab) && activityOf(runs, application).working) return "working";
       if (heldForms(application, tab).size > 0) return "held";
     }
     return sending() ? "sending" : null;

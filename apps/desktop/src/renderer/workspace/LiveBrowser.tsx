@@ -104,7 +104,12 @@ function PageArea({ state, trouble, opens, ...rest }: PageAreaProps) {
   const first = isFirst(tabs);
   const { t } = useTranslation();
   if (trouble) return <NoPage text={t("browser.trouble")} />;
-  if (state === undefined) return <EmptyPane {...{ application, opens, fills, first }} />;
+  if (state === undefined) {
+    // What the pane said in one empty tab stays out of the next. The first can come meanwhile.
+    const at = first ? "first" : tabs?.tabs[tabs.shown]?.id;
+    const { onTrouble } = placed;
+    return <EmptyPane key={at} {...{ application, opens, fills, first, onTrouble }} />;
+  }
   if (state.failed !== undefined) return <NoPage text={t("browser.notOpened")} />;
   if (state.crashed === true) return <Crashed fills={fills} {...placed} />;
   return <Placed {...placed} />;
@@ -126,7 +131,7 @@ function Crashed({ fills, onTrouble }: Pick<PageAreaProps, "fills" | "onTrouble"
         >
           {t("browser.reload")}
         </Button>
-        {fills === undefined ? null : <HandBack application={fills} />}
+        {fills === undefined ? null : <HandBack application={fills} onTrouble={onTrouble} />}
       </div>
     </NoPage>
   );

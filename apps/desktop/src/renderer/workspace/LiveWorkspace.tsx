@@ -311,7 +311,7 @@ function LiveAgentPane({ id, state, job, application, preview }: PaneProps) {
 
 /** What the browser's empty tab offers to open: the job's link, or its form on a confirmed site. */
 const pagesOf = (view: JobView, { site, siteConfirmed }: Application): JobPages => ({
-  job: view.application.sourceUrl ?? undefined,
+  job: view.application.sourceUrl !== null,
   form: siteConfirmed && site !== undefined,
   busy: view.working || view.goingOn,
 });
