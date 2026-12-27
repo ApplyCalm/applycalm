@@ -80,6 +80,7 @@ const PAGES = {
   "jobs-en": {},
   "jobs-ar": {},
   "jobs-drawn": {},
+  "jobs-more": {},
   "mail-us": {},
   "who-asks": {},
   "told-scheme": {},

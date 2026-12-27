@@ -1,6 +1,6 @@
 // A web search that gave two made-up pages, for the tests of what comes of them. Made-up data only
 // (AGENTS.md, rule 8).
-import { agreeToSite } from "@applycalm/core/job-looks";
+import { agreeToSite } from "@applycalm/core/look-sites";
 import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
 import { CODEX, flowOn, type Given, LIST, LISTED, SITE, started } from "./find-flow-setup.ts";
 

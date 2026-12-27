@@ -1,0 +1,31 @@
+// What stands after the jobs of a list, from saved facts alone (ARCHITECTURE §6.6).
+import { JOBS_MAX } from "@applycalm/core/job-groups";
+import type { Look } from "../../shared/find-jobs.ts";
+
+type Ends = Pick<Look, "stage" | "goesOn" | "searched">;
+type Stands = Ends & Pick<Look, "total" | "leftOnPage"> & { readonly jobs: number };
+
+/** `rest`: so many more jobs of the page. `more`: there may be more. `end`: no way on was found. */
+export type WayOn =
+  | { readonly kind: "rest"; readonly next: number }
+  | { readonly kind: "more" | "end" };
+
+/** The way on under the jobs of a list. One the reading stopped early on has it in its notice. */
+export function wayOn({ stage, jobs, goesOn, total, leftOnPage }: Stands): WayOn | undefined {
+  if (stage !== "done" || jobs === 0) return undefined;
+  if (goesOn === "more" || goesOn === "end") return { kind: goesOn };
+  if (leftOnPage > 0) return { kind: "rest", next: Math.min(leftOnPage, JOBS_MAX) };
+  // A list read before ApplyCalm showed more of one says nothing of what comes after it.
+  return goesOn === null && total !== null && total > jobs ? { kind: "more" } : undefined;
+}
+
+export type StoppedEarly = Exclude<Look["goesOn"], "more" | "end" | null>;
+
+/**
+ * Why the reading stopped before the end of the list, until the look's next step. It is known while
+ * the AI still sorts the part read before that.
+ */
+export function stoppedEarly({ stage, goesOn, searched }: Ends): StoppedEarly | undefined {
+  if (searched || stage === "searching") return undefined;
+  return goesOn === null || goesOn === "more" || goesOn === "end" ? undefined : goesOn;
+}

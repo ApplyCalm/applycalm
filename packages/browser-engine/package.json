@@ -27,6 +27,7 @@
     "./listed-page": "./src/listed-page.ts",
     "./private-page": "./src/private-page.ts",
     "./look": "./src/look.ts",
+    "./more-controls": "./src/more-controls.ts",
     "./navigate": "./src/navigate.ts",
     "./resolver": "./src/resolver.ts",
     "./outline": "./src/outline.ts",

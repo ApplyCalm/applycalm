@@ -1,6 +1,7 @@
 // Finding jobs on a page the person opened, as the page sees it (ARCHITECTURE §6.6).
 import { Fact, Filter, Holds, Verdict, Wish, WISHES_MAX } from "@applycalm/core/job-groups";
 import { Line, LookStage } from "@applycalm/core/job-looks";
+import { ListGoesOn } from "@applycalm/core/look-more";
 import { Schema } from "effect";
 import { RefusedReasonSchema } from "./import.ts";
 import { ApplicationIdSchema } from "./job.ts";
@@ -96,8 +97,11 @@ const LookSchema = Schema.Struct({
   endedAt: Schema.NullOr(Schema.String),
   total: Schema.NullOr(Schema.Int),
   unlinked: Schema.Int,
-  /** How many new jobs the page read last gave, or new pages the last web search. */
+  /** How many new jobs the pages of the last read gave, or new pages the last web search. */
   found: Schema.Int,
+  /** How many pages of the list that read took, and what stands after them, once it is known. */
+  pagesRead: Schema.Int,
+  goesOn: Schema.NullOr(ListGoesOn),
   /** How many jobs of the page read last are in the list, and how many like them are not yet. */
   onPage: Schema.Int,
   leftOnPage: Schema.Int,

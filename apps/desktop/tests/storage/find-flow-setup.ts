@@ -10,6 +10,7 @@ import { saveProfile } from "@applycalm/core/profile";
 import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
 import type { ConfirmedProvider } from "../../src/main/cv-import-run.ts";
 import { findFlow, type FindFlowOptions } from "../../src/main/find-flow.ts";
+import type { Asked, ListNext } from "../../src/main/find-more.ts";
 import type { NotOpened } from "../../src/main/find-open.ts";
 import type { OpenPage, PageRead } from "../../src/main/find-page.ts";
 import { runAgent } from "../../src/main/run-agent.ts";
@@ -40,6 +41,33 @@ export const readWith = (had: ReadonlySet<string>) => ({
   page: listedPage({ address: LIST, tree: TREE }, LINKS, had),
 });
 export const READ: PageRead = readWith(new Set());
+
+const jobAt = (job: number) => `https://${SITE}/job/${String(job)}`;
+/** A page at `address` with those jobs, by their numbers, as a search that `had` some reads it. */
+export const pageOf = (
+  jobs: readonly number[],
+  { address = LIST, had = new Set() }: { address?: string; had?: ReadonlySet<string> } = {},
+) => {
+  const tree = [
+    "- list [ref=e1]:",
+    ...jobs.flatMap((job) => [
+      `  - listitem [ref=e${String(job)}0]:`,
+      `    - link "Editor ${String(job)}" [ref=e${String(job)}1]`,
+    ]),
+  ].join("\n");
+  const links = new Map(jobs.map((job) => [`e${String(job)}1`, jobAt(job)]));
+  return { address, title: "Map jobs", page: listedPage({ address, tree }, links, had) };
+};
+/** An agent's answer with `count` jobs of a page of `pageOf`, from its link `first` on. */
+export const gives = (count: number, first = 1) => ({
+  name: "ac_jobs_listed",
+  arguments: {
+    jobs: Array.from({ length: count }, (_none, at) => job(at + first, "Editor", "unknown")),
+    questions: [],
+    total: null,
+    unlinked: 0,
+  },
+});
 const job = (link: number, title: string, holds: string, quote = "") => ({
   link,
   title,
@@ -91,6 +119,10 @@ export interface Given {
   readonly read?: PageRead;
   readonly noPage?: boolean;
   readonly staysFails?: boolean;
+  /** What the list shows after each press of the app's. With none it ends at its first page. */
+  readonly shows?: (ask: Asked, times: number, seen: Seen) => ListNext | Promise<ListNext>;
+  /** What stands after a list the look has enough of. */
+  readonly after?: "more" | "end";
   /** Why a listed page does not open. */
   readonly opens?: NotOpened;
   /** Holds the opening of a listed page until this ends, or a Stop. */
@@ -115,6 +147,9 @@ const nothingSeen = () => ({
   turns: 0,
   reads: 0,
   stays: 0,
+  /** How often the app asked for more of the list, and how many lists it follows now. */
+  shown: 0,
+  follows: 0,
   changes: 0,
   opened: [] as string[],
   failures: [] as unknown[],
@@ -126,6 +161,10 @@ const nothingSeen = () => ({
   tab: undefined as object | undefined,
   /** The pages held now. */
   held: 0,
+  /** Has the person take the tab of the list followed now. */
+  leaves: undefined as ((why: "taken" | "away") => void) | undefined,
+  /** Presses Stop in the look at work. */
+  stop: undefined as (() => Promise<void>) | undefined,
 });
 type Seen = ReturnType<typeof nothingSeen>;
 
@@ -158,6 +197,45 @@ const after =
     return answer();
   };
 
+/** The page the person has open, as the browser hands it to the flow. */
+const pageFor = (seen: Seen, given: Given): OpenPage => ({
+  address: LIST,
+  title: "Frontend jobs",
+  profile: "work",
+  agentAtWork: false,
+  tab: {},
+  asksSignIn: () => Promise.resolve(false),
+  read: (had) => {
+    seen.reads += 1;
+    given.atRead?.(seen);
+    const read = given.read ?? readWith(had);
+    return Promise.resolve(seen.address ? { ...read, address: seen.address } : read);
+  },
+  stays: () => {
+    seen.stays += 1;
+    return given.staysFails ? Promise.reject(new Error("No page opened")) : Promise.resolve();
+  },
+  follow: () => {
+    seen.follows += 1;
+    const next = async (ask: Asked): Promise<ListNext> => {
+      seen.shown += 1;
+      return given.shows?.(ask, seen.shown, seen) ?? { ends: "end" };
+    };
+    return {
+      next,
+      again: ({ had }) => next({ had, most: 0 }),
+      after: () => Promise.resolve(given.after ?? "end"),
+      onLeft: (heard) => {
+        seen.leaves = heard;
+      },
+      end: () => {
+        seen.follows -= 1;
+      },
+    };
+  },
+  ...given.page,
+});
+
 export async function flowOn(given: Given = {}) {
   const folder = mkdtempSync(join(tmpdir(), "applycalm-find-flow-"));
   const workspace = openWorkspace(join(folder, "workspace"));
@@ -165,25 +243,7 @@ export async function flowOn(given: Given = {}) {
   const settings = settingsKeeper(join(folder, "settings.json"), given.settings ?? SETTINGS);
   const { turns = [] } = given;
   const seen = nothingSeen();
-  const page: OpenPage = {
-    address: LIST,
-    title: "Frontend jobs",
-    profile: "work",
-    agentAtWork: false,
-    tab: {},
-    asksSignIn: () => Promise.resolve(false),
-    read: (had) => {
-      seen.reads += 1;
-      given.atRead?.(seen);
-      const read = given.read ?? readWith(had);
-      return Promise.resolve(seen.address ? { ...read, address: seen.address } : read);
-    },
-    stays: () => {
-      seen.stays += 1;
-      return given.staysFails ? Promise.reject(new Error("No page opened")) : Promise.resolve();
-    },
-    ...given.page,
-  };
+  const page = pageFor(seen, given);
   const flow = findFlow({
     harness: (confirmed, _ownSetup, picked) => {
       const turn = turns[Math.min(seen.turns, turns.length - 1)];
@@ -209,6 +269,8 @@ export async function flowOn(given: Given = {}) {
       seen.told.push(`${search} ${news} ${news === "pages" ? pages : jobs}`),
     failed: (error) => seen.failures.push(error),
   });
+  // The first search of a new folder.
+  seen.stop = () => flow.stop("1");
   const look = async (search: number) => {
     await flow.settled();
     return workspace(lookOf(search));

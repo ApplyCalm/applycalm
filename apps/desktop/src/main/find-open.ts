@@ -7,7 +7,7 @@ import { lastOpened } from "@applycalm/browser-engine/page-owners";
 import type { BrowserTab, TabState } from "@applycalm/browser-engine/tab";
 import type { WebContents } from "electron";
 import { holdOf, type PageHold, tellsOf } from "./find-hold.ts";
-import type { PageRead } from "./find-page.ts";
+import type { ListRead, PageRead } from "./find-page.ts";
 import { type FindTabs, findTabs } from "./find-tabs.ts";
 
 /** How long the lookup of the page's host may take. */
@@ -193,7 +193,8 @@ export type HeldRead = PageRead | { readonly refused: "away" | "cancelled" };
 /**
  * Reads the page `hold` holds, once two reads in a row show the same list. Many a site draws its
  * jobs by script after it has loaded, and the person would have waited to see them. A page that
- * went meanwhile gives nothing, whatever was read.
+ * went meanwhile gives nothing, whatever was read. After a press that shows more, only what `isNew`
+ * is read.
  */
 export async function readDrawn(
   read: () => Promise<PageRead>,
@@ -202,7 +203,11 @@ export async function readDrawn(
     stop,
     wait = PACE.wait,
     most = PACE.most,
-  }: Partial<typeof PACE> & { readonly stop: AbortSignal },
+    isNew = () => true,
+  }: Partial<typeof PACE> & {
+    readonly stop: AbortSignal;
+    readonly isNew?: (read: ListRead) => boolean;
+  },
 ): Promise<HeldRead> {
   const reads = async (): Promise<HeldRead> => {
     if (stop.aborted) return { refused: "cancelled" };
@@ -222,7 +227,8 @@ export async function readDrawn(
       "page" in next &&
       (next.page.address(1) !== undefined || next.page.had) &&
       last.address === next.address &&
-      last.page.text === next.page.text;
+      last.page.text === next.page.text &&
+      isNew(next);
     if (still) return next;
     last = next;
   }
