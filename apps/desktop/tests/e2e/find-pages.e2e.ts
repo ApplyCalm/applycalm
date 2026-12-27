@@ -174,6 +174,8 @@ async function searchesAgain({ page, say, picture }: Way) {
   const none = main(page).getByText(say("findPages.end.noNewTitle"), EXACT);
   await shown(none, { timeout: STEP_MS });
   assert.ok(await inView(none));
+  // The page that waits has the one main button.
+  assert.equal(await main(page).locator("button.bg-action:enabled").count(), 1);
   assert.equal(await button(page, say("findPages.again")).count(), 1);
   await picture("no-new-pages");
 }
