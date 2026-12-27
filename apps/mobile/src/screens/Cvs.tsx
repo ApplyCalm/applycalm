@@ -1,0 +1,118 @@
+import CircleAlert from "lucide-react-native/icons/circle-alert";
+import FileText from "lucide-react-native/icons/file-text";
+import MonitorUp from "lucide-react-native/icons/monitor-up";
+import { useMemo } from "react";
+import { useTranslation } from "react-i18next";
+import { coverOf } from "../jobs/cv-covers.ts";
+import type { CvsShown, ListedCv } from "../jobs/cv-list.ts";
+import type { Connection } from "../link/phone-link.ts";
+import { Banner } from "../parts/Banner.tsx";
+import { Button } from "../parts/Button.tsx";
+import { Card } from "../parts/Card.tsx";
+import { Notice } from "../parts/Notice.tsx";
+import { Outside } from "../parts/Outside.tsx";
+import { Page } from "../parts/Page.tsx";
+import { Words } from "../parts/Words.tsx";
+import { cvList } from "../phone.ts";
+import { QUIET_MS, useCovers, useCvs, useHeld, useLink } from "../use.ts";
+import { useAfterInitial } from "./ApplicationRow.tsx";
+import { CvRow } from "./cvs/CvRow.tsx";
+import { LoadingRows } from "./LoadingRows.tsx";
+import { whyOld } from "./pinned.ts";
+import { Away, isOutdated, OldBanner, OutdatedNotice } from "./Unreached.tsx";
+
+function List({ rows }: { readonly rows: readonly ListedCv[] }) {
+  const { t } = useTranslation();
+  const inset = useAfterInitial();
+  const sent = useMemo(() => rows.map((cv) => ({ id: cv.id, own: cv.sendsOwn === true })), [rows]);
+  const covers = useCovers(sent);
+  return (
+    <>
+      <Card inset={inset}>
+        {rows.map((cv) => (
+          <CvRow key={cv.id} cv={cv} jpeg={coverOf(covers, cv.id, cv.sendsOwn === true)} />
+        ))}
+      </Card>
+      <Outside>
+        <Words size="meta" tone="inkMuted">
+          {t("cvs.addThere")}
+        </Words>
+      </Outside>
+    </>
+  );
+}
+
+/** Without a connection nobody can look again, and the line over the page offers to connect. */
+function NoneYet({ connection }: Pick<InsideProps, "connection">) {
+  const { t } = useTranslation();
+  return (
+    <Notice icon={FileText} tone="link" title={t("cvs.none")} help={t("cvs.noneHelp")}>
+      {connection === "open" ? <Button label={t("cvs.lookAgain")} onPress={cvList.again} /> : null}
+    </Notice>
+  );
+}
+
+/** Why the computer gave no list, though the phone reaches it. */
+function NoList({ trouble }: { readonly trouble: NonNullable<CvsShown["trouble"]> }) {
+  const { t } = useTranslation();
+  if (trouble === "updateComputer")
+    return (
+      <Notice
+        icon={MonitorUp}
+        tone="attention"
+        title={t("settings.updateComputer")}
+        help={t("cvs.tooOld")}
+      />
+    );
+  return (
+    <Notice icon={CircleAlert} tone="danger" title={t("cvs.failed")} help={t("cvs.failedHelp")}>
+      <Button kind="main" label={t("action.again")} onPress={cvList.again} />
+    </Notice>
+  );
+}
+
+interface InsideProps {
+  readonly connection: Connection;
+  readonly list: CvsShown;
+}
+
+/** Over the CVs the phone has from before. */
+function MayBeOld({ connection, list }: InsideProps) {
+  const { t } = useTranslation();
+  const why = whyOld(useHeld(connection !== "open", QUIET_MS), list);
+  if (why === undefined) return null;
+  if (why === "away") return <OldBanner away={connection === "away"} text={t("needs.awayShort")} />;
+  return (
+    <Banner icon={CircleAlert} tone="attention" text={t("applications.notGiven")}>
+      <Button label={t("action.again")} onPress={cvList.again} />
+    </Banner>
+  );
+}
+
+function Inside({ connection, list: { rows, trouble } }: InsideProps) {
+  const { t } = useTranslation();
+  if (rows !== undefined)
+    return rows.length === 0 ? <NoneYet connection={connection} /> : <List rows={rows} />;
+  if (connection === "away") return <Away />;
+  if (trouble !== undefined) return <NoList trouble={trouble} />;
+  return <LoadingRows label={t("cvs.loading")} />;
+}
+
+/** The person's own CVs, to look through and open. */
+export function Cvs() {
+  const { t } = useTranslation();
+  const view = useLink();
+  const list = useCvs();
+  const connection = view.state === "paired" ? view.connection : "away";
+  if (isOutdated(connection))
+    return (
+      <Page large={t("cvs.title")}>
+        <OutdatedNotice app={connection} />
+      </Page>
+    );
+  return (
+    <Page large={t("cvs.title")} pinned={<MayBeOld {...{ connection, list }} />}>
+      <Inside {...{ connection, list }} />
+    </Page>
+  );
+}

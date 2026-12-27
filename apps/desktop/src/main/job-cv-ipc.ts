@@ -16,7 +16,7 @@ import { handle, handlePhone } from "./ipc.ts";
 import type { JobServices, Ordered } from "./job-ipc.ts";
 import { noteNotStarted } from "./job-next.ts";
 import type { Current } from "./job-run.ts";
-import { oneAtATime } from "./one-at-a-time.ts";
+import { oneAtATime, pageDrawings } from "./one-at-a-time.ts";
 import { pdfPage } from "./pdf-page.ts";
 import { CV_PAGE } from "./phone-calls.ts";
 import { printCv } from "./print-cv.ts";
@@ -66,10 +66,8 @@ export function serveTailored(
       approveCv(services.files, request, printCv, asker),
     ),
   );
-  // A phone can ask for several pages at once, and each takes a hidden window or two to draw.
-  const drawing = oneAtATime();
   handlePhone(CV_PAGE, CvPageSchema, (asked, asker) =>
-    queueOf(drawing, asker).inTurn(async () =>
+    queueOf(pageDrawings, asker).inTurn(async () =>
       (await agents(Number(asked.application)))
         ? ("agentAtWork" as const)
         : cvPage(services.files, asked, { print: printCv, draw: pdfPage }, asker),

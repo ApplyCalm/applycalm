@@ -12,7 +12,7 @@ import type { PageAsked } from "./pdf-page.ts";
 import { needsWordCopy } from "./word-copy.ts";
 
 /** What makes a picture of a page: the print of the CV, and the drawing of a PDF. */
-interface Makes {
+export interface Makes {
   readonly print: (cv: PrintableCv, fonts: readonly FontFile[]) => Promise<Uint8Array>;
   readonly draw: (asked: PageAsked) => Promise<DrawnPage | "noPage" | "unreadable">;
 }
@@ -34,7 +34,7 @@ const linesOf = ({ sections, ...cv }: PrintableCv): string[] => [
  * The words of a drawn page for a screen reader. PDF.js misreads the letters of some languages in
  * most PDFs. Those of a print that takes one page are the CV's own lines, and any others are none.
  */
-function wordsOn({ pages, text }: DrawnPage, printed: PrintableCv, own: boolean): string {
+export function wordsOn({ pages, text }: DrawnPage, printed: PrintableCv, own: boolean): string {
   if (!needsWordCopy(printed.language)) return text;
   return pages === 1 && !own ? linesOf(printed).filter(Boolean).join("\n") : "";
 }

@@ -22,5 +22,8 @@ export function oneAtATime(): OneAtATime {
   };
 }
 
+// Drawing a page takes a hidden window or two, and its address serves one PDF at a time.
+export const pageDrawings = oneAtATime();
+
 // A slow document read must finish before handing a later email body to the same clipboard.
 export const jobCopies = oneAtATime();

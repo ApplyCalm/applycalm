@@ -13,7 +13,7 @@ import { RECORDING_CHANNELS } from "../shared/recording-calls.ts";
 import { TWO_MODEL_CHANNELS } from "../shared/two-models.ts";
 import { USAGE_CHANNELS } from "../shared/usage.ts";
 import { LINE_CHANNELS } from "../shared/waiting-line.ts";
-import { RENAME_PHONE, START_LINK } from "./phone-calls.ts";
+import { PHONE_CVS, RENAME_PHONE, START_LINK } from "./phone-calls.ts";
 
 /** Work not over yet. Each piece leaves as it ends, well or not. */
 export type UnderWay = Set<Promise<unknown>>;
@@ -130,6 +130,9 @@ const KEEPS: ReadonlySet<string> = new Set([
   USAGE_CHANNELS.dropPrice,
   START_LINK,
   RENAME_PHONE,
+  PHONE_CVS.save,
+  PHONE_CVS.send,
+  PHONE_CVS.remove,
 ]);
 
 /** The work a call on `channel` counts among, if it keeps something. */

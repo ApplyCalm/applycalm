@@ -132,6 +132,7 @@ ApplyCalm can take an ordinary site for a portal. The card's second button, **No
 2. The phone shows a **Needs you** list: CV to approve, question to answer, verification to complete, ready to submit.
 3. Opening an item shows the live browser tab from the desktop. The user can take control, type, and press Submit.
 4. The phone also lists every application, and starts a new one from a job link the user pastes there. The owner chose this on 2026-12-25.
+5. The phone shows the user's CVs with their pages. The user can change one, choose which file employers get and remove one there. Nothing is saved over a change on the desktop that the phone has not shown. The owner chose this on 2026-12-25 and the removal on 2026-12-27.
 
 ---
 

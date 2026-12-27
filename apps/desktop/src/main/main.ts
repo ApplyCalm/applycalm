@@ -403,7 +403,7 @@ async function start(): Promise<void> {
   serveCodexAccounts(window, setup.providers, settings, signIns);
   const imports = importFlow({ ...setup, workspace, folder });
   serveCvImport(window, text, imports);
-  serveCvs(window, { workspace, folder, messages: text, faces, failed: caught.actionFailed });
+  serveCvs(window, { ...last, messages: text, faces, drawing: join(here, "pdf-page") });
   serveApplications(window, workspace, folder, tell);
   serveAnswers(window, workspace);
   const going = await settleStart(last, tell, settings.current);

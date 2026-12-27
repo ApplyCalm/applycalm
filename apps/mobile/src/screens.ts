@@ -20,4 +20,11 @@ export type Screens = SettingsScreens & {
   readonly languages: { readonly application: string };
   readonly cvPages: { readonly application: string };
   readonly live: { readonly application: string };
+  /** One of the person's CVs, and the screens it opens. */
+  readonly cv: { readonly id: string };
+  readonly cvFile: { readonly id: string; readonly own: boolean };
+  readonly cvEdit: { readonly id: string };
+  readonly cvLanguage: { readonly id: string };
+  readonly cvEntries: { readonly id: string };
+  readonly cvSkills: { readonly id: string };
 };

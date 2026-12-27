@@ -1,0 +1,47 @@
+import CircleAlert from "lucide-react-native/icons/circle-alert";
+import { useTranslation } from "react-i18next";
+import { View } from "react-native";
+import { Button } from "../../parts/Button.tsx";
+import { Notice } from "../../parts/Notice.tsx";
+import { Spinner } from "../../parts/Spinner.tsx";
+import { type CvNow, useLink } from "../../use.ts";
+import { Away } from "../Unreached.tsx";
+
+/** The CV went on the computer, with the way back to the others. */
+export function GoneCv({ onBack }: { readonly onBack: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <Notice icon={CircleAlert} tone="attention" title={t("cvs.gone")} help={t("cvs.goneHelp")}>
+      <Button kind="main" label={t("cvs.back")} onPress={onBack} />
+    </Notice>
+  );
+}
+
+interface NoCvProps {
+  readonly now: CvNow;
+  readonly onBack: () => void;
+}
+
+/** What stands in a CV's place until it is here, or why it is not. */
+export function NoCv({ now: { end, trouble, open }, onBack }: NoCvProps) {
+  const { t } = useTranslation();
+  const view = useLink();
+  if (end !== undefined) return <GoneCv onBack={onBack} />;
+  if (view.state === "paired" && view.connection === "away") return <Away />;
+  if (trouble !== undefined)
+    return (
+      <Notice
+        icon={CircleAlert}
+        tone="danger"
+        title={t("cvs.notOpened")}
+        help={t("cvs.failedHelp")}
+      >
+        <Button kind="main" label={t("action.again")} onPress={open.look} />
+      </Notice>
+    );
+  return (
+    <View accessible accessibilityRole="progressbar" accessibilityLabel={t("cvs.opening")}>
+      <Spinner />
+    </View>
+  );
+}

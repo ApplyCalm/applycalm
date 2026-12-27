@@ -22,11 +22,11 @@ export function overLists({ closed, slow, told }: Now): readonly Over[] {
   ];
 }
 
-/** Why the applications on show may be old: the connection has been away for a while, or the computer
+/** Why the applications or the CVs on show may be old: the connection has been away for a while, or the computer
  * did not give them anew. */
 export function whyOld(
   closed: boolean,
-  { rows, trouble }: ListShown,
+  { rows, trouble }: Pick<ListShown, "trouble"> & { readonly rows: readonly unknown[] | undefined },
 ): "away" | "notGiven" | undefined {
   if (rows === undefined) return undefined;
   if (closed) return "away";

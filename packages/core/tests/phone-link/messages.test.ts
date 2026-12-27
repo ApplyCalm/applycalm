@@ -216,9 +216,14 @@ void test("the phone hears of every kind of need the desktop knows", () => {
   assert.deepEqual([...NeedKind.literals].toSorted(), Object.keys(kinds).toSorted());
 });
 
-void test("a phone's calls hold none that deletes, sets up or pairs", () => {
-  const wrong = CallName.literals.filter((name) =>
-    /delete|remove|setting|provider|profile|pair|allow|export|restore/i.test(name),
+/** What a phone may delete all the same, by the owner's word of 2026-12-27. */
+const MAY_DELETE: readonly string[] = ["removeCv"];
+
+void test("a phone's calls hold none that deletes, sets up or pairs, but for a CV", () => {
+  const wrong = CallName.literals.filter(
+    (name) =>
+      !MAY_DELETE.includes(name) &&
+      /delete|remove|setting|provider|profile|pair|allow|export|restore/i.test(name),
   );
   assert.deepEqual(wrong, []);
 });

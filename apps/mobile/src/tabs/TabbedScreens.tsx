@@ -6,10 +6,12 @@ import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { useColorScheme } from "react-native";
 import briefcase from "../../assets/tabs/briefcase-business.png";
+import file from "../../assets/tabs/file-text.png";
 import inbox from "../../assets/tabs/inbox.png";
 import cog from "../../assets/tabs/settings.png";
 import { barOptions } from "../bar-options.ts";
 import { Applications } from "../screens/Applications.tsx";
+import { Cvs } from "../screens/Cvs.tsx";
 import { NeedsYou } from "../screens/NeedsYou.tsx";
 import { SettingsTab } from "../screens/Settings.tsx";
 import { settingsPages } from "../screens/settings/pages.ts";
@@ -21,6 +23,7 @@ import { badgeOf, type Tab, TABS } from "./tab-list.ts";
 
 const Needs = createNativeStackNavigator<{ readonly needsYou: undefined }>();
 const All = createNativeStackNavigator<{ readonly applications: undefined }>();
+const Own = createNativeStackNavigator<{ readonly cvs: undefined }>();
 const Settings = createNativeStackNavigator<SettingsScreens>();
 
 function useBar(): NativeStackNavigationOptions {
@@ -56,6 +59,15 @@ function ApplicationsStack() {
   );
 }
 
+function CvsStack() {
+  const { t } = useTranslation();
+  return (
+    <Own.Navigator screenOptions={useBar()}>
+      <Own.Screen name="cvs" component={Cvs} options={{ title: t("cvs.title"), ...LARGE }} />
+    </Own.Navigator>
+  );
+}
+
 function SettingsStack() {
   const { t } = useTranslation();
   return (
@@ -75,16 +87,19 @@ function SettingsStack() {
 const titles = (t: TFunction): Readonly<Record<Tab, string>> => ({
   needsYouTab: t("needs.title"),
   applicationsTab: t("applications.title"),
+  cvsTab: t("cvs.title"),
   settingsTab: t("settings.title"),
 });
 const ICONS: Readonly<Record<Tab, number>> = {
   needsYouTab: inbox,
   applicationsTab: briefcase,
+  cvsTab: file,
   settingsTab: cog,
 };
 const STACKS = {
   needsYouTab: NeedsStack,
   applicationsTab: ApplicationsStack,
+  cvsTab: CvsStack,
   settingsTab: SettingsStack,
 } as const;
 

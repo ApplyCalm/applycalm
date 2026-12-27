@@ -1,0 +1,258 @@
+// One CV of the person's as they see it on the phone. A press is sent once, with the mark of the CV
+// it is about, and what became of it is read from the CV. Everything is held in memory alone.
+import { CvChange, PhoneCv } from "@applycalm/core/phone-link/cvs";
+import type { CallName } from "@applycalm/core/phone-link/messages";
+import { Option, Schema } from "effect";
+import type { PhoneLink } from "../link/phone-link.ts";
+import { type CvDraft, draftOf, isChanged, isSaved, onto, saveOf } from "./cv-draft.ts";
+
+/**
+ * What the person has to know about their last press:
+ * - `saved`: the computer has the form.
+ * - `changedSince`: the CV is another than they read, so nothing changed.
+ * - `notTaken`: the computer refused.
+ * - `lost`: the connection ended before the computer said whether it took the press.
+ * - `notArrived`: the CV is as before, so it has not taken the press.
+ */
+export type CvTold = "saved" | "changedSince" | "notTaken" | "lost" | "notArrived";
+
+export interface CvShown {
+  /** Undefined until the computer gave it, since the app started. */
+  readonly cv: PhoneCv | undefined;
+  /** Whether it is from a connection that is over, so nothing on it can be pressed. */
+  readonly old: boolean;
+  /** Why the last look brought no CV. */
+  readonly trouble: "failed" | "updateComputer" | undefined;
+  /** Why there is no such CV any more: the person removed it here, or it went on the computer. */
+  readonly end: "removed" | "gone" | undefined;
+  readonly sending: Press["kind"] | undefined;
+  readonly told: CvTold | undefined;
+  /** The form the person has open. */
+  readonly draft: CvDraft | undefined;
+}
+
+type Press =
+  | { readonly kind: "save"; readonly draft: CvDraft }
+  | { readonly kind: "send"; readonly own: boolean; readonly mark: string }
+  | { readonly kind: "remove"; readonly mark: string };
+
+interface Pressed {
+  readonly press: Press;
+  readonly came: CvChange | "refused" | "unknown";
+}
+
+const NOTHING: CvShown = {
+  cv: undefined,
+  old: true,
+  trouble: undefined,
+  end: undefined,
+  sending: undefined,
+  told: undefined,
+  draft: undefined,
+};
+const readCv = Schema.decodeUnknownOption(PhoneCv);
+const readChange = Schema.decodeUnknownOption(CvChange);
+
+const CALLS = {
+  save: "saveCv",
+  send: "chooseCvSent",
+  remove: "removeCv",
+} as const satisfies Record<Press["kind"], CallName>;
+
+const markOf = (press: Press): string =>
+  press.kind === "save" ? press.draft.base.mark : press.mark;
+
+/** What `press` sends for the CV `id`. */
+function inputOf(press: Press, id: string) {
+  if (press.kind === "save") return saveOf(press.draft);
+  const { mark } = press;
+  return press.kind === "send" ? { id, own: press.own, mark } : { id, mark };
+}
+
+/** Whether the CV is `now` as `press` leaves it. */
+function isDone(press: Press, now: PhoneCv): boolean {
+  if (press.kind === "save") return isSaved(press.draft, now);
+  return press.kind === "send" && now.file?.goes === press.own;
+}
+
+/** What to say of a press, once the CV was read after it. */
+function toldOf({ press, came }: Pressed, now: PhoneCv): CvTold | undefined {
+  const done = came === "done" || (came === "unknown" && isDone(press, now));
+  // The choice of the file shows where it stands.
+  if (done) return press.kind === "save" ? "saved" : undefined;
+  if (came === "refused") return "notTaken";
+  return came === "unknown" && now.mark === markOf(press) ? "notArrived" : "changedSince";
+}
+
+export class OpenCv {
+  readonly #id: string;
+  readonly #link: PhoneLink;
+  readonly #listeners = new Set<() => void>();
+  #shown = NOTHING;
+  #open: boolean;
+  /** A read under way, and whether another one has to follow it. */
+  #reading = false;
+  #again = false;
+  /** A press whose outcome the next read tells. */
+  #pressed: Pressed | undefined;
+
+  constructor(id: string, link: PhoneLink) {
+    this.#id = id;
+    this.#link = link;
+    this.#open = link.isOpen();
+  }
+
+  readonly shown = (): CvShown => this.#shown;
+
+  readonly listen = (changed: () => void): (() => void) => {
+    this.#listeners.add(changed);
+    if (this.#listeners.size === 1) this.look();
+    return () => {
+      this.#listeners.delete(changed);
+      // What was said about a press is read by now.
+      if (this.#listeners.size === 0) this.#show({ old: true, told: undefined });
+    };
+  };
+
+  /** The connection may have opened or ended. */
+  readonly follow = (): void => {
+    const before = this.#open;
+    this.#open = this.#link.isOpen();
+    // A read that ended without an answer is made again here, and not at once.
+    if (this.#open && (!before || this.#again) && !this.#reading) this.look();
+    // What was said of an earlier press goes too: the screen says one thing at a time.
+    if (!this.#open && before)
+      this.#show({ old: true, told: this.#shown.told === "lost" ? "lost" : undefined });
+  };
+
+  /** Reads the CV again. */
+  readonly look = (): void => {
+    this.#again = true;
+    if (this.#shown.trouble !== undefined) this.#show({ trouble: undefined });
+    if (!this.#reading) void this.#read();
+  };
+
+  /** The person has read what was said about their last press. */
+  readonly heard = (): void => this.#show({ told: undefined });
+
+  /** Opens the form on the CV as it is on show. */
+  readonly edit = (): void => {
+    const { cv } = this.#shown;
+    if (cv !== undefined) this.#show({ draft: draftOf(cv), told: undefined });
+  };
+
+  readonly write = (draft: CvDraft): void => {
+    if (this.#shown.draft !== undefined) this.#show({ draft });
+  };
+
+  /** Closes the form without a save. */
+  readonly drop = (): void => {
+    if (this.#shown.draft !== undefined) this.#show({ draft: undefined });
+  };
+
+  readonly save = async (): Promise<void> => {
+    const { draft } = this.#shown;
+    if (draft === undefined) return;
+    if (isChanged(draft)) await this.#press({ kind: "save", draft });
+    else this.drop();
+  };
+
+  /** Chooses the person's own file, or ApplyCalm's PDF, for employers. */
+  readonly send = async (own: boolean): Promise<void> => {
+    const { cv } = this.#shown;
+    if (cv !== undefined) await this.#press({ kind: "send", own, mark: cv.mark });
+  };
+
+  readonly remove = async (): Promise<void> => {
+    const { cv, draft } = this.#shown;
+    const mark = (draft?.base ?? cv)?.mark;
+    if (mark !== undefined) await this.#press({ kind: "remove", mark });
+  };
+
+  /** Sends what the person pressed, unless another press is under way or the CV is old. */
+  async #press(press: Press): Promise<void> {
+    const { sending, old } = this.#shown;
+    if (old || sending !== undefined) return;
+    this.#show({ sending: press.kind, told: undefined });
+    const end = await this.#link.ask(CALLS[press.kind], inputOf(press, this.#id));
+    const came = end.state === "done" ? Option.getOrUndefined(readChange(end.value)) : "refused";
+    if (came === undefined) this.#link.outdated();
+    this.#pressed = { press, came: end.state === "unknown" ? "unknown" : (came ?? "unknown") };
+    if (this.#pressed.came === "unknown") this.#show({ told: "lost" });
+    this.look();
+  }
+
+  #show(change: Partial<CvShown>): void {
+    this.#shown = { ...this.#shown, ...change };
+    for (const changed of this.#listeners) changed();
+  }
+
+  async #read(): Promise<void> {
+    this.#reading = true;
+    while (this.#again && this.#open && this.#wanted()) {
+      this.#again = false;
+      const pressed = this.#pressed;
+      const end = await this.#link.ask("cvToEdit", this.#id);
+      if (end.state === "unknown") {
+        this.#again = true;
+        break;
+      }
+      const read = end.state === "done" ? readCv(end.value) : Option.none();
+      if (end.state === "done" && Option.isNone(read)) {
+        this.#again = true;
+        this.#link.outdated();
+        break;
+      }
+      this.#pressed = pressed === this.#pressed ? undefined : this.#pressed;
+      if (Option.isSome(read)) this.#took(read.value, pressed);
+      else this.#missed(end.state === "updateComputer" ? "updateComputer" : "failed", pressed);
+    }
+    this.#reading = false;
+  }
+
+  /** Whether anyone sees the CV, or a press still waits to be told of. */
+  #wanted(): boolean {
+    return this.#listeners.size > 0 || this.#pressed !== undefined;
+  }
+
+  /** What a read brought. It tells of `pressed`, whose call was over before the read began. */
+  #took(cv: PhoneCv | null, pressed: Pressed | undefined): void {
+    const over = pressed === undefined ? {} : { sending: undefined };
+    if (cv === null) {
+      const { press, came } = pressed ?? {};
+      const removed = press?.kind === "remove" && (came === "done" || came === "unknown");
+      this.#show({ ...NOTHING, old: false, end: removed ? "removed" : "gone" });
+      return;
+    }
+    const told = pressed === undefined ? this.#shown.told : toldOf(pressed, cv);
+    const { draft } = this.#shown;
+    this.#show({
+      cv,
+      old: !this.#open,
+      trouble: undefined,
+      end: undefined,
+      told,
+      ...over,
+      ...(pressed !== undefined && told === "saved" ? { draft: undefined } : {}),
+      ...(pressed !== undefined && told === "changedSince" && draft !== undefined
+        ? { draft: onto(draft, cv) }
+        : {}),
+    });
+  }
+
+  /** The computer gave no CV. What it said of a press before that still holds. */
+  #missed(trouble: "failed" | "updateComputer", pressed: Pressed | undefined): void {
+    if (pressed === undefined) {
+      this.#show({ trouble });
+      return;
+    }
+    const { press, came } = pressed;
+    const saved = came === "done" && press.kind === "save";
+    this.#show({
+      trouble,
+      sending: undefined,
+      told: saved ? "saved" : came === "refused" ? "notTaken" : this.#shown.told,
+      ...(saved ? { draft: undefined } : {}),
+    });
+  }
+}

@@ -8,8 +8,22 @@ import { writtenFromRight } from "./languages.ts";
 import type { LinkView } from "./link/phone-link.ts";
 import type { JobShown, OpenJob } from "./jobs/open-job.ts";
 import type { ListShown } from "./jobs/application-list.ts";
+import type { SentCv } from "./jobs/cv-covers.ts";
+import type { CvsShown } from "./jobs/cv-list.ts";
+import type { CvShown, OpenCv } from "./jobs/open-cv.ts";
 import type { JobTabs } from "./live/tabs.ts";
-import { applicationList, desk, linePresses, link, livePage, liveTabs, settings } from "./phone.ts";
+import {
+  applicationList,
+  cvCovers,
+  cvDesk,
+  cvList,
+  desk,
+  linePresses,
+  link,
+  livePage,
+  liveTabs,
+  settings,
+} from "./phone.ts";
 import type { SettingsView } from "./settings/app-settings.ts";
 
 export const useLink = (): LinkView => useSyncExternalStore(link.listen, link.view);
@@ -70,6 +84,41 @@ export function useApplications(): ListShown {
   return useSyncExternalStore(applicationList.listen, applicationList.shown);
 }
 
+const leavesCvs = () => cvList.watched(false);
+/** Every CV of the person's, read as they come to the screen. */
+export function useCvs(): CvsShown {
+  const watched = useBefore(leavesCvs);
+  useEffect(() => {
+    cvList.watched(watched);
+    return leavesCvs;
+  }, [watched]);
+  return useSyncExternalStore(cvList.listen, cvList.shown);
+}
+
+/** Whether the phone can ask the computer for something the person looks at. */
+function useAsks(watched: boolean): boolean {
+  const view = useLink();
+  return watched && view.state === "paired" && view.connection === "open";
+}
+
+/** The first page of each of `cvs`, held only while the screen is before the person. */
+export function useCovers(cvs: readonly SentCv[]) {
+  const watched = useBefore(cvCovers.forget);
+  const ready = useAsks(watched);
+  useEffect(() => (watched ? cvCovers.forget : undefined), [watched]);
+  useEffect(() => {
+    if (ready) cvCovers.want(cvs);
+  }, [ready, cvs]);
+  return useSyncExternalStore(cvCovers.listen, cvCovers.shown);
+}
+
+/** One CV as the phone last read it, with the form the person has open on it. */
+export type CvNow = CvShown & { readonly open: OpenCv };
+export function useCv(id: string): CvNow {
+  const open = cvDesk.cv(id);
+  return { ...useSyncExternalStore(open.listen, open.shown), open };
+}
+
 /** How often the times in a list run on. */
 const STEP_MS = 15_000;
 const everyStep = (changed: () => void) => {
@@ -128,12 +177,11 @@ export function useLivePage(application: string) {
 /** What came of `pages`, and whether the phone can ask for more. It forgets them as the app or their
  * screen leaves the front, and as that screen closes. */
 export function usePages(pages: CvPages) {
-  const view = useLink();
   const leaves = useCallback(() => pages.watched(false), [pages]);
   const watched = useBefore(leaves);
   useEffect(() => () => pages.forget(), [pages]);
   useEffect(() => pages.watched(watched), [pages, watched]);
-  const ready = watched && view.state === "paired" && view.connection === "open";
+  const ready = useAsks(watched);
   useEffect(() => {
     if (ready) pages.resume();
   }, [pages, ready]);

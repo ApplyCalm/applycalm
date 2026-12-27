@@ -1,5 +1,7 @@
-// The pages of the PDF that an approval would send, as the computer draws them. They are held in
-// memory alone, for as long as their screen is open and in front. One page is asked for at a time.
+// The pages of the PDF that an approval would send, or of a CV of the person's, as the computer
+// draws them. They are held in memory alone, for as long as their screen is open and in front. One
+// page is asked for at a time.
+import { CvPicture } from "@applycalm/core/phone-link/cvs";
 import {
   type ApproveCv,
   CV_PAGES_MAX,
@@ -7,11 +9,12 @@ import {
   type PagePicture,
 } from "@applycalm/core/phone-link/job";
 import { Option, Schema } from "effect";
+import type { SentCv } from "./cv-covers.ts";
 import type { Ask } from "./open-job.ts";
 
-/** Why there are no pages: the CV changed or waits no more, the agent is at work, or the file is
- * one the computer draws no pages of. */
-export type NoPages = Extract<CvPage, string>;
+/** Why there are no pages: the CV changed, is gone or waits no more, the agent is at work, or the
+ * file is one the computer draws no pages of. */
+export type NoPages = Extract<CvPage | CvPicture, string>;
 
 export interface PagesShown {
   /** How many pages the phone shows, once the computer said. */
@@ -32,11 +35,14 @@ const EMPTY: PagesShown = {
   none: undefined,
 };
 
-const decode = Schema.decodeUnknownOption(CvPage);
+const decode = Schema.decodeUnknownOption(Schema.Union([CvPage, CvPicture]));
+
+/** What the pages are of: an approval the person could give, or a CV as it is saved. */
+type Of = typeof ApproveCv.Type | SentCv;
 
 export class CvPages {
   readonly #ask: Ask;
-  readonly #approval: typeof ApproveCv.Type;
+  readonly #of: Of;
   readonly #listeners = new Set<() => void>();
   #shown = EMPTY;
   /** The pages in view, which are asked for in order. */
@@ -47,9 +53,9 @@ export class CvPages {
   /** Raised as the pages are dropped, so one that comes after is not kept. */
   #round = 0;
 
-  constructor(ask: Ask, approval: typeof ApproveCv.Type) {
+  constructor(ask: Ask, of: Of) {
     this.#ask = ask;
-    this.#approval = approval;
+    this.#of = of;
   }
 
   readonly shown = (): PagesShown => this.#shown;
@@ -108,14 +114,17 @@ export class CvPages {
     this.#asking = true;
     for (let page = this.#next(); page !== undefined; page = this.#next()) {
       const round = this.#round;
-      const end = await this.#ask("cvPage", { ...this.#approval, page });
+      const end = await this.#ask("revision" in this.#of ? "cvPage" : "cvPicture", {
+        ...this.#of,
+        page,
+      });
       if (round === this.#round)
         this.#took(page, end.state === "done" ? decode(end.value) : Option.none());
     }
     this.#asking = false;
   }
 
-  #took(page: number, came: Option.Option<CvPage>): void {
+  #took(page: number, came: Option.Option<CvPage | CvPicture>): void {
     const { pictures, failed } = this.#shown;
     if (Option.isNone(came)) this.#show({ failed: new Set([...failed, page]) });
     else if (typeof came.value === "string") this.#show({ pictures: new Map(), none: came.value });

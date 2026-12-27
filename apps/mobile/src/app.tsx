@@ -23,7 +23,13 @@ import { Cover } from "./parts/Cover.tsx";
 import { link, settings } from "./phone.ts";
 import { Application } from "./screens/Application.tsx";
 import { Connect } from "./screens/Connect.tsx";
+import { Cv } from "./screens/Cv.tsx";
+import { CvEdit } from "./screens/CvEdit.tsx";
+import { CvEntries } from "./screens/CvEntries.tsx";
+import { CvFile } from "./screens/CvFile.tsx";
+import { CvLanguage } from "./screens/CvLanguage.tsx";
 import { CvPages } from "./screens/CvPages.tsx";
+import { CvSkills } from "./screens/CvSkills.tsx";
 import { groupOf } from "./screens/group.ts";
 import { Languages } from "./screens/Languages.tsx";
 import { Live } from "./screens/Live.tsx";
@@ -40,6 +46,18 @@ import { wordsIn } from "./words.ts";
 const Stack = createNativeStackNavigator<Screens>();
 const NAME = "ApplyCalm";
 
+/** One of the person's CVs, its pages, and its form with what the form opens. */
+const cvScreens = (t: TFunction) => (
+  <>
+    <Stack.Screen name="cv" component={Cv} options={{ title: t("cvs.one") }} />
+    <Stack.Screen name="cvFile" component={CvFile} options={{ title: t("sentFile.made") }} />
+    <Stack.Screen name="cvEdit" component={CvEdit} options={{ title: t("cvs.edit") }} />
+    <Stack.Screen name="cvLanguage" component={CvLanguage} options={{ title: t("cvs.language") }} />
+    <Stack.Screen name="cvEntries" component={CvEntries} options={{ title: t("cvs.addEntry") }} />
+    <Stack.Screen name="cvSkills" component={CvSkills} options={{ title: t("cvs.skills") }} />
+  </>
+);
+
 /** The screens of a phone that has a computer. */
 const pairedScreens = (t: TFunction) => (
   <>
@@ -47,6 +65,7 @@ const pairedScreens = (t: TFunction) => (
     <Stack.Screen name="application" component={Application} options={{ title: t("job.title") }} />
     <Stack.Screen name="languages" component={Languages} options={{ title: t("fit.language") }} />
     <Stack.Screen name="cvPages" component={CvPages} options={{ title: t("sentFile.made") }} />
+    {cvScreens(t)}
     <Stack.Screen
       name="live"
       component={Live}
