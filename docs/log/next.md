@@ -918,3 +918,9 @@ The numbers from 972 to 979 are left for other branches.
 997. Keep the first browser tab empty when an address typed there turns out a download. It counts as a tab with a page from then on (`tab.ts`).
 998. Close an error page and a crashed page with no question. The form they stand in for is gone (`page-started.ts`).
 999. Say so over the page when a status moved on the record can't be saved, as the other changes there do (`onMove` in `ApplicationsScreen.tsx`).
+1000. Let the readers of other applications go on while a press for a list waits for its page. They wait up to six seconds now (`find-more.ts`, `job-readers.ts`).
+1001. Count only the list's own “Show more” as a way on. One in a column of filters counts too now (`more-controls.ts`).
+1002. Let “Read 40 more” go on after a Stop between opening the next page and noting it. It is refused now until the person presses “Open the page” (`find-reads.ts`).
+1003. Keep “No new jobs” on show after the question about the AI's provider. The question takes its place now (`find-flow.ts`).
+1004. Press a list's own way on without naming the page's parts anew for the reader of an application that stands on the same page (`pressesMore`, `find-more.ts`).
+1005. Let Stop end a slow read of a list's page at once. It waits for that read now, up to 20 seconds (`readList`, `find-page.ts`).
