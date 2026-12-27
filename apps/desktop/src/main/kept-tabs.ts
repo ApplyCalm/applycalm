@@ -131,6 +131,12 @@ function tabsOf<T extends Tabs>(
 type Holds = (application: number) => boolean;
 type Opened<T extends Tabs> = (page: T["page"]) => readonly Page[];
 
+/** The pages of `tabs` that are still there. */
+const idsIn = <T extends Tabs>(tabs: T | undefined, opened: Opened<T>) =>
+  (tabs === undefined ? [] : [tabs.page, ...opened(tabs.page)]).flatMap((page) =>
+    page.isDestroyed() ? [] : [page.id],
+  );
+
 /**
  * The sets there are, and which of them the agent works in. A set stays in the profile it was made
  * in, so at the most the app keeps, one no page needs makes way for one in another profile. One
@@ -190,8 +196,13 @@ export function keptTabs<T extends Tabs>(
     return of(application) ?? (suits(now.agents) ? now.agents : tabs.find(suits));
   };
   const persons = (application: number | undefined) => {
-    const has = of(application) ?? nobodys(application);
-    if (has !== undefined) return has;
+    const own = of(application);
+    if (own !== undefined) return own;
+    const left = nobodys(application);
+    if (left !== undefined) {
+      sets.given(left, application);
+      return left;
+    }
     const { agents } = now;
     const others = (one: T) => one !== agents;
     const spare =
@@ -218,12 +229,7 @@ export function keptTabs<T extends Tabs>(
     made: () => now.agents,
     of,
     all: () => tabs,
-    agentTabs: () =>
-      now.agents === undefined
-        ? []
-        : [now.agents.page, ...opened(now.agents.page)].flatMap((page) =>
-            page.isDestroyed() ? [] : [page.id],
-          ),
+    agentTabs: () => idsIn(now.agents, opened),
     room: (application) =>
       tabs.length <= MOST_KEPT || next(application) !== undefined || tabs.some(spent),
     waiting: (running) => {

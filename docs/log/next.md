@@ -854,3 +854,8 @@ The numbers from 648 to 684 and from 687 to 694 are left for other branches.
 926. Let a "Not this site" pressed between the site's receipt and the kept move stop the move to Applied (`moves` in `sent-forms.ts`).
 927. Show a form that an opened page sends more than five seconds after the press. It is cancelled with no line now, as with no press at all (Next 921, `heldFor` in `held-tabs.ts`).
 928. Give the browser's tabs back to an application whose page they still show, when another one had them and left work without opening a page there. A page opened from its site card closes there as the person leaves, with what they typed (`persons` in `kept-tabs.ts` binds nothing then). Seen by reading only, and rare.
+929. Start the next application in the line as the person goes from an opened page to the first tab beside it without closing it. That makes room too, and only a close wakes the line now (`told` in `tabs-told.ts`).
+930. Show the page that Open page opens in tabs whose first page is still another application's. With six sets of tabs open, that one stays out of sight, so the press seems to do nothing (`persons` and `onShow` in `kept-tabs.ts`).
+931. Let go of an opened page as the person answers "Not this site". It holds its place until they close it or the application leaves work (`keepsAsked` in `tab-owners.ts`).
+932. Count only a press on the very page of the site card as use of it. A press on an earlier page of the same tab counts too, so the page can hold a place for nothing (`personUsed` in `tab-owners.ts`).
+933. Close a popup of the agent's own tab as another application gets those tabs. It stays beside the other one's pages (`closeOtherSources` in `child-tabs.ts` closes only pages opened to look at).

@@ -260,6 +260,37 @@ void test("an opened page is never left among another application's tabs", LIMIT
   }
 });
 
+void test("deleting an application closes the page opened from its card", LIMIT, async () => {
+  const form = `${forms.pageUrl("person-sends")}#script=/sent/json`;
+  const folder = freshFolder("next-steps-deletes");
+  writeFileSync(fakeHarnessFile(folder), `${JSON.stringify(firstTurnCalls(form))}\n`);
+  const app = await startApp(folder, { language: "en", appearance: "light" });
+  const { page } = app;
+  const say = messagesOf("en");
+  try {
+    await send(page, say, LINK);
+    const card = await siteCard(page, say, form);
+    const application = shownId(page);
+    await card.getByRole("button", { name: say("site.open"), exact: true }).click();
+    await shown(tabs(page, say).nth(1).getByText("Field engineer"), { timeout: STEP_MS });
+    await types(app, form);
+    // The site shows its next step under an address that no card and no job link has.
+    const later = `${form}&step=2`;
+    await tabPage(app, form).evaluate((to) => history.pushState({}, "", to), later);
+    await goesIn(page)("#profile");
+    assert.equal(tabsAt(page, later), 1);
+    await page.evaluate((id) => window.applycalm.deleteApplication(id), application);
+    // The page goes a moment after the app told it to close.
+    const until = Date.now() + STEP_MS;
+    while (tabsAt(page, later) !== 0) {
+      assert.ok(Date.now() < until, "the opened page closes with its application");
+      await page.evaluate(() => new Promise(requestAnimationFrame));
+    }
+  } finally {
+    await app.close();
+  }
+});
+
 void test("closing an opened page lets the next application start", LIMIT, async () => {
   const form = `${forms.pageUrl("person-sends")}#script=/sent/json`;
   const folder = freshFolder("next-steps-makes-room");

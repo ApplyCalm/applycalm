@@ -90,6 +90,21 @@ void test("who gets tabs, by a turn or by the person, is told so the pages of th
   }
 });
 
+void test("tabs of nobody's, which a new application gets, are told so too", () => {
+  const { tabs, given, turn, end } = browser(9970);
+  try {
+    turn(1);
+    tabOwners.leaveOwner(1);
+    assert.equal(tabs.persons(undefined).page.id, 9970);
+    assert.deepEqual(given, [
+      [9970, 1],
+      [9970, undefined],
+    ]);
+  } finally {
+    end();
+  }
+});
+
 void test("a page the person looks at keeps its tabs from another application's turn", () => {
   const { tabs, looked, turn, end } = browser(9900);
   try {
