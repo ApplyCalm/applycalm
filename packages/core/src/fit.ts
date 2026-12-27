@@ -45,12 +45,14 @@ const line = (max: number) => Schema.String.check(Schema.isMinLength(1), Schema.
 
 /**
  * The CV the agent proposes for the job, and why, each reason one line in the person's language,
- * with how the person's profile fits the job.
+ * with how the person's profile fits the job. `newGap` is what the full posting demands that the
+ * list of jobs, where the person chose the CV already, did not name.
  */
 export const CvProposal = Schema.Struct({
   cv: Schema.Int,
   reasons: Schema.Array(line(300)).check(Schema.isMinLength(1), Schema.isMaxLength(6)),
   fit: JobFit,
+  newGap: Schema.optionalKey(line(300)),
 });
 export type CvProposal = typeof CvProposal.Type;
 

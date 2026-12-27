@@ -237,6 +237,10 @@ void test("a proposal gives one to six reasons, each one short line", () => {
     false,
   );
   assert.equal(valid({ cv: 1, reasons: ["x".repeat(301)], fit: FIT }), false);
+  // A gap the list did not name is one more short line, which most proposals have none of.
+  assert.equal(valid({ cv: 1, reasons: REASONS, fit: FIT, newGap: "You have no German" }), true);
+  assert.equal(valid({ cv: 1, reasons: REASONS, fit: FIT, newGap: "" }), false);
+  assert.equal(valid({ cv: 1, reasons: REASONS, fit: FIT, newGap: "x".repeat(301) }), false);
   // The fit is the strengths that match the job and its real gaps, at most 12 short lines of each.
   assert.equal(valid({ cv: 1, reasons: REASONS }), false);
   const many = Array.from({ length: 13 }, () => "Short");

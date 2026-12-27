@@ -189,7 +189,10 @@ export const judgedTurn = (jobs: readonly Pick<Listed, "verdict" | "fits" | "gap
     {
       name: "ac_jobs_judged",
       arguments: {
-        jobs: jobs.map(({ verdict, fits, gap }, at) => ({ job: at + 1, verdict, fits, gap })),
+        jobs: jobs.map(({ verdict, fits, gap }, at) => {
+          const row = { job: at + 1, verdict, fits, gap, cv: null };
+          return row;
+        }),
       },
     },
   ],

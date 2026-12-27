@@ -27,7 +27,13 @@ import {
 } from "./cv-import-flow.ts";
 import { providerLabel, type Unfound } from "./cv-import-run.ts";
 import type { OpenPage, PageRead } from "./find-page.ts";
-import { judgingTurn, profileToJudge, readingTurn, type TurnHow } from "./find-turns.ts";
+import {
+  cvsToJudge,
+  judgingTurn,
+  profileToJudge,
+  readingTurn,
+  type TurnHow,
+} from "./find-turns.ts";
 import { oneAtATime } from "./one-at-a-time.ts";
 import type { Agreed } from "./run-agent.ts";
 import { stillShown } from "./stand-in.ts";
@@ -99,7 +105,8 @@ function stepsOf(options: FindFlowOptions, search: number) {
       if (jobs.length === 0) return { stage: "done" };
       const profile = await workspace(profileToJudge);
       if (profile === undefined) return failedBy("noProfile");
-      const turned = await judgingTurn(options, { ...look, jobs, profile }, how);
+      const cvs = await workspace(cvsToJudge);
+      const turned = await judgingTurn(options, { ...look, jobs, profile, cvs }, how);
       if (turned.kind !== "found") return endOf(turned, judges(tried));
       await workspace(keepJudged(search, turned.found));
       changed();

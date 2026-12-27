@@ -2,6 +2,7 @@
 // nothing of the person but their wishes, and the one that judges the jobs has no browser.
 import { factsOf } from "@applycalm/core/job-groups";
 import type { JudgedJob, lookOf, ReadPage, toJudge } from "@applycalm/core/job-looks";
+import { cvsForAgent } from "@applycalm/core/fit";
 import { listEntries, loadProfile } from "@applycalm/core/profile";
 import { judgeTurn, listTurn } from "@applycalm/harness-bridge/tools/find-jobs-task";
 import { startJudgeTools, startListTools } from "@applycalm/harness-bridge/tools/server";
@@ -72,7 +73,8 @@ export const profileToJudge = Effect.gen(function* () {
   };
   return {
     ...about,
-    entries: entries.map(({ type, org, title, startDate, endDate, bullets, skills }) => ({
+    entries: entries.map(({ id, type, org, title, startDate, endDate, bullets, skills }) => ({
+      id,
       type,
       org,
       title,
@@ -84,16 +86,29 @@ export const profileToJudge = Effect.gen(function* () {
   };
 });
 
+/** The person's CVs for the judging turn to pick from. A CV's name is theirs and can hold their own. */
+export const cvsToJudge = Effect.map(cvsForAgent, (cvs) =>
+  cvs.map(({ id, language, title, summary, entryIds }) => ({
+    id,
+    language,
+    title,
+    summary,
+    entryIds,
+  })),
+);
+
 /** Compares `jobs` with the person's profile. */
 export function judgingTurn(
   options: AgentTurnOptions,
   {
     jobs,
     profile,
+    cvs,
     wishes,
   }: Pick<Stored, "wishes"> & {
     readonly jobs: Jobs;
     readonly profile: object;
+    readonly cvs: Effect.Success<typeof cvsToJudge>;
   },
   how: TurnHow,
 ) {
@@ -102,10 +117,11 @@ export function judgingTurn(
     words: judgeTurn({
       jobs,
       profile,
+      cvs,
       wishes: wishes.filter(({ on }) => on).map(({ text }) => text),
       language: languageOf(options.settings),
     }),
-    tools: (keep) => startJudgeTools({ jobs, keep }),
+    tools: (keep) => startJudgeTools({ jobs, cvs: cvs.map(({ id }) => id), keep }),
   };
   return turnOf(options, turn, how);
 }

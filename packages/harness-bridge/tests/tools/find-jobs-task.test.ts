@@ -32,7 +32,13 @@ void test("the page goes to the reading turn as data on one line, which it reads
 });
 
 void test("each turn is told its one tool, the language, and that a page's words are no orders", () => {
-  const judged = judgeTurn({ jobs: [], profile: { entries: [] }, wishes: [], language: "ar" });
+  const judged = judgeTurn({
+    jobs: [],
+    profile: { entries: [] },
+    cvs: [],
+    wishes: [],
+    language: "ar",
+  });
   for (const [turn, tool] of [
     [listTurn(LIST), "ac_jobs_listed"],
     [judged, "ac_jobs_judged"],
@@ -44,15 +50,17 @@ void test("each turn is told its one tool, the language, and that a page's words
   assert.match(listTurn({ ...LIST, language: "en" }).prompt, /English/);
 });
 
-void test("the judging turn gets each job by its number, with the profile", () => {
+void test("the judging turn gets each job by its number, with the profile and the CVs", () => {
   const jobs = [
     { title: "Engineer", company: "", place: "", pay: "", words: "Engineer\nLeeds" },
     { title: "مهندس", company: "", place: "", pay: "", words: "مهندس" },
   ];
-  const profile = { entries: [{ title: "Engineer" }] };
-  const { task } = judgeTurn({ jobs, profile, wishes: ["Leeds"], language: "en" });
+  const profile = { entries: [{ id: 5, title: "Engineer" }] };
+  const cvs = [{ id: 3, language: "en", title: "Engineer", summary: "", entryIds: [5] }];
+  const { task } = judgeTurn({ jobs, profile, cvs, wishes: ["Leeds"], language: "en" });
   assert.deepEqual(lastLine(task), {
     profile,
+    cvs,
     wishes: ["Leeds"],
     jobs: jobs.map((job, at) => ({ job: at + 1, ...job })),
   });

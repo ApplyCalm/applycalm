@@ -1,0 +1,166 @@
+// A look for jobs on made-up pages, with real SQLite and the scripted harness, for its tests. Made-up
+// data only (AGENTS.md, rule 8).
+import assert from "node:assert/strict";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { listedPage } from "@applycalm/browser-engine/listed-page";
+import { lookOf } from "@applycalm/core/job-looks";
+import { saveProfile } from "@applycalm/core/profile";
+import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
+import type { ConfirmedProvider } from "../../src/main/cv-import-run.ts";
+import { findFlow } from "../../src/main/find-flow.ts";
+import type { OpenPage, PageRead } from "../../src/main/find-page.ts";
+import { runAgent } from "../../src/main/run-agent.ts";
+import { settingsKeeper } from "../../src/main/settings-store.ts";
+import { openWorkspace } from "../../src/main/workspace.ts";
+import type { Settings } from "../../src/shared/settings.ts";
+
+export const SITE = "jobs.example.com";
+export const LIST = `https://${SITE}/search?q=maps`;
+export const WISHES = ["Berlin or remote"];
+const TREE = [
+  "- main [ref=e1]:",
+  "  - listitem [ref=e2]:",
+  '    - link "Map Editor" [ref=e3]',
+  "    - text: Kestrel Maps, Berlin",
+  "  - listitem [ref=e4]:",
+  '    - link "Map Tester" [ref=e5]',
+  "    - text: Orchard Lane, Leeds",
+].join("\n");
+const LINKS = new Map([
+  ["e3", `https://${SITE}/job/1`],
+  ["e5", `https://${SITE}/job/2`],
+]);
+export const READ: PageRead = {
+  address: LIST,
+  title: "Map jobs",
+  page: listedPage({ address: LIST, tree: TREE }, LINKS),
+};
+const job = (link: number, title: string, wish: string) => ({
+  link,
+  title,
+  company: "",
+  place: "",
+  pay: "",
+  wishes: [wish],
+  facts: [],
+});
+export const LISTED = {
+  name: "ac_jobs_listed",
+  arguments: {
+    jobs: [job(1, "Map Editor", "yes"), job(2, "Map Tester", "no")],
+    questions: [],
+    total: 310,
+    unlinked: 0,
+  },
+};
+export const judged = (count: number) => ({
+  name: "ac_jobs_judged",
+  arguments: {
+    jobs: Array.from({ length: count }, (_none, at) => ({
+      job: at + 1,
+      verdict: "look",
+      fits: null,
+      gap: null,
+      cv: null,
+    })),
+  },
+});
+const SETTINGS: Settings = { language: "en", appearance: "system" };
+export const PROVIDER = { name: null, address: "https://llm.example.com/v1" };
+export const CODEX = { provider: "codex", model: null } as const;
+export const HERE = { search: null, wishes: WISHES, agreed: { site: SITE, to: CODEX } };
+
+export interface Given {
+  /** What each turn runs on, the last one for every turn after. */
+  readonly turns?: readonly ((
+    confirmed: ConfirmedProvider | undefined,
+  ) => ReturnType<typeof fakeHarness>)[];
+  readonly page?: Partial<OpenPage>;
+  readonly read?: PageRead;
+  readonly noPage?: boolean;
+  readonly profile?: boolean;
+}
+
+export async function flowOn(given: Given = {}) {
+  const folder = mkdtempSync(join(tmpdir(), "applycalm-find-flow-"));
+  const workspace = openWorkspace(join(folder, "workspace"));
+  if (given.profile !== false) await workspace(addsProfile);
+  const settings = settingsKeeper(join(folder, "settings.json"), SETTINGS);
+  const { turns = [] } = given;
+  const seen = { turns: 0, reads: 0, stays: 0, changes: 0, failures: [] as unknown[] };
+  const page: OpenPage = {
+    address: LIST,
+    agentAtWork: false,
+    read: () => {
+      seen.reads += 1;
+      return Promise.resolve(given.read ?? READ);
+    },
+    stays: () => {
+      seen.stays += 1;
+    },
+    ...given.page,
+  };
+  const flow = findFlow({
+    harness: (confirmed) => {
+      const turn = turns[Math.min(seen.turns, turns.length - 1)];
+      seen.turns += 1;
+      if (turn === undefined) throw new Error("No turn was to run");
+      return turn(confirmed);
+    },
+    runs: folder,
+    agentOf: () => runAgent(folder, settings.current(), undefined),
+    settings: settings.current,
+    recipientRevision: settings.recipientRevision,
+    workspace,
+    page: () => (given.noPage ? undefined : page),
+    changed: () => {
+      seen.changes += 1;
+    },
+    failed: (error) => seen.failures.push(error),
+  });
+  const look = async (search: number) => {
+    await flow.settled();
+    return workspace(lookOf(search));
+  };
+  return { flow, workspace, seen, look, settings };
+}
+
+export const addsProfile = saveProfile({
+  fullName: "Rana Example",
+  headline: "Map editor",
+  notice: null,
+  languages: ["English"],
+  email: "rana@example.com",
+  phone: "+49 30 000000",
+  location: "Berlin",
+  links: [],
+  workAuthorization: [],
+  preferences: {},
+});
+export const ENTRY = {
+  type: "role",
+  org: "Orchard Lane",
+  title: "Map editor",
+  startDate: "2021",
+  endDate: null,
+  bullets: ["Drew maps."],
+  skills: ["QGIS"],
+  useInCvs: true,
+  roleId: null,
+} as const;
+
+export const CV = {
+  name: "Rana Example CV",
+  language: "en",
+  title: "Map editor",
+  summary: "Draws maps for print.",
+  entryIds: [1],
+  template: "clear",
+} as const;
+
+export const started = (answer: { readonly kind: string; readonly search?: string }) => {
+  assert.equal(answer.kind, "looking");
+  return Number(answer.search);
+};

@@ -44,6 +44,8 @@ export interface JudgedJob {
   readonly verdict: typeof Verdict.Type;
   readonly fits: typeof Line.Type | null;
   readonly gap: typeof Line.Type | null;
+  /** The id of the CV that fits it best, or null with none. */
+  readonly cv: number | null;
 }
 
 export interface ReadPage {

@@ -209,7 +209,11 @@ const GAP = { text: "You have five years", quote: "Eight years needed" };
 
 async function judge(...calls: readonly object[]) {
   const kept: ReadonlyMap<number, JudgedJob>[] = [];
-  const server = await startJudgeTools({ jobs: JOBS, keep: (judged) => void kept.push(judged) });
+  const server = await startJudgeTools({
+    jobs: JOBS,
+    cvs: [3, 4],
+    keep: (judged) => void kept.push(judged),
+  });
   try {
     const answers = [];
     for (const call of calls) answers.push(await called(server, "ac_jobs_judged", call));
@@ -224,31 +228,33 @@ void test("the judging turn has its one tool, with no browser and nothing of an 
 });
 
 void test("each job is judged with a line on what fits and what it lacks, in its own words", async () => {
-  const { kept } = await judge({ jobs: [{ job: 1, verdict: "look", fits: FITS, gap: GAP }] });
-  assert.deepEqual(kept, [[[7, { verdict: "look", fits: FITS, gap: GAP }]]]);
+  const { kept } = await judge({
+    jobs: [{ job: 1, verdict: "look", fits: FITS, gap: GAP, cv: 4 }],
+  });
+  assert.deepEqual(kept, [[[7, { verdict: "look", fits: FITS, gap: GAP, cv: 4 }]]]);
 });
 
 void test("a line the posting does not say goes, and with it a verdict it carried", async () => {
   const made = { text: "Pays a million", quote: "€1,000,000" };
   const { kept, answers } = await judge({
     jobs: [
-      { job: 1, verdict: "good", fits: made, gap: null },
+      { job: 1, verdict: "good", fits: made, gap: null, cv: 3 },
       // Left out needs its reason, and the words of another posting are none.
-      { job: 2, verdict: "out", fits: null, gap: GAP },
-      { job: 5, verdict: "good", fits: FITS, gap: null },
+      { job: 2, verdict: "out", fits: null, gap: GAP, cv: null },
+      { job: 5, verdict: "good", fits: FITS, gap: null, cv: 3 },
     ],
   });
   assert.deepEqual(kept, [
     [
-      [7, { verdict: "look", fits: null, gap: null }],
-      [8, { verdict: "look", fits: null, gap: null }],
+      [7, { verdict: "look", fits: null, gap: null, cv: 3 }],
+      [8, { verdict: "look", fits: null, gap: null, cv: null }],
     ],
   ]);
   assert.match(answers[0]?.text ?? "", /"unproven":2/);
 });
 
 const judgedAlone = (number: number) => ({
-  jobs: [{ job: number, verdict: "look", fits: null, gap: null }],
+  jobs: [{ job: number, verdict: "look", fits: null, gap: null, cv: null }],
 });
 
 void test("jobs judged in several calls are each kept", async () => {
@@ -256,6 +262,19 @@ void test("jobs judged in several calls are each kept", async () => {
   assert.deepEqual(
     kept.map((each) => each.map(([id]) => id)),
     [[7], [8]],
+  );
+  assert.equal(answers[2]?.refused, true);
+});
+
+const best = (cv: unknown) => ({
+  jobs: [{ job: 1, verdict: "good", fits: FITS, gap: null, cv }],
+});
+
+void test("a CV is one of those the person has, by its id, and nothing in words", async () => {
+  const { kept, answers } = await judge(best(3), best(99), best("Engineer CV"));
+  assert.deepEqual(
+    kept.map(([first]) => first?.[1].cv),
+    [3, null],
   );
   assert.equal(answers[2]?.refused, true);
 });

@@ -60,6 +60,7 @@ const JUDGED: JudgedJob = {
   verdict: "good",
   fits: { text: "You write TypeScript", quote: "TypeScript every day" },
   gap: null,
+  cv: null,
 };
 
 /** A search whose page was read at NOW and gave both jobs. */
@@ -161,7 +162,7 @@ void test("what the judging turn says is kept for the jobs of that search alone"
     const [first, second] = await inStore(folder, toJudge(search));
     assert.ok(first && second);
     const gap = { text: "Asks for Arabic", quote: "مهندس واجهات" };
-    const out: JudgedJob = { verdict: "out", fits: null, gap };
+    const out: JudgedJob = { verdict: "out", fits: null, gap, cv: null };
     const judged = new Map([
       [first.id, JUDGED],
       [second.id, out],
@@ -172,7 +173,7 @@ void test("what the judging turn says is kept for the jobs of that search alone"
     assert.deepEqual(await inStore(folder, toJudge(search)), []);
     const { jobs } = await inStore(folder, lookOf(search));
     assert.deepEqual(
-      jobs.map(({ verdict, fits, gap: lacks }) => ({ verdict, fits, gap: lacks })),
+      jobs.map(({ verdict, fits, gap: lacks }) => ({ verdict, fits, gap: lacks, cv: null })),
       [JUDGED, out],
     );
   }));
