@@ -33,6 +33,7 @@ function Told({ line, most, onHeight }: ToldProps) {
   // A phone draws a line a part of a point higher than it is, and that must not move the page.
   const room = line === undefined ? 0 : Math.ceil(row) + 1;
   const look = line === undefined ? undefined : lineLooks(t)[line];
+  if (look === undefined && most === 0) return null;
   return (
     <View
       onLayout={({ nativeEvent: { layout } }) => onHeight(layout.height)}
@@ -125,11 +126,12 @@ interface ButtonsProps extends Pick<ControlBarProps, "page" | "shown" | "ready">
   readonly second: boolean;
 }
 
-/** Take control, or Hand back for whoever has it, after an arrow for each way the page can go. */
+/** Take control, or for whoever has it Hand back, after the arrows once the page can go anywhere. */
 function Buttons({ page, shown, ready, second }: ButtonsProps) {
   const { t } = useTranslation();
   const { yours, locked, bar, drawn } = shown;
-  const moves = bar?.canGoBack === true || bar?.canGoForward === true;
+  // Both stand from the first page to go to, so a second press on one never meets another button.
+  const moves = bar !== undefined && (bar.canGoBack || bar.canGoForward);
   if (!yours)
     return (
       <Button
@@ -150,23 +152,23 @@ function Buttons({ page, shown, ready, second }: ButtonsProps) {
         marginStart: moves ? -(TOUCH - ICON.alone) / 2 : 0,
       }}
     >
-      {bar?.canGoBack === true ? (
-        <IconButton
-          icon={ArrowLeft}
-          pointing
-          label={t("browser.back")}
-          disabled={!ready}
-          onPress={() => void page.goBack()}
-        />
-      ) : null}
-      {bar?.canGoForward === true ? (
-        <IconButton
-          icon={ArrowRight}
-          pointing
-          label={t("browser.forward")}
-          disabled={!ready}
-          onPress={() => void page.goForward()}
-        />
+      {moves ? (
+        <>
+          <IconButton
+            icon={ArrowLeft}
+            pointing
+            label={t("browser.back")}
+            disabled={!ready || !bar.canGoBack}
+            onPress={() => void page.goBack()}
+          />
+          <IconButton
+            icon={ArrowRight}
+            pointing
+            label={t("browser.forward")}
+            disabled={!ready || !bar.canGoForward}
+            onPress={() => void page.goForward()}
+          />
+        </>
       ) : null}
       <View style={{ flexGrow: 1, flexShrink: 1 }}>
         <Button

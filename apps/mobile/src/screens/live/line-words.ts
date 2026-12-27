@@ -32,7 +32,7 @@ export const lineLooks = (
   review: { icon: Hand, tone: "ink", text: t("live.review") },
   yours: { icon: Hand, tone: "ink", text: t("browser.personDriving") },
   late: { icon: Clock, tone: "attention", text: t("live.late") },
-  working: { icon: PenLine, tone: "inkMuted", text: t("live.working") },
+  working: { icon: PenLine, tone: "inkMuted", text: t("announce.working") },
   ownSetup: { icon: Lock, tone: "attention", text: t("live.ownSetup") },
   pointing: { icon: Lock, tone: "attention", text: t("live.pointing") },
   took: { icon: Hand, tone: "ink", text: t("live.told.took") },

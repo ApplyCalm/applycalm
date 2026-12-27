@@ -289,3 +289,16 @@ void test("leaving the page ends the watching at once and forgets what it showed
     await until(() => watches() === before + 1);
   }),
 );
+
+void test("a picture keeps the address its page had, whatever the tab goes on to", LIMIT, () =>
+  watching(async (now) => {
+    const { page, guest, shown } = now;
+    await pictures(now, guest);
+    assert.equal(page.shown().drawn?.address, TAB.address);
+    await names(guest, 5, { ...TAB, address: "https://elsewhere.example/" });
+    const next = await shown(({ tab }) => tab?.address === "https://elsewhere.example/");
+    assert.equal(next.drawn?.address, TAB.address);
+    await pictures(now, guest, { number: 2, document: 2 });
+    assert.equal(page.shown().drawn?.address, "https://elsewhere.example/");
+  }),
+);

@@ -378,7 +378,6 @@
   },
   "live": {
     "late": "No picture of this page has come yet. If it stays so, look at the page on your computer.",
-    "working": "The agent is working. Take control to stop it and use this page.",
     "title": "Live page",
     "open": "Open the page",
     "loading": "The page is loading",

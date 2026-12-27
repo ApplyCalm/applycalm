@@ -4,7 +4,7 @@ import { Words, type WordsProps } from "./Words.tsx";
 
 interface SaidProps extends Pick<
   WordsProps,
-  "size" | "tone" | "centred" | "fills" | "maxFontSizeMultiplier"
+  "size" | "weight" | "tone" | "centred" | "fills" | "maxFontSizeMultiplier"
 > {
   readonly children: string;
 }

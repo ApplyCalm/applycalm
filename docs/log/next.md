@@ -842,3 +842,4 @@ The numbers from 648 to 684 and from 687 to 694 are left for other branches.
 914. Try again when Open page is pressed and the tab it opened failed to load. It shows the failed tab now, whose Reload does it (`asked-site-ipc.ts`).
 915. Show the number of tabs in the tabs' button of the phone's live page. Its three sheets read as layers of a map (`AddressBar.tsx`).
 916. Leave the page more room at large text on the phone's live page, where the bar at the bottom takes over a third of the screen, and let the icons there grow as DESIGN.md says (`AskSite.tsx`, `IconButton.tsx`).
+917. Say on the phone's live page whether Take control can stop the agent. While it only reads a job, the computer refuses the press, and the phone says to try again (`#free` in `phone-live.ts`).

@@ -85,7 +85,8 @@ const LATE_MS = 10_000;
 /** The line under the page. */
 function useLine(shown: PageShown, { job, ...around }: Around) {
   const asks = useHeld(shown.asking !== undefined, QUIET_MS);
-  const late = useHeld(around.ready && shown.drawn === undefined, LATE_MS);
+  const waits = around.ready && (shown.drawn === undefined || shown.old);
+  const late = useHeld(waits, LATE_MS, shown.tab?.id);
   return lineOf({
     ...shown,
     ...around,
@@ -168,7 +169,7 @@ export function Live({ route, navigation }: Props) {
       <View style={{ height: HAIRLINE, backgroundColor: colours.line }} />
       <AddressBar
         {...{ page, shown }}
-        drives={ready && shown.yours}
+        {...{ ready, closed }}
         held={form !== undefined}
         onTabs={() => setOver("tabs")}
       />
