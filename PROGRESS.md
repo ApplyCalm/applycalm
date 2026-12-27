@@ -2,7 +2,7 @@
 
 ## Now
 
-Let the commit check read every folder that a link leads to (`fix/check-real-paths`).
+Put the person's own CVs on the phone, with its card of a stopped run (`feat/phone-cvs`). The repair of the commit check, which reads every folder that a link leads to (`fix/check-real-paths`), goes up with it.
 
 Eight pieces are built side by side since the owner asked for it on 2026-12-27, each on a branch of its own: Next 881 (sidebar), 882 (one model choice), 885 (a CV import stays), 887 (a button for every stop), 884 (Find jobs, and the guard's "Next page" for it), 922 (the release run and slow tests), and the person's own CVs on the phone with 889. They merge one after another.
 
@@ -28,16 +28,15 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-27 Two tests of what a read remembers now fail when it keeps two, three or five texts, or ignores the buttons that open a list, as the council's second round on [#535](https://github.com/ApplyCalm/applycalm/pull/535) asked. A second test of OpenCode no longer waits on a folder watch.
-- 2026-12-27 The council on [#535](https://github.com/ApplyCalm/applycalm/pull/535) found that the text of a page, with what the person typed, stayed in the app's memory after the read. It is forgotten as soon as the read or the act is over.
-- 2026-12-27 A read of a page no longer works out the same text up to twelve times, which had made it about 50% slower since 2026-12-24. Three runs of phone-turns failed on this Mac as its jobs ran on the four small cores, and pass on all cores.
-- 2026-12-27 The tests that wait for a file made by a stand-in program look for it again and again. A watch of a folder may miss it on a Mac, which stopped commits in opencode.test.ts.
-- 2026-12-27 The commit check finds the tests linked to a change also in a second folder reached by a link, as a temporary folder on macOS is. Its own test failed on such a folder and stopped commits that had nothing to do with it.
-- 2026-12-27 The commit check finds the tests linked to a change also in a second folder reached by a link, as a temporary folder on macOS is. Its own test failed on such a folder and stopped commits that had nothing to do with it. The test needs no special rights on Windows.
 - 2026-12-27 The council's second round on the person's CVs on the phone: Enter in a CV's form on the computer never saves over a change from the phone, a CV removed on the phone meanwhile keeps what was typed, and the phone names the person's own file before a removal also while the computer can't read it. Save CV on the phone goes to the field that stops it, and says when employers get ApplyCalm's PDF from then on.
 - 2026-12-27 The council on the person's CVs on the phone: a CV's form on the computer saves nothing over a change from the phone until the person says so, a removal the computer refused names the file that is there now, and no view of a CV mixes the pages of two versions. The phone's Classic template can be chosen, too.
 - 2026-12-27 The phone's card of a stopped run says what to do next: a button for the sheet that takes a job link, when a usage limit resets, or where on the computer to sign in.
 - 2026-12-27 The phone has the person's CVs: a tab with each one and its first page, its pages, a form that changes it, the choice of the file employers get, and its removal after a question. Nothing goes over a change made on the computer that the phone has not shown, and the form keeps what the person typed beside it.
+- 2026-12-27 The commit check finds the tests linked to a change also in a second folder reached by a link, as a temporary folder on macOS is. Its own test failed on such a folder and stopped commits that had nothing to do with it. The test needs no special rights on Windows.
+- 2026-12-27 Two tests of what a read remembers now fail when it keeps two, three or five texts, or ignores the buttons that open a list, as the council's second round on [#535](https://github.com/ApplyCalm/applycalm/pull/535) asked. A second test of OpenCode no longer waits on a folder watch.
+- 2026-12-27 The council on [#535](https://github.com/ApplyCalm/applycalm/pull/535) found that the text of a page, with what the person typed, stayed in the app's memory after the read. It is forgotten as soon as the read or the act is over.
+- 2026-12-27 A read of a page no longer works out the same text up to twelve times, which had made it about 50% slower since 2026-12-24. Three runs of phone-turns failed on this Mac as its jobs ran on the four small cores, and pass on all cores.
+- 2026-12-27 The tests that wait for a file made by a stand-in program look for it again and again. A watch of a folder may miss it on a Mac, which stopped commits in opencode.test.ts.
 - 2026-12-27 A page opened from the site card closes with a deleted application, but not an address typed over it nor a copy's page with the same form, never shows in a new one, and the full line says that closing such a page makes room.
 - 2026-12-27 A commit runs only the tests linked to what changed, 78 of 962 for a small change, also those that read a changed file or its folder by path or whose code starts it, and AGENTS.md says the same for work by hand and for sub-agents. GitHub still runs them all on each pull request. The owner ordered it. The run that changes the guard's code to see whether its tests notice (`checks/mutate-guard.ts`) works again.
 - 2026-12-27 While its application is in work, what the person typed on the page they opened from the site card is still there when they come back from another application or their profile, and no other application's turn takes its tabs.
@@ -59,8 +58,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-27 Put back the test on #528 of Submit pressed just before Save and exit on a slow page, which must ask the person if it was sent. The council's third reviewer found that no other test held it.
 - 2026-12-27 The council's second round on #528 found about 30 screens whose Arabic look no test met any more. Their tests run in both languages again, and the sign-out of a Codex account below a linked data folder is tested again.
 - 2026-12-27 Put back 16 of the tests cut, as the council on [#528](https://github.com/ApplyCalm/applycalm/pull/528) found that no other test held what they check: 684 end-to-end and 446 unit tests are gone in all.
-- 2026-12-27 Cut the tests that repeat another, as the owner asked: 694 fewer end-to-end tests and 452 fewer unit tests. Each behaviour runs in one language, and each screen is still checked once in English and once in Arabic. The test of a crashed page looks for its own line alone now.
-- 2026-12-27 The tests of how each language says "as on the ID" run in three times as many parts, as two of them took more than five seconds on GitHub with coverage.
-- 2026-12-27 The rule of a name as on an ID asks whether a label is private only once the label has its shape, so a long page is read as fast as before the rule. A label with very many marks at its end no longer slows it.
-- 2026-12-27 Noted two smaller findings of the council on #526 under Next: the wrapped controls of the Codex sign-in, and a clip on a scaled part.
-- 2026-12-27 The tests of the button Tailor and fill bring it into view as the keyboard does again, and allow half a pixel for the rounding of a scroll.
