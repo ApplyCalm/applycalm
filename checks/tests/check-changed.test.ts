@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
-import { importsOf, linkedTests, testTasks } from "../check-changed.ts";
+import { importsOf, linkedTests, READERS, testTasks } from "../check-changed.ts";
 
 const FILES = {
   "packages/a/src/base.ts": "export const base = 1;",
@@ -14,6 +14,12 @@ const FILES = {
   "packages/a/tests/middle.test.ts":
     'import { middle } from "../src/middle.ts";\nimport words from "../src/words.json";\nvoid [middle, words];',
   "packages/a/tests/apart.test.ts": 'import { apart } from "../src/apart.ts";\nvoid apart;',
+  "packages/a/src/look.css": "",
+  "packages/a/src/started.ts": "export const started = 1;",
+  "packages/a/tests/program.ts": 'import { started } from "../src/started.ts";\nvoid started;',
+  "packages/a/tests/reads.test.ts":
+    'void [join(here, "../src/look.css"), join(here, "program.ts"), `${here}/shape.txt`];',
+  "packages/a/tests/shape.txt": "",
 };
 
 void test("a change runs its own tests and those of what imports it, and no others", () => {
@@ -23,17 +29,31 @@ void test("a change runs its own tests and those of what imports it, and no othe
       mkdirSync(dirname(join(root, file)), { recursive: true });
       writeFileSync(join(root, file), text);
     }
-    const sources = Object.keys(FILES).filter((file) => file.endsWith(".ts"));
     const linked = (...changed: string[]) =>
-      linkedTests(importsOf(root, sources), changed).map((file) => file.split("/").at(-1));
+      linkedTests(importsOf(root, Object.keys(FILES)), changed).map((file) =>
+        file.split("/").at(-1),
+      );
     assert.deepEqual(linked("packages/a/src/base.ts"), ["base.test.ts", "middle.test.ts"]);
     assert.deepEqual(linked("packages/a/src/words.json"), ["middle.test.ts"]);
     assert.deepEqual(linked("packages/a/tests/apart.test.ts"), ["apart.test.ts"]);
     assert.deepEqual(linked("docs/ROADMAP.md"), []);
-    assert.equal(linked("package.json").length, 3, "a changed package can change every test");
+    for (const read of ["src/look.css", "src/started.ts", "tests/shape.txt"])
+      assert.deepEqual(linked(`packages/a/${read}`), ["reads.test.ts"], read);
+    assert.equal(linked("package.json").length, 4, "a changed package can change every test");
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+void test("a change in a folder a test reads whole runs that test", () => {
+  const root = join(import.meta.dirname, "../..");
+  for (const file of READERS.keys()) assert.ok(existsSync(join(root, file)), file);
+  const every = new Map([...READERS.keys()].map((file): [string, string[]] => [file, []]));
+  assert.deepEqual(linkedTests(every, ["playbooks/greenhouse.md"]), [
+    "apps/desktop/tests/scripts/playbooks.test.ts",
+  ]);
+  const security = "apps/desktop/tests/main/electron-security.test.ts";
+  assert.ok(linkedTests(every, ["packages/browser-engine/src/site-tab.ts"]).includes(security));
 });
 
 void test("each test runs on the program its package uses", () => {

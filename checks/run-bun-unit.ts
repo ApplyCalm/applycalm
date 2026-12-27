@@ -1,5 +1,5 @@
 // Runs the Bun unit tests across parallel worker shards so a single serial process does not stall
-// pre-commit checks. Skips the guard suite only when check:repo is running it with coverage.
+// `bun run check`. Skips the guard suite only when check:repo is running it with coverage.
 import { existsSync, readdirSync } from "node:fs";
 import { availableParallelism } from "node:os";
 import { join, relative, sep } from "node:path";
