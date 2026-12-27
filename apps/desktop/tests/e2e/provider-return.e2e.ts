@@ -174,7 +174,7 @@ void test(
       const application = shownId(page);
       await page.goto("applycalm://app/index.html#settings/opencode");
       const list = page.locator("[data-part=menu-models]");
-      await list.getByRole("button", { name: words("settings.menuModels.choose") }).click();
+      // Only Mistral is connected, so its one model stands in the row and there is no list to open.
       await shown(list.getByText("Mistral / Harbour"));
       await rowOf(page, words, "claude").click();
       await shown(list.getByText("Mistral / Harbour"), { state: "hidden" });
