@@ -1,10 +1,11 @@
 // What the sidebar's rows of pages say beside their names, as the owner asked on 2026-12-27: how
-// many applications need the person, that the agent works, and that the AI for new applications
-// can't run. Each comes from what the app knows already, so no tool starts for a sign.
-import type { NavigationItem } from "@applycalm/ui";
+// many applications need the person, where the agent works, that a CV import waits, and that the AI
+// for new applications can't run. Each comes from what the app knows, so no tool starts for a sign.
+import type { NavigationItem, NavigationSign } from "@applycalm/ui";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { defaultAgent } from "../../shared/fallback.ts";
+import type { ImportStatus } from "../../shared/import-state.ts";
 import { type KnownProviders, type Trouble, troubleOf } from "../../shared/known-providers.ts";
 import {
   accountOfKey,
@@ -105,6 +106,21 @@ function waitWords(t: TFunction, { asks, ready }: Waits, locale: Locale): string
   return asks === 0 ? submits : t("frame.signs.both", { asking, submits });
 }
 
+/** What the CVs' row says of a CV import: that the AI reads, or that it waits on the person. */
+export function importSign(
+  t: TFunction,
+  status: ImportStatus | undefined,
+  locale: Locale,
+): NavigationSign | undefined {
+  if (!status) return undefined;
+  if (status === "reading") return { kind: "works", words: t("frame.signs.importReads") };
+  return { kind: "count", count: count(1, locale), words: t("frame.signs.importWaits") };
+}
+
+/** Both of two things that wait on the person, in words, or the one there is. */
+const bothWords = (t: TFunction, asking: string | undefined, submits: string | undefined) =>
+  asking && submits ? t("frame.signs.both", { asking, submits }) : (asking ?? submits);
+
 interface Signed {
   /** The pages, with the sign of each that has something to say. */
   readonly pages: readonly NavigationItem[];
@@ -123,7 +139,7 @@ export function useSignedPages(
 ): Signed {
   const { t } = useTranslation();
   const locale = useLocale();
-  const { base, line, threads, workingOn } = useFrameData();
+  const { base, cvImport, line, threads, workingOn } = useFrameData();
   const known = useKnownProviders();
   if (threads === undefined) return { pages, waits: undefined };
   const waiting = needYou(rows, workingOn);
@@ -131,13 +147,19 @@ export function useSignedPages(
   const trouble = agentTrouble(settings, known);
   const at = atWorkNow(line, workingOn);
   const total = count(waiting.asks + waiting.ready, locale);
+  const cv = importSign(t, cvImport, locale);
   const works = { kind: "works", words: t("frame.signs.agentWorks") } as const;
   const signs: Readonly<Record<string, Pick<NavigationItem, "sign"> & { href?: string }>> = {
     ...(words === undefined
       ? {}
       : { applications: { sign: { kind: "count", count: total, words } } }),
     ...(at === undefined ? {} : { workspace: { sign: works, href: `${base}workspace/${at}` } }),
+    ...(cv && { cv: { sign: cv } }),
     ...(trouble && { settings: { sign: { kind: "warning", words: troubleWords(t, trouble) } } }),
   };
-  return { pages: pages.map((page) => ({ ...page, ...signs[page.id] })), waits: words };
+  const importWaits = cv?.kind === "count" ? cv.words : undefined;
+  return {
+    pages: pages.map((page) => ({ ...page, ...signs[page.id] })),
+    waits: bothWords(t, words, importWaits),
+  };
 }

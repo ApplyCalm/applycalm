@@ -2,20 +2,31 @@
 // system's SIGINT or SIGTERM, waits until every stop has ended, so each turn's end is kept and
 // Codex has gone before the app exits. A stop that fails still lets the app quit, and rises.
 import { app } from "electron";
+import { type QuitAsk, quitAsk } from "./quit-ask.ts";
 import { appTraces } from "./traces.ts";
 
 // Longer than a turn takes to stop, by force if need be (PATIENCE_MS in turn-ends.ts), so a second
 // Quit as the first starts waits.
 const STALL_MS = 13_000;
 
-/** The browser can still hear from a site as turns stop. Save those answers before exit. */
+let atOnce = false;
+/** Quits without the question about work it loses, once the person already said the app ends. */
+export function quitAtOnce(): void {
+  atOnce = true;
+  app.quit();
+}
+
+/**
+ * The browser can still hear from a site as turns stop. Save those answers before exit. Gives the
+ * question a quit asks first, which `about` names the work for.
+ */
 export function quitAfter(
   stops: readonly (() => Promise<void>)[],
   finish: (stopping: Promise<void>) => Promise<void>,
-): void {
+): QuitAsk {
   let phase: "running" | "waiting" | "allowed" = "running";
   let since = 0;
-  const shutDown = () => {
+  const ask = quitAsk(() => {
     // First, as a turn can take seconds to stop, and PRIVACY.md says that a quit sends nothing.
     appTraces.quit();
     phase = "waiting";
@@ -24,7 +35,7 @@ export function quitAfter(
       phase = "allowed";
       app.quit();
     });
-  };
+  });
   // While a stop hangs, a repeated Quit or signal is the person's way out.
   const again = () => {
     if (performance.now() - since >= STALL_MS) app.exit(0);
@@ -33,14 +44,21 @@ export function quitAfter(
     if (phase === "allowed") return;
     event.preventDefault();
     if (phase === "waiting") again();
-    else shutDown();
+    else if (atOnce) ask.signalled();
+    else ask.quit();
   });
   const fromSignal = () => {
     if (phase === "waiting") again();
-    else if (phase === "running") shutDown();
+    else if (phase === "running") ask.signalled();
   };
-  process.on("SIGINT", fromSignal);
-  process.on("SIGTERM", fromSignal);
+  // Electron sets handlers of its own as it starts, which would turn a signal into a plain quit.
+  const listen = async () => {
+    await app.whenReady();
+    process.on("SIGINT", fromSignal);
+    process.on("SIGTERM", fromSignal);
+  };
+  void listen();
+  return ask;
 }
 
 /** Runs every stop at once, and once all have ended, rejects with the first failure, if any. */

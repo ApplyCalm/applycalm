@@ -25,6 +25,18 @@ export interface EndingRun {
   readonly workOn: boolean;
 }
 
+/** The end of a run with no CV to propose. The person may have one since, as from its own Add CV. */
+export function noCvEnd({ cvs }: JobView, at: Date): FeedItem {
+  const [cv, ...more] = cvs.filter(({ removed }) => removed !== true);
+  if (cv === undefined) return { kind: "ended", at, reason: "noCv" };
+  return {
+    kind: "ended",
+    at,
+    reason: "cvHere",
+    ...(more.length === 0 ? { savedCv: cv.name } : {}),
+  };
+}
+
 /**
  * What the end `event` of a run adds to the feed. A turn the posting watch stopped says nothing
  * of its own: the feed ends with the closing.
@@ -63,7 +75,11 @@ export function endOf(event: Extract<FeedEvent, { kind: "ended" }>, run: EndingR
   const said = event.said === undefined || toldAll ? {} : { said: event.said };
   const limit =
     reason === "usageLimit" ? { limit: limitEndOf(run.view, run.run, { resetsAt, latest }) } : {};
-  return [{ kind: "ended", at, reason, ...said, ...ran, ...account, ...limit }];
+  const step =
+    reason === "cliFailed" && "step" in event && event.step !== undefined
+      ? { step: event.step }
+      : {};
+  return [{ kind: "ended", at, reason, ...said, ...ran, ...account, ...step, ...limit }];
 }
 
 /**

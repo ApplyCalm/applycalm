@@ -22,8 +22,6 @@ import {
   type ScoutBridge,
 } from "../shared/scout.ts";
 import { LINK_CHANNELS, parseJobLink } from "../shared/job-link.ts";
-import { parseCvFileRows } from "../shared/import.ts";
-import { parseFindResult, parseSaveResult } from "../shared/import-review.ts";
 import { parseHelperAsked } from "../shared/helper-calls.ts";
 import {
   parseApplicationId,
@@ -75,6 +73,7 @@ import { parseMatchedIds, parseThreadStates } from "../shared/threads.ts";
 import { parseBackupChoice } from "../shared/backup.ts";
 import { agentCalls } from "./agent-calls.ts";
 import { cvChoiceCalls } from "./cv-choice.ts";
+import { importCalls } from "./cv-import.ts";
 import { formCalls } from "./form-calls.ts";
 import { lineBridge } from "./line.ts";
 import { profilesBridge } from "./browser-profiles.ts";
@@ -86,6 +85,7 @@ import { boxCalls } from "./box-calls.ts";
 const bridge: ApplyCalmBridge & FollowUpBridge & ScoutBridge = {
   ...agentCalls,
   ...cvChoiceCalls,
+  ...importCalls,
   ...profilesBridge,
   ...providerCalls,
   ...tabPictureCalls,
@@ -152,18 +152,6 @@ const bridge: ApplyCalmBridge & FollowUpBridge & ScoutBridge = {
     parseProfileView(await ipcRenderer.invoke(CHANNELS.saveCertification, input)),
   removeFromProfile: async (id) =>
     parseProfileView(await ipcRenderer.invoke(CHANNELS.removeFromProfile, id)),
-  startCvImport: () => done(CHANNELS.startCvImport),
-  chooseCvFiles: async () => parseCvFileRows(await ipcRenderer.invoke(CHANNELS.chooseCvFiles)),
-  addCvFiles: async (files) =>
-    parseCvFileRows(await ipcRenderer.invoke(CHANNELS.addCvFiles, files)),
-  removeCvFile: async (id) => parseCvFileRows(await ipcRenderer.invoke(CHANNELS.removeCvFile, id)),
-  findCvEntries: async (to) =>
-    parseFindResult(await ipcRenderer.invoke(CHANNELS.findCvEntries, to)),
-  confirmCodexProvider: async () =>
-    parseFindResult(await ipcRenderer.invoke(CHANNELS.confirmCodexProvider)),
-  stopCvImport: () => done(CHANNELS.stopCvImport),
-  saveCvImport: async (input) =>
-    parseSaveResult(await ipcRenderer.invoke(CHANNELS.saveCvImport, input)),
   listCvs: async () => parseCvRows(await ipcRenderer.invoke(CHANNELS.listCvs)),
   cvToEdit: async (id) => parseCvToEdit(await ipcRenderer.invoke(CHANNELS.cvToEdit, id)),
   saveCv: async (input) => parseCvSaved(await ipcRenderer.invoke(CHANNELS.saveCv, input)),

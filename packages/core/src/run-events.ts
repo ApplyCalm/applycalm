@@ -128,6 +128,27 @@ export const RunEndReason = Schema.Literals([
 ]);
 export type RunEndReason = typeof RunEndReason.Type;
 
+/**
+ * How far a provider's own tool came before it failed: as the harness starts it, connects to it,
+ * checks its tools and model, or once it works. It holds nothing of what the tool said.
+ */
+export const AgentStep = Schema.Literals([
+  "config",
+  "launch",
+  "startup",
+  "status",
+  "models",
+  "initialize",
+  "capabilities",
+  "new",
+  "selection",
+  "lockdown",
+  "transport",
+  "closed",
+  "prompt",
+]);
+export type AgentStep = typeof AgentStep.Type;
+
 const Ended = Schema.Struct({
   kind: Schema.Literal("ended"),
   reason: RunEndReason,
@@ -143,6 +164,8 @@ const Ended = Schema.Struct({
    * (resume.ts). An older build reads a stop.
    */
   cutOff: Schema.optionalKey(Schema.Literals(["agent", "person"])),
+  /** For `cliFailed`: where the tool stopped. An older build reads the failure without it. */
+  step: Schema.optionalKey(AgentStep),
 });
 /** The person's Codex sends runs to a provider they have not confirmed (ARCHITECTURE §3.3). */
 const AsksProvider = Schema.Struct({

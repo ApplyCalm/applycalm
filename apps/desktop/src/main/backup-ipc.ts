@@ -7,6 +7,7 @@ import { CHANNELS } from "../shared/bridge.ts";
 import { withoutJobLinks } from "../shared/job-link.ts";
 import { handle } from "./ipc.ts";
 import type { OneAtATime } from "./one-at-a-time.ts";
+import { quitAtOnce } from "./quit.ts";
 import { stamp, stampedAt } from "./workspace-export.ts";
 import { asideOf, BackupRefused, readBackup, stageBackup } from "./workspace-restore.ts";
 
@@ -39,7 +40,7 @@ export function serveBackup(window: BrowserWindow, data: string, exporting: OneA
     await stageBackup(data, folder, time);
     // The quit ends the agent's work first, as any quit does, and the next start uses the copy.
     app.relaunch({ args: withoutJobLinks(process.argv.slice(1)) });
-    app.quit();
+    quitAtOnce();
   };
   handle(window, CHANNELS.chooseBackup, Schema.Undefined, () => exporting.inTurn(choose));
   handle(window, CHANNELS.restoreBackup, Schema.Undefined, () => exporting.inTurn(restore));

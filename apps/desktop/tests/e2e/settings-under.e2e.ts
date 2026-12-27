@@ -115,7 +115,7 @@ inEnglish(
 );
 
 inEnglish(
-  "a CV import saved as Settings opens opens My profile when Settings closes",
+  "a CV import saved as Settings opens opens the new CV when Settings closes",
   () => appWith("settings-under-import", "en", [IMPORT_TURN]),
   async (page, say) => {
     await page
@@ -131,11 +131,11 @@ inEnglish(
     await page.getByRole("button", { name: say("import.find") }).click();
     await shown(page.getByText(say("import.found"), { exact: true }), { timeout: STEP_MS });
     await pressUnderSettings(page.getByRole("button", { name: say("import.save") }));
-    const profile = page.locator('[data-screen="profile"]');
-    await shown(profile, { timeout: STEP_MS });
+    const added = page.locator('[data-screen="cv/1/added"]');
+    await shown(added, { timeout: STEP_MS });
     await closeSettings(page, say);
-    await shownAt(page, /#profile$/);
-    await shown(profile);
+    await shownAt(page, /#cv\/1\/added$/);
+    await shown(added);
   },
 );
 

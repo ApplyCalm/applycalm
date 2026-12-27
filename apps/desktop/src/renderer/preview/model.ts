@@ -1,6 +1,6 @@
 // The shapes of the preview's made-up data. Step 7 replaces them with the app's own records.
 import type { CliProvider } from "@applycalm/harness-bridge/cli/provider";
-import type { DownloadWhy } from "@applycalm/core/run-events";
+import type { AgentStep, DownloadWhy } from "@applycalm/core/run-events";
 import { type Language, SOURCE_LANGUAGE } from "../../shared/languages.ts";
 import type { HelperRow } from "./helper-row.ts";
 import type { CardFile } from "../../shared/job.ts";
@@ -342,6 +342,10 @@ export type FeedItem =
       readonly cli?: CliProvider;
       /** The added Codex account that ran it, if one did. */
       readonly account?: string;
+      /** For `cvHere`: the name of the person's one CV, or left out when they have more. */
+      readonly savedCv?: string;
+      /** For `cliFailed`: where the tool stopped. */
+      readonly step?: AgentStep;
       /** For `usageLimit`: who ran it, and what comes at the reset. */
       readonly limit?: LimitEnd;
     }

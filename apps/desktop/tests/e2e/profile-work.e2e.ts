@@ -79,6 +79,10 @@ async function importCv(page: Page, say: Say, file: string): Promise<void> {
   await page.getByRole("button", { name: say("import.find") }).click();
   await shown(page.getByText(say("import.found"), { exact: true }), { timeout: STEP_MS });
   await page.getByRole("button", { name: say("import.save") }).click();
+  // The new CV opens, with the way to My profile over it.
+  const profile = page.getByRole("link", { name: say("cvs.addedProfile") });
+  await shown(profile, { timeout: STEP_MS });
+  await profile.click();
 }
 
 /** The job's own row on My profile, which holds the link to its form. */

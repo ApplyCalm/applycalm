@@ -185,7 +185,7 @@ void test("a fit card with no CV left sends the person to add one", LIMIT, async
     assert.equal(await card.getByRole("button", { name: say("fit.tailor") }).isDisabled(), true);
     await attachmentShot(page, join(shots, "none-en.png"));
     await card.getByRole("button", { name: say("cvs.add") }).click();
-    await shownAt(page, (address) => address.hash === "#cv/import", { timeout: STEP_MS });
+    await shownAt(page, (address) => /^#cv\/import\/\d+$/.test(address.hash), { timeout: STEP_MS });
   } finally {
     await app.close();
   }

@@ -125,6 +125,41 @@ void test("a provider's own tool that ended a run is named, whatever is picked s
   assert.deepEqual(endsOf(view([run([used(false), unnamed], "failed")])), ["laterBuild"]);
 });
 
+void test("a tool's failure says where it stopped, where the run kept it", () => {
+  const ran: FeedEvent = {
+    kind: "agentUsed",
+    cli: "kiro",
+    account: null,
+    accountName: null,
+    model: "kiro/one",
+    effort: null,
+    serviceTier: null,
+    at: at(1),
+  };
+  const stepsOf = (end: FeedEvent) =>
+    applicationOf(view([run([ran, end], "failed")]), WORDS, NOW).feed.flatMap((item) =>
+      item.kind === "ended" ? [item.step] : [],
+    );
+  const failed = { kind: "ended", reason: "cliFailed", at: at(5) } as const;
+  assert.deepEqual(stepsOf({ ...failed, step: "startup" }), ["startup"]);
+  assert.deepEqual(stepsOf(failed), [undefined]);
+});
+
+void test("a run that ended for want of a CV says so until the person has one", () => {
+  const none = view([run([used(false), { kind: "noCv", at: at(5) }])]);
+  const cv = { id: "3", name: "Support", language: "en", title: "Support engineer" };
+  assert.deepEqual(endsOf(none), ["noCv"]);
+  assert.deepEqual(endsOf({ ...none, cvs: [cv] }), ["cvHere"]);
+  const named = (cvs: JobView["cvs"]) =>
+    applicationOf({ ...none, cvs }, WORDS, NOW).feed.flatMap((item) =>
+      item.kind === "ended" ? [item.savedCv] : [],
+    );
+  assert.deepEqual(named([cv, { ...cv, id: "2", removed: true }]), ["Support"]);
+  // With more than one saved, the words name none.
+  assert.deepEqual(named([cv, { ...cv, id: "2", name: "Sales" }]), [undefined]);
+  assert.deepEqual(endsOf({ ...none, cvs: [{ ...cv, removed: true }] }), ["noCv"]);
+});
+
 void test("an end that asks for a sign-in names the added Codex account that ran", () => {
   const signedOut: FeedEvent = { kind: "ended", reason: "signedOut", at: at(5) };
   const accountsOf = (account: string | null) =>

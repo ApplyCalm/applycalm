@@ -1,9 +1,9 @@
 import type { CliProvider } from "@applycalm/harness-bridge/cli/provider";
 import { FileSearch } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { FIELD, fieldsOf } from "../../shared/import-fields.ts";
 import type { ImportReview } from "../../shared/import-review.ts";
-import type { Agent } from "../../shared/job.ts";
 import { cliOf } from "../../shared/settings.ts";
 import { AppFrame } from "../frame/AppFrame.tsx";
 import { useFrameData } from "../frame/frame-data.ts";
@@ -13,30 +13,31 @@ import { Button, PageHeader } from "@applycalm/ui";
 import { ChooseFiles } from "./ChooseFiles.tsx";
 import { ImportAgent, useImportPick } from "./ImportAgent.tsx";
 import type { EntryEditing } from "./FoundRow.tsx";
-import { readSave } from "./live.ts";
+import { type ProblemsByField, readSave } from "./live.ts";
 import { ReadingFiles } from "./ReadingFiles.tsx";
 import { ReviewFound } from "./ReviewFound.tsx";
 import {
   AgentChanged,
   NothingFound,
+  NotRead,
   ProviderQuestion,
   RunRefused,
   SaveFailed,
   StepFailed,
+  Stopped,
 } from "./RunNotice.tsx";
 import { TrainingNote } from "../workspace/TrainingNote.tsx";
-import { BEFORE_RUN, FIELD, type ImportActions, type ImportView, startingFields } from "./view.ts";
+import { BEFORE_RUN, type ImportActions, type ImportView } from "./view.ts";
 
 export interface ImportPageProps {
   readonly route: string;
-  readonly view: ImportView;
+  /** Undefined until the main process gave the import, when the page shows its header only. */
+  readonly view: ImportView | undefined;
   /** What the buttons do, or undefined on a preview page, whose buttons do nothing. */
   readonly actions?: ImportActions;
   /** The entry open for editing as the page starts, for the preview's picture of one. */
   readonly opened?: string | undefined;
   readonly state: SettingsState;
-  /** The agent whose answer the page shows, which a notice names. */
-  readonly ran?: Agent | undefined;
   /** Another page the import is a part of, as the set-up's. Left out, it has the CVs' own page. */
   readonly around?: ((parts: ImportParts) => ReactNode) | undefined;
 }
@@ -48,30 +49,45 @@ export interface ImportParts {
 }
 
 interface Edits {
-  readonly review: ImportReview;
+  readonly id: number;
   readonly values: Readonly<Record<string, string>>;
 }
 
-/** The review's fields as the person left them, each starting as the agent found it. */
-function useReviewFields(review: ImportReview | undefined) {
+// One object for its life, so the page moves to a field at a press of Save alone.
+const NO_PROBLEMS: ProblemsByField = {};
+
+type ReviewView = Extract<ImportView, { step: "review" }>;
+
+/**
+ * The review's fields as the person left them, each starting as the agent found it. The main
+ * process hears each change, and what the person types here wins over what it tells back.
+ */
+function useReviewFields(view: ReviewView | undefined, actions: ImportActions | undefined) {
   const [edits, setEdits] = useState<Edits | undefined>(undefined);
-  const [problems, setProblems] = useState<Readonly<Record<string, "required">>>({});
-  const start = review === undefined ? {} : startingFields(review);
-  const values = edits?.review === review ? (edits?.values ?? {}) : {};
-  const fields: Fields = (name) => values[name] ?? start[name] ?? "";
+  // Another review can have a field of the same name, which its own Save has not checked.
+  const [found, setFound] = useState<{ readonly id: number; readonly problems: ProblemsByField }>();
+  const problems = found?.id === view?.id ? (found?.problems ?? NO_PROBLEMS) : NO_PROBLEMS;
+  const setProblems = (next: ProblemsByField) => {
+    if (view !== undefined) setFound({ id: view.id, problems: next });
+  };
+  const here = edits?.id === view?.id ? edits?.values : undefined;
+  const values = view === undefined ? {} : fieldsOf(view.review, { ...view.values, ...here });
+  const fields: Fields = (name) => values[name] ?? "";
   const change = (name: string, value: string) => {
-    if (review === undefined) return;
+    if (view === undefined) return;
+    const { id } = view;
     setEdits((before) => ({
-      review,
-      values: { ...(before?.review === review ? before.values : {}), [name]: value },
+      id,
+      values: { ...(before?.id === id ? before.values : {}), [name]: value },
     }));
+    actions?.change(name, value);
   };
   return { fields, change, problems, setProblems };
 }
 
 type ReviewState = ReturnType<typeof useReviewFields>;
 
-interface StepProps extends Pick<ImportPageProps, "state" | "ran"> {
+interface StepProps extends Pick<ImportPageProps, "state"> {
   readonly pick: ReturnType<typeof useImportPick>;
   readonly cli?: CliProvider | undefined;
   readonly piModel?: string | undefined;
@@ -82,30 +98,64 @@ interface StepProps extends Pick<ImportPageProps, "state" | "ran"> {
   readonly fields: ReviewState;
 }
 
+interface ReviewProps extends Pick<StepProps, "actions" | "editing" | "fields"> {
+  readonly view: ReviewView;
+}
+
+/** The review. Save goes to the first field it cannot take, and nothing changes while it saves. */
+function Review({ view, actions, editing, fields }: ReviewProps) {
+  const { problems } = fields;
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (problems === NO_PROBLEMS) return;
+    const field = box.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
+    field?.focus({ preventScroll: true });
+    field?.scrollIntoView({ block: "center" });
+  }, [problems]);
+  return (
+    <div ref={box} inert={view.saving === true} className="flex flex-col gap-6">
+      {view.saveFailed && !view.saving ? <SaveFailed /> : null}
+      <ReviewFound
+        review={view.review}
+        leftOut={view.leftOut}
+        startOver={actions?.startOver}
+        saving={view.saving === true}
+        editing={editing}
+        fields={fields.fields}
+        change={fields.change}
+        problems={problems}
+      />
+    </div>
+  );
+}
+
 function StepBody(props: StepProps) {
   const { view, actions, editing, fields, openCodeModel, piModel, cli, state, pick } = props;
-  if (view.step === "choose") return <ChooseFiles actions={actions} />;
+  if (view.step === "choose")
+    return <ChooseFiles actions={actions} opening={view.opening === true} />;
   if (view.step === "review")
+    return <Review key={view.id} view={view} {...{ actions, editing, fields }} />;
+  if (view.step === "reading")
     return (
-      <div className="flex flex-col gap-6">
-        {view.saveFailed ? <SaveFailed /> : null}
-        <ReviewFound
-          review={view.review}
-          editing={editing}
-          fields={fields.fields}
-          change={fields.change}
-          problems={fields.problems}
-        />
-      </div>
+      <ReadingFiles
+        files={view.files}
+        actions={actions}
+        since={view.since}
+        stopping={view.stopping === true}
+      />
     );
-  if (view.step === "reading") return <ReadingFiles files={view.files} actions={actions} />;
+  if (view.step === "unread") return <NotRead again={actions?.readAgain} />;
   // The notes on Read my CVs and OpenAI say nothing of the service the question is about.
   const asking = view.step === "provider";
   // The note stands above the files, so a long list cannot push it out of sight.
   return (
     <div className="flex flex-col gap-6">
-      {view.step === "ready" ? null : (
-        <RunNotice view={view} actions={actions} ran={props.ran} pick={pick} />
+      {view.step === "ready" ? (
+        view.stopped ? (
+          <Stopped />
+        ) : null
+      ) : (
+        <RunNotice view={view} actions={actions} pick={pick} />
       )}
       {actions === undefined ? null : <ImportAgent state={state} onPick={pick.onPick} />}
       {piModel || openCodeModel || cli || asking ? null : (
@@ -117,6 +167,7 @@ function StepBody(props: StepProps) {
         files={view.files}
         ready
         asking={asking}
+        opening={isOpening(view)}
         actions={actions}
         cli={cli}
         piModel={piModel}
@@ -126,9 +177,9 @@ function StepBody(props: StepProps) {
   );
 }
 
-type NoticeProps = Pick<StepProps, "view" | "actions" | "ran" | "pick">;
+type NoticeProps = Pick<StepProps, "view" | "actions" | "pick">;
 
-function RunNotice({ view, actions, ran, pick }: NoticeProps) {
+function RunNotice({ view, actions, pick }: NoticeProps) {
   const off = pick.saving;
   if (view.step === "provider")
     return (
@@ -141,27 +192,26 @@ function RunNotice({ view, actions, ran, pick }: NoticeProps) {
     );
   const again = canFind(view) ? () => actions?.find() : undefined;
   if (view.step === "refused")
-    return (
-      <RunRefused
-        refused={view}
-        cli={ran?.cli}
-        account={ran?.account ?? undefined}
-        {...{ again, off }}
-      />
-    );
+    return <RunRefused refused={view} {...view.ran} {...{ again, off }} />;
   if (view.step === "agentChanged") return <AgentChanged again={again} off={off} />;
   if (view.step === "failed") return <StepFailed again={again} off={off} />;
-  return <NothingFound />;
+  return <NothingFound again={again} off={off} />;
 }
+
+const isOpening = (view: ImportView): boolean => view.step === "ready" && view.opening === true;
 
 /** Read my CVs needs a file that was read, so with none the page offers only Add files. */
 const canFind = (view: ImportView): boolean =>
   BEFORE_RUN.has(view.step) && "files" in view && view.files.some((file) => file.state === "read");
 
-/** The first entry whose name Save found empty, which opens so its field can say so. */
-function unnamedEntry(review: ImportReview, problems: Readonly<Record<string, "required">>) {
+/** The first entry with a field Save cannot take, which opens so its field can say so. */
+function entryToMend(review: ImportReview, problems: ProblemsByField) {
   const entries = review.groups.flatMap((group) => group.entries);
-  return entries.find((entry) => problems[FIELD.entryName(entry.id)] !== undefined)?.id;
+  return entries.find(({ id }) =>
+    [FIELD.entryName(id), FIELD.entryText(id), FIELD.entrySkills(id)].some(
+      (field) => problems[field] !== undefined,
+    ),
+  )?.id;
 }
 
 const canAct = (view: ImportView): boolean => view.step === "review" || canFind(view);
@@ -173,17 +223,28 @@ function MainAction({ view, actions, editing, fields, pick }: StepProps) {
       const read = readSave(view.review, fields.fields);
       fields.setProblems("problems" in read ? read.problems : {});
       if ("input" in read) actions?.save(read.input);
-      const unnamed = "problems" in read ? unnamedEntry(view.review, read.problems) : undefined;
-      if (unnamed !== undefined) editing.toggle(unnamed);
+      const toMend = "problems" in read ? entryToMend(view.review, read.problems) : undefined;
+      if (toMend !== undefined) editing.toggle(toMend);
     };
+    const saving = view.saving === true;
     return (
-      <Button kind="main" onClick={save}>
-        {t("import.save")}
+      <Button
+        kind="main"
+        aria-disabled={saving}
+        className="aria-disabled:bg-sunken aria-disabled:text-ink-muted aria-disabled:hover:bg-sunken"
+        onClick={saving ? undefined : save}
+      >
+        {saving ? t("import.saving") : t("import.save")}
       </Button>
     );
   }
   return (
-    <Button kind="main" icon={FileSearch} disabled={pick.saving} onClick={actions?.find}>
+    <Button
+      kind="main"
+      icon={FileSearch}
+      disabled={pick.saving || isOpening(view)}
+      onClick={actions?.find}
+    >
       {t("import.find")}
     </Button>
   );
@@ -215,23 +276,21 @@ function CvsPage({
 /** Adding CVs from files: the person's PDF or DOCX files become CVs and profile entries. */
 export function ImportPage(props: ImportPageProps) {
   const { route, actions, opened, state, view, around } = props;
-  const fields = useReviewFields(view.step === "review" ? view.review : undefined);
+  const fields = useReviewFields(view?.step === "review" ? view : undefined, actions);
   const [open, setOpen] = useState(opened);
   const step = {
     cli: cliOf(state.settings.cliModel),
-    ran: props.ran,
     pick: useImportPick(state),
     piModel: state.settings.piModel,
     openCodeModel: state.settings.openCode?.model,
     state,
-    view,
     actions,
     editing: { open, toggle: setOpen },
     fields,
   };
   const parts = {
-    action: canAct(view) ? <MainAction {...step} /> : null,
-    body: <StepBody {...step} />,
+    action: view && canAct(view) ? <MainAction {...step} view={view} /> : null,
+    body: view === undefined ? null : <StepBody {...step} view={view} />,
   };
   return around === undefined ? <CvsPage route={route} state={state} {...parts} /> : around(parts);
 }

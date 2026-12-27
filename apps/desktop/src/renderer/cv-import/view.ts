@@ -1,9 +1,9 @@
 // What the CV import page shows at each step, and what its buttons do. The preview pages pass
 // made-up data and no actions; the live screen passes the main process's answers.
 import type { RefusedReason } from "../../shared/import.ts";
+import type { AgentStep } from "@applycalm/core/run-events";
 import type { ImportReview, ImportSave } from "../../shared/import-review.ts";
-import { sameFallback } from "../../shared/fallback.ts";
-import type { Agent } from "../../shared/job.ts";
+import type { ImportRan } from "../../shared/import-state.ts";
 
 /** Where a file is: read, being sorted, or a file that cannot be used, and why. */
 export type ReadState =
@@ -28,13 +28,27 @@ export interface ImportFile {
 
 /**
  * How far the import has come: no file yet, files read and waiting for Read my CVs, the agent's
- * run, the question about another provider, a run Codex refused or that found nothing, a step that
- * failed, or what the agent found.
+ * run, the question about another provider, a run Codex refused or that found nothing, files held back
+ * as the AI changed, a step that failed, an import that could not be read, or what the agent found.
  */
 export type ImportView =
-  | { readonly step: "choose" }
-  | { readonly step: "ready"; readonly files: readonly ImportFile[] }
-  | { readonly step: "reading"; readonly files: readonly ImportFile[] }
+  | { readonly step: "choose"; readonly opening?: true }
+  | {
+      readonly step: "ready";
+      readonly files: readonly ImportFile[];
+      /** More files are being opened, so Read my CVs waits. */
+      readonly opening?: true;
+      /** The person has just stopped a run. */
+      readonly stopped?: true;
+    }
+  | {
+      readonly step: "reading";
+      readonly files: readonly ImportFile[];
+      /** Left out until the main process says that the run began. */
+      readonly since?: Date;
+      /** The person pressed Stop, and the AI's program has not ended yet. */
+      readonly stopping?: true;
+    }
   | {
       readonly step: "provider";
       readonly files: readonly ImportFile[];
@@ -48,17 +62,31 @@ export type ImportView =
       readonly reason: Exclude<RefusedReason, "provider">;
       /** For `usageLimit`: when the limit resets, where the tool said. */
       readonly resetsAt?: Date;
+      /** For `cliFailed`: where the provider's own tool stopped. */
+      readonly stoppedAt?: AgentStep;
+      /** The AI that ran, which Settings may no longer name. A preview page leaves it to them. */
+      readonly ran?: ImportRan;
     }
   /** The agent changed since the page named it, so nothing was sent. */
   | { readonly step: "agentChanged"; readonly files: readonly ImportFile[] }
   | { readonly step: "nothing"; readonly files: readonly ImportFile[] }
+  /** The import is there, and the page could not read it. */
+  | { readonly step: "unread" }
   /** A step that failed in the app itself, with nothing saved. */
   | { readonly step: "failed"; readonly files: readonly ImportFile[] }
   | {
       readonly step: "review";
       readonly review: ImportReview;
+      /** Tells this review from one of another run. */
+      readonly id: number;
+      /** What the person changed in it before, each field by its name. */
+      readonly values: Readonly<Record<string, string>>;
+      /** The names of the files no CV came from. */
+      readonly leftOut: readonly string[];
       /** Save failed, and what the person changed is still on the page. */
       readonly saveFailed?: true;
+      /** Save is under way, so nothing may change the review or set it aside. */
+      readonly saving?: true;
     };
 
 /** What the page's buttons do. The preview pages pass none, so their buttons do nothing. */
@@ -73,6 +101,12 @@ export interface ImportActions {
   readonly stop: () => void;
   /** Saves what the person kept of the review. */
   readonly save: (input: ImportSave) => void;
+  /** Keeps a change to the review, for when the person comes back to it. */
+  readonly change: (field: string, value: string) => void;
+  /** From a review, goes back to its files. From the files, takes them all out. */
+  readonly startOver: () => void;
+  /** Reads the import again after the page could not. */
+  readonly readAgain: () => void;
 }
 
 /** The steps whose main action is Read my CVs. */
@@ -95,54 +129,3 @@ export function sourceOf(
   if (only === undefined) return undefined;
   return files.length > 1 ? { both: true } : { only };
 }
-
-/** The names of the review's fields, by which Save reads what the person left in each. */
-export const FIELD = {
-  cvName: (at: number) => `cv-${at}-name`,
-  cvTitle: (at: number) => `cv-${at}-title`,
-  contact: (field: string) => `contact-${field}`,
-  /** The name the person writes when no file and no profile gives one. */
-  fullName: "full-name",
-  keep: (id: string) => `keep-${id}`,
-  /** An entry's name, lines and skills, as the person edits them in place. */
-  entryName: (id: string) => `entry-${id}-name`,
-  entryText: (id: string) => `entry-${id}-text`,
-  entrySkills: (id: string) => `entry-${id}-skills`,
-} as const;
-
-/** The review's fields as they start: what the agent found, the first of each fact, every entry ticked. */
-export function startingFields(review: ImportReview): Readonly<Record<string, string>> {
-  return Object.fromEntries([
-    ...review.cvs.flatMap((cv, at) => [
-      [FIELD.cvName(at), cv.name],
-      [FIELD.cvTitle(at), cv.title],
-    ]),
-    ...review.contact.map((choice) => [FIELD.contact(choice.field), choice.choices[0] ?? ""]),
-    ...review.groups.flatMap((group) =>
-      group.entries.flatMap((entry) => [
-        [FIELD.keep(entry.id), "on"],
-        [FIELD.entryName(entry.id), entry.title],
-        [FIELD.entryText(entry.id), entry.text],
-        // The person edits this text, so it takes the commas the skills hint asks for.
-        [FIELD.entrySkills(entry.id), entry.skills.join(", ")],
-      ]),
-    ),
-  ]);
-}
-
-export function forProvider(
-  view: ImportView,
-  openCodeModel: string | undefined,
-  askedBy?: string,
-  current?: string,
-): ImportView {
-  return view.step === "provider" && (openCodeModel || askedBy !== current)
-    ? { step: "ready", files: view.files }
-    : view;
-}
-
-/** The page once the person picked `now` in place of `since`, the usual agent as a notice came. */
-export const afterPick = (view: ImportView, since: Agent, now: Agent): ImportView =>
-  (view.step === "refused" || view.step === "agentChanged") && !sameFallback(since, now)
-    ? { step: "ready", files: view.files }
-    : view;

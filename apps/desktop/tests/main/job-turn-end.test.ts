@@ -287,6 +287,21 @@ void test("Pi explains a refused level in the job instead of sending the person 
   });
 });
 
+void test("a provider's own tool that failed keeps the step it stopped at, and no other word", async () => {
+  const { CliFailure } = await import("@applycalm/harness-bridge/cli/provider");
+  for (const [step, kept] of [
+    ["lockdown", { step: "lockdown" }],
+    ["/Users/rana/.grok", {}],
+  ] as const)
+    assert.deepEqual(
+      turnEnd(await ended(Effect.fail(new CliFailure({ provider: "grok", step })))),
+      {
+        state: "failed",
+        note: { kind: "ended", reason: "cliFailed", ...kept },
+      },
+    );
+});
+
 void test("a tool and OpenCode explain a refused level in the job", async () => {
   const { CliFailure } = await import("@applycalm/harness-bridge/cli/provider");
   const { AcpFailure } = await import("@applycalm/harness-bridge/opencode/harness");

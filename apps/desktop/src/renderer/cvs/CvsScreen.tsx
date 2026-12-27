@@ -4,6 +4,7 @@ import type { CvRow } from "../../shared/cvs.ts";
 import { useRead } from "../use-read.ts";
 import type { SettingsState } from "../use-settings.ts";
 import { Cvs } from "./Cvs.tsx";
+import { addedOn, lastAdded } from "./last-added.ts";
 import { type OwnFileActions, thenRead } from "./own-file.ts";
 import { templateChoices } from "./template-choice.ts";
 import { inEachTemplate } from "./templates.ts";
@@ -110,12 +111,13 @@ export function CvsScreen({
   }, [setLoaded]);
   const [choose] = useState(() => choicesOn(setLoaded));
   const [ownFile] = useState(() => thenRead(saving, readCvs, setLoaded));
-  const id = route.split("/")[1];
+  const [, id, part] = route.split("/");
   // The view stays the same object while the CVs and the address do, so a sheet draws once.
   const view = useMemo(() => {
     const rows = rowsOf(loaded);
     return rows === undefined ? undefined : viewOf(rows, id);
   }, [loaded, id]);
+  const open = view?.open;
   return (
     <Cvs
       route={route}
@@ -124,6 +126,7 @@ export function CvsScreen({
       now={now}
       state={state}
       choose={choose}
+      added={open && part === "added" ? addedOn(view.cvs, open.id, lastAdded()) : undefined}
       ownFile={ownFile}
     />
   );

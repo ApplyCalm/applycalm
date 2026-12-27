@@ -1,0 +1,189 @@
+// The import the main process keeps, on its page: read as the page opens and each time it moves
+// on, with what the buttons do to it (ARCHITECTURE §7, step 1).
+import { useCallback, useEffect, useRef, useState } from "react";
+import { defaultAgent } from "../../shared/fallback.ts";
+import type { ImportSave, SaveResult } from "../../shared/import-review.ts";
+import type { Agent } from "../../shared/job.ts";
+import { latestReads } from "../latest.ts";
+import type { SettingsState } from "../use-settings.ts";
+import { droppedFile } from "./live.ts";
+import { type Failed, type Read, shownView } from "./shown-view.ts";
+import type { ImportActions, ImportView } from "./view.ts";
+
+// The IPC call takes at most this many dropped files at once (DroppedFilesSchema).
+const DROP_BATCH = 50;
+
+/** Each batch of dropped files in turn, read in the page and sent to the main process. */
+async function addDropped(files: readonly File[]): Promise<void> {
+  for (let at = 0; at < files.length; at += DROP_BATCH) {
+    const batch = await Promise.all(files.slice(at, at + DROP_BATCH).map(droppedFile));
+    await window.applycalm.addCvFiles(batch);
+  }
+}
+
+/** Runs one step at a time, and hands a step that fails to `failed`. */
+function useAttempt() {
+  // A second press while a step still runs would run it twice.
+  const busy = useRef(false);
+  return (work: () => Promise<unknown>, failed: () => void): void => {
+    if (busy.current) return;
+    busy.current = true;
+    work()
+      .catch((error: unknown) => {
+        // The page says the step failed and nothing was saved. The cause goes to the console.
+        console.error(error);
+        failed();
+      })
+      .finally(() => {
+        busy.current = false;
+      });
+  };
+}
+
+async function readImport(application: number | null): Promise<Read> {
+  try {
+    return { state: await window.applycalm.openCvImport(application) };
+  } catch (error) {
+    // The page says the import could not be read. The cause goes to the console.
+    console.error(error);
+    return { unread: true };
+  }
+}
+
+/** The import as the main process has it, or undefined until it is read, and a way to read it. */
+function useKept(application: number | null): readonly [Read | undefined, () => void] {
+  const [kept, setKept] = useState<Read>();
+  const reload = useRef<() => void>(() => undefined);
+  useEffect(() => {
+    const reads = latestReads(setKept);
+    reload.current = () => {
+      void reads.read(() => readImport(application));
+    };
+    reload.current();
+    const stop = window.applycalm.onCvImportChanged(() => reload.current());
+    return () => {
+      reads.stop();
+      stop();
+    };
+  }, [application]);
+  return [kept, useCallback(() => reload.current(), [])];
+}
+
+/** Runs `work` with `at` set for as long as it takes. */
+async function during(at: (under: boolean) => void, work: () => Promise<unknown>): Promise<void> {
+  at(true);
+  try {
+    await work();
+  } finally {
+    at(false);
+  }
+}
+
+type Saved = Extract<SaveResult, { kind: "saved" }>;
+
+async function saveReview(input: ImportSave, saved: (result: Saved) => void): Promise<void> {
+  const result = await window.applycalm.saveCvImport(input);
+  if (result.kind !== "saved") throw new Error(`The import's Save was ${result.kind}`);
+  saved(result);
+}
+
+/** Reads the CVs with `to`. A page that named another agent than the usual one shows that one. */
+async function findWith(to: Agent, { saveWith }: SettingsState): Promise<void> {
+  const result = await window.applycalm.findCvEntries(to);
+  if (result.kind === "agentChanged")
+    await saveWith(async () => (await window.applycalm.getSettings()).settings);
+}
+
+/** The steps the page has under way or that failed on their way, and how each kind of step runs. */
+function useSteps() {
+  const [failed, setFailed] = useState<Failed>();
+  const [adding, setAdding] = useState(false);
+  // A run that fails at once still shows that it ran, whenever the main process's word comes.
+  const [finding, setFinding] = useState(false);
+  const [stopped, setStopped] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const stepFailed = () => setFailed("step");
+  // Files on their way never swallow a press of Read my CVs, nor a run a new file.
+  const [attempt, attemptFiles] = [useAttempt(), useAttempt()];
+  /** What the last step came to goes as the next one starts. */
+  const begin = () => {
+    setFailed(undefined);
+    setStopped(false);
+  };
+  return {
+    underWay: { failed, adding, finding, stopped, saving },
+    begin,
+    run: (find: () => Promise<unknown>) => {
+      begin();
+      attempt(() => during(setFinding, find), stepFailed);
+    },
+    choose: (work: () => Promise<unknown>) => {
+      begin();
+      attemptFiles(work, stepFailed);
+    },
+    drop: (work: () => Promise<unknown>) => {
+      begin();
+      attemptFiles(() => during(setAdding, work), stepFailed);
+    },
+    /** Goes past a step at work, as Stop does past the run it ends. */
+    tell: (work: Promise<unknown>) => {
+      work.catch((error: unknown) => {
+        console.error(error);
+        stepFailed();
+      });
+    },
+    stop: () => setStopped(true),
+    save: (work: () => Promise<unknown>, id: number | undefined) =>
+      attempt(
+        () => during(setSaving, work),
+        () => setFailed(id === undefined ? "step" : { save: id }),
+      ),
+  };
+}
+
+interface ImportOf {
+  /** The application that waits for a CV, or null. */
+  readonly application: number | null;
+  readonly state: SettingsState;
+  /** Hears where a Save led. */
+  readonly saved: (result: Saved) => void;
+}
+
+/** What the page shows of the import, and what its buttons do. */
+export function useImport({ application, state: settings, saved }: ImportOf): {
+  readonly view: ImportView | undefined;
+  readonly actions: ImportActions;
+} {
+  const steps = useSteps();
+  const { begin, tell } = steps;
+  const [kept, readAgain] = useKept(application);
+  const state = kept !== undefined && "state" in kept ? kept.state : undefined;
+  const review = state?.phase.kind === "review" ? state.phase.id : undefined;
+
+  const actions: ImportActions = {
+    choose: () => steps.choose(() => window.applycalm.chooseCvFiles()),
+    drop: (files) => {
+      if (files.length > 0) steps.drop(() => addDropped(files));
+    },
+    remove: (id) => {
+      begin();
+      tell(window.applycalm.removeCvFile(id));
+    },
+    find: () => steps.run(() => findWith(defaultAgent(settings.settings), settings)),
+    confirmProvider: () => steps.run(() => window.applycalm.confirmCodexProvider()),
+    stop: () => {
+      steps.stop();
+      tell(window.applycalm.stopCvImport());
+    },
+    save: (input) => steps.save(() => saveReview(input, saved), review),
+    change: (field, value) => {
+      if (review !== undefined) tell(window.applycalm.keepCvImportField({ review, field, value }));
+    },
+    startOver: () => {
+      begin();
+      tell(window.applycalm.startCvImport());
+    },
+    readAgain,
+  };
+  return { view: shownView(kept, steps.underWay), actions };
+}

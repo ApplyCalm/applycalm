@@ -92,6 +92,8 @@ export interface SettingsKeeper {
     apply: (current: Settings) => Settings | Promise<Settings>,
     stand?: () => void,
   ) => Promise<Settings>;
+  /** From now on `heard` runs each time saved settings became the current ones. */
+  readonly onSaved: (heard: () => void) => void;
 }
 
 function trimmedOptional(
@@ -218,6 +220,7 @@ export function settingsKeeper(file: string, initial: Settings): SettingsKeeper 
   let settings = initial;
   let revision = 0;
   let recordingsOff = 0;
+  const hearing: (() => void)[] = [];
   let last: Promise<unknown> = Promise.resolve();
   const save: SettingsKeeper["edit"] = async (apply, stand = () => {}) => {
     const next = await apply(settings);
@@ -242,6 +245,7 @@ export function settingsKeeper(file: string, initial: Settings): SettingsKeeper 
     if (choicesOf(settings).recordTab && !choicesOf(next).recordTab) recordingsOff += 1;
     settings = next;
     stand();
+    for (const heard of hearing) heard();
     return next;
   };
   const inTurn: SettingsKeeper["edit"] = (apply, stand) => {
@@ -256,5 +260,8 @@ export function settingsKeeper(file: string, initial: Settings): SettingsKeeper 
     recordsTab: () => (choicesOf(settings).recordTab ? recordingsOff : undefined),
     change: (change) => inTurn((current) => mergeSettings(current, change)),
     edit: inTurn,
+    onSaved: (heard) => {
+      hearing.push(heard);
+    },
   };
 }

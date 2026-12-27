@@ -2,8 +2,9 @@
 // DesktopWindow.ts does (ARCHITECTURE §9). The runs, the tabs and the workspace are the main
 // process's, so they go on meanwhile. T3 Code goes on trying a page that crashes again and again.
 // Here the app asks the person instead, who may have only a blank window to look at.
-import { app, type BrowserWindow, dialog } from "electron";
+import { type BrowserWindow, dialog } from "electron";
 import type { i18n } from "i18next";
+import { quitAtOnce } from "./quit.ts";
 import { recoveryTries } from "./recovery-tries.ts";
 
 const RELOAD_AFTER_MS = 500;
@@ -63,7 +64,7 @@ export function recoverWindow(
     if (!window.isDestroyed()) window.webContents.reload();
   };
   const ask = async () => {
-    if (!(await askToOpen(window, text))) return app.quit();
+    if (!(await askToOpen(window, text))) return quitAtOnce();
     tries.forget();
     reload();
   };

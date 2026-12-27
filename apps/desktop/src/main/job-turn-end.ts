@@ -17,6 +17,7 @@ import {
   providerAsked,
   providerQuestion,
   reasonOf,
+  stepOf,
 } from "./cv-import-run.ts";
 
 export type TurnEnd =
@@ -65,7 +66,8 @@ function failedWith(error: unknown, closedOn?: ClosedOn): TurnEnd {
   const reason = reasonOf(error);
   if (!isRunEndReason(reason)) throw error;
   if (reason === "stopped") return stoppedEnd(closedOn);
-  return { state: "failed", note: { kind: "ended", reason } };
+  const step = reason === "cliFailed" ? stepOf(error) : {};
+  return { state: "failed", note: { kind: "ended", reason, ...step } };
 }
 
 /**

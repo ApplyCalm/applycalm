@@ -57,6 +57,10 @@ void test("the fault of an added account opens the page of that account", () => 
   ]);
 });
 
+void test("the question about a provider offers another agent beside its yes", () => {
+  assert.deepEqual(fixesOf("provider", run), [AGENT]);
+});
+
 void test("an account at its usage limit offers another agent", () => {
   assert.deepEqual(fixesOf("usageLimit", run), [AGENT]);
 });

@@ -5,6 +5,7 @@ import {
   isCliProvider,
 } from "@applycalm/harness-bridge/cli/provider";
 import type { AgentChoice } from "@applycalm/core/agent-choices";
+import type { ImportRan } from "../shared/import-state.ts";
 import type { Agent } from "../shared/job.ts";
 import { cliOf, type Settings, type OpenCodeChoice } from "../shared/settings.ts";
 import { setupNamed } from "../shared/setups.ts";
@@ -162,6 +163,12 @@ export const pickedAgent = (agent: RunAgent) => ({
   ...shownAgent(agent),
   ...(agent.removed ? { removed: true as const } : {}),
 });
+
+/** Which provider and account `agent` is, for the words and the buttons of an import's failure. */
+export function ranBy({ account, cliModel }: RunAgent): ImportRan {
+  const cli = cliOf(cliModel);
+  return { ...(account === null ? {} : { account }), ...(cli ? { cli } : {}) };
+}
 
 /** The agent as a run or a helper's row names it. */
 export const namedAgent = (agent: RunAgent) => ({ ...shownAgent(agent), accountName: agent.name });

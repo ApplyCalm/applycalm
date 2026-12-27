@@ -67,6 +67,11 @@ export const JOURNEYS: Readonly<Record<string, Journey>> = {
     title:
       "in ${language}, a CV dropped on the import fills My profile, the CVs page lists it, and a removal reaches it",
   },
+  "cv/import/<id>": {
+    file: "import-stays.e2e.ts",
+    title:
+      "in ${language} and ${appearance}, an import goes on while the person is away, and Save leads back to the application",
+  },
   answers: ANSWERS,
   "answers/<id>": ANSWERS,
   "answers/<id>/remove": ANSWERS,

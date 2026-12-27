@@ -1,5 +1,7 @@
+import type { TFunction } from "i18next";
 import {
   Ban,
+  Check,
   CircleAlert,
   CirclePause,
   CircleStop,
@@ -11,6 +13,7 @@ import {
 } from "lucide-react";
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
+import { isolated } from "../format.ts";
 import type { FeedItem } from "../preview/model.ts";
 import type { RunEnd } from "../preview/run-end.ts";
 import { Button, Icon } from "@applycalm/ui";
@@ -19,7 +22,7 @@ import { cliWords, providerName } from "../settings/providers/provider-words.ts"
 import { CodexSignInLink, ToolSignIn } from "../settings/providers/ToolSignIn.tsx";
 import { ProviderPlaces } from "./ProviderPlaces.tsx";
 import { RunFixes } from "./RunFixes.tsx";
-import { EndLine, Said, SearchedWith } from "./EndLine.tsx";
+import { EndLine, Said, SearchedWith, StoppedAt } from "./EndLine.tsx";
 import { LimitEnded } from "./LimitEnded.tsx";
 import { CONTINUES } from "./live-end.ts";
 import { useRunActions } from "./run-actions.ts";
@@ -91,9 +94,11 @@ export function RunEnded({ item }: { readonly item: Item<"ended"> }) {
         icon={mark}
         pointing={mark === Send}
         quiet={quiet}
+        good={item.reason === "cvHere"}
         words={(whyOnly ? why : words)[item.reason]}
       />
       {item.said === undefined ? null : <Said by={saidBy} said={item.said} />}
+      {item.step === undefined ? null : <StoppedAt step={item.step} />}
       {canRetry ? <SignInHere item={item} /> : null}
       <div className={item.reason === "noCv" ? "flex flex-wrap items-center gap-2" : "contents"}>
         {fixes ? <RunFixes reason={item.reason} cli={item.cli} account={item.account} /> : null}
@@ -114,12 +119,17 @@ function SignInHere({ item: { reason, cli, account } }: { readonly item: Item<"e
 const markOf = (reason: RunEnd) => {
   if (reason === "tookControl") return Hand;
   if (reason === "sentForm") return Send;
+  if (reason === "cvHere") return Check;
   if (QUIET.includes(reason)) return CirclePause;
   return BY_PERSON.includes(reason) ? CircleStop : CircleAlert;
 };
 
+/** The CV the person has since, by name when it is their only one. */
+const savedWords = (t: TFunction, name: string | undefined): string =>
+  name === undefined ? t("run.ended.cvsHere") : t("run.ended.cvHere", { name: isolated(name) });
+
 /** Each reason's words by its whole key, so every message is found where it is used. */
-function useEndWords({ cli, limit }: Item<"ended">): Record<RunEnd, string> {
+function useEndWords({ cli, limit, savedCv }: Item<"ended">): Record<RunEnd, string> {
   const { t } = useTranslation();
   const tool = cliWords(t, cli ?? "claude");
   return {
@@ -163,6 +173,7 @@ function useEndWords({ cli, limit }: Item<"ended">): Record<RunEnd, string> {
     byPerson: t("run.ended.byPerson"),
     forced: t("run.ended.forced"),
     noCv: t("run.ended.noCv"),
+    cvHere: savedWords(t, savedCv),
     excludedCv: t("run.ended.excludedCv"),
     excludedCvCard: t("run.ended.excludedCv"),
     savedCvGone: t("run.ended.savedCvGone"),
@@ -229,6 +240,7 @@ function useWhyWords(
     notPublic: t("run.ended.notPublicSaved"),
     tabCrashed: t("run.endedWhy.tabCrashed"),
     noCv: t("run.endedWhy.noCv"),
+    cvHere: t("run.endedWhy.cvHere"),
     noPage: t("run.endedWhy.noPage"),
     providerChanged: t("run.endedWhy.providerChanged"),
     noResults: t("run.endedWhy.noResults"),

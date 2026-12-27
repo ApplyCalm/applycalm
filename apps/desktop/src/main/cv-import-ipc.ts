@@ -1,7 +1,8 @@
-// The IPC handlers of CV import's files. Each parses what the page sends before it is used
-// (rule 26). The page never names a path: the main process owns the file dialog.
+// The IPC handlers of CV import. Each parses what the page sends before it is used (rule 26). The
+// page never names a path: the main process owns the file dialog.
+import { AT_WORK, statusOf } from "@applycalm/core/applications";
 import { type BrowserWindow, dialog } from "electron";
-import { Schema } from "effect";
+import { Effect, Schema } from "effect";
 import type { i18n } from "i18next";
 import { CHANNELS } from "../shared/bridge.ts";
 import {
@@ -11,11 +12,14 @@ import {
   RowIdSchema,
 } from "../shared/import.ts";
 import { ImportSaveSchema } from "../shared/import-review.ts";
+import { IMPORT_CHANNELS, ImportFieldSchema, ImportForSchema } from "../shared/import-state.ts";
 import { AgentSchema } from "../shared/settings.ts";
 import { addChosen } from "./cv-chosen.ts";
-import { type CvImport, openCvImport } from "./cv-files.ts";
-import type { ImportFlow } from "./cv-import-flow.ts";
+import type { CvImport } from "./cv-files.ts";
+import { importFlow, type ImportFlowOptions } from "./cv-import-flow.ts";
+import { type KeptImport, keptImport } from "./cv-import-kept.ts";
 import { handle } from "./ipc.ts";
+import type { SettingsKeeper } from "./settings-store.ts";
 
 async function addDropped(run: CvImport, files: readonly DroppedFile[]): Promise<CvFileRow[]> {
   let rows: CvFileRow[] = [];
@@ -24,26 +28,47 @@ async function addDropped(run: CvImport, files: readonly DroppedFile[]): Promise
   return rows;
 }
 
-/** Serves one CV import at a time, which the page starts afresh each time it opens. */
-export function serveCvImport(window: BrowserWindow, text: i18n, flow: ImportFlow): void {
-  let run = openCvImport();
-  handle(window, CHANNELS.startCvImport, Schema.Undefined, () => {
-    run = openCvImport();
-    flow.reset();
-  });
-  handle(window, CHANNELS.findCvEntries, AgentSchema, (to) => flow.find(run.read(), to));
-  handle(window, CHANNELS.confirmCodexProvider, Schema.Undefined, () =>
-    flow.confirmProvider(run.read()),
+/** Whether application `id` is still there and at work, so a new CV is of use to it. */
+const atWork = (id: number) =>
+  statusOf(id).pipe(
+    Effect.map((status) => AT_WORK.includes(status)),
+    Effect.catchTag("ApplicationNotFound", () => Effect.succeed(false)),
   );
-  handle(window, CHANNELS.stopCvImport, Schema.Undefined, flow.stop);
-  handle(window, CHANNELS.saveCvImport, ImportSaveSchema, flow.save);
-  handle(window, CHANNELS.addCvFiles, DroppedFilesSchema, (files) => addDropped(run, files));
-  handle(window, CHANNELS.removeCvFile, RowIdSchema, (id) => run.remove(id));
+
+export type ServedImport = Pick<KeptImport, "quit" | "loses" | "settled">;
+
+/** Serves the one CV import, which goes on while the person is on another page. */
+export function serveCvImport(
+  window: BrowserWindow,
+  text: i18n,
+  options: ImportFlowOptions & Pick<SettingsKeeper, "onSaved">,
+): ServedImport {
+  const kept = keptImport({
+    flow: importFlow(options),
+    atWork: (id) => options.workspace(atWork(id)),
+    changed: () => {
+      if (!window.isDestroyed()) window.webContents.send(IMPORT_CHANNELS.changed);
+    },
+  });
+  options.onSaved(kept.settingsSaved);
+  handle(window, IMPORT_CHANNELS.open, ImportForSchema, kept.open);
+  handle(window, IMPORT_CHANNELS.keep, ImportFieldSchema, kept.keep);
+  handle(window, IMPORT_CHANNELS.status, Schema.Undefined, kept.status);
+  handle(window, CHANNELS.startCvImport, Schema.Undefined, kept.startOver);
+  handle(window, CHANNELS.findCvEntries, AgentSchema, kept.find);
+  handle(window, CHANNELS.confirmCodexProvider, Schema.Undefined, kept.confirmProvider);
+  handle(window, CHANNELS.stopCvImport, Schema.Undefined, kept.stop);
+  handle(window, CHANNELS.saveCvImport, ImportSaveSchema, kept.save);
+  handle(window, CHANNELS.addCvFiles, DroppedFilesSchema, (files) =>
+    kept.change((run) => addDropped(run, files)),
+  );
+  handle(window, CHANNELS.removeCvFile, RowIdSchema, (id) => kept.change((run) => run.remove(id)));
   handle(window, CHANNELS.chooseCvFiles, Schema.Undefined, async () => {
     const chosen = await dialog.showOpenDialog(window, {
       properties: ["openFile", "multiSelections"],
       filters: [{ name: text.t("import.fileKinds"), extensions: ["pdf", "docx"] }],
     });
-    return chosen.canceled ? run.list() : addChosen(run, chosen.filePaths);
+    return chosen.canceled ? kept.list() : kept.change((run) => addChosen(run, chosen.filePaths));
   });
+  return { quit: kept.quit, loses: kept.loses, settled: kept.settled };
 }

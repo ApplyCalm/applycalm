@@ -222,13 +222,17 @@ const saveCv = (
     const entryIds = [...named].filter((id) => !rows.keptOut.has(id));
     const { language, summary } = read;
     const id = yield* addCv({ ...kept, language, summary, entryIds, template: TEMPLATE });
-    if (original.file === undefined) return;
+    if (original.file === undefined) return id;
     const inFile = original.holds.flatMap((entry) => rows.ids.get(entry.id) ?? []);
     yield* keepOriginal(original.folder, id, original.file, [...new Set(inFile)]);
     if (!original.goes) yield* sendOriginal(id, false);
+    return id;
   });
 
-/** Saves what the person kept of `proposal`, or nothing at all when any part is refused. */
+/**
+ * Saves what the person kept of `proposal`, or nothing at all when any part is refused. Gives the
+ * ids of the new CVs.
+ */
 export const saveImport = (proposal: ImportProposal, input: ImportSave, originals: Originals) =>
   withOriginals(
     originals.folder,
@@ -241,6 +245,7 @@ export const saveImport = (proposal: ImportProposal, input: ImportSave, original
       yield* saveFilledProfile(profile);
       const ids = yield* saveEntries(proposal, input, held);
       const keptOut = new Set(held.filter((row) => !row.useInCvs).map((row) => row.id));
+      const saved: number[] = [];
       for (const kept of input.cvs) {
         const read = proposal.cvs.find((cv) => cv.file === kept.file);
         if (read === undefined) continue;
@@ -248,7 +253,8 @@ export const saveImport = (proposal: ImportProposal, input: ImportSave, original
         const goes = leftAsRead(read, input, proposal, { offered, held, profile });
         const holds = heldBy(read, proposal);
         const own = { folder: originals.folder, goes, holds, ...(file && { file }) };
-        yield* saveCv(read, kept, { ids, keptOut }, own);
+        saved.push(yield* saveCv(read, kept, { ids, keptOut }, own));
       }
+      return saved;
     }),
   );

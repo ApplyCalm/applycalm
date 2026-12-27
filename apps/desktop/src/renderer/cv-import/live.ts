@@ -6,9 +6,16 @@ import {
   type DroppedFile,
   HEAD_BYTES,
 } from "../../shared/import.ts";
-import type { FindResult, ImportReview, ImportSave } from "../../shared/import-review.ts";
+import { FIELD, startingFields } from "../../shared/import-fields.ts";
+import {
+  IMPORT_MAX,
+  type ImportReview,
+  type ImportSave,
+  type ReviewEntry,
+} from "../../shared/import-review.ts";
+import type { ImportState } from "../../shared/import-state.ts";
 import { type Fields, linesOf, skillsOf } from "../profile/form-values.ts";
-import { FIELD, type ImportFile, type ImportView, startingFields } from "./view.ts";
+import type { ImportFile, ImportView } from "./view.ts";
 
 const KINDS = { pdf: "PDF", docx: "DOCX" } as const;
 
@@ -23,28 +30,51 @@ export function filesOf(rows: readonly CvFileRow[], running: boolean): ImportFil
   }));
 }
 
-/**
- * The step a run's answer brings the page to, with the files beside any notice. A run the person
- * `stopped` goes back to the files, even when its answer was on its way.
- */
-export function viewOf(
-  result: FindResult,
-  files: readonly ImportFile[],
-  stopped = false,
-): ImportView {
-  if (stopped || result.kind === "cancelled") return { step: "ready", files };
-  if (result.kind === "found") return { step: "review", review: result.review };
+type Answered = Extract<ImportState["phase"], { kind: "answered" }>;
+
+/** The step a run's answer brings the page to when there is nothing to review. */
+function answerView({ result, ran }: Answered, files: readonly ImportFile[]): ImportView {
   if (result.kind === "nothing" || result.kind === "agentChanged")
     return { step: result.kind, files };
   if (result.kind === "provider") {
     const { provider, eachTime } = result;
     return { step: "provider", files, provider, ...(eachTime ? { eachTime } : {}) };
   }
-  const { reason, resetsAt } = result;
+  const { reason, resetsAt, step } = result;
   // The main process asks its question about a provider; it never refuses a run over one.
   if (reason === "provider") throw new Error("A run was refused over its provider");
-  const reset = resetsAt === undefined ? {} : { resetsAt: new Date(resetsAt) };
-  return { step: "refused", files, reason, ...reset };
+  return {
+    step: "refused",
+    files,
+    reason,
+    ran,
+    ...(resetsAt === undefined ? {} : { resetsAt: new Date(resetsAt) }),
+    ...(step === undefined ? {} : { stoppedAt: step }),
+  };
+}
+
+/** The import the main process keeps as the page's view, with the files beside any notice. */
+export function viewOf({ files: rows, phase, opening }: ImportState): ImportView {
+  const files = filesOf(rows, phase.kind === "reading");
+  if (phase.kind === "reading") return { step: "reading", files, since: new Date(phase.since) };
+  if (phase.kind === "failed") return { step: "failed", files };
+  if (phase.kind === "answered") return answerView(phase, files);
+  if (phase.kind === "files") {
+    const more = opening ? ({ opening: true } as const) : {};
+    return files.length === 0 ? { step: "choose", ...more } : { step: "ready", files, ...more };
+  }
+  const { id, review, values, saveFailed, saving } = phase;
+  const given = new Set(rows.map(({ name }) => name));
+  for (const { file } of review.cvs) given.delete(file);
+  return {
+    step: "review",
+    id,
+    review,
+    values,
+    leftOut: [...given],
+    ...(saveFailed ? { saveFailed: true } : {}),
+    ...(saving ? { saving: true } : {}),
+  };
 }
 
 /** A dropped file whole, or one past the size limit by its size and first bytes. */
@@ -55,9 +85,31 @@ export async function droppedFile(file: File): Promise<DroppedFile> {
   return { name: file.name, size: file.size, head };
 }
 
-export type SaveRead =
-  | { readonly input: ImportSave }
-  | { readonly problems: Readonly<Record<string, "required">> };
+/** What Save cannot take in a field: nothing in it, or more than `max` of something. */
+export type FieldProblem =
+  | "required"
+  | { readonly over: "text" | "line" | "lines" | "skill" | "skills"; readonly max: number };
+export type ProblemsByField = Readonly<Record<string, FieldProblem>>;
+
+export type SaveRead = { readonly input: ImportSave } | { readonly problems: ProblemsByField };
+
+const tooLong = (text: string, max: number): FieldProblem | undefined =>
+  text.length > max ? { over: "text", max } : undefined;
+
+const nameProblem = (name: string, max: number): FieldProblem | undefined =>
+  name === "" ? "required" : tooLong(name, max);
+
+function linesProblem(lines: readonly string[]): FieldProblem | undefined {
+  if (lines.length > IMPORT_MAX.lines) return { over: "lines", max: IMPORT_MAX.lines };
+  const long = lines.some((line) => line.length > IMPORT_MAX.line);
+  return long ? { over: "line", max: IMPORT_MAX.line } : undefined;
+}
+
+function skillsProblem(skills: readonly string[]): FieldProblem | undefined {
+  if (skills.length > IMPORT_MAX.skills) return { over: "skills", max: IMPORT_MAX.skills };
+  const long = skills.some((skill) => skill.length > IMPORT_MAX.skill);
+  return long ? { over: "skill", max: IMPORT_MAX.skill } : undefined;
+}
 
 type Edit = NonNullable<ImportSave["edits"]>[number];
 
@@ -78,7 +130,20 @@ function editsOf(review: ImportReview, get: Fields, keep: readonly string[]): Ed
   });
 }
 
-/** What Save sends from the review's fields, or each name left empty, by its field. */
+type Checked = readonly [field: string, problem: FieldProblem | undefined];
+
+/** Each field of the kept `entries`. A new job's own lines take the job's title, not a name. */
+const entryChecks = (entries: readonly ReviewEntry[], get: Fields): Checked[] =>
+  entries.flatMap(({ id, type }): Checked[] => {
+    const [name, text, skills] = [FIELD.entryName(id), FIELD.entryText(id), FIELD.entrySkills(id)];
+    return [
+      [name, type === "role" ? undefined : nameProblem(get(name).trim(), IMPORT_MAX.title)],
+      [text, linesProblem(linesOf(get(text)))],
+      [skills, skillsProblem(skillsOf(get(skills)))],
+    ];
+  });
+
+/** What Save sends from the review's fields, or what it cannot take, by its field. */
 export function readSave(review: ImportReview, get: Fields): SaveRead {
   const cvs = review.cvs.map((cv, at) => ({
     file: cv.file,
@@ -88,17 +153,18 @@ export function readSave(review: ImportReview, get: Fields): SaveRead {
   const fullName = get(FIELD.fullName).trim();
   const entries = review.groups.flatMap((group) => group.entries);
   const keep = entries.filter((entry) => get(FIELD.keep(entry.id)) === "on");
-  // A new job's own lines take the job's title, so only another entry can lose its name.
-  const unnamed = keep.filter(
-    (entry) => entry.type !== "role" && get(FIELD.entryName(entry.id)).trim() === "",
-  );
-  const missing = [
-    ...cvs.flatMap((cv, at) => (cv.name === "" ? [FIELD.cvName(at)] : [])),
-    ...(review.nameMissing && fullName === "" ? [FIELD.fullName] : []),
-    ...unnamed.map((entry) => FIELD.entryName(entry.id)),
+  const checks: Checked[] = [
+    ...cvs.flatMap((cv, at): Checked[] => [
+      [FIELD.cvName(at), nameProblem(cv.name, IMPORT_MAX.cvName)],
+      [FIELD.cvTitle(at), tooLong(cv.title, IMPORT_MAX.title)],
+    ]),
+    [FIELD.fullName, review.nameMissing ? nameProblem(fullName, IMPORT_MAX.fullName) : undefined],
+    ...entryChecks(keep, get),
   ];
-  if (missing.length > 0)
-    return { problems: Object.fromEntries(missing.map((field) => [field, "required"])) };
+  const problems = checks.flatMap(([field, problem]) =>
+    problem === undefined ? [] : [[field, problem] as const],
+  );
+  if (problems.length > 0) return { problems: Object.fromEntries(problems) };
   const contact = Object.fromEntries([
     ...review.contact.flatMap(({ field }) => {
       const chosen = get(FIELD.contact(field));

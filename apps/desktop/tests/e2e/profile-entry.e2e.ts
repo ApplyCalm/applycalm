@@ -87,7 +87,7 @@ async function importCv(page: Page): Promise<void> {
     },
     { file: FILE, bytes: CV_PDF, to: await usualAgent(page) },
   );
-  assert.deepEqual(saved, { kind: "saved" });
+  assert.deepEqual(saved, { kind: "saved", cvs: [1] });
 }
 
 /** The entry as the workspace holds it. */

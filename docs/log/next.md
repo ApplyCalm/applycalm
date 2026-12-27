@@ -802,7 +802,7 @@ The numbers from 648 to 684 and from 687 to 694 are left for other branches.
 877. Test that a CV approval undoes its work when the record can't be written. The two tests named for it, in `cv-approval.test.ts` and `cv-approval-own.test.ts`, stop before anything is written (council on #528).
 878. Make the `ac_qa_lookup` tests that read a slow question hold on a slow computer (`person-only.test.ts` and `person-reader.test.ts`). Two failed once on GitHub, and one on `main` before them, when the lookup passed the 5 s the app gives it. It takes about 1.1 s on the owner's computer.
 879. Read a Latin "i" in the options of a list the page draws itself as the guard reads it in a field's words. `combobox-safety.ts` calls such an option odd, so the agent cannot choose an ordinary one such as "Ваше мiсто". `first-option.ts` does the same with the options of a list with no name after a birth date, so a list of countries stays the person's (council on #529).
-880. Say at which step a provider's own tool stopped. "Claude Code couldn’t finish" gives no reason, and the app keeps none: `CliFailure` has the step, and nothing writes it down or tells it. The owner met it in an import on 2026-12-27.
+880. Done. When a provider's own tool fails, in an import or a run, the page says at which step it stopped, in words that hold nothing of the person's.
 881. Done. The sidebar shows how many applications need the person, that the agent works, and that the AI for new applications is missing or signed out.
 882. Done. The agent picked in the message box starts new applications and CV imports too, a new application's page has the agent menu, and Settings picks no agent any more.
 883. Build the CV with the agent: it asks before it reads the person's own LinkedIn, puts what it finds through the import's review, and asks for the rest, as the owner asked on 2026-12-27.
@@ -810,7 +810,7 @@ The numbers from 648 to 684 and from 687 to 694 are left for other branches.
 
 ## The walk of 2026-12-27 through every screen
 
-885. Keep a CV import when the person leaves its page. Each visit starts a new one now, and the files and entries of the last are gone (`ImportScreen.tsx`, `cv-import-ipc.ts`).
+885. Done. A CV import goes on while the person is on another page and comes back as it is, with every change in its review. A quit asks before it loses one.
 886. Done. The row of an application whose agent stopped says "Agent stopped" in the sidebar and the Applications list, under Needs you.
 887. Done. An entry kept out of CVs has "Open My profile", and an end whose words ask for a new application has "Start a new application". The agent menu, the CV card and the import link to the page of Settings or My profile that their words name.
 888. Done. Once its page closed with the app, the ready card says so, and that the site may have kept some of what was filled in. "Open the form's page" opens it with nothing filled in, and "Fill the form again" has the agent fill it and stop before Submit. Neither happens without a press, and no fill is offered once a form may have been sent.
@@ -821,12 +821,12 @@ The numbers from 648 to 684 and from 687 to 694 are left for other branches.
 893. Done. Once a form may have been sent, "Mark as applied" is the one main action, and the ready card is a quiet record titled "What was filled in".
 894. Done on the computer: the line and the strip over the message box link to each application that holds a page. The phone's `LineCard.tsx` is left.
 895. Let the person read a posting before Start in Employers, and open the posting from the record of an application (`EmployerJobs.tsx`, `Record.tsx`).
-896. Lead on after an import is saved, and offer Add a CV in an empty My profile (`ImportScreen.tsx`, `Profile.tsx`).
+896. Done. A saved import opens the new CV with the way to a new application and to My profile, and an empty My profile offers Add CV.
 897. Show the reason when pin, snooze, settle or a follow-up day can't be saved. They fail with no word now (`ApplicationsScreen.tsx`).
 898. Take up the smaller flaws of that walk: Send off with no reason for an agent that can't search, no reason beside Phones when access is off, profile names that aren't links, lines in the feed with no button, and links written as text.
 899. Say what a message sent at a ready form waits for. It stands in the queue with no reason now (B24 of that walk).
 900. Done. The phone's live page has the room: one slim line while it is not connected, the company in its title, the site on one line, and only buttons that can do something.
-901. Go back to the application that waits once a CV added from it is saved. Save leads to My profile now (`ImportScreen.tsx`).
+901. Done. A CV added from an application leads back to it once saved, and the application says that there is a CV now.
 902. Done. An application that waits for a CV says "Needs you" in its header, and its row says "Add a CV".
 903. Done. The card is titled "What was filled in" once the application is sent, and has no button.
 904. Say on the site card that many employers use an outside service for their forms, and what each answer leads to, on both apps. The owner approves the words.
@@ -889,6 +889,13 @@ The numbers from 958 to 962 are left for other branches.
 963. Give the first read after Hand back something to compare with. The turn before forgot its read (Next 939), so on a page that blocks its fields for a moment that read waits less for them (`lostRef` in `settled.ts`), and it can show filled values as hidden. The next read is right again.
 964. Say that a saved pick was kept when only the reading of the settings after it fails. The menu says that it was not saved now (`keptPick` in `kept-pick.ts`).
 965. Undo or tell of an application's new agent when the settings can't be written after it. The application has the pick then, and new applications keep the one before (`pickAgent` in `job-agent.ts`).
+The numbers up to 979 are left for other branches.
+980. Say on the application, too, which files gave no CV, when the Save of an import leads back to it. The review names them before Save, and only the note on the CVs page does after (`last-added.ts`).
+981. Measure the import page also when its files were held back and when it can't be read (`cv/import/changed` and `cv/import/unread` in `measured-screens.ts`), which needs a commit of its own.
+982. Ask before a quit also when a CV import holds only files or a failure. The files are quick to add again, but nothing says that they go (`loses` in `cv-import-kept.ts`).
+983. Lead the person back to the CV import after "Keep ApplyCalm open" or "Keep my review", when another page was open as they quit.
+984. Open the review of a CV import at its top after a long wait, whatever the page had scrolled to.
+985. Say in the set-up that Skip leaves a CV import at work, and where the person finds it again.
 966. Keep the tab with the agent after Hand back when the page only connects again by itself. Each time it does, the tab goes back to the person, as it does for a request the page repeats.
 
 The number 967 is left for another branch.

@@ -1,8 +1,11 @@
 // The buttons that settle the end of a run or a refused import. Each opens a place the app already
 // has: a page of Settings, My profile, a new application, or the agent menu of the page.
 import { Bot, Download, FilePlus, Settings, SquarePen, UserRound } from "lucide-react";
+import { useContext } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@applycalm/ui";
+import { importFrom } from "../cv-import/import-route.ts";
+import { PageAddressContext } from "../frame/page-address.ts";
 import { providerName } from "../settings/providers/provider-words.ts";
 import { PageLink, type PageLinkProps } from "./PageLink.tsx";
 import { type Fix, fixesOf } from "./run-fixes.ts";
@@ -35,10 +38,11 @@ interface FixButtonProps {
 
 function FixButton({ fix, off }: FixButtonProps) {
   const { t } = useTranslation();
-  if (fix.kind === "addCv")
-    return (
-      <PageLink kind="main" size="usual" icon={FilePlus} to="cv/import" words={t("cvs.add")} />
-    );
+  const address = useContext(PageAddressContext);
+  if (fix.kind === "addCv") {
+    const to = importFrom(address.current());
+    return <PageLink kind="main" size="usual" icon={FilePlus} to={to} words={t("cvs.add")} />;
+  }
   if (fix.kind === "profile") return <ProfileLink />;
   if (fix.kind === "newJob")
     return <PageLink icon={SquarePen} to="workspace/new" words={t("run.fix.newJob")} />;

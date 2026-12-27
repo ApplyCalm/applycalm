@@ -1,5 +1,5 @@
 // The end of a run as its page gets it, for a reason this build knows.
-import { RunEndReason } from "@applycalm/core/run-events";
+import { AgentStep, RunEndReason } from "@applycalm/core/run-events";
 import { Schema } from "effect";
 
 export const RunEndSchema = Schema.Struct({
@@ -13,6 +13,8 @@ export const RunEndSchema = Schema.Struct({
   cutOff: Schema.optionalKey(Schema.Literals(["agent", "person"])),
   /** When the usage limit it reached resets, where the tool said it. */
   resetsAt: Schema.optionalKey(Schema.String),
+  /** For `cliFailed`: where the tool stopped, where the run kept it. */
+  step: Schema.optionalKey(AgentStep),
   at: Schema.String,
 });
 

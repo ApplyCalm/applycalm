@@ -13,6 +13,8 @@ interface CloseOptions {
   readonly settings: Pick<SettingsKeeper, "current" | "edit">;
   /** Whether Phone access is on now. */
   readonly needed: () => boolean;
+  /** Whether a quit waits for the person's answer, so the app may yet go on. */
+  readonly quitAsks: () => boolean;
   readonly toFront: () => void;
   readonly failed: (error: unknown) => void;
   /** The folder of the built app's files. */
@@ -87,7 +89,9 @@ function staysAfterClose(window: BrowserWindow, options: CloseOptions): StayOpen
     failed: options.failed,
   });
   window.on("close", stays.closing);
-  app.on("before-quit", stays.quitting);
+  app.on("before-quit", () => {
+    if (!options.quitAsks()) stays.quitting();
+  });
   // Windows closes the windows itself as the person signs out or shuts down.
   window.on("session-end", stays.quitting);
   // A click on the Dock's icon, which stays there.

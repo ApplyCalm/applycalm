@@ -23,7 +23,11 @@ export { type Hue, PAGE_ICON } from "./page-icon.ts";
 export { PageHeader } from "./frame/PageHeader.tsx";
 export { JobRow, type RowMenu } from "./frame/JobRow.tsx";
 export { PersonMenu } from "./frame/PersonMenu.tsx";
-export { type NavigationItem, NavigationList } from "./frame/NavigationList.tsx";
+export {
+  type NavigationItem,
+  NavigationList,
+  type NavigationSign,
+} from "./frame/NavigationList.tsx";
 export { measureEdges, Sidebar } from "./frame/Sidebar.tsx";
 export type { Said } from "./frame/Sidebar.tsx";
 export { NAME_FIELD, type Renaming, RenamingContext, RowName } from "./frame/RowName.tsx";

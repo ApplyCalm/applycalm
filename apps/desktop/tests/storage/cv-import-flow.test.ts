@@ -104,7 +104,7 @@ function flowOn(
     return workspace(effect);
   };
   const settings = settingsKeeper(join(folder, "settings.json"), SETTINGS);
-  const flow = importFlow({
+  const made = importFlow({
     harness,
     runs: folder,
     agentOf: () => runAgent(folder, settings.current(), undefined),
@@ -113,6 +113,14 @@ function flowOn(
     workspace: read,
     folder: join(folder, "workspace"),
   });
+  // Each press takes the agent of that moment, as the kept import does.
+  const flow = {
+    ...made,
+    find: (files: Parameters<typeof made.find>[0], to?: Parameters<typeof made.find>[2]) =>
+      made.find(files, made.agent(), to),
+    confirmProvider: (files: Parameters<typeof made.find>[0]) =>
+      made.confirmProvider(files, made.agent()),
+  };
   const use = (next: Settings) => settings.edit(() => next);
   const storeOf = (account: string) =>
     providerStore(runAgent(folder, { ...SETTINGS, codexAccount: account }, undefined).providerFile);
@@ -132,7 +140,7 @@ void test("Read my CVs hands back the review, and Save keeps what was ticked, on
       : [],
     [["help"]],
   );
-  assert.deepEqual(await flow.save(SAVE), { kind: "saved" });
+  assert.deepEqual(await flow.save(SAVE), { kind: "saved", cvs: [1] });
   assert.deepEqual(await flow.save(SAVE), { kind: "refused" }, "a second Save adds nothing");
   assert.equal((await workspace(listEntries)).length, 2);
 });
@@ -143,7 +151,7 @@ void test("Save keeps the file the run read, byte for byte, and the agent gets i
   await flow.find(files);
   // What the person adds or removes after the run read the files changes nothing of this Save.
   files.pop();
-  assert.deepEqual(await flow.save(SAVE), { kind: "saved" });
+  assert.deepEqual(await flow.save(SAVE), { kind: "saved", cvs: [1] });
   const [original] = [...(await workspace(listOriginals(folder))).values()];
   assert.equal(original?.name, FILE);
   assert.equal(original?.goes, true);
@@ -244,7 +252,7 @@ void test("a choice the review did not offer is refused, and Save can be pressed
   const { flow } = flowOn(() => fakeHarness(PROPOSE));
   await flow.find(FILES);
   assert.deepEqual(await flow.save({ ...SAVE, keep: ["orchard-elsewhere"] }), { kind: "refused" });
-  assert.deepEqual(await flow.save(SAVE), { kind: "saved" });
+  assert.deepEqual(await flow.save(SAVE), { kind: "saved", cvs: [1] });
 });
 
 void test("another provider is asked about once, then used until the setting changes", async () => {

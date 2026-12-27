@@ -11,6 +11,7 @@ import { searchOfNew } from "./applications/search-route.ts";
 import { EmployersScreen } from "./employers/EmployersScreen.tsx";
 import { EMPLOYERS_ROUTE } from "./employers/use-followed.ts";
 import { ImportScreen } from "./cv-import/ImportScreen.tsx";
+import { useImportStatus } from "./cv-import/use-import-status.ts";
 import { CvFormScreen } from "./cvs/CvFormScreen.tsx";
 import { CvsScreen } from "./cvs/CvsScreen.tsx";
 import { CommandDismissed, CoveredContext, useCommandCover } from "./frame/covered.ts";
@@ -133,7 +134,8 @@ function LiveSettings({ route, state, setAside, back }: PageProps & { readonly b
 
 /** The app's own pages. It opens on a new application (DESIGN.md). */
 function AppPage({ route, state }: Omit<PageProps, "setAside">) {
-  if (route === "cv/import") return <ImportScreen route={route} state={state} />;
+  if (route === "cv/import" || route.startsWith("cv/import/"))
+    return <ImportScreen route={route} state={state} />;
   if (route === EMPLOYERS_ROUTE) return <EmployersScreen route={route} state={state} />;
   if (route === "applications" || route.startsWith("applications/"))
     return <ApplicationsScreen route={route} state={state} />;
@@ -190,13 +192,14 @@ function LiveFrame({ page, covered, children }: LiveFrameProps) {
   const search = useSidebarSearch();
   const jobLink = useJobLink(page, covered);
   const outside = useOutsideJob();
+  const cvImport = useImportStatus();
   const [failedJob, setFailedJob] = useState<string>();
   const [failedSearch, setFailedSearch] = useState<string>();
   const failures = {
     jobFailure: { role: failedJob, setRole: setFailedJob },
     searchFailure: { name: failedSearch, setName: setFailedSearch },
   };
-  const waits = { errors, jobLink, outside };
+  const waits = { errors, jobLink, outside, cvImport };
   return (
     <FrameDataContext value={{ ...FIRST_RUN, person, ...workingOn, search, ...waits, ...failures }}>
       {children}

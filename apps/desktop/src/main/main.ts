@@ -34,8 +34,8 @@ import { runAgent } from "./run-agent.ts";
 import { runHarness, toolsHere } from "./run-harness.ts";
 import { runSettings } from "./run-settings.ts";
 import { facesIn } from "./cv-fonts.ts";
-import { importFlow } from "./cv-import-flow.ts";
 import { serveCvImport } from "./cv-import-ipc.ts";
+import { askBeforeQuit } from "./cv-import-quit.ts";
 import { serveCvs } from "./cvs-ipc.ts";
 import { devOrigin } from "./dev-run.ts";
 import { placeDownloads } from "./downloads.ts";
@@ -403,8 +403,7 @@ async function start(): Promise<void> {
   const heard = await runSetup(playbooks, settings);
   const setup = { ...serveUsage(window, heard, last), ...browser, held, changed };
   serveCodexAccounts(window, { ...setup.providers, workspace }, settings, signIns);
-  const imports = importFlow({ ...setup, workspace, folder });
-  serveCvImport(window, text, imports);
+  const imports = serveCvImport(window, text, { ...setup, workspace, folder });
   serveCvs(window, { ...last, messages: text, faces, drawing: join(here, "pdf-page") });
   serveApplications(window, workspace, folder, tell);
   serveAnswers(window, workspace);
@@ -423,7 +422,8 @@ async function start(): Promise<void> {
   const active = watchActive(window, { ...last, background: inBackground });
   runs = serveJobRuns(window, workspace, { ...setup, ...lists, active }, { messages: text, faces });
   // A phone can call as soon as this listens, so what its calls run is served before it.
-  phones = phonesIn(window, { ...last, settings, text, browser, runs, tell });
+  phones = phonesIn(window, { ...last, settings, text, browser, runs, tell, quitAsks: quit.open });
+  askBeforeQuit(window, text, { ...imports, quit, failed: caught.actionFailed });
   const outside = serveOutside(window, { ...last, settings, tell });
   stops.push(imports.quit, runs.quit, endVendors, active.leaves, phones.quit, outside.quit);
   finishForms = held.quit;
@@ -434,7 +434,7 @@ async function start(): Promise<void> {
   goOnAtStart(runs, going, caught.actionFailed);
 }
 
-quitAfter(stops, (stopping) => finishForms?.(stopping) ?? stopping);
+const quit = quitAfter(stops, (stopping) => finishForms?.(stopping) ?? stopping);
 app.on("window-all-closed", () => app.quit());
 // A second copy on the same data folder would write over this copy's settings, so it quits
 // before it starts, as T3 Code's does. The first copy comes to the front instead.
