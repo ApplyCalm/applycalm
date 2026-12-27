@@ -12,6 +12,8 @@ const RUNS: readonly (readonly [run: HostRun, page: PageName, what: string])[] =
   ["steps", "steps", "the agent presses a form's step buttons"],
   ["holds", "holds", "the tab holds the forms that would leave after the agent's press"],
   ["typed-sends", "typed-sends", "the tab holds what a form sends as it is typed in"],
+  ["typed-leaves", "typed-sends", "the tab holds what a form sends as an answer is left"],
+  ["typed-besides", "typed-sends", "the tab holds what a form sends beside its other answers"],
   ["send-keys", "person-sends", "the person sends a form with a key"],
   ["takes", "takes", "the person takes the tab while the agent works"],
   ["frame-sites", "frame-sites", "the agent answers in frames of other sites"],
