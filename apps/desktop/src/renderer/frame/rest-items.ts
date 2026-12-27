@@ -9,6 +9,7 @@ import { snoozeHeading, snoozeTimes } from "../applications/snooze-times.ts";
 import type { Listed } from "../preview/model.ts";
 import type { Command } from "./Commands.tsx";
 import { settle, snooze } from "./job-saves.ts";
+import type { Change } from "./save-failure.ts";
 
 export interface RestAbout {
   readonly t: TFunction;
@@ -17,7 +18,7 @@ export interface RestAbout {
   readonly job: Listed;
   readonly state: ThreadState | undefined;
   /** Saves a change of the application, and says so when it could not. */
-  readonly save: (change: () => Promise<unknown>) => void;
+  readonly save: (what: Change, change: () => Promise<unknown>) => void;
 }
 
 function settleItems({ t, job, state, save }: RestAbout): Command[] {
@@ -29,7 +30,7 @@ function settleItems({ t, job, state, save }: RestAbout): Command[] {
       label: settled ? t("record.unsettle") : t("record.settle"),
       icon: settled ? Undo2 : CircleCheck,
       keepRow: true,
-      run: () => save(() => settle(job, !settled)),
+      run: () => save(settled ? "unsettled" : "settled", () => settle(job, !settled)),
     },
   ];
 }
@@ -38,7 +39,8 @@ function snoozeItems({ t, locale, now, job, state, save }: RestAbout): Command[]
   const settledIds = new Set(state !== undefined && state.settledAt !== null ? [job.id] : []);
   if (atRest(job, settledIds)) return [];
   const before = state?.snoozedUntil ?? null;
-  const until = (time: string | null) => () => save(() => snooze(job, time, before));
+  const until = (time: string | null) => () =>
+    save(time === null ? "unsnoozed" : "snoozed", () => snooze(job, time, before));
   if (state?.snoozedUntil && Date.parse(state.snoozedUntil) > now.getTime())
     return [{ label: t("record.unsnooze"), icon: Bell, keepRow: true, run: until(null) }];
   const today = new Date();

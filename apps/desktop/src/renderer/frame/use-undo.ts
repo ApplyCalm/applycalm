@@ -96,7 +96,8 @@ export function useUndo() {
   const save = useSaveJob();
   const undo = (): boolean => {
     const changes = undos.take();
-    for (const { role, undo: back } of changes) void save(role, () => back().then(undos.worked));
+    for (const { application: id, role, undo: back } of changes)
+      void save({ id, role }, "undone", () => back().then(undos.worked));
     return changes.length > 0;
   };
   useUndoKey(undo);

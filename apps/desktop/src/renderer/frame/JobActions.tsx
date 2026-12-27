@@ -17,7 +17,6 @@ import { useTranslation } from "react-i18next";
 import { APPLICATION_NAME_MAX } from "../../shared/threads.ts";
 import { atWork, hrefOf, listedOf } from "../applications/live-record.ts";
 import { ChoicesContext } from "../choices.ts";
-import { isolated } from "../format.ts";
 import { useLocale } from "../i18n.ts";
 import type { Listed } from "../preview/model.ts";
 import { copyId } from "./copied-id.ts";
@@ -26,12 +25,12 @@ import { useFrameData } from "./frame-data.ts";
 import type { Command } from "./Commands.tsx";
 import { archive, type AskedKind, AskJob, type NamedJob, useSaveJob } from "./job-changes.tsx";
 import { followUpItems } from "./follow-up-items.ts";
+import { JobNotice } from "./JobNotice.tsx";
 import { fork, pin } from "./job-saves.ts";
 import { workingRows } from "./line-rows.ts";
 import { moveItems } from "./move-items.ts";
 import { PageAddressContext } from "./page-address.ts";
-import { restItems } from "./rest-items.ts";
-import { SaveNotice } from "./SaveNotice.tsx";
+import { type RestAbout, restItems } from "./rest-items.ts";
 import { markUnread } from "./visits.ts";
 import { whyNoCopy } from "./why-no-copy.ts";
 
@@ -69,24 +68,22 @@ function useRenaming(save: ReturnType<typeof useSaveJob>): Renaming {
       const name = typed?.trim();
       if (job === undefined || name === undefined || name === job.role) return;
       const { renameApplication } = window.applycalm;
-      void save(job.role, () => renameApplication({ application: job.id, name }));
+      void save(job, "renamed", () => renameApplication({ application: job.id, name }));
     },
   };
 }
 
 export function useJobActions() {
   const { job, ask: askFirst } = useAsked();
-  const { jobFailure } = useFrameData();
   const save = useSaveJob();
   const address = use(PageAddressContext);
   const { askBeforeArchive } = use(ChoicesContext);
   // Deleting always asks, whatever the person chose for archiving.
   const ask = (asked: Asked) => {
     if (asked.kind === "delete" || askBeforeArchive) askFirst(asked);
-    else void save(asked.role, () => archive(asked, address));
+    else void save(asked, "archived", () => archive(asked, address));
   };
   const dismissed = use(CommandDismissed);
-  const { t } = useTranslation();
   const close = (event: Event) => {
     dismissed?.(event);
     askFirst(undefined);
@@ -94,18 +91,7 @@ export function useJobActions() {
   const dialog = job ? (
     <AskJob job={job} kind={job.kind} onClose={close} finalFocus={() => returnToRow(job.anchor)} />
   ) : null;
-  const failed = jobFailure?.failed;
-  const words = failed && t("commands.jobFailed", { role: isolated(failed.role) });
-  const notice =
-    failed === undefined ? null : (
-      <SaveNotice
-        onDismiss={() => jobFailure?.set(() => undefined)}
-        again={failed.again}
-        tries={failed.tries}
-      >
-        {failed.tries === 0 ? words : t("run.failedAgain", { words })}
-      </SaveNotice>
-    );
+  const notice = <JobNotice ask={ask} />;
   return { ask, dialog, save, notice, renaming: useRenaming(save) };
 }
 
@@ -178,7 +164,7 @@ export function useJobGroup(
   if (threads === undefined) return { label, items };
   const state = threads.find((item) => item.applicationId === application);
   const pinned = state?.pinned ?? false;
-  const saved = (change: () => Promise<unknown>) => void save(job.role, change);
+  const saved: RestAbout["save"] = (what, change) => void save(job, what, change);
   if (live)
     items.push({
       label: t("commands.record"),
@@ -190,7 +176,7 @@ export function useJobGroup(
       label: pinned ? t("record.unpin") : t("record.pin"),
       icon: pinned ? PinOff : Pin,
       keepRow: true,
-      run: () => saved(() => pin(job, !pinned)),
+      run: () => saved(pinned ? "unpinned" : "pinned", () => pin(job, !pinned)),
     },
     ...restItems({ t, locale, now, job, state, save: saved }),
     ...followUpItems({ t, locale, job, save: saved }),
@@ -200,7 +186,7 @@ export function useJobGroup(
       : []),
     ...moveItems({ t, job, searches, now: state?.searchId ?? null, save: saved }),
     copyIdItem(t, application),
-    copyItem(t, job, () => saved(() => fork(job, address))),
+    copyItem(t, job, () => saved("copied", () => fork(job, address))),
   );
   const asks = (kind: AskedKind) => () =>
     ask({ kind, id: job.id, role: job.role, company: job.company, anchor: row.anchor });

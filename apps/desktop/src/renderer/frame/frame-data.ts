@@ -8,7 +8,7 @@ import { NOW } from "../preview/data/index.ts";
 import type { Listed } from "../preview/model.ts";
 import type { LineJobs } from "./line-rows.ts";
 import { named } from "./names.ts";
-import type { JobFailure, SetFailure } from "./save-failure.ts";
+import type { JobFailure, SetFailures } from "./save-failure.ts";
 import type { WaitingLink } from "./use-job-link.ts";
 import type { OutsideWaiting } from "./use-outside-job.ts";
 import type { FrameSearch } from "./use-sidebar-search.ts";
@@ -35,9 +35,9 @@ export interface FrameData {
     readonly setName: (name: string | undefined) => void;
   };
   /** A save can fail after the workspace that started it has closed. */
-  readonly jobFailure?: {
-    readonly failed: JobFailure | undefined;
-    readonly set: SetFailure;
+  readonly jobFailures?: {
+    readonly failures: readonly JobFailure[];
+    readonly set: SetFailures;
   };
   /** Undefined until the person has a profile. */
   readonly person: { readonly first: string; readonly initial: string } | undefined;

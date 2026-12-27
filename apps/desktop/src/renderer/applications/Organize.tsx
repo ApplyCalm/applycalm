@@ -59,7 +59,7 @@ function ForkButton({ job, off }: { readonly job: NamedJob; readonly off: string
       aria-disabled={busy || off !== undefined}
       className={OFF}
       onClick={() => {
-        if (off === undefined) void run(() => save(job.role, () => fork(job, address)));
+        if (off === undefined) void run(() => save(job, "copied", () => fork(job, address)));
       }}
     >
       {t("fork.make")}
