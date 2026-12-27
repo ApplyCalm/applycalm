@@ -82,7 +82,7 @@ void describe("a name as on a document", () => {
     ["words with spaces", SPACED, words, " ", 6],
     ["words with none", RUN, runs, "", 1],
   ] as const) {
-    for (const [part, tried] of inParts(says, count).entries())
+    for (const [part, tried] of inParts(says, count * 3).entries())
       void test(`has a way to say it in each language, in ${script}, part ${part + 1}`, () => {
         for (const [from, language] of tried) {
           const labels = some(documents, from, 4).map(
