@@ -1,5 +1,5 @@
 // What the card of a stopped run says to do next, for the stops that Try again alone does not mend.
-import { deepEqual, equal } from "node:assert/strict";
+import assert, { deepEqual, equal } from "node:assert/strict";
 import { test } from "node:test";
 import { limitWords, stepsAfter } from "../../../src/screens/application/next-step.ts";
 import { wordsIn } from "../../../src/words.ts";
@@ -36,6 +36,13 @@ void test("a limit that has reset says to go on, by the button only where there 
   const past = new Date(2026, 11, 27, 9);
   equal(says(past), "The limit has reset. Press Try again to go on.");
   equal(says(past, false), "The limit has reset. Go on in ApplyCalm on your computer.");
+});
+
+void test("a limit sends the person to the computer where the card has no Try again", () => {
+  for (const at of [undefined, new Date(2026, 11, 27, 14, 5), new Date(2026, 11, 30, 8)]) {
+    assert.doesNotMatch(says(at, false), /Try again/i);
+    assert.match(says(at, false), /in ApplyCalm on your computer/);
+  }
 });
 
 void test("a limit with no time says that nobody knows it", () => {

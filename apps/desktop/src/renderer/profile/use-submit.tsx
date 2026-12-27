@@ -17,6 +17,8 @@ export interface Submit<I, K extends string> {
   readonly problems: Partial<Record<K, Problem>>;
   readonly failed: boolean;
   readonly onSubmit: (event: FormEvent<HTMLFormElement>) => void;
+  /** Reads `form` in another way for the one press it answers, and saves that. */
+  readonly saveAs: (form: HTMLFormElement, read: (get: Fields) => Read<I, K>) => void;
   /** Saves what a form held back to ask about. */
   readonly send: (input: I) => void;
 }
@@ -43,8 +45,11 @@ export function useSubmit<I, K extends string>(
   }
   function onSubmit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
+    saveAs(event.currentTarget, read);
+  }
+  function saveAs(form: HTMLFormElement, reads: typeof read): void {
     if (!gate.open()) return;
-    const result = read(fieldsOf(event.currentTarget));
+    const result = reads(fieldsOf(form));
     if ("problems" in result) {
       setProblems(result.problems);
       return;
@@ -53,7 +58,7 @@ export function useSubmit<I, K extends string>(
     if (holds?.(result.input) === true) return;
     send(result.input);
   }
-  return { problems, failed, onSubmit, send };
+  return { problems, failed, onSubmit, saveAs, send };
 }
 
 /**

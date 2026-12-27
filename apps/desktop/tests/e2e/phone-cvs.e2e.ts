@@ -94,7 +94,7 @@ void test(
       cv.edit();
       types("Support lead");
       await cv.save();
-      const saved = await settled("the save", ({ told }) => told === "saved");
+      const saved = await settled("the save", ({ told }) => told === "savedMade");
       // Their own file has no such change, so ApplyCalm's PDF goes from now on.
       assert.deepEqual([saved.draft, saved.cv?.file?.goes], [undefined, false]);
       await app.page.goto("applycalm://app/index.html#cv/2");
@@ -112,6 +112,9 @@ void test(
       await cv.save();
       await settled("the second save", ({ told }) => told === "saved");
       assert.equal(await titleThere(app.page, "2"), "Helpdesk lead");
+      // The CVs page was open all along. It reads again as its window comes back to the front.
+      await app.page.evaluate(() => window.dispatchEvent(new Event("focus")));
+      await shown(app.page.getByText("Helpdesk lead").first());
 
       await cv.send(true);
       await settled("the choice of the file", (now) => now.cv?.file?.goes === true);

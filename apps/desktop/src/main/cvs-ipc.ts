@@ -10,7 +10,7 @@ import {
   CvSentInputSchema,
   CvTemplateInputSchema,
 } from "../shared/cvs.ts";
-import { cvToEdit, saveCvEdit, saveCvTemplate } from "./cv-edit.ts";
+import { cvToEdit, saveCvForm, saveCvTemplate } from "./cv-edit.ts";
 import { attachOwnFile, removeCvAndFile, showOwnFile } from "./cv-own-file.ts";
 import { type CvsSources, listCvRows } from "./cvs-view.ts";
 import { handle, handlePhone } from "./ipc.ts";
@@ -59,7 +59,7 @@ export function serveCvs(window: BrowserWindow, sources: CvsSources): void {
   handle(window, CHANNELS.cvToEdit, CvEditInputSchema.fields.id, (id) =>
     workspace(cvToEdit(id, messages)),
   );
-  handle(window, CHANNELS.saveCv, CvEditInputSchema, (input) => workspace(saveCvEdit(input)));
+  handle(window, CHANNELS.saveCv, CvEditInputSchema, (input) => workspace(saveCvForm(input)));
   handle(window, CHANNELS.chooseCvTemplate, CvTemplateInputSchema, (input) =>
     workspace(saveCvTemplate(input)),
   );

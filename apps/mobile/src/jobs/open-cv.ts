@@ -9,13 +9,21 @@ import { type CvDraft, draftOf, isChanged, isSaved, onto, saveOf } from "./cv-dr
 /**
  * What the person has to know about their last press:
  * - `saved`: the computer has the form.
+ * - `savedMade`: as `saved`, and employers get ApplyCalm's PDF from now on, and not the person's file.
  * - `changedSince`: the CV is another than they read, so nothing changed.
  * - `notRemoved`: as `changedSince`, for a removal, which nothing may repeat unseen.
  * - `notTaken`: the computer refused.
  * - `lost`: the connection ended before the computer said whether it took the press.
  * - `notArrived`: the CV is as before, so it has not taken the press.
  */
-export type CvTold = "saved" | "changedSince" | "notRemoved" | "notTaken" | "lost" | "notArrived";
+export type CvTold =
+  | "saved"
+  | "savedMade"
+  | "changedSince"
+  | "notRemoved"
+  | "notTaken"
+  | "lost"
+  | "notArrived";
 
 export interface CvShown {
   /** Undefined until the computer gave it, since the app started. */
@@ -80,7 +88,11 @@ function isDone(press: Press, now: PhoneCv): boolean {
 function toldOf({ press, came }: Pressed, now: PhoneCv): CvTold | undefined {
   const done = came === "done" || (came === "unknown" && isDone(press, now));
   // The choice of the file shows where it stands.
-  if (done) return press.kind === "save" ? "saved" : undefined;
+  if (done) {
+    if (press.kind !== "save") return undefined;
+    const swapped = press.draft.base.file?.goes === true && now.file?.goes === false;
+    return swapped ? "savedMade" : "saved";
+  }
   if (came === "refused") return "notTaken";
   if (came === "unknown" && now.mark === markOf(press)) return "notArrived";
   return press.kind === "remove" ? "notRemoved" : "changedSince";
@@ -251,7 +263,9 @@ export class OpenCv {
       end: undefined,
       told,
       ...over,
-      ...(pressed !== undefined && told === "saved" ? { draft: undefined } : {}),
+      ...(pressed !== undefined && (told === "saved" || told === "savedMade")
+        ? { draft: undefined }
+        : {}),
       ...(pressed !== undefined && (told === "changedSince" || told === "notRemoved") && draft
         ? { draft: onto(draft, cv) }
         : {}),

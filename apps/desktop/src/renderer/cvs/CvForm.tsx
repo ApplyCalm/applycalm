@@ -3,7 +3,7 @@
 import { cvSkills } from "@applycalm/core/cv-skills";
 import { CV_NAME_MAX, CV_SUMMARY_MAX, CV_TITLE_MAX } from "@applycalm/core/phone-link/cvs";
 import { Plus } from "lucide-react";
-import { type ReactNode, useId, useMemo, useRef, useState } from "react";
+import { type ReactNode, useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { FOCUS, Icon, SearchPicker, TextField } from "@applycalm/ui";
 import { type CvEditInput, type CvEntryChoice, type CvToEdit } from "../../shared/cvs.ts";
@@ -11,12 +11,11 @@ import { isolated } from "../format.ts";
 import { LanguageSelect } from "../LanguageSelect.tsx";
 import { pickerWords } from "../picker-words.ts";
 import { FormPage } from "../profile/FormPage.tsx";
-import type { Fields } from "../profile/form-values.ts";
 import { AskedRemoval } from "../profile/Removal.tsx";
 import { type Save, SaveRow, useProblemText, useSubmit } from "../profile/use-submit.tsx";
 import type { SettingsState } from "../use-settings.ts";
-import { type Clash, CvClash } from "./CvClash.tsx";
-import { type CvPicks, readCv } from "./cv-values.ts";
+import { readCv } from "./cv-values.ts";
+import { Elsewhere, type Found } from "./CvClash.tsx";
 import { OrderList } from "./OrderList.tsx";
 import { TemplatePicker } from "./TemplatePicker.tsx";
 
@@ -27,8 +26,8 @@ interface CvFormProps {
   readonly save: Save<CvEditInput>;
   /** Removes the CV. Undefined on a preview page, which removes nothing. */
   readonly remove: (() => Promise<void>) | undefined;
-  /** The CV changed on another device since the form was opened, so its save kept nothing. */
-  readonly clash?: Clash | undefined;
+  /** What a save found in place of the CV the form was opened on, so it kept nothing. */
+  readonly elsewhere?: Found | undefined;
   /** The address asks for Remove's dialog to be open. */
   readonly asked: boolean;
 }
@@ -173,26 +172,13 @@ function usePicks(cv: CvToEdit) {
   return { picks, shown, skills, setLanguage, setTemplate, setEntries, setSkillOrder };
 }
 
-/** Reads the form as a save over the CV it was opened on, or over the newer one after `goesOver`. */
-function useMark(clash: Clash | undefined) {
-  const overRef = useRef(false);
-  const read = (get: Fields, picks: CvPicks) => {
-    const over = overRef.current ? clash : undefined;
-    overRef.current = false;
-    return readCv(get, over === undefined ? picks : { ...picks, mark: over.newer.mark });
-  };
-  const goesOver = () => {
-    overRef.current = true;
-  };
-  return { read, goesOver };
-}
-
-export function CvForm({ route, cv, state, save, remove, clash, asked }: CvFormProps) {
+export function CvForm({ route, cv, state, save, remove, elsewhere, asked }: CvFormProps) {
   const { t } = useTranslation();
   const { picks, shown, skills, setLanguage, setTemplate, setEntries, setSkillOrder } =
     usePicks(cv);
-  const { read, goesOver } = useMark(clash);
-  const { problems, failed, onSubmit } = useSubmit((get) => read(get, picks), save);
+  const { problems, failed, onSubmit, saveAs } = useSubmit((get) => readCv(get, picks), save);
+  const over = (form: HTMLFormElement, { mark }: CvToEdit) =>
+    saveAs(form, (get) => readCv(get, { ...picks, mark }));
   const problemText = useProblemText(CV_SUMMARY_MAX);
   const first = useMemo(() => [cv.language], [cv.language]);
   return (
@@ -234,7 +220,7 @@ export function CvForm({ route, cv, state, save, remove, clash, asked }: CvFormP
       <CvEntries shown={shown} choices={cv.choices} change={setEntries} />
       <CvSkills skills={skills} change={setSkillOrder} />
       <p className="text-small text-pretty text-ink-muted">{t("cvs.keepFile")}</p>
-      {clash === undefined ? null : <CvClash clash={clash} onOver={goesOver} />}
+      {elsewhere === undefined ? null : <Elsewhere {...elsewhere} opened={cv} onOver={over} />}
       <SaveRow
         label={t("cvs.save")}
         failed={failed}

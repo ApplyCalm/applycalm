@@ -26,12 +26,12 @@ import { RemoveCv } from "./cv/RemoveCv.tsx";
 import { TextPart } from "./cv/TextPart.tsx";
 
 interface TextsProps extends PartProps {
-  /** The person pressed Save, so what is missing is said. */
-  readonly tried: boolean;
+  /** How often the person pressed Save, after which what is missing is said. */
+  readonly tries: number;
 }
 
 /** What the CV says of itself. */
-function Texts({ draft, write, off, tried }: TextsProps) {
+function Texts({ draft, write, off, tries }: TextsProps) {
   const { t } = useTranslation();
   const { form, theirs } = draft;
   const problems = problemsOf(draft);
@@ -44,7 +44,8 @@ function Texts({ draft, write, off, tried }: TextsProps) {
         value={form.name}
         maxLength={CV_NAME_MAX}
         editable={!off}
-        problem={tried && problems.name ? t("cvs.nameNeeded") : undefined}
+        problem={tries > 0 && problems.name ? t("cvs.nameNeeded") : undefined}
+        tries={problems.name ? tries : 0}
         theirs={theirs.name}
         onChange={(name) => write(typing(draft, { name }))}
       />
@@ -62,6 +63,7 @@ function Texts({ draft, write, off, tried }: TextsProps) {
         label={t("cvs.summary")}
         value={form.summary}
         editable={!off}
+        tries={problems.summary && !problems.name ? tries : 0}
         problem={problems.summary ? t("cvs.summaryLong", { most: CV_SUMMARY_MAX }) : undefined}
         theirs={theirs.summary}
         onChange={(summary) => write(typing(draft, { summary }))}
@@ -104,7 +106,7 @@ function Leaving({ unsaved, open }: LeavingProps) {
 export function CvEdit({ route, navigation }: NativeStackScreenProps<Screens, "cvEdit">) {
   const { t } = useTranslation();
   const now = useCv(route.params.id);
-  const [tried, setTried] = useState(false);
+  const [tries, setTries] = useState(0);
   const { draft, open, old, sending, end } = now;
   const over = draft === undefined;
   const focused = useIsFocused();
@@ -119,7 +121,7 @@ export function CvEdit({ route, navigation }: NativeStackScreenProps<Screens, "c
   const problems = problemsOf(draft);
   const save = () => {
     Keyboard.dismiss();
-    setTried(true);
+    setTries(tries + 1);
     if (!problems.name && !problems.summary) void open.save();
   };
   const part = { draft, write: open.write, off: sending !== undefined };
@@ -136,7 +138,7 @@ export function CvEdit({ route, navigation }: NativeStackScreenProps<Screens, "c
       }
     >
       <Leaving unsaved={isChanged(draft)} open={open} />
-      <Texts {...part} tried={tried} />
+      <Texts {...part} tries={tries} />
       <LanguagePart {...part} />
       <TemplatePart {...part} />
       <EntriesPart {...part} />
@@ -151,7 +153,7 @@ export function CvEdit({ route, navigation }: NativeStackScreenProps<Screens, "c
           {t("cvs.keepFile")}
         </Words>
       </Outside>
-      <OwnFile base={draft.base} />
+      <OwnFile base={draft.base} old={old} />
       <RemoveCv cv={draft.base} open={open} off={old || sending !== undefined} />
     </Page>
   );

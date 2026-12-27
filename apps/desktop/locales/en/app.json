@@ -2302,8 +2302,11 @@
       "elsewhere": "The form’s own fields are as they were. An entry it shows, your contact details or your file changed.",
       "none": "Nothing",
       "take": "Use the newer CV",
-      "takeHelp": "Use the newer CV drops what you typed here.",
-      "over": "Save mine over it"
+      "takeHelp": "Use the newer CV drops what you typed here. Save mine over it drops the newer changes.",
+      "over": "Save mine over it",
+      "goneTitle": "This CV was removed after you opened it here",
+      "goneHelp": "Nothing was saved. What you typed is still in the form, so you can copy it.",
+      "leave": "Go to your CVs"
     }
   },
   "order": {

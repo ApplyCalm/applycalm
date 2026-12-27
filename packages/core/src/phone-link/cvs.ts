@@ -52,7 +52,7 @@ export const PhoneCv = Schema.NullOr(
     choices: Schema.Array(
       Schema.Struct({ id: Schema.String, name: Schema.String, org: Schema.String, skills: Texts }),
     ),
-    /** The person's own file, while the computer has it. */
+    /** The person's own file, by its record. */
     file: Schema.optionalKey(
       Schema.Struct({
         name: Schema.String,
@@ -61,6 +61,9 @@ export const PhoneCv = Schema.NullOr(
         hasText: Schema.Boolean,
         /** Whether employers get it, and not ApplyCalm's PDF. */
         goes: Schema.Boolean,
+        /** The computer has its record and can't read it now. It can't be shown or chosen, and goes with
+         * the CV when that is removed. */
+        unread: Schema.optionalKey(Schema.Literal(true)),
       }),
     ),
     /** The applications that used it, as the first part of the list of applications has them. */
@@ -77,6 +80,8 @@ export const CvPicture = Schema.Union([
     "gone",
     /** The person's own file is no PDF, does not open or is not there. */
     "noPicture",
+    /** The file has no such page any more. */
+    "noPage",
   ]),
 ]);
 export type CvPicture = typeof CvPicture.Type;

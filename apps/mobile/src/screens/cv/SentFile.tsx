@@ -50,7 +50,7 @@ export function SentFile({ cv: { id, file }, open, off }: SentFileProps) {
             label={t("sentFile.own")}
             note={file.name}
             chosen={file.goes}
-            disabled={off}
+            disabled={off || file.unread === true}
             onChoose={() => choose(true)}
           />
           <Option
@@ -61,11 +61,15 @@ export function SentFile({ cv: { id, file }, open, off }: SentFileProps) {
             onChoose={() => choose(false)}
           />
         </View>
+        {file.unread === true ? (
+          <Marked icon={TriangleAlert} tone="attention" text={t("cvs.fileUnread")} />
+        ) : null}
         {file.hasText ? null : (
           <Marked icon={TriangleAlert} tone="attention" text={t("sentFile.noText")} />
         )}
-        {other && file.kind === "docx" ? null : (
+        {other && (file.kind === "docx" || file.unread === true) ? null : (
           <Button
+            disabled={off}
             label={other ? t("cvs.seeOwn") : t("cvs.seeMade")}
             onPress={() => navigation.navigate("cvFile", { id, own: other })}
           />

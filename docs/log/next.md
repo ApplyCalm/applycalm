@@ -866,5 +866,11 @@ The numbers from 648 to 684 and from 687 to 694 are left for other branches.
 938. Read more jobs of a list that loads them by POST. It stops at the first page, as the guard holds that request.
 939. Forget the agent's last read of a page as its turn ends and as the page is destroyed. The reader keeps that text, from before the private values are hidden, until the page loads another one or another reader opens (`state.seen` in `snapshot.ts`, `now` in `job-readers.ts`). It stays in memory alone. Test it with Hand back and with a form held for Send it.
 939. Show a change of a CV made on the phone on the computer's CVs page while it is open. It shows once the page is opened again.
+939. Show a change of a CV made on the phone on the computer's CVs page while that window is in front. It shows once the window comes back to the front or the page is opened again.
 940. Ask for Allow again when an update gives phones new rights, once ApplyCalm has a release. A phone allowed before now gets the calls on CVs without another question.
 941. Make the X on the first tab work, as the owner chose on 2026-12-27. It closes the page and leaves an empty tab, asks first when a form was started, and while the agent drives it is off and says why. Today it is off for that tab alone and gives no reason (`LiveTabs` in `LiveBrowser.tsx`, `close` in the engine's `tab.ts`).
+942. Keep the phone's line that a CV changed on the computer through a lost connection. After a reconnect only the boxes named "On your computer now" are left (`CvPinned.tsx`, `follow` in `open-cv.ts`).
+943. Ask nothing about unsaved changes on the phone while a CV's save is on its way. The way back asks to discard them then (`Leaving` in `CvEdit.tsx`).
+944. Say on the phone why a Word file can't be shown beside the choice of the file employers get. "See your file" is left out there with no reason (`SentFile.tsx`).
+945. Drop the small pictures of the phone's CVs tab as the connection comes back. One of a CV that changed meanwhile stays until the person leaves the tab (`cv-covers.ts`).
+946. Show no clash on the phone for two orders of a CV's skills that print the same. The computer keeps an order only where it differs from the entries' (`merged` in `cv-draft.ts`).

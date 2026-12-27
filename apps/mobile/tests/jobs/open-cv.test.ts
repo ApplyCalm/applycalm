@@ -34,6 +34,23 @@ void test("a save sends the form and its mark, and then shows the CV as it is no
   }),
 );
 
+void test(
+  "a save that sends ApplyCalm's PDF in place of the person's own file says so",
+  LIMIT,
+  () =>
+    openedCv(async ({ guest, cv, shown }) => {
+      cv.look();
+      await answers(guest, ["cvToEdit", 2], { ...MAPS, file: FILE });
+      await shown((now) => now.cv?.file?.goes === true);
+      types(cv, "Teacher");
+      void cv.save();
+      await answers(guest, ["saveCv", 1], "done");
+      const file = { ...FILE, goes: false };
+      await answers(guest, ["cvToEdit", 3], { ...NEXT, title: "Teacher", file });
+      assert.equal((await shown(({ sending }) => sending === undefined)).told, "savedMade");
+    }),
+);
+
 void test("a CV that changed on the computer is not saved over, and the typing stays", LIMIT, () =>
   openedCv(async ({ guest, cv, shown }) => {
     types(cv, "Teacher");

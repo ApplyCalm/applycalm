@@ -16,7 +16,7 @@ import { Effect, Schema } from "effect";
 import { SqlClient } from "effect/sql";
 import { CvEditInputSchema, CvIdSchema, CvMarkSchema, CvSentInputSchema } from "../shared/cvs.ts";
 import { listListedApplications } from "./applications-view.ts";
-import { type Asker, checkStill, queueOf, Refused } from "./asker.ts";
+import { type Asker, checkStill, queueOf } from "./asker.ts";
 import { cvToEdit, saveCvEdit } from "./cv-edit.ts";
 import { type Makes, wordsOn } from "./cv-page.ts";
 import type { CvsSources } from "./cvs-view.ts";
@@ -79,9 +79,11 @@ async function open(sources: CvsSources, id: string, asker: Asker): Promise<Phon
   const read = await workspace(readWhole(id, sources));
   const { file, bytes } = await workspace(withBytes(folder, read?.file));
   checkStill(asker);
-  if (read === null || file === undefined || bytes === undefined) return read && read.form;
+  if (read === null || file === undefined) return read && read.form;
   const { name, kind, hasText, goes } = file;
-  return { ...read.form, file: { name, kind, hasText, goes } };
+  // The mark covers a file that can't be read now, and removing the CV removes it, so it is named.
+  const unread = bytes === undefined ? { unread: true as const } : {};
+  return { ...read.form, file: { name, kind, hasText, goes, ...unread } };
 }
 
 /** Page `page` of the CV's own file, or of the PDF ApplyCalm prints of it. */
@@ -103,7 +105,7 @@ async function picture(
   // The person can remove the phone that asked while the page is drawn.
   checkStill(asker);
   if (drawn === "unreadable") return "noPicture";
-  if (drawn === "noPage") throw new Refused("The PDF has no such page.");
+  if (drawn === "noPage") return drawn;
   return { ...drawn, text: wordsOn(drawn, cv.printable, own), mark: cv.mark };
 }
 

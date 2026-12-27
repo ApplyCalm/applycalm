@@ -200,15 +200,16 @@ export function SkillsPart({ draft, off }: PartProps) {
 }
 
 /** The person's own file, which goes with the CV when they remove it. The phone shows a PDF. */
-export function OwnFile({ base }: Pick<CvDraft, "base">) {
+export function OwnFile({ base, old }: Pick<CvDraft, "base"> & { readonly old: boolean }) {
   const { t } = useTranslation();
   const navigation = useOpens();
   const { id, file } = base;
   if (file === undefined) return null;
   return (
     <Card title={t("sentFile.own")}>
-      {file.kind === "pdf" ? (
+      {file.kind === "pdf" && file.unread !== true ? (
         <LinkRow
+          disabled={old}
           label={file.name}
           hint={t("cvs.seeOwn")}
           onPress={() => navigation.navigate("cvFile", { id, own: true })}
@@ -216,6 +217,11 @@ export function OwnFile({ base }: Pick<CvDraft, "base">) {
       ) : (
         <View style={{ padding: SPACE.l }}>
           <Words>{file.name}</Words>
+          {file.unread === true ? (
+            <Words size="small" tone="inkMuted">
+              {t("cvs.fileUnread")}
+            </Words>
+          ) : null}
         </View>
       )}
     </Card>

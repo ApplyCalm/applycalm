@@ -81,7 +81,8 @@ const saving: OwnFileActions = {
   show: (id) => window.applycalm.showCvOwnFile(id),
 };
 
-/** The CVs page on the workspace's own CVs, read once each time the page opens. */
+/** The CVs page on the workspace's own CVs, read as the page opens and as the window comes back to the
+ * front, since the person's phone can change a CV meanwhile. */
 export function CvsScreen({
   route,
   state,
@@ -95,11 +96,16 @@ export function CvsScreen({
     let current = true;
     const load = async () => {
       const read = await readCvs();
-      if (current) setLoaded(read);
+      if (!current) return;
+      // The CVs on show stay when they can't be read again.
+      setLoaded((shown) => ("failed" in read && rowsOf(shown) !== undefined ? shown : read));
     };
-    void load();
+    const returned = () => void load();
+    returned();
+    window.addEventListener("focus", returned);
     return () => {
       current = false;
+      window.removeEventListener("focus", returned);
     };
   }, []);
   const [choose] = useState(() => choicesOn(setLoaded));

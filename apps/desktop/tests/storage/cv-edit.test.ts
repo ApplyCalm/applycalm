@@ -6,6 +6,7 @@ import { addCv, CvNotFound, EntryKeptOut, listCvs } from "@applycalm/core/cvs";
 import { chooseCv, proposeCv } from "@applycalm/core/fit";
 import { changeEntry } from "@applycalm/core/keep-out";
 import { addEntry, type Entry } from "@applycalm/core/profile";
+import { removeCv } from "@applycalm/core/remove-cv";
 import { proposeRoute, startRun } from "@applycalm/core/runs";
 import { keepTailoring } from "@applycalm/core/tailor";
 import { bound } from "@applycalm/resume-engine/patches";
@@ -14,7 +15,7 @@ import { createInstance } from "i18next";
 import en from "../../locales/en/app.json" with { type: "json" };
 import { toApprove } from "../../src/main/cv-approval.ts";
 import { listCvRows } from "../../src/main/cvs-view.ts";
-import { cvToEdit, saveCvEdit, saveCvTemplate } from "../../src/main/cv-edit.ts";
+import { cvToEdit, saveCvEdit, saveCvForm, saveCvTemplate } from "../../src/main/cv-edit.ts";
 import { openWorkspace } from "../../src/main/workspace.ts";
 import { type CvEditInput, parseCvToEdit } from "../../src/shared/cvs.ts";
 import { testFolder } from "./folder.ts";
@@ -159,6 +160,13 @@ void test("a form opened before the CV changed elsewhere saves nothing over it",
   await workspace(changeEntry(Number(role), { ...ROLE, bullets: ["Drew bus routes."] }, []));
   assert.equal(await save({ title: "Late", mark: read.mark }), "changedSince");
   assert.equal(await save({ title: "Late" }), "done");
+});
+
+void test("the form hears that its CV was removed elsewhere", async () => {
+  const { workspace, cv, open } = await withCv();
+  const { choices: _choices, printable: _printable, ...form } = (await open(cv)) ?? assert.fail();
+  await workspace(removeCv(cv));
+  assert.equal(await workspace(saveCvForm({ ...form, title: "Late" })), "gone");
 });
 
 void test("a save of an entry kept out of CVs, or of a CV that is gone, changes nothing", async () => {

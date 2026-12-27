@@ -14,3 +14,8 @@ void test("names stand in the order of the app's language, whatever their own", 
   assert.equal(joined(["Proposed", "رنا"], "ar"), `\u200f${names}`);
   assert.equal(joined(["Proposed", "رنا"], "en"), `\u200e${names}`);
 });
+
+void test("no names make an empty line, with no mark that hides that it is empty", () => {
+  assert.equal(joined([], "en"), "");
+  assert.equal(joined([], "ar"), "");
+});

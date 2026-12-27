@@ -17,8 +17,12 @@ function toldWords(t: TFunction, told: CvTold, { cv, draft }: CvNow): string {
       : t("cvs.told.notRemovedFile", { file: isolated(file) });
   }
   if (told === "saved") return t("cvs.told.saved");
-  if (told === "changedSince")
-    return draft === undefined ? t("cvs.told.changedSince") : t("cvs.told.changedForm");
+  if (told === "savedMade") return t("cvs.told.savedMade");
+  if (told === "changedSince") {
+    if (draft === undefined) return t("cvs.told.changedSince");
+    const both = Object.keys(draft.theirs).length > 0;
+    return both ? t("cvs.told.changedBoth") : t("cvs.told.changedForm");
+  }
   if (told === "notTaken") return t("job.told.notTaken");
   return told === "lost" ? t("job.told.lost") : t("cvs.told.notArrived");
 }
@@ -38,6 +42,7 @@ export function CvPinned({ now, onForm = false }: CvPinnedProps) {
   const slow = useHeld(now.sending !== undefined && connection === "open", QUIET_MS);
   const { cv, told, trouble, open } = now;
   const lost = told === "lost";
+  const saved = told === "saved" || told === "savedMade";
   const away = connection === "away";
   // No press can end before the update, so nothing else is worth a word.
   if (isOutdated(connection)) return <OutdatedBanner app={connection} />;
@@ -47,7 +52,7 @@ export function CvPinned({ now, onForm = false }: CvPinnedProps) {
   return (
     <>
       {closed && !lost ? (
-        <OldBanner away={away} text={onForm ? t("cvs.oldForm") : t("job.old")} />
+        <OldBanner away={away} text={onForm ? t("cvs.oldForm") : t("cvs.old")} />
       ) : null}
       {slow && !lost && trouble === undefined ? <Banner text={t("job.sending")} /> : null}
       {notGiven ? (
@@ -57,8 +62,8 @@ export function CvPinned({ now, onForm = false }: CvPinnedProps) {
       ) : null}
       {told === undefined ? null : (
         <Banner
-          icon={told === "saved" ? CircleCheck : CircleAlert}
-          tone={told === "saved" ? "success" : told === "notTaken" ? "danger" : "attention"}
+          icon={saved ? CircleCheck : CircleAlert}
+          tone={saved ? "success" : told === "notTaken" ? "danger" : "attention"}
           text={toldWords(t, told, now)}
           onClose={lost ? undefined : open.heard}
         />

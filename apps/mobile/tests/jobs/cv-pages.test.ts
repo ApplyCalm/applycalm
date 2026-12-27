@@ -182,3 +182,47 @@ void test("pages of two versions of a CV never stand in one view", LIMIT, async 
   const { pictures, count } = pages.shown();
   assert.deepEqual([pictures.get(1)?.jpeg, pictures.get(2)?.jpeg, count], ["NEW1", "NEW2", 3]);
 });
+
+void test(
+  "a page that is not there any more has the pages read anew from the first",
+  LIMIT,
+  async () => {
+    const mark = "a".repeat(64);
+    const answers = [
+      { ...picture(2), mark, jpeg: "OLD" },
+      "noPage",
+      { ...picture(1), mark: "b".repeat(64), jpeg: "NEW" },
+    ];
+    const asked: number[] = [];
+    const pages = new CvPages(
+      (_name, input) => {
+        asked.push(Number(Object(input).page));
+        return Promise.resolve({ state: "done", value: answers.shift() ?? "gone" });
+      },
+      { id: "4", own: false },
+    );
+    pages.want([1, 2]);
+    await until(() => asked.length === 3 && pages.shown().pictures.get(1)?.jpeg === "NEW");
+    assert.deepEqual(asked, [1, 2, 1]);
+    const { count, none, failed } = pages.shown();
+    assert.deepEqual([count, none, failed.size], [1, undefined, 0]);
+  },
+);
+
+void test(
+  "a first page that is not there did not come, and is not asked for without end",
+  LIMIT,
+  async () => {
+    let asked = 0;
+    const pages = new CvPages(
+      () => {
+        asked += 1;
+        return Promise.resolve({ state: "done", value: "noPage" });
+      },
+      { id: "4", own: false },
+    );
+    pages.want([1]);
+    await until(() => pages.shown().failed.has(1));
+    assert.equal(asked, 1);
+  },
+);
