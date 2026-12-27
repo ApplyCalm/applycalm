@@ -96,11 +96,15 @@ function chipName(t: TFunction, chip: Used): string {
     : t("findJobs.look.out", { label });
 }
 
-/** What a pick does to the list, which its chip then says of the list. */
-const offerName = (t: TFunction, offer: Offer): string =>
-  "label" in offer && offer.keep === "plus"
-    ? t("findJobs.look.hideMust", { label: isolated(offer.label) })
-    : chipName(t, "wish" in offer ? offer : { label: offer.label, keep: offer.keep });
+/** What a pick does to the list, beside how many jobs that is about. Its chip then says how the list is. */
+function offerName(t: TFunction, offer: Offer): string {
+  if ("wish" in offer) return offer.wish;
+  const label = isolated(offer.label);
+  if (offer.keep === "out") return t("findJobs.look.hideAll", { label });
+  return offer.keep === "plus"
+    ? t("findJobs.look.hideMust", { label })
+    : t("findJobs.look.only", { label });
+}
 
 /** The dashed button with what the list can be sorted by, all of it saved facts. */
 function FilterPicker({
