@@ -144,14 +144,17 @@ async function testLimit() {
 }
 
 async function waitForCall(root: string, name: string) {
-  const { watch, readFile } = await import("node:fs/promises");
+  const { readFileSync } = await import("node:fs");
   const { join } = await import("node:path");
-  const updates = watch(root, { signal: AbortSignal.timeout(6500) });
-  for await (const update of updates) {
-    if (update.filename === "calls" && (await readFile(join(root, "calls"), "utf8")).includes(name))
-      return;
+  const { setInterval } = await import("node:timers/promises");
+  // It looks again and again, as a watch may miss a call made before or as it starts.
+  const isMade = () => readFileSync(join(root, "calls"), "utf8").includes(name);
+  const end = performance.now() + 6500;
+  if (isMade()) return;
+  for await (const _ of setInterval(20)) {
+    if (isMade()) return;
+    if (performance.now() > end) assert.fail("Missing call: " + name);
   }
-  assert.fail("Missing call: " + name);
 }
 
 async function testStopStalledHandshake() {

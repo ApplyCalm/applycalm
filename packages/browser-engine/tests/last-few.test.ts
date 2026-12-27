@@ -38,20 +38,20 @@ const inTurn = takingTurns();
 const TYPED = '- textbox "Passport number" [ref=e5]: X1234567';
 const isKept = () => elementLinesOf(TYPED) === elementLinesOf(TYPED);
 
-void test("a text is worked out once in a turn, until four others came after it was last read", () =>
+void test("a turn keeps the four texts read last, each worked out once", () =>
   inTurn(async () => {
-    const [first = "", second = "", ...others] = PAGES.map(({ tree }) => tree);
-    const before = elementLinesOf(first);
+    const [first = "", ...others] = PAGES.map(({ tree }) => tree);
+    const four = [first, ...others.slice(0, 3)];
+    const fifth = others[3] ?? "";
+    const before = four.map((tree) => elementLinesOf(tree));
     await Promise.resolve();
-    // Read again each time, it stays, however many others come between.
-    for (const tree of [second, ...others]) {
-      elementLinesOf(tree);
-      assert.equal(elementLinesOf(first), before);
-    }
-    for (const tree of others) elementLinesOf(tree);
-    const anew = elementLinesOf(first);
-    assert.notEqual(anew, before);
-    assert.deepEqual(anew, before);
+    // The first is read again last here, so the second is the one read longest ago.
+    for (const at of [1, 2, 3, 0]) assert.equal(elementLinesOf(four[at] ?? ""), before[at]);
+    elementLinesOf(fifth);
+    for (const at of [2, 3, 0]) assert.equal(elementLinesOf(four[at] ?? ""), before[at]);
+    const anew = elementLinesOf(four[1] ?? "");
+    assert.notEqual(anew, before[1]);
+    assert.deepEqual(anew, before[1]);
   }));
 
 void test("each page gets the answer a fresh search gives it, whichever pages came before", () =>
@@ -108,11 +108,14 @@ void test("two tabs in work at once keep nothing for each other", async () => {
   assert.notEqual(second, before);
 });
 
-void test("a text read with the buttons that open a list is worked out for those buttons", () => {
-  const tree = '- button "Choose" [ref=e1]';
-  const nameOf = (lists?: ReadonlyMap<string, string>) => elementLinesOf(tree, lists)[0]?.seen.name;
-  assert.equal(nameOf(), "Choose");
-  assert.equal(nameOf(new Map([["e1", "Passport number"]])), "Passport number");
-  assert.equal(nameOf(new Map([["e1", "Country"]])), "Country");
-  assert.equal(nameOf(), "Choose");
-});
+void test("a text a turn keeps is still worked out for the buttons that open a list", () =>
+  inTurn(async () => {
+    const tree = '- button "Choose" [ref=e1]';
+    const nameOf = (lists?: ReadonlyMap<string, string>) =>
+      elementLinesOf(tree, lists)[0]?.seen.name;
+    const plain = elementLinesOf(tree);
+    assert.equal(nameOf(), "Choose");
+    assert.equal(nameOf(new Map([["e1", "Passport number"]])), "Passport number");
+    assert.equal(nameOf(new Map([["e1", "Country"]])), "Country");
+    assert.equal(elementLinesOf(tree), plain);
+  }));

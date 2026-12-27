@@ -26,7 +26,10 @@ export async function asOneTurn<A>(step: () => Promise<A>): Promise<A> {
   }
 }
 
-/** `workOut`, which works out each of a turn's last few texts once, unless it is given `lists`. */
+/**
+ * `workOut`, which works out each of a turn's last few texts once, unless it is given `lists`. This is
+ * for `elementLinesOf` alone: a turn has one store, so a second function would get its answers.
+ */
 export function rememberingLast(workOut: (text: string, lists?: ListButtons) => Lines) {
   return (text: string, lists?: ListButtons): Lines => {
     const kept = lists === undefined ? turns.getStore()?.kept : undefined;
