@@ -1,15 +1,17 @@
-import { once } from "node:events";
-import { existsSync, mkdirSync, watch, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { setInterval } from "node:timers/promises";
 
+const LOOK_MS = 20;
+
+/**
+ * Resolves once `bin` holds the file `name`, or rejects after `timeout`. It looks for the file again
+ * and again, as a watch of a folder on macOS may never tell of a file made as the watch starts.
+ */
 export async function waitForCue(bin: string, name: string, timeout: number) {
-  const changes = watch(bin);
   const signal = AbortSignal.timeout(timeout);
-  try {
-    while (!existsSync(join(bin, name))) await once(changes, "change", { signal });
-  } finally {
-    changes.close();
-  }
+  for await (const _ of setInterval(LOOK_MS, undefined, { signal }))
+    if (existsSync(join(bin, name))) return;
 }
 
 export function plantOpenCode(bin: string) {
