@@ -260,5 +260,9 @@ export const CALLS: Record<keyof Window["applycalm"], true> = {
   askSideChat: true,
   stopSideChat: true,
   clearSideChat: true,
+  getCvImportStatus: true,
+  keepCvImportField: true,
+  onCvImportChanged: true,
   onSideChatChanged: true,
+  openCvImport: true,
 };

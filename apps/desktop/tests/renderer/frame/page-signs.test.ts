@@ -2,12 +2,25 @@
 // and whether the AI for new applications can't run, from what the app knows already. Made-up data.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { agentTrouble, needYou } from "../../../src/renderer/frame/page-signs.ts";
+import { createInstance } from "i18next";
+import en from "../../../locales/en/app.json" with { type: "json" };
+import { agentTrouble, importSign, needYou } from "../../../src/renderer/frame/page-signs.ts";
 import type { Status, Waiting } from "../../../src/renderer/preview/model.ts";
 import type { KnownEntry } from "../../../src/shared/known-providers.ts";
 import type { ProviderOverview } from "../../../src/shared/providers.ts";
 import type { Settings } from "../../../src/shared/settings.ts";
 import type { CodexOverview } from "../../../src/shared/settings-info.ts";
+
+const i18n = createInstance();
+await i18n.init({
+  lng: "en",
+  resources: { en: { app: en } },
+  ns: ["app"],
+  defaultNS: "app",
+  fallbackLng: false,
+  interpolation: { escapeValue: false },
+});
+const t = i18n.getFixedT("en");
 
 const row = (id: string, step: string | null, snoozed = false) => ({ id, step, snoozed });
 const listed = (id: string, waiting?: Waiting, status: Status = "needsYou") => ({
@@ -43,6 +56,15 @@ void test("one in the waiting line counts only while its helper waits for a yes"
   // Working on has no row for those in the line.
   const working = [listed("1", "stopped"), listed("2", "helper"), listed("3", "form")];
   assert.deepEqual(needYou([row("1", "Stopped")], working), { asks: 2, ready: 0 });
+});
+
+void test("the CVs' row shows that the AI reads an import, and one that waits on the person", () => {
+  assert.equal(importSign(t, undefined, "en"), undefined);
+  assert.equal(importSign(t, null, "en"), undefined);
+  const reads = { kind: "works", words: "The AI is reading your CVs" };
+  assert.deepEqual(importSign(t, "reading", "en"), reads);
+  const waits = { kind: "count", count: "1", words: "Your CV import waits for you" };
+  assert.deepEqual(importSign(t, "waits", "en"), waits);
 });
 
 const EARLIER = "2026-12-25T08:00:00.000Z";

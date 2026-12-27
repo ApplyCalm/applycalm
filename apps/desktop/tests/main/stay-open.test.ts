@@ -72,6 +72,15 @@ void test("closing quits where no icon can show, and when the person chooses Qui
   }
 });
 
+// A quit asks first when it loses a CV import, and the person may say no.
+void test("a close whose quit the person called off leaves the next close as the first", async () => {
+  const { state, did, close } = appWith({ agreed: false });
+  await close();
+  state.box = Promise.resolve(true);
+  assert.equal(await close(), true);
+  assert.deepEqual([did, state.shown], [["ask", "quit", "ask", "hide"], 1]);
+});
+
 void test("a quit closes the window for good, also one that began as the window closed", async () => {
   const { stays, did, close, state } = appWith();
   state.held = Promise.withResolvers();

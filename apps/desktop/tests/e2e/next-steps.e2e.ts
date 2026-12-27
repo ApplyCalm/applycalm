@@ -81,7 +81,7 @@ for (const [language, appearance] of [
         await page.screenshot({ path: join(shots, `${name}-no-cv.png`) });
         await add.click();
         await shown(page.getByRole("button", { name: say("import.choose") }), { timeout: STEP_MS });
-        assert.match(page.url(), /#cv\/import$/);
+        assert.match(page.url(), /#cv\/import\/1$/);
       } finally {
         await app.close();
       }

@@ -144,6 +144,22 @@ void test("an edit saves what it makes of the settings the change before it left
   assert.deepEqual((await readSettings(file, ["en"])).settings, await edited);
 });
 
+void test("who listens hears each saved change once it is the current one, and no change that failed", async () => {
+  const file = freshFile();
+  const keeper = settingsKeeper(file, { language: "en", appearance: "system" });
+  const heard: string[] = [];
+  keeper.onSaved(() => heard.push(keeper.current().language));
+  await keeper.change({ language: "ar" });
+  assert.deepEqual(heard, ["ar"]);
+  const gone = settingsKeeper(join(folder, "gone", "settings.json"), {
+    language: "en",
+    appearance: "system",
+  });
+  gone.onSaved(() => heard.push("failed"));
+  await assert.rejects(gone.change({ language: "ar" }));
+  assert.deepEqual(heard, ["ar"]);
+});
+
 void test("an edit that changes nothing writes nothing", async () => {
   const file = freshFile();
   const keeper = settingsKeeper(file, { language: "en", appearance: "system" });

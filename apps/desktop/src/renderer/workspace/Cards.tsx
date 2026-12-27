@@ -10,10 +10,12 @@ import {
   Minus,
   Plus,
 } from "lucide-react";
-import { Fragment, useId, useMemo, useState } from "react";
+import { Fragment, useContext, useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { whoseWord } from "../cv-file.ts";
+import { importFrom } from "../cv-import/import-route.ts";
 import { count, isolated } from "../format.ts";
+import { PageAddressContext } from "../frame/page-address.ts";
 import { useLanguage, useLocale } from "../i18n.ts";
 import { nameOfLanguage } from "../language-names.ts";
 import type { NamedCvFile } from "../preview/cv-model.ts";
@@ -101,6 +103,7 @@ interface CvChoiceProps {
 /** The person removed the CV the agent proposed, so they choose another, or add one first. */
 function ProposedGone({ name, left }: { readonly name: string; readonly left: number }) {
   const { t } = useTranslation();
+  const address = useContext(PageAddressContext);
   const cv = isolated(name);
   if (left > 0) return <p className="mt-1 mb-2 text-body">{t("fit.proposedGone", { cv })}</p>;
   return (
@@ -109,7 +112,7 @@ function ProposedGone({ name, left }: { readonly name: string; readonly left: nu
       <Button
         icon={Plus}
         onClick={() => {
-          location.hash = "cv/import";
+          location.hash = importFrom(address.current());
         }}
       >
         {t("cvs.add")}

@@ -13,7 +13,7 @@ import { withReadyWaiting } from "./live-ready.ts";
 import { detailedRows } from "./live-calls.ts";
 import { answeredApproval, approvalCard } from "./live-approvals.ts";
 import { ranWith, tookOverLine, usedIn } from "./live-agent.ts";
-import { endOf, type EndingRun, withLeftOver } from "./live-end.ts";
+import { endOf, type EndingRun, noCvEnd, withLeftOver } from "./live-end.ts";
 import {
   approvedCv,
   askedNote,
@@ -141,7 +141,7 @@ function noteOf(event: FeedEvent, feeding: Feeding): FeedItem[] {
   if (event.kind === "fit") return [fitCard(event, view, closingOf(view) !== undefined)];
   if (event.kind === "tailor") return tailoredNotes(event, feeding);
   if (event.kind === "tailorAsked") return [askedNote(event)];
-  if (event.kind === "noCv") return [{ kind: "ended", at, reason: "noCv" }];
+  if (event.kind === "noCv") return [noCvEnd(view, at)];
   if (event.kind === "agent") {
     const run = view.runs.find(({ id }) => id === feeding.run);
     const aside = run && wordAside(view, run, event);

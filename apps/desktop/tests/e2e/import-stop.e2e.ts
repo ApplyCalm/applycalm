@@ -8,6 +8,7 @@ import { test } from "node:test";
 import { setImmediate } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import type { Page } from "playwright-core";
+import { count, localeOf } from "../../src/renderer/format.ts";
 import {
   fakeHarnessFile,
   fakeRepliesFile,
@@ -115,17 +116,16 @@ void test(
       await shown(app.page.getByText(say("import.found"), { exact: true }), {
         timeout: STEP_MS,
       });
-      // The main process has let go of what it found, so Save fails. What the person typed stays.
+      // Save takes no title this long, so its field says so. What the person typed stays.
       const title = app.page.getByLabel(say("import.cvTitle")).first();
-      await title.fill("بائعة كتب");
-      await app.page.evaluate(() => window.applycalm.startCvImport());
+      const long = "بائعة كتب ".repeat(30).trim();
+      await title.fill(long);
       await app.page.getByRole("button", { name: say("import.save") }).click();
-      await shown(app.page.getByText(say("import.saveFailed"), { exact: true }), {
-        timeout: STEP_MS,
-      });
-      assert.equal(await title.inputValue(), "بائعة كتب");
+      const max = count(200, localeOf("ar", "latn"));
+      await shown(app.page.getByText(say("form.tooLong", { max }), { exact: true }));
+      assert.equal(await title.inputValue(), long);
       await shown(app.page.getByRole("button", { name: say("import.save") }));
-      await app.page.screenshot({ path: join(shots, "ar-save-failed.png") });
+      await app.page.screenshot({ path: join(shots, "ar-too-long.png") });
     } finally {
       await app.close();
     }

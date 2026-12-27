@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { CodexGone } from "@applycalm/harness-bridge/codex/client";
 import { ProviderNotConfirmed, ServerNameTaken } from "@applycalm/harness-bridge/codex/lockdown";
+import { CliFailure } from "@applycalm/harness-bridge/cli/provider";
 import { ConfigUnread } from "@applycalm/harness-bridge/codex/provider";
 import { CodexNotFound, CodexSignedOut } from "@applycalm/harness-bridge/codex/probe";
 import { CodexTurnFailed } from "@applycalm/harness-bridge/codex/turn-failure";
@@ -209,4 +210,16 @@ void test("a run refused at a usage limit says when it resets, where the agent d
   const told = { kind: "refused", reason: "usageLimit" };
   assert.deepEqual(await refused({ said: "Limit", resetsAt }), { ...told, resetsAt });
   assert.deepEqual(await refused({ said: "Limit" }), told);
+});
+
+const refusal = (step: string) => {
+  const runTurn = () => Effect.fail(new CliFailure({ provider: "grok", step }));
+  return findEntries(FILES, { runTurn, runSearch: runTurn }, runs(), going());
+};
+
+void test("a refusal says at which step a provider's own tool stopped, and nothing else of it", async () => {
+  const told = { kind: "refused", reason: "cliFailed" };
+  assert.deepEqual(await refusal("startup"), { ...told, step: "startup" });
+  assert.deepEqual(await refusal("/Users/rana/.grok"), told);
+  assert.deepEqual(await refusal("effort"), { kind: "refused", reason: "cliEffort" });
 });

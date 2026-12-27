@@ -19,7 +19,8 @@ import type { Harness } from "@applycalm/harness-bridge/harness";
 import type { ImportProposal } from "@applycalm/harness-bridge/tools/import";
 import { type ImportFileText, importTurn } from "@applycalm/harness-bridge/tools/import-task";
 import { startImportTools } from "@applycalm/harness-bridge/tools/server";
-import { Effect, type Exit, Fiber, Result } from "effect";
+import { AgentStep } from "@applycalm/core/run-events";
+import { Effect, type Exit, Fiber, Result, Schema } from "effect";
 import type { RefusedReason } from "../shared/import.ts";
 import { UnusableHome } from "./codex-sessions.ts";
 import { AccountFolderChanged, AccountRemoved, CodexHomeChanged } from "./codex-accounts.ts";
@@ -35,6 +36,8 @@ export type FindOutcome =
       readonly reason: RefusedReason;
       /** For `usageLimit`: when the limit resets, where the tool said. */
       readonly resetsAt?: string;
+      /** For `cliFailed`: where the tool stopped. */
+      readonly step?: AgentStep;
     }
   /** The person's Codex sends runs to a provider they have not confirmed (ARCHITECTURE §3.3). */
   | { readonly kind: "provider"; readonly provider: ConfirmedProvider }
@@ -107,6 +110,12 @@ export const limitReached = (error: unknown) =>
   error instanceof PiFailure
     ? error.limit
     : undefined;
+
+const isAgentStep = Schema.is(AgentStep);
+
+/** Where a provider's own tool stopped, for a failure whose reason names no step of its own. */
+export const stepOf = (error: unknown): { readonly step?: AgentStep } =>
+  error instanceof CliFailure && isAgentStep(error.step) ? { step: error.step } : {};
 
 /** The page's reason for one of Codex's refusals. Any other error is the app's own, and rises. */
 export function reasonOf(error: unknown): RefusedReason {
@@ -202,7 +211,13 @@ export async function findEntries<E>(
       }
       const resetsAt = limitReached(failure)?.resetsAt;
       const reason = reasonOf(failure);
-      return { kind: "refused", reason, ...(resetsAt === undefined ? {} : { resetsAt }) };
+      const reset = resetsAt === undefined ? {} : { resetsAt };
+      return {
+        kind: "refused",
+        reason,
+        ...reset,
+        ...(reason === "cliFailed" ? stepOf(failure) : {}),
+      };
     }
     return ended.success === "completed"
       ? { kind: "nothing" }

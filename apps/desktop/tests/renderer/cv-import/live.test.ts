@@ -1,9 +1,15 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { Schema } from "effect";
 import { CV_FILE_BYTES_MAX, type CvFileRow, HEAD_BYTES } from "../../../src/shared/import.ts";
-import type { ImportReview } from "../../../src/shared/import-review.ts";
+import { FIELD, startingFields } from "../../../src/shared/import-fields.ts";
+import {
+  type FindAnswer,
+  type ImportReview,
+  ImportSaveSchema,
+} from "../../../src/shared/import-review.ts";
+import type { ImportState } from "../../../src/shared/import-state.ts";
 import { droppedFile, filesOf, readSave, viewOf } from "../../../src/renderer/cv-import/live.ts";
-import { FIELD, startingFields } from "../../../src/renderer/cv-import/view.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
 const ROWS: readonly CvFileRow[] = [
@@ -57,45 +63,97 @@ void test("while the agent runs, each file read is being sorted, and the others 
   );
 });
 
-void test("each answer of a run becomes the page's step, with the files beside it", () => {
-  const files = filesOf(ROWS, false);
-  assert.deepEqual(viewOf({ kind: "found", review: REVIEW }, files), {
-    step: "review",
+/** The import on the first of ROWS, at `phase`. */
+const at = (phase: ImportState["phase"], opening = false) =>
+  viewOf({ files: ROWS.slice(0, 1), phase, opening });
+const FILES = filesOf(ROWS.slice(0, 1), false);
+
+void test("an import with no file chooses, and one with files waits, reads or failed", () => {
+  const none = { files: [], phase: { kind: "files" } } as const;
+  assert.deepEqual(viewOf({ ...none, opening: false }), { step: "choose" });
+  assert.deepEqual(viewOf({ ...none, opening: true }), { step: "choose", opening: true });
+  assert.deepEqual(at({ kind: "files" }), { step: "ready", files: FILES });
+  assert.deepEqual(at({ kind: "files" }, true), { step: "ready", files: FILES, opening: true });
+  assert.deepEqual(at({ kind: "failed" }), { step: "failed", files: FILES });
+  const sorting = filesOf(ROWS.slice(0, 1), true);
+  const since = "2026-12-03T14:00:00.000Z";
+  assert.deepEqual(at({ kind: "reading", since }), {
+    step: "reading",
+    files: sorting,
+    since: new Date(since),
+  });
+});
+
+void test("a review comes back with what the person changed, and says that a Save failed", () => {
+  const review = {
+    kind: "review",
+    id: 4,
     review: REVIEW,
-  });
-  assert.deepEqual(viewOf({ kind: "nothing" }, files), { step: "nothing", files });
-  assert.deepEqual(viewOf({ kind: "provider", provider: "https://llm.example.com/v1" }, files), {
+    values: { "cv-0-name": "Help" },
+    saveFailed: false,
+    saving: false,
+  } as const;
+  const shown = {
+    step: "review",
+    id: 4,
+    review: REVIEW,
+    values: { "cv-0-name": "Help" },
+    leftOut: [],
+  };
+  assert.deepEqual(at(review), shown);
+  assert.deepEqual(at({ ...review, saveFailed: true }), { ...shown, saveFailed: true });
+  assert.deepEqual(at({ ...review, saving: true }), { ...shown, saving: true });
+  // Each file with no CV shows before Save, by name and once.
+  const all = viewOf({ files: ROWS, phase: review, opening: false });
+  assert.deepEqual(all.step === "review" && all.leftOut, ["notes.pages"]);
+});
+
+void test("each answer of a run becomes the page's step, with the files beside it", () => {
+  const ran = { cli: "claude" } as const;
+  const answered = (result: FindAnswer) => at({ kind: "answered", result, ran });
+  assert.deepEqual(answered({ kind: "nothing" }), { step: "nothing", files: FILES });
+  const provider = "https://llm.example.com/v1";
+  assert.deepEqual(answered({ kind: "provider", provider }), {
     step: "provider",
-    files,
-    provider: "https://llm.example.com/v1",
+    files: FILES,
+    provider,
   });
-  const each = { provider: "Amazon Bedrock", eachTime: true } as const;
-  assert.deepEqual(viewOf({ kind: "provider", ...each }, files), {
+  assert.deepEqual(answered({ kind: "provider", provider, eachTime: true }), {
     step: "provider",
-    files,
-    ...each,
+    files: FILES,
+    provider,
+    eachTime: true,
   });
-  assert.deepEqual(viewOf({ kind: "refused", reason: "signedOut" }, files), {
-    step: "refused",
-    files,
+  const refused = { step: "refused", files: FILES, ran };
+  assert.deepEqual(answered({ kind: "refused", reason: "signedOut" }), {
+    ...refused,
     reason: "signedOut",
   });
   const resetsAt = "2026-12-03T14:00:00.000Z";
-  assert.deepEqual(viewOf({ kind: "refused", reason: "usageLimit", resetsAt }, files), {
-    step: "refused",
-    files,
+  assert.deepEqual(answered({ kind: "refused", reason: "usageLimit", resetsAt }), {
+    ...refused,
     reason: "usageLimit",
     resetsAt: new Date(resetsAt),
   });
-  // A run the person stopped goes back to the files, with no notice.
-  assert.deepEqual(viewOf({ kind: "cancelled" }, files), { step: "ready", files });
-  // So does a run whose answer was on its way when the person pressed Stop.
-  for (const result of [{ kind: "found", review: REVIEW }, { kind: "nothing" }] as const)
-    assert.deepEqual(viewOf(result, files, true), { step: "ready", files });
+  assert.deepEqual(answered({ kind: "refused", reason: "cliFailed", step: "startup" }), {
+    ...refused,
+    reason: "cliFailed",
+    stoppedAt: "startup",
+  });
+});
+
+void test("files held back as the AI changed stand beside that, ready to be read again", () => {
+  const now = { account: null, model: null, effort: null, serviceTier: null };
+  const result = { kind: "agentChanged", now } as const;
+  assert.deepEqual(at({ kind: "answered", result, ran: {} }), {
+    step: "agentChanged",
+    files: FILES,
+  });
 });
 
 void test("a refusal over the provider comes as its question, so one as a refusal is an error", () => {
-  assert.throws(() => viewOf({ kind: "refused", reason: "provider" }, []));
+  const result = { kind: "refused", reason: "provider" } as const;
+  assert.throws(() => at({ kind: "answered", result, ran: {} }));
 });
 
 void test("Save sends the names, the chosen facts and the ticked entries, trimmed", () => {
@@ -202,4 +260,55 @@ void test("an edit of an unticked entry is not sent, and an entry left with no n
   assert.equal("input" in unticked && "edits" in unticked.input, false);
   const unnamed = readSave(REVIEW, startedWith(REVIEW, { [FIELD.entryName("help")]: " " }));
   assert.deepEqual(unnamed, { problems: { [FIELD.entryName("help")]: "required" } });
+});
+
+const long = (length: number) => "a".repeat(length);
+
+void test("each text longer than Save takes is flagged with its limit, and what fits is sent", () => {
+  const problemsOf = (edits: Readonly<Record<string, string>>) => {
+    const read = readSave({ ...REVIEW, nameMissing: true }, startedWith(REVIEW, edits));
+    return "problems" in read ? read.problems : {};
+  };
+  const [name, text, skills] = [
+    FIELD.entryName("help"),
+    FIELD.entryText("help"),
+    FIELD.entrySkills("help"),
+  ];
+  assert.deepEqual(
+    problemsOf({
+      [FIELD.cvName(0)]: long(101),
+      [FIELD.cvTitle(1)]: long(201),
+      [FIELD.fullName]: long(201),
+      [name]: long(201),
+      [text]: `Wrote the help pages.\n${long(1001)}`,
+      [skills]: `SQL, ${long(101)}`,
+    }),
+    {
+      [FIELD.cvName(0)]: { over: "text", max: 100 },
+      [FIELD.cvTitle(1)]: { over: "text", max: 200 },
+      [FIELD.fullName]: { over: "text", max: 200 },
+      [name]: { over: "text", max: 200 },
+      [text]: { over: "line", max: 1000 },
+      [skills]: { over: "skill", max: 100 },
+    },
+  );
+  const [lines, many] = ["a\n".repeat(31), "SQL,".repeat(51)];
+  assert.deepEqual(
+    problemsOf({ [FIELD.fullName]: "Rana Example", [text]: lines, [skills]: many }),
+    { [text]: { over: "lines", max: 30 }, [skills]: { over: "skills", max: 50 } },
+  );
+  const fits = {
+    [FIELD.cvName(0)]: long(100),
+    [FIELD.cvTitle(0)]: long(200),
+    [FIELD.fullName]: long(200),
+    [name]: long(200),
+    [text]: `${long(1000)}\n`.repeat(30),
+    [skills]: `${long(100)},`.repeat(50),
+  };
+  assert.deepEqual(problemsOf(fits), {});
+  const read = readSave({ ...REVIEW, nameMissing: true }, startedWith(REVIEW, fits));
+  assert.ok("input" in read && Schema.is(ImportSaveSchema)(read.input));
+  // An entry left out is not saved, so nothing in it holds Save up.
+  const unticked = { [FIELD.fullName]: "Rana Example", [FIELD.keep("help")]: "", [text]: lines };
+  assert.deepEqual(problemsOf(unticked), {});
 });

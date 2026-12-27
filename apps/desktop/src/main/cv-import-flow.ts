@@ -1,11 +1,12 @@
 // One CV import's run and save, in the main process (ARCHITECTURE §7, step 1). The main process
 // keeps what the agent found, so Save keeps only what the review showed, and only once.
+import { isDeepStrictEqual } from "node:util";
 import { listEntries, loadProfile } from "@applycalm/core/profile";
 import type { Harness } from "@applycalm/harness-bridge/harness";
 import type { ImportProposal } from "@applycalm/harness-bridge/tools/import";
 import { Effect, Result } from "effect";
-import type { FindResult, ImportSave, SaveResult } from "../shared/import-review.ts";
 import { sameFallback } from "../shared/fallback.ts";
+import type { FindResult, ImportReview, ImportSave, SaveResult } from "../shared/import-review.ts";
 import type { Agent } from "../shared/job.ts";
 import type { Settings } from "../shared/settings.ts";
 import type { TurnStop } from "./codex-provider.ts";
@@ -41,7 +42,7 @@ export interface ImportFlowOptions {
   ) => Harness<unknown>;
   /** The folder each run makes a folder of its own in. */
   readonly runs: string;
-  /** The agent Settings names for runs, read once as each run starts. */
+  /** The agent Settings names for runs. */
   readonly agentOf: (picked: undefined) => RunAgent;
   readonly settings: () => Settings;
   readonly recipientRevision: () => number;
@@ -51,11 +52,17 @@ export interface ImportFlowOptions {
 }
 
 export interface ImportFlow {
-  /** Reads the files with `to`, the agent the page names, and with no other. */
-  readonly find: (files: readonly ReadCvFile[], to?: Agent) => Promise<FindResult>;
+  /** The agent of a press, taken once as the person presses and handed to the run it starts. */
+  readonly agent: () => RunAgent;
+  /** One run with `agent`, or none when the page named `to` or Settings name another by now. */
+  readonly find: (files: readonly ReadCvFile[], agent: RunAgent, to?: Agent) => Promise<FindResult>;
   /** Keeps the provider the last Read my CVs asked about, then finds again. */
-  readonly confirmProvider: (files: readonly ReadCvFile[]) => Promise<FindResult>;
-  readonly save: (input: ImportSave) => Promise<SaveResult>;
+  readonly confirmProvider: (files: readonly ReadCvFile[], agent: RunAgent) => Promise<FindResult>;
+  readonly save: (input: ImportSave) => Promise<FlowSaved>;
+  /** What the last run found, set beside My profile as it is now, or undefined with nothing. */
+  readonly review: () => Promise<ImportReview | undefined>;
+  /** Whether the last run's question about a provider still holds. */
+  readonly asks: () => boolean;
   /**
    * Ends the run at work, which then keeps nothing (owner, 2026-12-07), and forgets what a run
    * found whose answer is still on its way to the page.
@@ -132,6 +139,12 @@ async function readEntries(
     : outcome;
 }
 
+/** What a Save came to. Which files gave no CV is for the import that holds them to say. */
+type FlowSaved =
+  | Exclude<SaveResult, { kind: "saved" }>
+  | Pick<Extract<SaveResult, { kind: "saved" }>, "kind" | "cvs">;
+
+/** The provider a run asked about, kept for the account that run used. */
 type PendingProvider = ProviderAsk & { readonly revision: number };
 
 // Once the app quits, a run's signal is stopped from the start, and a quit waits for no write.
@@ -140,6 +153,29 @@ const keep = (options: ImportFlowOptions, ask: PendingProvider, stop: AbortSigna
 
 function currentQuestion(options: ImportFlowOptions, ask: PendingProvider, agent: RunAgent) {
   return ask.revision === options.recipientRevision() && acceptsConfirmation(agent, ask.file);
+}
+
+/** What a run is for: the agent the page named, or the question the person said yes to. */
+interface Pressed {
+  readonly to?: Agent | undefined;
+  readonly confirmed?: PendingProvider;
+  readonly agreed?: Agreed;
+}
+
+/** Why `files` go to no AI, or undefined when they go to `agent`. */
+function notSent(
+  options: ImportFlowOptions,
+  files: readonly ReadCvFile[],
+  agent: RunAgent,
+  { to, confirmed }: Pressed,
+): FindResult | undefined {
+  if (files.length === 0) return { kind: "nothing" };
+  if (confirmed && !currentQuestion(options, confirmed, agent)) return { kind: "cancelled" };
+  // Files can still be read after the press, and the person can pick another AI meanwhile.
+  const now = options.agentOf(undefined);
+  const named = to === undefined || sameFallback(shownAgent(agent), to);
+  if (named && isDeepStrictEqual(agent, now)) return undefined;
+  return { kind: "agentChanged", now: shownAgent(now) };
 }
 
 /** What a run found, with the files it read. */
@@ -153,10 +189,10 @@ async function saveFound(
   { workspace, folder }: Pick<ImportFlowOptions, "workspace" | "folder">,
   { proposal, files }: Found,
   input: ImportSave,
-): Promise<SaveResult> {
+): Promise<FlowSaved> {
   const originals = { folder, files: files.map((file) => ({ ...file, hasText: true })) };
   const saved = await workspace(Effect.result(saveImport(proposal, input, originals)));
-  if (Result.isSuccess(saved)) return { kind: "saved" };
+  if (Result.isSuccess(saved)) return { kind: "saved", cvs: saved.success };
   if (saved.failure instanceof ChoiceRefused) return { kind: "refused" };
   if (saved.failure instanceof NoName) return { kind: "noName" };
   throw saved.failure;
@@ -164,9 +200,7 @@ async function saveFound(
 
 export function importFlow(options: ImportFlowOptions): ImportFlow {
   let found: Found | undefined;
-  // The provider a run asked about, kept for the account that run used.
   let asked: PendingProvider | undefined;
-  // The run at work. A Stop or a new import ends it, and a run that ended keeps nothing.
   const runs = importRuns();
 
   const reset = () => {
@@ -183,14 +217,13 @@ export function importFlow(options: ImportFlowOptions): ImportFlow {
 
   const look = async (
     files: readonly ReadCvFile[],
+    agent: RunAgent,
     stop: AbortSignal,
-    confirmed?: PendingProvider,
-    agreed: Agreed = {},
+    pressed: Pressed,
   ): Promise<FindResult> => {
-    if (files.length === 0) return { kind: "nothing" };
-    const agent = options.agentOf(undefined);
-    if (confirmed && !currentQuestion(options, confirmed, agent)) return { kind: "cancelled" };
-    const answer = await readEntries(options, agent, files, { stop, ...agreed });
+    const unsent = notSent(options, files, agent, pressed);
+    if (unsent) return unsent;
+    const answer = await readEntries(options, agent, files, { stop, ...pressed.agreed });
     // A Stop pressed as the run ended keeps nothing either (owner, 2026-12-07).
     if (answer.kind === "cancelled" || stop.aborted) return { kind: "cancelled" };
     if (answer.kind === "provider") {
@@ -202,30 +235,32 @@ export function importFlow(options: ImportFlowOptions): ImportFlow {
     return { kind: "found", review: answer.review };
   };
 
-  const confirmProvider = (files: readonly ReadCvFile[]): Promise<FindResult> => {
+  const confirmProvider: ImportFlow["confirmProvider"] = async (files, agent) => {
     const ask = asked;
     const stop = begin();
-    if (!ask || !currentQuestion(options, ask, options.agentOf(undefined)))
-      return Promise.resolve({ kind: "cancelled" });
-    return runs.track(keep(options, ask, stop).then((agreed) => look(files, stop, ask, agreed)));
+    if (!ask || !currentQuestion(options, ask, agent)) return { kind: "cancelled" };
+    return runs.track(
+      keep(options, ask, stop).then((agreed) =>
+        look(files, agent, stop, { confirmed: ask, agreed }),
+      ),
+    );
   };
 
-  const save = async (input: ImportSave): Promise<SaveResult> => {
-    if (found === undefined) return { kind: "refused" };
-    const result = await saveFound(options, found, input);
-    if (result.kind === "saved") found = undefined;
+  const save = async (input: ImportSave): Promise<FlowSaved> => {
+    const of = found;
+    if (of === undefined) return { kind: "refused" };
+    const result = await saveFound(options, of, input);
+    if (result.kind === "saved" && found === of) found = undefined;
     return result;
   };
 
   return {
-    find: async (files, to) => {
-      const stop = begin();
-      const agent = shownAgent(options.agentOf(undefined));
-      if (to !== undefined && !sameFallback(agent, to)) return { kind: "agentChanged", now: agent };
-      return runs.track(look(files, stop));
-    },
+    agent: () => options.agentOf(undefined),
+    find: (files, agent, to) => runs.track(look(files, agent, begin(), { to })),
     confirmProvider,
     save,
+    review: async () => found && (await reviewFor(options.workspace, found.proposal)),
+    asks: () => asked !== undefined && currentQuestion(options, asked, options.agentOf(undefined)),
     reset,
     stop: reset,
     quit: runs.quit,

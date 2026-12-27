@@ -1,15 +1,25 @@
 import type { CliProvider } from "@applycalm/harness-bridge/cli/provider";
-import { CircleAlert, FileSearch, Globe, type LucideIcon, RotateCcw, Send } from "lucide-react";
+import {
+  CircleAlert,
+  CircleStop,
+  FileSearch,
+  Globe,
+  type LucideIcon,
+  RotateCcw,
+  Send,
+  UserRound,
+} from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { RefusedReason } from "../../shared/import.ts";
 import { cliWords, providerName } from "../settings/providers/provider-words.ts";
 import { CodexSignInLink, ToolSignIn } from "../settings/providers/ToolSignIn.tsx";
-import { useFrameData } from "../frame/frame-data.ts";
 import { useLocale } from "../i18n.ts";
 import { useNowUntil } from "../use-now-until.ts";
 import { whenWords } from "../when-words.ts";
-import { Button, FOCUS, Icon } from "@applycalm/ui";
+import { Button, Icon } from "@applycalm/ui";
+import { StoppedAt } from "../workspace/EndLine.tsx";
+import { PageLink } from "../workspace/PageLink.tsx";
 import { ProviderPlaces } from "../workspace/ProviderPlaces.tsx";
 import { RunFixes } from "../workspace/RunFixes.tsx";
 import type { ImportView } from "./view.ts";
@@ -60,21 +70,17 @@ export function ProviderQuestion({ provider, eachTime, confirm, off }: ProviderQ
       <p className="text-small text-ink-muted">
         {eachTime ? t("import.providerEachTime") : t("import.providerOnce")}
       </p>
-      <Button
-        kind="main"
-        icon={Send}
-        pointing
-        className="mt-2 w-fit"
-        disabled={off}
-        onClick={confirm}
-      >
-        {t("import.providerYes")}
-      </Button>
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <Button kind="main" icon={Send} pointing disabled={off} onClick={confirm}>
+          {t("import.providerYes")}
+        </Button>
+        <RunFixes reason="provider" off={off} />
+      </div>
     </Notice>
   );
 }
 
-/** Reads the files again, where the person reads that it failed. */
+/** Tries again, where the person reads that it failed. */
 export interface AgainProps {
   readonly again: (() => void) | undefined;
   /** Off while a pick of another agent is saved. */
@@ -94,9 +100,9 @@ function Again({ again, off }: AgainProps) {
 interface RunRefusedProps extends AgainProps {
   readonly refused: Extract<ImportView, { step: "refused" }>;
   /** The provider with its own command line tool that ran, if one did. */
-  readonly cli: CliProvider | undefined;
+  readonly cli?: CliProvider | undefined;
   /** The account the person added that ran, if one did. */
-  readonly account: string | undefined;
+  readonly account?: string | undefined;
 }
 
 /** What to do about a usage limit: wait for its time where that is known and still ahead. */
@@ -108,10 +114,21 @@ function useLimitWords(resetsAt: Date | undefined): string {
   return t("import.refused.usageLimitAt", { when: whenWords(t, resetsAt, now, locale).when });
 }
 
+/** The title of a refusal, which its first sentence does not say again. */
+function useRefusedTitle(reason: RefusedReason, tool: string): string {
+  const { t } = useTranslation();
+  if (reason === "piFailed" || reason === "piEffort") return t("import.piTitle");
+  if (reason.startsWith("openCode")) return t("import.openCodeTitle");
+  if (reason.startsWith("cli")) return t("import.cliTitle", { name: tool });
+  if (reason === "usageLimit") return t("import.limitTitle");
+  if (reason === "stopped") return t("import.cliTitle", { name: providerName(t, "codex") });
+  return t("import.refusedTitle");
+}
+
 /** The agent would not run, why, and what the person can do before pressing Read my CVs again. */
 export function RunRefused({ refused, cli, account, again, off }: RunRefusedProps) {
   const { t } = useTranslation();
-  const { reason, resetsAt } = refused;
+  const { reason, resetsAt, stoppedAt } = refused;
   const limit = useLimitWords(resetsAt);
   const tool = cliWords(t, cli ?? "claude");
   // Each reason's words by its whole key, so every message is found where it is used.
@@ -135,19 +152,15 @@ export function RunRefused({ refused, cli, account, again, off }: RunRefusedProp
     stopped: t("import.refused.stopped"),
     usageLimit: limit,
   };
-  const title =
-    reason === "piFailed" || reason === "piEffort"
-      ? t("import.piTitle")
-      : reason.startsWith("openCode")
-        ? t("import.openCodeTitle")
-        : reason.startsWith("cli")
-          ? t("import.cliTitle", { name: tool.name })
-          : reason === "usageLimit"
-            ? t("import.limitTitle")
-            : t("import.refusedTitle");
+  const title = useRefusedTitle(reason, tool.name);
   return (
     <Notice icon={CircleAlert} iconClass="text-attention" title={title}>
       <p className="text-small text-ink-muted">{words[reason]}</p>
+      {stoppedAt === undefined ? null : (
+        <div className="mt-2">
+          <StoppedAt step={stoppedAt} />
+        </div>
+      )}
       {reason === "cliSignedOut" && cli ? (
         <div className="mt-2">
           <ToolSignIn provider={cli} account={account} told />
@@ -179,20 +192,28 @@ export function AgentChanged({ again, off }: AgainProps) {
   );
 }
 
-/** The run ended and the agent handed back no entry. */
-export function NothingFound() {
+/** The run ended and the agent handed back no entry, as when the files hold none or it stopped early. */
+export function NothingFound({ again, off }: AgainProps) {
   const { t } = useTranslation();
-  const { base } = useFrameData();
   return (
     <Notice icon={FileSearch} iconClass="text-ink-muted" title={t("import.nothing")}>
       <p className="text-small text-ink-muted">{t("import.nothingHelp")}</p>
-      <a
-        href={`${base}profile`}
-        className={`mt-2 inline-flex h-9 w-fit items-center rounded-control border border-line-strong bg-raised px-3 text-body font-medium text-ink hover:bg-lit ${FOCUS}`}
-      >
-        {t("import.openProfile")}
-      </a>
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <Again again={again} off={off} />
+        <PageLink icon={UserRound} to="profile" words={t("import.openProfile")} />
+      </div>
     </Notice>
+  );
+}
+
+/** The person's Stop has ended the run. */
+export function Stopped() {
+  const { t } = useTranslation();
+  return (
+    <p role="status" className="flex items-center gap-2 text-small">
+      <Icon icon={CircleStop} className="text-ink-muted" />
+      {t("import.stopped")}
+    </p>
   );
 }
 
@@ -205,6 +226,19 @@ export function SaveFailed() {
         <p className="text-small text-ink-muted">{t("import.saveFailedHelp")}</p>
       </Notice>
     </div>
+  );
+}
+
+/** The page could not read the import, which the main process still has. */
+export function NotRead({ again }: Pick<AgainProps, "again">) {
+  const { t } = useTranslation();
+  return (
+    <Notice icon={CircleAlert} iconClass="text-danger" title={t("import.unreadTitle")}>
+      <p className="text-small text-ink-muted">{t("import.unreadHelp")}</p>
+      <Button size="small" icon={RotateCcw} className="mt-2 w-fit" onClick={again}>
+        {t("run.tryAgain")}
+      </Button>
+    </Notice>
   );
 }
 

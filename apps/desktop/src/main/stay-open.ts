@@ -57,18 +57,23 @@ export function stayOpen(options: StayOptions): StayOpen {
   let bringBack: (() => void) | undefined;
   /** Asked again after each wait, as the person can quit or open the window meanwhile. */
   const now = () => state;
+  /** Quits. The quit may ask first and end in a no, so the next close starts afresh. */
+  const leave = () => {
+    state = "open";
+    options.quit();
+  };
   const putAway = async () => {
     const shows = await options.iconShows();
     if (now() !== "closing") return;
     if (!shows || !options.needed()) {
-      options.quit();
+      leave();
       return;
     }
     state = "asking";
     const stays = await options.agreed();
     if (now() === "quitting") return;
     if (!stays || !options.needed()) {
-      options.quit();
+      leave();
       return;
     }
     const icon = options.showIcon();
@@ -87,7 +92,7 @@ export function stayOpen(options: StayOptions): StayOpen {
       state = "closing";
       putAway().catch((error: unknown) => {
         options.failed(error);
-        options.quit();
+        leave();
       });
     },
     closed: () => state === "closed",

@@ -1,14 +1,16 @@
 import type { TFunction } from "i18next";
-import { Pencil, Plus } from "lucide-react";
+import { FilePlus, Pencil, Plus } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { AppFrame } from "../frame/AppFrame.tsx";
+import { ImportUnderWay } from "../cv-import/ImportUnderWay.tsx";
 import { useFrameData } from "../frame/frame-data.ts";
 import { useLocale } from "../i18n.ts";
 import type { Contact, Job, Profile as ProfileData } from "../../shared/profile.ts";
 import { Button, Dot, PageHeader } from "@applycalm/ui";
 import { ReadFailed } from "../ReadFailed.tsx";
 import type { SettingsState } from "../use-settings.ts";
+import { PageLink } from "../workspace/PageLink.tsx";
 import { ActionLink, Fact, FactLines, Rows, Section, someYears } from "./parts.tsx";
 import { PreferencesSection } from "./PreferencesSection.tsx";
 import { EntryItem, MoreSections, WorkItem } from "./Sections.tsx";
@@ -63,6 +65,21 @@ function ContactFacts({ contact }: { readonly contact: Contact }) {
     </section>
   );
 }
+
+/** The quick way to a full profile while it is empty: the AI reads the CVs the person has. */
+function FromCv() {
+  const { t } = useTranslation();
+  const { cvImport } = useFrameData();
+  if (cvImport) return <ImportUnderWay status={cvImport} />;
+  return (
+    <div className="flex flex-col items-start gap-3">
+      <p className="text-body">{t("profile.fromCv")}</p>
+      <PageLink kind="main" size="usual" icon={FilePlus} to="cv/import" words={t("cvs.add")} />
+    </div>
+  );
+}
+
+const isEmpty = ({ contact, jobs }: ProfileData) => contact === undefined && jobs.length === 0;
 
 /** The contact facts before the person gives any. */
 function NoContact() {
@@ -150,10 +167,14 @@ interface ProfileProps {
 
 function Body({ profile }: { readonly profile: ProfileData }) {
   const { t } = useTranslation();
-  const empty = profile.contact === undefined && profile.jobs.length === 0;
   return (
     <>
-      {empty ? <p className="text-body text-ink-muted">{t("profile.intro")}</p> : null}
+      {isEmpty(profile) ? (
+        <div className="flex flex-col gap-4">
+          <p className="text-body text-ink-muted">{t("profile.intro")}</p>
+          <FromCv />
+        </div>
+      ) : null}
       {profile.contact === undefined ? (
         <NoContact />
       ) : (
@@ -186,7 +207,8 @@ export function Profile({ route, state, profile, readAgain }: ProfileProps) {
       <div className="flex min-w-0 flex-1 flex-col">
         <PageHeader title={t("frame.profile")}>
           <Button
-            kind="main"
+            // An empty profile fills fastest from a CV, which is its main action then.
+            kind={profile !== undefined && isEmpty(profile) ? "quiet" : "main"}
             icon={Plus}
             onClick={() => {
               location.hash = `${base}profile/new-job`;

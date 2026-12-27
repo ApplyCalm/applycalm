@@ -252,6 +252,10 @@ async function importCv(page: Page, say: Say, file: string): Promise<void> {
   await editHelpPages(page, say);
   await page.getByRole("checkbox", { name: "Refund tickets" }).click();
   await page.getByRole("button", { name: say("import.save") }).click();
+  // The CVs page opens on the new CV and says what fits next.
+  await shown(page.locator('[data-screen="cv/1/added"]'), { timeout: STEP_MS });
+  await shown(page.getByText(say("cvs.added"), { exact: true }));
+  await page.getByRole("link", { name: say("cvs.addedProfile") }).click();
   await shown(page.locator('[data-screen="profile"]'), { timeout: STEP_MS });
 }
 

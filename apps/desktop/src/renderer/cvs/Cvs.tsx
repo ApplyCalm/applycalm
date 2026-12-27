@@ -3,6 +3,7 @@ import { type ReactNode, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { CvTemplate } from "@applycalm/resume-engine/templates";
 import { AppFrame } from "../frame/AppFrame.tsx";
+import { ImportUnderWay } from "../cv-import/ImportUnderWay.tsx";
 import { useFrameData } from "../frame/frame-data.ts";
 import { count, dayMonth, isolated, sinceShort } from "../format.ts";
 import { useLanguage, useLocale } from "../i18n.ts";
@@ -10,6 +11,8 @@ import { nameOfLanguage } from "../language-names.ts";
 import { Button, CutText, Dot, FOCUS, Icon, PAGE_ICON, PageHeader } from "@applycalm/ui";
 import { ActionLink } from "../profile/parts.tsx";
 import { ReadFailed } from "../ReadFailed.tsx";
+import { AddedNote } from "./AddedNote.tsx";
+import type { Added } from "./last-added.ts";
 import type { SettingsState } from "../use-settings.ts";
 import { Fact } from "../workspace/Facts.tsx";
 import type { OwnFileActions } from "./own-file.ts";
@@ -115,6 +118,7 @@ interface TemplateProps {
 }
 
 interface CvRecordProps extends TemplateProps {
+  readonly added: Added | undefined;
   readonly ownFile: OwnFileActions | undefined;
 }
 
@@ -153,7 +157,7 @@ function Template({ cv, choose }: TemplateProps) {
 }
 
 /** The open CV beside the list, as an application's record sits beside the Applications list. */
-function CvRecord({ cv, choose, ownFile }: CvRecordProps) {
+function CvRecord({ cv, added, choose, ownFile }: CvRecordProps) {
   const { t } = useTranslation();
   const language = useLanguage();
   const locale = useLocale();
@@ -191,6 +195,7 @@ function CvRecord({ cv, choose, ownFile }: CvRecordProps) {
         </dl>
       </header>
       <div className="flex max-w-2xl flex-col gap-6 px-6 py-6">
+        {added ? <AddedNote {...added} /> : null}
         <Section title={t("cvs.sent")}>
           <SentFile cv={cv} actions={ownFile} />
         </Section>
@@ -213,11 +218,16 @@ function CvRecord({ cv, choose, ownFile }: CvRecordProps) {
 /** The page before the person has any CV: what a CV is here, and how one is added. */
 function NoCvs() {
   const { t } = useTranslation();
+  const { cvImport } = useFrameData();
   return (
     <div className="min-h-0 flex-1 page-scroll overflow-y-auto">
       <div className="mx-auto flex max-w-2xl flex-col gap-2 px-6 py-6">
         <p className="text-body text-ink-muted">{t("cvs.intro")}</p>
-        <p className="text-body text-ink-muted">{t("cvs.none")}</p>
+        {cvImport ? (
+          <ImportUnderWay status={cvImport} />
+        ) : (
+          <p className="text-body text-ink-muted">{t("cvs.none")}</p>
+        )}
       </div>
     </div>
   );
@@ -234,6 +244,8 @@ interface CvsProps {
   readonly state: SettingsState;
   readonly choose?: ChooseTemplate;
   readonly ownFile?: OwnFileActions;
+  /** What the import that has just made the open CV saved, for the note over it. */
+  readonly added?: Added | undefined;
 }
 
 /**
@@ -242,13 +254,14 @@ interface CvsProps {
  */
 export function Cvs({ route, view, readAgain, now, state, ...actions }: CvsProps) {
   const { t } = useTranslation();
-  const { base } = useFrameData();
+  const { base, cvImport } = useFrameData();
   return (
     <AppFrame screen={route} current="cv" state={state}>
       <div className="flex min-w-0 flex-1 flex-col">
         <PageHeader title={t("frame.cv")}>
           <Button
-            kind="main"
+            // An import under way comes first, and its own button on the page leads to it.
+            kind={cvImport ? "quiet" : "main"}
             icon={Plus}
             onClick={() => {
               location.hash = `${base}cv/import`;
@@ -263,9 +276,12 @@ export function Cvs({ route, view, readAgain, now, state, ...actions }: CvsProps
   );
 }
 
+type CvsBodyProps = Omit<CvsProps, "route" | "state">;
+
 /** The list beside the open CV, or what the page says with no CV, or while it has none to show. */
-function CvsBody({ view, readAgain, now, choose, ownFile }: Omit<CvsProps, "route" | "state">) {
+function CvsBody({ view, readAgain, now, choose, ownFile, added }: CvsBodyProps) {
   const { t } = useTranslation();
+  const { cvImport } = useFrameData();
   if (view === undefined)
     return readAgain === undefined ? null : (
       <ReadFailed
@@ -282,6 +298,11 @@ function CvsBody({ view, readAgain, now, choose, ownFile }: Omit<CvsProps, "rout
         data-part="list"
         className="min-h-0 w-list-narrow shrink-0 page-scroll overflow-y-auto border-e border-line wide:w-list"
       >
+        {cvImport ? (
+          <div className="border-b border-line p-4">
+            <ImportUnderWay status={cvImport} />
+          </div>
+        ) : null}
         <ul aria-label={t("cvs.list")} className="flex flex-col gap-0.5 p-4">
           {view.cvs.map((cv) => (
             <li key={cv.id}>
@@ -290,7 +311,7 @@ function CvsBody({ view, readAgain, now, choose, ownFile }: Omit<CvsProps, "rout
           ))}
         </ul>
       </div>
-      <CvRecord key={open.id} cv={open} choose={choose} ownFile={ownFile} />
+      <CvRecord key={open.id} cv={open} added={added} choose={choose} ownFile={ownFile} />
     </div>
   );
 }

@@ -7,16 +7,19 @@ import {
   LoaderCircle,
   type LucideIcon,
   Square,
+  Trash2,
   X,
 } from "lucide-react";
-import { Fragment } from "react";
+import { Fragment, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { CV_FILE_BYTES_MAX, CV_FILES_MAX } from "../../shared/import.ts";
 import { count, kilobytes, megabytes } from "../format.ts";
 import { useLocale } from "../i18n.ts";
 import { cliWords } from "../settings/providers/provider-words.ts";
 import { Button, CutText, Dot, Icon, IconButton, PAGE_ICON } from "@applycalm/ui";
+import { Opening } from "./Opening.tsx";
 import type { ImportActions, ImportFile, ReadState } from "./view.ts";
+import { whenWords } from "../when-words.ts";
 
 const DONE = { icon: Check, className: "text-success" };
 const FAILED = { icon: CircleAlert, className: "text-danger" };
@@ -88,7 +91,7 @@ function FileFacts({ file }: { readonly file: ImportFile }) {
 
 interface FileRowProps {
   readonly file: ImportFile;
-  /** Before Read my CVs, when the person can still take a file out. */
+  /** The agent is not at work on the files, so the person can take one out. */
   readonly ready: boolean;
   readonly remove: (() => void) | undefined;
 }
@@ -97,6 +100,7 @@ function FileRow({ file, ready, remove }: FileRowProps) {
   const { t } = useTranslation();
   const { words, help } = useStateWords();
   const failed = help[file.state];
+  const removes = ready && failed !== undefined;
   return (
     <li className="flex flex-col gap-2 px-4 py-3">
       <div className="flex items-center gap-3">
@@ -122,16 +126,49 @@ function FileRow({ file, ready, remove }: FileRowProps) {
       {failed === undefined ? null : (
         <div role="alert" className="flex items-start gap-3 ps-11">
           <p className="flex-1 text-small text-ink-muted">{failed}</p>
-          <Button
-            kind="plain"
-            aria-label={t("import.removeFile", { file: file.name })}
-            onClick={remove}
-          >
-            {t("import.remove")}
-          </Button>
+          {removes ? (
+            <Button
+              kind="plain"
+              aria-label={t("import.removeFile", { file: file.name })}
+              onClick={remove}
+            >
+              {t("import.remove")}
+            </Button>
+          ) : null}
         </div>
       )}
     </li>
+  );
+}
+
+interface SortingProps extends Pick<ReadingFilesProps, "files" | "actions" | "since"> {
+  readonly stopping: boolean;
+}
+
+/** The AI at work on the files: on how many, since when, and Stop. */
+function Sorting({ files, actions, since, stopping }: SortingProps) {
+  const { t } = useTranslation();
+  const locale = useLocale();
+  const [now] = useState(() => new Date());
+  const sorted = files.filter((file) => file.state === "sorting").length;
+  return (
+    <div className="flex items-start gap-3">
+      <div role="status" className="flex flex-1 flex-col gap-1 text-small text-ink-muted">
+        {since === undefined || stopping ? null : (
+          <p className="tabular-nums">
+            {t("import.sortingSince", {
+              count: sorted,
+              files: count(sorted, locale),
+              when: whenWords(t, since, now, locale).when,
+            })}
+          </p>
+        )}
+        <p>{stopping ? t("import.stopping") : t("import.sortingNote")}</p>
+      </div>
+      <Button kind="quiet" icon={Square} disabled={stopping} onClick={actions?.stop}>
+        {t("import.stop")}
+      </Button>
+    </div>
   );
 }
 
@@ -142,6 +179,12 @@ interface ReadingFilesProps {
   readonly files: readonly ImportFile[];
   /** The files are read and the agent waits for Read my CVs. */
   readonly ready?: boolean;
+  /** More files are being opened. */
+  readonly opening?: boolean;
+  /** When the AI began to read the files, once that is known. */
+  readonly since?: Date | undefined;
+  /** The person stopped the AI, whose program has not ended yet. */
+  readonly stopping?: boolean;
   /** A question about where the files' text goes stands above them. */
   readonly asking?: boolean;
   readonly actions: ImportActions | undefined;
@@ -152,6 +195,9 @@ export function ReadingFiles({
   files,
   ready = false,
   asking = false,
+  opening = false,
+  since,
+  stopping = false,
   actions,
   openCodeModel,
   piModel,
@@ -171,6 +217,7 @@ export function ReadingFiles({
           />
         ))}
       </ul>
+      {opening ? <Opening /> : null}
       {ready ? (
         <div className="flex items-start gap-3">
           <p className="min-w-0 flex-1 text-small wrap-anywhere text-ink-muted">
@@ -184,19 +231,17 @@ export function ReadingFiles({
                     ? null
                     : t("import.readyNote")}
           </p>
-          <Button kind="quiet" icon={FilePlus} onClick={actions?.choose}>
-            {t("import.addFiles")}
-          </Button>
+          <div className="flex shrink-0 gap-2">
+            <Button kind="quiet" icon={FilePlus} disabled={opening} onClick={actions?.choose}>
+              {t("import.addFiles")}
+            </Button>
+            <Button kind="quiet" icon={Trash2} onClick={actions?.startOver}>
+              {t("import.removeAll")}
+            </Button>
+          </div>
         </div>
       ) : (
-        <div className="flex items-start gap-3">
-          <p role="status" className="flex-1 text-small text-ink-muted">
-            {t("import.sortingNote")}
-          </p>
-          <Button kind="quiet" icon={Square} onClick={actions?.stop}>
-            {t("import.stop")}
-          </Button>
-        </div>
+        <Sorting files={files} actions={actions} since={since} stopping={stopping} />
       )}
     </section>
   );

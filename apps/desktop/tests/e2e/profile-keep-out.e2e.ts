@@ -81,7 +81,7 @@ async function importCvs(page: Page): Promise<void> {
     },
     { names: FILES, bytes: CV_PDF, to: await usualAgent(page) },
   );
-  assert.deepEqual(saved, { kind: "saved" });
+  assert.deepEqual(saved, { kind: "saved", cvs: [1, 2] });
   assert.deepEqual(await cvsOf(page), {
     Maps: ["Frontend engineer", ENTRY],
     Support: ["Frontend engineer"],

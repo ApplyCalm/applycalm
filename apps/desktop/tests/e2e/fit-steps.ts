@@ -163,7 +163,7 @@ export async function importCvs(page: Page, support = SUPPORT): Promise<void> {
     },
     { maps: MAPS, support, bytes: CV_PDF, to: await usualAgent(page) },
   );
-  assert.deepEqual(saved, { kind: "saved" });
+  assert.deepEqual(saved, { kind: "saved", cvs: [1, 2] });
   // The turns' scripts name Support, and the job both show, by the ids the workspace gives them.
   const cvs = await page.evaluate(() => window.applycalm.listCvs());
   assert.deepEqual(

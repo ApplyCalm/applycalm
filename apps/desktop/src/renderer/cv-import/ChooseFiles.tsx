@@ -4,13 +4,20 @@ import { useTranslation } from "react-i18next";
 import { count } from "../format.ts";
 import { useLocale } from "../i18n.ts";
 import { Button, Icon, PAGE_ICON } from "@applycalm/ui";
+import { Opening } from "./Opening.tsx";
 import type { ImportActions } from "./view.ts";
 
 // The page takes the drop, so the window never opens a dropped file as a page.
 const take = (event: DragEvent) => event.preventDefault();
 
+interface ChooseFilesProps {
+  readonly actions: ImportActions | undefined;
+  /** The first files are being opened. */
+  readonly opening: boolean;
+}
+
 /** Before any file: where to drop the CVs, the button that does the same, and what happens next. */
-export function ChooseFiles({ actions }: { readonly actions: ImportActions | undefined }) {
+export function ChooseFiles({ actions, opening }: ChooseFilesProps) {
   const { t } = useTranslation();
   const locale = useLocale();
   const steps = [t("import.stepRead"), t("import.stepSort"), t("import.stepCheck")];
@@ -33,9 +40,13 @@ export function ChooseFiles({ actions }: { readonly actions: ImportActions | und
           <Icon icon={FileUp} className={PAGE_ICON.pink} />
         </span>
         <p className="text-heading font-medium">{t("import.drop")}</p>
-        <p className="max-w-md text-small text-ink-muted">{t("import.dropHint")}</p>
+        {opening ? (
+          <Opening />
+        ) : (
+          <p className="max-w-md text-small text-ink-muted">{t("import.dropHint")}</p>
+        )}
         {/* A button does what dropping does, so no one needs to drag (WCAG 2.2, 2.5.7). */}
-        <Button kind="main" icon={FileUp} onClick={actions?.choose}>
+        <Button kind="main" icon={FileUp} disabled={opening} onClick={actions?.choose}>
           {t("import.choose")}
         </Button>
       </div>

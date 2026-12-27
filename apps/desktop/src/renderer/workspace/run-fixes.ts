@@ -74,6 +74,8 @@ const FIXES: Partial<Record<RunEnd | RefusedReason, FixesOf>> = {
   modelNotListed: onlyMenu,
   piPictures: onlyMenu,
   picturesUnsupported: onlyMenu,
+  // The question an import asks: a no is another agent.
+  provider: onlyAgent,
   codexError: onlyAgent,
   excludedCv: profile,
   excludedCvCard: profile,

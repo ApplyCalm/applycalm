@@ -245,7 +245,7 @@ async function imports(page: Page, language: Language): Promise<void> {
       })),
     },
   );
-  assert.deepEqual(saved, { kind: "saved" });
+  assert.deepEqual(saved, { kind: "saved", cvs: FILES.map((_, index) => index + 1) });
 }
 
 /** From a new application to its fit card, with the person's yes to the form or the job board. */

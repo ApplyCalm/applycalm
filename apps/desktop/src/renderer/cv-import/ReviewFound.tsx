@@ -8,7 +8,11 @@ import { someYears } from "../profile/parts.tsx";
 import { ChoiceGroup, Dot, Icon, PAGE_ICON, TextField } from "@applycalm/ui";
 import type { Fields } from "../profile/form-values.ts";
 import { type EntryEditing, FoundRow } from "./FoundRow.tsx";
-import { FIELD } from "./view.ts";
+import { FIELD } from "../../shared/import-fields.ts";
+import type { ProblemsByField } from "./live.ts";
+import { NoCvFrom } from "./NoCvFrom.tsx";
+import { useProblemWords } from "./problem-words.ts";
+import { StartOver } from "./StartOver.tsx";
 
 function Section({ title, children }: { readonly title: string; readonly children: ReactNode }) {
   const id = useId();
@@ -22,11 +26,11 @@ function Section({ title, children }: { readonly title: string; readonly childre
   );
 }
 
-/** What the review's fields hold, how a change reaches the page, and each CV name left empty. */
+/** What the review's fields hold, how a change reaches the page, and what Save cannot take. */
 interface FieldsProps {
   readonly fields: Fields;
   readonly change: (name: string, value: string) => void;
-  readonly problems: Readonly<Record<string, "required">>;
+  readonly problems: ProblemsByField;
 }
 
 interface CvToKeepProps extends FieldsProps {
@@ -38,6 +42,7 @@ interface CvToKeepProps extends FieldsProps {
 function CvToKeep({ cv, at, fields, change, problems }: CvToKeepProps) {
   const { t } = useTranslation();
   const language = useLanguage();
+  const wordsOf = useProblemWords();
   const detail = t("import.cvFieldOf", { file: cv.file });
   const name = FIELD.cvName(at);
   const title = FIELD.cvTitle(at);
@@ -55,13 +60,14 @@ function CvToKeep({ cv, at, fields, change, problems }: CvToKeepProps) {
           detail={detail}
           defaultValue={fields(name)}
           onChange={(value) => change(name, value)}
-          error={problems[name] === undefined ? undefined : t("form.required")}
+          error={wordsOf(problems[name])}
         />
         <TextField
           label={t("import.cvTitle")}
           detail={detail}
           defaultValue={fields(title)}
           onChange={(value) => change(title, value)}
+          error={wordsOf(problems[title])}
         />
       </div>
     </li>
@@ -200,47 +206,61 @@ function Groups({ title, groups, ...rest }: GroupsProps) {
 /** The person's name, asked for when no file and no profile gives it. */
 function NameField({ fields, change, problems }: FieldsProps) {
   const { t } = useTranslation();
+  const wordsOf = useProblemWords();
   return (
     <TextField
       label={t("contact.name")}
       description={t("import.nameMissing")}
       defaultValue={fields(FIELD.fullName)}
       onChange={(value) => change(FIELD.fullName, value)}
-      error={problems[FIELD.fullName] === undefined ? undefined : t("form.required")}
+      error={wordsOf(problems[FIELD.fullName])}
     />
   );
 }
 
-/** What the review holds and asks of the person. */
-function FoundIntro() {
+/** What the review holds and asks of the person, and the way back to the files. */
+function FoundIntro({ startOver, saving }: Pick<ReviewFoundProps, "startOver" | "saving">) {
   const { t } = useTranslation();
   return (
     <div className="flex flex-col gap-1">
       <p className="text-body">{t("import.found")}</p>
       <p className="text-small text-ink-muted">{t("import.leftOut")}</p>
+      <div className="mt-2 flex items-start gap-3">
+        <p className="min-w-0 flex-1 text-small text-pretty text-ink-muted">
+          {t("import.keptHere")}
+        </p>
+        <StartOver held={saving} startOver={startOver} />
+      </div>
     </div>
   );
 }
 
 interface ReviewFoundProps extends FieldsProps {
   readonly review: ImportReview;
+  /** The names of the files no CV came from. */
+  readonly leftOut: readonly string[];
   /** Which entry is open for editing, and how one opens. */
   readonly editing: EntryEditing;
+  readonly startOver: (() => void) | undefined;
+  /** Save is under way. */
+  readonly saving: boolean;
 }
 
 /** What the agent found in the files, for the person to check before anything is saved. */
-export function ReviewFound({ review, editing, ...state }: ReviewFoundProps) {
+export function ReviewFound(props: ReviewFoundProps) {
+  const { review, leftOut, editing, startOver, saving, ...state } = props;
   const { t } = useTranslation();
   const { fields, change } = state;
   return (
     <div className="flex flex-col gap-8">
-      <FoundIntro />
+      <FoundIntro startOver={startOver} saving={saving} />
       <Section title={t("import.cvs")}>
         <ul className="flex flex-col gap-3">
           {review.cvs.map((cv, at) => (
             <CvToKeep key={cv.file} cv={cv} at={at} {...state} />
           ))}
         </ul>
+        <NoCvFrom files={leftOut} />
         <p className="text-small text-pretty text-ink-muted">{t("import.cvsKeepFile")}</p>
       </Section>
       {review.contact.length === 0 && !review.nameMissing ? null : (
