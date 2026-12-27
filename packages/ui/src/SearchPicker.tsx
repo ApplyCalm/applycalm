@@ -20,6 +20,14 @@ export interface PickerChoice {
   readonly mark?: ReactNode;
 }
 
+/** What a picker offers for typed words that none of its choices holds. */
+export interface PickerNew {
+  readonly label: (typed: string) => string;
+  /** What adding it does, in quiet words under the name. */
+  readonly description: string;
+  readonly onAdd: (typed: string) => void;
+}
+
 /** Asks to open or close the list, with the event that closed it, as a press or a key. */
 type OpenChange = (open: boolean, details?: { readonly event: Event }) => void;
 
@@ -51,6 +59,8 @@ interface SearchPickerProps {
   /** Keep keyboard focus while the choices are being checked. */
   readonly readOnly?: boolean | undefined;
   readonly groups: readonly PickerGroup[];
+  /** Lets the person add what they typed, once nothing in the list is like it. */
+  readonly adds?: PickerNew | undefined;
   readonly words: PickerWords;
   readonly side: "top" | "bottom";
   readonly align: "start" | "end";
@@ -85,6 +95,12 @@ function itemGroups(groups: readonly PickerGroup[]): ItemGroup[] {
     })),
   }));
 }
+
+/** The one choice that adds the words `typed`. No choice of the caller's is in its group. */
+const newItem = ({ label, description }: PickerNew, typed: string): ItemGroup => ({
+  label: undefined,
+  items: [{ value: typed, label: label(typed), description, group: -1, key: "new" }],
+});
 
 function Choice({ item }: { readonly item: Item }) {
   return (
@@ -264,6 +280,24 @@ function useOpen(props: SearchPickerProps) {
   };
 }
 
+/** The choices of the list, with one for the words typed where a caller lets the person add them. */
+function useChoices({ groups, adds }: SearchPickerProps, query: string) {
+  const { contains } = Combobox.useFilter();
+  // A name typed with a composed accent matches one stored with a separate mark (T3 Code).
+  const filter = (item: Item, sought: string) =>
+    item.group < 0 || contains(item.label.normalize("NFC"), sought.normalize("NFC"));
+  const known = itemGroups(groups);
+  const typed = query.trim();
+  const unknown = typed !== "" && !known.some(({ items }) => items.some((at) => filter(at, typed)));
+  return {
+    groups: adds !== undefined && unknown ? [...known, newItem(adds, typed)] : known,
+    chosen: known.flatMap(({ items }) =>
+      items.filter((item) => groups[item.group]?.selected === item.value),
+    ),
+    filter,
+  };
+}
+
 /**
  * A button that opens a list to pick from, with a search box over the list, as T3 Code's branch
  * and model pickers are. Each group keeps one current choice; a pick closes the list, by the press
@@ -271,13 +305,12 @@ function useOpen(props: SearchPickerProps) {
  */
 export function SearchPicker(props: SearchPickerProps) {
   const { search, open, setOpen, actionsRef, button, ...keys } = useOpen(props);
-  const { contains } = Combobox.useFilter();
-  const groups = itemGroups(props.groups);
-  const chosen = groups.flatMap((group) =>
-    group.items.filter((item) => props.groups[item.group]?.selected === item.value),
-  );
+  const { groups, chosen, filter } = useChoices(props, search.query);
   const pick = (item: Item | undefined, details: { readonly event: Event }) => {
-    if (!props.readOnly && item !== undefined) props.groups[item.group]?.onPick(item.value);
+    if (!props.readOnly && item !== undefined) {
+      if (item.group < 0) props.adds?.onAdd(item.value);
+      else props.groups[item.group]?.onPick(item.value);
+    }
     setOpen(false, details);
   };
   const shared = {
@@ -297,9 +330,7 @@ export function SearchPicker(props: SearchPickerProps) {
     inputRef: (field: HTMLInputElement | null) => field?.setAttribute("aria-label", props.label),
     isItemEqualToValue: (item: Item, value: Item) => item.key === value.key,
     itemToStringLabel: (item: Item) => item.label,
-    // A name typed with a composed accent matches one stored with a separate mark (T3 Code).
-    filter: (item: Item, typed: string) =>
-      contains(item.label.normalize("NFC"), typed.normalize("NFC")),
+    filter,
   };
   const body = (
     <>
@@ -308,7 +339,7 @@ export function SearchPicker(props: SearchPickerProps) {
     </>
   );
   // With more than one group, each keeps its own choice, so the list holds several at once.
-  return groups.length > 1 ? (
+  return props.groups.length > 1 ? (
     <Combobox.Root
       {...shared}
       multiple

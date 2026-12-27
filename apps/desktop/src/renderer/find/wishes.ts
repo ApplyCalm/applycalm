@@ -38,17 +38,51 @@ function anyOf(names: readonly string[], language: Language): readonly string[] 
   return fits < 0 ? [] : [either(names.slice(0, fits + 1), language)];
 }
 
+/** A thing the person looks for, and which part of their profile it is, or their `own` words. */
+export interface SoughtChip {
+  readonly text: string;
+  readonly kind: "role" | "place" | "pay" | "own";
+  /** One switched off stays in view, and one press puts it back. */
+  readonly on: boolean;
+}
+
 /** The person's job preferences as wishes: the role, the place and the pay. */
-export function wishesOf(
+function preferred(
   preferences: Preferences | undefined,
   { t, language, locale }: Tongue,
-): readonly string[] {
+): readonly Pick<SoughtChip, "text" | "kind">[] {
   if (preferences === undefined) return [];
   const { roles, places, remote, salary } = preferences;
   const pay = salary && salaryText(t, locale, salary);
+  const place = anyOf([...places, ...(remote ? [t("findJobs.remote")] : [])], language);
   return [
-    ...anyOf(roles, language),
-    ...anyOf([...places, ...(remote ? [t("findJobs.remote")] : [])], language),
-    ...(pay === undefined ? [] : [pay]),
+    ...anyOf(roles, language).map((text) => ({ text, kind: "role" as const })),
+    ...place.map((text) => ({ text, kind: "place" as const })),
+    ...(pay === undefined ? [] : [{ text: pay, kind: "pay" as const }]),
   ];
+}
+
+export const wishesOf = (preferences: Preferences | undefined, tongue: Tongue): readonly string[] =>
+  preferred(preferences, tongue).map(({ text }) => text);
+
+interface Said {
+  readonly own: readonly string[];
+  /** Whether the person writes what they look for, which then says the role and the place. */
+  readonly writes: boolean;
+  /** The chips of the profile the person switched themselves. */
+  readonly switched: ReadonlyMap<string, boolean>;
+}
+
+/** The chips of the profile, each on or off, and those the person added. */
+export function chipsOf(
+  preferences: Preferences | undefined,
+  tongue: Tongue,
+  { own, writes, switched }: Said,
+): readonly SoughtChip[] {
+  const profile = preferred(preferences, tongue).map((chip) => ({
+    ...chip,
+    on: switched.get(chip.text) ?? !(writes && chip.kind !== "pay"),
+  }));
+  const more = own.filter((text) => !profile.some((chip) => chip.text === text));
+  return [...profile, ...more.map((text) => ({ text, kind: "own" as const, on: true }))];
 }

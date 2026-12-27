@@ -29,6 +29,7 @@ import {
   listedTurn,
   openList,
   personOf,
+  listCard,
   pressAndAgree,
   savePerson,
   scriptTurns,
@@ -84,11 +85,14 @@ async function begins({ page, say, language, picture }: Way) {
 async function agrees({ page, say, picture }: Way, userData: string, address: string) {
   await openList(page, say, address);
   await findHere(page, say).click();
-  const dialog = page.getByRole("dialog");
-  await shown(dialog.getByRole("heading", { name: new RegExp(SITE, "u") }), { timeout: STEP_MS });
+  const card = listCard(page);
+  await shown(card.getByRole("heading", { name: new RegExp(SITE, "u") }), { timeout: STEP_MS });
+  // The page they say yes to is named, and stays in view beside the card.
+  await shown(card.getByText(address, { exact: true }));
+  await shown(page.locator("[data-part=page]"));
   await picture("site");
-  await dialog.getByRole("button", { name: say("findJobs.site.no") }).click();
-  await shown(dialog, { state: "detached" });
+  await card.getByRole("button", { name: say("findJobs.site.no") }).click();
+  await shown(card, { state: "detached" });
   await shown(main(page).getByRole("heading", { name: say("findJobs.state.newTitle") }));
   await pressAndAgree(page, say);
   await shown(groupOf(page, say("findJobs.look.good")), { timeout: STEP_MS });
@@ -315,7 +319,7 @@ async function asksOnceMore(page: Page, say: Say) {
   await page.goto(`applycalm://app/index.html${list}`);
   await shown(page.locator("[data-part=find-here]:not(:disabled)"), { timeout: STEP_MS });
   await findHere(page, say).click();
-  await shown(page.getByRole("dialog").getByRole("heading", { name: new RegExp(SITE, "u") }));
+  await shown(listCard(page).getByRole("heading", { name: new RegExp(SITE, "u") }));
 }
 
 void test(

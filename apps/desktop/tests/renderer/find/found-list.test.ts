@@ -3,7 +3,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { FoundJob, Look } from "../../../src/shared/find-jobs.ts";
-import { foundList, stillTicked, ticked } from "../../../src/renderer/find/found-list.ts";
+import {
+  foundList,
+  namesPay,
+  stillTicked,
+  ticked,
+  whysOf,
+} from "../../../src/renderer/find/found-list.ts";
 
 const PAY = "From €70,000 a year";
 const german = { label: "German", kind: "must" as const, quote: "Deutsch C1" };
@@ -45,7 +51,7 @@ const look = (jobs: readonly FoundJob[], given: Partial<Look> = {}): Look => ({
 });
 const ids = (rows: readonly { readonly job: FoundJob }[]) => rows.map((row) => row.job.id);
 
-void test("the jobs stand in three groups, each in the order of the page", () => {
+void test("the jobs stand in groups, each in the order of the page", () => {
   const list = foundList(
     look([
       job("1", { wishes: { [PAY]: "unknown" } }),
@@ -56,12 +62,38 @@ void test("the jobs stand in three groups, each in the order of the page", () =>
     ]),
   );
   assert.deepEqual(
-    [ids(list.good), ids(list.look), ids(list.out)],
-    [["2", "5"], ["1", "4"], ["3"]],
+    [ids(list.good), ids(list.look), ids(list.open), ids(list.out)],
+    [["2", "5"], ["1"], ["4"], ["3"]],
   );
   assert.deepEqual(list.look[0]?.missing, [PAY]);
   assert.deepEqual(list.out[0]?.because, { wish: PAY });
   assert.equal(list.unjudged, 1);
+});
+
+void test("Left out says why, with how many jobs each reason holds for", () => {
+  const jobs = [
+    job("1", { facts: [german] }),
+    job("2", { verdict: "out" }),
+    job("3", { facts: [german] }),
+    job("4", { facts: [plus] }),
+    job("5", { wishes: { [PAY]: "no" } }),
+    job("6"),
+  ];
+  const { out } = foundList(look(jobs, { filters: [{ label: "German", keep: "out" }] }));
+  assert.deepEqual(whysOf(out), [
+    { kind: "requires", what: "German", count: 2 },
+    { kind: "unfit", what: "", count: 1 },
+    { kind: "mentions", what: "German", count: 1 },
+    { kind: "against", what: PAY, count: 1 },
+  ]);
+  const only = foundList(look(jobs.slice(5), { filters: [{ label: "German", keep: "only" }] }));
+  assert.deepEqual(whysOf(only.out), [{ kind: "silent", what: "German", count: 1 }]);
+});
+
+void test("a posting silent on a pay the person wants says so once", () => {
+  assert.ok(namesPay(["Berlin", "From €70,000 a year"]));
+  assert.ok(namesPay(["٤٠٬٠٠٠ جنيه"]));
+  assert.ok(!namesPay(["Berlin", "4 days a week"]));
 });
 
 void test("each wish and answer in use is a chip, and what is off is offered again", () => {

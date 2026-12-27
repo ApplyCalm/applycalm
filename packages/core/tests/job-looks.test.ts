@@ -10,6 +10,7 @@ import { deleteApplication } from "../src/delete.ts";
 import { join } from "node:path";
 import {
   addLook,
+  addWish,
   agreeToSite,
   beginRead,
   endLook,
@@ -249,6 +250,23 @@ void test("a wish goes off and on, and a filter is set, changed and taken off", 
     const back = await inStore(folder, lookOf(search));
     assert.deepEqual(back.wishes, [{ text: REMOTE, on: true }]);
     assert.deepEqual(back.filters[0], { label: "German", keep: "show" });
+  }));
+
+void test("a wish added to a list has every job judged again, and one it has goes on", () =>
+  inFolder(async (folder) => {
+    const search = await looked(folder);
+    const { jobs } = await inStore(folder, lookOf(search));
+    const said = { verdict: "good", fits: null, gap: null, cv: null } as const;
+    await inStore(folder, keepJudged(search, new Map(jobs.map(({ id }) => [id, said]))));
+    await inStore(folder, setWish(search, REMOTE, false));
+    await inStore(folder, addWish(search, REMOTE));
+    assert.deepEqual(await inStore(folder, toJudge(search)), []);
+    await inStore(folder, addWish(search, "Four days a week"));
+    assert.equal((await inStore(folder, toJudge(search))).length, jobs.length);
+    assert.deepEqual((await inStore(folder, lookOf(search))).wishes, [
+      { text: REMOTE, on: true },
+      { text: "Four days a week", on: true },
+    ]);
   }));
 
 void test("a job is ready to start until an application stands on its address", () =>

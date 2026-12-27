@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { addCv } from "@applycalm/core/cvs";
-import { listLooks, lookOf, setWish } from "@applycalm/core/job-looks";
+import { listLooks, lookOf } from "@applycalm/core/job-looks";
 import { addEntry } from "@applycalm/core/profile";
 import { removeSearch } from "@applycalm/core/searches";
 import { CodexTurnFailed } from "@applycalm/harness-bridge/codex/turn-failure";
@@ -72,7 +72,12 @@ void test("the card comes before the first read of a site, and a yes holds for t
     turns: [() => fakeHarness([LISTED])],
     profile: false,
   });
-  assert.deepEqual(await flow.here({ ...HERE, agreed: null }), { kind: "ask", site: SITE });
+  assert.deepEqual(await flow.here({ ...HERE, agreed: null }), {
+    kind: "ask",
+    site: SITE,
+    title: "Frontend jobs",
+    address: LIST,
+  });
   // A yes to another site's card, or to one that names another AI, is none to this one.
   for (const other of [{ site: "other.example.com" }, { to: { ...CODEX, model: "gpt-9" } }])
     assert.equal((await flow.here({ ...HERE, agreed: { ...HERE.agreed, ...other } })).kind, "ask");
@@ -193,30 +198,6 @@ void test("the next jobs of a list are read only while its page is the one on sh
   // The site may note the job the person looks at in the address of its list.
   seen.address = `${LIST}&open=1`;
   assert.equal(started(await flow.here(more)), search);
-});
-
-void test("a wish taken off keeps its answers, so it can come back with no AI", async () => {
-  let task = "";
-  const { flow, look, workspace, seen } = await flowOn({
-    turns: [() => fakeHarness([LISTED], {}, (words) => Promise.resolve(void (task = words)))],
-    profile: false,
-  });
-  const search = started(await flow.here(HERE));
-  await look(search);
-  await workspace(setWish(search, "Berlin or remote", false));
-  await flow.here({ ...HERE, search: String(search), wishes: [] });
-  const off = await look(search);
-  assert.match(task, /Berlin or remote/);
-  assert.deepEqual(off.wishes, [{ text: "Berlin or remote", on: false }]);
-  const turns = seen.turns;
-  await workspace(setWish(search, "Berlin or remote", true));
-  const back = await look(search);
-  assert.deepEqual(back.wishes, [{ text: "Berlin or remote", on: true }]);
-  assert.deepEqual(
-    back.jobs.map(({ wishes }) => wishes),
-    [{ "Berlin or remote": "yes" }, { "Berlin or remote": "no" }],
-  );
-  assert.equal(seen.turns, turns);
 });
 
 void test("jobs judged in two calls of one turn are both kept", async () => {

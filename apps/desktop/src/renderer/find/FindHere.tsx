@@ -1,68 +1,18 @@
-// Find jobs here: the press that has ApplyCalm read the page on show, the card a site gets once
-// before its first read, and why a page was not read (ARCHITECTURE §6.6).
-import { JOBS_MAX } from "@applycalm/core/job-groups";
-import { Button, Dialog, Icon, IconButton } from "@applycalm/ui";
-import { CircleAlert, RotateCcw, SearchCheck, X } from "lucide-react";
-import { type ReactNode, use, useMemo, useRef } from "react";
+// Find jobs here: the press that has ApplyCalm read the page on show, and why a page was not read
+// (ARCHITECTURE §6.6). The card a site gets before its first read is SiteCard.tsx.
+import { Button, Icon, IconButton } from "@applycalm/ui";
+import { CircleAlert, ExternalLink, RotateCcw, SearchCheck, X } from "lucide-react";
+import { type ReactNode, use, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import type { TabState } from "../../shared/browser.ts";
-import { type ShownAgent, shownAgentOf, type StartsWith } from "../../shared/shown-agent.ts";
-import { count, isolated } from "../format.ts";
-import { CoveredContext } from "../frame/covered.ts";
-import { useLocale } from "../i18n.ts";
+import type { StartsWith } from "../../shared/shown-agent.ts";
+import { PageLink } from "../workspace/PageLink.tsx";
 import { ROW } from "../workspace/PointBar.tsx";
 import { canSavePage } from "../workspace/save-page.ts";
 import { FindHereContext, type Refusal, useFindHere } from "./find-here.ts";
 import { lookHash } from "./find-route.ts";
-import { recipientOf } from "./recipient.ts";
 
-interface SiteCardProps {
-  readonly site: string;
-  readonly agent: StartsWith;
-  /** Hears the AI the card named. */
-  readonly onYes: (to: ShownAgent) => void;
-  readonly onNo: () => void;
-}
-
-/** The card a site gets once: what is read there, who gets it and what the site may do. */
-function SiteCard({ site, agent, onYes, onNo }: SiteCardProps) {
-  const { t } = useTranslation();
-  const locale = useLocale();
-  const no = useRef<HTMLButtonElement>(null);
-  const { name, vendor, byAccount } = recipientOf(t, agent);
-  const unnamed = byAccount
-    ? t("findJobs.site.codex", { name })
-    : t("findJobs.site.settings", { name });
-  return (
-    <Dialog
-      open
-      narrow
-      onClose={onNo}
-      focusFirst={no}
-      title={t("findJobs.site.title", { site: isolated(site) })}
-      footer={
-        <>
-          <Button ref={no} onClick={onNo}>
-            {t("findJobs.site.no")}
-          </Button>
-          <Button kind="main" icon={SearchCheck} onClick={() => onYes(shownAgentOf(agent))}>
-            {t("findJobs.site.yes")}
-          </Button>
-        </>
-      }
-    >
-      <p className="text-body">{t("findJobs.site.reads", { max: count(JOBS_MAX, locale) })}</p>
-      <p className="text-body">
-        {vendor === undefined ? unnamed : t("findJobs.site.vendor", { vendor, name })}
-      </p>
-      <p className="text-body">{t("findJobs.site.compared")}</p>
-      <p className="text-body">{t("findJobs.site.limits")}</p>
-      <p className="text-small text-ink-muted">{t("findJobs.site.once")}</p>
-    </Dialog>
-  );
-}
-
-/** Gives every browser of the app the one press, and shows a site's card over whatever page. */
+/** Gives every browser of the app the one press, and the pane beside it the card of a site. */
 export function FindHereProvider({
   agent,
   children,
@@ -71,18 +21,12 @@ export function FindHereProvider({
   readonly children: ReactNode;
 }) {
   const here = useFindHere();
-  const covered = use(CoveredContext);
-  const { asks, press, more, pressing, refusal, dismiss } = here;
+  const { asks, press, more, openList, pressing, refusal, dismiss } = here;
   const value = useMemo(
-    () => ({ press, more, pressing, refusal, dismiss }),
-    [press, more, pressing, refusal, dismiss],
+    () => ({ press, more, openList, pressing, refusal, dismiss, asks, agent }),
+    [press, more, openList, pressing, refusal, dismiss, asks, agent],
   );
-  return (
-    <FindHereContext value={value}>
-      <CoveredContext value={covered || asks !== undefined}>{children}</CoveredContext>
-      {asks === undefined || covered ? null : <SiteCard {...asks} agent={agent} />}
-    </FindHereContext>
-  );
+  return <FindHereContext value={value}>{children}</FindHereContext>;
 }
 
 interface ButtonProps {
@@ -158,6 +102,14 @@ export function FindHereRow() {
           }}
         >
           {t("findJobs.here.busyOpen")}
+        </Button>
+      ) : null}
+      {refusal?.kind === "refused" && refusal.why === "private" ? (
+        <PageLink to="workspace/new" words={t("findJobs.here.one")} />
+      ) : null}
+      {refusal?.kind === "refused" && refusal.why === "otherPage" ? (
+        <Button size="small" icon={ExternalLink} onClick={here.openList}>
+          {t("findJobs.look.page")}
         </Button>
       ) : null}
       {refusal !== undefined && helpsAgain(refusal) ? (

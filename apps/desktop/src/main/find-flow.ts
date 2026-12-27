@@ -4,6 +4,7 @@ import { isPrivatePage } from "@applycalm/browser-engine/private-page";
 import { JOBS_MAX } from "@applycalm/core/job-groups";
 import {
   addLook,
+  addWish,
   agreeToSite,
   beginRead,
   endLook,
@@ -17,7 +18,15 @@ import {
 } from "@applycalm/core/job-looks";
 import { SearchNotFound } from "@applycalm/core/searches";
 import { Effect } from "effect";
-import type { Look, LookHere, LookProblem, LookRefused, LookStarted } from "../shared/find-jobs.ts";
+import {
+  type AddWish,
+  type Look,
+  type LookHere,
+  type LookProblem,
+  type LookRefused,
+  type LookStarted,
+  WISHES_MAX,
+} from "../shared/find-jobs.ts";
 import { searchNameOf, searchNumber } from "../shared/searches.ts";
 import {
   type AgentTurnOptions,
@@ -53,6 +62,8 @@ export interface FindFlow {
   readonly here: (ask: LookHere) => Promise<LookStarted>;
   /** Judges the jobs of a look that nobody judged yet. */
   readonly judge: (search: string) => Promise<LookStarted>;
+  /** Adds something to look for, and judges every job of the list again. */
+  readonly addWish: (add: AddWish) => Promise<LookStarted>;
   /** The provider the look of `search` waits for a yes to, as the person reads it. */
   readonly asks: (search: number) => Look["provider"];
   /** The person says yes to that provider, and the look goes on where it stood. */
@@ -228,7 +239,10 @@ async function readHere(options: FindFlowOptions, { search, agreed, more }: Look
   // A card that named another AI than the one at work now is asked again.
   const says = agreed?.site === site && stillShown(agentOf(undefined), agreed.to);
   if (says) await workspace(agreeToSite(site));
-  else if (!(await workspace(siteAgreed(site)))) return { kind: "ask", site } as const;
+  else if (!(await workspace(siteAgreed(site)))) {
+    const { title, address } = page;
+    return { kind: "ask", site, title, address } as const;
+  }
   const read = await page.read(new Set(look?.jobs.map(({ address }) => address)));
   if ("refused" in read) return refused(read.refused);
   // The page can move on by itself while it is read, to one the person said no yes for.
@@ -267,6 +281,13 @@ function starters(options: FindFlowOptions, work: ReturnType<typeof works>) {
     work.begin(id, stepsOf(options, id).judges);
     return looking(id);
   };
+  const addsWish = async ({ search, text }: AddWish): Promise<LookStarted> => {
+    const id = Number(search);
+    const { wishes } = await workspace(lookOf(id));
+    if (wishes.length >= WISHES_MAX) throw new Error("This list holds as many wishes as it may");
+    await workspace(addWish(id, text));
+    return judge(search);
+  };
   const confirm = async (search: string): Promise<LookStarted> => {
     const id = Number(search);
     const asked = work.waits(id);
@@ -279,7 +300,7 @@ function starters(options: FindFlowOptions, work: ReturnType<typeof works>) {
     }
     return looking(id);
   };
-  return { here, judge, confirm };
+  return { here, judge, addsWish, confirm };
 }
 
 export function findFlow(options: FindFlowOptions): FindFlow {
@@ -293,10 +314,11 @@ export function findFlow(options: FindFlowOptions): FindFlow {
       const busy = work.busy();
       return busy === undefined ? step() : { kind: "busy", search: String(busy) };
     });
-  const { here, judge, confirm } = starters(options, work);
+  const { here, judge, addsWish, confirm } = starters(options, work);
   return {
     here: (ask) => inTurn(() => here(ask)),
     judge: (search) => inTurn(() => judge(search)),
+    addWish: (add) => inTurn(() => addsWish(add)),
     asks: (search) => {
       const provider = work.waits(search)?.ask.provider;
       if (provider === undefined) return null;

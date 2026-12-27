@@ -15,7 +15,7 @@ import { PageLink } from "../workspace/PageLink.tsx";
 import { FIND_ROUTE, lookInRoute, NEW_LOOK } from "./find-route.ts";
 import { ListHeader } from "./LookHead.tsx";
 import { LookPane } from "./LookPane.tsx";
-import { NewSteps } from "./LookNotice.tsx";
+import { NewSteps } from "./NewSteps.tsx";
 import { useLook } from "./use-looks.ts";
 
 function Unread({ gone, again }: { readonly gone: boolean; readonly again: () => void }) {

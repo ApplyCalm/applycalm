@@ -108,6 +108,7 @@ export async function flowOn(given: Given = {}) {
   };
   const page: OpenPage = {
     address: LIST,
+    title: "Frontend jobs",
     profile: "work",
     agentAtWork: false,
     read: (had) => {

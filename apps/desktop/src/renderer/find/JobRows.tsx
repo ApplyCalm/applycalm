@@ -15,9 +15,14 @@ import {
 import { type ReactNode, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { CHOSEN_MAX, type FoundJob } from "../../shared/find-jobs.ts";
-import { count, isolated, listed } from "../format.ts";
+import { count, isolated, listed, type Locale } from "../format.ts";
+import { NextStep } from "../applications/NextStep.tsx";
+import { useFrameData } from "../frame/frame-data.ts";
 import { useLanguage, useLocale } from "../i18n.ts";
-import type { ListRow } from "./found-list.ts";
+import { statusMark, statusWord } from "../workspace/words.ts";
+import { type ListRow, namesPay, whyOf, whysOf } from "./found-list.ts";
+
+type Counted = ReturnType<typeof whysOf>[number];
 
 export interface RowActions {
   readonly chosen: readonly string[];
@@ -40,22 +45,34 @@ function FactLine({ icon, iconClass, means, quote, children }: FactProps) {
     <p className="flex items-start gap-2 text-small" title={quote}>
       <Icon icon={icon} className={`mt-0.5 ${iconClass}`} />
       {means === undefined ? null : <span className="sr-only">{means}</span>}
-      <span className="min-w-0 flex-1 wrap-anywhere">
-        <bdi>{children}</bdi>
-      </span>
+      <span className="min-w-0 flex-1 wrap-anywhere">{children}</span>
     </p>
   );
 }
 
 /** Why a row is left out, in few words, or undefined where the gap says it. */
-function reasonOf(t: TFunction, { because }: ListRow): string | undefined {
-  if (because === undefined || because === "judged") return undefined;
-  if ("wish" in because) return t("findJobs.look.against", { what: isolated(because.wish) });
-  const label = isolated(because.label);
-  if (because.keep === "only") return t("findJobs.look.only", { label });
-  return because.keep === "plus"
-    ? t("findJobs.look.plus", { label })
-    : t("findJobs.look.out", { label });
+function reasonOf(t: TFunction, row: ListRow): string | undefined {
+  const why = whyOf(row);
+  if (why === undefined || why.kind === "unfit") return undefined;
+  const words = { what: isolated(why.what) };
+  if (why.kind === "against") return t("findJobs.look.against", words);
+  if (why.kind === "silent") return t("findJobs.out.isSilent", words);
+  return why.kind === "requires"
+    ? t("findJobs.out.isRequired", words)
+    : t("findJobs.out.isMentioned", words);
+}
+
+/** One reason with how many jobs it holds for, such as "2 require German". */
+function whyWords(t: TFunction, { kind, what, count: many }: Counted, locale: Locale): string {
+  const words = { n: count(many, locale), what: isolated(what) };
+  const all = {
+    unfit: t("findJobs.out.unfit", { count: many, ...words }),
+    against: t("findJobs.out.against", { count: many, ...words }),
+    requires: t("findJobs.out.requires", { count: many, ...words }),
+    mentions: t("findJobs.out.mentions", { count: many, ...words }),
+    silent: t("findJobs.out.silent", { count: many, ...words }),
+  };
+  return all[kind];
 }
 
 function Facts({ row }: { readonly row: ListRow }) {
@@ -100,6 +117,23 @@ function Facts({ row }: { readonly row: ListRow }) {
   );
 }
 
+/** How far a job's application came, as the row of Applications says it. */
+function Started({ id }: { readonly id: string }) {
+  const { t } = useTranslation();
+  const { workingOn, settled = [] } = useFrameData();
+  const application = [...workingOn, ...settled].find((each) => each.id === id);
+  if (application === undefined) return null;
+  if (application.waiting !== undefined || application.agent)
+    return <NextStep application={application} />;
+  const { icon, tone } = statusMark(application.status);
+  return (
+    <span className="flex items-center gap-1 text-meta text-ink-muted">
+      <Icon icon={icon} className={tone} />
+      {statusWord(t, application.status)}
+    </span>
+  );
+}
+
 /** Where the job is, or that its application stands already. */
 function Tick({ job, actions }: { readonly job: FoundJob; readonly actions: RowActions }) {
   const { t } = useTranslation();
@@ -121,22 +155,27 @@ function Tick({ job, actions }: { readonly job: FoundJob; readonly actions: RowA
         <Icon icon={CircleCheck} className="text-success" />
         {title}
       </span>
-      <a
-        href={`#workspace/${job.application}`}
-        aria-label={t("findJobs.look.startedNamed", { title: isolated(job.title) })}
-        className={`ms-6 rounded-chip text-small text-link underline ${FOCUS}`}
-      >
-        {t("findJobs.look.started")}
-      </a>
+      <span className="ms-6 flex flex-wrap items-center gap-x-3 gap-y-0.5">
+        <Started id={job.application} />
+        <a
+          href={`#workspace/${job.application}`}
+          aria-label={t("findJobs.look.startedNamed", { title: isolated(job.title) })}
+          className={`rounded-chip text-small text-link underline ${FOCUS}`}
+        >
+          {t("findJobs.look.started")}
+        </a>
+      </span>
     </div>
   );
 }
 
 function JobRow({ row, actions }: { readonly row: ListRow; readonly actions: RowActions }) {
   const { t } = useTranslation();
-  const { job } = row;
+  const { job, missing } = row;
   const on = actions.chosen.includes(job.id);
-  const about = [job.company, job.place, job.pay === "" ? t("findJobs.look.noPay") : job.pay]
+  // A wish for a pay that the posting is silent on says it already.
+  const noPay = namesPay(missing) ? "" : t("findJobs.look.noPay");
+  const about = [job.company, job.place, job.pay === "" ? noPay : job.pay]
     .filter((part) => part !== "")
     .map(isolated)
     .join(" · ");
@@ -155,6 +194,7 @@ function JobRow({ row, actions }: { readonly row: ListRow; readonly actions: Row
       <IconButton
         icon={ExternalLink}
         name={t("findJobs.look.openJob", { title: isolated(job.title) })}
+        className="-mt-1.5"
         onClick={() => actions.openJob(job.id)}
       />
     </li>
@@ -186,15 +226,21 @@ export function JobGroup({ name, rows, actions }: GroupProps) {
   );
 }
 
+interface LeftOutProps extends Omit<GroupProps, "name"> {
+  /** Whether no other job is listed, so there is nothing to fold these under. */
+  readonly alone: boolean;
+}
+
 /** The jobs left out, folded, each with its reason once the person opens them. */
-export function LeftOut({ rows, actions }: Omit<GroupProps, "name">) {
+export function LeftOut({ rows, actions, alone }: LeftOutProps) {
   const { t } = useTranslation();
   const language = useLanguage();
   const locale = useLocale();
   const id = useId();
-  const [open, setOpen] = useState(false);
+  const [folds, setFolds] = useState<boolean>();
   if (rows.length === 0) return null;
-  const why = [...new Set(rows.flatMap((row) => reasonOf(t, row) ?? []))];
+  const open = folds ?? alone;
+  const why = whysOf(rows).map((each) => whyWords(t, each, locale));
   return (
     <section aria-label={t("findJobs.look.leftOut")}>
       <h2>
@@ -202,16 +248,13 @@ export function LeftOut({ rows, actions }: Omit<GroupProps, "name">) {
           type="button"
           aria-expanded={open}
           aria-controls={id}
-          onClick={() => setOpen(!open)}
-          className={`flex w-full items-center gap-2 px-4 py-3 text-start text-body font-medium hover:bg-lit ${FOCUS}`}
+          onClick={() => setFolds(!open)}
+          className={`flex w-full items-start gap-2 px-4 py-3 text-start text-body font-medium hover:bg-lit ${FOCUS}`}
         >
           <Icon icon={open ? ChevronDown : ChevronRight} pointing={!open} />
           {t("findJobs.look.leftOut")}
-          <span className="min-w-0 flex-1 truncate text-small font-normal text-ink-muted">
-            {[
-              count(rows.length, locale),
-              ...(why.length === 0 ? [] : [listed(why, language)]),
-            ].join(" · ")}
+          <span className="min-w-0 flex-1 text-small font-normal text-ink-muted wrap-anywhere">
+            {[count(rows.length, locale), listed(why, language)].join(" · ")}
           </span>
         </button>
       </h2>

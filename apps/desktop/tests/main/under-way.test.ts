@@ -48,6 +48,7 @@ void test("a call that keeps the person's words is waited for, and a read is not
     FIND_CHANNELS.add,
     FIND_CHANNELS.confirm,
     FIND_CHANNELS.setWish,
+    FIND_CHANNELS.addWish,
     FIND_CHANNELS.setFilter,
     FIND_CHANNELS.start,
     FIND_CHANNELS.forgetSite,

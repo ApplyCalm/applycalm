@@ -1,19 +1,18 @@
 import { CircleAlert, RotateCw } from "lucide-react";
 import { type RefObject, use, useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, FOCUS, Icon } from "@applycalm/ui";
-import { Schema } from "effect";
-import { AddressTextSchema, pageOnShow, type TabState } from "../../shared/browser.ts";
+import { Button, Icon } from "@applycalm/ui";
+import { pageOnShow, type TabState } from "../../shared/browser.ts";
 import type { Settings } from "../../shared/settings.ts";
 import { CoveredContext } from "../frame/covered.ts";
 import { FindHereButton, FindHereRow } from "../find/FindHere.tsx";
 import { useFrameData } from "../frame/frame-data.ts";
 import { PaneDragContext } from "../frame/pane-drag.ts";
-import { NO_DRAFT, opened, tabMoved, typed } from "./address-draft.ts";
 import type { Control } from "./browser-control.ts";
 import { DrivingMark, NoPage, Tabs, TOOLBAR } from "./BrowserPane.tsx";
 import { HistoryButtons } from "./HistoryButtons.tsx";
 import { useDragStill } from "./drag-still.ts";
+import { AddressRefused, LiveAddress, useAddressField } from "./LiveAddress.tsx";
 import { type More, MoreMenu, useMore } from "./LiveMore.tsx";
 import { ProfileMark, ProfileRow, usePaneProfile, useProfileGroup } from "./PaneProfile.tsx";
 import { PageFindBar, usePageFind } from "./PageFindBar.tsx";
@@ -81,72 +80,6 @@ function usePlacement(
       window.applycalm.placeBrowser(null).catch(onTrouble);
     };
   }, [area, away, covered, onPlaced, onTrouble]);
-}
-
-interface AddressProps {
-  /** The tab's address, which the field shows until the person types. */
-  readonly shown: string;
-  readonly onTrouble: () => void;
-  /** The bridge answered, so a trouble shown before is over. */
-  readonly onAnswer: () => void;
-}
-
-/** The address the person types, kept as `address-draft.ts` says. */
-function LiveAddress({ shown, onTrouble, onAnswer }: AddressProps) {
-  const { t } = useTranslation();
-  const [draft, setDraft] = useState(NO_DRAFT);
-  const [refused, setRefused] = useState(false);
-  const [lastShown, setLastShown] = useState(shown);
-  if (shown !== lastShown) {
-    setLastShown(shown);
-    setDraft(tabMoved(draft));
-  }
-  const text = draft.typed ?? shown;
-  // The address the tab shows now, which a send compares once it answers.
-  const nowShown = useRef(shown);
-  useEffect(() => {
-    nowShown.current = shown;
-  }, [shown]);
-  const submit = async () => {
-    const sending = text;
-    const before = shown;
-    // The bridge refuses an address it cannot take, which is the person's mistake, not a trouble.
-    if (!Schema.is(AddressTextSchema)(sending)) {
-      setRefused(true);
-      return;
-    }
-    const done = await window.applycalm.openPage(sending);
-    setRefused(!done);
-    if (done) setDraft((now) => opened(now, sending, nowShown.current !== before));
-    onAnswer();
-  };
-  return (
-    <form
-      className="mx-1 flex min-w-0 flex-1 @min-[44em]/toolbar:min-w-[12em]"
-      onSubmit={(event) => {
-        event.preventDefault();
-        submit().catch(onTrouble);
-      }}
-    >
-      <input
-        type="text"
-        dir={text === "" ? undefined : "ltr"}
-        inputMode="url"
-        spellCheck={false}
-        autoComplete="off"
-        aria-label={t("browser.address")}
-        aria-invalid={refused}
-        placeholder={t("browser.typeAddress")}
-        value={text}
-        onChange={(event) => {
-          const edit = event.target.value;
-          setDraft((now) => typed(now, edit));
-          setRefused(false);
-        }}
-        className={`h-8 min-w-0 flex-1 rounded-control border border-line-strong bg-surface px-3 text-small text-ink placeholder:text-ink-muted aria-invalid:outline-2 aria-invalid:outline-danger ${FOCUS}`}
-      />
-    </form>
-  );
 }
 
 /** Whether the native view has a place on the page: a page is open, and nothing is said instead. */
@@ -369,13 +302,19 @@ function LiveMark({ agent, ...does }: LiveMarkProps) {
   return agent === null ? null : <DrivingMark agent={agent} {...does} />;
 }
 
+/** Whether the bridge failed the pane, until it answers once more. */
+function useTrouble() {
+  const [trouble, setTrouble] = useState(false);
+  const onTrouble = useCallback(() => setTrouble(true), []);
+  const onAnswer = useCallback(() => setTrouble(false), []);
+  return { trouble, onTrouble, onAnswer };
+}
+
 /** The real tab, through the main process, and who drives it: the agent while a run works. */
 export function LiveBrowserPane(props: PaneProps) {
   const { settings, application, handBack = false, refills = false, undriven = false } = props;
   const { t } = useTranslation();
-  const [trouble, setTrouble] = useState(false);
-  const onTrouble = useCallback(() => setTrouble(true), []);
-  const onAnswer = useCallback(() => setTrouble(false), []);
+  const { trouble, onTrouble, onAnswer } = useTrouble();
   const tabs = useTabState(onTrouble);
   const state = tabWithPage(tabs);
   const { agent, reads, asks, busy, control, outage } = useBrowserControl(
@@ -383,6 +322,7 @@ export function LiveBrowserPane(props: PaneProps) {
     handBack ? application : undefined,
     state !== undefined,
   );
+  const address = useAddressField({ shown: state?.address ?? "", onTrouble, onAnswer });
   const tab = state === undefined ? "" : pageOnShow(state);
   const placed = hasPlace(state, trouble);
   const more = useMore(placed, tab, onTrouble);
@@ -404,7 +344,7 @@ export function LiveBrowserPane(props: PaneProps) {
       <div className={TOOLBAR}>
         <HistoryButtons state={state} onTrouble={onTrouble} />
         <ProfileMark current={profile.current} crowded={agent === true} />
-        <LiveAddress shown={state?.address ?? ""} onTrouble={onTrouble} onAnswer={onAnswer} />
+        <LiveAddress field={address} />
         {outage ? <ActivityNotice /> : null}
         <LiveMark agent={undriven ? null : agent} reads={reads} waits={asks} />
         {control === undefined ? null : <ControlButton control={control} />}
@@ -420,6 +360,7 @@ export function LiveBrowserPane(props: PaneProps) {
         />
       </div>
       {find.asked === 0 ? null : <PageFindBar find={find} onTrouble={onTrouble} />}
+      <AddressRefused field={address} />
       <FindHereRow />
       <PointRow pointing={pointing} />
       <ProfileRow {...profile} />

@@ -27,6 +27,7 @@ type Page = Pick<WebContents, "getURL">;
 interface Shown<P extends Page> {
   readonly page: P;
   readonly address: string;
+  readonly title: string;
   readonly profile: string;
   /** Whether a turn of the agent's drives it now. */
   readonly agentAtWork: boolean;
@@ -87,12 +88,14 @@ export function findTabs<T extends ListTab, P extends Page>(options: Tabs<T, P>)
     onShow: () => {
       const tab = now();
       const { tabs: names = [], shown = 0 } = (tab && states.get(tab)) ?? {};
-      const page = names[shown] && pageOf(names[shown].id);
+      const name = names[shown];
+      const page = name && pageOf(name.id);
       if (tab === undefined || !page) return undefined;
       const address = page.getURL();
       return {
         page,
         address,
+        title: name.title,
         profile: tab.profile,
         agentAtWork: tab === tabs.made() && onFirst(tab) && !personDrives(),
         stays: () => stays(tab, address),
