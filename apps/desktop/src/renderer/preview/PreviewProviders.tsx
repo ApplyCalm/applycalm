@@ -7,7 +7,7 @@ import {
   type ProvidersActions,
   ProvidersSection,
 } from "../settings/providers/ProvidersSection.tsx";
-import { failedInRoute, providerInRoute } from "../settings/providers/provider-route.ts";
+import { providerInRoute } from "../settings/providers/provider-route.ts";
 import { useState } from "react";
 import {
   ACCOUNTS,
@@ -136,7 +136,6 @@ const ACTIONS: ProvidersActions = {
   onRename: nothing,
   onColour: nothing,
   onShowDetails: nothing,
-  onUse: nothing,
   onRemove: nothing,
   // Adds nothing. It answers with the made-up account of the name typed, or the signed-out one.
   onAddAccount: (request) =>
@@ -197,7 +196,6 @@ export function PreviewProviders({
       read={variant.read}
       now={NOW}
       selected={id}
-      failed={failedInRoute(route)}
       selectedAccount={account?.id ?? setup?.id}
       added={variant.setups === true ? ADDED : undefined}
       codex={signedOut === "codex" ? CODEX_SIGNED_OUT : variant.codex}

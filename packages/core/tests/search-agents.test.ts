@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Effect, Result } from "effect";
-import { type AgentChoice, agentChoiceOf, chooseAgent } from "../src/agent-choices.ts";
+import { addedWith, type AgentChoice, agentChoiceOf, chooseAgent } from "../src/agent-choices.ts";
 import { addApplication } from "../src/applications.ts";
 import { changeSearchAgent, followSettings, searchAgents } from "../src/search-agents.ts";
 import { addedTo, addSearch, removeSearch, SearchNotFound } from "../src/searches.ts";
@@ -48,4 +48,14 @@ void test("a search follows Settings again, and a removed one takes its agent wi
     assert.deepEqual(await run(layer, searchAgents), new Map());
     const ended = await run(layer, Effect.result(changeSearchAgent(other, WORK, settings)));
     assert.ok(Result.isFailure(ended) && ended.failure instanceof SearchNotFound, String(ended));
+  }));
+
+void test("the search's agent takes the place of the one a new application starts with", () =>
+  inFolder(async (folder) => {
+    const layer = storageLayer(folder);
+    const search = await run(layer, addSearch("Backend roles, remote"));
+    const start = () => run(layer, addedTo(search, addedWith(WORK, addApplication(job))));
+    assert.deepEqual(await run(layer, agentChoiceOf(await start())), WORK);
+    await run(layer, changeSearchAgent(search, PI, settings));
+    assert.deepEqual(await run(layer, agentChoiceOf(await start())), PI);
   }));

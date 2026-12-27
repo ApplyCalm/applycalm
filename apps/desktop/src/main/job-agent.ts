@@ -1,15 +1,18 @@
 import { type AgentChange, type AgentChoice, changeAgent } from "@applycalm/core/agent-choices";
 import { changeSearchAgent } from "@applycalm/core/search-agents";
 import type { HelperAsk, HelperAsked } from "../shared/helper-calls.ts";
-import type { AgentPick } from "../shared/job.ts";
+import type { Agent, AgentPick } from "../shared/job.ts";
+import type { NewAgentPick } from "../shared/new-agent.ts";
 import type { SearchAgentPick } from "../shared/searches.ts";
 import { type ProviderId, providerOfKey } from "../shared/providers.ts";
 import { cliOf } from "../shared/settings.ts";
 import { settingsSetup, setupNamed } from "../shared/setups.ts";
 import { toolSetupOf } from "../shared/tool-setup.ts";
+import { type DefaultServices, rememberedLevel, startNewWith } from "./default-agent.ts";
 import { recipientOf } from "./helper-targets.ts";
 import type { JobServices } from "./job-ipc.ts";
-import { harnessOf, type RunAgent } from "./run-agent.ts";
+import { harnessOf, type RunAgent, shownAgent } from "./run-agent.ts";
+import { choiceOfFallback } from "./stand-in.ts";
 import { storedJob } from "./stored-job.ts";
 
 const OWN_CODEX: AgentChoice = { account: null, model: null, effort: null, serviceTier: null };
@@ -25,6 +28,8 @@ export type PickServices = Pick<
   JobServices,
   "workspace" | "settings" | "agentOf" | "piLevels" | "cliListed" | "cliLevels" | "directModels"
 >;
+/** What a pick that new applications follow keeps as well. */
+export type StickyServices = PickServices & DefaultServices;
 type Picked = Omit<AgentPick, "application">;
 /** Keeps `change` on top of the pick `base` reads, for an application or a job search. */
 type Keep = (
@@ -63,19 +68,17 @@ function piSelection(services: PickServices, pick: Picked, stored: AgentChoice |
     if (effort !== null && !levels?.includes(effort)) throw new GonePick("Unknown Pi effort.");
     return { ...onTool(account), piModel: model, effort };
   }
-  if (model === settings.piModel && account === settingsSetup(settings, "pi")) {
-    const saved = settings.piEffort;
-    if (saved && !catalog) throw new StalePick();
-    return {
-      ...onTool(account),
-      piModel: model,
-      effort: saved && levels?.includes(saved) ? saved : null,
-    };
-  }
+  const own = model === settings.piModel && account === settingsSetup(settings, "pi");
+  const saved = own ? settings.piEffort : rememberedLevel(settings, account ?? "pi", model);
+  if (saved && !catalog) throw new StalePick();
   const offered = levels ?? isTypedModel(services, { provider: "pi", account, model });
-  if (!offered || (!settings.piInPicker && !settings.piModel && !now.piModel))
+  if (!own && (!offered || (!settings.piInPicker && !settings.piModel && !now.piModel)))
     throw new GonePick("Unknown Pi model.");
-  return { ...onTool(account), piModel: model };
+  return {
+    ...onTool(account),
+    piModel: model,
+    effort: saved && levels?.includes(saved) ? saved : null,
+  };
 }
 
 function cliSelection(services: PickServices, pick: Picked, stored: AgentChoice | undefined) {
@@ -91,7 +94,7 @@ function cliSelection(services: PickServices, pick: Picked, stored: AgentChoice 
   const offered = [own, current].includes(model) || cliListed(model, account);
   if (!offered && !isTypedModel(services, { provider: cli, account, model }))
     throw new GonePick("Unknown provider model.");
-  const saved = model === own ? cliEffort : undefined;
+  const saved = model === own ? cliEffort : rememberedLevel(settings(), account ?? cli, model);
   const levels = cliLevels(model, account);
   const level = levelOf({ model, effort, current, saved, levels });
   return { ...onTool(account), cliModel: model, effort: level };
@@ -111,7 +114,10 @@ function openCodeSelection(services: PickServices, pick: Picked, stored: AgentCh
     throw new GonePick("Unknown OpenCode direct model.");
   const levels = ids?.get(model);
   const own = account === settingsSetup(services.settings(), "opencode") ? configured : undefined;
-  const saved = model === own?.model ? own.effort : undefined;
+  const saved =
+    model === own?.model
+      ? own.effort
+      : rememberedLevel(services.settings(), account ?? "opencode", model);
   const level = levelOf({ model, effort, current, saved, levels });
   return { ...onTool(account), openCodeModel: model, effort: level };
 }
@@ -121,7 +127,7 @@ interface LevelFrom {
   readonly effort: string | null | undefined;
   /** The model of the same provider the page shows, if it shows one. */
   readonly current: string | undefined;
-  /** The level Settings saved, when `model` is its model. */
+  /** The level Settings saved, for its own model or as the person left this one. */
   readonly saved: string | undefined;
   /** The levels of `model`, or undefined while nothing has said. */
   readonly levels: readonly string[] | undefined;
@@ -140,15 +146,38 @@ function levelOf({ model, effort, current, saved, levels }: LevelFrom): string |
 /**
  * Keeps the part of an application's agent the person picked, on top of the agent its page shows,
  * so a pick made before the page showed the one before it keeps both. The page names an account
- * Settings lists, or none.
+ * Settings lists, or none. New applications and CV imports start with the pick from then on.
  */
-export async function pickAgent(services: JobServices, { application, ...change }: AgentPick) {
+export async function pickAgent(
+  services: StickyServices & Pick<JobServices, "changed">,
+  { application, ...change }: AgentPick,
+) {
   const id = Number(application);
-  const accepted = await takesPick(services, change, (next, base) =>
-    services.workspace(changeAgent(id, next, base)),
-  );
-  services.changed(id);
-  return accepted;
+  try {
+    return await takesPick(services, change, async (next, base) => {
+      const choice = await services.workspace(changeAgent(id, next, base));
+      await startNewWith(services, choice, change);
+    });
+  } finally {
+    services.changed(id);
+  }
+}
+
+/**
+ * Keeps the agent the person picked where no application is open yet, for new applications and CV
+ * imports, on top of the one the page showed. Answers it whole, or null for a page out of date.
+ */
+export async function pickNewAgent(
+  services: StickyServices,
+  { shown, ...change }: NewAgentPick,
+): Promise<Agent | null> {
+  let picked: Agent | null = null;
+  await takesPick(services, change, async (next, base) => {
+    const choice = { ...base(choiceOfFallback(shown)), ...next };
+    await startNewWith(services, choice, change);
+    picked = shownAgent(services.agentOf(choice));
+  });
+  return picked;
 }
 
 /** Keeps the part of the agent the person picked for a job search's new applications. */

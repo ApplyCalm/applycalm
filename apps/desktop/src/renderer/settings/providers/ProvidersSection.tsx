@@ -18,9 +18,8 @@ import type { AddOutcome } from "./add-problem.ts";
 import { AddProviderDialog } from "./AddProviderDialog.tsx";
 import { type CodexActions, CodexDetail } from "./CodexDetail.tsx";
 import { codexPageProps } from "./codex-page.ts";
-import type { CliProps } from "./CliRows.tsx";
 import type { ProviderNotice } from "./DetailParts.tsx";
-import type { PiProps } from "./PiRows.tsx";
+import type { PickerAccess } from "./PickerRow.tsx";
 import {
   addedOf,
   headerState,
@@ -31,7 +30,6 @@ import {
 } from "./provider-rows.ts";
 import type { CodexView, ProvidersRead } from "./provider-status.ts";
 import type { LastAnswers } from "./last-answers.ts";
-import { useOtherAgent } from "./other-agent.ts";
 import { ProvidersPanel } from "./ProvidersPanel.tsx";
 import { useSlowChecks } from "./slow-checks.ts";
 import { ToolPage } from "./ToolPage.tsx";
@@ -61,7 +59,6 @@ export interface ProvidersActions extends Omit<
   | "onRename"
   | "onColour"
   | "onShowDetails"
-  | "onUse"
   | "onRemove"
   | "onStartAdd"
 > {
@@ -79,7 +76,6 @@ export interface ProvidersActions extends Omit<
   readonly onRename: (account: string, name: string) => void;
   readonly onColour: (account: string | null, colour: AccountColour | null) => void;
   readonly onShowDetails: (account: string | null, show: boolean) => void;
-  readonly onUse: (account: string | null) => void;
   /** `held` says the default Codex folder goes with the account's, so its check is stale. */
   readonly onRemove: (account: string, busy: () => void, held: boolean) => void;
   readonly onAddAccount: (request: CodexAccountAdd) => Promise<AddOutcome>;
@@ -92,7 +88,7 @@ export interface ProvidersActions extends Omit<
   readonly onRemoveSetup: (id: string) => void;
 }
 
-export interface ProvidersSectionProps extends PiProps, CliProps {
+export interface ProvidersSectionProps extends PickerAccess {
   readonly installations?: (id: ToolKey) =>
     | {
         readonly read: ProvidersRead;
@@ -111,8 +107,6 @@ export interface ProvidersSectionProps extends PiProps, CliProps {
   /** The time the words for the last check count from. */
   readonly now: Date;
   readonly selected: ProviderId;
-  /** The agent that could not run, when the address asks for the others and names none to open. */
-  readonly failed?: ProviderId | undefined;
   /** The setups the person added to a provider other than Codex, and the one Settings runs. */
   readonly added?: Pick<Settings, "setups" | "ownColours" | "agentSetup"> | undefined;
   /** The Codex account or the added setup the address names, if any. */
@@ -120,8 +114,10 @@ export interface ProvidersSectionProps extends PiProps, CliProps {
   /** The Codex in the person's own home. */
   readonly codex: CodexView;
   readonly accounts: AccountsView;
+  /** The model new applications start with, when it is not one of Codex's. */
+  readonly piModel?: string | undefined;
+  readonly cliModel?: string | undefined;
   readonly openCode?: OpenCodeChoice | undefined;
-  readonly onOpenCode?: (choice: OpenCodeChoice) => void;
   /** What the person set for each tool itself, such as its path. */
   readonly setups: ToolSetups;
   readonly savedModel: string;
@@ -216,11 +212,9 @@ export function ProvidersSection(props: ProvidersSectionProps) {
     setStage((before) => ({ ...opened(before), added })),
   );
   const onStartAdd = () => setStage(opened);
-  const { read, codex, actions, failed } = props;
+  const { read, codex, actions } = props;
   const rows = rowsOf(props);
   const slow = useSlowChecks(rows.filter(({ last }) => last !== undefined).map(rowKey));
-  // Only this visit's checks choose the agent that opens.
-  useOtherAgent(rowsOf({ ...props, last: undefined }), failed);
   const checking = read === "checking" || codex === "loading";
   const account =
     props.selected === "codex"
@@ -230,18 +224,14 @@ export function ProvidersSection(props: ProvidersSectionProps) {
     <>
       <ProvidersPanel
         rows={rows}
-        selected={failed === undefined ? pageKey(props) : undefined}
+        selected={pageKey(props)}
         slow={slow}
         checked={checkedWords(t, rows, props, locale)}
         full={props.full ?? checking}
         onRefresh={actions.onRefresh}
         onAdd={onAdd}
       >
-        {failed !== undefined ? (
-          <p className="p-4 text-small text-ink-muted">
-            {checking ? null : t("settings.providers.noneOpen")}
-          </p>
-        ) : props.selected === "codex" ? (
+        {props.selected === "codex" ? (
           <CodexDetail
             {...codexPageProps(props, account, t, onStartAdd)}
             slow={slow.has(account?.id ?? "codex")}

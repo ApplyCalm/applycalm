@@ -68,7 +68,7 @@ void test(
       writeFileSync(join(bin, "version-released"), "");
       const detail = page.locator("[data-part=provider-detail]");
       const missing = detail.getByText(say("settings.providers.state.missing"));
-      const picker = detail.locator("[data-part=pi-model]");
+      const picker = detail.locator("[data-part=menu-models]");
       await shown(picker.or(missing));
       assert.equal(await picker.count(), 1);
     } finally {
@@ -95,7 +95,7 @@ void test(
       await row.click();
       const detail = page.locator("[data-part=provider-detail]");
       await shown(detail.getByRole("heading", { name: "Pi", exact: true }));
-      const picker = detail.locator("[data-part=pi-model]");
+      const picker = detail.locator("[data-part=menu-models]");
       await shown(picker.or(detail.getByText(say("settings.providers.state.missing"))));
       assert.equal(await picker.count(), 1);
     } finally {
@@ -139,38 +139,6 @@ void test("Pi keeps a focused reasoning level during a job refresh in en", LIMIT
   }
 });
 
-void test("a missing Pi draft does not blame the saved default in en", LIMIT, async () => {
-  const say = messagesOf("en");
-  const folder = freshFolder("pi-missing-draft-en");
-  const program = plantPi(join(providerRootOf(folder), "bin"));
-  const app = await startApp(
-    folder,
-    { language: "en", appearance: "light", piModel: model },
-    { ...cues, MISTRAL_API_KEY: "synthetic" },
-  );
-
-  try {
-    const { page } = app;
-    await page.goto("applycalm://app/index.html#settings/pi");
-    const detail = page.locator("[data-part=provider-detail]");
-    const picker = detail.locator("[data-part=pi-model]");
-    await shown(picker);
-    await picker.click();
-    await page.getByRole("option").filter({ hasText: "Plain" }).click();
-    await shown(detail.getByText("mistral/plain", { exact: true }));
-    writeFileSync(program + ".ts.omit-plain", "");
-    await returned(page);
-    const missing = (id: string) =>
-      detail.getByText(say("settings.providers.pi.unavailable", { model: id }));
-    await shown(missing(model).or(missing("mistral/plain")));
-    assert.equal(await missing("mistral/plain").count(), 1);
-    assert.equal(await missing(model).count(), 0);
-    assert.ok(await detail.locator("[data-part=pi-use] button").isDisabled());
-  } finally {
-    await app.close();
-  }
-});
-
 void test("Pi keeps Remove in place and focused during a refresh in en", LIMIT, async () => {
   const say = messagesOf("en");
   const folder = freshFolder("pi-keep-focus-en");
@@ -184,7 +152,7 @@ void test("Pi keeps Remove in place and focused during a refresh in en", LIMIT, 
     const { page } = app;
     await page.goto("applycalm://app/index.html#settings/pi");
     const detail = page.locator("[data-part=provider-detail]");
-    await shown(detail.locator("[data-part=pi-use]"));
+    await shown(detail.locator("[data-part=runs]"));
 
     const remove = detail.getByRole("button", { name: say("settings.providers.unkeep") });
     await remove.focus();
@@ -194,7 +162,6 @@ void test("Pi keeps Remove in place and focused during a refresh in en", LIMIT, 
     await shown(detail.getByText(say("settings.providers.checking")).first());
     assert.ok(await remove.evaluate((button) => button.matches(":focus")));
     assert.deepEqual(await remove.boundingBox(), before);
-    assert.ok(await detail.locator("[data-part=pi-model]").isDisabled());
   } finally {
     await app.close();
   }
@@ -267,71 +234,15 @@ void test("Pi Settings detects installation and removal on return in ar", LIMIT,
     await attachmentShot(page, join(shots, "ar-missing.png"));
     const program = plantPi(join(providerRootOf(folder), "bin"));
     await returned(page);
-    const picker = detail.locator("[data-part=pi-model]");
+    const picker = detail.locator("[data-part=menu-models]");
     await shown(picker);
-    await picker.click();
-    await page.getByRole("option").filter({ hasText: "Scripted" }).click();
-    await shown(detail.getByText(model, { exact: true }));
-    await detail.locator("[data-part=pi-use]").scrollIntoViewIfNeeded();
+    await detail.locator("[data-part=runs]").scrollIntoViewIfNeeded();
     await attachmentShot(page, join(shots, "ar-installed.png"));
     renameSync(program, program + ".away");
     await returned(page);
     await shown(missing);
     assert.equal(await picker.count(), 0);
-    assert.equal(await detail.locator("[data-part=pi-use]").count(), 0);
-  } finally {
-    await app.close();
-  }
-});
-
-void test("a Pi settings draft survives a failed check and recovery in en", LIMIT, async () => {
-  const say = messagesOf("en");
-  const folder = freshFolder("pi-draft-en");
-  const program = plantPi(join(providerRootOf(folder), "bin"));
-  const app = await startApp(folder, { language: "en", appearance: "light" }, cues);
-  const { page } = app;
-
-  try {
-    await page.goto("applycalm://app/index.html#settings/pi");
-    const detail = page.locator("[data-part=provider-detail]");
-    const picker = detail.locator("[data-part=pi-model]");
-    await shown(picker);
-    await picker.click();
-    await page.getByRole("option").filter({ hasText: "Scripted" }).click();
-    const effort = detail.locator("[data-part=pi-effort]");
-    await effort.click();
-    const high = say("settings.providers.effort.high");
-    await page.getByRole("option").getByText(high, { exact: true }).click();
-    await shown(effort.filter({ hasText: high }));
-    const use = detail.locator("[data-part=pi-use] button");
-    await use.focus();
-    writeFileSync(program + ".ts.stall", "");
-    await returned(page);
-    await shown(detail.getByText(say("settings.providers.checking")).first());
-    assert.ok(await use.isDisabled());
-    assert.ok(await use.evaluate((button) => button.matches(":focus")));
-    await page.keyboard.press("Enter");
-    assert.ok(!readFileSync(join(folder, "settings.json"), "utf8").includes("piModel"));
-    await attachmentShot(page, join(shots, "en-checking.png"));
-    renameSync(program + ".ts.stall", program + ".resumed");
-    writeFileSync(program + ".ts.invalid", "");
-    await returned(page);
-    await shown(detail.getByText(say("settings.providers.pi.failed")));
-    renameSync(program + ".ts.invalid", program + ".repaired");
-    await returned(page);
-    await shown(picker);
-    assert.equal(await effort.filter({ hasText: high }).count(), 1);
-    assert.ok(!readFileSync(join(folder, "settings.json"), "utf8").includes("piEffort"));
-    writeFileSync(program + ".ts.retired", "");
-    await returned(page);
-    await shown(detail.getByText(say("settings.providers.effortRetired")));
-    assert.ok(await detail.locator("[data-part=pi-use] button").isDisabled());
-    renameSync(program + ".ts.retired", program + ".restored");
-    await returned(page);
-    await shown(detail.locator("[data-part=pi-use] button:enabled"));
-    await detail.locator("[data-part=pi-use] button").click();
-    await shown(detail.getByText(say("settings.providers.pi.active")));
-    assert.match(readFileSync(join(folder, "settings.json"), "utf8"), /"piEffort"\s*:\s*"high"/);
+    assert.equal(await detail.locator("[data-part=runs]").count(), 0);
   } finally {
     await app.close();
   }

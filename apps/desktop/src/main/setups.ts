@@ -98,16 +98,18 @@ export function changeLook(settings: Settings, look: SetupLook): Settings {
 
 /**
  * The settings without the setup `id`. What follows Settings goes back to the provider's own, and a
- * fallback agent on it and the time of its sign-in go with it. An application or a job search set to
- * it keeps its pick, and its run ends and asks (run-agent.ts).
+ * fallback agent on it, the time of its sign-in and the levels of its models go with it. An
+ * application or a job search set to it keeps its pick, and its run ends and asks (run-agent.ts).
  */
 function withoutSetup(settings: Settings, id: string): Settings {
-  const { setups = [], agentSetup, fallback, signedIn, ...rest } = settings;
+  const { setups = [], agentSetup, fallback, signedIn, levels = {}, ...rest } = settings;
   const left = setups.filter((setup) => setup.id !== id);
   const { [id]: _time, ...times } = signedIn ?? {};
+  const kept = Object.entries(levels).filter(([of]) => !of.startsWith(`${id} `));
   return {
     ...rest,
     ...(left.length === 0 ? {} : { setups: left }),
+    ...(kept.length === 0 ? {} : { levels: Object.fromEntries(kept) }),
     ...(agentSetup === undefined || agentSetup === id ? {} : { agentSetup }),
     ...(fallback === undefined || fallback.account === id ? {} : { fallback }),
     ...(signedIn === undefined ? {} : { signedIn: times }),

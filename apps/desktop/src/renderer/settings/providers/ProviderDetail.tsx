@@ -4,11 +4,10 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { type AccountColour, type AccountLook, colourOf } from "../../../shared/account-look.ts";
 import type { ProviderOverview } from "../../../shared/providers.ts";
-import { cliOf } from "../../../shared/settings.ts";
 import type { NamedSetup } from "../../../shared/setups.ts";
 import { ColourRow } from "./AccountLookRows.tsx";
 import { NameRow, RemoveSetupRow } from "./AccountRows.tsx";
-import { CliRows, type CliProps } from "./CliRows.tsx";
+import { CliRows } from "./CliRows.tsx";
 import { CustomModelsRow } from "./CustomModelsRow.tsx";
 import {
   DetailHeader,
@@ -19,10 +18,12 @@ import {
   type ProviderNotice,
 } from "./DetailParts.tsx";
 import { LimitRow } from "./LimitRow.tsx";
-import { PiRows, type PiProps } from "./PiRows.tsx";
+import type { PickerAccess } from "./PickerRow.tsx";
+import { PiRows } from "./PiRows.tsx";
 import type { CheckPhase } from "./provider-status.ts";
 import { type ProviderStatus, providerName } from "./provider-words.ts";
-import { OpenCodeRows, type OpenCodeProps } from "./OpenCodeRows.tsx";
+import { OpenCodeRows } from "./OpenCodeRows.tsx";
+import { RunsRow } from "./RunsRow.tsx";
 import { SettingsRow } from "./SettingsRow.tsx";
 import { FolderRow, PathField, ToolSetupRows } from "./ToolSetupRows.tsx";
 import { type ToolSetups, useUnreadable } from "./use-tool-setup.ts";
@@ -40,13 +41,15 @@ export interface SetupPlace {
   readonly onRemove: () => void;
 }
 
-interface ProviderDetailProps extends OpenCodeProps, PiProps, CliProps {
+interface ProviderDetailProps extends PickerAccess {
   readonly provider: ProviderOverview;
   readonly place: SetupPlace;
   /** What the person set for the tool itself, such as its path. */
   readonly setups: ToolSetups;
   readonly phase: CheckPhase;
   readonly status: ProviderStatus;
+  /** The model of this setup new applications start with. */
+  readonly starts: string | undefined;
   readonly slow?: boolean | undefined;
   /** Counts the checks of every tool, each of which asks this one for its models again. */
   readonly generation?: number | undefined;
@@ -65,20 +68,10 @@ const savedPath = ({ provider, place, setups }: ProviderDetailProps): string | u
   setups.of(place.account?.id ?? provider.id).path ?? setups.of(provider.id).path;
 
 function statusWords(t: TFunction, props: ProviderDetailProps) {
-  const { provider, phase, piModel, openCode, cliModel, refreshing } = props;
+  const { provider, phase, refreshing } = props;
   // A tool that was missing may be there now, as people come back from installing one.
   if (phase === "checking" || (refreshing && provider.state === "missing"))
     return t("settings.providers.checking");
-  if (provider.id === "pi" && piModel && provider.state === "found")
-    return t("settings.providers.pi.saved", { model: piModel });
-  const model =
-    provider.id === "opencode"
-      ? openCode?.model
-      : cliOf(cliModel) === provider.id
-        ? cliModel?.slice(provider.id.length + 1)
-        : undefined;
-  if (model && provider.state === "found")
-    return t("settings.providers.openCode.current", { model });
   if (phase === "failed") return t("settings.providers.checkFailed");
   if (provider.state === "missing" && savedPath(props) !== undefined)
     return t("settings.providers.state.pathMissing", { name: providerName(t, provider.id) });
@@ -112,7 +105,7 @@ function useOpenCodeKey(provider: ProviderOverview, phase: CheckPhase) {
   return key;
 }
 
-/** The models of the selected provider, and the one new applications start with. */
+/** The models of the selected provider, and which of them the agent menu lists. */
 function ModelRows(props: ProviderDetailProps & { readonly openCodeKey: string | undefined }) {
   const { provider, phase, refreshing, openCodeKey } = props;
   const account = props.place.account?.id;
@@ -122,8 +115,8 @@ function ModelRows(props: ProviderDetailProps & { readonly openCodeKey: string |
   return provider.id === "pi" ? (
     <PiRows
       key={phase === "answered" && provider.state === "missing" ? `${toolKey} missing` : toolKey}
-      {...props}
       toolKey={toolKey}
+      generation={props.generation}
       pickerState={pickerState}
       installed={provider.state === "found"}
       checking={refreshing || phase === "checking"}
@@ -136,8 +129,7 @@ function ModelRows(props: ProviderDetailProps & { readonly openCodeKey: string |
       generation={props.generation}
       pickerState={pickerState}
       available={provider.state === "found"}
-      openCode={props.openCode}
-      onOpenCode={props.onOpenCode}
+      inUse={props.starts !== undefined}
     />
   ) : isCliProvider(provider.id) ? (
     <CliRows
@@ -147,18 +139,8 @@ function ModelRows(props: ProviderDetailProps & { readonly openCodeKey: string |
       generation={props.generation}
       installed={provider.state === "found"}
       pickerState={pickerState}
-      cliModel={props.cliModel}
-      cliEffort={props.cliEffort}
-      onCli={props.onCli}
     />
   ) : null;
-}
-
-/** The model of this setup new applications start with. */
-function chosenModel({ provider, piModel, openCode, cliModel }: ProviderDetailProps) {
-  if (provider.id === "pi") return piModel;
-  if (provider.id === "opencode") return openCode?.model;
-  return cliOf(cliModel) === provider.id ? cliModel : undefined;
 }
 
 /** The name of an added setup, and the colour that tells one of several from the others. */
@@ -233,7 +215,14 @@ export function ProviderDetail(props: ProviderDetailProps) {
         </LocationRow>
         <FolderRow key={`${key} folder`} {...own} />
         <ModelRows {...props} openCodeKey={openCodeKey} />
-        <CustomModelsRow key={`${key} models`} {...own} chosen={chosenModel(props)} />
+        <CustomModelsRow key={`${key} models`} {...own} chosen={props.starts} />
+        {provider.state === "found" ? (
+          <RunsRow
+            provider={provider.id}
+            inUse={props.starts !== undefined}
+            pickerState={props.pickerState}
+          />
+        ) : null}
         {provider.state === "missing" ? null : (
           <LimitRow provider={provider.id} account={account?.id} />
         )}

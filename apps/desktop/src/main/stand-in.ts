@@ -14,7 +14,7 @@ import type { Agent, NamedAgent } from "../shared/job.ts";
 import { type GoOnWith, type LimitedAgent, sameLimit, type StandIn } from "../shared/limits.ts";
 import { searchNumber } from "../shared/searches.ts";
 import type { Settings } from "../shared/settings.ts";
-import type { SaveTabJob, ToFallback } from "../shared/shown-agent.ts";
+import type { SaveTabJob, ToFallback, ToNamed } from "../shared/shown-agent.ts";
 import { onSameSignIn } from "./codex-sessions.ts";
 import type { HeardLimits } from "./heard-limits.ts";
 import type { JobRunOptions } from "./job-run.ts";
@@ -54,7 +54,7 @@ export async function agentIn({ workspace, agentOf }: NewIn, search: string | nu
 }
 
 /** Whether the fallback agent a page named is still the one, and stands in for the same account. */
-export async function stillStandsIn(services: NewIn, to: ToFallback, search: string | null) {
+async function stillStandsIn(services: NewIn, to: ToFallback, search: string | null) {
   // Read first, as Settings can change while the search is read.
   const agent = await agentIn(services, search);
   // Nothing starts in place of a removed account, as its work stops and asks the person.
@@ -62,15 +62,24 @@ export async function stillStandsIn(services: NewIn, to: ToFallback, search: str
   return stillFallback(services, to.fallback) && sameLimit(namedAgent(agent), to.instead);
 }
 
-/** The fallback agent a page showed for a job it saves, as the application keeps it, if it did. */
+/** The agent a page named itself, as the application keeps it. */
+export const choiceNamed = (to: ToNamed): AgentChoice =>
+  choiceOfFallback("picked" in to ? to.picked : to.fallback);
+
+/** Whether the agent a page named itself can start an application in `search` still. */
+export const stillNamed = async (services: NewIn, to: ToNamed, search: string | null) =>
+  "picked" in to
+    ? services.agentOf(choiceNamed(to)).removed !== true
+    : stillStandsIn(services, to, search);
+
+/** The agent a page named for a job it saves, as the application keeps it, if it did. */
 export async function chosenFallback(
   services: NewIn,
   { search, to }: SaveTabJob,
 ): Promise<AgentChoice | undefined> {
   if (to === undefined) return undefined;
-  if (!(await stillStandsIn(services, to, search)))
-    throw new Error("The fallback agent has changed.");
-  return choiceOfFallback(to.fallback);
+  if (!(await stillNamed(services, to, search))) throw new Error("The agent has changed.");
+  return choiceNamed(to);
 }
 
 /** The fallback agent as a turn runs it, or nothing when its account was removed. */

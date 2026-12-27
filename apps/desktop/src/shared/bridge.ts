@@ -26,6 +26,7 @@ import type {
   JobView,
   OpenEmailResult,
   QuestionAnswer,
+  Agent,
   AgentMessage,
   AgentPick,
   SaveTabJobResult,
@@ -36,7 +37,8 @@ import type {
 import type { AskedSite } from "./asked-site.ts";
 import { JOB_STOP_CHANNELS } from "./job-channels.ts";
 import type { MessageCalls } from "./job-queued.ts";
-import type { StartJob, ToFallback } from "./shown-agent.ts";
+import type { NewAgentPick } from "./new-agent.ts";
+import type { StartJob, ToNamed } from "./shown-agent.ts";
 import type {
   DocumentAsk,
   FormPictureAsk,
@@ -212,6 +214,7 @@ export const CHANNELS = {
   tryJobAgain: "job:try-again",
   confirmJobProvider: "job:provider",
   pickJobAgent: "job:agent",
+  pickNewAgent: "job:agent-new",
   answerSite: "job:answer-site",
   chooseCv: "job:choose-cv",
   skipJob: "job:skip",
@@ -388,9 +391,9 @@ export interface ApplyCalmBridge
   ) => Promise<StartJobResult>;
   /**
    * Saves the shown browser tab's page as a job, in `search` if any, and starts its run, on the
-   * fallback agent where the page names it.
+   * agent the page names itself, if any.
    */
-  readonly saveTabJob: (search?: string | null, to?: ToFallback) => Promise<SaveTabJobResult>;
+  readonly saveTabJob: (search?: string | null, to?: ToNamed) => Promise<SaveTabJobResult>;
   /** An application and its runs, for the Workspace's feed. */
   readonly getJob: (application: string) => Promise<JobView>;
   readonly getJobActivity: (application: string) => Promise<JobActivity>;
@@ -398,8 +401,16 @@ export interface ApplyCalmBridge
   readonly tryJobAgain: (application: string, searchModel?: string | null) => Promise<void>;
   /** Keeps the provider the last turn asked about, as the person confirmed it, and runs again. */
   readonly confirmJobProvider: (application: string) => Promise<void>;
-  /** Keeps the agent the person picked for an application, which its next turn runs with. */
+  /**
+   * Keeps the agent the person picked for an application, which its next turn runs with. New
+   * applications and CV imports start with it from then on.
+   */
   readonly pickJobAgent: (pick: AgentPick) => Promise<boolean>;
+  /**
+   * Keeps the agent picked where no application is open, for new ones and CV imports. Answers it
+   * whole, or null when the picker showed an earlier one.
+   */
+  readonly pickNewAgent: (pick: NewAgentPick) => Promise<Agent | null>;
   /** Keeps the person's answer on the site card. */
   readonly answerSite: (answer: SiteAnswer) => Promise<void>;
   /** Keeps the CV the person chose on the fit card. */

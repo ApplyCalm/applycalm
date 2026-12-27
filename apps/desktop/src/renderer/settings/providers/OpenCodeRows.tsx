@@ -1,27 +1,19 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@applycalm/ui";
-import type { ModelSource, OpenCodeChoice, OpenCodeModels } from "../../../shared/settings.ts";
+import type { ModelSource, OpenCodeModels } from "../../../shared/settings.ts";
 import { useOpenCodeModels } from "./opencode-models.ts";
 import type { ToolKey } from "../../../shared/providers.ts";
 import { ChoicePicker } from "./CodexControls.tsx";
-import { offersLevel } from "./codex-traits.ts";
 import { PickerRow, type PickerAccess } from "./PickerRow.tsx";
 import { MenuModels } from "./MenuModels.tsx";
 import { SettingsRow } from "./SettingsRow.tsx";
-import { ToolReasoning } from "./ToolReasoning.tsx";
 
-export interface OpenCodeProps extends PickerAccess {
+interface OpenCodeProps extends PickerAccess {
   readonly generation?: number | undefined;
-  readonly openCode?: OpenCodeChoice | undefined;
-  readonly onOpenCode?: ((choice: OpenCodeChoice) => void) | undefined;
+  /** Whether new applications start with a model of this page, which is a direct one. */
+  readonly inUse: boolean;
 }
-
-const directChoice = (model: string, effort: string | undefined): OpenCodeChoice => ({
-  source: "direct",
-  model,
-  ...(effort ? { effort } : {}),
-});
 
 type ModelProps = OpenCodeProps & {
   readonly toolKey: ToolKey;
@@ -31,34 +23,15 @@ type ModelProps = OpenCodeProps & {
   readonly select: (id: string) => void;
 };
 
-function UseModel({
-  openCode,
-  model,
-  effort,
+/** What a person knows before they pick a direct model, and which of them the menu lists. */
+function DirectModels({
+  models,
   checking,
-  onOpenCode,
-}: OpenCodeProps & {
-  readonly model: OpenCodeModels[number] | undefined;
-  readonly effort: string | undefined;
+}: {
+  readonly models: OpenCodeModels;
   readonly checking: boolean;
 }) {
   const { t } = useTranslation();
-  const active = openCode?.source === "direct" && openCode.model === model?.id;
-  const usable = model && offersLevel(model.reasoningEfforts, effort) ? model.id : undefined;
-  const control = active ? undefined : (
-    <Button
-      size="small"
-      kind="main"
-      disabled={!usable}
-      aria-disabled={checking || !usable}
-      className="aria-disabled:bg-sunken aria-disabled:text-ink-muted aria-disabled:hover:bg-lit"
-      onClick={() => {
-        if (!checking && usable) onOpenCode?.(directChoice(usable, effort));
-      }}
-    >
-      {t("settings.providers.useForApplications")}
-    </Button>
-  );
   return (
     <>
       <SettingsRow
@@ -69,14 +42,7 @@ function UseModel({
         title={t("settings.providers.openCode.storageTitle")}
         description={t("settings.providers.openCode.storage")}
       />
-      <SettingsRow
-        part="opencode-use"
-        title={t("settings.providers.runsRow")}
-        description={
-          active ? t("settings.providers.openCode.active") : t("settings.providers.openCode.use")
-        }
-        control={control}
-      />
+      <MenuModels source="openCode" models={models} ids checking={checking} />
     </>
   );
 }
@@ -98,7 +64,11 @@ function Models(props: ModelProps) {
   return (
     <>
       {list?.length ? (
-        <ListedModels {...props} catalog={list} checking={checking} />
+        source === "direct" ? (
+          <DirectModels models={list} checking={checking} />
+        ) : (
+          <FreeModels {...props} models={list} checking={checking} />
+        )
       ) : checking ? (
         <SettingsRow title={title} description={t("settings.providers.checking")} />
       ) : (
@@ -122,60 +92,46 @@ function Models(props: ModelProps) {
   );
 }
 
-function ListedModels(
-  props: ModelProps & { readonly catalog: OpenCodeModels; readonly checking: boolean },
-) {
-  const { source, selected, select, catalog, checking, openCode, onOpenCode } = props;
+/** The free models, which the person can only look at while free runs are paused. */
+function FreeModels({
+  models,
+  selected,
+  select,
+  checking,
+}: Pick<ModelProps, "selected" | "select"> & {
+  readonly models: OpenCodeModels;
+  readonly checking: boolean;
+}) {
   const { t } = useTranslation();
   const title = t("settings.providers.modelRow");
-  const listed = catalog.find(({ id }) => id === selected);
-  const model = listed?.id;
-  const active = openCode?.source === source && openCode.model === model;
-  const [draft, setDraft] = useState<{ model: string; effort: string | undefined }>();
-  const effort = active ? openCode.effort : draft?.model === model ? draft?.effort : undefined;
-  const modelId = !model ? undefined : checking ? (
+  const model = models.find(({ id }) => id === selected)?.id;
+  const said = checking ? (
     t("settings.providers.checking")
   ) : (
     <bdi dir="ltr" className="wrap-anywhere">
       {model}
     </bdi>
   );
-  const picker = (
-    <ChoicePicker
-      part="opencode-model"
-      label={title}
-      choices={catalog.map(({ id, name }) => ({ value: id, label: name, fromCodex: true }))}
-      selected={model ?? null}
-      onPick={select}
-      disabled={checking}
-      keepFocus
-      {...(model
-        ? {}
-        : checking
-          ? { shown: { value: "", label: t("settings.providers.checking") } }
-          : { shown: { value: "", label: t("settings.providers.openCode.chooseModel") } })}
-    />
-  );
+  const none = checking
+    ? t("settings.providers.checking")
+    : t("settings.providers.openCode.chooseModel");
   return (
-    <>
-      <SettingsRow title={title} description={modelId} control={picker} />
-      {source === "direct" && listed ? (
-        <ToolReasoning
-          part="opencode-effort"
-          efforts={listed.reasoningEfforts}
-          effort={effort}
-          onPick={
-            checking
-              ? undefined
-              : active
-                ? onOpenCode && ((level) => onOpenCode(directChoice(listed.id, level)))
-                : (level) => setDraft({ model: listed.id, effort: level })
-          }
+    <SettingsRow
+      title={title}
+      description={model === undefined ? undefined : said}
+      control={
+        <ChoicePicker
+          part="opencode-model"
+          label={title}
+          choices={models.map(({ id, name }) => ({ value: id, label: name, fromCodex: true }))}
+          selected={model ?? null}
+          onPick={select}
+          disabled={checking}
+          keepFocus
+          {...(model === undefined ? { shown: { value: "", label: none } } : {})}
         />
-      ) : null}
-      {source === "direct" ? <UseModel {...props} model={listed} effort={effort} /> : null}
-      {source === "direct" ? <MenuModels source="openCode" models={catalog} ids /> : null}
-    </>
+      }
+    />
   );
 }
 
@@ -188,8 +144,8 @@ export function OpenCodeRows(
   },
 ) {
   const { t } = useTranslation();
-  const [source, setSource] = useState(props.openCode?.source);
-  const [selected, select] = useState(props.openCode?.model);
+  const [source, setSource] = useState<ModelSource | undefined>(props.inUse ? "direct" : undefined);
+  const [selected, select] = useState<string>();
   const remove = (
     <PickerRow pickerState={props.pickerState} provider="opencode" available={false} />
   );
@@ -209,14 +165,14 @@ export function OpenCodeRows(
         { value: "free", label: t("settings.providers.openCode.free") },
         { value: "direct", label: t("settings.providers.openCode.direct") },
       ]}
-      disabled={props.refreshing || !props.onOpenCode}
+      disabled={props.refreshing}
       keepFocus
       selected={source ?? null}
       {...(source ? {} : { shown: { value: "", label: t("settings.providers.openCode.choose") } })}
       onPick={(value) => {
         if ((value === "free" || value === "direct") && value !== source) {
           setSource(value);
-          select(props.openCode?.source === value ? props.openCode.model : undefined);
+          select(undefined);
         }
       }}
     />

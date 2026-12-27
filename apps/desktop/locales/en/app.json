@@ -185,7 +185,6 @@
       "checking": "Checking...",
       "checkFailed": "Could not check the providers. Try again.",
       "refresh": "Check again",
-      "noneOpen": "Choose an agent in the list to set it up or use it.",
       "names": {
         "codex": "Codex",
         "claude": "Claude Code",
@@ -236,7 +235,6 @@
         "desktopApp": "Inside the {{name}} desktop app"
       },
       "runsRow": "Applications",
-      "runsYes": "ApplyCalm runs your applications with Codex.",
       "install": "Install",
       "installingHint": "Waiting for {{name}} to finish installing.",
       "installed": "{{name}} is installed.",
@@ -392,14 +390,10 @@
       "codexSharing": "Codex sends application details to the AI provider your Codex account uses, such as OpenAI. Charges may apply.",
       "pi": {
         "sharing": "Pi sends application details to the provider you choose ({{providers}}). Charges may apply.",
-        "saved": "Saved {{model}} as the default for CV imports and applications.",
-        "unavailable": "Pi can’t find {{model}}. Choose another model. If its API key was removed, add the key again and restart ApplyCalm.",
         "available": "Pi uses a provider’s API key for CV imports and applications.",
         "signIn": "Pi isn’t ready. It needs an API key from OpenAI, Anthropic or Mistral, and someone who knows the terminal to set it up. Without one, choose another provider. To set it up, put the key in OPENAI_API_KEY, ANTHROPIC_API_KEY or MISTRAL_API_KEY and start ApplyCalm from the terminal. Saved Pi accounts aren’t used.",
         "failed": "Pi couldn’t list its models. Press Check models again. If that doesn’t help, choose another provider.",
-        "link": "Pi can’t search the web. Paste a job link in a new application or choose an agent that can search.",
-        "use": "Pi sends CV text and application details to the selected provider. API charges may apply. Your account may have access to only some models in Pi’s catalog.",
-        "active": "Pi will use this model for CV imports and applications. API charges may apply."
+        "link": "Pi can’t search the web. Paste a job link in a new application or choose an agent that can search."
       },
       "openCode": {
         "sharing": "OpenCode sends application details to the provider you choose ({{providers}}). Charges may apply.",
@@ -417,18 +411,15 @@
         "empty": "No eligible free models are available.",
         "signIn": "OpenCode isn’t ready. It needs an API key from OpenAI, Anthropic or Mistral, and someone who knows the terminal to set it up. Without one, choose another provider. To set it up, run opencode acp --login in a terminal, keep one key per provider, then return here.",
         "unavailable": "Some models are unavailable. Choose another model. OpenCode needs exactly one API key for each provider.",
-        "current": "Using {{model}} for CV imports and applications without their own agent.",
         "searchTitle": "Job search",
         "retry": "Check models again",
         "failed": "OpenCode couldn’t list its models. Press Check models again. If that doesn’t help, choose another provider.",
-        "active": "In use for CV imports and applications without their own agent",
-        "use": "Use this model for CV imports and applications without their own agent.",
-        "available": "Choose a model to use OpenCode for applications."
+        "available": "OpenCode uses a provider’s API key for CV imports and applications."
       },
-      "runsThis": "ApplyCalm runs your applications with this Codex.",
-      "runsOther": "ApplyCalm runs your applications with {{name}}.",
+      "runsThis": "New applications and CV imports start with this agent.",
+      "runsPick": "To use this agent, choose it in a message box. New applications and CV imports then start with it too.",
+      "runsOpen": "Choose in the message box",
       "ownCodex": "your own Codex",
-      "useForApplications": "Use for applications",
       "removeRow": "Remove",
       "removeHelp": "Removes this account from ApplyCalm. Your default Codex sign-in won’t change.",
       "removeHelpDefault": "Removes this account from ApplyCalm. Your default Codex folder is inside this account’s folder, so its sign-in, settings and history go too.",
@@ -475,11 +466,8 @@
         "missing": "ApplyCalm can’t find {{name}} on this computer. Install it in Settings under Providers.",
         "empty": "{{name}} lists no models for your account.",
         "available": "{{name}} is on this computer. Set it up below.",
-        "unavailable": "{{name}} doesn’t list {{model}}. Choose another model.",
-        "chooseModel": "Choose a model, then press Use for applications.",
         "link": "{{name}} needs a job link. To search by company and role, choose Codex or Claude Code.",
-        "search": "{{name}} can search the web for a job by its company and role.",
-        "use": "Use this model for CV imports and applications without their own agent. {{name}} sends CV text and application details to {{vendor}} under your own account."
+        "search": "{{name}} can search the web for a job by its company and role."
       },
       "own": {
         "homeHelp": "Where {{name}} keeps its settings and sign-in ({{variable}}). Leave empty to use its usual folder.",
@@ -1029,8 +1017,8 @@
     "agentTitle": "Agent for new applications",
     "agentIntro": "New applications in “{{name}}” start with this agent. The ones already there keep theirs.",
     "agentOwn": "Picked for this job search. You can still pick another for any application.",
-    "agentSettings": "The agent from Settings. Pick another to use it in this job search.",
-    "agentReset": "Use the agent from Settings",
+    "agentSettings": "Your usual agent, the one you picked last. Pick another to use it in this job search.",
+    "agentReset": "Use my usual agent",
     "agentApplies": "Applies to new applications in this job search",
     "agentDone": "Done",
     "save": "Save",
@@ -2093,7 +2081,7 @@
     "homeChanged": "This account’s Codex folder was moved or changed, or other users of this computer can change it. Choose another account or agent here, or open this account in Settings to see what to do.",
     "accountFolderChanged": "The folder ApplyCalm keeps for this account was moved, changed or deleted. Choose another account or agent here, or open this account in Settings to see what to do.",
     "folderUnusable": "ApplyCalm can’t open your Codex folder or save files in it. Choose another account or agent here, or open Codex in Settings and add an account, which gets a folder of its own.",
-    "nextTurn": "Applies from the agent's next turn"
+    "nextTurn": "Applies from the agent's next turn. New applications and CV imports start with it too."
   },
   "side": {
     "name": "Side chat",
@@ -2142,7 +2130,8 @@
     "browse": "Or open the job's page in the browser and press “Save this job”",
     "next": "The agent then looks for the employer's own application page, or the job board's form if there is none, and shows you its address before it types anything",
     "askLink": "Paste a job link",
-    "ask": "Paste a job link, or name a company and role"
+    "ask": "Paste a job link, or name a company and role",
+    "agentApplies": "Starts this application. Later ones and CV imports start with it too."
   },
   "training": {
     "pi": "Pi sends this job and your application details to {{model}}. API charges may apply.",
@@ -2474,6 +2463,8 @@
     "otherEntries": "Education and other entries",
     "save": "Save to My profile",
     "find": "Read my CVs",
+    "agent": "Agent that reads your CVs",
+    "agentApplies": "Reads your CVs. New applications start with it too.",
     "findAgain": "Read my CVs again",
     "addFiles": "Add files",
     "piTitle": "Pi couldn’t finish",
@@ -2484,21 +2475,21 @@
     "refusedTitle": "Codex did not run",
     "limitTitle": "Usage limit reached",
     "refused": {
-      "usageLimit": "Your AI account has reached its usage limit, and nothing was saved. Wait until the limit resets, or open another agent in Settings and press Use for applications. Then press Read my CVs again.",
-      "usageLimitAt": "Your AI account reached its usage limit, and nothing was saved. It resets {{when}}. Try again then, or choose another agent in Settings.",
-      "effort": "{{name}} couldn’t use the saved reasoning level. Open {{name}} in Settings and choose another level. Then press Read my CVs again.",
-      "piFailed": "Pi couldn’t finish this step. No other agent was used. Open another agent in Settings and press Use for applications, or open Pi in Settings to see what it needs. Then press Read my CVs again.",
-      "openCodeFailed": "OpenCode couldn’t finish this step. No other agent was used. Open another agent in Settings and press Use for applications, or open OpenCode in Settings to see what it needs. Then press Read my CVs again.",
-      "codexMissing": "ApplyCalm can’t find Codex on this computer. Install it, or open another agent in Settings and press Use for applications. Then press Read my CVs again.",
+      "usageLimit": "Your AI account has reached its usage limit, and nothing was saved. Choose another agent below, or wait until the limit resets. Then press Read my CVs again.",
+      "usageLimitAt": "Your AI account reached its usage limit, and nothing was saved. It resets {{when}}. Try again then, or choose another agent below.",
+      "effort": "{{name}} couldn’t use the saved reasoning level. Choose another level below. Then press Read my CVs again.",
+      "piFailed": "Pi couldn’t finish this step. No other agent was used. Choose another agent below, or open Pi in Settings to see what it needs. Then press Read my CVs again.",
+      "openCodeFailed": "OpenCode couldn’t finish this step. No other agent was used. Choose another agent below, or open OpenCode in Settings to see what it needs. Then press Read my CVs again.",
+      "codexMissing": "ApplyCalm can’t find Codex on this computer. Choose another agent below, or install it. Then press Read my CVs again.",
       "signedOut": "Codex isn’t signed in. Sign in, then press Read my CVs again.",
-      "signInLocked": "Codex can’t open the file that keeps its sign-in. Another user of this computer may own that file. Open another agent in Settings and press Use for applications, or open Codex in Settings and add an account, which keeps a sign-in of its own. Then press Read my CVs again.",
-      "serverName": "Codex couldn’t start. It has a tool named applycalm in its settings, and ApplyCalm needs that name. Open another agent in Settings and press Use for applications, or open Codex in Settings and add an account, which starts with settings of its own. Then press Read my CVs again.",
-      "homeChanged": "Codex couldn’t start. This account’s Codex folder was moved or changed, or other users of this computer can change it. Open another agent in Settings and press Use for applications, or open Codex in Settings to see what to do. Then press Read my CVs again.",
-      "folderUnusable": "Codex couldn’t start. ApplyCalm can’t open your Codex folder or save files in it. Open another agent in Settings and press Use for applications, or open Codex in Settings and add an account, which gets a folder of its own. Then press Read my CVs again.",
-      "accountFolderChanged": "Codex couldn’t start. The folder ApplyCalm keeps for this account was moved, changed or deleted. Open another agent in Settings and press Use for applications, or open Codex in Settings to see what to do. Then press Read my CVs again.",
+      "signInLocked": "Codex can’t open the file that keeps its sign-in. Another user of this computer may own that file. Choose another agent below, or open Codex in Settings and add an account, which keeps a sign-in of its own. Then press Read my CVs again.",
+      "serverName": "Codex couldn’t start. It has a tool named applycalm in its settings, and ApplyCalm needs that name. Choose another agent below, or open Codex in Settings and add an account, which starts with settings of its own. Then press Read my CVs again.",
+      "homeChanged": "Codex couldn’t start. This account’s Codex folder was moved or changed, or other users of this computer can change it. Choose another agent below, or open Codex in Settings to see what to do. Then press Read my CVs again.",
+      "folderUnusable": "Codex couldn’t start. ApplyCalm can’t open your Codex folder or save files in it. Choose another agent below, or open Codex in Settings and add an account, which gets a folder of its own. Then press Read my CVs again.",
+      "accountFolderChanged": "Codex couldn’t start. The folder ApplyCalm keeps for this account was moved, changed or deleted. Choose another agent below, or open Codex in Settings to see what to do. Then press Read my CVs again.",
       "stopped": "Codex stopped before it finished, and nothing was saved. Press Read my CVs to try again.",
-      "cliFailed": "{{name}} couldn’t finish this step. No other agent was used. Open another agent in Settings and press Use for applications, or open {{name}} in Settings to see whether it works. Then press Read my CVs again.",
-      "cliMissing": "ApplyCalm can’t find {{name}} on this computer. Install it, or open another agent in Settings and press Use for applications. Then press Read my CVs again.",
+      "cliFailed": "{{name}} couldn’t finish this step. No other agent was used. Choose another agent below, or open {{name}} in Settings to see whether it works. Then press Read my CVs again.",
+      "cliMissing": "ApplyCalm can’t find {{name}} on this computer. Choose another agent below, or install it. Then press Read my CVs again.",
       "cliSignedOut": "{{name}} isn’t signed in. Sign in, then press Read my CVs again."
     },
     "nothing": "The AI found no entries in these files",
@@ -2511,7 +2502,7 @@
     "openProfile": "Open My profile",
     "jobDetails": "Your work as {{role}}",
     "providerTitle": "Send the text of your files to the AI service in your Codex settings?",
-    "providerWaits": "Codex waits for your answer and sends nothing until then. To use another agent, choose one in Settings.",
+    "providerWaits": "Codex waits for your answer and sends nothing until then. To use another agent, choose one below.",
     "providerYes": "Send it there",
     "providerOnce": "ApplyCalm asks again only if this service or its address changes.",
     "providerEachTime": "ApplyCalm can’t tell the exact address, so it asks every time.",
@@ -2713,7 +2704,6 @@
       "install": "Install {{name}}",
       "open": "Open {{name}} in Settings",
       "agent": "Choose another agent",
-      "all": "See all agents in Settings",
       "menu": "Open the Agent menu",
       "newJob": "Start a new application"
     }
@@ -2828,7 +2818,7 @@
     },
     "ai": {
       "title": "Choose your AI",
-      "intro": "ApplyCalm uses an AI program from another company, under your own account. You can change it later in Settings.",
+      "intro": "ApplyCalm uses an AI program from another company, under your own account. You can change it later in the message box of an application.",
       "looking": "Looking for AI programs on this computer…",
       "have": "Use what you have",
       "other": "Or add another one",
@@ -2846,7 +2836,7 @@
       "freeText": "Gemini with a personal Google account, through Google’s Antigravity",
       "codexPlans": "Every ChatGPT plan includes Codex, and the free one covers quick tasks. How much you can use depends on your plan.",
       "claudePlans": "Claude Code needs a paid Claude plan or an Anthropic Console account. The free Claude plan doesn’t include it.",
-      "codexAccount": "Codex works under this account. You can change it in Settings.",
+      "codexAccount": "Codex works under this account. You can change it later in the message box of an application.",
       "geminiAccount": "You sign in with a personal Google account and get a free allowance that renews every week. Google doesn’t say how much it covers. You must be 18 or older.",
       "geminiData": "Google may use what Antigravity sends to improve its products, and its staff may read it. You can opt out in Antigravity’s settings.",
       "geminiLinks": "Antigravity works from a link to a job. It can’t search for one by company and role.",

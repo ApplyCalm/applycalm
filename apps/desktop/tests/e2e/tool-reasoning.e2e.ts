@@ -1,5 +1,5 @@
-// The reasoning level of Claude Code, Antigravity and OpenCode, in the agent picker and in Settings,
-// on stand-ins that call no AI.
+// The reasoning level of Claude Code, Antigravity and OpenCode in the agent picker, on stand-ins
+// that call no AI. New applications start with the level picked last.
 import assert from "node:assert/strict";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -7,6 +7,7 @@ import { test } from "node:test";
 import type { Page } from "playwright-core";
 import { plantCli } from "../../../../packages/harness-bridge/tests/cli/tool.ts";
 import { plantOpenCode } from "../../../../packages/harness-bridge/tests/opencode/installation.ts";
+import { pickAgent } from "./agent-menu.ts";
 import {
   freshFolder,
   LIMIT,
@@ -101,7 +102,7 @@ void test("one application gets a level of its tool's model in ar", LIMIT, async
     await level(low).click();
     await shown(level(low, true));
     assert.equal((await agentOf(page)).effort, "low");
-    assert.equal((await savedLevel(page)).effort, "high");
+    assert.deepEqual(await savedLevel(page), { model: "claude/opus", effort: "low" });
 
     // A model that takes no level says so, and the level of the model before goes with it.
     await model("Haiku").click();
@@ -116,6 +117,7 @@ void test("one application gets a level of its tool's model in ar", LIMIT, async
     await shown(level(high, true));
     const { model: picked, effort } = await agentOf(page);
     assert.deepEqual([picked, effort], ["antigravity/two", "high"]);
+    assert.deepEqual(await savedLevel(page), { model: "antigravity/two", effort: "high" });
     await attachmentShot(page, join(shots, "ar-antigravity.png"));
 
     await model("openai/sample").click();
@@ -123,64 +125,44 @@ void test("one application gets a level of its tool's model in ar", LIMIT, async
     await shown(level(low, true));
     const direct = await agentOf(page);
     assert.deepEqual([direct.model, direct.effort], ["openai/sample", "low"]);
+    assert.deepEqual(await savedLevel(page), { model: "openai/sample", effort: "low" });
   } finally {
     await app.close();
   }
 });
 
-void test("Settings saves the level of a tool's model in ar", LIMIT, async () => {
-  const { folder } = connected("tool-reasoning-settings-ar");
-  const say = messagesOf("ar");
-  const high = say("settings.providers.effort.high");
-  const app = await startApp(folder, {
-    language: "ar",
-    appearance: "dark",
-    cliModel: "claude/opus",
-  });
-  const { page } = app;
-  const detail = page.locator("[data-part=provider-detail]");
-  const choose = async (part: string, name: string) => {
-    await detail.locator(`[data-part=${part}]`).click();
-    await page.getByRole("option").getByText(name, { exact: true }).click();
-    await shown(detail.locator(`[data-part=${part}]`).filter({ hasText: name }));
-  };
-  // Scrolled past the row that names a folder of this computer.
-  const settingsShot = async (name: string) => {
-    await detail.evaluate((element) => element.scrollIntoView({ block: "end" }));
-    await attachmentShot(page, join(shots, `ar-settings-${name}.png`));
-  };
-  const use = detail.getByRole("button", { name: say("settings.providers.useForApplications") });
-  try {
-    await setPageSize(page, { width: 1280, height: 650 });
-    await page.goto("applycalm://app/index.html#settings/claude");
-    await shown(detail.locator("[data-part=cli-effort]"));
-    await choose("cli-effort", high);
-    assert.deepEqual(await savedLevel(page), { model: "claude/opus", effort: "high" });
-    await settingsShot("claude");
-
-    await page.goto("applycalm://app/index.html#settings/antigravity");
-    await choose("cli-model", "one");
-    assert.equal(await detail.locator("[data-part=cli-effort]").count(), 0);
-    await choose("cli-model", "two");
-    await choose("cli-effort", high);
-    await settingsShot("antigravity");
-    // Nothing is saved before the person says to use the model.
-    assert.deepEqual(await savedLevel(page), { model: "claude/opus", effort: "high" });
-    await use.click();
-    await shown(detail.getByText(say("settings.providers.openCode.active")));
-    assert.deepEqual(await savedLevel(page), { model: "antigravity/two", effort: "high" });
-
-    await page.goto("applycalm://app/index.html#settings/opencode");
-    await choose("opencode-source", say("settings.providers.openCode.direct"));
-    await choose("opencode-model", "OpenAI / Sample");
-    await choose("opencode-effort", high);
-    await use.click();
-    await shown(detail.getByText(say("settings.providers.openCode.active")));
-    assert.deepEqual(await savedLevel(page), { model: "openai/sample", effort: "high" });
-  } finally {
-    await app.close();
-  }
-});
+void test(
+  "the first application starts at the level picked on its own page in ar",
+  LIMIT,
+  async () => {
+    const { folder, bin } = connected("tool-reasoning-new-ar");
+    const say = messagesOf("ar");
+    const high = say("settings.providers.effort.high");
+    const look = { language: "ar", appearance: "dark" } as const;
+    const app = await startApp(folder, look, RUNS_TOOLS);
+    const { page } = app;
+    try {
+      await setPageSize(page, { width: 1280, height: 800 });
+      await page.goto("applycalm://app/index.html#workspace/new");
+      await pickAgent(page, "two", { level: high });
+      assert.deepEqual(await savedLevel(page), { model: "antigravity/two", effort: "high" });
+      await attachmentShot(page, join(shots, "ar-new.png"));
+      await pickAgent(page, "Opus", { level: high });
+      await send(page, say, link);
+      const { model, effort } = await agentOf(page);
+      assert.deepEqual([model, effort], ["claude/opus", "high"]);
+      await until("Claude Code at the picked level", () =>
+        readFileSync(join(bin, "calls"), "utf8").includes('"--model","opus","--effort","high"]')
+          ? true
+          : undefined,
+      );
+      await page.getByRole("button", { name: say("composer.stop"), exact: true }).click();
+      await shown(stopNote(page, say));
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 for (const [language, appearance] of [
   ["en", "light"],
@@ -212,35 +194,5 @@ for (const [language, appearance] of [
       }
     },
   );
-
-void test("Settings saves no level a new list of OpenCode left out", LIMIT, async () => {
-  const { folder, bin } = connected("tool-reasoning-retired");
-  const say = messagesOf("en");
-  const app = await startApp(folder, { language: "en", appearance: "light" });
-  const { page } = app;
-  const detail = page.locator("[data-part=provider-detail]");
-  const choose = async (part: string, name: string) => {
-    await detail.locator(`[data-part=${part}]`).click();
-    await page.getByRole("option").getByText(name, { exact: true }).click();
-  };
-  const use = detail.getByRole("button", { name: say("settings.providers.useForApplications") });
-  try {
-    await page.goto("applycalm://app/index.html#settings/opencode");
-    await choose("opencode-source", say("settings.providers.openCode.direct"));
-    await choose("opencode-model", "OpenAI / Sample");
-    await choose("opencode-effort", say("settings.providers.effort.high"));
-    assert.ok(await use.isEnabled());
-    writeFileSync(join(bin, "high-retired"), "");
-    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
-    await shown(detail.getByText(say("settings.providers.effortRetired")));
-    assert.ok(await use.isDisabled());
-    await choose("opencode-effort", say("settings.providers.effort.low"));
-    await use.click();
-    await shown(detail.getByText(say("settings.providers.openCode.active")));
-    assert.deepEqual(await savedLevel(page), { model: "openai/sample", effort: "low" });
-  } finally {
-    await app.close();
-  }
-});
 
 void test("the app never came to the front while the tests ran", neverInFront);

@@ -15,13 +15,13 @@ export interface PickerAccess {
     | undefined;
 }
 
-function inMenu(settings: Settings, provider: ProviderId): boolean {
+export function inMenu(settings: Settings, provider: ProviderId): boolean {
   if (provider === "pi") return settings.piInPicker === true;
   if (provider === "opencode") return settings.directInPicker === true;
   return !settings.offMenu?.includes(provider);
 }
 
-function menuChange(provider: ProviderId, shown: boolean): SettingsChange {
+export function menuChange(provider: ProviderId, shown: boolean): SettingsChange {
   if (provider === "pi") return { piInPicker: shown };
   if (provider === "opencode") return { directInPicker: shown };
   return { menu: { provider, shown } };

@@ -75,6 +75,23 @@ export const chooseAgent = (application: number, choice: AgentChoice) =>
     `;
   });
 
+/**
+ * Keeps `choice` for each application that has a run or waits in the line and has no pick, so a new
+ * agent in Settings takes none of them along. An entry of the line that names its agent has one.
+ */
+export const keepForFollowers = (choice: AgentChoice) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const { account, model, effort, serviceTier } = choice;
+    yield* sql`
+      INSERT INTO agent_choices (application_id, account_id, model, effort, service_tier, opencode_model, pi_model, cli_model)
+      SELECT id, ${account}, ${model}, ${effort}, ${serviceTier}, ${choice.openCodeModel ?? null}, ${choice.piModel ?? null}, ${choice.cliModel ?? null}
+      FROM applications
+      WHERE id NOT IN (SELECT application_id FROM agent_choices)
+        AND (id IN (SELECT application_id FROM agent_runs) OR id IN (SELECT application_id FROM waiting_line WHERE json_extract(asked_json, '$.chosen') IS NULL))
+    `;
+  });
+
 /** Runs `adding`, which makes an application, and keeps `choice` for what it made, or neither. */
 export const addedWith = <E, R>(choice: AgentChoice, adding: Effect.Effect<number, E, R>) =>
   Effect.gen(function* () {
@@ -88,7 +105,8 @@ export type AgentChange = Partial<AgentChoice>;
 
 /**
  * Keeps `change` on top of application `application`'s pick, which `base` reads, or reads as the
- * agent it follows while there is none. The pick is read and written in one transaction.
+ * agent it follows while there is none. The pick is read and written in one transaction, and
+ * answered whole.
  */
 export const changeAgent = (
   application: number,
@@ -99,7 +117,9 @@ export const changeAgent = (
     const sql = yield* SqlClient.SqlClient;
     const changing = Effect.gen(function* () {
       const before = base(yield* agentChoiceOf(application));
-      yield* chooseAgent(application, { ...before, ...change });
+      const next = { ...before, ...change };
+      yield* chooseAgent(application, next);
+      return next;
     });
-    yield* sql.withTransaction(changing);
+    return yield* sql.withTransaction(changing);
   });

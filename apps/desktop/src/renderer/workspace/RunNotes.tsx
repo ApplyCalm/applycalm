@@ -96,9 +96,7 @@ export function RunEnded({ item }: { readonly item: Item<"ended"> }) {
       {item.said === undefined ? null : <Said by={saidBy} said={item.said} />}
       {canRetry ? <SignInHere item={item} /> : null}
       <div className={item.reason === "noCv" ? "flex flex-wrap items-center gap-2" : "contents"}>
-        {fixes ? (
-          <RunFixes menu reason={item.reason} cli={item.cli} account={item.account} />
-        ) : null}
+        {fixes ? <RunFixes reason={item.reason} cli={item.cli} account={item.account} /> : null}
         {canRetry ? <Retry goesOn={CONTINUES.includes(item.reason)} /> : null}
       </div>
     </div>

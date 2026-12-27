@@ -73,6 +73,7 @@ import { parseSavedSearches, parseSearchId } from "../shared/searches.ts";
 import { parsePhones, PHONE_CHANNELS } from "../shared/phones.ts";
 import { parseMatchedIds, parseThreadStates } from "../shared/threads.ts";
 import { parseBackupChoice } from "../shared/backup.ts";
+import { agentCalls } from "./agent-calls.ts";
 import { cvChoiceCalls } from "./cv-choice.ts";
 import { formCalls } from "./form-calls.ts";
 import { lineBridge } from "./line.ts";
@@ -83,6 +84,7 @@ import { answeredTrue, done } from "./send.ts";
 import { boxCalls } from "./box-calls.ts";
 
 const bridge: ApplyCalmBridge & FollowUpBridge & ScoutBridge = {
+  ...agentCalls,
   ...cvChoiceCalls,
   ...profilesBridge,
   ...providerCalls,
@@ -182,8 +184,6 @@ const bridge: ApplyCalmBridge & FollowUpBridge & ScoutBridge = {
   moveSearch: (input) => done(CHANNELS.moveSearch, input),
   removeSearch: (search) => done(CHANNELS.removeSearch, search),
   putInSearch: (input) => done(CHANNELS.putInSearch, input),
-  pickSearchAgent: (pick) => answeredTrue(CHANNELS.pickSearchAgent, pick),
-  dropSearchAgent: (search) => done(CHANNELS.dropSearchAgent, search),
   onSearchesChanged: (listener) => {
     const receive = () => listener();
     ipcRenderer.on(CHANNELS.searchesChanged, receive);
@@ -233,7 +233,6 @@ const bridge: ApplyCalmBridge & FollowUpBridge & ScoutBridge = {
   tryJobAgain: (application, searchModel = null) =>
     done(CHANNELS.tryJobAgain, { application, searchModel }),
   confirmJobProvider: (application) => done(CHANNELS.confirmJobProvider, application),
-  pickJobAgent: (pick) => answeredTrue(CHANNELS.pickJobAgent, pick),
   pickStepMode: (pick) => done(CHANNELS.pickStepMode, pick),
   answerSite: (answer) => done(CHANNELS.answerSite, answer),
   chooseCv: (choice) => done(CHANNELS.chooseCv, choice),

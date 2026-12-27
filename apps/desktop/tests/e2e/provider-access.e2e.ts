@@ -47,8 +47,7 @@ async function enable(page: Page, say: Say, id: "pi" | "opencode", shot: string)
       .filter({ hasText: say("settings.providers.openCode.direct") })
       .click();
   }
-  const use = detail.locator("[data-part=" + id + "-use]");
-  await shown(use);
+  await shown(detail.locator("[data-part=runs]"));
   await page
     .locator("[data-part=keep-provider]")
     .evaluate((el) => el.scrollIntoView({ block: "end" }));

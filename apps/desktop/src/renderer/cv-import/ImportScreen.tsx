@@ -1,10 +1,12 @@
 import { useContext, useEffect, useRef, useState } from "react";
+import { defaultAgent } from "../../shared/fallback.ts";
 import type { CvFileRow } from "../../shared/import.ts";
 import type { FindResult, ImportSave } from "../../shared/import-review.ts";
+import type { Agent } from "../../shared/job.ts";
 import { PageAddressContext } from "../frame/page-address.ts";
 import { ImportPage, type ImportPageProps } from "./ImportPage.tsx";
 import { droppedFile, filesOf, viewOf } from "./live.ts";
-import { forProvider, type ImportActions, type ImportView } from "./view.ts";
+import { afterPick, forProvider, type ImportActions, type ImportView } from "./view.ts";
 
 /**
  * Where the import is: files being added, the agent's run, a step the run's answer brought it to,
@@ -13,7 +15,13 @@ import { forProvider, type ImportActions, type ImportView } from "./view.ts";
 type Phase =
   | { readonly kind: "files" }
   | { readonly kind: "running" }
-  | { readonly kind: "shown"; readonly view: ImportView; readonly account: string | undefined }
+  | {
+      readonly kind: "shown";
+      readonly view: ImportView;
+      readonly account: string | undefined;
+      /** The agent that ran. */
+      readonly ran: Agent;
+    }
   | { readonly kind: "failed" };
 
 // The IPC call takes at most this many dropped files at once (DroppedFilesSchema).
@@ -102,7 +110,8 @@ function useImport({ route, state, onSaved }: ImportScreenProps): {
   const { codexAccount, openCode } = state.settings;
   const direct = state.settings.piModel ?? openCode?.model ?? state.settings.cliModel;
   if (phase.kind === "shown") {
-    const view = forProvider(phase.view, direct, phase.account, codexAccount);
+    const asked = forProvider(phase.view, direct, phase.account, codexAccount);
+    const view = afterPick(asked, phase.ran, defaultAgent(state.settings));
     if (view !== phase.view) setPhase({ ...phase, view });
   }
   const open = useVisit(setPhase);
@@ -119,7 +128,7 @@ function useImport({ route, state, onSaved }: ImportScreenProps): {
   const stopped = useRef(false);
   const answered = (result: FindResult) => {
     const view = viewOf(result, filesOf(rows, false), stopped.current);
-    setPhase({ kind: "shown", account: codexAccount, view });
+    setPhase({ kind: "shown", account: codexAccount, ran: defaultAgent(state.settings), view });
   };
 
   const run = (find: () => Promise<FindResult>) =>

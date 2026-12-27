@@ -1,13 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ProviderId, ProviderInstallResult } from "../../../shared/providers.ts";
 import type { AccountLook } from "../../../shared/account-look.ts";
-import type { CodexAccount } from "../../../shared/settings.ts";
+import type { CodexAccount, Settings } from "../../../shared/settings.ts";
 import type { CodexSignInResult } from "../../../shared/settings-info.ts";
 import { setupsOf } from "../../../shared/setups.ts";
 import { latestReads } from "../../latest.ts";
 import type { SettingsState } from "../../use-settings.ts";
 import { followUp } from "./after-answer.ts";
-import { agentChoices } from "./agent-choices.ts";
 import type { CodexView, ProvidersRead } from "./provider-status.ts";
 import type { ProviderNotice } from "./DetailParts.tsx";
 import { useCheckTimes } from "./check-times.ts";
@@ -299,7 +298,6 @@ interface LiveProvidersProps {
   readonly visible: boolean;
   readonly state: SettingsState;
   readonly selected: ProviderId;
-  readonly failed?: ProviderId | undefined;
   /** The Codex account or the added setup the address names, if any. */
   readonly selectedAccount: string | undefined;
 }
@@ -327,6 +325,9 @@ function useSignInOverview(
     [setCodex, checkCodex, checkProviders, showAccount, checkAll, recheck, list, holder],
   );
 }
+
+/** The model new applications start with, when it is not one of Codex's. */
+const startsWith = ({ piModel, cliModel, openCode }: Settings) => ({ piModel, cliModel, openCode });
 
 /** The model Codex runs, and how it runs it. */
 const codexPicks = ({ choose }: SettingsState) => ({
@@ -381,7 +382,7 @@ export function useLiveProviders({
     selectedAccount: account,
     pickerState: state,
     setups: own.setups,
-    ...agentChoices(state, selected === "codex" ? undefined : account),
+    ...startsWith(settings),
     ...savedCodex(state),
     signInPage: signIns.signInPage,
     installing: installs.installing,
@@ -404,7 +405,7 @@ export function useLiveProviders({
 }
 
 const CheckedProviders = (props: LiveProvidersProps) => (
-  <ProvidersSection {...useLiveProviders(props)} failed={props.failed} />
+  <ProvidersSection {...useLiveProviders(props)} />
 );
 
 /** A saved Codex model starts the checks again from nothing, since it changes what Codex answers. */

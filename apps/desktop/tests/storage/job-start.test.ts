@@ -5,7 +5,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import type { AgentChoice } from "@applycalm/core/agent-choices";
+import { type AgentChoice, agentChoiceOf } from "@applycalm/core/agent-choices";
 import { listApplications } from "@applycalm/core/applications";
 import { messagesOf } from "@applycalm/core/messages";
 import { changeSearchAgent } from "@applycalm/core/search-agents";
@@ -324,4 +324,27 @@ void test("a link and words sent inside a job search both start in it", () =>
       started.map((id) => states.find((state) => state.applicationId === id)?.searchId),
       [search, search],
     );
+  }));
+
+void test("an application keeps the agent it started with once another default is picked", () =>
+  inWorkspace(async (workspace, folder) => {
+    let settings = CODEX;
+    const next: NextTurns = {
+      workspace,
+      folder,
+      changed: () => undefined,
+      playbooks: [],
+      appLanguage: () => "en",
+      runTurn: async () => false,
+      runIfIdle: async () => false,
+    };
+    const starts = startsOf(next, (picked) => runAgent(folder, settings, picked));
+    const own = { account: null, model: null, effort: null, serviceTier: null };
+    const link = await starts.start(LINKS[0] ?? "");
+    const named = await starts.send("Support Engineer at Orchard Lane", null);
+    settings = PI;
+    for (const started of [link, named]) {
+      assert.ok(started.kind === "started");
+      assert.deepEqual(await workspace(agentChoiceOf(started.application)), own);
+    }
   }));

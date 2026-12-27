@@ -211,7 +211,7 @@ async function onBrowseHome() {
 }
 
 /**
- * Add, rename, remove and the account runs use, each saved by the main process. `signIn` starts
+ * Add, rename and remove, each saved by the main process. `signIn` starts
  * OpenAI's sign-in in an account's home.
  */
 export function useAccountActions(
@@ -237,12 +237,8 @@ export function useAccountActions(
       void saveWith(() => window.applycalm.renameCodexAccount({ id, name })),
     [saveWith],
   );
-  const onUse = useCallback(
-    (account: string | null) => void saveWith(() => window.applycalm.chooseCodexAccount(account)),
-    [saveWith],
-  );
   const onRemove = useRemoveAccount(saveWith, checkDefault);
-  return { onAddAccount, onRename, onUse, onRemove, onBrowseHome };
+  return { onAddAccount, onRename, onRemove, onBrowseHome };
 }
 
 function useRemoveAccount(saveWith: SettingsState["saveWith"], checkDefault: () => void) {

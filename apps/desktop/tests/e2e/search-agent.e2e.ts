@@ -10,6 +10,7 @@ import { storageLayer } from "@applycalm/core/storage";
 import { Effect } from "effect";
 import type { Page } from "playwright-core";
 import { plantCli } from "../../../../packages/harness-bridge/tests/cli/tool.ts";
+import { pickAgent } from "./agent-menu.ts";
 import {
   freshFolder,
   LIMIT,
@@ -75,6 +76,17 @@ async function pickHigh(page: Page, say: Say) {
 const agentOf = (page: Page, id: string) =>
   page.evaluate(async (job) => (await window.applycalm.getJob(job)).agent, id);
 
+/** A pick in the message box is for that application, and the search keeps its own agent. */
+async function picksAnother(page: Page, say: Say, words: Readonly<Record<string, string>>) {
+  const search = await page.evaluate(async () => (await window.applycalm.listSearches())[0]?.id);
+  await page.goto(`applycalm://app/index.html#workspace/new/${search ?? ""}`);
+  await shown(page.getByText(say("training.cli", words)));
+  await pickAgent(page, say("composer.ownCodex"));
+  await shown(page.getByText(say("training.cli", words)), { state: "hidden" });
+  await send(page, say, "https://sample.example/jobs/8");
+  assert.equal((await agentOf(page, shownId(page))).cli, undefined);
+}
+
 for (const [language, appearance] of [
   ["en", "light"],
   ["ar", "dark"],
@@ -132,7 +144,9 @@ for (const [language, appearance] of [
       assert.deepEqual([model, effort], ["claude/opus", "high"]);
       assert.equal((await agentOf(page, String(earlier))).cli, undefined);
 
-      // Back on the agent from Settings, the application that was started keeps the one it had.
+      await picksAnother(page, say, words);
+
+      // Back on the usual agent, the application that was started keeps the one it had.
       const again = await openAgent(page, say);
       await again.getByRole("button", { name: say("searches.agentReset"), exact: true }).click();
       await shown(again.getByText(say("searches.agentSettings")));

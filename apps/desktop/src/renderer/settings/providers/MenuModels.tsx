@@ -3,7 +3,7 @@
 import { Button, CheckboxField, IconButton, SearchField } from "@applycalm/ui";
 import { ArrowDown, ArrowUp } from "lucide-react";
 import type { TFunction } from "i18next";
-import { use, useId, useLayoutEffect, useRef, useState } from "react";
+import { type ReactNode, use, useId, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   hiddenOf,
@@ -38,6 +38,8 @@ interface MenuModelsProps {
   readonly ids?: boolean;
   /** The model the provider runs when Settings names none. */
   readonly own?: string | null;
+  /** Whether a new list is on its way. */
+  readonly checking?: boolean;
 }
 
 /**
@@ -251,8 +253,23 @@ function ModelList({ id, entry, models, ids, stays }: ListProps) {
   );
 }
 
-/** The row of a provider's page that opens the list. One model leaves nothing to hide or order. */
-export function MenuModels({ source, models, ids: withIds = false, own }: MenuModelsProps) {
+/** The one model a provider lists, which leaves nothing to hide or order. Codex's has its own row. */
+function OnlyModel({ model, waits }: { readonly model: Model; readonly waits: ReactNode }) {
+  const { t } = useTranslation();
+  const name = <bdi className="wrap-anywhere">{model.name}</bdi>;
+  return (
+    <SettingsRow
+      part="menu-models"
+      title={t("settings.providers.modelRow")}
+      description={name}
+      control={waits}
+    />
+  );
+}
+
+/** The row of a provider's page that opens the list, or that names its one model. */
+export function MenuModels(props: MenuModelsProps) {
+  const { source, models, ids: withIds = false, own, checking = false } = props;
   const { t } = useTranslation();
   const locale = useLocale();
   const { entries, defaults, isCustom } = use(MenuModelsContext);
@@ -260,7 +277,12 @@ export function MenuModels({ source, models, ids: withIds = false, own }: MenuMo
   const favorites = useFavorites();
   const [open, setOpen] = useState(false);
   const list = useId();
-  if (models.length < 2) return null;
+  const waits = checking ? (
+    <span className="text-small text-ink-muted">{t("settings.providers.checking")}</span>
+  ) : undefined;
+  const [first] = models;
+  if (first === undefined || (source === "codex" && models.length < 2)) return null;
+  if (models.length < 2) return <OnlyModel model={first} waits={waits} />;
   const entry = entryOf(entries, source);
   const why = staysIn(defaults, agent, favorites.entries, isCustom);
   const stays = (model: string) => why(source, model, model === own);
@@ -276,7 +298,9 @@ export function MenuModels({ source, models, ids: withIds = false, own }: MenuMo
       }
       control={
         <>
-          {hidden === 0 ? null : (
+          {waits !== undefined || hidden === 0 ? (
+            waits
+          ) : (
             <span className="text-small text-ink-muted">
               {t("settings.menuModels.hidden", { number: count(hidden, locale) })}
             </span>

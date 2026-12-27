@@ -150,7 +150,6 @@ void test("the picker keeps a pending OpenCode refresh across reopening", LIMIT,
     const model = popup.getByRole("option").filter({ hasText: "mistral/example" });
     await shown(old.or(model));
     assert.equal(await old.count(), 0, "Reopening lost the sign-in");
-    assert.ok(await model.isEnabled());
   } finally {
     await app.close();
   }
@@ -282,9 +281,8 @@ for (const action of ["quit", "recover"] as const)
       await page.evaluate(() => window.applycalm.getErrors());
       if (action === "recover") {
         renameSync(join(bin, "hold-auth"), join(bin, "released"));
-        const model = page.locator("[data-part=opencode-model]");
+        const model = page.locator("[data-part=menu-models]");
         await shown(model);
-        assert.ok(await model.isEnabled());
       }
     } finally {
       await app.close();
@@ -310,10 +308,9 @@ void test("Settings refresh replaces an unfinished OpenCode check", LIMIT, async
     await shown(page.locator("[data-part=opencode-source]"));
     renameSync(join(bin, "hold-auth"), join(bin, "released"));
     const old = page.getByText(say("settings.providers.openCode.signIn"));
-    const model = page.locator("[data-part=opencode-model]");
+    const model = page.locator("[data-part=menu-models]");
     await shown(old.or(model));
     assert.equal(await old.count(), 0, "Settings kept the old connection list");
-    assert.ok(await model.isEnabled());
   } finally {
     await app.close();
   }
@@ -332,49 +329,16 @@ void test("a return during OpenCode discovery updates settings in en", LIMIT, as
     await signIn(page, bin);
     renameSync(join(bin, "hold-auth"), join(bin, "released"));
     const old = page.getByText(say("settings.providers.openCode.signIn"));
-    const model = page.locator("[data-part=opencode-model]");
+    const model = page.locator("[data-part=menu-models]");
     await shown(old.or(model));
     await attachmentShot(page, join(shots, "settings-en.png"));
     assert.equal(await old.count(), 0, "OpenCode still asks for sign-in");
-    assert.ok(await model.isEnabled());
-    await model.click();
-    await shown(page.getByRole("option").filter({ hasText: "Mistral / Harbour" }));
+    await model.getByRole("button", { name: say("settings.menuModels.choose") }).click();
+    await shown(model.getByText("Mistral / Harbour"));
     const calls = readFileSync(join(bin, "calls"), "utf8").trim().split("\n");
     assert.equal(calls.filter((call) => call === "auth").length, 2);
     assert.equal(calls.filter((call) => call === "session/delete").length, 1);
   } finally {
-    await app.close();
-  }
-});
-
-void test("Use for applications keeps focus without saving during a check", LIMIT, async () => {
-  const folder = freshFolder("use-focus");
-  const bin = join(providerRootOf(folder), "bin");
-  plantOpenCode(bin);
-  writeFileSync(join(bin, "connected"), "");
-  const app = await startApp(folder, { language: "en", appearance: "light" });
-  const { page } = app;
-  const direct = messagesOf("en")("settings.providers.openCode.direct");
-  try {
-    await page.goto("applycalm://app/index.html#settings/opencode");
-    await page.locator("[data-part=opencode-source]").click();
-    await page.getByRole("option").filter({ hasText: direct }).click();
-    await page.locator("[data-part=opencode-model]").click();
-    await page.getByRole("option").filter({ hasText: "OpenAI / Sample" }).click();
-    const use = page.locator("[data-part=opencode-use] button");
-    await shown(use);
-    await use.focus();
-    writeFileSync(join(bin, "hold-version"), "");
-    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
-    await waitForCue(bin, "checking-version", STEP_MS);
-    await page.keyboard.press("Enter");
-    assert.ok(await use.isDisabled());
-    assert.ok(await use.evaluate((button) => button.matches(":focus")));
-    writeFileSync(join(bin, "version-released"), "");
-    await shown(use.and(page.locator(":not([aria-disabled=true]):enabled")));
-    assert.ok(await use.evaluate((button) => button.matches(":focus")));
-  } finally {
-    writeFileSync(join(bin, "version-released"), "");
     await app.close();
   }
 });

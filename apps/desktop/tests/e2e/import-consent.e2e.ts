@@ -3,6 +3,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import type { Page } from "playwright-core";
+import { agentPicker, pickAgent } from "./agent-menu.ts";
 import {
   fakeHarnessFile,
   freshFolder,
@@ -13,19 +14,15 @@ import {
   watchFront,
 } from "./app.ts";
 import { dropFile } from "./cv-drop.ts";
-import { messagesOf, type Say } from "./messages.ts";
+import { messagesOf } from "./messages.ts";
 
 const neverInFront = watchFront();
 const work = { id: "codex-33333333-3333-4333-8333-333333333333", name: "Work" };
 const side = { id: "codex-44444444-4444-4444-8444-444444444444", name: "Side" };
 
-async function switchTo(page: Page, say: Say, id: string) {
-  await page.goto(`applycalm://app/index.html#settings/codex/${id}`);
-  const row = page.locator("[data-part=account-use]");
-  await row.getByRole("button", { name: say("settings.providers.useForApplications") }).click();
-  await shown(row.getByText(say("settings.providers.runsThis")));
-  await page.keyboard.press("Escape");
-  await shown(page.getByRole("dialog", { name: say("frame.settings") }), { state: "hidden" });
+/** Picks another account on the import's own page, which asks nothing of the one before. */
+async function switchTo(page: Page, name: string) {
+  await pickAgent(page, name);
   await shown(page.getByText("lina.pdf", { exact: true }));
 }
 
@@ -59,7 +56,7 @@ void test("changing Codex accounts expires the CV question in ar, dark", LIMIT, 
     await find.click();
     await shown(confirm);
     await page.screenshot({ path: picture("ar-dark-question") });
-    await switchTo(page, say, side.id);
+    await switchTo(page, side.name);
     await shown(find);
     assert.equal(await confirm.count(), 0);
     for (const size of [
@@ -70,7 +67,7 @@ void test("changing Codex accounts expires the CV question in ar, dark", LIMIT, 
       await shown(find);
       await page.screenshot({ path: picture(`ar-dark-${size.width}`) });
     }
-    await switchTo(page, say, work.id);
+    await switchTo(page, work.name);
     await shown(find);
     assert.equal(await confirm.count(), 0);
     await find.click();
@@ -104,8 +101,8 @@ for (const [language, appearance] of [
         await shown(page.getByText(say("import.providerEachTime")));
         assert.equal(await page.getByText(say("import.providerOnce")).count(), 0);
         await shown(page.getByText(say("import.providerWaits")));
-        const settings = page.getByRole("link", { name: say("run.fix.all"), exact: true });
-        assert.equal(await settings.getAttribute("href"), "#settings");
+        // "Choose one below" means the Agent menu, which stands on this page.
+        await shown(agentPicker(page));
         // The words on OpenAI and on Read my CVs are not about the service asked about.
         assert.equal(await page.getByText(say("import.readyNote")).count(), 0);
         assert.equal(await page.getByText(say("training.note")).count(), 0);

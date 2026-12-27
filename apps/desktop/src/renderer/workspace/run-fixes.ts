@@ -9,7 +9,7 @@ export type Fix =
   | { readonly kind: "install"; readonly provider: ProviderId }
   /** The provider's page in Settings, or that of an account the person added to it. */
   | { readonly kind: "open"; readonly provider: ProviderId; readonly account?: string }
-  /** Another agent, or another model or level of this one, in the agent menu. */
+  /** Another agent, or another model or level of this one, in the agent menu of the page. */
   | { readonly kind: "agent" }
   | { readonly kind: "menu" }
   /** The page that adds a CV. */
@@ -20,8 +20,6 @@ export type Fix =
   | { readonly kind: "newJob" };
 
 interface Ended {
-  /** Whether the agent menu is on the page. An import runs with the agent Settings names. */
-  readonly menu: boolean;
   readonly cli?: CliProvider | undefined;
   readonly account?: string | undefined;
 }
@@ -49,12 +47,6 @@ const thatAccount =
   (provider: ProviderId): FixesOf =>
   (ended) => [openOf(provider, ended), AGENT];
 
-/** Another level: in the agent menu, or on the page of the account an import runs with. */
-const levelOf =
-  (provider: ProviderId): FixesOf =>
-  (ended) =>
-    ended.menu ? [{ kind: "menu" }] : [openOf(provider, ended)];
-
 const FIXES: Partial<Record<RunEnd | RefusedReason, FixesOf>> = {
   noCv: () => [{ kind: "addCv" }],
   codexMissing: () => [{ kind: "install", provider: "codex" }, AGENT],
@@ -74,9 +66,9 @@ const FIXES: Partial<Record<RunEnd | RefusedReason, FixesOf>> = {
   homeChanged: thatAccount("codex"),
   accountFolderChanged: thatAccount("codex"),
   accountRemoved: onlyAgent,
-  piEffort: levelOf("pi"),
-  openCodeEffort: levelOf("opencode"),
-  cliEffort: (ended) => (ended.cli === undefined ? [AGENT] : levelOf(ended.cli)(ended)),
+  piEffort: onlyMenu,
+  openCodeEffort: onlyMenu,
+  cliEffort: onlyMenu,
   // The same model meets the same limit until it resets, and another agent does not.
   usageLimit: onlyAgent,
   modelNotListed: onlyMenu,

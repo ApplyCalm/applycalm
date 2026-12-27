@@ -20,6 +20,7 @@ import { COMPOSER_FIELD } from "./composer-send.ts";
 import { Comparing } from "./CompareCvs.tsx";
 import { CvKeepContext, useCvKeepOf } from "./cv-keep.ts";
 import { DraftOwnerContext, useKept } from "./kept.ts";
+import { keptPick } from "./kept-pick.ts";
 import { Feed } from "./Feed.tsx";
 import { ForkNotice } from "./ForkNotice.tsx";
 import { LiveBrowserPane } from "./LiveBrowser.tsx";
@@ -130,6 +131,8 @@ function useJob(id: string, settings: SettingsState["settings"]) {
     readAt: current?.readAt,
     reload,
     retry: failed ? <RetryRead {...{ reload, retrying }} keepClear={current?.keepClear} /> : null,
+    // A pick changes the settings too, and its menu stays open while the agent is read again.
+    tools: view !== undefined && !failed,
     off: failed && !retrying ? "unavailable" : refreshing ? "loading" : undefined,
     attach: !view ? "unopened" : view.takesPictures ? "on" : "early",
   } as const;
@@ -207,7 +210,9 @@ function LiveTools({ id, view, state }: LiveToolsProps) {
           <SettingsAgentPicker
             agent={view.agent}
             settings={state.settings}
-            onPick={(change) => window.applycalm.pickJobAgent({ application: id, ...change })}
+            onPick={(change) =>
+              keptPick(state, () => window.applycalm.pickJobAgent({ application: id, ...change }))
+            }
           />
         </div>
       </div>
@@ -265,7 +270,7 @@ interface PaneProps extends Omit<LiveWorkspaceProps, "route"> {
 
 /** What the agent pane holds: the header, and under it the feed with its message box or the side chat. */
 function LiveAgentPane({ id, state, job, application, preview }: PaneProps) {
-  const { view, activity, retry, off, attach } = job;
+  const { view, activity, retry, off, attach, tools } = job;
   const turn = activity === undefined ? view : activity;
   const { settings } = state;
   return (
@@ -295,7 +300,7 @@ function LiveAgentPane({ id, state, job, application, preview }: PaneProps) {
           dropsOf={view === undefined ? undefined : id}
           {...stopOf(turn)}
           onStop={() => window.applycalm.stopJob(id, turn?.turnId, turn?.ignoresStop)}
-          tools={view === undefined || off ? null : <LiveTools id={id} view={view} state={state} />}
+          tools={view && tools ? <LiveTools id={id} view={view} state={state} /> : null}
         />
       </SideRoom>
     </AgentPane>

@@ -6,6 +6,8 @@ import { addedWith, type AgentChoice } from "@applycalm/core/agent-choices";
 import { addApplication } from "@applycalm/core/applications";
 import { startFromWords } from "@applycalm/core/messages";
 import { addedTo } from "@applycalm/core/searches";
+import type { Effect } from "effect";
+import type { SqlClient } from "effect/sql";
 import type { StartJobResult } from "../shared/job.ts";
 import { searchNumber } from "../shared/searches.ts";
 import { sameAgent, shownAgentOf, startsWithAgent, type StartJob } from "../shared/shown-agent.ts";
@@ -15,7 +17,7 @@ import type { Asked } from "./fill-control.ts";
 import { whileAllowed } from "./job-handover.ts";
 import { jobTurnOf, type NextTurns, searchThenJob, turnThenFit } from "./job-next.ts";
 import { choiceOf, type RunAgent, shownAgent } from "./run-agent.ts";
-import { agentIn, choiceOfFallback, type StandIns, stillStandsIn } from "./stand-in.ts";
+import { agentIn, choiceNamed, type StandIns, stillNamed } from "./stand-in.ts";
 
 /** What a link the person sent started (ARCHITECTURE §5). */
 export type StartResult =
@@ -23,8 +25,8 @@ export type StartResult =
   | { readonly kind: "notLink" };
 
 /**
- * `next`, whose first turn runs with `chosen` unless the person picked an agent for the
- * application. The turns after it follow Settings, as every turn with no pick does.
+ * `next`, whose new applications start with `chosen` and keep it, unless their job search or the
+ * person names another.
  */
 export function firstTurnWith(next: NextTurns, chosen: AgentChoice): NextTurns {
   let first = true;
@@ -63,6 +65,10 @@ function addsOf(
   return chosen === undefined ? add : (adding, from) => add(addedWith(chosen, adding), from);
 }
 
+/** `adding`, which keeps the agent of its moment for the application, where `next` names one. */
+const withAgent = <E>({ asks }: NextTurns, adding: Effect.Effect<number, E, SqlClient.SqlClient>) =>
+  asks?.chosen === undefined ? adding : addedWith(asks.chosen, adding);
+
 /** The link the person sent, as the tab would open it, or why it starts no run. */
 export function linkToRun(sent: string): { readonly link: string } | StartResult {
   const address = addressToOpen(sent.trim());
@@ -86,13 +92,16 @@ export async function startJob(
   const application = await addsOf(next, as)(
     addedTo(
       search,
-      addApplication({
-        company: null,
-        roleTitle,
-        location: null,
-        sourceUrl: link,
-        status: "in_progress",
-      }),
+      withAgent(
+        next,
+        addApplication({
+          company: null,
+          roleTitle,
+          location: null,
+          sourceUrl: link,
+          status: "in_progress",
+        }),
+      ),
     ),
     from,
   );
@@ -115,14 +124,16 @@ export async function startSent(
   const job = sentJob(sent);
   if (job.kind === "none") return { kind: "notLink" };
   if (job.kind === "link") return startJob(next, job.link, { search, chosen });
-  const application = await addsOf(next, { chosen })(addedTo(search, startFromWords(job.words)));
+  const application = await addsOf(next, { chosen })(
+    addedTo(search, withAgent(next, startFromWords(job.words))),
+  );
   void searchThenJob(next, application);
   return { kind: "started", application };
 }
 
 /**
- * The starts of new applications. Each keeps the agent of its moment for the first turn, so a
- * default picked while that turn waits does not take what the person sent before.
+ * The starts of new applications. Each keeps the agent of its moment, so a default picked later
+ * does not take what the person sent before.
  */
 export function startsOf(next: NextTurns, agentOf: (picked: undefined) => RunAgent) {
   const asSent = () => firstTurnWith(next, choiceOf(agentOf(undefined)));
@@ -147,19 +158,20 @@ interface Starts extends Pick<StandIns, "settings"> {
 
 /**
  * Starts what a new application's box sent, or nothing when it would start with another AI than
- * the page showed: its job search's own by now, or Settings'. The fallback agent starts it only
- * where the page named that one.
+ * the page showed: its job search's own by now, or Settings'. The fallback agent or one picked on
+ * the page starts it only where the page named that one.
  */
 export async function startShown(
   services: Starts,
   { sent, to, search }: StartJob,
 ): Promise<StartJobResult> {
+  const named = "provider" in to ? undefined : to;
   const stands =
-    "fallback" in to
-      ? await stillStandsIn(services, to, search)
-      : sameAgent(to, shownAgentOf(startsWithAgent(shownAgent(await agentIn(services, search)))));
+    "provider" in to
+      ? sameAgent(to, shownAgentOf(startsWithAgent(shownAgent(await agentIn(services, search)))))
+      : await stillNamed(services, to, search);
   if (!stands) return { kind: "agentChanged" };
-  const chosen = "fallback" in to ? choiceOfFallback(to.fallback) : undefined;
+  const chosen = named && choiceNamed(named);
   const result = await services.runs.send(sent, searchNumber(search), chosen);
   return result.kind === "started"
     ? { kind: "started", application: String(result.application) }

@@ -31,3 +31,19 @@ void test("a Codex question stays only with the account that asked", async () =>
   assert.deepEqual(forProvider(pending, undefined, "work", undefined), { step: "ready", files });
   assert.equal(forProvider(pending, undefined, "work", "work"), pending);
 });
+
+void test("a refusal goes with the agent it was of, once the person picks another", async () => {
+  const { afterPick } = await import("../../../src/renderer/cv-import/view.ts");
+  const files = [{ id: "1", name: "sample.pdf", state: "read" }] as const;
+  const codex = { account: null, model: null, effort: null, serviceTier: null };
+  const refused = { step: "refused", reason: "usageLimit", files } as const;
+  assert.equal(afterPick(refused, codex, codex), refused);
+  for (const other of [
+    { ...codex, account: "codex-1" },
+    { ...codex, effort: "high" },
+    { ...codex, cli: "claude", model: "claude/opus" } as const,
+  ])
+    assert.deepEqual(afterPick(refused, codex, other), { step: "ready", files });
+  const ready = { step: "ready", files } as const;
+  assert.equal(afterPick(ready, codex, { ...codex, effort: "high" }), ready);
+});

@@ -1,9 +1,8 @@
 // The buttons that settle the end of a run or a refused import. Each opens a place the app already
-// has: a page of Settings, My profile, a new application, or the agent menu by the message box.
+// has: a page of Settings, My profile, a new application, or the agent menu of the page.
 import { Bot, Download, FilePlus, Settings, SquarePen, UserRound } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@applycalm/ui";
-import type { ProviderId } from "../../shared/providers.ts";
 import { providerName } from "../settings/providers/provider-words.ts";
 import { PageLink, type PageLinkProps } from "./PageLink.tsx";
 import { type Fix, fixesOf } from "./run-fixes.ts";
@@ -30,14 +29,11 @@ export function ProfileLink({ part = "" }: { readonly part?: string }) {
 
 interface FixButtonProps {
   readonly fix: Fix;
-  readonly menu: boolean;
-  /** The agent that failed, which the list of the others leaves shut. */
-  readonly failed: ProviderId | undefined;
   /** Off for a moment, while a press beside it is saved. */
   readonly off: boolean;
 }
 
-function FixButton({ fix, menu, failed, off }: FixButtonProps) {
+function FixButton({ fix, off }: FixButtonProps) {
   const { t } = useTranslation();
   if (fix.kind === "addCv")
     return (
@@ -58,10 +54,6 @@ function FixButton({ fix, menu, failed, off }: FixButtonProps) {
       />
     );
   }
-  if (!menu) {
-    const page = failed === undefined ? "" : `/others/${failed}`;
-    return <SettingsLink icon={Bot} page={page} words={t("run.fix.all")} />;
-  }
   return (
     <Button size="small" icon={Bot} aria-disabled={off} onClick={off ? undefined : openAgentMenu}>
       {fix.kind === "agent" ? t("run.fix.agent") : t("run.fix.menu")}
@@ -77,11 +69,10 @@ type RunFixesProps = Parameters<typeof fixesOf>[1] & {
 export function RunFixes({ reason, off = false, ...ended }: RunFixesProps) {
   const fixes = fixesOf(reason, ended);
   if (fixes.length === 0) return null;
-  const failed = fixes.find((fix) => "provider" in fix)?.provider;
   return (
     <div className="flex flex-wrap items-center gap-2" data-part="run-fixes">
       {fixes.map((fix) => (
-        <FixButton key={fix.kind} fix={fix} menu={ended.menu} failed={failed} off={off} />
+        <FixButton key={fix.kind} fix={fix} off={off} />
       ))}
     </div>
   );

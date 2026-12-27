@@ -29,7 +29,7 @@ const look = { language: "en", appearance: "light" } as const;
 const now = say("settings.providers.checkedNow");
 const updating = say("settings.providers.updating");
 
-/** Shows `tool`'s page, and answers its control for the model. */
+/** Shows `tool`'s page, and answers its row of models once no list is on its way. */
 async function pageOf(page: Page, tool: HeldTool) {
   await page.evaluate((id) => {
     location.hash = `settings/${id}`;
@@ -41,8 +41,8 @@ async function pageOf(page: Page, tool: HeldTool) {
       .getByRole("option", { name: say("settings.providers.openCode.direct"), exact: true })
       .click();
   }
-  const part = tool === "pi" || tool === "opencode" ? `${tool}-model` : "cli-model";
-  return detail.locator(`[data-part=${part}]`);
+  const checking = page.getByText(say("settings.providers.checking"), { exact: true });
+  return detail.locator("[data-part=menu-models]").filter({ hasNot: checking });
 }
 
 const again = (page: Page) =>
@@ -55,7 +55,7 @@ void test("Check again asks the open tool for its models anew", LIMIT, async () 
   try {
     for (const tool of ["antigravity", "grok", "kiro", "claude", "pi", "opencode"] as const) {
       const model = await pageOf(page, tool);
-      await shown(model.and(page.locator(":enabled")));
+      await shown(model);
       await shown(page.getByText(now));
       const before = timesAsked(made, tool, "models");
       await again(page);
@@ -86,7 +86,7 @@ void test("a read of Pi's models that a check cuts short is asked again", LIMIT,
   const made = computer("anew-pi");
   const first = await open(made, look);
   try {
-    await shown((await pageOf(first.page, "pi")).and(first.page.locator(":enabled")));
+    await shown(await pageOf(first.page, "pi"));
     await shown(first.page.getByText(now));
   } finally {
     await first.close();
@@ -98,7 +98,7 @@ void test("a read of Pi's models that a check cuts short is asked again", LIMIT,
     // Pi was found last time, so its page asks for the models before the check of every tool.
     const model = await pageOf(page, "pi");
     await shown(page.getByText(now));
-    await shown(model.and(page.locator(":enabled")));
+    await shown(model);
     hold(made, "pi", "models");
     const before = timesAsked(made, "pi", "models");
     await comeBack(page);
@@ -106,8 +106,7 @@ void test("a read of Pi's models that a check cuts short is asked again", LIMIT,
     await again(page);
     release(made, "pi", "models");
     await shown(page.getByText(now));
-    await model.click();
-    await shown(page.getByRole("option").filter({ hasText: "Scripted" }));
+    await shown(model.filter({ hasText: "Scripted" }));
     assert.equal(await saidIt(page), false);
   } finally {
     await app.close();

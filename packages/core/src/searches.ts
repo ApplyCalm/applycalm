@@ -71,7 +71,8 @@ export const moveSearch = (id: number, before: number | null) =>
 
 /**
  * Runs `adding`, which makes an application, and puts what it made in the search, or neither. The
- * application starts with a copy of the search's own agent, if the search has one.
+ * application starts with a copy of the search's own agent, if the search has one, in place of one that `adding`
+ * kept for it.
  */
 export const addedTo = <E, R>(searchId: number | null, adding: Effect.Effect<number, E, R>) =>
   Effect.gen(function* () {
@@ -81,7 +82,7 @@ export const addedTo = <E, R>(searchId: number | null, adding: Effect.Effect<num
       const application = yield* adding;
       yield* putInSearch(application, searchId);
       yield* sql`
-        INSERT INTO agent_choices (application_id, account_id, model, effort, service_tier, opencode_model, pi_model, cli_model)
+        INSERT OR REPLACE INTO agent_choices (application_id, account_id, model, effort, service_tier, opencode_model, pi_model, cli_model)
         SELECT ${application}, account_id, model, effort, service_tier, opencode_model, pi_model, cli_model
         FROM search_agents WHERE search_id = ${searchId}
       `;

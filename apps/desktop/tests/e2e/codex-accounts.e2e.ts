@@ -17,6 +17,7 @@ import { fileURLToPath } from "node:url";
 import type { Locator, Page } from "playwright-core";
 import { ACCOUNTS, STILL_ADDING } from "../../src/renderer/preview/data/providers.ts";
 import { parseSettings, type Settings } from "../../src/shared/settings.ts";
+import { pickAgent, toMessageBox } from "./agent-menu.ts";
 import {
   freshFolder,
   LIMIT,
@@ -129,7 +130,7 @@ async function addDialog(page: Page, say: Say, label: string): Promise<void> {
   await shown(page.locator("[role=dialog]:not([data-page-window])"), { state: "hidden" });
 }
 
-/** The person's own Codex, with Work running applications: the list, the Use row, Add account. */
+/** The person's own Codex, with new applications on Work: the list, the way to pick, Add account. */
 async function ownPage(page: Page, say: Say, label: string): Promise<void> {
   await openScreen(page, "settings/codex/accounts");
   const codex = say("settings.providers.names.codex");
@@ -138,8 +139,8 @@ async function ownPage(page: Page, say: Say, label: string): Promise<void> {
     await shown(accountRowOf(page, say, account.id).filter({ hasText: title }));
   }
   const detail = detailOf(page);
-  await shown(detail.getByText(say("settings.providers.runsOther", { name: WORK?.name ?? "" })));
-  await shown(detail.getByRole("button", { name: say("settings.providers.useForApplications") }));
+  await shown(detail.getByText(say("settings.providers.runsPick")));
+  await shown(detail.getByRole("link", { name: say("settings.providers.runsOpen") }));
   await addDialog(page, say, label);
 }
 
@@ -153,9 +154,7 @@ async function accountPage(page: Page, say: Say, made: boolean): Promise<void> {
   const name = detail.getByRole("textbox", { name: say("settings.providers.accountNameLabel") });
   await shown(name);
   assert.equal(await name.inputValue(), account.name);
-  const use = made
-    ? say("settings.providers.runsThis")
-    : say("settings.providers.runsOther", { name: WORK?.name ?? "" });
+  const use = made ? say("settings.providers.runsThis") : say("settings.providers.runsPick");
   await shown(detail.getByText(use));
   const home = made ? say("settings.providers.homeMade") : say("settings.providers.homeNamed");
   await shown(detail.getByText(home));
@@ -252,11 +251,11 @@ void test(
       await detail.getByRole("button", { name: say("settings.providers.saveName") }).click();
       await shown(detail.getByRole("heading", { name: "Job search" }));
       assert.deepEqual(savedIn(folder).codexAccounts, [{ id, name: "Job search" }]);
-      await detail
-        .getByRole("button", { name: say("settings.providers.useForApplications") })
-        .click();
-      await shown(detail.getByText(say("settings.providers.runsThis")));
+      await toMessageBox(app.page, say);
+      await pickAgent(app.page, "Job search");
       assert.equal(savedIn(folder).codexAccount, id);
+      await app.page.goto(`applycalm://app/index.html#settings/codex/${id}`);
+      await shown(detail.getByText(say("settings.providers.runsThis")));
       await detail.getByRole("button", { name: say("settings.providers.removeAccount") }).click();
       const dialog = app.page.getByRole("alertdialog");
       await dialog.getByRole("button", { name: say("remove.confirm") }).click();

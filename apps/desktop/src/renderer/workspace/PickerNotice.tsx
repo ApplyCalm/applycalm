@@ -14,10 +14,12 @@ interface NoticeProps {
   readonly search: { readonly query: string };
   /** What a pick applies to, or nothing for the next turn of an application. */
   readonly applies: string | undefined;
+  /** The same for a message box with no application yet. */
+  readonly starts: string | undefined;
 }
 
 /** Where the application's details go, and when a pick applies. */
-export function PickerNotice({ browser, agent, search, applies }: NoticeProps) {
+export function PickerNotice({ browser, agent, search, applies, starts }: NoticeProps) {
   const { t } = useTranslation();
   const language = useLanguage();
   const list = search.query.trim() ? browser.searchGroups : browser.shown;
@@ -55,7 +57,7 @@ export function PickerNotice({ browser, agent, search, applies }: NoticeProps) {
       ) : cli ? (
         <p>{t("settings.providers.cli.sharing", cliWords(t, cli))}</p>
       ) : null}
-      <p>{applies ?? t("composer.nextTurn")}</p>
+      <p>{applies ?? starts ?? t("composer.nextTurn")}</p>
     </div>
   );
 }

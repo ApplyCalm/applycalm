@@ -173,13 +173,11 @@ void test(
       await shown(page.locator("[data-part=agent-picker]"));
       const application = shownId(page);
       await page.goto("applycalm://app/index.html#settings/opencode");
-      const picker = page.locator("[data-part=opencode-model]");
-      await shown(picker);
-      await picker.click();
-      await shown(page.getByRole("option").filter({ hasText: "Mistral / Harbour" }));
-      await page.keyboard.press("Escape");
+      const list = page.locator("[data-part=menu-models]");
+      await list.getByRole("button", { name: words("settings.menuModels.choose") }).click();
+      await shown(list.getByText("Mistral / Harbour"));
       await rowOf(page, words, "claude").click();
-      await shown(picker, { state: "hidden" });
+      await shown(list.getByText("Mistral / Harbour"), { state: "hidden" });
       const file = join(bin, "mistral");
       renameSync(file, file + ".away");
       await returned(page);

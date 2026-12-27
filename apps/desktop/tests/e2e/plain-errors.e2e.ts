@@ -1,7 +1,7 @@
 // The words and buttons of a run or an import that could not go on, for a person who can't debug:
 // each says what happened and what to do, and its button does it. Install opens the row that
 // installs, Open Codex in Settings the page with Add account, and Choose another agent the menu by
-// the message box, where a pick goes on. An import's button opens another agent in Settings. It keeps pictures in apps/desktop/dist/e2e/plain-errors.
+// the message box or on the import's page, where a pick goes on. It keeps pictures in apps/desktop/dist/e2e/plain-errors.
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts plain-errors
 import assert from "node:assert/strict";
 import { mkdirSync, rmSync } from "node:fs";
@@ -38,9 +38,8 @@ const LOOKS = [
 
 const fixes = (page: Page) => page.locator("[data-part=run-fixes]");
 const detail = (page: Page) => page.locator("[data-part=provider-detail]");
-/** The provider whose settings are open beside the list. */
-const openRow = (page: Page) => page.locator("[data-part=providers] a[aria-current=true]");
 const picker = (page: Page) => page.locator("[data-part=agent-picker]");
+const menuOf = (page: Page) => page.locator("[data-part=agent-popup]");
 
 /** Closes Settings, which stands over the page the link was on. */
 async function backFromSettings(page: Page, say: Say): Promise<void> {
@@ -109,16 +108,12 @@ void test(
       await page.getByRole("button", { name: say("import.find") }).click();
       await shown(page.getByText(say("import.refused.folderUnusable")), { timeout: STEP_MS });
       await attachmentShot(page, join(shots, "ar-dark-import.png"));
-      // This computer has no other agent, so the list stands with none opened.
-      const all = { name: say("run.fix.all"), exact: true };
-      await fixes(page).getByRole("link", all).click();
-      await shown(detail(page).getByText(say("settings.providers.noneOpen")), {
-        timeout: STEP_MS,
-      });
-      assert.equal(await openRow(page).count(), 0);
-      await attachmentShot(page, join(shots, "ar-dark-list.png"));
+      const other = { name: say("run.fix.agent"), exact: true };
+      await fixes(page).getByRole("button", other).click();
+      await shown(menuOf(page), { timeout: STEP_MS });
+      await attachmentShot(page, join(shots, "ar-dark-menu.png"));
       await page.keyboard.press("Escape");
-      await shown(detail(page), { state: "detached", timeout: STEP_MS });
+      await shown(menuOf(page), { state: "hidden" });
       const open = { name: say("run.fix.open", { name: "Codex" }), exact: true };
       await fixes(page).getByRole("link", open).click();
       const add = { name: say("settings.providers.addAccount"), exact: true };
@@ -135,7 +130,7 @@ for (const [language, appearance] of [
   ["ar", "dark"],
 ] as const)
   void test(
-    `an import Codex could not run opens an agent that is ready, in ${language} and ${appearance}`,
+    `an import Codex could not run goes on with an agent picked beside it, in ${language} and ${appearance}`,
     LIMIT,
     async () => {
       const folder = freshFolder(`plain-other-${language}-${appearance}`);
@@ -159,17 +154,29 @@ for (const [language, appearance] of [
         await page.getByRole("button", { name: say("import.findAgain"), exact: true }).click();
         await shown(refused.and(page.locator(":not([data-old])")), { timeout: STEP_MS });
         await shown(page.getByText("lina.pdf"));
-        const all = { name: say("run.fix.all"), exact: true };
-        await fixes(page).getByRole("link", all).click();
-        const title = { name: say("settings.providers.names.claude"), exact: true };
-        await shown(detail(page).getByRole("heading", title), { timeout: STEP_MS });
-        await shown(openRow(page).and(page.locator('[href$="settings/claude"]')));
-        const use = { name: say("settings.providers.useForApplications"), exact: true };
-        await shown(detail(page).getByRole("button", use), { timeout: STEP_MS });
+        const other = { name: say("run.fix.agent"), exact: true };
+        await fixes(page).getByRole("button", other).click();
+        // The menu says who gets the text of the CVs before any goes there.
+        const words = { name: "Claude Code", vendor: "Anthropic" };
+        const sharing = menuOf(page).getByText(say("settings.providers.cli.sharing", words));
+        await shown(sharing, { timeout: STEP_MS });
+        await menuOf(page).getByRole("option").filter({ hasText: "Opus" }).click();
+        await shown(picker(page).filter({ hasText: "Claude Code" }), { timeout: STEP_MS });
         await attachmentShot(page, join(shots, `${language}-${appearance}-other.png`));
-        // Close goes back to the import in one step.
         await page.keyboard.press("Escape");
-        await shown(page.getByText(say("import.refused.codexMissing")), { timeout: STEP_MS });
+        // The refusal was Codex's, and the page now names Claude's maker beside Read my CVs.
+        await shown(page.getByText(say("import.cliNote", words)), { timeout: STEP_MS });
+        assert.equal(await refused.count(), 0);
+        await shown(page.getByText("lina.pdf"));
+        await shown(page.getByRole("button", { name: say("import.find"), exact: true }));
+        const { cliModel } = await page.evaluate(
+          async () => (await window.applycalm.getSettings()).settings,
+        );
+        assert.equal(cliModel, "claude/opus");
+        // A new application starts with it too, and says who gets the details.
+        await page.goto("applycalm://app/index.html#workspace");
+        await shown(picker(page).filter({ hasText: "Claude Code" }), { timeout: STEP_MS });
+        await shown(page.getByText(say("training.cli", words)));
       } finally {
         await app.close();
       }

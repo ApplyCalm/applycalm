@@ -12,6 +12,8 @@ interface SettingsAgentPickerProps {
   readonly onPick: PickPart;
   /** What a pick applies to, or nothing for the next turn of an application. */
   readonly applies?: string;
+  /** The same for the message box of a new application. */
+  readonly starts?: string;
   /** Whether Settings covers the picker, which then reads nothing. Omitted, the address tells. */
   readonly settingsOpen?: boolean;
   /** For a setting that can name no agent: the button's words then, or null while it names one. */

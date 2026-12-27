@@ -7,7 +7,7 @@ import type { ProviderOverview } from "../../../shared/providers.ts";
 import { type AccountColour, type AccountLook, colourOf } from "../../../shared/account-look.ts";
 import type { CodexAccount } from "../../../shared/settings.ts";
 import type { CodexOverview } from "../../../shared/settings-info.ts";
-import { HomeRow, NameRow, RemoveRow, UseRow } from "./AccountRows.tsx";
+import { HomeRow, NameRow, RemoveRow } from "./AccountRows.tsx";
 import { ColourRow, DetailsRow } from "./AccountLookRows.tsx";
 import { AccountsRow } from "./AddAccountRow.tsx";
 import { ModelRows } from "./CodexModelRows.tsx";
@@ -24,7 +24,6 @@ import {
   LocationRow,
   NoticeLine,
   type ProviderNotice,
-  RunsRow,
 } from "./DetailParts.tsx";
 import { andCustomCodex } from "../../custom-models.ts";
 import { CustomModelsRow } from "./CustomModelsRow.tsx";
@@ -33,6 +32,7 @@ import { providerName } from "./provider-words.ts";
 import { type PickerAccess, PickerRow } from "./PickerRow.tsx";
 import { LimitRow } from "./LimitRow.tsx";
 import { ResetCodex } from "./ResetCodex.tsx";
+import { RunsRow } from "./RunsRow.tsx";
 import { useFocusAfterReset } from "./reset-focus.ts";
 import { SignOut, offersSignOut } from "./SignOut.tsx";
 import { SettingsRow } from "./SettingsRow.tsx";
@@ -115,8 +115,6 @@ export interface CodexActions {
   readonly onColour: (colour: AccountColour | null) => void;
   /** Lets ApplyCalm ask Codex for the account's email and plan, or stops it. */
   readonly onShowDetails: (show: boolean) => void;
-  /** Makes runs use this page's Codex. */
-  readonly onUse: () => void;
   /** `held` says the default Codex folder went with the account's, as the row said it would. */
   readonly onRemove: (busy: () => void, held: boolean) => void;
 }
@@ -132,13 +130,10 @@ export interface AccountPlace {
   readonly sharing: readonly Pick<CodexAccount, "id" | "name">[];
   /** Whether the default Codex folder is in this account's folder, or undefined until known. */
   readonly holdsDefault: boolean | undefined;
-  /** Whether the person added any account, which brings the choice of the one runs use. */
-  readonly anyAccount: boolean;
-  /** Whether runs use this page's Codex, and the name of the one they use. */
+  /** Whether new applications start with this page's Codex. */
   readonly inUse: boolean;
   /** Whether they start with a model of this page, as an account with no fields has Codex's own. */
   readonly modelsInUse: boolean;
-  readonly inUseName: string;
 }
 
 export interface CodexDetailProps extends PickerAccess {
@@ -312,15 +307,11 @@ export function StatusRow({ props }: { readonly props: CodexDetailProps }) {
 
 /** The rows only the person's own Codex has, or only an account has. */
 function PlaceRows({ props }: { readonly props: CodexDetailProps }) {
-  const { account, anyAccount, inUse, inUseName } = props.place;
+  const { account, inUse } = props.place;
   const { actions } = props;
   const busy = props.busy !== "none";
   const own = { id: "codex", account: account?.id, setups: props.setups, disabled: busy } as const;
-  const use = anyAccount ? (
-    <UseRow inUseName={inUseName} inUse={inUse} onUse={actions.onUse} disabled={busy} />
-  ) : (
-    <RunsRow />
-  );
+  const runs = <RunsRow provider="codex" inUse={inUse} pickerState={props.pickerState} />;
   if (account !== undefined) {
     // What the check found for the person's own Codex is not where this account's own path leads.
     const { path } = props.setups.of(account.id);
@@ -331,7 +322,7 @@ function PlaceRows({ props }: { readonly props: CodexDetailProps }) {
           <PathField key={account.id} {...own} />
         </LocationRow>
         <HomeRow account={account} />
-        {use}
+        {runs}
         <ToolSetupRows key={`${account.id} tool`} {...own} />
         <RemoveRow
           key={account.id}
@@ -349,7 +340,7 @@ function PlaceRows({ props }: { readonly props: CodexDetailProps }) {
         <PathField {...own} />
       </LocationRow>
       <FolderRow {...own} />
-      {use}
+      {runs}
       <AccountsRow onStartAdd={actions.onStartAdd} disabled={busy} />
       <PickerRow pickerState={props.pickerState} provider="codex" available />
       <ToolSetupRows {...own} />

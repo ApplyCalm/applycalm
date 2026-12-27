@@ -1,4 +1,5 @@
 import type { RefObject } from "react";
+import { cliOf } from "../../../shared/settings.ts";
 import { setupInUse } from "./codex-page.ts";
 import { ProviderDetail, type SetupPlace } from "./ProviderDetail.tsx";
 import { addedOf, toolState } from "./provider-rows.ts";
@@ -8,13 +9,13 @@ import type { ProvidersSectionProps } from "./ProvidersSection.tsx";
 const accountOf = (section: ProvidersSectionProps) =>
   addedOf(section, section.selected).find(({ id }) => id === section.selectedAccount);
 
-/** The choices of a model, with the one in use when the setup of this page has it. */
-function choicesOf(props: ProvidersSectionProps, account: string | undefined) {
-  const { onPi, onCli, onOpenCode } = props;
-  const changes = { onPi, onCli, onOpenCode };
-  if (setupInUse(props, props.selected)?.id !== account) return changes;
-  const { piModel, piEffort, cliModel, cliEffort, openCode } = props;
-  return { ...changes, piModel, piEffort, cliModel, cliEffort, openCode };
+/** The model new applications start with, where it is one of this page's setup. */
+function startsWithOf(props: ProvidersSectionProps, account: string | undefined) {
+  const { selected, piModel, cliModel, openCode } = props;
+  if (setupInUse(props, selected)?.id !== account) return undefined;
+  if (selected === "pi") return piModel;
+  if (selected === "opencode") return openCode?.model;
+  return cliOf(cliModel) === selected ? cliModel : undefined;
 }
 
 function placeOf(section: ProvidersSectionProps): SetupPlace {
@@ -48,7 +49,7 @@ export function ToolPage({ section, slow, headingRef }: ToolPageProps) {
   return (
     <ProviderDetail
       pickerState={pickerState && { ...pickerState, headingRef }}
-      {...choicesOf(section, account)}
+      starts={startsWithOf(section, account)}
       provider={provider}
       place={place}
       setups={section.setups}

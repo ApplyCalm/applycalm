@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { after, test } from "node:test";
 import type { Page } from "playwright-core";
 import { plantPi } from "../../../../packages/harness-bridge/tests/pi/installation.ts";
+import { agentPicker, pickAgent } from "./agent-menu.ts";
 import {
   freshFolder,
   LIMIT,
@@ -58,24 +59,17 @@ for (const [language, appearance] of [
     const { page } = app;
     try {
       await setPageSize(page, { width: 1280, height: 800 });
-      await page.goto("applycalm://app/index.html#settings/pi");
-      const detail = page.locator("[data-part=provider-detail]");
-      await shown(detail.getByText(say("settings.providers.pi.active")));
-      await detail.evaluate((element) => element.scrollIntoView({ block: "start" }));
-      await page.screenshot({ path: join(shots, `${language}-settings.png`) });
-      const effort = detail.locator("[data-part=pi-effort]");
-      assert.equal(await effort.count(), 1);
-      await effort.click();
-      const options = page.getByRole("option");
-      assert.equal(
-        await options.filter({ hasText: say("settings.providers.effort.minimal") }).count(),
-        0,
-      );
-      await options.getByText(high, { exact: true }).click();
-      await shown(effort.filter({ hasText: high }));
+      await page.goto("applycalm://app/index.html#workspace/new");
+      await agentPicker(page).click();
+      const popup = page.locator("[data-part=agent-popup]");
+      await shown(popup.getByRole("radio", { name: high, exact: true }));
+      const minimal = { name: say("settings.providers.effort.minimal"), exact: true };
+      assert.equal(await popup.getByRole("radio", minimal).count(), 0);
+      await attachmentShot(page, join(shots, `${language}-new.png`));
+      await page.keyboard.press("Escape");
+      await pickAgent(page, piModel, { level: high });
       await setPageSize(page, { width: 960, height: 640 });
-      await shown(effort);
-      await effort.scrollIntoViewIfNeeded();
+      await shown(agentPicker(page).filter({ hasText: high }));
       await attachmentShot(page, join(shots, `${language}-small.png`));
     } finally {
       await app.close();
@@ -151,28 +145,28 @@ void test("Pi shows a retired effort and lets the person clear it in ar", LIMIT,
   const say = messagesOf("ar");
   try {
     await setPageSize(page, { width: 960, height: 640 });
-    await page.goto("applycalm://app/index.html#settings/pi");
-    const effort = page.locator("[data-part=pi-effort]");
-    await shown(effort);
-    await shown(page.getByText(say("settings.providers.effortRetired")));
-    await effort.scrollIntoViewIfNeeded();
+    await page.goto("applycalm://app/index.html#workspace/new");
+    const max = say("settings.providers.effort.max");
+    await shown(agentPicker(page).filter({ hasText: max }));
+    await agentPicker(page).click();
+    const popup = page.locator("[data-part=agent-popup]");
+    await shown(popup.getByText(say("settings.providers.effortRetired")));
     await attachmentShot(page, join(shots, "ar-retired.png"));
-    assert.ok((await effort.innerText()).includes(say("settings.providers.effort.max")));
-    await effort.click();
-    const options = page.getByRole("option");
-    assert.equal(
-      await options.filter({ hasText: say("settings.providers.effort.max") }).count(),
-      0,
-    );
-    await options.getByText(say("settings.providers.effortToolDefault"), { exact: true }).click();
-    await shown(effort.filter({ hasText: say("settings.providers.effortToolDefault") }));
+    assert.equal(await popup.getByRole("radio", { name: max, exact: true }).count(), 0);
+    const own = { name: say("settings.providers.effortToolDefault"), exact: true };
+    await popup.getByRole("radio", own).click();
+    await shown(popup.getByRole("radio", { ...own, checked: true }));
     await attachmentShot(page, join(shots, "ar-reset.png"));
+    const { piEffort } = await page.evaluate(
+      async () => (await window.applycalm.getSettings()).settings,
+    );
+    assert.equal(piEffort, undefined);
   } finally {
     await app.close();
   }
 });
 
-void test("an old job can reset a retired Pi level without changing Settings", LIMIT, async () => {
+void test("an old job can reset a retired Pi level, which stays reset", LIMIT, async () => {
   const folder = freshFolder("pi-retired-job");
   plantPi(join(providerRootOf(folder), "bin"));
   const app = await startApp(

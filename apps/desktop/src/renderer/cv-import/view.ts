@@ -2,6 +2,8 @@
 // made-up data and no actions; the live screen passes the main process's answers.
 import type { RefusedReason } from "../../shared/import.ts";
 import type { ImportReview, ImportSave } from "../../shared/import-review.ts";
+import { sameFallback } from "../../shared/fallback.ts";
+import type { Agent } from "../../shared/job.ts";
 
 /** Where a file is: read, being sorted, or a file that cannot be used, and why. */
 export type ReadState =
@@ -135,3 +137,7 @@ export function forProvider(
     ? { step: "ready", files: view.files }
     : view;
 }
+
+/** The page once the person picked `now` in place of `ran`, which a refusal was of. */
+export const afterPick = (view: ImportView, ran: Agent, now: Agent): ImportView =>
+  view.step === "refused" && !sameFallback(ran, now) ? { step: "ready", files: view.files } : view;
