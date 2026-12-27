@@ -29,6 +29,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-28 The second review of the sidebar's rows and the small repairs: a repeated web search puts its best page first again, and one with nothing to look for never begins. Next 994 is new.
 - 2026-12-28 The made-up AI of the pages test says nothing of an Arabic pay whose posting names no period.
 - 2026-12-28 A row of the sidebar that just moved lets the pointer through for half a second, also at the end of a scrolled list, in place of taking each part of a press away.
 - 2026-12-28 Eight small things in the web search for pages: a page found again keeps its sign-in mark, a removed search takes its question along, and the privacy page says that the AI's own search may open a site. Next 993 is new.
@@ -58,4 +59,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-27 Find jobs, the council's second round: a search and its applications stay in the browser profile the list was read in, a job site's mark stays in an address that needs it, a number or a Latin word counts only as a whole, and an answer that leaves a job out takes its tick off.
 - 2026-12-27 Find jobs: an address that only holds the word for jobs, such as one with "jobseeker", no longer lets the agent read messages, billing or account pages below it.
 - 2026-12-27 Every end of a run has the button for the step it names. A filled form whose page closed with the app can be opened or filled again, wherever its address leads. Its row, header, count and the phone ask for that by one rule, and a status the person chose stands. One that may have been sent warns first, and a yes given again to a site starts nothing by itself. A page that could not be read has Try again.
-- 2026-12-27 What the reader knew of the person's fields leaves memory as their page is destroyed. Next 963 is new.

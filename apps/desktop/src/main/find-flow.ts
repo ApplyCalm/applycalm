@@ -327,6 +327,7 @@ async function confirms(
     const agreed = await keepYes(options, asked.ask, new AbortController().signal);
     // What they took off since is not searched for, so the pages are those of the words now.
     const sought = asked.anew && (await options.workspace(beginSearch(id)));
+    if (sought?.length === 0) return refused("noWords");
     if (sought === undefined) await options.workspace(endLook(id, { stage: asked.stage }));
     work.begin(id, (sought && asked.anew?.(sought)) ?? asked.rest, agreed);
   }

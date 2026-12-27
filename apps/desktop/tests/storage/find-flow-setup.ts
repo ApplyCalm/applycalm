@@ -102,6 +102,8 @@ export interface Given {
   readonly offline?: boolean;
   /** Runs as the app asks whether there is internet, right before a web search. */
   readonly atOnline?: () => void;
+  /** Runs as the settings are read, as while a yes to a provider is saved. */
+  readonly atSettings?: () => void;
   /** The settings that name the agent, where they change on the way. */
   readonly agent?: () => Settings;
   readonly settings?: Settings;
@@ -148,6 +150,14 @@ const opensIn =
     };
   };
 
+/** Runs `first` at each ask, and then answers. */
+const after =
+  <T>(first: (() => void) | undefined, answer: () => T) =>
+  (): T => {
+    first?.();
+    return answer();
+  };
+
 export async function flowOn(given: Given = {}) {
   const folder = mkdtempSync(join(tmpdir(), "applycalm-find-flow-"));
   const workspace = openWorkspace(join(folder, "workspace"));
@@ -183,7 +193,7 @@ export async function flowOn(given: Given = {}) {
     },
     runs: folder,
     agentOf: () => runAgent(folder, given.agent?.() ?? settings.current(), undefined),
-    settings: settings.current,
+    settings: after(given.atSettings, settings.current),
     recipientRevision: settings.recipientRevision,
     workspace,
     page: () =>
@@ -191,10 +201,7 @@ export async function flowOn(given: Given = {}) {
         ? undefined
         : { ...page, address: seen.address ?? page.address, tab: seen.tab ?? page.tab },
     openPage: opensIn(seen, given),
-    online: () => {
-      given.atOnline?.();
-      return given.offline !== true;
-    },
+    online: after(given.atOnline, () => given.offline !== true),
     changed: () => {
       seen.changes += 1;
     },

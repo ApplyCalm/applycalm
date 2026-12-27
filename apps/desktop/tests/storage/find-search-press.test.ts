@@ -146,6 +146,22 @@ void test("the words that are searched for are those the search was begun with",
   assert.match(told.join(), /no agencies/);
 });
 
+void test("the last wish taken off while the yes is saved searches for nothing, and says so", async () => {
+  let saves = false;
+  const on: Awaited<ReturnType<typeof flowOn>> = await flowOn({
+    turns: [() => fakeHarness([], { fails: new ProviderNotConfirmed(PROVIDER) })],
+    atSettings: () => {
+      if (saves) for (const word of WORDS) void on.workspace(setWish(1, word, false));
+    },
+  });
+  const search = started(await on.flow.search(ASK));
+  await on.look(search);
+  saves = true;
+  assert.deepEqual(await on.flow.confirm(String(search)), refused("noWords"));
+  assert.equal(on.seen.turns, 1);
+  assert.notEqual(on.flow.asks(search), null);
+});
+
 void test("a search that is removed takes its question along, and leaves that of another", async () => {
   const { flow, look } = await flowOn({
     turns: [() => fakeHarness([], { fails: new ProviderNotConfirmed(PROVIDER) })],

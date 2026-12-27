@@ -912,3 +912,4 @@ The numbers from 987 to 989 are left for other branches.
 991. Stop a public page from sending the tab on to an address in the person's own network, for every page the person or the agent opens. Today such a page may be asked for, though ApplyCalm never reads it or sends it to the AI (`will-redirect` in `tab.ts`).
 992. Say in a list that the AI's no had no proof, and not that the posting doesn't say it. ApplyCalm counts a no as unknown when the row does not hold its words, so a job that shows its pay can say “Doesn't say” of the wish for one (`provenJobs` in `tools/find-jobs.ts`, `Facts` in `JobRows.tsx`).
 993. Let Stop end a listed page also while its new tab sets up its colours. It takes effect only after that now, up to 30 seconds later (`openAddress`, `first-page.ts`).
+994. Open the page of a list at the address a sign-in led to. “Open the page” goes to the address that was listed, where the site may ask to sign in once more (`page_url`, `find-sign-in.ts`).
