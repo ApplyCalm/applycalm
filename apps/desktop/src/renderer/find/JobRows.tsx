@@ -40,8 +40,8 @@ function FactLine({ icon, iconClass, means, quote, children }: FactProps) {
     <p className="flex items-start gap-2 text-small" title={quote}>
       <Icon icon={icon} className={`mt-0.5 ${iconClass}`} />
       {means === undefined ? null : <span className="sr-only">{means}</span>}
-      <span dir="auto" className="min-w-0 flex-1 wrap-anywhere">
-        {children}
+      <span className="min-w-0 flex-1 wrap-anywhere">
+        <bdi>{children}</bdi>
       </span>
     </p>
   );

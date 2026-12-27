@@ -5,7 +5,7 @@ import { Play } from "lucide-react";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { FoundJob, StartChosen } from "../../shared/find-jobs.ts";
-import type { StartsWith } from "../../shared/shown-agent.ts";
+import { shownAgentOf, type StartsWith } from "../../shared/shown-agent.ts";
 import { count, isolated } from "../format.ts";
 import { useLocale } from "../i18n.ts";
 import { recipientOf } from "./recipient.ts";
@@ -23,19 +23,21 @@ interface StartDialogProps {
 /** The press that starts the chosen jobs, once at a time. */
 function useStart(chosen: StartChosen, onStarted: StartDialogProps["onStarted"]) {
   const [starting, setStarting] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [trouble, setTrouble] = useState<"failed" | "agentChanged">();
   const start = async () => {
     setStarting(true);
-    setFailed(false);
+    setTrouble(undefined);
     try {
-      onStarted(await window.applycalm.startChosen(chosen));
+      const result = await window.applycalm.startChosen(chosen);
+      if (result.kind === "started") return onStarted(result.count);
+      setTrouble(result.kind);
     } catch (error) {
       window.reportError(error);
-      setFailed(true);
-      setStarting(false);
+      setTrouble("failed");
     }
+    setStarting(false);
   };
-  return { starting, failed, start };
+  return { starting, trouble, start };
 }
 
 export function StartDialog({ search, jobs, agent, onClose, onStarted }: StartDialogProps) {
@@ -44,8 +46,8 @@ export function StartDialog({ search, jobs, agent, onClose, onStarted }: StartDi
   const cancel = useRef<HTMLButtonElement>(null);
   const [goOn, setGoOn] = useState(false);
   const { name, vendor } = recipientOf(t, agent);
-  const chosen = { search, jobs: jobs.map(({ id }) => id), goOn };
-  const { starting, failed, start } = useStart(chosen, onStarted);
+  const chosen = { search, jobs: jobs.map(({ id }) => id), goOn, to: shownAgentOf(agent) };
+  const { starting, trouble, start } = useStart(chosen, onStarted);
   return (
     <Dialog
       open
@@ -89,7 +91,8 @@ export function StartDialog({ search, jobs, agent, onClose, onStarted }: StartDi
       </p>
       <p className="text-small text-ink-muted">{t("findJobs.start.submit")}</p>
       <p role="alert" className="text-small text-danger empty:hidden">
-        {failed ? t("findJobs.start.failed") : null}
+        {trouble === "failed" ? t("findJobs.start.failed") : null}
+        {trouble === "agentChanged" ? t("findJobs.start.agentChanged") : null}
       </p>
     </Dialog>
   );

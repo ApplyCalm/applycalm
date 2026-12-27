@@ -1,6 +1,6 @@
 // The box of Find jobs, where the person writes what they look for, with the chips of their
 // profile under it (screen 1 of the approved design). Nothing here goes to the AI yet.
-import { FOCUS, Icon, IconButton } from "@applycalm/ui";
+import { FOCUS, Icon, IconButton, inputDirection } from "@applycalm/ui";
 import { ArrowUp, Plus } from "lucide-react";
 import { type KeyboardEvent, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -8,7 +8,7 @@ import { WISH_MAX } from "../../shared/find-jobs.ts";
 import { count } from "../format.ts";
 import { useLocale } from "../i18n.ts";
 import { BOX, BOX_AT_REST, FIELD, FOOT } from "../workspace/composer-look.ts";
-import { ADD_CHIP, Chip, Chips } from "./Chips.tsx";
+import { ADD_CHIP, ADD_ITEM, Chip, Chips } from "./Chips.tsx";
 import type { Sought } from "./use-sought.ts";
 
 /** The dashed button, which becomes a field for one more chip. */
@@ -18,7 +18,7 @@ function AddChip({ onAdd }: { readonly onAdd: (text: string) => boolean }) {
   const button = useRef<HTMLButtonElement>(null);
   if (draft === undefined)
     return (
-      <li>
+      <li className={ADD_ITEM}>
         <button ref={button} type="button" className={ADD_CHIP} onClick={() => setDraft("")}>
           <Icon icon={Plus} />
           {t("findJobs.add")}
@@ -41,7 +41,7 @@ function AddChip({ onAdd }: { readonly onAdd: (text: string) => boolean }) {
         // The person pressed Add to write here.
         ref={(field) => field?.focus()}
         type="text"
-        dir="auto"
+        dir={inputDirection(draft)}
         aria-label={t("findJobs.addName")}
         value={draft}
         onChange={(event) => setDraft(event.target.value)}
@@ -65,7 +65,7 @@ function WishField({ sought, onSend }: { readonly sought: Sought; readonly onSen
   const { text, setText, trouble } = sought;
   return (
     <textarea
-      dir="auto"
+      dir={inputDirection(text)}
       rows={2}
       aria-labelledby="find-ask"
       aria-describedby={trouble === undefined ? undefined : "find-trouble"}
@@ -100,7 +100,7 @@ function Trouble({ why }: { readonly why: Sought["trouble"] }) {
 
 export function StartBox({ sought, onSend, sending }: StartBoxProps) {
   const { t } = useTranslation();
-  const { wishes, setWishes, text, trouble, join } = sought;
+  const { wishes, fromProfile, setWishes, text, trouble, join } = sought;
   const ready = !sending && (text.trim() !== "" || wishes.length > 0);
   const send = () => {
     const all = ready ? join(text) : undefined;
@@ -136,6 +136,9 @@ export function StartBox({ sought, onSend, sending }: StartBoxProps) {
         </div>
       </form>
       <Trouble why={trouble} />
+      <p className="text-small text-ink-muted">
+        {fromProfile ? t("findJobs.fromProfile") : t("findJobs.yours")}
+      </p>
       <Chips label={t("findJobs.yours")}>
         {wishes.map((wish) => (
           <Chip

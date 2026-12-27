@@ -2,6 +2,7 @@
 import { createContext, use, useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { LookHere, LookRefused, LookStarted } from "../../shared/find-jobs.ts";
+import type { ShownAgent } from "../../shared/shown-agent.ts";
 import { PageAddressContext } from "../frame/page-address.ts";
 import { useLanguage, useLocale } from "../i18n.ts";
 import { lookHash, lookInRoute, NEW_LOOK } from "./find-route.ts";
@@ -87,7 +88,8 @@ export function useFindHere() {
   }, [address, run, t, language, locale]);
   const asks = asked && {
     site: asked.site,
-    onYes: () => run(asked.from, () => Promise.resolve({ ...asked.ask, agreed: asked.site })),
+    onYes: (to: ShownAgent) =>
+      run(asked.from, () => Promise.resolve({ ...asked.ask, agreed: { site: asked.site, to } })),
     onNo: () => setAsked(undefined),
   };
   return { press, pressing, refusal, dismiss, asks };

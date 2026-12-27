@@ -20,13 +20,21 @@ import {
 } from "../shared/limits.ts";
 import { searchNumber } from "../shared/searches.ts";
 import type { Settings } from "../shared/settings.ts";
-import type { SaveTabJob, ToFallback, ToNamed } from "../shared/shown-agent.ts";
+import {
+  sameAgent,
+  type SaveTabJob,
+  type ShownAgent,
+  shownAgentOf,
+  startsWithAgent,
+  type ToFallback,
+  type ToNamed,
+} from "../shared/shown-agent.ts";
 import { onSameSignIn } from "./codex-sessions.ts";
 import type { HeardLimits } from "./heard-limits.ts";
 import type { JobRunOptions } from "./job-run.ts";
 import { onSameTool } from "./known-stamps.ts";
 import type { SignInAccounts } from "./limit-sign-ins.ts";
-import { choiceOfShown, harnessOf, namedAgent, type RunAgent } from "./run-agent.ts";
+import { choiceOfShown, harnessOf, namedAgent, type RunAgent, shownAgent } from "./run-agent.ts";
 import type { Workspace } from "./workspace.ts";
 
 export interface StandIns extends Pick<JobRunOptions, "signedInSince">, Pick<HeardLimits, "heard"> {
@@ -58,6 +66,10 @@ export async function agentIn(
   const id = searchNumber(search);
   return agentOf(id === null ? undefined : (await workspace(searchAgents)).get(id));
 }
+
+/** Whether `agent`, which would run now, is the AI a page named to the person. */
+export const stillShown = (agent: RunAgent, to: ShownAgent): boolean =>
+  sameAgent(to, shownAgentOf(startsWithAgent(shownAgent(agent))));
 
 /**
  * Whether the fallback agent a page named stands in still, for the same account. The limit is read

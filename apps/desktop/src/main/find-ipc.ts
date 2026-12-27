@@ -12,9 +12,9 @@ import {
   SetWishSchema,
   StartChosenSchema,
 } from "../shared/find-jobs.ts";
-import { SearchIdSchema } from "../shared/searches.ts";
+import { SearchIdSchema, searchNameOf } from "../shared/searches.ts";
 import { type ChosenOptions, startsChosen } from "./find-chosen.ts";
-import { type FindFlowOptions, findFlow, nameOf } from "./find-flow.ts";
+import { type FindFlowOptions, findFlow } from "./find-flow.ts";
 import { readList } from "./find-page.ts";
 import type { FindTabs } from "./find-tabs.ts";
 import { listedLook, shownLook } from "./find-view.ts";
@@ -22,7 +22,9 @@ import { handle } from "./ipc.ts";
 import type { TabUsers } from "./job-readers.ts";
 
 interface FindServices
-  extends Omit<FindFlowOptions, "page" | "changed">, Pick<ChosenOptions, "goOnAt"> {
+  extends
+    Omit<FindFlowOptions, "page" | "changed" | "agentOf">,
+    Pick<ChosenOptions, "goOnAt" | "agentOf"> {
   readonly find: FindTabs;
   /** The applications at work, whose start and page reads this uses. */
   readonly jobs: Pick<ChosenOptions, "start"> & Pick<TabUsers, "readOnce">;
@@ -72,7 +74,7 @@ export function serveFinds(window: BrowserWindow, services: FindServices): Serve
     return look && shownLook(look, flow.asks(search));
   });
   handle(window, FIND_CHANNELS.add, NewLookSchema, async ({ wishes }) => {
-    const id = await workspace(addLook(nameOf(wishes), wishes));
+    const id = await workspace(addLook(searchNameOf(wishes), wishes));
     changed();
     return String(id);
   });
@@ -90,9 +92,9 @@ export function serveFinds(window: BrowserWindow, services: FindServices): Serve
   });
   handle(window, FIND_CHANNELS.open, JobRowIdSchema, (row) => openRow(services, row));
   handle(window, FIND_CHANNELS.start, StartChosenSchema, async (ask) => {
-    const count = await chosen.start(ask);
+    const result = await chosen.start(ask);
     changed();
-    return count;
+    return result;
   });
   void flow.start().catch(failed);
   return {

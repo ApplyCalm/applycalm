@@ -7,6 +7,7 @@ import {
   PutInSearchSchema,
   RenameSearchSchema,
   SEARCH_NAME_MAX,
+  searchNameOf,
   searchNumber,
 } from "../../src/shared/searches.ts";
 
@@ -30,4 +31,11 @@ void test("a search and an application are named by their numbers, and none by n
   assert.throws(() => put({ application: "", search: "3" }));
   assert.equal(searchNumber("12"), 12);
   assert.equal(searchNumber(null), null);
+});
+
+void test("a search takes its name from the wishes, with the comma of their own script", () => {
+  assert.equal(searchNameOf(["Frontend engineer", "Berlin"]), "Frontend engineer, Berlin");
+  assert.equal(searchNameOf(["مهندسة واجهات", "القاهرة"]), "مهندسة واجهات، القاهرة");
+  assert.equal(searchNameOf([], " Openings ", "jobs.example.com"), "Openings");
+  assert.equal(searchNameOf([], "", "jobs.example.com"), "jobs.example.com");
 });

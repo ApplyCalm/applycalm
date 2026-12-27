@@ -6,7 +6,7 @@ import { CircleAlert, SearchCheck, X } from "lucide-react";
 import { type ReactNode, use, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import type { TabState } from "../../shared/browser.ts";
-import type { StartsWith } from "../../shared/shown-agent.ts";
+import { type ShownAgent, shownAgentOf, type StartsWith } from "../../shared/shown-agent.ts";
 import { count, isolated } from "../format.ts";
 import { CoveredContext } from "../frame/covered.ts";
 import { useLocale } from "../i18n.ts";
@@ -19,7 +19,8 @@ import { recipientOf } from "./recipient.ts";
 interface SiteCardProps {
   readonly site: string;
   readonly agent: StartsWith;
-  readonly onYes: () => void;
+  /** Hears the AI the card named. */
+  readonly onYes: (to: ShownAgent) => void;
   readonly onNo: () => void;
 }
 
@@ -41,7 +42,7 @@ function SiteCard({ site, agent, onYes, onNo }: SiteCardProps) {
           <Button ref={no} onClick={onNo}>
             {t("findJobs.site.no")}
           </Button>
-          <Button kind="main" icon={SearchCheck} onClick={onYes}>
+          <Button kind="main" icon={SearchCheck} onClick={() => onYes(shownAgentOf(agent))}>
             {t("findJobs.site.yes")}
           </Button>
         </>

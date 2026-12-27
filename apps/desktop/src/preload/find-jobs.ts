@@ -3,10 +3,10 @@ import { ipcRenderer } from "electron";
 import {
   FIND_CHANNELS,
   type FindBridge,
+  parseChosenStarted,
   parseLook,
   parseLooks,
   parseLookStarted,
-  parseStartedCount,
 } from "../shared/find-jobs.ts";
 import { parseSearchId } from "../shared/searches.ts";
 import { answeredTrue, done } from "./send.ts";
@@ -25,7 +25,7 @@ export const findBridge: FindBridge = {
   setLookFilter: (set) => done(FIND_CHANNELS.setFilter, set),
   openLookJob: (job) => answeredTrue(FIND_CHANNELS.open, job),
   startChosen: async (chosen) =>
-    parseStartedCount(await ipcRenderer.invoke(FIND_CHANNELS.start, chosen)),
+    parseChosenStarted(await ipcRenderer.invoke(FIND_CHANNELS.start, chosen)),
   onLooksChanged: (listener) => {
     const receive = () => listener();
     ipcRenderer.on(FIND_CHANNELS.changed, receive);

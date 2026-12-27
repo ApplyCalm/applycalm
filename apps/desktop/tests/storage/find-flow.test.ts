@@ -72,7 +72,8 @@ const judged = (count: number) => ({
 });
 const SETTINGS: Settings = { language: "en", appearance: "system" };
 const PROVIDER = { name: null, address: "https://llm.example.com/v1" };
-const HERE = { search: null, wishes: WISHES, agreed: SITE };
+const CODEX = { provider: "codex", model: null } as const;
+const HERE = { search: null, wishes: WISHES, agreed: { site: SITE, to: CODEX } };
 
 interface Given {
   /** What each turn runs on, the last one for every turn after. */
@@ -200,11 +201,9 @@ void test("the card comes before the first read of a site, and a yes holds for t
     profile: false,
   });
   assert.deepEqual(await flow.here({ ...HERE, agreed: null }), { kind: "ask", site: SITE });
-  // A yes to another site's card is none to this one.
-  assert.deepEqual(await flow.here({ ...HERE, agreed: "other.example.com" }), {
-    kind: "ask",
-    site: SITE,
-  });
+  // A yes to another site's card, or to one that names another AI, is none to this one.
+  for (const other of [{ site: "other.example.com" }, { to: { ...CODEX, model: "gpt-9" } }])
+    assert.equal((await flow.here({ ...HERE, agreed: { ...HERE.agreed, ...other } })).kind, "ask");
   assert.equal(seen.reads, 0);
   assert.equal((await workspace(listLooks)).length, 0);
   await look(started(await flow.here(HERE)));

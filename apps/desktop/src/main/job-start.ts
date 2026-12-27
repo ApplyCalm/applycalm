@@ -10,20 +10,14 @@ import type { Effect } from "effect";
 import type { SqlClient } from "effect/sql";
 import type { StartJobResult } from "../shared/job.ts";
 import { searchNumber } from "../shared/searches.ts";
-import {
-  sameAgent,
-  shownAgentOf,
-  startsWithAgent,
-  type StartJob,
-  type ToNamed,
-} from "../shared/shown-agent.ts";
+import type { StartJob, ToNamed } from "../shared/shown-agent.ts";
 import { sentJob } from "../shared/sent-job.ts";
 import type { AddsApplication } from "./browser-profiles.ts";
 import type { Asked } from "./fill-control.ts";
 import { whileAllowed } from "./job-handover.ts";
 import { jobTurnOf, type NextTurns, searchThenJob, turnThenFit } from "./job-next.ts";
-import { choiceOf, type RunAgent, shownAgent } from "./run-agent.ts";
-import { agentIn, choiceNamed, type StandIns } from "./stand-in.ts";
+import { choiceOf, type RunAgent } from "./run-agent.ts";
+import { agentIn, choiceNamed, type StandIns, stillShown } from "./stand-in.ts";
 
 /** What a link the person sent started (ARCHITECTURE §5). */
 export type StartResult =
@@ -176,7 +170,7 @@ export async function startShown(
   const named = "provider" in to ? undefined : to;
   const stands =
     "provider" in to
-      ? sameAgent(to, shownAgentOf(startsWithAgent(shownAgent(await agentIn(services, search)))))
+      ? stillShown(await agentIn(services, search), to)
       : await services.namedStands(to, search);
   if (!stands) return { kind: "agentChanged" };
   const chosen = named && choiceNamed(named);
