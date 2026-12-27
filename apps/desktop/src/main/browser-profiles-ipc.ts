@@ -1,7 +1,10 @@
 // The page's calls for the browser's profiles (ARCHITECTURE §4.1). Only the person makes them: the
 // agent's tools have none.
 import { dirname } from "node:path";
-import type { BrowserWindow } from "electron";
+import { partitionOf } from "@applycalm/browser-engine/browser-profiles";
+import type { Resolve } from "@applycalm/browser-engine/guard/public";
+import { resolverOf } from "@applycalm/browser-engine/resolver";
+import { type BrowserWindow, session } from "electron";
 import type { i18n } from "i18next";
 import { MadeProfileSchema, ProfileIdSchema, ProfileSchema } from "../shared/browser-profiles.ts";
 import {
@@ -76,6 +79,8 @@ function serveProfiles(window: BrowserWindow, { profiles, pages, runs }: Served)
 export interface ServedProfiles extends Pick<BrowserProfiles, "of" | "give" | "adds" | "copies"> {
   /** Answers the page's calls for the profiles from now on, whose tabs are `pages`. */
   readonly serve: (pages: ProfilePages) => void;
+  /** Looks a host up as the tabs of the profile `id` do, and makes none. */
+  readonly resolveIn: (id: string) => Resolve;
 }
 
 export interface ProfilesStart {
@@ -110,6 +115,7 @@ export async function startProfiles(
     give: profiles.give,
     adds: profiles.adds,
     copies: profiles.copies,
+    resolveIn: (id) => resolverOf(session.fromPartition(partitionOf(id))),
     serve: (pages) =>
       serveProfiles(window, {
         profiles,

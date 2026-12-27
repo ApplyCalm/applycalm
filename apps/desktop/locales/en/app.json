@@ -2124,6 +2124,7 @@
     "noTab": "The browser has no room for another tab. Close one, then try again.",
     "away": "You went to another page, so this one wasn’t read. Press Look here to try again.",
     "noWords": "Write what you look for first.",
+    "agentChanged": "The AI that searches has changed. Check it, then search again.",
     "again": "Search again",
     "change": "Change the words",
     "changeHint": "Write each thing on a line of its own.",

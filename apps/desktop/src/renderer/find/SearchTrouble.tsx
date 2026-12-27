@@ -12,6 +12,7 @@ export function SearchTrouble({ web }: { readonly web: WebSearch }) {
   const words = {
     failed: t("findPages.failed"),
     noWords: t("findPages.noWords"),
+    agentChanged: t("findPages.agentChanged"),
     busy: t("findPages.busy"),
   };
   return (

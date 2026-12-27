@@ -5,6 +5,9 @@ import { Schema } from "effect";
 /** The most jobs read from one page, as the owner chose on 2026-12-27. */
 export const JOBS_MAX = 40;
 
+/** The most wishes of one list, taken off or not. The reading turn answers each for every job. */
+export const WISHES_MAX = 12;
+
 /** What a posting says of a wish: that it has it, that it does not, or nothing. */
 export const Holds = Schema.Literals(["yes", "no", "unknown"]);
 
@@ -24,6 +27,15 @@ export const Verdict = Schema.Literals(["good", "look", "out"]);
 /** One thing the person looks for, in their words. */
 export const Wish = Schema.Struct({ text: Schema.String, on: Schema.Boolean });
 export type Wish = typeof Wish.Type;
+
+/** What a list is for: the wishes that are on, in one text whose order says nothing. */
+export const soughtIn = (wishes: readonly Wish[]): string =>
+  JSON.stringify(
+    wishes
+      .filter(({ on }) => on)
+      .map(({ text }) => text)
+      .toSorted(),
+  );
 
 /**
  * What the person said about jobs with a fact: leave them `out`, leave out only those that demand

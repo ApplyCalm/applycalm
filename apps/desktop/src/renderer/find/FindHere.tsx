@@ -113,6 +113,8 @@ function useRefusalWords(refusal: Refusal | undefined): string | undefined {
   if (refusal === undefined) return undefined;
   if (refusal.kind === "busy") return t("findJobs.here.busy");
   if (refusal.kind === "failed") return t("findJobs.here.failed");
+  // They stopped it themselves.
+  if (refusal.why === "cancelled") return undefined;
   const words = {
     noPage: t("findJobs.here.noPage"),
     otherPage: t("findJobs.here.otherPage"),
@@ -124,6 +126,7 @@ function useRefusalWords(refusal: Refusal | undefined): string | undefined {
     notOpened: t("findPages.notOpened"),
     away: t("findPages.away"),
     noWords: t("findPages.noWords"),
+    agentChanged: t("findPages.agentChanged"),
   };
   return words[refusal.why];
 }

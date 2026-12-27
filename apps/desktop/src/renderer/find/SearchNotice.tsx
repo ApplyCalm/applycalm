@@ -200,7 +200,7 @@ const helpsAgent = ({ stage, problem }: Look): boolean =>
 
 export function SearchNotice({ look, state, confirm }: SearchNoticeProps) {
   const { t } = useTranslation();
-  const web = useWebSearch();
+  const web = useWebSearch(state.settings);
   const pick = useImportPick(state);
   const picker = <LookAgent state={state} onPick={pick.onPick} />;
   const [does, setDoes] = useState<"words" | "site">();

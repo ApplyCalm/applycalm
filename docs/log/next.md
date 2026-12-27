@@ -906,3 +906,4 @@ The numbers from 972 to 979 are left for other branches.
 984. Open the review of a CV import at its top after a long wait, whatever the page had scrolled to.
 985. Say in the set-up that Skip leaves a CV import at work, and where the person finds it again.
 986. Let a close of the window in the seconds while the app already quits do nothing. It hides the window or asks once more now (`window-close.ts`, `quit-ask.ts`).
+969. Stop a public page from sending the tab on to an address in the person's own network, for every page the person or the agent opens. Today such a page may be asked for, though ApplyCalm never reads it or sends it to the AI (`will-redirect` in `tab.ts`).

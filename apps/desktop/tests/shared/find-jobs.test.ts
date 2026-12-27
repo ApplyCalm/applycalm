@@ -52,6 +52,8 @@ void test("the page never gives an address to read, only the site whose card it 
   assert.ok(!takes(LookHereSchema, { ...ask, agreed: { site: agreed.site } }));
   assert.ok(takes(LookHereSchema, { ...ask, search: "4", page: "2" }));
   assert.ok(!takes(LookHereSchema, { ...ask, page: "https://jobs.example.com/list" }));
+  // A listed page is one of a search.
+  assert.ok(!takes(LookHereSchema, { ...ask, page: "2" }));
   const list = { site: "https://jobs.example.com/list", to };
   assert.ok(!takes(LookHereSchema, { ...ask, agreed: list }));
 });

@@ -8,18 +8,20 @@ import type { PageRead } from "../../src/main/find-page.ts";
 
 const LIST = "https://jobs.example.com/list";
 const onWeb = () => Promise.resolve(["93.184.216.34"]);
+const noAnswer = () => new Promise<string[]>(() => {});
 const atHome = () => Promise.resolve(["192.168.1.1"]);
 
 interface Tab {
   readonly loading: boolean;
   readonly failed?: string;
-  /** The id of the tab on show. */
-  readonly id?: number;
+  /** Whether the person went elsewhere by then. */
+  readonly away?: true;
 }
 
-function browser(states: readonly (Tab | undefined)[]) {
+function browser(states: readonly Tab[]) {
   const did: string[] = [];
   let at = 0;
+  let now: Tab | undefined;
   return {
     did,
     open: (address: string) => {
@@ -27,41 +29,68 @@ function browser(states: readonly (Tab | undefined)[]) {
       return Promise.resolve(true);
     },
     shown: () => {
-      const now = states[Math.min(at++, states.length - 1)];
-      if (now === undefined) return undefined;
-      const { id = 1, ...tab } = now;
-      return { ...tab, tabs: [{ id, address: LIST, title: "" }], shown: 0 };
+      now = states[Math.min(at++, states.length - 1)];
+      return now;
     },
+    holds: () => ({
+      stands: () => now?.away !== true,
+      end: () => did.push("let go"),
+      loaded: () => did.push("loaded"),
+    }),
     reload: () => {
       did.push("reload");
     },
   };
 }
 
-void test("a page opens once its load has ended, and one that fails says so", async () => {
+/** How the opening of LIST in `tab` ended, and what it did there. */
+async function opened(
+  { did, ...tab }: ReturnType<typeof browser>,
+  how: Parameters<typeof opensPage>[2] = {},
+) {
+  const end = await opensPage({ ...tab, resolve: onWeb }, LIST, how);
+  return { end: typeof end === "string" ? end : "opened", did };
+}
+
+void test("a page opens once its load has ended and stays held, and one that fails is let go", async () => {
   const tab = browser([{ loading: true }, { loading: true }, { loading: false }]);
-  assert.equal(await opensPage({ ...tab, resolve: onWeb }, LIST), "opened");
-  assert.deepEqual(tab.did, [LIST]);
+  assert.deepEqual(await opened(tab), { end: "opened", did: [LIST, "loaded"] });
   const lost = browser([{ loading: true }, { loading: false, failed: "ERR_TIMED_OUT" }]);
-  assert.equal(await opensPage({ ...lost, resolve: onWeb }, LIST), "notOpened");
+  assert.deepEqual(await opened(lost), { end: "notOpened", did: [LIST, "loaded", "let go"] });
 });
 
 void test("a page that never ends loading is read as it is", async () => {
-  const slow = browser([{ loading: true }]);
-  assert.equal(await opensPage({ ...slow, resolve: onWeb }, LIST, 150), "opened");
+  assert.equal((await opened(browser([{ loading: true }]), { most: 150 })).end, "opened");
+});
+
+void test("Stop ends the opening of a page that never ends loading", async () => {
+  const stop = new AbortController();
+  setTimeout(() => stop.abort(), 20);
+  const end = await opened(browser([{ loading: true }]), { stop: stop.signal });
+  assert.deepEqual(end, { end: "cancelled", did: [LIST, "loaded", "let go"] });
+});
+
+void test("Stop ends the lookup of a host that never answers, and nothing opens", async () => {
+  const tab = browser([{ loading: false }]);
+  const stop = new AbortController();
+  setTimeout(() => stop.abort(), 20);
+  assert.equal(
+    await opensPage({ ...tab, resolve: noAnswer }, LIST, { stop: stop.signal }),
+    "cancelled",
+  );
+  assert.deepEqual(tab.did, []);
 });
 
 void test("a page whose last try failed is loaded again", async () => {
   const tab = browser([{ loading: false, failed: "ERR_TIMED_OUT" }, { loading: false }]);
-  assert.equal(await opensPage({ ...tab, resolve: onWeb }, LIST), "opened");
-  assert.deepEqual(tab.did, [LIST, "reload"]);
+  assert.deepEqual(await opened(tab), { end: "opened", did: [LIST, "reload", "loaded"] });
 });
 
-void test("a page the person left for another tab or application while it loaded is not read", async () => {
-  const other = browser([{ loading: true }, { loading: true }, { loading: false, id: 2 }]);
-  assert.equal(await opensPage({ ...other, resolve: onWeb }, LIST), "away");
-  const away = browser([{ loading: true }, { loading: true }, undefined]);
-  assert.equal(await opensPage({ ...away, resolve: onWeb }, LIST), "away");
+void test("a page the person left while it loaded is not the one that opened", async () => {
+  const left = browser([{ loading: true }, { loading: true }, { loading: false, away: true }]);
+  assert.equal((await opened(left)).end, "away");
+  const other = { ...browser([{ loading: false }]), resolve: onWeb, holds: () => undefined };
+  assert.equal(await opensPage(other, LIST), "away");
 });
 
 void test("nothing opens off the public web, nor with as many tabs as the browser takes", async () => {
@@ -81,7 +110,8 @@ const reads = (tree: readonly string[]): PageRead => ({
 });
 const EMPTY = reads(["- main [ref=e1]: Loading"]);
 const DRAWN = reads(["- main [ref=e1]:", '  - link "Map Editor" [ref=e3]']);
-const PACE = { wait: 1, most: 5000 };
+const PACE = { stop: new AbortController().signal, wait: 1, most: 5000 };
+const HELD = { stands: () => true };
 
 function answers(all: readonly PageRead[]) {
   let at = 0;
@@ -91,13 +121,32 @@ function answers(all: readonly PageRead[]) {
 
 void test("a list a script draws is read once it stays the same", async () => {
   const page = answers([EMPTY, { refused: "unreadable" }, EMPTY, DRAWN, DRAWN]);
-  assert.equal(await readDrawn(page.read, PACE), DRAWN);
+  assert.equal(await readDrawn(page.read, HELD, PACE), DRAWN);
   assert.equal(page.times(), 5);
 });
 
 void test("a page that asks for a password is read once, and one with no list to the end", async () => {
   const signIn = answers([{ refused: "signIn" }]);
-  assert.deepEqual(await readDrawn(signIn.read, PACE), { refused: "signIn" });
+  assert.deepEqual(await readDrawn(signIn.read, HELD, PACE), { refused: "signIn" });
   assert.equal(signIn.times(), 1);
-  assert.equal(await readDrawn(answers([EMPTY]).read, { wait: 1, most: 20 }), EMPTY);
+  assert.equal(await readDrawn(answers([EMPTY]).read, HELD, { ...PACE, most: 20 }), EMPTY);
+});
+
+void test("a page the person leaves while it is read gives nothing, whatever was read", async () => {
+  for (const after of [0, 1, 2]) {
+    const page = answers([EMPTY, DRAWN, DRAWN]);
+    const hold = { stands: () => page.times() <= after };
+    assert.deepEqual(await readDrawn(page.read, hold, PACE), { refused: "away" });
+  }
+});
+
+void test("Stop ends the read of a page that never stays the same", async () => {
+  const stop = new AbortController();
+  const read = () => {
+    stop.abort();
+    return Promise.resolve(EMPTY);
+  };
+  assert.deepEqual(await readDrawn(read, HELD, { ...PACE, stop: stop.signal }), {
+    refused: "cancelled",
+  });
 });
