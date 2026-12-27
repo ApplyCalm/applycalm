@@ -6,11 +6,13 @@ import type { ActResult } from "@applycalm/browser-engine/act";
 import type { Act } from "@applycalm/browser-engine/guard/act";
 import type { NavigateResult } from "@applycalm/browser-engine/navigate";
 import type { SnapshotResult } from "@applycalm/browser-engine/snapshot";
+import { noteLinked } from "@applycalm/core/asked-link";
 import type { CallCame, CallDid } from "@applycalm/core/run-calls";
 import { addRunEvent } from "@applycalm/core/runs";
 import type { AfterLook, BrowserRun } from "@applycalm/harness-bridge/tools/browser";
 import type { CallHeard } from "@applycalm/harness-bridge/tools/server";
 import { Effect } from "effect";
+import type { ReaderManager } from "./job-readers.ts";
 import type { JobRunOptions } from "./job-run.ts";
 import { appTraces, type Mark } from "./traces.ts";
 
@@ -139,6 +141,31 @@ export function toolCalls(kept: Kept, scope: CallScope): CallHeard {
     if (did !== undefined) await keep(did, done ? "done" : "failed");
     // The run keeps a look at another application itself, and the open page shows it at once.
     else if (tool.startsWith("ac_thread_")) kept.changed(scope.application);
+  };
+}
+
+interface Reads {
+  readonly options: Kept;
+  readonly readers: Pick<ReaderManager, "namedHosts">;
+}
+
+/**
+ * `heard`, which first keeps on a new site card whether a page the agent read led there: the job's
+ * own page at `link`, or one whose links name the site.
+ */
+export function sitesLinked(
+  { options: { workspace }, readers }: Reads,
+  { run, link, application }: Pick<CallScope, "run" | "application"> & { readonly link: string },
+  heard: CallHeard,
+): CallHeard {
+  return async (tool, done) => {
+    if (tool === "ac_site_confirm" && done) {
+      const own = URL.parse(link)?.hostname;
+      await workspace(
+        noteLinked(run, [...(own === undefined ? [] : [own]), ...readers.namedHosts(application)]),
+      );
+    }
+    await heard(tool, done);
   };
 }
 
