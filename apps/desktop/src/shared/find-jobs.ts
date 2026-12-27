@@ -29,6 +29,8 @@ const FoundJobSchema = Schema.Struct({
   verdict: Schema.NullOr(Verdict),
   fits: Schema.NullOr(Line),
   gap: Schema.NullOr(Line),
+  /** The CV that fits it best, or null before anyone said. */
+  cv: Schema.NullOr(RowId),
   /** The application that stands on this job already. */
   application: Schema.NullOr(ApplicationIdSchema),
 });
@@ -146,11 +148,14 @@ export type SetFilter = typeof SetFilterSchema.Type;
 
 export const StartChosenSchema = Schema.Struct({
   search: SearchIdSchema,
-  jobs: Schema.Array(RowId).check(
+  /** Each job with the CV it goes with. */
+  jobs: Schema.Array(Schema.Struct({ job: RowId, cv: RowId })).check(
     Schema.isMinLength(1),
     Schema.isMaxLength(CHOSEN_MAX),
-    Schema.isUnique(),
+    Schema.makeFilter((jobs) => new Set(jobs.map(({ job }) => job)).size === jobs.length),
   ),
+  /** Whether the agent proposes changes to the CV for each job, or it goes as it is. */
+  adjust: Schema.Boolean,
   /** Whether each goes on by itself once a usage limit it ended at resets. */
   goOn: Schema.Boolean,
   /** The AI the person was told these go to. */
@@ -162,6 +167,8 @@ const ChosenStartedSchema = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("started"), count: Schema.Int }),
   /** They would go to another AI than the yes named, so no more were started. */
   Schema.Struct({ kind: Schema.Literal("agentChanged") }),
+  /** A CV they chose is gone, so none was started. */
+  Schema.Struct({ kind: Schema.Literal("cvGone") }),
 ]);
 export type ChosenStarted = typeof ChosenStartedSchema.Type;
 export const parseChosenStarted = Schema.decodeUnknownSync(ChosenStartedSchema);

@@ -6,13 +6,16 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { addApplication } from "@applycalm/core/applications";
-import { addLook, keepRead, lookOf } from "@applycalm/core/job-looks";
+import { addCv } from "@applycalm/core/cvs";
+import { addLook, keepJudged, keepRead, lookOf } from "@applycalm/core/job-looks";
+import { addedByYes, yesOf } from "@applycalm/core/job-yes";
+import { removeCv } from "@applycalm/core/remove-cv";
 import { endRun, startRun } from "@applycalm/core/runs";
 import { addedTo } from "@applycalm/core/searches";
-import { startsChosen } from "../../src/main/find-chosen.ts";
+import { type ChosenOptions, startsChosen } from "../../src/main/find-chosen.ts";
 import type { StartsAs } from "../../src/main/job-start.ts";
 import { runAgent } from "../../src/main/run-agent.ts";
-import { openWorkspace } from "../../src/main/workspace.ts";
+import { openWorkspace, type Workspace } from "../../src/main/workspace.ts";
 import type { Settings } from "../../src/shared/settings.ts";
 
 const at = (job: number) => `https://jobs.example.com/job/${job}`;
@@ -31,22 +34,41 @@ const CODEX = { provider: "codex", model: null } as const;
 const count = (made: number) => ({ kind: "started", count: made });
 const RESET = "2099-01-01T00:00:00.000Z";
 
+/** The jobs of `search`, judged, with the two CVs of the person that fit them. */
+async function judgedOn(workspace: Workspace, search: number) {
+  const { jobs } = await workspace(lookOf(search));
+  const blank = { language: "en", title: "", summary: "", entryIds: [] };
+  const cvOf = (name: string) =>
+    workspace(addCv({ ...blank, name, template: "clean-classic" as const }));
+  const cvs = [await cvOf("Maps"), await cvOf("Web")] as const;
+  // The second job lacks something, and its CV is the other one.
+  const gap = { text: "No Rust", quote: "Map Editor" };
+  const said = { verdict: "good", fits: null } as const;
+  const judged = jobs.map(({ id }, row) => {
+    const own = row === 1 ? { gap, cv: cvs[1] } : { gap: null, cv: cvs[0] };
+    return [id, { ...said, ...own }] as const;
+  });
+  await workspace(keepJudged(search, new Map(judged)));
+  return { jobs, cvs };
+}
+
 async function listOn() {
   const workspace = openWorkspace(join(mkdtempSync(join(tmpdir(), "applycalm-chosen-")), "data"));
   const search = await workspace(addLook("Map jobs", []));
   await workspace(keepRead(search, { jobs: JOBS, questions: [], total: null, unlinked: 0 }));
-  const { jobs } = await workspace(lookOf(search));
+  const { jobs, cvs } = await judgedOn(workspace, search);
   const sent: string[] = [];
   const from: (number | undefined)[] = [];
   const told: number[] = [];
   const waits: (readonly [number, number])[] = [];
   const changes: Promise<void>[] = [];
   const now = { goesOn: true, agent: runAgent("", SETTINGS, undefined) };
-  const chosen = startsChosen({
+  const options: ChosenOptions = {
     workspace,
     start: async (address: string, { roleTitle = null, search: into = null, ...as }: StartsAs) => {
       sent.push(address);
       from.push(as.from);
+      assert.ok(as.yes);
       const job = {
         company: null,
         roleTitle,
@@ -54,7 +76,7 @@ async function listOn() {
         sourceUrl: address,
         status: "in_progress",
       } as const;
-      const application = await workspace(addedTo(into, addApplication(job)));
+      const application = await workspace(addedByYes(as.yes, addedTo(into, addApplication(job))));
       return { kind: "started", application };
     },
     settings: () => SETTINGS,
@@ -68,14 +90,21 @@ async function listOn() {
       return now.goesOn;
     },
     changed: (application) => told.push(application),
-  });
+  };
+  const chosen = startsChosen(options);
   const ask = (rows: readonly number[], goOn = false) => ({
     search: String(search),
-    jobs: rows.map((row) => String(jobs[row]?.id)),
+    jobs: rows.map((row) => ({
+      job: String(jobs[row]?.id),
+      cv: String(row === 1 ? cvs[1] : cvs[0]),
+    })),
+    adjust: false,
     goOn,
     to: CODEX,
   });
-  return { workspace, search, chosen, ask, sent, told, waits, changes, now, from };
+  /** What a start of the app makes of the same workspace. */
+  const reopened = () => startsChosen(options);
+  return { workspace, search, chosen, ask, sent, told, waits, changes, now, from, cvs, reopened };
 }
 
 void test("one yes starts each chosen job, in the list's order, in its search", async () => {
@@ -90,6 +119,26 @@ void test("one yes starts each chosen job, in the list's order, in its search", 
     jobs.map(({ application }) => application !== null),
     [true, false, true],
   );
+});
+
+void test("the yes is kept with each application, with the CV and what the list said is missing", async () => {
+  const { workspace, chosen, ask, told, cvs } = await listOn();
+  await chosen.start(ask([0, 1], true));
+  const kept = await Promise.all(told.map((application) => workspace(yesOf(application))));
+  assert.deepEqual(
+    kept.map((yes) => yes && [yes.cv, yes.adjust, yes.gap, yes.goOn]),
+    [
+      [cvs[0], false, null, true],
+      [cvs[1], false, "No Rust", true],
+    ],
+  );
+});
+
+void test("a yes with a CV that is gone starts nothing", async () => {
+  const { workspace, chosen, ask, sent, cvs } = await listOn();
+  await workspace(removeCv(cvs[1]));
+  assert.deepEqual(await chosen.start(ask([0, 1])), { kind: "cvGone" });
+  assert.deepEqual(sent, []);
 });
 
 void test("a yes for one AI starts nothing with another", async () => {
@@ -107,7 +156,7 @@ void test("a yes pressed twice starts each job once", async () => {
 });
 
 void test("a job goes on after a limit only by that yes, and once for each run", async () => {
-  const { workspace, chosen, ask, told, waits, changes, now } = await listOn();
+  const { workspace, chosen, ask, told, waits, changes, now, reopened } = await listOn();
   await chosen.start(ask([0], true));
   await chosen.start(ask([1]));
   const [goes = 0, stays = 0] = told;
@@ -129,9 +178,12 @@ void test("a job goes on after a limit only by that yes, and once for each run",
   await chosen.jobChanged();
   await Promise.all(changes);
   assert.deepEqual(waits, [[goes, run]]);
+  // A restart asks for the run it missed, and for none it asked for before.
   now.goesOn = true;
+  await reopened().resume();
+  assert.equal(waits.length, 1);
   const next = await limited(goes);
-  await chosen.jobChanged(goes);
+  await reopened().resume();
   await Promise.all(changes);
   assert.deepEqual(waits, [
     [goes, run],

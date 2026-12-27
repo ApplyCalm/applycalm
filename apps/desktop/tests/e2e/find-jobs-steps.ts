@@ -183,14 +183,17 @@ export const listedTurn = (
   ],
 });
 
-/** The turn that compares the jobs with the profile. */
-export const judgedTurn = (jobs: readonly Pick<Listed, "verdict" | "fits" | "gap">[]) => ({
+/** The turn that compares the jobs with the profile, with the CV of `cvs` that fits each best. */
+export const judgedTurn = (
+  jobs: readonly Pick<Listed, "verdict" | "fits" | "gap">[],
+  cvs: readonly number[] = [],
+) => ({
   calls: [
     {
       name: "ac_jobs_judged",
       arguments: {
         jobs: jobs.map(({ verdict, fits, gap }, at) => {
-          const row = { job: at + 1, verdict, fits, gap, cv: null };
+          const row = { job: at + 1, verdict, fits, gap, cv: cvs[at] ?? null };
           return row;
         }),
       },

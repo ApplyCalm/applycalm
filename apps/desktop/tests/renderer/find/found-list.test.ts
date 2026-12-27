@@ -20,6 +20,7 @@ const job = (id: string, given: Partial<FoundJob> = {}): FoundJob => ({
   verdict: "good",
   fits: null,
   gap: null,
+  cv: null,
   application: null,
   ...given,
 });

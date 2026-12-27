@@ -28,9 +28,10 @@ export const shownLook = (look: Stored, asks: Look["provider"]): Look | null => 
     provider: asks,
     site,
     elsewhere: jobs.some(({ address }) => siteOf(address) !== site),
-    jobs: jobs.map(({ application, ...job }) => ({
+    jobs: jobs.map(({ application, cv, ...job }) => ({
       ...job,
       id: String(job.id),
+      cv: cv === null ? null : String(cv),
       application: application === null ? null : String(application),
     })),
   });

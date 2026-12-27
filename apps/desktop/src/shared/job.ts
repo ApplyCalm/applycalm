@@ -5,6 +5,7 @@ import { CallCame, CallDid } from "@applycalm/core/run-calls";
 import { RunEndReason } from "@applycalm/core/run-events";
 import { Schema } from "effect";
 import { ListedApplicationSchema } from "./applications.ts";
+import { CvChoiceEvent, FitEvent } from "./cv-events.ts";
 import { CvIdSchema, OwnFileSchema } from "./cvs.ts";
 import type { HelperCalls } from "./helper-calls.ts";
 import { HelperSchema } from "./helpers.ts";
@@ -277,19 +278,8 @@ export const FeedEventSchema = Schema.Union([
     ...at,
   }),
   Schema.Struct({ kind: Schema.Literal("siteAnswer"), confirmed: Schema.Boolean, ...at }),
-  Schema.Struct({
-    kind: Schema.Literal("fit"),
-    cv: Schema.Int,
-    reasons: Schema.Array(Schema.String),
-    ...at,
-  }),
-  Schema.Struct({
-    kind: Schema.Literal("cvChoice"),
-    cv: Schema.Int,
-    /** One press gave the CV to two models (core's run-events.ts). */
-    two: Schema.optionalKey(Schema.Struct({ with: Schema.Int })),
-    ...at,
-  }),
+  FitEvent,
+  CvChoiceEvent,
   Schema.Struct({ kind: Schema.Literal("skip"), ...at }),
   Schema.Struct({ kind: Schema.Literal("noCv"), ...at }),
   Schema.Struct({

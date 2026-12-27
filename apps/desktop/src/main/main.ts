@@ -12,12 +12,10 @@ import {
   session,
   shell,
 } from "electron";
-import type { i18n } from "i18next";
 import type { AgentChoice } from "@applycalm/core/agent-choices";
 import { allowLocalSites } from "@applycalm/browser-engine/guard/public";
 import { takePiKeys } from "@applycalm/harness-bridge/pi/harness";
 import { parsePlaybooks, type Playbook } from "@applycalm/harness-bridge/playbooks";
-import type { FontFile } from "@applycalm/resume-engine/print";
 import { CHANNELS } from "../shared/bridge.ts";
 import { FillTurnSchema } from "../shared/job.ts";
 import type { Language } from "../shared/settings.ts";
@@ -59,7 +57,10 @@ import { serveJobs } from "./job-ipc.ts";
 import { type JobRuns, jobRuns } from "./job-run.ts";
 import { watchPostings } from "./background.ts";
 import { serveScout } from "./scout-ipc.ts";
+import type { TailoredFiles } from "./cv-approve.ts";
+import { sendsAsIs } from "./cv-as-is.ts";
 import { type ServedFinds, serveFinds } from "./find-ipc.ts";
+import { printCv } from "./print-cv.ts";
 import { keepSignIns } from "./kept-sign-ins.ts";
 import { keepPrivate } from "./private-folder.ts";
 import { needSandbox } from "./sandbox.ts";
@@ -270,12 +271,6 @@ type RunSetup = Awaited<ReturnType<typeof runSetup>> &
     readonly active: ActiveTime;
   };
 
-/** What prints the tailored CV: each CV language's words and the CV faces. */
-interface PrintSetup {
-  readonly messages: i18n;
-  readonly faces: () => Promise<FontFile[]>;
-}
-
 /**
  * The runs job links start, on the app's tab, which tell the page when a feed changes, and the
  * watch of their postings, which stops a run whose posting closed (ARCHITECTURE §6.3).
@@ -284,12 +279,14 @@ function serveJobRuns(
   window: BrowserWindow,
   workspace: Workspace,
   setup: RunSetup,
-  print: PrintSetup,
+  print: Pick<TailoredFiles, "messages" | "faces">,
 ): JobRuns {
   const folder = join(app.getPath("userData"), "workspace");
   const checkActivity = APPLYCALM_TEST_BUILD ? activityCheck(userData) : undefined;
+  const files = { workspace, folder, ...print, drawing: join(here, "pdf-page") };
   const runs = jobRuns({
     ...setup,
+    sendsAsIs: sendsAsIs(files, printCv),
     heldForms: setup.held.formsOf,
     phoneAllowed: async (phone) => phones?.allowed(phone),
     workspace,
@@ -301,7 +298,6 @@ function serveJobRuns(
     underWay: pageWork,
     pageUsed: (application) => void limits?.used(application),
   });
-  const files = { workspace, folder, ...print, drawing: join(here, "pdf-page") };
   postings = watchPostings({ ...setup, workspace, settle: runs.settle });
   const served = { ...setup, runs, watch: postings, workspace, folder, files };
   serveJobs(window, {

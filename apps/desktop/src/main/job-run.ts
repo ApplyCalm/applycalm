@@ -89,7 +89,7 @@ import { type DueOnSite, personActs } from "./untold-turns.ts";
 import type { Workspace } from "./workspace.ts";
 
 export interface JobRunOptions
-  extends HelperOptions, SettingsRead, RunChoices, Pick<NextTurns, "adds">, PageUses {
+  extends HelperOptions, SettingsRead, RunChoices, Pick<NextTurns, "adds" | "sendsAsIs">, PageUses {
   readonly takeFailed: (error: unknown) => void;
   readonly cleanupFailed: (error: unknown) => void;
   readonly checkActivity?: (() => void) | undefined;
@@ -454,6 +454,7 @@ export function nextTurnsOf(runs: Runs, starting: OneAtATime, line?: NextTurns["
     underWay: runs.quitting.turns,
     line,
     adds: options.adds,
+    sendsAsIs: options.sendsAsIs,
     runTurn: (scope) => queued(scope, () => true),
     runIfIdle: (scope) =>
       queued(scope, () => idleFor(runs, scope, anyWorking), "sequence" in scope),

@@ -67,6 +67,8 @@ const StoredJob = Schema.Struct({
   verdict: Schema.NullOr(Verdict),
   fits: Schema.NullOr(Schema.fromJsonString(Line)),
   gap: Schema.NullOr(Schema.fromJsonString(Line)),
+  /** The CV that fits it best, while the person has it. */
+  cv: Schema.NullOr(Schema.Int),
 });
 
 const Applied = Schema.Struct({ id: Schema.Int, address: Schema.String });
@@ -107,7 +109,8 @@ const jobsOf = (search: number) =>
       Result: StoredJob,
       execute: (id) => sql`
         SELECT id, address, title, company, place, pay, words, wishes_json AS wishes,
-          facts_json AS facts, verdict, fits_json AS fits, gap_json AS gap
+          facts_json AS facts, verdict, fits_json AS fits, gap_json AS gap,
+          (SELECT c.id FROM cvs c WHERE c.id = found_jobs.cv_id AND c.removed_at IS NULL) AS cv
         FROM found_jobs WHERE search_id = ${id} ORDER BY id
       `,
     });
@@ -237,6 +240,7 @@ const keepJob = (search: number, { wishes, facts, ...job }: ReadJob) =>
         verdict = CASE words WHEN excluded.words THEN verdict END,
         fits_json = CASE words WHEN excluded.words THEN fits_json END,
         gap_json = CASE words WHEN excluded.words THEN gap_json END,
+        cv_id = CASE words WHEN excluded.words THEN cv_id END,
         words = excluded.words
     `;
   });
@@ -276,11 +280,12 @@ export const keepJudged = (search: number, judged: ReadonlyMap<number, JudgedJob
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const keeping = Effect.gen(function* () {
-      for (const [id, { verdict, fits, gap }] of judged) {
+      for (const [id, { verdict, fits, gap, cv }] of judged) {
         const said = {
           verdict,
           fits_json: fits && JSON.stringify(fits),
           gap_json: gap && JSON.stringify(gap),
+          cv_id: cv,
         };
         yield* sql`
           UPDATE found_jobs SET ${sql.update(said)} WHERE id = ${id} AND search_id = ${search}

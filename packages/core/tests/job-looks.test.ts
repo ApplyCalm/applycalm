@@ -4,6 +4,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Effect } from "effect";
 import { addApplication } from "../src/applications.ts";
+import { addCv } from "../src/cvs.ts";
+import { removeCv } from "../src/remove-cv.ts";
 import { deleteApplication } from "../src/delete.ts";
 import { join } from "node:path";
 import {
@@ -65,6 +67,15 @@ const JUDGED: JudgedJob = {
   cv: null,
 };
 
+const CV = {
+  name: "Maps",
+  language: "en",
+  title: "",
+  summary: "",
+  entryIds: [],
+  template: "clean-classic",
+} as const;
+
 /** A search whose page was read at NOW and gave both jobs. */
 async function looked(folder: string) {
   const search = await inStore(folder, addLook("Maps", [REMOTE]));
@@ -115,6 +126,7 @@ void test("a page read keeps its jobs in their order, its count and the question
         verdict: null,
         fits: null,
         gap: null,
+        cv: null,
         application: null,
       })),
     );
@@ -149,12 +161,13 @@ void test("the same address on a second page is one row, which keeps what was ju
 void test("a job whose words changed on the page is judged again", () =>
   inFolder(async (folder) => {
     const search = await looked(folder);
+    const cv = await inStore(folder, addCv(CV));
     const [first] = (await inStore(folder, lookOf(search))).jobs;
     assert.ok(first);
-    await inStore(folder, keepJudged(search, new Map([[first.id, JUDGED]])));
+    await inStore(folder, keepJudged(search, new Map([[first.id, { ...JUDGED, cv }]])));
     await inStore(folder, keepRead(search, read([{ ...MAPS, words: "Now something else" }])));
-    const [changed] = (await inStore(folder, lookOf(search))).jobs;
-    assert.deepEqual([changed?.verdict, changed?.fits, changed?.gap], [null, null, null]);
+    const [now] = (await inStore(folder, lookOf(search))).jobs;
+    assert.deepEqual([now?.verdict, now?.fits, now?.gap, now?.cv], [null, null, null, null]);
   }));
 
 void test("what the judging turn says is kept for the jobs of that search alone", () =>
@@ -165,19 +178,24 @@ void test("what the judging turn says is kept for the jobs of that search alone"
     assert.ok(first && second);
     const gap = { text: "Asks for Arabic", quote: "مهندس واجهات" };
     const out: JudgedJob = { verdict: "out", fits: null, gap, cv: null };
+    const cv = await inStore(folder, addCv(CV));
+    const good = { ...JUDGED, cv };
     const judged = new Map([
-      [first.id, JUDGED],
+      [first.id, good],
       [second.id, out],
     ]);
     await inStore(folder, keepJudged(other, judged));
     assert.equal((await inStore(folder, toJudge(search))).length, 2);
     await inStore(folder, keepJudged(search, judged));
     assert.deepEqual(await inStore(folder, toJudge(search)), []);
-    const { jobs } = await inStore(folder, lookOf(search));
-    assert.deepEqual(
-      jobs.map(({ verdict, fits, gap: lacks }) => ({ verdict, fits, gap: lacks, cv: null })),
-      [JUDGED, out],
-    );
+    const said = async () =>
+      (await inStore(folder, lookOf(search))).jobs.map(
+        ({ verdict, fits, gap: lacks, cv: best }) => ({ verdict, fits, gap: lacks, cv: best }),
+      );
+    assert.deepEqual(await said(), [good, out]);
+    // A CV the person removed since is named no more.
+    await inStore(folder, removeCv(cv));
+    assert.deepEqual(await said(), [JUDGED, out]);
   }));
 
 void test("a pasted link with marks of its own is the application of its job", () =>

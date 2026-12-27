@@ -21,6 +21,7 @@ import { followMove } from "./follow-ups.ts";
 import { forkHold, siteSettled } from "./fork-hold.ts";
 import { canonicalCode, languageOf } from "./languages.ts";
 import { closedBeforeApplying } from "./postings.ts";
+import { choiceAhead } from "./job-yes.ts";
 import { type MessageRead, readsOf, searchWords } from "./message-reads.ts";
 import { cvStep, readyStands, sinceCard } from "./page-waits.ts";
 import { listEntries } from "./profile.ts";
@@ -220,11 +221,20 @@ const cardShown = (application: number) =>
     return run;
   });
 
+/** Sets CV `cv` as the one `application` uses from now on. */
+const usesCv = (application: number, cv: number, happened: string) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    yield* changeApplication(application, { cv_id: cv });
+    yield* sql`UPDATE cvs SET last_used_at = ${happened} WHERE id = ${cv}`;
+  });
+
 /**
  * Keeps the CV run `id` proposes for its application's job, and the job's fit, which the fit
  * card shows with it. The card waits on the person, and once they answer it no other CV is proposed.
+ * A CV they chose from a list of jobs answers it at once, while their yes still covers it.
  */
-export const proposeCv = (id: number, { cv, reasons, fit }: CvProposal) =>
+export const proposeCv = (id: number, { cv, reasons, fit, newGap }: CvProposal) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const happened = yield* now;
@@ -235,10 +245,15 @@ export const proposeCv = (id: number, { cv, reasons, fit }: CvProposal) =>
       yield* noAskWaiting(application);
       yield* routeReady(application);
       yield* noCardYet(application);
-      yield* append(id, [{ kind: "fit", cv, reasons, at: happened }]);
+      const yes = yield* choiceAhead(application, newGap);
+      const again = yes && "again" in yes ? { again: yes.again } : {};
+      yield* append(id, [{ kind: "fit", cv, reasons, ...again, at: happened }]);
       const kept = { fit_summary_json: JSON.stringify(fit) };
       yield* sql`UPDATE applications SET ${sql.update(kept)} WHERE id = ${application}`;
-      yield* changeStatus(application, "needs_you");
+      if (yes !== undefined && "cv" in yes) {
+        yield* append(id, [{ kind: "cvChoice", cv: yes.cv, ahead: yes.ahead, at: happened }]);
+        yield* usesCv(application, yes.cv, happened);
+      } else yield* changeStatus(application, "needs_you");
     });
     yield* sql.withTransaction(proposing);
   });
@@ -258,9 +273,9 @@ export const chooseCv = (application: number, cv: number, language: string, besi
       yield* cvExists(cv);
       const two = beside === undefined ? {} : { two: { with: beside } };
       yield* append(run, [{ kind: "cvChoice", cv, ...two, at: happened }]);
-      yield* changeApplication(application, { cv_id: cv, language: canonicalCode(language) });
+      yield* changeApplication(application, { language: canonicalCode(language) });
+      yield* usesCv(application, cv, happened);
       yield* changeStatus(application, "in_progress");
-      yield* sql`UPDATE cvs SET last_used_at = ${happened} WHERE id = ${cv}`;
     });
     yield* sql.withTransaction(choosing);
   });

@@ -16,15 +16,20 @@ import {
 
 const takes = <S extends Schema.Top>(schema: S, input: unknown) => Schema.is(schema)(input);
 
+const chosen = (job: string, cv = "7") => ({ job, cv });
+
 void test("a yes starts from one to ten jobs, each named once by its number", () => {
-  const ids = Array.from({ length: CHOSEN_MAX }, (_, at) => String(at + 1));
-  const yes = { search: "4", jobs: ids, goOn: true, to: { provider: "codex", model: null } };
+  const jobs = Array.from({ length: CHOSEN_MAX }, (_, at) => chosen(String(at + 1)));
+  const to = { provider: "codex", model: null };
+  const yes = { search: "4", jobs, adjust: true, goOn: true, to };
   assert.equal(CHOSEN_MAX, 10);
   assert.ok(takes(StartChosenSchema, yes));
   assert.ok(!takes(StartChosenSchema, { ...yes, jobs: [] }));
-  assert.ok(!takes(StartChosenSchema, { ...yes, jobs: [...ids, "11"] }));
-  assert.ok(!takes(StartChosenSchema, { ...yes, jobs: ["1", "1"] }));
-  assert.ok(!takes(StartChosenSchema, { ...yes, jobs: ["https://jobs.example.com/1"] }));
+  assert.ok(!takes(StartChosenSchema, { ...yes, jobs: [...jobs, chosen("11")] }));
+  assert.ok(!takes(StartChosenSchema, { ...yes, jobs: [chosen("1"), chosen("1", "8")] }));
+  const address = "https://jobs.example.com/1";
+  assert.ok(!takes(StartChosenSchema, { ...yes, jobs: [chosen(address)] }));
+  assert.ok(!takes(StartChosenSchema, { ...yes, jobs: [chosen("1", "My CV")] }));
 });
 
 void test("a wish is some words on one line, and a look has at most a dozen", () => {

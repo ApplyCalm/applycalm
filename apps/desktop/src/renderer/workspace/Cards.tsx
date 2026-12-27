@@ -203,13 +203,26 @@ function ChosenCv({ item }: { readonly item: Item<"fit"> }) {
 function FitAnswer({ item }: { readonly item: Item<"fit"> }) {
   const { t } = useTranslation();
   const skipped = item.skipped === true;
-  const chosen = item.two ? t("fit.chosenTwo") : t("fit.chosen");
+  const ahead = { adjust: t("fit.chosenAhead"), asIs: t("fit.chosenAsIs") };
+  const pressed = item.two ? t("fit.chosenTwo") : t("fit.chosen");
+  const chosen = item.ahead === undefined ? pressed : ahead[item.ahead];
   return (
     <p className="mt-4 flex items-center gap-2 text-small text-ink-muted">
       <Icon icon={skipped ? Archive : Check} className={skipped ? "" : "text-success"} />
       {skipped ? t("fit.skipped") : chosen}
     </p>
   );
+}
+
+/** Why the card asks though the person chose a CV in Find jobs. */
+function AsksAgain({ again }: { readonly again: NonNullable<Item<"fit">["again"]> }) {
+  const { t } = useTranslation();
+  const words = {
+    gone: t("fit.againGone"),
+    changed: t("fit.againChanged"),
+    gap: t("fit.againGap", { gap: again.why === "gap" ? isolated(again.gap) : "" }),
+  };
+  return <p className="mt-2 text-small text-ink-muted">{words[again.why]}</p>;
 }
 
 /** The card waits again, as the person moved the application they skipped back into work. */
@@ -288,6 +301,7 @@ export function FitCard({ item }: { readonly item: Item<"fit"> }) {
       <h2 data-card="fit" tabIndex={-1} className={`rounded-control ${HEADING} ${FOCUS}`}>
         {t("fit.title")}
       </h2>
+      {item.again === undefined || item.chosen || skipped ? null : <AsksAgain again={item.again} />}
       <FitChoices item={item} chosen={chosen} choose={choose} />
       <h3 className={`mt-3 ${SUBHEADING}`}>{t("fit.strengths")}</h3>
       <Points points={item.strengths} good />

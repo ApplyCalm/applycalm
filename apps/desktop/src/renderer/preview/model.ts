@@ -1,6 +1,6 @@
 // The shapes of the preview's made-up data. Step 7 replaces them with the app's own records.
 import type { CliProvider } from "@applycalm/harness-bridge/cli/provider";
-import type { AgentStep, DownloadWhy } from "@applycalm/core/run-events";
+import type { AgentStep, CvAsksAgain, DownloadWhy } from "@applycalm/core/run-events";
 import { type Language, SOURCE_LANGUAGE } from "../../shared/languages.ts";
 import type { HelperRow } from "./helper-row.ts";
 import type { CardFile } from "../../shared/job.ts";
@@ -227,6 +227,10 @@ export type FeedItem =
       readonly chosen: boolean;
       /** They gave the CV to two models. */
       readonly two?: true;
+      /** They chose it in Find jobs, for the agent to adjust or to go as it is. */
+      readonly ahead?: "adjust" | "asIs";
+      /** Why it asks though they chose a CV there. */
+      readonly again?: CvAsksAgain;
       /** The person chose Skip, and the application moved to Archived. */
       readonly skipped?: true;
       /** The person chose Skip, then moved the application back into work, so the card waits. */

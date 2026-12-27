@@ -93,6 +93,12 @@ async function full(folder: string): Promise<number> {
     (sql) => sql`INSERT INTO forks ${sql.insert({ application_id: id, family: id })}`,
   );
   await inStore(folder, first);
+  const yes = { application_id: id, cv_id: 1, cv_mark: "", adjust: 1, go_on: 1 };
+  const chosen = Effect.flatMap(
+    SqlClient.SqlClient,
+    (sql) => sql`INSERT INTO chosen_jobs ${sql.insert(yes)}`,
+  );
+  await inStore(folder, chosen);
   return id;
 }
 
