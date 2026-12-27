@@ -10,6 +10,7 @@ import {
   handedTo,
   inheritPage,
   lastOpened,
+  openedNoPage,
   opensPage,
   ownPage,
   pageEmptied,
@@ -270,6 +271,35 @@ void test("a tab a page opens is of the page's application, and an emptied one o
   assert.equal(ownPage(child, 1, []), true);
   pageEmptied(tab);
   assert.deepEqual([ownPage(tab, 1, []), readableFor(tab, 1)], [false, false]);
+});
+
+void test("a page opened to look at goes with its application, and one the person typed there stays", () => {
+  const looksAt = (application: number) => {
+    const tab = new Tab();
+    tabOwners.bindSource(tab.id, application);
+    followPages(tab);
+    tab.opens(APPLY, "person");
+    return tab;
+  };
+  const tab = looksAt(1);
+  tab.goes(REVIEW);
+  assert.deepEqual([ownPage(tab, 1, []), ownPage(tab, 2, [])], [true, false]);
+  const popup = new Tab();
+  inheritPage(tab, popup);
+  followPages(popup);
+  popup.goes(REVIEW);
+  assert.equal(ownPage(popup, 1, []), true, "with the window its page opened");
+  tab.opens(OTHER, "person");
+  assert.equal(ownPage(tab, 1, []), false, "an address typed over it is the person's own page");
+  tab.back();
+  assert.equal(ownPage(tab, 1, []), true, "back on the page of the card");
+  const failed = new Tab();
+  tabOwners.bindSource(failed.id, 1);
+  followPages(failed);
+  opensPage(failed, APPLY, "person");
+  openedNoPage(failed);
+  failed.opens(APPLY, "person");
+  assert.equal(ownPage(failed, 1, []), true, "also when its first load came to nothing");
 });
 
 void test("a tab that showed no page is told by what ApplyCalm opened in it, not by its page", () => {

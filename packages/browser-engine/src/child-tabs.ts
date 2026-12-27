@@ -3,25 +3,46 @@
 import type { WebContents } from "electron";
 import { type RelayChildren, type RelayTab, relayTabOf } from "./relay.ts";
 import { tabOwners } from "./tab-owners.ts";
+import { arrange, pageOf, type TabViews } from "./tab-views.ts";
 
 /**
  * The result and any popups it opened leave together, even after the job settled. The page `held`
  * stays, as the person may be typing in it on their phone. So does one of a site card that they
- * used, while its application has the first of these `pages`.
+ * used, while its application has the first of these `pages`. Gives the ids of those it closes,
+ * which go a moment later.
  */
 export function closeOtherSources(
   pages: readonly Pick<WebContents, "id" | "close">[],
   application: number | undefined,
   held?: number,
-) {
+): number[] {
   const [first] = pages;
   const owner = first && tabOwners.ownerOf(first.id);
-  for (const page of pages) {
-    if (page.id === held) continue;
-    const source = tabOwners.sourceOf(page.id);
-    if (source === undefined || source === application) continue;
-    if (source !== owner || !tabOwners.keepsAsked(page.id, source)) page.close();
-  }
+  const leaves = pages.filter(({ id }) => {
+    const source = tabOwners.sourceOf(id);
+    if (id === held || source === undefined || source === application) return false;
+    return source !== owner || !tabOwners.keepsAsked(id, source);
+  });
+  for (const page of leaves) page.close();
+  return leaves.map(({ id }) => id);
+}
+
+/**
+ * Closes the pages opened to look at for another application than `application`. The first tab
+ * shows at once in place of one of them, so what the person opens next never loads in a page on its
+ * way out.
+ */
+export function leaveSources(
+  tabs: TabViews & { shown: number },
+  application: number | undefined,
+): void {
+  const view = tabs.views[tabs.shown];
+  const shown = view && pageOf(view)?.id;
+  const pages = tabs.views.flatMap((one) => pageOf(one) ?? []);
+  const closed = closeOtherSources(pages, application, tabs.sized?.page);
+  if (shown === undefined || !closed.includes(shown)) return;
+  tabs.shown = 0;
+  arrange(tabs);
 }
 
 interface ChildRecord {

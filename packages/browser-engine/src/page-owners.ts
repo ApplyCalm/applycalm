@@ -10,6 +10,8 @@ interface Whose {
   readonly persons: boolean;
   /** The one the person opened it in, where no turn had the tab, so no turn reads it. */
   readonly openedIn?: number | undefined;
+  /** The one it was opened for to look at, as from its site card. The site's own pages after it too. */
+  readonly lookedFor?: number | undefined;
 }
 
 interface Entry {
@@ -164,8 +166,11 @@ export function opensPage(page: PageOfTab, url: string, by: "agent" | "person"):
   const byPerson = by === "person";
   const application = byPerson ? tabOwners.turnOf(page.id) : tabOwners.ownerOf(page.id);
   const openedIn = application === undefined ? tabOwners.ownerOf(page.id) : undefined;
-  const whose = { application, persons: byPerson, openedIn };
   const shown = shownIn(page);
+  // The first page of a tab made to look at one is that page. The person opens any after it.
+  const first = shown.entries.length === 0 && (shown.last === undefined || shown.last.url === url);
+  const lookedFor = first ? tabOwners.sourceOf(page.id) : undefined;
+  const whose = { application, persons: byPerson, openedIn, lookedFor };
   shown.last = { url, whose };
   shown.opening = { url, whose, led: new Set() };
 }
@@ -239,8 +244,8 @@ export function pageUser(
 
 /**
  * Whether a delete of `application` closes the page a tab shows or opens now: one of its own the
- * person did not take the tab to, or any but another application's at one of `addresses`, its job
- * link and its form, in full. A host and a path can be shared by many jobs.
+ * person did not take the tab to, one opened for it to look at, or any but another application's at
+ * one of `addresses`, its job link and its form, in full. Many jobs can share a host and a path.
  */
 export function ownPage(
   page: PageOfTab,
@@ -251,6 +256,7 @@ export function ownPage(
   // A page that crashed before it first showed left no address of its own.
   const never = shown.entries.length === 0 ? shown.last : undefined;
   const { url, whose } = shown.opening ?? never ?? { url: page.getURL(), whose: shown.whose };
+  if (whose.lookedFor === application) return true;
   if (whose.application === application && !whose.persons) return true;
   if (whose.application !== undefined && !whose.persons) return false;
   const full = inFull(url);

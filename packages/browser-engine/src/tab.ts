@@ -20,7 +20,7 @@ import { boxIsPersons, byPerson, followHands, inheritHands } from "./box-owner.t
 import { watchBoxes } from "./boxes.ts";
 import { partitionOf } from "./browser-profiles.ts";
 import { presentAsChrome, sendHints } from "./chrome-agent.ts";
-import { closeOtherSources, registerChildTab } from "./child-tabs.ts";
+import { leaveSources, registerChildTab } from "./child-tabs.ts";
 import { crashedAddress, crashMark, followCrash } from "./crashed.ts";
 import { place, type PlaceDownload, placing } from "./downloads.ts";
 import { type Look, lookOf, pictureOf, setLook } from "./look.ts";
@@ -512,8 +512,7 @@ export function openTab(window: BrowserWindow, options: TabOptions): BrowserTab 
       if (asked !== undefined) tabOwners.markAsked(child.id, { application, address: asked });
       return openIn(tabs, child, address).then(() => true);
     },
-    closeOtherSources: (application) =>
-      closeOtherSources(pagesOf(tabs), application, tabs.sized?.page),
+    closeOtherSources: (application) => leaveSources(tabs, application),
     back: () => onShown((shown) => goesBy(shown, -1)),
     forward: () => onShown((shown) => goesBy(shown, 1)),
     reload: () =>

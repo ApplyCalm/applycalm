@@ -859,3 +859,6 @@ The numbers from 648 to 684 and from 687 to 694 are left for other branches.
 931. Let go of an opened page as the person answers "Not this site". It holds its place until they close it or the application leaves work (`keepsAsked` in `tab-owners.ts`).
 932. Count only a press on the very page of the site card as use of it. A press on an earlier page of the same tab counts too, so the page can hold a place for nothing (`personUsed` in `tab-owners.ts`).
 933. Close a popup of the agent's own tab as another application gets those tabs. It stays beside the other one's pages (`closeOtherSources` in `child-tabs.ts` closes only pages opened to look at).
+934. Bind tabs of nobody's to the application the person opens a page in. Until then another application's turn can take them and close that page (`persons` in `kept-tabs.ts` binds only spare and new tabs).
+935. Keep an address the person typed over an opened page as those tabs pass to another application. A delete leaves it, and the next application then closes it with the other opened pages (`closeOtherSources` in `child-tabs.ts`).
+936. Go on to the other pages of a deleted application when emptying the first tab fails, and tell the person when one of its pages stays open. One failure ends the round now (`closePages` in `job-delete.ts`).

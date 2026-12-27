@@ -38,19 +38,14 @@ const pagesOf = ({ pages }: DeleteServices): WebContents[] => [
   ...webContents.getAllWebContents().filter((page) => tabOwners.isChild(page.id)),
 ];
 
-/**
- * Empties the first tabs and closes the others, each only when it shows a page of `application` or
- * was opened for it to look at, as from its site card, wherever that page went on to.
- */
+/** Empties the first tabs and closes the others, each only when it shows a page of `application`. */
 async function closePages(
   pages: readonly WebContents[],
   application: number,
   addresses: readonly string[],
 ) {
   for (const page of pages) {
-    if (page.isDestroyed()) continue;
-    const looked = tabOwners.sourceOf(page.id) === application;
-    if (!looked && !ownPage(page, application, addresses)) continue;
+    if (page.isDestroyed() || !ownPage(page, application, addresses)) continue;
     if (tabOwners.isChild(page.id)) page.close();
     else await emptyPage(page);
   }
