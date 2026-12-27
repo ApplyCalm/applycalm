@@ -75,7 +75,7 @@ function Again({ again }: AgainProps) {
   if (again === undefined) return null;
   return (
     <Button size="small" icon={RotateCcw} onClick={again}>
-      {t("run.tryAgain")}
+      {t("import.findAgain")}
     </Button>
   );
 }
@@ -172,12 +172,26 @@ export function NothingFound() {
   );
 }
 
+/** Save failed, over the review the person can save again. It stays in sight as they scroll. */
+export function SaveFailed() {
+  const { t } = useTranslation();
+  return (
+    <div className="sticky top-0 z-10">
+      <Notice icon={CircleAlert} iconClass="text-danger" title={t("import.saveFailed")}>
+        <p className="text-small text-ink-muted">{t("import.saveFailedHelp")}</p>
+      </Notice>
+    </div>
+  );
+}
+
 /** A step failed in the app itself: nothing was saved, and Read my CVs starts again. */
 export function StepFailed({ again }: AgainProps) {
   const { t } = useTranslation();
   return (
     <Notice icon={CircleAlert} iconClass="text-danger" title={t("import.failedTitle")}>
-      <p className="text-small text-ink-muted">{t("import.failedHelp")}</p>
+      <p className="text-small text-ink-muted">
+        {again === undefined ? t("import.failedFiles") : t("import.failedHelp")}
+      </p>
       <div className="mt-2 empty:hidden">
         <Again again={again} />
       </div>

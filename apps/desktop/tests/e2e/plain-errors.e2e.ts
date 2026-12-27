@@ -151,9 +151,14 @@ for (const [language, appearance] of [
         await dropFile(page, "lina.pdf");
         await page.getByRole("button", { name: say("import.find") }).click();
         await shown(page.getByText(say("import.refused.codexMissing")), { timeout: STEP_MS });
-        // The card has the way to try again itself, and the files stay as they are.
-        await page.getByRole("button", { name: say("run.tryAgain"), exact: true }).click();
-        await shown(page.getByText(say("import.refused.codexMissing")), { timeout: STEP_MS });
+        // The card has the way to try again itself: it goes as the files are read anew.
+        const refused = page.getByText(say("import.refused.codexMissing"));
+        await refused.evaluate((words) => {
+          words.setAttribute("data-old", "");
+        });
+        await page.getByRole("button", { name: say("import.findAgain"), exact: true }).click();
+        await shown(refused.and(page.locator(":not([data-old])")), { timeout: STEP_MS });
+        await shown(page.getByText("lina.pdf"));
         const all = { name: say("run.fix.all"), exact: true };
         await fixes(page).getByRole("link", all).click();
         const title = { name: say("settings.providers.names.claude"), exact: true };

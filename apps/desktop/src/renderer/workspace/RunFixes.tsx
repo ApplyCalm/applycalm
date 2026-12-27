@@ -34,7 +34,9 @@ interface FixButtonProps {
 function FixButton({ fix, menu, failed, off }: FixButtonProps) {
   const { t } = useTranslation();
   if (fix.kind === "addCv")
-    return <PageLink size="usual" icon={FilePlus} to="cv/import" words={t("cvs.add")} />;
+    return (
+      <PageLink kind="main" size="usual" icon={FilePlus} to="cv/import" words={t("cvs.add")} />
+    );
   if (fix.kind === "install" || fix.kind === "open") {
     const name = providerName(t, fix.provider);
     const account = fix.kind === "open" && fix.account !== undefined ? `/${fix.account}` : "";

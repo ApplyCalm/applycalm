@@ -233,6 +233,9 @@ interface Start {
   readonly moved: () => void;
 }
 
+/** The size of a tab made before the window showed any pane, as for a job a phone started. */
+const NO_PANE_YET: Bounds = { x: 0, y: 0, width: 1024, height: 768 };
+
 /** Gives a new tab its look, and the size of the pane at `place`, hidden until it comes on show. */
 function startsTab(tab: BrowserTab, { look, place, moved }: Start) {
   tab.page.on("did-navigate", () => moved());
@@ -243,7 +246,7 @@ function startsTab(tab: BrowserTab, { look, place, moved }: Start) {
   void setLook(tab.page, look);
   // The agent may work here while another application's tabs are on show. In a page with no
   // size, a read finds no label by where it is drawn.
-  tab.place(place);
+  tab.place(place ?? NO_PANE_YET);
   tab.place(undefined);
   return tab;
 }
@@ -401,12 +404,20 @@ function serveKeysTo(window: BrowserWindow, { tabs, now }: OnShow): void {
 }
 
 /** What the runs ask of the tabs. `turned` hears that the agent has others to work in. */
-const keptPages = ({ tabs, now, open, follow }: OnShow, turned: () => void): KeptPages => ({
+const keptPages = (
+  { tabs, now, open, follow, states }: OnShow & { readonly states: States },
+  turned: () => void,
+): KeptPages => ({
   room: tabs.room,
   waiting: tabs.waiting,
   take: (application) => {
     tabs.take(application);
     follow();
+    // A page the person opened to look at, as from the site card, would hide the one filled.
+    const tab = tabs.of(application);
+    const { tabs: pages = [], shown = 0 } = (tab && states.get(tab)) ?? {};
+    const page = pages[shown];
+    if (page !== undefined && tabOwners.sourceOf(page.id) !== undefined) tab?.show(0);
     turned();
   },
   given: (id) => tabs.given(id, id === open() ? now() : undefined),
@@ -473,7 +484,7 @@ export function serveBrowser(
   return {
     tab: () => tabs.agents().page,
     pages: () => tabs.all().map((one) => one.page),
-    kept: keptPages(onShow, options.turned),
+    kept: keptPages({ ...onShow, states }, options.turned),
     liveTabs,
     currentTab: () => latest,
     openJob: onShow.open,

@@ -826,3 +826,12 @@ The numbers from 648 to 684 and from 687 to 694 are left for other branches.
 898. Take up the smaller flaws of that walk: Send off with no reason for an agent that can't search, no reason beside Phones when access is off, profile names that aren't links, lines in the feed with no button, and links written as text.
 899. Say what a message sent at a ready form waits for. It stands in the queue with no reason now (B24 of that walk).
 900. Give the phone's live page to the page, as the owner said on 2026-12-27 that it is no good UI. While the phone is not connected, one slim line says so and that it tries again, with Connect again at its end, and Take control, Back, Forward and Reload are left out instead of standing there off. The title says the company and not "Live page", the site is one line, and the room kept for a second line goes while there is nothing to say (`Live.tsx`, `ControlBar.tsx`, `AddressBar.tsx`, `Unreached.tsx`).
+901. Go back to the application that waits once a CV added from it is saved. Save leads to My profile now (`ImportScreen.tsx`).
+902. Say "Needs you" on an application that waits for a CV, in its header and on its row in the sidebar. It says "In progress" now. Do it with Next 881.
+903. Retitle the "Ready to submit" card once the application is sent, and take its button away (`Cards.tsx`).
+904. Say on the site card that many employers use an outside service for their forms, and what each answer leads to, on both apps. The owner approves the words.
+905. Answer the site card's question on the phone's live page too, with Next 900. The way back is an arrow with no word now.
+906. Leave no blank first tab beside a page opened in an application that had no tab yet (`asked-site-ipc.ts`, `openSearchLink`).
+907. Keep a page opened from a site card on the phone when another application's turn takes its set of tabs (`kept-tabs.ts`).
+908. Keep "Needs you" after Hand back on the phone while the site card still waits (`handBack` in `fill.ts`).
+909. Say after Mark as applied, and on the phone, where a sent application is and what comes next, as the line of one that moved by itself does (`SentForm.tsx`).

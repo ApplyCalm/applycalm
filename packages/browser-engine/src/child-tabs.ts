@@ -4,9 +4,17 @@ import type { WebContents } from "electron";
 import { type RelayChildren, type RelayTab, relayTabOf } from "./relay.ts";
 import { tabOwners } from "./tab-owners.ts";
 
-/** The result and any popups it opened leave together, even after the job settled. */
-export function closeOtherSources(pages: readonly WebContents[], application: number | undefined) {
+/**
+ * The result and any popups it opened leave together, even after the job settled. The page `held`
+ * stays, as the person may be typing in it on their phone.
+ */
+export function closeOtherSources(
+  pages: readonly WebContents[],
+  application: number | undefined,
+  held?: number,
+) {
   for (const page of pages) {
+    if (page.id === held) continue;
     const source = tabOwners.sourceOf(page.id);
     if (source !== undefined && source !== application) page.close();
   }

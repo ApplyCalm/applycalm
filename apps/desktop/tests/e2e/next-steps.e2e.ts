@@ -18,7 +18,7 @@ import {
   STEP_MS,
   watchFront,
 } from "./app.ts";
-import { tabsAt } from "./fill-steps.ts";
+import { tabPage, tabsAt } from "./fill-steps.ts";
 import { firstTurnCalls, send, siteCard } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 
@@ -58,12 +58,19 @@ for (const [language, appearance] of [
         await open.click();
         await shown(tabs(page, say).nth(1), { timeout: STEP_MS });
         await shown(tabs(page, say).nth(1).getByText("Job Application"), { timeout: STEP_MS });
-        // A second press shows the tab that is open, and the card still waits for the answer.
+        // A second press shows the tab that is open, also once its site gave it another address, and
+        // the card still waits for the answer.
+        await tabPage(app, FORM).evaluate(() => {
+          history.replaceState(null, "", "/greenhouse?from=site");
+        });
+        const [first, second] = [tabs(page, say).nth(0), tabs(page, say).nth(1)];
+        await first.getByRole("button").first().click();
+        await shown(first.locator("[aria-current]"), { timeout: STEP_MS });
         await open.click();
+        await shown(second.locator("[aria-current]"), { timeout: STEP_MS });
         await shown(card.getByRole("button", { name: say("site.confirm") }));
         await page.screenshot({ path: join(shots, `${name}-opened.png`) });
         assert.equal(await tabs(page, say).count(), 2);
-        assert.equal(tabsAt(page, FORM), 1);
         assert.equal(await card.getByRole("alert").count(), 0);
         await card.getByRole("button", { name: say("site.confirm") }).click();
         await shown(page.getByText(say("run.ended.noCv")), { timeout: STEP_MS });
