@@ -238,11 +238,13 @@ async function marksTurn(page: Page, say: Say, id: string) {
 
 /** A folded job search shows the turning mark while nothing in it waits on the person. */
 async function foldedTurns({ page, shot }: Look) {
-  const heading = working(page)
+  const heading = page
     .locator("button[aria-expanded]")
     .and(page.getByTitle(SEARCH, { exact: true }));
   const folder = working(page).locator("[data-part=folder]").filter({ has: heading });
   await heading.click();
+  // Under the pointer the folder's buttons take the mark's place.
+  await page.mouse.move(700, 700);
   await shown(folder.locator("[data-agent=works]"));
   assert.equal(await folder.getByRole("link").count(), 0);
   await shot("folded");
@@ -308,12 +310,13 @@ void test("the sidebar says what needs the person and what works", LIMIT, async 
   try {
     const { page } = app;
     const look = lookOf(page, say, "en-light");
-    await opensWaiting(look);
-    assert.equal(await pageRow(page, say, "applications").locator("[data-sign]").innerText(), "3");
+    await goTo(page, "#applications");
     await signIs(page, say, "applications", waitsOf(say));
-    // Nothing works, and nobody asked Claude Code for its sign-in yet.
+    assert.equal(await pageRow(page, say, "applications").locator("[data-sign]").innerText(), "3");
+    // Nothing works, and no page that asks Claude Code for its sign-in was open yet.
     for (const id of ["workspace", "settings", ...PLAIN])
       assert.equal(await signs(page, say, id), 0, id);
+    await opensWaiting(look);
     await goTo(page, "#applications");
     await rowsSay(page, say);
     await opensNarrow(look);

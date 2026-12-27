@@ -102,7 +102,10 @@ async function addsIt({ page }: RunningApp, say: Say, name: string) {
   await press(cardOf(page), say("approval.addApplication"));
   await shown(page.getByText(say("outsideJob.added"), { exact: true }));
   await shown(row(page), { state: "detached" });
-  await shown(page.locator("[data-part=sidebar-waits]"), { state: "detached" });
+  // What waits now is the new application, which starts once the person says so.
+  const waits = say("frame.signs.needYou_one", { applications: "1" });
+  const show = say("frame.signs.show", { waits });
+  await shown(page.locator(`button[aria-label="${show}"]`), { state: "attached" });
   await page.getByRole("status").getByRole("link", { name, exact: true }).click();
   await shown(feedOf(page).getByText(say("feed.suggestedOutside"), { exact: true }));
   await shown(page.getByText(say("run.ended.notStarted"), { exact: true }));

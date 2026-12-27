@@ -874,3 +874,8 @@ The numbers from 648 to 684 and from 687 to 694 are left for other branches.
 946. Drop the small pictures of the phone's CVs tab as the connection comes back. One of a CV that changed meanwhile stays until the person leaves the tab (`cv-covers.ts`).
 947. Show no clash on the phone for two orders of a CV's skills that print the same. The computer keeps an order only where it differs from the entries' (`merged` in `cv-draft.ts`).
 948. Give the phone's form of a CV that changed on the computer a button that takes the computer's version. The note says to go back and press Discard now, a step in words where the computer has the button "Use the newer CV" (`CvEdit.tsx`).
+949. Let "Move to, In progress" put a stopped application back in order. It does nothing when the saved status is In progress already, so the row keeps saying "Agent stopped" until the agent runs again (council on the sidebar's signs).
+950. Clear the sidebar's warning of a signed-out AI also when the person stopped a run in which the AI had answered. A tool that is signed out can write words too, so the run's words alone don't tell (`told-by-runs.ts`).
+951. Say "Try again" on the phone once a CV was added to an application that waited for one. The phone still says that a CV is missing (`endedOf` in `phone-job.ts`).
+952. Give the command line a word for an application that goes on by itself at its limit's reset. It says "Waits its turn" now, as its answer has no field for the time (`command/stage.ts`).
+953. Show the person's own name for a job the agent has not read yet in the Applications list. A renamed one reads "New application" there, and its own name stands in the sidebar alone (`line-rows.ts`).
