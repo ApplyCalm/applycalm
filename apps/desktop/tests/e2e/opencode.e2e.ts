@@ -57,7 +57,11 @@ for (const [language, appearance] of [
       await page.goto("applycalm://app/index.html#workspace/new");
       await pickAgent(page, say("composer.ownCodex"));
       await page.goto("applycalm://app/index.html#settings/codex");
-      await shown(runsRow(page).getByText(say("settings.providers.runsThis")));
+      // This computer has no Codex signed in, so its page says that nothing starts until it is.
+      await shown(runsRow(page).getByText(say("settings.providers.runsNotReady")));
+      await shown(
+        runsRow(page).getByRole("button", { name: say("settings.providers.runsMissing") }),
+      );
       assert.ok(!readFileSync(join(folder, "settings.json"), "utf8").includes('"openCode"'));
     } finally {
       await app.close();

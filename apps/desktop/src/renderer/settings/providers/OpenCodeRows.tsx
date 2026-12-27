@@ -87,7 +87,6 @@ function Models(props: ModelProps) {
           }
         />
       )}
-      <PickerRow pickerState={props.pickerState} provider="opencode" available={available} />
       {source === "free"
         ? props.runs(false, {
             words: t("settings.providers.openCode.freeWaits"),
@@ -95,6 +94,8 @@ function Models(props: ModelProps) {
             onLead: props.onDirect,
           })
         : props.runs(available || (checking ? undefined : false), "no-models", checking)}
+      {/* It comes after the row that adds it, so nothing moves under a press there. */}
+      <PickerRow pickerState={props.pickerState} provider="opencode" available={available} />
     </>
   );
 }
@@ -221,9 +222,9 @@ export function OpenCodeRows(
         <Models key={source} {...props} {...{ source, selected, select, onDirect }} />
       ) : (
         <>
-          {remove}
           {/* The source comes first, as it says what a run costs and who gets the details. */}
           {props.runs(false, "opencode-source")}
+          {remove}
         </>
       )}
     </>

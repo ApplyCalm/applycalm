@@ -54,7 +54,7 @@ async function enable(page: Page, say: Say, id: "pi" | "opencode", shot: string)
   await addToMenu(page, say);
   // The way on stands where the button was, in view.
   const link = await runsRow(page).getByRole("link").boundingBox();
-  const { height } = page.viewportSize() ?? { height: 0 };
+  const height = await page.evaluate(() => window.innerHeight);
   assert.ok(link !== null && link.y > 0 && link.y + link.height <= height);
   const row = detail.locator("[data-part=keep-provider]");
   await shown(row.getByRole("button", { name: say("settings.providers.unkeep") }));

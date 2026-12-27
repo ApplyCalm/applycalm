@@ -47,10 +47,11 @@ export function PiRows(props: PiRowsProps) {
           }
         />
       )}
-      <PickerRow pickerState={props.pickerState} provider="pi" available={available} />
       {props.installed
         ? props.runs(available || (checking ? undefined : false), "no-models", checking)
         : null}
+      {/* It comes after the row that adds it, so nothing moves under a press there. */}
+      <PickerRow pickerState={props.pickerState} provider="pi" available={available} />
     </>
   );
 }
