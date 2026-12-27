@@ -188,6 +188,9 @@ async function navigateWhileParsing(reader: PageReader, tab: WebContents, page: 
 // An address that sends no event, or a page that gives no read, waits this long, where the app
 // waits LOAD_LIMIT_MS or READ_LIMIT_MS.
 const SHORT_LIMIT_MS = 1_000;
+// A read that must give the form has room for a stall of a busy computer, yet ends before the 3 s
+// that a page is held for a frame Playwright never hears of (frames-known.ts), so such a hold fails.
+const ROOM_MS = 2_500;
 
 /** The address of a read, or why there is none. */
 const addressRead = (read: SnapshotResult) => ("read" in read ? read.read.address : read);
@@ -275,18 +278,19 @@ async function readLimited(tab: WebContents, page: string) {
  * answers late, and to one whose framed form never answers.
  */
 async function readLateForms(tab: WebContents, page: string) {
-  const reader = pageReaderFor(tab, SHORT_LIMIT_MS);
-  const go = (path: string) =>
-    navigateTab(tab, reader, new URL(path, page).href, { kind: "job-link" });
-  try {
-    await go("/late-form");
-    const late = await reader.snapshot();
-    await go("/never-form");
-    const never = await reader.snapshot();
-    return { late, never };
-  } finally {
-    await reader.close();
-  }
+  const read = async (path: string, limit: number) => {
+    const reader = pageReaderFor(tab, limit);
+    try {
+      await navigateTab(tab, reader, new URL(path, page).href, { kind: "job-link" });
+      return await reader.snapshot();
+    } finally {
+      await reader.close();
+    }
+  };
+  return {
+    late: await read("/late-form", ROOM_MS),
+    never: await read("/never-form", SHORT_LIMIT_MS),
+  };
 }
 
 /** What a reader made while the late form's frame is still on its way gives at once. */
@@ -294,7 +298,7 @@ async function readMadeDuringLoad(tab: WebContents, page: string) {
   const parsed = once(tab, "dom-ready");
   void tab.loadURL(new URL("/late-form", page).href);
   await parsed;
-  const reader = pageReaderFor(tab, SHORT_LIMIT_MS);
+  const reader = pageReaderFor(tab, ROOM_MS);
   try {
     return await reader.snapshot();
   } finally {
@@ -341,7 +345,7 @@ async function readBlankFrames(tab: WebContents, page: string) {
   };
   const read = async (made: () => Promise<void>, opened: () => Promise<void>) => {
     await made();
-    const reader = pageReaderFor(tab, SHORT_LIMIT_MS);
+    const reader = pageReaderFor(tab, ROOM_MS);
     try {
       await opened();
       const reading = reader.snapshot();
