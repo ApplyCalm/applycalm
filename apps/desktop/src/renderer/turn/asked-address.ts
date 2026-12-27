@@ -7,11 +7,16 @@ type SiteEvent = Extract<FeedEvent, { readonly kind: "site" }>;
 const isAbout = ({ kind }: FeedEvent) => kind === "site" || kind === "siteAnswer";
 const eventsOf = (view: Pick<JobView, "runs">) => view.runs.flatMap((run) => run.events);
 
+/** Whether an agent found the job, also for the application this one is a copy of. */
+const isFound = (event: FeedEvent): boolean =>
+  (event.kind === "step" && event.step === "foundJob") ||
+  (event.kind === "forked" && event.found === true);
+
 /** Whether the person gave the job's link, and no agent found or suggested the job. */
 const chosenIn = (view: JobView): boolean =>
   view.application.sourceUrl !== null &&
   view.suggestedAt === undefined &&
-  !eventsOf(view).some((event) => event.kind === "step" && event.step === "foundJob");
+  !eventsOf(view).some(isFound);
 
 function kindOf({ portal, board, framed }: SiteEvent): AskedAddress["kind"] {
   if (portal) return "portal";

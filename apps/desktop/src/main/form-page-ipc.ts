@@ -15,12 +15,14 @@ import type { FormPress } from "../shared/sent-form.ts";
 import { formOpen, type FormTab, openForm } from "./form-page.ts";
 import { handle } from "./ipc.ts";
 import type { KeptTabs } from "./kept-tabs.ts";
+import type { OpenNow } from "./open-now.ts";
 import type { Workspace } from "./workspace.ts";
 
 interface Tabs {
   readonly tabs: Pick<KeptTabs<BrowserTab>, "of" | "persons">;
   /** The application open in the window. */
   readonly open: () => number | undefined;
+  readonly comes: OpenNow["comes"];
   readonly follow: () => void;
 }
 
@@ -83,7 +85,7 @@ function comes(page: WebContents): Promise<boolean> {
 function serveForm(
   window: BrowserWindow,
   workspace: Workspace,
-  { tabs, open, follow, goesOn, changed, profiles }: Tabs & FormPageOptions,
+  { tabs, open, comes: opened, follow, goesOn, changed, profiles }: Tabs & FormPageOptions,
   moves: Moves,
 ): FormPages {
   /** Shows the first tab, which the agent fills and whose form counts as the application's. */
@@ -126,7 +128,11 @@ function serveForm(
     changed(application);
     return pressed;
   };
-  handle(window, CHANNELS.openForm, ApplicationIdSchema, (id) => opens(Number(id)));
+  handle(window, CHANNELS.openForm, ApplicationIdSchema, async (id) => {
+    // Your turn asks as it goes to the Workspace of the form.
+    await opened(Number(id));
+    return opens(Number(id));
+  });
   return { openForm: opens, formTab: (application) => tabOf({ tabs }, application) };
 }
 

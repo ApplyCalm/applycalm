@@ -21,6 +21,9 @@ interface OpenPageProps {
   readonly describedBy?: string;
 }
 
+/** A list beside a page is short, and the words come under the button that failed. */
+const intoSight = (words: HTMLElement | null) => words?.scrollIntoView({ block: "nearest" });
+
 /** The button alone, with the words for a page that did not open. */
 export function OpenPage({ open, describedBy }: OpenPageProps) {
   const { t } = useTranslation();
@@ -41,13 +44,14 @@ export function OpenPage({ open, describedBy }: OpenPageProps) {
       <Button
         size="small"
         icon={AppWindow}
+        data-part="open-page"
         aria-describedby={describedBy}
         onClick={() => void press()}
       >
         {t("site.open")}
       </Button>
       {failed ? (
-        <p role="alert" className="basis-full text-small text-danger">
+        <p ref={intoSight} role="alert" className="basis-full text-small text-danger">
           {t("site.openFailed")}
         </p>
       ) : null}

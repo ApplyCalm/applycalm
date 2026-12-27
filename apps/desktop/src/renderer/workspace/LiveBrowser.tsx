@@ -244,6 +244,11 @@ interface PaneProps {
   readonly refills?: boolean;
   /** The search whose list of jobs it stands beside, where no agent drives the page. */
   readonly list?: string;
+  /**
+   * The application whose address the person looks at beside Your turn's list. The page has its
+   * profile and its form, and what the agent does there is not this pane's to say.
+   */
+  readonly beside?: string;
 }
 
 function ActivityNotice() {
@@ -277,6 +282,34 @@ function LiveMark({ agent, tabs, ...does }: LiveMarkProps) {
   return <DrivingMark agent={agent} {...does} away={isFirst(tabs) ? undefined : away} />;
 }
 
+interface ActsProps {
+  readonly application: string | undefined;
+  readonly list: string | undefined;
+  readonly state: TabState | undefined;
+  readonly tabs: TabState | undefined;
+  readonly fills: string | undefined;
+  readonly drives: ReturnType<typeof useBrowserControl>;
+  readonly pointing: ReturnType<typeof usePointing>;
+  readonly placed: boolean;
+  readonly onTrouble: () => void;
+}
+
+/** Who drives the page, and what the person can do with it for an application or a search. */
+function Acts({ application, list, state, tabs, drives, ...rest }: ActsProps) {
+  const { fills, pointing, placed, onTrouble } = rest;
+  const { agent, reads, asks, busy, control, outage } = drives;
+  return (
+    <>
+      {outage ? <ActivityNotice /> : null}
+      <LiveMark {...{ tabs, reads }} agent={list === undefined ? agent : null} waits={asks} />
+      <ControlButton control={fills === undefined ? control : undefined} />
+      <FindHereButton state={state} list={list} crowded={application !== undefined} />
+      <SaveJobButton state={state} busy={busy} onTrouble={onTrouble} />
+      {application === undefined ? null : <PointButton pointing={pointing} placed={placed} />}
+    </>
+  );
+}
+
 /** Whether the bridge failed the pane, until it answers once more. */
 function useTrouble() {
   const [trouble, setTrouble] = useState(false);
@@ -290,40 +323,39 @@ interface RowsProps extends Omit<Parameters<typeof ClosingRow>[0], "application"
   readonly pointing: Parameters<typeof PointRow>[0]["pointing"];
   readonly profile: Parameters<typeof ProfileRow>[0];
   readonly application: string | undefined;
+  readonly beside: string | undefined;
 }
 
 /** The rows under the toolbar, each there while it has something to say. */
-function Rows({ address, pointing, profile, ...closes }: RowsProps) {
+function Rows({ address, pointing, profile, application, beside, ...closes }: RowsProps) {
   return (
     <>
       <AddressRefused field={address} />
-      <FindHereRow />
+      {beside === undefined ? <FindHereRow /> : null}
       <PointRow pointing={pointing} />
       <ProfileRow {...profile} />
-      <ClosingRow {...closes} />
+      <ClosingRow {...closes} application={application ?? beside} />
     </>
   );
 }
 
 /** The real tab, through the main process, and who drives it: the agent while a run works. */
 export function LiveBrowserPane(props: PaneProps) {
-  const { settings, application, handBack = false, refills = false, list } = props;
+  const { settings, application, handBack = false, refills = false, list, beside } = props;
   const { t } = useTranslation();
   const { trouble, onTrouble, onAnswer } = useTrouble();
   const tabs = useTabState(onTrouble);
   const state = tabWithPage(tabs);
-  const { agent, reads, asks, busy, control, outage } = useBrowserControl(
-    application,
-    handBack ? application : undefined,
-    state !== undefined,
-  );
+  const asked = handBack ? application : undefined;
+  const drives = useBrowserControl(application, asked, state !== undefined);
+  const { agent, control } = drives;
   const address = useAddressField({ tabs, shown: state?.address ?? "", onTrouble, onAnswer });
   const tab = state === undefined ? "" : pageOnShow(state);
   const placed = hasPlace(state, trouble);
   const more = useMore(placed, tab, onTrouble);
   const find = usePageFind(placed);
   const pointing = usePointing({ application, tab: tabs?.tabs[tabs.shown]?.id, placed }, onTrouble);
-  const profile = usePaneProfile(application, settings);
+  const profile = usePaneProfile(application ?? beside, settings);
   const closing = usePageClosing(tabs);
   const fills = refillsAt({ tabs, control, trouble, refills, application });
   const area = { more, tab, tabs, onTrouble, application, fills };
@@ -337,14 +369,13 @@ export function LiveBrowserPane(props: PaneProps) {
       <LiveTabs state={tabs} onTrouble={onTrouble} closing={closing} control={control} />
       <div className={TOOLBAR}>
         <HistoryButtons state={state} onTrouble={onTrouble} />
-        <ProfileMark current={profile.current} crowded={agent === true} />
+        <ProfileMark current={profile.current} crowded={beside === undefined && agent === true} />
         <LiveAddress field={address} />
-        {outage ? <ActivityNotice /> : null}
-        <LiveMark {...{ tabs, reads }} agent={list === undefined ? agent : null} waits={asks} />
-        <ControlButton control={fills === undefined ? control : undefined} />
-        <FindHereButton state={state} list={list} crowded={application !== undefined} />
-        <SaveJobButton state={state} busy={busy} onTrouble={onTrouble} />
-        {application === undefined ? null : <PointButton pointing={pointing} placed={placed} />}
+        {beside === undefined ? (
+          <Acts
+            {...{ application, list, state, tabs, drives, fills, pointing, placed, onTrouble }}
+          />
+        ) : null}
         <MoreMenu
           look={state?.look}
           more={more}
@@ -355,7 +386,7 @@ export function LiveBrowserPane(props: PaneProps) {
         />
       </div>
       {find.asked === 0 ? null : <PageFindBar find={find} onTrouble={onTrouble} />}
-      <Rows {...{ address, pointing, profile, closing, control, application }} />
+      <Rows {...{ address, pointing, profile, closing, control, application, beside }} />
       <CoveredContext value={use(CoveredContext) || profile.asked !== undefined || closing.asks}>
         <PageArea state={state} trouble={trouble} opens={props.opens} {...area} />
       </CoveredContext>

@@ -20,8 +20,8 @@ export interface ReaderManager {
    */
   readonly sendsOn: (tabId: number) => number | undefined;
   readonly readerFor: (application: number) => Promise<PageReader>;
-  /** The hosts the links of the pages read for `application` name, since the app started. */
-  readonly namedHosts: (application: number) => readonly string[];
+  /** The hosts that pages of other sites, read for `application`, led to since the app started. */
+  readonly ledHosts: (application: number) => readonly string[];
   /** The tab's reader for the person of `application`, which takes no tab, or none while it has none. */
   readonly personReads: PersonReads;
   /** Reads `page` once for a list of jobs the person opened, whoever's reader it has. */
@@ -55,14 +55,27 @@ interface Reading {
   readonly reader: PageReader;
 }
 
-/** The hosts the pages each application read name in their links, once their reader is gone. */
-function namedHostsKept() {
+/** Hosts of each application, kept once the reader that found them is gone. */
+function hostsKept() {
   const byApp = new Map<number, ReadonlySet<string>>();
   const of = (application: number): readonly string[] => [...(byApp.get(application) ?? [])];
   return {
     of,
+    keep: (application: number, hosts: readonly string[]) => {
+      byApp.set(application, new Set([...of(application), ...hosts]));
+    },
+  };
+}
+
+/** The hosts the readers of each application found, by its links and by the pages that led to them. */
+function hostsFound() {
+  const [named, led] = [hostsKept(), hostsKept()];
+  return {
+    named: named.of,
+    led: led.of,
     keep: ({ application, reader }: Reading) => {
-      byApp.set(application, new Set([...of(application), ...reader.namedHosts()]));
+      named.keep(application, reader.namedHosts());
+      led.keep(application, reader.ledHosts());
     },
   };
 }
@@ -73,7 +86,7 @@ function namedHostsKept() {
  * hosts are kept across switches.
  */
 function tabReaders() {
-  const hosts = namedHostsKept();
+  const hosts = hostsFound();
   const now: Record<"agents" | "persons", Reading | undefined> = {
     agents: undefined,
     persons: undefined,
@@ -95,7 +108,7 @@ function tabReaders() {
       if (one !== now.agents && one !== now.persons) await one.reader.close();
     }
     if (fits !== undefined) return fits.reader;
-    const reader = pageReaderFor(page, READ_LIMIT_MS, hosts.of(application), application);
+    const reader = pageReaderFor(page, READ_LIMIT_MS, hosts.named(application), application);
     now[whose] = { application, page, reader };
     return reader;
   };
@@ -130,9 +143,9 @@ function tabReaders() {
       inTurn(() => open("agents", page, application)),
     personReads,
     readOnce,
-    namedHosts: (application: number) => {
+    ledHosts: (application: number) => {
       const reading = now.agents?.application === application ? now.agents.reader : undefined;
-      return [...hosts.of(application), ...(reading?.namedHosts() ?? [])];
+      return [...hosts.led(application), ...(reading?.ledHosts() ?? [])];
     },
   };
 }

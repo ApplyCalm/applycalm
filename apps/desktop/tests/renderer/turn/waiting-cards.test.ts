@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { FeedItem } from "../../../src/renderer/preview/model.ts";
-import { waitingCards } from "../../../src/renderer/turn/waiting-cards.ts";
+import { cardsOf, waitingCards } from "../../../src/renderer/turn/waiting-cards.ts";
 
 const at = (minute: number) => new Date(Date.UTC(2026, 11, 28, 9, minute));
 const question = (number: number, more: object = {}): FeedItem => ({
@@ -66,4 +66,11 @@ void test("the form to submit is the last ready card, or what the person applies
 void test("the address card is the last one the person has not answered", () => {
   assert.deepEqual(minutes(waitingCards([site(1, { answer: "yes" }), site(5)], "addresses")), [5]);
   assert.deepEqual(waitingCards([site(1, { answer: "no" })], "addresses"), []);
+});
+
+void test("one that waits no more for this has nothing to show, and is not called unread", () => {
+  const feed = [question(1, { sentAt: at(5) })];
+  assert.deepEqual(cardsOf({ feed }, "questions"), { due: false, cards: [] });
+  assert.equal(cardsOf({ feed, waiting: "form" }, "questions").due, false);
+  assert.equal(cardsOf({ feed, waiting: "question" }, "questions").due, true);
 });

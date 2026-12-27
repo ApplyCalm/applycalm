@@ -244,7 +244,12 @@ export const FeedEventSchema = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("agent"), text: Schema.String, ...at }),
   Schema.Struct({ kind: Schema.Literal("ownSetup"), ...at }),
   /** The run a fork starts with, which no agent ran (forks.ts). */
-  Schema.Struct({ kind: Schema.Literal("forked"), ...at }),
+  Schema.Struct({
+    kind: Schema.Literal("forked"),
+    /** An agent found or suggested the job of the one it came from. */
+    found: Schema.optionalKey(Schema.Literal(true)),
+    ...at,
+  }),
   /** The CV this run's turn worked on came from a copy, and the person gave it up (bring-back.ts). */
   Schema.Struct({ kind: Schema.Literal("cvGivenUp"), ...at }),
   Schema.Struct({

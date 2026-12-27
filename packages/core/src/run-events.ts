@@ -2,6 +2,7 @@
 // that wait on the person and their answers, and why a run ended early (ARCHITECTURE §6.2).
 import { Schema } from "effect";
 import { CvAsksAgain } from "./cv-asks-again.ts";
+import { ForkedEvent } from "./fork-event.ts";
 import { CallCame, CallDid } from "./run-calls.ts";
 
 /** A step of the agent's that the feed names. A search turn's is the posting it found (§5). */
@@ -312,8 +313,7 @@ export const NewRunEvent = Schema.Union([
     ...at,
   }),
   Schema.Struct({ kind: Schema.Literal("siteAnswer"), confirmed: Schema.Boolean, ...at }),
-  /** The application began as a fork of another, whose job, CV and answers it holds (forks.ts). */
-  Schema.Struct({ kind: Schema.Literal("forked"), ...at }),
+  ForkedEvent,
   /**
    * The CV the agent proposes for the job, and why, which the fit card shows (fit.ts). `again` says
    * why it asks though the person chose a CV from a list of jobs (job-yes.ts).

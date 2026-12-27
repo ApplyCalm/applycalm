@@ -1,0 +1,39 @@
+// The application the window has open, which a call about it can come before (ARCHITECTURE §4.5).
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { openNow } from "../../src/main/open-now.ts";
+
+void test("a call about the open application goes on at once", async () => {
+  const open = openNow();
+  open.set(4);
+  assert.equal(open.now(), 4);
+  assert.equal(await open.comes(4), true);
+});
+
+void test("a call made as the page goes to an application waits until the window has it open", async () => {
+  const open = openNow();
+  open.set(4);
+  const told: string[] = [];
+  const comes = open.comes(7).then((came) => told.push(`came ${String(came)}`));
+  // The page went by another address first, whose news comes first too.
+  open.set(undefined);
+  await Promise.resolve();
+  told.push("open");
+  open.set(7);
+  await comes;
+  assert.deepEqual(told, ["open", "came true"]);
+});
+
+void test("two calls wait each for their own application", async () => {
+  const open = openNow();
+  const both = [open.comes(7), open.comes(8)];
+  open.set(7);
+  open.set(8);
+  assert.deepEqual(await Promise.all(both), [true, true]);
+});
+
+void test("an application the person left meanwhile never comes, and the call ends", async () => {
+  const open = openNow(1);
+  open.set(4);
+  assert.equal(await open.comes(7), false);
+});

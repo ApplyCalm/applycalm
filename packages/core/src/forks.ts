@@ -8,6 +8,7 @@ import { dueByAnswers, recordedJob } from "./fit.ts";
 import { copyAnswerFiles, type Made, takeBack, writeMade } from "./fork-files.ts";
 import { familyOf, knownNow, type Member, noticeOf, siteWaits, siteWords } from "./fork-hold.ts";
 import { forkFeed, siteCard } from "./fork-start.ts";
+import { suggestedAt } from "./message-reads.ts";
 import { countedRuns, cvStep } from "./page-waits.ts";
 import { closedBeforeApplying } from "./postings.ts";
 import { givenAnswers } from "./questions.ts";
@@ -180,7 +181,9 @@ export const forkWith = <E>(
     const made: Made = { files: [], folders: [] };
     const forking = Effect.gen(function* () {
       const { route, address, name, ...own } = yield* originOf(id);
-      const { events, numbers } = forkFeed(yield* runsOf(id), { route, address }, yield* now);
+      const suggested = (yield* suggestedAt(id)) !== undefined;
+      const way = { route, address, suggested };
+      const { events, numbers } = forkFeed(yield* runsOf(id), way, yield* now);
       const fork = yield* addApplication({ ...own, status: "needs_you" });
       yield* copyRow(id, fork);
       yield* joinFamily(id, fork);

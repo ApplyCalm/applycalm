@@ -1,13 +1,14 @@
 // One application on Your turn, with the card of its Workspace that waits and what that card can do
 // there. It has no message box, so whatever needs more leads to the application.
 import { AppWindow } from "lucide-react";
-import { use, useId, useMemo } from "react";
+import { type MouseEvent, use, useId, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { useOpenDialogs, DialogOpenContext } from "../frame/covered.ts";
 import { type PageAddress, PageAddressContext } from "../frame/page-address.ts";
 import type { TurnKind, WaitingJob } from "../frame/waiting-now.ts";
 import type { Application, FeedItem } from "../preview/model.ts";
 import type { SettingsState } from "../use-settings.ts";
+import { ApprovalCard } from "../workspace/ApprovalCard.tsx";
 import { AttachmentPreview } from "../workspace/AttachmentPreview.tsx";
 import { ReadyCard } from "../workspace/Cards.tsx";
 import { Comparing } from "../workspace/CompareCvs.tsx";
@@ -20,10 +21,12 @@ import { EmailDraftCard, PackCard } from "../workspace/PackCards.tsx";
 import { PageLink } from "../workspace/PageLink.tsx";
 import { QuestionCard } from "../workspace/QuestionCard.tsx";
 import { type RunActions, RunActionsContext } from "../workspace/run-actions.ts";
+import { keepClear } from "../workspace/second-click.ts";
 import { SiteCard } from "../workspace/SiteCard.tsx";
 import { TwoModelsContext, useTwoModels } from "../workspace/two-models.ts";
+import { WaitingNow, waitingNow } from "../workspace/use-approval-answer.ts";
 import { useAttachmentDialogs } from "../workspace/use-attachment-dialogs.ts";
-import { waitingCards } from "./waiting-cards.ts";
+import { cardsOf } from "./waiting-cards.ts";
 
 interface TurnJobProps {
   readonly row: WaitingJob;
@@ -37,6 +40,7 @@ function Card({ item }: { readonly item: FeedItem }) {
   if (item.kind === "site") return <SiteCard item={item} />;
   if (item.kind === "cv") return <CvChanges item={item} />;
   if (item.kind === "question") return <QuestionCard item={item} />;
+  if (item.kind === "approval") return <ApprovalCard item={item} />;
   if (item.kind === "pack") return <PackCard item={item} />;
   if (item.kind === "emailDraft") return <EmailDraftCard item={item} />;
   return item.kind === "ready" ? <ReadyCard item={item} /> : null;
@@ -68,6 +72,9 @@ function onTurn(
   };
 }
 
+/** An application that can't be read has no card, and its row may still be due. */
+const UNREAD = { due: true, cards: [] };
+
 interface CardsProps extends Pick<TurnJobProps, "row" | "kind"> {
   readonly application: Application | undefined;
   readonly failed: boolean;
@@ -76,16 +83,20 @@ interface CardsProps extends Pick<TurnJobProps, "row" | "kind"> {
 function Cards({ row, kind, application, failed }: CardsProps) {
   const { t } = useTranslation();
   if (application === undefined && !failed) return null;
-  const items = failed || application === undefined ? [] : waitingCards(application.feed, kind);
-  if (items.length === 0)
-    return (
+  const { due, cards } = failed || application === undefined ? UNREAD : cardsOf(application, kind);
+  if (cards.length === 0)
+    return !due ? null : (
       <p role={failed ? "alert" : undefined} className="text-body text-ink-muted">
         {t("turn.unread")}
       </p>
     );
-  return items.map((item) => (
-    <Card key={`${row.id} ${item.kind} ${item.at.toISOString()}`} item={item} />
-  ));
+  return (
+    <WaitingNow value={waitingNow(cards)}>
+      {cards.map((item) => (
+        <Card key={`${row.id} ${item.kind} ${item.at.toISOString()}`} item={item} />
+      ))}
+    </WaitingNow>
+  );
 }
 
 /** Whose card it is, and the way to all of the application. */
@@ -106,6 +117,30 @@ function Whose({ row, id }: { readonly row: WaitingJob; readonly id: string }) {
   );
 }
 
+/**
+ * The actions of an address's card, whose place the next address takes with its answer: the second
+ * click of a double click must not answer for that one unread.
+ */
+function useOwnYes(actions: RunActions) {
+  const pressed = useRef<DOMRect>(undefined);
+  const own = useMemo(
+    () => ({
+      ...actions,
+      answerSite: (answer: Parameters<RunActions["answerSite"]>[0]) => {
+        if (pressed.current !== undefined) keepClear(pressed.current);
+        actions.answerSite(answer);
+      },
+    }),
+    [actions],
+  );
+  const onClickCapture = ({ detail, target }: MouseEvent) => {
+    const button = target instanceof Element ? target.closest("button") : null;
+    // A key's press counts no clicks, and comes from no place on the page.
+    pressed.current = detail === 0 ? undefined : button?.getBoundingClientRect();
+  };
+  return { own, onClickCapture };
+}
+
 export function TurnJob({ row, kind, state, open }: TurnJobProps) {
   const { id } = row;
   const heading = useId();
@@ -118,10 +153,11 @@ export function TurnJob({ row, kind, state, open }: TurnJobProps) {
   const live = useRunActionsFor(id, view, false, { attach, off, open: preview.open });
   const address = use(PageAddressContext);
   const actions = useMemo(() => onTurn(live, { row, open }, address), [live, row, open, address]);
+  const { own, onClickCapture } = useOwnYes(actions);
   const review = useMemo(() => reviewOf(view), [view]);
   const keep = useCvKeepOf(id, review, reload);
   return (
-    <RunActionsContext value={actions}>
+    <RunActionsContext value={own}>
       <CvKeepContext value={keep}>
         <DraftOwnerContext value={id}>
           <DialogOpenContext value={dialogs.opens}>
@@ -131,6 +167,7 @@ export function TurnJob({ row, kind, state, open }: TurnJobProps) {
                   aria-labelledby={heading}
                   data-part="turn-job"
                   data-application={id}
+                  onClickCapture={onClickCapture}
                   className="flex flex-col gap-3"
                 >
                   <Whose row={row} id={heading} />

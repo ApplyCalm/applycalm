@@ -53,6 +53,7 @@ import { SettingsWindow } from "./settings/SettingsWindow.tsx";
 import { SetupScreen } from "./setup/SetupScreen.tsx";
 import { isSetup } from "./setup/steps.ts";
 import { useSetupLeft } from "./setup/use-setup-left.ts";
+import { OpenedAgain } from "./turn/opened-again.ts";
 import { TurnScreen } from "./turn/TurnScreen.tsx";
 import { placeOf, turnInRoute } from "./turn/turn-route.ts";
 import { type SettingsState, useSettings } from "./use-settings.ts";
@@ -168,17 +169,20 @@ function AppPage({ route, state }: Omit<PageProps, "setAside">) {
 
 /**
  * Opens the application whose notification the person pressed, over whatever page shows, or its
- * place on Your turn while others wait too.
+ * place on Your turn while others wait too. Gives how often that was the page's own address already.
  */
-function useOpenedFromOutside(waiting: readonly WaitingJob[] | undefined): void {
-  const waits = useRef(waiting);
+function useOpenedFromOutside(waiting: readonly WaitingJob[] | undefined, page: string): number {
+  const now = useRef({ waiting, page });
+  const [again, setAgain] = useState(0);
   useEffect(() => {
-    waits.current = waiting;
-  }, [waiting]);
+    now.current = { waiting, page };
+  }, [waiting, page]);
   useEffect(
     () =>
       window.applycalm.onOpenApplication((application) => {
-        location.hash = `#${placeOf(waits.current ?? [], application)}`;
+        const to = placeOf(now.current.waiting ?? [], application);
+        if (to === now.current.page) setAgain((times) => times + 1);
+        location.hash = `#${to}`;
       }),
     [],
   );
@@ -197,6 +201,7 @@ function useOpenedFromOutside(waiting: readonly WaitingJob[] | undefined): void 
       }),
     [],
   );
+  return again;
 }
 
 interface LiveFrameProps {
@@ -214,7 +219,7 @@ function LiveFrame({ page, covered, children }: LiveFrameProps) {
   const person = usePerson();
   const workingOn = useWorkingOn();
   const { threads } = workingOn;
-  useOpenedFromOutside(threads && waitingNow(workingOn));
+  const again = useOpenedFromOutside(threads && waitingNow(workingOn), page);
   const errors = useErrors();
   const search = useSidebarSearch();
   const jobLink = useJobLink(page, covered);
@@ -229,7 +234,7 @@ function LiveFrame({ page, covered, children }: LiveFrameProps) {
   const waits = { errors, jobLink, outside, cvImport };
   return (
     <FrameDataContext value={{ ...FIRST_RUN, person, ...workingOn, search, ...waits, ...notSaved }}>
-      {children}
+      <OpenedAgain value={again}>{children}</OpenedAgain>
       <FloatingTab open={openedIn(page)} shows={FLOATS_OVER.test(page)} />
       <UndoVoice />
     </FrameDataContext>

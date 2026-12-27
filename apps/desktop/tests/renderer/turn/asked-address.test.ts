@@ -34,6 +34,9 @@ void test("a job the agent found or suggested is none the person chose", () => {
   const found: FeedEvent = { kind: "step", step: "foundJob", at: at(1) };
   assert.deepEqual(asked([found, ask])?.doubts, ["found"]);
   assert.deepEqual(asked([ask], { suggestedAt: at(0) })?.doubts, ["found"]);
+  // A copy of the application carries it over, as it has no step of the agent's search.
+  assert.deepEqual(asked([{ kind: "forked", found: true, at: at(1) }, ask])?.doubts, ["found"]);
+  assert.deepEqual(asked([{ kind: "forked", at: at(1) }, ask])?.doubts, []);
 });
 
 void test("a site whose yes was taken back, and an older card, say so", () => {

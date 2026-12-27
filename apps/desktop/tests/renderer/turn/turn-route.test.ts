@@ -4,10 +4,12 @@ import { test } from "node:test";
 import type { Listed, Waiting } from "../../../src/renderer/preview/model.ts";
 import { waitingNow } from "../../../src/renderer/frame/waiting-now.ts";
 import {
+  askOf,
   nextStep,
   placeOf,
   placeShown,
   rowShown,
+  shownSince,
   turnInRoute,
   turnRoute,
   waitingRoute,
@@ -45,6 +47,21 @@ void test("a notification opens its own kind while several wait, or else its app
   assert.equal(placeOf(several, "4"), "applications/turn/addresses");
   assert.equal(placeOf(several, "9"), "workspace/9");
   assert.equal(placeOf(now(listed("5", "question")), "5"), "workspace/5");
+});
+
+void test("each notification leads to what was pressed, also where the page is already", () => {
+  const first = askOf({ kind: "questions", id: "4" }, 0);
+  const own = { ask: first, shown: "the person's own pick" };
+  assert.equal(shownSince(own, first, "asked"), "the person's own pick");
+  assert.equal(shownSince(own, askOf({ kind: "questions", id: "5" }, 0), "asked"), "asked");
+  assert.equal(shownSince(own, askOf({ kind: "questions", id: "4" }, 1), "asked"), "asked");
+});
+
+void test("an address's page that opens or closes leads to no other place", () => {
+  const list = askOf({ kind: "addresses" }, 0);
+  assert.equal(askOf({ kind: "addresses", id: "7" }, 0), list);
+  assert.notEqual(askOf({ kind: "addresses" }, 1), list);
+  assert.notEqual(askOf({}, 0), list);
 });
 
 void test("the application the person just finished is not the next step", () => {

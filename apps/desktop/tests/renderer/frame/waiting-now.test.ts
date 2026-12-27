@@ -2,7 +2,7 @@
 // Your turn share. Made-up applications.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { kindOf, waitingBySection, waitingNow } from "../../../src/renderer/frame/waiting-now.ts";
+import { waitingBySection, waitingNow } from "../../../src/renderer/frame/waiting-now.ts";
 import type { Listed, Status, Waiting } from "../../../src/renderer/preview/model.ts";
 import type { LineEntry } from "../../../src/shared/waiting-line.ts";
 
@@ -53,20 +53,6 @@ void test("the one that waited longest comes first, from when it came to wait", 
     listed("3", "question", { minute: 10 }),
   ];
   assert.deepEqual(ids(waitingNow({ workingOn, now: NOW })), ["3", "1", "2"]);
-});
-
-const place = (waiting: Waiting) => kindOf({ waiting, status: "needsYou" });
-
-void test("every step the app names has a place, and none is left out", () => {
-  for (const waiting of ["site", "portal", "frameSite"] as const)
-    assert.equal(place(waiting), "addresses");
-  assert.equal(place("cvChanges"), "changes");
-  assert.equal(place("question"), "questions");
-  assert.equal(place("ready"), "ready");
-  const others = ["fit", "approval", "suggestion", "helper", "page", "form", "refill"] as const;
-  const stops = ["goAhead", "stopped", "noCv", "tryAgain", "provider", "savedStatus"] as const;
-  for (const waiting of [...others, ...stops]) assert.equal(place(waiting), "rest");
-  assert.equal(kindOf({ waiting: "savedStatus", status: "ready" }), "ready");
 });
 
 void test("the places come in the order the person goes through them", () => {

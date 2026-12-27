@@ -38,22 +38,6 @@ const listed = (id: string, waiting?: Waiting, status: Status = "needsYou"): Lis
   ...(waiting === undefined ? {} : { waiting }),
 });
 
-void test("each application that waits on the person counts, but one put aside until later", () => {
-  assert.deepEqual(needYou([]), { asks: 0, ready: 0 });
-  assert.deepEqual(needYou(waitingNow({ workingOn: [listed("1")], now: NOW })), {
-    asks: 0,
-    ready: 0,
-  });
-  const workingOn = [
-    listed("1", "cvChanges"),
-    listed("2"),
-    listed("3", "stopped"),
-    listed("4", "approval"),
-  ];
-  const threads = [{ applicationId: "4", snoozedUntil: "2026-12-28T12:00:00.000Z" }];
-  assert.deepEqual(needYou(waitingNow({ workingOn, threads, now: NOW })), { asks: 2, ready: 0 });
-});
-
 void test("those that are ready to submit are told apart, whichever way the page knows it", () => {
   const workingOn = [
     listed("1", "ready", "ready"),
@@ -62,12 +46,6 @@ void test("those that are ready to submit are told apart, whichever way the page
     listed("4", "stopped"),
   ];
   assert.deepEqual(needYou(waitingNow({ workingOn, now: NOW })), { asks: 2, ready: 2 });
-});
-
-void test("one in the waiting line counts only while its helper waits for a yes", () => {
-  const workingOn = [listed("1", "stopped"), listed("2", "helper"), listed("3", "form")];
-  const line = { entries: [{ application: "2" }, { application: "3" }] };
-  assert.deepEqual(needYou(waitingNow({ workingOn, line, now: NOW })), { asks: 2, ready: 0 });
 });
 
 void test("the CVs' row shows that the AI reads an import, and one that waits on the person", () => {

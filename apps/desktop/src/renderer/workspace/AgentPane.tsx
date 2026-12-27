@@ -62,8 +62,14 @@ function paneDrag({ pane, max, drawn, keep, setDragging }: Sizing): DragSession 
   };
 }
 
+interface AgentPaneProps {
+  readonly children: ReactNode;
+  /** No page stands beside it, so it takes the whole row and has no edge to drag. */
+  readonly alone?: boolean;
+}
+
 /** The agent pane: what it holds, and the handle on its end edge. */
-export function AgentPane({ children }: { readonly children: ReactNode }) {
+export function AgentPane({ children, alone = false }: AgentPaneProps) {
   const { t } = useTranslation();
   const layout = useAgentLayout();
   const paneDragging = use(PaneDragContext);
@@ -89,23 +95,29 @@ export function AgentPane({ children }: { readonly children: ReactNode }) {
   return (
     <div
       ref={watchRow}
-      data-part="agent"
-      className="relative flex shrink-0 flex-col border-e border-line"
-      style={{ width }}
+      data-part={alone ? undefined : "agent"}
+      className={
+        alone
+          ? "flex min-w-0 flex-1 flex-col"
+          : "relative flex shrink-0 flex-col border-e border-line"
+      }
+      style={alone ? undefined : { width }}
     >
       <BesidePage>{children}</BesidePage>
-      <div
-        data-part="agent-edge"
-        role="separator"
-        aria-orientation="vertical"
-        aria-label={t("frame.resizeAgent")}
-        aria-valuenow={width}
-        aria-valuemin={AGENT.min}
-        aria-valuemax={max}
-        title={t("frame.resizeAgent")}
-        className={`absolute inset-y-0 end-0 z-10 w-1 cursor-col-resize touch-none any-pointer-coarse:w-2 ${LINE}`}
-        {...drag}
-      />
+      {alone ? null : (
+        <div
+          data-part="agent-edge"
+          role="separator"
+          aria-orientation="vertical"
+          aria-label={t("frame.resizeAgent")}
+          aria-valuenow={width}
+          aria-valuemin={AGENT.min}
+          aria-valuemax={max}
+          title={t("frame.resizeAgent")}
+          className={`absolute inset-y-0 end-0 z-10 w-1 cursor-col-resize touch-none any-pointer-coarse:w-2 ${LINE}`}
+          {...drag}
+        />
+      )}
     </div>
   );
 }

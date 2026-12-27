@@ -2,11 +2,11 @@
 // address apart by these facts alone, and none of them says that another address is safe.
 const LETTERS = /[a-z0-9]+/g;
 /** Words a company's name has that its address mostly leaves out. */
-const FILLER = new Set(
-  "the and inc ltd llc gmbh ag co corp corporation company group limited plc sa bv srl spa pty holding holdings international".split(
-    " ",
-  ),
-);
+const LEGAL =
+  "the and inc ltd llc gmbh ag co corp corporation company group limited plc sa bv srl spa pty holding holdings international";
+/** Words too many names share for one of them to tell whose address it is. */
+const COMMON = "national global united general first american european world digital";
+const FILLER = new Set(`${LEGAL} ${COMMON}`.split(" "));
 /** A shorter name is part of too many other words. */
 const WHOLE_BELOW = 5;
 
@@ -14,13 +14,19 @@ const WHOLE_BELOW = 5;
 const wordsIn = (text: string): readonly string[] =>
   text.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().match(LETTERS) ?? [];
 
+/** Whether an address can show `company`: by its Latin letters, or by digits that are all of it. */
+const comparable = (company: string): boolean => {
+  const latin = wordsIn(company).join("");
+  return /[a-z]/.test(latin) || (latin !== "" && !/\p{L}/u.test(company));
+};
+
 /**
- * Whether the host or the path of `address` has the name of `company`. Undefined where the name has
- * no Latin letters, as an address then can't show it.
+ * Whether the host or the path of `address` has the name of `company`. Undefined where an address
+ * can't show the name, as with one in Arabic letters.
  */
 export function namesEmployer(company: string, address: string): boolean | undefined {
   const all = wordsIn(company);
-  if (all.length === 0) return undefined;
+  if (!comparable(company)) return undefined;
   const url = URL.parse(address);
   // What follows the ? is not the site's own, and anyone can write a name there.
   const parts = wordsIn(url === null ? address : `${url.hostname} ${url.pathname}`);
@@ -46,6 +52,8 @@ export type AddressDoubt =
   | "notKnown"
   /** The employer's name is not in it. */
   | "noName"
+  /** The employer's name has no Latin letters to look for in it. */
+  | "notCompared"
   /** ApplyCalm knows no employer to compare it with. */
   | "noEmployer";
 
@@ -73,7 +81,9 @@ interface Asked {
 
 function nameDoubt({ company, address }: Asked): readonly AddressDoubt[] {
   if (company.trim() === "") return ["noEmployer"];
-  return namesEmployer(company, address) === false ? ["noName"] : [];
+  const named = namesEmployer(company, address);
+  if (named === undefined) return ["notCompared"];
+  return named ? [] : ["noName"];
 }
 
 /** Every fact that speaks against an address, for the person to read. */

@@ -19,7 +19,7 @@ import {
   watchFront,
 } from "./app.ts";
 import { handoff, read, tabPage, toFill, turnsIn, type, untilEnded } from "./fill-steps.ts";
-import { appWith } from "./fit-steps.ts";
+import { appWith, attachmentShot } from "./fit-steps.ts";
 import { shownId } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 import { goTo, listed, signOf, signs } from "./sign-steps.ts";
@@ -35,6 +35,7 @@ import {
   QUARRY,
   QUESTIONS,
   said,
+  SEAGULL,
   type Seeded,
   seedWaiting,
   SUMMARY,
@@ -104,7 +105,7 @@ async function waysIn({ page, say, shot }: Way) {
     timeout: STEP_MS,
   });
   // The ready form comes from the agent's own run, and the rest were there before.
-  await countsAre(page, { addresses: 4, changes: 1, questions: 2, ready: 1, rest: 1 });
+  await countsAre(page, { addresses: 5, changes: 1, questions: 2, ready: 1, rest: 1 });
 }
 
 /** Nothing is ticked, the doubtful one stands apart with its reasons, and no word calls one safe. */
@@ -114,12 +115,14 @@ async function standsApart({ page, say, ids }: Way) {
   assert.equal(await reached.getByRole("checkbox").count(), 3);
   assert.equal(await reached.getByRole("checkbox", { checked: true }).count(), 0);
   assert.ok(await button(page, say("turn.confirmNone")).isDisabled());
-  assert.equal(await closely.locator("[data-part=address]").count(), 1);
+  assert.equal(await closely.locator("[data-part=address]").count(), 2);
   const doubtful = closely.locator(`[data-application="${ids.tallbird}"]`);
   await shown(doubtful.getByText(say("turn.doubts.notLinked"), { exact: true }));
   const name = say("turn.doubts.noName", { company: isolated(TALLBIRD.company) });
   await shown(doubtful.getByText(name, { exact: true }));
   assert.equal(await doubtful.getByRole("checkbox").count(), 0);
+  const seagull = say("turn.doubts.notCompared", { company: isolated(SEAGULL.company) });
+  await shown(addressOf(page, ids.seagull).getByText(seagull, { exact: true }));
   for (const row of await turnPage(page).locator("[data-part=address]").all())
     assert.equal(await row.getByRole("button", { name: say("site.open") }).count(), 1);
 }
@@ -140,11 +143,7 @@ async function changesMeanwhile(way: Way) {
   assert.equal(await row.getByRole("checkbox", { checked: true }).count(), 0);
   assert.ok(await button(page, say("turn.confirmNone")).isDisabled());
   await shot("addresses-changed");
-  const view = await page.evaluate((id) => window.applycalm.getJob(id), String(ids.lumen));
-  const yes = view.runs.flatMap(({ events }) =>
-    events.filter((event) => event.kind === "siteAnswer" && event.confirmed),
-  );
-  assert.deepEqual(yes, [], "no address of it was confirmed");
+  assert.deepEqual(await answersOf(page, ids.lumen), [false], "no address of it was confirmed");
 }
 
 /** An address opens inside ApplyCalm beside the list, which stays with its ticks. */
@@ -170,6 +169,13 @@ const tabAt = (app: RunningApp, address: string): boolean =>
     ?.contexts()
     .some((each) => each.pages().some((tab) => tab.url() === address)) === true;
 
+const answersOf = async (page: Page, id: number) => {
+  const view = await page.evaluate((of) => window.applycalm.getJob(of), String(id));
+  return view.runs.flatMap(({ events }) =>
+    events.flatMap((event) => (event.kind === "siteAnswer" ? [event.confirmed] : [])),
+  );
+};
+
 /** Two ticks and one press are two yeses, each kept by its own application. */
 async function confirmsTwo(way: Way) {
   const { page, say, ids, shot, language } = way;
@@ -189,20 +195,42 @@ async function confirmsTwo(way: Way) {
   });
   for (const id of [ids.orchard, ids.local]) {
     await shown(addressOf(page, id), { state: "detached", timeout: STEP_MS });
-    const view = await page.evaluate((of) => window.applycalm.getJob(of), String(id));
-    const answers = view.runs.flatMap(({ events }) =>
-      events.flatMap((event) => (event.kind === "siteAnswer" ? [event.confirmed] : [])),
-    );
-    assert.deepEqual(answers, [true]);
+    assert.deepEqual(await answersOf(page, id), [true]);
   }
-  await countsAre(page, { addresses: 2, changes: 1, questions: 2, ready: 1, rest: 1 });
+  await countsAre(page, { addresses: 3, changes: 1, questions: 2, ready: 1, rest: 1 });
 }
 
-/** The doubtful one takes its own yes, the changed one a no, and the next kind comes by itself. */
-async function endsAddresses({ page, say, ids }: Way) {
-  const doubtful = addressOf(page, ids.tallbird);
-  await doubtful.getByRole("button", { name: say("site.confirm"), exact: true }).click();
-  await shown(doubtful, { state: "detached", timeout: STEP_MS });
+const yesTo = (page: Page, say: Say, id: number) =>
+  addressOf(page, id).getByRole("button", { name: say("site.confirm"), exact: true });
+
+/** The second click of a double click lands on the next doubtful address, which it must not confirm. */
+async function clicksTwice({ page, say, ids }: Way) {
+  // From its top the list has nowhere to scroll as it gets shorter.
+  await turnPage(page).evaluate((list) => list.scrollTo(0, 0));
+  const box = await yesTo(page, say, ids.tallbird).boundingBox();
+  assert.ok(box);
+  // Where both buttons are, as the rows differ by a line at most.
+  const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  await page.mouse.click(at.x, at.y);
+  await shown(addressOf(page, ids.tallbird), { state: "detached", timeout: STEP_MS });
+  const under = await yesTo(page, say, ids.seagull).evaluate(
+    (yes, { x, y }) => yes.contains(document.elementFromPoint(x, y)),
+    at,
+  );
+  assert.ok(under, "the next yes came up under the pointer");
+  await page.mouse.click(at.x, at.y, { clickCount: 2 });
+  await page.mouse.move(0, 0);
+  // An answer kept from that click would leave this no with nothing to say no to.
+  const no = addressOf(page, ids.seagull).getByRole("button", { name: say("site.reject") });
+  await no.click();
+  await shown(addressOf(page, ids.seagull), { state: "detached", timeout: STEP_MS });
+  assert.deepEqual(await answersOf(page, ids.seagull), [false]);
+}
+
+/** The doubtful ones take their own answers, the changed one a no, and the next kind comes by itself. */
+async function endsAddresses(way: Way) {
+  const { page, say, ids } = way;
+  await clicksTwice(way);
   const other = addressOf(page, ids.lumen);
   await other.getByRole("button", { name: say("site.reject"), exact: true }).click();
   const no = say("turn.said.no", { name: isolated(LUMEN.company) });
@@ -323,8 +351,7 @@ for (const [language, appearance] of [
         // The app hears nothing of what another connection wrote, so its page reads anew.
         await page.reload();
         await setPageSize(page, USUAL);
-        const shot = (part: string) =>
-          page.screenshot({ path: join(shots, `${name}-${part}.png`) });
+        const shot = (part: string) => attachmentShot(page, join(shots, `${name}-${part}.png`));
         const way: Way = { app, page, say, language, ids, sent, shot };
         await waysIn(way);
         await standsApart(way);
