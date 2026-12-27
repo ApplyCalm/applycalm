@@ -1,5 +1,5 @@
 import { CV_NAME_MAX, CV_SUMMARY_MAX, CV_TITLE_MAX } from "@applycalm/core/phone-link/cvs";
-import { usePreventRemove } from "@react-navigation/native";
+import { useIsFocused, usePreventRemove } from "@react-navigation/native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -17,6 +17,7 @@ import { CvPinned } from "./cv/CvPinned.tsx";
 import {
   EntriesPart,
   LanguagePart,
+  OwnFile,
   type PartProps,
   SkillsPart,
   TemplatePart,
@@ -106,12 +107,13 @@ export function CvEdit({ route, navigation }: NativeStackScreenProps<Screens, "c
   const [tried, setTried] = useState(false);
   const { draft, open, old, sending, end } = now;
   const over = draft === undefined;
+  const focused = useIsFocused();
   useEffect(() => {
     if (!over) return;
     // The person removed the CV here, so they go back to the others.
     if (end === "removed") navigation.popToTop();
-    else if (navigation.isFocused()) navigation.goBack();
-  }, [over, end, navigation]);
+    else if (focused) navigation.goBack();
+  }, [over, end, focused, navigation]);
   useEffect(() => open.drop, [open]);
   if (over) return <View style={{ flex: 1 }} />;
   const problems = problemsOf(draft);
@@ -149,7 +151,8 @@ export function CvEdit({ route, navigation }: NativeStackScreenProps<Screens, "c
           {t("cvs.keepFile")}
         </Words>
       </Outside>
-      <RemoveCv name={draft.base.name} open={open} off={old || sending !== undefined} />
+      <OwnFile base={draft.base} />
+      <RemoveCv cv={draft.base} open={open} off={old || sending !== undefined} />
     </Page>
   );
 }

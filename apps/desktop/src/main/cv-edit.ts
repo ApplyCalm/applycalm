@@ -1,5 +1,6 @@
 // A saved CV as its form opens it, and the save (PRD, Screens; DESIGN.md, The CVs page). An
 // application that has its file already keeps it: only the CV itself changes.
+import { cvSeen } from "@applycalm/core/cv-seen";
 import { cvSkills } from "@applycalm/core/cv-skills";
 import { CvNotFound, listCvs, updateCv } from "@applycalm/core/cvs";
 import { listEntries, loadProfile, type StoredEntry } from "@applycalm/core/profile";
@@ -17,8 +18,7 @@ const shownOf = (ids: readonly number[], entries: readonly StoredEntry[]) =>
 const savedCv = (id: string) =>
   Effect.map(listCvs, (cvs) => cvs.find((cv) => String(cv.id) === id));
 
-/** The CV with this id and what it may show, or null when there is none. */
-export const cvToEdit = (id: string, messages: i18n) =>
+const readToEdit = (id: string, messages: i18n) =>
   Effect.gen(function* () {
     const [cv, entries] = [yield* savedCv(id), yield* listEntries];
     if (cv === undefined) return null;
@@ -42,15 +42,28 @@ export const cvToEdit = (id: string, messages: i18n) =>
           org: entry.org,
           skills: entry.skills,
         })),
+      mark: yield* cvSeen(cv.id),
     };
     return form;
+  });
+
+/**
+ * The CV with this id and what it may show, or null when there is none. All of it is read at one
+ * moment, so the mark is of the very words the form opens with.
+ */
+export const cvToEdit = (id: string, messages: i18n) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    return yield* sql
+      .withTransaction(readToEdit(id, messages))
+      .pipe(Effect.provideService(SqlClient.BeginTransaction, "BEGIN"));
   });
 
 const sameOrder = (one: readonly string[], other: readonly string[]) =>
   one.length === other.length && one.every((skill, at) => skill === other[at]);
 
 /**
- * Saves the form over the CV. Skills left in their entries' order keep no order of their own, so
+ * Saves the form over the CV it was opened on, and nothing over another one. Skills left in their entries' order keep no order of their own, so
  * they still follow the entries when those change. A skill the form did not show prints after the
  * order anyway, so it is not stored: with it the order could outgrow what the form can read back.
  */
@@ -60,11 +73,12 @@ export const saveCvEdit = (input: CvEditInput) =>
     const saving = Effect.gen(function* () {
       const cv = yield* savedCv(input.id);
       if (cv === undefined) return yield* new CvNotFound({ id: Number(input.id) });
+      if ((yield* cvSeen(cv.id)) !== input.mark) return "changedSince" as const;
       const entryIds = input.entries.map(Number);
       const shown = shownOf(entryIds, yield* listEntries);
       const skills = cvSkills(input.skillOrder, shown);
       const ordered = new Set(input.skillOrder);
-      return yield* updateCv(cv.id, {
+      yield* updateCv(cv.id, {
         name: input.name.trim(),
         language: input.language,
         title: input.title.trim(),
@@ -75,8 +89,9 @@ export const saveCvEdit = (input: CvEditInput) =>
           : skills.filter((skill) => ordered.has(skill)),
         template: input.template,
       });
+      return "done" as const;
     });
-    yield* sql.withTransaction(saving);
+    return yield* sql.withTransaction(saving);
   });
 
 /** Saves the template the person chose for a CV on its page, and changes nothing else of it. */

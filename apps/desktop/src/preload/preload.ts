@@ -11,7 +11,7 @@ import {
 } from "../shared/browser.ts";
 import { parsePagePointEvent } from "../shared/page-point.ts";
 import { parsePrintableCv, parseSavedPdf, parseSheetPicture } from "../shared/cv-sheet.ts";
-import { parseCvRows, parseCvToEdit } from "../shared/cvs.ts";
+import { parseCvRows, parseCvSaved, parseCvToEdit } from "../shared/cvs.ts";
 import { parseErrorsSeen } from "../shared/errors.ts";
 import { FOLLOW_UP_CHANNELS, type FollowUpBridge } from "../shared/follow-ups.ts";
 import {
@@ -162,7 +162,7 @@ const bridge: ApplyCalmBridge & FollowUpBridge & ScoutBridge = {
     parseSaveResult(await ipcRenderer.invoke(CHANNELS.saveCvImport, input)),
   listCvs: async () => parseCvRows(await ipcRenderer.invoke(CHANNELS.listCvs)),
   cvToEdit: async (id) => parseCvToEdit(await ipcRenderer.invoke(CHANNELS.cvToEdit, id)),
-  saveCv: (input) => done(CHANNELS.saveCv, input),
+  saveCv: async (input) => parseCvSaved(await ipcRenderer.invoke(CHANNELS.saveCv, input)),
   cvSheet: async (input) => parseSheetPicture(await ipcRenderer.invoke(CHANNELS.cvSheet, input)),
   listApplications: async () =>
     parseListedApplications(await ipcRenderer.invoke(CHANNELS.listApplications)),

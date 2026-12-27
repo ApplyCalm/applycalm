@@ -10,7 +10,7 @@ import type { Preferences } from "@applycalm/core/preferences";
 import type { PrintableCv } from "@applycalm/resume-engine/print";
 import type { SheetInput } from "./cv-sheet.ts";
 import { CV_CHOICE_CHANNELS, type CvChoiceCalls } from "./cvs.ts";
-import type { CvEditInput, CvRow, CvToEdit } from "./cvs.ts";
+import type { CvEditInput, CvRow, CvSaved, CvToEdit } from "./cvs.ts";
 import type { ErrorsBridge } from "./errors.ts";
 import type { JobLinkBridge } from "./job-link.ts";
 import type { CvFileRow, DroppedFile } from "./import.ts";
@@ -350,7 +350,7 @@ export interface ApplyCalmBridge
   /** The CV with this id as its form opens it, or null when there is none. */
   readonly cvToEdit: (id: string) => Promise<CvToEdit | null>;
   /** Changes a saved CV. An application that has its file already keeps it. */
-  readonly saveCv: (input: CvEditInput) => Promise<void>;
+  readonly saveCv: (input: CvEditInput) => Promise<CvSaved>;
   /** A picture of the CV's printed page at a scale, from the print template, as a data address. */
   readonly cvSheet: (input: SheetInput) => Promise<string>;
   /** Every application, the one changed last first. */

@@ -10,11 +10,12 @@ import { type CvDraft, draftOf, isChanged, isSaved, onto, saveOf } from "./cv-dr
  * What the person has to know about their last press:
  * - `saved`: the computer has the form.
  * - `changedSince`: the CV is another than they read, so nothing changed.
+ * - `notRemoved`: as `changedSince`, for a removal, which nothing may repeat unseen.
  * - `notTaken`: the computer refused.
  * - `lost`: the connection ended before the computer said whether it took the press.
  * - `notArrived`: the CV is as before, so it has not taken the press.
  */
-export type CvTold = "saved" | "changedSince" | "notTaken" | "lost" | "notArrived";
+export type CvTold = "saved" | "changedSince" | "notRemoved" | "notTaken" | "lost" | "notArrived";
 
 export interface CvShown {
   /** Undefined until the computer gave it, since the app started. */
@@ -81,7 +82,17 @@ function toldOf({ press, came }: Pressed, now: PhoneCv): CvTold | undefined {
   // The choice of the file shows where it stands.
   if (done) return press.kind === "save" ? "saved" : undefined;
   if (came === "refused") return "notTaken";
-  return came === "unknown" && now.mark === markOf(press) ? "notArrived" : "changedSince";
+  if (came === "unknown" && now.mark === markOf(press)) return "notArrived";
+  return press.kind === "remove" ? "notRemoved" : "changedSince";
+}
+
+/** What a press came to that the computer's word alone tells, when the CV can't be read after it. */
+function endOf({ press, came }: Pressed): Partial<CvShown> | undefined {
+  if (came === "refused") return { told: "notTaken" };
+  if (came === "gone") return { ...NOTHING, old: false, end: "gone" };
+  if (came !== "done" || press.kind === "send") return undefined;
+  if (press.kind === "save") return { told: "saved", draft: undefined };
+  return { ...NOTHING, old: false, end: "removed" };
 }
 
 export class OpenCv {
@@ -119,7 +130,7 @@ export class OpenCv {
     const before = this.#open;
     this.#open = this.#link.isOpen();
     // A read that ended without an answer is made again here, and not at once.
-    if (this.#open && (!before || this.#again) && !this.#reading) this.look();
+    if (this.#open && (!before || this.#again)) this.#start();
     // What was said of an earlier press goes too: the screen says one thing at a time.
     if (!this.#open && before)
       this.#show({ old: true, told: this.#shown.told === "lost" ? "lost" : undefined });
@@ -127,9 +138,8 @@ export class OpenCv {
 
   /** Reads the CV again. */
   readonly look = (): void => {
-    this.#again = true;
     if (this.#shown.trouble !== undefined) this.#show({ trouble: undefined });
-    if (!this.#reading) void this.#read();
+    this.#start();
   };
 
   /** The person has read what was said about their last press. */
@@ -182,6 +192,11 @@ export class OpenCv {
     this.look();
   }
 
+  #start(): void {
+    this.#again = true;
+    if (!this.#reading) void this.#read();
+  }
+
   #show(change: Partial<CvShown>): void {
     this.#shown = { ...this.#shown, ...change };
     for (const changed of this.#listeners) changed();
@@ -203,9 +218,12 @@ export class OpenCv {
         this.#link.outdated();
         break;
       }
-      this.#pressed = pressed === this.#pressed ? undefined : this.#pressed;
-      if (Option.isSome(read)) this.#took(read.value, pressed);
-      else this.#missed(end.state === "updateComputer" ? "updateComputer" : "failed", pressed);
+      if (Option.isNone(read)) {
+        this.#missed(end.state === "updateComputer" ? "updateComputer" : "failed");
+        break;
+      }
+      if (pressed === this.#pressed) this.#pressed = undefined;
+      this.#took(read.value, pressed);
     }
     this.#reading = false;
   }
@@ -234,25 +252,23 @@ export class OpenCv {
       told,
       ...over,
       ...(pressed !== undefined && told === "saved" ? { draft: undefined } : {}),
-      ...(pressed !== undefined && told === "changedSince" && draft !== undefined
+      ...(pressed !== undefined && (told === "changedSince" || told === "notRemoved") && draft
         ? { draft: onto(draft, cv) }
         : {}),
     });
   }
 
-  /** The computer gave no CV. What it said of a press before that still holds. */
-  #missed(trouble: "failed" | "updateComputer", pressed: Pressed | undefined): void {
-    if (pressed === undefined) {
+  /** The computer gave no CV. A press whose end only the CV tells waits for the next read, which the
+   * computer's own word brings on every few seconds, or the person's Try again. */
+  #missed(trouble: "failed" | "updateComputer"): void {
+    const pressed = this.#pressed;
+    const ended = pressed && endOf(pressed);
+    if (ended === undefined) {
+      this.#again = pressed !== undefined;
       this.#show({ trouble });
       return;
     }
-    const { press, came } = pressed;
-    const saved = came === "done" && press.kind === "save";
-    this.#show({
-      trouble,
-      sending: undefined,
-      told: saved ? "saved" : came === "refused" ? "notTaken" : this.#shown.told,
-      ...(saved ? { draft: undefined } : {}),
-    });
+    this.#pressed = undefined;
+    this.#show({ trouble, sending: undefined, ...ended });
   }
 }

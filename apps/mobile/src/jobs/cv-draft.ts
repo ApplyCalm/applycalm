@@ -24,6 +24,9 @@ const formOf = (cv: PhoneCv): CvForm => {
   return { name, language, title, summary, entries, skillOrder, template };
 };
 
+/** The names of the templates, as the computer prints them (resume-engine's templates.ts). */
+export const TEMPLATES = ["clean-classic", "compact", "modern"] as const;
+
 export const draftOf = (base: PhoneCv): CvDraft => ({
   base,
   form: formOf(base),
@@ -50,6 +53,11 @@ export const shownEntries = ({ base, form }: Pick<CvDraft, "base" | "form">) =>
 /** The skills of those entries in the order they print, as the computer works them out. */
 export const skillsOf = (draft: Pick<CvDraft, "base" | "form">): string[] =>
   cvSkills(draft.form.skillOrder, shownEntries(draft));
+
+/** The computer's skills in its order, where the person changed that order too. They are of the
+ * entries the CV has there. */
+export const theirSkills = ({ base, theirs }: CvDraft): string[] | undefined =>
+  theirs.skillOrder === undefined ? undefined : skillsOf({ base, form: formOf(base) });
 
 const sameForm = (one: CvForm, other: CvForm): boolean =>
   one.name === other.name &&

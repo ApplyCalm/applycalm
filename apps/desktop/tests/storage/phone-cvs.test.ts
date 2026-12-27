@@ -10,10 +10,12 @@ import { addApplication, recordJob } from "@applycalm/core/applications";
 import { listOriginals } from "@applycalm/core/cv-originals";
 import { chooseCv, proposeCv } from "@applycalm/core/fit";
 import { changeEntry } from "@applycalm/core/keep-out";
+import { LISTED_AT_ONCE } from "@applycalm/core/phone-link/applications";
 import type { CallName } from "@applycalm/core/phone-link/messages";
 import { saveProfile } from "@applycalm/core/profile";
 import { proposeRoute, startRun } from "@applycalm/core/runs";
-import type { Schema } from "effect";
+import { Effect, type Schema } from "effect";
+import { SqlClient } from "effect/sql";
 import { phoneAsker, Refused, THE_PAGE } from "../../src/main/asker.ts";
 import {
   DRAWN,
@@ -72,9 +74,10 @@ void test("a phone opens a CV with the entries it can show, the person's file an
       file: { name: "Rana.docx", kind: "docx", hasText: true, goes: true },
     });
     assert.deepEqual(
-      usedBy.map(({ application: id, company, role: at }) => [id, company, at]),
+      usedBy.applications.map(({ application: id, company, role: at }) => [id, company, at]),
       [[String(application), "Orchard Lane", "Shop manager"]],
     );
+    assert.deepEqual([usedBy.total, usedBy.more], [1, false]);
     assert.equal(await value("cvToEdit", "99"), null);
   }));
 
@@ -184,17 +187,18 @@ void test("a call with no mark, or with input past the form's limits, changes no
   }));
 
 void test("a phone sees a page of ApplyCalm's PDF, or of the person's own file as they gave it", () =>
-  withPhoneAndCv(async ({ value, cv, gives, printed, drawn, drawing }) => {
+  withPhoneAndCv(async ({ opened, value, cv, gives, printed, drawn, drawing }) => {
     const sees = async (own: boolean, page = 1) =>
       readPicture(await value("cvPicture", { id: cv, own, page }));
-    assert.deepEqual(await sees(false, 2), DRAWN);
+    const mark = async () => (await opened(cv)).form.mark;
+    assert.deepEqual(await sees(false, 2), { ...DRAWN, mark: await mark() });
     assert.deepEqual(
       [printed[0]?.title, printed[0]?.contact[0]],
       ["Cartographer", "rana@example.com"],
     );
     assert.equal(await sees(true), "noPicture");
     await gives();
-    assert.deepEqual(await sees(true), DRAWN);
+    assert.deepEqual(await sees(true), { ...DRAWN, mark: await mark() });
     assert.deepEqual(
       drawn.map(({ files, pdf, page }) => [files, text(pdf), page]),
       [
@@ -207,6 +211,43 @@ void test("a phone sees a page of ApplyCalm's PDF, or of the person's own file a
     await gives("docx");
     assert.equal(await sees(true), "noPicture");
     assert.equal(drawn.length, 3);
+  }));
+
+void test("a page names the CV it was drawn from, also when that changed as it was drawn", () =>
+  withPhoneAndCv(async ({ opened, value, cv, drawing, workspace }) => {
+    const before = (await opened(cv)).form.mark;
+    let changing: Promise<unknown> = Promise.resolve();
+    drawing.answer = () => {
+      changing = workspace(saveProfile({ ...PROFILE, email: "rana@example.org" }));
+      return DRAWN;
+    };
+    const drawn = readPicture(await value("cvPicture", { id: cv, own: false, page: 1 }));
+    await changing;
+    assert.deepEqual(drawn, { ...DRAWN, mark: before });
+    assert.notEqual((await opened(cv)).form.mark, before);
+  }));
+
+void test("a CV that more applications used than fit one answer says how many there are", () =>
+  withPhoneAndCv(async ({ opened, cv, workspace }) => {
+    const job = { company: "Orchard Lane", roleTitle: "Shop manager", location: null };
+    const uses = Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const numbers = Array.from({ length: LISTED_AT_ONCE + 2 }, (_, at) => at);
+      yield* Effect.forEach(numbers, (at) =>
+        addApplication({
+          ...job,
+          sourceUrl: `https://orchard-lane.example/jobs/${at}`,
+          status: "applied",
+        }),
+      );
+      yield* sql`UPDATE applications SET cv_id = ${Number(cv)}`;
+    });
+    await workspace(uses);
+    const { applications, total, more } = (await opened(cv)).read.usedBy;
+    assert.deepEqual(
+      [applications.length, total, more],
+      [LISTED_AT_ONCE, LISTED_AT_ONCE + 2, true],
+    );
   }));
 
 void test("a phone the person removed meanwhile changes no CV and gets no page of one", () =>

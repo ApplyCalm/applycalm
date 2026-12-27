@@ -14,6 +14,7 @@ const INPUT = {
   entries: ["1", "4"],
   skillOrder: ["QGIS"],
   template: "modern",
+  mark: "a".repeat(64),
 };
 
 void test("the main process takes a CV's form as the page sends it", () => {
@@ -21,7 +22,7 @@ void test("the main process takes a CV's form as the page sends it", () => {
   assert.equal(takes({ ...INPUT, title: "", entries: [], skillOrder: [] }), true);
 });
 
-void test("it refuses a CV with no name or language, a text past its length, or an id of no row", () => {
+void test("it refuses a CV with no name, language or mark, a text past its length, or an id of no row", () => {
   const refused = [
     { name: " " },
     { language: "" },
@@ -33,6 +34,8 @@ void test("it refuses a CV with no name or language, a text past its length, or 
     { entries: ["one"] },
     { skillOrder: ["m".repeat(201)] },
     { template: "two-columns" },
+    { mark: "" },
+    { mark: undefined },
   ];
   assert.deepEqual(
     refused.map((change) => takes({ ...INPUT, ...change })),

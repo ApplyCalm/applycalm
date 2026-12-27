@@ -1,7 +1,7 @@
 // The person's own CVs as a phone lists, opens and changes them (ARCHITECTURE §8). It is apart from
 // the desktop's own view, so that one can change without breaking a phone.
 import { Schema } from "effect";
-import { Listed } from "./applications.ts";
+import { PhoneApplications } from "./applications.ts";
 import { PagePicture } from "./job.ts";
 
 /** What a CV says of itself, bounded as a CV import bounds it, so any saved CV fits. */
@@ -63,15 +63,16 @@ export const PhoneCv = Schema.NullOr(
         goes: Schema.Boolean,
       }),
     ),
-    /** The applications that used it, as the list of applications has them. */
-    usedBy: Schema.Array(Listed),
+    /** The applications that used it, as the first part of the list of applications has them. */
+    usedBy: PhoneApplications,
   }),
 );
 export type PhoneCv = NonNullable<typeof PhoneCv.Type>;
 
 /** A page of the CV as it is saved, or why there is none. */
 export const CvPicture = Schema.Union([
-  PagePicture,
+  /** The mark is of the CV it was drawn from, so that no view mixes the pages of two. */
+  Schema.Struct({ ...PagePicture.fields, mark: Schema.String }),
   Schema.Literals([
     "gone",
     /** The person's own file is no PDF, does not open or is not there. */

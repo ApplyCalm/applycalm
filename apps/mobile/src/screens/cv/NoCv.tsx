@@ -1,4 +1,5 @@
 import CircleAlert from "lucide-react-native/icons/circle-alert";
+import MonitorUp from "lucide-react-native/icons/monitor-up";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 import { Button } from "../../parts/Button.tsx";
@@ -17,6 +18,19 @@ export function GoneCv({ onBack }: { readonly onBack: () => void }) {
   );
 }
 
+/** The computer is from before a phone could show its CVs. */
+export function TooOld() {
+  const { t } = useTranslation();
+  return (
+    <Notice
+      icon={MonitorUp}
+      tone="attention"
+      title={t("settings.updateComputer")}
+      help={t("cvs.tooOld")}
+    />
+  );
+}
+
 interface NoCvProps {
   readonly now: CvNow;
   readonly onBack: () => void;
@@ -28,6 +42,7 @@ export function NoCv({ now: { end, trouble, open }, onBack }: NoCvProps) {
   const view = useLink();
   if (end !== undefined) return <GoneCv onBack={onBack} />;
   if (view.state === "paired" && view.connection === "away") return <Away />;
+  if (trouble === "updateComputer") return <TooOld />;
   if (trouble !== undefined)
     return (
       <Notice

@@ -3,7 +3,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { PhoneCvs } from "@applycalm/core/phone-link/cvs";
-import type { PagePicture } from "@applycalm/core/phone-link/job";
 import { FIRST_CALLS } from "@applycalm/core/phone-link/messages";
 import type { Schema } from "effect";
 import { CvCovers, coverOf } from "../../src/jobs/cv-covers.ts";
@@ -93,7 +92,14 @@ void test("a computer from before the CVs is not asked for them", LIMIT, () =>
   }),
 );
 
-const PICTURE: PagePicture = { pages: 2, width: 3, height: 4, jpeg: "AAAA", text: "" };
+const PICTURE = {
+  pages: 2,
+  width: 3,
+  height: 4,
+  jpeg: "AAAA",
+  text: "",
+  mark: "a".repeat(64),
+};
 
 /** The small pictures, whose calls the test answers in turn. */
 function coversHere() {

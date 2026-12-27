@@ -594,7 +594,7 @@
     "summary": "Summary",
     "summaryLong": "Use up to {{most}} letters. This text is longer.",
     "language": "Language",
-    "languageHint": "Sets the reading direction and the headings, which are Arabic for an Arabic CV and English for any other. Your own words stay as you wrote them.",
+    "languageHint": "Sets the reading direction and the language of the headings, which are English where ApplyCalm has none in the CV’s language. Your own words stay as you wrote them.",
     "template": "Template",
     "templateHint": "The words and their order stay the same in every template.",
     "classic": "Classic",
@@ -621,7 +621,7 @@
     "keepFile": "An application that already has its CV file keeps that file.",
     "remove": "Remove CV",
     "removeAsk": "Remove {{name}}?",
-    "removeHelp": "It goes from your computer too, with any file you added to it, and this cannot be undone. Applications that already use it keep it, and its entries stay in My profile. If an application still waits for you to choose a CV, you will choose another one there.",
+    "removeHelp": "It goes from your computer too, and this cannot be undone. Applications that already use it keep it, and its entries stay in My profile. If an application still waits for you to choose a CV, you will choose another one there.",
     "removeNow": "Remove",
     "dropAsk": "Discard your changes?",
     "dropHelp": "What you changed on this CV has not been saved.",
@@ -631,9 +631,13 @@
       "saved": "Saved. Your computer has the changes.",
       "changedSince": "This CV changed on your computer, so your last press did nothing. Below is the CV as it is now.",
       "changedForm": "This CV or an entry it shows changed on your computer, so your last press did nothing. Your changes are still here. Check the form, then press again.",
-      "notArrived": "Your computer has not taken this. Press it again."
+      "notArrived": "Your computer has not taken this. Press it again.",
+      "notRemoved": "This CV changed on your computer, so it was not removed. Look at it again before you remove it.",
+      "notRemovedFile": "This CV changed on your computer, so it was not removed. It has your file {{file}} now. Look at it again before you remove it."
     },
-    "pageLater": "This page shows once your computer is reached again."
+    "pageLater": "This page shows once your computer is reached again.",
+    "usedMore": "Applications that used this CV: {{total}}. The last {{shown}} are here, and the others are on your computer.",
+    "removeFile": "Your file {{file}} goes with it."
   },
   "start": {
     "open": "Start an application",

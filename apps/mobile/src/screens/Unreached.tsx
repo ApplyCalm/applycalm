@@ -1,4 +1,5 @@
 // What a screen shows of the computer's applications while the computer cannot be reached.
+import type { TFunction } from "i18next";
 import Download from "lucide-react-native/icons/download";
 import Unplug from "lucide-react-native/icons/unplug";
 import { useTranslation } from "react-i18next";
@@ -35,12 +36,24 @@ type Outdated = Extract<Connection, "updatePhone" | "updateComputer">;
 export const isOutdated = (connection: Connection): connection is Outdated =>
   connection === "updatePhone" || connection === "updateComputer";
 
+const outdatedWords = (t: TFunction, app: Outdated) =>
+  app === "updatePhone"
+    ? ([t("failed.updatePhone"), t("failed.updatePhoneHelp")] as const)
+    : ([t("failed.updateComputer"), t("failed.updateComputerHelp")] as const);
+
+/** Over what the person typed, which has to stay in sight while one of the two apps is too old. */
+export function OutdatedBanner({ app }: { readonly app: Outdated }) {
+  const { t } = useTranslation();
+  return (
+    <Banner icon={Download} tone="attention" text={outdatedWords(t, app).join(". ")}>
+      <Button label={t("action.again")} onPress={() => link.front()} />
+    </Banner>
+  );
+}
+
 export function OutdatedNotice({ app }: { readonly app: Outdated }) {
   const { t } = useTranslation();
-  const [title, help] =
-    app === "updatePhone"
-      ? [t("failed.updatePhone"), t("failed.updatePhoneHelp")]
-      : [t("failed.updateComputer"), t("failed.updateComputerHelp")];
+  const [title, help] = outdatedWords(t, app);
   return (
     <Notice icon={Download} tone="attention" title={title} help={help}>
       <Button label={t("action.again")} onPress={() => link.front()} />

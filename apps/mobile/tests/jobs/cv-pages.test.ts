@@ -160,3 +160,25 @@ void test(
     assert.deepEqual(heard, [["cvPicture", { id: "4", own: true, page: 1 }]]);
   },
 );
+
+void test("pages of two versions of a CV never stand in one view", LIMIT, async () => {
+  const [first, second] = ["a".repeat(64), "b".repeat(64)];
+  const answers = [
+    { ...picture(2), mark: first, jpeg: "ONE" },
+    { ...picture(3), mark: second, jpeg: "NEW2" },
+    { ...picture(3), mark: second, jpeg: "NEW1" },
+  ];
+  const asked: number[] = [];
+  const pages = new CvPages(
+    (_name, input) => {
+      asked.push(Number(Object(input).page));
+      return Promise.resolve({ state: "done", value: answers.shift() ?? "gone" });
+    },
+    { id: "4", own: true },
+  );
+  pages.want([1, 2]);
+  await until(() => pages.shown().pictures.size === 2 && asked.length === 3);
+  assert.deepEqual(asked, [1, 2, 1]);
+  const { pictures, count } = pages.shown();
+  assert.deepEqual([pictures.get(1)?.jpeg, pictures.get(2)?.jpeg, count], ["NEW1", "NEW2", 3]);
+});

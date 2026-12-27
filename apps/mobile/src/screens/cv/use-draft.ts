@@ -1,8 +1,8 @@
+import { useIsFocused } from "@react-navigation/native";
 import { useEffect } from "react";
 import { useCv } from "../../use.ts";
 
 interface Leaves {
-  readonly isFocused: () => boolean;
   readonly goBack: () => void;
 }
 
@@ -11,8 +11,9 @@ interface Leaves {
 export function useDraft(id: string, navigation: Leaves) {
   const now = useCv(id);
   const over = now.draft === undefined;
+  const focused = useIsFocused();
   useEffect(() => {
-    if (over && navigation.isFocused()) navigation.goBack();
-  }, [over, navigation]);
+    if (over && focused) navigation.goBack();
+  }, [over, focused, navigation]);
   return now;
 }

@@ -53,7 +53,11 @@ async function withCv() {
   const cv = await workspace(addCv({ ...CV, entryIds: [role] }));
   const open = (id: number) => workspace(cvToEdit(String(id), messages));
   const { choices: _choices, printable: _printable, ...form } = (await open(cv)) ?? assert.fail();
-  const save = (change: Partial<CvEditInput>) => workspace(saveCvEdit({ ...form, ...change }));
+  /** Saves over the CV as it is now, unless `change` names another mark. */
+  const save = async (change: Partial<CvEditInput>) => {
+    const { mark } = (await open(cv)) ?? assert.fail();
+    return workspace(saveCvEdit({ ...form, mark, ...change }));
+  };
   return {
     folder,
     workspace,
@@ -68,7 +72,8 @@ async function withCv() {
 
 void test("a CV's form holds what the CV says, and every entry a CV may show", async () => {
   const { folder, workspace, cv, role, study, open } = await withCv();
-  const { printable, ...form } = (await open(cv)) ?? assert.fail();
+  const { printable, mark, ...form } = (await open(cv)) ?? assert.fail();
+  assert.match(mark, /^[0-9a-f]{64}$/);
   assert.deepEqual(form, {
     id: String(cv),
     name: "Maps",
@@ -141,6 +146,19 @@ void test("a skill an entry gained while the form was open is not kept in the or
   // The page refuses a form with a longer order, so the CV would never open again.
   const form = parseCvToEdit(await open(cv));
   assert.equal(form?.skillOrder.length, 1000);
+});
+
+void test("a form opened before the CV changed elsewhere saves nothing over it", async () => {
+  const { workspace, cv, role, open, save } = await withCv();
+  const { mark } = (await open(cv)) ?? assert.fail();
+  assert.equal(await save({ title: "Teacher" }), "done");
+  assert.equal(await save({ title: "Late", mark }), "changedSince");
+  assert.equal((await workspace(listCvs))[0]?.title, "Teacher");
+  // The words of an entry it shows are part of what the person read, too.
+  const read = (await open(cv)) ?? assert.fail();
+  await workspace(changeEntry(Number(role), { ...ROLE, bullets: ["Drew bus routes."] }, []));
+  assert.equal(await save({ title: "Late", mark: read.mark }), "changedSince");
+  assert.equal(await save({ title: "Late" }), "done");
 });
 
 void test("a save of an entry kept out of CVs, or of a CV that is gone, changes nothing", async () => {

@@ -9,6 +9,7 @@ const PICKS: CvPicks = {
   entries: ["1"],
   skillOrder: ["QGIS"],
   template: "modern",
+  mark: "a".repeat(64),
 };
 const fields = (values: Readonly<Record<string, string>>) => (name: string) => values[name] ?? "";
 

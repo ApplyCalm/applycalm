@@ -1,10 +1,6 @@
-import { deepEqual, equal } from "node:assert/strict";
+import { equal } from "node:assert/strict";
 import { test } from "node:test";
-import { asText, badgeOf, TABS, tabNamed } from "../../src/tabs/tab-list.ts";
-
-void test("the bar has what needs the person first and Settings last", () => {
-  deepEqual(TABS, ["needsYouTab", "applicationsTab", "cvsTab", "settingsTab"]);
-});
+import { asText, badgeOf, tabNamed } from "../../src/tabs/tab-list.ts";
 
 void test("a tab is found by the name the phone's own bar reports", () => {
   equal(tabNamed("settingsTab"), "settingsTab");

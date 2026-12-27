@@ -132,6 +132,77 @@ void test("a CV the person removes is gone, and one they did not remove stays", 
   }),
 );
 
+void test(
+  "a removal the computer refused tells of the CV and the file that are there now",
+  LIMIT,
+  () =>
+    openedCv(async ({ guest, cv, shown }) => {
+      cv.edit();
+      void cv.remove();
+      await answers(guest, ["removeCv", 1], "changedSince");
+      const file = { ...FILE, name: "Rana 2026.pdf" };
+      await answers(guest, ["cvToEdit", 2], { ...NEXT, file });
+      const now = await shown(({ sending }) => sending === undefined);
+      assert.deepEqual([now.told, now.draft?.base.file?.name], ["notRemoved", "Rana 2026.pdf"]);
+      void cv.remove();
+      assert.deepEqual((await callTo(guest, "removeCv", 2)).input, { id: "4", mark: NEXT.mark });
+    }),
+);
+
+void test("a press whose end nobody knows waits until the CV can be read again", LIMIT, () =>
+  openedCv(async ({ at, guest, cv, shown }) => {
+    types(cv, "Teacher");
+    void cv.save();
+    await callTo(guest, "saveCv");
+    const back = await comesBack(at);
+    await refuse(back, await callTo(back, "cvToEdit"));
+    const waits = await shown(({ trouble }) => trouble === "failed");
+    assert.deepEqual([waits.sending, waits.told], ["save", "lost"]);
+    assert.equal(waits.draft?.form.title, "Teacher");
+    cv.look();
+    await answers(back, ["cvToEdit", 2], { ...NEXT, title: "Teacher" });
+    const end = await shown(({ sending }) => sending === undefined);
+    assert.deepEqual([end.told, end.draft, end.trouble], ["saved", undefined, undefined]);
+  }),
+);
+
+void test(
+  "a refusal is told once the CV can be read, and the form then names the newer one",
+  LIMIT,
+  () =>
+    openedCv(async ({ guest, cv, shown }) => {
+      types(cv, "Teacher");
+      void cv.save();
+      await answers(guest, ["saveCv", 1], "changedSince");
+      await refuse(guest, await callTo(guest, "cvToEdit", 2));
+      await shown(({ trouble }) => trouble === "failed");
+      cv.look();
+      await answers(guest, ["cvToEdit", 3], { ...NEXT, title: "Map maker" });
+      const end = await shown(({ sending }) => sending === undefined);
+      assert.equal(end.told, "changedSince");
+      assert.equal(end.draft?.base.mark, NEXT.mark);
+    }),
+);
+
+void test(
+  "a removal that worked closes the form also when the CV cannot be read after it",
+  LIMIT,
+  async () => {
+    for (const [answer, end] of [
+      ["done", "removed"],
+      ["gone", "gone"],
+    ] as const)
+      await openedCv(async ({ guest, cv, shown }) => {
+        types(cv, "Teacher");
+        void cv.remove();
+        await answers(guest, ["removeCv", 1], answer);
+        await refuse(guest, await callTo(guest, "cvToEdit", 2));
+        const now = await shown(({ sending }) => sending === undefined);
+        assert.deepEqual([now.end, now.draft, now.cv], [end, undefined, undefined]);
+      });
+  },
+);
+
 void test("a CV removed on the computer meanwhile says so", LIMIT, () =>
   openedCv(async ({ guest, cv, shown }) => {
     void cv.send(false);
