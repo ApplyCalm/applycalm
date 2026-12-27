@@ -44,7 +44,7 @@ void test("a wish is some words on one line, and a look has at most a dozen", ()
 });
 
 void test("the page never gives an address to read, only the site whose card it shows", () => {
-  const ask = { search: null, wishes: [], agreed: null };
+  const ask = { search: null, wishes: [], agreed: null, more: false };
   assert.ok(takes(LookHereSchema, ask));
   const to = { provider: "codex", model: null };
   const agreed = { site: "jobs.example.com", to };

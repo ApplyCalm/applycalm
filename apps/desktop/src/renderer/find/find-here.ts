@@ -16,6 +16,8 @@ export type Refusal =
 export interface FindHere {
   /** Reads the page on show into the open search, or into a new one. */
   readonly press: () => void;
+  /** Reads the next jobs of the page the open search was read from. */
+  readonly more: () => void;
   readonly pressing: boolean;
   readonly refusal: Refusal | undefined;
   readonly dismiss: () => void;
@@ -28,9 +30,9 @@ export const FindHereContext = createContext<FindHere | undefined>(undefined);
 async function askOf(route: string, tongue: Tongue): Promise<LookHere> {
   const open = lookInRoute(route);
   if (open !== undefined)
-    return { search: open === NEW_LOOK ? null : open, wishes: [], agreed: null };
+    return { search: open === NEW_LOOK ? null : open, wishes: [], agreed: null, more: false };
   const { preferences } = await window.applycalm.getProfile();
-  return { search: null, wishes: wishesOf(preferences, tongue), agreed: null };
+  return { search: null, wishes: wishesOf(preferences, tongue), agreed: null, more: false };
 }
 
 /**
@@ -129,6 +131,11 @@ export function useFindHere() {
     const from = address.current();
     void run(from, () => askOf(from, { t, language, locale }));
   }, [address, run, t, language, locale]);
+  const more = useCallback(() => {
+    const from = address.current();
+    const next = async () => ({ ...(await askOf(from, { t, language, locale })), more: true });
+    void run(from, next);
+  }, [address, run, t, language, locale]);
   const asks = asked && {
     site: asked.site,
     onYes: (to: ShownAgent) =>
@@ -137,5 +144,5 @@ export function useFindHere() {
       ),
     onNo: clear,
   };
-  return { press, pressing, refusal, dismiss: clear, asks };
+  return { press, more, pressing, refusal, dismiss: clear, asks };
 }

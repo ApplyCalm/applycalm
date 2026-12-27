@@ -205,7 +205,18 @@ type Shape = ReturnType<typeof shapeOf>;
 const alikeJobs = (one: Shape, other: Shape) =>
   one.rest === other.rest && (one.first === other.first || one.deep);
 
-/** Finds the row of each job: the most of the page around its link that holds no other's. */
+/** The jobs of the page a search has, and how many links beside those look like more of them. */
+function standingOf(addresses: readonly string[]) {
+  const all = [...new Set(addresses)];
+  return (jobs: ReadonlySet<string>) => {
+    const read = all.filter((address) => jobs.has(address)).map(shapeOf);
+    const others = all.filter((address) => !jobs.has(address)).map(shapeOf);
+    const left = others.filter((each) => read.some((job) => alikeJobs(each, job)));
+    return { read: read.length, left: left.length };
+  };
+}
+
+/** Finds the lines of each job's row: the most of the page around its link that holds no other's. */
 function rowsOf(read: Read, shown: readonly Shown[], addresses: readonly string[]) {
   const parents = parentsOf(read.lines);
   const links = shown.flatMap(({ index, link = 0 }) => {
@@ -214,8 +225,7 @@ function rowsOf(read: Read, shown: readonly Shown[], addresses: readonly string[
   });
   const childrenOf = (parent: TreeLine) =>
     read.lines.filter(({ index }) => parents.get(index)?.index === parent.index);
-  const wordsIn = (parts: readonly TreeLine[]) =>
-    shown.flatMap(({ index, words }) => (parts.some((part) => holds(part, index)) ? [words] : []));
+  const linesSaid = (part: TreeLine) => shown.filter(({ index }) => holds(part, index)).length;
 
   const headed = (within: TreeLine, but?: TreeLine) =>
     read.lines.some(
@@ -228,9 +238,9 @@ function rowsOf(read: Read, shown: readonly Shown[], addresses: readonly string[
       ? ROWS.has(row.role)
       : parent.role === "main" || !parents.has(parent.index) || headed(parent, row);
 
-  return (chosen: readonly number[]): ReadonlyMap<number, string> => {
+  return (chosen: readonly number[]): ReadonlyMap<number, readonly TreeLine[]> => {
     const picked = links.filter(({ link }) => chosen.includes(link));
-    const rowOf = ({ index, address, shape }: (typeof links)[number]): string => {
+    const rowOf = ({ index, address, shape }: (typeof links)[number]): readonly TreeLine[] => {
       // The page's other jobs bound a row too, or one job picked alone would take their words.
       const others = links.filter(
         (each) =>
@@ -249,19 +259,15 @@ function rowsOf(read: Read, shown: readonly Shown[], addresses: readonly string[
         row = parent;
         parent = parents.get(parent.index);
       }
-      if (row === undefined) return "";
+      if (row === undefined) return [];
       const at = row;
-      const own = wordsIn([at]);
-      if (own.length > 1 || parent === undefined) return own.join(" ").slice(0, WORDS_MAX);
+      if (linesSaid(at) > 1 || parent === undefined) return [at];
       // The page draws its jobs one after another, so the lines after the title are the job's.
       const after = childrenOf(parent).filter((each) => each.index > at.index);
       const next = after.findIndex(
         (each) => alike(each, at) || alien(each) || (others.length === 0 && headed(each)),
       );
-      const rest = next === -1 ? after : after.slice(0, next);
-      return wordsIn([at, ...rest])
-        .join(" ")
-        .slice(0, WORDS_MAX);
+      return [at, ...(next === -1 ? after : after.slice(0, next))];
     };
     return new Map(picked.map((each) => [each.link, rowOf(each)]));
   };
@@ -271,16 +277,27 @@ export interface ListedPage {
   readonly text: string;
   /** Whether the page was longer than what the agent is given. */
   readonly cut: boolean;
+  /** Whether a row of the page was left out, as the search has its job. */
+  readonly had: boolean;
+  /** How many jobs of the page are among `jobs`, and how many like them are not. */
+  readonly standing: (jobs: ReadonlySet<string>) => {
+    readonly read: number;
+    readonly left: number;
+  };
   /** Where the link of that number leads. */
   readonly address: (link: number) => string | undefined;
   /** The words of each job of `links`, as the page shows them around its link. */
   readonly wordsOf: (links: readonly number[]) => ReadonlyMap<number, string>;
 }
 
-/** What an agent is given of the page read as `tree`, whose `links` lead where each ref says. */
+/**
+ * What an agent is given of the page read as `tree`, whose `links` lead where each ref says. The
+ * rows of the jobs a search `has` stay out of the text, so it is the next ones the agent reads.
+ */
 export function listedPage(
   page: { readonly address: string; readonly tree: string },
   links: ReadonlyMap<string, string>,
+  has: ReadonlySet<string> = new Set(),
 ): ListedPage {
   const read: Read = {
     lines: linesOf(page.tree),
@@ -292,9 +309,26 @@ export function listedPage(
     return leadsOn(address, page.address) ? address : undefined;
   });
   const rows = read.lines.filter(({ role }) => ROWS.has(role));
+  const linesOfJobs = rowsOf(read, shown, addresses);
+  const known = addresses.flatMap((address, at) => (has.has(address) ? [at + 1] : []));
+  const left = [...linesOfJobs(known).values()].flat();
+  const isLeft = ({ index }: Shown) => left.some((line) => holds(line, index));
+  const wordsIn = (lines: readonly TreeLine[]) =>
+    shown.filter(({ index }) => lines.some((line) => holds(line, index))).map((each) => each.words);
   return {
-    ...textFrom(shown, rows),
+    ...textFrom(
+      shown.filter((line) => !isLeft(line)),
+      rows,
+    ),
+    had: known.length > 0,
+    standing: standingOf(addresses),
     address: (link) => addresses[link - 1],
-    wordsOf: rowsOf(read, shown, addresses),
+    wordsOf: (chosen) =>
+      new Map(
+        [...linesOfJobs(chosen)].map(([link, lines]) => [
+          link,
+          wordsIn(lines).join(" ").slice(0, WORDS_MAX),
+        ]),
+      ),
   };
 }

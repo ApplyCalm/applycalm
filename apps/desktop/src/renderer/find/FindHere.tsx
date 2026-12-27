@@ -72,10 +72,10 @@ export function FindHereProvider({
 }) {
   const here = useFindHere();
   const covered = use(CoveredContext);
-  const { asks, press, pressing, refusal, dismiss } = here;
+  const { asks, press, more, pressing, refusal, dismiss } = here;
   const value = useMemo(
-    () => ({ press, pressing, refusal, dismiss }),
-    [press, pressing, refusal, dismiss],
+    () => ({ press, more, pressing, refusal, dismiss }),
+    [press, more, pressing, refusal, dismiss],
   );
   return (
     <FindHereContext value={value}>
@@ -122,6 +122,7 @@ function useRefusalWords(refusal: Refusal | undefined): string | undefined {
   if (refusal.kind === "failed") return t("findJobs.here.failed");
   const words = {
     noPage: t("findJobs.here.noPage"),
+    otherPage: t("findJobs.here.otherPage"),
     private: t("findJobs.here.private"),
     signIn: t("findJobs.here.signIn"),
     agentAtWork: t("findJobs.here.agentAtWork"),

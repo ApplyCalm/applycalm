@@ -38,7 +38,8 @@ const LINKS = new Map([
   ["e12", at("/job/2")],
   ["e14", at("/company/dar")],
 ]);
-const read = (tree = TREE, links = LINKS) => listedPage({ address: PAGE, tree }, links);
+const read = (tree = TREE, links = LINKS, had: readonly string[] = []) =>
+  listedPage({ address: PAGE, tree }, links, new Set(had));
 
 void test("the agent gets the main part's words and the number of each link", () => {
   assert.equal(
@@ -127,10 +128,39 @@ const row = (job: number) => [
   `    - text: Town ${job}`,
 ];
 
+/** A list of `many` jobs, of which the search `had` some already. */
+const longList = (many: number, had: number) => {
+  const jobs = Array.from({ length: many }, (_none, each) => each + 1);
+  const tree = [
+    "- main [ref=m1]:",
+    '  - heading "All jobs" [level=1] [ref=m2]',
+    '  - link "About us" [ref=m3]',
+    ...jobs.flatMap(row),
+  ].join("\n");
+  const links = new Map(jobs.map((each) => [`e${each}`, at(`/job/${each}`)]));
+  const known = jobs.slice(0, had).map((each) => at(`/job/${each}`));
+  return read(tree, links.set("m3", at("/about")), known);
+};
+const upTo = (last: number) =>
+  new Set(Array.from({ length: last }, (_none, each) => at(`/job/${each + 1}`)));
+
 void test("a job past the forty the agent gave does not lend its words to the last one", () => {
-  const tree = ["- list [ref=e9]:", ...[1, 2, 3].flatMap(row)].join("\n");
-  const links = new Map([1, 2, 3].map((each) => [`e${each}`, at(`/job/${each}`)]));
-  assert.equal(read(tree, links).wordsOf([1, 2]).get(2), "Job 2 Town 2");
+  const forty = Array.from({ length: 40 }, (_none, each) => each + 2);
+  assert.equal(longList(100, 0).wordsOf(forty).get(41), "Job 40 Town 40");
+});
+
+void test("the jobs a search has already stand in the text no more, and the next ones do", () => {
+  const next = longList(100, 40);
+  assert.doesNotMatch(next.text, /\bJob (?:1|40)\b|\bTown (?:1|40)\b/);
+  assert.match(next.text, /^# All jobs\n\[1\] About us\n- \[42\] Job 41\n {2}Town 41\n/);
+  assert.equal(next.address(42), at("/job/41"));
+  assert.equal(next.wordsOf([42]).get(42), "Job 41 Town 41");
+});
+
+void test("a page tells how many of its jobs were read and how many like them were not", () => {
+  assert.deepEqual(longList(100, 0).standing(upTo(40)), { read: 40, left: 60 });
+  assert.deepEqual(longList(100, 40).standing(upTo(80)), { read: 80, left: 20 });
+  assert.deepEqual(longList(3, 0).standing(new Set()), { read: 0, left: 0 });
 });
 
 /** Cards of plain boxes, as many sites draw them, each with the links of its paths. */

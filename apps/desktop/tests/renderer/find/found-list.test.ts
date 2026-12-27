@@ -38,6 +38,8 @@ const look = (jobs: readonly FoundJob[], given: Partial<Look> = {}): Look => ({
   lookedAt: "2026-12-03T14:00:00.000Z",
   total: null,
   unlinked: 0,
+  onPage: 0,
+  leftOnPage: 0,
   jobs,
   ...given,
 });

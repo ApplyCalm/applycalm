@@ -136,6 +136,65 @@ void test("a page with no jobs says so, and a second press reads into the same s
   assert.equal((await look(search)).stage, "done");
 });
 
+const only = (link: number, more = 0) => {
+  const { jobs } = LISTED.arguments;
+  const [job] = jobs.slice(link - 1);
+  return {
+    ...LISTED,
+    // As an agent that gives all it may, the rest of them no links of the page.
+    arguments: {
+      ...LISTED.arguments,
+      jobs: [job, ...Array.from({ length: more }, () => ({ ...job, link: 99 }))],
+    },
+  };
+};
+
+void test("a page with more jobs than one turn gives is read on where it stood", async () => {
+  const told: string[] = [];
+  const hears = (calls: Parameters<typeof fakeHarness>[0]) => () =>
+    fakeHarness(calls, {}, (task) => Promise.resolve(void told.push(task)));
+  const { flow, workspace, look } = await flowOn({
+    turns: [
+      hears([only(1, 39)]),
+      hears([judged(1)]),
+      hears([only(2)]),
+      hears([judged(1)]),
+      hears([{ ...LISTED, arguments: { ...LISTED.arguments, jobs: [] } }]),
+    ],
+  });
+  await workspace(addEntry(ENTRY));
+  const search = started(await flow.here(HERE));
+  const first = await look(search);
+  assert.deepEqual([first.jobs.length, first.onPage, first.leftOnPage], [1, 1, 1]);
+  const more = { search: String(search), wishes: [], agreed: null, more: true };
+  assert.equal(started(await flow.here(more)), search);
+  const second = await look(search);
+  assert.doesNotMatch(told[2] ?? "", /Map Editor/);
+  assert.deepEqual([second.jobs.length, second.onPage, second.leftOnPage], [2, 2, 0]);
+  // With every job of the page in the list, that is its end and no failure.
+  await flow.here(more);
+  const third = await look(search);
+  assert.deepEqual([third.stage, third.problem, third.jobs.length], ["done", "nothingNew", 2]);
+});
+
+void test("the next jobs of a list are read only while its page is the one on show", async () => {
+  const page = { address: LIST };
+  const { flow, look, seen } = await flowOn({
+    turns: [() => fakeHarness([LISTED])],
+    profile: false,
+    page,
+  });
+  const search = started(await flow.here(HERE));
+  await look(search);
+  const more = { search: String(search), wishes: [], agreed: null, more: true };
+  seen.address = `https://${SITE}/job/1`;
+  assert.deepEqual(await flow.here(more), whyNot("otherPage"));
+  assert.equal(seen.reads, 1);
+  // The site may note the job the person looks at in the address of its list.
+  seen.address = `${LIST}&open=1`;
+  assert.equal(started(await flow.here(more)), search);
+});
+
 void test("a wish taken off keeps its answers, so it can come back with no AI", async () => {
   let task = "";
   const { flow, look, workspace, seen } = await flowOn({

@@ -1,6 +1,8 @@
 // The pane of one search: its head, what it has to say, the one question, the list and its foot.
+import { JOBS_MAX } from "@applycalm/core/job-groups";
 import { Button } from "@applycalm/ui";
-import { useEffect, useState } from "react";
+import { ListPlus } from "lucide-react";
+import { use, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { CHOSEN_MAX, type FoundJob, type Look } from "../../shared/find-jobs.ts";
 import type { Settings } from "../../shared/settings.ts";
@@ -9,6 +11,7 @@ import { count, isolated } from "../format.ts";
 import { useFrameData } from "../frame/frame-data.ts";
 import { SaveNotice } from "../frame/SaveNotice.tsx";
 import { useLocale } from "../i18n.ts";
+import { FindHereContext } from "./find-here.ts";
 import { foundList, type FoundList } from "./found-list.ts";
 import { JobGroup, LeftOut, type RowActions } from "./JobRows.tsx";
 import { type LookActions, useLookActions } from "./look-actions.ts";
@@ -95,24 +98,51 @@ function Foot({ chosen, onStart }: { readonly chosen: number; readonly onStart: 
   );
 }
 
+/** The way to the jobs that are not in the list yet: on this page first, then on the site's next. */
+function MoreJobs({ look }: { readonly look: Look }) {
+  const { t } = useTranslation();
+  const locale = useLocale();
+  const here = use(FindHereContext);
+  const { stage, jobs, total, onPage, leftOnPage } = look;
+  if (stage !== "done" || jobs.length === 0) return null;
+  if (leftOnPage === 0)
+    return total === null || total <= jobs.length ? null : (
+      <p className="px-4 py-3 text-small text-ink-muted">{t("findJobs.look.nextPage")}</p>
+    );
+  const next = Math.min(leftOnPage, JOBS_MAX);
+  return (
+    <div className="flex flex-wrap items-center gap-3 px-4 py-3">
+      <Button size="small" icon={ListPlus} disabled={here?.pressing} onClick={here?.more}>
+        {t("findJobs.look.readMore", { count: next, n: count(next, locale) })}
+      </Button>
+      <span className="text-small text-ink-muted">
+        {t("findJobs.look.readSoFar", {
+          n: count(onPage, locale),
+          all: count(onPage + leftOnPage, locale),
+        })}
+      </span>
+    </div>
+  );
+}
+
 interface GroupsProps {
+  readonly look: Look;
   readonly list: FoundList;
-  /** How many jobs of the page have no link of their own. */
-  readonly unlinked: number;
   readonly rows: RowActions;
 }
 
-function Groups({ list, unlinked, rows }: GroupsProps) {
+function Groups({ look, list, rows }: GroupsProps) {
   const { t } = useTranslation();
   const locale = useLocale();
   // With none listed, the notice in place of the list says it.
-  const total = list.good.length + list.look.length + list.out.length;
+  const { unlinked, jobs } = look;
   return (
     <>
       <JobGroup name={t("findJobs.look.good")} rows={list.good} actions={rows} />
       <JobGroup name={t("findJobs.look.worth")} rows={list.look} actions={rows} />
       <LeftOut rows={list.out} actions={rows} />
-      {unlinked === 0 || total === 0 ? null : (
+      <MoreJobs look={look} />
+      {unlinked === 0 || jobs.length === 0 ? null : (
         <p className="px-4 py-3 text-small text-ink-muted">
           {t("findJobs.look.unlinked", { count: unlinked, n: count(unlinked, locale) })}
         </p>
@@ -158,7 +188,7 @@ export function LookPane({ look, settings, cover }: LookPaneProps) {
             <Question key={question.label} fact={question} answer={actions.answer} />
           )}
         </div>
-        <Groups list={list} unlinked={look.unlinked} rows={rows} />
+        <Groups look={look} list={list} rows={rows} />
       </div>
       {look.jobs.length === 0 ? null : (
         <Foot chosen={chosen.length} onStart={() => setAsks(jobs)} />

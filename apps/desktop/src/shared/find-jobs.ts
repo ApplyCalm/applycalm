@@ -37,11 +37,11 @@ const FoundJobSchema = Schema.Struct({
 export type FoundJob = typeof FoundJobSchema.Type;
 
 /**
- * Why a look gave less than the person asked for: the page had no list, the AI gave no answer, the
- * profile is empty, or why the AI would not run.
+ * Why a look gave less than the person asked for: the page had no list or no job the list had not,
+ * the AI gave no answer, the profile is empty, or why the AI would not run.
  */
 export const LookProblemSchema = Schema.Union([
-  Schema.Literals(["noList", "noAnswer", "noProfile"]),
+  Schema.Literals(["noList", "nothingNew", "noAnswer", "noProfile"]),
   RefusedReasonSchema,
 ]);
 export type LookProblem = typeof LookProblemSchema.Type;
@@ -71,6 +71,9 @@ const LookSchema = Schema.Struct({
   lookedAt: Schema.NullOr(Schema.String),
   total: Schema.NullOr(Schema.Int),
   unlinked: Schema.Int,
+  /** How many jobs of the page read last are in the list, and how many like them are not yet. */
+  onPage: Schema.Int,
+  leftOnPage: Schema.Int,
   jobs: Schema.Array(FoundJobSchema),
 });
 export type Look = typeof LookSchema.Type;
@@ -114,11 +117,20 @@ export const LookHereSchema = Schema.Struct({
       to: ShownAgentSchema,
     }),
   ),
+  /** Whether they asked for the next jobs of the page the search was read from. */
+  more: Schema.Boolean,
 });
 export type LookHere = typeof LookHereSchema.Type;
 
-/** Why a page is not read. */
-const Refused = Schema.Literals(["noPage", "private", "signIn", "agentAtWork", "unreadable"]);
+/** Why a page is not read. `otherPage`: it is not the one whose next jobs the person asked for. */
+const Refused = Schema.Literals([
+  "noPage",
+  "otherPage",
+  "private",
+  "signIn",
+  "agentAtWork",
+  "unreadable",
+]);
 export type LookRefused = typeof Refused.Type;
 
 const LookStartedSchema = Schema.Union([

@@ -120,7 +120,8 @@ function OwnProblem({ look, problem, actions, list }: NoticeProps & { readonly p
 function Refused({ look, settings, actions }: NoticeProps) {
   const { t } = useTranslation();
   const { problem, resetsAt } = look;
-  if (problem === null || problem === "provider" || isOwn(problem)) return null;
+  if (problem === null || problem === "provider" || problem === "nothingNew" || isOwn(problem))
+    return null;
   return (
     <RunRefused
       refused={{ reason: problem, ...(resetsAt === null ? {} : { resetsAt: new Date(resetsAt) }) }}
@@ -171,6 +172,16 @@ export function LookNotice(props: NoticeProps) {
     return (
       <Notice icon={Scale} iconClass="text-ink-muted" title={left}>
         <TryAgain actions={actions} unjudged={unjudged} />
+      </Notice>
+    );
+  if (problem === "nothingNew")
+    return (
+      <Notice
+        icon={FileSearch}
+        iconClass="text-ink-muted"
+        title={t("findJobs.state.nothingNewTitle")}
+      >
+        <p className="text-small text-ink-muted">{t("findJobs.state.nothingNew")}</p>
       </Notice>
     );
   return good.length + worth.length === 0 && out.length > 0 ? (
