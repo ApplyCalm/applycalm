@@ -150,6 +150,10 @@ void test("a disguised name is refused", () => {
     "Load more\u202E",
     "\u{1D40B}oad\u2060 more",
     "Load m\u03BFre",
+    // Letters in circles, squares and flags, which read as signs.
+    "Load more \u{1F150}\u{1F15F}\u{1F15F}\u{1F15B}\u{1F168}",
+    "Load more \u{1F170}\u{1F17F}",
+    "Load more \u{1F1E6}\u{1F1F5}",
   ];
   for (const name of odd) assert.equal(verdictOf({ ...MORE, name, shows: [] }), ONLY, name);
   assert.equal(
@@ -164,6 +168,8 @@ void test("a control that shows the person other words than its name's is refuse
     ["Apply"],
     ["Load more", "Easy Apply"],
     ["Load more\u200B"],
+    ["\u{1F150}\u{1F15F}\u{1F15F}\u{1F15B}\u{1F168}"],
+    ["\u{1F1E6}\u{1F1F5}\u{1F1F5}\u{1F1F1}\u{1F1FE}"],
     ["حفظ"],
     "unread",
   ] as const)

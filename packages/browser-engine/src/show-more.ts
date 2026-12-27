@@ -1,6 +1,7 @@
 // The acts of a turn that looks for jobs, of which the guard lets through one: the press that shows
 // more of the list (guard/more.ts, ARCHITECTURE §4.4). A change here is the owner's to read line by
 // line (AGENTS.md, rule 28).
+import { setTimeout } from "node:timers/promises";
 import type { WebContents } from "electron";
 import type { ElementHandle, Frame, Page } from "playwright-core";
 import { talksBySocket } from "./agent-press.ts";
@@ -60,6 +61,8 @@ const POSTED: MoreAnswer = { handoff: "button_needs_human", pagePosted: true };
 const OFF_SITE: MoreAnswer = { handoff: "site_not_confirmed" };
 // How long a press waits for its control to show and to take a press.
 const PRESS_MS = 5000;
+// How long a page has to say which site the control's frame shows after a press.
+const SITE_MS = 1000;
 
 /** The turn at work, and how many times it pressed. */
 interface Turn {
@@ -77,6 +80,14 @@ interface OnControl {
   readonly tab: Page;
   readonly page: WebContents;
   readonly seen: Seen;
+  /** How many sends of the page were stopped before the act. */
+  readonly posted: number;
+}
+
+/** What an act came to within the read, on the tab's page. */
+interface Done {
+  readonly page: WebContents;
+  readonly answer: MoreAnswer | { readonly opens: string };
 }
 
 /**
@@ -142,9 +153,12 @@ async function pressMore(
   const working = { ended: turn.stops, stillAtWork: turn.stillAtWork };
   const pressed = await pressStep(element, pressedByBrowser(control), page, working);
   if (!pressed) return NEEDS_HUMAN;
+  // A page whose load waits for the person says nothing more, and what it sent is told of anyway.
+  if (postsRefused(page) !== on.posted) return ACTED;
   // The list, or the page around its frame, may be another site's by now.
-  const shown = [page.getURL(), ...(frame.isDetached() ? [] : [await addressOf(frame)])];
-  return shown.every((one) => onConfirmedSite(one, turn.sites)) ? ACTED : OFF_SITE;
+  const waits = () => setTimeout(SITE_MS, "", { signal: turn.stops, ref: false });
+  const at = frame.isDetached() ? page.getURL() : await Promise.race([addressOf(frame), waits()]);
+  return [page.getURL(), at].every((one) => onConfirmedSite(one, turn.sites)) ? ACTED : OFF_SITE;
 }
 
 /** What `cause`, which stopped a press or a load, answers, once the turn still is at work. */
@@ -174,17 +188,24 @@ async function openMore(turn: Turn, page: WebContents, ref: string, address: str
   return onConfirmedSite(moved.opened.address, turn.sites) ? ACTED : OFF_SITE;
 }
 
+/** What the act on the control `ref` came to, once the link it may name is open. */
+async function toldOf(turn: Turn, ref: string, done: Done | undefined): Promise<MoreAnswer> {
+  if (done === undefined) return { refused: turn.reader.boxWaits() ? "page_box" : "not_read" };
+  const { page, answer } = done;
+  return "opens" in answer ? openMore(turn, page, ref, answer.opens) : answer;
+}
+
 /** Takes `act` on the latest read of the tab, and opens the link it names once the read is over. */
 async function takeMore(turn: Turn, act: OnControl["act"]): Promise<MoreResult> {
   const { reader } = turn;
-  const done = await reader.inRead(async (tab, all, page) => {
+  const done = await reader.inRead(async (tab, all, page): Promise<Done> => {
     await pressOver(page, { ended: turn.stops, stillAtWork: turn.stillAtWork });
     const seen = all.get(act.ref);
     if (seen === undefined) return { page, answer: { refused: "unknown_element" } as const };
     // Before anything counts as the agent's, which would end the person's own press.
     turn.stillAtWork();
     const posted = postsRefused(page);
-    const on = { turn, act, tab, page, seen };
+    const on = { turn, act, tab, page, seen, posted };
     const lookup = await agentMoves(() =>
       withElement(tab, act.ref, (element) =>
         pressMore(element, on).catch((cause: unknown) => failedMore(cause, turn)),
@@ -198,12 +219,13 @@ async function takeMore(turn: Turn, act: OnControl["act"]): Promise<MoreResult> 
     const sent = workerStopped(page) || postsRefused(page) !== posted;
     return { page, answer: sent ? POSTED : answer };
   });
-  if (done === undefined) return { refused: reader.boxWaits() ? "page_box" : "not_read" };
-  const { page, answer } = done;
-  const told = "opens" in answer ? await openMore(turn, page, act.ref, answer.opens) : answer;
+  const told = await toldOf(turn, act.ref, done);
+  // The person may have taken the tab since. One that went to them with what the page sent was not
+  // taken, so the agent still hears of that.
+  if (!("pagePosted" in told) || turn.stops.aborted) turn.stillAtWork();
   // The agent hears nothing more of the person's tab.
   const theirs = "refused" in told && told.refused === "persons_tab";
-  return !theirs && boxCame(page) ? { ...told, openedBox: true } : told;
+  return !theirs && done !== undefined && boxCame(done.page) ? { ...told, openedBox: true } : told;
 }
 
 /**

@@ -53,6 +53,8 @@ async function shows(tab: Tab) {
     "View more results",
     "Mehr laden",
     "Weitere laden",
+    "Visa fler",
+    "Visa mer",
   ];
   const answers = await each(names, turnOn(tab));
   return { answers, jobs: await jobsIn(tab), pressed: await pressedIn(tab.page) };
@@ -227,6 +229,36 @@ async function works(tab: Tab) {
   return { link, taken };
 }
 
+/** The person takes the tab once the page heard the press, while the act waits for the page. */
+async function takes(tab: Tab) {
+  await goBack(tab);
+  const taken = new AbortController();
+  const act = turnOn(tab, {
+    taken: taken.signal,
+    mayDrive: () => {
+      if (taken.signal.aborted) throw new PersonsTab();
+    },
+  });
+  const heard = inPage(
+    tab.page,
+    'new Promise((done) => document.getElementById("untyped").addEventListener("click", () => done(true)))',
+  );
+  const answer = act("Show more jobs");
+  await heard;
+  taken.abort();
+  return answer;
+}
+
+/** A press in a frame of the page's own, whose move of the tab waits for the person. */
+async function hangs(tab: Tab) {
+  await goBack(tab);
+  const answer = await turnOn(tab)("Weitere Stellenangebote anzeigen");
+  const said = { answer, sites: sitesOf(tab), stays: pathOf(tab) };
+  dropForms();
+  personActs(tab.page);
+  return said;
+}
+
 const actsOfTab = (run: Run): Promise<void> =>
   pressesOf(run, async (tab) => ({
     shows: await shows(tab),
@@ -244,6 +276,8 @@ const turnsOfTab = (run: Run): Promise<void> =>
     opens: await opens(tab),
     leaves: await leaves(tab),
     works: await works(tab),
+    takes: await takes(tab),
+    hangs: await hangs(tab),
   }));
 
 export const moreOfTab = (name: "more" | "more-turns", run: Run): Promise<void> =>
