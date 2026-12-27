@@ -99,18 +99,25 @@ function useLine(shown: PageShown, { job, ...around }: Around) {
   });
 }
 
-/** The company in the bar at the top, once the computer named one. */
+/** Puts the company of `job` in the bar at the top, once the computer named one. */
 function useCompany(job: PhoneJob | undefined, navigation: Props["navigation"]) {
   const { t } = useTranslation();
   const title = job?.company ?? t("live.title");
   useEffect(() => navigation.setOptions({ title }), [navigation, title]);
+  return job;
+}
+
+interface Asking {
+  /** Whether a form waits for its Send it, which comes first and has the one main button. */
+  readonly held: boolean;
+  readonly leaves: () => void;
 }
 
 /** The site card's question, and back to the application with its answer, where the rest shows. */
-function askOf(now: JobNow, shown: PageShown, leaves: () => void): SiteAsk | undefined {
+function askOf(now: JobNow, shown: PageShown, { held, leaves }: Asking): SiteAsk | undefined {
   const { job, open, old, sending } = now;
   const site = siteHere(job?.site ?? null, shown);
-  if (job === undefined || site === undefined) return undefined;
+  if (job === undefined || site === undefined || held) return undefined;
   const { domain, asked } = site;
   const answers = (confirmed: boolean) => {
     void open.press({
@@ -130,8 +137,7 @@ export function Live({ route, navigation }: Props) {
   const { application } = route.params;
   const { page, shown } = useLivePage(application);
   const now = useJob(application);
-  const { job } = now;
-  useCompany(job, navigation);
+  const job = useCompany(now.job, navigation);
   const keyboard = useKeyboard();
   const reader = useScreenReader();
   const [over, setOver] = useState<Over>();
@@ -158,6 +164,7 @@ export function Live({ route, navigation }: Props) {
     );
   if (empty) return <NoPage gone={shown.gone} {...{ job, route, navigation }} />;
   const ready = open && shown.asking === undefined;
+  const leaves = () => navigation.popTo("application", route.params);
   return (
     <View
       // The second press of a double one on a sheet is meant for the sheet.
@@ -176,7 +183,7 @@ export function Live({ route, navigation }: Props) {
       <PagePicture {...{ page, shown }} typing={keyboard.up || shown.typing !== undefined} />
       <ControlBar
         {...{ page, shown, ready, closed, line }}
-        ask={askOf(now, shown, () => navigation.popTo("application", route.params))}
+        ask={askOf(now, shown, { held: form !== undefined, leaves })}
         raised={under.up}
         onSend={form && (() => setOver({ form: form.form }))}
       />

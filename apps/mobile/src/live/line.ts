@@ -67,8 +67,8 @@ export function lineOf(now: Now): Line | undefined {
   if (page !== undefined) return page;
   // Whoever has the page reads its message over it.
   if (box !== undefined && !yours) return now.drawn ? "message" : "messageThere";
-  if (now.late) return "late";
   if (held) return yours ? "held" : "takeToSend";
+  if (now.late) return "late";
   if (yours) return now.review ? "review" : "yours";
   // Take control stands under it, and says all there is of a page nobody holds.
   return working ? "working" : undefined;

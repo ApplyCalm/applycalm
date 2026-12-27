@@ -377,7 +377,7 @@
     "noPage": "No page open"
   },
   "live": {
-    "late": "No picture of this page has come yet. If it stays so, look at the page on your computer.",
+    "late": "No new picture of this page has come. If it stays so, look at the page on your computer.",
     "title": "Live page",
     "open": "Open the page",
     "loading": "The page is loading",

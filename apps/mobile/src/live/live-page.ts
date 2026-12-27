@@ -1,6 +1,6 @@
 // One application's page on the phone, as it is on the computer now: its newest picture, who holds
 // the tab, and what became of what the person did. Nothing of it stays once it leaves the screen.
-import type { Became } from "@applycalm/core/phone-link/live-tab";
+import type { Became, Picture } from "@applycalm/core/phone-link/live-tab";
 import type { FromComputer } from "@applycalm/core/phone-link/messages";
 import type { Clock } from "../link/clock.ts";
 import type { PhoneLink } from "../link/phone-link.ts";
@@ -330,11 +330,20 @@ export class LivePage {
     if (!("tab" in message) || message.tab !== this.#watching) return;
     if (message.type === "picture") {
       LivePage.#frames += 1;
-      const address = this.#shown.tab?.address ?? "";
+      const address = this.#addressOf(message);
       this.#shows({ coming: { key: LivePage.#frames, address, picture: message } });
     } else if (message.type === "control") this.#controls(message);
     else if (message.type === "unwatched") this.#unwatched();
     else this.#wants(message);
+  }
+
+  /** Where the page of `picture` was. The computer names the tab's address apart from its pictures,
+   * so one more of the document before can come once the tab has the next address. */
+  #addressOf({ tab, document }: Picture): string {
+    const { coming, drawn, tab: now } = this.#shown;
+    const before = coming ?? drawn;
+    const same = before?.picture.tab === tab && before.picture.document === document;
+    return same ? before.address : (now?.address ?? "");
   }
 
   #controls({ yours: now, locked: lock }: Control): void {

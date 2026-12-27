@@ -20,8 +20,6 @@ const at = (address: string) => ({
 
 void test("the live page asks whose site it is while it shows the very page asked about", () => {
   assert.equal(siteHere(SITE, at(SITE.address)), SITE);
-  // What a site adds behind the path names no other page, and neither does a last slash.
-  assert.equal(siteHere(SITE, at(`${SITE.address}/?from=board#form`)), SITE);
   assert.equal(siteHere(SITE, at("https://Jobs.Orchard.example/garden-planner/apply")), SITE);
 });
 
@@ -32,6 +30,9 @@ void test("another employer's page, port or scheme on the same host is answered 
     undefined,
   );
   assert.equal(siteHere(SITE, at("http://jobs.orchard.example/garden-planner/apply")), undefined);
+  // On some hosts the employer stands behind the path alone.
+  for (const more of ["?for=another-firm", "#/another-firm", "/"])
+    assert.equal(siteHere(SITE, at(SITE.address + more)), undefined);
 });
 
 void test("the picture before the person has to be of that page too", () => {
@@ -66,5 +67,6 @@ void test("nobody is asked about a page before they saw it, or that did not open
   assert.equal(siteHere(SITE, { ...here, drawn: undefined }), undefined);
   assert.equal(siteHere(SITE, { ...here, bar: { ...BAR, failed: "ERR_FAILED" } }), undefined);
   assert.equal(siteHere(SITE, { ...here, bar: { ...BAR, crashed: true } }), undefined);
-  assert.equal(siteHere(SITE, { ...here, bar: undefined }), SITE);
+  // The computer says of the tab it shows alone whether its page opened.
+  assert.equal(siteHere(SITE, { ...here, bar: undefined }), undefined);
 });
