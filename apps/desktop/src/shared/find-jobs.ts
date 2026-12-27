@@ -5,6 +5,7 @@ import { Schema } from "effect";
 import { RefusedReasonSchema } from "./import.ts";
 import { ApplicationIdSchema } from "./job.ts";
 import { SearchIdSchema } from "./searches.ts";
+import { ShownAgentSchema } from "./shown-agent.ts";
 
 /** The most jobs one yes starts. */
 export const CHOSEN_MAX = 10;
@@ -99,8 +100,13 @@ export const LookHereSchema = Schema.Struct({
   search: Schema.NullOr(SearchIdSchema),
   /** What a new search starts with. */
   wishes: Wishes,
-  /** The site whose card the person said yes to just now. */
-  agreed: Schema.NullOr(Schema.String.check(Schema.isPattern(/^[^\s/]{1,255}$/))),
+  /** The site whose card the person said yes to just now, and the AI that card named. */
+  agreed: Schema.NullOr(
+    Schema.Struct({
+      site: Schema.String.check(Schema.isPattern(/^[^\s/]{1,255}$/)),
+      to: ShownAgentSchema,
+    }),
+  ),
 });
 export type LookHere = typeof LookHereSchema.Type;
 
@@ -142,10 +148,18 @@ export const StartChosenSchema = Schema.Struct({
   ),
   /** Whether each goes on by itself once a usage limit it ended at resets. */
   goOn: Schema.Boolean,
+  /** The AI the person was told these go to. */
+  to: ShownAgentSchema,
 });
 export type StartChosen = typeof StartChosenSchema.Type;
-/** How many applications the yes made. A job with an application of its own by then made none. */
-export const parseStartedCount = Schema.decodeUnknownSync(Schema.Int);
+const ChosenStartedSchema = Schema.Union([
+  /** How many applications the yes made. A job with one of its own by then made none. */
+  Schema.Struct({ kind: Schema.Literal("started"), count: Schema.Int }),
+  /** They would go to another AI than the yes named, so no more were started. */
+  Schema.Struct({ kind: Schema.Literal("agentChanged") }),
+]);
+export type ChosenStarted = typeof ChosenStartedSchema.Type;
+export const parseChosenStarted = Schema.decodeUnknownSync(ChosenStartedSchema);
 
 export const FIND_CHANNELS = {
   list: "find:list",
@@ -179,7 +193,7 @@ export interface FindBridge {
   readonly setLookFilter: (set: SetFilter) => Promise<void>;
   /** Opens a job's own page or the list's in the browser, or gives false when it did not open. */
   readonly openLookJob: (job: JobRowId) => Promise<boolean>;
-  readonly startChosen: (chosen: StartChosen) => Promise<number>;
+  readonly startChosen: (chosen: StartChosen) => Promise<ChosenStarted>;
   /** Calls `listener` when a look or its jobs change. */
   readonly onLooksChanged: (listener: () => void) => () => void;
 }

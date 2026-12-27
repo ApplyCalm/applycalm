@@ -8,6 +8,8 @@ import { partsOf, wishesOf, withWishes } from "./wishes.ts";
 
 export interface Sought {
   readonly wishes: readonly string[];
+  /** Whether the chips are those of the profile, as the person changed none. */
+  readonly fromProfile: boolean;
   readonly setWishes: (wishes: readonly string[]) => void;
   readonly text: string;
   readonly setText: (text: string) => void;
@@ -43,5 +45,6 @@ export function useSought(): Sought {
     setTrouble(typeof all === "string" ? all : undefined);
     return typeof all === "string" ? undefined : all;
   };
-  return { wishes, setWishes, text, setText, trouble, join };
+  const fromProfile = own === undefined && wishes.length > 0;
+  return { wishes, fromProfile, setWishes, text, setText, trouble, join };
 }

@@ -57,5 +57,5 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-27 The council on [#535](https://github.com/ApplyCalm/applycalm/pull/535) found that the text of a page, with what the person typed, stayed in the app's memory after the read. It is forgotten as soon as the read or the act is over.
 - 2026-12-27 A read of a page no longer works out the same text up to twelve times, which had made it about 50% slower since 2026-12-24. Three runs of phone-turns failed on this Mac as its jobs ran on the four small cores, and pass on all cores.
 - 2026-12-27 The tests that wait for a file made by a stand-in program look for it again and again. A watch of a folder may miss it on a Mac, which stopped commits in opencode.test.ts.
+- 2026-12-27 Find jobs ran end to end with a scripted AI in English and Arabic, and what its pictures showed is fixed
 - 2026-12-27 A page opened from the site card closes with a deleted application, but not an address typed over it nor a copy's page with the same form, never shows in a new one, and the full line says that closing such a page makes room.
-- 2026-12-27 Find jobs on the page the person has open: a page in the sidebar, a button above the browser, one card for each new site, the jobs in three groups with what fits and what is missing, and one yes that puts up to ten of them in the line.

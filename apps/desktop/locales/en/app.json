@@ -1861,6 +1861,7 @@
     "ask": "What job are you looking for?",
     "placeholder": "For example, Frontend jobs in Berlin or remote, no agencies",
     "next": "Next, open a site",
+    "fromProfile": "From your profile",
     "yours": "What you look for",
     "remote": "remote",
     "add": "Add",
@@ -2001,7 +2002,8 @@
       "submit": "Nothing reaches an employer until you press Submit on each form.",
       "cancel": "Cancel",
       "yes": "Start",
-      "failed": "Could not start. Try again."
+      "failed": "Could not start. Try again.",
+      "agentChanged": "The AI these go to has changed. Check it above, then press Start again."
     }
   },
   "picker": {

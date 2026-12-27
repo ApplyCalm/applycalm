@@ -8,7 +8,7 @@ import type { Look } from "../../shared/find-jobs.ts";
 import { count, isolated, type Locale } from "../format.ts";
 import { useLocale } from "../i18n.ts";
 import { pickerWords } from "../picker-words.ts";
-import { ADD_CHIP, Chip, Chips } from "./Chips.tsx";
+import { ADD_CHIP, ADD_ITEM, Chip, Chips } from "./Chips.tsx";
 import { FIND_ROUTE } from "./find-route.ts";
 import type { Chip as Used, FoundList, Offer } from "./found-list.ts";
 import type { LookActions } from "./look-actions.ts";
@@ -47,7 +47,7 @@ function statusWords(t: TFunction, look: Look, unjudged: number, locale: Locale)
   if (stage === "reading") return t("findJobs.look.reading", { site });
   if (stage === "judging")
     return t("findJobs.look.judging", { count: unjudged, n: count(unjudged, locale) });
-  if (jobs.length === 0) return undefined;
+  if (jobs.length === 0) return site;
   const read = jobs.length;
   const n = count(read, locale);
   return total === null || total <= read
@@ -141,6 +141,7 @@ export function LookHead({ look, list, actions }: LookHeadProps) {
           <IconButton
             icon={ExternalLink}
             name={t("findJobs.look.page")}
+            className="-my-1.5"
             onClick={actions.openPage}
           />
         )}
@@ -153,7 +154,7 @@ export function LookHead({ look, list, actions }: LookHeadProps) {
               return <Chip key={name} name={name} onRemove={() => actions.takeOff(chip)} />;
             })}
             {offers.length === 0 ? null : (
-              <li>
+              <li className={ADD_ITEM}>
                 <FilterPicker offers={offers} onPick={actions.offer} />
               </li>
             )}

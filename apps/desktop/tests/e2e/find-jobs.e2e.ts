@@ -8,7 +8,7 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import type { Page } from "playwright-core";
-import { startFormServer } from "../forms/server.ts";
+import { startedSites, startFormServer } from "../forms/server.ts";
 import { freshFolder, LIMIT, setPageSize, shown, startApp, STEP_MS, watchFront } from "./app.ts";
 import {
   applicationTurn,
@@ -25,6 +25,7 @@ import {
   scriptTurns,
   SITE,
 } from "./find-jobs-steps.ts";
+import { attachmentShot } from "./fit-steps.ts";
 import { toldTasks } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 
@@ -37,6 +38,7 @@ mkdirSync(shots, { recursive: true });
 const FORM = forms.pageUrl("greenhouse");
 const listAt = (page: Parameters<typeof forms.pageUrl>[0]) =>
   forms.pageUrl(page).replace("127.0.0.1", SITE);
+startedSites.push(new URL(listAt("jobs-en")).origin);
 const main = (page: Page) => page.locator("main");
 const groupOf = (page: Page, name: string) => main(page).getByRole("region", { name });
 const button = (page: Page, name: string) => main(page).getByRole("button", { name, exact: true });
@@ -132,9 +134,10 @@ async function startsTwo({ page, say, language, picture }: Way) {
   await picture("yes");
   await dialog.getByRole("button", { name: say("findJobs.start.yes"), exact: true }).click();
   await shown(page.locator("[data-part=begun]"), { timeout: STEP_MS });
-  for (const { title } of chosen)
+  for (const { title } of chosen) {
     await shown(jobRow(page, title).getByRole("link"), { timeout: STEP_MS });
-  assert.equal(await boxes.count(), jobsOf(language).length - 2);
+    assert.equal(await jobRow(page, title).getByRole("checkbox").count(), 0);
+  }
 }
 
 /** Both applications stand in the app: one at work or asking, the other after it in the line. */
@@ -194,10 +197,10 @@ for (const { language, list, appearance } of [
       const app = await startApp(userData, { language, appearance }, { siteHere: SITE });
       const { page } = app;
       const picture = (name: string) =>
-        page.screenshot({ path: join(shots, `${language}-${appearance}-${name}.png`) });
+        attachmentShot(page, join(shots, `${language}-${appearance}-${name}.png`));
       const way: Way = { page, say: messagesOf(language), language, picture };
       try {
-        await setPageSize(page, { width: 1280, height: 800 });
+        await setPageSize(page, { width: 1280, height: 760 });
         await savePerson(page, language);
         await begins(way);
         await agrees(way, userData, listAt(list));
@@ -223,19 +226,19 @@ void test(
     const app = await startApp(userData, settings, { siteHere: SITE });
     try {
       const { page } = app;
-      await setPageSize(page, { width: 1280, height: 800 });
+      await setPageSize(page, { width: 1280, height: 760 });
       await savePerson(page, "en");
       await page.goto("applycalm://app/index.html#find/new");
       await openList(page, say, listAt("account"));
       await findHere(page, say).click();
       await shown(page.getByRole("alert").filter({ hasText: say("findJobs.here.private") }));
-      await page.screenshot({ path: join(shots, "en-dark-private.png") });
+      await attachmentShot(page, join(shots, "en-dark-private.png"));
       await openList(page, say, listAt("jobs-drawn"));
       await pressAndAgree(page, say);
       await shown(jobRow(page, "Office Manager").getByText("You run our office in Vienna."), {
         timeout: STEP_MS,
       });
-      await page.screenshot({ path: join(shots, "en-dark-drawn.png") });
+      await attachmentShot(page, join(shots, "en-dark-drawn.png"));
     } finally {
       await app.close();
     }
@@ -275,10 +278,9 @@ void test("a look that ends early keeps what it found and offers a way on", LIMI
   const app = await startApp(userData, settings, { siteHere: SITE });
   const { page } = app;
   const notice = (words: Parameters<Say>[0]) => main(page).getByText(say(words), { exact: true });
-  const picture = (name: string) =>
-    page.screenshot({ path: join(shots, `en-light-ends-${name}.png`) });
+  const picture = (name: string) => attachmentShot(page, join(shots, `en-light-ends-${name}.png`));
   try {
-    await setPageSize(page, { width: 1280, height: 800 });
+    await setPageSize(page, { width: 1280, height: 760 });
     await page.goto("applycalm://app/index.html#find/new");
     await openList(page, say, listAt("jobs-drawn"));
     await pressAndAgree(page, say);

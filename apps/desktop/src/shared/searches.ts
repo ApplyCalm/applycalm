@@ -48,3 +48,10 @@ export const PutInSearchSchema = Schema.Struct({
   search: Schema.NullOr(SearchIdSchema),
 });
 export type PutInSearch = typeof PutInSearchSchema.Type;
+
+/** What a search is called: the person's wishes, or its first page's title or site. */
+export function searchNameOf(wishes: readonly string[], title = "", site = ""): string {
+  const comma = wishes.some((wish) => /\p{Script=Arabic}/u.test(wish)) ? "، " : ", ";
+  const name = wishes.join(comma).trim() || title.trim() || site;
+  return name.slice(0, SEARCH_NAME_MAX).trim();
+}

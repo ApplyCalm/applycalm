@@ -5,8 +5,10 @@ import { X } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
-/** The look of the button that adds a chip. */
-export const ADD_CHIP = `inline-flex h-8 shrink-0 items-center gap-1.5 rounded-control border border-dashed border-line-strong px-2 text-small text-ink-muted hover:bg-lit hover:text-ink ${FOCUS}`;
+/** The dashed frame of the button that adds a chip, which the row's item has as each chip does. */
+export const ADD_ITEM =
+  "flex min-h-8 shrink-0 items-stretch rounded-control border border-dashed border-line-strong";
+export const ADD_CHIP = `inline-flex items-center gap-1.5 rounded-control px-2 text-small text-ink-muted hover:bg-lit hover:text-ink ${FOCUS}`;
 
 export function Chips({
   label,

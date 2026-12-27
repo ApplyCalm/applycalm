@@ -11,7 +11,9 @@ import { endRun, startRun } from "@applycalm/core/runs";
 import { addedTo } from "@applycalm/core/searches";
 import { startsChosen } from "../../src/main/find-chosen.ts";
 import type { StartsAs } from "../../src/main/job-start.ts";
+import { runAgent } from "../../src/main/run-agent.ts";
 import { openWorkspace } from "../../src/main/workspace.ts";
+import type { Settings } from "../../src/shared/settings.ts";
 
 const at = (job: number) => `https://jobs.example.com/job/${job}`;
 const JOBS = [1, 2, 3].map((job) => ({
@@ -24,6 +26,9 @@ const JOBS = [1, 2, 3].map((job) => ({
   wishes: {},
   facts: [],
 }));
+const SETTINGS: Settings = { language: "en", appearance: "system" };
+const CODEX = { provider: "codex", model: null } as const;
+const count = (made: number) => ({ kind: "started", count: made });
 const RESET = "2099-01-01T00:00:00.000Z";
 
 async function listOn() {
@@ -34,7 +39,7 @@ async function listOn() {
   const sent: string[] = [];
   const told: number[] = [];
   const waits: (readonly [number, number])[] = [];
-  const now = { goesOn: true };
+  const now = { goesOn: true, agent: runAgent("", SETTINGS, undefined) };
   const chosen = startsChosen({
     workspace,
     start: async (address: string, { roleTitle = null, search: into = null }: StartsAs) => {
@@ -49,6 +54,8 @@ async function listOn() {
       const application = await workspace(addedTo(into, addApplication(job)));
       return { kind: "started", application };
     },
+    settings: () => SETTINGS,
+    agentOf: () => now.agent,
     goOnAt: async (application, run) => {
       waits.push([application, run]);
       return now.goesOn;
@@ -59,13 +66,14 @@ async function listOn() {
     search: String(search),
     jobs: rows.map((row) => String(jobs[row]?.id)),
     goOn,
+    to: CODEX,
   });
   return { workspace, search, chosen, ask, sent, told, waits, now };
 }
 
 void test("one yes starts each chosen job, in the list's order, in its search", async () => {
   const { workspace, search, chosen, ask, sent, told } = await listOn();
-  assert.equal(await chosen.start(ask([2, 0])), 2);
+  assert.deepEqual(await chosen.start(ask([2, 0])), count(2));
   assert.deepEqual(sent, [at(1), at(3)]);
   assert.equal(told.length, 2);
   const { jobs } = await workspace(lookOf(search));
@@ -75,10 +83,17 @@ void test("one yes starts each chosen job, in the list's order, in its search", 
   );
 });
 
+void test("a yes for one AI starts nothing with another", async () => {
+  const { chosen, ask, sent, now } = await listOn();
+  now.agent = runAgent("", { ...SETTINGS, piModel: "anthropic/claude" }, undefined);
+  assert.deepEqual(await chosen.start(ask([0, 1])), { kind: "agentChanged" });
+  assert.deepEqual(sent, []);
+});
+
 void test("a yes pressed twice starts each job once", async () => {
   const { chosen, ask, sent } = await listOn();
   const counts = await Promise.all([chosen.start(ask([0, 1])), chosen.start(ask([0, 1]))]);
-  assert.deepEqual(counts, [2, 0]);
+  assert.deepEqual(counts, [count(2), count(0)]);
   assert.deepEqual(sent, [at(1), at(2)]);
 });
 

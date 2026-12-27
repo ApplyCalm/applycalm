@@ -18,7 +18,7 @@ const takes = <S extends Schema.Top>(schema: S, input: unknown) => Schema.is(sch
 
 void test("a yes starts from one to ten jobs, each named once by its number", () => {
   const ids = Array.from({ length: CHOSEN_MAX }, (_, at) => String(at + 1));
-  const yes = { search: "4", jobs: ids, goOn: true };
+  const yes = { search: "4", jobs: ids, goOn: true, to: { provider: "codex", model: null } };
   assert.equal(CHOSEN_MAX, 10);
   assert.ok(takes(StartChosenSchema, yes));
   assert.ok(!takes(StartChosenSchema, { ...yes, jobs: [] }));
@@ -41,8 +41,12 @@ void test("a wish is some words on one line, and a look has at most a dozen", ()
 void test("the page never gives an address to read, only the site whose card it shows", () => {
   const ask = { search: null, wishes: [], agreed: null };
   assert.ok(takes(LookHereSchema, ask));
-  assert.ok(takes(LookHereSchema, { ...ask, search: "4", agreed: "jobs.example.com" }));
-  assert.ok(!takes(LookHereSchema, { ...ask, agreed: "https://jobs.example.com/list" }));
+  const to = { provider: "codex", model: null };
+  const agreed = { site: "jobs.example.com", to };
+  assert.ok(takes(LookHereSchema, { ...ask, search: "4", agreed }));
+  assert.ok(!takes(LookHereSchema, { ...ask, agreed: { site: agreed.site } }));
+  const list = { site: "https://jobs.example.com/list", to };
+  assert.ok(!takes(LookHereSchema, { ...ask, agreed: list }));
 });
 
 void test("a job is opened by its number, and the list's own page by none", () => {

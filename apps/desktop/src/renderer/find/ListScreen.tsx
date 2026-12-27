@@ -83,7 +83,7 @@ export function ListScreen({ route, state }: ListScreenProps) {
         )}
       </AgentPane>
       <CoveredContext value={covered || asks}>
-        <LiveBrowserPane settings={state.settings} />
+        <LiveBrowserPane settings={state.settings} undriven />
       </CoveredContext>
     </AppFrame>
   );

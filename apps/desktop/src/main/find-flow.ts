@@ -18,7 +18,7 @@ import {
 import { SearchNotFound } from "@applycalm/core/searches";
 import { Effect } from "effect";
 import type { Look, LookHere, LookProblem, LookRefused, LookStarted } from "../shared/find-jobs.ts";
-import { SEARCH_NAME_MAX, searchNumber } from "../shared/searches.ts";
+import { searchNameOf, searchNumber } from "../shared/searches.ts";
 import {
   type AgentTurnOptions,
   currentQuestion,
@@ -30,6 +30,7 @@ import type { OpenPage, PageRead } from "./find-page.ts";
 import { judgingTurn, profileToJudge, readingTurn, type TurnHow } from "./find-turns.ts";
 import { oneAtATime } from "./one-at-a-time.ts";
 import type { Agreed } from "./run-agent.ts";
+import { stillShown } from "./stand-in.ts";
 import type { Workspace } from "./workspace.ts";
 
 export interface FindFlowOptions extends AgentTurnOptions {
@@ -181,20 +182,17 @@ function refusalOf(address: string): LookRefused | undefined {
   return isPrivatePage(address) ? "private" : undefined;
 }
 
-/** What a search is called: the person's wishes, or its first page's title or site. */
-export function nameOf(wishes: readonly string[], title = "", site = ""): string {
-  const name = wishes.join(", ").trim() || title.trim() || site;
-  return name.slice(0, SEARCH_NAME_MAX).trim();
-}
-
 /** Reads the page on show, once nothing speaks against it and the person said yes for its site. */
-async function readHere({ workspace, page: onShow }: FindFlowOptions, agreed: string | null) {
+async function readHere(options: FindFlowOptions, agreed: LookHere["agreed"]) {
+  const { workspace, page: onShow, agentOf } = options;
   const page = onShow();
   const why = page === undefined ? "noPage" : refusalOf(page.address);
   if (page === undefined || why !== undefined) return refused(why ?? "noPage");
   if (page.agentAtWork) return refused("agentAtWork");
   const site = new URL(page.address).host;
-  if (agreed === site) await workspace(agreeToSite(site));
+  // A card that named another AI than the one at work now is asked again.
+  const says = agreed?.site === site && stillShown(agentOf(undefined), agreed.to);
+  if (says) await workspace(agreeToSite(site));
   else if (!(await workspace(siteAgreed(site)))) return { kind: "ask", site } as const;
   const read = await page.read();
   if ("refused" in read) return refused(read.refused);
@@ -215,7 +213,7 @@ function starters(options: FindFlowOptions, work: ReturnType<typeof works>) {
     if (page.kind !== "read") return page;
     const { read, site, stays } = page;
     const begins = (id: number) => Effect.as(beginRead(id, read), id);
-    const adds = Effect.flatMap(addLook(nameOf(wishes, read.title, site), wishes), begins);
+    const adds = Effect.flatMap(addLook(searchNameOf(wishes, read.title, site), wishes), begins);
     const known = searchNumber(search);
     // One the person removed meanwhile makes way for a new one.
     const id = await workspace(

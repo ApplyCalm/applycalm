@@ -339,6 +339,8 @@ interface PaneProps {
   readonly handBack?: boolean;
   /** Whether that Hand back fills the form again (live-fill.ts). */
   readonly refills?: boolean;
+  /** Beside a list of jobs no agent drives the page, so nothing says who does. */
+  readonly undriven?: boolean;
 }
 
 function ActivityNotice() {
@@ -356,9 +358,20 @@ function ActivityNotice() {
   );
 }
 
+interface LiveMarkProps {
+  readonly agent: boolean | null;
+  readonly reads: boolean;
+  readonly waits: boolean;
+}
+
+/** Who drives the tab, once that is known. */
+function LiveMark({ agent, ...does }: LiveMarkProps) {
+  return agent === null ? null : <DrivingMark agent={agent} {...does} />;
+}
+
 /** The real tab, through the main process, and who drives it: the agent while a run works. */
 export function LiveBrowserPane(props: PaneProps) {
-  const { settings, application, handBack = false, refills = false } = props;
+  const { settings, application, handBack = false, refills = false, undriven = false } = props;
   const { t } = useTranslation();
   const [trouble, setTrouble] = useState(false);
   const onTrouble = useCallback(() => setTrouble(true), []);
@@ -393,7 +406,7 @@ export function LiveBrowserPane(props: PaneProps) {
         <ProfileMark current={profile.current} crowded={agent === true} />
         <LiveAddress shown={state?.address ?? ""} onTrouble={onTrouble} onAnswer={onAnswer} />
         {outage ? <ActivityNotice /> : null}
-        {agent === null ? null : <DrivingMark agent={agent} reads={reads} waits={asks} />}
+        <LiveMark agent={undriven ? null : agent} reads={reads} waits={asks} />
         {control === undefined ? null : <ControlButton control={control} />}
         <FindHereButton state={state} />
         <SaveJobButton state={state} busy={busy} onTrouble={onTrouble} />
