@@ -33,6 +33,23 @@ async function askOf(route: string, tongue: Tongue): Promise<LookHere> {
   return { search: null, wishes: wishesOf(preferences, tongue), agreed: null };
 }
 
+/** Calls `left` once the person goes to another page, of the app or in the browser. */
+function useLeaves(left: () => void) {
+  useEffect(() => {
+    let open: string | undefined;
+    const stop = window.applycalm.onTabState((state) => {
+      const address = state?.address;
+      if (open !== undefined && address !== open) left();
+      open = address;
+    });
+    addEventListener("hashchange", left);
+    return () => {
+      stop();
+      removeEventListener("hashchange", left);
+    };
+  }, [left]);
+}
+
 type Asked = { readonly ask: LookHere; readonly site: string; readonly from: string };
 
 /** The one press at work, the site it asks a yes for, and why it read nothing. */
@@ -46,11 +63,12 @@ export function useFindHere() {
   const [refusal, setRefusal] = useState<Refusal>();
   const inFlight = useRef(false);
   const dismiss = useCallback(() => setRefusal(undefined), []);
-  // What a press said is about the page it was pressed on.
-  useEffect(() => {
-    addEventListener("hashchange", dismiss);
-    return () => removeEventListener("hashchange", dismiss);
-  }, [dismiss]);
+  useLeaves(
+    useCallback(() => {
+      setRefusal(undefined);
+      setAsked(undefined);
+    }, []),
+  );
 
   const run = useCallback(
     (from: string, asks: () => Promise<LookHere>) => {

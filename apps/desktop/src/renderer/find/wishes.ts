@@ -7,10 +7,10 @@ import type { Language } from "../../shared/settings.ts";
 import { either, type Locale } from "../format.ts";
 import { salaryText } from "../profile/salary-words.ts";
 
-/** The parts of `text`. A comma inside a number, as in 70,000, parts nothing. */
+/** The parts of `text`. A comma inside a number of any script, as in 70,000, parts nothing. */
 export const partsOf = (text: string): readonly string[] =>
   text
-    .split(/[\r\n;؛،、，]+|,(?!\d)/u)
+    .split(/[\r\n;؛、]+|(?<!\p{Nd})[,،，]|[,،，](?!\p{Nd})/u)
     .map((part) => part.trim())
     .filter((part) => part !== "");
 

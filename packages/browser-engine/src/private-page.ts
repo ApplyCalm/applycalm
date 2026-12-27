@@ -1,39 +1,49 @@
 // The pages whose list no agent reads, whoever's site they are on (ARCHITECTURE §6.6): messages, the
-// person's network and their account. They are told by the words sites use in such an address, so
-// no site is named here.
+// person's network and their account, and other people's own pages. They are told by the words sites
+// use in an address, so no site is named here, and no address can tell every one.
+
+const wordsIn = (...lines: readonly string[]) => new Set(lines.join(" ").split(" "));
 
 // Each stands for a whole part of an address, so a job called "account-manager" is none of them.
-const ALWAYS = new Set(
-  [
-    "messages message messaging inbox chat chats conversations mailbox mail notifications alerts",
-    "mynetwork my-network connections contacts friends invitations",
-    "login log-in signin sign-in signup sign-up auth oauth sso password checkpoint verify logout",
-    "settings preferences security billing payment payments checkout wallet",
-    "nachrichten posteingang einstellungen anmelden konto benachrichtigungen",
-    "messagerie parametres connexion compte mensajes ajustes configuracion cuenta mensagens conta",
-    "messaggi impostazioni berichten instellingen wiadomosci ustawienia mesajlar ayarlar",
-    "الرسائل رسائل رسائلي الإشعارات الاشعارات الإعدادات الاعدادات حسابي الحساب شبكتي",
-    "сообщения настройки 消息 设置 メッセージ 設定 메시지 설정",
-  ]
-    .join(" ")
-    .split(" "),
+const ALWAYS = wordsIn(
+  "messages message messaging inbox chat chats conversations mailbox mail notifications alerts",
+  "mynetwork network connections contacts friends invitations",
+  "login signin signup auth oauth sso password checkpoint verify logout",
+  "log-in sign-in sign-up settings preferences security billing payment payments checkout wallet",
+  "nachrichten posteingang einstellungen anmelden konto benachrichtigungen",
+  "messagerie parametres connexion compte mensajes ajustes configuracion cuenta mensagens conta",
+  "messaggi impostazioni berichten instellingen wiadomosci ustawienia mesajlar ayarlar",
+  "الرسائل رسائل رسائلي الإشعارات الاشعارات الإعدادات الاعدادات حسابي الحساب شبكتي",
+  "сообщения настройки 消息 设置 メッセージ 設定 메시지 설정",
 );
 // A site may keep its jobs under one of these, as an employer's profile page does.
-const UNLESS_JOBS = new Set(
-  "account accounts profile me feed network user users dashboard".split(" "),
+const ACCOUNT = wordsIn("account accounts myaccount profile me feed user users dashboard people");
+// Work an employer hires for, so below a part that means jobs each is the name of a list.
+const FIELDS = wordsIn(
+  "security billing payment payments checkout wallet network accounts people messaging",
 );
+// The part after one of these is a person's name.
+const NAMED = wordsIn("in u user users person people member members profile profiles");
 const JOBS =
   /job|career|vacanc|position|opening|recruit|stelle|karriere|emploi|empleo|vagas|lavoro|وظ|عمل|ваканс|职位|求人|채용/u;
-const HOSTS = new Set(
-  "mail webmail inbox messages account accounts myaccount login signin auth sso id".split(" "),
-);
+const LIST_OF_JOBS = new RegExp(`^(?:${JOBS.source})`, "u");
+// The words sites put around one of the words above, as in "my-messages".
+const AROUND = wordsIn("my your all new center centre overview list view page index home");
+// What a site calls the part of its address that says which of its pages is open. Any other holds
+// what the person searched for, and a search for "security" is no account page.
+const PAGES = wordsIn("page view tab section screen module route path action area menu");
+const MAIL = wordsIn("mail webmail inbox messages login signin auth sso");
+const ACCOUNTS = wordsIn("account accounts myaccount profile profiles");
 
+/** The parts of a path in small letters, without the ending of a file. */
 const partsIn = (path: string): string[] =>
   path
     .split("/")
     .map((part) => {
       try {
-        return decodeURIComponent(part).toLowerCase();
+        return decodeURIComponent(part)
+          .toLowerCase()
+          .replace(/\.[a-z]{2,5}$/, "");
       } catch {
         // A part no text was written as is no word of a site either.
         return "";
@@ -41,12 +51,53 @@ const partsIn = (path: string): string[] =>
     })
     .filter((part) => part !== "");
 
-/** Whether `address` is one of a site's messages, network or account pages. */
+/** Whether `part` is one of `words`, alone or among those that only stand around it. */
+function isOne(part: string, words: ReadonlySet<string>): boolean {
+  if (words.has(part)) return true;
+  const rest = part.split(/[-_]/).filter((word) => !AROUND.has(word));
+  return rest.length > 0 && rest.every((word) => words.has(word));
+}
+
+/** Whether `parts` lead to one person's own page, as in /in/rana-example or /@rana. */
+const isPersons = (parts: readonly string[]): boolean =>
+  parts.some((part, at) => {
+    if (part.startsWith("@")) return true;
+    const name = parts[at + 1];
+    // "in" is India to some sites, whose next part is a language, a search or its jobs.
+    if (!NAMED.has(part) || name === undefined || /^(?:.{1,2}|search)$/.test(name)) return false;
+    // An employer's profile may hold its jobs, and a person may call themselves a recruiter.
+    return (
+      !LIST_OF_JOBS.test(name) && !parts.slice(at + 2).some((after) => LIST_OF_JOBS.test(after))
+    );
+  });
+
+function isPrivatePath(parts: readonly string[]): boolean {
+  const jobsAt = parts.findIndex((part) => JOBS.test(part));
+  const below = (at: number) => jobsAt >= 0 && jobsAt < at;
+  const account = parts.some(
+    (part, at) =>
+      isOne(part, ACCOUNT) &&
+      !(below(at) && FIELDS.has(part)) &&
+      !parts.slice(at + 1).some((after) => JOBS.test(after)),
+  );
+  if (account || (!below(1) && isPersons(parts))) return true;
+  return parts.some((part, at) => isOne(part, ALWAYS) && !(below(at) && FIELDS.has(part)));
+}
+
+/** Whether `address` is one of a site's messages, network, account or people's pages. */
 export function isPrivatePage(address: string): boolean {
-  const { hostname, pathname, hash } = new URL(address);
-  if (HOSTS.has(hostname.split(".")[0] ?? "")) return true;
-  // Some sites keep their whole address after the "#".
-  const parts = partsIn(`${pathname}/${/^#!?\//.test(hash) ? hash.replace(/^#!?/, "") : ""}`);
-  if (parts.some((part) => ALWAYS.has(part))) return true;
-  return parts.some((part) => UNLESS_JOBS.has(part)) && !parts.some((part) => JOBS.test(part));
+  const { hostname, pathname, hash, origin, searchParams } = new URL(address);
+  // Some sites keep the address of their pages after the "#".
+  const inside = /^#!?(\/.*)$/.exec(hash)?.[1];
+  if (inside !== undefined && URL.canParse(inside, origin)) {
+    if (isPrivatePage(new URL(inside, origin).href)) return true;
+  }
+  // The name of the site itself says nothing, and neither does a country's two letters.
+  const hosts = hostname.split(".").slice(0, -2);
+  if (hosts.some((host) => MAIL.has(host))) return true;
+  const parts = partsIn(pathname);
+  if (hosts.some((host) => ACCOUNTS.has(host)) && !parts.some((part) => JOBS.test(part)))
+    return true;
+  const named = [...searchParams].filter(([name]) => PAGES.has(name.toLowerCase()));
+  return isPrivatePath(parts) || named.some(([, value]) => isPrivatePath(partsIn(value)));
 }

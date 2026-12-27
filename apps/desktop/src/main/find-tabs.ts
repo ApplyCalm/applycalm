@@ -4,11 +4,18 @@ import { addressToOpen } from "@applycalm/browser-engine/address";
 import type { BrowserTab, TabState } from "@applycalm/browser-engine/tab";
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
 import { type WebContents, webContents } from "electron";
+import type { BrowserProfiles } from "./browser-profiles.ts";
+import { listTabs } from "./list-tabs.ts";
 
-const lists = new WeakSet<object>();
+type States = ReadonlyMap<BrowserTab, TabState>;
+
+const lists = listTabs();
+const pagesIn = (states: States, tab: BrowserTab) =>
+  (states.get(tab)?.tabs ?? []).map(({ address }) => address);
 
 /** Whether the person has a list of jobs open in `tab`, so no application's turn may take it. */
-export const showsList = (tab: object): boolean => lists.has(tab);
+export const showsList = (states: States, tab: BrowserTab): boolean =>
+  lists.shows(tab, pagesIn(states, tab));
 
 interface Shown {
   readonly page: WebContents;
@@ -16,7 +23,7 @@ interface Shown {
   /** Whether a turn of the agent's drives it now. */
   readonly agentAtWork: boolean;
   /** Keeps the page beside the list: in its own tab, or opened once more off an application's. */
-  readonly stays: () => void;
+  readonly stays: () => Promise<void>;
 }
 
 export interface FindTabs {
@@ -33,18 +40,31 @@ interface Tabs {
   readonly now: () => BrowserTab | undefined;
   readonly onFirst: (tab: BrowserTab) => boolean;
   readonly follow: () => void;
-  readonly states: ReadonlyMap<BrowserTab, TabState>;
+  readonly states: States;
   /** Whether no turn of the agent's is at work, or the person took the tab. */
   readonly personDrives: () => boolean;
+  readonly profiles: Pick<BrowserProfiles, "of" | "give">;
 }
 
-export function findTabs({ tabs, now, onFirst, follow, states, personDrives }: Tabs): FindTabs {
+export function findTabs(options: Tabs): FindTabs {
+  const { tabs, now, onFirst, follow, states, personDrives, profiles } = options;
+  /** Opens `url` in a tab of its own, and in the first one only while that has no page. */
+  const opensIn = async (tab: BrowserTab, url: URL): Promise<boolean> => {
+    if (pagesIn(states, tab).some((address) => /^https?:/.test(address)))
+      return tab.openSource(url, undefined);
+    await tab.open(url);
+    return true;
+  };
   const stays = async (tab: BrowserTab, address: string) => {
-    const applications = tabOwners.ownerOf(tab.page.id) !== undefined;
-    const own = applications ? tabs.persons(undefined) : tab;
-    lists.add(own);
-    const url = applications ? addressToOpen(address) : undefined;
-    if (url !== undefined) await own.open(url);
+    const owner = tabOwners.ownerOf(tab.page.id);
+    const url = addressToOpen(address);
+    if (owner === undefined || url === undefined) return lists.holds(tab, address);
+    // Off the application's tabs, in its browser profile, or the site would ask to sign in again.
+    // The applications the person starts from the list then begin in that profile too.
+    if (profiles.of(undefined) !== profiles.of(owner))
+      await profiles.give(undefined, profiles.of(owner));
+    const own = tabs.persons(undefined);
+    await lists.holds(own, address, () => opensIn(own, url));
   };
   return {
     onShow: () => {
@@ -57,7 +77,7 @@ export function findTabs({ tabs, now, onFirst, follow, states, personDrives }: T
         page,
         address,
         agentAtWork: tab === tabs.made() && onFirst(tab) && !personDrives(),
-        stays: () => void stays(tab, address),
+        stays: () => stays(tab, address),
       };
     },
     openJob: async (address) => {
@@ -68,9 +88,14 @@ export function findTabs({ tabs, now, onFirst, follow, states, personDrives }: T
       const open = states.get(tab)?.tabs.findIndex((one) => one.address === url.href) ?? -1;
       if (open >= 0) {
         tab.show(open);
+        await lists.holds(tab, address);
         return true;
       }
-      return tab.openSource(url, undefined);
+      let opened = false;
+      await lists.holds(tab, address, async () => {
+        opened = await opensIn(tab, url);
+      });
+      return opened;
     },
   };
 }

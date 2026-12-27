@@ -3,6 +3,7 @@
 // what its page showed, and never the agent's.
 import { Clock, Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
+import { jobAddress, plainAddress, sharedIn } from "./job-address.ts";
 import { Fact, Filter, Holds, Verdict, Wish } from "./job-groups.ts";
 import { addSearch, SearchNotFound } from "./searches.ts";
 
@@ -66,9 +67,36 @@ const StoredJob = Schema.Struct({
   verdict: Schema.NullOr(Verdict),
   fits: Schema.NullOr(Schema.fromJsonString(Line)),
   gap: Schema.NullOr(Schema.fromJsonString(Line)),
-  /** The latest application on the job's address. */
-  application: Schema.NullOr(Schema.Int),
 });
+
+const Applied = Schema.Struct({ id: Schema.Int, address: Schema.String });
+
+/**
+ * Finds the latest application on a job's address, or null. A link the person pasted follows them
+ * too, so both are compared without that, where it tells no two of these `jobs` apart.
+ */
+const appliedTo = (jobs: readonly { readonly address: string }[]) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const list = SqlSchema.findAll({
+      Request: Schema.Void,
+      Result: Applied,
+      execute: () => sql`
+        SELECT id, source_url AS address FROM applications
+        WHERE source_url IS NOT NULL ORDER BY id
+      `,
+    });
+    const [plain, short] = [new Map<string, number>(), new Map<string, number>()];
+    for (const { id, address } of yield* list()) {
+      plain.set(plainAddress(address), id);
+      short.set(jobAddress(address), id);
+    }
+    const shared = sharedIn(jobs.map(({ address }) => address));
+    return (address: string): number | null => {
+      const key = jobAddress(address);
+      return (shared.has(key) ? plain.get(plainAddress(address)) : short.get(key)) ?? null;
+    };
+  });
 
 /** Every job of a look, in the order its pages showed them. */
 const jobsOf = (search: number) =>
@@ -79,12 +107,13 @@ const jobsOf = (search: number) =>
       Result: StoredJob,
       execute: (id) => sql`
         SELECT id, address, title, company, place, pay, words, wishes_json AS wishes,
-          facts_json AS facts, verdict, fits_json AS fits, gap_json AS gap,
-          (SELECT MAX(a.id) FROM applications a WHERE a.source_url = found_jobs.address) AS application
+          facts_json AS facts, verdict, fits_json AS fits, gap_json AS gap
         FROM found_jobs WHERE search_id = ${id} ORDER BY id
       `,
     });
-    return yield* list(search);
+    const jobs = yield* list(search);
+    const applied = yield* appliedTo(jobs);
+    return jobs.map((job) => ({ ...job, application: applied(job.address) }));
   });
 
 const StoredLook = Schema.Struct({
@@ -317,6 +346,21 @@ export const siteAgreed = (host: string) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     return (yield* sql`SELECT host FROM list_sites WHERE host = ${host}`).length > 0;
+  });
+
+/** The sites whose lists the person let the agent read, the last one first. */
+export const listSites = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  const rows = yield* sql<{ readonly host: string }>`
+    SELECT host FROM list_sites ORDER BY agreed_at DESC, host
+  `;
+  return rows.map(({ host }) => host);
+});
+
+export const forgetSite = (host: string) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    yield* sql`DELETE FROM list_sites WHERE host = ${host}`;
   });
 
 export const agreeToSite = (host: string) =>

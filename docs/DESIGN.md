@@ -325,13 +325,13 @@ The owner approved the start, the list and the one yes as pictures on 2026-12-27
 **The list** takes the place of the agent's pane, beside the browser.
 
 1. The search's name, under "Find jobs" as the way back, and Stop while it works.
-2. One line for what it reads or read, such as "24 jobs read of about 310 on jobs.example".
+2. One line for what it reads or read, such as "24 jobs read of about 310 on jobs.example". With jobs of several sites it says "24 jobs, the last read on jobs.example".
 3. The chips of what the person looks for and of each filter, then a dashed "Filter" with a search in its menu.
 4. What the search has to say, when it has something: the steps to a list, how it ended with a button that goes on, or the one question, with its answers side by side.
 5. "Good fit" and "Worth a look" with their counts, then "Left out", folded, with its reasons. A row has a tick, the title, the company, the place and the pay, what fits after a `success` check, and what is missing after an `attention` dash. A chosen row has the `lit` fill. A job that has an application has a link to it in place of the tick.
 6. A foot that stays: how many are chosen, and the main action "Prepare 3 applications".
 
-**Find jobs here** is a button with words in the browser's toolbar, before the bookmark, and shows its icon alone in a toolbar under 44 em. Why a page was not read stands in a row under the toolbar. The card of a site and the one yes are dialogs, and the first button in both is the one that does nothing.
+**Find jobs here** is a button with words in the browser's toolbar, before the bookmark, and shows its icon alone in a toolbar under 44 em. Why a page was not read stands in a row under the toolbar, until the person opens another page. The card of a site says that a page is refused by its address, that an address can't always tell, and all that the jobs are compared with. Settings lists the sites with a yes under "Confirmed sites", each with Remove. The card of a site and the one yes are dialogs, and the first button in both is the one that does nothing.
 
 ### Employers you follow
 

@@ -21,11 +21,13 @@ export const listedLook = ({ id, name, stage, pageUrl, lookedAt, jobs }: Listed)
 /** The look as the page draws it, with the provider it `asks` a yes for, if any. */
 export const shownLook = (look: Stored, asks: Look["provider"]): Look | null => {
   const { pageUrl, id, jobs, ...rest } = look;
+  const site = siteOf(pageUrl);
   return parseLook({
     ...rest,
     id: String(id),
     provider: asks,
-    site: siteOf(pageUrl),
+    site,
+    elsewhere: jobs.some(({ address }) => siteOf(address) !== site),
     jobs: jobs.map(({ application, ...job }) => ({
       ...job,
       id: String(job.id),

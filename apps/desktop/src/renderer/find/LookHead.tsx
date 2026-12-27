@@ -41,7 +41,7 @@ export const isWorking = ({ stage }: Pick<Look, "stage">): boolean =>
 
 /** What the look does now, or what it read, in a line under its name. */
 function statusWords(t: TFunction, look: Look, unjudged: number, locale: Locale) {
-  const { stage, site: host, jobs, total } = look;
+  const { stage, site: host, elsewhere, jobs, total } = look;
   if (host === null) return undefined;
   const site = isolated(host);
   if (stage === "reading") return t("findJobs.look.reading", { site });
@@ -50,6 +50,7 @@ function statusWords(t: TFunction, look: Look, unjudged: number, locale: Locale)
   if (jobs.length === 0) return site;
   const read = jobs.length;
   const n = count(read, locale);
+  if (elsewhere) return t("findJobs.look.readLast", { count: read, n, site });
   return total === null || total <= read
     ? t("findJobs.look.read", { count: read, n, site })
     : t("findJobs.look.readOf", { count: read, n, site, total: count(total, locale) });

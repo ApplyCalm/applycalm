@@ -112,6 +112,8 @@ export function judgingTurn(
   },
   how: TurnHow,
 ) {
+  // An agent may judge the jobs in more than one call, and a turn keeps its last one alone.
+  const judged = new Map<number, JudgedJob>();
   const turn: ToolTurn<ReadonlyMap<number, JudgedJob>> = {
     folder: "judge-",
     words: judgeTurn({
@@ -121,7 +123,15 @@ export function judgingTurn(
       wishes: wishes.filter(({ on }) => on).map(({ text }) => text),
       language: languageOf(options.settings),
     }),
-    tools: (keep) => startJudgeTools({ jobs, cvs: cvs.map(({ id }) => id), keep }),
+    tools: (keep) =>
+      startJudgeTools({
+        jobs,
+        cvs: cvs.map(({ id }) => id),
+        keep: (more) => {
+          for (const [id, said] of more) judged.set(id, said);
+          keep(judged);
+        },
+      }),
   };
   return turnOf(options, turn, how);
 }

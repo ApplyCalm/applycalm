@@ -140,7 +140,7 @@ async function startsTwo({ page, say, language, picture }: Way) {
   }
 }
 
-/** Both applications stand in the app: one at work or asking, the other after it in the line. */
+/** Both applications stand in the app, and each asks about its own employer's address. */
 async function inTheLine({ page, say, language, picture }: Way) {
   const ids = await main(page)
     .locator('[data-part=found-job] a[href^="#workspace/"]')
@@ -152,12 +152,29 @@ async function inTheLine({ page, say, language, picture }: Way) {
     });
   await picture("in-line");
   // Each still asks about its employer's address before anything is typed.
-  await page.locator(`[data-part=found-job] a[href="${ids[0] ?? ""}"]`).click();
-  await shown(page.locator("article").filter({ hasText: say("site.question") }), {
+  for (const [at, id] of ids.entries()) {
+    await page
+      .locator(`[data-part=sidebar] a[href$="${id.slice(1)}"]`)
+      .first()
+      .click();
+    await shown(page.locator("article").filter({ hasText: say("site.question") }), {
+      timeout: STEP_MS,
+    });
+    await shown(page.getByRole("heading", { name: jobsOf(language)[at]?.title ?? "" }));
+  }
+  assert.equal(forms.requests.filter(({ submit }) => submit).length, 0);
+}
+
+/** A list the person opens in the tab of an application is read, though its turn read there. */
+async function readsInItsTab({ page, say, picture }: Way, address: string) {
+  assert.match(new URL(page.url()).hash, /^#workspace/);
+  await openList(page, say, address);
+  // The person let the agent read lists on this site before.
+  await findHere(page, say).click();
+  await shown(jobRow(page, "Office Manager").getByText("You run our office in Vienna."), {
     timeout: STEP_MS,
   });
-  await shown(page.getByRole("heading", { name: jobsOf(language)[0]?.title ?? "" }));
-  assert.equal(forms.requests.filter(({ submit }) => submit).length, 0);
+  await picture("other-list");
 }
 
 /** The jobs of the page a script draws, as the stand-in hands them back. */
@@ -193,6 +210,9 @@ for (const { language, list, appearance } of [
         judgedTurn(jobs),
         applicationTurn(FORM, first),
         applicationTurn(FORM, second),
+        // A new search starts with the profile's three wishes.
+        listedTurn(drawn, ["yes", "unknown", "unknown"]),
+        judgedTurn(drawn),
       ]);
       const app = await startApp(userData, { language, appearance }, { siteHere: SITE });
       const { page } = app;
@@ -208,11 +228,28 @@ for (const { language, list, appearance } of [
         await answers(way, userData);
         await startsTwo(way);
         await inTheLine(way);
+        await readsInItsTab(way, listAt("jobs-drawn"));
       } finally {
         await app.close();
       }
     },
   );
+}
+
+/** Settings takes the yes to a site back, and the next press asks for it again. */
+async function asksOnceMore(page: Page, say: Say) {
+  const list = new URL(page.url()).hash;
+  await page.goto("applycalm://app/index.html#settings/browser");
+  const site = page.getByText(new RegExp(`^${SITE}:\\d+$`, "u"));
+  await shown(site);
+  await site.scrollIntoViewIfNeeded();
+  await attachmentShot(page, join(shots, "en-dark-settings.png"));
+  await page.getByRole("button", { name: say("settings.sites.revoke"), exact: true }).click();
+  await shown(site, { state: "detached" });
+  await page.goto(`applycalm://app/index.html${list}`);
+  await shown(page.locator("[data-part=find-here]:not(:disabled)"), { timeout: STEP_MS });
+  await findHere(page, say).click();
+  await shown(page.getByRole("dialog").getByRole("heading", { name: new RegExp(SITE, "u") }));
 }
 
 void test(
@@ -258,6 +295,7 @@ void test(
       await shown(page.locator("[data-part=find-here]:not(:disabled)"), { timeout: STEP_MS });
       assert.equal(await address.inputValue(), listAt("jobs-drawn"));
       assert.equal(toldTasks(userData).length, 2);
+      await asksOnceMore(page, say);
     } finally {
       await again.close();
     }

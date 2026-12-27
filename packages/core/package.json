@@ -80,6 +80,7 @@
     "./threads": "./src/threads.ts",
     "./side-chat": "./src/side-chat.ts",
     "./searches": "./src/searches.ts",
+    "./job-address": "./src/job-address.ts",
     "./job-groups": "./src/job-groups.ts",
     "./job-looks": "./src/job-looks.ts",
     "./followed-employers": "./src/followed-employers.ts",

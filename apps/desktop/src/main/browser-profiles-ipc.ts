@@ -73,7 +73,7 @@ function serveProfiles(window: BrowserWindow, { profiles, pages, runs }: Served)
 }
 
 /** The profiles as the browser takes them. */
-export interface ServedProfiles extends Pick<BrowserProfiles, "of" | "adds" | "copies"> {
+export interface ServedProfiles extends Pick<BrowserProfiles, "of" | "give" | "adds" | "copies"> {
   /** Answers the page's calls for the profiles from now on, whose tabs are `pages`. */
   readonly serve: (pages: ProfilePages) => void;
 }
@@ -107,6 +107,7 @@ export async function startProfiles(
   const profiles = await browserProfiles({ data, workspace, settings, foundName, failed });
   return {
     of: profiles.of,
+    give: profiles.give,
     adds: profiles.adds,
     copies: profiles.copies,
     serve: (pages) =>

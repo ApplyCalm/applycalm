@@ -2,6 +2,9 @@
 import type { ConfirmedSite } from "../../../shared/settings-info.ts";
 import { at } from "./time.ts";
 
+/** The job board whose lists Maya let the AI read. */
+export const LISTS = ["jobs.example.com"];
+
 export const SITES: readonly ConfirmedSite[] = [
   {
     id: "3",

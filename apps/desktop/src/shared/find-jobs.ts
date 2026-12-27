@@ -64,6 +64,8 @@ const LookSchema = Schema.Struct({
   ),
   /** The site of the page read last. */
   site: Schema.NullOr(Schema.String),
+  /** Whether some of its jobs are on another site than that. */
+  elsewhere: Schema.Boolean,
   lookedAt: Schema.NullOr(Schema.String),
   total: Schema.NullOr(Schema.Int),
   unlinked: Schema.Int,
@@ -94,6 +96,9 @@ const Wishes = Schema.Array(WishText).check(Schema.isMaxLength(WISHES_MAX));
 export const NewLookSchema = Schema.Struct({ wishes: Wishes.check(Schema.isMinLength(1)) });
 export type NewLook = typeof NewLookSchema.Type;
 
+export const SiteHostSchema = Schema.String.check(Schema.isPattern(/^[^\s/]{1,255}$/));
+export const parseSites = Schema.decodeUnknownSync(Schema.Array(Schema.String));
+
 /** The person pressed Find jobs here. */
 export const LookHereSchema = Schema.Struct({
   /** The search whose list the page shows, or null for a new one. */
@@ -103,7 +108,7 @@ export const LookHereSchema = Schema.Struct({
   /** The site whose card the person said yes to just now, and the AI that card named. */
   agreed: Schema.NullOr(
     Schema.Struct({
-      site: Schema.String.check(Schema.isPattern(/^[^\s/]{1,255}$/)),
+      site: SiteHostSchema,
       to: ShownAgentSchema,
     }),
   ),
@@ -173,6 +178,8 @@ export const FIND_CHANNELS = {
   setFilter: "find:filter",
   open: "find:open",
   start: "find:start",
+  sites: "find:sites",
+  forgetSite: "find:forget-site",
   changed: "find:changed",
 } as const;
 
@@ -194,6 +201,10 @@ export interface FindBridge {
   /** Opens a job's own page or the list's in the browser, or gives false when it did not open. */
   readonly openLookJob: (job: JobRowId) => Promise<boolean>;
   readonly startChosen: (chosen: StartChosen) => Promise<ChosenStarted>;
+  /** The sites whose lists of jobs the person let the AI read. */
+  readonly listSites: () => Promise<readonly string[]>;
+  /** Takes that yes back, so the site's card comes again. */
+  readonly forgetSite: (site: string) => Promise<void>;
   /** Calls `listener` when a look or its jobs change. */
   readonly onLooksChanged: (listener: () => void) => () => void;
 }

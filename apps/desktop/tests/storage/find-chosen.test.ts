@@ -37,13 +37,16 @@ async function listOn() {
   await workspace(keepRead(search, { jobs: JOBS, questions: [], total: null, unlinked: 0 }));
   const { jobs } = await workspace(lookOf(search));
   const sent: string[] = [];
+  const from: (number | undefined)[] = [];
   const told: number[] = [];
   const waits: (readonly [number, number])[] = [];
+  const changes: Promise<void>[] = [];
   const now = { goesOn: true, agent: runAgent("", SETTINGS, undefined) };
   const chosen = startsChosen({
     workspace,
-    start: async (address: string, { roleTitle = null, search: into = null }: StartsAs) => {
+    start: async (address: string, { roleTitle = null, search: into = null, ...as }: StartsAs) => {
       sent.push(address);
+      from.push(as.from);
       const job = {
         company: null,
         roleTitle,
@@ -58,6 +61,10 @@ async function listOn() {
     agentOf: () => now.agent,
     goOnAt: async (application, run) => {
       waits.push([application, run]);
+      assert.ok(waits.length < 5, "One run is asked for again and again");
+      // The watch of the limits tells of a change whatever it answers.
+      told.push(application);
+      changes.push(chosen.jobChanged(application));
       return now.goesOn;
     },
     changed: (application) => told.push(application),
@@ -68,13 +75,15 @@ async function listOn() {
     goOn,
     to: CODEX,
   });
-  return { workspace, search, chosen, ask, sent, told, waits, now };
+  return { workspace, search, chosen, ask, sent, told, waits, changes, now, from };
 }
 
 void test("one yes starts each chosen job, in the list's order, in its search", async () => {
-  const { workspace, search, chosen, ask, sent, told } = await listOn();
+  const { workspace, search, chosen, ask, sent, told, from } = await listOn();
   assert.deepEqual(await chosen.start(ask([2, 0])), count(2));
   assert.deepEqual(sent, [at(1), at(3)]);
+  // The second opens in the browser profile of the first.
+  assert.deepEqual(from, [undefined, told[0]]);
   assert.equal(told.length, 2);
   const { jobs } = await workspace(lookOf(search));
   assert.deepEqual(
@@ -98,7 +107,7 @@ void test("a yes pressed twice starts each job once", async () => {
 });
 
 void test("a job goes on after a limit only by that yes, and once for each run", async () => {
-  const { workspace, chosen, ask, told, waits, now } = await listOn();
+  const { workspace, chosen, ask, told, waits, changes, now } = await listOn();
   await chosen.start(ask([0], true));
   await chosen.start(ask([1]));
   const [goes = 0, stays = 0] = told;
@@ -112,16 +121,20 @@ void test("a job goes on after a limit only by that yes, and once for each run",
   };
   const run = await limited(goes);
   await limited(stays);
-  // Its turn may still hold the tab as the first change comes, so a wait refused is asked for again.
+  // A wait refused is not asked for again. The application's page has the button to go on.
   now.goesOn = false;
-  await chosen.jobChanged(goes);
-  now.goesOn = true;
   await chosen.jobChanged(goes);
   await chosen.jobChanged(goes);
   await chosen.jobChanged(stays);
   await chosen.jobChanged();
+  await Promise.all(changes);
+  assert.deepEqual(waits, [[goes, run]]);
+  now.goesOn = true;
+  const next = await limited(goes);
+  await chosen.jobChanged(goes);
+  await Promise.all(changes);
   assert.deepEqual(waits, [
     [goes, run],
-    [goes, run],
+    [goes, next],
   ]);
 });

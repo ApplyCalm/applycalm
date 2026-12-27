@@ -156,6 +156,21 @@ async function turnBegins({ tabs, readers, pointing, told }: Host, before: PageR
   return { began, said: said?.kind, actsBy: [await actsBy(reader), await actsBy(before)] };
 }
 
+/**
+ * The person had the tab before the turn, so it is theirs again after it, and they open a page
+ * there. The reader the turn left reads no page of theirs, and their press to read it once does.
+ */
+async function readsAfterTurn({ tabs, readers }: Host, page: WebContents, address: string) {
+  tabOwners.bindPersons(page.id, FILLED);
+  const loaded = once(page, "did-finish-load");
+  await tabs.of(FILLED)?.open(new URL(`${address}?list`));
+  await loaded;
+  const read = await readers.readOnce(page, (reader) =>
+    reader.aside((_tab, seen) => Promise.resolve(new URL(seen.address).search)),
+  );
+  return "value" in read ? read.value : "refused";
+}
+
 function hostOn(window: BrowserWindow): Host {
   const [told, held]: [PagePointEvent[], (number | undefined)[]] = [[], []];
   const open = (profile: string) => {
@@ -223,6 +238,7 @@ export async function pointApartOnTab(run: { readonly page: string; readonly res
   const alone = await sendsAlone(host, [filled.page, work.page]);
   const ended = await ends(host, filled.page, work.page);
   const turn = await turnBegins(host, work.reader);
-  writeFileSync(run.result, JSON.stringify({ beside, alone, ended, turn }));
+  const list = await readsAfterTurn(host, filled.page, address);
+  writeFileSync(run.result, JSON.stringify({ beside, alone, ended, turn, list }));
   window.destroy();
 }

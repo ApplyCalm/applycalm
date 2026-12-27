@@ -52,6 +52,7 @@ void test(
       ended: { switched: moved(1), hidden: false, back: true, opened: [], other: moved(3) },
       // The turn reads with the reader the person points with, and the other tab's reader closed.
       turn: { began: true, said: "over", actsBy: [true, false] },
+      list: "?list",
     });
     assert.deepEqual(posted(), []);
   },

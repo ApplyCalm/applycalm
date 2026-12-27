@@ -11,10 +11,12 @@ import {
   agreeToSite,
   beginRead,
   endLook,
+  forgetSite,
   type JudgedJob,
   keepJudged,
   keepRead,
   listLooks,
+  listSites,
   lookOf,
   type ReadJob,
   setFilter,
@@ -178,6 +180,31 @@ void test("what the judging turn says is kept for the jobs of that search alone"
     );
   }));
 
+void test("a pasted link with marks of its own is the application of its job", () =>
+  inFolder(async (folder) => {
+    const search = await looked(folder);
+    const pasted = (address: string) =>
+      inStore(
+        folder,
+        addApplication({
+          company: null,
+          roleTitle: null,
+          location: null,
+          sourceUrl: address,
+          status: "in_progress",
+        }),
+      );
+    await pasted(`${MAPS.address}?utm_source=letter`);
+    const latest = await pasted(`${MAPS.address}?trk=mail`);
+    const { jobs } = await inStore(folder, lookOf(search));
+    assert.deepEqual(
+      jobs.map(({ application }) => application),
+      [latest, null],
+    );
+    const ids = jobs.map(({ id }) => id);
+    assert.equal((await inStore(folder, toStart(search, ids))).length, 1);
+  }));
+
 void test("a wish goes off and on, and a filter is set, changed and taken off", () =>
   inFolder(async (folder) => {
     const search = await looked(folder);
@@ -267,4 +294,7 @@ void test("a site is agreed to once, by its own name alone", () =>
     await inStore(folder, agreeToSite("jobs.example.com"));
     assert.equal(await inStore(folder, siteAgreed("jobs.example.com")), true);
     assert.equal(await inStore(folder, siteAgreed("other.example.com")), false);
+    assert.deepEqual(await inStore(folder, listSites), ["jobs.example.com"]);
+    await inStore(folder, forgetSite("jobs.example.com"));
+    assert.equal(await inStore(folder, siteAgreed("jobs.example.com")), false);
   }));

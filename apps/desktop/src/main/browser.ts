@@ -327,7 +327,7 @@ function madeTab(
 
 /** A list of jobs stays as a page looked at does, while the applications made from it work. */
 const looksOrLists = (states: States) => (tab: BrowserTab) =>
-  showsList(tab) || looksIn(states)(tab);
+  showsList(states, tab) || looksIn(states)(tab);
 
 const given = (tab: BrowserTab, to?: number) => tab.closeOtherSources(to);
 
@@ -499,7 +499,7 @@ export function serveBrowser(
     kept: keptPages({ ...onShow, states }, options.turned),
     ...forms,
     liveTabs,
-    find: findTabs({ ...onShow, states, personDrives: options.personDrives }),
+    find: findTabs({ ...options, ...onShow, states }),
     currentTab: () => latest,
     openJob: onShow.open,
     lookAll: (chosen) => looksAll(tabs.all(), chosen),

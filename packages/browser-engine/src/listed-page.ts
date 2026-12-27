@@ -23,27 +23,34 @@ const ROWS = new Set(["article", "listitem", "row"]);
 // Roles that say nothing of what kind of thing a sibling is.
 const PLAIN = new Set(["", "generic", "text", "paragraph", "img"]);
 
-// What sites add to a link to follow who pressed it. The same job would look new without this.
-const FOLLOWS = /^(?:utm_.*|gclid|fbclid|msclkid|mc_[ce]id|trk|trackingid|refid|ebp)$/i;
+// Scripts that write their words with no space between, where two letters can be a whole word.
+const UNSPACED =
+  /[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Thai}\p{sc=Lao}\p{sc=Khmer}\p{sc=Myanmar}]/u;
 
-/** The address of a job without what only follows the reader, so one job has one address. */
-export function jobAddress(address: string): string {
-  const url = new URL(address);
-  const extra = [...url.searchParams.keys()].filter((name) => FOLLOWS.test(name));
-  for (const name of extra) url.searchParams.delete(name);
-  return url.href;
-}
-
-const squashed = (text: string) =>
+const wordsOf = (text: string): readonly string[] =>
   text
     .normalize("NFKC")
     .toLowerCase()
-    .replaceAll(/[^\p{L}\p{N}]|ـ/gu, "");
+    .replaceAll(/\p{M}|ـ/gu, "")
+    .match(/[\p{L}\p{N}]+/gu) ?? [];
+
+/** Whether `words`, from one of them on, start with exactly `sought`. */
+function whole(words: readonly string[], sought: string): boolean {
+  let run = "";
+  for (const word of words) {
+    run += word;
+    if (run.length >= sought.length) break;
+  }
+  return run === sought;
+}
 
 /** Whether `words` say `part`, whatever stands between its words. */
 export function says(words: string, part: string): boolean {
-  const sought = squashed(part);
-  return sought !== "" && squashed(words).includes(sought);
+  const [sought, all] = [wordsOf(part).join(""), wordsOf(words)];
+  if (sought === "" || !all.join("").includes(sought)) return false;
+  // A few letters stand inside other words of any text, so they prove something only as a word.
+  if (sought.length >= (UNSPACED.test(sought) ? 2 : 4)) return true;
+  return all.some((_word, at) => whole(all.slice(at), sought));
 }
 
 /** A line of the page the agent sees. */
@@ -108,7 +115,7 @@ function shownLines(read: Read, addressOf: (ref: string) => string | undefined) 
     // A heading that holds other lines is told by those.
     const words = role === "heading" && end > index + 1 ? tail : own || tail;
     const address = role === "link" ? addressOf(ref) : undefined;
-    if (address !== undefined) addresses.push(jobAddress(address));
+    if (address !== undefined) addresses.push(address);
     const again = around.some((each) => says(each.name, words));
     if (pressed && name !== "") around = [...around, { end, name }];
     if (words === "" || (again && address === undefined)) continue;
@@ -158,12 +165,30 @@ function parentsOf(lines: readonly TreeLine[]): ReadonlyMap<number, TreeLine> {
 const alike = (line: TreeLine, to: TreeLine) =>
   line.index !== to.index && line.role === to.role && !PLAIN.has(line.role);
 
+/** An address by the parts a site finds its pages with, a number in one standing for any. */
+function shapeOf(address: string) {
+  const { origin, pathname, hash, searchParams } = new URL(address);
+  const parts = `${pathname}${/^#!?\//.test(hash) ? hash : ""}`.split("/").filter(Boolean);
+  const kinds = parts.map((part) => (/\d/.test(part) ? "0" : part));
+  const last = kinds.pop() === "0" ? "0" : "name";
+  const [first = "", ...rest] = kinds;
+  const names = [...searchParams.keys()].toSorted().join("&");
+  return { first, rest: [origin, ...rest, last, names].join("/"), deep: rest.length > 0 };
+}
+
+type Shape = ReturnType<typeof shapeOf>;
+
+/** Whether two addresses look like two jobs of one site. A board can start each with its employer. */
+const alikeJobs = (one: Shape, other: Shape) =>
+  one.rest === other.rest && (one.first === other.first || one.deep);
+
 /** Finds the row of each job: the most of the page around its link that holds no other's. */
 function rowsOf(read: Read, shown: readonly Shown[], addresses: readonly string[]) {
   const parents = parentsOf(read.lines);
-  const links = shown.flatMap(({ index, link }) =>
-    link === undefined ? [] : [{ index, link, address: addresses[link - 1] }],
-  );
+  const links = shown.flatMap(({ index, link = 0 }) => {
+    const address = addresses[link - 1];
+    return address === undefined ? [] : [{ index, link, address, shape: shapeOf(address) }];
+  });
   const childrenOf = (parent: TreeLine) =>
     read.lines.filter(({ index }) => parents.get(index)?.index === parent.index);
   const wordsIn = (parts: readonly TreeLine[]) =>
@@ -171,8 +196,12 @@ function rowsOf(read: Read, shown: readonly Shown[], addresses: readonly string[
 
   return (chosen: readonly number[]): ReadonlyMap<number, string> => {
     const picked = links.filter(({ link }) => chosen.includes(link));
-    const rowOf = ({ index, address }: (typeof links)[number]): string => {
-      const others = picked.filter((each) => each.address !== address);
+    const rowOf = ({ index, address, shape }: (typeof links)[number]): string => {
+      // The page's other jobs bound a row too, or one job picked alone would take their words.
+      const others = links.filter(
+        (each) =>
+          each.address !== address && (picked.includes(each) || alikeJobs(each.shape, shape)),
+      );
       const alien = (line: TreeLine) => others.some((each) => holds(line, each.index));
       const linked = (line: TreeLine) => links.some((each) => holds(line, each.index));
       let row = read.lines[index];

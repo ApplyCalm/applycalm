@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { addCv } from "@applycalm/core/cvs";
-import { listLooks, setWish } from "@applycalm/core/job-looks";
+import { listLooks, lookOf, setWish } from "@applycalm/core/job-looks";
 import { addEntry } from "@applycalm/core/profile";
 import { removeSearch } from "@applycalm/core/searches";
 import { CodexTurnFailed } from "@applycalm/harness-bridge/codex/turn-failure";
@@ -138,7 +138,7 @@ void test("a page with no jobs says so, and a second press reads into the same s
 
 void test("a wish taken off keeps its answers, so it can come back with no AI", async () => {
   let task = "";
-  const { flow, look, workspace } = await flowOn({
+  const { flow, look, workspace, seen } = await flowOn({
     turns: [() => fakeHarness([LISTED], {}, (words) => Promise.resolve(void (task = words)))],
     profile: false,
   });
@@ -146,8 +146,48 @@ void test("a wish taken off keeps its answers, so it can come back with no AI", 
   await look(search);
   await workspace(setWish(search, "Berlin or remote", false));
   await flow.here({ ...HERE, search: String(search), wishes: [] });
-  await look(search);
+  const off = await look(search);
   assert.match(task, /Berlin or remote/);
+  assert.deepEqual(off.wishes, [{ text: "Berlin or remote", on: false }]);
+  const turns = seen.turns;
+  await workspace(setWish(search, "Berlin or remote", true));
+  const back = await look(search);
+  assert.deepEqual(back.wishes, [{ text: "Berlin or remote", on: true }]);
+  assert.deepEqual(
+    back.jobs.map(({ wishes }) => wishes),
+    [{ "Berlin or remote": "yes" }, { "Berlin or remote": "no" }],
+  );
+  assert.equal(seen.turns, turns);
+});
+
+void test("jobs judged in two calls of one turn are both kept", async () => {
+  const { flow, look, workspace, seen } = await flowOn({
+    turns: [() => fakeHarness([LISTED]), () => fakeHarness([judged(1), judged(1, 2)])],
+  });
+  await workspace(addEntry(ENTRY));
+  const { jobs } = await look(started(await flow.here(HERE)));
+  assert.deepEqual(
+    jobs.map(({ verdict }) => verdict),
+    ["look", "look"],
+  );
+  assert.equal(seen.turns, 2);
+});
+
+void test("a page whose jobs have no link of their own says how many there are", async () => {
+  const listed = { ...LISTED, arguments: { ...LISTED.arguments, jobs: [], unlinked: 7 } };
+  const { flow, look } = await flowOn({ turns: [() => fakeHarness([listed])] });
+  const { stage, problem, unlinked } = await look(started(await flow.here(HERE)));
+  assert.deepEqual([stage, problem, unlinked], ["failed", "noList", 7]);
+});
+
+void test("a page that does not open beside its list is told, and the list is read", async () => {
+  const { flow, look, seen } = await flowOn({
+    turns: [() => fakeHarness([LISTED])],
+    profile: false,
+    staysFails: true,
+  });
+  assert.equal((await look(started(await flow.here(HERE)))).jobs.length, 2);
+  assert.match(String(seen.failures[0]), /No page opened/);
 });
 
 const ended = async (turn: () => ReturnType<typeof fakeHarness>) => {
@@ -251,6 +291,39 @@ void test("a provider is asked about once, and the look goes on where it stood",
   assert.equal((await look(search)).stage, "done");
   assert.equal(flow.asks(search), null);
   assert.equal(seen.reads, 1, "the page is not read twice");
+});
+
+void test("a second page that waits for that yes is read next, and a search gone by then ends it", async () => {
+  const other = { ...PROVIDER, address: "https://other.example.com/v1" };
+  const waits = () => fakeHarness([], { fails: new ProviderNotConfirmed(other) });
+  const stages: string[] = [];
+  const { flow, look, workspace, seen } = await flowOn({
+    profile: false,
+    turns: [
+      () => fakeHarness([LISTED]),
+      waits,
+      () =>
+        fakeHarness([LISTED], {}, async () => {
+          stages.push((await workspace(lookOf(search))).stage);
+        }),
+      waits,
+      waits,
+    ],
+  });
+  const search = started(await flow.here(HERE));
+  await look(search);
+  const again = { ...HERE, search: String(search), wishes: [] };
+  await flow.here(again);
+  await look(search);
+  await flow.confirm(String(search));
+  await look(search);
+  assert.deepEqual(stages, ["reading"]);
+  await flow.here(again);
+  await flow.settled();
+  await workspace(removeSearch(search));
+  await flow.confirm(String(search));
+  await flow.settled();
+  assert.deepEqual(seen.failures, []);
 });
 
 void test("a yes to a provider is none once the person picked another agent", async () => {

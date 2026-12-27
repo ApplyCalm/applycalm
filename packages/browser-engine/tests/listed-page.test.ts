@@ -2,7 +2,7 @@
 // part, its links by number, and each job's own words. Made-up data only (AGENTS.md, rule 8).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { jobAddress, listedPage, says } from "../src/listed-page.ts";
+import { listedPage, says } from "../src/listed-page.ts";
 
 const PAGE = "https://jobs.example.com/search?q=maps";
 const at = (path: string) => `https://jobs.example.com${path}`;
@@ -75,16 +75,11 @@ void test("a page with no main part gives what is left without its bars, chats a
   assert.equal(read(tree, new Map([["e4", at("/job/4")]])).text, "[1] Map Editor");
 });
 
-void test("a link's address is the page's own, without what only follows the reader", () => {
+void test("a link's address is the page's own", () => {
   const page = read();
-  assert.equal(page.address(1), at("/job/1"));
+  assert.equal(page.address(1), at("/job/1?trk=list"));
   assert.equal(page.address(2), at("/job/2"));
   assert.equal(page.address(9), undefined);
-  assert.equal(
-    jobAddress("https://a.example.com/v?jk=7&utm_source=x&refId=1&trackingId=2&trk=y"),
-    "https://a.example.com/v?jk=7",
-  );
-  assert.equal(jobAddress("https://a.example.com/#/job/7"), "https://a.example.com/#/job/7");
 });
 
 void test("a link that leads nowhere else, or off the web, has no number", () => {
@@ -138,6 +133,29 @@ void test("a job past the forty the agent gave does not lend its words to the la
   assert.equal(read(tree, links).wordsOf([1, 2]).get(2), "Job 2 Town 2");
 });
 
+/** Cards of plain boxes, as many sites draw them, each with the links of its paths. */
+const cards = (...jobs: readonly (readonly string[])[]) => {
+  const links = new Map<string, string>();
+  const card = (paths: readonly string[], place: number) => [
+    `  - generic [ref=c${place}]:`,
+    ...paths.map((path, each) => {
+      links.set(`l${place}${each}`, `https://jobs.example.com${path}`);
+      return `    - link "${each === 0 ? "Job" : "Company"} ${place}" [ref=l${place}${each}]`;
+    }),
+    `    - generic [ref=t${place}]: Town ${place}`,
+  ];
+  return read(["- main [ref=m1]:", ...jobs.flatMap(card)].join("\n"), links);
+};
+
+void test("a job picked alone from cards of plain boxes keeps to its own card", () => {
+  assert.equal(cards(["/job/1"], ["/job/2"], ["/job/3"]).wordsOf([2]).get(2), "Job 1 Town 1");
+  // Its company's page is a part of its card, and so is another employer's job no part of it.
+  const mixed = cards(["/acme/jobs/7", "/company/acme"], ["/birch/jobs/8", "/company/birch"]);
+  assert.equal(mixed.wordsOf([1]).get(1), "Job 0 Company 0 Town 0");
+  const named = cards(["/jobs/map-editor"], ["/jobs/map-tester"]);
+  assert.equal(named.wordsOf([1]).get(1), "Job 0 Town 0");
+});
+
 void test("a page's words are said whatever its spaces, marks and letter case", () => {
   const words = "Frontend Engineer  Kestrel Maps · Berlin · Pays €72,000 مُهندس";
   assert.ok(says(words, "frontend engineer"));
@@ -146,6 +164,10 @@ void test("a page's words are said whatever its spaces, marks and letter case", 
   assert.ok(says(words, "مهندس"));
   assert.ok(!says(words, "82,000"));
   assert.ok(!says(words, "Senior Engineer"));
+  // A letter or two stand in other words of any page.
+  for (const part of ["a", "ma", "72", "م"]) assert.equal(says(words, part), part === "72", part);
+  assert.ok(says("東京で働く", "東京"));
+  assert.ok(!says("東京で働く", "京"));
   // Marks alone say nothing, so they prove nothing.
   assert.ok(!says(words, "…"));
 });

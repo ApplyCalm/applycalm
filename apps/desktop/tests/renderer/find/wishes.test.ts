@@ -37,6 +37,12 @@ void test("the job preferences give one wish for the role, one for the place and
   assert.deepEqual(wishesOf(undefined, tongue("en")), []);
 });
 
+void test("a comma inside a number of any script parts nothing", () => {
+  assert.deepEqual(partsOf("From 70,000, Berlin"), ["From 70,000", "Berlin"]);
+  assert.deepEqual(partsOf("من ٧٠,٠٠٠, القاهرة"), ["من ٧٠,٠٠٠", "القاهرة"]);
+  assert.deepEqual(partsOf("۷۰،۰۰۰، تهران"), ["۷۰،۰۰۰", "تهران"]);
+});
+
 void test("more names than one wish holds are cut at a whole name", () => {
   const places = Array.from({ length: 50 }, (_, at) => `Long city name ${String(at)}`);
   const [wish = ""] = wishesOf({ roles: [], places, remote: false }, tongue("en"));

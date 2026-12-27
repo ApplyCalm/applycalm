@@ -33,6 +33,7 @@ const look = (jobs: readonly FoundJob[], given: Partial<Look> = {}): Look => ({
   resetsAt: null,
   provider: null,
   site: "jobs.example.com",
+  elsewhere: false,
   lookedAt: "2026-12-03T14:00:00.000Z",
   total: null,
   unlinked: 0,
