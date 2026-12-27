@@ -132,14 +132,14 @@ export function weighOther(details: OnBeforeRequestListenerDetails, answer: Answ
   const [page, at] = [details.webContents, Date.now()];
   const { id, method, url, resourceType: type, uploadData: body } = details;
   const sent: Sent = { id, method, url, type, body };
-  // Electron tells of no socket a worker opens, so only a page's own are known.
-  if (type === "webSocket" && page !== undefined) noteSocket(page, url);
   if (page === undefined) return answer({ cancel: !weighWorkers(details, sent, at) });
   const pressed = mayPost(page, at);
   const another = sends(sent) && forAnother(page, url);
   const fate = another ? "hold" : weighSent(page, { ...sent, pressed }, at);
   // What the page sends just after Send it is the person's too.
   const theirs = pressed || letGoJust(page, at);
+  // Electron tells of no socket a worker opens, so only a page's own are known.
+  if (fate === "pass" && type === "webSocket") noteSocket(page, url);
   if (fate === "pass") sendLeft(page, leftOf(details), { loads: false, pressed: theirs });
   if (fate === "pass" && pressed) return letGo(page, details, answer);
   if (fate !== "hold") return answer({ cancel: fate === "drop" });

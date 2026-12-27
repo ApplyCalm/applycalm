@@ -32,15 +32,18 @@ function afterListOnPage(node: unknown, { kit, menu, ends, fewest, most }: Asked
     (Number(call("Node", "compareDocumentPosition", one, node)) & 4) !== 0 && !holds(one, node);
   const root = call("Node", "getRootNode", node);
   const kind = call("Node", "nodeType", root) === 11 ? "DocumentFragment" : "Document";
+  // What no one sees is no list to them.
+  const seen = { opacityProperty: true, visibilityProperty: true };
+  const isSeen = (one: unknown) => call("Element", "checkVisibility", one, seen) === true;
   const last = listOf(call(kind, "querySelectorAll", root, "a[href]"))
     .filter((one) => (call("Element", "closest", one, menu) ?? null) === null)
-    .findLast(isBefore);
+    .findLast((one) => isBefore(one) && isSeen(one));
   if (last === undefined) return false;
   const siteOf = (link: unknown) => String(call("HTMLAnchorElement", "origin", link));
   // Links side by side with nothing around them are a row of links. One around a card is an item.
   const linksIn = (item: unknown): unknown[] => {
     if (call("Element", "matches", item, "a[href]") !== true)
-      return listOf(call("Element", "querySelectorAll", item, "a[href]"));
+      return listOf(call("Element", "querySelectorAll", item, "a[href]")).filter(isSeen);
     return Number(call("Element", "childElementCount", item)) > 0 ? [item] : [];
   };
   const isList = (of: unknown): boolean => {
@@ -74,14 +77,12 @@ function afterListOnPage(node: unknown, { kit, menu, ends, fewest, most }: Asked
   const doc = call("Node", "ownerDocument", node);
   const walk = call("Document", "createTreeWalker", doc, both, TEXTS);
   const next = () => (state.unread ? null : (call("TreeWalker", "nextNode", walk) ?? null));
-  const seen = { opacityProperty: true, visibilityProperty: true };
   let letters = 0;
   for (let text = next(); text !== null && isBefore(text); text = next()) {
     kit.charge(1);
     const isPast = (Number(call("Node", "compareDocumentPosition", item, text)) & 4) !== 0;
     const parent = call("Node", "parentElement", text);
-    if (!isPast || holds(item, text) || call("Element", "checkVisibility", parent, seen) !== true)
-      continue;
+    if (!isPast || holds(item, text) || !isSeen(parent)) continue;
     letters += String(call("Node", "textContent", text)).replaceAll(/\s/g, "").length;
   }
   return !state.unread && letters <= most;

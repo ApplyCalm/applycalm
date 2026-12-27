@@ -78,6 +78,8 @@ const REFUSED = {
     "Weitere Stellenangebote laden": PERSONS,
     // After the links of the site's own header.
     "Weitere anzeigen": ONLY,
+    // After a list no one sees.
+    "Se fler": ONLY,
   },
   // Something with no words lies over it, so no press would reach it.
   covered: { failed: "Timeout 5000ms exceeded." },
@@ -161,6 +163,8 @@ void test(
         said: [
           { answer: POSTED, sites: [new URL(page).host], stays: "/job-list" },
           { answer: POSTED, sites: [new URL(page).host], stays: "/job-list" },
+          // Over a socket, which waits as a request does.
+          { answer: POSTED, sites: [new URL(page).host], stays: "/job-list" },
         ],
         pressed: [],
       },
@@ -171,11 +175,11 @@ void test(
         [ACTED, "/job-list?page=3"],
         [OFF_SITE, "/account"],
       ],
-      leaves: { left: OFF_SITE, live: PERSONS },
+      leaves: { left: OFF_SITE, live: PERSONS, late: PERSONS, asked: 9, pressed: [] },
       takes: { refused: "persons_tab" },
       hangs: { answer: POSTED, sites: [new URL(page).host], stays: "/job-list" },
       works: { link: [POSTED, "/job-list"], taken: { refused: "persons_tab" } },
     });
-    assert.deepEqual(written(), []);
+    assert.deepEqual([written(), forms.said], [[], []]);
   },
 );

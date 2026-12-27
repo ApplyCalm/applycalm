@@ -5,6 +5,7 @@ import { readFile } from "node:fs/promises";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { join } from "node:path";
 import { answerSent } from "./sent-answers.ts";
+import { socketWords } from "./socket-words.ts";
 import { type TypedWords, typedWords } from "./typed-words.ts";
 import { type WorldPage, worldAnswers } from "./world.ts";
 
@@ -29,6 +30,8 @@ export interface FormServer {
   readonly requests: readonly FormRequest[];
   /** The words of each request to /typed, from before its answer on. */
   readonly typed: TypedWords["typed"];
+  /** The first message of each socket a page opened at /talks. */
+  readonly said: readonly string[];
   /** Makes the page at `address`, its query too, answer 410 from now on, as a closed posting. */
   readonly closePosting: (address: string) => void;
   /** Gives when a page asked for /held.bin, whose answer waits for `letHeldGo`. */
@@ -495,6 +498,7 @@ export async function startFormServer(): Promise<FormServer> {
     pageUrl: (page) => `http://127.0.0.1:${port}/${page}`,
     requests,
     typed,
+    said: socketWords(server),
     closePosting: (address) => {
       const posting = new URL(address);
       closed.add(posting.pathname + posting.search);

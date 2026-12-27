@@ -327,10 +327,20 @@ export function pageLeft(page: object): void {
   if (showsPersons(page)) endIn(page);
 }
 
-/** `page` opens a socket to `url`. A help desk's or a counter's own takes no form. */
+/** Whether a socket to `url` may take a form. A help desk's or a counter's own takes none. */
+const mayTell = (url: string): boolean => !isOf(HELP_DESKS, url) && !counts(url);
+
+/** `page` opens a socket to `url`. */
 export function noteSocket(page: object, url: string): void {
-  if (!isOf(HELP_DESKS, url) && !counts(url)) talking.add(page);
+  if (mayTell(url)) talking.add(page);
 }
+
+/**
+ * Whether `sent` opens the first socket `page` could tell a site something over, which no hold can
+ * stop once it is open. A page that has one open could say it there, so another adds nothing.
+ */
+const startsTalk = (page: object, { type, url }: Sent): boolean =>
+  type === "webSocket" && mayTell(url) && !talking.has(page);
 
 /** Whether what `page` sends may show as no request, so that nothing can hold it. */
 export const talksBySocket = (page: object): boolean => talking.has(page);
@@ -440,7 +450,7 @@ function waitFor(id: number, at: number, on: Iterable<Press>): void {
  */
 function weighOwn(page: object, sent: Sent, at: number): "pass" | "hold" {
   const again = owed.get(page)?.has(sent.url) === true;
-  if (again && (sends(sent) || NAVIGATIONS.has(sent.type))) return "hold";
+  if (again && (sends(sent) || NAVIGATIONS.has(sent.type) || startsTalk(page, sent))) return "hold";
   noteSaved(page, sent, at);
   return "pass";
 }
@@ -491,7 +501,9 @@ export function weighSent(page: object, sent: Sent, at: number): "pass" | "drop"
   const file = unread ? null : readIn(press, page);
   if (sends(sent) && reports(sent)) return "drop";
   const goes = opens || saving(press, page, sent) || goesOnWith(press, sent, at);
-  if (goes || !waits(sent, count, file)) {
+  // A page may send a file on, and save as the agent types, so its sockets open then as they did.
+  const asks = press.file === undefined || count.tried || count.lasts;
+  if (goes || !(waits(sent, count, file) || (asks && startsTalk(page, sent)))) {
     if (!goes) noteSaved(page, sent, at);
     waitFor(sent.id, at, [press]);
     return "pass";

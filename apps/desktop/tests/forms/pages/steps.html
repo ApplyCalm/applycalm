@@ -30,6 +30,7 @@
       <button type="button" id="spreads">Next subject</button>
       <button type="button" id="waits">Next topic</button>
       <button type="button" id="tells">Next unit</button>
+      <button type="button" id="talks">Next message</button>
       <form action="/applications" method="post" target="inner" id="drafts">
         <input type="hidden" name="step" value="1" />
         <button type="button" id="drafted">Save and proceed</button>
@@ -114,6 +115,17 @@
       on("works", () =>
         post("/applications?by=worker").catch(() => window.pressed.push("stopped")),
       );
+      // A page that opens its first socket for the press, and sends its form over it.
+      window.talks = (word) => {
+        const socket = new WebSocket(`ws://${location.host}/talks`);
+        const end = (how) => () => window.pressed.push(`${word} ${how}`);
+        socket.addEventListener("open", () => {
+          socket.send(`${word}: ${document.getElementById("name").value}`);
+          end("opened")();
+        });
+        socket.addEventListener("error", end("stopped"));
+      };
+      on("talks", () => window.talks("press"));
       // Two requests, of which the site moves the second to another site.
       on("moves", () => {
         void post("/parts");
