@@ -35,18 +35,28 @@ interface Shown {
   last: Entry | undefined;
 }
 
-/** What of a tab's page this reads, which a test plays. */
-interface PageOfTab {
-  readonly id: number;
-  readonly getURL: () => string;
+/** A tab's history, which a test plays. */
+export interface WithHistory {
   readonly navigationHistory: {
     readonly getAllEntries: () => readonly { readonly url: string }[];
     readonly getActiveIndex: () => number;
   };
 }
 
+/** What of a tab's page this reads, which a test plays. */
+interface PageOfTab extends WithHistory {
+  readonly id: number;
+  readonly getURL: () => string;
+}
+
 /** What the tab tells of a load that failed: its code, Chromium's name for why, and where. */
-type Failure = [event: unknown, code: number, why: string, url: string, isMainFrame: boolean];
+export type Failure = [
+  event: unknown,
+  code: number,
+  why: string,
+  url: string,
+  isMainFrame: boolean,
+];
 
 /** What the tab tells of a load that begins, or that the site sends on. */
 interface Move {
@@ -88,7 +98,7 @@ function shownIn(page: object): Shown {
 }
 
 /** The addresses of the tab's history, less the empty pages it began with, which leave it later. */
-function historyOf({ navigationHistory }: PageOfTab) {
+export function historyOf({ navigationHistory }: WithHistory) {
   const urls = navigationHistory.getAllEntries().map(({ url }) => url);
   const first = urls.findIndex((url) => url !== EMPTY);
   const skipped = first === -1 ? urls.length : first;

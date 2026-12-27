@@ -174,7 +174,10 @@ void test(
       await first.evaluate(() => window.close());
       await closed;
       await untilStrip(app, [links, signIn], signIn);
-      await app.page.evaluate((id) => window.applycalm.closeTab(id), pressed);
+      await app.page.evaluate(
+        (id) => window.applycalm.closePage({ tab: id, yesTo: null }),
+        pressed,
+      );
       await untilStrip(app, [links, signIn], signIn);
       assert.equal(second.isClosed(), false, "the neighbour closed");
       const gone = second.waitForEvent("close", { timeout: STEP_MS });

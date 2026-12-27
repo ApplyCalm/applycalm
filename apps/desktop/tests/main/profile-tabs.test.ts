@@ -27,7 +27,10 @@ afterEach(forgetTabs);
 /** A browser whose sets hold `tabs`, by the application each set shows, with what it was told. */
 function browserWith(sets: readonly { of?: number; tabs: readonly Tab[]; shown?: number }[]) {
   const did: string[] = [];
-  const made = new Map<TabSet, { tabs: (Tab & { title: string })[]; shown: number }>();
+  const made = new Map<
+    TabSet,
+    { tabs: (Tab & { title: string; visit: number })[]; shown: number }
+  >();
   const owned = new Map<number | undefined, TabSet>();
   const asked: { loading?: string; sends: boolean } = { sends: false };
   const setOf = (id: number): TabSet => ({
@@ -40,7 +43,7 @@ function browserWith(sets: readonly { of?: number; tabs: readonly Tab[]; shown?:
   });
   for (const { of, tabs, shown = 0 } of sets) {
     const set = setOf(tabs[0]?.id ?? 0);
-    made.set(set, { tabs: tabs.map((tab) => ({ ...tab, title: "" })), shown });
+    made.set(set, { tabs: tabs.map((tab) => ({ ...tab, title: "", visit: 1 })), shown });
     owned.set(of, set);
   }
   const fresh = setOf(999);
@@ -181,7 +184,7 @@ void test("a tab opened while the profile is written is asked about its form, an
   const { move, made, did, asked } = browserWith([{ tabs: [{ id: 5, address: PAGE }] }]);
   const [state] = made.values();
   const change = async () => {
-    state?.tabs.push({ id: 6, address: "", title: "" });
+    state?.tabs.push({ id: 6, address: "", title: "", visit: 0 });
     asked.sends = true;
     return () => Promise.resolve();
   };

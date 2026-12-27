@@ -25,7 +25,7 @@ void test("two tabs at one address and one place are two pages", () => {
     canGoBack: false,
     canGoForward: false,
     loading: false,
-    tabs: [{ id, title: "Apply", address }],
+    tabs: [{ id, title: "Apply", address, visit: 1 }],
     shown: 0,
     look: "system" as const,
   });
@@ -65,7 +65,7 @@ void test("a tab's state is read whole, or not at all", () => {
     canGoBack: false,
     canGoForward: false,
     loading: false,
-    tabs: [{ id: 3, title: "Support Engineer", address: "https://jobs.example.test/" }],
+    tabs: [{ id: 3, title: "Support Engineer", address: "https://jobs.example.test/", visit: 1 }],
     shown: 0,
     look: "system",
   };

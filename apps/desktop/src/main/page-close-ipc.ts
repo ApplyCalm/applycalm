@@ -1,49 +1,63 @@
-// The X of a first tab, whose page the person closes while the tab stays (DESIGN.md, the browser pane).
-import { stillSending } from "@applycalm/browser-engine/send-watch";
+// The X of a browser tab: what keeps its page open, the question before a started form goes, and the
+// close itself (DESIGN.md, the browser pane).
+import { startedOn, visitOf } from "@applycalm/browser-engine/page-started";
+import { onAnswered, stillSending } from "@applycalm/browser-engine/send-watch";
 import type { BrowserTab } from "@applycalm/browser-engine/tab";
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
-import type { BrowserWindow } from "electron";
-import { TabIdSchema } from "../shared/browser.ts";
+import { type BrowserWindow, webContents } from "electron";
+import { Schema } from "effect";
 import { ClosePageSchema, PAGE_CLOSE_CHANNELS } from "../shared/page-close.ts";
 import { handle } from "./ipc.ts";
-import type { PageClosing } from "./job-page-close.ts";
+import type { OpenPage, PageClosing } from "./job-page-close.ts";
+import type { States } from "./tabs-told.ts";
 
 /** What the close of a page asks of the runs, and tells them. */
 export interface ClosesPages extends PageClosing {
   /** The person used the page of `application`, which takes it back from the waiting line. */
   readonly personUses: (application: number) => void;
-  /** A page closed, so another application may have room now. */
-  readonly pageClosed: () => void;
 }
 
 interface Tabs extends ClosesPages {
   /** The tabs on show. */
   readonly now: () => BrowserTab | undefined;
+  readonly states: States;
 }
 
 export function servePageClose(window: BrowserWindow, tabs: Tabs): void {
-  /** The tabs on show, while their first page is the one the person pressed at. */
-  const at = (id: number) => {
+  const { states } = tabs;
+  const shown = () => {
     const tab = tabs.now();
-    return tab !== undefined && !tab.page.isDestroyed() && tab.page.id === id ? tab : undefined;
+    return tab === undefined ? [] : (states.get(tab)?.tabs ?? []);
   };
-  handle(window, PAGE_CLOSE_CHANNELS.kept, TabIdSchema, (id) =>
-    at(id) === undefined ? null : tabs.keepsPage(id),
-  );
-  handle(window, PAGE_CLOSE_CHANNELS.close, ClosePageSchema, async ({ tab: id, sure }) => {
-    const tab = at(id);
-    if (tab === undefined) return "closed";
-    const closed = await tabs.closesPage({
-      tab: id,
-      sure,
+  /** The page of the tab `id`, while the pane shows that tab among its own. */
+  const pageIn = (id: number): OpenPage | undefined => {
+    const [tab, page] = [tabs.now(), webContents.fromId(id)];
+    if (tab === undefined || page === undefined || !shown().some((one) => one.id === id))
+      return undefined;
+    return {
+      visit: () => visitOf(page),
+      started: () => startedOn(page),
       sending: () => stillSending([id]),
       close: async () => {
         const application = tabOwners.ownerOf(id);
         if (application !== undefined) tabs.personUses(application);
-        await tab.empty();
+        await tab.close(id);
+        return tab.page.id === id && states.get(tab)?.emptied === true;
       },
-    });
-    if (closed === "closed") tabs.pageClosed();
-    return closed;
+    };
+  };
+  handle(window, PAGE_CLOSE_CHANNELS.kept, Schema.Undefined, () =>
+    shown().flatMap(({ id }) => {
+      const why = tabs.keepsPage(id, { sending: () => stillSending([id]) });
+      return why === null ? [] : [{ tab: id, why }];
+    }),
+  );
+  handle(window, PAGE_CLOSE_CHANNELS.close, ClosePageSchema, async (close) => {
+    const page = pageIn(close.tab);
+    return page === undefined ? "closed" : tabs.closesPage(close, page);
   });
+  const stop = onAnswered(() => {
+    if (!window.isDestroyed()) window.webContents.send(PAGE_CLOSE_CHANNELS.answered);
+  });
+  window.once("closed", stop);
 }

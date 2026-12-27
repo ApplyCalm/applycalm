@@ -314,6 +314,9 @@ async function follow(sending: Sending): Promise<void> {
 /** Whether one of the tabs `tabs` sent something of the person's press that no site answered yet. */
 export const stillSending = (tabs: Iterable<number>): boolean => way.anyOf(tabs);
 
+/** Calls `hear` as a site answered something they sent, or it failed, until what it gives is run. */
+export const onAnswered = way.onOver;
+
 function joins(sending: Sending, page: WebContents, { id, frame }: Left, how: Leaving): void {
   // What the page sends by itself tells nothing of a form that failed.
   if (sending.over || (sending.lost && !how.pressed)) return;

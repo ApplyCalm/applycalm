@@ -50,7 +50,7 @@ export function liveOn({ page, controls }: PhoneTab) {
     moved: [],
   };
   tabOwners.bindPrimary(page.id, JOB);
-  const named = { id: page.id, title: "", address: "" };
+  const named = { id: page.id, title: "", address: "", visit: 1 };
   const state = { title: "", address: "", canGoBack: false, canGoForward: false, loading: false };
   const app: LiveApp = {
     tabs: () => [

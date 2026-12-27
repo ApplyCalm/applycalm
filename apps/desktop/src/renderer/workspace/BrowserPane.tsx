@@ -26,7 +26,7 @@ interface TabsProps {
   readonly shown?: number;
   /** Adding a tab is off, and closing one, until something answers them. */
   readonly off?: boolean;
-  /** Whether the tab at `index` can close, as a tab a page opened can while adding stays off. */
+  /** Whether the tab at `index` has a page to close, while adding stays off. It has no X without. */
   readonly canClose?: (index: number) => boolean;
   /** Why the tab at `index` can't close now, which a pointer on its X and a screen reader get. */
   readonly whyOpen?: (index: number) => string | undefined;
@@ -48,16 +48,15 @@ function revealTab(strip: HTMLUListElement | null, shown: number) {
   return () => sizes.disconnect();
 }
 
-/** The X of a tab. One that waits for something keeps the focus and says what ends the wait. */
-function CloseTab({
-  off,
-  why,
-  onClose,
-}: {
-  readonly off: boolean;
+interface CloseTabProps {
+  /** What the tab shows, which a screen reader gets with the button. */
+  readonly tab: string;
   readonly why: string | undefined;
   readonly onClose: () => void;
-}) {
+}
+
+/** The X of a tab. One whose page can't close now is dimmed, and a press on it says why. */
+function CloseTab({ tab, why, onClose }: CloseTabProps) {
   const { t } = useTranslation();
   const name = t("browser.closeTab");
   return (
@@ -65,10 +64,10 @@ function CloseTab({
       icon={X}
       name={name}
       title={why ?? name}
-      className={`size-6 ${OFF}`}
-      disabled={off}
+      aria-description={why ?? tab}
+      className={`size-6 ${OFF} aria-disabled:hover:text-line-strong`}
       aria-disabled={why === undefined ? undefined : true}
-      onClick={why === undefined ? onClose : undefined}
+      onClick={onClose}
     />
   );
 }
@@ -90,7 +89,7 @@ export function Tabs(props: TabsProps) {
           <li
             // Two tabs can show one address, so a tab is known by its place too.
             key={`${String(index)} ${tab.host}${tab.path}`}
-            className={`flex h-8 max-w-56 items-center gap-1 rounded-t-control ps-3 pe-1 ${scroll ? "min-w-28" : "min-w-0"} ${
+            className={`flex h-8 max-w-56 items-center gap-1 rounded-t-control ps-3 ${(canClose?.(index) ?? !off) ? "pe-1" : "pe-3"} ${scroll ? "min-w-28" : "min-w-0"} ${
               index === shown ? "border border-b-0 border-line bg-surface" : "hover:bg-lit"
             }`}
           >
@@ -104,11 +103,9 @@ export function Tabs(props: TabsProps) {
             >
               {tab.name}
             </button>
-            <CloseTab
-              off={!(canClose?.(index) ?? !off)}
-              why={whyOpen?.(index)}
-              onClose={() => onClose?.(index)}
-            />
+            {(canClose?.(index) ?? !off) ? (
+              <CloseTab tab={tab.name} why={whyOpen?.(index)} onClose={() => onClose?.(index)} />
+            ) : null}
           </li>
         ))}
       </ul>

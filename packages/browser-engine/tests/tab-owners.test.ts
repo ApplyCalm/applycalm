@@ -84,26 +84,19 @@ void test("a tab holds the form a fill took it for until another application or 
   assert.equal(owners.filledFor(10), undefined);
 });
 
-void test("a form counts as started once a fill took its tab or the person pressed there, until the page closed", () => {
+void test("a tab whose page closed holds no form and stays its application's", () => {
   const owners = createTabOwners();
   const form = { application: 1, address: "https://jobs.example/apply" };
   owners.bindPrimary(10, 1);
-  assert.equal(owners.startedIn(10), false, "the agent only read there");
   owners.markFilled(10, form);
-  assert.equal(owners.startedIn(10), true);
-  owners.movesOn(10);
-  assert.equal(owners.startedIn(10), false, "the person sent the tab to another address");
   owners.personUsed(10);
-  owners.markFilled(10, form);
   owners.markAsked(10, form);
   owners.emptied(10);
-  assert.equal(owners.startedIn(10), false);
   assert.deepEqual(
     [owners.usedIn(10), owners.askedOn(10), owners.filledFor(10), owners.holdsForm(10, form)],
     [false, undefined, undefined, false],
-    "nothing takes the empty tab for the form",
   );
-  assert.equal(owners.ownerOf(10), 1, "the tab stays its application's");
+  assert.equal(owners.ownerOf(10), 1);
 });
 
 void test("an application that comes back to work has the tabs no other one took since", () => {

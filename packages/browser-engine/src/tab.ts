@@ -25,7 +25,7 @@ import { crashedAddress, crashMark, followCrash } from "./crashed.ts";
 import { place, type PlaceDownload, placing } from "./downloads.ts";
 import { type Look, lookOf, setLook } from "./look.ts";
 import { failedLoadOf } from "./failed-load.ts";
-import { emptyPage, openAddress, pageName, preparing } from "./first-page.ts";
+import { openAddress, pageName, preparing } from "./first-page.ts";
 import { LOAD_LIMIT_MS } from "./navigate.ts";
 import { frameWatchOf } from "./frames.ts";
 import { onceATurn } from "./once-a-turn.ts";
@@ -40,6 +40,7 @@ import {
 } from "./held.ts";
 import { followOpenings, personMoves, personOpens } from "./opening.ts";
 import { ABORTED, followPages, inheritPage } from "./page-owners.ts";
+import { followStarted, visitOf } from "./page-started.ts";
 import { refusePost } from "./posts.ts";
 import { FIRST_PROFILE } from "./profile-id.ts";
 import { mayPost, watchPresses } from "./presses.ts";
@@ -50,10 +51,11 @@ import { carrySend, type SendWatch } from "./send-watch.ts";
 import { sendersOf, unhashed } from "./senders.ts";
 import { holdsOnFailure, letFormGo, refuse, watchedBy, watchSent, weighOther } from "./sent.ts";
 import { isolatedView, openedBy, type SiteTabOptions } from "./site-tab.ts";
+import { besideOf, type ClosableTabs, closePage, isEmptied } from "./tab-close.ts";
 import { lookCalls, type TabLooks } from "./tab-looks.ts";
 import { tabOwners } from "./tab-owners.ts";
 import type { PhoneSize } from "./tab-size.ts";
-import { arrange, closeAll, pageOf, sizeFor, startsAsFirst, type TabViews } from "./tab-views.ts";
+import { arrange, closeAll, pageOf, sizeFor, startsAsFirst } from "./tab-views.ts";
 
 /** One of the application's tabs, as the tab strip names it. */
 export interface TabName {
@@ -61,6 +63,8 @@ export interface TabName {
   readonly id: number;
   readonly title: string;
   readonly address: string;
+  /** Which page it shows, by how many it showed, so a yes about one counts for no later one. */
+  readonly visit: number;
 }
 
 /** What the page shows of the tabs: the tab on show, and the name of each. */
@@ -108,10 +112,8 @@ export interface BrowserTab extends KeyTab, TabLooks {
   readonly show: (index: number) => void;
   /** Gives the tab of the page `id` the size of the phone that holds it, or its own size back. */
   readonly sizeFor: (id: number, phone: PhoneSize | undefined) => void;
-  /** Closes the tab of the page `id`, one a page opened. The first tab stays. */
-  readonly close: (id: number) => void;
-  /** Closes the first tab's page and shows the tab beside it. The tab stays, empty, for the agent. */
-  readonly empty: () => Promise<void>;
+  /** Closes the page `id` with its tab. The first tab stays, empty, for the agent. */
+  readonly close: (id: number) => Promise<void>;
 }
 
 export interface TabOptions extends KeyOptions, SiteTabOptions {
@@ -215,7 +217,7 @@ const opens = (url: string): boolean => /^https?:/i.test(url) || url === "about:
 const MOST_TABS = 10;
 
 /** The application's tabs: the agent's first, then those its pages opened. */
-interface Tabs extends TabViews {
+interface Tabs extends ClosableTabs {
   readonly window: BrowserWindow;
   readonly options: TabOptions;
   /** The browser profile's, which a page it opens shares. */
@@ -223,9 +225,6 @@ interface Tabs extends TabViews {
   readonly views: WebContentsView[];
   /** Only a failure before navigation needs a retry address. Otherwise Chromium knows it. */
   readonly failed: WeakMap<WebContents, { reason: string; retry?: URL }>;
-  shown: number;
-  /** Whether the person closed the first tab's page, and no other was asked for there since. */
-  closed: boolean;
   bounds: Bounds | undefined;
   /** Reports the tabs' state once a turn, for the titles their pages set. */
   readonly titled: () => void;
@@ -243,17 +242,15 @@ function stateOf(tabs: Tabs, page: WebContents): TabState {
     loading,
     ...(failed === undefined ? {} : { failed }),
     ...crashMark(page, loading),
-    tabs: tabs.views.map((view) => ({ id: view.webContents.id, ...pageName(view.webContents) })),
+    tabs: tabs.views.map(({ webContents: one }) => ({
+      id: one.id,
+      ...pageName(one),
+      visit: visitOf(one),
+    })),
     shown: tabs.shown,
     look: lookOf(page),
     ...(isEmptied(tabs) ? { emptied: true } : {}),
   };
-}
-
-/** Whether the first tab has no page since the person closed the one it had. */
-function isEmptied({ closed, views: [first] }: Tabs): boolean {
-  const page = first && pageOf(first);
-  return closed && page !== undefined && pageName(page).address === "";
 }
 
 function report(tabs: Tabs): void {
@@ -292,22 +289,7 @@ function follow(tabs: Tabs, page: WebContents): void {
   followCrash(page, changed, tabs.options.onCrash);
   followOpenings(page);
   followPages(page);
-}
-
-/** The tab to show in place of the one that stood at `index`: the first, unless it is empty. */
-const besideOf = (tabs: Tabs, index: number): number =>
-  isEmptied(tabs) ? Math.min(index, tabs.views.length - 1) : 0;
-
-/** Closes the page of the first tab, as a browser closes a tab, and shows the one beside it. */
-async function emptyFirst(tabs: Tabs): Promise<void> {
-  const page = tabs.views[0]?.webContents;
-  if (page === undefined || page.isDestroyed()) return;
-  // Set first, as the person can ask for another address before the page is gone.
-  tabs.closed = true;
-  await emptyPage(page);
-  if (tabs.shown === 0) tabs.shown = besideOf(tabs, 1);
-  arrange(tabs);
-  report(tabs);
+  followStarted(page);
 }
 
 /** Drops a tab whose page closed, as one a page closes itself, and shows another if it showed. */
@@ -518,11 +500,7 @@ export function openTab(window: BrowserWindow, options: TabOptions): BrowserTab 
         openIn(tabs, shown, tabs.failed.get(shown)?.retry ?? crashedAddress(shown)),
       ),
     focus: () => tabs.bounds !== undefined && onShown((shown) => giveKeys(window, shown)) === true,
-    close: (id) => {
-      const children = tabs.views.slice(1).flatMap((view) => pageOf(view) ?? []);
-      children.find((child) => child.id === id)?.close();
-    },
-    empty: () => emptyFirst(tabs),
+    close: (id) => closePage(tabs, id, () => report(tabs)),
     ...viewCalls(tabs),
     ...lookCalls(tabs, () => report(tabs)),
   };

@@ -2,7 +2,6 @@
 // phone-seat.e2e.ts tests what a phone does in one. Made-up data only (AGENTS.md, rule 8).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { TabState } from "@applycalm/browser-engine/tab";
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
 import type { TabsOf } from "../../src/main/phone-live.ts";
 import { scriptedPhone } from "../scripted-phone.ts";
@@ -16,7 +15,7 @@ const passed = { id: PASSED, title: "Terms", address: "https://orchard-lane.exam
 const other = { id: OTHER, title: "Jobs", address: "https://kestrel.example/jobs" };
 
 /** Tabs of `application`, the first of them on show. */
-const tabsOf = (application: number, tabs: TabState["tabs"]): TabsOf => ({
+const tabsOf = (application: number, tabs: readonly (typeof form)[]): TabsOf => ({
   application,
   state: {
     title: "",
@@ -26,7 +25,7 @@ const tabsOf = (application: number, tabs: TabState["tabs"]): TabsOf => ({
     loading: false,
     look: "system",
     shown: 0,
-    tabs,
+    tabs: tabs.map((tab) => ({ ...tab, visit: 1 })),
   },
 });
 

@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
-import { looksIn, type States, tabTells, withPages } from "../../src/main/tabs-told.ts";
+import { leftEmpty, looksIn, type States, tabTells, withPages } from "../../src/main/tabs-told.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
 const [AGENTS, OPENED] = [8901, 8902];
@@ -22,7 +22,7 @@ const state = (ids: readonly number[], shown = 0) => ({
   canGoBack: false,
   canGoForward: false,
   loading: false,
-  tabs: ids.map((id) => ({ id, address: PAGE, title: "" })),
+  tabs: ids.map((id) => ({ id, address: PAGE, title: "", visit: 1 })),
   shown,
   look: "system" as const,
 });
@@ -80,6 +80,26 @@ void test("a form the person opened again and wrote in keeps its tab from anothe
   assert.equal(looks(), true);
   tabOwners.movesOn(AGENTS);
   assert.equal(looks(), false, "they went to another address");
+});
+
+void test("an application has no page left once its last tab beside the empty one closed", () => {
+  const states: States<Tab> = new Map();
+  const left: (number | undefined)[] = [];
+  const { told } = tabTells<Tab, null>(
+    states,
+    { turned: () => undefined, pageClosed: (application) => void left.push(application) },
+    () => undefined,
+  );
+  tabOwners.bindPrimary(AGENTS, 1);
+  tabOwners.inheritChild(AGENTS, OPENED);
+  told(tab, { state: state([AGENTS, OPENED]), page: null });
+  told(tab, { state: { ...state([AGENTS, OPENED], 1), emptied: true }, page: null });
+  assert.deepEqual(left, [undefined], "the person may have typed in the other one");
+  // The page can go a moment before the owners hear of it.
+  told(tab, { state: { ...state([AGENTS]), emptied: true }, page: null });
+  assert.deepEqual(left, [undefined, 1]);
+  told(tab, { state: state([AGENTS]), page: null });
+  assert.equal(leftEmpty(states, tab), undefined, "a page is open there again");
 });
 
 void test("a phone hears of no first tab whose page the person closed", () => {

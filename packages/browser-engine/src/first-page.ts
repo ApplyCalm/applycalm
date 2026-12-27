@@ -85,13 +85,15 @@ const leave = (event: Electron.Event) => event.preventDefault();
  */
 export async function emptyPage(page: WebContents): Promise<void> {
   // Marked as it commits: the tab reports while it loads, and a page still there is not blank.
-  const commit = () => {
+  const commit = (_event: unknown, url: string) => {
+    // The site's own page can still come before the empty one.
+    if (url !== EMPTY) return;
     blank.add(page);
     page.navigationHistory.clear();
     pageEmptied(page);
   };
   page.on("will-prevent-unload", leave);
-  page.prependOnceListener("did-navigate", commit);
+  page.prependListener("did-navigate", commit);
   try {
     await ownLoad(page, EMPTY);
   } finally {

@@ -21,7 +21,7 @@ const tab = (address: string, title: string, failed?: string, loading = false): 
   canGoForward: false,
   loading,
   ...(failed === undefined ? {} : { failed }),
-  tabs: [{ id: 1, title, address }],
+  tabs: [{ id: 1, title, address, visit: 1 }],
   shown: 0,
   look: "system",
 });

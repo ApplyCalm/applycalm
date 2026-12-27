@@ -1,26 +1,32 @@
-// The person's close of the page in a first tab, which the agent works in and which stays, empty,
-// once its page is gone (DESIGN.md, the browser pane).
+// The person's close of a page in the browser. Its tab goes with it, except the first one, which the
+// agent works in and which stays, empty (DESIGN.md, the browser pane).
 import { Schema } from "effect";
 import { TabIdSchema } from "./browser.ts";
 
-/** What keeps a page open: the agent at work on it, or a form there that waits for Send it. */
-const PageKeptSchema = Schema.Literals(["working", "held"]);
+/**
+ * What keeps a page open: the agent at work on its application, a form there that waits for Send it,
+ * or one the person sent from it that its site has not answered yet.
+ */
+const PageKeptSchema = Schema.Literals(["working", "held", "sending"]);
 export type PageKept = typeof PageKeptSchema.Type;
-export const parsePageKept = Schema.decodeUnknownSync(Schema.NullOr(PageKeptSchema));
+const KeptTabSchema = Schema.Struct({ tab: TabIdSchema, why: PageKeptSchema });
+export type KeptTab = typeof KeptTabSchema.Type;
+export const parsePagesKept = Schema.decodeUnknownSync(Schema.Array(KeptTabSchema));
 
 export const ClosePageSchema = Schema.Struct({
   tab: TabIdSchema,
-  /** Whether the person said yes to losing what was filled in or typed there. */
-  sure: Schema.Boolean,
+  /** The page the person said yes to losing, by its `visit` (browser.ts), or null before a yes. */
+  yesTo: Schema.NullOr(Schema.Int),
 });
 export type ClosePage = typeof ClosePageSchema.Type;
 
 /**
- * How the press ended. "asks" waits for the person's yes, and "sending" says that a form they sent
- * from the page has no answer yet.
+ * How the press ended. "asks" waits for the person's yes, as a form may be started on the page, and
+ * "moved" closed nothing, since the tab shows another page than the one they said yes to.
  */
 const PageClosedSchema = Schema.Union([
-  Schema.Literals(["closed", "asks", "sending"]),
+  Schema.Literals(["closed", "moved"]),
+  Schema.Struct({ asks: Schema.Int }),
   PageKeptSchema,
 ]);
 export type PageClosed = typeof PageClosedSchema.Type;
@@ -28,14 +34,17 @@ export const parsePageClosed = Schema.decodeUnknownSync(PageClosedSchema);
 
 /** The IPC channels of that close. bridge.ts holds the others. */
 export const PAGE_CLOSE_CHANNELS = {
-  kept: "browser:page-kept",
+  kept: "browser:pages-kept",
   close: "browser:close-page",
+  answered: "browser:page-answered",
 } as const;
 
 /** The page's calls for it, beside the others of the bridge. */
 export interface PageCloseBridge {
-  /** What keeps the page of the first tab `tab` open now, or null while the person may close it. */
-  readonly getPageKept: (tab: number) => Promise<PageKept | null>;
-  /** Closes that page. A tab that is no longer on show counts as closed. */
+  /** The tabs on show whose page something keeps open now. The person may close any other. */
+  readonly getPagesKept: () => Promise<readonly KeptTab[]>;
+  /** Closes the page of a tab. A tab that is no longer on show counts as closed. */
   readonly closePage: (close: ClosePage) => Promise<PageClosed>;
+  /** Runs `listener` as a site answered a form, which may have kept its page open. */
+  readonly onPageAnswered: (listener: () => void) => () => void;
 }

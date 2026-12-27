@@ -33,13 +33,21 @@ export function onTheirWay() {
   const tabs = new Map<number, number>();
   // When something last left each tab on a press of the person's.
   const began = new Map<number, number>();
+  const hearers = new Set<() => void>();
   return {
     left: ({ id, tab, pressed, at }: Leaves): void => {
       if (pressed) began.set(tab, at);
       if (at - (began.get(tab) ?? -Infinity) <= LATER_WITHIN_MS) tabs.set(id, tab);
     },
     /** Its site answered, or it failed. */
-    over: (id: number): void => void tabs.delete(id),
+    over: (id: number): void => {
+      if (tabs.delete(id)) for (const hear of hearers) hear();
+    },
+    /** Calls `hear` after each of them, until what it gives back is run. */
+    onOver: (hear: () => void) => {
+      hearers.add(hear);
+      return () => void hearers.delete(hear);
+    },
     /** Whether one of `asked` sent something that has no answer yet. */
     anyOf: (asked: Iterable<number>): boolean => {
       const sent = new Set(tabs.values());

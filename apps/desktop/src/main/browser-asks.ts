@@ -26,11 +26,16 @@ export const askedByBrowser = async (
   },
   personUses: (application: number) => runs()?.used(application),
   keptTabMoved: (application: number) => runs()?.keptTabMoved(application),
-  keepsPage: ((tab) => runs()?.keepsPage(tab) ?? null) satisfies PageClosing["keepsPage"],
+  keepsPage: ((tab, page) =>
+    runs()?.keepsPage(tab, page) ?? null) satisfies PageClosing["keepsPage"],
   // The runs are served before the page can call.
-  closesPage: (async (closing) =>
-    (await runs()?.closesPage(closing)) ?? "closed") satisfies PageClosing["closesPage"],
-  pageClosed: () => void runs()?.line?.next().catch(takeFailed),
+  closesPage: (async (close, page) =>
+    (await runs()?.closesPage(close, page)) ?? "moved") satisfies PageClosing["closesPage"],
+  pageLetGo: (application: number) => runs()?.pageLetGo(application),
+  pageClosed: (left?: number) => {
+    if (left !== undefined) runs()?.pageLetGo(left);
+    void runs()?.line?.next().catch(takeFailed);
+  },
   onSwitch: (application: number) => runs()?.tabsSwitched(application),
   onCrash: (tabId: number) => runs()?.pageCrashed(tabId),
   personReads: ((application, page) =>
