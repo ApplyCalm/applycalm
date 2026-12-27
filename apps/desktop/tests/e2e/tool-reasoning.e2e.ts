@@ -182,36 +182,36 @@ void test("Settings saves the level of a tool's model in ar", LIMIT, async () =>
   }
 });
 
-void test(
-  "a level its model lost ends the run and says how to change it in en",
-  LIMIT,
-  async () => {
-    const { folder } = connected("tool-reasoning-lost-en");
-    const say = messagesOf("en");
-    const name = "Antigravity";
-    const lost = { cliModel: "antigravity/two", cliEffort: "max" };
-    const app = await startApp(
-      folder,
-      { language: "en", appearance: "light", ...lost },
-      RUNS_TOOLS,
-    );
-    const { page } = app;
-    const { popup, level, own } = partsOf(page, say);
-    try {
-      await setPageSize(page, { width: 1280, height: 800 });
-      await send(page, say, link);
-      await shown(page.getByText(say("run.ended.effort", { name })));
-      await attachmentShot(page, join(shots, "en-lost.png"));
-      await page.keyboard.press("ControlOrMeta+Shift+e");
-      await shown(popup.getByText(say("settings.providers.effortRetired")));
-      await level(own).click();
-      await shown(level(own, true));
-      assert.equal((await agentOf(page)).effort, null);
-    } finally {
-      await app.close();
-    }
-  },
-);
+for (const [language, appearance] of [
+  ["en", "light"],
+  ["ar", "dark"],
+] as const)
+  void test(
+    `a level its model lost ends the run and says how to change it in ${language}`,
+    LIMIT,
+    async () => {
+      const { folder } = connected("tool-reasoning-lost-" + language);
+      const say = messagesOf(language);
+      const name = "Antigravity";
+      const lost = { cliModel: "antigravity/two", cliEffort: "max" };
+      const app = await startApp(folder, { language, appearance, ...lost }, RUNS_TOOLS);
+      const { page } = app;
+      const { popup, level, own } = partsOf(page, say);
+      try {
+        await setPageSize(page, { width: 1280, height: 800 });
+        await send(page, say, link);
+        await shown(page.getByText(say("run.ended.effort", { name })));
+        await attachmentShot(page, join(shots, `${language}-lost.png`));
+        await page.keyboard.press("ControlOrMeta+Shift+e");
+        await shown(popup.getByText(say("settings.providers.effortRetired")));
+        await level(own).click();
+        await shown(level(own, true));
+        assert.equal((await agentOf(page)).effort, null);
+      } finally {
+        await app.close();
+      }
+    },
+  );
 
 void test("Settings saves no level a new list of OpenCode left out", LIMIT, async () => {
   const { folder, bin } = connected("tool-reasoning-retired");

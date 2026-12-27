@@ -52,18 +52,23 @@ const FRAME = {
 };
 
 /** What a page told nothing hears: nothing when it never drew. */
-const UNTOLD = {
+const UNTOLD: Readonly<Record<Place, unknown>> = {
   "never-shown": { seen: "hidden", counted: COUNTED, heard: [], value: "" },
   "in-view": { seen: "visible", ...EVERYTHING },
   "put-away": { seen: "hidden", ...EVERYTHING },
+  minimized: { seen: "hidden", ...EVERYTHING },
+  covered: { seen: "hidden", ...EVERYTHING },
 };
 
 // Chromium finds the frame under a tap by what it last drew, so a tap after a scroll that it did
 // not draw lands on the page around the frame.
-const UNTOLD_FRAME = {
+const BESIDE = { frame: [], page: ["mousedown iframe"] };
+const UNTOLD_FRAME: Readonly<Record<Place, unknown>> = {
   "never-shown": { frame: [], page: [] },
   "in-view": { frame: [TAPPED], page: [] },
-  "put-away": { frame: [], page: ["mousedown iframe"] },
+  "put-away": BESIDE,
+  minimized: BESIDE,
+  covered: BESIDE,
 };
 
 // The engine's one way in: a tap and a key it can tell were heard count, and nothing else does.
@@ -72,7 +77,7 @@ const NO_PRESS = { answer: "sent", counted: false };
 const BY_PHONE = { tap: HEARD, text: NO_PRESS, key: HEARD, value: "Mira" };
 const IN_FRAME = { ...BY_PHONE, key: NO_PRESS };
 
-for (const place of ["never-shown", "in-view", "put-away"] as const)
+for (const place of PLACES)
   void test(
     `${place}: a tab hears the phone's tap, text and key once told it has the focus`,
     LIMIT,

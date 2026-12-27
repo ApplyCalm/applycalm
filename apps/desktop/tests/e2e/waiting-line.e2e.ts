@@ -246,65 +246,68 @@ for (const [language, appearance] of looks) {
   );
 }
 
-void test(
-  `in en, a restart keeps the line and starts nothing of it until the person goes on`,
-  LIMIT,
-  async () => {
-    const userData = freshFolder(`line-restart-en`);
-    const say = messagesOf("en");
-    const script = (turns: readonly object[]) =>
-      writeFileSync(fakeHarnessFile(userData), `${JSON.stringify({ turns })}\n`);
-    const start = () => startApp(userData, { language: "en", appearance: "light" });
-    script([AT_WORK]);
-    const app = await start();
-    let [first, second] = ["", ""];
-    try {
-      await send(app.page, say, linkOf("orchard"));
-      await shown(app.page.getByRole("heading", { name: JOB.role }), { timeout: STEP_MS });
-      first = shownId(app.page);
-      second = await sendNew(app.page, say, linkOf("birch"));
-      await sendNew(app.page, say, linkOf("cedar"));
-      await untilLine(app.page, ["birch", "cedar"].map(shortOf));
-    } finally {
-      await app.close();
-    }
-    // The turn the app closed on goes on, as before the line, and is over once it asks.
-    script([
-      { calls: firstTurnCalls(OTHER_FORM).slice(3) },
-      firstTurn("Birch Co", "Baker"),
-      firstTurn("Cedar Ltd", "Carver"),
-    ]);
-    const again = await start();
-    const { page } = again;
-    try {
-      await setPageSize(page, { width: 1280, height: 800 });
-      await page.evaluate((id) => {
-        location.hash = `#workspace/${id}`;
-      }, first);
-      await siteCard(page, say, OTHER_FORM);
-      await until("end of the first", async () =>
-        (await page.evaluate(() => window.applycalm.getLine())).running === null ? true : undefined,
-      );
-      await untilLine(page, ["birch", "cedar"].map(shortOf));
-      assert.deepEqual(await reasons(page), Array(2).fill(say("line.notStarted")));
-      assert.equal(toldTasks(userData).length, 2);
-      assert.equal((await endings(page)).length, 2);
-      await shown(lineOf(page).getByText(say("line.afterRestart")));
-      await openFrom(page, second);
-      await shown(notice(page).getByText(say("line.startsWhenPressed")));
-      await attachmentShot(page, join(shots, `restart-en-light.png`));
-      await lineOf(page)
-        .getByRole("button", { name: say("line.goOn"), exact: true })
-        .click();
-      await until("start of both", () => (toldTasks(userData).length === 4 ? true : undefined));
-      await until("end of the line", async () =>
-        (await lineOf(page).count()) === 0 ? true : undefined,
-      );
-    } finally {
-      await again.close();
-    }
-  },
-);
+for (const [language, appearance] of looks)
+  void test(
+    `in ${language}, a restart keeps the line and starts nothing of it until the person goes on`,
+    LIMIT,
+    async () => {
+      const userData = freshFolder(`line-restart-${language}`);
+      const say = messagesOf(language);
+      const script = (turns: readonly object[]) =>
+        writeFileSync(fakeHarnessFile(userData), `${JSON.stringify({ turns })}\n`);
+      const start = () => startApp(userData, { language, appearance });
+      script([AT_WORK]);
+      const app = await start();
+      let [first, second] = ["", ""];
+      try {
+        await send(app.page, say, linkOf("orchard"));
+        await shown(app.page.getByRole("heading", { name: JOB.role }), { timeout: STEP_MS });
+        first = shownId(app.page);
+        second = await sendNew(app.page, say, linkOf("birch"));
+        await sendNew(app.page, say, linkOf("cedar"));
+        await untilLine(app.page, ["birch", "cedar"].map(shortOf));
+      } finally {
+        await app.close();
+      }
+      // The turn the app closed on goes on, as before the line, and is over once it asks.
+      script([
+        { calls: firstTurnCalls(OTHER_FORM).slice(3) },
+        firstTurn("Birch Co", "Baker"),
+        firstTurn("Cedar Ltd", "Carver"),
+      ]);
+      const again = await start();
+      const { page } = again;
+      try {
+        await setPageSize(page, { width: 1280, height: 800 });
+        await page.evaluate((id) => {
+          location.hash = `#workspace/${id}`;
+        }, first);
+        await siteCard(page, say, OTHER_FORM);
+        await until("end of the first", async () =>
+          (await page.evaluate(() => window.applycalm.getLine())).running === null
+            ? true
+            : undefined,
+        );
+        await untilLine(page, ["birch", "cedar"].map(shortOf));
+        assert.deepEqual(await reasons(page), Array(2).fill(say("line.notStarted")));
+        assert.equal(toldTasks(userData).length, 2);
+        assert.equal((await endings(page)).length, 2);
+        await shown(lineOf(page).getByText(say("line.afterRestart")));
+        await openFrom(page, second);
+        await shown(notice(page).getByText(say("line.startsWhenPressed")));
+        await attachmentShot(page, join(shots, `restart-${language}-${appearance}.png`));
+        await lineOf(page)
+          .getByRole("button", { name: say("line.goOn"), exact: true })
+          .click();
+        await until("start of both", () => (toldTasks(userData).length === 4 ? true : undefined));
+        await until("end of the line", async () =>
+          (await lineOf(page).count()) === 0 ? true : undefined,
+        );
+      } finally {
+        await again.close();
+      }
+    },
+  );
 
 // A page the agent handed over waits for the person as a filled form does, and is quicker to get to.
 const TABS = ["alder", "birch", "cedar", "dune", "elm", "fir"];

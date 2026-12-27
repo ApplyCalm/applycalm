@@ -47,6 +47,19 @@ void test("after a look at another application, the agent hears what it may stil
     assert.match(words, /still open the job link or the confirmed form, and fill fields/);
 });
 
+void test("a field in words ApplyCalm cannot read is tried again with what it asks, in English", () => {
+  for (const handsOver of [true, false])
+    assert.match(
+      actRefusal("needs_meaning", handsOver),
+      /Take the same act again with means: what the field asks for, in a few plain English words/,
+    );
+  const { description } = BrowserToolkit.tools.ac_browser_act;
+  assert.match(
+    description ?? "",
+    /another language than English or Arabic, give type, select, check/,
+  );
+});
+
 void test("the fill prompt has the agent say in English what each field of another language asks", () => {
   const { prompt } = fillTurn({
     job: { company: "Orchard Lane", role: "Shift lead", description: "", language: "sw" },
@@ -161,6 +174,13 @@ void test("a read of a page whose host could not be found tells the agent to go 
   assert.equal(
     readRefusal("host_not_found"),
     "The tab shows no page: its address is on a host that could not be found, as a dead link's is. Go on with your task without that page.",
+  );
+});
+
+void test("a key refused on an element the read shows as a field says which fields take keys", () => {
+  assert.match(
+    actRefusal("not_focusable", true),
+    /an input, a select list or a text area.*even one the read shows as a field or a choice/,
   );
 });
 

@@ -184,6 +184,11 @@ void test("each turn after the job is read hands on the application's language a
   }
 });
 
+void test("the first turn gives the posting's language with the job", async () => {
+  const [job] = await turnsIn("ar");
+  assert.match(job?.prompt ?? "", /Give that language as its code, such as en, ar or pt-BR\./);
+});
+
 void test("the fill asks for the person's yes to a saved answer it translated, and a pack and an email are written in the application's language", async () => {
   const [, , , , fill, pack, email] = await turnsIn("ar");
   assert.match(
