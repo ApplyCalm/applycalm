@@ -19,6 +19,7 @@ export const askedByBrowser = async (
   holdsPage: (application: number) => runs()?.holdsPage(application) ?? false,
   personUses: (application: number) => runs()?.used(application),
   keptTabMoved: (application: number) => runs()?.keptTabMoved(application),
+  pageClosed: () => void runs()?.line?.next().catch(takeFailed),
   onSwitch: (application: number) => runs()?.tabsSwitched(application),
   onCrash: (tabId: number) => runs()?.pageCrashed(tabId),
   personReads: ((application, page) =>

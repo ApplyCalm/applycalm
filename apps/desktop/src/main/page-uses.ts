@@ -1,5 +1,6 @@
-// The person's presses in the pages of the browser's tabs, for an application that waits in the
-// line with its page given back: a press there takes the page back.
+// The person's presses in the pages of the browser's tabs. One in a page of an application that
+// waits in the line with its page given back takes the page back, and one in the page of a site card
+// keeps that page, as they may have typed in it.
 import { agentPresses, type Heard, pressesIn, type Seen } from "@applycalm/browser-engine/presses";
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
 import { app, type WebContents } from "electron";
@@ -12,8 +13,10 @@ export function watchUses(used: (application: number) => void): void {
       const agents = agentPresses(page);
       // The app takes its own shortcuts from the page after this hears the key.
       queueMicrotask(() => {
+        if (agents || !pressesIn(event, seen)) return;
+        tabOwners.personUsed(id);
         const owner = tabOwners.ownerOf(id);
-        if (!agents && owner !== undefined && pressesIn(event, seen)) used(owner);
+        if (owner !== undefined) used(owner);
       });
     };
     page.on("before-mouse-event", input);

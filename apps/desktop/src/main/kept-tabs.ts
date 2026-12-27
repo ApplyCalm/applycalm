@@ -70,6 +70,8 @@ export interface TabSets<T extends Tabs> {
   readonly alone: (tabs: T) => boolean;
   /** Whether the person looks at a page they opened there, as from the site card. */
   readonly looked: (tabs: T) => boolean;
+  /** Hears that `application` has `tabs` from now on, whose pages of another one close. */
+  readonly given: (tabs: T, application: number | undefined) => void;
 }
 
 export interface KeptTabs<T extends Tabs> extends Omit<KeptPages, "showsAgents" | "given"> {
@@ -198,6 +200,7 @@ export function keptTabs<T extends Tabs>(
         : tabs.find((one) => others(one) && free(one) && fits(one, application));
     const made = spare ?? add(application, others);
     if (application !== undefined) tabOwners.bindPersons(made.page.id, application);
+    sets.given(made, application);
     return made;
   };
   return {
@@ -233,6 +236,7 @@ export function keptTabs<T extends Tabs>(
       now.agents = taken;
       // Its own at once, so nothing the person does on a page of nobody's reaches the turn.
       if (ownerOf(taken) === undefined) tabOwners.bindPrimary(taken.page.id, application);
+      sets.given(taken, application);
     },
   };
 }

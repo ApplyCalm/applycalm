@@ -26,6 +26,10 @@ export interface TabOwners {
    */
   readonly markAsked: (tabId: number, asked: Asked) => void;
   readonly askedOn: (tabId: number) => Asked | undefined;
+  /** Notes that the person pressed in the page of `tabId`, so they may have typed there. */
+  readonly personUsed: (tabId: number) => void;
+  /** Whether `tabId` shows the page of a site card of `application` that the person used. */
+  readonly keepsAsked: (tabId: number, application: number) => boolean;
   /** The application bound to `tabId`, or undefined when none is bound. */
   readonly ownerOf: (tabId: number) => number | undefined;
   /** The one bound to `tabId` last, also once that one left work or its posting closed. */
@@ -91,6 +95,7 @@ function bindings(bound: (tabId: number, application: number) => void) {
 function lookedAt(children: Set<number>) {
   const sources = new Map<number, number>();
   const asked = new Map<number, Asked>();
+  const used = new Set<number>();
   return {
     calls: {
       bindSource: (tabId: number, application: number) => {
@@ -100,9 +105,15 @@ function lookedAt(children: Set<number>) {
       sourceOf: (tabId: number) => sources.get(tabId),
       markAsked: (tabId: number, page: Asked) => void asked.set(tabId, page),
       askedOn: (tabId: number) => asked.get(tabId),
+      personUsed: (tabId: number) => void used.add(tabId),
+      keepsAsked: (tabId: number, application: number) =>
+        used.has(tabId) && asked.get(tabId)?.application === application,
     },
     /** Work on `tabId` moves its page on. */
-    worksOn: (tabId: number) => void asked.delete(tabId),
+    worksOn: (tabId: number) => {
+      asked.delete(tabId);
+      used.delete(tabId);
+    },
     forgetOwner: (application: number) => {
       for (const [tabId, page] of asked) if (page.application === application) asked.delete(tabId);
     },
@@ -116,6 +127,7 @@ function lookedAt(children: Set<number>) {
     forget: (tabId: number) => {
       sources.delete(tabId);
       asked.delete(tabId);
+      used.delete(tabId);
     },
   };
 }

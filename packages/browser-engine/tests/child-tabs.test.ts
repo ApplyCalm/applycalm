@@ -26,13 +26,21 @@ function opens() {
   tabOwners.bindSource(OPENED, 1);
   tabOwners.markAsked(OPENED, { application: 1, address: "https://jobs.example/apply" });
   tabOwners.inheritChild(OPENED, POPUP);
+  for (const id of [RESULT, OPENED, POPUP]) tabOwners.personUsed(id);
 }
 
-void test("a page opened from the site card stays while its application has the tabs, and a search result closes", () => {
+void test("a page the person used after a site card stays with its application, and a search result closes", () => {
   opens();
   assert.deepEqual(closes(1), []);
   for (const next of [2, undefined]) assert.deepEqual(closes(next), [RESULT]);
   assert.deepEqual(closes(2, RESULT), [], "one a phone holds stays");
+});
+
+void test("a page opened from the site card that they only looked at closes", () => {
+  tabOwners.bindPrimary(AGENTS, 1);
+  tabOwners.bindSource(OPENED, 1);
+  tabOwners.markAsked(OPENED, { application: 1, address: "https://jobs.example/apply" });
+  assert.deepEqual(closes(2), [OPENED]);
 });
 
 void test("a page opened from the site card closes once its application left work, or its tabs went", () => {

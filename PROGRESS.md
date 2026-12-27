@@ -4,7 +4,7 @@
 
 Keep what the person typed on the page they opened from the site card while they look at something else (`feat/keep-opened-page`).
 
-Then come Next 881 with 902, 882 and 884, then the person's own CVs on the phone, whose computer half waits on `feat/phone-my-cvs`.
+Eight pieces are built side by side since the owner asked for it on 2026-12-27, each on a branch of its own: Next 881 (sidebar), 882 (one model choice), 885 (a CV import stays), 887 (a button for every stop), 884 (Find jobs, and the guard's "Next page" for it), 922 (the release run and slow tests), and the person's own CVs on the phone with 889. They merge one after another.
 
 Finish the [roadmap](./docs/ROADMAP.md). Until the app is built, the agent merges every pull request, including those under rule 31.
 

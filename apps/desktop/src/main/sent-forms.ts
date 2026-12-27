@@ -111,7 +111,7 @@ async function settle(
   // One archived meanwhile moves nowhere, but the others for its job still tell that it may have gone.
   if (!atWork && status !== "archived") return;
   const { sites, refused } = await sitesFor(workspace, application, asked);
-  const onSite = !refused && end.from.some((address) => onConfirmedSite(address, sites));
+  const onSite = end.from.some((address) => onConfirmedSite(address, sites));
   const arrived = end.outcome === "applied";
   // A step the person went on from, or a form on some other site with no word that an application
   // arrived, is not worth a line, and no other application for the job counts it (fork-hold.ts).
@@ -120,7 +120,7 @@ async function settle(
     await workspace(noteNotApplication(application, end.held));
     return options.changed(application);
   }
-  const own = onSite && !otherPosting([...end.from, ...end.shownAt], sites);
+  const own = onSite && !refused && !otherPosting([...end.from, ...end.shownAt], sites);
   const stands = since !== undefined && (await workspace(lastMoveOf(application))) === since;
   if (atWork && arrived && own && stands)
     await moves(options, { application, site: end.site, since, latest });

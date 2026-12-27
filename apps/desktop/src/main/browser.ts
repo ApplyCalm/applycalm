@@ -44,6 +44,7 @@ import { handle } from "./ipc.ts";
 import { leavesPage, takenByApp } from "./page-keys.ts";
 import { type PersonReads, type ServedPointing, servePointing } from "./page-point.ts";
 import { watchUses } from "./page-uses.ts";
+import { looksAt, looksIn, type States, tabTells, type Tells } from "./tabs-told.ts";
 
 function serveNavigation(
   window: BrowserWindow,
@@ -162,6 +163,8 @@ export interface BrowserOptions {
   readonly holdsPage: (application: number) => boolean;
   /** The person pressed in a page of `application`, or moved it from the browser bar. */
   readonly personUses: (application: number) => void;
+  /** A page the person opened to look at closed, so another application may have room now. */
+  readonly pageClosed: () => void;
   /** Called as the pane shows other tabs or none, with the application that is open. */
   readonly onSwitch: (application: number) => void;
   readonly forms: FormWatch;
@@ -271,33 +274,8 @@ function panePlace(window: BrowserWindow) {
   };
 }
 
-/** What each set of tabs told last. */
-type States = Map<BrowserTab, TabState>;
-
 type ShowOptions = Omit<BrowserOptions, "personReads"> &
   Omit<ServedPointing, "shows" | "points"> & { readonly states: States };
-
-type Tells = (tab: BrowserTab, on: NonNullable<Parameters<Shows>[0]>) => void;
-
-/** Keeps in `states` what tabs tell until they close, which `passes` on, a close with nothing. */
-function tabTells(
-  states: States,
-  turned: () => void,
-  passes: (tab: BrowserTab, on?: Parameters<Shows>[0]) => void,
-) {
-  const told: Tells = (tab, on) => {
-    states.set(tab, on.state);
-    passes(tab, on);
-    turned();
-  };
-  const close = (tab: BrowserTab) => {
-    states.delete(tab);
-    passes(tab);
-    tab.discard();
-    turned();
-  };
-  return { told, close };
-}
 
 interface Making {
   readonly profile: string;
@@ -323,28 +301,12 @@ function madeTab(
   return tab;
 }
 
-/** Whether the page on show in `tab` is one the person opened to look at. */
-function looksAt(states: States, tab: BrowserTab): boolean {
-  const { tabs = [], shown = 0 } = states.get(tab) ?? {};
-  const page = tabs[shown];
-  return page !== undefined && tabOwners.sourceOf(page.id) !== undefined;
-}
-
-/**
- * Whether they still look there, or `tab` holds the page of its application's site card, on show or
- * not, as they may have typed in it. The application's leaving work ends both.
- */
-const looksIn = (states: States) => (tab: BrowserTab) => {
-  const owner = tabOwners.ownerOf(tab.page.id);
-  const pages = states.get(tab)?.tabs ?? [];
-  const asks = ({ id }: { readonly id: number }) => tabOwners.askedOn(id)?.application === owner;
-  return owner !== undefined && (looksAt(states, tab) || pages.some(asks));
-};
+const given = (tab: BrowserTab, to?: number) => tab.closeOtherSources(to);
 
 /** The tabs of the window, one set on show at a time, whose state goes to `send`. */
 function tabsOnShow(
   window: BrowserWindow,
-  { look, holdsPage, onSwitch, opens, turned, states, profiles, ...options }: ShowOptions,
+  { look, holdsPage, onSwitch, opens, states, profiles, ...options }: ShowOptions,
   send: Shows,
 ): OnShow {
   const pane = panePlace(window);
@@ -356,13 +318,14 @@ function tabsOnShow(
       // The tab passed to an application shows once the page there is that application's.
       { look: look(), place: pane.last(), moved: () => follow() },
     );
-  const { told, close } = tabTells(states, turned, (tab, on) => {
+  const { told, close } = tabTells(states, options, (tab, on) => {
     if (tab !== shown) return;
     if (on === undefined) shown = undefined;
     send(on);
   });
   const alone = (tab: BrowserTab) => (states.get(tab)?.tabs.length ?? 0) <= 1;
-  const sets = { open: make, close, profileOf: profiles.of, alone, looked: looksIn(states) };
+  const looked = looksIn(states);
+  const sets = { open: make, close, profileOf: profiles.of, alone, looked, given };
   const tabs = keptTabs(sets, holdsPage, (page) => childPagesOf(page), pageUser);
   /** Shows the tabs the open application has now. Those that `stay` were on show for it already. */
   const follow = (stay = shown) => {

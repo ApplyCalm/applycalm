@@ -6,8 +6,8 @@ import { tabOwners } from "./tab-owners.ts";
 
 /**
  * The result and any popups it opened leave together, even after the job settled. The page `held`
- * stays, as the person may be typing in it on their phone. So does one of a site card, which they
- * may have filled in, while its application has the first of these `pages`.
+ * stays, as the person may be typing in it on their phone. So does one of a site card that they
+ * used, while its application has the first of these `pages`.
  */
 export function closeOtherSources(
   pages: readonly Pick<WebContents, "id" | "close">[],
@@ -20,7 +20,7 @@ export function closeOtherSources(
     if (page.id === held) continue;
     const source = tabOwners.sourceOf(page.id);
     if (source === undefined || source === application) continue;
-    if (tabOwners.askedOn(page.id) === undefined || source !== owner) page.close();
+    if (source !== owner || !tabOwners.keepsAsked(page.id, source)) page.close();
   }
 }
 
