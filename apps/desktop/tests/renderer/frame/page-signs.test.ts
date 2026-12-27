@@ -4,7 +4,12 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createInstance } from "i18next";
 import en from "../../../locales/en/app.json" with { type: "json" };
-import { agentTrouble, importSign, needYou } from "../../../src/renderer/frame/page-signs.ts";
+import {
+  agentTrouble,
+  importSign,
+  needYou,
+  withSigns,
+} from "../../../src/renderer/frame/page-signs.ts";
 import type { Status, Waiting } from "../../../src/renderer/preview/model.ts";
 import type { KnownEntry } from "../../../src/shared/known-providers.ts";
 import type { ProviderOverview } from "../../../src/shared/providers.ts";
@@ -65,6 +70,29 @@ void test("the CVs' row shows that the AI reads an import, and one that waits on
   assert.deepEqual(importSign(t, "reading", "en"), reads);
   const waits = { kind: "count", count: "1", words: "Your CV import waits for you" };
   assert.deepEqual(importSign(t, "waits", "en"), waits);
+});
+
+void test("the CVs' sign waits for no list of applications", () => {
+  const pages = [
+    { id: "cv", label: "CVs" },
+    { id: "applications", label: "Applications" },
+  ] as const;
+  const cv = importSign(t, "waits", "en");
+  const early = withSigns(t, pages, { cv, jobs: undefined });
+  assert.deepEqual(early.pages, [{ ...pages[0], sign: cv }, pages[1]]);
+  assert.equal(early.waits, "Your CV import waits for you");
+  const sign = { kind: "count", count: "1", words: "1 application needs you" } as const;
+  const jobs = { signs: { applications: { sign } }, words: sign.words };
+  const later = withSigns(t, pages, { cv, jobs });
+  assert.deepEqual(later.pages, [
+    { ...pages[0], sign: cv },
+    { ...pages[1], sign },
+  ]);
+  assert.equal(later.waits, "1 application needs you, Your CV import waits for you");
+  assert.deepEqual(withSigns(t, pages, { cv: undefined, jobs: undefined }), {
+    pages,
+    waits: undefined,
+  });
 });
 
 const EARLIER = "2026-12-25T08:00:00.000Z";

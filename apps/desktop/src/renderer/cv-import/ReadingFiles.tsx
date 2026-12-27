@@ -235,7 +235,7 @@ export function ReadingFiles({
             <Button kind="quiet" icon={FilePlus} disabled={opening} onClick={actions?.choose}>
               {t("import.addFiles")}
             </Button>
-            <Button kind="quiet" icon={Trash2} onClick={actions?.startOver}>
+            <Button kind="quiet" icon={Trash2} onClick={actions?.removeAll}>
               {t("import.removeAll")}
             </Button>
           </div>

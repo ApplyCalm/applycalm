@@ -36,8 +36,10 @@ interface Sent {
 
 /** What the page's own bridge answers when the person drops these files on a new import. */
 async function dropped(files: readonly Sent[]) {
-  await window.applycalm.startCvImport();
+  await window.applycalm.startCvImport("files");
+  const { id } = await window.applycalm.openCvImport(null);
   const rows = await window.applycalm.addCvFiles(
+    id,
     files.map((file) => ({ name: file.name, bytes: new Uint8Array(file.bytes) })),
   );
   return rows.map((row) => ({ ...row }));
@@ -69,8 +71,9 @@ void test(
         ["رنا.docx", "notes.pdf"],
       );
       const refused = await app.page.evaluate(async (size) => {
+        const { id } = await window.applycalm.openCvImport(null);
         try {
-          await window.applycalm.addCvFiles([{ name: "big.pdf", bytes: new Uint8Array(size) }]);
+          await window.applycalm.addCvFiles(id, [{ name: "big.pdf", bytes: new Uint8Array(size) }]);
           return false;
         } catch {
           return true;
@@ -79,7 +82,8 @@ void test(
       assert.equal(refused, true);
       const big = await app.page.evaluate(async (size) => {
         const head = new TextEncoder().encode("%PDF-1.7");
-        const added = await window.applycalm.addCvFiles([{ name: "big.pdf", size, head }]);
+        const { id } = await window.applycalm.openCvImport(null);
+        const added = await window.applycalm.addCvFiles(id, [{ name: "big.pdf", size, head }]);
         return added
           .filter(({ name }) => name === "big.pdf")
           .map(({ kind, state }) => ({ kind, state }));

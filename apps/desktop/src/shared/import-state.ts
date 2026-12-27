@@ -4,7 +4,7 @@
 import { Schema } from "effect";
 import { CvFileRowSchema } from "./import.ts";
 import { FieldNameSchema } from "./import-fields.ts";
-import { FindAnswerSchema, ImportReviewSchema } from "./import-review.ts";
+import { FindAnswerSchema, ImportReviewSchema, SavedSchema } from "./import-review.ts";
 import { CliProviderSchema } from "./settings.ts";
 
 /** Which AI read the files, so its failure is told of it whatever Settings names since. */
@@ -43,10 +43,26 @@ const ImportPhaseSchema = Schema.Union([
 ]);
 
 export const ImportStateSchema = Schema.Struct({
+  /** Tells this import from the one before a run or a new start, which takes no file of it. */
+  id: Schema.Int,
   files: Schema.Array(CvFileRowSchema),
   phase: ImportPhaseSchema,
   /** Files the person added are still being opened, so the list lacks them. */
   opening: Schema.Boolean,
+  /** The person stopped a run whose program has not ended yet. No other starts before. */
+  stopping: Schema.Boolean,
+  /** The names of files that were dropped for an import before this one, and so not added. */
+  late: Schema.Array(Schema.String),
+  /** What the last Save kept, for the page that is open as it ends, whichever pressed Save. */
+  saved: Schema.NullOr(
+    Schema.Struct({
+      /** The review it saved. */
+      review: Schema.Int,
+      /** Whether that review was still there as the page asked for the import. */
+      during: Schema.Boolean,
+      result: SavedSchema,
+    }),
+  ),
 });
 export type ImportState = typeof ImportStateSchema.Type;
 export const parseImportState = Schema.decodeUnknownSync(ImportStateSchema);
@@ -58,6 +74,10 @@ export const parseImportStatus = Schema.decodeUnknownSync(ImportStatusSchema);
 
 /** The application that waits for a CV, or null as the person opens the import for itself. */
 export const ImportForSchema = Schema.NullOr(Schema.Int.check(Schema.isGreaterThan(0)));
+
+/** What Start over leaves: a review, for its files, or the files, for none. */
+export const StartFromSchema = Schema.Literals(["review", "files"]);
+export type StartFrom = typeof StartFromSchema.Type;
 
 /** One field of the review as the person left it. */
 export const ImportFieldSchema = Schema.Struct({

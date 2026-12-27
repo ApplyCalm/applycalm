@@ -128,6 +128,27 @@ interface Signed {
   readonly waits: string | undefined;
 }
 
+type Signs = Readonly<Record<string, { readonly sign?: NavigationSign; readonly href?: string }>>;
+
+interface Known {
+  readonly cv: NavigationSign | undefined;
+  /** What the applications give, or undefined until they are read. */
+  readonly jobs: { readonly signs: Signs; readonly words: string | undefined } | undefined;
+}
+
+/** `pages` with their signs. That of a CV import waits for no application to be read. */
+export function withSigns<Page extends object & { readonly id: string }>(
+  t: TFunction,
+  pages: readonly Page[],
+  { cv, jobs }: Known,
+) {
+  const signs: Signs = { ...jobs?.signs, ...(cv && { cv: { sign: cv } }) };
+  return {
+    pages: pages.map((page) => ({ ...page, ...signs[page.id] })),
+    waits: bothWords(t, jobs?.words, cv?.kind === "count" ? cv.words : undefined),
+  };
+}
+
 /**
  * The signs of `pages`, where `rows` are Working on's. A preview page, which reads no workspace,
  * shows none. While the agent works, Workspace opens the application it works on.
@@ -141,25 +162,20 @@ export function useSignedPages(
   const locale = useLocale();
   const { base, cvImport, line, threads, workingOn } = useFrameData();
   const known = useKnownProviders();
-  if (threads === undefined) return { pages, waits: undefined };
+  const cv = importSign(t, cvImport, locale);
+  if (threads === undefined) return withSigns(t, pages, { cv, jobs: undefined });
   const waiting = needYou(rows, workingOn);
   const words = waitWords(t, waiting, locale);
   const trouble = agentTrouble(settings, known);
   const at = atWorkNow(line, workingOn);
   const total = count(waiting.asks + waiting.ready, locale);
-  const cv = importSign(t, cvImport, locale);
   const works = { kind: "works", words: t("frame.signs.agentWorks") } as const;
-  const signs: Readonly<Record<string, Pick<NavigationItem, "sign"> & { href?: string }>> = {
+  const signs: Signs = {
     ...(words === undefined
       ? {}
       : { applications: { sign: { kind: "count", count: total, words } } }),
     ...(at === undefined ? {} : { workspace: { sign: works, href: `${base}workspace/${at}` } }),
-    ...(cv && { cv: { sign: cv } }),
     ...(trouble && { settings: { sign: { kind: "warning", words: troubleWords(t, trouble) } } }),
   };
-  const importWaits = cv?.kind === "count" ? cv.words : undefined;
-  return {
-    pages: pages.map((page) => ({ ...page, ...signs[page.id] })),
-    waits: bothWords(t, words, importWaits),
-  };
+  return withSigns(t, pages, { cv, jobs: { signs, words } });
 }

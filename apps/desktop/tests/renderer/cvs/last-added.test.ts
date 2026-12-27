@@ -28,3 +28,8 @@ void test("with no word of the import that made the open CV, the note names that
   assert.deepEqual(addedOn(CVS, "3", undefined), open);
   assert.deepEqual(addedOn(CVS, "3", { cvs: [8], leftOut: ["scan.pdf"] }), open);
 });
+
+void test("no other CV stands in for one that was removed", () => {
+  assert.equal(addedOn(CVS, "9", { cvs: [9, 7], leftOut: ["scan.pdf"] }), undefined);
+  assert.equal(addedOn(CVS, "9", undefined), undefined);
+});

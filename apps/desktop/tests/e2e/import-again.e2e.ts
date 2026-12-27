@@ -5,7 +5,7 @@
 // scripted stand-in, which calls no provider.
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts import-again
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
@@ -220,8 +220,6 @@ for (const [language, appearance] of [
         assert.ok(added.includes("Shop") && added.includes(SCAN), added);
         assert.equal(await status(page), null);
       } finally {
-        const log = join(folder, "logs", "errors.log");
-        if (existsSync(log)) renameSync(log, join(folder, "expected.log"));
         await app.close();
       }
     },

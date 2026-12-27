@@ -16,7 +16,7 @@ import type { ErrorsBridge } from "./errors.ts";
 import type { JobLinkBridge } from "./job-link.ts";
 import type { CvFileRow, DroppedFile } from "./import.ts";
 import type { FindResult, ImportSave, SaveResult } from "./import-review.ts";
-import type { ImportBridge } from "./import-state.ts";
+import type { ImportBridge, StartFrom } from "./import-state.ts";
 import type {
   BrowserActivity,
   CvApproval,
@@ -328,11 +328,11 @@ export interface ApplyCalmBridge
   /** Removes a row, with a job's entries, from the profile and its CVs. Answers with the profile. */
   readonly removeFromProfile: (id: string) => Promise<Profile>;
   /** Starts the CV import over with no files, setting aside what it held. */
-  readonly startCvImport: () => Promise<void>;
+  readonly startCvImport: (from: StartFrom) => Promise<void>;
   /** Opens the system's file dialog, reads what the person chose, and answers with every file. */
   readonly chooseCvFiles: () => Promise<readonly CvFileRow[]>;
   /** Reads the files the person dropped and answers with every file of the import. */
-  readonly addCvFiles: (files: readonly DroppedFile[]) => Promise<readonly CvFileRow[]>;
+  readonly addCvFiles: (to: number, files: readonly DroppedFile[]) => Promise<readonly CvFileRow[]>;
   /** Takes a file out of the import and answers with the files left. */
   readonly removeCvFile: (id: string) => Promise<readonly CvFileRow[]>;
   /**

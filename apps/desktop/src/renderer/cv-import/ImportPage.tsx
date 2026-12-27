@@ -10,6 +10,7 @@ import { useFrameData } from "../frame/frame-data.ts";
 import type { Fields } from "../profile/form-values.ts";
 import type { SettingsState } from "../use-settings.ts";
 import { Button, PageHeader } from "@applycalm/ui";
+import { CameLate } from "./CameLate.tsx";
 import { ChooseFiles } from "./ChooseFiles.tsx";
 import { ImportAgent, useImportPick } from "./ImportAgent.tsx";
 import type { EntryEditing } from "./FoundRow.tsx";
@@ -33,6 +34,8 @@ export interface ImportPageProps {
   readonly route: string;
   /** Undefined until the main process gave the import, when the page shows its header only. */
   readonly view: ImportView | undefined;
+  /** The files that came too late for this import, by name. */
+  readonly late?: readonly string[] | undefined;
   /** What the buttons do, or undefined on a preview page, whose buttons do nothing. */
   readonly actions?: ImportActions;
   /** The entry open for editing as the page starts, for the preview's picture of one. */
@@ -290,7 +293,13 @@ export function ImportPage(props: ImportPageProps) {
   };
   const parts = {
     action: view && canAct(view) ? <MainAction {...step} view={view} /> : null,
-    body: view === undefined ? null : <StepBody {...step} view={view} />,
+    body:
+      view === undefined ? null : (
+        <div className="flex flex-col gap-6">
+          <CameLate files={props.late ?? []} />
+          <StepBody {...step} view={view} />
+        </div>
+      ),
   };
   return around === undefined ? <CvsPage route={route} state={state} {...parts} /> : around(parts);
 }

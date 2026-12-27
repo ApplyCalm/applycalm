@@ -2,12 +2,17 @@
 // (ARCHITECTURE §7, step 1): its files, the AI's run, a question or a failure, and the review with
 // every change the person made to it. A new file or Start over ends the review. It is in memory
 // alone, so a quit loses it, and the app asks first (cv-import-quit.ts).
-import { isDeepStrictEqual } from "node:util";
 import type { CvFileRow } from "../shared/import.ts";
 import { sameFallback } from "../shared/fallback.ts";
 import { fieldNames } from "../shared/import-fields.ts";
-import type { FindAnswer, FindResult, ImportSave, SaveResult } from "../shared/import-review.ts";
-import type { ImportField, ImportState, ImportStatus } from "../shared/import-state.ts";
+import type {
+  FindAnswer,
+  FindResult,
+  ImportSave,
+  Saved,
+  SaveResult,
+} from "../shared/import-review.ts";
+import type { ImportField, ImportState, ImportStatus, StartFrom } from "../shared/import-state.ts";
 import type { Agent } from "../shared/job.ts";
 import { type CvImport, openCvImport, type ReadCvFile } from "./cv-files.ts";
 import type { ImportFlow } from "./cv-import-flow.ts";
@@ -35,12 +40,13 @@ interface KeptOptions {
 }
 
 type Rows = readonly CvFileRow[];
+type Edit = (files: CvImport) => Promise<Rows> | Rows;
 
 export interface KeptImport {
   /** The import as it stands, opened from an application that waits for a CV, or for itself. */
   readonly open: (application: number | null) => Promise<ImportState>;
   readonly status: () => ImportStatus;
-  /** Hears that Settings changed. What the page says of an AI they no longer name goes. */
+  /** Hears that Settings changed. What the page says of an AI goes once they name another. */
   readonly settingsSaved: () => void;
   /** What a quit now would lose: a run at work, or a review that is not saved. */
   readonly loses: () => "reading" | "review" | undefined;
@@ -49,12 +55,16 @@ export interface KeptImport {
   /** Ends the run at work, and waits until it and a Save under way have ended. */
   readonly quit: () => Promise<void>;
   /**
-   * Goes from a review back to its files, to be read again, and from the files to none. It leaves
-   * a review that is being saved.
+   * Goes from a review back to its files, to be read again, or from the files to none. It leaves a
+   * review that is being saved, and one the person did not name.
    */
-  readonly startOver: () => void;
+  readonly startOver: (from: StartFrom) => void;
   /** Changes the files, which ends what was read from them. */
-  readonly change: (edit: (files: CvImport) => Promise<Rows> | Rows) => Promise<Rows>;
+  readonly change: (edit: Edit) => Promise<Rows>;
+  /** The import as it stands, for files that the person now picks for it. */
+  readonly at: () => number;
+  /** Adds the files `names` to import `to`. Once that has moved on they join no other. */
+  readonly add: (to: number, names: readonly string[], edit: Edit) => Promise<Rows>;
   readonly list: () => Rows;
   /** Reads the files with `to`, the agent the page names, and with no other. */
   readonly find: (to?: Agent) => Promise<FindResult>;
@@ -77,9 +87,16 @@ const statusIn = ({ kind }: Phase): ImportStatus => {
 function inHand({ flow, changed }: Pick<KeptOptions, "flow" | "changed">) {
   let files = openCvImport();
   let phase = FILES;
+  let id = 1;
+  let late: readonly string[] = [];
   const move = (next: Phase) => {
     phase = next;
     changed();
+  };
+  /** Files dropped before now are too late from here on. */
+  const goOn = () => {
+    id += 1;
+    late = [];
   };
   const backToFiles = () => {
     flow.reset();
@@ -87,20 +104,62 @@ function inHand({ flow, changed }: Pick<KeptOptions, "flow" | "changed">) {
   };
   const startOver = () => {
     files = openCvImport();
+    goOn();
     backToFiles();
   };
-  return { files: () => files, phase: () => phase, move, backToFiles, startOver };
+  const cameLate = (names: readonly string[]) => {
+    late = [...new Set([...late, ...names])];
+    changed();
+  };
+  const now = { files: () => files, phase: () => phase, id: () => id, late: () => late };
+  return { ...now, move, goOn, backToFiles, startOver, cameLate, noneLate: () => (late = []) };
 }
 
 type InHand = ReturnType<typeof inHand>;
 
-/** The runs, and the changes to the files they read. */
-function readsOf(hand: InHand, { flow, changed }: Pick<KeptOptions, "flow" | "changed">) {
-  let reviews = 0;
-  // A run waits for the files still being read, which another visit may have added.
-  let adding: Promise<unknown> = Promise.resolve();
+/** The changes to the files, by the import they were made for. */
+function changesOf(hand: InHand, changed: () => void) {
+  // A run waits for the files of its import still being read, which another visit may have added.
+  const adding = new WeakMap<CvImport, Promise<unknown>>();
   // The import of each change under way, as one set aside meanwhile keeps none of its files.
   const changing: CvImport[] = [];
+
+  const change: KeptImport["change"] = async (edit) => {
+    const of = hand.files();
+    changing.push(of);
+    hand.noneLate();
+    hand.backToFiles();
+    const edited = Promise.resolve(edit(of));
+    adding.set(of, Promise.allSettled([adding.get(of), edited]));
+    try {
+      return await edited;
+    } finally {
+      changing.splice(changing.indexOf(of), 1);
+      if (of === hand.files()) changed();
+    }
+  };
+
+  const add: KeptImport["add"] = async (to, names, edit) => {
+    if (to === hand.id()) return change(edit);
+    hand.cameLate(names);
+    return hand.files().list();
+  };
+
+  return {
+    change,
+    add,
+    /** Ends once every file added to `files` so far has been read. */
+    read: (files: CvImport) => adding.get(files),
+    opening: () => changing.includes(hand.files()),
+  };
+}
+
+/** The runs, and the changes to the files they read. */
+function readsOf(hand: InHand, { flow, changed }: Pick<KeptOptions, "flow" | "changed">) {
+  const { read, ...changes } = changesOf(hand, changed);
+  let reviews = 0;
+  // The AI's programs at work, with one the person stopped until it has ended.
+  const programs = new Set<Promise<unknown>>();
 
   const after = (result: FindResult, agent: RunAgent): Phase => {
     if (result.kind === "cancelled") return FILES;
@@ -110,18 +169,35 @@ function readsOf(hand: InHand, { flow, changed }: Pick<KeptOptions, "flow" | "ch
     return { kind: "review", id: reviews, fields, values: new Map(), saveFailed: false };
   };
 
+  /** Holds `program` as at work until it ends. The page hears when it was one the person stopped. */
+  const atWork = async (program: Promise<FindResult>): Promise<FindResult> => {
+    programs.add(program);
+    try {
+      return await program;
+    } finally {
+      programs.delete(program);
+      if (hand.phase().kind === "files") changed();
+    }
+  };
+
   /** One run. A Stop, a new file or a new import moves the import on, and then it brings nothing. */
   const run = async (
-    find: (read: readonly ReadCvFile[], agent: RunAgent) => Promise<FindResult>,
+    find: (files: readonly ReadCvFile[], agent: RunAgent) => Promise<FindResult>,
   ): Promise<FindResult> => {
     const mine: Phase = { kind: "reading", since: new Date().toISOString() };
     // The one the person pressed for. The run, and the words of its failure, are of this one.
     const agent = flow.agent();
+    const files = hand.files();
+    // A program still at work ends first, and this run starts after it.
+    if (programs.size > 0) flow.reset();
+    const before = [...programs];
+    hand.goOn();
     hand.move(mine);
     try {
-      await adding;
+      await Promise.allSettled(before);
+      await read(files);
       if (hand.phase() !== mine) return { kind: "cancelled" };
-      const result = await find(hand.files().read(), agent);
+      const result = await atWork(find(files.read(), agent));
       if (hand.phase() !== mine) return { kind: "cancelled" };
       hand.move(after(result, agent));
       return result;
@@ -131,26 +207,20 @@ function readsOf(hand: InHand, { flow, changed }: Pick<KeptOptions, "flow" | "ch
     }
   };
 
-  const change: KeptImport["change"] = async (edit) => {
-    const of = hand.files();
-    changing.push(of);
-    hand.backToFiles();
-    const edited = Promise.resolve(edit(of));
-    adding = Promise.allSettled([adding, edited]);
-    try {
-      return await edited;
-    } finally {
-      changing.splice(changing.indexOf(of), 1);
-      if (of === hand.files()) changed();
-    }
+  return {
+    ...changes,
+    run,
+    stopping: () => hand.phase().kind === "files" && programs.size > 0,
   };
-  return { run, change, opening: () => changing.includes(hand.files()) };
 }
 
+type Reads = ReturnType<typeof readsOf>;
+
 /** Save, and the application it leads back to. */
-function savesOf(hand: InHand, { flow, atWork, changed }: KeptOptions) {
+function savesOf(hand: InHand, reads: Reads, { flow, atWork, changed }: KeptOptions) {
   let application: number | undefined;
   let saving: Promise<SaveResult> | undefined;
+  let last: { readonly review: number; readonly result: Saved } | undefined;
 
   const saveOnce = async (input: ImportSave): Promise<SaveResult> => {
     const mine = hand.phase();
@@ -173,12 +243,14 @@ function savesOf(hand: InHand, { flow, atWork, changed }: KeptOptions) {
         refuse();
         return result;
       }
+      const kept: Saved = { ...result, leftOut: [...given] };
+      const saved = leadsBack ? { ...kept, application: waiting } : kept;
+      if (mine.kind === "review") last = { review: mine.id, result: saved };
       if (hand.phase() === mine) {
         application = undefined;
         hand.startOver();
       }
-      const saved = { ...result, leftOut: [...given] };
-      return leadsBack ? { ...saved, application: waiting } : saved;
+      return saved;
     } catch (error) {
       refuse();
       throw error;
@@ -186,10 +258,12 @@ function savesOf(hand: InHand, { flow, atWork, changed }: KeptOptions) {
   };
 
   return {
+    last: () => last,
     settled: () => saving && Promise.allSettled([saving]).then(() => undefined),
     /** An import opened for itself, with nothing under way, has no application waiting. */
     openedFrom: (from: number | null) => {
-      const underWay = hand.phase().kind !== "files" || hand.files().list().length > 0;
+      const held = reads.opening() || hand.files().list().length > 0;
+      const underWay = held || hand.phase().kind !== "files";
       if (from !== null) application = from;
       else if (!underWay) application = undefined;
     },
@@ -204,13 +278,24 @@ function savesOf(hand: InHand, { flow, atWork, changed }: KeptOptions) {
   };
 }
 
-/** Whether `phase` is of an AI the person has switched from, so nobody can act on it. */
-function outdated(phase: Phase, flow: ImportFlow): boolean {
+type Saves = ReturnType<typeof savesOf>;
+
+/** Tells at each save of the settings whether they name another AI than before it. */
+function agentWatch(flow: ImportFlow): () => boolean {
+  let before = shownAgent(flow.agent());
+  return () => {
+    const now = shownAgent(flow.agent());
+    const switched = !sameFallback(before, now);
+    before = now;
+    return switched;
+  };
+}
+
+/** Whether nobody can act on `phase` any more, as the person has just `switched` to another AI. */
+function outdated(phase: Phase, flow: ImportFlow, switched: boolean): boolean {
   if (phase.kind !== "answered") return false;
   if (phase.result.kind === "provider") return !flow.asks();
-  if (phase.result.kind === "agentChanged")
-    return !sameFallback(phase.result.now, shownAgent(flow.agent()));
-  return phase.result.kind === "refused" && !isDeepStrictEqual(phase.agent, flow.agent());
+  return switched && phase.result.kind !== "nothing";
 }
 
 /** The phase as the page shows it, with the review set beside My profile as it is now. */
@@ -235,20 +320,37 @@ async function phaseShown(
   return { kind: "review", id, review, ...kept };
 }
 
+/** Reads the import for a page. */
+function opensOf(hand: InHand, reads: Reads, saves: Saves, flow: ImportFlow): KeptImport["open"] {
+  return async (from) => {
+    const began = hand.phase();
+    saves.openedFrom(from);
+    const phase = await phaseShown(hand, flow, () => saves.settled() !== undefined);
+    const last = saves.last();
+    const during = began.kind === "review" && began.id === last?.review;
+    return {
+      id: hand.id(),
+      files: hand.files().list(),
+      phase,
+      opening: reads.opening(),
+      stopping: reads.stopping(),
+      late: hand.late(),
+      saved: last === undefined ? null : { ...last, during },
+    };
+  };
+}
+
 export function keptImport(options: KeptOptions): KeptImport {
   const { flow } = options;
   const hand = inHand(options);
   const reads = readsOf(hand, options);
-  const saves = savesOf(hand, options);
+  const saves = savesOf(hand, reads, options);
+  const switched = agentWatch(flow);
   return {
-    open: async (from) => {
-      saves.openedFrom(from);
-      const phase = await phaseShown(hand, flow, () => saves.settled() !== undefined);
-      return { files: hand.files().list(), phase, opening: reads.opening() };
-    },
+    open: opensOf(hand, reads, saves, flow),
     status: () => statusIn(hand.phase()),
     settingsSaved: () => {
-      if (outdated(hand.phase(), flow)) hand.backToFiles();
+      if (outdated(hand.phase(), flow, switched())) hand.backToFiles();
     },
     loses: () => {
       const { kind } = hand.phase();
@@ -259,12 +361,16 @@ export function keptImport(options: KeptOptions): KeptImport {
     quit: async () => {
       await Promise.all([flow.quit(), saves.settled()]);
     },
-    startOver: () => {
-      if (saves.settled() !== undefined) return;
-      if (hand.phase().kind === "review") hand.backToFiles();
-      else hand.startOver();
+    startOver: (from) => {
+      const inReview = hand.phase().kind === "review";
+      if (saves.settled() !== undefined || inReview !== (from === "review")) return;
+      if (!inReview) return hand.startOver();
+      hand.noneLate();
+      hand.backToFiles();
     },
     change: reads.change,
+    at: hand.id,
+    add: reads.add,
     list: () => hand.files().list(),
     find: (to) => reads.run((read, agent) => flow.find(read, agent, to)),
     confirmProvider: () => reads.run(flow.confirmProvider),

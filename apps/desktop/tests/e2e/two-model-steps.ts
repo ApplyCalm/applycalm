@@ -228,8 +228,10 @@ async function imports(page: Page, language: Language): Promise<void> {
   const { cvs, titles } = WORDS[language];
   const saved = await page.evaluate(
     async ({ files, bytes, to }) => {
-      await window.applycalm.startCvImport();
+      await window.applycalm.startCvImport("files");
+      const { id } = await window.applycalm.openCvImport(null);
       await window.applycalm.addCvFiles(
+        id,
         files.map(({ file }) => ({ name: file, bytes: new Uint8Array(bytes) })),
       );
       await window.applycalm.findCvEntries(to);
@@ -245,7 +247,7 @@ async function imports(page: Page, language: Language): Promise<void> {
       })),
     },
   );
-  assert.deepEqual(saved, { kind: "saved", cvs: FILES.map((_, index) => index + 1) });
+  assert.deepEqual(saved, { kind: "saved", cvs: FILES.map((_, index) => index + 1), leftOut: [] });
 }
 
 /** From a new application to its fit card, with the person's yes to the form or the job board. */

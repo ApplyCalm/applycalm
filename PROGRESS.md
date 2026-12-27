@@ -2,7 +2,7 @@
 
 ## Now
 
-Keep a CV import while the person is on another page, lead on once it is saved, and say at which step a provider's own tool stopped (`feat/import-stays`, Next 880, 885, 896 and 901). The council's first round and a first-use walk are answered, and the branch stands on `feat/one-model-up`. The visual pass opens the import page of a stopped tool too, whose pictures wait for the owner. Next is the council's second round, then a fresh build with the end-to-end files of the import and the sidebar's signs.
+Keep a CV import while the person is on another page, lead on once it is saved, and say at which step a provider's own tool stopped (`feat/import-stays`, Next 880, 885, 896 and 901). Both rounds of the council and a first-use walk are answered, and the branch stands on `main`. The visual pass opens the import page of a stopped tool too, whose pictures wait for the owner. Next is a fresh build with the end-to-end files of the import, the sidebar's signs and the ready card, then the pull request.
 Put the person's own CVs on the phone, with its card of a stopped run (`feat/phone-cvs`). The repair of the commit check, which reads every folder that a link leads to (`fix/check-real-paths`), goes up with it.
 
 Eight pieces are built side by side since the owner asked for it on 2026-12-27, each on a branch of its own: Next 881 (sidebar), 882 (one model choice), 885 (a CV import stays), 887 (a button for every stop), 884 (Find jobs, and the guard's "Next page" for it), 922 (the release run and slow tests), and the person's own CVs on the phone with 889. They merge one after another.

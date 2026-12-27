@@ -103,8 +103,9 @@ export interface ImportActions {
   readonly save: (input: ImportSave) => void;
   /** Keeps a change to the review, for when the person comes back to it. */
   readonly change: (field: string, value: string) => void;
-  /** From a review, goes back to its files. From the files, takes them all out. */
+  /** Goes from a review back to its files. */
   readonly startOver: () => void;
+  readonly removeAll: () => void;
   /** Reads the import again after the page could not. */
   readonly readAgain: () => void;
 }

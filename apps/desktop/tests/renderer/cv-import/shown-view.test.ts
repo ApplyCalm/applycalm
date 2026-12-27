@@ -1,12 +1,20 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { shownView } from "../../../src/renderer/cv-import/shown-view.ts";
+import { savedHere, shownView } from "../../../src/renderer/cv-import/shown-view.ts";
 import type { ImportState } from "../../../src/shared/import-state.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
 const ROW = { id: "1", name: "rana.pdf", kind: "pdf", size: 1024, state: "read" } as const;
 const FILE = { id: "1", name: "rana.pdf", kind: "PDF", kilobytes: 1, state: "read" };
-const FILES: ImportState = { files: [ROW], phase: { kind: "files" }, opening: false };
+const FILES: ImportState = {
+  files: [ROW],
+  phase: { kind: "files" },
+  id: 1,
+  opening: false,
+  stopping: false,
+  late: [],
+  saved: null,
+};
 const SINCE = "2026-12-03T14:00:00.000Z";
 const READING: ImportState = { ...FILES, phase: { kind: "reading", since: SINCE } };
 const REVIEW: ImportState = {
@@ -76,6 +84,17 @@ void test("Stop says that the run is stopping until it has ended, and then that 
   });
 });
 
+void test("a page opened anew says that a stopped run still ends, and offers no other", () => {
+  const ending = shownView({ state: { ...FILES, stopping: true } }, IDLE);
+  assert.deepEqual(ending, {
+    step: "reading",
+    files: [{ ...FILE, state: "sorting" }],
+    stopping: true,
+  });
+  // With no file left, the person can add others meanwhile.
+  assert.equal(shownView({ state: { ...FILES, files: [], stopping: true } }, IDLE)?.step, "choose");
+});
+
 void test("a run says since when it reads, from the main process's word of it", () => {
   const finding = { ...IDLE, finding: true };
   const known = shownView({ state: READING }, finding);
@@ -87,4 +106,15 @@ void test("a run says since when it reads, from the main process's word of it", 
 void test("files the page still reads count as being opened", () => {
   const adding = shownView({ state: FILES }, { ...IDLE, adding: true });
   assert.equal(adding?.step === "ready" && adding.opening, true);
+});
+
+void test("a Save leads on the page that saw its review, or that was read as it ran, and no other", () => {
+  const result = { kind: "saved", cvs: [1], leftOut: [] } as const;
+  const saved = { review: 4, during: false, result };
+  assert.equal(savedHere(FILES, 4), undefined);
+  assert.equal(savedHere({ ...FILES, saved }, 4), saved);
+  assert.equal(savedHere({ ...FILES, saved }, undefined), undefined);
+  assert.equal(savedHere({ ...FILES, saved }, 3), undefined);
+  const during = { ...saved, during: true };
+  assert.equal(savedHere({ ...FILES, saved: during }, undefined), during);
 });

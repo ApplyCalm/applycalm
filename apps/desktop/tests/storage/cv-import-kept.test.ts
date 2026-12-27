@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { addEntry, listEntries } from "@applycalm/core/profile";
+import type { KeptImport } from "../../src/main/cv-import-kept.ts";
 import { CliFailure } from "@applycalm/harness-bridge/cli/provider";
 import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
 import {
@@ -18,14 +19,25 @@ import {
   working,
 } from "./kept-import.ts";
 
-const NONE = { files: [], phase: { kind: "files" }, opening: false };
+/** The import as the page reads it, but for its number and the Save before it. */
+async function stateOf(kept: KeptImport) {
+  const { id: _, saved: __, ...state } = await kept.open(null);
+  return state;
+}
+const NONE = {
+  files: [],
+  phase: { kind: "files" },
+  opening: false,
+  stopping: false,
+  late: [],
+} as const;
 
 void test(
   "a run goes on while the page is away, and coming back shows it, then its review",
   LIMIT,
   async () => {
     const { kept, heard, add } = importOn(finds);
-    assert.deepEqual(await kept.open(null), NONE);
+    assert.deepEqual(await stateOf(kept), NONE);
     assert.equal(kept.status(), null);
     await add();
     const pressed = new Date().toISOString();
@@ -104,8 +116,8 @@ void test(
     const next = await kept.open(null);
     assert.deepEqual([next.phase, next.files.length], [{ kind: "files" }, 2]);
     await kept.find();
-    kept.startOver();
-    assert.deepEqual(await kept.open(null), NONE);
+    kept.startOver("files");
+    assert.deepEqual(await stateOf(kept), NONE);
     assert.equal(kept.status(), null);
   },
 );
@@ -133,13 +145,17 @@ void test("Start over during a Save waits for the person's next press", LIMIT, a
   const saving = kept.save({ ...SAVE, keep: ["elsewhere"] });
   // Another visit to the page holds its fields too.
   assert.equal(reviewIn(await kept.open(7)).saving, true);
-  kept.startOver();
+  kept.startOver("review");
+  kept.startOver("files");
   writes.resolve();
   assert.equal((await saving).kind, "refused");
   const { saveFailed, saving: held } = reviewIn(await kept.open(null));
   assert.deepEqual([saveFailed, held], [true, false]);
-  kept.startOver();
+  kept.startOver("review");
   assert.equal(kept.status(), null);
+  // A second Enter on the same button means the review, which is gone, and leaves its files.
+  kept.startOver("review");
+  assert.equal((await kept.open(null)).files.length, 1);
 });
 
 void test("a Stop that comes once the review is there leaves the review", LIMIT, async () => {
@@ -167,7 +183,8 @@ void test("Stop and Start over end the run at work, which then brings nothing", 
     await add();
     const finding = kept.find();
     await atWork;
-    kept[end]();
+    if (end === "stop") kept.stop();
+    else kept.startOver("files");
     assert.deepEqual(await finding, { kind: "cancelled" });
     const { files, phase } = await kept.open(null);
     assert.deepEqual([files.length, phase], [end === "stop" ? 1 : 0, { kind: "files" }]);
@@ -179,7 +196,7 @@ void test("Start over in the review brings back its files, to be read again", LI
   await kept.open(7);
   await add();
   await kept.find();
-  kept.startOver();
+  kept.startOver("review");
   const { files, phase } = await kept.open(null);
   assert.deepEqual([files.length, phase], [1, { kind: "files" }]);
   assert.equal((await kept.find()).kind, "found");
@@ -197,11 +214,11 @@ void test("the page hears that files are being opened, and that they are", LIMIT
   assert.equal(heard.length, 1);
   assert.equal((await kept.open(null)).opening, true);
   // The files of an import set aside are no longer waited for.
-  kept.startOver();
+  kept.startOver("files");
   assert.equal((await kept.open(null)).opening, false);
   held.resolve();
   await adding;
-  assert.deepEqual(await kept.open(null), NONE);
+  assert.deepEqual(await stateOf(kept), NONE);
 });
 
 void test("Read my CVs waits for files that are still being read", LIMIT, async () => {
@@ -232,7 +249,7 @@ void test(
     assert.deepEqual(first, { kind: "saved", cvs: [1], leftOut: [] });
     assert.deepEqual(second, first);
     assert.equal((await workspace(listEntries)).length, 1);
-    assert.deepEqual(await kept.open(null), NONE);
+    assert.deepEqual(await stateOf(kept), NONE);
     assert.equal(kept.status(), null);
   },
 );
@@ -272,6 +289,23 @@ void test(
     assert.deepEqual(await kept.save(SAVE), { kind: "saved", cvs: [1], leftOut: [] });
   },
 );
+
+void test("a first file still being opened keeps the application that waits", LIMIT, async () => {
+  const { kept } = importOn(finds);
+  const held = Promise.withResolvers<void>();
+  await kept.open(7);
+  const adding = kept.change(async (files) => {
+    await held.promise;
+    return files.add([{ name: FILE, bytes: BYTES }]);
+  });
+  // The person looks at the import from the sidebar meanwhile.
+  await kept.open(null);
+  held.resolve();
+  await adding;
+  await kept.find();
+  const saved = await kept.save(SAVE);
+  assert.equal(saved.kind === "saved" && saved.application, 7);
+});
 
 void test("a Save names each file that became no CV, once", LIMIT, async () => {
   const { kept, add } = importOn(finds);

@@ -54,8 +54,10 @@ function answerView({ result, ran }: Answered, files: readonly ImportFile[]): Im
 }
 
 /** The import the main process keeps as the page's view, with the files beside any notice. */
-export function viewOf({ files: rows, phase, opening }: ImportState): ImportView {
-  const files = filesOf(rows, phase.kind === "reading");
+export function viewOf({ files: rows, phase, opening, stopping }: ImportState): ImportView {
+  const ending = stopping && rows.length > 0;
+  const files = filesOf(rows, ending || phase.kind === "reading");
+  if (ending) return { step: "reading", files, stopping: true };
   if (phase.kind === "reading") return { step: "reading", files, since: new Date(phase.since) };
   if (phase.kind === "failed") return { step: "failed", files };
   if (phase.kind === "answered") return answerView(phase, files);
@@ -119,20 +121,23 @@ const entryFields = (id: string) => [
   FIELD.entrySkills(id),
 ];
 
-/** Each kept entry whose fields differ from what the agent found, in the person's words. */
-function editsOf(review: ImportReview, get: Fields, keep: readonly string[]): Edit[] {
+/** Those of `kept` whose fields differ from what the agent found. */
+function editedIn(review: ImportReview, get: Fields, kept: readonly ReviewEntry[]): ReviewEntry[] {
   const start = startingFields(review);
-  return keep.flatMap((id) => {
-    if (entryFields(id).every((name) => get(name) === start[name])) return [];
+  return kept.filter(({ id }) => entryFields(id).some((name) => get(name) !== start[name]));
+}
+
+/** Each entry in the person's words. */
+const editsOf = (entries: readonly ReviewEntry[], get: Fields): Edit[] =>
+  entries.map(({ id }) => {
     const title = get(FIELD.entryName(id)).trim();
     const bullets = linesOf(get(FIELD.entryText(id)));
-    return [{ id, title, bullets, skills: skillsOf(get(FIELD.entrySkills(id))) }];
+    return { id, title, bullets, skills: skillsOf(get(FIELD.entrySkills(id))) };
   });
-}
 
 type Checked = readonly [field: string, problem: FieldProblem | undefined];
 
-/** Each field of the kept `entries`. A new job's own lines take the job's title, not a name. */
+/** Each field of the edited `entries`, as the others go as the agent found them. A new job's own lines take the job's title, not a name. */
 const entryChecks = (entries: readonly ReviewEntry[], get: Fields): Checked[] =>
   entries.flatMap(({ id, type }): Checked[] => {
     const [name, text, skills] = [FIELD.entryName(id), FIELD.entryText(id), FIELD.entrySkills(id)];
@@ -153,13 +158,14 @@ export function readSave(review: ImportReview, get: Fields): SaveRead {
   const fullName = get(FIELD.fullName).trim();
   const entries = review.groups.flatMap((group) => group.entries);
   const keep = entries.filter((entry) => get(FIELD.keep(entry.id)) === "on");
+  const edited = editedIn(review, get, keep);
   const checks: Checked[] = [
     ...cvs.flatMap((cv, at): Checked[] => [
       [FIELD.cvName(at), nameProblem(cv.name, IMPORT_MAX.cvName)],
       [FIELD.cvTitle(at), tooLong(cv.title, IMPORT_MAX.title)],
     ]),
     [FIELD.fullName, review.nameMissing ? nameProblem(fullName, IMPORT_MAX.fullName) : undefined],
-    ...entryChecks(keep, get),
+    ...entryChecks(edited, get),
   ];
   const problems = checks.flatMap(([field, problem]) =>
     problem === undefined ? [] : [[field, problem] as const],
@@ -173,6 +179,6 @@ export function readSave(review: ImportReview, get: Fields): SaveRead {
     ...(review.nameMissing ? [["fullName", fullName]] : []),
   ]);
   const ids = keep.map((entry) => entry.id);
-  const edits = editsOf(review, get, ids);
+  const edits = editsOf(edited, get);
   return { input: { cvs, contact, keep: ids, ...(edits.length === 0 ? {} : { edits }) } };
 }
