@@ -46,6 +46,7 @@ void test("a provider taken out of the menu leaves it in ar", LIMIT, async () =>
   const row = detailOf(page).locator("[data-part=keep-provider]");
   const remove = { name: say("settings.providers.unkeep"), exact: true };
   const add = { name: say("settings.providers.keep"), exact: true };
+  const missing = { name: say("settings.providers.runsMissing"), exact: true };
   try {
     await setPageSize(page, { width: 1280, height: 800 });
     await send(page, say, "https://sample.example/jobs/7");
@@ -53,9 +54,10 @@ void test("a provider taken out of the menu leaves it in ar", LIMIT, async () =>
     for (const provider of ["codex", "claude", "grok"]) {
       await page.goto(`applycalm://app/index.html#settings/${provider}`);
       await row.getByRole("button", remove).click();
-      // The row on applications puts it back, for the usual agent too.
       await shown(row, { state: "hidden" });
-      await shown(runsRow(page).getByRole("button", add));
+      // The row on applications puts it back, for the usual agent too. This computer has no Codex
+      // signed in, so its row leads to that first.
+      await shown(runsRow(page).getByRole("button", provider === "codex" ? missing : add));
     }
     await attachmentShot(page, join(shots, "ar-removed.png"));
     // A Codex model the person starred before they took Codex off the menu.

@@ -39,7 +39,7 @@ const LOOKS = [
 ] as const;
 const LINK = forms.pageUrl("employer");
 const OWN = { account: null, model: null, effort: null, serviceTier: null };
-const GROK = { ...OWN, cli: "grok", model: "grok/sample" } as const;
+const GROK = { ...OWN, cli: "grok", model: "grok/grok-one" } as const;
 
 const open = (page: Page, address: string) =>
   page.evaluate((to) => {
@@ -62,6 +62,8 @@ const lineOf = (page: Page) => page.locator("[data-part=search-agent]");
 /** A job search named `name` whose own agent is Claude Code's Opus. */
 const addSearch = (page: Page, name: string) =>
   page.evaluate(async (words) => {
+    // A pick is checked against the list the menu shows, which nothing has read yet.
+    await window.applycalm.getCliModels({ provider: "claude" });
     const search = await window.applycalm.addSearch(words);
     const pick = { search, cli: "claude", model: "claude/opus" } as const;
     await window.applycalm.pickSearchAgent(pick);
@@ -73,6 +75,7 @@ for (const [language, appearance, name] of LOOKS) {
   const look = `${language}-${appearance}`;
   const claude = say("settings.providers.names.claude");
   const codex = say("settings.providers.names.codex");
+  const grok = say("settings.providers.names.grok");
   const shot = (page: Page, what: string) =>
     attachmentShot(page, join(shots, `${look}-${what}.png`));
 
@@ -94,7 +97,8 @@ for (const [language, appearance, name] of LOOKS) {
   /** A pick is for this application, and is there with the draft when the person comes back. */
   async function keepsPick(page: Page, search: string, before: string) {
     const line = lineOf(page);
-    await pickAgent(page, "grok/sample");
+    // The menu opens at the search's agent, so another provider's models are one press away.
+    await pickAgent(page, "grok-two", { account: grok });
     await shown(line.filter({ hasText: claude }));
     const picked = await line.innerText();
     assert.notEqual(picked, before);
@@ -105,16 +109,15 @@ for (const [language, appearance, name] of LOOKS) {
     await shown(line);
     assert.equal(await line.innerText(), picked);
     assert.equal(await box(page, say).inputValue(), LINK);
-    await shown(agentPicker(page).filter({ hasText: "grok/sample" }));
+    await shown(agentPicker(page).filter({ hasText: "grok-two" }));
     await shot(page, "search-back");
   }
 
   /** The agent picked is the one at its limit, so the page says until when, and who starts it. */
   async function saysLimit(page: Page, reset: Date) {
-    await pickAgent(page, "Plain");
+    await pickAgent(page, "Plain", { account: say("composer.ownCodex") });
     const { when } = whenOf(reset, language);
-    const fallback = say("settings.providers.names.grok");
-    const words = say("limits.standIn", { name: codex, when, fallback });
+    const words = say("limits.standIn", { name: codex, when, fallback: grok });
     const notice = page.locator("[data-part=stand-in]");
     await shown(notice.getByText(words, { exact: true }), { timeout: STEP_MS });
     await shot(page, "limited-pick");
@@ -135,7 +138,7 @@ for (const [language, appearance, name] of LOOKS) {
     await page.evaluate((said) => console.info(said), `${ANSWERS}${held}`);
     await agentPicker(page).click();
     const popup = page.locator("[data-part=agent-popup]");
-    await popup.getByRole("option").filter({ hasText: "grok/sample" }).first().click();
+    await popup.getByRole("option").filter({ hasText: "Haiku" }).click();
     await shown(page.getByTitle(say("start.agentSaving"), { exact: true }));
     assert.ok(await sendButton(page, say).isDisabled());
     await page.keyboard.press("Escape");

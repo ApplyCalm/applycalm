@@ -34,7 +34,7 @@ export function SearchAgentLine({ search, picked, settings }: SearchAgentLinePro
   return (
     <div
       data-part="search-agent"
-      className="mx-4 mb-2 flex items-center gap-2 text-small text-ink-muted"
+      className="mx-4 mb-2 flex items-baseline gap-2 text-small text-ink-muted"
     >
       <p className="min-w-0 flex-1 wrap-anywhere">
         {picked ? t("start.forThisOne", names) : t("start.fromSearch", names)}

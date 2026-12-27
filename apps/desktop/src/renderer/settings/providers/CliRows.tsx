@@ -43,8 +43,9 @@ export function CliRows(props: CliRowsProps) {
       ) : (
         <LoadedCli provider={provider} models={view.models} />
       )}
-      <PickerRow pickerState={pickerState} provider={provider} available />
       {props.runs(ready, signsIn ? "cli-account" : "no-models")}
+      {/* It comes after the row that adds it, so nothing moves under a press there. */}
+      <PickerRow pickerState={pickerState} provider={provider} available />
     </>
   );
 }

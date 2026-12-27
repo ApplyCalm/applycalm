@@ -258,7 +258,8 @@ void test(
       await pickAgent(app.page, "Job search");
       assert.equal(savedIn(folder).codexAccount, id);
       await app.page.goto(`applycalm://app/index.html#settings/codex/${id}`);
-      await shown(detail.getByText(say("settings.providers.runsThis")));
+      // It is the usual agent now, and its page says that nothing starts until it is ready.
+      await shown(detail.getByText(say("settings.providers.runsNotReady")));
       await detail.getByRole("button", { name: say("settings.providers.removeAccount") }).click();
       const dialog = app.page.getByRole("alertdialog");
       await dialog.getByRole("button", { name: say("remove.confirm") }).click();

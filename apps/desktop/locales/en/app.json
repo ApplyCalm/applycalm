@@ -397,7 +397,7 @@
         "free": "Free models",
         "direct": "Direct API providers",
         "hold": "Only models whose providers retain no requests and don’t train on them appear here. Free runs are paused pending OpenCode’s approval. OpenCode may use free requests to improve its service.",
-        "freeWaits": "OpenCode’s free models can’t run applications yet. An API key runs them.",
+        "freeWaits": "OpenCode’s free models can’t run applications yet. To use OpenCode for applications, add an API key.",
         "useKey": "Use an API key",
         "cost": "Use one API key per provider. Your provider receives your application details and may charge for each request. ApplyCalm stops if the model is unavailable.",
         "storageTitle": "Session data",
