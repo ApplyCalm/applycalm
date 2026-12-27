@@ -4,11 +4,13 @@ import { Schema } from "effect";
 import { CircleAlert } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { AddressTextSchema } from "../../shared/browser.ts";
+import { AddressTextSchema, type TabState } from "../../shared/browser.ts";
 import { NO_DRAFT, opened, tabMoved, typed } from "./address-draft.ts";
 import { ROW } from "./PointBar.tsx";
 
 interface FieldOptions {
+  /** The tabs. What the person types in one stays out of another. */
+  readonly tabs: Pick<TabState, "tabs" | "shown"> | undefined;
   /** The tab's address, which the field shows until the person types. */
   readonly shown: string;
   readonly onTrouble: () => void;
@@ -25,14 +27,20 @@ interface AddressField {
 }
 
 /** The address the person types, kept as `address-draft.ts` says. */
-export function useAddressField({ shown, onTrouble, onAnswer }: FieldOptions): AddressField {
+export function useAddressField({ tabs, shown, onTrouble, onAnswer }: FieldOptions): AddressField {
+  const tab = tabs?.tabs[tabs.shown]?.id;
   const [draft, setDraft] = useState(NO_DRAFT);
   const [refused, setRefused] = useState(false);
   const [lastShown, setLastShown] = useState(shown);
-  if (shown !== lastShown) {
-    setLastShown(shown);
-    setDraft(tabMoved(draft));
-  }
+  const [lastTab, setLastTab] = useState(tab);
+  // The first tab can come while the person types its address.
+  const another = tab !== lastTab && tab !== undefined && lastTab !== undefined;
+  if (tab !== lastTab) setLastTab(tab);
+  if (shown !== lastShown) setLastShown(shown);
+  if (another) {
+    setDraft(NO_DRAFT);
+    setRefused(false);
+  } else if (shown !== lastShown) setDraft(tabMoved(draft));
   const text = draft.typed ?? shown;
   // The address the tab shows now, which a send compares once it answers.
   const nowShown = useRef(shown);

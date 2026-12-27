@@ -70,6 +70,12 @@ function serveNavigation(
     await byPerson(() => tab.open(address), { tab });
     return true;
   });
+  handle(window, CHANNELS.newTab, Schema.Undefined, () => {
+    const tab = persons();
+    // Its first page is another application's until a turn that starts there opens its own.
+    if (tab !== onShow.now()) throw new Error("The pane does not show the application's tabs yet.");
+    return tab.openNew();
+  });
   handle(window, CHANNELS.openSearchLink, SearchLinkSchema, async ({ application, link }) => {
     const address = searchAddress(link);
     if (!address) return false;
@@ -400,7 +406,7 @@ function serveKeysTo(
 
 /** What the runs ask of the tabs. `turned` hears that the agent has others to work in. */
 const keptPages = (
-  { tabs, now, open, follow, states }: OnShow & { readonly states: States },
+  { tabs, now, open, follow, onFirst, states }: OnShow & { readonly states: States },
   turned: () => void,
 ): KeptPages => ({
   room: tabs.room,
@@ -418,8 +424,10 @@ const keptPages = (
   },
   given: (id) => {
     const shows = id === open() ? now() : undefined;
-    // A tab whose page the person closed gives no page, so the turn opens its own.
     const own = tabs.onShow(id, shows);
+    // The agent works in the first tab alone, so the person sees it take over there.
+    if (own !== undefined && own === shows && !onFirst(own)) own.show(0);
+    // A tab whose page the person closed gives no page, so the turn opens its own.
     return own !== undefined && states.get(own)?.emptied ? undefined : tabs.given(id, shows);
   },
   agentTabs: tabs.agentTabs,

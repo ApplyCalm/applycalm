@@ -17,6 +17,7 @@ import { useTranslation } from "react-i18next";
 import type { Application, Tab } from "../preview/model.ts";
 import { Button, FOCUS, Icon, IconButton, PAGE_ICON } from "@applycalm/ui";
 import { CoveredContext } from "../frame/covered.ts";
+import { NEW_TAB, withShortcut } from "../shortcuts.ts";
 import { OFF } from "./use-action.ts";
 import { WebPage } from "./WebPage.tsx";
 
@@ -24,14 +25,15 @@ interface TabsProps {
   readonly tabs: readonly Tab[];
   /** The tab on show, by its place in `tabs`. */
   readonly shown?: number;
-  /** Adding a tab is off, and closing one, until something answers them. */
-  readonly off?: boolean;
-  /** Whether the tab at `index` has a page to close, while adding stays off. It has no X without. */
+  /** Whether the tab at `index` has something to close. It has no X without. */
   readonly canClose?: (index: number) => boolean;
   /** Why the tab at `index` can't close now, which a pointer on its X and a screen reader get. */
   readonly whyOpen?: (index: number) => string | undefined;
   readonly onShow?: (index: number) => void;
   readonly onClose?: (index: number) => void;
+  /** Why no tab can open now, which a pointer on the plus and a screen reader get. */
+  readonly whyNoNew?: string | undefined;
+  readonly onNew?: () => void;
 }
 
 // Watch the strip. A new address replaces the tab element and must not move Close under the pointer.
@@ -47,6 +49,8 @@ function revealTab(strip: HTMLUListElement | null, shown: number) {
   sizes.observe(strip);
   return () => sizes.disconnect();
 }
+
+const DIMMED = `${OFF} aria-disabled:hover:text-line-strong`;
 
 interface CloseTabProps {
   /** What the tab shows, which a screen reader gets with the button. */
@@ -65,7 +69,7 @@ function CloseTab({ tab, why, onClose }: CloseTabProps) {
       name={name}
       title={why ?? name}
       aria-description={why ?? tab}
-      className={`size-6 ${OFF} aria-disabled:hover:text-line-strong`}
+      className={`size-6 ${DIMMED}`}
       aria-disabled={why === undefined ? undefined : true}
       onClick={onClose}
     />
@@ -73,7 +77,7 @@ function CloseTab({ tab, why, onClose }: CloseTabProps) {
 }
 
 export function Tabs(props: TabsProps) {
-  const { tabs, shown = 0, off = false, canClose, whyOpen, onShow, onClose } = props;
+  const { tabs, shown = 0, canClose, whyOpen, onShow, onClose, whyNoNew, onNew } = props;
   const { t } = useTranslation();
   // Three tabs fit at the minimum pane width. Keep their outlines outside the buttons.
   const scroll = tabs.length > 3;
@@ -89,7 +93,7 @@ export function Tabs(props: TabsProps) {
           <li
             // Two tabs can show one address, so a tab is known by its place too.
             key={`${String(index)} ${tab.host}${tab.path}`}
-            className={`flex h-8 max-w-56 items-center gap-1 rounded-t-control ps-3 ${(canClose?.(index) ?? !off) ? "pe-1" : "pe-3"} ${scroll ? "min-w-28" : "min-w-0"} ${
+            className={`flex h-8 max-w-56 items-center gap-1 rounded-t-control ps-3 ${(canClose?.(index) ?? true) ? "pe-1" : "pe-3"} ${scroll ? "min-w-28" : "min-w-0"} ${
               index === shown ? "border border-b-0 border-line bg-surface" : "hover:bg-lit"
             }`}
           >
@@ -103,13 +107,22 @@ export function Tabs(props: TabsProps) {
             >
               {tab.name}
             </button>
-            {(canClose?.(index) ?? !off) ? (
+            {(canClose?.(index) ?? true) ? (
               <CloseTab tab={tab.name} why={whyOpen?.(index)} onClose={() => onClose?.(index)} />
             ) : null}
           </li>
         ))}
       </ul>
-      <IconButton icon={Plus} name={t("browser.newTab")} className="mb-1" disabled={off} />
+      <IconButton
+        icon={Plus}
+        name={t("browser.newTab")}
+        title={whyNoNew ?? withShortcut(t, t("browser.newTab"), NEW_TAB)}
+        aria-description={whyNoNew}
+        data-part="new-tab"
+        className={`mb-1 ${DIMMED}`}
+        aria-disabled={whyNoNew === undefined ? undefined : true}
+        onClick={onNew}
+      />
     </div>
   );
 }

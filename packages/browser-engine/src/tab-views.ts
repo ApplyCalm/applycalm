@@ -41,6 +41,11 @@ export function startsAsFirst({ views, sized }: TabViews, view: WebContentsView)
   lay(view, held ? sized.before : first.getBounds());
 }
 
+// A page that opens window after window gets no more tabs than this, as each costs memory (§4.1).
+const MOST_TABS = 10;
+
+export const isFull = ({ views }: Pick<TabViews, "views">): boolean => views.length >= MOST_TABS;
+
 /** Shows the tab on show at the bounds, or at the size of the phone that holds it, and no other. */
 export function arrange({ views, shown, bounds, sized }: TabViews): void {
   views.forEach((view, index) => {

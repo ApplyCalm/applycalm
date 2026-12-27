@@ -29,6 +29,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-28 The plus beside the browser's tabs opens a tab of the person's own, by a press or mod+T, and "No page open" has a button for the job's page or its form's (Next 890).
 - 2026-12-28 The made-up job list of the end-to-end tests picks its way on by name and no longer calls a function the address names, which code scanning flagged.
 - 2026-12-28 The X of the browser tab with a job list ends the reading, keeps the jobs and offers the page again, now with an end-to-end test. Next 1000 to 1005 hold what the last review left for later.
 - 2026-12-28 A job list read in an application's own browser tab is read on past its first page. A press in the page counts from the first read on, a next page that asks to sign in says so, no link that signs the person out is pressed, and the whole list goes to the AI at work at the press.
@@ -58,4 +59,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-28 The pages Find jobs finds, after their first walk and council: new pages stay in view with how many are new, a page that opens says so with Cancel, one that asks to sign in lets the next lead, and no end hides a way on.
 - 2026-12-28 The end-to-end test of a listed page the person leaves while it opens waits for the page's address, as that page never ends loading.
 - 2026-12-28 Look here reads only the page it opened: one the person goes to meanwhile is never read or sent, and Stop ends a page that never loads. New words take back the old verdicts and the unread pages of the old ones.
-- 2026-12-28 Find jobs searches the web: the person's own words give up to six pages with such jobs, and Look here opens one and reads its jobs into the list. No address is needed.

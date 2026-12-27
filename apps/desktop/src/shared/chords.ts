@@ -44,6 +44,8 @@ export const NEXT_APPLICATION: Chord = { letter: "]", shift: true, place: "Brack
 export const UNDO: Chord = { letter: "z", shift: false };
 /** T3 Code's `mod+l`, the browser's address. */
 export const ADDRESS: Chord = { letter: "l", shift: false };
+/** T3 Code's `mod+t`, which adds to its right panel, here a tab to the browser. */
+export const NEW_TAB: Chord = { letter: "t", shift: false };
 /** T3 Code's `mod+shift+v`, which pastes as plain text and keeps a long paste in the message. */
 export const PASTE_INLINE: Chord = { letter: "v", shift: true };
 

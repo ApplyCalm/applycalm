@@ -10,6 +10,7 @@ import {
   FIND,
   NEW_APPLICATION,
   NEW_APPLICATION_TOO,
+  NEW_TAB,
   NEXT_APPLICATION,
   PALETTE,
   PASTE_INLINE,
@@ -153,6 +154,7 @@ export function ShortcutsSettings({ state }: { readonly state: SettingsState }) 
       <Anywhere />
       <SettingsSection title={t("settings.shortcuts.application")}>
         <Keys action={t("settings.shortcuts.address")} keys={chord(ADDRESS)} />
+        <Keys action={t("settings.shortcuts.newTab")} keys={chord(NEW_TAB)} />
         <Keys action={t("settings.shortcuts.agent")} keys={chord(AGENT_PICKER)} />
         <Keys action={t("settings.shortcuts.effort")} keys={chord(EFFORT)} />
         <Keys action={t("find.label")} keys={chord(FIND)} />

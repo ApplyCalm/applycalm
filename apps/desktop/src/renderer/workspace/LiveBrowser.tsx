@@ -6,10 +6,11 @@ import { pageOnShow, type TabState } from "../../shared/browser.ts";
 import type { Settings } from "../../shared/settings.ts";
 import { CoveredContext } from "../frame/covered.ts";
 import { FindHereButton, FindHereRow } from "../find/FindHere.tsx";
-import { useFrameData } from "../frame/frame-data.ts";
 import { PaneDragContext } from "../frame/pane-drag.ts";
 import type { Control } from "./browser-control.ts";
 import { DrivingMark, NoPage, TOOLBAR } from "./BrowserPane.tsx";
+import { EmptyPane, type EmptyPaneProps, HandBack, LINE } from "./EmptyPane.tsx";
+import type { JobPages } from "./next-page.ts";
 import { HistoryButtons } from "./HistoryButtons.tsx";
 import { useDragStill } from "./drag-still.ts";
 import { AddressRefused, LiveAddress, useAddressField } from "./LiveAddress.tsx";
@@ -88,63 +89,53 @@ function usePlacement(
 const hasPlace = (state: TabState | undefined, trouble: boolean): boolean =>
   !trouble && state !== undefined && state.failed === undefined && state.crashed !== true;
 
-/** Whether the open application waits in the line, whose turn is what opens its page. */
-function useWaits(application: string | undefined): boolean {
-  const { line } = useFrameData();
-  return line?.entries.some((one) => one.application === application) ?? false;
-}
-
-/** What the pane says while the open application has no page. */
-function Empty({ application, refills }: Pick<PageAreaProps, "application" | "refills">) {
-  const { t } = useTranslation();
-  const waits = useWaits(application);
-  if (!waits && !refills) return <NoPage />;
-  return (
-    <NoPage text={t("browser.noPage")}>
-      <p className={LINE}>{waits ? t("browser.opensOnTurn") : t("browser.closedRefill")}</p>
-    </NoPage>
-  );
-}
-
-interface PageAreaProps extends PlacedProps {
+interface PageAreaProps extends PlacedProps, Pick<EmptyPaneProps, "application" | "opens"> {
   readonly state: TabState | undefined;
+  /** Every tab, of which the agent works in the first alone. */
+  readonly tabs: TabState | undefined;
+  readonly control: Control | undefined;
   readonly trouble: boolean;
-  /** Whether the Hand back on show has the agent fill the page again. */
+  /** Whether Hand back, while it is on show, has the agent fill the page again. */
   readonly refills: boolean;
-  readonly application: string | undefined;
 }
 
 /** The page area: the native view's place once a page is open, or what the app says instead. */
-function PageArea({ state, trouble, refills, application, ...placed }: PageAreaProps) {
+function PageArea({ state, trouble, opens, ...rest }: PageAreaProps) {
+  const { tabs, control, application, ...placed } = rest;
+  const first = (tabs?.shown ?? 0) === 0;
+  const refills = rest.refills && offersBack(control);
   const { t } = useTranslation();
   if (trouble) return <NoPage text={t("browser.trouble")} />;
-  if (state === undefined) return <Empty application={application} refills={refills} />;
+  if (state === undefined) return <EmptyPane {...{ application, opens, refills, first }} />;
   if (state.failed !== undefined) return <NoPage text={t("browser.notOpened")} />;
-  // The agent fills on the first tab alone.
   if (state.crashed === true)
-    return <Crashed refills={refills && state.shown === 0} onTrouble={placed.onTrouble} />;
+    return <Crashed fills={refills && first ? application : undefined} {...placed} />;
   return <Placed {...placed} />;
 }
 
-/** A line under what the pane says in the page's place. */
-const LINE = "max-w-80 px-4 text-center text-small text-balance";
+interface CrashedProps {
+  /** The application whose form Hand back fills again, if it does. */
+  readonly fills: string | undefined;
+}
 
 /** What the pane says of a page that crashed, and the Reload that opens it again. */
-function Crashed({ refills, onTrouble }: Pick<PageAreaProps, "refills" | "onTrouble">) {
+function Crashed({ fills, onTrouble }: Pick<PlacedProps, "onTrouble"> & CrashedProps) {
   const { t } = useTranslation();
   return (
     <NoPage text={t("browser.crashed")}>
       <p className={LINE}>{t("browser.crashedDetail")}</p>
-      {refills ? <p className={LINE}>{t("browser.crashedRefill")}</p> : null}
-      <Button
-        icon={RotateCw}
-        className="mt-2"
-        onClick={() => {
-          void window.applycalm.reload().catch(onTrouble);
-        }}
-      >
-        {t("browser.reload")}
-      </Button>
+      {fills === undefined ? null : <p className={LINE}>{t("browser.crashedRefill")}</p>}
+      <div className="mt-2 flex flex-wrap justify-center gap-2">
+        <Button
+          icon={RotateCw}
+          onClick={() => {
+            void window.applycalm.reload().catch(onTrouble);
+          }}
+        >
+          {t("browser.reload")}
+        </Button>
+        {fills === undefined ? null : <HandBack application={fills} />}
+      </div>
     </NoPage>
   );
 }
@@ -237,6 +228,8 @@ function ControlButton({ control }: { readonly control: Control }) {
 
 interface PaneProps {
   readonly settings: Settings;
+  /** What the open application has to open in a tab with no page. */
+  readonly opens?: JobPages | undefined;
   /** The open application, whose message can name fields of the page. */
   readonly application?: string;
   /** Only a fresh view of the open application can say its fill is due again. */
@@ -293,7 +286,7 @@ export function LiveBrowserPane(props: PaneProps) {
     handBack ? application : undefined,
     state !== undefined,
   );
-  const address = useAddressField({ shown: state?.address ?? "", onTrouble, onAnswer });
+  const address = useAddressField({ tabs, shown: state?.address ?? "", onTrouble, onAnswer });
   const tab = state === undefined ? "" : pageOnShow(state);
   const placed = hasPlace(state, trouble);
   const more = useMore(placed, tab, onTrouble);
@@ -302,7 +295,7 @@ export function LiveBrowserPane(props: PaneProps) {
   const profile = usePaneProfile(application, settings);
   const profiles = useProfileGroup(profile);
   const closing = usePageClosing(tabs);
-  const area = { more, tab, onTrouble, application, refills: refills && offersBack(control) };
+  const area = { more, tab, tabs, onTrouble, application, refills, control };
   return (
     <section
       data-part="browser"
@@ -337,7 +330,7 @@ export function LiveBrowserPane(props: PaneProps) {
       <ProfileRow {...profile} />
       <ClosingRow closing={closing} control={control} application={application} />
       <CoveredContext value={use(CoveredContext) || profile.asked !== undefined || closing.asks}>
-        <PageArea state={state} trouble={trouble} {...area} />
+        <PageArea state={state} trouble={trouble} opens={props.opens} {...area} />
       </CoveredContext>
     </section>
   );

@@ -6,6 +6,7 @@ import type { KeyPress } from "../../shared/chords.ts";
 import {
   ADDRESS,
   heldOrComposing,
+  NEW_TAB,
   NEXT_APPLICATION,
   numberPressed,
   onMac,
@@ -54,6 +55,14 @@ function toAddress(): boolean {
   return true;
 }
 
+/** Presses the plus after the browser's tabs, which opens one or says why it can't. */
+function toNewTab(): boolean {
+  const plus = document.querySelector<HTMLElement>("[data-part=browser] [data-part=new-tab]");
+  if (plus === null || plus.closest("[inert]") !== null) return false;
+  plus.click();
+  return true;
+}
+
 const settingsShown = (): boolean => document.querySelector("[data-page-window]") !== null;
 
 // The presses the main process took from the browser's page.
@@ -73,8 +82,10 @@ export function useAppKeys(places: Places): void {
     // Settings stays on the section the person reads.
     const reading = pressedChord(event, mac, SETTINGS) && settingsShown();
     if (address !== undefined && !reading) location.hash = address;
-    if (address !== undefined || (pressedChord(event, mac, ADDRESS) && toAddress()))
-      event.preventDefault();
+    const inBrowser =
+      (pressedChord(event, mac, ADDRESS) && toAddress()) ||
+      (pressedChord(event, mac, NEW_TAB) && toNewTab());
+    if (address !== undefined || inBrowser) event.preventDefault();
   });
   useEffect(() => {
     addEventListener("keydown", press);

@@ -34,7 +34,8 @@ export function serveFloating(
   const pageNow = () => {
     if (wished === undefined || window.isDestroyed()) return undefined;
     const first = live.tabs().find(({ application }) => application === wished)?.state.tabs[0];
-    return first && live.pageOf(first.id);
+    // A first tab with no page is left out, and the one after it is not the agent's.
+    return first && !tabOwners.isChild(first.id) ? live.pageOf(first.id) : undefined;
   };
   const shows = (picture: FloatingPicture | null) => {
     if (!window.isDestroyed()) window.webContents.send(FLOATING_CHANNELS.picture, picture);

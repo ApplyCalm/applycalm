@@ -15,9 +15,9 @@ export function isEmptied({ closed, views: [first] }: ClosableTabs): boolean {
   return closed && page !== undefined && pageName(page).address === "";
 }
 
-/** The tab to show in place of the one that stood at `index`: the first, unless it is empty. */
-export const besideOf = (tabs: ClosableTabs, index: number): number =>
-  isEmptied(tabs) ? Math.min(index, tabs.views.length - 1) : 0;
+/** The tab to show in place of the one that stood at `index`: the next one, or else the last. */
+export const besideOf = ({ views }: TabViews, index: number): number =>
+  Math.min(index, views.length - 1);
 
 /** Closes the page of the first tab, as a browser closes a tab, and shows the one beside it. */
 async function emptyFirst(
@@ -35,7 +35,7 @@ async function emptyFirst(
     tabs.closed = false;
     throw cause;
   });
-  if (tabs.shown === 0) tabs.shown = besideOf(tabs, 1);
+  if (tabs.shown === 0 && isEmptied(tabs)) tabs.shown = besideOf(tabs, 1);
   arrange(tabs);
   report();
 }

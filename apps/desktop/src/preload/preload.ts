@@ -103,6 +103,7 @@ const bridge: ApplyCalmBridge & FollowUpBridge & ScoutBridge = {
   goForward: () => done(CHANNELS.goForward),
   reload: () => done(CHANNELS.reload),
   showTab: (index) => done(CHANNELS.showTab, index),
+  newTab: () => answeredTrue(CHANNELS.newTab, undefined),
   ...pageCloseCalls,
   setTabLook: (look) => done(CHANNELS.setTabLook, look),
   pictureTab: async () => parsePicture(await ipcRenderer.invoke(CHANNELS.pictureTab)) ?? undefined,

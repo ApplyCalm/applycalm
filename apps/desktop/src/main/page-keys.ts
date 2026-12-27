@@ -7,6 +7,7 @@ import {
   asksNewApplication,
   EFFORT,
   type KeyPress,
+  NEW_TAB,
   NEXT_APPLICATION,
   numberPressed,
   PALETTE,
@@ -28,6 +29,7 @@ const CHORDS = [
   PREVIOUS_APPLICATION,
   NEXT_APPLICATION,
   ADDRESS,
+  NEW_TAB,
   AGENT_PICKER,
   EFFORT,
 ];

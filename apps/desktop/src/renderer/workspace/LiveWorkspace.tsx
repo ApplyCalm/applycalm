@@ -24,6 +24,7 @@ import { keptPick } from "./kept-pick.ts";
 import { Feed } from "./Feed.tsx";
 import { ForkNotice } from "./ForkNotice.tsx";
 import { LiveBrowserPane } from "./LiveBrowser.tsx";
+import type { JobPages } from "./next-page.ts";
 import { turnedOff } from "./live-cv.ts";
 import { StashControl } from "./StashControl.tsx";
 import { fillsAgain } from "./live-fill.ts";
@@ -308,6 +309,13 @@ function LiveAgentPane({ id, state, job, application, preview }: PaneProps) {
   );
 }
 
+/** What the browser's empty tab offers to open: the job's link, or its form on a confirmed site. */
+const pagesOf = (view: JobView, { site, siteConfirmed }: Application): JobPages => ({
+  job: view.application.sourceUrl ?? undefined,
+  form: siteConfirmed && site !== undefined,
+  busy: view.working || view.goingOn,
+});
+
 /** The Workspace of an application a job link started, with its feed and the real tab. */
 export function LiveWorkspace({ route, id, state }: LiveWorkspaceProps) {
   const job = useJob(id, state.settings);
@@ -344,6 +352,7 @@ export function LiveWorkspace({ route, id, state }: LiveWorkspaceProps) {
                 application={id}
                 handBack={handBack}
                 refills={refills}
+                opens={view && application && pagesOf(view, application)}
               />
             </AppFrame>
           </CoveredContext>

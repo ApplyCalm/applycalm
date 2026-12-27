@@ -115,6 +115,17 @@ function OpenPage({ busy, press }: Presses) {
   );
 }
 
+/** The same button on its own, in a browser tab with no page. */
+export function OpenFormPage() {
+  const presses = usePresses();
+  return (
+    <>
+      <OpenPage {...presses} />
+      <Ended {...presses} />
+    </>
+  );
+}
+
 const ROW = "mt-4 flex flex-wrap gap-2";
 
 /** The words on a form whose page is gone, or none where the title or the line below says it. */

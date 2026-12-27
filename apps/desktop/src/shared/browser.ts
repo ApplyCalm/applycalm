@@ -54,6 +54,8 @@ export const TabStateSchema = Schema.Struct({
   look: LookSchema,
   /** Set while the first tab is empty since the person closed its page (page-close.ts). */
   emptied: Schema.optionalKey(Schema.Literal(true)),
+  /** Set while no more tabs fit, so the person closes one before they open another. */
+  full: Schema.optionalKey(Schema.Literal(true)),
 });
 
 /**

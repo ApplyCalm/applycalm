@@ -815,7 +815,7 @@ The numbers from 648 to 684 and from 687 to 694 are left for other branches.
 887. Done. An entry kept out of CVs has "Open My profile", and an end whose words ask for a new application has "Start a new application". The agent menu, the CV card and the import link to the page of Settings or My profile that their words name.
 888. Done. Once its page closed with the app, the ready card says so, and that the site may have kept some of what was filled in. "Open the form's page" opens it with nothing filled in, and "Fill the form again" has the agent fill it and stop before Submit. Neither happens without a press, and no fill is offered once a form may have been sent.
 889. Done. The phone's card of a stopped run has its next step: a button that opens the sheet for a job link, the time a usage limit resets, or where on the computer to sign in.
-890. Make the "+" beside the browser's tabs open a tab, and give "No page open" a button for the job's page (`BrowserPane.tsx`, `LiveBrowser.tsx`).
+890. Done. The "+" beside the browser's tabs opens an empty tab of the person's own, by a press or `mod+T`, and "No page open" has a button for the job's page, or its form's once that is the next step (`EmptyPane.tsx`, `next-page.ts`).
 891. Done. Try again stands beside each page or menu that could not be read (`ReadFailed.tsx`), and no such text asks for a restart. The two rows in the providers' settings (`LimitRow.tsx`, `ToolSetupRows.tsx`) still ask to open the page again.
 892. Done. "The agent stopped before it finished" ends the feed after such a turn, with Continue.
 893. Done. Once a form may have been sent, "Mark as applied" is the one main action, and the ready card is a quiet record titled "What was filled in".
@@ -918,6 +918,7 @@ The numbers from 972 to 979 are left for other branches.
 997. Keep the first browser tab empty when an address typed there turns out a download. It counts as a tab with a page from then on (`tab.ts`).
 998. Close an error page and a crashed page with no question. The form they stand in for is gone (`page-started.ts`).
 999. Say so over the page when a status moved on the record can't be saved, as the other changes there do (`onMove` in `ApplicationsScreen.tsx`).
+1000. Keep a form typed in the browser of a new application from the turn of another one. Its tabs belong to no application yet, so a turn that needs tabs may take them and load over that form in the first tab (`isFree` in `kept-tabs.ts`).
 1000. Let the readers of other applications go on while a press for a list waits for its page. They wait up to six seconds now (`find-more.ts`, `job-readers.ts`).
 1001. Count only the list's own “Show more” as a way on. One in a column of filters counts too now (`more-controls.ts`).
 1002. Let “Read 40 more” go on after a Stop between opening the next page and noting it. It is refused now until the person presses “Open the page” (`find-reads.ts`).

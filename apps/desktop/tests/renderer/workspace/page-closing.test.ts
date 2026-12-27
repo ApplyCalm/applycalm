@@ -33,3 +33,11 @@ void test("a question about a page the pane has not heard of yet waits for it, a
   assert.equal(stands(asks, showing(3)), false);
   assert.equal(stands(asks, []), false);
 });
+
+void test("no room for another tab is said while there is none", () => {
+  const full = { tab: 1, visit: 1, what: "full" } as const;
+  const at = { tabs: TABS, shown: 1 };
+  assert.equal(troubleOf(full, { ...at, full: true }, held), "full");
+  assert.equal(troubleOf(full, at, held), undefined, "one closed meanwhile");
+  assert.equal(troubleOf({ ...full, what: "noTab" }, at, held), "noTab");
+});
