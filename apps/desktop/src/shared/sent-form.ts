@@ -16,7 +16,38 @@ export const readyFormFields = {
    * there is gone.
    */
   formGone: Schema.optionalKey(Schema.Literal(true)),
+  /** Its page is open again, where the person or a fill that stopped may have typed. */
+  formOpen: Schema.optionalKey(Schema.Literal(true)),
 };
+
+/**
+ * What a press on a form that is gone did: opened or filled it, or left it to what overtook the
+ * press, or failed, or found that the person took back their yes to the site.
+ */
+const FormPressSchema = Schema.Literals(["done", "failed", "notConfirmed"]);
+export type FormPress = typeof FormPressSchema.Type;
+export const parseFormPress = Schema.decodeUnknownSync(FormPressSchema);
+
+/** What the page asks of an application's form. */
+export interface FormCalls {
+  /**
+   * Shows the first tab, the form the agent filled for `application`, and moves the keys into its
+   * page. Gives false, and shows nothing, when that tab holds no page of `application` now.
+   */
+  readonly reviewForm: (application: string) => Promise<boolean>;
+  /**
+   * Opens the page of `application`'s form again once the browser holds it no more, with nothing
+   * filled in.
+   */
+  readonly openForm: (application: string) => Promise<FormPress>;
+  /**
+   * Has the agent open and fill again a form whose page is gone, as Hand back does. It fails when no
+   * fill is due, as once a form may have been sent.
+   */
+  readonly fillAgain: (application: string) => Promise<FormPress>;
+  /** Asks again about the form's site, whose yes the person took back. False when nothing asks. */
+  readonly askSiteAgain: (application: string) => Promise<boolean>;
+}
 
 export const FormEventSchema = Schema.Union([
   /**

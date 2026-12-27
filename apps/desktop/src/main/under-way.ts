@@ -65,6 +65,8 @@ const KEEPS: ReadonlySet<string> = new Set([
   PROFILE_CHANNELS.give,
   RECORDING_CHANNELS.remove,
   CHANNELS.handBack,
+  CHANNELS.fillAgain,
+  CHANNELS.askSiteAgain,
   CHANNELS.moveApplication,
   CHANNELS.undoArchive,
   CHANNELS.pickJobAgent,

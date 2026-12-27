@@ -95,6 +95,19 @@ export function readyStands(runs: SeenRuns): boolean {
   return ready;
 }
 
+/**
+ * The part of `events` about the form that stands now: what came after its page was last gone, as
+ * noted once it was to be filled again, or as the app closed on a turn.
+ */
+export function onThisForm<E extends { readonly kind: string }>(
+  events: readonly E[],
+): readonly E[] {
+  const gone = events.findLastIndex(
+    (event) => event.kind === "formGone" || (event.kind === "ended" && "cutOff" in event),
+  );
+  return events.slice(gone + 1);
+}
+
 interface SeenForm {
   readonly kind: RunEvent["kind"];
   readonly form?: string | undefined;

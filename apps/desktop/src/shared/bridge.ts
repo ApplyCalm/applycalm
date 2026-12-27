@@ -1,4 +1,5 @@
 // What the preload script gives the page, and the IPC channels behind it.
+import type { FormCalls } from "./sent-form.ts";
 import type { ApprovalCalls } from "./approval-answer.ts";
 import type { CvAsk, CvSwitches } from "./cv-ask.ts";
 import type { AnswerEdit, SavedAnswer } from "./answers.ts";
@@ -158,6 +159,7 @@ export const CHANNELS = {
   reviewForm: "browser:review-form",
   openForm: "browser:open-form",
   fillAgain: "job:fill-again",
+  askSiteAgain: "job:ask-site-again",
   findOnPage: "browser:find",
   stopFind: "browser:stop-find",
   pageFind: "browser:find-event",
@@ -262,7 +264,8 @@ export interface ApplyCalmBridge
     PhonesBridge,
     PointCalls,
     ProviderSignInCalls,
-    ThreadsBridge {
+    ThreadsBridge,
+    FormCalls {
   /** The settings in use, and where a settings file the app could not read was set aside. */
   readonly getSettings: () => Promise<LoadedSettings>;
   /** Saves one change and answers with the settings as saved. */
@@ -289,21 +292,6 @@ export interface ApplyCalmBridge
    * stays in the page's memory, and only until the live page is back over it.
    */
   readonly pictureTab: () => Promise<string | undefined>;
-  /**
-   * Shows the first tab, the form the agent filled for `application`, and moves the keys into its
-   * page. Gives false, and shows nothing, when that tab holds no page of `application` now.
-   */
-  readonly reviewForm: (application: string) => Promise<boolean>;
-  /**
-   * Opens the page of `application`'s form again once the browser holds it no more, with nothing
-   * filled in. Gives false when it did not open.
-   */
-  readonly openForm: (application: string) => Promise<boolean>;
-  /**
-   * Has the agent open and fill again a form whose page is gone, as Hand back does. Gives false when
-   * no fill is due, as once a form may have been sent.
-   */
-  readonly fillAgain: (application: string) => Promise<boolean>;
   /** Looks for words on the page on show, or takes the marks off it when it is given none. */
   readonly findOnPage: (ask: PageAsk) => Promise<void>;
   /**

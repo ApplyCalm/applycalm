@@ -53,10 +53,12 @@ import { handovers } from "./command/handover.ts";
 import type { TailoredFiles } from "./cv-approve.ts";
 import type { HeldLines } from "./held-lines.ts";
 import { sentIt } from "./held-send.ts";
+import type { FormTab } from "./form-page.ts";
 import { serveForks } from "./fork-ipc.ts";
 import { serveHelpers } from "./helper-ipc.ts";
 import { handle, handlePhone } from "./ipc.ts";
-import { filledAgain, handedBack } from "./job-hand-back.ts";
+import { serveGoneForm } from "./gone-form-ipc.ts";
+import { handedBack } from "./job-hand-back.ts";
 import { serveLine } from "./line-ipc.ts";
 import { reported } from "./job-line.ts";
 import { keepAnswer, type Reply } from "./job-answer.ts";
@@ -119,8 +121,8 @@ export interface JobServices
   readonly tab: () => WebContents;
   /** The shown tab's latest state, for Save this job (PRD, Journey B step 1). */
   readonly currentTab: () => TabState | null;
-  /** Whether a tab holds the form that a turn of the application worked on. */
-  readonly holdsForm: (application: number) => boolean;
+  /** What the first tab of the application has of its form. */
+  readonly formTab: (application: number) => FormTab | undefined;
   /** The application whose Workspace is open, which that tab's page is of. */
   readonly openJob: () => number | undefined;
   /** The lines of the forms the guard held, with Send it (ARCHITECTURE §4.4). */
@@ -381,9 +383,6 @@ function serveJobActions(window: BrowserWindow, services: JobServices, ordered: 
   handle(window, CHANNELS.handBack, ApplicationIdSchema, (id, asker) =>
     handedBack(services, id, ordered, asker).catch(asker.failed(services.actionFailed)),
   );
-  handle(window, CHANNELS.fillAgain, ApplicationIdSchema, (id, asker) =>
-    filledAgain(services, id, ordered, asker),
-  );
   handle(window, CHANNELS.sendHeldForm, HeldSendSchema, (send, asker) =>
     sentIt(services, send, asker).catch(asker.failed(services.actionFailed)),
   );
@@ -449,6 +448,7 @@ export function serveJobs(window: BrowserWindow, services: JobServices): void {
   window.webContents.on("render-process-gone", runs.pageGone);
   window.once("closed", runs.pageGone);
   serveJobActions(window, services, ordered);
+  serveGoneForm(window, services, ordered);
   const goesOn = (id: number, current: Current) => againUnlessAtWork(services, id, current);
   serveTailored(window, services, ordered, goesOn);
   serveForks(window, services, ordered, goesOn);

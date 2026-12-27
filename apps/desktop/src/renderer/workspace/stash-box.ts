@@ -66,9 +66,12 @@ async function change(
   problem: StashState["problem"],
   run: () => Promise<Stash>,
 ): Promise<void> {
-  set(application, { said: undefined, problem: undefined });
+  // Try again stands on a failed read, so that one stays while it is read once more.
+  const again = problem === "read" && stashes.get(application).problem === problem;
+  set(application, { said: undefined, problem: again ? problem : undefined });
   try {
-    set(application, { held: await run(), read: true });
+    const held = await run();
+    set(application, { held, read: true, ...(again ? { problem: undefined } : {}) });
   } catch (error) {
     set(application, { problem });
     throw error;

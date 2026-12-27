@@ -2,10 +2,11 @@
 // on one step row, the agent's words when it handed the tab over, the ready card once the form is
 // ready to submit, and who drives the tab.
 import { filesHeld, heldCvFile } from "@applycalm/core/approved-files";
-import { byHand, pageWaitsAfter } from "@applycalm/core/page-waits";
+import { byHand, onThisForm, pageWaitsAfter } from "@applycalm/core/page-waits";
 import type { FeedEvent, JobView } from "../../shared/job.ts";
 import { namedCvFile } from "../cv-file.ts";
 import type { Application, FeedItem, StepRow } from "../preview/model.ts";
+import { siteOf } from "./live-portal.ts";
 import { sentSince } from "./live-sent.ts";
 
 type Filled = Extract<FeedEvent, { kind: "filled" }>;
@@ -68,14 +69,14 @@ function keptPicture(handoff: Handoff, view: JobView) {
 
 /**
  * The CV the form holds at the end of `events`: a file the person's last Approve CV saved, once
- * the agent attached it after that and put no other file in its field since. A letter attached in
+ * the agent attached it after that to the form that stands now, with no other file in its field since. A letter attached in
  * a field of its own is no CV.
  */
 export function heldCv(events: readonly FeedEvent[]) {
   const last = events.findLastIndex((event) => event.kind === "tailorApproved");
   const approval = events[last];
   if (approval?.kind !== "tailorApproved") return {};
-  const file = heldCvFile(filesHeld(events.slice(last)), approval.file);
+  const file = heldCvFile(filesHeld(onThisForm(events.slice(last))), approval.file);
   return file === undefined ? {} : { file: namedCvFile(file) };
 }
 
@@ -96,10 +97,12 @@ export function handoffNotes(event: Handoff, view: JobView): FeedItem[] {
   const ready: FeedItem = {
     kind: "ready",
     at,
-    ...counts(before),
+    ...counts(onThisForm(before)),
     ...heldCv(before),
     ...keptPicture(event, view),
     ...sentSince(all.slice(place), view.application.status),
+    // Only a new handoff may say ready once this form was gone (live-ready.ts).
+    ...(all.slice(place).some(({ kind }) => kind === "formGone") ? { gone: "over" as const } : {}),
   };
   return [words, ready];
 }
@@ -123,6 +126,8 @@ export function drivingOf(view: JobView): Driving {
   const formReady =
     !view.fillDue &&
     !byHand(view.runs) &&
+    // Asked about its site again, the form waits on that card first.
+    siteOf(view).waiting !== "site" &&
     ready?.kind === "handoff" &&
     ready.reason === "ready_to_submit";
   const reading = !view.fillDue && pageWaits(view);

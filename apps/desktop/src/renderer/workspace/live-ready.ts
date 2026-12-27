@@ -9,14 +9,23 @@ import { fillsAgain } from "./live-fill.ts";
 
 type ReadyItem = Extract<FeedItem, { kind: "ready" }>;
 
+type Gone = NonNullable<ReadyItem["gone"]>;
+
+/** What comes of a form whose page is gone, where the card `waits` as ready or a fill is due. */
+function goneOf(application: Application, view: JobView, waits: boolean): Gone {
+  // In the line, opening the page would take the fill out of it.
+  if (view.waitsInLine === true) return "queued";
+  if (view.working || view.goingOn) return "filling";
+  if (closedBeforeApplying(application) || application.waiting === "site") return "stays";
+  if (!waits && !fillsAgain(application)) return "opens";
+  return view.formOpen === true ? "opened" : "fills";
+}
+
 /** What the last ready card says of its form while the application is at work. */
 function standingOf(card: ReadyItem, application: Application, view: JobView): Partial<ReadyItem> {
   const waits = application.waiting === "ready" && card.sent === undefined;
-  if (view.formGone !== true) return waits ? { waits: true } : {};
-  // Its turn has the page, or gets it once its place in the line comes.
-  const busy = view.working || view.goingOn || view.waitsInLine === true;
-  const fills = !busy && !closedBeforeApplying(application) && (waits || fillsAgain(application));
-  return { gone: fills ? "fills" : "stays" };
+  if (view.formGone === true) return { gone: goneOf(application, view, waits) };
+  return waits && card.gone === undefined ? { waits: true } : {};
 }
 
 /**

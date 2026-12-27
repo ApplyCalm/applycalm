@@ -1,7 +1,7 @@
 // Where the CV of an application stands, as its runs say (docs/T3_FEATURES.md §2).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { askedNothing, cvStep, maybeSentIn, sinceCard } from "../src/page-waits.ts";
+import { askedNothing, cvStep, maybeSentIn, onThisForm, sinceCard } from "../src/page-waits.ts";
 import type { RunEvent } from "../src/run-events.ts";
 
 const at = "2026-12-25T08:00:00.000Z";
@@ -53,4 +53,16 @@ void test("a form Send it let go may have been sent until its end says that it n
   const maybe: RunEvent = { kind: "maybeSent", site: "orchard.example", at };
   assert.equal(maybeSentIn([maybe]), true);
   assert.equal(maybeSentIn([fit]), false);
+});
+
+void test("the form that stands now is the one filled since the last page of it was gone", () => {
+  const filled = (field: string): RunEvent => ({ kind: "filled", field, from: "profile", at });
+  const gone: RunEvent = { kind: "formGone", at };
+  const cut: RunEvent = { kind: "ended", reason: "stopped", cutOff: "agent", at };
+  const stopped: RunEvent = { kind: "ended", reason: "stopped", at };
+  const [before, after] = [filled("First name"), filled("Email")];
+  assert.deepEqual(onThisForm([before, after]), [before, after]);
+  assert.deepEqual(onThisForm([before, gone, after]), [after]);
+  assert.deepEqual(onThisForm([before, cut, after]), [after], "the app closed on that turn");
+  assert.deepEqual(onThisForm([before, stopped, after]), [before, stopped, after]);
 });

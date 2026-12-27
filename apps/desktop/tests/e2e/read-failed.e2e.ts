@@ -7,6 +7,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { DatabaseSync } from "node:sqlite";
 import { DATABASE_FILE } from "@applycalm/core/storage";
+import type { Locator } from "playwright-core";
 import { freshFolder, LIMIT, shown, startApp, STEP_MS, watchFront } from "./app.ts";
 import { messagesOf } from "./messages.ts";
 
@@ -39,6 +40,20 @@ function without(userData: string, table: string): () => void {
   return () => change(`${table}_away`, table);
 }
 
+/** Waits for the read that the next press on `button` starts to end, with the table still away. */
+const readsOnce = (button: Locator) =>
+  button.evaluate(
+    (element) =>
+      new Promise<void>((resolve) => {
+        const watch = new MutationObserver(() => {
+          if (element.getAttribute("aria-busy") !== "false") return;
+          watch.disconnect();
+          resolve();
+        });
+        watch.observe(element, { attributes: true, attributeFilter: ["aria-busy"] });
+      }),
+  );
+
 for (const [language, appearance] of [
   ["en", "light"],
   ["ar", "dark"],
@@ -59,13 +74,16 @@ for (const [language, appearance] of [
           }, route);
           const failed = page.locator("[data-part=read-failed]");
           await shown(failed.getByText(say(words), { exact: true }), { timeout: STEP_MS });
+          await failed.scrollIntoViewIfNeeded();
           await page.screenshot({
             path: join(shots, `${language}-${appearance}-${route.replace("/", "-")}.png`),
           });
           // A read that fails again leaves the words and the button.
           const again = failed.getByRole("button", { name: say("run.tryAgain") });
+          const tried = readsOnce(again);
           await again.click();
-          await shown(again);
+          await tried;
+          await shown(failed.getByText(say(words), { exact: true }));
           back();
           await again.click();
           await shown(failed, { state: "detached", timeout: STEP_MS });

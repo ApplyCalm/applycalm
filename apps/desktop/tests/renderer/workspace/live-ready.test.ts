@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { FeedEvent } from "../../../src/shared/job.ts";
 import { applicationOf } from "../../../src/renderer/workspace/live-job.ts";
-import { at, filled, NOW, run, view, WORDS } from "./fill-view.ts";
+import { approval, at, attached, filled, NOW, run, view, WORDS } from "./fill-view.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
 const FILLING: readonly FeedEvent[] = [filled("First name", 3), filled("Email", 5)];
@@ -28,14 +28,7 @@ const MAYBE = { kind: "maybeSent", site: SITE, at: at(35) } as const;
 void test("once a form may have been sent, the ready card leads no more and says it is a record", () => {
   const maybe = { waits: undefined, sent: "maybe", gone: undefined };
   assert.deepEqual(cardIn([MAYBE]), maybe);
-  const held = { kind: "held", form: "4f0c", site: SITE, at: at(32) } as const;
-  const letGo = { kind: "heldLetGo", form: "4f0c", at: at(33) } as const;
-  assert.deepEqual(cardIn([held, letGo]), maybe);
-  // One that went nowhere, or was no application, leaves the filled one waiting.
-  const waits = { waits: true, sent: undefined, gone: undefined };
-  const unsent = { kind: "heldEnded", form: "4f0c", sent: false, at: at(34) } as const;
-  assert.deepEqual(cardIn([held, letGo, unsent]), waits);
-  assert.deepEqual(cardIn([held, { ...letGo, notApplication: true }]), waits);
+  assert.deepEqual(cardIn([]), { waits: true, sent: undefined, gone: undefined });
 });
 
 void test("the ready card of an application that was sent says so, and one archived unsent does not", () => {
@@ -44,6 +37,12 @@ void test("the ready card of an application that was sent says so, and one archi
   const archived = { waits: undefined, sent: undefined, gone: undefined };
   assert.deepEqual(cardIn([], { status: "archived" }), archived);
 });
+
+/** Whether each line about a form that may have been sent asks, and stands before a newer form. */
+const lines = (runs: Parameters<typeof view>[0]) =>
+  applicationOf(view(runs, { fillDue: false, status: "ready" }), WORDS, NOW).feed.flatMap((item) =>
+    item.kind === "maybeSent" ? [[item.asks, item.older]] : [],
+  );
 
 void test("a form filled again after one may have been sent leads, and the card before it does not", () => {
   const first = run([...FILLING, HANDED, MAYBE]);
@@ -57,7 +56,25 @@ void test("a form filled again after one may have been sent leads, and the card 
       [true, undefined],
     ],
   );
+  // Only the newest step has a main button, so the line about the form before gives its up.
+  assert.deepEqual(lines([first]), [[true, undefined]]);
+  assert.deepEqual(lines([first, again]), [[true, true]]);
 });
+
+void test("while the person is asked about the site again, the card of the form gives its buttons up", () => {
+  const site = { kind: "site", address: `https://${SITE}/kestrel`, domain: SITE } as const;
+  const yes = { kind: "siteAnswer", confirmed: true, at: at(2) } as const;
+  const runs = [
+    run([{ ...site, at: at(1) }, yes, ...FILLING, HANDED, { ...site, at: at(36) }], "ended", 1),
+  ];
+  const job = view(runs, { fillDue: false, turnDue: false, status: "needsYou", formGone: true });
+  const shown = applicationOf(job, WORDS, NOW);
+  assert.equal(shown.waiting, "site");
+  const card = shown.feed.find((item) => item.kind === "ready");
+  assert.equal(card?.kind === "ready" && card.gone, "stays");
+});
+
+const GONE = { kind: "formGone", at: at(36) } as const;
 
 void test("a filled form whose page closed offers to fill it again, unless one may have been sent", () => {
   const gone = { formGone: true } as const;
@@ -65,8 +82,44 @@ void test("a filled form whose page closed offers to fill it again, unless one m
   assert.deepEqual(cardIn([], gone), lost);
   // A message the person sent since makes the fill due by itself, and the card's button starts it.
   assert.deepEqual(cardIn([], { ...gone, fillDue: true, turnDue: true }), lost);
-  assert.deepEqual(cardIn([MAYBE], gone), { ...lost, sent: "maybe", gone: "stays" });
-  for (const busy of [{ working: true }, { goingOn: true }, { waitsInLine: true }] as const)
-    assert.deepEqual(cardIn([], { ...gone, ...busy }), { ...lost, gone: "stays" });
+  // The person opened its page, and may have typed there.
+  assert.deepEqual(cardIn([], { ...gone, formOpen: true }), { ...lost, gone: "opened" });
+  assert.deepEqual(cardIn([MAYBE], gone), { ...lost, sent: "maybe", gone: "opens" });
   assert.equal(cardIn([], { ...gone, status: "archived" })?.gone, undefined);
+});
+
+void test("a form being filled again says so, and never reads as ready until it is handed over anew", () => {
+  const due = { fillDue: true, turnDue: true, formGone: true } as const;
+  const goneIn = (shape: Parameters<typeof view>[1]) => cardIn([GONE], { ...due, ...shape })?.gone;
+  assert.equal(goneIn({ working: true }), "filling");
+  assert.equal(goneIn({ goingOn: true }), "filling");
+  // In the line it is going on as well, and opening the page would take it out.
+  assert.equal(goneIn({ goingOn: true, waitsInLine: true }), "queued");
+  // The fill stopped early: the button is back.
+  assert.equal(goneIn({}), "fills");
+  // The new fill gave the page over for something else, so the first form is history.
+  assert.equal(cardIn([GONE], { ...due, formGone: undefined })?.gone, "over");
+  const again = run([{ ...HANDED, at: at(39) }], "ended", 2);
+  const job = view([run([...FILLING, HANDED, GONE]), again], { fillDue: false, status: "ready" });
+  const cards = applicationOf(job, WORDS, NOW).feed.flatMap((item) =>
+    item.kind === "ready" ? [[item.waits, item.gone, item.filled]] : [],
+  );
+  // The new form counts what was filled in it alone.
+  assert.deepEqual(cards, [
+    [undefined, "over", 2],
+    [true, undefined, 0],
+  ]);
+});
+
+void test("a CV attached to the form that is gone is not on the one filled again", () => {
+  const first = run([approval, attached, HANDED, GONE], "ended", 1);
+  const again = { ...HANDED, at: at(39) };
+  const filesOf = (events: readonly FeedEvent[]) =>
+    applicationOf(
+      view([first, run(events, "ended", 2)], { fillDue: false, status: "ready" }),
+      WORDS,
+      NOW,
+    ).feed.flatMap((item) => (item.kind === "ready" ? [item.file?.name] : []));
+  assert.deepEqual(filesOf([again]), ["resume.pdf", undefined]);
+  assert.deepEqual(filesOf([{ ...attached, at: at(38) }, again]), ["resume.pdf", "resume.pdf"]);
 });

@@ -408,7 +408,8 @@ const askShown = (application: number, { domain, asked }: ShownAsk) =>
  * left out. An answer about one works on once no question and no Hand back waits, unless the form
  * still stands as ready to submit, also in a tab the person took. A yes to a portal's card says that
  * the site is none (portal.ts), so its route is that of any site. Where its sign-in gave them the
- * tab, it waits for their Hand back too.
+ * tab, it waits for their Hand back too. A yes asked for again (`askSiteAgain`) leaves a form that
+ * stands as ready to submit so.
  */
 export const answerSite = (
   application: number,
@@ -440,7 +441,7 @@ export const answerSite = (
       } else if (ask.portal) {
         yield* changeApplication(application, routeColumns("employer_site", ask.address));
         if (pageWaitsAfter(yield* runsOf(application))) return;
-      }
+      } else if (readyStands(yield* runsOf(application))) status = "ready";
       yield* changeStatus(application, status);
     });
     yield* sql.withTransaction(answering);
