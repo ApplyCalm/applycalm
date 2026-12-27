@@ -289,9 +289,13 @@ void test("the sidebar says what needs the person and what works", LIMIT, async 
     await goTo(page, "#applications");
     await signIs(page, say, "applications", waitsOf(say));
     assert.equal(await pageRow(page, say, "applications").locator("[data-sign]").innerText(), "3");
-    // Nothing works, and no page that asks Claude Code for its sign-in was open yet.
-    for (const id of ["workspace", "settings", ...PLAIN])
-      assert.equal(await signs(page, say, id), 0, id);
+    // The page of a new application asked Claude Code for its models, to name the one in use. So the
+    // person knows that nobody is signed in before they send anything.
+    const claude = say("settings.providers.names.claude");
+    const signedOut = say("frame.signs.signedOut", { name: claude });
+    await signIs(page, say, "settings", signedOut);
+    // Nothing works.
+    for (const id of ["workspace", ...PLAIN]) assert.equal(await signs(page, say, id), 0, id);
     await opensWaiting(look);
     await goTo(page, "#applications");
     await rowsSay(page, say);
@@ -300,9 +304,8 @@ void test("the sidebar says what needs the person and what works", LIMIT, async 
     await shown(page.getByRole("button", { name: show, exact: true }));
 
     const atWork = await opensWork(look, `#workspace/new/${search}`);
-    // Opening Settings had Claude Code say that nobody is signed in, and the row keeps it.
-    const claude = say("settings.providers.names.claude");
-    await signIs(page, say, "settings", say("frame.signs.signedOut", { name: claude }));
+    // The row keeps it, also once Settings was open.
+    await signIs(page, say, "settings", signedOut);
     await marksTurn(page, say, atWork);
     next = await opensList(look, atWork);
     // Those that wait on the person keep what they ask, and the new ones go by their links.

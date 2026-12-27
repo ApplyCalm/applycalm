@@ -10,10 +10,13 @@ interface Pick {
   /** A setup the person added, whose own models it lists. */
   readonly account?: string;
   readonly level?: string;
+  /** What the button says after it, where the fallback agent takes the place of one at its limit. */
+  readonly shows?: string;
 }
 
 /** Picks the model whose row says `model`, and a level of it, then closes the menu. */
-export async function pickAgent(page: Page, model: string, { account, level }: Pick = {}) {
+export async function pickAgent(page: Page, model: string, pick: Pick = {}) {
+  const { account, level, shows = model } = pick;
   const popup = popupOf(page);
   // Settings leads to the message box with its menu open.
   if (!(await popup.isVisible())) await agentPicker(page).click();
@@ -24,7 +27,7 @@ export async function pickAgent(page: Page, model: string, { account, level }: P
       .click();
   const row = popup.getByRole("option").filter({ has: page.getByText(model, { exact: true }) });
   await row.first().click({ timeout: STEP_MS });
-  await shown(agentPicker(page).filter({ hasText: model }), { timeout: STEP_MS });
+  await shown(agentPicker(page).filter({ hasText: shows }), { timeout: STEP_MS });
   if (level !== undefined) {
     await popup.getByRole("radio", { name: level, exact: true }).click();
     await shown(agentPicker(page).filter({ hasText: level }), { timeout: STEP_MS });

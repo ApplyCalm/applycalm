@@ -115,7 +115,7 @@ for (const [language, appearance, name] of LOOKS) {
 
   /** The agent picked is the one at its limit, so the page says until when, and who starts it. */
   async function saysLimit(page: Page, reset: Date) {
-    await pickAgent(page, "Plain", { account: say("composer.ownCodex") });
+    await pickAgent(page, "Plain", { account: say("composer.ownCodex"), shows: "grok-one" });
     const { when } = whenOf(reset, language);
     const words = say("limits.standIn", { name: codex, when, fallback: grok });
     const notice = page.locator("[data-part=stand-in]");
