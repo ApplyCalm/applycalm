@@ -47,6 +47,8 @@ interface WorkingRow {
   readonly company: string;
   /** The mark of what it waits for. */
   readonly step: ReactNode;
+  /** The mark of the agent at work on it, which a step the person has to take stands over. */
+  readonly work?: ReactNode;
   readonly menuName: string;
 }
 
@@ -123,12 +125,11 @@ function Row({ row }: { readonly row: WorkingRow }) {
           {row.when}
         </span>
       </span>
-      {row.company || row.step ? (
-        <span className="flex items-center gap-2">
-          <CutText text={row.company} className="min-w-0 flex-1 text-ink-muted" />
-          {row.step}
-        </span>
-      ) : null}
+      {/* It stands empty too, so no row moves as a company, a step or a mark comes or goes. */}
+      <span className="flex min-h-lh items-center gap-2">
+        <CutText text={row.company} className="min-w-0 flex-1 text-ink-muted" />
+        {row.step ?? row.work}
+      </span>
     </span>
   );
 }
@@ -160,17 +161,15 @@ export function measureEdges(list: HTMLElement) {
 /** Measures the list again when `rows`, the rows it shows, or `headings`, their folders, change. */
 function useMeasuredList(rows: readonly WorkingRow[], headings: number) {
   const list = useRef<HTMLUListElement>(null);
-  // A company or a next step can add a line without resizing the list.
-  const extraLines = rows.filter((row) => Boolean(row.company || row.step)).length;
   useLayoutEffect(() => {
     const element = list.current;
     if (element === null) return undefined;
     measureEdges(element);
-    if (rows.length + extraLines + headings === 0) return undefined;
+    if (rows.length + headings === 0) return undefined;
     const observer = new ResizeObserver(() => measureEdges(element));
     observer.observe(element);
     return () => observer.disconnect();
-  }, [extraLines, headings, rows.length]);
+  }, [headings, rows.length]);
   return list;
 }
 
@@ -222,7 +221,7 @@ const rowOf =
       row={row}
       menu={menu}
       onPick={onPick}
-      compact={!row.company && !row.step}
+      compact={false}
       aria-current={row.id === openId ? "page" : undefined}
       data-over={drop?.over === row.id ? "" : undefined}
       drop={rowDrop(drop, row.id, onPick)}

@@ -1,7 +1,8 @@
+import { Clock, LoaderCircle } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { clock } from "../format.ts";
 import { useLocale } from "../i18n.ts";
-import type { Listed, Status, Waiting } from "../preview/model.ts";
+import type { AgentNow, Listed, Status, Waiting } from "../preview/model.ts";
 import { Icon } from "@applycalm/ui";
 import { statusMark, statusWord } from "../workspace/words.ts";
 
@@ -34,9 +35,32 @@ function ShortStep({ waiting, status }: { readonly waiting: Waiting; readonly st
   return words[waiting];
 }
 
+const STEP = "flex shrink-0 items-center gap-1 text-meta text-ink-muted";
+
+/** Says that the agent works on a row's application, as T3 Code's row does, or that it waits. */
+export function AgentStep({ agent }: { readonly agent: AgentNow }) {
+  const { t } = useTranslation();
+  const works = agent === "works";
+  return (
+    <span
+      data-agent={agent}
+      title={works ? t("frame.signs.agentWorks") : undefined}
+      className={STEP}
+    >
+      {works ? (
+        <Icon icon={LoaderCircle} className="animate-spin text-link motion-reduce:animate-none" />
+      ) : (
+        <Icon icon={Clock} />
+      )}
+      {works ? t("waiting.working") : t("line.waits")}
+    </span>
+  );
+}
+
 /**
  * What a row that waits on the person asks for next, in words, so each such row says something
- * different. A row that waits on no one shows nothing (DESIGN.md, A row of the Applications list).
+ * different. Another row says what the agent does with it, or nothing (DESIGN.md, A row of the
+ * Applications list).
  */
 export function NextStep({
   application,
@@ -48,7 +72,8 @@ export function NextStep({
 }) {
   const { t } = useTranslation();
   const locale = useLocale();
-  if (application.waiting === undefined) return null;
+  if (application.waiting === undefined)
+    return application.agent ? <AgentStep agent={application.agent} /> : null;
   const mark = statusMark(NEEDS_YOU.has(application.waiting) ? "needsYou" : application.status);
   const words: Record<Waiting, string> = {
     goAhead: t("waiting.goAhead"),
@@ -70,11 +95,7 @@ export function NextStep({
     ready: t("waiting.readySince", { time: clock(application.changed, locale) }),
   };
   return (
-    <span
-      data-next=""
-      title={short ? words[application.waiting] : undefined}
-      className="flex shrink-0 items-center gap-1 text-meta text-ink-muted"
-    >
+    <span data-next="" title={short ? words[application.waiting] : undefined} className={STEP}>
       <Icon icon={mark.icon} className={mark.tone} />
       {short ? (
         <ShortStep waiting={application.waiting} status={application.status} />

@@ -19,8 +19,8 @@ import {
 import { type ReactNode, use, useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AppearanceSchema, LanguageSchema } from "../../shared/settings.ts";
-import { hrefOf } from "../applications/live-record.ts";
-import { NextStep } from "../applications/NextStep.tsx";
+import { agentOn, hrefOf } from "../applications/live-record.ts";
+import { AgentStep, NextStep } from "../applications/NextStep.tsx";
 import { count, sinceShort, snoozeEnd } from "../format.ts";
 import { useLocale } from "../i18n.ts";
 import { screenLanguages } from "../language-names.ts";
@@ -214,6 +214,7 @@ function useRows(openId: string | undefined) {
         company: application.company,
         menuName: t("commands.jobMenu", { role: application.role }),
         step: application.waiting ? <NextStep application={application} short /> : null,
+        work: agentOn(line, application.id) === "works" ? <AgentStep agent="works" /> : null,
       };
     })
     .toSorted(

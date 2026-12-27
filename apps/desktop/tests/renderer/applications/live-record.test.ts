@@ -214,7 +214,10 @@ void test("a row the agent works on says the step and the status the sidebar has
   const stopped = { waiting: "stopped", status: "needsYou" } as const;
   const workingOn = rows.map((row) => ({ ...row, ...stopped }));
   const steps = (entries: readonly { readonly application: string }[]) =>
-    withSteps(rows, workingOn, { entries }).map(({ waiting, status }) => [waiting, status]);
+    withSteps(rows, workingOn, { running: null, entries }).map(({ waiting, status }) => [
+      waiting,
+      status,
+    ]);
   assert.deepEqual(steps([]), [
     ["stopped", "needsYou"],
     ["stopped", "needsYou"],
@@ -224,4 +227,15 @@ void test("a row the agent works on says the step and the status the sidebar has
   // One in the waiting line waits for the agent, whatever its last turn left.
   assert.deepEqual(steps([{ application: "2" }])[1], [undefined, "inProgress"]);
   assert.deepEqual(withSteps(rows, [], undefined), rows);
+});
+
+void test("a row says that the agent works on it, or that it waits its turn", () => {
+  const status = "inProgress";
+  const rows = ["1", "2", "3"].map((id) => listedOf({ ...ROW, id, status }, "New application"));
+  const line = { running: "1", entries: [{ application: "2" }] };
+  const agents = withSteps(rows, [], line).map(({ agent }) => agent);
+  assert.deepEqual(agents, ["works", "waits", undefined]);
+  // What the person must do stays on the row while the agent works on beside it.
+  const asked = rows.map((row) => ({ ...row, waiting: "helper" as const }));
+  assert.equal(withSteps(rows, asked, line)[0]?.waiting, "helper");
 });

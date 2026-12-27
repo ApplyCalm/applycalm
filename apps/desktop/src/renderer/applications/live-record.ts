@@ -3,9 +3,9 @@
 import type { ListedApplication, Status } from "../../shared/applications.ts";
 import type { KeptRecord } from "../../shared/record.ts";
 import type { ThreadState } from "../../shared/threads.ts";
-import type { LineEntry } from "../../shared/waiting-line.ts";
+import type { LineEntry, WaitingLine } from "../../shared/waiting-line.ts";
 import { namedCvFile } from "../cv-file.ts";
-import type { Kept, Listed, RecordEvent } from "../preview/model.ts";
+import type { AgentNow, Kept, Listed, RecordEvent } from "../preview/model.ts";
 import { forkName, type Kin } from "../workspace/fork-item.ts";
 import { wordsOf } from "../workspace/live-agent.ts";
 import { helperRow } from "../workspace/live-helpers.ts";
@@ -63,18 +63,31 @@ export function listedOf(row: ListedApplication, untitled: string): Listed {
   };
 }
 
+type Line = Pick<WaitingLine, "running"> & {
+  readonly entries: readonly Pick<LineEntry, "application">[];
+};
+
+/** What the agent does with `application` now, by the `line`, or undefined for nothing. */
+export function agentOn(line: Line | undefined, application: string): AgentNow | undefined {
+  if (line?.running === application) return "works";
+  return line?.entries.some((entry) => entry.application === application) ? "waits" : undefined;
+}
+
 /**
- * `rows` with the next step and the status of each application at work as the sidebar has them,
- * which reads the whole of it. One in the `line` waits for the agent, whatever its last turn left.
+ * `rows` with what the agent does with each, and the next step and the status of each application
+ * at work as the sidebar has them, which reads the whole of it. One in the `line` waits for the
+ * agent, whatever its last turn left.
  */
 export function withSteps(
   rows: readonly Listed[],
   workingOn: readonly Listed[],
-  line: { readonly entries: readonly Pick<LineEntry, "application">[] } | undefined,
+  line: Line | undefined,
 ): readonly Listed[] {
   const known = new Map(workingOn.map((one) => [one.id, one]));
   for (const { application } of line?.entries ?? []) known.delete(application);
-  return rows.map((row) => {
+  return rows.map((listed) => {
+    const agent = agentOn(line, listed.id);
+    const row = agent === undefined ? listed : { ...listed, agent };
     const { waiting, status } = known.get(row.id) ?? {};
     if (waiting === undefined || status === undefined || !atWork(row.status)) return row;
     return { ...row, waiting, status };
