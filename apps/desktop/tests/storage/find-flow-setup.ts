@@ -93,6 +93,7 @@ export async function flowOn(given: Given = {}) {
   const seen = { turns: 0, reads: 0, stays: 0, changes: 0, failures: [] as unknown[] };
   const page: OpenPage = {
     address: LIST,
+    profile: "work",
     agentAtWork: false,
     read: () => {
       seen.reads += 1;

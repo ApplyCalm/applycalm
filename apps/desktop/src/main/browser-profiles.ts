@@ -52,11 +52,11 @@ interface InProfile {
 
 /**
  * Runs `adding`, which makes an application, and gives that one the profile of the page of the
- * application `from`, or with none the profile the person gave the next new one.
+ * application `from` or the profile it names, or with none that the person gave the next new one.
  */
 export type AddsApplication = <E>(
   adding: Effect.Effect<number, E, SqlClient.SqlClient>,
-  from?: number,
+  from?: number | { readonly profile: string },
 ) => Promise<number>;
 
 export type CopiesApplication = <E>(
@@ -159,7 +159,8 @@ function addsWith(
 ): AddsApplication {
   return async (adding, from) => {
     if (from === undefined && next.now() === undefined) return workspace(adding);
-    const profile = of(from);
+    const profile =
+      typeof from === "object" ? profileOr(settings.current(), from.profile) : of(from);
     // Taken at once, so another that begins meanwhile finds no pick.
     const back = from === undefined ? next.put(undefined) : undefined;
     try {

@@ -30,6 +30,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 ## Log
 
 - 2026-12-27 A socket a page opens for the agent's press waits for Send it, as a request does. A page that had opened one to the same site keeps its live updates, and of a page's tries of one socket only the newest goes. A job list with cards kept back for its button is a list. Its cases fail on the version before each fix. A page that joins while a press is prepared is asked for sockets too.
+- 2026-12-27 Find jobs, the council's second round: a search and its applications stay in the browser profile the list was read in, a job site's mark stays in an address that needs it, a number or a Latin word counts only as a whole, and an answer that leaves a job out takes its tick off.
 - 2026-12-27 Find jobs: an address that only holds the word for jobs, such as one with "jobseeker", no longer lets the agent read messages, billing or account pages below it.
 - 2026-12-27 Every end of a run has the button for the step it names. A filled form whose page closed with the app can be opened or filled again, wherever its address leads. Its row, header, count and the phone ask for that by one rule, and a status the person chose stands. One that may have been sent warns first, and a yes given again to a site starts nothing by itself. A page that could not be read has Try again.
 - 2026-12-27 What the reader knew of the person's fields leaves memory as their page is destroyed. Next 963 is new.
@@ -58,4 +59,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-27 The council on [#535](https://github.com/ApplyCalm/applycalm/pull/535) found that the text of a page, with what the person typed, stayed in the app's memory after the read. It is forgotten as soon as the read or the act is over.
 - 2026-12-27 A read of a page no longer works out the same text up to twelve times, which had made it about 50% slower since 2026-12-24. Three runs of phone-turns failed on this Mac as its jobs ran on the four small cores, and pass on all cores.
 - 2026-12-27 The tests that wait for a file made by a stand-in program look for it again and again. A watch of a folder may miss it on a Mac, which stopped commits in opencode.test.ts.
-- 2026-12-27 Find jobs: the one yes chooses the CV for each job and whether the agent adjusts it, and going on after a usage limit holds after a restart.

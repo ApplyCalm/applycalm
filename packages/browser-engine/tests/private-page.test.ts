@@ -88,7 +88,35 @@ void test("a field of work below the jobs of a site is a list, in each language"
       "/jobs/accounts",
     ].map(at),
   );
-  refused(["/security", "/payments/jobs-paid", "/jobs/messages", "/jobs/alerts"].map(at));
+  refused(["/payments/jobs-paid", "/jobs/messages", "/jobs/alerts"].map(at));
+  refused(["https://www.example.com/security", "https://example.com/wallet"]);
+});
+
+void test("the word for jobs in the host counts as one before the path", () => {
+  read([
+    "https://jobs.example.co/checkout",
+    "https://careers.example.com/wallet",
+    "https://jobs.example.com/#/network",
+  ]);
+  refused([
+    "https://jobs.example.com/checkout/orders",
+    "https://jobs.example.com/messages",
+    "https://jobs.example.com/account",
+    "https://jobs.example.com/app?page=security",
+    "https://jobs.example.com/in/rana-example",
+  ]);
+});
+
+void test("a host that is a mailbox or a chat is not read", () => {
+  refused([
+    "https://mail.example.com/u/0",
+    "https://chat.example.com/jobs",
+    "https://messages.example.com/web",
+    "https://www.messenger.com/t/1",
+    "https://web.whatsapp.com/",
+    "https://web.telegram.org/k/",
+  ]);
+  read(["https://careers.whatsapp.com/", "https://telegram.org/jobs", "https://mail.example/jobs"]);
 });
 
 void test("a word that only holds the one for jobs opens no private page", () => {

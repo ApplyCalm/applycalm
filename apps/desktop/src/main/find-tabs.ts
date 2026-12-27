@@ -20,6 +20,7 @@ export const showsList = (states: States, tab: BrowserTab): boolean =>
 interface Shown {
   readonly page: WebContents;
   readonly address: string;
+  readonly profile: string;
   /** Whether a turn of the agent's drives it now. */
   readonly agentAtWork: boolean;
   /** Keeps the page beside the list: in its own tab, or opened once more off an application's. */
@@ -28,8 +29,11 @@ interface Shown {
 
 export interface FindTabs {
   readonly onShow: () => Shown | undefined;
-  /** Opens a job beside its list, or shows it where it is open. False with too many tabs open. */
-  readonly openJob: (address: string) => Promise<boolean>;
+  /**
+   * Opens a job beside its list in the browser profile of that, or shows it where it is open. False
+   * with too many tabs open.
+   */
+  readonly openJob: (address: string, profile: string) => Promise<boolean>;
 }
 
 interface Tabs {
@@ -55,14 +59,16 @@ export function findTabs(options: Tabs): FindTabs {
     await tab.open(url);
     return true;
   };
+  /** Has the pages of no application open in `profile`, where the list's site knows the person. */
+  const standsIn = async (profile: string) => {
+    if (profiles.of(undefined) !== profile) await profiles.give(undefined, profile);
+  };
   const stays = async (tab: BrowserTab, address: string) => {
     const owner = tabOwners.ownerOf(tab.page.id);
     const url = addressToOpen(address);
     if (owner === undefined || url === undefined) return lists.holds(tab, address);
     // Off the application's tabs, in its browser profile, or the site would ask to sign in again.
-    // The applications the person starts from the list then begin in that profile too.
-    if (profiles.of(undefined) !== profiles.of(owner))
-      await profiles.give(undefined, profiles.of(owner));
+    await standsIn(profiles.of(owner));
     const own = tabs.persons(undefined);
     await lists.holds(own, address, () => opensIn(own, url));
   };
@@ -76,13 +82,15 @@ export function findTabs(options: Tabs): FindTabs {
       return {
         page,
         address,
+        profile: tab.profile,
         agentAtWork: tab === tabs.made() && onFirst(tab) && !personDrives(),
         stays: () => stays(tab, address),
       };
     },
-    openJob: async (address) => {
+    openJob: async (address, profile) => {
       const url = addressToOpen(address);
       if (url === undefined) return false;
+      await standsIn(profile);
       const tab = tabs.persons(undefined);
       follow();
       const open = states.get(tab)?.tabs.findIndex((one) => one.address === url.href) ?? -1;

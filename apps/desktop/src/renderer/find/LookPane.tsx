@@ -9,12 +9,13 @@ import { count, isolated } from "../format.ts";
 import { useFrameData } from "../frame/frame-data.ts";
 import { SaveNotice } from "../frame/SaveNotice.tsx";
 import { useLocale } from "../i18n.ts";
-import { foundList, type FoundList, ticked } from "./found-list.ts";
+import { foundList, type FoundList } from "./found-list.ts";
 import { JobGroup, LeftOut, type RowActions } from "./JobRows.tsx";
 import { type LookActions, useLookActions } from "./look-actions.ts";
 import { LookHead } from "./LookHead.tsx";
 import { Begun, LookNotice } from "./LookNotice.tsx";
 import { StartDialog } from "./StartDialog.tsx";
+import { useChosen } from "./use-chosen.ts";
 
 /** One question about jobs the person may not want, whose answer becomes a chip. */
 function Question({
@@ -27,7 +28,9 @@ function Question({
   const { t } = useTranslation();
   const locale = useLocale();
   const { label, count: many, must, plus } = fact;
-  const words = { n: count(many, locale), label: isolated(label) };
+  // One that welcomes it is no job that asks for it.
+  const said = must > 0 ? must : many;
+  const words = { n: count(said, locale), label: isolated(label) };
   return (
     <section
       aria-labelledby="find-question"
@@ -35,9 +38,14 @@ function Question({
     >
       <h2 id="find-question" className="text-body font-medium">
         {must > 0
-          ? t("findJobs.look.asksFor", { count: many, ...words })
-          : t("findJobs.look.says", { count: many, ...words })}
+          ? t("findJobs.look.asksFor", { count: said, ...words })
+          : t("findJobs.look.says", { count: said, ...words })}
       </h2>
+      {must > 0 && plus > 0 ? (
+        <p className="text-small text-ink-muted">
+          {t("findJobs.look.plusToo", { count: plus, ...words, n: count(plus, locale) })}
+        </p>
+      ) : null}
       <div className="flex flex-wrap gap-2">
         <Button size="small" onClick={() => answer(label, "out")}>
           {t("findJobs.look.leaveOut", { count: many })}
@@ -87,38 +95,6 @@ function Foot({ chosen, onStart }: { readonly chosen: number; readonly onStart: 
   );
 }
 
-// Kept by search, so the ticks are there still when the person comes back from adding a CV.
-const keptTicks = new Map<string, readonly string[]>();
-
-/** The jobs the person ticked, and how many applications their last yes made. */
-function useChosen(look: Look) {
-  const [ticks, showTicks] = useState(keptTicks.get(look.id) ?? []);
-  const setTicks = (next: readonly string[]) => {
-    keptTicks.set(look.id, next);
-    showTicks(next);
-  };
-  const [made, setMade] = useState<number>();
-  // A job whose application started elsewhere meanwhile is no longer chosen.
-  const jobs = look.jobs.filter(
-    ({ id, application }) => application === null && ticks.includes(id),
-  );
-  const chosen = jobs.map(({ id }) => id);
-  return {
-    jobs,
-    chosen,
-    tick: (job: string) => {
-      setMade(undefined);
-      setTicks(ticked(chosen, job, look.jobs));
-    },
-    made,
-    setMade,
-    began: (applications: number) => {
-      setTicks([]);
-      setMade(applications);
-    },
-  };
-}
-
 interface GroupsProps {
   readonly list: FoundList;
   /** How many jobs of the page have no link of their own. */
@@ -157,7 +133,7 @@ export function LookPane({ look, settings, cover }: LookPaneProps) {
   const { searches } = useFrameData();
   const list = foundList(look);
   const actions = useLookActions(look, list.unjudged);
-  const { jobs, chosen, tick, made, setMade, began } = useChosen(look);
+  const { jobs, chosen, tick, made, setMade, began } = useChosen(look, list);
   // The jobs as the person pressed, so one that gets its application meanwhile stays in the question.
   const [asks, setAsks] = useState<readonly FoundJob[]>();
   useEffect(() => {

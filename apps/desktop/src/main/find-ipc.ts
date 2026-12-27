@@ -12,6 +12,7 @@ import {
 import type { BrowserWindow } from "electron";
 import { Effect, Schema } from "effect";
 import { CHANNELS } from "../shared/bridge.ts";
+import { profileOr } from "../shared/browser-profiles.ts";
 import {
   FIND_CHANNELS,
   JobRowIdSchema,
@@ -51,12 +52,13 @@ export interface ServedFinds {
 
 /** The person opens a job of the list, or the list's own page once more. */
 const openRow = async (
-  { workspace, find }: Pick<FindServices, "workspace" | "find">,
+  { workspace, find, settings }: Pick<FindServices, "workspace" | "find" | "settings">,
   { search, job }: typeof JobRowIdSchema.Type,
 ) => {
-  const { jobs, pageUrl } = await workspace(lookOf(Number(search)));
+  const { jobs, pageUrl, profile } = await workspace(lookOf(Number(search)));
   const address = job === null ? pageUrl : jobs.find(({ id }) => id === Number(job))?.address;
-  return address ? find.openJob(address) : false;
+  // The person may have removed that profile since.
+  return address ? find.openJob(address, profileOr(settings(), profile ?? undefined)) : false;
 };
 
 /** What the person turns on and off in a list. */

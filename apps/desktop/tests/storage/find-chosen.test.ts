@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { addApplication } from "@applycalm/core/applications";
 import { addCv } from "@applycalm/core/cvs";
-import { addLook, keepJudged, keepRead, lookOf } from "@applycalm/core/job-looks";
+import { addLook, beginRead, keepJudged, keepRead, lookOf } from "@applycalm/core/job-looks";
 import { addedByYes, yesOf } from "@applycalm/core/job-yes";
 import { removeCv } from "@applycalm/core/remove-cv";
 import { endRun, startRun } from "@applycalm/core/runs";
@@ -52,13 +52,35 @@ async function judgedOn(workspace: Workspace, search: number) {
   return { jobs, cvs };
 }
 
+/** A search whose page was read in the browser profile "work". */
+async function readInto(workspace: Workspace) {
+  const search = await workspace(addLook("Map jobs", []));
+  const page = { address: "https://jobs.example.com/list", title: "Map jobs", profile: "work" };
+  await workspace(beginRead(search, page));
+  await workspace(keepRead(search, { jobs: JOBS, questions: [], total: null, unlinked: 0 }));
+  return search;
+}
+
+/** What the person's yes to the jobs in `rows` of the list sends. */
+const asksIn =
+  (search: number, jobs: readonly { readonly id: number }[], cvs: readonly [number, number]) =>
+  (rows: readonly number[], goOn = false) => ({
+    search: String(search),
+    jobs: rows.map((row) => ({
+      job: String(jobs[row]?.id),
+      cv: String(row === 1 ? cvs[1] : cvs[0]),
+    })),
+    adjust: false,
+    goOn,
+    to: CODEX,
+  });
+
 async function listOn() {
   const workspace = openWorkspace(join(mkdtempSync(join(tmpdir(), "applycalm-chosen-")), "data"));
-  const search = await workspace(addLook("Map jobs", []));
-  await workspace(keepRead(search, { jobs: JOBS, questions: [], total: null, unlinked: 0 }));
+  const search = await readInto(workspace);
   const { jobs, cvs } = await judgedOn(workspace, search);
   const sent: string[] = [];
-  const from: (number | undefined)[] = [];
+  const profiles: (string | undefined)[] = [];
   const told: number[] = [];
   const waits: (readonly [number, number])[] = [];
   const changes: Promise<void>[] = [];
@@ -67,7 +89,7 @@ async function listOn() {
     workspace,
     start: async (address: string, { roleTitle = null, search: into = null, ...as }: StartsAs) => {
       sent.push(address);
-      from.push(as.from);
+      profiles.push(as.profile);
       assert.ok(as.yes);
       const job = {
         company: null,
@@ -92,33 +114,42 @@ async function listOn() {
     changed: (application) => told.push(application),
   };
   const chosen = startsChosen(options);
-  const ask = (rows: readonly number[], goOn = false) => ({
-    search: String(search),
-    jobs: rows.map((row) => ({
-      job: String(jobs[row]?.id),
-      cv: String(row === 1 ? cvs[1] : cvs[0]),
-    })),
-    adjust: false,
-    goOn,
-    to: CODEX,
-  });
+  const ask = asksIn(search, jobs, cvs);
   /** What a start of the app makes of the same workspace. */
   const reopened = () => startsChosen(options);
-  return { workspace, search, chosen, ask, sent, told, waits, changes, now, from, cvs, reopened };
+  return {
+    workspace,
+    search,
+    chosen,
+    ask,
+    sent,
+    told,
+    waits,
+    changes,
+    now,
+    profiles,
+    cvs,
+    reopened,
+  };
 }
 
 void test("one yes starts each chosen job, in the list's order, in its search", async () => {
-  const { workspace, search, chosen, ask, sent, told, from } = await listOn();
+  const { workspace, search, chosen, ask, sent, told } = await listOn();
   assert.deepEqual(await chosen.start(ask([2, 0])), count(2));
   assert.deepEqual(sent, [at(1), at(3)]);
-  // The second opens in the browser profile of the first.
-  assert.deepEqual(from, [undefined, told[0]]);
   assert.equal(told.length, 2);
   const { jobs } = await workspace(lookOf(search));
   assert.deepEqual(
     jobs.map(({ application }) => application !== null),
     [true, false, true],
   );
+});
+
+void test("each yes to a list starts its jobs in the browser profile the list was read in", async () => {
+  const { chosen, ask, profiles } = await listOn();
+  await chosen.start(ask([0, 1]));
+  await chosen.start(ask([2]));
+  assert.deepEqual(profiles, ["work", "work", "work"]);
 });
 
 void test("the yes is kept with each application, with the CV and what the list said is missing", async () => {

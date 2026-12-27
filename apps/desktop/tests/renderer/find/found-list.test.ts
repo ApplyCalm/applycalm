@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { FoundJob, Look } from "../../../src/shared/find-jobs.ts";
-import { foundList, ticked } from "../../../src/renderer/find/found-list.ts";
+import { foundList, stillTicked, ticked } from "../../../src/renderer/find/found-list.ts";
 
 const PAY = "From €70,000 a year";
 const german = { label: "German", kind: "must" as const, quote: "Deutsch C1" };
@@ -109,4 +109,19 @@ void test("a tick is the person's, at most ten, and never on a job applied to al
   assert.deepEqual(ticked([], "1", taken), []);
   // One that got an application of its own since is no longer chosen.
   assert.deepEqual(ticked(["1"], "2", taken), ["2"]);
+});
+
+void test("a job an answer leaves out loses its tick, and one ticked there keeps it", () => {
+  const jobs = [job("1", { facts: [german] }), job("2"), job("3", { verdict: "out" })];
+  const ticks = [
+    { id: "1", leftOut: false },
+    { id: "2", leftOut: false },
+    { id: "3", leftOut: true },
+  ];
+  assert.deepEqual(stillTicked(ticks, foundList(look(jobs))), ticks);
+  const without = foundList(look(jobs, { filters: [{ label: "German", keep: "out" }] }));
+  assert.deepEqual(
+    stillTicked(ticks, without).map(({ id }) => id),
+    ["2", "3"],
+  );
 });

@@ -75,7 +75,7 @@ void test("a new application is added in its browser profile before its first tu
       appLanguage: () => "en",
       adds: async (adding, from) => {
         const application = await workspace(adding);
-        order.push(`added from ${String(from)}`);
+        order.push(`added from ${String(typeof from === "object" ? from.profile : from)}`);
         return application;
       },
       runTurn: async (scope) => {

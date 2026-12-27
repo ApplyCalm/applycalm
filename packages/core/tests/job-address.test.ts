@@ -27,5 +27,13 @@ void test("two links of a page that lead apart stay apart", () => {
     "/v?refId=2",
     "/v?jk=3",
   ]);
-  assert.deepEqual(cleaned("/v?refId=1", "/v?refId=1&utm_source=x"), ["/v", "/v"]);
+  assert.deepEqual(cleaned("/v/7?refId=1", "/v/7?refId=1&utm_source=x"), ["/v/7", "/v/7"]);
+});
+
+void test("a job site's mark stays where nothing else in the address tells the job", () => {
+  assert.equal(jobAddress(at("/opening?refId=101")), at("/opening?refId=101"));
+  assert.equal(jobAddress(at("/opening?refId=102&utm_source=x")), at("/opening?refId=102"));
+  assert.equal(jobAddress(at("/opening/12?refId=101")), at("/opening/12"));
+  assert.equal(jobAddress(at("/opening?gh_jid=12&refId=101")), at("/opening?gh_jid=12"));
+  assert.equal(jobAddress(at("/list?refId=101#/opening/12")), at("/list#/opening/12"));
 });
