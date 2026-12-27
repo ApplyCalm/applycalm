@@ -4,9 +4,11 @@ import type { ListedApplication, Status } from "../../shared/applications.ts";
 import type { KeptRecord } from "../../shared/record.ts";
 import type { ThreadState } from "../../shared/threads.ts";
 import { useFrameData } from "../frame/frame-data.ts";
+import { useSaveJob } from "../frame/job-changes.tsx";
 import { offerArchive, pin, putInto, settle, snooze } from "../frame/job-saves.ts";
 import { copiesNamed } from "../frame/names.ts";
 import { byLink } from "../frame/line-rows.ts";
+import type { SaveJob } from "../frame/save-failure.ts";
 import { searchOf } from "../frame/search-groups.ts";
 import { undos } from "../frame/undo.ts";
 import { whyNoCopy } from "../frame/why-no-copy.ts";
@@ -100,16 +102,19 @@ interface Marks extends Pick<ApplicationsControls, "pinnedIds" | "snoozedIds"> {
   /** When its last snooze ends or ended, or null. */
   readonly until: string | null;
   readonly now: Date;
+  /** Makes a change, and says so over the page when it can't be saved. */
+  readonly saveJob: SaveJob;
 }
 
 /** What the record's buttons do to the chosen application. A closed posting settled it for good. */
 function threadActionsOf(
   application: Listed,
-  { pinnedIds, snoozedIds, noCopy, until: before, now }: Marks,
+  { pinnedIds, snoozedIds, noCopy, until: before, now, saveJob }: Marks,
   settledIds: ReadonlySet<string>,
   searches: Omit<SearchMoves, "onMove"> | undefined,
 ): ThreadActions {
   const { id } = application;
+  const save = (change: () => Promise<unknown>) => void saveJob(application.role, change);
   const settles = atWork(application.status) && !closedBeforeApplying(application);
   return {
     pinned: pinnedIds.has(id),
@@ -118,13 +123,13 @@ function threadActionsOf(
     rests: atRest(application, settledIds),
     noCopy,
     onTogglePin: () => {
-      void pin(application, !pinnedIds.has(id)).catch(console.error);
+      save(() => pin(application, !pinnedIds.has(id)));
     },
     onSnooze: (until) => {
-      void snooze(application, until, before).catch(console.error);
+      save(() => snooze(application, until, before));
     },
     onSettle: (settled) => {
-      void settle(application, settled).catch(console.error);
+      save(() => settle(application, settled));
     },
     followUp:
       application.status === "applied"
@@ -132,14 +137,14 @@ function threadActionsOf(
             day: application.followUpOn,
             due: followUpDue(application, now),
             onSet: (day) => {
-              void window.applycalm.setFollowUp({ application: id, day }).catch(console.error);
+              save(() => window.applycalm.setFollowUp({ application: id, day }));
             },
           }
         : undefined,
     search: searches && {
       ...searches,
       onMove: (search) => {
-        void putInto(application, search, searches.now).catch(console.error);
+        save(() => putInto(application, search, searches.now));
       },
     },
   };
@@ -154,6 +159,7 @@ function useThreadControls(
   const [query, setQuery] = useState("");
   const { searches } = useFrameData();
   const { matchedIds, searchFailed } = useApplicationSearch(query);
+  const saveJob = useSaveJob();
   const pinnedIds = useMemo(
     () => new Set((rows?.states ?? []).filter((s) => s.pinned).map((s) => s.applicationId)),
     [rows],
@@ -173,7 +179,14 @@ function useThreadControls(
       ? undefined
       : threadActionsOf(
           selected,
-          { pinnedIds, snoozedIds, noCopy: whyNoCopy(t, selected), until, now: new Date(nowMs) },
+          {
+            pinnedIds,
+            snoozedIds,
+            noCopy: whyNoCopy(t, selected),
+            until,
+            now: new Date(nowMs),
+            saveJob,
+          },
           settledIds,
           searches?.length ? { searches, now: searchOf(rows?.states, selected.id) } : undefined,
         );

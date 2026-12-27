@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { useFrameData } from "./frame-data.ts";
 import { offerArchive } from "./job-saves.ts";
 import { type PageAddress, PageAddressContext } from "./page-address.ts";
+import { type SaveJob, savesTo } from "./save-failure.ts";
 import { undos } from "./undo.ts";
 
 /** An application as a question about it names it. */
@@ -15,17 +16,15 @@ export interface NamedJob {
   readonly company: string;
 }
 
-/** Waits for a change of the application named `role`, and names it in the notice when it fails. */
-export function useSaveJob() {
+/** Makes changes of an application, and offers one that fails again in the notice (save-failure.ts). */
+export function useSaveJob(): SaveJob {
   const { jobFailure } = useFrameData();
-  return async (role: string, operation: Promise<unknown>) => {
-    try {
-      await operation;
-    } catch (error) {
-      if (!jobFailure) throw error;
-      jobFailure.setRole(role);
-    }
-  };
+  // A preview page has no notice, so a failure there rises.
+  if (jobFailure === undefined)
+    return async (_role, change) => {
+      await change();
+    };
+  return savesTo(jobFailure.set);
 }
 
 export async function archive({ id, role }: NamedJob, address: PageAddress) {
@@ -112,7 +111,7 @@ export function AskJob({ job, kind, onClose, finalFocus }: AskProps) {
       }}
       onConfirm={(event) => {
         onClose(event);
-        void save(job.role, run(job, address));
+        void save(job.role, () => run(job, address));
       }}
     >
       <Named job={job} />

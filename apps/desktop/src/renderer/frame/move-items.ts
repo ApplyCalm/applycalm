@@ -13,11 +13,11 @@ interface MoveAbout {
   /** The job search the application is in, or null for none. */
   readonly now: string | null;
   /** Saves a change of the application, and says so when it could not. */
-  readonly save: (operation: Promise<unknown>) => void;
+  readonly save: (change: () => Promise<unknown>) => void;
 }
 
 export function moveItems({ t, job, searches = [], now, save }: MoveAbout): Command[] {
-  const to = (search: string | null) => () => save(putInto(job, search, now));
+  const to = (search: string | null) => () => save(() => putInto(job, search, now));
   const items: Command[] = searches
     .filter(({ id }) => id !== now)
     .map(({ id, name }) => ({

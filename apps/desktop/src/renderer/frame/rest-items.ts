@@ -17,7 +17,7 @@ export interface RestAbout {
   readonly job: Listed;
   readonly state: ThreadState | undefined;
   /** Saves a change of the application, and says so when it could not. */
-  readonly save: (operation: Promise<unknown>) => void;
+  readonly save: (change: () => Promise<unknown>) => void;
 }
 
 function settleItems({ t, job, state, save }: RestAbout): Command[] {
@@ -29,7 +29,7 @@ function settleItems({ t, job, state, save }: RestAbout): Command[] {
       label: settled ? t("record.unsettle") : t("record.settle"),
       icon: settled ? Undo2 : CircleCheck,
       keepRow: true,
-      run: () => save(settle(job, !settled)),
+      run: () => save(() => settle(job, !settled)),
     },
   ];
 }
@@ -37,7 +37,8 @@ function settleItems({ t, job, state, save }: RestAbout): Command[] {
 function snoozeItems({ t, locale, now, job, state, save }: RestAbout): Command[] {
   const settledIds = new Set(state !== undefined && state.settledAt !== null ? [job.id] : []);
   if (atRest(job, settledIds)) return [];
-  const until = (time: string | null) => () => save(snooze(job, time, state?.snoozedUntil ?? null));
+  const before = state?.snoozedUntil ?? null;
+  const until = (time: string | null) => () => save(() => snooze(job, time, before));
   if (state?.snoozedUntil && Date.parse(state.snoozedUntil) > now.getTime())
     return [{ label: t("record.unsnooze"), icon: Bell, keepRow: true, run: until(null) }];
   const today = new Date();

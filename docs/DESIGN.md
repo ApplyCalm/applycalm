@@ -314,6 +314,8 @@ A section with nothing in it is left out, so an application in the Inbox shows o
 
 While the application is Applied, a line of the header between the status and the facts holds its follow-up reminder. With none, it offers "Set a follow-up reminder". A reminder to come reads "Follow up on" and its day, with "Change the follow-up day" and "Remove the reminder". A due one shows the row's mark with "Mark followed up", "Remind me in 3 days" and "Change the follow-up day". Both lists of days are Snooze's, with the day already set ticked. Claude chose this on 2026-12-23 and the owner has not seen it.
 
+A change of an application that could not be saved, from its record or from its row's menu, shows a line in `danger` over the page. It names the application and has "Try again", which makes the same change, and "Dismiss". A second failure says so in the same line, and the keys stay on "Try again". Claude added "Try again" on 2026-12-28, and the owner has not seen it.
+
 When the posting closed before the person applied, the header shows "Posting closed" after the status. Activity lists the day the posting closed, whether the person had applied or not.
 
 ### Find jobs
