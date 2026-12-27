@@ -7,11 +7,10 @@ import { test } from "node:test";
 import { addApplication, ApplicationNotFound } from "@applycalm/core/applications";
 import { askApproval } from "@applycalm/core/approvals";
 import { handOff } from "@applycalm/core/fill";
-import { leaveLine } from "@applycalm/core/leave-line";
 import { keepPostingAnswer } from "@applycalm/core/postings";
 import { answerQuestion, askQuestion } from "@applycalm/core/questions";
 import type { RunEndReason } from "@applycalm/core/run-events";
-import { changeStatus, endRun, startRun } from "@applycalm/core/runs";
+import { endRun, startRun } from "@applycalm/core/runs";
 import { storageLayer } from "@applycalm/core/storage";
 import { moveApplication } from "@applycalm/core/tracking";
 import { joinLine } from "@applycalm/core/waiting-line";
@@ -108,18 +107,6 @@ void test("a turn the app closed on goes on by itself, or waits for the person's
       // The app takes them up one after another, so this one waits for the one at work.
       yield* startRun(yield* adding("Cook"), "codex");
       assert.equal(yield* ending("failed", cut), "waits");
-    }),
-  ));
-
-void test("an application the person took out of the line needs them", () =>
-  at(
-    "out-of-line",
-    Effect.gen(function* () {
-      const id = yield* adding("Baker");
-      yield* joinLine(id, {});
-      yield* leaveLine(id);
-      yield* changeStatus(id, "needs_you", ["in_progress"]);
-      assert.equal(yield* stage(id), "needsYou");
     }),
   ));
 

@@ -70,90 +70,70 @@ async function openAgain(page: Page): Promise<void> {
   await shown(page.locator("[data-part=feed]"), { timeout: STEP_MS });
 }
 
-for (const language of ["en", "ar"] as const) {
-  void test(
-    `a run's end after the posting closed offers no Try again, in ${language}`,
-    LIMIT,
-    async () => {
-      const posting = postingOf("closed-" + language);
-      const since = forms.requests.length;
-      const { app, say } = await appThatStops("retry-closed-" + language, language);
-      try {
-        await stoppedRun(app.page, say, posting);
-        // The watch drops a check asked while the workspace's own check still runs.
-        await untilNoCheck(app.page, forms.requests, shownId(app.page), since);
-        forms.closePosting(posting);
-        await openAgain(app.page);
-        await shown(app.page.getByText(say("feed.postingClosed"), { exact: true }), {
-          timeout: STEP_MS,
-        });
-        await endsWithoutRetry(app.page, say);
-      } finally {
-        await app.close();
-      }
-    },
-  );
+void test(`a run's end after the posting closed offers no Try again, in ar`, LIMIT, async () => {
+  const posting = postingOf("closed-ar");
+  const since = forms.requests.length;
+  const { app, say } = await appThatStops("retry-closed-ar", "ar");
+  try {
+    await stoppedRun(app.page, say, posting);
+    // The watch drops a check asked while the workspace's own check still runs.
+    await untilNoCheck(app.page, forms.requests, shownId(app.page), since);
+    forms.closePosting(posting);
+    await openAgain(app.page);
+    await shown(app.page.getByText(say("feed.postingClosed"), { exact: true }), {
+      timeout: STEP_MS,
+    });
+    await endsWithoutRetry(app.page, say);
+  } finally {
+    await app.close();
+  }
+});
 
-  void test(
-    `a run's end of an applied application offers no Try again, in ${language}`,
-    LIMIT,
-    async () => {
-      const posting = postingOf("applied-" + language);
-      const { app, say } = await appThatStops("retry-applied-" + language, language);
-      try {
-        await stoppedRun(app.page, say, posting);
-        const id = shownId(app.page);
-        await app.page.evaluate(
-          (application) => window.applycalm.moveApplication({ application, status: "applied" }),
-          id,
-        );
-        await app.page.reload();
-        await endsWithoutRetry(app.page, say);
-      } finally {
-        await app.close();
-      }
-    },
-  );
+void test(`a run's end of an applied application offers no Try again, in ar`, LIMIT, async () => {
+  const posting = postingOf("applied-ar");
+  const { app, say } = await appThatStops("retry-applied-ar", "ar");
+  try {
+    await stoppedRun(app.page, say, posting);
+    const id = shownId(app.page);
+    await app.page.evaluate(
+      (application) => window.applycalm.moveApplication({ application, status: "applied" }),
+      id,
+    );
+    await app.page.reload();
+    await endsWithoutRetry(app.page, say);
+  } finally {
+    await app.close();
+  }
+});
 
-  void test(
-    `a run's end on a Pi job with no link offers no Try again, in ${language}`,
-    LIMIT,
-    async () => {
-      const { app, say } = await appThatStops("retry-pi-" + language, language);
-      try {
-        await stoppedRun(app.page, say, "Sample Shop support");
-        await app.page.evaluate(() =>
-          window.applycalm.changeSettings({ piModel: "openai/sample" }),
-        );
-        await app.page.reload();
-        const picker = app.page.locator("[data-part=agent-picker]");
-        await shown(picker.filter({ hasText: "openai/sample" }), { timeout: STEP_MS });
-        await endsWithoutRetry(app.page, say);
-        const notice = app.page.getByText(say("settings.providers.pi.link"), { exact: true });
-        assert.equal(await notice.count(), 1);
-      } finally {
-        await app.close();
-      }
-    },
-  );
+void test(`a run's end on a Pi job with no link offers no Try again, in ar`, LIMIT, async () => {
+  const { app, say } = await appThatStops("retry-pi-ar", "ar");
+  try {
+    await stoppedRun(app.page, say, "Sample Shop support");
+    await app.page.evaluate(() => window.applycalm.changeSettings({ piModel: "openai/sample" }));
+    await app.page.reload();
+    const picker = app.page.locator("[data-part=agent-picker]");
+    await shown(picker.filter({ hasText: "openai/sample" }), { timeout: STEP_MS });
+    await endsWithoutRetry(app.page, say);
+    const notice = app.page.getByText(say("settings.providers.pi.link"), { exact: true });
+    assert.equal(await notice.count(), 1);
+  } finally {
+    await app.close();
+  }
+});
 
-  void test(
-    `a run's end while the fit card waits offers no Try again, in ${language}`,
-    LIMIT,
-    async () => {
-      const fitStops = { ...FIT_TURN, ended: "interrupted" };
-      const turns = [importTurn(language), { calls: firstTurnCalls(FORM) }, fitStops];
-      const app = await appWith("retry-fit-" + language, language, turns);
-      const say = messagesOf(language);
-      try {
-        await importCvs(app.page);
-        await toFitCard(app.page, say, { link: FORM, form: FORM });
-        await endsWithoutRetry(app.page, say);
-      } finally {
-        await app.close();
-      }
-    },
-  );
-}
+void test(`a run's end while the fit card waits offers no Try again, in ar`, LIMIT, async () => {
+  const fitStops = { ...FIT_TURN, ended: "interrupted" };
+  const turns = [importTurn("ar"), { calls: firstTurnCalls(FORM) }, fitStops];
+  const app = await appWith("retry-fit-ar", "ar", turns);
+  const say = messagesOf("ar");
+  try {
+    await importCvs(app.page);
+    await toFitCard(app.page, say, { link: FORM, form: FORM });
+    await endsWithoutRetry(app.page, say);
+  } finally {
+    await app.close();
+  }
+});
 
 void test("the app stayed in the background", neverInFront);

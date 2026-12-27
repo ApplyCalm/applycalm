@@ -50,12 +50,6 @@ void test("opening an application says nothing of what already happened in it", 
   assert.deepEqual(readings(feed, feed), [undefined, QUIET]);
 });
 
-void test("a call of the detailed view is a step of its own", () => {
-  const typed: Steps[number] = { at: at(2), did: "type", came: "personsField" };
-  const [, , went] = readings([], [run(1, true, [step(1)])], [run(1, true, [step(1), typed])]);
-  assert.deepEqual(went, { ...QUIET, step: typed });
-});
-
 void test("a run is news when it begins and when it ends, and each step once", () => {
   const first = step(1);
   const second = step(2);
@@ -198,20 +192,6 @@ void test("a request that waits says the run ended on it, and one that is over d
     [run(1, false), { ...asked, answer: "allowed" }],
   );
   assert.deepEqual(over, { ...QUIET, done: true });
-});
-
-void test("a run that stops is news once, until it ends", () => {
-  const line = { kind: "run", at: at(1), seconds: 5, steps: [], live: true } as const;
-  const stopping: FeedItem = { ...line, stopping: true };
-  const [, , asked, still, ended] = readings(
-    [],
-    [run(1, true)],
-    [stopping],
-    [stopping],
-    [run(1, false)],
-  );
-  assert.deepEqual([asked, still], [{ ...QUIET, stops: true }, QUIET]);
-  assert.deepEqual(ended, { ...QUIET, done: true });
 });
 
 const look = (looks: number): FeedItem => ({

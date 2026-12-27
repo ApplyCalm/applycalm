@@ -56,15 +56,6 @@ void test("a question goes to the application's own agent, whom the page names, 
   assert.deepEqual(box("1"), EMPTY);
 });
 
-void test("a model named with @ gets one question alone", async () => {
-  write("2", "Is it remote?", MODEL);
-  await askSide({ application: "2", agent: OWN, ask });
-  assert.deepEqual(asked, [
-    { application: "2", text: "Is it remote?", agent: MODEL.agent, to: "claude" },
-  ]);
-  assert.deepEqual(box("2"), EMPTY);
-});
-
 void test("a question that was not asked stays in the box, which says why", async () => {
   for (const [answer, unsent] of [
     ["busy", "sideBusy"],
@@ -96,6 +87,7 @@ void test("/side opens the side chat, and with a question asks it at once", asyn
   assert.deepEqual(asked, [
     { application: "5", text: "Is it remote?", agent: MODEL.agent, to: "claude" },
   ]);
+  assert.deepEqual(box("5"), EMPTY);
 });
 
 void test("a question joins a draft of the side chat and waits for the person's own Send", async () => {

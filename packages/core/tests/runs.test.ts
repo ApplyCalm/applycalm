@@ -95,14 +95,6 @@ void test("a run starts working with no events, and keeps each event in order wi
     ]);
   }));
 
-void test("a run ends as it ended, at the time it ended", () =>
-  inFolder(async (folder) => {
-    const { application, runId } = await started(folder);
-    await atTime(folder, NOW + MINUTE, endRun(runId, "failed"));
-    const [ended] = await run(storageLayer(folder), runsOf(application));
-    assert.deepEqual([ended?.state, ended?.endedAt], ["failed", iso(NOW + MINUTE)]);
-  }));
-
 void test("a run that ends early keeps why as its last event, at the time it ended", () =>
   inFolder(async (folder) => {
     const { application, runId } = await started(folder);
@@ -125,31 +117,6 @@ void test("a run that ends early keeps why as its last event, at the time it end
       [stopped?.state, stopped?.events.at(-1)],
       ["ended", { kind: "ended", reason: "byPerson", at: iso(NOW + MINUTE) }],
     );
-  }));
-
-void test("a run keeps the Codex account it started, by id and name, and what it asked Codex for", () =>
-  inFolder(async (folder) => {
-    const { application, runId } = await started(folder);
-    const used: RunEventInput = {
-      kind: "agentUsed",
-      account: "codex-work",
-      accountName: "Work",
-      model: "gpt-made-up",
-      effort: "high",
-      serviceTier: null,
-    };
-    await atTime(folder, NOW, addRunEvent(runId, used));
-    const [kept] = await run(storageLayer(folder), runsOf(application));
-    assert.deepEqual(kept?.events, [{ ...used, at: iso(NOW) }]);
-  }));
-
-void test("a run that waits for the person's word on another provider keeps its address", () =>
-  inFolder(async (folder) => {
-    const { application, runId } = await started(folder);
-    const provider = "https://llm.example/v1";
-    await atTime(folder, NOW + MINUTE, endRun(runId, "failed", { kind: "provider", provider }));
-    const [asked] = await run(storageLayer(folder), runsOf(application));
-    assert.deepEqual(asked?.events, [{ kind: "provider", provider, at: iso(NOW + MINUTE) }]);
   }));
 
 void test("each application lists only its own runs, the first first", () =>

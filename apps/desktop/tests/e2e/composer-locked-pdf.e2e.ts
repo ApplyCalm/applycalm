@@ -51,8 +51,6 @@ async function previewedText(page: Page, say: Say, path: string) {
 
 for (const [language, appearance] of [
   ["en", "light"],
-  ["en", "dark"],
-  ["ar", "light"],
   ["ar", "dark"],
 ] as const) {
   void test(

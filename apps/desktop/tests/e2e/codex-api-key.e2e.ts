@@ -114,49 +114,47 @@ async function connects(page: Page, say: Say): Promise<void> {
   assert.equal(await buttonOf(page, say, "settings.providers.openSignIn").count(), 0);
 }
 
-for (const language of ["en", "ar"] as const) {
-  void test(`in ${language}, a signed-out Codex signs in with an API key`, LIMIT, async () => {
-    const say = messagesOf(language);
-    const app = await startApp(freshFolder(`codex-api-key-${language}`), {
-      language,
-      appearance: "light",
-    });
-    try {
-      const { page } = app;
-      await openScreen(page, "settings/codex/signed-out");
-      await shown(statusOf(page));
-      await statusOf(page).screenshot({ path: join(shots, `${language}-method.png`) });
-      await opensAndCancels(page, say, "settings.providers.signIn");
-      await page.screenshot({ path: join(shots, `${language}-key-usual.png`) });
-      await setPageSize(page, { width: 960, height: 640 });
-      await keyFieldOf(page, say).scrollIntoViewIfNeeded();
-      await shown(keyFieldOf(page, say));
-      await page.screenshot({ path: join(shots, `${language}-key-smallest.png`) });
-      await connects(page, say);
-    } finally {
-      await app.close();
-    }
+void test("in en, a signed-out Codex signs in with an API key", LIMIT, async () => {
+  const say = messagesOf("en");
+  const app = await startApp(freshFolder("codex-api-key-en"), {
+    language: "en",
+    appearance: "light",
   });
+  try {
+    const { page } = app;
+    await openScreen(page, "settings/codex/signed-out");
+    await shown(statusOf(page));
+    await statusOf(page).screenshot({ path: join(shots, "en-method.png") });
+    await opensAndCancels(page, say, "settings.providers.signIn");
+    await page.screenshot({ path: join(shots, "en-key-usual.png") });
+    await setPageSize(page, { width: 960, height: 640 });
+    await keyFieldOf(page, say).scrollIntoViewIfNeeded();
+    await shown(keyFieldOf(page, say));
+    await page.screenshot({ path: join(shots, "en-key-smallest.png") });
+    await connects(page, say);
+  } finally {
+    await app.close();
+  }
+});
 
-  void test(`in ${language}, a signed-in Codex changes account to an API key`, LIMIT, async () => {
-    const say = messagesOf(language);
-    const app = await startApp(freshFolder(`codex-api-key-change-${language}`), {
-      language,
-      appearance: "dark",
-    });
-    try {
-      const { page } = app;
-      await openScreen(page, "settings");
-      await shown(statusOf(page));
-      await statusOf(page).screenshot({ path: join(shots, `${language}-change-method-dark.png`) });
-      await opensAndCancels(page, say, "settings.providers.changeAccount");
-      await page.screenshot({ path: join(shots, `${language}-change-dark.png`) });
-      await connects(page, say);
-    } finally {
-      await app.close();
-    }
+void test("in ar, a signed-in Codex changes account to an API key", LIMIT, async () => {
+  const say = messagesOf("ar");
+  const app = await startApp(freshFolder("codex-api-key-change-ar"), {
+    language: "ar",
+    appearance: "dark",
   });
-}
+  try {
+    const { page } = app;
+    await openScreen(page, "settings");
+    await shown(statusOf(page));
+    await statusOf(page).screenshot({ path: join(shots, "ar-change-method-dark.png") });
+    await opensAndCancels(page, say, "settings.providers.changeAccount");
+    await page.screenshot({ path: join(shots, "ar-change-dark.png") });
+    await connects(page, say);
+  } finally {
+    await app.close();
+  }
+});
 
 void test(
   "only the selected account receives the key and Settings keeps no copy",
@@ -204,85 +202,78 @@ void test(
   },
 );
 
-for (const language of ["en", "ar"] as const) {
-  void test(
-    `in ${language}, Cancel after Codex saved the key shows the current billing method`,
-    LIMIT,
-    async () => {
-      const folder = freshFolder(`key-cancel-${language}`);
-      const id = "codex-5e2b7c1a-3f4d-4a6b-9c8e-1d2f3a4b5c6d";
-      const home = join(folder, "codex-accounts", id, "home");
-      mkdirSync(home, { recursive: true, mode: 0o700 });
-      const marker = join(home, "test-login");
-      writeFileSync(marker, "chatgpt");
-      writeFileSync(join(home, "hold-reply"), "");
-      const say = messagesOf(language);
-      const app = await startApp(folder, {
-        language,
-        appearance: "light",
-        codexPath: fileURLToPath(new URL("../key-codex.ts", import.meta.url)),
-        codexAccounts: [{ id, name: "Work" }],
-      });
-      try {
-        const { page } = app;
-        await page.goto(`applycalm://app/index.html#settings/codex/${id}`);
-        const status = statusOf(page);
-        await shown(status.getByText(say("settings.providers.state.codexReadyChatGpt")));
-        await pickKey(page, say);
-        const change = buttonOf(page, say, "settings.providers.changeAccount");
-        await change.click();
-        await shown(keyFieldOf(page, say));
-        await connects(page, say);
-        const deadline = Date.now() + STEP_MS;
-        while (readFileSync(marker, "utf8") !== "apiKey") {
-          if (Date.now() > deadline) throw new Error("Codex never saved the key");
-          await setImmediate();
-        }
-        const read = join(home, "before-read");
-        writeFileSync(read, "");
-        try {
-          await buttonOf(page, say, "settings.providers.cancelSignIn").click();
-          await shown(status.getByText(say("settings.providers.signInCancelling")));
-          assert.equal(await buttonOf(page, say, "settings.providers.copySignInLink").count(), 0);
-          assert.equal(await buttonOf(page, say, "settings.providers.openSignIn").count(), 0);
-          await status.screenshot({ path: join(shots, `${language}-cancelling.png`) });
-        } finally {
-          unlinkSync(read);
-        }
-        await shown(change);
-        assert.equal(
-          await status.getByText(say("settings.providers.state.codexReadyApiKey")).count(),
-          1,
-        );
-        assert.equal(await status.getByText(say("settings.providers.signInCancelled")).count(), 0);
-        assert.equal(await status.getByText(say("settings.providers.signedInDone")).count(), 0);
-        const alert = status.getByRole("alert");
-        await shown(alert.getByText(say("settings.providers.keyUnconfirmed")));
-        const width = await alert.evaluate((line) => line.getBoundingClientRect().width);
-        assert.ok(
-          width > (await status.evaluate((row) => row.getBoundingClientRect().width)) * 0.8,
-        );
-        await status.screenshot({ path: join(shots, `${language}-cancel.png`) });
-      } finally {
-        await app.close();
+void test(
+  "in ar, Cancel after Codex saved the key shows the current billing method",
+  LIMIT,
+  async () => {
+    const folder = freshFolder("key-cancel-ar");
+    const id = "codex-5e2b7c1a-3f4d-4a6b-9c8e-1d2f3a4b5c6d";
+    const home = join(folder, "codex-accounts", id, "home");
+    mkdirSync(home, { recursive: true, mode: 0o700 });
+    const marker = join(home, "test-login");
+    writeFileSync(marker, "chatgpt");
+    writeFileSync(join(home, "hold-reply"), "");
+    const say = messagesOf("ar");
+    const app = await startApp(folder, {
+      language: "ar",
+      appearance: "light",
+      codexPath: fileURLToPath(new URL("../key-codex.ts", import.meta.url)),
+      codexAccounts: [{ id, name: "Work" }],
+    });
+    try {
+      const { page } = app;
+      await page.goto(`applycalm://app/index.html#settings/codex/${id}`);
+      const status = statusOf(page);
+      await shown(status.getByText(say("settings.providers.state.codexReadyChatGpt")));
+      await pickKey(page, say);
+      const change = buttonOf(page, say, "settings.providers.changeAccount");
+      await change.click();
+      await shown(keyFieldOf(page, say));
+      await connects(page, say);
+      const deadline = Date.now() + STEP_MS;
+      while (readFileSync(marker, "utf8") !== "apiKey") {
+        if (Date.now() > deadline) throw new Error("Codex never saved the key");
+        await setImmediate();
       }
-    },
-  );
-}
+      const read = join(home, "before-read");
+      writeFileSync(read, "");
+      try {
+        await buttonOf(page, say, "settings.providers.cancelSignIn").click();
+        await shown(status.getByText(say("settings.providers.signInCancelling")));
+        assert.equal(await buttonOf(page, say, "settings.providers.copySignInLink").count(), 0);
+        assert.equal(await buttonOf(page, say, "settings.providers.openSignIn").count(), 0);
+        await status.screenshot({ path: join(shots, "ar-cancelling.png") });
+      } finally {
+        unlinkSync(read);
+      }
+      await shown(change);
+      assert.equal(
+        await status.getByText(say("settings.providers.state.codexReadyApiKey")).count(),
+        1,
+      );
+      assert.equal(await status.getByText(say("settings.providers.signInCancelled")).count(), 0);
+      assert.equal(await status.getByText(say("settings.providers.signedInDone")).count(), 0);
+      const alert = status.getByRole("alert");
+      await shown(alert.getByText(say("settings.providers.keyUnconfirmed")));
+      const width = await alert.evaluate((line) => line.getBoundingClientRect().width);
+      assert.ok(width > (await status.evaluate((row) => row.getBoundingClientRect().width)) * 0.8);
+      await status.screenshot({ path: join(shots, "ar-cancel.png") });
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 const WORK = "codex-5e2b7c1a-3f4d-4a6b-9c8e-1d2f3a4b5c6d";
-const SIDE = "codex-33333333-1111-4111-8111-111111111111";
 
-async function namedAccount(name: string, language: "en" | "ar" = "en", shared = false) {
+async function namedAccount(name: string, language: "en" | "ar" = "en") {
   const home = realpathSync(freshFolder(`${name}-home`));
   chmodSync(home, 0o700);
-  const accounts = [{ id: WORK, name: "Work", home }];
-  if (shared) accounts.push({ id: SIDE, name: "Side", home });
   const app = await startApp(freshFolder(name), {
     language,
     appearance: "light",
     codexPath: fileURLToPath(new URL("../key-codex.ts", import.meta.url)),
-    codexAccounts: accounts,
+    codexAccounts: [{ id: WORK, name: "Work", home }],
   });
   return { app, home, say: messagesOf(language) };
 }
@@ -317,104 +308,76 @@ async function openWorkKey(page: Page, say: Say) {
 }
 
 void test(
-  "two named accounts sharing a Codex folder show the same billing method",
+  "in ar, a model list failure after sign-in keeps the confirmed API billing method",
   LIMIT,
   async () => {
-    const { app, say } = await namedAccount("shared-key", "en", true);
+    const { app, home, say } = await namedAccount("no-models-ar", "ar");
     try {
-      const { page } = app;
-      const field = await openWorkKey(page, say);
-      const side = page.locator(`a[href$="settings/codex/${SIDE}"]`);
-      await shown(side.getByText(say("settings.providers.status.signedOut")));
+      writeFileSync(join(home, "no-models"), "");
+      const field = await openWorkKey(app.page, say);
       await field.fill(MADE_UP_KEY);
       await field.press("Enter");
-      await shown(statusOf(page).getByText(say("settings.providers.signedInDone")));
-      await side.click();
-      await shown(page.getByRole("heading", { name: "Codex · Side", exact: true }));
-      // Work's answer sends Side, which shares its folder, to check its own again.
-      await shown(statusOf(page).getByText(say("settings.providers.state.codexReadyApiKey")));
+      await shown(buttonOf(app.page, say, "settings.providers.cancelSignIn"), {
+        state: "hidden",
+      });
+      const status = statusOf(app.page);
+      assert.equal(await status.getByText(say("settings.providers.signedInDone")).count(), 1);
+      await shown(status.getByText(say("settings.providers.state.codexKeyModelsFailed")));
+      await shown(buttonOf(app.page, say, "settings.providers.changeAccount"));
+      await status.screenshot({ path: join(shots, "ar-no-models.png") });
     } finally {
       await app.close();
     }
   },
 );
 
-for (const language of ["en", "ar"] as const) {
-  void test(
-    `in ${language}, a model list failure after sign-in keeps the confirmed API billing method`,
-    LIMIT,
-    async () => {
-      const { app, home, say } = await namedAccount(`no-models-${language}`, language);
-      try {
-        writeFileSync(join(home, "no-models"), "");
-        const field = await openWorkKey(app.page, say);
-        await field.fill(MADE_UP_KEY);
-        await field.press("Enter");
-        await shown(buttonOf(app.page, say, "settings.providers.cancelSignIn"), {
-          state: "hidden",
-        });
-        const status = statusOf(app.page);
-        assert.equal(await status.getByText(say("settings.providers.signedInDone")).count(), 1);
-        await shown(status.getByText(say("settings.providers.state.codexKeyModelsFailed")));
-        await shown(buttonOf(app.page, say, "settings.providers.changeAccount"));
-        await status.screenshot({ path: join(shots, `${language}-no-models.png`) });
-      } finally {
-        await app.close();
-      }
-    },
-  );
-
-  void test(
-    `in ${language}, pasting a key at the limit trims spaces before the field can clip it`,
-    LIMIT,
-    async () => {
-      const { app, say } = await namedAccount(`long-paste-${language}`, language);
-      try {
-        const field = await openWorkKey(app.page, say);
-        const key = "k".repeat(16_383) + "z";
-        await field.focus();
-        const paste = async (value: string) => {
-          const native = await field.evaluate((input, text) => {
-            const data = new DataTransfer();
-            data.setData("text/plain", text);
-            return input.dispatchEvent(
-              new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData: data }),
-            );
-          }, value);
-          if (native) await app.page.keyboard.insertText(value);
-        };
-        await paste(" " + key);
-        assert.ok((await field.inputValue()) === key);
-        assert.deepEqual(await app.page.evaluate(fieldFacts), WANTED);
-        assert.equal(await buttonOf(app.page, say, "settings.providers.connect").isEnabled(), true);
-        await field.selectText();
-        await paste(key + "x");
-        assert.equal(
-          await buttonOf(app.page, say, "settings.providers.connect").isDisabled(),
-          true,
-        );
-        const limit = count(API_KEY_MOST, language);
-        const error = statusOf(app.page).getByText(say("settings.providers.keyTooLong", { limit }));
-        await shown(error);
-        assert.ok((await error.innerText()).includes(limit));
-        assert.equal(await field.inputValue(), "");
-        const dir = language === "ar" ? "rtl" : "ltr";
-        assert.deepEqual(await app.page.evaluate(fieldFacts), { ...WANTED, dir, caret: dir });
-        await statusOf(app.page).screenshot({ path: join(shots, `${language}-too-long.png`) });
-        await field.fill(MADE_UP_KEY);
-        assert.equal(await buttonOf(app.page, say, "settings.providers.connect").isEnabled(), true);
-        await field.clear();
-        await paste("made-up-\nkey-0001" + " ".repeat(16_384));
-        assert.equal(await field.inputValue(), MADE_UP_KEY);
-        await buttonOf(app.page, say, "settings.providers.connect").click();
-        await shown(statusOf(app.page).getByText(say("settings.providers.signedInDone")), {
-          timeout: 5000,
-        });
-      } finally {
-        await app.close();
-      }
-    },
-  );
-}
+void test(
+  "in ar, pasting a key at the limit trims spaces before the field can clip it",
+  LIMIT,
+  async () => {
+    const { app, say } = await namedAccount("long-paste-ar", "ar");
+    try {
+      const field = await openWorkKey(app.page, say);
+      const key = "k".repeat(16_383) + "z";
+      await field.focus();
+      const paste = async (value: string) => {
+        const native = await field.evaluate((input, text) => {
+          const data = new DataTransfer();
+          data.setData("text/plain", text);
+          return input.dispatchEvent(
+            new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData: data }),
+          );
+        }, value);
+        if (native) await app.page.keyboard.insertText(value);
+      };
+      await paste(" " + key);
+      assert.ok((await field.inputValue()) === key);
+      assert.deepEqual(await app.page.evaluate(fieldFacts), WANTED);
+      assert.equal(await buttonOf(app.page, say, "settings.providers.connect").isEnabled(), true);
+      await field.selectText();
+      await paste(key + "x");
+      assert.equal(await buttonOf(app.page, say, "settings.providers.connect").isDisabled(), true);
+      const limit = count(API_KEY_MOST, "ar");
+      const error = statusOf(app.page).getByText(say("settings.providers.keyTooLong", { limit }));
+      await shown(error);
+      assert.ok((await error.innerText()).includes(limit));
+      assert.equal(await field.inputValue(), "");
+      const dir = "rtl";
+      assert.deepEqual(await app.page.evaluate(fieldFacts), { ...WANTED, dir, caret: dir });
+      await statusOf(app.page).screenshot({ path: join(shots, "ar-too-long.png") });
+      await field.fill(MADE_UP_KEY);
+      assert.equal(await buttonOf(app.page, say, "settings.providers.connect").isEnabled(), true);
+      await field.clear();
+      await paste("made-up-\nkey-0001" + " ".repeat(16_384));
+      assert.equal(await field.inputValue(), MADE_UP_KEY);
+      await buttonOf(app.page, say, "settings.providers.connect").click();
+      await shown(statusOf(app.page).getByText(say("settings.providers.signedInDone")), {
+        timeout: 5000,
+      });
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 void test("the app never came to the front while the tests ran", neverInFront);

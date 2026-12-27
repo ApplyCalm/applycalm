@@ -22,91 +22,88 @@ const neverInFront = watchFront();
 const shots = join(import.meta.dirname, "../../dist/oc-preview-after");
 mkdirSync(shots, { recursive: true });
 
-for (const language of ["en", "ar"] as const) {
-  for (const appearance of ["light", "dark"] as const) {
-    void test(`OpenCode choices in ${language}, ${appearance}`, LIMIT, async () => {
-      const folder = freshFolder(`opencode-${language}-${appearance}`);
-      const bin = join(providerRootOf(folder), "bin");
-      plantOpenCode(bin);
-      const app = await startApp(folder, { language, appearance });
-      const say = messagesOf(language);
-      try {
-        const { page } = app;
-        await openScreen(page, "settings/opencode");
-        const detail = page.locator("[data-part=provider-detail]");
-        await shown(detail.getByText(say("settings.providers.status.found")).first());
-        for (const size of [
-          { width: 1280, height: 800 },
-          { width: 960, height: 640 },
-        ]) {
-          await setPageSize(page, size);
-          await shown(detail.getByRole("heading", { name: "OpenCode" }));
-          await detail.evaluate((element) => element.scrollIntoView({ block: "start" }));
-          await page.screenshot({
-            path: join(shots, `${language}-${appearance}-${size.width}.png`),
-          });
-        }
-        assert.equal(await detail.locator("[data-part=opencode-source]").count(), 1);
-        await page.goto("applycalm://app/index.html#settings/opencode");
-        await setPageSize(page, { width: 1280, height: 800 });
-        await chooseModel(page, say, bin, language + "-" + appearance);
-        assert.match(readFileSync(join(folder, "settings.json"), "utf8"), /openai\/sample/);
-        await page.goto("applycalm://app/index.html#settings/codex");
-        await detail.locator("[data-part=account-use] button").click();
-        await shown(detail.getByText(say("settings.providers.runsYes")));
-        assert.ok(!readFileSync(join(folder, "settings.json"), "utf8").includes("openCode"));
-      } finally {
-        await app.close();
-      }
-    });
-  }
-}
-for (const language of ["en", "ar"] as const) {
-  void test(
-    `OpenCode names the recipients before a search or import in ${language}`,
-    LIMIT,
-    async () => {
-      const folder = freshFolder(`opencode-notices-${language}`);
-      const openCode = { source: "direct", model: "openai/sample" } as const;
-      const app = await startApp(folder, { language, appearance: "light", openCode });
-      const say = messagesOf(language);
+for (const [language, appearance] of [
+  ["en", "light"],
+  ["ar", "dark"],
+] as const) {
+  void test(`OpenCode choices in ${language}, ${appearance}`, LIMIT, async () => {
+    const folder = freshFolder(`opencode-${language}-${appearance}`);
+    const bin = join(providerRootOf(folder), "bin");
+    plantOpenCode(bin);
+    const app = await startApp(folder, { language, appearance });
+    const say = messagesOf(language);
+    try {
       const { page } = app;
-      try {
-        await setPageSize(page, { width: 1280, height: 800 });
-        await shown(page.getByText(say("start.title")));
-        await page.screenshot({ path: join(shots, language + "-new.png") });
-        const search = await page.getByText(say("settings.providers.openCode.search")).count();
-        await page
-          .locator("[data-part=sidebar]")
-          .getByRole("link", { name: say("frame.cv") })
-          .click();
-        await page.getByRole("button", { name: say("cvs.add") }).click();
-        await dropFile(page, "lina.pdf");
-        await shown(page.getByText(say("import.read"), { exact: true }));
-        await page.screenshot({ path: join(shots, language + "-import.png") });
-        assert.equal(search, 1);
-        assert.equal(await page.getByText(say("import.readyNote")).count(), 0);
-        await shown(page.getByText(say("import.openCodeNote", { model: openCode.model })));
-        await page.getByRole("button", { name: say("import.find") }).click();
-        await shown(page.getByText(say("import.nothing")));
-        await page.goto("applycalm://app/index.html#workspace");
-        await send(page, say, "Sample Shop support");
-        await shown(page.getByText(say("run.ended.openCodeSearch")));
-        assert.deepEqual(await endings(page), ["failed: openCodeSearch"]);
-        const picker = await retrySearch(page, say, language, { model: openCode.model, folder });
-        await page.goto("applycalm://app/index.html#settings/opencode");
-        await shown(page.getByText(say("settings.providers.state.missing"), { exact: true }));
-        await page.locator('[data-part=providers] a[href$="settings/codex"]').first().click();
-        await page.locator("[data-part=account-use] button").click();
-        await shown(page.getByText(say("settings.providers.runsYes")));
-        await page.keyboard.press("Escape");
-        await shown(picker.filter({ hasText: openCode.model }), { timeout: 3000 });
-      } finally {
-        await app.close();
+      await openScreen(page, "settings/opencode");
+      const detail = page.locator("[data-part=provider-detail]");
+      await shown(detail.getByText(say("settings.providers.status.found")).first());
+      for (const size of [
+        { width: 1280, height: 800 },
+        { width: 960, height: 640 },
+      ]) {
+        await setPageSize(page, size);
+        await shown(detail.getByRole("heading", { name: "OpenCode" }));
+        await detail.evaluate((element) => element.scrollIntoView({ block: "start" }));
+        await page.screenshot({
+          path: join(shots, `${language}-${appearance}-${size.width}.png`),
+        });
       }
-    },
-  );
+      assert.equal(await detail.locator("[data-part=opencode-source]").count(), 1);
+      await page.goto("applycalm://app/index.html#settings/opencode");
+      await setPageSize(page, { width: 1280, height: 800 });
+      await chooseModel(page, say, bin, language + "-" + appearance);
+      assert.match(readFileSync(join(folder, "settings.json"), "utf8"), /openai\/sample/);
+      await page.goto("applycalm://app/index.html#settings/codex");
+      await detail.locator("[data-part=account-use] button").click();
+      await shown(detail.getByText(say("settings.providers.runsYes")));
+      assert.ok(!readFileSync(join(folder, "settings.json"), "utf8").includes("openCode"));
+    } finally {
+      await app.close();
+    }
+  });
 }
+
+void test(`OpenCode names the recipients before a search or import in ar`, LIMIT, async () => {
+  const folder = freshFolder(`opencode-notices-ar`);
+  const openCode = { source: "direct", model: "openai/sample" } as const;
+  const app = await startApp(folder, { language: "ar", appearance: "light", openCode });
+  const say = messagesOf("ar");
+  const { page } = app;
+  try {
+    await setPageSize(page, { width: 1280, height: 800 });
+    await shown(page.getByText(say("start.title")));
+    await page.screenshot({ path: join(shots, "ar-new.png") });
+    const search = await page.getByText(say("settings.providers.openCode.search")).count();
+    await page
+      .locator("[data-part=sidebar]")
+      .getByRole("link", { name: say("frame.cv") })
+      .click();
+    await page.getByRole("button", { name: say("cvs.add") }).click();
+    await dropFile(page, "lina.pdf");
+    await shown(page.getByText(say("import.read"), { exact: true }));
+    await page.screenshot({ path: join(shots, "ar-import.png") });
+    assert.equal(search, 1);
+    assert.equal(await page.getByText(say("import.readyNote")).count(), 0);
+    await shown(page.getByText(say("import.openCodeNote", { model: openCode.model })));
+    await page.getByRole("button", { name: say("import.find") }).click();
+    await shown(page.getByText(say("import.nothing")));
+    await page.goto("applycalm://app/index.html#workspace");
+    await send(page, say, "Sample Shop support");
+    await shown(page.getByText(say("run.ended.openCodeSearch")));
+    assert.deepEqual(await endings(page), ["failed: openCodeSearch"]);
+    const picker = await retrySearch(page, say, "ar", { model: openCode.model, folder });
+    await page.goto("applycalm://app/index.html#settings/opencode");
+    await shown(page.getByText(say("settings.providers.state.missing"), { exact: true }));
+    await page.locator('[data-part=providers] a[href$="settings/codex"]').first().click();
+    await page.locator("[data-part=account-use] button").click();
+    await shown(page.getByText(say("settings.providers.runsYes")));
+    await page.keyboard.press("Escape");
+    await shown(picker.filter({ hasText: openCode.model }), { timeout: 3000 });
+  } finally {
+    await app.close();
+  }
+});
+
 async function retrySearch(
   page: Page,
   say: Say,

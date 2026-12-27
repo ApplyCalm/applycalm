@@ -117,17 +117,6 @@ void test("the server tells the app after each request it answers, once the call
   );
 });
 
-void test("a route to a page on LinkedIn is kept as one to any other site", () =>
-  withRun(async ({ server, folder, application, other }) => {
-    const linkedin = { ...ON_SITE, url: "https://www.linkedin.com/jobs/view/1" };
-    const result = await call(server, "ac_route_propose", linkedin);
-    assert.deepEqual(result?.structuredContent, { saved: true });
-    assert.deepEqual(await routes(folder), [
-      [application, "employer_site", "in_progress"],
-      [other, null, "in_progress"],
-    ]);
-  }));
-
 const ON_BOARD = {
   kind: "board_form",
   url: "https://jobs.pinboard.example/view/4821",

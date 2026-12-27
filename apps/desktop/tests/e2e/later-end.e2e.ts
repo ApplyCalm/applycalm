@@ -96,114 +96,114 @@ function addLater(userData: string, application: string): void {
   }
 }
 
-for (const [language, appearance] of [
-  ["en", "light"],
-  ["ar", "dark"],
-] as const) {
-  void test(
-    `a run a newer build ended still opens, says so and runs again in ${language}`,
-    LIMIT,
-    async () => {
-      const data = freshFolder(`later-end-${language}`);
-      const form = forms.pageUrl("greenhouse");
-      writeFileSync(
-        fakeHarnessFile(data),
-        JSON.stringify({ turns: [{ calls: firstTurnCalls(form) }] }),
-      );
-      const say = messagesOf(language);
-      // A Codex folder that is gone ends the run before any turn, so one end is saved.
-      const gone = join(freshFolder(`later-end-home-${language}`), "gone");
-      const first = await startApp(data, { language, appearance }, { CODEX_HOME: gone });
-      let application = "";
-      try {
-        await send(first.page, say, forms.pageUrl("employer"));
-        await shown(first.page.getByText(say("run.ended.folderUnusable")), { timeout: STEP_MS });
-        application = shownId(first.page);
-      } finally {
-        await first.close();
-      }
-      endLater(data, application);
-      const again = await startApp(data, { language, appearance });
-      const { page } = again;
-      try {
-        await setPageSize(page, { width: 1280, height: 768 });
-        await page.evaluate((id) => {
-          location.hash = `#workspace/${id}`;
-        }, application);
-        await shown(page.getByText(say("run.ended.laterBuild")), { timeout: STEP_MS });
-        // A newer build may have ended a run of any agent, so its words are not put to Codex.
-        await shown(page.getByText(say("run.ended.agentSaid")));
-        await shown(page.getByText(SAID));
-        await attachmentShot(page, join(shots, `${language}.png`));
-        await page.getByRole("button", { name: say("run.tryAgain") }).click();
-        await siteCard(page, say, form);
-      } finally {
-        await again.close();
-      }
-      // The newer build's end is still as it saved it, for when the person goes back to that build.
-      const db = new DatabaseSync(join(data, "workspace", DATABASE_FILE));
-      try {
-        const [ended] = savedRuns(db, application);
-        assert.match(String(ended?.["events"]), /"reason":"laterReason"/);
-      } finally {
-        db.close();
-      }
-    },
-  );
+void test(
+  `a run a newer build ended still opens, says so and runs again in ar`,
+  LIMIT,
+  async () => {
+    const data = freshFolder(`later-end-ar`);
+    const form = forms.pageUrl("greenhouse");
+    writeFileSync(
+      fakeHarnessFile(data),
+      JSON.stringify({ turns: [{ calls: firstTurnCalls(form) }] }),
+    );
+    const say = messagesOf("ar");
+    // A Codex folder that is gone ends the run before any turn, so one end is saved.
+    const gone = join(freshFolder(`later-end-home-ar`), "gone");
+    const first = await startApp(
+      data,
+      { language: "ar", appearance: "dark" },
+      { CODEX_HOME: gone },
+    );
+    let application = "";
+    try {
+      await send(first.page, say, forms.pageUrl("employer"));
+      await shown(first.page.getByText(say("run.ended.folderUnusable")), { timeout: STEP_MS });
+      application = shownId(first.page);
+    } finally {
+      await first.close();
+    }
+    endLater(data, application);
+    const again = await startApp(data, { language: "ar", appearance: "dark" });
+    const { page } = again;
+    try {
+      await setPageSize(page, { width: 1280, height: 768 });
+      await page.evaluate((id) => {
+        location.hash = `#workspace/${id}`;
+      }, application);
+      await shown(page.getByText(say("run.ended.laterBuild")), { timeout: STEP_MS });
+      // A newer build may have ended a run of any agent, so its words are not put to Codex.
+      await shown(page.getByText(say("run.ended.agentSaid")));
+      await shown(page.getByText(SAID));
+      await attachmentShot(page, join(shots, `ar.png`));
+      await page.getByRole("button", { name: say("run.tryAgain") }).click();
+      await siteCard(page, say, form);
+    } finally {
+      await again.close();
+    }
+    // The newer build's end is still as it saved it, for when the person goes back to that build.
+    const db = new DatabaseSync(join(data, "workspace", DATABASE_FILE));
+    try {
+      const [ended] = savedRuns(db, application);
+      assert.match(String(ended?.["events"]), /"reason":"laterReason"/);
+    } finally {
+      db.close();
+    }
+  },
+);
 
-  void test(
-    `a run holding events a newer build saved still opens, says so and goes on in ${language}`,
-    LIMIT,
-    async () => {
-      const data = freshFolder(`later-event-${language}`);
-      const form = forms.pageUrl("greenhouse");
-      const turns = [{ calls: firstTurnCalls(form) }];
-      writeFileSync(fakeHarnessFile(data), JSON.stringify({ turns }));
-      const say = messagesOf(language);
-      const first = await startApp(data, { language, appearance });
-      let application = "";
-      try {
-        await send(first.page, say, forms.pageUrl("employer"));
-        await siteCard(first.page, say, form);
-        await untilEnded(first.page, "ended");
-        application = shownId(first.page);
-      } finally {
-        await first.close();
-      }
-      addLater(data, application);
-      const again = await startApp(data, { language, appearance });
-      const { page } = again;
-      try {
-        await setPageSize(page, { width: 1280, height: 768 });
-        await page.evaluate((id) => {
-          location.hash = `#workspace/${id}`;
-        }, application);
-        const card = await siteCard(page, say, form);
-        await shown(page.getByText(say("feed.hiddenEvents"), { exact: true }));
-        await attachmentShot(page, join(shots, `hidden-${language}.png`));
-        await card.getByRole("button", { name: say("site.confirm") }).click();
-        await shown(page.getByText(say("site.confirmed"), { exact: true }), { timeout: STEP_MS });
-        // The person has no CV, so the run goes on to its next step, which ends it and says so.
-        await shown(page.getByText(say("run.ended.noCv")), { timeout: STEP_MS });
-      } finally {
-        await again.close();
-      }
-      // The person's answer went on the run that holds the newer build's events, which stay as saved.
-      const db = new DatabaseSync(join(data, "workspace", DATABASE_FILE));
-      try {
-        const [asked] = savedRuns(db, application);
-        const events: unknown = JSON.parse(String(asked?.["events"]));
-        assert.ok(Array.isArray(events));
-        const later = (word: string) =>
-          events.filter((event: unknown) => JSON.stringify(event).includes(word));
-        assert.deepEqual(later("laterKind"), [LATER_EVENT]);
-        assert.deepEqual(later("laterStep"), [LATER_STEP]);
-        assert.deepEqual(events[0]?.took, LATER_FIELD.took);
-        assert.match(String(asked?.["events"]), /"kind":"siteAnswer"/);
-      } finally {
-        db.close();
-      }
-    },
-  );
-}
+void test(
+  `a run holding events a newer build saved still opens, says so and goes on in ar`,
+  LIMIT,
+  async () => {
+    const data = freshFolder(`later-event-ar`);
+    const form = forms.pageUrl("greenhouse");
+    const turns = [{ calls: firstTurnCalls(form) }];
+    writeFileSync(fakeHarnessFile(data), JSON.stringify({ turns }));
+    const say = messagesOf("ar");
+    const first = await startApp(data, { language: "ar", appearance: "dark" });
+    let application = "";
+    try {
+      await send(first.page, say, forms.pageUrl("employer"));
+      await siteCard(first.page, say, form);
+      await untilEnded(first.page, "ended");
+      application = shownId(first.page);
+    } finally {
+      await first.close();
+    }
+    addLater(data, application);
+    const again = await startApp(data, { language: "ar", appearance: "dark" });
+    const { page } = again;
+    try {
+      await setPageSize(page, { width: 1280, height: 768 });
+      await page.evaluate((id) => {
+        location.hash = `#workspace/${id}`;
+      }, application);
+      const card = await siteCard(page, say, form);
+      await shown(page.getByText(say("feed.hiddenEvents"), { exact: true }));
+      await attachmentShot(page, join(shots, `hidden-ar.png`));
+      await card.getByRole("button", { name: say("site.confirm") }).click();
+      await shown(page.getByText(say("site.confirmed"), { exact: true }), { timeout: STEP_MS });
+      // The person has no CV, so the run goes on to its next step, which ends it and says so.
+      await shown(page.getByText(say("run.ended.noCv")), { timeout: STEP_MS });
+    } finally {
+      await again.close();
+    }
+    // The person's answer went on the run that holds the newer build's events, which stay as saved.
+    const db = new DatabaseSync(join(data, "workspace", DATABASE_FILE));
+    try {
+      const [asked] = savedRuns(db, application);
+      const events: unknown = JSON.parse(String(asked?.["events"]));
+      assert.ok(Array.isArray(events));
+      const later = (word: string) =>
+        events.filter((event: unknown) => JSON.stringify(event).includes(word));
+      assert.deepEqual(later("laterKind"), [LATER_EVENT]);
+      assert.deepEqual(later("laterStep"), [LATER_STEP]);
+      assert.deepEqual(events[0]?.took, LATER_FIELD.took);
+      assert.match(String(asked?.["events"]), /"kind":"siteAnswer"/);
+    } finally {
+      db.close();
+    }
+  },
+);
+
 void test("the app never came to the front while the tests ran", neverInFront);

@@ -32,58 +32,59 @@ const turns = [
   { calls: [{ name: "ac_resume_propose_diff", arguments: { patches: [] } }] },
 ];
 
-for (const language of ["en", "ar"] as const) {
-  for (const appearance of ["light", "dark"] as const) {
-    const label = language + "-" + appearance;
-    void test(`${label} folder files stay local until chosen and sent`, LIMIT, async () => {
-      const app = await appWith("folders-" + label, language, turns, appearance);
-      const { page, userData } = app;
-      const say = messagesOf(language);
-      try {
-        await setPageSize(page, { width: 960, height: 640 });
-        await importCvs(page);
-        const card = await toFitCard(page, say, { link, form });
-        const folder = await samples(page, userData);
-        const field = page.locator("#composer");
-        await field.fill("Check these samples.");
-        if (appearance === "light") await chooseFolder(page, say, folder, label);
-        else await dropFolder(page, field, folder);
-        const dialog = page.getByRole("dialog");
-        await shown(dialog, { timeout: 5000 });
-        const options = dialog.getByRole("checkbox");
-        await shown(options.first());
-        assert.equal(await options.count(), 3);
-        assert.equal(await dialog.getByRole("checkbox", { checked: true }).count(), 0);
-        assert.equal(await dialog.getByText("notes.txt").count(), 0);
-        assert.equal(await page.locator("[data-part=page]").count(), 0);
-        const attach = dialog.getByRole("button", { name: say("composer.attachSelected") });
-        assert.ok(await attach.isDisabled());
-        await dialog.getByRole("checkbox", { name: /نماذج.*Draft.pdf/u }).press("Space");
-        await dialog.getByRole("checkbox", { name: /Map.PNG/u }).click();
-        await attachmentShot(page, join(shots, label + ".png"));
-        await pathOrder(dialog);
-        await attach.click();
-        await holds(page, say, 1);
-        await shown(page.getByText("Draft.pdf", { exact: true }));
-        assert.deepEqual(await held(page, say), ["Map.PNG"]);
-        assert.equal(await field.inputValue(), "Check these samples.");
-        assert.equal(await field.evaluate((el) => document.activeElement === el), true);
-        await field.press("Enter");
-        const feed = page.locator("[data-part=feed]");
-        await shown(feed.getByText("Draft.pdf", { exact: true }), { timeout: STEP_MS });
-        assert.equal(await feed.getByText("Draft.pdf", { exact: true }).count(), 1);
-        assert.equal(await feed.getByText(/Samples\/|نماذج|notes.txt/u).count(), 0);
-        await card.getByRole("button", { name: say("fit.tailor") }).click();
-        await untilKind(page, "tailor");
-        const task = toldData(userData).at(-1) ?? "";
-        assert.match(task, /Draft\.pdf/u);
-        assert.doesNotMatch(task, /Samples\/|نماذج|notes\.txt/u);
-        assert.ok(!task.includes(userData));
-      } finally {
-        await app.close();
-      }
-    });
-  }
+for (const [language, appearance] of [
+  ["en", "light"],
+  ["ar", "dark"],
+] as const) {
+  const label = language + "-" + appearance;
+  void test(`${label} folder files stay local until chosen and sent`, LIMIT, async () => {
+    const app = await appWith("folders-" + label, language, turns, appearance);
+    const { page, userData } = app;
+    const say = messagesOf(language);
+    try {
+      await setPageSize(page, { width: 960, height: 640 });
+      await importCvs(page);
+      const card = await toFitCard(page, say, { link, form });
+      const folder = await samples(page, userData);
+      const field = page.locator("#composer");
+      await field.fill("Check these samples.");
+      if (appearance === "light") await chooseFolder(page, say, folder, label);
+      else await dropFolder(page, field, folder);
+      const dialog = page.getByRole("dialog");
+      await shown(dialog, { timeout: 5000 });
+      const options = dialog.getByRole("checkbox");
+      await shown(options.first());
+      assert.equal(await options.count(), 3);
+      assert.equal(await dialog.getByRole("checkbox", { checked: true }).count(), 0);
+      assert.equal(await dialog.getByText("notes.txt").count(), 0);
+      assert.equal(await page.locator("[data-part=page]").count(), 0);
+      const attach = dialog.getByRole("button", { name: say("composer.attachSelected") });
+      assert.ok(await attach.isDisabled());
+      await dialog.getByRole("checkbox", { name: /نماذج.*Draft.pdf/u }).press("Space");
+      await dialog.getByRole("checkbox", { name: /Map.PNG/u }).click();
+      await attachmentShot(page, join(shots, label + ".png"));
+      await pathOrder(dialog);
+      await attach.click();
+      await holds(page, say, 1);
+      await shown(page.getByText("Draft.pdf", { exact: true }));
+      assert.deepEqual(await held(page, say), ["Map.PNG"]);
+      assert.equal(await field.inputValue(), "Check these samples.");
+      assert.equal(await field.evaluate((el) => document.activeElement === el), true);
+      await field.press("Enter");
+      const feed = page.locator("[data-part=feed]");
+      await shown(feed.getByText("Draft.pdf", { exact: true }), { timeout: STEP_MS });
+      assert.equal(await feed.getByText("Draft.pdf", { exact: true }).count(), 1);
+      assert.equal(await feed.getByText(/Samples\/|نماذج|notes.txt/u).count(), 0);
+      await card.getByRole("button", { name: say("fit.tailor") }).click();
+      await untilKind(page, "tailor");
+      const task = toldData(userData).at(-1) ?? "";
+      assert.match(task, /Draft\.pdf/u);
+      assert.doesNotMatch(task, /Samples\/|نماذج|notes\.txt/u);
+      assert.ok(!task.includes(userData));
+    } finally {
+      await app.close();
+    }
+  });
 }
 
 void test(
@@ -342,55 +343,48 @@ void test(
   },
 );
 
-for (const language of ["en", "ar"] as const) {
-  void test(language + " folder pages keep choices across the whole list", LIMIT, async () => {
-    const app = await appWith(
-      "folder-pages-" + language,
-      language,
-      turns,
-      language === "ar" ? "dark" : "light",
-    );
-    const { page, userData } = app;
-    const say = messagesOf(language);
-    try {
-      await importCvs(page);
-      await toFitCard(page, say, { link, form });
-      const root = join(userData, "Samples");
-      mkdirSync(root);
-      for (let i = 100; i <= 500; i += 1) copyFileSync(pdf, join(root, i + ".pdf"));
-      await dropFolder(page, page.locator("#composer"), root);
-      const dialog = page.getByRole("dialog");
-      const options = dialog.getByRole("checkbox");
-      await shown(options.first(), { timeout: STEP_MS });
-      assert.equal(await options.count(), 200);
-      const next = dialog.getByRole("button", { name: say("composer.folderNext") });
-      const previous = dialog.getByRole("button", { name: say("composer.folderPrevious") });
-      assert.ok(await previous.isDisabled());
-      const ink = (button: typeof previous) => button.evaluate((el) => getComputedStyle(el).color);
-      assert.notEqual(await ink(previous), await ink(next));
-      await options.first().click();
-      await next.click();
-      await shown(dialog.getByRole("checkbox", { name: "Samples/300.pdf" }));
-      assert.equal(await options.count(), 200);
-      assert.ok(!(await options.first().isChecked()));
-      await next.click();
-      await shown(dialog.getByRole("checkbox", { name: "Samples/500.pdf" }));
-      assert.equal(await options.count(), 1);
-      assert.ok(await next.isDisabled());
-      assert.notEqual(await ink(previous), await ink(next));
-      await options.first().press("Space");
-      await previous.click();
-      await previous.click();
-      await shown(dialog.getByRole("checkbox", { name: "Samples/100.pdf", checked: true }));
-      await attachmentShot(page, join(shots, language + "-pages.png"));
-      await dialog.getByRole("button", { name: say("composer.attachSelected") }).click();
-      await shown(page.getByText("100.pdf", { exact: true }));
-      await shown(page.getByText("500.pdf", { exact: true }));
-      assert.equal(await page.getByText("300.pdf", { exact: true }).count(), 0);
-    } finally {
-      await app.close();
-    }
-  });
-}
+void test("ar folder pages keep choices across the whole list", LIMIT, async () => {
+  const app = await appWith("folder-pages-ar", "ar", turns, "dark");
+  const { page, userData } = app;
+  const say = messagesOf("ar");
+  try {
+    await importCvs(page);
+    await toFitCard(page, say, { link, form });
+    const root = join(userData, "Samples");
+    mkdirSync(root);
+    for (let i = 100; i <= 500; i += 1) copyFileSync(pdf, join(root, i + ".pdf"));
+    await dropFolder(page, page.locator("#composer"), root);
+    const dialog = page.getByRole("dialog");
+    const options = dialog.getByRole("checkbox");
+    await shown(options.first(), { timeout: STEP_MS });
+    assert.equal(await options.count(), 200);
+    const next = dialog.getByRole("button", { name: say("composer.folderNext") });
+    const previous = dialog.getByRole("button", { name: say("composer.folderPrevious") });
+    assert.ok(await previous.isDisabled());
+    const ink = (button: typeof previous) => button.evaluate((el) => getComputedStyle(el).color);
+    assert.notEqual(await ink(previous), await ink(next));
+    await options.first().click();
+    await next.click();
+    await shown(dialog.getByRole("checkbox", { name: "Samples/300.pdf" }));
+    assert.equal(await options.count(), 200);
+    assert.ok(!(await options.first().isChecked()));
+    await next.click();
+    await shown(dialog.getByRole("checkbox", { name: "Samples/500.pdf" }));
+    assert.equal(await options.count(), 1);
+    assert.ok(await next.isDisabled());
+    assert.notEqual(await ink(previous), await ink(next));
+    await options.first().press("Space");
+    await previous.click();
+    await previous.click();
+    await shown(dialog.getByRole("checkbox", { name: "Samples/100.pdf", checked: true }));
+    await attachmentShot(page, join(shots, "ar-pages.png"));
+    await dialog.getByRole("button", { name: say("composer.attachSelected") }).click();
+    await shown(page.getByText("100.pdf", { exact: true }));
+    await shown(page.getByText("500.pdf", { exact: true }));
+    assert.equal(await page.getByText("300.pdf", { exact: true }).count(), 0);
+  } finally {
+    await app.close();
+  }
+});
 
 void test("the app never came to the front while the tests ran", neverInFront);

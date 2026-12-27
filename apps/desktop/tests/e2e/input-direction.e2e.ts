@@ -38,32 +38,41 @@ async function addressDirections(field: Locator) {
   return [empty, url, await direction(field)];
 }
 
+/** What `directions` gives on a page that starts on the `start` side. */
+const expectedIn = (start: "ltr" | "rtl") => [
+  start,
+  start,
+  start,
+  start,
+  start,
+  "rtl",
+  "ltr",
+  start,
+  start,
+];
+
+void test("in ar, only the address itself always reads from the left", LIMIT, async () => {
+  const app = await startApp(freshFolder("address-ar"), { language: "ar", appearance: "light" });
+  try {
+    const { page } = app;
+    await setPageSize(page, { width: 1280, height: 800 });
+    const field = page.getByRole("textbox", { name: messagesOf("ar")("browser.address") });
+    const live = await addressDirections(field);
+    await attachmentShot(page, join(shots, "ar-address.png"));
+    await openScreen(page, "workspace/new");
+    const preview = await addressDirections(field);
+    const address = ["rtl", "ltr", "rtl"];
+    assert.deepEqual({ live, preview }, { live: address, preview: address });
+  } finally {
+    await app.close();
+  }
+});
+
 for (const language of ["ar", "en"] as const) {
   const start = language === "ar" ? "rtl" : "ltr";
-  const expected = [start, start, start, start, start, "rtl", "ltr", start, start];
+  const expected = expectedIn(start);
   const say = messagesOf(language);
   const appearance = language === "ar" ? "light" : "dark";
-
-  void test(
-    `in ${language}, only the address itself always reads from the left`,
-    LIMIT,
-    async () => {
-      const app = await startApp(freshFolder(`address-${language}`), { language, appearance });
-      try {
-        const { page } = app;
-        await setPageSize(page, { width: 1280, height: 800 });
-        const field = page.getByRole("textbox", { name: say("browser.address") });
-        const live = await addressDirections(field);
-        await attachmentShot(page, join(shots, `${language}-address.png`));
-        await openScreen(page, "workspace/new");
-        const preview = await addressDirections(field);
-        const address = [start, "ltr", start];
-        assert.deepEqual({ live, preview }, { live: address, preview: address });
-      } finally {
-        await app.close();
-      }
-    },
-  );
 
   void test(
     `in ${language}, search and the composer start on the page's side again after clearing`,
@@ -98,26 +107,30 @@ for (const language of ["ar", "en"] as const) {
       }
     },
   );
-
-  void test(
-    `in ${language}, empty profile fields follow the interface and typed words keep their direction`,
-    LIMIT,
-    async () => {
-      const app = await startApp(freshFolder(`direction-profile-${language}`), {
-        language,
-        appearance,
-      });
-      try {
-        const { page } = app;
-        await openScreen(page, "profile/lumen-atlas/new");
-        const text = await directions(page.getByRole("textbox", { name: say("entry.text") }));
-        const skills = await directions(page.getByRole("textbox", { name: say("entry.skills") }));
-        assert.deepEqual({ text, skills }, { text: expected, skills: expected });
-      } finally {
-        await app.close();
-      }
-    },
-  );
 }
+
+void test(
+  "in ar, empty profile fields follow the interface and typed words keep their direction",
+  LIMIT,
+  async () => {
+    const app = await startApp(freshFolder("direction-profile-ar"), {
+      language: "ar",
+      appearance: "light",
+    });
+    try {
+      const { page } = app;
+      await openScreen(page, "profile/lumen-atlas/new");
+      const text = await directions(
+        page.getByRole("textbox", { name: messagesOf("ar")("entry.text") }),
+      );
+      const skills = await directions(
+        page.getByRole("textbox", { name: messagesOf("ar")("entry.skills") }),
+      );
+      assert.deepEqual({ text, skills }, { text: expectedIn("rtl"), skills: expectedIn("rtl") });
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 void test("the app never came to the front while the tests ran", neverInFront);

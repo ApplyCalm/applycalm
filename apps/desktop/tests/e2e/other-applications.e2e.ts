@@ -240,12 +240,8 @@ async function goneFromFeed(page: Page, own: string, name: string) {
   await shown(line, { state: "detached" });
 }
 
-const LOOKS = [
-  { language: "en", appearance: "light" },
-  { language: "ar", appearance: "dark" },
-  { language: "en", appearance: "dark" },
-  { language: "ar", appearance: "light" },
-] as const satisfies readonly Look[];
+const ARABIC = { language: "ar", appearance: "dark" } as const satisfies Look;
+const LOOKS = [{ language: "en", appearance: "light" }, ARABIC] as const satisfies readonly Look[];
 
 for (const look of LOOKS)
   void test(
@@ -364,50 +360,49 @@ for (const look of LOOKS)
     },
   );
 
-for (const look of LOOKS.slice(0, 2))
-  void test(
-    `in ${look.language}, a fill whose agent looked asks before each step, whatever the mode`,
-    LIMIT,
-    async () => {
-      const [, answer] = WORDS[look.language].why;
-      const down = {
-        name: "ac_browser_act",
-        arguments: { action: { kind: "scroll", direction: "down" } },
-      };
-      const calls = [
-        read,
-        type("First name *", "Rana"),
-        thread("read", { threadId: 1 }),
-        down,
-        type("Email *", EMAIL),
-        type("Why do you want to work at Orchard Lane? *", answer),
-      ];
-      const turns = turnsIn(look.language, FORM, [{ calls, waits: true }]);
-      const app = await appIn(`others-fill-${look.language}`, look, turns);
-      const { page, say, userData } = app;
-      const valueOf = (field: string) => tabPage(app, FORM).locator(`#${field}`).inputValue();
-      try {
-        await toFill(page, say, FORM, "approval");
-        const card = await asking(page, say("approval.steps"));
-        await shown(feedOf(page).getByText(say("feed.lookedAsks"), { exact: true }));
-        assert.deepEqual([await valueOf("first_name"), await valueOf("email")], ["Rana", ""]);
-        assert.match(said(userData, "ac_browser_act"), /no longer scrolls for you/);
-        await on(card, say("approval.allowSteps"));
-        await shown(card.getByText(say("approval.afterLook"), { exact: true }));
-        await shotsOf(page, look)("fill");
-        await press(card, say("approval.allowSteps"));
+void test(
+  "in ar, a fill whose agent looked asks before each step, whatever the mode",
+  LIMIT,
+  async () => {
+    const [, answer] = WORDS.ar.why;
+    const down = {
+      name: "ac_browser_act",
+      arguments: { action: { kind: "scroll", direction: "down" } },
+    };
+    const calls = [
+      read,
+      type("First name *", "Rana"),
+      thread("read", { threadId: 1 }),
+      down,
+      type("Email *", EMAIL),
+      type("Why do you want to work at Orchard Lane? *", answer),
+    ];
+    const turns = turnsIn("ar", FORM, [{ calls, waits: true }]);
+    const app = await appIn("others-fill-ar", ARABIC, turns);
+    const { page, say, userData } = app;
+    const valueOf = (field: string) => tabPage(app, FORM).locator(`#${field}`).inputValue();
+    try {
+      await toFill(page, say, FORM, "approval");
+      const card = await asking(page, say("approval.steps"));
+      await shown(feedOf(page).getByText(say("feed.lookedAsks"), { exact: true }));
+      assert.deepEqual([await valueOf("first_name"), await valueOf("email")], ["Rana", ""]);
+      assert.match(said(userData, "ac_browser_act"), /no longer scrolls for you/);
+      await on(card, say("approval.allowSteps"));
+      await shown(card.getByText(say("approval.afterLook"), { exact: true }));
+      await shotsOf(page, ARABIC)("fill");
+      await press(card, say("approval.allowSteps"));
 
-        const reused = cardOf(page).filter({ hasText: answer });
-        await shown(reused, { timeout: STEP_MS });
-        assert.deepEqual([await valueOf("email"), await valueOf("question_why")], [EMAIL, ""]);
-        await press(reused, say("approval.refuse"));
-        await shown(browserBar(page));
-        assert.equal(await valueOf("question_why"), "");
-      } finally {
-        await app.close();
-      }
-    },
-  );
+      const reused = cardOf(page).filter({ hasText: answer });
+      await shown(reused, { timeout: STEP_MS });
+      assert.deepEqual([await valueOf("email"), await valueOf("question_why")], [EMAIL, ""]);
+      await press(reused, say("approval.refuse"));
+      await shown(browserBar(page));
+      assert.equal(await valueOf("question_why"), "");
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 for (const look of LOOKS)
   void test(

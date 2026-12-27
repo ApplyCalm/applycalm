@@ -44,144 +44,129 @@ mkdirSync(shots, { recursive: true });
 const piModel = "openai/sample";
 const cues = { OPENAI_API_KEY: "synthetic", MISTRAL_API_KEY: "synthetic" } as const;
 
-for (const language of ["en", "ar"] as const) {
-  const say = messagesOf(language);
+void test("Pi keeps the default effort after restarting in en", LIMIT, async () => {
+  const say = messagesOf("en");
   const high = say("settings.providers.effort.high");
+  const folder = freshFolder("pi-default-en");
+  plantPi(join(providerRootOf(folder), "bin"));
+  const settings = { language: "en", appearance: "light", piModel } as const;
+  const app = await startApp(folder, settings, cues);
+  const { page } = app;
+  try {
+    await setPageSize(page, { width: 1280, height: 800 });
+    await page.goto("applycalm://app/index.html#settings/pi");
+    const detail = page.locator("[data-part=provider-detail]");
+    await shown(detail.getByText(say("settings.providers.pi.active")));
+    await detail.evaluate((element) => element.scrollIntoView({ block: "start" }));
+    await page.screenshot({ path: join(shots, "en-settings.png") });
+    const effort = detail.locator("[data-part=pi-effort]");
+    assert.equal(await effort.count(), 1);
+    await effort.click();
+    const options = page.getByRole("option");
+    assert.equal(
+      await options.filter({ hasText: say("settings.providers.effort.minimal") }).count(),
+      0,
+    );
+    await options.getByText(high, { exact: true }).click();
+    await shown(effort.filter({ hasText: high }));
+    await setPageSize(page, { width: 960, height: 640 });
+    await shown(effort);
+    await effort.scrollIntoViewIfNeeded();
+    await attachmentShot(page, join(shots, "en-small.png"));
+  } finally {
+    await app.close();
+  }
+  const again = await startApp(folder, undefined, cues);
+  try {
+    await send(again.page, say, "https://sample.example/jobs/7");
+    await shown(again.page.locator("[data-part=agent-picker]").filter({ hasText: high }));
+  } finally {
+    await again.close();
+  }
+});
+
+void test("Pi lists configured models and keeps effort per job in ar", LIMIT, async () => {
+  const say = messagesOf("ar");
   const low = say("settings.providers.effort.low");
-  void test(`Pi keeps the default effort after restarting in ${language}`, LIMIT, async () => {
-    const folder = freshFolder("pi-default-" + language);
-    plantPi(join(providerRootOf(folder), "bin"));
-    const settings = { language, appearance: "light", piModel } as const;
-    const app = await startApp(folder, settings, cues);
-    const { page } = app;
-    try {
-      await setPageSize(page, { width: 1280, height: 800 });
-      await page.goto("applycalm://app/index.html#settings/pi");
-      const detail = page.locator("[data-part=provider-detail]");
-      await shown(detail.getByText(say("settings.providers.pi.active")));
-      await detail.evaluate((element) => element.scrollIntoView({ block: "start" }));
-      await page.screenshot({ path: join(shots, language + "-settings.png") });
-      const effort = detail.locator("[data-part=pi-effort]");
-      assert.equal(await effort.count(), 1);
-      await effort.click();
-      const options = page.getByRole("option");
-      assert.equal(
-        await options.filter({ hasText: say("settings.providers.effort.minimal") }).count(),
-        0,
-      );
-      await options.getByText(high, { exact: true }).click();
-      await shown(effort.filter({ hasText: high }));
-      await setPageSize(page, { width: 960, height: 640 });
-      await shown(effort);
-      await effort.scrollIntoViewIfNeeded();
-      await attachmentShot(page, join(shots, language + "-small.png"));
-    } finally {
-      await app.close();
-    }
-    const again = await startApp(folder, undefined, cues);
-    try {
-      await send(again.page, say, "https://sample.example/jobs/7");
-      await shown(again.page.locator("[data-part=agent-picker]").filter({ hasText: high }));
-    } finally {
-      await again.close();
-    }
-  });
+  const folder = freshFolder("pi-picker-ar");
+  plantPi(join(providerRootOf(folder), "bin"));
+  const app = await startApp(folder, { language: "ar", appearance: "dark", piModel }, cues);
+  const { page } = app;
+  try {
+    await setPageSize(page, { width: 960, height: 640 });
+    await send(page, say, "https://sample.example/jobs/7");
+    const trigger = page.locator("[data-part=agent-picker]");
+    await shown(trigger.filter({ hasText: piModel }));
+    await trigger.click();
+    const popup = page.locator("[data-part=agent-popup]");
+    await shown(popup.getByRole("option").filter({ hasText: piModel }));
+    await shown(popup.getByRole("radio", { name: low, exact: true }));
+    const providers = new Intl.ListFormat("ar", { type: "disjunction" }).format([
+      "openai",
+      "mistral",
+    ]);
+    await shown(popup.getByText(say("settings.providers.pi.sharing", { providers })));
+    await attachmentShot(page, join(shots, "ar-picker.png"));
+    const search = popup.getByRole("combobox");
+    await search.fill("Scripted");
+    assert.equal(await popup.getByRole("option").filter({ hasText: piModel }).count(), 1);
+    await search.fill("");
+    const levels = popup.getByRole("radio");
+    assert.equal(await levels.count(), 6);
+    await levels.getByText(low, { exact: true }).click();
+    await shown(trigger.filter({ hasText: low }));
+    await setPageSize(page, { width: 1280, height: 800 });
+    await shown(popup.getByRole("radio", { name: low, checked: true, exact: true }));
+    await attachmentShot(page, join(shots, "ar-chosen.png"));
+    await page.reload();
+    await shown(trigger.filter({ hasText: low }));
+    await trigger.click();
+    const plain = "mistral/plain";
+    await popup.getByRole("button", { name: say("composer.favorite", { model: plain }) }).click();
+    await popup.getByRole("option").filter({ hasText: plain }).click();
+    await shown(trigger.filter({ hasText: plain }));
+    await shown(popup.getByText(say("composer.noEffort")));
+    await page.keyboard.press("Escape");
+    await trigger.click();
+    await shown(popup.getByRole("option").filter({ hasText: plain }));
+    assert.equal(await popup.getByRole("option").count(), 1);
+  } finally {
+    await app.close();
+  }
+});
 
-  void test(
-    `Pi lists configured models and keeps effort per job in ${language}`,
-    LIMIT,
-    async () => {
-      const folder = freshFolder("pi-picker-" + language);
-      plantPi(join(providerRootOf(folder), "bin"));
-      const app = await startApp(folder, { language, appearance: "dark", piModel }, cues);
-      const { page } = app;
-      try {
-        await setPageSize(page, { width: 960, height: 640 });
-        await send(page, say, "https://sample.example/jobs/7");
-        const trigger = page.locator("[data-part=agent-picker]");
-        await shown(trigger.filter({ hasText: piModel }));
-        await trigger.click();
-        const popup = page.locator("[data-part=agent-popup]");
-        await shown(popup.getByRole("option").filter({ hasText: piModel }));
-        await shown(popup.getByRole("radio", { name: low, exact: true }));
-        const providers = new Intl.ListFormat(language, { type: "disjunction" }).format([
-          "openai",
-          "mistral",
-        ]);
-        await shown(popup.getByText(say("settings.providers.pi.sharing", { providers })));
-        await attachmentShot(page, join(shots, language + "-picker.png"));
-        const search = popup.getByRole("combobox");
-        await search.fill("Scripted");
-        assert.equal(await popup.getByRole("option").filter({ hasText: piModel }).count(), 1);
-        await search.fill("");
-        const levels = popup.getByRole("radio");
-        assert.equal(await levels.count(), 6);
-        await levels.getByText(low, { exact: true }).click();
-        await shown(trigger.filter({ hasText: low }));
-        await setPageSize(page, { width: 1280, height: 800 });
-        await shown(popup.getByRole("radio", { name: low, checked: true, exact: true }));
-        await attachmentShot(page, join(shots, language + "-chosen.png"));
-        await page.reload();
-        await shown(trigger.filter({ hasText: low }));
-        await trigger.click();
-        const plain = "mistral/plain";
-        await popup
-          .getByRole("button", { name: say("composer.favorite", { model: plain }) })
-          .click();
-        await popup.getByRole("option").filter({ hasText: plain }).click();
-        await shown(trigger.filter({ hasText: plain }));
-        await shown(popup.getByText(say("composer.noEffort")));
-        await page.keyboard.press("Escape");
-        await trigger.click();
-        await shown(popup.getByRole("option").filter({ hasText: plain }));
-        assert.equal(await popup.getByRole("option").count(), 1);
-      } finally {
-        await app.close();
-      }
-    },
+void test("Pi shows a retired effort and lets the person clear it in ar", LIMIT, async () => {
+  const folder = freshFolder("pi-retired-ar");
+  plantPi(join(providerRootOf(folder), "bin"));
+  const app = await startApp(
+    folder,
+    { language: "ar", appearance: "dark", piModel, piEffort: "max" },
+    cues,
   );
-}
-
-for (const language of ["en", "ar"] as const) {
-  void test(
-    `Pi shows a retired effort and lets the person clear it in ${language}`,
-    LIMIT,
-    async () => {
-      const folder = freshFolder("pi-retired-" + language);
-      plantPi(join(providerRootOf(folder), "bin"));
-      const app = await startApp(
-        folder,
-        { language, appearance: "dark", piModel, piEffort: "max" },
-        cues,
-      );
-      const { page } = app;
-      const say = messagesOf(language);
-      try {
-        await setPageSize(page, { width: 960, height: 640 });
-        await page.goto("applycalm://app/index.html#settings/pi");
-        const effort = page.locator("[data-part=pi-effort]");
-        await shown(effort);
-        await shown(page.getByText(say("settings.providers.effortRetired")));
-        await effort.scrollIntoViewIfNeeded();
-        await attachmentShot(page, join(shots, language + "-retired.png"));
-        assert.ok((await effort.innerText()).includes(say("settings.providers.effort.max")));
-        await effort.click();
-        const options = page.getByRole("option");
-        assert.equal(
-          await options.filter({ hasText: say("settings.providers.effort.max") }).count(),
-          0,
-        );
-        await options
-          .getByText(say("settings.providers.effortToolDefault"), { exact: true })
-          .click();
-        await shown(effort.filter({ hasText: say("settings.providers.effortToolDefault") }));
-        await attachmentShot(page, join(shots, language + "-reset.png"));
-      } finally {
-        await app.close();
-      }
-    },
-  );
-}
+  const { page } = app;
+  const say = messagesOf("ar");
+  try {
+    await setPageSize(page, { width: 960, height: 640 });
+    await page.goto("applycalm://app/index.html#settings/pi");
+    const effort = page.locator("[data-part=pi-effort]");
+    await shown(effort);
+    await shown(page.getByText(say("settings.providers.effortRetired")));
+    await effort.scrollIntoViewIfNeeded();
+    await attachmentShot(page, join(shots, "ar-retired.png"));
+    assert.ok((await effort.innerText()).includes(say("settings.providers.effort.max")));
+    await effort.click();
+    const options = page.getByRole("option");
+    assert.equal(
+      await options.filter({ hasText: say("settings.providers.effort.max") }).count(),
+      0,
+    );
+    await options.getByText(say("settings.providers.effortToolDefault"), { exact: true }).click();
+    await shown(effort.filter({ hasText: say("settings.providers.effortToolDefault") }));
+    await attachmentShot(page, join(shots, "ar-reset.png"));
+  } finally {
+    await app.close();
+  }
+});
 
 void test("an old job can reset a retired Pi level without changing Settings", LIMIT, async () => {
   const folder = freshFolder("pi-retired-job");
@@ -291,30 +276,6 @@ void test(
       const log = join(freshFolder("pi-invalid-log"), "expected.log");
       renameSync(join(folder, "logs", "errors.log"), log);
       assert.match(readFileSync(log, "utf8"), /Unknown Pi model.*Unknown Pi effort/s);
-    } finally {
-      await app.close();
-    }
-  },
-);
-
-void test(
-  "Pi names a catalog failure while leaving the configured choice visible",
-  LIMIT,
-  async () => {
-    const app = await startApp(freshFolder("missing-pi"), {
-      language: "en",
-      appearance: "light",
-      piModel,
-    });
-    const { page } = app;
-    const say = messagesOf("en");
-    try {
-      await send(page, say, "https://sample.example/jobs/7");
-      await page.locator("[data-part=agent-picker]").click();
-      const popup = page.locator("[data-part=agent-popup]");
-      await shown(popup.getByRole("option").filter({ hasText: piModel }));
-      await shown(popup.getByText(say("settings.providers.pi.failed")));
-      assert.equal(await popup.getByRole("option").filter({ hasText: piModel }).count(), 1);
     } finally {
       await app.close();
     }

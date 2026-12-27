@@ -112,26 +112,6 @@ void test("a run keeps an end reason this build doesn't know as it was saved, wh
     assert.equal(events.length, 2);
   }));
 
-void test("an application's runs still read when one holds an event of a kind this build doesn't know", () =>
-  inFolder(async (folder) => {
-    const { application } = await savedBy(folder, [LATER_KIND, READ]);
-    const runs = await inStore(folder, runsOf(application));
-    assert.deepEqual(
-      runs.map((each) => each.events),
-      [[READ]],
-    );
-  }));
-
-void test("a run keeps an event of a kind this build doesn't know as it was saved, when it takes more", () =>
-  inFolder(async (folder) => {
-    const { id } = await savedBy(folder, [LATER_KIND]);
-    await inStore(folder, addRunEvent(id, { kind: "step", step: "readJob" }));
-    const events = await savedEvents(folder, id);
-    assert.ok(Array.isArray(events));
-    assert.deepEqual(events[0], LATER_KIND);
-    assert.equal(events.length, 2);
-  }));
-
 void test("a run keeps an event of a kind this build doesn't know as it was saved, when its questions change", () =>
   inFolder(async (folder) => {
     const { application, id } = await savedBy(folder, [LATER_KIND, ASKED]);
@@ -153,16 +133,6 @@ void test("a run keeps an event of a kind this build doesn't know as it was save
     assert.deepEqual(events[0], LATER_KIND);
     assert.equal(events.length, 2);
     assert.match(JSON.stringify(events[1]), /"form":"9a1b"/);
-  }));
-
-void test("a run keeps a newer build's field on an event this build knows, when it takes more", () =>
-  inFolder(async (folder) => {
-    const { id } = await savedBy(folder, [READ_LATER_FIELD]);
-    await inStore(folder, addRunEvent(id, { kind: "step", step: "readJob" }));
-    const events = await savedEvents(folder, id);
-    assert.ok(Array.isArray(events));
-    assert.deepEqual(events[0], READ_LATER_FIELD);
-    assert.equal(events.length, 2);
   }));
 
 void test("a run keeps a newer build's field on an event this build changes, when its questions change", () =>

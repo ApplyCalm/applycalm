@@ -144,9 +144,12 @@ void test(
     try {
       const { page } = app;
       const [held] = (await hand.job(application)).forms ?? [];
-      assert.equal(held?.ready, true);
-      const sent = { application, form: held.form };
+      const site = new URL(SENDS).host;
+      assert.deepEqual([held?.site, held?.ready], [site, true]);
+      const sent = { application, form: held?.form ?? "" };
+      assert.equal((await hand.call("sendHeldForm", sent)).done, false);
       const tab = await hand.watches(application);
+      assert.equal(tab, held?.tab);
       assert.equal((await hand.call("sendHeldForm", sent)).done, false);
       await hand.takes(tab);
       assert.equal(submitted(), before);
@@ -154,9 +157,10 @@ void test(
       await until("the form at its site", () => (submitted() > before ? true : undefined));
       await goesOn(page, working);
       await page.goto(`applycalm://app/index.html#workspace/${application}`);
-      const site = new URL(SENDS).host;
       await shown(page.getByText(say("feed.heldSent", { site })), { timeout: STEP_MS });
+      assert.equal((await hand.call("sendHeldForm", sent)).done, false);
       assert.equal(submitted(), before + 1);
+      assert.deepEqual((await hand.job(application)).forms, []);
     } finally {
       await made.close();
     }

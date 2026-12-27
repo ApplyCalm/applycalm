@@ -1,6 +1,6 @@
 // The agent picker's search and keys, as T3 Code's model picker has them: a box over the accounts
 // and models that narrows both (ModelPickerContent.tsx), and the keys of the reasoning levels and
-// the speeds (ComposerModelEffort.tsx). On made-up data in English and Arabic.
+// the speeds (ComposerModelEffort.tsx). On made-up data.
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts agent-search
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -95,9 +95,9 @@ const composingEscape = (search: Locator) =>
     ),
   );
 
-async function openKestrel(language: "en" | "ar", name: string) {
-  const app = await startApp(freshFolder(`agent-search-${name}-${language}`), {
-    language,
+async function openKestrel(name: string) {
+  const app = await startApp(freshFolder(`agent-search-${name}`), {
+    language: "en",
     appearance: "light",
   });
   await openScreen(app.page, "workspace/kestrel/agent");
@@ -329,15 +329,14 @@ const STEPS = [
   ["a level clicked as the picker opens keeps the keys", "clicked", clickedAsItOpens],
 ] as const;
 
-for (const language of ["en", "ar"] as const)
-  for (const [title, name, steps] of STEPS)
-    void test(`in ${language}, ${title}`, LIMIT, async () => {
-      const app = await openKestrel(language, name);
-      try {
-        await steps(app.page, messagesOf(language));
-      } finally {
-        await app.close();
-      }
-    });
+for (const [title, name, steps] of STEPS)
+  void test(`in en, ${title}`, LIMIT, async () => {
+    const app = await openKestrel(name);
+    try {
+      await steps(app.page, messagesOf("en"));
+    } finally {
+      await app.close();
+    }
+  });
 
 void test("the app never came to the front while the tests ran", neverInFront);

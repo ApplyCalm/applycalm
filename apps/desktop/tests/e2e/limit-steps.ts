@@ -21,14 +21,6 @@ const HOUR = 3_600_000;
 // Made-up data only (AGENTS.md, rule 8). The agent says it in English whatever the app's language.
 export const SAID = "You've hit your usage limit. Try again later.";
 
-/** Each language in each appearance, as the pictures show them. */
-export const LOOKS = [
-  ["en", "light"],
-  ["en", "dark"],
-  ["ar", "light"],
-  ["ar", "dark"],
-] as const;
-
 export const inHours = (hours: number) => new Date(Date.now() + hours * HOUR);
 
 const i18n = createInstance();

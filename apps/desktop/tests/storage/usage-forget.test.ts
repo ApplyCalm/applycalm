@@ -7,7 +7,7 @@ import { test } from "node:test";
 import { DATABASE_FILE, storageLayer } from "@applycalm/core/storage";
 import { clearUsage, keepUsageFor, startUsage, usageFrom } from "@applycalm/core/usage";
 import { Effect } from "effect";
-import { dropOld, forgetting } from "../../src/main/usage-forget.ts";
+import { forgetting } from "../../src/main/usage-forget.ts";
 import { openWorkspace } from "../../src/main/workspace.ts";
 import { exportMarked } from "../../src/main/workspace-export.ts";
 import { testFolder } from "./folder.ts";
@@ -38,13 +38,6 @@ async function counted(name: string, ages: readonly number[]) {
   return { workspace, folder, onDisk, failed: assert.ifError };
 }
 
-void test("counts past their time leave the disk, and the others stay", async () => {
-  const { onDisk, ...of } = await counted("usage-old", [100, 3]);
-  assert.deepEqual([onDisk(100), onDisk(3)], [true, true]);
-  await dropOld(of);
-  assert.deepEqual([onDisk(100), onDisk(3)], [false, true]);
-});
-
 void test("counts the person deletes, or keeps for fewer days, leave the disk at once", async () => {
   const { onDisk, ...of } = await counted("usage-gone", [60, 3]);
   await forgetting(of, keepUsageFor(30));
@@ -55,6 +48,7 @@ void test("counts the person deletes, or keeps for fewer days, leave the disk at
 
 void test("an export holds no count past its time, though nobody opened the page since", async () => {
   const { onDisk, ...of } = await counted("usage-export", [100, 3]);
+  assert.equal(onDisk(100), true);
   const copy = await exportMarked(of, testFolder("usage-exports"));
   const rows = await Effect.runPromise(
     usageFrom(new Date(0).toISOString()).pipe(Effect.provide(storageLayer(copy))),

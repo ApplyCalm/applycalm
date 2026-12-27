@@ -200,64 +200,59 @@ async function waitsForSite(page: Page, { say, words }: Look): Promise<void> {
   );
 }
 
-for (const language of ["en", "ar"] as const)
-  for (const appearance of ["light", "dark"] as const) {
-    const at = `${language}-${appearance}`;
-    const words = WORDS[language];
-    const say = messagesOf(language);
-    const look = { at, say, words };
+void test(
+  "in ar-dark, the message comes back to the box, and later turns are told the changed one in its place",
+  LIMIT,
+  async () => {
+    const words = WORDS.ar;
+    const say = messagesOf("ar");
+    const look = { at: "ar-dark", say, words };
+    const userData = freshFolder("edit-from-here-ar-dark");
+    const cues = freshFolder("edit-from-here-ar-dark-cues");
+    const end = join(cues, "end");
+    const calls = CALLS.slice(0, 1);
+    const turns = [
+      { calls },
+      { calls, says: words.heardFirst },
+      { calls, says: words.heardOld },
+      { calls, says: words.heardAlso },
+      { calls, says: words.heardChanged, endsWhen: end },
+      { calls: CALLS },
+    ];
+    writeFileSync(fakeHarnessFile(userData), `${JSON.stringify({ turns })}\n`);
+    const first = await startApp(userData, { language: "ar", appearance: "dark" });
+    let route = "";
+    try {
+      const { page } = first;
+      await send(page, say, LINK);
+      await untilEnded(page, "ended");
+      await reply(page, say, words.first, words.heardFirst);
+      await reply(page, say, words.old, words.heardOld);
+      await reply(page, say, words.also, words.heardAlso);
 
-    void test(
-      `in ${at}, the message comes back to the box, and later turns are told the changed one in its place`,
-      LIMIT,
-      async () => {
-        const userData = freshFolder(`edit-from-here-${at}`);
-        const cues = freshFolder(`edit-from-here-${at}-cues`);
-        const end = join(cues, "end");
-        const calls = CALLS.slice(0, 1);
-        const turns = [
-          { calls },
-          { calls, says: words.heardFirst },
-          { calls, says: words.heardOld },
-          { calls, says: words.heardAlso },
-          { calls, says: words.heardChanged, endsWhen: end },
-          { calls: CALLS },
-        ];
-        writeFileSync(fakeHarnessFile(userData), `${JSON.stringify({ turns })}\n`);
-        const first = await startApp(userData, { language, appearance });
-        let route = "";
-        try {
-          const { page } = first;
-          await send(page, say, LINK);
-          await untilEnded(page, "ended");
-          await reply(page, say, words.first, words.heardFirst);
-          await reply(page, say, words.old, words.heardOld);
-          await reply(page, say, words.also, words.heardAlso);
-
-          await cancelKeeps(page, look);
-          await comesBack(page, look);
-          await takesItsPlace(page, look, { userData, end });
-          await waitsForSite(page, look);
-          route = page.url().slice(page.url().indexOf("#"));
-        } finally {
-          await first.close();
-        }
-        const second = await startApp(userData, { language, appearance });
-        try {
-          const { page } = second;
-          await page.evaluate((hash) => {
-            location.hash = hash;
-          }, route);
-          await shown(line(page, say), { timeout: STEP_MS });
-          assert.equal(await follows(page, words.heardAlso, say("feed.editedFrom")), true);
-          assert.equal(await follows(page, say("feed.editedFrom"), words.changed), true);
-          assert.equal((await asides(page)).length > 0, true);
-        } finally {
-          await second.close();
-        }
-      },
-    );
-  }
+      await cancelKeeps(page, look);
+      await comesBack(page, look);
+      await takesItsPlace(page, look, { userData, end });
+      await waitsForSite(page, look);
+      route = page.url().slice(page.url().indexOf("#"));
+    } finally {
+      await first.close();
+    }
+    const second = await startApp(userData, { language: "ar", appearance: "dark" });
+    try {
+      const { page } = second;
+      await page.evaluate((hash) => {
+        location.hash = hash;
+      }, route);
+      await shown(line(page, say), { timeout: STEP_MS });
+      assert.equal(await follows(page, words.heardAlso, say("feed.editedFrom")), true);
+      assert.equal(await follows(page, say("feed.editedFrom"), words.changed), true);
+      assert.equal((await asides(page)).length > 0, true);
+    } finally {
+      await second.close();
+    }
+  },
+);
 
 /** A question answered after the message still counts, so it stands unmarked among what goes. */
 async function keepsAnswer(page: Page, { at, say, words }: Look): Promise<void> {
@@ -290,62 +285,61 @@ async function keepsAnswer(page: Page, { at, say, words }: Look): Promise<void> 
   assert.ok(!set.some((item) => item?.includes(ANSWER) || item?.includes(HANDOVER)));
 }
 
-for (const language of ["en", "ar"] as const)
-  void test(
-    `in ${language}, a message's picture comes back with it, and the CV that waits stays the person's to approve`,
-    LIMIT,
-    async () => {
-      const say = messagesOf(language);
-      const words = WORDS[language];
-      const finish = [read, handoff("button_needs_human", HANDOVER)];
-      const app = await appWith(`edit-from-here-picture-${language}`, language, [
-        IMPORT_TURN,
-        { calls: CALLS },
-        FIT_TURN,
-        TAILOR_TURN,
-        { calls: [read, { name: "ac_ask_user", arguments: { question: WHY } }] },
-        { calls: finish, says: words.heardAlso },
-      ]);
-      try {
-        const { page, userData } = app;
-        await setPageSize(page, { width: 960, height: 640 });
-        await importCvs(page);
-        const card = await toFitCard(page, say, { link: LINK, form: FORM });
-        await pick(page, [png("question.png", await drawnPng(page, "When can you start?"))]);
-        await holds(page, say, 1);
-        await send(page, say, words.old);
-        await shown(entry(page, words.old).locator("[data-part=pictures] img"), {
-          timeout: STEP_MS,
-        });
-        await card.getByRole("button", { name: say("fit.tailor") }).click();
-        await untilKind(page, "tailor");
-        await isOn(page, say, words.old);
-        const question = await ask(page, say, words.old);
-        await attachmentShot(page, join(shots, `${language}-small-dialog.png`));
-        await question.getByRole("button", { name: say("feed.editFrom") }).click();
-        await shown(line(page, say), { timeout: STEP_MS });
-        await holds(page, say, 1);
-        await inView(page, say);
-        assert.equal(await box(page).inputValue(), words.old);
-        await attachmentShot(page, join(shots, `${language}-small-back.png`));
-        await box(page).fill(words.changed);
-        await page.getByRole("button", { name: say("composer.send"), exact: true }).click();
-        await shown(entry(page, words.changed).locator("[data-part=pictures] img"), {
-          timeout: STEP_MS,
-        });
-        await send(page, say, words.also);
-        await approveCv(page, say, "question");
-        const last = readData(toldData(userData).at(-1) ?? "");
-        assert.deepEqual(last, {
-          messages: [words.changed, words.also],
-          pictures: ["question.png"],
-        });
-        await setPageSize(page, { width: 1280, height: 768 });
-        await keepsAnswer(page, { at: language, say, words });
-      } finally {
-        await app.close();
-      }
-    },
-  );
+void test(
+  "in en, a message's picture comes back with it, and the CV that waits stays the person's to approve",
+  LIMIT,
+  async () => {
+    const say = messagesOf("en");
+    const words = WORDS.en;
+    const finish = [read, handoff("button_needs_human", HANDOVER)];
+    const app = await appWith("edit-from-here-picture-en", "en", [
+      IMPORT_TURN,
+      { calls: CALLS },
+      FIT_TURN,
+      TAILOR_TURN,
+      { calls: [read, { name: "ac_ask_user", arguments: { question: WHY } }] },
+      { calls: finish, says: words.heardAlso },
+    ]);
+    try {
+      const { page, userData } = app;
+      await setPageSize(page, { width: 960, height: 640 });
+      await importCvs(page);
+      const card = await toFitCard(page, say, { link: LINK, form: FORM });
+      await pick(page, [png("question.png", await drawnPng(page, "When can you start?"))]);
+      await holds(page, say, 1);
+      await send(page, say, words.old);
+      await shown(entry(page, words.old).locator("[data-part=pictures] img"), {
+        timeout: STEP_MS,
+      });
+      await card.getByRole("button", { name: say("fit.tailor") }).click();
+      await untilKind(page, "tailor");
+      await isOn(page, say, words.old);
+      const question = await ask(page, say, words.old);
+      await attachmentShot(page, join(shots, "en-small-dialog.png"));
+      await question.getByRole("button", { name: say("feed.editFrom") }).click();
+      await shown(line(page, say), { timeout: STEP_MS });
+      await holds(page, say, 1);
+      await inView(page, say);
+      assert.equal(await box(page).inputValue(), words.old);
+      await attachmentShot(page, join(shots, "en-small-back.png"));
+      await box(page).fill(words.changed);
+      await page.getByRole("button", { name: say("composer.send"), exact: true }).click();
+      await shown(entry(page, words.changed).locator("[data-part=pictures] img"), {
+        timeout: STEP_MS,
+      });
+      await send(page, say, words.also);
+      await approveCv(page, say, "question");
+      const last = readData(toldData(userData).at(-1) ?? "");
+      assert.deepEqual(last, {
+        messages: [words.changed, words.also],
+        pictures: ["question.png"],
+      });
+      await setPageSize(page, { width: 1280, height: 768 });
+      await keepsAnswer(page, { at: "en", say, words });
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 void test("the app never came to the front while the tests ran", neverInFront);

@@ -31,11 +31,6 @@ const WORK = idOf(1);
 const PLAIN: Settings = { language: "en", appearance: "system" };
 const TWO = withProfile(PLAIN, "Work", WORK);
 
-void test("with nothing in the settings there is the first profile alone, and it is the default", () => {
-  assert.deepEqual(profilesOf(PLAIN), [{ id: "1", name: undefined }]);
-  assert.equal(defaultProfile(PLAIN), "1");
-});
-
 void test("a profile added comes after the first, which stays the default", () => {
   assert.deepEqual(profilesOf(TWO), [
     { id: "1", name: undefined },

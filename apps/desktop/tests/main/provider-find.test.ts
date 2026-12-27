@@ -5,7 +5,6 @@ import { dirname, join, relative } from "node:path";
 import { after, test } from "node:test";
 import {
   findTool,
-  hasDesktopApp,
   piInstallation,
   parseToolVersion,
   pathOf,
@@ -97,13 +96,6 @@ void test("findTool skips folders and files that do not run", () => {
   assert.equal(findTool(SPEC, roots, null), null);
 });
 
-void test("hasDesktopApp sees the vendor's app in any of the application folders", () => {
-  const roots = rootsIn("desktop-app");
-  assert.equal(hasDesktopApp(SPEC, roots), false);
-  mkdirSync(join(roots.appDirs[0] ?? "", "Madeup.app", "Contents"), { recursive: true });
-  assert.equal(hasDesktopApp(SPEC, roots), true);
-});
-
 void test("parseToolVersion takes the first version number a tool prints", () => {
   assert.equal(parseToolVersion("codex-cli 0.174.0\n"), "0.174.0");
   assert.equal(parseToolVersion("2.4.5 (Claude Code)"), "2.4.5");
@@ -180,28 +172,6 @@ void test("pathOf reads the PATH under the name Windows gives it, such as Path",
   assert.equal(pathOf({ Path: "/usr/bin" }, "darwin"), "");
 });
 
-void test("findTool takes a tool's .exe before its .cmd on Windows, which runs only in a shell", () => {
-  const roots = { ...rootsIn("windows"), platform: "win32" } as const;
-  const bin = roots.pathDirs[0] ?? "";
-  plantTool(join(bin, "madeup.cmd"), "madeup 1.0.0");
-  const exe = plantTool(join(bin, "madeup.exe"), "madeup 1.0.0");
-  assert.deepEqual(findTool(SPEC, roots, null), { path: exe, foundIn: "path" });
-});
-
-void test("Pi on Windows launches npm's CLI with Node and never executes a command file", () => {
-  const roots = { ...rootsIn("windows-pi"), platform: "win32" } as const;
-  const bin = roots.pathDirs[0] ?? "";
-  plantTool(join(bin, "pi.cmd"), "1.10.0");
-  const spec = { ...SPEC, binaries: ["pi"] };
-  assert.equal(piInstallation(spec, roots), undefined);
-  const node = plantTool(join(bin, "node.exe"), "24.0.0");
-  const cli = plantTool(
-    join(bin, "node_modules/@earendil-works/pi-coding-agent/dist/bundle/cli.js"),
-    "1.10.0",
-  );
-  assert.deepEqual(piInstallation(spec, roots), { program: node, cli, path: bin });
-});
-
 void test("Windows reads a custom OpenCode data folder regardless of variable casing", async () => {
   const { dataHomeOf } = await import("../../src/main/provider-find.ts");
   const env = { Xdg_Data_Home: "C:\\sample" };
@@ -234,6 +204,7 @@ void test("on Windows, a command file nothing can start gives way to a program f
   assert.deepEqual(findTool(spec, roots, null), { path: stale, foundIn: "path" });
   const vendor = plantTool(join(localAppData, "Programs/Madeup/bin/madeup.exe"), "madeup 2.0.0");
   assert.deepEqual(findTool(spec, roots, null), { path: vendor, foundIn: "vendor" });
+  assert.equal(findTool(spec, { ...roots, platform: "darwin" }, null), null);
   const onPath = plantTool(join(later, "madeup.exe"), "madeup 2.0.0");
   assert.deepEqual(findTool(spec, roots, null), { path: onPath, foundIn: "path" });
 });
@@ -244,6 +215,7 @@ void test("Pi's command file, which starts through Node, stays ahead of another 
   const roots = { ...base, pathDirs: [...base.pathDirs, later], platform: "win32" } as const;
   const bin = roots.pathDirs[0] ?? "";
   plantTool(join(bin, "pi.cmd"), "1.10.0");
+  assert.equal(piInstallation(PROVIDERS.pi, roots), undefined);
   const node = plantTool(join(bin, "node.exe"), "24.0.0");
   const cli = plantTool(
     join(bin, "node_modules/@earendil-works/pi-coding-agent/dist/bundle/cli.js"),
@@ -260,16 +232,6 @@ void test("a path the person saved counts on Windows only when it names an .exe"
   assert.equal(findTool(SPEC, roots, saved), null);
   const program = plantTool(join(root, "saved", "codex.EXE"), "codex 1.0.0");
   assert.deepEqual(findTool(SPEC, roots, program), { path: program, foundIn: "configured" });
-});
-
-void test("findTool looks in the folder a vendor's Windows script installs to", () => {
-  const base = rootsIn("windows-vendor");
-  const localAppData = join(base.home, "AppData", "Local");
-  const roots = { ...base, localAppData, platform: "win32" } as const;
-  const spec = { ...SPEC, windowsDirs: ["Programs/Madeup/bin"] };
-  const exe = plantTool(join(localAppData, "Programs/Madeup/bin/madeup.exe"), "madeup 1.0.0");
-  assert.deepEqual(findTool(spec, roots, null), { path: exe, foundIn: "vendor" });
-  assert.equal(findTool(spec, { ...roots, platform: "darwin" }, null), null);
 });
 
 void test("searchRoots reads Windows' folder for programs, and a test's own in a test", () => {

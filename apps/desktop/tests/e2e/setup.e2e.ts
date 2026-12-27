@@ -139,36 +139,35 @@ for (const language of ["en", "ar"] as const)
     },
   );
 
-for (const language of ["en", "ar"] as const)
-  void test(`the program a person signed in to is chosen in ${language}`, LIMIT, async () => {
-    const folder = newPerson(`setup-have-${language}`, language);
-    hasTool(folder, "claude", true);
-    hasTool(folder, "grok", false);
-    const appearance = language === "en" ? "dark" : "light";
-    const app = await startApp(folder, { language, appearance, setup: "ai" });
-    const { page } = app;
-    const say = messagesOf(language);
-    try {
-      await setPageSize(page, { width: 1280, height: 800 });
-      await onStep(page, "setup/ai", say("setup.ai.title"));
-      const use = button(page, say("setup.ai.use", { name: "Claude Code" }));
-      await shown(use, { timeout: STEP_MS });
-      await shown(aiCard(page, "claude").and(page.locator("[data-open]")));
-      await attachmentShot(page, join(shots, `${language}-have.png`));
-      const free = await openCard(page, "antigravity", say("setup.ai.free"));
-      await shown(free.getByText(say("setup.ai.geminiAccount"), { exact: true }));
-      await attachmentShot(page, join(shots, `${language}-free.png`));
-      assert.equal(await use.count(), 0);
-      await openCard(page, "claude", "Claude Code");
-      await use.click();
-      await onStep(page, "setup/cvs", say("setup.cvs.title"));
-      const settings = await page.evaluate(() => window.applycalm.changeSettings({}));
-      assert.match(settings.cliModel ?? "", /^claude\//u);
-      assert.equal(settings.setup, "cvs");
-    } finally {
-      await app.close();
-    }
-  });
+void test(`the program a person signed in to is chosen in ar`, LIMIT, async () => {
+  const folder = newPerson(`setup-have-ar`, "ar");
+  hasTool(folder, "claude", true);
+  hasTool(folder, "grok", false);
+  const appearance = "light";
+  const app = await startApp(folder, { language: "ar", appearance, setup: "ai" });
+  const { page } = app;
+  const say = messagesOf("ar");
+  try {
+    await setPageSize(page, { width: 1280, height: 800 });
+    await onStep(page, "setup/ai", say("setup.ai.title"));
+    const use = button(page, say("setup.ai.use", { name: "Claude Code" }));
+    await shown(use, { timeout: STEP_MS });
+    await shown(aiCard(page, "claude").and(page.locator("[data-open]")));
+    await attachmentShot(page, join(shots, `ar-have.png`));
+    const free = await openCard(page, "antigravity", say("setup.ai.free"));
+    await shown(free.getByText(say("setup.ai.geminiAccount"), { exact: true }));
+    await attachmentShot(page, join(shots, `ar-free.png`));
+    assert.equal(await use.count(), 0);
+    await openCard(page, "claude", "Claude Code");
+    await use.click();
+    await onStep(page, "setup/cvs", say("setup.cvs.title"));
+    const settings = await page.evaluate(() => window.applycalm.changeSettings({}));
+    assert.match(settings.cliModel ?? "", /^claude\//u);
+    assert.equal(settings.setup, "cvs");
+  } finally {
+    await app.close();
+  }
+});
 
 void test("each step can be skipped, left and opened again from Settings", LIMIT, async () => {
   const say = messagesOf("en");

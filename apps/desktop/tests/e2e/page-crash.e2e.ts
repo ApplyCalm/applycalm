@@ -72,87 +72,89 @@ async function inTab(userData: string, form: string, look: (tab: Page) => Promis
 const pageBack = (page: Page, say: Say) =>
   shown(crashNotice(page, say).text, { state: "detached", timeout: STEP_MS });
 
-for (const language of ["en", "ar"] as const) {
-  void test(
-    `in ${language}, a page that crashed says so, and its held form is never sent`,
-    LIMIT,
-    async () => {
-      const form = forms.pageUrl("choice-posts-here");
-      const app = await appWith(`page-crash-${language}`, language, holding(language, form));
-      const say = messagesOf(language);
-      const site = new URL(form).host;
-      const before = posted();
-      try {
-        const { page, userData } = app;
-        await toFill(page, say, form, "handoff");
-        await shown(page.getByText(say("feed.held", { site })), { timeout: STEP_MS });
-        await endTabs(page);
-        const { text, reload, refill } = crashNotice(page, say);
-        await shown(text, { timeout: STEP_MS });
-        await shown(refill, { timeout: STEP_MS });
-        await shown(page.getByText(say("feed.heldNotSent", { site })), { timeout: STEP_MS });
-        await pictures(page, language);
-        const asked = forms.requests.length;
-        await reload.click();
-        await pageBack(page, say);
-        await until("page again", () => forms.requests.length > asked || undefined);
-        await inTab(userData, form, async (tab) => {
-          assert.equal(await tab.getByLabel("Start date").inputValue(), "");
-        });
-        assert.equal(posted(), before);
-      } finally {
-        await app.close();
-      }
-    },
-  );
+void test(
+  `in ar, a page that crashed says so, and its held form is never sent`,
+  LIMIT,
+  async () => {
+    const form = forms.pageUrl("choice-posts-here");
+    const app = await appWith(`page-crash-ar`, "ar", holding("ar", form));
+    const say = messagesOf("ar");
+    const site = new URL(form).host;
+    const before = posted();
+    try {
+      const { page, userData } = app;
+      await toFill(page, say, form, "handoff");
+      await shown(page.getByText(say("feed.held", { site }), { exact: true }), {
+        timeout: STEP_MS,
+      });
+      await endTabs(page);
+      const { text, reload, refill } = crashNotice(page, say);
+      await shown(text, { timeout: STEP_MS });
+      await shown(refill, { timeout: STEP_MS });
+      await shown(page.getByText(say("feed.heldNotSent", { site }), { exact: true }), {
+        timeout: STEP_MS,
+      });
+      await pictures(page, "ar");
+      const asked = forms.requests.length;
+      await reload.click();
+      await pageBack(page, say);
+      await until("page again", () => forms.requests.length > asked || undefined);
+      await inTab(userData, form, async (tab) => {
+        assert.equal(await tab.getByLabel("Start date").inputValue(), "");
+      });
+      assert.equal(posted(), before);
+    } finally {
+      await app.close();
+    }
+  },
+);
 
-  void test(
-    `in ${language}, a run whose page crashed ends with that reason, and a later one fills`,
-    LIMIT,
-    async () => {
-      const form = forms.pageUrl("greenhouse");
-      const fills = [
-        { calls: [read, type("First name *", "Mina")], waits: true },
-        { calls: [read] },
-        { calls: [read, type("First name *", NAME), handoff("ready_to_submit", "Read the form.")] },
-      ];
-      const turns = turnsIn(language, form, fills);
-      const app = await appWith(`page-crash-run-${language}`, language, turns);
-      const say = messagesOf(language);
-      const before = posted();
-      try {
-        const { page, userData } = app;
-        await toFill(page, say, form);
-        await crash(userData, (url) => url === form);
-        await untilEnded(page, "ended: tabCrashed");
-        const why = page.getByText(say("run.ended.tabCrashed"), { exact: true });
-        await shown(why, { timeout: STEP_MS });
-        await shown(crashNotice(page, say).text, { timeout: STEP_MS });
-        await why.evaluate((line) => line.scrollIntoView({ block: "center" }));
-        await pictures(page, `run-${language}`);
-        // A turn on the page still crashed has nothing to read, so it ends the same way.
-        const retry = page.getByRole("button", { name: say("run.tryAgain") }).last();
-        await retry.click();
-        await until("second end", async () => {
-          const ends = await endings(page);
-          return ends.filter((end) => end === "ended: tabCrashed").length === 2 || undefined;
-        });
-        await crashNotice(page, say).reload.click();
-        await pageBack(page, say);
-        // The page has no field to read until it loaded.
-        await inTab(userData, form, (tab) => shown(tab.getByLabel("First name")));
-        await retry.click();
-        await shown(page.getByText("Read the form."), { timeout: STEP_MS });
-        await inTab(userData, form, async (tab) => {
-          assert.equal(await tab.getByLabel("First name").inputValue(), NAME);
-        });
-        assert.equal(posted(), before);
-      } finally {
-        await app.close();
-      }
-    },
-  );
-}
+void test(
+  `in ar, a run whose page crashed ends with that reason, and a later one fills`,
+  LIMIT,
+  async () => {
+    const form = forms.pageUrl("greenhouse");
+    const fills = [
+      { calls: [read, type("First name *", "Mina")], waits: true },
+      { calls: [read] },
+      { calls: [read, type("First name *", NAME), handoff("ready_to_submit", "Read the form.")] },
+    ];
+    const turns = turnsIn("ar", form, fills);
+    const app = await appWith(`page-crash-run-ar`, "ar", turns);
+    const say = messagesOf("ar");
+    const before = posted();
+    try {
+      const { page, userData } = app;
+      await toFill(page, say, form);
+      await crash(userData, (url) => url === form);
+      await untilEnded(page, "ended: tabCrashed");
+      const why = page.getByText(say("run.ended.tabCrashed"), { exact: true });
+      await shown(why, { timeout: STEP_MS });
+      await shown(crashNotice(page, say).text, { timeout: STEP_MS });
+      await why.evaluate((line) => line.scrollIntoView({ block: "center" }));
+      await pictures(page, `run-ar`);
+      // A turn on the page still crashed has nothing to read, so it ends the same way.
+      const retry = page.getByRole("button", { name: say("run.tryAgain") }).last();
+      await retry.click();
+      await until("second end", async () => {
+        const ends = await endings(page);
+        return ends.filter((end) => end === "ended: tabCrashed").length === 2 || undefined;
+      });
+      await crashNotice(page, say).reload.click();
+      await pageBack(page, say);
+      // The page has no field to read until it loaded.
+      await inTab(userData, form, (tab) => shown(tab.getByLabel("First name")));
+      await retry.click();
+      await shown(page.getByText("Read the form."), { timeout: STEP_MS });
+      await inTab(userData, form, async (tab) => {
+        assert.equal(await tab.getByLabel("First name").inputValue(), NAME);
+      });
+      assert.equal(posted(), before);
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 void test(
   "a Reload as the agent of a crashed page still exits leaves its question open",

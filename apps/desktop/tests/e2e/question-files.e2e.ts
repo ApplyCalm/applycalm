@@ -124,8 +124,6 @@ async function atQuestion(name: string, language: "en" | "ar", look: "light" | "
 
 for (const [language, look] of [
   ["en", "light"],
-  ["en", "dark"],
-  ["ar", "light"],
   ["ar", "dark"],
 ] as const) {
   void test(

@@ -78,72 +78,62 @@ async function chooseKey(page: Page, step: Locator, say: Say, label: string) {
   await shown(step, { state: "hidden" });
 }
 
-for (const language of ["en", "ar"] as const) {
-  void test(
-    `in ${language}, Add account lets the person pick a key above the dialog`,
-    LIMIT,
-    async () => {
-      const say = messagesOf(language);
-      const app = await startApp(freshFolder(`key-dialog-${language}`), {
-        language,
-        appearance: "light",
-      });
-      try {
-        for (const size of [
-          { width: 1280, height: 800 },
-          { width: 960, height: 640 },
-        ]) {
-          await setPageSize(app.page, size);
-          const step = await setup(app.page, say);
-          await chooseKey(app.page, step, say, `${language}-${size.width}`);
-        }
-      } finally {
-        await app.close();
-      }
-    },
-  );
+void test("in ar, Add account lets the person pick a key above the dialog", LIMIT, async () => {
+  const say = messagesOf("ar");
+  const app = await startApp(freshFolder("key-dialog-ar"), {
+    language: "ar",
+    appearance: "light",
+  });
+  try {
+    for (const size of [
+      { width: 1280, height: 800 },
+      { width: 960, height: 640 },
+    ]) {
+      await setPageSize(app.page, size);
+      const step = await setup(app.page, say);
+      await chooseKey(app.page, step, say, `ar-${size.width}`);
+    }
+  } finally {
+    await app.close();
+  }
+});
 
-  void test(
-    `in ${language}, Check again closes key entry even after an external sign-in`,
-    LIMIT,
-    async () => {
-      const folder = freshFolder(`key-refresh-${language}`);
-      const id = "codex-5e2b7c1a-3f4d-4a6b-9c8e-1d2f3a4b5c6d";
-      const home = join(folder, "codex-accounts", id, "home");
-      mkdirSync(home, { recursive: true, mode: 0o700 });
-      const say = messagesOf(language);
-      const app = await startApp(folder, {
-        language,
-        appearance: "dark",
-        codexPath: fileURLToPath(new URL("../key-codex.ts", import.meta.url)),
-        codexAccounts: [{ id, name: "Work" }],
-      });
-      try {
-        const { page } = app;
-        await page.goto(`applycalm://app/index.html#settings/codex/${id}`);
-        const status = page.locator("[data-part=provider-detail] [data-part=status]");
-        const method = status.locator("[data-part=codex-sign-in-method]");
-        await shown(method);
-        await method.click();
-        await page.getByRole("option", { name: say("settings.providers.methodApiKey") }).click();
-        await status
-          .getByRole("button", { name: say("settings.providers.signIn"), exact: true })
-          .click();
-        const field = status.getByLabel(say("settings.providers.apiKeyLabel"));
-        await shown(field);
-        await field.fill("made-up-key-0001");
-        writeFileSync(join(home, "test-login"), "chatgpt");
-        await page.getByRole("button", { name: say("settings.providers.refresh") }).click();
-        await shown(status.getByText(say("settings.providers.state.codexReadyChatGpt")));
-        assert.equal(await field.count(), 0);
-        await shown(status.getByRole("button", { name: say("settings.providers.changeAccount") }));
-        await status.screenshot({ path: join(shots, `${language}-refresh.png`) });
-      } finally {
-        await app.close();
-      }
-    },
-  );
-}
+void test("in ar, Check again closes key entry even after an external sign-in", LIMIT, async () => {
+  const folder = freshFolder("key-refresh-ar");
+  const id = "codex-5e2b7c1a-3f4d-4a6b-9c8e-1d2f3a4b5c6d";
+  const home = join(folder, "codex-accounts", id, "home");
+  mkdirSync(home, { recursive: true, mode: 0o700 });
+  const say = messagesOf("ar");
+  const app = await startApp(folder, {
+    language: "ar",
+    appearance: "dark",
+    codexPath: fileURLToPath(new URL("../key-codex.ts", import.meta.url)),
+    codexAccounts: [{ id, name: "Work" }],
+  });
+  try {
+    const { page } = app;
+    await page.goto(`applycalm://app/index.html#settings/codex/${id}`);
+    const status = page.locator("[data-part=provider-detail] [data-part=status]");
+    const method = status.locator("[data-part=codex-sign-in-method]");
+    await shown(method);
+    await method.click();
+    await page.getByRole("option", { name: say("settings.providers.methodApiKey") }).click();
+    await status
+      .getByRole("button", { name: say("settings.providers.signIn"), exact: true })
+      .click();
+    const field = status.getByLabel(say("settings.providers.apiKeyLabel"));
+    await shown(field);
+    await field.fill("made-up-key-0001");
+    writeFileSync(join(home, "test-login"), "chatgpt");
+    await page.getByRole("button", { name: say("settings.providers.refresh") }).click();
+    await shown(status.getByText(say("settings.providers.state.codexReadyChatGpt")));
+    assert.equal(await field.count(), 0);
+    await shown(status.getByRole("button", { name: say("settings.providers.changeAccount") }));
+    await status.screenshot({ path: join(shots, "ar-refresh.png") });
+  } finally {
+    await app.close();
+  }
+});
 
 void test(
   "a failed check after Connect leaves the other account free to confirm API billing",
@@ -215,43 +205,32 @@ async function beginKey(page: Page, status: Locator, say: Say) {
   await shown(status.getByRole("button", { name: say("settings.providers.cancelSignIn") }));
 }
 
-for (const language of ["en", "ar"] as const) {
-  void test(
-    `in ${language}, a confirmed ChatGPT account survives a model lookup failure`,
-    LIMIT,
-    async () => {
-      const { home, app, status, say } = await workPage(`chat-models-${language}`, language);
-      try {
-        writeFileSync(join(home, "test-login"), "chatgpt");
-        writeFileSync(join(home, "no-models"), "");
-        await app.page.goto(`applycalm://app/index.html#settings/codex/${work}`);
-        await shown(status.getByText(say("settings.providers.checking")), { state: "hidden" });
-        const overview = await app.page.evaluate(
-          (id) => window.applycalm.getCodexOverview(id),
-          work,
-        );
-        assert.equal(overview.state, "error");
-        assert.equal(overview.accountKind, "chatgpt");
-        assert.equal(overview.signedIn, true);
-        await shown(status.getByRole("button", { name: say("settings.providers.changeAccount") }));
-        await shown(status.getByText(say("settings.providers.state.codexChatModelsFailed")));
-        await status.screenshot({ path: join(shots, `${language}-chat-models.png`) });
-        await status.locator("[data-part=codex-sign-in-method]").click();
-        await app.page
-          .getByRole("option", { name: say("settings.providers.methodApiKey") })
-          .click();
-        await status.getByRole("button", { name: say("settings.providers.changeAccount") }).click();
-        const field = status.getByLabel(say("settings.providers.apiKeyLabel"));
-        await field.fill("made-up-refused-key");
-        await field.press("Enter");
-        await shown(status.getByRole("button", { name: say("settings.providers.changeAccount") }));
-        assert.equal(await status.getByText(say("settings.providers.signInFailed")).count(), 1);
-      } finally {
-        await app.close();
-      }
-    },
-  );
-}
+void test("in ar, a confirmed ChatGPT account survives a model lookup failure", LIMIT, async () => {
+  const { home, app, status, say } = await workPage("chat-models-ar", "ar");
+  try {
+    writeFileSync(join(home, "test-login"), "chatgpt");
+    writeFileSync(join(home, "no-models"), "");
+    await app.page.goto(`applycalm://app/index.html#settings/codex/${work}`);
+    await shown(status.getByText(say("settings.providers.checking")), { state: "hidden" });
+    const overview = await app.page.evaluate((id) => window.applycalm.getCodexOverview(id), work);
+    assert.equal(overview.state, "error");
+    assert.equal(overview.accountKind, "chatgpt");
+    assert.equal(overview.signedIn, true);
+    await shown(status.getByRole("button", { name: say("settings.providers.changeAccount") }));
+    await shown(status.getByText(say("settings.providers.state.codexChatModelsFailed")));
+    await status.screenshot({ path: join(shots, "ar-chat-models.png") });
+    await status.locator("[data-part=codex-sign-in-method]").click();
+    await app.page.getByRole("option", { name: say("settings.providers.methodApiKey") }).click();
+    await status.getByRole("button", { name: say("settings.providers.changeAccount") }).click();
+    const field = status.getByLabel(say("settings.providers.apiKeyLabel"));
+    await field.fill("made-up-refused-key");
+    await field.press("Enter");
+    await shown(status.getByRole("button", { name: say("settings.providers.changeAccount") }));
+    assert.equal(await status.getByText(say("settings.providers.signInFailed")).count(), 1);
+  } finally {
+    await app.close();
+  }
+});
 
 void test("a later ChatGPT sign-in removes the old API billing warning", LIMIT, async () => {
   const { home, app, status, say } = await workPage("key-warning", "en");

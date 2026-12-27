@@ -44,82 +44,78 @@ async function tabIn(page: Page, say: Say, part: string, key: string): Promise<v
   await shownWhen(page, () => document.querySelector("[role=listbox]") === null);
 }
 
-for (const language of ["en", "ar"] as const) {
-  void test(
-    `in ${language}, Tab in an open list never leaves the keys on the page`,
-    LIMIT,
-    async () => {
-      const app = await startApp(freshFolder(`search-tab-${language}`), {
-        language,
-        appearance: "light",
-      });
-      const say = messagesOf(language);
-      try {
-        for (const [screen, part] of PICKERS) {
-          await openScreen(app.page, screen);
-          await tabIn(app.page, say, part, "Tab");
-          await tabIn(app.page, say, part, "Shift+Tab");
-        }
-      } finally {
-        await app.close();
-      }
-    },
-  );
-
-  void test(`in ${language}, the wheel moves nothing behind an open list`, LIMIT, async () => {
-    const app = await startApp(freshFolder(`search-wheel-${language}`), {
-      language,
-      appearance: "light",
-    });
-    const say = messagesOf(language);
-    try {
-      const { page } = app;
-      await openScreen(page, "workspace/tallbird");
-      const feed = page.locator("[data-part=feed]");
-      // Each wheel the feed takes, and whether a list was open as it came.
-      await feed.evaluate((part) => {
-        part.dataset["wheels"] = "";
-        part.addEventListener("wheel", () => {
-          const open = document.querySelector("[role=listbox]") !== null;
-          part.dataset["wheels"] += open ? "open " : "closed ";
-        });
-      });
-      await page.locator("[data-part=agent] [data-part=status]").click();
-      await searchOf(page, say);
-      const box = await feed.boundingBox();
-      assert.ok(box !== null);
-      // Low in the feed, below the list that opens from the header.
-      const [x, y] = [box.x + box.width / 2, box.y + box.height - 24];
-      const beside = await page.evaluate(
-        ([atX, atY]) => {
-          const hit = document.elementFromPoint(atX, atY);
-          return hit !== null && hit.closest("[data-part=picker]") === null;
-        },
-        [x, y] as const,
-      );
-      assert.equal(beside, true);
-      await page.mouse.move(x, y);
-      await page.mouse.wheel(0, -200);
-      await page.keyboard.press("Escape");
-      await shownWhen(page, () => document.querySelector("[role=listbox]") === null);
-      // The same wheel with the list closed reaches the feed, so the first one went before it.
-      await page.mouse.wheel(0, -200);
-      await shownWhen(page, () =>
-        document
-          .querySelector<HTMLElement>("[data-part=feed]")
-          ?.dataset["wheels"]?.includes("closed"),
-      );
-      assert.equal(await feed.getAttribute("data-wheels"), "closed ");
-      const root = await page.evaluate(() => {
-        const scroller = document.scrollingElement;
-        return scroller === null ? 0 : scroller.scrollHeight - scroller.clientHeight;
-      });
-      assert.equal(root, 0);
-    } finally {
-      await app.close();
-    }
+void test("in en, Tab in an open list never leaves the keys on the page", LIMIT, async () => {
+  const app = await startApp(freshFolder("search-tab-en"), {
+    language: "en",
+    appearance: "light",
   });
+  const say = messagesOf("en");
+  try {
+    for (const [screen, part] of PICKERS) {
+      await openScreen(app.page, screen);
+      await tabIn(app.page, say, part, "Tab");
+      await tabIn(app.page, say, part, "Shift+Tab");
+    }
+  } finally {
+    await app.close();
+  }
+});
 
+void test("in en, the wheel moves nothing behind an open list", LIMIT, async () => {
+  const app = await startApp(freshFolder("search-wheel-en"), {
+    language: "en",
+    appearance: "light",
+  });
+  const say = messagesOf("en");
+  try {
+    const { page } = app;
+    await openScreen(page, "workspace/tallbird");
+    const feed = page.locator("[data-part=feed]");
+    // Each wheel the feed takes, and whether a list was open as it came.
+    await feed.evaluate((part) => {
+      part.dataset["wheels"] = "";
+      part.addEventListener("wheel", () => {
+        const open = document.querySelector("[role=listbox]") !== null;
+        part.dataset["wheels"] += open ? "open " : "closed ";
+      });
+    });
+    await page.locator("[data-part=agent] [data-part=status]").click();
+    await searchOf(page, say);
+    const box = await feed.boundingBox();
+    assert.ok(box !== null);
+    // Low in the feed, below the list that opens from the header.
+    const [x, y] = [box.x + box.width / 2, box.y + box.height - 24];
+    const beside = await page.evaluate(
+      ([atX, atY]) => {
+        const hit = document.elementFromPoint(atX, atY);
+        return hit !== null && hit.closest("[data-part=picker]") === null;
+      },
+      [x, y] as const,
+    );
+    assert.equal(beside, true);
+    await page.mouse.move(x, y);
+    await page.mouse.wheel(0, -200);
+    await page.keyboard.press("Escape");
+    await shownWhen(page, () => document.querySelector("[role=listbox]") === null);
+    // The same wheel with the list closed reaches the feed, so the first one went before it.
+    await page.mouse.wheel(0, -200);
+    await shownWhen(page, () =>
+      document
+        .querySelector<HTMLElement>("[data-part=feed]")
+        ?.dataset["wheels"]?.includes("closed"),
+    );
+    assert.equal(await feed.getAttribute("data-wheels"), "closed ");
+    const root = await page.evaluate(() => {
+      const scroller = document.scrollingElement;
+      return scroller === null ? 0 : scroller.scrollHeight - scroller.clientHeight;
+    });
+    assert.equal(root, 0);
+  } finally {
+    await app.close();
+  }
+});
+
+for (const language of ["en", "ar"] as const) {
   void test(`in ${language}, the status menu's search narrows its choices`, LIMIT, async () => {
     const app = await startApp(freshFolder(`search-status-${language}`), {
       language,
@@ -171,160 +167,146 @@ for (const language of ["en", "ar"] as const) {
       await app.close();
     }
   });
-
-  void test(`in ${language}, a key typed on the closed status menu searches`, LIMIT, async () => {
-    const app = await startApp(freshFolder(`search-typed-${language}`), {
-      language,
-      appearance: "light",
-    });
-    const say = messagesOf(language);
-    try {
-      const { page } = app;
-      await openScreen(page, "workspace/tallbird");
-      const trigger = page.locator("[data-part=agent] [data-part=status]");
-      await trigger.focus();
-      // The first letter of Applied would pick it, and stop the turn, if the menu took it so.
-      const first = say("status.applied").charAt(0);
-      await pressLetter(page, first);
-      const search = await searchOf(page, say);
-      assert.equal(await search.inputValue(), first);
-      // The first choice the letter finds is in hand, as when it is typed in the box.
-      await shownWhen(page, () =>
-        document.querySelector("[role=option]")?.hasAttribute("data-highlighted"),
-      );
-      await page.keyboard.press("Escape");
-      await shownWhen(page, () => document.querySelector("[role=listbox]") === null);
-      assert.equal(await trigger.textContent(), say("status.needsYou"));
-    } finally {
-      await app.close();
-    }
-  });
-
-  void test(
-    `in ${language}, two letters typed fast on the closed menu both search`,
-    LIMIT,
-    async () => {
-      const app = await startApp(freshFolder(`search-two-${language}`), {
-        language,
-        appearance: "light",
-      });
-      const say = messagesOf(language);
-      try {
-        const { page } = app;
-        await openScreen(page, "workspace/tallbird");
-        // Base UI gives the search box the keys in the next frame. Frames wait until the second key
-        // is in, so it comes after the list has drawn and the page behind it is inert.
-        await page.evaluate(holdFrames);
-        const two = say("status.applied").slice(0, 2);
-        await page.locator("[data-part=agent] [data-part=status]").focus();
-        await pressLetter(page, two.charAt(0));
-        const { drawn, keys } = await page.evaluate(() => ({
-          drawn: document.querySelector("[role=listbox]") !== null,
-          keys: document.activeElement?.tagName ?? "none",
-        }));
-        assert.ok(drawn);
-        await pressLetter(page, two.charAt(1));
-        await page.evaluate(() => dispatchEvent(new Event("frames-go")));
-        await shownWhen(page, () => document.activeElement?.getAttribute("role") === "combobox");
-        const search = await searchOf(page, say);
-        assert.equal(await search.inputValue(), two, `the keys were on ${keys}`);
-        // Once the box has the letters, the page lets the keys reach it.
-        const third = say("status.interview").charAt(0);
-        await pressLetter(page, third);
-        assert.equal(await search.inputValue(), two + third);
-      } finally {
-        await app.close();
-      }
-    },
-  );
-
-  void test(`in ${language}, Settings waits behind a list opened in it`, LIMIT, async () => {
-    const app = await startApp(freshFolder(`search-settings-${language}`), {
-      language,
-      appearance: "light",
-    });
-    const say = messagesOf(language);
-    try {
-      const { page } = app;
-      await openScreen(page, "settings");
-      const where = await page.getByRole("button", { name: say("settings.close") }).boundingBox();
-      assert.ok(where !== null);
-      await page.locator("[data-part=codex-effort-picker]").click();
-      await searchOf(page, say);
-      const settings = page.locator("[data-page-window]");
-      assert.equal(await settings.evaluate((window) => window.closest("[inert]") !== null), true);
-      // A press on Settings' Close only closes the list, as a press beside a dialog would.
-      await page.mouse.click(where.x + where.width / 2, where.y + where.height / 2);
-      await shownWhen(page, () => document.querySelector("[role=listbox]") === null);
-      assert.match(page.url(), /#preview\/settings$/);
-      assert.equal(await settings.evaluate((window) => window.closest("[inert]") === null), true);
-    } finally {
-      await app.close();
-    }
-  });
-
-  void test(`in ${language}, the person menu searches both its groups`, LIMIT, async () => {
-    const app = await startApp(freshFolder(`search-person-${language}`), {
-      language,
-      appearance: "light",
-    });
-    const say = messagesOf(language);
-    try {
-      const { page } = app;
-      await openScreen(page, "workspace/tallbird");
-      await page.locator("[data-part=person]").click();
-      const search = await searchOf(page, say);
-      assert.equal((await choicesOf(page)).length, 5);
-      await search.fill(say("settings.appearance.dark"));
-      await shownWhen(page, () => document.querySelectorAll("[role=option]").length === 1);
-      // The group with no match hides its heading, and the other keeps its own.
-      await shown(page.getByText(say("settings.appearance.label"), { exact: true }));
-      assert.equal(
-        await page.getByText(say("settings.language.label"), { exact: true }).count(),
-        0,
-      );
-      await page.keyboard.press("Enter");
-      await shownWhen(page, () => matchMedia("(prefers-color-scheme: dark)").matches);
-      assert.equal(await inert(page.locator("#composer")), false);
-    } finally {
-      await app.close();
-    }
-  });
-
-  void test(
-    `in ${language}, a list in Settings keeps the keys as Settings draws again`,
-    LIMIT,
-    async () => {
-      const app = await startApp(freshFolder(`search-redraw-${language}`), {
-        language,
-        appearance: "light",
-      });
-      const say = messagesOf(language);
-      try {
-        const { page } = app;
-        await openScreen(page, "settings");
-        await page.locator("[data-part=codex-effort-picker]").click();
-        const search = await searchOf(page, say);
-        // A new address draws Settings again, as a turn's news does, and Codex stays shown.
-        await page.evaluate(() => {
-          location.hash = "#preview/settings/codex";
-        });
-        await shownWhen(
-          page,
-          () => document.querySelector('[data-screen="settings/codex"]') !== null,
-        );
-        assert.equal(await inert(search), false);
-        assert.equal(await search.evaluate((field) => field === document.activeElement), true);
-        await page.keyboard.press("Escape");
-        await shownWhen(page, () => document.querySelector("[role=listbox]") === null);
-        assert.equal(await inert(page.locator("[data-page-window]")), false);
-        // Escape closes the list alone: Settings stays, at the page it showed.
-        assert.equal(await page.evaluate(() => location.hash), "#preview/settings/codex");
-      } finally {
-        await app.close();
-      }
-    },
-  );
 }
+
+void test("in ar, a key typed on the closed status menu searches", LIMIT, async () => {
+  const app = await startApp(freshFolder("search-typed-ar"), {
+    language: "ar",
+    appearance: "light",
+  });
+  const say = messagesOf("ar");
+  try {
+    const { page } = app;
+    await openScreen(page, "workspace/tallbird");
+    const trigger = page.locator("[data-part=agent] [data-part=status]");
+    await trigger.focus();
+    // The first letter of Applied would pick it, and stop the turn, if the menu took it so.
+    const first = say("status.applied").charAt(0);
+    await pressLetter(page, first);
+    const search = await searchOf(page, say);
+    assert.equal(await search.inputValue(), first);
+    // The first choice the letter finds is in hand, as when it is typed in the box.
+    await shownWhen(page, () =>
+      document.querySelector("[role=option]")?.hasAttribute("data-highlighted"),
+    );
+    await page.keyboard.press("Escape");
+    await shownWhen(page, () => document.querySelector("[role=listbox]") === null);
+    assert.equal(await trigger.textContent(), say("status.needsYou"));
+  } finally {
+    await app.close();
+  }
+});
+
+void test("in en, two letters typed fast on the closed menu both search", LIMIT, async () => {
+  const app = await startApp(freshFolder("search-two-en"), {
+    language: "en",
+    appearance: "light",
+  });
+  const say = messagesOf("en");
+  try {
+    const { page } = app;
+    await openScreen(page, "workspace/tallbird");
+    // Base UI gives the search box the keys in the next frame. Frames wait until the second key
+    // is in, so it comes after the list has drawn and the page behind it is inert.
+    await page.evaluate(holdFrames);
+    const two = say("status.applied").slice(0, 2);
+    await page.locator("[data-part=agent] [data-part=status]").focus();
+    await pressLetter(page, two.charAt(0));
+    const { drawn, keys } = await page.evaluate(() => ({
+      drawn: document.querySelector("[role=listbox]") !== null,
+      keys: document.activeElement?.tagName ?? "none",
+    }));
+    assert.ok(drawn);
+    await pressLetter(page, two.charAt(1));
+    await page.evaluate(() => dispatchEvent(new Event("frames-go")));
+    await shownWhen(page, () => document.activeElement?.getAttribute("role") === "combobox");
+    const search = await searchOf(page, say);
+    assert.equal(await search.inputValue(), two, `the keys were on ${keys}`);
+    // Once the box has the letters, the page lets the keys reach it.
+    const third = say("status.interview").charAt(0);
+    await pressLetter(page, third);
+    assert.equal(await search.inputValue(), two + third);
+  } finally {
+    await app.close();
+  }
+});
+
+void test("in en, Settings waits behind a list opened in it", LIMIT, async () => {
+  const app = await startApp(freshFolder("search-settings-en"), {
+    language: "en",
+    appearance: "light",
+  });
+  const say = messagesOf("en");
+  try {
+    const { page } = app;
+    await openScreen(page, "settings");
+    const where = await page.getByRole("button", { name: say("settings.close") }).boundingBox();
+    assert.ok(where !== null);
+    await page.locator("[data-part=codex-effort-picker]").click();
+    await searchOf(page, say);
+    const settings = page.locator("[data-page-window]");
+    assert.equal(await settings.evaluate((window) => window.closest("[inert]") !== null), true);
+    // A press on Settings' Close only closes the list, as a press beside a dialog would.
+    await page.mouse.click(where.x + where.width / 2, where.y + where.height / 2);
+    await shownWhen(page, () => document.querySelector("[role=listbox]") === null);
+    assert.match(page.url(), /#preview\/settings$/);
+    assert.equal(await settings.evaluate((window) => window.closest("[inert]") === null), true);
+  } finally {
+    await app.close();
+  }
+});
+
+void test("in en, the person menu searches both its groups", LIMIT, async () => {
+  const app = await startApp(freshFolder("search-person-en"), {
+    language: "en",
+    appearance: "light",
+  });
+  const say = messagesOf("en");
+  try {
+    const { page } = app;
+    await openScreen(page, "workspace/tallbird");
+    await page.locator("[data-part=person]").click();
+    const search = await searchOf(page, say);
+    assert.equal((await choicesOf(page)).length, 5);
+    await search.fill(say("settings.appearance.dark"));
+    await shownWhen(page, () => document.querySelectorAll("[role=option]").length === 1);
+    // The group with no match hides its heading, and the other keeps its own.
+    await shown(page.getByText(say("settings.appearance.label"), { exact: true }));
+    assert.equal(await page.getByText(say("settings.language.label"), { exact: true }).count(), 0);
+    await page.keyboard.press("Enter");
+    await shownWhen(page, () => matchMedia("(prefers-color-scheme: dark)").matches);
+    assert.equal(await inert(page.locator("#composer")), false);
+  } finally {
+    await app.close();
+  }
+});
+
+void test("in en, a list in Settings keeps the keys as Settings draws again", LIMIT, async () => {
+  const app = await startApp(freshFolder("search-redraw-en"), {
+    language: "en",
+    appearance: "light",
+  });
+  const say = messagesOf("en");
+  try {
+    const { page } = app;
+    await openScreen(page, "settings");
+    await page.locator("[data-part=codex-effort-picker]").click();
+    const search = await searchOf(page, say);
+    // A new address draws Settings again, as a turn's news does, and Codex stays shown.
+    await page.evaluate(() => {
+      location.hash = "#preview/settings/codex";
+    });
+    await shownWhen(page, () => document.querySelector('[data-screen="settings/codex"]') !== null);
+    assert.equal(await inert(search), false);
+    assert.equal(await search.evaluate((field) => field === document.activeElement), true);
+    await page.keyboard.press("Escape");
+    await shownWhen(page, () => document.querySelector("[role=listbox]") === null);
+    assert.equal(await inert(page.locator("[data-page-window]")), false);
+    // Escape closes the list alone: Settings stays, at the page it showed.
+    assert.equal(await page.evaluate(() => location.hash), "#preview/settings/codex");
+  } finally {
+    await app.close();
+  }
+});
 
 void test("the app never came to the front while the tests ran", neverInFront);

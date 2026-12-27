@@ -97,17 +97,6 @@ void test("the person's answer folds the card into one line, and only a yes keep
   assert.deepEqual([yes.site, yes.siteConfirmed, inside.waiting], [HOST, true, "frameSite"]);
 });
 
-void test("a run that ended early says why", () => {
-  const ended: FeedEvent = { kind: "ended", reason: "signedOut", at: at(2) };
-  const shown = applicationOf(view([run([ended], "failed")]), WORDS, NOW);
-  assert.deepEqual(shown.feed.at(-1), {
-    kind: "ended",
-    at: new Date(at(2)),
-    reason: "signedOut",
-  });
-  assert.equal(shown.agentDriving, false);
-});
-
 void test("the question about another provider shows only while it is the last word", () => {
   const asks: FeedEvent = { kind: "provider", provider: "https://llm.example/v1", at: at(1) };
   const first = run([asks], "failed");

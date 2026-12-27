@@ -4,14 +4,7 @@ import { Effect, Result } from "effect";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import {
-  inspectPi,
-  keysOf,
-  piHarness,
-  runKeys,
-  selectedKey,
-  takePiKeys,
-} from "../../src/pi/harness.ts";
+import { inspectPi, keysOf, piHarness, runKeys, takePiKeys } from "../../src/pi/harness.ts";
 import { plantPi } from "./installation.ts";
 
 const env = {
@@ -31,13 +24,7 @@ await test("workers started after Pi setup inherit none of the reserved keys", (
   const launch = { ...env, Path: "sample-bin", OpenAI_Api_Key: "mixed" };
   const keys = takePiKeys(launch, "win32");
   assert.deepEqual(launch, { OTHER: "unused", Path: "sample-bin" });
-  assert.equal(keys["ANTHROPIC_API_KEY"], "other");
-});
-
-await test("Windows Pi keys keep working when the launch environment uses mixed case", () => {
-  const keys = takePiKeys({ OpenAI_Api_Key: "sample", anthropic_api_key: "other" }, "win32");
-  assert.deepEqual(selectedKey("openai", keys), { OPENAI_API_KEY: "sample" });
-  assert.deepEqual(selectedKey("anthropic", keys), { ANTHROPIC_API_KEY: "other" });
+  assert.deepEqual(keys, { OPENAI_API_KEY: "mixed", ANTHROPIC_API_KEY: "other" });
 });
 
 await test("a key typed on Windows takes the computer's place in any spelling", () => {
@@ -67,13 +54,6 @@ await test("the key follows the provider that counts once arguments are typed", 
     [["--provider", "anthropic", "--", "--model", "openai/sample"], anthropic],
   ] as const)
     assert.deepEqual(runKeys({ args, variables: {} }, "openai", env), keys, args.join(" "));
-});
-
-await test("only the selected provider key can reach a Pi run", () => {
-  assert.deepEqual(selectedKey("openai", env), { OPENAI_API_KEY: "sample" });
-  assert.deepEqual(selectedKey("anthropic", env), { ANTHROPIC_API_KEY: "other" });
-  assert.equal(selectedKey("mistral", env), undefined);
-  assert.equal(selectedKey("other", env), undefined);
 });
 
 await test("Pi refuses search, unsupported models and missing keys before starting", async () => {

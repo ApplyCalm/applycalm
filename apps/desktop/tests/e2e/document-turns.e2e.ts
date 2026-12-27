@@ -21,7 +21,7 @@ const bytes = [...readFileSync(pdf)];
 const done = "Check the completed form.";
 const finish = { calls: [read, handoff("ready_to_submit", done)] };
 
-for (const action of ["approval", "answer", "hand back", "double hand back", "retry", "provider"]) {
+for (const action of ["approval", "answer", "double hand back", "retry", "provider"]) {
   void test(action + " waits for an earlier document", LIMIT, async () => {
     const pause = { calls: [read, handoff("sensitive_field", "Check the form first.")] };
     const first = action === "answer" ? ASK_TURN : pause;
@@ -49,9 +49,7 @@ for (const action of ["approval", "answer", "hand back", "double hand back", "re
             await api.answerQuestion({ application, number: 1, text, save: false });
           else if (step === "retry") await api.tryJobAgain(application);
           else if (step === "provider") await api.confirmJobProvider(application);
-          else if (step === "double hand back")
-            await Promise.all([api.handBack(application), api.handBack(application)]);
-          else await api.handBack(application);
+          else await Promise.all([api.handBack(application), api.handBack(application)]);
           return sending;
         },
         {

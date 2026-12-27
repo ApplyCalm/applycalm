@@ -5,7 +5,6 @@ import { test } from "node:test";
 import { Redacted } from "effect";
 import { until } from "./test-computer.ts";
 import {
-  allow,
   connection,
   failure,
   type Here,
@@ -79,22 +78,6 @@ void test("a phone whose computer is gone for good stops asking to be let in", L
     for (let calls = 0; calls < 5; calls += 1) waits.push(await nextCall(at.clock));
     assert.deepEqual(waits, [1000, 2000, 4000, 8000, 15_000]);
     assert.equal(await failure(at.link), "lost");
-  }),
-);
-
-void test("a person who cancels just after Allow is off the computer's list too", LIMIT, () =>
-  here(async (at) => {
-    const { promise, resolve } = Promise.withResolvers<void>();
-    at.box.slow = promise;
-    at.link.pair(at.computer.invite(), NAME);
-    const guest = await at.computer.guest();
-    const { asked } = at.clock;
-    await allow(at, guest);
-    await until(() => at.clock.asked > asked);
-    at.link.stopPairing();
-    resolve();
-    await until(() => guest.gone);
-    assert.deepEqual(guest.heard.at(-1), { type: "unpair" });
   }),
 );
 

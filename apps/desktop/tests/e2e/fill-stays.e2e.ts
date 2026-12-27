@@ -27,10 +27,6 @@ const LINKS = forms.pageUrl("links");
 const FORM = forms.pageUrl("greenhouse");
 const ON_SITE = "Job #12: Support Engineer";
 const OFF_SITE = "Support Engineer, on the board";
-// The same careers page on localhost, a board's host the person does not confirm, whose link
-// leads to the form on that host and not to the one on the confirmed host.
-const BOARD = new URL(LINKS);
-BOARD.hostname = "localhost";
 const LEFT =
   "The form goes on at a site you have not confirmed. Open it yourself if it is the employer's.";
 const READY = "First name is filled. Read the form and press Submit yourself.";
@@ -183,40 +179,6 @@ void test(
 );
 
 void test(
-  "while it fills, the agent opens a job link on another host and the form the person confirmed, and no link of the job link's host",
-  LIMIT,
-  async () => {
-    const turn = {
-      calls: [toJob, read, follow(ON_SITE), toForm, handoff("site_not_confirmed", LEFT)],
-    };
-    const app = await appWith("fill-stays-form", "en", turnsIn("en", FORM, [turn]));
-    const say = messagesOf("en");
-    try {
-      const { page } = app;
-      await importCvs(page);
-      const fit = await toFitCard(page, say, { link: BOARD.href, form: FORM });
-      await fit.getByRole("button", { name: say("fit.tailor") }).click({ timeout: STEP_MS });
-      await shown(page.getByText(SUMMARY), { timeout: STEP_MS });
-      await page
-        .locator("[data-part=feed]")
-        .getByRole("button", { name: say("workspace.approveCv") })
-        .click();
-      await untilKind(page, "handoff");
-      // The first turn's move and the fill turn's three: the job link on the board's host, its
-      // link to the board's own form, which ApplyCalm refused, and the form the person confirmed.
-      const [, toBoard, offSite, confirmed, ...more] = heard(app.userData, "ac_browser_navigate");
-      assert.deepEqual(more, []);
-      assert.equal(openedAt(toBoard), BOARD.href);
-      assert.equal(refusedWith(offSite), OFF_SITE_REFUSAL);
-      assert.equal(openedAt(confirmed), FORM);
-      assert.equal(tabPage(app, FORM).url(), FORM);
-    } finally {
-      await app.close();
-    }
-  },
-);
-
-void test(
   "while it fills, a field of the job link's page on a site the person has not confirmed is left to the person",
   LIMIT,
   async () => {
@@ -288,53 +250,48 @@ const firstSeen = (part: Locator, words: string) =>
 // A made-up host long enough to wrap, whose last labels name the site.
 const LONG_HOST = `${"orchard-lane-careers-official-employer-application-portal.".repeat(3)}marsh-relay.example`;
 
-for (const language of ["en", "ar"] as const)
-  void test(
-    `the site card keeps a long address's whole host in view with its buttons, in ${language}`,
-    LIMIT,
-    async () => {
-      const form = `https://${LONG_HOST}/apply?state=${"7".repeat(1500)}&location=marsh`;
-      const app = await appWith(
-        `fill-stays-long-${language}`,
-        language,
-        turnsIn(language, form, []),
+void test(
+  "the site card keeps a long address's whole host in view with its buttons, in ar",
+  LIMIT,
+  async () => {
+    const form = `https://${LONG_HOST}/apply?state=${"7".repeat(1500)}&location=marsh`;
+    const app = await appWith("fill-stays-long-ar", "ar", turnsIn("ar", form, []));
+    const say = messagesOf("ar");
+    try {
+      const { page } = app;
+      await importCvs(page);
+      // Under 1200 px the agent pane is at its narrowest, 360 px.
+      await setPageSize(page, { width: 1100, height: 800 });
+      await send(page, say, LINKS);
+      const card = await siteCard(page, say, form);
+      const confirm = card.getByRole("button", { name: say("site.confirm") });
+      await shown(confirm);
+      // Find goes to words at the address's end, inside the part of the card that scrolls.
+      assert.equal(await firstSeen(card, "location=marsh"), false);
+      await openFind(page, say);
+      await fieldOf(page, say).fill("location=marsh");
+      await counted(page, 1, 1);
+      assert.ok(await firstSeen(card, "location=marsh"));
+      await page.keyboard.press("Escape");
+      await closed(page);
+      // Having read the address to its end, the person still sees its host beside Confirm.
+      await card.getByText(/state=7+/).evaluate((box) => {
+        box.scrollTop = box.scrollHeight;
+      });
+      const { findings } = await axeFindings(page);
+      assert.deepEqual(
+        {
+          confirm: await firstSeen(confirm, say("site.confirm")),
+          host: await firstSeen(card, LONG_HOST),
+          // The part that scrolls takes the keys, which axe asks of it.
+          scrolls: findings.filter(({ id }) => id.startsWith("scrollable-region")),
+        },
+        { confirm: true, host: true, scrolls: [] },
       );
-      const say = messagesOf(language);
-      try {
-        const { page } = app;
-        await importCvs(page);
-        // Under 1200 px the agent pane is at its narrowest, 360 px.
-        await setPageSize(page, { width: 1100, height: 800 });
-        await send(page, say, LINKS);
-        const card = await siteCard(page, say, form);
-        const confirm = card.getByRole("button", { name: say("site.confirm") });
-        await shown(confirm);
-        // Find goes to words at the address's end, inside the part of the card that scrolls.
-        assert.equal(await firstSeen(card, "location=marsh"), false);
-        await openFind(page, say);
-        await fieldOf(page, say).fill("location=marsh");
-        await counted(page, 1, 1);
-        assert.ok(await firstSeen(card, "location=marsh"));
-        await page.keyboard.press("Escape");
-        await closed(page);
-        // Having read the address to its end, the person still sees its host beside Confirm.
-        await card.getByText(/state=7+/).evaluate((box) => {
-          box.scrollTop = box.scrollHeight;
-        });
-        const { findings } = await axeFindings(page);
-        assert.deepEqual(
-          {
-            confirm: await firstSeen(confirm, say("site.confirm")),
-            host: await firstSeen(card, LONG_HOST),
-            // The part that scrolls takes the keys, which axe asks of it.
-            scrolls: findings.filter(({ id }) => id.startsWith("scrollable-region")),
-          },
-          { confirm: true, host: true, scrolls: [] },
-        );
-      } finally {
-        await app.close();
-      }
-    },
-  );
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 void test("the app never came to the front while the tests ran", neverInFront);

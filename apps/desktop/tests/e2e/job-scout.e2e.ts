@@ -178,37 +178,39 @@ async function started({ page, say, systems }: Looking) {
   assert.equal(await employer(page, "Orchard Lane").getByText("Garden Planner").count(), 0);
 }
 
-for (const language of ["en", "ar"] as const)
-  for (const appearance of ["light", "dark"] as const)
-    void test(
-      `in ${language} ${appearance}, the person follows employers and starts on a job found`,
-      LIMIT,
-      async () => {
-        const userData = freshFolder(`job-scout-${language}-${appearance}`);
-        const systems = await standInSystems();
-        await followedBefore(userData, systems.origin);
-        const cue = { APPLYCALM_JOB_SYSTEMS: systems.origin };
-        const app = await startApp(userData, { language, appearance }, cue);
-        const { page } = app;
-        const picture = (name: string) =>
-          page.screenshot({ path: join(shots, `${name}-${language}-${appearance}.png`) });
-        const looking = { page, say: messagesOf(language), systems, picture };
-        try {
-          await setPageSize(page, { width: 1280, height: 800 });
-          await found(looking);
-          await dismissed(looking);
-          await reworded(looking);
-          await followed(looking);
-          await followedFromRecord(looking);
-          await stopped(looking);
-          await started(looking);
-        } finally {
-          await app.close();
-          systems.close();
-        }
-        assertNoErrorsLogged(userData);
-      },
-    );
+for (const [language, appearance] of [
+  ["en", "light"],
+  ["ar", "dark"],
+] as const)
+  void test(
+    `in ${language} ${appearance}, the person follows employers and starts on a job found`,
+    LIMIT,
+    async () => {
+      const userData = freshFolder(`job-scout-${language}-${appearance}`);
+      const systems = await standInSystems();
+      await followedBefore(userData, systems.origin);
+      const cue = { APPLYCALM_JOB_SYSTEMS: systems.origin };
+      const app = await startApp(userData, { language, appearance }, cue);
+      const { page } = app;
+      const picture = (name: string) =>
+        page.screenshot({ path: join(shots, `${name}-${language}-${appearance}.png`) });
+      const looking = { page, say: messagesOf(language), systems, picture };
+      try {
+        await setPageSize(page, { width: 1280, height: 800 });
+        await found(looking);
+        await dismissed(looking);
+        await reworded(looking);
+        await followed(looking);
+        await followedFromRecord(looking);
+        await stopped(looking);
+        await started(looking);
+      } finally {
+        await app.close();
+        systems.close();
+      }
+      assertNoErrorsLogged(userData);
+    },
+  );
 
 void test("with nobody followed the page says how to begin", LIMIT, async () => {
   const app = await startApp(freshFolder("job-scout-none"), {

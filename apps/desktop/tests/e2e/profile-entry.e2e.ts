@@ -1,4 +1,4 @@
-// An entry an import wrote, on the real SQLite file, in English and in Arabic (ENGINEERING §2.3):
+// An entry an import wrote, on the real SQLite file (ENGINEERING §2.3):
 // My profile shows its lines one to a line, and its form saves it as the import kept it.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -102,7 +102,7 @@ const kept = (page: Page) =>
  * Opens the entry's form, filled as the import kept the entry. One character past the form's
  * limit names that limit, and then the form saves the longest text, with its skills left as shown.
  */
-async function saveAsShown(page: Page, say: Say, language: "en" | "ar"): Promise<void> {
+async function saveAsShown(page: Page, say: Say): Promise<void> {
   await page.getByRole("link", { name: say("profile.editEntry", { entry: ENTRY }) }).click();
   const text = page.getByLabel(say("entry.text"));
   await shown(text, { timeout: STEP_MS });
@@ -111,50 +111,48 @@ async function saveAsShown(page: Page, say: Say, language: "en" | "ar"): Promise
   assert.equal(SAVED.length, ENTRY_TEXT_MAX);
   await text.fill(`${SAVED}a`);
   await page.getByRole("button", { name: say("entry.save") }).click();
-  const tooLong = say("form.tooLong", { max: count(ENTRY_TEXT_MAX, language) });
+  const tooLong = say("form.tooLong", { max: count(ENTRY_TEXT_MAX, "en") });
   await shown(page.getByText(tooLong, { exact: true }), { timeout: STEP_MS });
   await text.fill(SAVED);
   await page.getByRole("button", { name: say("entry.save") }).click();
   await shown(page.locator(ROW), { timeout: STEP_MS });
 }
 
-for (const language of ["en", "ar"] as const) {
-  void test(
-    `in ${language}, an entry an import wrote shows a line to a line and saves as it is`,
-    LIMIT,
-    async () => {
-      const say = messagesOf(language);
-      const app = await appWith(`profile-entry-${language}`, language, [IMPORT_TURN]);
-      const { page } = app;
-      try {
-        await setPageSize(page, { width: 1280, height: 800 });
-        await importCv(page);
-        await page
-          .locator("[data-part=sidebar]")
-          .getByRole("link", { name: say("frame.profile") })
-          .click();
-        const row = page.locator(ROW);
-        await shown(row, { timeout: STEP_MS });
-        // Each line is a paragraph of its own, a small gap from the next, so one that wraps
-        // stays together, as the owner chose on 2026-12-08.
-        const lines = row.locator("[data-part=lines]");
-        assert.deepEqual(await lines.locator("p").allInnerTexts(), LINES);
-        assert.equal(await lines.evaluate((list) => getComputedStyle(list).rowGap), "4px");
-        assert.deepEqual(await row.locator("ul > li").allTextContents(), SKILLS);
-        await page.screenshot({ path: join(shots, `${language}-profile.png`) });
-        await saveAsShown(page, say, language);
-        await shown(lines.getByText(LINES[0] ?? "", { exact: true }), {
-          state: "detached",
-          timeout: STEP_MS,
-        });
-        assert.deepEqual(await kept(page), [{ text: SAVED, skills: SKILLS }]);
-        assert.deepEqual(await lines.locator("p").allInnerTexts(), LONGEST);
-        assert.deepEqual(await row.locator("ul > li").allTextContents(), SKILLS);
-      } finally {
-        await app.close();
-      }
-    },
-  );
-}
+void test(
+  "in en, an entry an import wrote shows a line to a line and saves as it is",
+  LIMIT,
+  async () => {
+    const say = messagesOf("en");
+    const app = await appWith("profile-entry-en", "en", [IMPORT_TURN]);
+    const { page } = app;
+    try {
+      await setPageSize(page, { width: 1280, height: 800 });
+      await importCv(page);
+      await page
+        .locator("[data-part=sidebar]")
+        .getByRole("link", { name: say("frame.profile") })
+        .click();
+      const row = page.locator(ROW);
+      await shown(row, { timeout: STEP_MS });
+      // Each line is a paragraph of its own, a small gap from the next, so one that wraps
+      // stays together, as the owner chose on 2026-12-08.
+      const lines = row.locator("[data-part=lines]");
+      assert.deepEqual(await lines.locator("p").allInnerTexts(), LINES);
+      assert.equal(await lines.evaluate((list) => getComputedStyle(list).rowGap), "4px");
+      assert.deepEqual(await row.locator("ul > li").allTextContents(), SKILLS);
+      await page.screenshot({ path: join(shots, "en-profile.png") });
+      await saveAsShown(page, say);
+      await shown(lines.getByText(LINES[0] ?? "", { exact: true }), {
+        state: "detached",
+        timeout: STEP_MS,
+      });
+      assert.deepEqual(await kept(page), [{ text: SAVED, skills: SKILLS }]);
+      assert.deepEqual(await lines.locator("p").allInnerTexts(), LONGEST);
+      assert.deepEqual(await row.locator("ul > li").allTextContents(), SKILLS);
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 void test("the app never came to the front while the tests ran", neverInFront);

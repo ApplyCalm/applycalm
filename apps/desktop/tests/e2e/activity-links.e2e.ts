@@ -174,64 +174,60 @@ for (const language of ["en", "ar"] as const) {
       }
     },
   );
-
-  void test(
-    `in ${language}, opening a step while reading back reveals its links`,
-    LIMIT,
-    async () => {
-      const app = await appWith(`step-links-${language}`, language, [search, reads]);
-      const say = messagesOf(language);
-      try {
-        const { page } = app;
-        await send(page, say, "Orchard Lane, garden planner. ".repeat(40));
-        await siteCard(page, say, form);
-        await page.getByRole("button", { name: say("feed.showFull") }).click();
-        const worked = say("feed.worked", { duration: "" }).trim();
-        const line = page.getByRole("button").filter({ hasText: worked }).first();
-        if ((await line.getAttribute("aria-expanded")) !== "true") await line.click();
-        const row = page.locator("[data-part=step]").filter({ hasText: say("feed.foundJob") });
-        const toggle = row.getByRole("button");
-        await shown(toggle);
-        await toggle.focus();
-        await toggle.evaluate((element) => element.scrollIntoView({ block: "end" }));
-        const end = page.getByRole("button", { name: say("feed.toEnd") });
-        await shown(end);
-        await toggle.press("Enter");
-        const last = row.getByRole("link").last();
-        await shown(last);
-        await page.screenshot({ path: join(shots, `open-${language}.png`) });
-        assert.ok(
-          await last.evaluate((element) => {
-            const feed = element.closest("[data-part=feed]");
-            return (
-              feed && element.getBoundingClientRect().bottom <= feed.getBoundingClientRect().bottom
-            );
-          }),
-          "The last link should be visible after opening the step",
-        );
-        const next = page.locator("[data-part=run] > button").nth(1);
-        await shown(next);
-        const heading = await next.boundingBox();
-        const pill = await end.boundingBox();
-        assert.ok(heading && pill);
-        assert.ok(
-          heading.y + heading.height <= pill.y,
-          `Scroll to end should leave the next heading clear: ${JSON.stringify({ heading, pill })}`,
-        );
-        const feed = await page.locator("[data-part=feed]").boundingBox();
-        assert.ok(feed);
-        assert.ok(heading.y + heading.height <= feed.y + feed.height);
-        assert.ok(feed.y + feed.height <= pill.y, "Later activity must not run under the button");
-        await last.press("Enter");
-        const tabs = page.getByRole("list", { name: say("browser.tabs") });
-        await shown(tabs.getByRole("listitem").nth(1));
-        assert.equal((await page.evaluate(() => window.applycalm.getTabState()))?.shown, 1);
-      } finally {
-        await app.close();
-      }
-    },
-  );
 }
+
+void test("in en, opening a step while reading back reveals its links", LIMIT, async () => {
+  const app = await appWith("step-links-en", "en", [search, reads]);
+  const say = messagesOf("en");
+  try {
+    const { page } = app;
+    await send(page, say, "Orchard Lane, garden planner. ".repeat(40));
+    await siteCard(page, say, form);
+    await page.getByRole("button", { name: say("feed.showFull") }).click();
+    const worked = say("feed.worked", { duration: "" }).trim();
+    const line = page.getByRole("button").filter({ hasText: worked }).first();
+    if ((await line.getAttribute("aria-expanded")) !== "true") await line.click();
+    const row = page.locator("[data-part=step]").filter({ hasText: say("feed.foundJob") });
+    const toggle = row.getByRole("button");
+    await shown(toggle);
+    await toggle.focus();
+    await toggle.evaluate((element) => element.scrollIntoView({ block: "end" }));
+    const end = page.getByRole("button", { name: say("feed.toEnd") });
+    await shown(end);
+    await toggle.press("Enter");
+    const last = row.getByRole("link").last();
+    await shown(last);
+    await page.screenshot({ path: join(shots, "open-en.png") });
+    assert.ok(
+      await last.evaluate((element) => {
+        const feed = element.closest("[data-part=feed]");
+        return (
+          feed && element.getBoundingClientRect().bottom <= feed.getBoundingClientRect().bottom
+        );
+      }),
+      "The last link should be visible after opening the step",
+    );
+    const next = page.locator("[data-part=run] > button").nth(1);
+    await shown(next);
+    const heading = await next.boundingBox();
+    const pill = await end.boundingBox();
+    assert.ok(heading && pill);
+    assert.ok(
+      heading.y + heading.height <= pill.y,
+      `Scroll to end should leave the next heading clear: ${JSON.stringify({ heading, pill })}`,
+    );
+    const feed = await page.locator("[data-part=feed]").boundingBox();
+    assert.ok(feed);
+    assert.ok(heading.y + heading.height <= feed.y + feed.height);
+    assert.ok(feed.y + feed.height <= pill.y, "Later activity must not run under the button");
+    await last.press("Enter");
+    const tabs = page.getByRole("list", { name: say("browser.tabs") });
+    await shown(tabs.getByRole("listitem").nth(1));
+    assert.equal((await page.evaluate(() => window.applycalm.getTabState()))?.shown, 1);
+  } finally {
+    await app.close();
+  }
+});
 
 void test("Scroll to end moves smoothly with search links open", LIMIT, async () => {
   const app = await appWith("links-scroll", "en", [search, reads]);

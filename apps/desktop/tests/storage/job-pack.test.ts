@@ -289,21 +289,23 @@ void test("a CV choice made during fit starts tailoring even if the fit tools fa
   assert.deepEqual((await workspace(waitingTailoring(application)))?.patches, []);
 });
 
-for (const route of [ON_BOARD, BY_EMAIL]) {
-  for (const stop of [false, true]) {
-    const timing = stop ? " with Stop during save" : "";
-    void test(`an incomplete ${route.kind} turn offers Try again after a failed tool close${timing}`, async () => {
-      const folder = testFolder("incomplete-" + route.kind);
-      const workspace = openWorkspace(folder);
-      const application = await setupApp(folder, workspace, route);
-      assert.equal(
-        await failedClose(folder, workspace, application, stop ? "stopAtSave" : undefined),
-        1,
-      );
-      const end = (await workspace(runsOf(application))).at(-1)?.events.at(-1);
-      assert.equal(end?.kind === "ended" && end.reason, "stopped");
-    });
-  }
+for (const [route, stop] of [
+  [ON_BOARD, false],
+  [ON_BOARD, true],
+  [BY_EMAIL, false],
+] as const) {
+  const timing = stop ? " with Stop during save" : "";
+  void test(`an incomplete ${route.kind} turn offers Try again after a failed tool close${timing}`, async () => {
+    const folder = testFolder("incomplete-" + route.kind);
+    const workspace = openWorkspace(folder);
+    const application = await setupApp(folder, workspace, route);
+    assert.equal(
+      await failedClose(folder, workspace, application, stop ? "stopAtSave" : undefined),
+      1,
+    );
+    const end = (await workspace(runsOf(application))).at(-1)?.events.at(-1);
+    assert.equal(end?.kind === "ended" && end.reason, "stopped");
+  });
 }
 
 const PARTS = ["Day", "Year", "Month", "Date", "Name", "Branch", "Answer", "Code"];

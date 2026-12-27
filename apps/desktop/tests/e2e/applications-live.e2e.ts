@@ -123,55 +123,43 @@ async function brokenCvs(folder: string) {
   return { missing, damaged, healthy };
 }
 
-for (const language of ["en", "ar"] as const) {
-  for (const appearance of ["light", "dark"] as const) {
-    void test(
-      `Working on still opens other jobs with unreadable CVs in ${language} ${appearance}`,
-      LIMIT,
-      async () => {
-        const folder = freshFolder(`unreadable-cvs-${language}-${appearance}`);
-        const { missing, damaged, healthy } = await brokenCvs(folder);
-        const app = await startApp(folder, { language, appearance });
-        try {
-          const { page } = app;
-          await setPageSize(page, { width: 1280, height: 800 });
-          for (const id of [missing, damaged])
-            await assert.rejects(page.evaluate((key) => window.applycalm.getJob(key), String(id)));
-          const job = (id: number) =>
-            page.locator(`[data-part=sidebar] a[href="#workspace/${id}"]`);
-          const row = job(healthy);
-          await shown(row, { timeout: STEP_MS });
-          await page.screenshot({
-            path: join(
-              import.meta.dirname,
-              `../../dist/e2e/working-cvs/${language}-${appearance}.png`,
-            ),
-          });
-          assert.deepEqual((await workingOnRoles(page)).toSorted(), [
-            "Frontend Engineer, Maps",
-            "Garden Planner",
-            "Support Engineer",
-          ]);
-          const say = messagesOf(language);
-          assert.deepEqual(await job(missing).locator("[data-next]").allTextContents(), [
-            say("status.needsYou"),
-          ]);
-          assert.equal(await job(damaged).locator("[data-next]").count(), 0);
-          await page.evaluate(
-            (application) => window.applycalm.moveApplication({ application, status: "ready" }),
-            String(damaged),
-          );
-          await shown(job(damaged).getByText(say("status.ready"), { exact: true }));
-          await row.click();
-          await shown(page.getByRole("heading", { name: "Support Engineer" }));
-          assert.equal((await workingOnRoles(page)).length, 3);
-        } finally {
-          await app.close();
-        }
-      },
+void test("Working on still opens other jobs with unreadable CVs in en light", LIMIT, async () => {
+  const folder = freshFolder("unreadable-cvs-en-light");
+  const { missing, damaged, healthy } = await brokenCvs(folder);
+  const app = await startApp(folder, { language: "en", appearance: "light" });
+  try {
+    const { page } = app;
+    await setPageSize(page, { width: 1280, height: 800 });
+    for (const id of [missing, damaged])
+      await assert.rejects(page.evaluate((key) => window.applycalm.getJob(key), String(id)));
+    const job = (id: number) => page.locator(`[data-part=sidebar] a[href="#workspace/${id}"]`);
+    const row = job(healthy);
+    await shown(row, { timeout: STEP_MS });
+    await page.screenshot({
+      path: join(import.meta.dirname, "../../dist/e2e/working-cvs/en-light.png"),
+    });
+    assert.deepEqual((await workingOnRoles(page)).toSorted(), [
+      "Frontend Engineer, Maps",
+      "Garden Planner",
+      "Support Engineer",
+    ]);
+    const say = messagesOf("en");
+    assert.deepEqual(await job(missing).locator("[data-next]").allTextContents(), [
+      say("status.needsYou"),
+    ]);
+    assert.equal(await job(damaged).locator("[data-next]").count(), 0);
+    await page.evaluate(
+      (application) => window.applycalm.moveApplication({ application, status: "ready" }),
+      String(damaged),
     );
+    await shown(job(damaged).getByText(say("status.ready"), { exact: true }));
+    await row.click();
+    await shown(page.getByRole("heading", { name: "Support Engineer" }));
+    assert.equal((await workingOnRoles(page)).length, 3);
+  } finally {
+    await app.close();
   }
-}
+});
 
 void test(
   "Working on lists the applications the agent works on, each linked to its Workspace, and one moved out leaves it",

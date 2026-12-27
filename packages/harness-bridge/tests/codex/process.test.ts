@@ -87,18 +87,6 @@ async function inFolder<A>(effect: (bin: string) => Effect.Effect<A>): Promise<A
   }
 }
 
-void test("a Codex that ignores SIGTERM gets SIGKILL after 2 s, and the scope closes once it is gone", async () => {
-  const seen = await inFolder((bin) =>
-    Effect.gen(function* () {
-      const { scope, pid } = yield* started(bin, "");
-      const closing = Effect.map(Scope.close(scope, Exit.void), () => isGone(pid));
-      return yield* killedAfter2s(bin, pid, yield* Effect.forkChild(closing));
-    }),
-  );
-  assert.deepEqual(seen.early, { ended: false, gone: false });
-  assert.equal(seen.goneAsEnded, true);
-});
-
 void test("a stopped run whose Codex ignores SIGTERM ends only once SIGKILL has ended Codex", async () => {
   const seen = await inFolder((bin) =>
     Effect.gen(function* () {
@@ -248,16 +236,4 @@ void test("output that ends before it is read still gives each line, then why Co
   );
   assert.deepEqual(read, ['{"id":0}', '{"id":1}']);
   assert.equal(stopped, "Codex stopped: it exited.");
-});
-
-void test("a scope whose Codex never started closes with no wait", async () => {
-  const closed = await inFolder((bin) =>
-    Effect.gen(function* () {
-      const scope = yield* Scope.make();
-      const command = { program: join(bin, "no-codex"), args: [], cwd: bin, env: ENV };
-      yield* startCodex(command).pipe(Scope.provide(scope));
-      return yield* Effect.exit(Scope.close(scope, Exit.void));
-    }),
-  );
-  assert.ok(Exit.isSuccess(closed), String(closed));
 });

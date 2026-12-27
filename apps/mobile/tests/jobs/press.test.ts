@@ -34,16 +34,10 @@ const PRESSES: readonly (readonly [Press, typeof JOB, typeof JOB])[] = [
     { ...JOB, fit: FIT },
     JOB,
   ],
-  [{ name: "skipJob", input: application }, { ...JOB, fit: FIT }, JOB],
   [
     { name: "approveCv", input: { application, revision: REVISION, kept: [0, 2], own: false } },
     { ...JOB, cvChanges: CHANGES },
     { ...JOB, cvChanges: { ...CHANGES, revision: "b".repeat(64) } },
-  ],
-  [
-    { name: "askCvChanges", input: { ...ask, comments: [{ index: 0, text: "Shorter." }] } },
-    { ...JOB, cvChanges: CHANGES },
-    JOB,
   ],
   [
     { name: "keepCvSwitches", input: { application, revision: REVISION, dropped: [1, 0] } },

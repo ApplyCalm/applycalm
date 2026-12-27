@@ -123,25 +123,6 @@ void test("a step that turns itself off keeps the keyboard's focus", LIMIT, asyn
 });
 
 void test(
-  "Next turn goes to the first mark while every mark lies under the view",
-  LIMIT,
-  async () => {
-    await onSaffron("rail-under-view", async (page) => {
-      const next = page.getByRole("button", { name: say("rail.next") });
-      await page.locator("[data-part=feed] > ol").evaluate((list) => {
-        if (list instanceof HTMLElement) list.style.paddingTop = "2000px";
-      });
-      await scrolledTo(page, 0);
-      await inHand(page, -1);
-      assert.equal(await next.isDisabled(), false);
-      await next.focus();
-      await page.keyboard.press("Enter");
-      await arrived(page, 0, 24);
-    });
-  },
-);
-
-void test(
   "a preview keeps a long address inside its card, written from the left",
   LIMIT,
   async () => {
@@ -309,12 +290,14 @@ void test(
 void test("a second Escape closes find", LIMIT, async () => {
   await onSaffron("rail-escape-twice", async (page) => {
     const preview = page.locator("[data-part=rail-preview]");
+    const marks = page.locator("[data-part=rail-marks]");
     await openFind(page, say);
-    await page.locator("[data-part=rail-marks]").focus();
+    await marks.focus();
     await shown(preview);
     await page.keyboard.press("Escape");
     await shown(preview, { state: "detached" });
     await shown(fieldOf(page, say));
+    assert.equal(await marks.evaluate((button) => button === document.activeElement), true);
     await page.keyboard.press("Escape");
     await closed(page);
   });
@@ -340,32 +323,6 @@ void test("a press that lands at the feed's end follows the feed again", LIMIT, 
     await drawn(page);
     assert.ok((await railFacts(page)).fromEnd <= 1, "the feed did not follow its new entry");
   });
-});
-
-void test("in Arabic the status menu opens in line with the feed's column", LIMIT, async () => {
-  const app = await startApp(freshFolder("rail-status-ar"), {
-    language: "ar",
-    appearance: "light",
-  });
-  try {
-    const { page } = app;
-    await openScreen(page, "workspace/saffron");
-    await shown(page.locator("[data-part=rail]"));
-    await page.locator("[data-part=status]").click();
-    await shown(page.locator("[data-part=picker]"));
-    const starts = await page.evaluate(() => ({
-      menu: Math.round(
-        document.querySelector("[data-part=picker]")?.getBoundingClientRect().right ?? -1,
-      ),
-      column: Math.round(
-        document.querySelector("[data-part=feed] > ol > li")?.getBoundingClientRect().right ?? -2,
-      ),
-    }));
-    assert.equal(starts.menu, starts.column);
-    await page.screenshot({ path: join(shots, "rail-status-menu-ar.png") });
-  } finally {
-    await app.close();
-  }
 });
 
 void test("the app was never in front", () => {

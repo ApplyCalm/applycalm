@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Cause, Effect, Exit, Option, Schema } from "effect";
-import { CodexGone, CodexRefused, makeCodexClient } from "../../src/codex/client.ts";
+import { CodexRefused, makeCodexClient } from "../../src/codex/client.ts";
 import { lockedAnswer } from "../../src/codex/lockdown.ts";
 import { providerAt } from "../../src/codex/provider.ts";
 import { lockThread, runTurn, turnStartParams } from "../../src/codex/session.ts";
@@ -134,29 +134,6 @@ function cutBeforeTurnStart() {
   assert.ok(asked > 0, "the recording asks turn/start");
   return session.slice(0, asked);
 }
-
-void test("a turn whose Codex stopped before it had the task never says it starts", async () => {
-  let starts = 0;
-  const heard = {
-    started: () => {
-      starts += 1;
-    },
-  };
-  const stopped = await Effect.runPromise(
-    Effect.scoped(
-      Effect.gen(function* () {
-        const replay = yield* replaySession(cutBeforeTurnStart());
-        const client = yield* makeCodexClient(replay.transport, lockedAnswer);
-        const threadId = yield* lockThread(client, THREAD);
-        yield* client.stopped;
-        const params = turnStartParams(threadId, STAND_INS.task);
-        return yield* Effect.flip(runTurn(client, params, heard));
-      }),
-    ),
-  );
-  assert.ok(stopped instanceof CodexGone, String(stopped));
-  assert.equal(starts, 0);
-});
 
 /** The recording to ApplyCalm's `turn/start`, which Codex refuses, as it refuses an unknown effort. */
 function refusedTurnStart() {

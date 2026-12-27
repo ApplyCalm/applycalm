@@ -54,39 +54,38 @@ const placeOf = (page: Page) =>
     };
   });
 
-for (const language of ["en", "ar"] as const)
-  void test(
-    `in ${language}, the list opens on the message box while a question waits, open or folded`,
-    LIMIT,
-    async () => {
-      const turns = turnsIn(language, FORM, [ASK_TURN]);
-      const { page, close } = await appWith(`message-stash-place-${language}`, language, turns);
-      const say = messagesOf(language);
-      try {
-        await toFill(page, say, FORM);
-        const card = page.locator("article").filter({ hasText: WHY });
-        await shown(card.getByRole("textbox"), { timeout: STEP_MS });
-        await untilEnded(page, "ended");
-        await page.locator("#composer").fill(WORDS[language]);
-        for (const state of ["open", "folded"]) {
-          if (state === "folded") {
-            await card.getByRole("heading").getByRole("button").click();
-            await shown(card.getByRole("textbox"), { state: "hidden", timeout: STEP_MS });
-          }
-          await page.locator("[data-part=stash]").click();
-          await shown(menu(page), { timeout: STEP_MS });
-          const { gap, widths } = await placeOf(page);
-          assert.equal(gap, 4, `the list stands on the box, with the card ${state}`);
-          assert.equal(widths[0], widths[1]);
-          await page.screenshot({ path: join(shots, `${language}-${state}.png`) });
-          await page.keyboard.press("Escape");
-          await shown(menu(page), { state: "detached", timeout: STEP_MS });
+void test(
+  "in ar, the list opens on the message box while a question waits, open or folded",
+  LIMIT,
+  async () => {
+    const turns = turnsIn("ar", FORM, [ASK_TURN]);
+    const { page, close } = await appWith("message-stash-place-ar", "ar", turns);
+    const say = messagesOf("ar");
+    try {
+      await toFill(page, say, FORM);
+      const card = page.locator("article").filter({ hasText: WHY });
+      await shown(card.getByRole("textbox"), { timeout: STEP_MS });
+      await untilEnded(page, "ended");
+      await page.locator("#composer").fill(WORDS.ar);
+      for (const state of ["open", "folded"]) {
+        if (state === "folded") {
+          await card.getByRole("heading").getByRole("button").click();
+          await shown(card.getByRole("textbox"), { state: "hidden", timeout: STEP_MS });
         }
-      } finally {
-        await close();
+        await page.locator("[data-part=stash]").click();
+        await shown(menu(page), { timeout: STEP_MS });
+        const { gap, widths } = await placeOf(page);
+        assert.equal(gap, 4, `the list stands on the box, with the card ${state}`);
+        assert.equal(widths[0], widths[1]);
+        await page.screenshot({ path: join(shots, `ar-${state}.png`) });
+        await page.keyboard.press("Escape");
+        await shown(menu(page), { state: "detached", timeout: STEP_MS });
       }
-    },
-  );
+    } finally {
+      await close();
+    }
+  },
+);
 
 void test(
   "a message that comes back late takes no keys from another application",

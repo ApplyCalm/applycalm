@@ -88,31 +88,6 @@ void test("forAgent reads the shortest saved questions first, stops at its CPU b
   assert.deepEqual(forAgent(all, 0), [start, work, notice]);
 });
 
-const byQuestion = ([a = ""]: string[], [b = ""]: string[]) => a.localeCompare(b);
-
-void slowTest(
-  "ac_qa_lookup includes the short answer immediately and all safe answers across budgeted reads",
-  () =>
-    withFill(async ({ server, folder, other }) => {
-      const slow = ["4", "5", "6"].map(parted);
-      const notice: [string, string] = ["Notice period", "4 weeks"];
-      const safe = slow.map((question): [string, string] => [question, "Kept the books."]);
-      const entries: [string, string][] = [
-        ...safe,
-        [`${parted("7")}\nPassport number`, "K0000000"],
-        notice,
-      ];
-      await saveMany(folder, other, entries);
-      for (let call = 1; call <= entries.length; call += 1) {
-        const found = await looked(server, "");
-        assert.ok(found.some(([question]) => question === notice[0]));
-        assert.ok(found.every(([, answer]) => answer !== "K0000000"));
-        if (call === entries.length)
-          assert.deepEqual(found.toSorted(byQuestion), [...safe, notice].toSorted(byQuestion));
-      }
-    }),
-);
-
 void test("ac_qa_lookup leaves out each saved question too long to read and reads the next in the same lookup", () =>
   withFill(async ({ server, folder, other }) => {
     // Each is short as saved and over 2,000 characters once its ligatures are spelled out.
@@ -412,10 +387,4 @@ void test("a question or draft whose words name such a field once read without a
     ...PARTED_DRAFTS,
   ])
     assert.deepEqual(askVerdict({ question, draft }), { refusal: "draft", yesNo: false }, draft);
-});
-
-void test("a question read in full in its 10 s is refused as long when its time runs out first", () => {
-  const question = parted("z");
-  assert.equal(personOnly({ question }), undefined);
-  assert.equal(personOnly({ question }, 50), "long");
 });

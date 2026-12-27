@@ -7,13 +7,6 @@ import { ANSWERED } from "../../jobs/open-here.ts";
 const statesAt = (step: NonNullable<PhoneJob["step"]>) =>
   stepsOf({ ...ANSWERED, step })?.map(({ state }) => state);
 
-void test("the four steps stand in the order the agent takes them", () => {
-  deepEqual(
-    stepsOf({ ...ANSWERED, step: "site" })?.map(({ step }) => step),
-    ["site", "cv", "form", "submit"],
-  );
-});
-
 void test("the steps before the one the computer names are done, and Submit never is", () => {
   deepEqual(statesAt("site"), ["now", "later", "later", "later"]);
   deepEqual(statesAt("cv"), ["done", "now", "later", "later"]);

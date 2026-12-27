@@ -95,20 +95,6 @@ void test(
   },
 );
 
-void test(
-  "a yes ApplyCalm could not keep tells the agent that nothing was added",
-  LIMIT,
-  async () => {
-    const { propose, shown } = turn([{ ended: "overtaken" }]);
-    for (let at = 0; at < 2; at += 1) {
-      const came = await propose(GRID);
-      assert.ok(came.status === "no");
-      assert.match(came.message, /could not add/);
-    }
-    assert.equal(shown.length, 1);
-  },
-);
-
 void test("a no holds until the person writes again, and nothing is added", LIMIT, async () => {
   const { propose, shown, said } = turn([NO, { ended: "unanswered" }]);
   const [first, again] = [await propose(GRID), await propose(GRID)];

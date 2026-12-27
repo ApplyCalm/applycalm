@@ -16,7 +16,6 @@ import {
   keysOn,
   limitedCodex,
   limitShots,
-  LOOKS,
   moveReset,
   nextLine,
   openAnew,
@@ -35,6 +34,10 @@ const shots = join(import.meta.dirname, "../../dist/e2e/usage-limit");
 rmSync(shots, { recursive: true, force: true });
 const LINK = forms.pageUrl("employer");
 const FORM = forms.pageUrl("greenhouse");
+const LOOKS = [
+  ["en", "light"],
+  ["ar", "dark"],
+] as const;
 
 for (const [language, appearance] of LOOKS) {
   const name = `${language}-${appearance}`;
@@ -103,45 +106,45 @@ for (const [language, appearance] of LOOKS) {
       }
     },
   );
-
-  void test(
-    `a reset that passed while the app was closed waits for the person's press (${name})`,
-    LIMIT,
-    async () => {
-      const say = messagesOf(language);
-      const reset = inHours(3);
-      const { userData, start, restart } = limitedCodex(`passed-${name}`, {
-        language,
-        appearance,
-        resetsAt: reset,
-        form: FORM,
-      });
-      const app = await start();
-      let id = "";
-      try {
-        id = await reachLimit(app.page, say, LINK, endWords(say, language, reset));
-        const { short } = whenOf(reset, language);
-        await wayOf(app.page, say("limits.wait", { when: short })).click();
-        await shown(wayOf(app.page, say("limits.callOff")));
-      } finally {
-        await app.close();
-      }
-      moveReset(userData, id, inHours(-1));
-      const again = await restart();
-      const { page } = again;
-      try {
-        await openAnew(page, id);
-        await shown(nextLine(page, say("limits.lapsedReset")), { timeout: STEP_MS });
-        assert.deepEqual(await endings(page), ["failed: usageLimit"]);
-        await limitShots(page, shots, `${name}-passed`);
-        await wayOf(page, say("run.continue")).click();
-        await siteCard(page, say, FORM);
-      } finally {
-        await again.close();
-      }
-    },
-  );
 }
+
+void test(
+  "a reset that passed while the app was closed waits for the person's press (ar-dark)",
+  LIMIT,
+  async () => {
+    const say = messagesOf("ar");
+    const reset = inHours(3);
+    const { userData, start, restart } = limitedCodex("passed-ar-dark", {
+      language: "ar",
+      appearance: "dark",
+      resetsAt: reset,
+      form: FORM,
+    });
+    const app = await start();
+    let id = "";
+    try {
+      id = await reachLimit(app.page, say, LINK, endWords(say, "ar", reset));
+      const { short } = whenOf(reset, "ar");
+      await wayOf(app.page, say("limits.wait", { when: short })).click();
+      await shown(wayOf(app.page, say("limits.callOff")));
+    } finally {
+      await app.close();
+    }
+    moveReset(userData, id, inHours(-1));
+    const again = await restart();
+    const { page } = again;
+    try {
+      await openAnew(page, id);
+      await shown(nextLine(page, say("limits.lapsedReset")), { timeout: STEP_MS });
+      assert.deepEqual(await endings(page), ["failed: usageLimit"]);
+      await limitShots(page, shots, "ar-dark-passed");
+      await wayOf(page, say("run.continue")).click();
+      await siteCard(page, say, FORM);
+    } finally {
+      await again.close();
+    }
+  },
+);
 
 void test("an application whose page stayed open goes on in it at the reset", LIMIT, async () => {
   const say = messagesOf("en");

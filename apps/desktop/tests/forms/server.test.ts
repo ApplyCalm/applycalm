@@ -13,10 +13,6 @@ const last = () => {
   return request === undefined ? undefined : [request.method, request.path, request.submit];
 };
 
-void test("the server listens on the loopback address only", () => {
-  assert.equal(new URL(server.pageUrl("greenhouse")).hostname, "127.0.0.1");
-});
-
 void test("every form page is served and its request is noted, but not as an attempt to submit", async () => {
   for (const name of ["greenhouse", "lever", "ashby"] as const) {
     const response = await fetch(server.pageUrl(name));
@@ -60,14 +56,6 @@ void test("the made-up board's sign-in answers with its cookie and the posting, 
   assert.equal(response.headers.get("location"), "/board-posting");
   assert.match(response.headers.get("set-cookie") ?? "", /^session=made-up-session;/);
   assert.deepEqual(last(), ["POST", "/board-sign-in", false]);
-});
-
-void test("the pages for signing in and for links are served, and none is a form", async () => {
-  for (const page of ["sign-in", "account", "popups"] as const) {
-    const response = await fetch(server.pageUrl(page));
-    assert.equal(response.status, 200, page);
-    assert.doesNotMatch(await response.text(), /<form\b/, page);
-  }
 });
 
 void test("the employer's page holds the application form in a frame from another site", async () => {

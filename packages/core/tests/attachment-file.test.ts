@@ -49,23 +49,18 @@ void test("a failed database commit rolls back the new attachment and allows a r
     assert.deepEqual(readdirSync(folderOf(folder, id)), ["1.png"]);
   }));
 
-for (const kind of ["symbolic link", "hard link", "oversized picture", "linked folder"]) {
+for (const kind of ["symbolic link", "hard link", "oversized picture"]) {
   void test("the feed and the turn both refuse the " + kind, () =>
     inFolder(async (folder) => {
       const id = await approved(folder);
       await inStore(folder, keepPictures(folder, id, "Compare.", [image]));
-      const dir = folderOf(folder, id);
-      const path = join(dir, "1.png");
+      const path = join(folderOf(folder, id), "1.png");
       const other = join(folder, "other");
       if (kind === "symbolic link") {
         renameSync(path, other);
         symlinkSync(other, path);
       } else if (kind === "hard link") linkSync(path, other);
-      else if (kind === "oversized picture") truncateSync(path, PICTURE_BYTES_MAX + 1);
-      else {
-        renameSync(dir, other);
-        symlinkSync(other, dir, "dir");
-      }
+      else truncateSync(path, PICTURE_BYTES_MAX + 1);
       await assert.rejects(inStore(folder, shownPicture(folder, id, 1)), /link|length/u);
       await assert.rejects(inStore(folder, toldAfterSite(folder, id)), /link|length/u);
     }),

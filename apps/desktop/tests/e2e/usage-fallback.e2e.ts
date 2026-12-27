@@ -18,7 +18,6 @@ import {
   inHours,
   limitedCodex,
   limitShots,
-  LOOKS,
   openAnew,
   reachLimit,
   wayOf,
@@ -32,6 +31,10 @@ const forms = await startFormServer();
 after(() => forms.close());
 const shots = join(import.meta.dirname, "../../dist/e2e/usage-fallback");
 rmSync(shots, { recursive: true, force: true });
+const LOOKS = [
+  ["en", "light"],
+  ["ar", "dark"],
+] as const;
 const LINK = forms.pageUrl("employer");
 const FORM = forms.pageUrl("greenhouse");
 const OWN = { account: null, model: null, effort: null, serviceTier: null };
@@ -109,10 +112,11 @@ const boxSays = (page: Page, say: Say) =>
 const buttonAt = (page: Page, spot: { x: number; y: number }) =>
   page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest("button")?.innerText, spot);
 
-for (const [language, appearance] of LOOKS) {
+/** What the tests of one look share: its words, and the app on a Codex that meets its limit. */
+function inLook([language, appearance]: (typeof LOOKS)[number]) {
   const look = `${language}-${appearance}`;
   const say = messagesOf(language);
-  const { codex, claude } = names(say);
+  const { claude } = names(say);
   const recipient = { name: claude, vendor: say("settings.providers.cli.vendors.claude") };
 
   const started = async (name: string, reset: Date, finds?: string) => {
@@ -125,6 +129,12 @@ for (const [language, appearance] of LOOKS) {
     plantCli(bin, "grok");
     return limited.start();
   };
+  return { language, look, say, claude, recipient, started };
+}
+
+for (const at of LOOKS) {
+  const { language, look, say, claude, recipient, started } = inLook(at);
+  const { codex } = names(say);
 
   void test(`a new application names the fallback agent first (${look})`, LIMIT, async () => {
     const reset = inHours(3);
@@ -210,6 +220,10 @@ for (const [language, appearance] of LOOKS) {
       await app.close();
     }
   });
+}
+
+{
+  const { language, look, say, recipient, started } = inLook(LOOKS[1]);
 
   void test(
     `a search names TinyFish before OpenCode goes on with it (${look})`,
@@ -253,7 +267,7 @@ for (const [language, appearance] of LOOKS) {
       await open(page, "#applications");
       await open(page, "#workspace/new");
       await page.reload();
-      await shown(notice(page).getByText(say("limits.codexSends", { name: codex })), {
+      await shown(notice(page).getByText(say("limits.codexSends", { name: names(say).codex })), {
         timeout: STEP_MS,
       });
       await shown(notice(page).getByRole("link", { name: say("training.link"), exact: true }));

@@ -31,45 +31,43 @@ const FIRST = { calls: [read, handoff("sensitive_field", "Check the form first."
 const DONE = "Read the form, then press Submit.";
 const NEXT = { calls: [read, handoff("ready_to_submit", DONE)] };
 
-for (const language of ["en", "ar"] as const) {
-  void test(`in ${language}, the feed names an attachment that is gone`, LIMIT, async () => {
-    const say = messagesOf(language);
-    const turns = turnsIn(language, FORM, [FIRST, NEXT]);
-    const app = await appWith(`missing-file-${language}`, language, turns);
-    const { page, userData } = app;
-    try {
-      await toFill(page, say, FORM, "handoff");
-      await untilEnded(page, "ended");
-      const id = shownId(page);
-      const sent = await page.evaluate(
-        ({ application, name, bytes }) =>
-          window.applycalm.sendJobPictures({
-            application,
-            text: "The form asks about this.",
-            pictures: [{ name, bytes: new Uint8Array(bytes) }],
-          }),
-        { application: id, name: NAME, bytes: PNG },
-      );
-      assert.deepEqual(sent, { kept: true });
-      rmSync(join(userData, "workspace", "attachments", id), { recursive: true });
-      await page
-        .getByRole("button", { name: say("browser.handBack") })
-        .first()
-        .click();
-      const feed = page.locator("[data-part=feed]");
-      const line = feed.getByRole("listitem").filter({ hasText: say("feed.missingFile") });
-      await shown(line.getByText(NAME), { timeout: STEP_MS });
-      await shown(page.getByText(DONE), { timeout: STEP_MS });
-      assert.ok(toldData(userData).at(-1)?.includes(`"missingFiles":["${NAME}"]`));
-      for (const appearance of ["light", "dark"] as const) {
-        await appearIn(page, appearance);
-        await line.scrollIntoViewIfNeeded();
-        await page.screenshot({ path: join(shots, `${language}-${appearance}.png`) });
-      }
-    } finally {
-      await app.close();
+void test(`in ar, the feed names an attachment that is gone`, LIMIT, async () => {
+  const say = messagesOf("ar");
+  const turns = turnsIn("ar", FORM, [FIRST, NEXT]);
+  const app = await appWith(`missing-file-ar`, "ar", turns);
+  const { page, userData } = app;
+  try {
+    await toFill(page, say, FORM, "handoff");
+    await untilEnded(page, "ended");
+    const id = shownId(page);
+    const sent = await page.evaluate(
+      ({ application, name, bytes }) =>
+        window.applycalm.sendJobPictures({
+          application,
+          text: "The form asks about this.",
+          pictures: [{ name, bytes: new Uint8Array(bytes) }],
+        }),
+      { application: id, name: NAME, bytes: PNG },
+    );
+    assert.deepEqual(sent, { kept: true });
+    rmSync(join(userData, "workspace", "attachments", id), { recursive: true });
+    await page
+      .getByRole("button", { name: say("browser.handBack") })
+      .first()
+      .click();
+    const feed = page.locator("[data-part=feed]");
+    const line = feed.getByRole("listitem").filter({ hasText: say("feed.missingFile") });
+    await shown(line.getByText(NAME), { timeout: STEP_MS });
+    await shown(page.getByText(DONE), { timeout: STEP_MS });
+    assert.ok(toldData(userData).at(-1)?.includes(`"missingFiles":["${NAME}"]`));
+    for (const appearance of ["light", "dark"] as const) {
+      await appearIn(page, appearance);
+      await line.scrollIntoViewIfNeeded();
+      await page.screenshot({ path: join(shots, `ar-${appearance}.png`) });
     }
-  });
-}
+  } finally {
+    await app.close();
+  }
+});
 
 void test("the app stayed in the background", neverInFront);

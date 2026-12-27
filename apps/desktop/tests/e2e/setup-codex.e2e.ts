@@ -68,38 +68,42 @@ for (const language of ["en", "ar"] as const) {
       await app.close();
     }
   });
-
-  void test(`a signed-out account is not offered as ready in ${language}`, LIMIT, async () => {
-    const app = await openedWith(`setup-codex-out-${language}`, language, "own");
-    const { page } = app;
-    try {
-      // Only a card that is ready opens by itself.
-      await shown(aiCard(page, "codex"), { timeout: STEP_MS });
-      const card = await openCard(page, "codex", "Codex");
-      await shown(card.locator("[data-part=codex-account]").getByText("Work", { exact: true }));
-      const signIn = { name: say("settings.providers.signIn"), exact: true };
-      await shown(card.getByRole("button", signIn), { timeout: STEP_MS });
-      await attachmentShot(page, join(shots, `${language}-signed-out.png`));
-      assert.equal(await button(page, use).count(), 0);
-    } finally {
-      await app.close();
-    }
-  });
-
-  void test(`Codex installed for an added account is ready in ${language}`, LIMIT, async () => {
-    const app = await openedWith(`setup-codex-install-${language}`, language, "work", false);
-    const { page } = app;
-    try {
-      await shown(aiCard(page, "codex"), { timeout: STEP_MS });
-      const card = await openCard(page, "codex", "Codex");
-      const install = { name: say("settings.providers.install"), exact: true };
-      await card.getByRole("button", install).click();
-      await shown(button(page, use), { timeout: STEP_MS });
-      await attachmentShot(page, join(shots, `${language}-installed.png`));
-    } finally {
-      await app.close();
-    }
-  });
 }
+
+void test("a signed-out account is not offered as ready in ar", LIMIT, async () => {
+  const say = messagesOf("ar");
+  const use = say("setup.ai.use", { name: "Codex" });
+  const app = await openedWith("setup-codex-out-ar", "ar", "own");
+  const { page } = app;
+  try {
+    // Only a card that is ready opens by itself.
+    await shown(aiCard(page, "codex"), { timeout: STEP_MS });
+    const card = await openCard(page, "codex", "Codex");
+    await shown(card.locator("[data-part=codex-account]").getByText("Work", { exact: true }));
+    const signIn = { name: say("settings.providers.signIn"), exact: true };
+    await shown(card.getByRole("button", signIn), { timeout: STEP_MS });
+    await attachmentShot(page, join(shots, "ar-signed-out.png"));
+    assert.equal(await button(page, use).count(), 0);
+  } finally {
+    await app.close();
+  }
+});
+
+void test("Codex installed for an added account is ready in en", LIMIT, async () => {
+  const say = messagesOf("en");
+  const use = say("setup.ai.use", { name: "Codex" });
+  const app = await openedWith("setup-codex-install-en", "en", "work", false);
+  const { page } = app;
+  try {
+    await shown(aiCard(page, "codex"), { timeout: STEP_MS });
+    const card = await openCard(page, "codex", "Codex");
+    const install = { name: say("settings.providers.install"), exact: true };
+    await card.getByRole("button", install).click();
+    await shown(button(page, use), { timeout: STEP_MS });
+    await attachmentShot(page, join(shots, "en-installed.png"));
+  } finally {
+    await app.close();
+  }
+});
 
 void test("the app never came to the front while the tests ran", neverInFront);

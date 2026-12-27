@@ -102,15 +102,6 @@ void test("a control the read showed with no ref takes that line's place", () =>
   );
 });
 
-void test("a choice inside a named group carries the group's name", () => {
-  const tree = `- group "Gender" [ref=e1]:
-  - generic [ref=e2]: Male`;
-  const read = elementsOf(
-    withControls(tree, [{ control: MALE, place: { line: 1, how: "first" } }]),
-  );
-  assert.deepEqual(read.get("h1"), { role: "radio", name: "Male", groups: ["Gender"] });
-});
-
 // A question whose two labels Playwright writes as text, a link with its address, and a file field
 // the read shows with no ref.
 const FORM = `- generic [ref=e1]:

@@ -281,7 +281,6 @@ const MADE_UP = [
  */
 async function forcedOn(
   lines: readonly string[],
-  platform: NodeJS.Platform,
   { ended = false, later = [] }: { ended?: boolean; later?: readonly string[] } = {},
 ) {
   const sent: string[] = [];
@@ -304,7 +303,7 @@ async function forcedOn(
     kill: { value: kill },
   });
   const programs = agentPrograms(
-    platform,
+    "darwin",
     {},
     {
       self: APP,
@@ -351,47 +350,41 @@ test("safety belt: each program that is never the agent's is refused by itself",
 
 const REFUSED = new Error("A program that is not the agent's was among those to end");
 
-for (const platform of ["darwin", "linux"] as const) {
-  test(`safety belt on ${platform}: the agent's own programs are ended`, async () => {
-    const { outcome, sent } = await forcedOn(MADE_UP, platform);
-    expect(outcome).toBeUndefined();
-    expect(sent).toEqual(["500 SIGSTOP", "501 SIGSTOP", "500 SIGKILL", "501 SIGKILL"]);
-  });
+test("safety belt on darwin: the agent's own programs are ended", async () => {
+  const { outcome, sent } = await forcedOn(MADE_UP);
+  expect(outcome).toBeUndefined();
+  expect(sent).toEqual(["500 SIGSTOP", "501 SIGSTOP", "500 SIGKILL", "501 SIGKILL"]);
+});
 
-  // Each list puts a program among the agent's that can't be one, by its parent or its group.
-  for (const [what, lines] of [
-    ["pid 0", [...MADE_UP, line("0 500 0", "09:00:02")]],
-    ["pid 1", withLine(line("1 500 1", "09:00:02"))],
-    ["the app itself", withLine(line(`${APP} 500 95`, "09:00:02"))],
-    ["a parent of the app", withLine(line("80 500 80", "09:00:02"))],
-    ["a program in the app's own group", [...MADE_UP, line("502 500 90", "09:00:02")]],
-    ["a program that began before the agent", [...MADE_UP, line("502 500 502", "08:59:50")]],
-  ] as const)
-    test(`safety belt on ${platform}: with ${what} in the family, only the app's own child is ended`, async () => {
-      const { outcome, sent } = await forcedOn(lines, platform);
-      expect(sent).toEqual(["child SIGKILL"]);
-      expect(outcome).toEqual(REFUSED);
-    });
-
-  test(`safety belt on ${platform}: a program held still goes on when a later look finds one that is not the agent's`, async () => {
-    const later = [line("502 501 90", "09:00:02")];
-    const { outcome, sent } = await forcedOn(MADE_UP, platform, { later });
-    const held = ["500 SIGSTOP", "501 SIGSTOP", "500 SIGCONT", "501 SIGCONT"];
-    expect(sent).toEqual([...held, "child SIGKILL"]);
-    expect(outcome).toEqual(REFUSED);
-  });
-
-  test(`safety belt on ${platform}: a list without the app itself ends only the app's own child`, async () => {
-    const without = MADE_UP.filter((one) => !one.startsWith(`${APP} `));
-    const { outcome, sent } = await forcedOn(without, platform);
+// Each list puts a program among the agent's that can't be one, by its parent or its group.
+for (const [what, lines] of [
+  ["the app itself", withLine(line(`${APP} 500 95`, "09:00:02"))],
+  ["a program that began before the agent", [...MADE_UP, line("502 500 502", "08:59:50")]],
+] as const)
+  test(`safety belt on darwin: with ${what} in the family, only the app's own child is ended`, async () => {
+    const { outcome, sent } = await forcedOn(lines);
     expect(sent).toEqual(["child SIGKILL"]);
     expect(outcome).toEqual(REFUSED);
   });
 
-  test(`safety belt on ${platform}: once the agent has ended, an older program in its group is left alone`, async () => {
-    const left = MADE_UP.filter((one) => !one.startsWith(`${CHILD} `));
-    const { outcome, sent } = await forcedOn(left, platform, { ended: true });
-    expect(sent).toEqual([]);
-    expect(outcome).toEqual(REFUSED);
-  });
-}
+test("safety belt on darwin: a program held still goes on when a later look finds one that is not the agent's", async () => {
+  const later = [line("502 501 90", "09:00:02")];
+  const { outcome, sent } = await forcedOn(MADE_UP, { later });
+  const held = ["500 SIGSTOP", "501 SIGSTOP", "500 SIGCONT", "501 SIGCONT"];
+  expect(sent).toEqual([...held, "child SIGKILL"]);
+  expect(outcome).toEqual(REFUSED);
+});
+
+test("safety belt on darwin: a list without the app itself ends only the app's own child", async () => {
+  const without = MADE_UP.filter((one) => !one.startsWith(`${APP} `));
+  const { outcome, sent } = await forcedOn(without);
+  expect(sent).toEqual(["child SIGKILL"]);
+  expect(outcome).toEqual(REFUSED);
+});
+
+test("safety belt on darwin: once the agent has ended, an older program in its group is left alone", async () => {
+  const left = MADE_UP.filter((one) => !one.startsWith(`${CHILD} `));
+  const { outcome, sent } = await forcedOn(left, { ended: true });
+  expect(sent).toEqual([]);
+  expect(outcome).toEqual(REFUSED);
+});

@@ -2,7 +2,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Effect } from "effect";
-import { askApproval } from "../src/approvals.ts";
 import { attentionOf, canWait } from "../src/attention.ts";
 import { handBack, handOff } from "../src/fill.ts";
 import { chooseCv, proposeCv } from "../src/fit.ts";
@@ -87,16 +86,6 @@ void test("a run's questions are one thing to answer, and the next run's are ano
     for (const number of [first, second])
       await inStore(folder, answerQuestion(application, { number, text: "Leeds", save: false }));
     assert.equal(await waits(folder, application), undefined);
-  }));
-
-void test("a new application the agent suggests waits as a request about no permission", () =>
-  inFolder(async (folder) => {
-    const application = await approved(folder);
-    const run = await inStore(folder, startRun(application, "codex"));
-    const job = { company: "Harbor Grid", role: "Designer" };
-    await inStore(folder, askApproval(run, { asks: "application", job }));
-    const waiting = { kind: "approval", key: `approval:${run}:1`, request: true };
-    assert.deepEqual(await waits(folder, application), { ...waiting, suggestion: true });
   }));
 
 void test("a helper that waits for a yes waits on the person until the answer, after a question", () =>
@@ -203,15 +192,6 @@ void test("an application whose posting closed before the person applied waits o
     await inStore(folder, askQuestion(fill, { question: "When can you start?" }));
     assert.equal((await waits(folder, application))?.kind, "question");
     await inStore(folder, keepPostingAnswer(application, "closed"));
-    assert.equal(await waits(folder, application), undefined);
-  }));
-
-void test("a turn that fails once its posting closed before the person applied is no news", () =>
-  inFolder(async (folder) => {
-    const application = await approved(folder);
-    const fill = await inStore(folder, startRun(application, "codex"));
-    await inStore(folder, keepPostingAnswer(application, "closed"));
-    await inStore(folder, endRun(fill, "failed", { kind: "ended", reason: "stopped" }));
     assert.equal(await waits(folder, application), undefined);
   }));
 

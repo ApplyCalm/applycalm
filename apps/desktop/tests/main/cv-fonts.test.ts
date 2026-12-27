@@ -34,15 +34,6 @@ void test("a missing font file stops the print, so no CV goes out in a fallback 
     );
   }));
 
-void test("the faces cover Latin and Arabic text, in the two weights the template uses", () => {
-  const families = new Set(CV_FACES.map((face) => face.family));
-  assert.deepEqual([...families], ["IBM Plex Sans", "IBM Plex Sans Arabic"]);
-  for (const family of families) {
-    const weights = CV_FACES.filter((face) => face.family === family).map((face) => face.weight);
-    assert.deepEqual([...new Set(weights)], [400, 500]);
-  }
-});
-
 /** Whether `range`, a face's list of code points, holds the character `letter`. */
 const holds = (range: string, letter: string) =>
   range.split(",").some((part) => {

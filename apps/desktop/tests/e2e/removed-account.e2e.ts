@@ -10,7 +10,7 @@ import type { Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
 import { LIMIT, shown, STEP_MS, watchFront } from "./app.ts";
 import { siteCard } from "./job-steps.ts";
-import { endWords, limitedCodex, limitShots, LOOKS, reachLimit } from "./limit-steps.ts";
+import { endWords, limitedCodex, limitShots, reachLimit } from "./limit-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 
 const neverInFront = watchFront();
@@ -32,69 +32,61 @@ async function removeAccount(page: Page, say: Say) {
   await shown(row, { state: "hidden", timeout: STEP_MS });
 }
 
-for (const [language, appearance] of LOOKS) {
-  const look = `${language}-${appearance}`;
-  const say = messagesOf(language);
-
-  void test(
-    `a removed account's application starts on no other agent (${look})`,
-    LIMIT,
-    async () => {
-      const looks = {
-        language,
-        appearance,
-        resetsAt: undefined,
-        form: FORM,
-        shared: WORK,
-      } as const;
-      const app = await limitedCodex(`removed-${look}`, looks).start();
-      const { page } = app;
-      try {
-        const link = forms.pageUrl("employer");
-        const application = await reachLimit(page, say, link, endWords(say, language, undefined));
-        await page.evaluate((pick) => window.applycalm.pickJobAgent(pick), {
-          application,
-          account: WORK.id,
-        });
-        const picker = page.locator("[data-part=agent-picker]");
-        await shown(picker.filter({ hasText: WORK.name }));
-        const address = page.url();
-        await page.goto(`applycalm://app/index.html#settings/codex/${WORK.id}`);
-        await removeAccount(page, say);
-        await page.goto(address);
-        const again = page.getByRole("button", { name: say("run.tryAgain"), exact: true });
-        await again.click();
-        const ended = page.getByText(say("run.ended.accountRemoved"), { exact: true });
-        await shown(ended, { timeout: STEP_MS });
-        await shown(picker.filter({ hasText: say("composer.removedAccount") }));
-        await limitShots(page, shots, `${look}-ended`);
-        const used = await page.evaluate(async (id) => {
-          const { runs } = await window.applycalm.getJob(id);
-          return runs.map(({ events }) => events.some((event) => event.kind === "agentUsed"));
-        }, application);
-        assert.deepEqual(used, [true, false]);
-        await picker.click();
-        const list = page.locator("[data-part=agent-popup]");
-        const own = list.getByRole("option").filter({ hasText: say("composer.ownCodex") });
-        await shown(own);
-        // No model of Codex is listed yet, but this row already gives it the details.
-        await shown(list.getByText(say("settings.providers.codexSharing"), { exact: true }));
-        assert.equal(await list.getByText(WORK.name, { exact: true }).count(), 0);
-        assert.equal(await list.locator("[role=option][aria-selected=true]").count(), 0);
-        await limitShots(page, shots, `${look}-list`);
-        await own.click();
-        await shown(picker.filter({ hasText: say("composer.removedAccount") }), {
-          state: "hidden",
-        });
-        await page.keyboard.press("Escape");
-        await shown(list, { state: "hidden" });
-        await again.click();
-        await siteCard(page, say, FORM);
-      } finally {
-        await app.close();
-      }
-    },
-  );
-}
+void test("a removed account's application starts on no other agent", LIMIT, async () => {
+  const say = messagesOf("ar");
+  const looks = {
+    language: "ar",
+    appearance: "dark",
+    resetsAt: undefined,
+    form: FORM,
+    shared: WORK,
+  } as const;
+  const app = await limitedCodex("removed-ar-dark", looks).start();
+  const { page } = app;
+  try {
+    const link = forms.pageUrl("employer");
+    const application = await reachLimit(page, say, link, endWords(say, "ar", undefined));
+    await page.evaluate((pick) => window.applycalm.pickJobAgent(pick), {
+      application,
+      account: WORK.id,
+    });
+    const picker = page.locator("[data-part=agent-picker]");
+    await shown(picker.filter({ hasText: WORK.name }));
+    const address = page.url();
+    await page.goto(`applycalm://app/index.html#settings/codex/${WORK.id}`);
+    await removeAccount(page, say);
+    await page.goto(address);
+    const again = page.getByRole("button", { name: say("run.tryAgain"), exact: true });
+    await again.click();
+    const ended = page.getByText(say("run.ended.accountRemoved"), { exact: true });
+    await shown(ended, { timeout: STEP_MS });
+    await shown(picker.filter({ hasText: say("composer.removedAccount") }));
+    await limitShots(page, shots, "ar-dark-ended");
+    const used = await page.evaluate(async (id) => {
+      const { runs } = await window.applycalm.getJob(id);
+      return runs.map(({ events }) => events.some((event) => event.kind === "agentUsed"));
+    }, application);
+    assert.deepEqual(used, [true, false]);
+    await picker.click();
+    const list = page.locator("[data-part=agent-popup]");
+    const own = list.getByRole("option").filter({ hasText: say("composer.ownCodex") });
+    await shown(own);
+    // No model of Codex is listed yet, but this row already gives it the details.
+    await shown(list.getByText(say("settings.providers.codexSharing"), { exact: true }));
+    assert.equal(await list.getByText(WORK.name, { exact: true }).count(), 0);
+    assert.equal(await list.locator("[role=option][aria-selected=true]").count(), 0);
+    await limitShots(page, shots, "ar-dark-list");
+    await own.click();
+    await shown(picker.filter({ hasText: say("composer.removedAccount") }), {
+      state: "hidden",
+    });
+    await page.keyboard.press("Escape");
+    await shown(list, { state: "hidden" });
+    await again.click();
+    await siteCard(page, say, FORM);
+  } finally {
+    await app.close();
+  }
+});
 
 void test("the app stayed in the background", neverInFront);

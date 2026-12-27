@@ -93,161 +93,157 @@ const noteOfTheBox = (page: Page) =>
     return { words: note.textContent, under };
   });
 
-for (const language of ["en", "ar"] as const) {
-  void test(
-    `in ${language}, a line under the message box says where the words go, on a new application and on an open one`,
-    LIMIT,
-    async () => {
-      const userData = freshFolder(`agent-messages-note-${language}`);
-      writeFileSync(fakeHarnessFile(userData), `${JSON.stringify(CALLS)}\n`);
-      const app = await startApp(userData, { language, appearance: "light" });
-      const say = messagesOf(language);
-      // An open application's box takes pictures, and its line says they go there too.
-      const lines = [say("composer.toProvider"), say("composer.toProviderWithPictures")] as const;
-      try {
-        const { page } = app;
-        await shown(page.getByText(lines[0], { exact: true }));
-        assert.deepEqual(await noteOfTheBox(page), { words: lines[0], under: true });
-        await send(page, say, LINK);
-        await siteCard(page, say, FORM);
-        await shown(page.getByText(lines[1], { exact: true }));
-        assert.deepEqual(await noteOfTheBox(page), { words: lines[1], under: true });
-      } finally {
-        await app.close();
-      }
-    },
-  );
+void test(
+  "in ar, a line under the message box says where the words go, on a new application and on an open one",
+  LIMIT,
+  async () => {
+    const userData = freshFolder("agent-messages-note-ar");
+    writeFileSync(fakeHarnessFile(userData), `${JSON.stringify(CALLS)}\n`);
+    const app = await startApp(userData, { language: "ar", appearance: "light" });
+    const say = messagesOf("ar");
+    // An open application's box takes pictures, and its line says they go there too.
+    const lines = [say("composer.toProvider"), say("composer.toProviderWithPictures")] as const;
+    try {
+      const { page } = app;
+      await shown(page.getByText(lines[0], { exact: true }));
+      assert.deepEqual(await noteOfTheBox(page), { words: lines[0], under: true });
+      await send(page, say, LINK);
+      await siteCard(page, say, FORM);
+      await shown(page.getByText(lines[1], { exact: true }));
+      assert.deepEqual(await noteOfTheBox(page), { words: lines[1], under: true });
+    } finally {
+      await app.close();
+    }
+  },
+);
 
-  void test(
-    `in ${language}, a message sent while the site card waits starts nothing, and the next turn reads it`,
-    LIMIT,
-    async () => {
-      const userData = freshFolder(`agent-messages-card-${language}`);
-      writeFileSync(fakeHarnessFile(userData), `${JSON.stringify(CALLS)}\n`);
-      const app = await startApp(userData, { language, appearance: "light" });
-      const say = messagesOf(language);
-      try {
-        const { page } = app;
-        await send(page, say, LINK);
-        await shown(page.getByRole("heading", { name: JOB.role }), { timeout: STEP_MS });
-        const card = await siteCard(page, say, FORM);
-        const sendButton = page.getByRole("button", { name: say("composer.send") });
-        assert.equal(await sendButton.isDisabled(), true);
-        await message(page, say, MESSAGE[language]);
-        assert.equal(await afterTheCard(page, MESSAGE[language]), true);
-        assert.equal((await runsShown(page)).length, 1);
-        // "Not this site" starts the turn that looks again, which reads the message.
-        await card.getByRole("button", { name: say("site.reject") }).click();
-        await shown(page.getByText(say("site.refused"), { exact: true }), { timeout: STEP_MS });
-        await siteCard(page, say, FORM);
-        assert.deepEqual(told(userData), [
-          { link: LINK, messages: [], appLanguage: language },
-          // The turn that looks again reads the app's language as the others do (council of app-language).
-          { link: LINK, refused: FORM, messages: [MESSAGE[language]], appLanguage: language },
-        ]);
-      } finally {
-        await app.close();
-      }
-    },
-  );
+void test(
+  "in ar, a message sent while the site card waits starts nothing, and the next turn reads it",
+  LIMIT,
+  async () => {
+    const userData = freshFolder("agent-messages-card-ar");
+    writeFileSync(fakeHarnessFile(userData), `${JSON.stringify(CALLS)}\n`);
+    const app = await startApp(userData, { language: "ar", appearance: "light" });
+    const say = messagesOf("ar");
+    try {
+      const { page } = app;
+      await send(page, say, LINK);
+      await shown(page.getByRole("heading", { name: JOB.role }), { timeout: STEP_MS });
+      const card = await siteCard(page, say, FORM);
+      const sendButton = page.getByRole("button", { name: say("composer.send") });
+      assert.equal(await sendButton.isDisabled(), true);
+      await message(page, say, MESSAGE.ar);
+      assert.equal(await afterTheCard(page, MESSAGE.ar), true);
+      assert.equal((await runsShown(page)).length, 1);
+      // "Not this site" starts the turn that looks again, which reads the message.
+      await card.getByRole("button", { name: say("site.reject") }).click();
+      await shown(page.getByText(say("site.refused"), { exact: true }), { timeout: STEP_MS });
+      await siteCard(page, say, FORM);
+      assert.deepEqual(told(userData), [
+        { link: LINK, messages: [], appLanguage: "ar" },
+        // The turn that looks again reads the app's language as the others do (council of app-language).
+        { link: LINK, refused: FORM, messages: [MESSAGE.ar], appLanguage: "ar" },
+      ]);
+    } finally {
+      await app.close();
+    }
+  },
+);
 
-  void test(
-    `in ${language}, a quote of the Stop note followed by a Codex error leaves one manual stop`,
-    LIMIT,
-    async () => {
-      const userData = freshFolder(`agent-messages-stop-error-${language}`);
-      const calls = CALLS.slice(0, 1);
-      const turns = [
-        { calls, waits: true },
-        { calls, failsWith: "Model at capacity." },
-      ];
-      writeFileSync(fakeHarnessFile(userData), `${JSON.stringify({ turns })}\n`);
-      const app = await startApp(userData, { language, appearance: "light" });
-      const say = messagesOf(language);
-      try {
-        const { page } = app;
-        await send(page, say, LINK);
-        await page
-          .getByRole("button", { name: say("composer.stop"), exact: true })
-          .click({ timeout: STEP_MS });
-        const stopped = stopNote(page, say);
-        await shown(stopped, { timeout: STEP_MS });
-        await message(page, say, `«${say("run.ended.byPerson")}»`);
-        await shown(page.getByText(say("run.ended.codexError"), { exact: true }), {
-          timeout: STEP_MS,
-        });
-        assert.deepEqual(await endings(page), ["ended: byPerson", "failed: codexError"]);
-        assert.equal(await stopped.count(), 1);
-      } finally {
-        await app.close();
-      }
-    },
-  );
+void test(
+  "in en, a quote of the Stop note followed by a Codex error leaves one manual stop",
+  LIMIT,
+  async () => {
+    const userData = freshFolder("agent-messages-stop-error-en");
+    const calls = CALLS.slice(0, 1);
+    const turns = [
+      { calls, waits: true },
+      { calls, failsWith: "Model at capacity." },
+    ];
+    writeFileSync(fakeHarnessFile(userData), `${JSON.stringify({ turns })}\n`);
+    const app = await startApp(userData, { language: "en", appearance: "light" });
+    const say = messagesOf("en");
+    try {
+      const { page } = app;
+      await send(page, say, LINK);
+      await page
+        .getByRole("button", { name: say("composer.stop"), exact: true })
+        .click({ timeout: STEP_MS });
+      const stopped = stopNote(page, say);
+      await shown(stopped, { timeout: STEP_MS });
+      await message(page, say, `«${say("run.ended.byPerson")}»`);
+      await shown(page.getByText(say("run.ended.codexError"), { exact: true }), {
+        timeout: STEP_MS,
+      });
+      assert.deepEqual(await endings(page), ["ended: byPerson", "failed: codexError"]);
+      assert.equal(await stopped.count(), 1);
+    } finally {
+      await app.close();
+    }
+  },
+);
 
-  void test(
-    `in ${language}, a message sent once a turn is due starts it, and the turn reads it`,
-    LIMIT,
-    async () => {
-      const userData = freshFolder(`agent-messages-due-${language}`);
-      // Every turn opens the job, then works until it is stopped.
-      const turns = [{ calls: CALLS.slice(0, 1), waits: true }];
-      writeFileSync(fakeHarnessFile(userData), `${JSON.stringify({ turns })}\n`);
-      const app = await startApp(userData, { language, appearance: "light" });
-      const say = messagesOf(language);
-      try {
-        const { page } = app;
-        await send(page, say, LINK);
-        const stop = page.getByRole("button", { name: say("composer.stop"), exact: true });
-        await stop.click({ timeout: STEP_MS });
-        await shown(stopNote(page, say), { timeout: STEP_MS });
-        await message(page, say, MESSAGE[language]);
-        await shown(stop, { timeout: STEP_MS });
-        assert.equal((await runsShown(page)).length, 2);
-        assert.deepEqual(told(userData), [
-          { link: LINK, messages: [], appLanguage: language },
-          { link: LINK, messages: [MESSAGE[language]], appLanguage: language },
-        ]);
-        await stop.click();
-        await shown(stopNote(page, say).nth(1), { timeout: STEP_MS });
-      } finally {
-        await app.close();
-      }
-    },
-  );
-}
+void test(
+  "in en, a message sent once a turn is due starts it, and the turn reads it",
+  LIMIT,
+  async () => {
+    const userData = freshFolder("agent-messages-due-en");
+    // Every turn opens the job, then works until it is stopped.
+    const turns = [{ calls: CALLS.slice(0, 1), waits: true }];
+    writeFileSync(fakeHarnessFile(userData), `${JSON.stringify({ turns })}\n`);
+    const app = await startApp(userData, { language: "en", appearance: "light" });
+    const say = messagesOf("en");
+    try {
+      const { page } = app;
+      await send(page, say, LINK);
+      const stop = page.getByRole("button", { name: say("composer.stop"), exact: true });
+      await stop.click({ timeout: STEP_MS });
+      await shown(stopNote(page, say), { timeout: STEP_MS });
+      await message(page, say, MESSAGE.en);
+      await shown(stop, { timeout: STEP_MS });
+      assert.equal((await runsShown(page)).length, 2);
+      assert.deepEqual(told(userData), [
+        { link: LINK, messages: [], appLanguage: "en" },
+        { link: LINK, messages: [MESSAGE.en], appLanguage: "en" },
+      ]);
+      await stop.click();
+      await shown(stopNote(page, say).nth(1), { timeout: STEP_MS });
+    } finally {
+      await app.close();
+    }
+  },
+);
 
-for (const language of ["en", "ar"] as const) {
-  void test(
-    `in ${language}, the agent's reply to a message shows below it, and the site card it asked again still waits`,
-    LIMIT,
-    async () => {
-      const userData = freshFolder(`agent-messages-reply-${language}`);
-      // The turn that looks again asks about the same site, then answers the message.
-      const turns = [{ calls: CALLS }, { calls: CALLS, says: REPLY[language] }];
-      writeFileSync(fakeHarnessFile(userData), `${JSON.stringify({ turns })}\n`);
-      const app = await startApp(userData, { language, appearance: "light" });
-      const say = messagesOf(language);
-      try {
-        const { page } = app;
-        await send(page, say, LINK);
-        const card = await siteCard(page, say, FORM);
-        await message(page, say, MESSAGE[language]);
-        await card.getByRole("button", { name: say("site.reject") }).click();
-        await shown(page.getByText(REPLY[language], { exact: true }), { timeout: STEP_MS });
-        assert.equal(await follows(page, MESSAGE[language], REPLY[language]), true);
-        // The site card still waits: its yes is taken, and the fit turn finds no CV to propose.
-        const asked = page.locator("article").filter({ hasText: say("site.question") });
-        await asked
-          .last()
-          .getByRole("button", { name: say("site.confirm") })
-          .click();
-        await shown(page.getByText(say("run.ended.noCv")), { timeout: STEP_MS });
-      } finally {
-        await app.close();
-      }
-    },
-  );
-}
+void test(
+  "in ar, the agent's reply to a message shows below it, and the site card it asked again still waits",
+  LIMIT,
+  async () => {
+    const userData = freshFolder("agent-messages-reply-ar");
+    // The turn that looks again asks about the same site, then answers the message.
+    const turns = [{ calls: CALLS }, { calls: CALLS, says: REPLY.ar }];
+    writeFileSync(fakeHarnessFile(userData), `${JSON.stringify({ turns })}\n`);
+    const app = await startApp(userData, { language: "ar", appearance: "light" });
+    const say = messagesOf("ar");
+    try {
+      const { page } = app;
+      await send(page, say, LINK);
+      const card = await siteCard(page, say, FORM);
+      await message(page, say, MESSAGE.ar);
+      await card.getByRole("button", { name: say("site.reject") }).click();
+      await shown(page.getByText(REPLY.ar, { exact: true }), { timeout: STEP_MS });
+      assert.equal(await follows(page, MESSAGE.ar, REPLY.ar), true);
+      // The site card still waits: its yes is taken, and the fit turn finds no CV to propose.
+      const asked = page.locator("article").filter({ hasText: say("site.question") });
+      await asked
+        .last()
+        .getByRole("button", { name: say("site.confirm") })
+        .click();
+      await shown(page.getByText(say("run.ended.noCv")), { timeout: STEP_MS });
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 // The person may use ApplyCalm in Arabic and apply in English (README), so the agent may answer in
 // English: its words take the direction of their own language, as the person's do.

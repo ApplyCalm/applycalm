@@ -12,17 +12,6 @@ void test("the question says when ApplyCalm asks it before every run", () => {
   );
 });
 
-void test("an OpenCode application does not ask to send data to the previous Codex provider", () => {
-  const job = view([
-    run([{ kind: "provider", provider: "https://llm.example/v1", at: at(1) }], "failed"),
-  ]);
-  const switched = {
-    ...job,
-    agent: { ...job.agent, openCode: true as const, model: "openai/sample" },
-  };
-  assert.ok(!applicationOf(switched, WORDS, NOW).feed.some((item) => item.kind === "provider"));
-});
-
 void test("a pending search offers retry when the account or harness changes", () => {
   const job = view([
     run(

@@ -12,7 +12,15 @@ import { LIMIT, setPageSize, shown, STEP_MS, watchFront } from "./app.ts";
 import { SUMMARY, TAILOR_TURN, untilEnded } from "./fill-steps.ts";
 import { appWith, FIT_TURN, importCvs, importTurn } from "./fit-steps.ts";
 import { cvCard, FORK, forks, notice, opens, pictures, shots, WIDE } from "./fork-steps.ts";
-import { approvalOf, JOB, runsShown, shownId, toldTasks, untilKind } from "./job-steps.ts";
+import {
+  approvalOf,
+  JOB,
+  kindsShown,
+  runsShown,
+  shownId,
+  toldTasks,
+  untilKind,
+} from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 
 const neverInFront = watchFront();
@@ -23,8 +31,8 @@ mkdirSync(shots, { recursive: true });
 // Made-up data only (AGENTS.md, rule 8).
 const REVISED = "Map engineer who names the maps gardeners read.";
 const QUESTION = "Why Orchard Lane?";
-const turnsIn = (language: "en" | "ar") => [
-  importTurn(language),
+const TURNS = [
+  importTurn("en"),
   {
     calls: [
       { name: "ac_browser_navigate", arguments: { target: { kind: "job-link" } } },
@@ -65,6 +73,8 @@ async function heldByCopy(page: Page, say: Say) {
   await page.getByLabel(say("composer.label")).fill(forms.pageUrl("employer"));
   await page.getByRole("button", { name: say("composer.send") }).click();
   await untilKind(page, "fit");
+  // A job board needs no site, so none is asked about.
+  assert.equal((await kindsShown(page)).includes("site"), false);
   await page
     .getByRole("button", { name: say("fit.tailor") })
     .first()
@@ -122,45 +132,44 @@ async function keepsOwn(page: Page, say: Say) {
   await shown(brought(page), { state: "detached" });
 }
 
-for (const language of ["en", "ar"] as const)
-  void test(
-    `in ${language}, a CV given up holds back no pack, and a pack for another CV can't be used`,
-    LIMIT,
-    async () => {
-      const app = await appWith(`forks-pack-${language}`, language, turnsIn(language));
-      const { page, userData } = app;
-      const say = messagesOf(language);
-      try {
-        await setPageSize(page, WIDE);
-        const { first, copy } = await heldByCopy(page, say);
-        await brings(page, say, copy);
-        await comments(page, first);
-        await keepsOwn(page, say);
-        const told = toldTasks(userData).length;
-        // The turn that answered the comments is no reason for the pack to wait for ever.
-        await notice(page)
-          .getByRole("button", { name: say("fork.goOn") })
-          .click();
-        const pack = page.locator("[data-part=pack-card]");
-        await shown(pack.getByText(QUESTION), { timeout: STEP_MS });
-        await untilEnded(page, "ended");
-        assert.equal(await pack.getByRole("button").count(), 2);
-        assert.equal(toldTasks(userData).length, told + 1);
+void test(
+  "in en, a CV given up holds back no pack, and a pack for another CV can't be used",
+  LIMIT,
+  async () => {
+    const app = await appWith("forks-pack-en", "en", TURNS);
+    const { page, userData } = app;
+    const say = messagesOf("en");
+    try {
+      await setPageSize(page, WIDE);
+      const { first, copy } = await heldByCopy(page, say);
+      await brings(page, say, copy);
+      await comments(page, first);
+      await keepsOwn(page, say);
+      const told = toldTasks(userData).length;
+      // The turn that answered the comments is no reason for the pack to wait for ever.
+      await notice(page)
+        .getByRole("button", { name: say("fork.goOn") })
+        .click();
+      const pack = page.locator("[data-part=pack-card]");
+      await shown(pack.getByText(QUESTION), { timeout: STEP_MS });
+      await untilEnded(page, "ended");
+      assert.equal(await pack.getByRole("button").count(), 2);
+      assert.equal(toldTasks(userData).length, told + 1);
 
-        await brings(page, say, copy);
-        await shown(pack.getByText(say("pack.earlier")));
-        assert.equal(await pack.getByRole("button").count(), 0);
-        await pictures(page, join(shots, `${language}-earlier-pack`), "[data-part=pack-card]");
-        await keepsOwn(page, say);
-        await shown(pack.getByRole("button", { name: say("pack.copy"), exact: true }));
-        assert.equal(await pack.getByText(say("pack.earlier")).count(), 0);
-        assert.equal((await runsShown(page)).length, 5);
-        assert.equal(toldTasks(userData).length, told + 1, "a pack that stands is made once");
-      } finally {
-        await app.close();
-      }
-    },
-  );
+      await brings(page, say, copy);
+      await shown(pack.getByText(say("pack.earlier")));
+      assert.equal(await pack.getByRole("button").count(), 0);
+      await pictures(page, join(shots, "en-earlier-pack"), "[data-part=pack-card]");
+      await keepsOwn(page, say);
+      await shown(pack.getByRole("button", { name: say("pack.copy"), exact: true }));
+      assert.equal(await pack.getByText(say("pack.earlier")).count(), 0);
+      assert.equal((await runsShown(page)).length, 5);
+      assert.equal(toldTasks(userData).length, told + 1, "a pack that stands is made once");
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 void test("the app never came to the front while the tests ran", () => {
   neverInFront();

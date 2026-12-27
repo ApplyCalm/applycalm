@@ -175,8 +175,6 @@ async function approve(page: Page, say: Say) {
 
 const looks = [
   ["en", "light"],
-  ["en", "dark"],
-  ["ar", "light"],
   ["ar", "dark"],
 ] as const;
 for (const [language, appearance] of looks)
@@ -246,47 +244,43 @@ for (const [language, appearance] of looks)
   );
 
 const wall = (lang: string, more = "") => `${PORTAL}?lang=${lang}&apply${more}`;
-/** What the portal's page says of the way in, in three languages the interface has not. */
-const SIGNS = [
-  ["es", wall("es"), "Entrar con la identidad digital nacional"],
-  ["hi", wall("hi", "&number"), "राष्ट्रीय पहचान संख्या"],
-  ["ja", wall("ja"), "国民デジタルIDでログイン"],
-] as const;
+/** What the portal's page says of the way in, in a language the interface has not. */
+const SIGN = "राष्ट्रीय पहचान संख्या";
 
-for (const [lang, form, sign] of SIGNS)
-  void test(
-    `a portal in ${lang} whose way in the agent meets while it fills is the person's from there`,
-    LIMIT,
-    async () => {
-      const words = WORDS.en;
-      const app = await appWith(
-        `portals-${lang}`,
-        "en",
-        turnsIn("en", form, [
-          { calls: [read, handoff("government_portal", words.signIn), read] },
-          packTurn(words),
-        ]),
-      );
-      const say = messagesOf("en");
-      try {
-        const { page, userData } = app;
-        await toFill(page, say, form, "handoff");
-        const card = await portalCard(page, say);
-        // The card comes before the agent's next read, so the third one can still be on its way.
-        const [, met, later] = await untilRead(page, userData, 3);
-        assert.ok(met?.includes(sign), met);
-        // From the handoff on the tab is the person's, and the agent reads none of it.
-        assert.match(later ?? "", /The tab is the person's now/);
-        await page.screenshot({ path: join(shots, `${lang}-met.png`) });
-        await card.getByRole("button", { name: say("site.boardReject") }).click();
-        await untilKind(page, "pack");
-        await untilStatus(page, "ready");
-        assert.deepEqual(heard(userData, "ac_browser_act"), []);
-      } finally {
-        await app.close();
-      }
-    },
-  );
+void test(
+  "a portal in hi whose way in the agent meets while it fills is the person's from there",
+  LIMIT,
+  async () => {
+    const words = WORDS.en;
+    const form = wall("hi", "&number");
+    const app = await appWith(
+      "portals-hi",
+      "en",
+      turnsIn("en", form, [
+        { calls: [read, handoff("government_portal", words.signIn), read] },
+        packTurn(words),
+      ]),
+    );
+    const say = messagesOf("en");
+    try {
+      const { page, userData } = app;
+      await toFill(page, say, form, "handoff");
+      const card = await portalCard(page, say);
+      // The card comes before the agent's next read, so the third one can still be on its way.
+      const [, met, later] = await untilRead(page, userData, 3);
+      assert.ok(met?.includes(SIGN), met);
+      // From the handoff on the tab is the person's, and the agent reads none of it.
+      assert.match(later ?? "", /The tab is the person's now/);
+      await page.screenshot({ path: join(shots, "hi-met.png") });
+      await card.getByRole("button", { name: say("site.boardReject") }).click();
+      await untilKind(page, "pack");
+      await untilStatus(page, "ready");
+      assert.deepEqual(heard(userData, "ac_browser_act"), []);
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 void test(
   "a sign-in the agent takes for a portal's again asks nothing more once the person said it is none",

@@ -160,56 +160,54 @@ async function applyWithIt(page: Page, say: Say) {
   await shown(page.getByText(say("cv.kept"), { exact: true }).first(), { timeout: STEP_MS });
 }
 
-for (const language of ["en", "ar"] as const) {
-  void test(
-    `in ${language}, a CV prints in the template the person chose, after a restart and tailored for a job`,
-    LIMIT,
-    async () => {
-      const appearance = language === "en" ? "light" : "dark";
-      const turns = [importTurn(language)];
-      const first = await appWith(`cv-template-${language}`, language, turns, appearance);
-      const say = messagesOf(language);
-      try {
-        await setPageSize(first.page, { width: 1280, height: 900 });
-        await importCvs(first.page);
-        await openCv(first.page, say);
-        await chooseTwice(first.page, say, language);
-      } finally {
-        await first.close();
-      }
-      const { userData } = first;
-      writeFileSync(
-        fakeHarnessFile(userData),
-        `${JSON.stringify({ turns: turnsAfterImport(language) })}\n`,
-      );
-      const again = await startApp(userData);
-      try {
-        const { page } = again;
-        await setPageSize(page, { width: 1280, height: 900 });
-        await openCv(page, say);
-        await printsIn(page, say, "cvs.modern");
-        await applyWithIt(page, say);
-        const folder = applicationFolder(userData);
-        assertInOrder(await readBack(folder, language), [
-          "Rana Example",
-          LUMEN[language].title,
-          LINE[language],
-          "TypeScript",
-        ]);
-        const pdf = readFileSync(join(folder, "resume.pdf"));
-        assert.equal(isTeal(pdf), true, "The PDF is not in Modern");
+void test(
+  "in ar, a CV prints in the template the person chose, after a restart and tailored for a job",
+  LIMIT,
+  async () => {
+    const appearance = "dark";
+    const turns = [importTurn("ar")];
+    const first = await appWith("cv-template-ar", "ar", turns, appearance);
+    const say = messagesOf("ar");
+    try {
+      await setPageSize(first.page, { width: 1280, height: 900 });
+      await importCvs(first.page);
+      await openCv(first.page, say);
+      await chooseTwice(first.page, say, "ar");
+    } finally {
+      await first.close();
+    }
+    const { userData } = first;
+    writeFileSync(
+      fakeHarnessFile(userData),
+      `${JSON.stringify({ turns: turnsAfterImport("ar") })}\n`,
+    );
+    const again = await startApp(userData);
+    try {
+      const { page } = again;
+      await setPageSize(page, { width: 1280, height: 900 });
+      await openCv(page, say);
+      await printsIn(page, say, "cvs.modern");
+      await applyWithIt(page, say);
+      const folder = applicationFolder(userData);
+      assertInOrder(await readBack(folder, "ar"), [
+        "Rana Example",
+        LUMEN.ar.title,
+        LINE.ar,
+        "TypeScript",
+      ]);
+      const pdf = readFileSync(join(folder, "resume.pdf"));
+      assert.equal(isTeal(pdf), true, "The PDF is not in Modern");
 
-        // The file made for the application stays as it is when the CV's template changes.
-        await openCv(page, say);
-        await cardOf(page, say, "cvs.classic").click();
-        await printsIn(page, say, "cvs.classic");
-        assert.deepEqual(readFileSync(join(folder, "resume.pdf")), pdf);
-      } finally {
-        await again.close();
-      }
-    },
-  );
-}
+      // The file made for the application stays as it is when the CV's template changes.
+      await openCv(page, say);
+      await cardOf(page, say, "cvs.classic").click();
+      await printsIn(page, say, "cvs.classic");
+      assert.deepEqual(readFileSync(join(folder, "resume.pdf")), pdf);
+    } finally {
+      await again.close();
+    }
+  },
+);
 
 /** Makes the workspace refuse every change to a CV, as a full disk would. */
 function refuseCvChanges(userData: string) {

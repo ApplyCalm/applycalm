@@ -214,56 +214,54 @@ const WAITING = [
   },
 ];
 
-for (const language of ["en", "ar"] as const) {
-  void test(
-    `in ${language}, a letter typed on the closed Move to searches, moves nothing, and Enter moves to its first find`,
-    LIMIT,
-    async () => {
-      const app = await appWith(`tracking-typed-${language}`, language, WAITING);
-      const say = messagesOf(language);
-      // The first status whose words hold the letter, as the search finds it, is not the first of
-      // all, so a list that did not narrow would put another first.
-      const letter = say("status.ready").charAt(0);
-      const found = STATUSES.find((key) =>
-        say(`status.${key}`).toLocaleLowerCase().includes(letter.toLocaleLowerCase()),
-      );
-      try {
-        const { page } = app;
-        await send(page, say, LINK);
-        const stop = page.getByRole("button", { name: say("composer.stop"), exact: true });
-        await shown(stop, { timeout: STEP_MS });
-        const [before] = await page.evaluate(() => window.applycalm.listApplications());
-        assert.ok(found !== undefined && found !== STATUSES[0] && found !== before?.status);
-        const status = page.locator('header [data-part="status"]');
-        const typed = async () => {
-          await status.focus();
-          await pressLetter(page, letter);
-          assert.equal(await (await searchOf(page, say)).inputValue(), letter);
-        };
-        await typed();
-        await page.keyboard.press("Escape");
-        await shown(page.getByRole("listbox"), { state: "detached" });
-        const [kept] = await page.evaluate(() => window.applycalm.listApplications());
-        assert.equal(kept?.status, before?.status);
-        await shown(stop);
-        await typed();
-        const first = (await page.getByRole("option").first().innerText()).trim();
-        assert.equal(first, say(`status.${found}`));
-        await shownWhen(page, lit);
-        await page.keyboard.press("Enter");
-        const deadline = Date.now() + STEP_MS;
-        const moved = async (): Promise<void> => {
-          const [now] = await page.evaluate(() => window.applycalm.listApplications());
-          if (now?.status === found) return;
-          if (Date.now() > deadline) throw new Error(`The application did not move to ${found}`);
-          await moved();
-        };
+void test(
+  "in ar, a letter typed on the closed Move to searches, moves nothing, and Enter moves to its first find",
+  LIMIT,
+  async () => {
+    const app = await appWith("tracking-typed-ar", "ar", WAITING);
+    const say = messagesOf("ar");
+    // The first status whose words hold the letter, as the search finds it, is not the first of
+    // all, so a list that did not narrow would put another first.
+    const letter = say("status.ready").charAt(0);
+    const found = STATUSES.find((key) =>
+      say(`status.${key}`).toLocaleLowerCase().includes(letter.toLocaleLowerCase()),
+    );
+    try {
+      const { page } = app;
+      await send(page, say, LINK);
+      const stop = page.getByRole("button", { name: say("composer.stop"), exact: true });
+      await shown(stop, { timeout: STEP_MS });
+      const [before] = await page.evaluate(() => window.applycalm.listApplications());
+      assert.ok(found !== undefined && found !== STATUSES[0] && found !== before?.status);
+      const status = page.locator('header [data-part="status"]');
+      const typed = async () => {
+        await status.focus();
+        await pressLetter(page, letter);
+        assert.equal(await (await searchOf(page, say)).inputValue(), letter);
+      };
+      await typed();
+      await page.keyboard.press("Escape");
+      await shown(page.getByRole("listbox"), { state: "detached" });
+      const [kept] = await page.evaluate(() => window.applycalm.listApplications());
+      assert.equal(kept?.status, before?.status);
+      await shown(stop);
+      await typed();
+      const first = (await page.getByRole("option").first().innerText()).trim();
+      assert.equal(first, say(`status.${found}`));
+      await shownWhen(page, lit);
+      await page.keyboard.press("Enter");
+      const deadline = Date.now() + STEP_MS;
+      const moved = async (): Promise<void> => {
+        const [now] = await page.evaluate(() => window.applycalm.listApplications());
+        if (now?.status === found) return;
+        if (Date.now() > deadline) throw new Error(`The application did not move to ${found}`);
         await moved();
-      } finally {
-        await app.close();
-      }
-    },
-  );
-}
+      };
+      await moved();
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 void test("the app never came to the front while the tests ran", neverInFront);

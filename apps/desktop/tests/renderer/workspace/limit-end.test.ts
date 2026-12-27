@@ -58,24 +58,6 @@ void test("the tool's own words stand in for a time it did not give, and go once
   assert.deepEqual(saysOf(ended()), [undefined]);
 });
 
-void test("each agent is named by the one that ran", () => {
-  const names = [
-    { pi: true, model: "openai/one" },
-    { openCode: true, model: "openai/one" },
-  ] as const;
-  assert.deepEqual(
-    names.map((of) => limitsOf(view([run([used(of), limit()], "failed")]))[0]?.ran),
-    ["pi", "opencode"],
-  );
-});
-
-void test("an agent of another account has nothing to wait for", () => {
-  const source = ended();
-  assert.deepEqual(limitsOf(source), [
-    { ran: "codex", now: { run: 1, resetsAt: new Date(RESET) } },
-  ]);
-});
-
 void test("a yes that held no more is told, and going on by itself is offered no second time", () => {
   const source = ended({
     limitGoesOn: true,

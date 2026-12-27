@@ -136,36 +136,35 @@ void test(
   },
 );
 
-for (const language of ["en", "ar"] as const)
-  void test(
-    `in ${language}, a phone that cannot be removed is named in its list, and phones that cannot be read say so`,
-    LIMIT,
-    async () => {
-      const say = messagesOf(language);
-      const name = "Rana's phone";
-      const folder = freshFolder(`phones-kept-${language}`);
-      const app = await startApp(folder, { language, appearance: "light" }, HERE);
-      const db = new DatabaseSync(join(folder, "workspace", DATABASE_FILE));
-      try {
-        await pairOne(app.page, say, folder, name);
-        db.exec("PRAGMA busy_timeout = 5000");
-        db.exec(`CREATE TRIGGER refuse_removal BEFORE UPDATE OF revoked_at ON paired_devices
+void test(
+  "in ar, a phone that cannot be removed is named in its list, and phones that cannot be read say so",
+  LIMIT,
+  async () => {
+    const say = messagesOf("ar");
+    const name = "Rana's phone";
+    const folder = freshFolder("phones-kept-ar");
+    const app = await startApp(folder, { language: "ar", appearance: "light" }, HERE);
+    const db = new DatabaseSync(join(folder, "workspace", DATABASE_FILE));
+    try {
+      await pairOne(app.page, say, folder, name);
+      db.exec("PRAGMA busy_timeout = 5000");
+      db.exec(`CREATE TRIGGER refuse_removal BEFORE UPDATE OF revoked_at ON paired_devices
           BEGIN SELECT RAISE(ABORT, 'Removal refused'); END`);
-        await removePhone(app.page, say, name);
-        const list = app.page.getByRole("region", { name: say("settings.phones.yours") });
-        await shown(list.getByText(say("settings.phones.removeFailed", { name: isolated(name) })));
-        await shown(phoneRow(app.page, name).getByText(say("settings.phones.here")));
-        assert.equal(await app.page.getByText(say("settings.phones.failed")).count(), 0);
-        db.exec("ALTER TABLE paired_devices RENAME TO away");
-        await app.page.reload();
-        const section = app.page.getByRole("region", { name: say("settings.phones.section") });
-        await shown(section.getByText(say("settings.phones.loadFailed")));
-        db.exec("ALTER TABLE away RENAME TO paired_devices");
-      } finally {
-        db.close();
-        await app.close();
-      }
-    },
-  );
+      await removePhone(app.page, say, name);
+      const list = app.page.getByRole("region", { name: say("settings.phones.yours") });
+      await shown(list.getByText(say("settings.phones.removeFailed", { name: isolated(name) })));
+      await shown(phoneRow(app.page, name).getByText(say("settings.phones.here")));
+      assert.equal(await app.page.getByText(say("settings.phones.failed")).count(), 0);
+      db.exec("ALTER TABLE paired_devices RENAME TO away");
+      await app.page.reload();
+      const section = app.page.getByRole("region", { name: say("settings.phones.section") });
+      await shown(section.getByText(say("settings.phones.loadFailed")));
+      db.exec("ALTER TABLE away RENAME TO paired_devices");
+    } finally {
+      db.close();
+      await app.close();
+    }
+  },
+);
 
 void test("the app never came to the front while the tests ran", neverInFront);

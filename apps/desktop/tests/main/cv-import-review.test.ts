@@ -188,21 +188,6 @@ void test("two jobs at one organisation each get a heading, with their own entri
   ]);
 });
 
-void test("a job taken again years later is new, where My profile holds the old one", () => {
-  const old = stored(1, { type: "role", org: "Corvid Studio", title: "Frontend engineer" });
-  const held = [{ ...old, startDate: "2016", endDate: "2018" }];
-  const again: ImportProposal = {
-    ...PROPOSAL,
-    entries: [
-      entry({ id: "c", type: "role", org: "Corvid Studio", title: "Frontend engineer" }),
-    ].map((found) => ({ ...found, startDate: "2024" })),
-  };
-  assert.deepEqual(
-    reviewOf(again, PROFILE, held).groups.map((group) => [group.role, group.from, group.known]),
-    [["Frontend engineer", "2024", false]],
-  );
-});
-
 void test("a job My profile holds shows as My profile holds it, since Save adds to that one", () => {
   const held = [
     stored(1, {

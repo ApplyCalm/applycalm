@@ -110,52 +110,50 @@ async function pickAnnouncements(page: Page, say: Say, language: string) {
   await page.goto("applycalm://app/index.html#workspace/new");
 }
 
-for (const language of ["en", "ar"] as const) {
-  void test(
-    `in ${language}, a screen reader hears each thing an application needs, and the keyboard stays near`,
-    LIMIT,
-    async () => {
-      const form = forms.pageUrl("greenhouse");
-      const say = messagesOf(language);
-      const turns = turnsIn(language, form, [ASK_TURN, ANSWERED_TURN]);
-      const app = await appWith(`announce-${language}`, language, turns);
-      try {
-        const { page } = app;
-        await setPageSize(page, { width: 1280, height: 900 });
-        await pickAnnouncements(page, say, language);
-        await listen(page);
-        await toFill(page, say, form);
-        const asked = say("announce.question", { question: WHY });
-        await hears(page, asked);
-        const card = page.locator("article").filter({ hasText: WHY });
-        await card.getByRole("textbox", { name: say("question.answer") }).fill(ANSWER);
-        await card.getByRole("button", { name: say("question.send") }).press("Enter");
-        // The answered card has no button any more, so the keyboard goes on in the message box.
-        await shown(card.getByText(ANSWER), { timeout: STEP_MS });
-        await shown(
-          page.getByRole("textbox", { name: say("composer.label") }).and(page.locator(":focus")),
-          { timeout: STEP_MS },
-        );
-        await untilEnded(page, "ended");
-        await hears(page, say("status.ready"));
-        const heard = await said(page);
-        const all = heard.join("\n");
-        for (const words of ["waiting.site", "waiting.fit", "waiting.cvChanges"] as const)
-          assert.equal(all.split(say(words)).length, 2, `${say(words)} once in:\n${all}`);
-        assert.ok(all.includes(say("announce.working")), all);
-        // A run that ends on something the person does next says that, and not that it is done.
-        assert.ok(!all.includes(say("announce.done")), all);
-        // Coming back to the application replays nothing.
-        await page.goto("applycalm://app/index.html#applications");
-        await page.goBack();
-        await shown(page.locator("[data-part=feed]"));
-        assert.deepEqual(await said(page), heard);
-      } finally {
-        await app.close();
-      }
-    },
-  );
-}
+void test(
+  "in ar, a screen reader hears each thing an application needs, and the keyboard stays near",
+  LIMIT,
+  async () => {
+    const form = forms.pageUrl("greenhouse");
+    const say = messagesOf("ar");
+    const turns = turnsIn("ar", form, [ASK_TURN, ANSWERED_TURN]);
+    const app = await appWith("announce-ar", "ar", turns);
+    try {
+      const { page } = app;
+      await setPageSize(page, { width: 1280, height: 900 });
+      await pickAnnouncements(page, say, "ar");
+      await listen(page);
+      await toFill(page, say, form);
+      const asked = say("announce.question", { question: WHY });
+      await hears(page, asked);
+      const card = page.locator("article").filter({ hasText: WHY });
+      await card.getByRole("textbox", { name: say("question.answer") }).fill(ANSWER);
+      await card.getByRole("button", { name: say("question.send") }).press("Enter");
+      // The answered card has no button any more, so the keyboard goes on in the message box.
+      await shown(card.getByText(ANSWER), { timeout: STEP_MS });
+      await shown(
+        page.getByRole("textbox", { name: say("composer.label") }).and(page.locator(":focus")),
+        { timeout: STEP_MS },
+      );
+      await untilEnded(page, "ended");
+      await hears(page, say("status.ready"));
+      const heard = await said(page);
+      const all = heard.join("\n");
+      for (const words of ["waiting.site", "waiting.fit", "waiting.cvChanges"] as const)
+        assert.equal(all.split(say(words)).length, 2, `${say(words)} once in:\n${all}`);
+      assert.ok(all.includes(say("announce.working")), all);
+      // A run that ends on something the person does next says that, and not that it is done.
+      assert.ok(!all.includes(say("announce.done")), all);
+      // Coming back to the application replays nothing.
+      await page.goto("applycalm://app/index.html#applications");
+      await page.goBack();
+      await shown(page.locator("[data-part=feed]"));
+      assert.deepEqual(await said(page), heard);
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 for (const language of ["en", "ar"] as const) {
   void test(

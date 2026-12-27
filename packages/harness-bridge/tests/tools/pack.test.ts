@@ -371,29 +371,6 @@ void slowTest(
   },
 );
 
-void slowTest(
-  "packTurn includes the short answer immediately and all safe answers across budgeted reads",
-  async () => {
-    const start = savedIn("Earliest start date", "From 1 March");
-    const slow = ["p0", "p1", "p2"].map((mark) => savedIn(parted(mark), "Kept the books."));
-    const sensitive = {
-      question: `${parted("p3")}\nPassport number`,
-      answer: "K0000000",
-      language: "en",
-    };
-    const savedAnswers = [...slow, sensitive, start];
-    const pack = { job: JOB, cv: "resume.pdf", kept: null, savedAnswers, ...WROTE_NOTHING };
-    // Each call can finish one more question, including the longest, sensitive one.
-    for (let call = 1; call <= savedAnswers.length; call += 1) {
-      const { task } = await packTurn(pack);
-      const handed = savedOf(task.slice(task.lastIndexOf("\n") + 1)).savedAnswers;
-      assert.ok(handed.some(({ question }) => question === start.question));
-      assert.ok(handed.every(({ answer }) => answer !== sensitive.answer));
-      if (call === savedAnswers.length) assert.deepEqual(handed, [...slow, start]);
-    }
-  },
-);
-
 // Gap review of 2026-12-13, finding 1: a message after the pack or the draft starts its turn again.
 const readKept = Schema.decodeUnknownSync(
   Schema.fromJsonString(

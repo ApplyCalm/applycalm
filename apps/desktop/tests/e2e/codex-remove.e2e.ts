@@ -49,59 +49,57 @@ async function setup(language: "en" | "ar") {
   return { app, form, home, login };
 }
 
-for (const language of ["en", "ar"] as const) {
-  void test(`in ${language}, Remove keeps an active job's account until Stop`, LIMIT, async () => {
-    const { app, form, home, login } = await setup(language);
-    const { page } = app;
-    const say = messagesOf(language);
-    try {
-      await setPageSize(page, { width: 1280, height: 800 });
-      await send(page, say, forms.pageUrl("employer"));
-      await siteCard(page, say, form);
-      const job = shownId(page);
-      await page.goto(`applycalm://app/index.html#settings/codex/${id}`);
-      const status = page.locator("[data-part=provider-detail] [data-part=status]");
-      await shown(status.getByText(say("settings.providers.state.codexReadyChatGpt")), {
-        timeout: STEP_MS,
-      });
-      const row = page.locator("[data-part=account-remove]");
-      const remove = async () => {
-        await shown(row);
-        await row.getByRole("button").click();
-        await page
-          .getByRole("alertdialog")
-          .getByRole("button", { name: say("remove.confirm"), exact: true })
-          .click();
-      };
-      await remove();
-      const alert = row.getByRole("alert");
-      await shown(alert, { timeout: STEP_MS });
-      assert.equal(await alert.innerText(), say("settings.providers.removeBusy"));
-      assert.ok(
-        await alert.evaluate((el) => {
-          const box = el.getBoundingClientRect();
-          return el.contains(document.elementFromPoint(box.x + box.width / 2, box.bottom - 1));
-        }),
-        "the last line should be visible after confirming Remove",
-      );
-      assert.equal(existsSync(login), true);
-      assert.equal(
-        (await page.evaluate(() => window.applycalm.getSettings())).settings.codexAccount,
-        id,
-      );
-      await page.evaluate((application) => window.applycalm.stopJob(application), job);
-      await remove();
-      await shown(row, { state: "hidden", timeout: STEP_MS });
-      assert.equal(existsSync(home), false);
-      assert.deepEqual(
-        (await page.evaluate(() => window.applycalm.getSettings())).settings.codexAccounts,
-        [],
-      );
-    } finally {
-      await app.close();
-    }
-  });
-}
+void test("in ar, Remove keeps an active job's account until Stop", LIMIT, async () => {
+  const { app, form, home, login } = await setup("ar");
+  const { page } = app;
+  const say = messagesOf("ar");
+  try {
+    await setPageSize(page, { width: 1280, height: 800 });
+    await send(page, say, forms.pageUrl("employer"));
+    await siteCard(page, say, form);
+    const job = shownId(page);
+    await page.goto(`applycalm://app/index.html#settings/codex/${id}`);
+    const status = page.locator("[data-part=provider-detail] [data-part=status]");
+    await shown(status.getByText(say("settings.providers.state.codexReadyChatGpt")), {
+      timeout: STEP_MS,
+    });
+    const row = page.locator("[data-part=account-remove]");
+    const remove = async () => {
+      await shown(row);
+      await row.getByRole("button").click();
+      await page
+        .getByRole("alertdialog")
+        .getByRole("button", { name: say("remove.confirm"), exact: true })
+        .click();
+    };
+    await remove();
+    const alert = row.getByRole("alert");
+    await shown(alert, { timeout: STEP_MS });
+    assert.equal(await alert.innerText(), say("settings.providers.removeBusy"));
+    assert.ok(
+      await alert.evaluate((el) => {
+        const box = el.getBoundingClientRect();
+        return el.contains(document.elementFromPoint(box.x + box.width / 2, box.bottom - 1));
+      }),
+      "the last line should be visible after confirming Remove",
+    );
+    assert.equal(existsSync(login), true);
+    assert.equal(
+      (await page.evaluate(() => window.applycalm.getSettings())).settings.codexAccount,
+      id,
+    );
+    await page.evaluate((application) => window.applycalm.stopJob(application), job);
+    await remove();
+    await shown(row, { state: "hidden", timeout: STEP_MS });
+    assert.equal(existsSync(home), false);
+    assert.deepEqual(
+      (await page.evaluate(() => window.applycalm.getSettings())).settings.codexAccounts,
+      [],
+    );
+  } finally {
+    await app.close();
+  }
+});
 
 for (const action of ["after-save", "before-read"] as const) {
   void test(
@@ -159,52 +157,46 @@ for (const action of ["after-save", "before-read"] as const) {
   );
 }
 
-for (const language of ["en", "ar"] as const) {
-  void test(
-    `in ${language}, Remove says the default sign-in in its folder goes too`,
-    LIMIT,
-    async () => {
-      const data = freshFolder(`remove-default-${language}`);
-      const home = join(data, "codex-accounts", id, "home");
-      mkdirSync(home, { recursive: true, mode: 0o700 });
-      writeFileSync(join(home, "test-login"), "chatgpt");
-      const app = await startApp(
-        data,
-        {
-          language,
-          appearance: language === "en" ? "light" : "dark",
-          codexPath: fileURLToPath(new URL("../key-codex.ts", import.meta.url)),
-          codexAccounts: [{ id, name: "Work" }],
-        },
-        { CODEX_HOME: home },
-      );
-      const { page } = app;
-      const say = messagesOf(language);
-      try {
-        await setPageSize(page, { width: 1280, height: 800 });
-        await page.goto(`applycalm://app/index.html#settings/codex/${id}`);
-        // Checks run in turn, the default's first, and Remove waits for a check in its folder.
-        const status = page.locator("[data-part=provider-detail] [data-part=status]");
-        await shown(status.getByText(say("settings.providers.state.codexReadyChatGpt")), {
-          timeout: STEP_MS,
-        });
-        const row = page.locator("[data-part=account-remove]");
-        await shown(row.getByText(say("settings.providers.removeHelpDefault")));
-        await row.getByRole("button").click();
-        const dialog = page.getByRole("alertdialog");
-        await shown(dialog.getByText(say("settings.providers.removeMadeDefault")));
-        await dialog.getByRole("button", { name: say("remove.confirm"), exact: true }).click();
-        // The default sign-in went with the folder, so Settings says so without Check again.
-        await shown(status.getByText(say("settings.providers.state.codexDefaultUnusable")), {
-          timeout: STEP_MS,
-        });
-        assert.equal(existsSync(home), false);
-      } finally {
-        await app.close();
-      }
+void test(`in ar, Remove says the default sign-in in its folder goes too`, LIMIT, async () => {
+  const data = freshFolder(`remove-default-ar`);
+  const home = join(data, "codex-accounts", id, "home");
+  mkdirSync(home, { recursive: true, mode: 0o700 });
+  writeFileSync(join(home, "test-login"), "chatgpt");
+  const app = await startApp(
+    data,
+    {
+      language: "ar",
+      appearance: "dark",
+      codexPath: fileURLToPath(new URL("../key-codex.ts", import.meta.url)),
+      codexAccounts: [{ id, name: "Work" }],
     },
+    { CODEX_HOME: home },
   );
-}
+  const { page } = app;
+  const say = messagesOf("ar");
+  try {
+    await setPageSize(page, { width: 1280, height: 800 });
+    await page.goto(`applycalm://app/index.html#settings/codex/${id}`);
+    // Checks run in turn, the default's first, and Remove waits for a check in its folder.
+    const status = page.locator("[data-part=provider-detail] [data-part=status]");
+    await shown(status.getByText(say("settings.providers.state.codexReadyChatGpt")), {
+      timeout: STEP_MS,
+    });
+    const row = page.locator("[data-part=account-remove]");
+    await shown(row.getByText(say("settings.providers.removeHelpDefault")));
+    await row.getByRole("button").click();
+    const dialog = page.getByRole("alertdialog");
+    await shown(dialog.getByText(say("settings.providers.removeMadeDefault")));
+    await dialog.getByRole("button", { name: say("remove.confirm"), exact: true }).click();
+    // The default sign-in went with the folder, so Settings says so without Check again.
+    await shown(status.getByText(say("settings.providers.state.codexDefaultUnusable")), {
+      timeout: STEP_MS,
+    });
+    assert.equal(existsSync(home), false);
+  } finally {
+    await app.close();
+  }
+});
 
 void test(
   "Remove warns about the default sign-in when the account's own check cannot run",

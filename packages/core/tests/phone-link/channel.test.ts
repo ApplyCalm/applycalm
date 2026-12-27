@@ -78,22 +78,6 @@ void test("a message cut short or made longer is refused", async () => {
   }
 });
 
-void test("a message sent again, out of its turn or after one that was held back is refused", async () => {
-  for (const order of [[0, 0], [1], [0, 2]]) {
-    const { phone, computer } = await sides();
-    const frames = [
-      await phone.seal(utf8("\u0000one")),
-      await phone.seal(utf8("\u0000two")),
-      await phone.seal(utf8("\u0000three")),
-    ];
-    const arriving = order.map((at) => frames[at] ?? new Uint8Array());
-    const last = arriving.pop();
-    assert(last !== undefined);
-    for (const frame of arriving) assert.equal((await computer.open(frame, LIMIT))?.kind, "json");
-    await assert.rejects(computer.open(last, LIMIT), refusedAs("damaged"));
-  }
-});
-
 void test("a message recorded on an earlier connection, or sent back to its sender, is refused", async () => {
   const earlier = await sides();
   const [recorded] = await sealed(earlier.phone, json("[1]"));

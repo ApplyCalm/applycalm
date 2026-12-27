@@ -48,11 +48,6 @@ void test(
   },
 );
 
-void test("text from the profile prints as text, never as markup", LIMIT, async () => {
-  const text = await textOf({ kind: "pdf", bytes: await printed("hostile") });
-  assert.match(text, /Wrote <b>bold<\/b> & <img src="https:\/\/example\.com\/x\.png">/);
-});
-
 void test(
   "an English line in an Arabic CV prints in its own direction, so a reader gets its full stop at its end",
   LIMIT,

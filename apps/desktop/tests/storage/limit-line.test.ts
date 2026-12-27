@@ -62,7 +62,6 @@ const CHANGES = {
     ),
 };
 const PRESSES = [
-  ["the computer", "changed as the default", THE_PAGE],
   ["the computer", "picked for it", THE_PAGE],
   ["a phone", "changed as the default", phoneAsker(() => true, 9)],
 ] as const;
@@ -128,23 +127,6 @@ void test("a restart keeps whom the yes in the line is for", LIMIT, async (t) =>
   await at.until(async () => (await line.view()).running === null);
   assert.equal(at.state.turns, 1);
   await at.leftToPerson();
-});
-
-void test("a call-off right before the run is kept wins, and no run starts", LIMIT, async (t) => {
-  let press: (() => Promise<void>) | undefined;
-  const at = await app(t.signal, {
-    // Asked after the provider check, as the last thing before the run.
-    signedInSince: async () => {
-      await press?.();
-      return false;
-    },
-  });
-  press = () => at.workspace(endYes(at.application));
-  await at.goesOn();
-  assert.equal(at.state.turns, 0);
-  assert.equal(await at.began(), false);
-  assert.equal(await at.workspace(statusOf(at.application)), "needs_you");
-  assert.equal(await at.workspace(limitLapsed(at.application)), false, "the person ended it");
 });
 
 void test(

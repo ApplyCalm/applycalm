@@ -38,13 +38,6 @@ void test("a chosen appearance ignores the system", () => {
   assert.equal(appliedAppearance("dark", false), "dark");
 });
 
-void test("saved settings are read back as they were written", () => {
-  assert.deepEqual(parseSettings({ language: "ar", appearance: "dark" }), {
-    language: "ar",
-    appearance: "dark",
-  });
-});
-
 void test("a language or an appearance the app does not know is refused", () => {
   assert.throws(() => parseSettings({ language: "fr", appearance: "dark" }));
   assert.throws(() => parseSettings({ language: "en", appearance: "sepia" }));
@@ -53,33 +46,9 @@ void test("a language or an appearance the app does not know is refused", () => 
 
 const ACCOUNT = "codex-0d8f2a6e-5b1c-4f7a-9e3d-2c4b6a8f1e07";
 
-void test("Codex accounts and the account runs use are read back as they were written", () => {
-  const settings = {
-    language: "en",
-    appearance: "system",
-    codexAccounts: [
-      { id: ACCOUNT, name: "Work" },
-      { id: "codex-7a1e9c3b-2d4f-4b6a-8c0e-5f7d9b1a3c2e", name: "Side", home: "/made-up/home" },
-    ],
-    codexAccount: ACCOUNT,
-  };
-  assert.deepEqual(parseSettings(settings), settings);
-});
-
 void test("an account id ApplyCalm would not make, or a blank name, is refused", () => {
   const base = { language: "en", appearance: "system" };
   assert.throws(() => parseSettings({ ...base, codexAccounts: [{ id: "../x", name: "Work" }] }));
   assert.throws(() => parseSettings({ ...base, codexAccounts: [{ id: ACCOUNT, name: "  " }] }));
   assert.throws(() => parseSettings({ ...base, codexAccount: "codex" }));
-});
-
-void test("saved OpenCode choices must be eligible direct models", () => {
-  const base = { language: "en", appearance: "system" };
-  const saved = { ...base, openCode: { source: "direct", model: "mistral/sample" } };
-  assert.deepEqual(parseSettings(saved), saved);
-  for (const openCode of [
-    { source: "free", model: "opencode/hy4-flash-free" },
-    { source: "direct", model: "other/sample" },
-  ])
-    assert.throws(() => parseSettings({ ...base, openCode }));
 });

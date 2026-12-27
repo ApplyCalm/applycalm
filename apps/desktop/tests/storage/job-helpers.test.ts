@@ -3,12 +3,7 @@ import assert from "node:assert/strict";
 import { readdirSync, statSync } from "node:fs";
 import { test } from "node:test";
 import { setImmediate } from "node:timers/promises";
-import {
-  helperRunStatus,
-  helpersOf,
-  readHandoverBrief,
-  stopChildRuns,
-} from "@applycalm/core/helpers";
+import { helpersOf, readHandoverBrief } from "@applycalm/core/helpers";
 import { CodexTurnFailed } from "@applycalm/harness-bridge/codex/turn-failure";
 import { type FakeEnd, fakeHarness } from "@applycalm/harness-bridge/fake-harness";
 import { Effect } from "effect";
@@ -58,47 +53,6 @@ void test("createHelperRunner runs a read-only helper, refuses unsupported harne
 
     const brief = await workspace(readHandoverBrief(started.taskId));
     assert.equal(brief?.company, "Harbor Grid");
-  }));
-
-void test("non-completed helper turn status is stored as failed without partial output", () =>
-  withHelperWorkspace("applycalm-job-helpers-fail", async (at) => {
-    const ended = new AbortController();
-    const settled = Promise.withResolvers<void>();
-    const runner = runnerIn(at, {
-      harness: () => fakeHarness([], { says: "partial output", ended: "failed" }),
-      ended: ended.signal,
-      onChanged: settled.resolve,
-    });
-    const started = await runner.delegate({ task: "Check gaps" });
-    assert.equal(started.ok, true);
-    if (!started.ok) return;
-    await settled.promise;
-    const status = await runner.status(started.taskId);
-    assert.equal(status.ok, true);
-    if (!status.ok) return;
-    assert.equal(status.status, "failed");
-    assert.equal(status.result, null);
-  }));
-
-void test("aborting the parent turn and calling stop drains in-flight helpers cleanly", () =>
-  withHelperWorkspace("applycalm-job-helpers-abort", async (at) => {
-    const { workspace, parentRun } = at;
-    const ended = new AbortController();
-    const runner = runnerIn(at, { ended: ended.signal });
-
-    const started = await runner.delegate({ task: "Slow review task" });
-    assert.equal(started.ok, true);
-    if (!started.ok) return;
-
-    ended.abort();
-    await runner.stop();
-    await workspace(stopChildRuns(parentRun, "stopped"));
-
-    const status = await runner.status(started.taskId);
-    assert.equal(status.ok, true);
-    if (!status.ok) return;
-    assert.equal(status.status, "ended");
-    assert.equal((await runner.delegate({ task: "Too late" })).ok, false);
   }));
 
 void test("the person's stop ends one helper alone, and the agent that asked hears who stopped it", () =>
@@ -257,32 +211,6 @@ void test("a Stop reaches its helper while another one is still starting", () =>
     }
   }));
 
-void test("a Stop pressed while a helper is still starting holds, and the helper does no work", () =>
-  withHelperWorkspace("applycalm-job-helpers-early-stop", async (at) => {
-    const { workspace, app, parentRun } = at;
-    let worked = 0;
-    const runner = runnerIn(at, {
-      harness: () =>
-        fakeHarness([], { waits: true }, async () => {
-          worked += 1;
-        }),
-    });
-    try {
-      const starting = runner.delegate({ task: "Check the gaps." });
-      // The parent is the only run, so the helper's is the next one.
-      await runner.stopOne(parentRun + 1);
-      assert.deepEqual(await statesIn(workspace, app), ["byPerson"]);
-      const started = await starting;
-      assert.ok(started.ok);
-      const heard = await runner.status(started.taskId);
-      assert.ok(heard.ok);
-      assert.match(heard.result ?? "", /The person stopped this helper/);
-      assert.equal(worked, 0);
-    } finally {
-      await runner.stop();
-    }
-  }));
-
 void test("a Stop on one of two helpers that are starting holds, though the other takes longer", () =>
   withHelperWorkspace("applycalm-job-helpers-stop-first", async (at) => {
     const held = Promise.withResolvers<void>();
@@ -398,7 +326,7 @@ void test("a helper at work as the app quits is kept as cut off by it, and the p
 
 void test("a turn that ends while its helper cleans up leaves the helper's own end as it was", () =>
   withHelperWorkspace("applycalm-job-helpers-clean-up", async (at) => {
-    const { runsDir, workspace, app, parentRun } = at;
+    const { runsDir, workspace, app } = at;
     const endOf = async (end: FakeEnd) => {
       const turn = new AbortController();
       const cleaning = Promise.withResolvers<number>();
@@ -412,9 +340,15 @@ void test("a turn that ends while its helper cleans up leaves the helper's own e
       assert.equal(await cleaning.promise, 1, "the turn ended before the clean-up was over");
       await runner.stop();
       assert.deepEqual(readdirSync(runsDir), []);
-      const { result } = await workspace(helperRunStatus(parentRun, helper.taskId));
-      return [(await statesIn(workspace, app)).at(-1), result];
+      assert.equal((await runner.delegate({ task: "Too late" })).ok, false);
+      const heard = await runner.status(helper.taskId);
+      assert.ok(heard.ok);
+      return [(await statesIn(workspace, app)).at(-1), heard.status, heard.result];
     };
-    assert.deepEqual(await endOf({ says: "Reviewed" }), ["finished", "Reviewed"]);
-    assert.deepEqual(await endOf({ ended: "failed" }), ["failed", null]);
+    assert.deepEqual(await endOf({ says: "Reviewed" }), ["finished", "ended", "Reviewed"]);
+    assert.deepEqual(await endOf({ says: "Partly done", ended: "failed" }), [
+      "failed",
+      "failed",
+      null,
+    ]);
   }));

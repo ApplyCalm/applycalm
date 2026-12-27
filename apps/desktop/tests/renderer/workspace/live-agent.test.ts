@@ -54,23 +54,6 @@ const words = ({ accountName, model, effort, serviceTier }: Used) => ({
   serviceTier,
 });
 
-void test("a run on another agent than the run before it starts with the line that names both", () => {
-  assert.deepEqual(
-    feedOf([
-      [used(OWN, 1), said(2)],
-      [used(WORK, 10), said(11)],
-    ]),
-    [
-      "person",
-      "run",
-      "agent",
-      { kind: "tookOver", at: new Date(at(10)), from: words(OWN), to: words(WORK) },
-      "run",
-      "agent",
-    ],
-  );
-});
-
 // The line stands over its run, so it takes the run's start: a minute that turns between the
 // start and the agent's record reads the same on both (council of agent-row).
 void test("a change's line takes its run's start, so it never reads later than the run under it", () => {

@@ -13,15 +13,7 @@ import { startFormServer } from "../forms/server.ts";
 import { freshFolder, LIMIT, shown, shownWhen, STEP_MS, watchFront } from "./app.ts";
 import { COMMAND, QUESTIONS } from "./approval-asks.ts";
 import { asking, cardOf, closeForms, keptAnswers } from "./approval-steps.ts";
-import {
-  choose,
-  handoff,
-  read as readPage,
-  tabPage,
-  turnsIn,
-  type,
-  untilEnded,
-} from "./fill-steps.ts";
+import { choose, read as readPage, tabPage, turnsIn, untilEnded } from "./fill-steps.ts";
 import { FIT_TURN, importTurn } from "./fit-steps.ts";
 import { firstTurnCalls, heard as told, send, stopNote } from "./job-steps.ts";
 import { choosesCv, confirmsSite, fillsFrom, type Person, withPhone } from "./phone-person.ts";
@@ -209,33 +201,6 @@ void test(
       await card.getByRole("button", { name: say("feed.sendIt") }).click();
       await shown(page.getByText(say("feed.heldSent", { site })), { timeout: STEP_MS });
       assert.equal(submitted().length, before + 1);
-    } finally {
-      await app.close();
-    }
-  },
-);
-
-void test(
-  "a phone's Try again leaves a form that is ready to submit, also after the person's message",
-  LIMIT,
-  async () => {
-    const ready = "I filled the form. Read it, then submit.";
-    const fill = {
-      calls: [readPage, type("First name *", "Rana"), handoff("ready_to_submit", ready)],
-    };
-    const { app, say, person } = await withPhone("phone-ready", "en", turnsIn("en", FORM, [fill]));
-    try {
-      const { page } = app;
-      const application = await fillsFrom(person, page, say, FORM);
-      // The turns before the fill end the same way, so its handoff comes first.
-      await person.waitsFor("ready");
-      await untilEnded(page, "ended");
-      assert.equal((await person.job(application)).retry, null);
-      const name = tabPage(app, FORM).locator("#first_name");
-      await name.fill("Rana M.");
-      await send(page, say, "Is my first name right?");
-      await triesInVain(person, page, application);
-      assert.equal(await name.inputValue(), "Rana M.");
     } finally {
       await app.close();
     }

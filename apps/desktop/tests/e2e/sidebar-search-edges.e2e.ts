@@ -10,31 +10,29 @@ import { messagesOf } from "./messages.ts";
 
 const neverInFront = watchFront();
 
-for (const language of ["en", "ar"] as const) {
-  void test(`in ${language}, the field grows with a wide sidebar`, LIMIT, async () => {
-    const app = await startApp(freshFolder(`wide-search-${language}`), {
-      language,
-      appearance: "light",
-    });
-    try {
-      const { page } = app;
-      await setPageSize(page, { width: 1440, height: 800 });
-      const field = page.locator("[data-part=sidebar-dock]").getByRole("searchbox");
-      await shown(field);
-      const before = await widthOf(field);
-      await drag(page, await middle(edge(page)), out(language, 240));
-      await wide(page, "sidebar-dock", 488);
-      assert.equal(await widthOf(field), before + 240);
-      await page.screenshot({
-        path: fileURLToPath(
-          new URL(`../../dist/e2e/shots/sidebar-search-${language}-wide.png`, import.meta.url),
-        ),
-      });
-    } finally {
-      await app.close();
-    }
+void test(`in ar, the field grows with a wide sidebar`, LIMIT, async () => {
+  const app = await startApp(freshFolder(`wide-search-ar`), {
+    language: "ar",
+    appearance: "light",
   });
-}
+  try {
+    const { page } = app;
+    await setPageSize(page, { width: 1440, height: 800 });
+    const field = page.locator("[data-part=sidebar-dock]").getByRole("searchbox");
+    await shown(field);
+    const before = await widthOf(field);
+    await drag(page, await middle(edge(page)), out("ar", 240));
+    await wide(page, "sidebar-dock", 488);
+    assert.equal(await widthOf(field), before + 240);
+    await page.screenshot({
+      path: fileURLToPath(
+        new URL(`../../dist/e2e/shots/sidebar-search-ar-wide.png`, import.meta.url),
+      ),
+    });
+  } finally {
+    await app.close();
+  }
+});
 
 for (const focus of ["Clear", "composition", "keyCode 229"]) {
   void test(

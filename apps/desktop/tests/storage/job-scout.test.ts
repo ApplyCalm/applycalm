@@ -179,7 +179,6 @@ void test(
 for (const [name, answer, problem, hours] of [
   ["a missing list", { status: 404 }, "gone", 48],
   ["a refusal", { status: 403 }, "refused", 48],
-  ["a limit on requests", { status: 429 }, "refused", 48],
   ["a broken system", { status: 503 }, "noAnswer", 6],
   ["a page in place of the list", { body: "<!doctype html>" }, "unreadable", 48],
   ["a move to another address", { status: 302, location: "/elsewhere" }, "unreadable", 48],

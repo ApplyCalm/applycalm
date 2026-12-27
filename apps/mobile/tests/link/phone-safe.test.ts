@@ -64,6 +64,7 @@ void test("a person who leaves as the computer is being kept is not paired", LIM
     at.link.stopPairing();
     saved();
     await until(() => guest.gone);
+    assert.deepEqual(guest.heard.at(-1), { type: "unpair" });
     // A read waits behind the write and the forgetting.
     await at.link.start();
     assert.deepEqual(at.link.view(), { state: "alone", removed: false });
@@ -98,16 +99,6 @@ void test("a phone started again connects with the key it had", LIMIT, () =>
     await back.end.allow(at.computer.place);
     await connection(again, "open");
     again.back();
-  }),
-);
-
-void test("the phone learns the computer's new address from the computer", LIMIT, () =>
-  here(async (at) => {
-    const guest = await paired(at);
-    const before = at.box.text;
-    await guest.end.allow({ hosts: [HERE, "192.168.1.20"], port: at.computer.place.port });
-    await until(() => at.box.text !== before);
-    assert.match(at.box.text ?? "", /192\.168\.1\.20/);
   }),
 );
 

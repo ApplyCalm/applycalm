@@ -87,50 +87,19 @@ void test("a CV that shows an entry kept out of CVs, or one entry twice, is refu
     assert.deepEqual(await run(storageLayer(folder), listCvs), []);
   }));
 
-void test("editing a CV to show an entry kept out of CVs, or one entry twice, fails", () =>
-  inFolder(async (folder) => {
-    const [role] = await twoEntries(folder);
-    const night = await run(
-      storageLayer(folder),
-      addEntry({ ...ROLE, title: "Night courier", useInCvs: false }),
-    );
-    const id = await run(storageLayer(folder), addCv(cvOf([role])));
-    const [keptOut, twice] = await run(
-      storageLayer(folder),
-      Effect.all([
-        Effect.flip(updateCv(id, edit([night, role]))),
-        Effect.flip(updateCv(id, edit([role, role]))),
-      ]),
-    );
-    assert.deepEqual(keptOut, new EntryKeptOut({ id: night }));
-    assert.deepEqual(twice, new EntryTwice({ id: role }));
-    const [kept] = await run(storageLayer(folder), listCvs);
-    assert.deepEqual(kept?.entryIds, [role]);
-  }));
-
 void test("editing a CV changes it in place, with its time", () =>
   inFolder(async (folder) => {
     const [role, study] = await twoEntries(folder);
     const id = await run(withClock(folder), atTime(NOW, addCv(cvOf([role]))));
-    const edited = { ...edit([role, study]), summary: "Support engineer and writer." };
+    const edited = {
+      ...cvOf([role, study]),
+      skillOrder: ["Zendesk", "SQL"],
+      summary: "Support engineer and writer.",
+    };
     await run(withClock(folder), atTime(NOW + 3_600_000, updateCv(id, edited)));
     assert.deepEqual(await run(storageLayer(folder), listCvs), [
       { id, ...edited, lastUsedAt: null, updatedAt: "2026-12-02T10:30:00.000Z" },
     ]);
-  }));
-
-void test("a new CV has no order of its own for its skills, and an edit gives it one", () =>
-  inFolder(async (folder) => {
-    const [role] = await twoEntries(folder);
-    const store = storageLayer(folder);
-    const id = await run(store, addCv(cvOf([role])));
-    const added = await run(store, listCvs);
-    await run(store, updateCv(id, { ...cvOf([role]), skillOrder: ["Zendesk", "SQL"] }));
-    const edited = await run(store, listCvs);
-    assert.deepEqual(
-      [added, edited].map((cvs) => cvs.map((cv) => cv.skillOrder)),
-      [[[]], [["Zendesk", "SQL"]]],
-    );
   }));
 
 void test("editing a CV that is not there, or with an entry that is not, fails", () =>

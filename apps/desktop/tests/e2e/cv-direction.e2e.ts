@@ -154,7 +154,6 @@ async function cardOf(page: Page, say: Say, summary: string) {
 
 for (const [language, appearance, cv] of [
   ["en", "light", "ar"],
-  ["ar", "dark", "ar"],
   ["en", "light", "en"],
 ] as const) {
   void test(

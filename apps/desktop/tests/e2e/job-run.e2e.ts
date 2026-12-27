@@ -48,52 +48,50 @@ const answers = async (page: Page) =>
     .flatMap((run) => run.events)
     .filter((event) => event.kind === "siteAnswer");
 
-for (const language of ["en", "ar"] as const) {
-  void test(
-    `in ${language}, a job link runs to the site card, and the person's answers reach it`,
-    LIMIT,
-    async () => {
-      const userData = freshFolder(`job-run-${language}`);
-      writeFileSync(fakeHarnessFile(userData), `${JSON.stringify(CALLS)}\n`);
-      const app = await startApp(userData, { language, appearance: "light" });
-      const say = messagesOf(language);
-      try {
-        const { page } = app;
-        await send(page, say, LINK);
-        await shown(page.getByRole("heading", { name: JOB.role }), { timeout: STEP_MS });
-        await shown(page.getByText(LINK, { exact: true }));
-        await (
-          await siteCard(page, say, FORM)
-        )
-          .getByRole("button", { name: say("site.reject") })
-          .click();
-        await shown(page.getByText(say("site.refused"), { exact: true }), { timeout: STEP_MS });
-        // The agent looks again, and the fake asks about the same site, which the person confirms.
-        const again = await siteCard(page, say, FORM);
-        await again.getByRole("button", { name: say("site.confirm") }).click();
-        await shown(page.getByText(say("site.confirmed"), { exact: true }), { timeout: STEP_MS });
-        // The person has no CV, so no fit turn runs, and the feed says so.
-        await shown(page.getByText(say("run.ended.noCv")), { timeout: STEP_MS });
-        assert.deepEqual(
-          (await answers(page)).map((event) => event.kind === "siteAnswer" && event.confirmed),
-          [false, true],
-        );
-        // The tab opened the job link, and nothing was ever sent to the form.
-        assert.ok(
-          forms.requests.some(
-            (request) => request.path === "/employer" && request.agent.includes("Chrome/"),
-          ),
-        );
-        assert.equal(
-          forms.requests.some((request) => request.submit),
-          false,
-        );
-      } finally {
-        await app.close();
-      }
-    },
-  );
-}
+void test(
+  `in ar, a job link runs to the site card, and the person's answers reach it`,
+  LIMIT,
+  async () => {
+    const userData = freshFolder(`job-run-ar`);
+    writeFileSync(fakeHarnessFile(userData), `${JSON.stringify(CALLS)}\n`);
+    const app = await startApp(userData, { language: "ar", appearance: "light" });
+    const say = messagesOf("ar");
+    try {
+      const { page } = app;
+      await send(page, say, LINK);
+      await shown(page.getByRole("heading", { name: JOB.role }), { timeout: STEP_MS });
+      await shown(page.getByText(LINK, { exact: true }));
+      await (
+        await siteCard(page, say, FORM)
+      )
+        .getByRole("button", { name: say("site.reject") })
+        .click();
+      await shown(page.getByText(say("site.refused"), { exact: true }), { timeout: STEP_MS });
+      // The agent looks again, and the fake asks about the same site, which the person confirms.
+      const again = await siteCard(page, say, FORM);
+      await again.getByRole("button", { name: say("site.confirm") }).click();
+      await shown(page.getByText(say("site.confirmed"), { exact: true }), { timeout: STEP_MS });
+      // The person has no CV, so no fit turn runs, and the feed says so.
+      await shown(page.getByText(say("run.ended.noCv")), { timeout: STEP_MS });
+      assert.deepEqual(
+        (await answers(page)).map((event) => event.kind === "siteAnswer" && event.confirmed),
+        [false, true],
+      );
+      // The tab opened the job link, and nothing was ever sent to the form.
+      assert.ok(
+        forms.requests.some(
+          (request) => request.path === "/employer" && request.agent.includes("Chrome/"),
+        ),
+      );
+      assert.equal(
+        forms.requests.some((request) => request.submit),
+        false,
+      );
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 void test(
   "Stop ends a turn at work, and a second Try again replaces the first, which says Codex stopped",

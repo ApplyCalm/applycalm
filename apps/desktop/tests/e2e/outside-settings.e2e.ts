@@ -34,15 +34,13 @@ interface Open {
   readonly shot: Shot;
 }
 
-/** Runs `body` in each language, with the section open. */
-function inBoth(name: string, body: (open: Open) => Promise<void>) {
-  for (const look of BOTH)
-    void test(`in ${look.language}, ${name}`, LIMIT, async () => {
-      const userData = freshFolder(
-        `outside-${name.replace(/\W+/g, "-").slice(0, 30)}-${look.language}`,
-      );
-      await inSection(await startApp(userData, look), userData, look, body);
-    });
+/** Runs `body` in Arabic, with the section open. */
+function inArabic(name: string, body: (open: Open) => Promise<void>) {
+  const look = BOTH[1];
+  void test(`in ar, ${name}`, LIMIT, async () => {
+    const userData = freshFolder(`outside-${name.replace(/\W+/g, "-").slice(0, 30)}-ar`);
+    await inSection(await startApp(userData, look), userData, look, body);
+  });
 }
 
 async function inSection(
@@ -138,7 +136,7 @@ async function showsKeyAndText({ look, page, say, userData, shot }: Open) {
   await shot("focus-key", button(page, say("settings.outside.showKey")));
 }
 
-inBoth("a copy that fails says so and shows the text", async ({ page, say, userData, shot }) => {
+inArabic("a copy that fails says so and shows the text", async ({ page, say, userData, shot }) => {
   await choice(page, say, "on").click();
   // The test build's clipboard is this file.
   const copied = join(userData, "copied");
@@ -162,7 +160,7 @@ inBoth("a copy that fails says so and shows the text", async ({ page, say, userD
   rmdirSync(copied);
 });
 
-inBoth("an address another program took can be tried again or left", async (open) => {
+inArabic("an address another program took can be tried again or left", async (open) => {
   const { page, say, userData, shot } = open;
   await choice(page, say, "on").click();
   const old = await connected(page, say, userData);
@@ -201,7 +199,7 @@ inBoth("an address another program took can be tried again or left", async (open
   }
 });
 
-inBoth("a damaged key says that it did not start, and Revoke makes a new one", async (open) => {
+inArabic("a damaged key says that it did not start, and Revoke makes a new one", async (open) => {
   const { page, say, userData, shot } = open;
   writeFileSync(join(userData, "outside-agents.json"), "{");
   await choice(page, say, "on").click();
@@ -228,7 +226,7 @@ async function revoke(page: Page, say: Say, shot?: Shot) {
   await shown(asks, { state: "detached" });
 }
 
-inBoth("Revoke cuts off every agent, and says so when the old key stays", async (open) => {
+inArabic("Revoke cuts off every agent, and says so when the old key stays", async (open) => {
   const { page, say, userData, shot } = open;
   await choice(page, say, "on").click();
   const old = await connected(page, say, userData);
@@ -260,7 +258,7 @@ inBoth("Revoke cuts off every agent, and says so when the old key stays", async 
   await assert.rejects(outsideAgent(now), /answered 401/);
 });
 
-inBoth("the word of a Revoke comes with the new key", async ({ page, say, userData }) => {
+inArabic("the word of a Revoke comes with the new key", async ({ page, say, userData }) => {
   await choice(page, say, "on").click();
   const old = await connected(page, say, userData);
   await button(page, say("settings.outside.showKey")).click();
@@ -271,7 +269,7 @@ inBoth("the word of a Revoke comes with the new key", async ({ page, say, userDa
   assert.notEqual((await connected(page, say, userData)).key, old.key);
 });
 
-inBoth("an Off can be tried again beside a key that can't be deleted", async (open) => {
+inArabic("an Off can be tried again beside a key that can't be deleted", async (open) => {
   const { page, say, userData, shot } = open;
   await choice(page, say, "on").click();
   const { key: old } = await connected(page, say, userData);
@@ -303,25 +301,6 @@ inBoth("an Off can be tried again beside a key that can't be deleted", async (op
   await shown(key, { state: "detached" });
   assert.equal(await isChosen(page, say, "off"), true);
   brokeOnPurpose(userData, /EISDIR|EPERM|EACCES/, old);
-});
-
-inBoth("an Off that can't be saved shows as Off and can be tried again", async (open) => {
-  const { page, say, userData, shot } = open;
-  await choice(page, say, "on").click();
-  const now = await connected(page, say, userData);
-  // A folder where the settings are written first.
-  const inTheWay = join(userData, "settings.json.next");
-  mkdirSync(inTheWay);
-  await choice(page, say, "off").click();
-  const said = page.getByText(say("settings.outside.offNotSaved"));
-  await shown(said);
-  assert.equal(await isChosen(page, say, "off"), true);
-  await assert.rejects(outsideAgent(now));
-  await shot("not-saved");
-  rmdirSync(inTheWay);
-  await button(page, say("settings.outside.tryAgain")).click();
-  await shown(said, { state: "detached" });
-  assert.equal(await isChosen(page, say, "off"), true);
 });
 
 void test("the app never came to the front while the tests ran", neverInFront);

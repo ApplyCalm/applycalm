@@ -99,21 +99,6 @@ void test("what the guard refuses gets no card", LIMIT, async () => {
   assert.deepEqual(cards, []);
 });
 
-void test(
-  "a refused button sent with other steps gives the tab away only after them",
-  LIMIT,
-  async () => {
-    const { steps, after, nextCard } = turn();
-    const acts = [steps.act(EMAIL), steps.act(SUBMIT)];
-    const card = await nextCard();
-    assert.deepEqual(card.steps, ["Email"]);
-    assert.deepEqual(after, []);
-    await card.answer("allowed");
-    assert.deepEqual(await all(acts), [{ acted: true }, { handoff: "button_needs_human" }]);
-    assert.deepEqual(after, ["Email acted", "e9 handoff"]);
-  },
-);
-
 void test("a yes to an element the page changed meanwhile does nothing", LIMIT, async () => {
   const { steps, names, did, nextCard } = turn();
   const typed = steps.act(EMAIL);
@@ -282,10 +267,11 @@ void test("a no to a file holds however its path is written", LIMIT, async () =>
 });
 
 void test("no step joins a card after a button that gives the tab away", LIMIT, async () => {
-  const { steps, did, nextCard, cards } = turn();
+  const { steps, did, after, nextCard, cards } = turn();
   const acts = [steps.act(EMAIL), steps.act(SUBMIT), steps.act(PHONE)];
   const card = await nextCard();
   assert.deepEqual(card.steps, ["Email"]);
+  assert.deepEqual(after, []);
   await card.answer("allowed");
   assert.deepEqual(await all(acts), [
     { acted: true },
@@ -293,6 +279,7 @@ void test("no step joins a card after a button that gives the tab away", LIMIT, 
     { refused: "persons_tab" },
   ]);
   assert.deepEqual(did, ["Email"]);
+  assert.deepEqual(after.slice(0, 2), ["Email acted", "e9 handoff"]);
   assert.equal(cards.length, 1);
 });
 

@@ -44,7 +44,7 @@ async function dropped(files: readonly Sent[]) {
 }
 
 void test(
-  "dropped files are read in the main process, and the page sees no text",
+  "dropped files are read in the main process, the page sees no text, and one past the size limit is refused with its bytes, and taken by its size and head",
   LIMIT,
   async () => {
     const app = await startApp(freshFolder("cv-files"), ENGLISH);
@@ -68,18 +68,6 @@ void test(
         left.map((row) => row.name),
         ["رنا.docx", "notes.pdf"],
       );
-    } finally {
-      await app.close();
-    }
-  },
-);
-
-void test(
-  "a file past the size limit is refused with its bytes, and taken by its size and head",
-  LIMIT,
-  async () => {
-    const app = await startApp(freshFolder("cv-files-big"), ENGLISH);
-    try {
       const refused = await app.page.evaluate(async (size) => {
         try {
           await window.applycalm.addCvFiles([{ name: "big.pdf", bytes: new Uint8Array(size) }]);
@@ -91,8 +79,10 @@ void test(
       assert.equal(refused, true);
       const big = await app.page.evaluate(async (size) => {
         const head = new TextEncoder().encode("%PDF-1.7");
-        const rows = await window.applycalm.addCvFiles([{ name: "big.pdf", size, head }]);
-        return rows.map(({ kind, state }) => ({ kind, state }));
+        const added = await window.applycalm.addCvFiles([{ name: "big.pdf", size, head }]);
+        return added
+          .filter(({ name }) => name === "big.pdf")
+          .map(({ kind, state }) => ({ kind, state }));
       }, CV_FILE_BYTES_MAX + 1);
       assert.deepEqual(big, [{ kind: "pdf", state: "tooBig" }], "sent by its size and head");
     } finally {

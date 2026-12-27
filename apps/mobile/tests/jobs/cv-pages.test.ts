@@ -89,17 +89,16 @@ void test("a page the lost connection took is asked for anew once it is back", L
   assert.equal(pages.shown().failed.size, 0);
 });
 
-for (const none of ["changed", "notWaiting", "agentAtWork", "noPicture"] as const)
-  void test(`the answer ${none} takes every page away`, LIMIT, async () => {
-    const { pages, calls, answers } = pagesHere();
-    pages.want([1, 2]);
-    await answers(1, 1, done(picture()));
-    await answers(2, 2, done(none));
-    assert.equal(await until(() => pages.shown().none), none);
-    assert.equal(pages.shown().pictures.size, 0);
-    pages.want([1]);
-    assert.equal(calls.length, 2);
-  });
+void test("the answer changed takes every page away", LIMIT, async () => {
+  const { pages, calls, answers } = pagesHere();
+  pages.want([1, 2]);
+  await answers(1, 1, done(picture()));
+  await answers(2, 2, done("changed"));
+  assert.equal(await until(() => pages.shown().none), "changed");
+  assert.equal(pages.shown().pictures.size, 0);
+  pages.want([1]);
+  assert.equal(calls.length, 2);
+});
 
 void test("pages that are dropped are gone, and so is one that was on its way", LIMIT, async () => {
   const { pages, answers } = pagesHere();

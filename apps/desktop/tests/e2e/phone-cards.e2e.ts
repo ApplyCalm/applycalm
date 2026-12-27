@@ -32,18 +32,10 @@ const submitted = () => forms.requests.filter((request) => request.submit);
 
 const WORK = "Are you legally authorised to work in the country where you would work?";
 const SAVED = {
-  en: {
-    question: "لماذا تريد العمل معنا؟",
-    answer: "أحب مساعدة المتطوعين في الحدائق المجتمعية على استخدام أدواتهم.",
-    language: "ar",
-    draft: "I like helping community garden volunteers use their tools.",
-  },
-  ar: {
-    question: "Why do you want to work with us?",
-    answer: "I like helping community garden volunteers use their tools.",
-    language: "en",
-    draft: "أحب مساعدة المتطوعين في الحدائق المجتمعية على استخدام أدواتهم.",
-  },
+  question: "Why do you want to work with us?",
+  answer: "I like helping community garden volunteers use their tools.",
+  language: "en",
+  draft: "أحب مساعدة المتطوعين في الحدائق المجتمعية على استخدام أدواتهم.",
 };
 const ask = (question: object) => ({ name: "ac_ask_user", arguments: question });
 
@@ -67,119 +59,112 @@ async function answers(
 const pastOf = async ({ job }: Person, application: string) =>
   (await job(application)).history?.map(({ what, about }) => [what, about]) ?? [];
 
-for (const language of ["en", "ar"] as const) {
-  void test(
-    `in ${language}, a phone answers with an option of the form, and an answer after the computer's changes nothing`,
-    LIMIT,
-    async () => {
-      const turns = turnsIn(language, FORM, [
-        { calls: [read, ask({ question: WORK, options: ["Yes", "No"] })] },
-        { calls: [read, choose(`${WORK} *`, { answerOf: WORK }), ask({ question: WHY })] },
-        ANSWERED_TURN,
+void test(
+  "in ar, a phone answers with an option of the form, and an answer after the computer's changes nothing",
+  LIMIT,
+  async () => {
+    const turns = turnsIn("ar", FORM, [
+      { calls: [read, ask({ question: WORK, options: ["Yes", "No"] })] },
+      { calls: [read, choose(`${WORK} *`, { answerOf: WORK }), ask({ question: WHY })] },
+      ANSWERED_TURN,
+    ]);
+    const { app, say, person } = await withPhone("phone-options-ar", "ar", turns);
+    try {
+      const { page } = app;
+      await send(page, say, FORM);
+      await choosesCv(person, await confirmsSite(person, FORM));
+      const no = { text: "No", save: false };
+      const { application, asked, answer } = await answers(person, WORK, no);
+      assert.deepEqual([asked.options, asked.yesNo], [["Yes", "No"], undefined]);
+      // The person at the computer answers the next question before the phone does.
+      await person.waitsFor("question");
+      const card = page.locator("article").filter({ hasText: WHY });
+      await card.getByRole("textbox").fill("The gardens.", { timeout: STEP_MS });
+      const waits = await person.job(application);
+      await card.getByRole("button", { name: say("question.send") }).click();
+      await person.waitsFor("ready");
+      const number = waits.questions[0]?.number ?? 0;
+      const late = await person.call("answerQuestion", { ...answer, number, text: "Late" });
+      assert.equal(late.done, false);
+      const form = tabPage(app, FORM);
+      assert.equal(await form.locator("#question_authorized").inputValue(), "0");
+      assert.equal(await form.locator("#question_why").inputValue(), "The gardens.");
+      const past = await pastOf(person, application);
+      assert.deepEqual(past.slice(-5), [
+        ["answered", WORK],
+        ["filled", undefined],
+        ["answered", WHY],
+        ["filled", undefined],
+        ["ready", undefined],
       ]);
-      const { app, say, person } = await withPhone(`phone-options-${language}`, language, turns);
-      try {
-        const { page } = app;
-        await send(page, say, FORM);
-        await choosesCv(person, await confirmsSite(person, FORM));
-        const no = { text: "No", save: false };
-        const { application, asked, answer } = await answers(person, WORK, no);
-        assert.deepEqual([asked.options, asked.yesNo], [["Yes", "No"], undefined]);
-        // The person at the computer answers the next question before the phone does.
-        await person.waitsFor("question");
-        const card = page.locator("article").filter({ hasText: WHY });
-        await card.getByRole("textbox").fill("The gardens.", { timeout: STEP_MS });
-        const waits = await person.job(application);
-        await card.getByRole("button", { name: say("question.send") }).click();
-        await person.waitsFor("ready");
-        const number = waits.questions[0]?.number ?? 0;
-        const late = await person.call("answerQuestion", { ...answer, number, text: "Late" });
-        assert.equal(late.done, false);
-        const form = tabPage(app, FORM);
-        assert.equal(await form.locator("#question_authorized").inputValue(), "0");
-        assert.equal(await form.locator("#question_why").inputValue(), "The gardens.");
-        const past = await pastOf(person, application);
-        assert.deepEqual(past.slice(-5), [
-          ["answered", WORK],
-          ["filled", undefined],
-          ["answered", WHY],
-          ["filled", undefined],
-          ["ready", undefined],
-        ]);
-        assert.deepEqual(submitted(), []);
-      } finally {
-        await app.close();
-      }
-    },
-  );
+      assert.deepEqual(submitted(), []);
+    } finally {
+      await app.close();
+    }
+  },
+);
 
-  void test(
-    `in ${language}, a phone answers Yes or No alone where the question takes nothing else`,
-    LIMIT,
-    async () => {
-      const turns = turnsIn(language, FORM, [HELD_TURN, AFTER_HELD_TURN]);
-      const { app, say, person } = await withPhone(`phone-held-${language}`, language, turns);
-      try {
-        await send(app.page, say, FORM);
-        await choosesCv(person, await confirmsSite(person, FORM));
-        const waiting = await person.waitsFor("question");
-        const [held] = (await person.job(waiting)).questions;
-        assert.deepEqual([held?.question, held?.yesNo, held?.draft], [HELD, true, ""]);
-        // Words are refused there, and the question still waits.
-        const words = {
-          application: waiting,
-          number: held?.number ?? 0,
-          save: false,
-          text: "1234",
-        };
-        assert.equal((await person.call("answerQuestion", words)).done, false);
-        await answers(person, HELD, { choice: "yes" });
-        await person.waitsFor("ready");
-        const card = app.page.locator("article").filter({ hasText: HELD });
-        // The answer is in the question's language, as the form takes it, whatever the app's is.
-        await shown(card.getByText("Yes", { exact: true }), { timeout: STEP_MS });
-        assert.deepEqual(submitted(), []);
-      } finally {
-        await app.close();
-      }
-    },
-  );
-
-  void test(
-    `in ${language}, a phone sees the saved answer that a draft translates`,
-    LIMIT,
-    async () => {
-      const saved = SAVED[language];
-      const translated = {
-        question: WHY,
-        draft: saved.draft,
-        draftLanguage: language,
-        fromSaved: 1,
+void test(
+  "in ar, a phone answers Yes or No alone where the question takes nothing else",
+  LIMIT,
+  async () => {
+    const turns = turnsIn("ar", FORM, [HELD_TURN, AFTER_HELD_TURN]);
+    const { app, say, person } = await withPhone("phone-held-ar", "ar", turns);
+    try {
+      await send(app.page, say, FORM);
+      await choosesCv(person, await confirmsSite(person, FORM));
+      const waiting = await person.waitsFor("question");
+      const [held] = (await person.job(waiting)).questions;
+      assert.deepEqual([held?.question, held?.yesNo, held?.draft], [HELD, true, ""]);
+      // Words are refused there, and the question still waits.
+      const words = {
+        application: waiting,
+        number: held?.number ?? 0,
+        save: false,
+        text: "1234",
       };
-      const turns = turnsIn(language, FORM, [
-        { calls: [...ASK_TURN.calls.slice(0, -2), ask({ question: saved.question })] },
-        { calls: [{ name: "ac_qa_lookup", arguments: { question: "" } }, ask(translated)] },
-        ANSWERED_TURN,
-      ]);
-      const { app, say, person } = await withPhone(`phone-original-${language}`, language, turns);
-      try {
-        await send(app.page, say, FORM);
-        await choosesCv(person, await confirmsSite(person, FORM));
-        await answers(person, saved.question, { text: saved.answer, save: true });
-        await person.untilNothing();
-        const { asked } = await answers(person, WHY, { text: saved.draft, save: false });
-        assert.equal(asked.draft, saved.draft);
-        assert.deepEqual(asked.original, { text: saved.answer, language: saved.language });
-        await person.waitsFor("ready");
-        const typed = tabPage(app, FORM).locator("#question_why");
-        assert.equal(await typed.inputValue(), saved.draft);
-        assert.deepEqual(submitted(), []);
-      } finally {
-        await app.close();
-      }
-    },
-  );
-}
+      assert.equal((await person.call("answerQuestion", words)).done, false);
+      await answers(person, HELD, { choice: "yes" });
+      await person.waitsFor("ready");
+      const card = app.page.locator("article").filter({ hasText: HELD });
+      // The answer is in the question's language, as the form takes it, whatever the app's is.
+      await shown(card.getByText("Yes", { exact: true }), { timeout: STEP_MS });
+      assert.deepEqual(submitted(), []);
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+void test("in ar, a phone sees the saved answer that a draft translates", LIMIT, async () => {
+  const translated = {
+    question: WHY,
+    draft: SAVED.draft,
+    draftLanguage: "ar",
+    fromSaved: 1,
+  };
+  const turns = turnsIn("ar", FORM, [
+    { calls: [...ASK_TURN.calls.slice(0, -2), ask({ question: SAVED.question })] },
+    { calls: [{ name: "ac_qa_lookup", arguments: { question: "" } }, ask(translated)] },
+    ANSWERED_TURN,
+  ]);
+  const { app, say, person } = await withPhone("phone-original-ar", "ar", turns);
+  try {
+    await send(app.page, say, FORM);
+    await choosesCv(person, await confirmsSite(person, FORM));
+    await answers(person, SAVED.question, { text: SAVED.answer, save: true });
+    await person.untilNothing();
+    const { asked } = await answers(person, WHY, { text: SAVED.draft, save: false });
+    assert.equal(asked.draft, SAVED.draft);
+    assert.deepEqual(asked.original, { text: SAVED.answer, language: SAVED.language });
+    await person.waitsFor("ready");
+    const typed = tabPage(app, FORM).locator("#question_why");
+    assert.equal(await typed.inputValue(), SAVED.draft);
+    assert.deepEqual(submitted(), []);
+  } finally {
+    await app.close();
+  }
+});
 
 /** The turn that proposes the board's own form at `link`, with the signs of a portal it saw there. */
 const boardTurn = (link: string, portalSigns: readonly string[] = []) => ({

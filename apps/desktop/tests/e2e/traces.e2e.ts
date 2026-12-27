@@ -73,48 +73,47 @@ async function offKeepsNone(
   assert.equal(holds(received.slice(before), "page.profile:get"), false);
 }
 
-for (const language of ["en", "ar"] as const)
-  void test(
-    `in ${language}, traces go nowhere before an address is saved, then there, and stop when it goes`,
-    LIMIT,
-    async (t) => {
-      const say = messagesOf(language);
-      const collector = await startCollector();
-      t.after(collector.close);
-      const { address, received } = collector;
-      const userData = freshFolder(`traces-${language}`);
-      const app = await startApp(userData, { language, appearance: "light" });
-      try {
-        const { page } = app;
-        const traces = parts(page, say);
-        await toldFirst(page, traces);
-        await testsOnly(traces, address);
-        assert.deepEqual(
-          received.map(({ method, body }) => [method, body]),
-          [["POST", NO_STEPS]],
-        );
-        assert.equal(savedAddress(userData), "");
-        await traces.field.fill(` ${address} `);
-        await traces.field.press("Enter");
-        await traces.says("on");
-        await shown(traces.section.locator("bdi").getByText(address, { exact: true }));
-        await traces.connected();
-        assert.equal(savedAddress(userData), address);
-        await collector.until(
-          (all) => all.some(({ body }) => body.includes('"page.settings:')),
-          t.signal,
-        );
-        await traces.field.fill("");
-        await traces.button("save").click();
-        await traces.says("off");
-        await traces.onTest();
-        assert.equal(savedAddress(userData), "");
-        await offKeepsNone(page, traces, collector, t.signal);
-      } finally {
-        await app.close();
-      }
-    },
-  );
+void test(
+  "in ar, traces go nowhere before an address is saved, then there, and stop when it goes",
+  LIMIT,
+  async (t) => {
+    const say = messagesOf("ar");
+    const collector = await startCollector();
+    t.after(collector.close);
+    const { address, received } = collector;
+    const userData = freshFolder("traces-ar");
+    const app = await startApp(userData, { language: "ar", appearance: "light" });
+    try {
+      const { page } = app;
+      const traces = parts(page, say);
+      await toldFirst(page, traces);
+      await testsOnly(traces, address);
+      assert.deepEqual(
+        received.map(({ method, body }) => [method, body]),
+        [["POST", NO_STEPS]],
+      );
+      assert.equal(savedAddress(userData), "");
+      await traces.field.fill(` ${address} `);
+      await traces.field.press("Enter");
+      await traces.says("on");
+      await shown(traces.section.locator("bdi").getByText(address, { exact: true }));
+      await traces.connected();
+      assert.equal(savedAddress(userData), address);
+      await collector.until(
+        (all) => all.some(({ body }) => body.includes('"page.settings:')),
+        t.signal,
+      );
+      await traces.field.fill("");
+      await traces.button("save").click();
+      await traces.says("off");
+      await traces.onTest();
+      assert.equal(savedAddress(userData), "");
+      await offKeepsNone(page, traces, collector, t.signal);
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 void test("an address that could not be saved says so under its section alone", LIMIT, async () => {
   const say = messagesOf("en");

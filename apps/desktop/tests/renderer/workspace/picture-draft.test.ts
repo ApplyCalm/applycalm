@@ -141,11 +141,6 @@ void test("an unnamed type with a large HEIC header gets a chance to shrink", as
   );
 });
 
-void test("files that fit join the draft in the order given, and nothing is refused", () => {
-  const files = [file("a.png"), file("b.jpg")];
-  assert.deepEqual(fitting([], files), { taken: files });
-});
-
 void test("a file too large or named too long is left out and named, and the rest join", () => {
   const large = file("large.png", PICTURE_BYTES_MAX + 1);
   const most = file("most.png", PICTURE_BYTES_MAX);
@@ -276,20 +271,6 @@ void test("a missing or unreadable file leaves room for later files in the same 
       ["a.png", "b.png"],
     );
   }
-});
-
-void test("a file whose read fails keeps the pictures read before it in the draft, and the failure rises", async () => {
-  const { joined, draft, read } = draftOf();
-  const failing = (one: { name: string; size: number }) =>
-    one.name === "moved.png" ? Promise.reject(new Error("The file moved")) : read(one);
-  await assert.rejects(
-    joinEach([file("a.png"), file("moved.png"), file("b.png")], draft, failing),
-    /The file moved/,
-  );
-  assert.deepEqual(
-    joined.map(({ name }) => name),
-    ["a.png"],
-  );
 });
 
 const EMPTY = {

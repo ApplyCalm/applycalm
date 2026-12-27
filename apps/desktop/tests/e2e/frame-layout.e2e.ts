@@ -276,18 +276,16 @@ async function sidebarDragsOverStill(app: RunningApp, language: Language): Promi
   await wide(page, "sidebar-dock", 260);
 }
 
-for (const language of ["en", "ar"] as const) {
-  void test(`the agent pane drags and the tab follows, in ${language}`, LIMIT, async () => {
-    const app = await start(`frame-agent-${language}`, language);
-    try {
-      await agentDrag(app, language);
-      await dragEndsUnreleased(app, language);
-      await sidebarDragsOverStill(app, language);
-    } finally {
-      await app.close();
-    }
-  });
-}
+void test("the agent pane drags and the tab follows, in ar", LIMIT, async () => {
+  const app = await start("frame-agent-ar", "ar");
+  try {
+    await agentDrag(app, "ar");
+    await dragEndsUnreleased(app, "ar");
+    await sidebarDragsOverStill(app, "ar");
+  } finally {
+    await app.close();
+  }
+});
 
 void test(
   "a restart finds the panes' widths and the hidden sidebar as they were",

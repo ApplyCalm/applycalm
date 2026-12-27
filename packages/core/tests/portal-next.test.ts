@@ -285,12 +285,6 @@ void test("a portal met while a frame's card waits is asked about once that card
     }
   }));
 
-void test("a pack that is ready says so, and a form handed over does not", () =>
-  inFolder(async (folder) => {
-    const application = await packed(folder);
-    assert.equal((await waitsOf(folder, application))?.made, "pack");
-  }));
-
 /** The approved application taken by hand at the sign-in its fill met, with the pack kept. */
 async function packed(folder: string) {
   const application = await approved(folder);

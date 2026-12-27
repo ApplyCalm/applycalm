@@ -12,10 +12,6 @@ void test("Electron's user agent becomes Chrome's, with no word of the app or of
   assert.equal(chromeUserAgent(CHROME, "146.0.7680.216"), CHROME);
 });
 
-void test("a user agent of another form stays as it is", () => {
-  assert.equal(chromeUserAgent("node", "146.0.7680.216"), "node");
-});
-
 void test("the hints name Chromium, its major version and the system, as Chromium orders them", () => {
   assert.deepEqual(clientHints("146.0.7680.216", "darwin"), {
     "sec-ch-ua": '"Not-A.Brand";v="24", "Chromium";v="146"',

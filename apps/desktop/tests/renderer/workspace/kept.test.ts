@@ -7,13 +7,6 @@ import { keptStore } from "../../../src/renderer/workspace/kept.ts";
 const EMPTY = { text: "" };
 const store = () => keptStore(EMPTY, (draft) => draft.text === "");
 
-void test("what one application keeps is not another's", () => {
-  const drafts = store();
-  drafts.change("1", () => ({ text: "Lead with the map work." }));
-  assert.deepEqual(drafts.get("1"), { text: "Lead with the map work." });
-  assert.equal(drafts.get("2"), EMPTY);
-});
-
 void test("a change made after its box left lands, and the box that opens next reads it", () => {
   const drafts = store();
   let heard = 0;

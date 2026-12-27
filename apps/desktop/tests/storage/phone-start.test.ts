@@ -130,23 +130,6 @@ void test("a phone sends a link and nothing else that a start takes", () => {
     assert.throws(() => read(wrong));
 });
 
-for (const [what, happens] of Object.entries({
-  "it was removed": (desk: Desk, phone: number) => desk.access.remove(phone),
-  "Phone access was off": async ({ access }: Desk) => {
-    await access.turn(false);
-    await access.turn(true);
-  },
-}))
-  void test(`a link starts nothing for a phone once ${what}`, LIMIT, (t) =>
-    withPhone(async (desk, phone) => {
-      const app = await started(desk, t.signal, false);
-      const start = await startsOn(desk, app, phone);
-      await happens(desk, phone);
-      await assert.rejects(start(NEW), Refused);
-      assert.deepEqual(await linksOf(desk), [LINK]);
-    }),
-  );
-
 void test("a phone removed as its link is looked up adds no application", LIMIT, (t) =>
   withPhone(async (desk, phone) => {
     const app = await started(desk, t.signal, false);

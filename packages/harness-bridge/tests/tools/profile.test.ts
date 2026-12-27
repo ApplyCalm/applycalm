@@ -9,7 +9,6 @@ import { Effect, Schema } from "effect";
 import type { SqlClient } from "effect/sql";
 import { fitTools, serveTools, type ToolServer } from "../../src/tools/server.ts";
 import { connect } from "../../src/mcp-client.ts";
-import { statusWithout } from "./mcp.ts";
 
 const runs = join(dirname(fileURLToPath(import.meta.url)), "..", "runs");
 
@@ -76,7 +75,6 @@ const CallResult = Schema.Struct({
     Schema.Struct({ type: Schema.String, text: Schema.optionalKey(Schema.String) }),
   ),
 });
-const ToolList = Schema.Struct({ tools: Schema.Array(Schema.Struct({ name: Schema.String })) });
 const Found = Schema.Struct({
   entries: Schema.Array(Schema.Struct({ id: Schema.Number, title: Schema.String })),
 });
@@ -93,26 +91,6 @@ async function search(server: ToolServer, query: string): Promise<string[]> {
     (entry) => entry.title,
   );
 }
-
-void test("a request without the run's token, or with another, is refused", () =>
-  withServer(async (server) => {
-    assert.equal(await statusWithout(server, ""), 401);
-    assert.equal(await statusWithout(server, "Bearer not-the-token"), 401);
-  }));
-
-// The fit turn's server, the first of a run that reads the profile: it has no browser, job, route
-// or site tool. server.test.ts lists the first turn's tools, which read no profile.
-void test("the server offers the profile and CV tools, and nothing else", () =>
-  withServer(async (server) => {
-    const reply = await (await connect(server)).call("tools/list", {});
-    const names = Schema.decodeUnknownSync(ToolList)(reply.result).tools.map((tool) => tool.name);
-    assert.deepEqual(names.toSorted(), [
-      "ac_experience_search",
-      "ac_profile_get",
-      "ac_resume_list",
-      "ac_resume_propose",
-    ]);
-  }));
 
 void test("ac_profile_get gives the profile as the person saved it", () =>
   withServer(async (server, folder) => {

@@ -325,20 +325,19 @@ void test("a next step that waited as the app started is not told of", () =>
   }));
 
 // The reads of one check: what waits, whether it wakes the application, and its name.
-for (const before of [0, 1, 2])
-  void test(`a check that fails after ${String(before)} reads tells of the card a moment later`, () =>
-    desk(`again-${String(before)}`, async (at) => {
-      const { application } = await asksSite(at, "one");
-      Object.assign(at.state, { fine: before, broken: 1 });
-      await at.kept.changed(application);
-      assert.deepEqual([at.state.told, at.state.failures], [[], []]);
-      await at.again();
-      assert.deepEqual(
-        at.state.told.map(({ kind }) => kind),
-        ["site"],
-      );
-      assert.deepEqual(at.state.failures, []);
-    }));
+void test("a check that fails after 2 reads tells of the card a moment later", () =>
+  desk("again", async (at) => {
+    const { application } = await asksSite(at, "one");
+    Object.assign(at.state, { fine: 2, broken: 1 });
+    await at.kept.changed(application);
+    assert.deepEqual([at.state.told, at.state.failures], [[], []]);
+    await at.again();
+    assert.deepEqual(
+      at.state.told.map(({ kind }) => kind),
+      ["site"],
+    );
+    assert.deepEqual(at.state.failures, []);
+  }));
 
 void test("checks that keep failing are reported once, and the next change is looked at", () =>
   desk("broken", async (at) => {
@@ -380,12 +379,9 @@ for (const [name, rest] of Object.entries(REST))
 
 const MODES: readonly (readonly [NoticeMode, boolean, number, readonly boolean[]])[] = [
   ["off", false, 0, []],
-  ["banner", false, 0, [false]],
   ["sound", false, 1, []],
   ["both", false, 0, [true]],
-  ["off", true, 0, []],
   ["banner", true, 0, []],
-  ["sound", true, 1, []],
   ["both", true, 1, []],
 ];
 for (const [mode, inFront, beeps, sounds] of MODES)

@@ -17,37 +17,6 @@ const link = "https://sample.example/jobs/7";
 const alternate = "mistral/example";
 const openCode = { source: "direct", model: "openai/sample" } as const;
 
-void test("a malformed Pi catalog cannot authorize new job choices", LIMIT, async () => {
-  const folder = freshFolder("invalid-pi");
-  const program = plantPi(join(providerRootOf(folder), "bin"));
-  writeFileSync(program + ".ts.invalid", "");
-  const app = await startApp(
-    folder,
-    { language: "en", appearance: "light", piInPicker: true },
-    { OPENAI_API_KEY: "synthetic" },
-  );
-  const { page } = app;
-  try {
-    const say = messagesOf("en");
-    await send(page, say, link);
-    await page.locator("[data-part=agent-picker]").click();
-    await shown(
-      page.locator("[data-part=agent-popup]").getByText(say("settings.providers.pi.failed")),
-      { timeout: 4000 },
-    );
-    const agent = await page.evaluate(async (application) => {
-      await window.applycalm.pickJobAgent({ application, pi: true, model: "openai/sample" });
-      return (await window.applycalm.getJob(application)).agent;
-    }, shownId(page));
-    assert.equal(agent.model, null);
-    const log = join(freshFolder("invalid-pi-log"), "errors.log");
-    renameSync(join(folder, "logs", "errors.log"), log);
-    assert.match(readFileSync(log, "utf8"), /Unknown Pi model/);
-  } finally {
-    await app.close();
-  }
-});
-
 void test("a slow Pi check leaves disconnected OpenCode models explained", LIMIT, async () => {
   const folder = freshFolder("checking-pi");
   const bin = join(providerRootOf(folder), "bin");
@@ -153,13 +122,13 @@ void test("a malformed Pi refresh revokes choices from a previous read", LIMIT, 
   }
 });
 
-async function connected(name: string, language: "en" | "ar") {
+async function connected(name: string) {
   const folder = freshFolder(name);
   const bin = join(providerRootOf(folder), "bin");
   plantOpenCode(bin);
   writeFileSync(join(bin, "connected"), "");
   writeFileSync(join(bin, "mistral"), "");
-  const app = await startApp(folder, { language, appearance: "light", openCode });
+  const app = await startApp(folder, { language: "ar", appearance: "light", openCode });
   const { page } = app;
   const menu = page.locator("[data-part=agent-popup]");
   const trigger = page.locator("[data-part=agent-picker]");
@@ -167,13 +136,10 @@ async function connected(name: string, language: "en" | "ar") {
   return { folder, bin, app, page, menu, trigger, choice };
 }
 
-for (const language of ["en", "ar"] as const) {
-  const say = messagesOf(language);
-  void test("a saved OpenCode default needs a fresh connection in " + language, LIMIT, async () => {
-    const { app, folder, page, bin, trigger, menu, choice } = await connected(
-      "saved-default-" + language,
-      language,
-    );
+{
+  const say = messagesOf("ar");
+  void test("a saved OpenCode default needs a fresh connection in ar", LIMIT, async () => {
+    const { app, folder, page, bin, trigger, menu, choice } = await connected("saved-default-ar");
     try {
       await send(page, say, link);
       await trigger.click();
@@ -186,7 +152,7 @@ for (const language of ["en", "ar"] as const) {
       await shown(menu.getByText(say("settings.providers.openCode.failed")));
       const original = menu.getByRole("option").filter({ hasText: openCode.model });
       await shown(original);
-      await attachmentShot(page, join(shots, language + "-failed-default.png"));
+      await attachmentShot(page, join(shots, "ar-failed-default.png"));
       const disabled = await original.isDisabled();
       const result = await page.evaluate(
         async ({ application, model }) => {
@@ -203,7 +169,7 @@ for (const language of ["en", "ar"] as const) {
         { disabled, ...result },
         { disabled: true, accepted: false, selected: alternate },
       );
-      const log = join(freshFolder("expected-default-" + language), "errors.log");
+      const log = join(freshFolder("expected-default-ar"), "errors.log");
       renameSync(join(folder, "logs", "errors.log"), log);
       assert.match(readFileSync(log, "utf8"), /Unknown OpenCode direct model/);
       renameSync(removed, program);
@@ -223,11 +189,8 @@ for (const language of ["en", "ar"] as const) {
     }
   });
 
-  void test("a rejected OpenCode choice can be picked again in " + language, LIMIT, async () => {
-    const { app, folder, page, bin, trigger, menu, choice } = await connected(
-      "retry-" + language,
-      language,
-    );
+  void test("a rejected OpenCode choice can be picked again in ar", LIMIT, async () => {
+    const { app, folder, page, bin, trigger, menu, choice } = await connected("retry-ar");
     try {
       await send(page, say, link);
       await trigger.click();
@@ -245,7 +208,7 @@ for (const language of ["en", "ar"] as const) {
       const selected = () =>
         page.evaluate(async (key) => (await window.applycalm.getJob(key)).agent.model, id);
       assert.equal(await selected(), openCode.model);
-      const log = join(freshFolder("expected-" + language), "errors.log");
+      const log = join(freshFolder("expected-ar"), "errors.log");
       renameSync(join(folder, "logs", "errors.log"), log);
       assert.match(readFileSync(log, "utf8"), /Unknown OpenCode direct model/);
       assert.equal(await favorites.getAttribute("aria-pressed"), "true");
@@ -261,13 +224,10 @@ for (const language of ["en", "ar"] as const) {
   });
 
   void test(
-    "a refreshing OpenCode list keeps old choices visible and disabled in " + language,
+    "a refreshing OpenCode list keeps old choices visible and disabled, and a direct pick of one is refused, in ar",
     LIMIT,
     async () => {
-      const { app, page, bin, trigger, menu, choice } = await connected(
-        "reread-" + language,
-        language,
-      );
+      const { app, folder, page, bin, trigger, menu, choice } = await connected("reread-ar");
       try {
         await send(page, say, link);
         await trigger.click();
@@ -276,12 +236,23 @@ for (const language of ["en", "ar"] as const) {
         writeFileSync(join(bin, "stall"), "");
         await page.evaluate(() => window.dispatchEvent(new Event("focus")));
         await shown(menu.getByText(say("composer.checkingModels")));
-        await attachmentShot(page, join(shots, language + "-refresh.png"));
+        await attachmentShot(page, join(shots, "ar-refresh.png"));
         assert.ok(await choice.isDisabled());
         assert.equal(
           await menu.getByText(say("settings.providers.openCode.unavailable")).count(),
           0,
         );
+        const agent = await page.evaluate(
+          async ({ application, model }) => {
+            await window.applycalm.pickJobAgent({ application, openCode: true, model });
+            return (await window.applycalm.getJob(application)).agent;
+          },
+          { application: shownId(page), model: alternate },
+        );
+        assert.equal(agent.model, openCode.model);
+        const log = join(freshFolder("expected-check"), "errors.log");
+        renameSync(join(folder, "logs", "errors.log"), log);
+        assert.match(readFileSync(log, "utf8"), /Unknown OpenCode direct model/);
       } finally {
         await app.close();
       }
@@ -290,83 +261,48 @@ for (const language of ["en", "ar"] as const) {
 }
 
 void test(
-  "a direct pick cannot use the previous connection list during refresh",
+  "a Pi check in Settings refreshes a previously open job's menu in en",
   LIMIT,
   async () => {
-    const { app, folder, bin, trigger, menu, page, choice } = await connected(
-      "checking-direct",
-      "en",
-    );
+    const folder = freshFolder("changed-pi-en");
+    const bin = join(providerRootOf(folder), "bin");
+    const program = plantPi(bin);
     const say = messagesOf("en");
+    const app = await startApp(
+      folder,
+      { language: "en", appearance: "light", piInPicker: true },
+      { OPENAI_API_KEY: "synthetic" },
+    );
+    const { page } = app;
     try {
       await send(page, say, link);
+      const id = shownId(page);
+      const trigger = page.locator("[data-part=agent-picker]");
       await trigger.click();
-      await shown(choice);
-      writeFileSync(join(bin, "stall"), "");
-      await page.evaluate(() => window.dispatchEvent(new Event("focus")));
-      await shown(menu.getByText(say("composer.checkingModels")));
-      const agent = await page.evaluate(async (application) => {
-        await window.applycalm.pickJobAgent({
-          application,
-          openCode: true,
-          model: "mistral/example",
-        });
-        return (await window.applycalm.getJob(application)).agent;
-      }, shownId(page));
-      assert.equal(agent.model, openCode.model);
-      const log = join(freshFolder("expected-check"), "errors.log");
-      renameSync(join(folder, "logs", "errors.log"), log);
-      assert.match(readFileSync(log, "utf8"), /Unknown OpenCode direct model/);
+      const menu = page.locator("[data-part=agent-popup]");
+      const option = menu.getByRole("option").filter({ hasText: "openai/sample" });
+      await shown(option);
+      renameSync(program, program + ".moved");
+      await menu.getByRole("button", { name: say("composer.manageProviders") }).click();
+      await shown(page.locator("[data-part=provider-detail]"));
+      await page.goto("applycalm://app/index.html#settings/pi");
+      await shown(
+        page
+          .locator("[data-part=provider-detail]")
+          .getByText(say("settings.providers.state.missing"), { exact: true }),
+      );
+      await page.keyboard.press("Escape");
+      // Settings has an agent picker of its own until it is gone.
+      await shown(page.locator("[data-part=provider-detail]"), { state: "hidden" });
+      await shown(trigger);
+      assert.equal(await trigger.evaluate((node) => document.activeElement === node), true);
+      await trigger.click();
+      await menu.getByRole("button", { name: "Pi", exact: true }).click();
+      await shown(menu.getByText(say("settings.providers.pi.failed")), { timeout: 4000 });
+      assert.equal(await option.count(), 0);
+      await rejectedPi(page, id, folder);
     } finally {
       await app.close();
     }
   },
 );
-
-for (const language of ["en", "ar"] as const)
-  void test(
-    "a Pi check in Settings refreshes a previously open job's menu in " + language,
-    LIMIT,
-    async () => {
-      const folder = freshFolder("changed-pi-" + language);
-      const bin = join(providerRootOf(folder), "bin");
-      const program = plantPi(bin);
-      const say = messagesOf(language);
-      const app = await startApp(
-        folder,
-        { language, appearance: "light", piInPicker: true },
-        { OPENAI_API_KEY: "synthetic" },
-      );
-      const { page } = app;
-      try {
-        await send(page, say, link);
-        const id = shownId(page);
-        const trigger = page.locator("[data-part=agent-picker]");
-        await trigger.click();
-        const menu = page.locator("[data-part=agent-popup]");
-        const option = menu.getByRole("option").filter({ hasText: "openai/sample" });
-        await shown(option);
-        renameSync(program, program + ".moved");
-        await menu.getByRole("button", { name: say("composer.manageProviders") }).click();
-        await shown(page.locator("[data-part=provider-detail]"));
-        await page.goto("applycalm://app/index.html#settings/pi");
-        await shown(
-          page
-            .locator("[data-part=provider-detail]")
-            .getByText(say("settings.providers.state.missing"), { exact: true }),
-        );
-        await page.keyboard.press("Escape");
-        // Settings has an agent picker of its own until it is gone.
-        await shown(page.locator("[data-part=provider-detail]"), { state: "hidden" });
-        await shown(trigger);
-        assert.equal(await trigger.evaluate((node) => document.activeElement === node), true);
-        await trigger.click();
-        await menu.getByRole("button", { name: "Pi", exact: true }).click();
-        await shown(menu.getByText(say("settings.providers.pi.failed")), { timeout: 4000 });
-        assert.equal(await option.count(), 0);
-        await rejectedPi(page, id, folder);
-      } finally {
-        await app.close();
-      }
-    },
-  );

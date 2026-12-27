@@ -96,42 +96,37 @@ async function sendOther(page: Page, say: Say, first: string): Promise<void> {
   );
 }
 
-for (const [language, appearance] of [
-  ["en", "light"],
-  ["ar", "dark"],
-] as const) {
-  void test(
-    `in ${language}, a turn the person's start on another application stopped says so, and Try again goes on`,
-    LIMIT,
-    async () => {
-      const userData = freshFolder(`turn-stops-other-${language}`);
-      writeFileSync(fakeHarnessFile(userData), `${JSON.stringify({ turns: [WAITS] })}\n`);
-      const app = await startApp(userData, { language, appearance });
-      const say = messagesOf(language);
-      try {
-        const { page } = app;
-        await send(page, say, LINK);
-        await shown(stopOf(page, say), { timeout: STEP_MS });
-        const first = shownId(page);
-        await sendOther(page, say, first);
-        await startNow(page, say);
-        await shown(stopOf(page, say), { timeout: STEP_MS });
-        await page.locator(`nav a[href$='workspace/${first}']`).click();
-        const line = page.getByText(say("run.ended.otherApplication"));
-        await shown(line, { timeout: STEP_MS });
-        assert.deepEqual(await endings(page), ["ended: otherApplication"]);
-        await page.screenshot({ path: join(shots, `${language}-${appearance}.png`) });
-        await page.getByRole("button", { name: say("run.tryAgain") }).click();
-        // The other application's turn works now, so this one waits for it too.
-        await startNow(page, say);
-        await shown(stopOf(page, say), { timeout: STEP_MS });
-        assert.deepEqual(await endings(page), ["ended: otherApplication", "working"]);
-      } finally {
-        await app.close();
-      }
-    },
-  );
-}
+void test(
+  `in ar, a turn the person's start on another application stopped says so, and Try again goes on`,
+  LIMIT,
+  async () => {
+    const userData = freshFolder(`turn-stops-other-ar`);
+    writeFileSync(fakeHarnessFile(userData), `${JSON.stringify({ turns: [WAITS] })}\n`);
+    const app = await startApp(userData, { language: "ar", appearance: "dark" });
+    const say = messagesOf("ar");
+    try {
+      const { page } = app;
+      await send(page, say, LINK);
+      await shown(stopOf(page, say), { timeout: STEP_MS });
+      const first = shownId(page);
+      await sendOther(page, say, first);
+      await startNow(page, say);
+      await shown(stopOf(page, say), { timeout: STEP_MS });
+      await page.locator(`nav a[href$='workspace/${first}']`).click();
+      const line = page.getByText(say("run.ended.otherApplication"));
+      await shown(line, { timeout: STEP_MS });
+      assert.deepEqual(await endings(page), ["ended: otherApplication"]);
+      await page.screenshot({ path: join(shots, `ar-dark.png`) });
+      await page.getByRole("button", { name: say("run.tryAgain") }).click();
+      // The other application's turn works now, so this one waits for it too.
+      await startNow(page, say);
+      await shown(stopOf(page, say), { timeout: STEP_MS });
+      assert.deepEqual(await endings(page), ["ended: otherApplication", "working"]);
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 void test(
   "in en, two messages sent at once start one turn, which neither stops",

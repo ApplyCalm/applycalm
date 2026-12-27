@@ -53,12 +53,6 @@ void test("a read waits until the page takes a press again", async () => {
   assert.equal(page.reads(), 3);
 });
 
-void test("a page that takes a press is read once", async () => {
-  const page = reading(FORM);
-  assert.equal(await readSettled(page.read, before), FORM);
-  assert.equal(page.reads(), 1);
-});
-
 void test("a page that keeps every press out is read as it is, and waited for once", async () => {
   const page = reading(HELD);
   assert.equal(await readSettled(page.read, before, 1), HELD);

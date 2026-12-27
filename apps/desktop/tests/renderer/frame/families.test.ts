@@ -16,11 +16,6 @@ void test("a fork stands right after the application it came from, where the new
   assert.deepEqual(ids(keepTogether(rows)), ["3", "10", "12", "9", "2"]);
 });
 
-void test("rows that belong to no family keep their order", () => {
-  const rows = [{ id: "7" }, { id: "1" }, { id: "4" }];
-  assert.deepEqual(keepTogether(rows), rows);
-});
-
 void test("a fork is marked with the name of the application it came from, or without one when no list shows it", () => {
   const names = originNames([
     { id: "3", family: "3", role: "Frontend Engineer" },

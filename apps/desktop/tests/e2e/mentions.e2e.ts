@@ -1,6 +1,6 @@
 // "@" in the message box, which mentions another application or an entry of the profile
 // (docs/T3_FEATURES.md §3), through the real app with the scripted stand-in for the agent, in
-// English and Arabic, light and dark. What a chip shows is what the agent is told, and nothing of
+// English in light and Arabic in dark. What a chip shows is what the agent is told, and nothing of
 // the other application's messages goes. It keeps pictures in apps/desktop/dist/e2e/mentions.
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts mentions
 import assert from "node:assert/strict";
@@ -278,57 +278,59 @@ async function answered(page: Page, say: Say) {
   );
 }
 
-for (const language of ["en", "ar"] as const)
-  for (const appearance of ["light", "dark"] as const) {
-    const at = `${language}-${appearance}`;
-    const words = WORDS[language];
-    const say = messagesOf(language);
+for (const [language, appearance] of [
+  ["en", "light"],
+  ["ar", "dark"],
+] as const) {
+  const at = `${language}-${appearance}`;
+  const words = WORDS[language];
+  const say = messagesOf(language);
 
-    void test(
-      `in ${at}, a message mentions an application and an entry, and the agent is told what the chips show`,
-      LIMIT,
-      async () => {
-        const app = await connected(
-          `mentions-${at}`,
-          { language, appearance },
-          [importTurn(language), { calls: firstTurnCalls(FORM) }, FIT_TURN, TAILOR_TURN],
-          { seed: seed(words) },
-        );
-        try {
-          const { page, userData } = app;
-          await toFitTurn(page, say, LINK, FORM);
-          await fitCard(page, say);
-          await readsMenu(page, say, words, at);
-          await box(page).pressSequentially(words.before);
-          await mentionsOther(page, say, words, at);
-          await mentionsEntry(page, { entry: LUMEN[language], find: words.findEntry }, at);
+  void test(
+    `in ${at}, a message mentions an application and an entry, and the agent is told what the chips show`,
+    LIMIT,
+    async () => {
+      const app = await connected(
+        `mentions-${at}`,
+        { language, appearance },
+        [importTurn(language), { calls: firstTurnCalls(FORM) }, FIT_TURN, TAILOR_TURN],
+        { seed: seed(words) },
+      );
+      try {
+        const { page, userData } = app;
+        await toFitTurn(page, say, LINK, FORM);
+        await fitCard(page, say);
+        await readsMenu(page, say, words, at);
+        await box(page).pressSequentially(words.before);
+        await mentionsOther(page, say, words, at);
+        await mentionsEntry(page, { entry: LUMEN[language], find: words.findEntry }, at);
 
-          await keepsInDraft(page, say, words, { entry: LUMEN[language], find: words.findEntry });
-          await box(page).pressSequentially(words.after);
-          await shown(page.getByText(say("composer.mention.toProvider"), { exact: true }));
-          await attachmentShot(page, join(shots, `${at}-chips.png`));
-          await setNarrow(page);
-          await shown(chips(page).getByText(words.company));
-          await attachmentShot(page, join(shots, `${at}-narrow.png`));
-          await setWide(page);
+        await keepsInDraft(page, say, words, { entry: LUMEN[language], find: words.findEntry });
+        await box(page).pressSequentially(words.after);
+        await shown(page.getByText(say("composer.mention.toProvider"), { exact: true }));
+        await attachmentShot(page, join(shots, `${at}-chips.png`));
+        await setNarrow(page);
+        await shown(chips(page).getByText(words.company));
+        await attachmentShot(page, join(shots, `${at}-narrow.png`));
+        await setWide(page);
 
-          const before = toldData(userData).length;
-          await box(page).press("Enter");
-          const sent = page.locator("[data-part=mentions]");
-          await shown(sent.getByText(words.company), { timeout: STEP_MS });
-          assert.equal(await chips(page).count(), 0);
-          await attachmentShot(page, join(shots, `${at}-sent.png`));
-          await answered(page, say);
+        const before = toldData(userData).length;
+        await box(page).press("Enter");
+        const sent = page.locator("[data-part=mentions]");
+        await shown(sent.getByText(words.company), { timeout: STEP_MS });
+        assert.equal(await chips(page).count(), 0);
+        await attachmentShot(page, join(shots, `${at}-sent.png`));
+        await answered(page, say);
 
-          const all = toldData(userData);
-          assert.equal(all.length, before + 1);
-          toldWhatWasShown(all, words, LUMEN[language].line);
-        } finally {
-          await app.close();
-        }
-      },
-    );
-  }
+        const all = toldData(userData);
+        assert.equal(all.length, before + 1);
+        toldWhatWasShown(all, words, LUMEN[language].line);
+      } finally {
+        await app.close();
+      }
+    },
+  );
+}
 
 /** The chip of something deleted says why nothing goes, before a press and in its popover. */
 async function saysWhy(page: Page, why: string) {

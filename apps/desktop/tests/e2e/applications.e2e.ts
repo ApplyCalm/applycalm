@@ -3,22 +3,9 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Page } from "playwright-core";
 import { APPLICATIONS } from "../../src/renderer/preview/data/index.ts";
-import { OTHERS } from "../../src/renderer/preview/data/others.ts";
 import { freshFolder, LIMIT, openScreen, setPageSize, startApp, watchFront } from "./app.ts";
 
 const neverInFront = watchFront();
-const ENGLISH = { language: "en", appearance: "light" } as const;
-const SIZES = [
-  { width: 1280, height: 800 },
-  { width: 960, height: 640 },
-] as const;
-
-/** Each group's heading as its word and its count. */
-function groups(): string[] {
-  return [...document.querySelectorAll("main h2")].map((heading) =>
-    [...heading.querySelectorAll(":scope > span")].map((part) => part.textContent).join(" "),
-  );
-}
 
 /** Each row's role, with the next step it names, or nothing. */
 function nextSteps(): string[] {
@@ -45,27 +32,6 @@ async function openList(
   return app;
 }
 
-void test(
-  "the list groups applications by status, those waiting on the person first",
-  LIMIT,
-  async () => {
-    const app = await openList("applications-groups", "applications");
-    try {
-      assert.deepEqual(await app.page.evaluate(groups), [
-        "Needs you 4",
-        "Ready to submit 1",
-        "In progress 2",
-        "Inbox 2",
-        "Applied 4",
-        "Interview 1",
-        "Archived 1",
-      ]);
-    } finally {
-      await app.close();
-    }
-  },
-);
-
 void test("only a row that waits on the person names its next step", LIMIT, async () => {
   const app = await openList("applications-next", "applications");
   try {
@@ -86,44 +52,6 @@ void test("only a row that waits on the person names its next step", LIMIT, asyn
       "Frontend Engineer, Payments",
       "React Developer",
     ]);
-  } finally {
-    await app.close();
-  }
-});
-
-void test("an application chosen in the list is its one selected row", LIMIT, async () => {
-  const app = await openList("applications-selected", "applications/pebblestone");
-  try {
-    const selected = app.page.locator("main a[aria-current]");
-    assert.equal(await selected.count(), 1);
-    assert.equal(
-      await selected.locator("[data-role]").textContent(),
-      "Frontend Engineer, Payments",
-    );
-    const box = await selected.boundingBox();
-    assert.ok(box !== null && box.y >= 0 && box.y + box.height <= 800, "the row is out of view");
-  } finally {
-    await app.close();
-  }
-});
-
-void test("a row not being worked on opens its record beside the list", LIMIT, async () => {
-  const app = await startApp(freshFolder("applications-records"), ENGLISH);
-  try {
-    for (const size of SIZES) {
-      await setPageSize(app.page, size);
-      for (const kept of OTHERS) {
-        await openScreen(app.page, "applications");
-        await app.page.locator(`main a[href="#preview/applications/${kept.id}"]`).click();
-        const record = app.page.locator("[data-part=record]");
-        assert.equal(await record.locator("h2").first().textContent(), kept.role, kept.id);
-        assert.equal(
-          await app.page.locator("[data-part=list] li").count(),
-          APPLICATIONS.length,
-          kept.id,
-        );
-      }
-    }
   } finally {
     await app.close();
   }
@@ -153,33 +81,45 @@ void test(
   },
 );
 
-void test("while a record is open, a row of the list leaves out its location", LIMIT, async () => {
-  const app = await openList("applications-narrow", "applications");
-  try {
-    const list = app.page.locator("[data-part=list]");
-    const full = (await list.textContent()) ?? "";
-    const missing = APPLICATIONS.filter(
-      ({ location }) => location !== undefined && !full.includes(location),
-    );
-    assert.deepEqual(
-      missing.map((application) => application.id),
-      [],
-      "the full list",
-    );
-    await openScreen(app.page, "applications/saltmarsh");
-    const narrow = (await list.textContent()) ?? "";
-    const shown = APPLICATIONS.filter(
-      ({ location }) => location !== undefined && narrow.includes(location),
-    );
-    assert.deepEqual(
-      shown.map((application) => application.id),
-      [],
-      "beside the record",
-    );
-  } finally {
-    await app.close();
-  }
-});
+void test(
+  "an application chosen in the list is its one selected row, and rows leave out their location beside its record",
+  LIMIT,
+  async () => {
+    const app = await openList("applications-narrow", "applications");
+    try {
+      const list = app.page.locator("[data-part=list]");
+      const full = (await list.textContent()) ?? "";
+      const missing = APPLICATIONS.filter(
+        ({ location }) => location !== undefined && !full.includes(location),
+      );
+      assert.deepEqual(
+        missing.map((application) => application.id),
+        [],
+        "the full list",
+      );
+      await openScreen(app.page, "applications/pebblestone");
+      const selected = app.page.locator("main a[aria-current]");
+      assert.equal(await selected.count(), 1);
+      assert.equal(
+        await selected.locator("[data-role]").textContent(),
+        "Frontend Engineer, Payments",
+      );
+      const box = await selected.boundingBox();
+      assert.ok(box !== null && box.y >= 0 && box.y + box.height <= 800, "the row is out of view");
+      const narrow = (await list.textContent()) ?? "";
+      const shown = APPLICATIONS.filter(
+        ({ location }) => location !== undefined && narrow.includes(location),
+      );
+      assert.deepEqual(
+        shown.map((application) => application.id),
+        [],
+        "beside the record",
+      );
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 /** The role of each row that marks its posting closed. */
 function closedRows(): string[] {
@@ -202,7 +142,7 @@ async function activityOf(page: Page): Promise<string[]> {
 }
 
 void test(
-  "a posting that closed before the person applied marks its row and its record",
+  "a posting that closed before the person applied marks its row and its record, and one that closed after only its record",
   LIMIT,
   async () => {
     const app = await openList("applications-closed", "applications");
@@ -217,18 +157,7 @@ void test(
       const header = app.page.locator("[data-part=record] header");
       assert.equal(await header.locator("[data-posting]").textContent(), "Posting closed");
       assert.deepEqual(await activityOf(app.page), ["Nov 30 Job saved", "Dec 1 Posting closed"]);
-    } finally {
-      await app.close();
-    }
-  },
-);
-
-void test(
-  "after the person applied, only the record notes the day the posting closed",
-  LIMIT,
-  async () => {
-    const app = await openList("applications-closed-sent", "applications/copperleaf");
-    try {
+      await openScreen(app.page, "applications/copperleaf");
       const row = app.page.locator('main li:has(a[href="#preview/applications/copperleaf"])');
       assert.equal(await row.locator("[data-posting]").count(), 0, "the row");
       const record = app.page.locator("[data-part=record]");

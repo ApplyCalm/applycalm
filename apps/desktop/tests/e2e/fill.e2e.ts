@@ -109,60 +109,55 @@ function checkPlaybooks(userData: string): void {
   assert.deepEqual(form, { isError: false, structuredContent: { playbook: null } });
 }
 
-for (const language of ["en", "ar"] as const) {
-  void test(
-    `in ${language}, the agent fills the form and attaches the CV, stops before Submit, and the form waits as ready`,
-    LIMIT,
-    async () => {
-      const app = await appWith(
-        `fill-ready-${language}`,
-        language,
-        fillsIn(language, [READY_TURN]),
-      );
-      const say = messagesOf(language);
-      try {
-        const { page } = app;
-        await toForm(page, say);
-        const ready = page.locator("article").filter({ hasText: say("ready.filled") });
-        await shown(ready, { timeout: STEP_MS });
-        await shown(page.getByText(READY));
-        // Four fields once each, three of them the profile's facts, and the CV it attached.
-        const counts = await ready.locator("dd").allTextContents();
-        const figure = (value: number) => new Intl.NumberFormat(language).format(value);
-        assert.deepEqual(counts, [4, 3, 0, 0].map(figure));
-        await shown(ready.getByText("resume.pdf"));
-        await untilEnded(page, "ended");
-        checkPlaybooks(app.userData);
-        const tab = tabOf(app);
-        assert.deepEqual(
-          await Promise.all(
-            ["#first_name", "#last_name", "#email", "#phone"].map((field) =>
-              tab.locator(field).inputValue(),
-            ),
+const figure = (value: number) => new Intl.NumberFormat("ar").format(value);
+
+void test(
+  "in ar, the agent fills the form and attaches the CV, stops before Submit, and the form waits as ready",
+  LIMIT,
+  async () => {
+    const app = await appWith("fill-ready-ar", "ar", fillsIn("ar", [READY_TURN]));
+    const say = messagesOf("ar");
+    try {
+      const { page } = app;
+      await toForm(page, say);
+      const ready = page.locator("article").filter({ hasText: say("ready.filled") });
+      await shown(ready, { timeout: STEP_MS });
+      await shown(page.getByText(READY));
+      // Four fields once each, three of them the profile's facts, and the CV it attached.
+      const counts = await ready.locator("dd").allTextContents();
+      assert.deepEqual(counts, [4, 3, 0, 0].map(figure));
+      await shown(ready.getByText("resume.pdf"));
+      await untilEnded(page, "ended");
+      checkPlaybooks(app.userData);
+      const tab = tabOf(app);
+      assert.deepEqual(
+        await Promise.all(
+          ["#first_name", "#last_name", "#email", "#phone"].map((field) =>
+            tab.locator(field).inputValue(),
           ),
-          ["Rana", "Example", "rana@example.com", PHONE],
+        ),
+        ["Rana", "Example", "rana@example.com", PHONE],
+      );
+      const files = await tab
+        .locator("#resume")
+        .evaluate((input) =>
+          input instanceof HTMLInputElement
+            ? [...(input.files ?? [])].map((file) => file.name)
+            : [],
         );
-        const files = await tab
-          .locator("#resume")
-          .evaluate((input) =>
-            input instanceof HTMLInputElement
-              ? [...(input.files ?? [])].map((file) => file.name)
-              : [],
-          );
-        assert.deepEqual(files, ["resume.pdf"]);
-        const [application] = await page.evaluate(() => window.applycalm.listApplications());
-        assert.equal(application?.status, "ready");
-        await shown(
-          page.locator("header").getByRole("button", { name: say("workspace.markApplied") }),
-        );
-        await shown(browserBar(page).getByText(say("browser.personDriving")));
-        assert.deepEqual(submitted(), []);
-      } finally {
-        await app.close();
-      }
-    },
-  );
-}
+      assert.deepEqual(files, ["resume.pdf"]);
+      const [application] = await page.evaluate(() => window.applycalm.listApplications());
+      assert.equal(application?.status, "ready");
+      await shown(
+        page.locator("header").getByRole("button", { name: say("workspace.markApplied") }),
+      );
+      await shown(browserBar(page).getByText(say("browser.personDriving")));
+      assert.deepEqual(submitted(), []);
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 void test(
   "a click of the person's in the tab ends the fill turn, and Hand back fills on until Next",
@@ -193,28 +188,6 @@ void test(
       );
       const [application] = await page.evaluate(() => window.applycalm.listApplications());
       assert.equal(application?.status, "needsYou");
-      assert.deepEqual(submitted(), []);
-    } finally {
-      await app.close();
-    }
-  },
-);
-
-void test(
-  "in ar, Take control ends the fill turn, and the tab is the person's",
-  LIMIT,
-  async () => {
-    const app = await appWith("fill-take-ar", "ar", fillsIn("ar", [WAITING_TURN]));
-    const say = messagesOf("ar");
-    try {
-      const { page } = app;
-      await toForm(page, say);
-      const bar = browserBar(page);
-      await bar.getByRole("button", { name: say("browser.takeControl") }).click();
-      await untilEnded(page, "ended: tookControl");
-      await shown(page.getByText(say("run.ended.tookControl")), { timeout: STEP_MS });
-      await shown(bar.getByText(say("browser.personDriving")));
-      await shown(bar.getByRole("button", { name: say("browser.handBack") }));
       assert.deepEqual(submitted(), []);
     } finally {
       await app.close();

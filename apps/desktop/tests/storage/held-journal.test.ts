@@ -188,13 +188,6 @@ void test("a start that cannot write the file again reports it and goes on", asy
   assert.deepEqual((await notes()).at(-1), sent);
 });
 
-void test("a file that cannot be read stops no start and is left as it is", async () => {
-  const { folder, file } = await released();
-  writeFileSync(file, "not a list");
-  assert.equal((await startAgain(folder)).length, 1);
-  assert.equal(readFileSync(file, "utf8"), "not a list");
-});
-
 void test("a record that cannot be read costs none of the others, and its file is set aside", async () => {
   const { folder, application, notes, file } = await released();
   const at = "2026-12-22T10:00:00.000Z";
@@ -215,7 +208,9 @@ void test("a file that cannot be read is set aside, never written over, once the
   for (const text of ["not a list", "nor this"]) {
     writeFileSync(file, text);
     const journal = heldJournal(folder);
-    await journal.replay(openWorkspace(folder), () => undefined);
+    const reported: unknown[] = [];
+    await journal.replay(openWorkspace(folder), (error) => reported.push(error));
+    assert.deepEqual([reported.length, readFileSync(file, "utf8")], [1, text]);
     journal.write([record]);
     assert.deepEqual(JSON.parse(readFileSync(file, "utf8")), [record]);
     journal.write([]);

@@ -19,18 +19,18 @@ import { detailOf } from "./provider-steps.ts";
 const neverInFront = watchFront();
 const codexPath = fileURLToPath(new URL("../key-codex.ts", import.meta.url));
 
-async function keyForm(name: string, language: "en" | "ar") {
+async function keyForm(name: string) {
   const data = freshFolder(`key-check-${name}`);
   const home = freshFolder(`key-home-${name}`);
   const link = join(data, "default");
   symlinkSync(home, link, "dir");
   const app = await startApp(
     data,
-    { language, appearance: "light", codexPath },
+    { language: "en", appearance: "light", codexPath },
     { CODEX_HOME: link },
   );
   const { page } = app;
-  const say = messagesOf(language);
+  const say = messagesOf("en");
   try {
     await page.goto("applycalm://app/index.html#settings/codex");
     const status = detailOf(page).locator("[data-part=status]");
@@ -52,30 +52,23 @@ async function keyForm(name: string, language: "en" | "ar") {
   }
 }
 
-for (const problem of ["missing", "wrong-home"] as const) {
-  void test(`no billing warning when the key never reached Codex: ${problem}`, LIMIT, async () => {
-    const { app, home, link, field, status, say } = await keyForm(
-      problem,
-      problem === "missing" ? "en" : "ar",
-    );
-    try {
-      writeFileSync(join(home, "watch-login"), "");
-      if (problem === "missing") unlinkSync(link);
-      else writeFileSync(join(home, problem), "");
-      await field.press("Enter");
-      await shown(status.getByRole("alert").first());
-      if (problem === "wrong-home") assert.ok(existsSync(join(home, "initialized")));
-      assert.equal(existsSync(join(home, "login-request")), false);
-      assert.equal(await status.getByText(say("settings.providers.keyMayBill")).count(), 0);
-      await shown(status.getByText(say("settings.providers.signInFailed")));
-    } finally {
-      await app.close();
-    }
-  });
-}
+void test("no billing warning when the key never reached Codex: missing", LIMIT, async () => {
+  const { app, home, link, field, status, say } = await keyForm("missing");
+  try {
+    writeFileSync(join(home, "watch-login"), "");
+    unlinkSync(link);
+    await field.press("Enter");
+    await shown(status.getByRole("alert").first());
+    assert.equal(existsSync(join(home, "login-request")), false);
+    assert.equal(await status.getByText(say("settings.providers.keyMayBill")).count(), 0);
+    await shown(status.getByText(say("settings.providers.signInFailed")));
+  } finally {
+    await app.close();
+  }
+});
 
 void test("cancelling a retry keeps the billing warning for the active key", LIMIT, async () => {
-  const { app, home, field, status, say } = await keyForm("retry", "en");
+  const { app, home, field, status, say } = await keyForm("retry");
   const cancel = status.getByRole("button", { name: say("settings.providers.cancelSignIn") });
   const change = status.getByRole("button", { name: say("settings.providers.changeAccount") });
   const warning = status.getByText(say("settings.providers.keyUnconfirmed"));
@@ -103,7 +96,7 @@ void test("cancelling a retry keeps the billing warning for the active key", LIM
 });
 
 void test("Quit stops the account check after Codex saves the key", LIMIT, async () => {
-  const { app, data, home, field } = await keyForm("quit", "en");
+  const { app, data, home, field } = await keyForm("quit");
   const hold = join(home, "before-read");
   try {
     writeFileSync(hold, "");

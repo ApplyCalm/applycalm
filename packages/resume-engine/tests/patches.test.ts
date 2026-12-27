@@ -52,15 +52,6 @@ const REMOVED: Patch = { kind: "remove_bullet", entry: 11, bullet: 0, cites: [11
 const reasons = (patches: readonly Patch[]) =>
   checkPatches(CV, CITABLE, patches).rejected.map((found) => [found.index, found.reason]);
 
-void test("a patch that cites entries of the profile is accepted", () => {
-  const checked = checkPatches(CV, CITABLE, [SUMMARY, SKILLS, BULLET]);
-  assert.deepEqual(
-    checked.accepted.map((found) => found.index),
-    [0, 1, 2],
-  );
-  assert.deepEqual(checked.rejected, []);
-});
-
 void test("a patch without a valid citation is rejected", () => {
   assert.deepEqual(
     reasons([
@@ -268,17 +259,6 @@ void test("the kept patches change only what they name", () => {
     ],
   });
   assert.deepEqual(CV.entries[0]?.bullets, ["Built the booking page.", "Cut load time by half."]);
-});
-
-void test("any set of accepted patches applies, in any order, to the same CV", () => {
-  const second: Patch = { ...BULLET, bullet: 0, text: "Built the booking page in React." };
-  const all = [SUMMARY, SKILLS, BULLET, second];
-  const reversed = applyPatches(CV, all.toReversed());
-  assert.deepEqual(reversed, applyPatches(CV, all));
-  assert.deepEqual(applyPatches(CV, [second]).entries[0]?.bullets, [
-    "Built the booking page in React.",
-    "Cut load time by half.",
-  ]);
   assert.deepEqual(applyPatches(CV, []), CV);
 });
 

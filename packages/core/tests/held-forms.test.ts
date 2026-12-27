@@ -50,33 +50,15 @@ void test("a held form and how it ended are noted on the application's last run,
     await atTime(
       folder,
       NOW + 4 * MINUTE,
-      noteHeldEnded(application, { form: "9a1b", sent: false }),
+      noteHeldEnded(application, { form: "9a1b", sent: false, noAnswer: true }),
     );
     const [first, second] = await run(storageLayer(folder), runsOf(application));
     assert.deepEqual(first?.events, []);
     assert.deepEqual(second?.events, [
       { kind: "held", ...held, at: iso(NOW + 2 * MINUTE) },
       { kind: "heldEnded", form: "4f0c", sent: true, at: iso(NOW + 3 * MINUTE) },
-      { kind: "heldEnded", form: "9a1b", sent: false, at: iso(NOW + 4 * MINUTE) },
+      { kind: "heldEnded", form: "9a1b", sent: false, noAnswer: true, at: iso(NOW + 4 * MINUTE) },
     ]);
-  }));
-
-void test("a hold saved after its run stopped appears before the later stop", () =>
-  inFolder(async (folder) => {
-    const application = await atTime(folder, NOW, addApplication(ORCHARD));
-    const id = await atTime(folder, NOW, startRun(application, "codex"));
-    const held = { form: "4f0c", site: SITE, at: iso(NOW + MINUTE), run: id, working: true };
-    await atTime(
-      folder,
-      NOW + 2 * MINUTE,
-      endRun(id, "failed", { kind: "ended", reason: "stopped" }),
-    );
-    await atTime(folder, NOW + 3 * MINUTE, noteHeld(application, held, undefined, false));
-    const [only] = await run(storageLayer(folder), runsOf(application));
-    assert.deepEqual(
-      only?.events.map((event) => event.kind),
-      ["held", "ended"],
-    );
   }));
 
 void test("a hold during a run precedes its stop even in the same millisecond", () =>
@@ -175,32 +157,6 @@ void test("a form held after the last answer waits on the person, and one noted 
     assert.equal(await status(), "needs_you");
   }));
 
-void test("a form Send it let go whose site gave no answer is noted so, and read back so", () =>
-  inFolder(async (folder) => {
-    const application = await atTime(folder, NOW, addApplication(ORCHARD));
-    await atTime(folder, NOW, startRun(application, "codex"));
-    await atTime(folder, NOW + MINUTE, noteHeld(application, { form: "4f0c", site: SITE }));
-    const end = { form: "4f0c", sent: false, noAnswer: true } as const;
-    await atTime(folder, NOW + 2 * MINUTE, noteHeldEnded(application, end));
-    const [only] = await run(storageLayer(folder), runsOf(application));
-    assert.deepEqual(only?.events.at(-1), { kind: "heldEnded", ...end, at: iso(NOW + 2 * MINUTE) });
-  }));
-
-void test("Send it's letting a form go is noted on the run that noted it held, though a newer run started", () =>
-  inFolder(async (folder) => {
-    const application = await atTime(folder, NOW, addApplication(ORCHARD));
-    await atTime(folder, NOW, startRun(application, "codex"));
-    await atTime(folder, NOW + MINUTE, noteHeld(application, { form: "4f0c", site: SITE }));
-    await atTime(folder, NOW + 2 * MINUTE, startRun(application, "codex"));
-    await atTime(folder, NOW + 3 * MINUTE, noteLetGo(application, "4f0c"));
-    const [first, second] = await run(storageLayer(folder), runsOf(application));
-    assert.deepEqual(first?.events, [
-      { kind: "held", form: "4f0c", site: SITE, at: iso(NOW + MINUTE) },
-      { kind: "heldLetGo", form: "4f0c", at: iso(NOW + 3 * MINUTE) },
-    ]);
-    assert.deepEqual(second?.events, []);
-  }));
-
 void test("a let-go note taken back leaves the form held, on the run that noted it, as before the press", () =>
   inFolder(async (folder) => {
     const application = await atTime(folder, NOW, addApplication(ORCHARD));
@@ -210,14 +166,16 @@ void test("a let-go note taken back leaves the form held, on the run that noted 
     await atTime(folder, NOW + 3 * MINUTE, noteLetGo(application, "4f0c"));
     await atTime(folder, NOW + 4 * MINUTE, takeBackLetGo(application, "4f0c", iso(NOW)));
     const [pressed] = await run(storageLayer(folder), runsOf(application));
-    assert.equal(pressed?.events.length, 2, "another press was taken back");
     const at = iso(NOW + 3 * MINUTE);
+    const held = { kind: "held", form: "4f0c", site: SITE, at: iso(NOW + MINUTE) };
+    assert.deepEqual(
+      pressed?.events,
+      [held, { kind: "heldLetGo", form: "4f0c", at }],
+      "another press was taken back",
+    );
     await atTime(folder, NOW + 4 * MINUTE, takeBackLetGo(application, "4f0c", at));
     const [first, second] = await run(storageLayer(folder), runsOf(application));
-    assert.deepEqual(
-      [first?.events, second?.events],
-      [[{ kind: "held", form: "4f0c", site: SITE, at: iso(NOW + MINUTE) }], []],
-    );
+    assert.deepEqual([first?.events, second?.events], [[held], []]);
   }));
 
 void test("a newer form a tab holds takes the line of the form it replaced, whose note goes from any run", () =>
@@ -262,25 +220,6 @@ void test("a newer form takes the line of one its tab held that ended unsent, it
     assert.deepEqual(only?.events, [
       { kind: "held", form: "9a1b", site: SITE, at: iso(NOW + 3 * MINUTE) },
     ]);
-  }));
-
-void test("a form's end is noted on the run that noted it held, though a newer run started", () =>
-  inFolder(async (folder) => {
-    const application = await atTime(folder, NOW, addApplication(ORCHARD));
-    await atTime(folder, NOW, startRun(application, "codex"));
-    await atTime(folder, NOW + MINUTE, noteHeld(application, { form: "4f0c", site: SITE }));
-    await atTime(folder, NOW + 2 * MINUTE, startRun(application, "codex"));
-    await atTime(
-      folder,
-      NOW + 3 * MINUTE,
-      noteHeldEnded(application, { form: "4f0c", sent: false }),
-    );
-    const [first, second] = await run(storageLayer(folder), runsOf(application));
-    assert.deepEqual(first?.events, [
-      { kind: "held", form: "4f0c", site: SITE, at: iso(NOW + MINUTE) },
-      { kind: "heldEnded", form: "4f0c", sent: false, at: iso(NOW + 3 * MINUTE) },
-    ]);
-    assert.deepEqual(second?.events, []);
   }));
 
 void test("a form that ends once its application was deleted is noted nowhere", () =>

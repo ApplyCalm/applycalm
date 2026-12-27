@@ -1,7 +1,7 @@
 // Pointing at a field that is wrong, as a person does it over the browser's tab: with the mouse and
 // with the keys, on a plain field, a drawn list, a field in another site's frame and the button that
-// would send the form. The chips, the message, and what the next turn is told of each field. In
-// English and Arabic, light and dark, on made-up forms. Pictures go to dist/e2e/point-field.
+// would send the form. The chips, the message, and what the next turn is told of each field. On
+// made-up forms. Pictures go to dist/e2e/point-field.
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts point-field
 import assert from "node:assert/strict";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -154,66 +154,56 @@ const FILL = {
 };
 const AGAIN = { calls: [read, handoff("ready_to_submit", "I read your note. Read the form.")] };
 
-for (const [language, appearance] of [
-  ["en", "light"],
-  ["en", "dark"],
-  ["ar", "light"],
-  ["ar", "dark"],
-] as const) {
-  const say = messagesOf(language);
-  const at = `${language}-${appearance}`;
-  void test(
-    `the person points at wrong fields, and the next turn is told which (${language}, ${appearance})`,
-    LIMIT,
-    async () => {
-      const turns = turnsIn(language, FORM, [FILL, AGAIN]);
-      const app = await appWith(`point-field-${at}`, language, turns, appearance);
-      const { page } = app;
-      try {
-        await toFill(page, say, FORM);
-        await untilEnded(page, "ended");
-        const tab = tabPage(app, FORM);
-        await tab.locator("#send").scrollIntoViewIfNeeded();
-        const before = await inputsOf(tab);
-        await pointButton(page).click();
-        await shown(pointBar(page).getByText(say("point.hint"), { exact: true }));
-        assert.equal(await pointButton(page).getAttribute("aria-pressed"), "true");
-        await pickEach(page, tab, say);
-        await attachmentShot(page, join(shots, `${at}-pointing.png`));
-        await attachmentShot(tab, join(shots, `${at}-page.png`));
-        await chip(draft(page), SEND).getByRole("button").click();
-        await shown(chip(draft(page), SEND), { state: "detached" });
-        await send(page, say, NOTE[language]);
-        // Sending ends the pointing, and the sent message keeps its chips.
-        await shown(chip(inFeed(page), START), { timeout: STEP_MS });
-        await shown(pointBar(page), { state: "detached" });
-        assert.equal(await draft(page).count(), 0);
-        assert.equal(await inFeed(page).getByRole("listitem").count(), 3);
-        await attachmentShot(page, join(shots, `${at}-sent.png`));
-        assert.deepEqual(await inputsOf(tab), before, "the page heard nothing of it");
-        assert.equal(await tab.locator("#city").inputValue(), "Porto");
-        // The page drops the list before the agent's turn, so that field is gone.
-        await tab.evaluate(() =>
-          document.querySelector("#country-control")?.parentElement?.remove(),
-        );
-        await page.getByRole("button", { name: say("browser.handBack") }).click();
-        await shown(
-          page
-            .locator("article")
-            .filter({ hasText: say("ready.filled") })
-            .nth(1),
-          {
-            timeout: STEP_MS,
-          },
-        );
-        checkTold(app.userData, NOTE[language]);
-        assert.deepEqual(submitted(), []);
-      } finally {
-        await app.close();
-      }
-    },
-  );
-}
+void test(
+  "the person points at wrong fields, and the next turn is told which (ar, dark)",
+  LIMIT,
+  async () => {
+    const say = messagesOf("ar");
+    const turns = turnsIn("ar", FORM, [FILL, AGAIN]);
+    const app = await appWith("point-field-ar-dark", "ar", turns, "dark");
+    const { page } = app;
+    try {
+      await toFill(page, say, FORM);
+      await untilEnded(page, "ended");
+      const tab = tabPage(app, FORM);
+      await tab.locator("#send").scrollIntoViewIfNeeded();
+      const before = await inputsOf(tab);
+      await pointButton(page).click();
+      await shown(pointBar(page).getByText(say("point.hint"), { exact: true }));
+      assert.equal(await pointButton(page).getAttribute("aria-pressed"), "true");
+      await pickEach(page, tab, say);
+      await attachmentShot(page, join(shots, "ar-dark-pointing.png"));
+      await attachmentShot(tab, join(shots, "ar-dark-page.png"));
+      await chip(draft(page), SEND).getByRole("button").click();
+      await shown(chip(draft(page), SEND), { state: "detached" });
+      await send(page, say, NOTE.ar);
+      // Sending ends the pointing, and the sent message keeps its chips.
+      await shown(chip(inFeed(page), START), { timeout: STEP_MS });
+      await shown(pointBar(page), { state: "detached" });
+      assert.equal(await draft(page).count(), 0);
+      assert.equal(await inFeed(page).getByRole("listitem").count(), 3);
+      await attachmentShot(page, join(shots, "ar-dark-sent.png"));
+      assert.deepEqual(await inputsOf(tab), before, "the page heard nothing of it");
+      assert.equal(await tab.locator("#city").inputValue(), "Porto");
+      // The page drops the list before the agent's turn, so that field is gone.
+      await tab.evaluate(() => document.querySelector("#country-control")?.parentElement?.remove());
+      await page.getByRole("button", { name: say("browser.handBack") }).click();
+      await shown(
+        page
+          .locator("article")
+          .filter({ hasText: say("ready.filled") })
+          .nth(1),
+        {
+          timeout: STEP_MS,
+        },
+      );
+      checkTold(app.userData, NOTE.ar);
+      assert.deepEqual(submitted(), []);
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 /** Asks the app's own main process for a person's press in the page (page-keys-main.ts). */
 const press = (tab: Page, keys: string) =>

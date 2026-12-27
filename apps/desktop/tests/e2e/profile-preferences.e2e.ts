@@ -82,51 +82,53 @@ const GIVEN = {
   salary: { low: 42_000, high: 50_000, currency: "EGP", per: "month" },
 };
 
-for (const language of ["en", "ar"] as const)
-  for (const appearance of ["light", "dark"] as const)
-    void test(
-      `a person gives their job preferences and finds them after a restart (${language}, ${appearance})`,
-      LIMIT,
-      async () => {
-        const say = messagesOf(language);
-        const folder = freshFolder(`preferences-${language}-${appearance}`);
-        const first = await startApp(folder, { language, appearance });
-        try {
-          const { page } = first;
-          await setPageSize(page, { width: 1280, height: 900 });
-          await openProfile(page);
-          assert.equal(await page.getByText(say("preferences.none")).count(), 0);
-          await page.evaluate((contact) => window.applycalm.saveContact(contact), CONTACT);
-          await page.evaluate(() => {
-            location.hash = "#applications";
-          });
-          await openProfile(page);
-          await shown(page.getByText(say("preferences.none")));
-          await attachmentShot(page, join(shots, `${language}-${appearance}-none.png`));
-          await give(page, say, `${language}-${appearance}`);
-        } finally {
-          await first.close();
-        }
-        const again = await startApp(folder);
-        try {
-          const { page } = again;
-          await openProfile(page);
-          const kept = await page.evaluate(() => window.applycalm.getProfile());
-          assert.deepEqual(kept.preferences, GIVEN);
-          await page.getByRole("link", { name: say("preferences.edit") }).click();
-          const roles = page.getByLabel(say("preferences.roles"));
-          await shown(roles);
-          assert.equal(await roles.inputValue(), "Support engineer\nHelp writer");
-          await roles.fill("Editor");
-          await page.getByRole("button", { name: say("preferences.save") }).click();
-          await shown(profileOf(page).getByText("Editor"), { timeout: STEP_MS });
-          const next = await page.evaluate(() => window.applycalm.getProfile());
-          assert.deepEqual(next.preferences, { ...GIVEN, roles: ["Editor"] });
-          assert.equal(next.contact?.email, CONTACT.email);
-        } finally {
-          await again.close();
-        }
-      },
-    );
+for (const [language, appearance] of [
+  ["en", "light"],
+  ["ar", "dark"],
+] as const)
+  void test(
+    `a person gives their job preferences and finds them after a restart (${language}, ${appearance})`,
+    LIMIT,
+    async () => {
+      const say = messagesOf(language);
+      const folder = freshFolder(`preferences-${language}-${appearance}`);
+      const first = await startApp(folder, { language, appearance });
+      try {
+        const { page } = first;
+        await setPageSize(page, { width: 1280, height: 900 });
+        await openProfile(page);
+        assert.equal(await page.getByText(say("preferences.none")).count(), 0);
+        await page.evaluate((contact) => window.applycalm.saveContact(contact), CONTACT);
+        await page.evaluate(() => {
+          location.hash = "#applications";
+        });
+        await openProfile(page);
+        await shown(page.getByText(say("preferences.none")));
+        await attachmentShot(page, join(shots, `${language}-${appearance}-none.png`));
+        await give(page, say, `${language}-${appearance}`);
+      } finally {
+        await first.close();
+      }
+      const again = await startApp(folder);
+      try {
+        const { page } = again;
+        await openProfile(page);
+        const kept = await page.evaluate(() => window.applycalm.getProfile());
+        assert.deepEqual(kept.preferences, GIVEN);
+        await page.getByRole("link", { name: say("preferences.edit") }).click();
+        const roles = page.getByLabel(say("preferences.roles"));
+        await shown(roles);
+        assert.equal(await roles.inputValue(), "Support engineer\nHelp writer");
+        await roles.fill("Editor");
+        await page.getByRole("button", { name: say("preferences.save") }).click();
+        await shown(profileOf(page).getByText("Editor"), { timeout: STEP_MS });
+        const next = await page.evaluate(() => window.applycalm.getProfile());
+        assert.deepEqual(next.preferences, { ...GIVEN, roles: ["Editor"] });
+        assert.equal(next.contact?.email, CONTACT.email);
+      } finally {
+        await again.close();
+      }
+    },
+  );
 
 void test("the app never came to the front while the tests ran", neverInFront);

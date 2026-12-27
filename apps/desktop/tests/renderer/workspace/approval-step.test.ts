@@ -58,6 +58,7 @@ void test("each kind of step has its own sentence, with its field and its value 
     ],
   );
   assert.equal(said("ar", step("choose", "Germany")), "اختيار [value] في «[field]»");
+  assert.equal(said("ar", step("choose", "")), "مسح ما في «[field]»");
 });
 
 void test("only a name the page gives stands in quotation marks", () => {
@@ -65,20 +66,6 @@ void test("only a name the page gives stands in quotation marks", () => {
   assert.deepEqual(
     [said("en", nameless), said("ar", nameless), said("ar", step("choose", "Germany"))],
     ["Fill [field] with [value]", "كتابة [value] في [field]", "اختيار [value] في «[field]»"],
-  );
-});
-
-void test("a choice of an option with no words names its value, and clears only with none", () => {
-  // As askedStep gives it: the option's words, else its value.
-  assert.deepEqual(
-    (["en", "ar"] as const).map((language) => [
-      said(language, step("choose", "yes")),
-      said(language, step("choose", "")),
-    ]),
-    [
-      ["Choose [value] for “[field]”", "Clear “[field]”"],
-      ["اختيار [value] في «[field]»", "مسح ما في «[field]»"],
-    ],
   );
 });
 

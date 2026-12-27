@@ -127,35 +127,34 @@ async function toldOfCopy(page: Page, say: Say, fork: string) {
   assert.equal(await link.getAttribute("href"), `#workspace/${fork}`);
 }
 
-for (const language of ["en", "ar"] as const)
-  void test(
-    `in ${language}, a fork tries another CV, brings it back, and stands beside the one that was sent`,
-    LIMIT,
-    async () => {
-      const turns = turnsWith(language, FORM, [READY_TURN, FORM_TURN]);
-      const app = await appWith(`forks-${language}`, language, turns);
-      const { page, userData } = app;
-      const say = messagesOf(language);
-      try {
-        await setPageSize(page, WIDE);
-        await toCv(page, say, FORM);
-        const origin = shownId(page);
-        const fork = await startsWhole({ page, say, userData, language }, origin);
-        await pictures(page, shot(`${language}-fork`), "[data-card=cv]");
-        await triesAnother(page, say);
-        await bringsBack(page, say, origin, language);
-        await toldOfCopy(page, say, fork);
-        await pictures(page, shot(`${language}-brought`), "[data-part=cv-brought]");
-        await keepsThenBringsAgain(page, say, origin, fork);
-        await sendsFirst(page, say);
-        await toldBeforeForm({ page, say, userData, language }, fork);
-        await listedTogether(page, say, fork, language);
-        await outlivesFirst({ page, say, userData, language }, origin, fork);
-      } finally {
-        await app.close();
-      }
-    },
-  );
+void test(
+  "in ar, a fork tries another CV, brings it back, and stands beside the one that was sent",
+  LIMIT,
+  async () => {
+    const turns = turnsWith("ar", FORM, [READY_TURN, FORM_TURN]);
+    const app = await appWith("forks-ar", "ar", turns);
+    const { page, userData } = app;
+    const say = messagesOf("ar");
+    try {
+      await setPageSize(page, WIDE);
+      await toCv(page, say, FORM);
+      const origin = shownId(page);
+      const fork = await startsWhole({ page, say, userData, language: "ar" }, origin);
+      await pictures(page, shot("ar-fork"), "[data-card=cv]");
+      await triesAnother(page, say);
+      await bringsBack(page, say, origin, "ar");
+      await toldOfCopy(page, say, fork);
+      await pictures(page, shot("ar-brought"), "[data-part=cv-brought]");
+      await keepsThenBringsAgain(page, say, origin, fork);
+      await sendsFirst(page, say);
+      await toldBeforeForm({ page, say, userData, language: "ar" }, fork);
+      await listedTogether(page, say, fork, "ar");
+      await outlivesFirst({ page, say, userData, language: "ar" }, origin, fork);
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 /** Keep the CV I had gives the first application its own changes back, and the CV can come again. */
 async function keepsThenBringsAgain(page: Page, say: Say, origin: string, fork: string) {

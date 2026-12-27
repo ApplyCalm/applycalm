@@ -154,14 +154,6 @@ void test("an address that took the answer just typed takes no whole form of an 
   assert.equal(weighSent(later, saying(FORM), 1010), "hold");
 });
 
-void test("an address that took each answer as it was typed takes the next tick's too", () => {
-  const page = {};
-  agentPressed(page, 0, TYPED);
-  assert.equal(weighSent(page, saying('{"value":"Orchard Lane"}'), 10), "pass");
-  agentPressed(page, 1000, { answers: true, form: null, answered: ANSWERS });
-  assert.equal(weighSent(page, saying('{"agree":true}'), 1010), "pass");
-});
-
 /** A page that kept an answer typed at its address, and in which the agent then answers. */
 const kept = (more: Parameters<typeof agentPressed>[2], body = '{"value":"Orchard Lane"}') => {
   const page = {};

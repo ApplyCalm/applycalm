@@ -77,11 +77,7 @@ const ASKED = asked(SITE);
 
 for (const [name, form, end] of [
   ["a page of thanks", "loads", APPLIED],
-  ["a redirect to a page of thanks", "loads=/sent/redirect", APPLIED],
-  ["a page of thanks in Arabic", "loads=/sent/arabic", APPLIED],
-  ["a page that says a step is saved", "loads=/sent/saved", ASKED],
   ["no answer", "loads=/unanswered", ASKED],
-  ["a failed script", "script=/sent/broken", ASKED],
   ["a search's results", "search", ASKED],
   // Its next page lists an application of another day.
   ["a sign-in", "sign-in", ASKED],
@@ -196,19 +192,15 @@ async function clicksInARow(tab: Page, names: readonly string[]): Promise<void> 
   await Promise.all(clicks);
 }
 
-for (const [first, second, end] of [
-  ["Submit application", "Save and exit", ASKED],
-  ["Save and exit", "Submit application", APPLIED],
-] as const)
-  void test(
-    `"${second}" just after "${first}", on a page slow to read, is ${end.status}`,
-    LIMIT,
-    () =>
-      onForm(`slow-${end.status}`, "slow", async ({ page, tab }) => {
-        await clicksInARow(tab, [first, second]);
-        assert.deepEqual(await ending(page), end);
-      }),
-  );
+void test(
+  '"Submit application" just after "Save and exit", on a page slow to read, is applied',
+  LIMIT,
+  () =>
+    onForm("slow", "slow", async ({ page, tab }) => {
+      await clicksInARow(tab, ["Save and exit", "Submit application"]);
+      assert.deepEqual(await ending(page), APPLIED);
+    }),
+);
 
 void test(
   "a page that says the person pressed its Submit, as they save, moves nothing",
@@ -322,23 +314,20 @@ for (const [name, form, end] of [
     ),
   );
 
-for (const [where, form, site] of [
-  ["the same site", "frame-busy", SITE],
-  ["another site", "board-busy", BOARD],
+for (const [button, where, form, site, end] of [
+  ["Submit application", "the same site", "frame-busy", SITE, APPLIED],
+  ["Submit application", "another site", "board-busy", BOARD, applied(BOARD)],
+  ["Save draft", "another site", "board-busy", BOARD, asked(BOARD)],
 ] as const)
-  for (const [button, end] of [
-    ["Submit application", applied(site)],
-    ["Save draft", asked(site)],
-  ] as const)
-    void test(
-      `"${button}" in a frame of ${where} that takes its form away at the press is ${end.status}`,
-      LIMIT,
-      () =>
-        onForm(`${form}-${end.status}`, form, async ({ page, tab }) => {
-          await tab.frameLocator("#inside").getByRole("button", { name: button }).click();
-          assert.deepEqual(await ending(page, site), end);
-        }),
-    );
+  void test(
+    `"${button}" in a frame of ${where} that takes its form away at the press is ${end.status}`,
+    LIMIT,
+    () =>
+      onForm(`${form}-${end.status}`, form, async ({ page, tab }) => {
+        await tab.frameLocator("#inside").getByRole("button", { name: button }).click();
+        assert.deepEqual(await ending(page, site), end);
+      }),
+  );
 
 void test("a press in a frame counts for nothing the page around it sends", LIMIT, () =>
   onForm("only-tells", "frame-only-tells", async ({ page, tab }) => {

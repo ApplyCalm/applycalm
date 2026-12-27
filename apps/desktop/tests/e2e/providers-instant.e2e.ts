@@ -130,108 +130,105 @@ function eachChangedByItself(notes: Notes, say: Say) {
   ]);
 }
 
-for (const [language, appearance] of [
-  ["en", "light"],
-  ["ar", "dark"],
-] as const) {
-  const say = messagesOf(language);
+void test("the list is there at once after a restart in ar", LIMIT, async () => {
+  const look = { language: "ar", appearance: "dark" } as const;
+  const say = messagesOf("ar");
   const status = rowWords(say);
+  const made = computer("instant-ar");
+  upgrade(made, "opencode", "1.18.4");
+  const first = await open(made, look);
+  try {
+    await checkedAt(first.page, say, "antigravity");
+    await shown(detailOf(first.page).locator(MODEL));
+    await first.page.goto("applycalm://app/index.html#settings/codex");
+    await shown(detailOf(first.page).getByText(EMAIL));
+  } finally {
+    await first.close();
+  }
+  const kept = keptIn(made);
+  assert.match(kept, /"kind":"codex"/);
+  assert.match(kept, /"provider":"antigravity"/);
+  // The email, the plan and the sign-in's id stay out of the file.
+  assert.doesNotMatch(kept, /rana|"details"|"plan"|defaultId/);
 
-  void test(`the list is there at once after a restart in ${language}`, LIMIT, async () => {
-    const made = computer("instant-" + language);
-    upgrade(made, "opencode", "1.18.4");
-    const first = await open(made, { language, appearance });
-    try {
-      await checkedAt(first.page, say, "antigravity");
-      await shown(detailOf(first.page).locator(MODEL));
-      await first.page.goto("applycalm://app/index.html#settings/codex");
-      await shown(detailOf(first.page).getByText(EMAIL));
-    } finally {
-      await first.close();
-    }
-    const kept = keptIn(made);
-    assert.match(kept, /"kind":"codex"/);
-    assert.match(kept, /"provider":"antigravity"/);
-    // The email, the plan and the sign-in's id stay out of the file.
-    assert.doesNotMatch(kept, /rana|"details"|"plan"|defaultId/);
+  // Claude Code is another tool now, Grok Build another version, and OpenCode fails.
+  replace(made, "claude", "2.9.9 (Claude Code)");
+  upgrade(made, "grok", "grok 1.0.2");
+  fails(made, "opencode", "version");
+  for (const tool of [...HELD, "opencode"] as const) hold(made, tool, "version");
+  const app = await open(made, look);
+  const { page } = app;
+  const says = (id: ProviderId, words: string) =>
+    until(words, async () => (await notesOf(page)).at(-1)?.[id] === words);
+  try {
+    await setPageSize(page, { width: 1280, height: 800 });
+    await noteFrames(page, "antigravity", MODEL);
+    const row = rowOf(page, say, "antigravity");
+    await row.focus();
+    await says("claude", status("claude", last.claude));
+    for (const tool of HELD) release(made, tool, "version");
+    for (const tool of ["grok", "claude"] as const) await says(tool, status(tool, answers[tool]));
+    // OpenCode's check fails, so it ends with the same words if the wait outlasts its time limit.
+    release(made, "opencode", "version");
+    await says("opencode", status("opencode", answers.opencode));
+    await shown(page.getByText(say("settings.providers.checkedNow")));
+    assert.ok(await row.evaluate((link) => link.matches(":focus")));
+    eachChangedByItself(await notesOf(page), say);
+    // A screen reader hears of the one tool whose status changed.
+    const news = page.locator("[data-part=row-news]");
+    const name = say("settings.providers.names.opencode");
+    const error = say("settings.providers.status.error");
+    assert.equal(
+      await news.textContent(),
+      say("settings.providers.changed", { name, status: error }),
+    );
+    await attachmentShot(page, join(shots, "ar-after.png"));
+    await setPageSize(page, { width: 960, height: 640 });
+    await attachmentShot(page, join(shots, "ar-small.png"));
+  } finally {
+    await app.close();
+  }
+});
 
-    // Claude Code is another tool now, Grok Build another version, and OpenCode fails.
-    replace(made, "claude", "2.9.9 (Claude Code)");
-    upgrade(made, "grok", "grok 1.0.2");
-    fails(made, "opencode", "version");
-    for (const tool of [...HELD, "opencode"] as const) hold(made, tool, "version");
-    const app = await open(made, { language, appearance });
-    const { page } = app;
-    const says = (id: ProviderId, words: string) =>
-      until(words, async () => (await notesOf(page)).at(-1)?.[id] === words);
-    try {
-      await setPageSize(page, { width: 1280, height: 800 });
-      await noteFrames(page, "antigravity", MODEL);
-      const row = rowOf(page, say, "antigravity");
-      await row.focus();
-      await says("claude", status("claude", last.claude));
-      for (const tool of HELD) release(made, tool, "version");
-      for (const tool of ["grok", "claude"] as const) await says(tool, status(tool, answers[tool]));
-      // OpenCode's check fails, so it ends with the same words if the wait outlasts its time limit.
-      release(made, "opencode", "version");
-      await says("opencode", status("opencode", answers.opencode));
-      await shown(page.getByText(say("settings.providers.checkedNow")));
-      assert.ok(await row.evaluate((link) => link.matches(":focus")));
-      eachChangedByItself(await notesOf(page), say);
-      // A screen reader hears of the one tool whose status changed.
-      const news = page.locator("[data-part=row-news]");
-      const name = say("settings.providers.names.opencode");
-      const error = say("settings.providers.status.error");
-      assert.equal(
-        await news.textContent(),
-        say("settings.providers.changed", { name, status: error }),
-      );
-      await attachmentShot(page, join(shots, language + "-after.png"));
-      await setPageSize(page, { width: 960, height: 640 });
-      await attachmentShot(page, join(shots, language + "-small.png"));
-    } finally {
-      await app.close();
-    }
-  });
-
-  void test(`Codex's page keeps its place while it checks in ${language}`, LIMIT, async () => {
-    const made = computer("instant-codex-" + language);
-    const first = await open(made, { language, appearance });
-    try {
-      await checkedAt(first.page, say, "codex");
-      await shown(detailOf(first.page).getByText(EMAIL));
-    } finally {
-      await first.close();
-    }
-    holdCodex(made);
-    const app = await open(made, { language, appearance });
-    const { page } = app;
-    try {
-      await setPageSize(page, { width: 1280, height: 800 });
-      await noteFrames(page, "codex", SECTIONS);
-      const codex = rowOf(page, say, "codex");
-      await shown(codex.locator("[data-slow]"));
-      // The tick alone gives way, on the row and on the page. The word and the version stay.
-      await shown(codex.getByText(say("settings.providers.status.ready")));
-      await shown(detailOf(page).locator("[data-slow]"));
-      await shown(rowOf(page, say, "grok").getByText("1.0.1"));
-      await shown(page.getByText(say("settings.providers.updating")));
-      assert.equal(saidBy(await notesOf(page), "place").length, 1, "nothing moved at first");
-      await attachmentShot(page, join(shots, language + "-codex-checks.png"));
-      await setPageSize(page, { width: 960, height: 640 });
-      await attachmentShot(page, join(shots, language + "-codex-checks-small.png"));
-      await setPageSize(page, { width: 1280, height: 800 });
-      await noteFrames(page, "codex", SECTIONS);
-      releaseCodex(made);
-      await shown(detailOf(page).getByText(EMAIL));
-      await shown(page.getByText(say("settings.providers.checkedNow")));
-      assert.equal(await page.locator("[data-slow]").count(), 0);
-      assert.equal(saidBy(await notesOf(page), "place").length, 1, "nothing moved");
-    } finally {
-      await app.close();
-    }
-  });
-}
+void test("Codex's page keeps its place while it checks in en", LIMIT, async () => {
+  const look = { language: "en", appearance: "light" } as const;
+  const say = messagesOf("en");
+  const made = computer("instant-codex-en");
+  const first = await open(made, look);
+  try {
+    await checkedAt(first.page, say, "codex");
+    await shown(detailOf(first.page).getByText(EMAIL));
+  } finally {
+    await first.close();
+  }
+  holdCodex(made);
+  const app = await open(made, look);
+  const { page } = app;
+  try {
+    await setPageSize(page, { width: 1280, height: 800 });
+    await noteFrames(page, "codex", SECTIONS);
+    const codex = rowOf(page, say, "codex");
+    await shown(codex.locator("[data-slow]"));
+    // The tick alone gives way, on the row and on the page. The word and the version stay.
+    await shown(codex.getByText(say("settings.providers.status.ready")));
+    await shown(detailOf(page).locator("[data-slow]"));
+    await shown(rowOf(page, say, "grok").getByText("1.0.1"));
+    await shown(page.getByText(say("settings.providers.updating")));
+    assert.equal(saidBy(await notesOf(page), "place").length, 1, "nothing moved at first");
+    await attachmentShot(page, join(shots, "en-codex-checks.png"));
+    await setPageSize(page, { width: 960, height: 640 });
+    await attachmentShot(page, join(shots, "en-codex-checks-small.png"));
+    await setPageSize(page, { width: 1280, height: 800 });
+    await noteFrames(page, "codex", SECTIONS);
+    releaseCodex(made);
+    await shown(detailOf(page).getByText(EMAIL));
+    await shown(page.getByText(say("settings.providers.checkedNow")));
+    assert.equal(await page.locator("[data-slow]").count(), 0);
+    assert.equal(saidBy(await notesOf(page), "place").length, 1, "nothing moved");
+  } finally {
+    await app.close();
+  }
+});
 
 void test("Check again gives the keyboard its place back", LIMIT, async () => {
   const say = messagesOf("en");

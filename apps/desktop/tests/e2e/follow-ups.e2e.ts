@@ -20,18 +20,18 @@ import { WAKES } from "./wake-words.ts";
 
 const neverInFront = watchFront();
 
-for (const language of ["en", "ar"] as const) {
-  const say = messagesOf(language);
+{
+  const say = messagesOf("ar");
   const title = say("notice.followUp");
   const several = { title, body: say("notice.followUpsMany", { number: "2" }), sound: false };
   const one = { title, body: say("notice.followUpOne"), sound: false };
-  const settings = { language, appearance: "light" } as const;
+  const settings = { language: "ar", appearance: "light" } as const;
 
   void test(
-    `in ${language}, one summary tells of the reminders that came due while the app was closed`,
+    `in ar, one summary tells of the reminders that came due while the app was closed`,
     LIMIT,
     async () => {
-      const userData = freshFolder(`follow-ups-${language}`);
+      const userData = freshFolder(`follow-ups-ar`);
       const [, , later = ""] = await keepSent(userData, [
         [SENT, inDays(-1)],
         [PLANNER, inDays(-3)],

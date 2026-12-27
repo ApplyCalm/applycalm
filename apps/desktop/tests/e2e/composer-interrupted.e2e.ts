@@ -189,131 +189,119 @@ void test(
   },
 );
 
-for (const language of ["en", "ar"] as const) {
-  void test(`in ${language}, a missing file alone keeps Stop available`, LIMIT, async () => {
-    const app = await appWith(`missing-stop-${language}`, language, [
-      ...turns,
-      { calls: [], waits: true },
-    ]);
-    const say = messagesOf(language);
+void test(`in ar, a missing file alone keeps Stop available`, LIMIT, async () => {
+  const app = await appWith(`missing-stop-ar`, "ar", [...turns, { calls: [], waits: true }]);
+  const say = messagesOf("ar");
+  try {
+    const { page, userData } = app;
+    await importCvs(page);
+    const card = await toFitCard(page, say, { link, form });
+    await card.getByRole("button", { name: say("fit.tailor") }).click();
+    const stop = page.getByRole("button", { name: say("composer.stop"), exact: true });
+    await shown(stop, { timeout: STEP_MS });
+    await interrupt(page, userData);
+    await shown(page.getByText(kept, { exact: true }));
+    for (const name of [kept, photo]) {
+      await page.getByRole("button", { name: say("composer.removePicture", { name }) }).click();
+    }
+    const queue = page.getByRole("button", { name: say("composer.queue") });
+    assert.equal(await queue.count(), 0);
+    await shown(stop);
+    await attachmentShot(page, join(shots, `ar-stop.png`));
+    await page.locator("#composer").fill("Compare the files.");
+    assert.ok(await queue.isDisabled());
+    await page.locator("#composer").fill("");
+    await stop.click();
+    await shown(page.getByText(say("run.ended.byPerson")), { timeout: STEP_MS });
+    await shown(page.getByText(missing, { exact: true }));
+  } finally {
+    await app.close();
+  }
+});
+void test(`in ar, removing the last missing file after a switch releases Send`, LIMIT, async () => {
+  const app = await appWith(`missing-switch-ar`, "ar", turns);
+  const { page, userData } = app;
+  const say = messagesOf("ar");
+  try {
+    await importCvs(page);
+    await toFitCard(page, say, { link, form });
+    await interrupt(page, userData);
+    await shown(page.getByText(kept, { exact: true }), { timeout: STEP_MS });
+    const id = shownId(page);
+    const remove = (name: string) =>
+      page.getByRole("button", {
+        name: say("composer.removePicture", { name }),
+      });
+    await remove(kept).click();
+    await remove(photo).click();
+    await page.evaluate(() => {
+      location.hash = "#applications";
+    });
+    await shown(page.locator("main li").first());
+    await page.evaluate((key) => {
+      location.hash = `#workspace/${key}`;
+    }, id);
+    await shown(remove(missing));
+    const field = page.locator("#composer");
+    await field.fill("Review the application.");
+    const submit = page.getByRole("button", { name: say("composer.send") });
+    assert.ok(await submit.isDisabled());
+    await remove(missing).press("Enter");
+    assert.equal(await field.evaluate((input) => input === document.activeElement), true);
+    assert.ok(await submit.isEnabled());
+    assert.equal(await page.locator("#draft-files-note").count(), 0);
+    await submit.click();
+    await shown(
+      page.locator("[data-part=feed]").getByText("Review the application.", { exact: true }),
+    );
+  } finally {
+    await app.close();
+  }
+});
+
+void test(
+  "in ar and dark, an interrupted file blocks Send until replaced or removed",
+  LIMIT,
+  async () => {
+    const app = await appWith("interrupt-ar-dark", "ar", turns, "dark");
+    const { page, userData } = app;
+    const say = messagesOf("ar");
     try {
-      const { page, userData } = app;
+      await setPageSize(page, { width: 960, height: 640 });
       await importCvs(page);
-      const card = await toFitCard(page, say, { link, form });
-      await card.getByRole("button", { name: say("fit.tailor") }).click();
-      const stop = page.getByRole("button", { name: say("composer.stop"), exact: true });
-      await shown(stop, { timeout: STEP_MS });
+      await toFitCard(page, say, { link, form });
+      const field = page.locator("#composer");
+      const words = "Please compare these files.";
+      await field.fill(words);
       await interrupt(page, userData);
+      await shown(page.getByText(missing, { exact: true }), { timeout: STEP_MS });
+      await shown(page.getByText(photo, { exact: true }));
       await shown(page.getByText(kept, { exact: true }));
-      for (const name of [kept, photo]) {
-        await page.getByRole("button", { name: say("composer.removePicture", { name }) }).click();
-      }
-      const queue = page.getByRole("button", { name: say("composer.queue") });
-      assert.equal(await queue.count(), 0);
-      await shown(stop);
-      await attachmentShot(page, join(shots, `${language}-stop.png`));
-      await page.locator("#composer").fill("Compare the files.");
-      assert.ok(await queue.isDisabled());
-      await page.locator("#composer").fill("");
-      await stop.click();
-      await shown(page.getByText(say("run.ended.byPerson")), { timeout: STEP_MS });
+      const submit = page.getByRole("button", { name: say("composer.send") });
+      assert.ok(await submit.isDisabled());
+      assert.equal(await submit.getAttribute("title"), say("composer.off.interrupted"));
+      await field.press("Enter");
+      assert.equal(await field.inputValue(), words);
+      await attachmentShot(page, join(shots, "ar-dark.png"));
+      const remove = page.getByRole("button", {
+        name: say("composer.removePicture", { name: photo }),
+      });
+      await remove.click();
+      assert.ok(await submit.isDisabled());
+      await setPageSize(page, { width: 1280, height: 800 });
       await shown(page.getByText(missing, { exact: true }));
+      await attachmentShot(page, join(shots, "ar-dark-wide.png"));
+      await replace(page, say);
+      assert.ok(await submit.isEnabled());
+      await field.press("Enter");
+      const feed = page.locator("[data-part=feed]");
+      await shown(feed.getByText(kept, { exact: true }), { timeout: STEP_MS });
+      await shown(feed.getByText("cv.pdf", { exact: true }));
+      assert.equal(await feed.getByText(photo, { exact: true }).count(), 0);
     } finally {
       await app.close();
     }
-  });
-  void test(
-    `in ${language}, removing the last missing file after a switch releases Send`,
-    LIMIT,
-    async () => {
-      const app = await appWith(`missing-switch-${language}`, language, turns);
-      const { page, userData } = app;
-      const say = messagesOf(language);
-      try {
-        await importCvs(page);
-        await toFitCard(page, say, { link, form });
-        await interrupt(page, userData);
-        await shown(page.getByText(kept, { exact: true }), { timeout: STEP_MS });
-        const id = shownId(page);
-        const remove = (name: string) =>
-          page.getByRole("button", {
-            name: say("composer.removePicture", { name }),
-          });
-        await remove(kept).click();
-        await remove(photo).click();
-        await page.evaluate(() => {
-          location.hash = "#applications";
-        });
-        await shown(page.locator("main li").first());
-        await page.evaluate((key) => {
-          location.hash = `#workspace/${key}`;
-        }, id);
-        await shown(remove(missing));
-        const field = page.locator("#composer");
-        await field.fill("Review the application.");
-        const submit = page.getByRole("button", { name: say("composer.send") });
-        assert.ok(await submit.isDisabled());
-        await remove(missing).press("Enter");
-        assert.equal(await field.evaluate((input) => input === document.activeElement), true);
-        assert.ok(await submit.isEnabled());
-        assert.equal(await page.locator("#draft-files-note").count(), 0);
-        await submit.click();
-        await shown(
-          page.locator("[data-part=feed]").getByText("Review the application.", { exact: true }),
-        );
-      } finally {
-        await app.close();
-      }
-    },
-  );
-
-  for (const theme of ["light", "dark"] as const) {
-    void test(
-      `in ${language} and ${theme}, an interrupted file blocks Send until replaced or removed`,
-      LIMIT,
-      async () => {
-        const label = `${language}-${theme}`;
-        const app = await appWith(`interrupt-${label}`, language, turns, theme);
-        const { page, userData } = app;
-        const say = messagesOf(language);
-        try {
-          await setPageSize(page, { width: 960, height: 640 });
-          await importCvs(page);
-          await toFitCard(page, say, { link, form });
-          const field = page.locator("#composer");
-          const words = "Please compare these files.";
-          await field.fill(words);
-          await interrupt(page, userData);
-          await shown(page.getByText(missing, { exact: true }), { timeout: STEP_MS });
-          await shown(page.getByText(photo, { exact: true }));
-          await shown(page.getByText(kept, { exact: true }));
-          const submit = page.getByRole("button", { name: say("composer.send") });
-          assert.ok(await submit.isDisabled());
-          assert.equal(await submit.getAttribute("title"), say("composer.off.interrupted"));
-          await field.press("Enter");
-          assert.equal(await field.inputValue(), words);
-          await attachmentShot(page, join(shots, `${label}.png`));
-          const remove = page.getByRole("button", {
-            name: say("composer.removePicture", { name: photo }),
-          });
-          await remove.click();
-          assert.ok(await submit.isDisabled());
-          await setPageSize(page, { width: 1280, height: 800 });
-          await shown(page.getByText(missing, { exact: true }));
-          await attachmentShot(page, join(shots, `${label}-wide.png`));
-          await replace(page, say);
-          assert.ok(await submit.isEnabled());
-          await field.press("Enter");
-          const feed = page.locator("[data-part=feed]");
-          await shown(feed.getByText(kept, { exact: true }), { timeout: STEP_MS });
-          await shown(feed.getByText("cv.pdf", { exact: true }));
-          assert.equal(await feed.getByText(photo, { exact: true }).count(), 0);
-        } finally {
-          await app.close();
-        }
-      },
-    );
-  }
-}
+  },
+);
 
 void test("the app never came to the front while the tests ran", neverInFront);

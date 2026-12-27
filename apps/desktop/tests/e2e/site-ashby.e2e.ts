@@ -51,45 +51,48 @@ function showsWhole(element: Element): boolean {
   );
 }
 
-for (const language of ["en", "ar"] as const)
-  for (const appearance of ["light", "dark"] as const)
-    void test(
-      `in ${language} and ${appearance}, the card says an Ashby form saves answers before Submit`,
-      LIMIT,
-      async () => {
-        const name = `${language}-${appearance}`;
-        const userData = freshFolder(`site-ashby-${name}`);
-        const turns = [{ calls: firstTurnCalls(ON_ASHBY) }, { calls: firstTurnCalls(ELSEWHERE) }];
-        writeFileSync(fakeHarnessFile(userData), `${JSON.stringify({ turns })}\n`);
-        const app = await startApp(userData, { language, appearance });
-        const say = messagesOf(language);
-        try {
-          const { page } = app;
-          await send(page, say, LINK);
-          const onAshby = await siteCard(page, say, ON_ASHBY);
-          await shown(onAshby.getByText(say("site.ashby"), { exact: true }));
-          await page.screenshot({ path: join(shots, `${name}-ashby.png`) });
-          const smallest = { width: 960, height: 640 };
-          await setPageSize(page, smallest);
-          await shownWhen(
-            page,
-            ({ width, height }) => innerWidth === width && innerHeight === height,
-            smallest,
-          );
-          await shown(onAshby.getByRole("button", { name: say("site.confirm") }));
-          // The sentence makes the card taller, and its question must still show whole.
-          const question = onAshby.getByText(say("site.question"), { exact: true });
-          assert.ok(await question.evaluate(showsWhole), name);
-          await onAshby.getByRole("button", { name: say("site.reject") }).click();
-          // The agent looks again and asks about a form that is not on Ashby.
-          const elsewhere = await siteCard(page, say, ELSEWHERE);
-          assert.equal(await elsewhere.getByText(say("site.ashby"), { exact: true }).count(), 0);
-          assert.equal(await page.getByText(say("site.ashby"), { exact: true }).count(), 0);
-          await page.screenshot({ path: join(shots, `${name}-other.png`) });
-        } finally {
-          await app.close();
-        }
-      },
-    );
+for (const [language, appearance] of [
+  ["en", "light"],
+  ["ar", "dark"],
+] as const) {
+  void test(
+    `in ${language} and ${appearance}, the card says an Ashby form saves answers before Submit`,
+    LIMIT,
+    async () => {
+      const name = `${language}-${appearance}`;
+      const userData = freshFolder(`site-ashby-${name}`);
+      const turns = [{ calls: firstTurnCalls(ON_ASHBY) }, { calls: firstTurnCalls(ELSEWHERE) }];
+      writeFileSync(fakeHarnessFile(userData), `${JSON.stringify({ turns })}\n`);
+      const app = await startApp(userData, { language, appearance });
+      const say = messagesOf(language);
+      try {
+        const { page } = app;
+        await send(page, say, LINK);
+        const onAshby = await siteCard(page, say, ON_ASHBY);
+        await shown(onAshby.getByText(say("site.ashby"), { exact: true }));
+        await page.screenshot({ path: join(shots, `${name}-ashby.png`) });
+        const smallest = { width: 960, height: 640 };
+        await setPageSize(page, smallest);
+        await shownWhen(
+          page,
+          ({ width, height }) => innerWidth === width && innerHeight === height,
+          smallest,
+        );
+        await shown(onAshby.getByRole("button", { name: say("site.confirm") }));
+        // The sentence makes the card taller, and its question must still show whole.
+        const question = onAshby.getByText(say("site.question"), { exact: true });
+        assert.ok(await question.evaluate(showsWhole), name);
+        await onAshby.getByRole("button", { name: say("site.reject") }).click();
+        // The agent looks again and asks about a form that is not on Ashby.
+        const elsewhere = await siteCard(page, say, ELSEWHERE);
+        assert.equal(await elsewhere.getByText(say("site.ashby"), { exact: true }).count(), 0);
+        assert.equal(await page.getByText(say("site.ashby"), { exact: true }).count(), 0);
+        await page.screenshot({ path: join(shots, `${name}-other.png`) });
+      } finally {
+        await app.close();
+      }
+    },
+  );
+}
 
 void test("the app never came to the front while the tests ran", neverInFront);

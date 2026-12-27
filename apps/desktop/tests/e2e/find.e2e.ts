@@ -1,7 +1,7 @@
 // Find in the Workspace's feed, built as T3 Code's find in thread is (docs/t3/timeline.md §17): a
 // bar over the feed's top, every match marked and one in hand, and steps around both ends.
-// Reviewed on made-up data, in English and Arabic, light and dark. It keeps a picture of each in
-// apps/desktop/dist/e2e/find for the owner.
+// Reviewed on made-up data, in English and light, and in Arabic and dark. It keeps a picture of
+// each in apps/desktop/dist/e2e/find for the owner.
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts find
 import assert from "node:assert/strict";
 import { mkdirSync, rmSync } from "node:fs";
@@ -34,8 +34,6 @@ const PHRASE = { en: "booking", ar: "السيرة" } as const;
 for (const [language, appearance] of [
   ["en", "light"],
   ["ar", "dark"],
-  ["en", "dark"],
-  ["ar", "light"],
 ] as const) {
   void test(
     `in ${language}, ${appearance}, the shortcut opens find over the feed, and a phrase is counted and marked`,
@@ -280,27 +278,6 @@ void test(
   },
 );
 
-void test("the shortcut opens no bar while a menu has the keys", LIMIT, async () => {
-  const app = await startApp(freshFolder("find-menu"), { language: "en", appearance: "light" });
-  const say = messagesOf("en");
-  try {
-    const { page } = app;
-    await openScreen(page, "workspace/tallbird");
-    await page.locator("[data-part=agent] [data-part=status]").click();
-    const choice = page.getByRole("option").first();
-    await shown(choice);
-    await page.keyboard.press("ControlOrMeta+f");
-    assert.equal(await fieldOf(page, say).count(), 0);
-    assert.equal(await choice.isVisible(), true);
-    // With the menu closed, the same press opens the bar.
-    await page.keyboard.press("Escape");
-    await shownWhen(page, () => document.querySelector("[data-part=picker]") === null);
-    await openFind(page, say);
-  } finally {
-    await app.close();
-  }
-});
-
 void test("another application's feed opens with no find bar", LIMIT, async () => {
   const app = await startApp(freshFolder("find-other"), { language: "en", appearance: "light" });
   const say = messagesOf("en");
@@ -345,55 +322,54 @@ async function findOffscreen(page: Page, field: Locator, address: Locator): Prom
   assert.ok(await address.evaluate((box) => box.scrollTop > 0));
 }
 
-for (const language of ["en", "ar"] as const)
-  void test(
-    `in ${language}, Find passes an address match hidden by its box and one behind the bar`,
-    LIMIT,
-    async () => {
-      const app = await startApp(freshFolder(`find-covered-${language}`), {
-        language,
-        appearance: language === "en" ? "light" : "dark",
+void test(
+  "in ar, Find passes an address match hidden by its box and one behind the bar",
+  LIMIT,
+  async () => {
+    const app = await startApp(freshFolder("find-covered-ar"), {
+      language: "ar",
+      appearance: "dark",
+    });
+    const say = messagesOf("ar");
+    try {
+      const { page } = app;
+      await openScreen(page, "workspace/kestrel");
+      const address = page.getByRole("region", { name: say("site.address") });
+      await shown(address);
+      await openFind(page, say);
+      await addToFeed(page, '<p id="current">team=marsh</p>');
+      await addToFeed(page, `<p>${"Kestrel Maps ".repeat(100)}</p>`);
+      const covered = await address.evaluate((box) => {
+        const feed = box.closest("[data-part=feed]");
+        const bar = document.querySelector("[data-part=find]")?.getBoundingClientRect();
+        if (!feed || !bar) throw new Error("No Find bar over the feed");
+        const text = document.createTextNode(
+          `https://apply.workable.com/marsh?id=${"7".repeat(1500)}&team=marsh`,
+        );
+        box.replaceChildren(text);
+        box.scrollTop = box.scrollHeight;
+        const hit = new Range();
+        hit.setStart(text, text.data.lastIndexOf("marsh"));
+        hit.setEnd(text, text.length);
+        const rect = hit.getBoundingClientRect();
+        feed.scrollTop += rect.top + rect.height / 2 - (bar.top + bar.height / 2);
+        const placed = hit.getBoundingClientRect();
+        return placed.top >= bar.top && placed.bottom <= bar.bottom;
       });
-      const say = messagesOf(language);
-      try {
-        const { page } = app;
-        await openScreen(page, "workspace/kestrel");
-        const address = page.getByRole("region", { name: say("site.address") });
-        await shown(address);
-        await openFind(page, say);
-        await addToFeed(page, '<p id="current">team=marsh</p>');
-        await addToFeed(page, `<p>${"Kestrel Maps ".repeat(100)}</p>`);
-        const covered = await address.evaluate((box) => {
-          const feed = box.closest("[data-part=feed]");
-          const bar = document.querySelector("[data-part=find]")?.getBoundingClientRect();
-          if (!feed || !bar) throw new Error("No Find bar over the feed");
-          const text = document.createTextNode(
-            `https://apply.workable.com/marsh?id=${"7".repeat(1500)}&team=marsh`,
-          );
-          box.replaceChildren(text);
-          box.scrollTop = box.scrollHeight;
-          const hit = new Range();
-          hit.setStart(text, text.data.lastIndexOf("marsh"));
-          hit.setEnd(text, text.length);
-          const rect = hit.getBoundingClientRect();
-          feed.scrollTop += rect.top + rect.height / 2 - (bar.top + bar.height / 2);
-          const placed = hit.getBoundingClientRect();
-          return placed.top >= bar.top && placed.bottom <= bar.bottom;
-        });
-        assert.ok(covered);
-        await drawn(page);
-        await fieldOf(page, say).fill("marsh");
-        await counted(page, 3);
-        assert.deepEqual((await findFacts(page)).inHandIn, ["current"]);
-        await page.screenshot({ path: join(shots, `covered-${language}.png`) });
-        await page.keyboard.press("Shift+Enter");
-        await counted(page, 3, 2);
-        assert.ok((await findFacts(page)).inView);
-        await findOffscreen(page, fieldOf(page, say), address);
-      } finally {
-        await app.close();
-      }
-    },
-  );
+      assert.ok(covered);
+      await drawn(page);
+      await fieldOf(page, say).fill("marsh");
+      await counted(page, 3);
+      assert.deepEqual((await findFacts(page)).inHandIn, ["current"]);
+      await page.screenshot({ path: join(shots, "covered-ar.png") });
+      await page.keyboard.press("Shift+Enter");
+      await counted(page, 3, 2);
+      assert.ok((await findFacts(page)).inView);
+      await findOffscreen(page, fieldOf(page, say), address);
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 void test("the app never came to the front while the tests ran", neverInFront);

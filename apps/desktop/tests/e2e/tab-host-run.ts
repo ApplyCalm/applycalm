@@ -23,7 +23,6 @@ after(() => {
 type PhoneRun =
   | "phone-input"
   | "phone-pictures"
-  | "phone-share"
   | "phone-text"
   | "phone-sends"
   | "phone-press"

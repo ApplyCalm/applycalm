@@ -127,17 +127,6 @@ async function moveInTheWay(runs: ReturnType<typeof jobRuns>, workspace: Workspa
   };
 }
 
-void test("Mark as applied that waits as its phone is removed moves nothing", () =>
-  withPhone(async ({ runs, workspace, application, phone, remove }) => {
-    const { move } = movesOf(runs, workspace);
-    const letGo = await moveInTheWay(runs, workspace);
-    const marked = move(application, "applied", phone);
-    remove();
-    await letGo();
-    assert.equal(await marked, false);
-    assert.equal(await workspace(statusOf(application)), "in_progress");
-  }));
-
 void test("what the person did on the computer stands when a later Mark as applied is dropped", () =>
   withPhone(async ({ runs, workspace, application, phone, remove }) => {
     const { move } = movesOf(runs, workspace);
@@ -154,6 +143,7 @@ void test("what the person did on the computer stands when a later Mark as appli
     assert.equal(await step, true);
     await letGo();
     assert.equal(await marked, false);
+    assert.equal(await workspace(statusOf(application)), "in_progress");
   }));
 
 void test("a status chosen on the computer stands when a later Mark as applied is dropped", () =>

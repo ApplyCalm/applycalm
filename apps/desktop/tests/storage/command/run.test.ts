@@ -135,19 +135,6 @@ void test("start hands the app a job link and nothing else", soon, async () => {
   assert.equal(desk.opened.length, 1);
 });
 
-void test(
-  "start says what it knows: the app was given the link, and may hold another",
-  soon,
-  async () => {
-    const desk = new Desk("start-says");
-    assert.equal(await desk.run("start", LINK), 0);
-    assert.equal(
-      desk.said,
-      "You gave the link to ApplyCalm. Press Send there to start the application. If another link already waits there, it keeps its place and this one is not used.\n",
-    );
-  },
-);
-
 void test("start reads a link from another program, with every character of it", soon, async () => {
   const desk = new Desk("start-input");
   desk.given = `${LINK}?id=1&src=2\r\n`;

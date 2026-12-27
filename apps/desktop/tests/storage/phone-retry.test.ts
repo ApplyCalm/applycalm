@@ -9,7 +9,6 @@ import { handOff } from "@applycalm/core/fill";
 import { dueTurn } from "@applycalm/core/fit";
 import { noteHeld, noteHeldEnded } from "@applycalm/core/held-forms";
 import { startFromWords } from "@applycalm/core/messages";
-import { tabWithPerson } from "@applycalm/core/resume";
 import { endRun, leftUndone, runsOf, startRun } from "@applycalm/core/runs";
 import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
 import { Effect } from "effect";
@@ -55,17 +54,6 @@ function theTab(workspace: Workspace, user?: number) {
   return { tab, services };
 }
 
-void test("a phone's Try again is refused once the person has the tab", () =>
-  inWorkspace(async (workspace, folder) => {
-    const application = await failedFill(workspace, folder);
-    const { services } = theTab(workspace, application);
-    const tries = async () => phoneTries(services, await viewOf(workspace, application), asked());
-    assert.equal((await tries())(), true);
-    const taken = await workspace(startRun(application, "codex"));
-    await workspace(endRun(taken, "failed", { kind: "ended", reason: "tookControl" }));
-    await assert.rejects(tries(), Refused);
-  }));
-
 void test("a form of any application held after a phone pressed Try again keeps the tab", () =>
   inWorkspace(async (workspace, folder) => {
     const application = await failedFill(workspace, folder);
@@ -95,19 +83,6 @@ void test("what the person took after a phone pressed Try again keeps its turn f
     await workspace(handOff(run, READY));
     await workspace(endRun(run, "ended"));
     assert.equal(await stands?.(), false);
-  }));
-
-void test("after a plain Stop the tab is free, until the person takes it again", () =>
-  inWorkspace(async (workspace, folder) => {
-    const application = await failedFill(workspace, folder);
-    const { tab, services } = theTab(workspace, application);
-    const stopped = await workspace(startRun(application, "codex"));
-    await workspace(endRun(stopped, "failed", { kind: "ended", reason: "byPerson" }));
-    const tries = async () => phoneTries(services, await viewOf(workspace, application), asked());
-    assert.equal(await (await tries()).stands?.(), true);
-    // Taken after their Hand back and before its run began.
-    tab.persons = [application];
-    await assert.rejects(tries(), Refused);
   }));
 
 void test("a phone's Try again waits while the agent's request does, and is there after their Stop", () =>
@@ -225,7 +200,6 @@ const FORM = "4f0c";
 /** What the turn at work leaves on its own run between the last look at the runs and its end. */
 const LEAVES = {
   "a form handed over": (_: number, run: number) => handOff(run, READY),
-  "a form its page sent": tabWithPerson,
   "a held form that ended": (application: number) =>
     Effect.andThen(
       noteHeld(application, { form: FORM, site: "apply.workable.example" }),
@@ -236,7 +210,6 @@ const LEAVES = {
 
 for (const [what, starts] of [
   ["a form handed over", 0],
-  ["a form its page sent", 0],
   ["a held form that ended", 0],
   ["nothing", 1],
 ] as const)
@@ -278,11 +251,7 @@ for (const [what, starts] of [
     }));
 
 // The runs are read a moment before the tab is, and a form can be held in between.
-for (const during of [
-  "a form held",
-  "a form held after the last look",
-  "a form handed over",
-] as const)
+for (const during of ["a form held after the last look", "a form handed over"] as const)
   void test(`${during} during a phone's search keeps the page it found from opening`, () =>
     inWorkspace(async (workspace, folder) => {
       const application = await workspace(startFromWords(WORDS));

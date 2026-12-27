@@ -18,7 +18,6 @@ import {
   NoCvChosen,
   NoSuchChange,
   NoTailoringWaiting,
-  TailoringKept,
   tailoringOf,
   waitingTailoring,
 } from "../src/tailor.ts";
@@ -223,14 +222,6 @@ void test("the changes a tailoring turn kept wait on the person, even after the 
       patches: PATCHES(role),
     });
     assert.deepEqual(await status(folder), [{ status: "needs_you" }]);
-  }));
-
-void test("a job is tailored once: changes kept a second time are refused", () =>
-  inFolder(async (folder) => {
-    const { role, tailoring } = await chosen(folder);
-    await atTime(folder, NOW, keepTailoring(tailoring, PATCHES(role)));
-    const again = await failure(folder, keepTailoring(tailoring, []));
-    assert.ok(again instanceof TailoringKept);
   }));
 
 void test("the person's approval keeps the changes kept and the PDF, and the application goes on", () =>

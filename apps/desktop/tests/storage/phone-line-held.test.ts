@@ -7,7 +7,7 @@ import { statusOf } from "@applycalm/core/applications";
 import { forkApplication } from "@applycalm/core/forks";
 import { moveApplication } from "@applycalm/core/tracking";
 import { waitingLine } from "@applycalm/core/waiting-line";
-import { type Asker, phoneAsker, Refused, THE_PAGE } from "../../src/main/asker.ts";
+import { phoneAsker, Refused } from "../../src/main/asker.ts";
 import { askedBy } from "../../src/main/fill-control.ts";
 import { phoneTries } from "../../src/main/phone-retry.ts";
 import { approvedFill, LINK, ORCHARD } from "./approved-fill.ts";
@@ -42,46 +42,45 @@ async function isHeld({ workspace }: Desk, app: Started, held: number, before: n
   );
 }
 
-const ASKERS: Readonly<Record<string, (phone: number) => Asker>> = {
-  "at the computer": () => THE_PAGE,
-  "on a phone": (phone) => phoneAsker(() => true, phone),
-};
+void test("Start now on a phone opens no form while another copy was sent", LIMIT, (t) =>
+  withPhone(async (desk, phone) => {
+    const app = await started(desk, t.signal);
+    const held = await heldInLine(desk, app);
+    const before = await app.count(held);
+    assert.equal(
+      await app.line.startNow(
+        held,
+        phoneAsker(() => true, phone),
+      ),
+      true,
+    );
+    await isHeld(desk, app, held, before);
+    // It took nothing from the application at work.
+    assert.equal(app.jobs.working(app.first), true);
+    await app.release();
+    await app.quiet();
+    assert.equal(await app.count(held), before);
+  }),
+);
 
-for (const [where, askerOf] of Object.entries(ASKERS)) {
-  void test(`Start now ${where} opens no form while another copy was sent`, LIMIT, (t) =>
-    withPhone(async (desk, phone) => {
-      const app = await started(desk, t.signal);
-      const held = await heldInLine(desk, app);
-      const before = await app.count(held);
-      assert.equal(await app.line.startNow(held, askerOf(phone)), true);
-      await isHeld(desk, app, held, before);
-      // It took nothing from the application at work.
-      assert.equal(app.jobs.working(app.first), true);
-      await app.release();
-      await app.quiet();
-      assert.equal(await app.count(held), before);
-    }),
-  );
-
-  void test(`Continue ${where} opens no form while another copy was sent`, LIMIT, (t) =>
-    withPhone(async (desk, phone) => {
-      const app = await started(desk, t.signal);
-      const held = await heldInLine(desk, app);
-      const before = await app.count(held);
-      await app.jobs.quit();
-      await desk.access.quit();
-      const again = await deskOn(desk.data);
-      try {
-        await again.access.start();
-        const next = await started(again, t.signal, false);
-        await next.line.goOn(askerOf(phone));
-        await isHeld(again, next, held, before);
-      } finally {
-        await again.access.quit();
-      }
-    }),
-  );
-}
+void test("Continue on a phone opens no form while another copy was sent", LIMIT, (t) =>
+  withPhone(async (desk, phone) => {
+    const app = await started(desk, t.signal);
+    const held = await heldInLine(desk, app);
+    const before = await app.count(held);
+    await app.jobs.quit();
+    await desk.access.quit();
+    const again = await deskOn(desk.data);
+    try {
+      await again.access.start();
+      const next = await started(again, t.signal, false);
+      await next.line.goOn(phoneAsker(() => true, phone));
+      await isHeld(again, next, held, before);
+    } finally {
+      await again.access.quit();
+    }
+  }),
+);
 
 void test("a phone's Try again is refused while another copy was sent", LIMIT, (t) =>
   withPhone(async (desk, phone) => {

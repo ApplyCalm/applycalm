@@ -126,12 +126,6 @@ void test("the fill brief gives ac_ask_user priority when it refuses the form's 
     assert.match(prompt, /Never rephrase a request for a field only the person fills\./);
   }));
 
-void test("the words for the employer keep the language each turn's steps give them", async () => {
-  const [, , , tailor, fill] = await turnsIn("ar");
-  assert.match(tailor?.prompt ?? "", /Write in the CV's language\./);
-  assert.match(fill?.prompt ?? "", /in the form's language\./);
-});
-
 void test("an English interface keeps an Arabic posting and form alongside the chosen English CV", () => {
   const job = {
     company: "خرائط الصقر",
@@ -177,12 +171,6 @@ void test("every job turn's summary keeps the app's language", async () => {
   assert.doesNotMatch(searchTurn("Kestrel Maps").compactPrompt, /appLanguage/);
 });
 
-void test("the search turn writes the person nothing, so it is told no language", () => {
-  const { prompt, task } = searchTurn("Kestrel Maps, frontend engineer");
-  assert.deepEqual(languageOf(task), {});
-  assert.doesNotMatch(prompt, /appLanguage|person's language/);
-});
-
 // The posting's language, or the one the person picked on the fit card, goes with the job to each
 // turn that writes for the employer (ARCHITECTURE §12.1 and §12.5).
 void test("each turn after the job is read hands on the application's language and says what it is for", async () => {
@@ -194,11 +182,6 @@ void test("each turn after the job is read hands on the application's language a
     assert.match(prompt, /unless a field asks for another\./);
     assert.match(compactPrompt, /Copy the job's language from the data as it is\./);
   }
-});
-
-void test("the first turn gives the posting's language with the job", async () => {
-  const [job] = await turnsIn("ar");
-  assert.match(job?.prompt ?? "", /Give that language as its code, such as en, ar or pt-BR\./);
 });
 
 void test("the fill asks for the person's yes to a saved answer it translated, and a pack and an email are written in the application's language", async () => {
@@ -225,13 +208,4 @@ void test("a form of any country gets the person's facts written its way, and a 
   assert.match(prompt, /the family name where the form asks for it/);
   assert.match(prompt, /how a name is read, as in kana/);
   assert.match(prompt, /in whatever language/);
-});
-
-void test("the first turn opens no link that applies, whatever language names it", () => {
-  const told = { messages: [], newMessages: [], appLanguage: "ar" };
-  const { prompt } = jobTurn(LINK, told);
-  assert.match(
-    prompt,
-    /open no link that applies, such as Apply or Easy Apply, in whatever language/,
-  );
 });

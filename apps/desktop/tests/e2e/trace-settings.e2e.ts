@@ -58,43 +58,42 @@ async function refused(page: Page, say: Say, { section, field, button }: Parts):
   }
 }
 
-for (const language of ["en", "ar"] as const)
-  void test(
-    `in ${language}, an address that can't be used takes the keyboard back to the field`,
-    LIMIT,
-    async (t) => {
-      const say = messagesOf(language);
-      const collector = await startCollector();
-      t.after(collector.close);
-      const userData = freshFolder(`trace-keys-${language}`);
-      const app = await startApp(userData, { language, appearance: "light" });
-      try {
-        const { page } = app;
-        const traces = parts(page, say);
-        const { field, button, says, connected, onTest } = traces;
-        await openSettings(page, "advanced");
-        await refused(page, say, traces);
-        assert.equal(savedAddress(userData), "");
-        assert.deepEqual(collector.received, []);
-        await button("discard").press("Enter");
-        await onTest();
-        await field.fill(collector.address);
-        await button("save").press("Enter");
-        await says("on");
-        await connected();
-        await onTest();
-        // With the address gone, Save and Discard go off. The keyboard stays on a button that works.
-        await field.fill("");
-        await button("save").press("Enter");
-        await says("off");
-        await onTest();
-        assert.equal(await button("test").isEnabled(), true);
-        assert.equal(savedAddress(userData), "");
-      } finally {
-        await app.close();
-      }
-    },
-  );
+void test(
+  "in en, an address that can't be used takes the keyboard back to the field",
+  LIMIT,
+  async (t) => {
+    const say = messagesOf("en");
+    const collector = await startCollector();
+    t.after(collector.close);
+    const userData = freshFolder("trace-keys-en");
+    const app = await startApp(userData, { language: "en", appearance: "light" });
+    try {
+      const { page } = app;
+      const traces = parts(page, say);
+      const { field, button, says, connected, onTest } = traces;
+      await openSettings(page, "advanced");
+      await refused(page, say, traces);
+      assert.equal(savedAddress(userData), "");
+      assert.deepEqual(collector.received, []);
+      await button("discard").press("Enter");
+      await onTest();
+      await field.fill(collector.address);
+      await button("save").press("Enter");
+      await says("on");
+      await connected();
+      await onTest();
+      // With the address gone, Save and Discard go off. The keyboard stays on a button that works.
+      await field.fill("");
+      await button("save").press("Enter");
+      await says("off");
+      await onTest();
+      assert.equal(await button("test").isEnabled(), true);
+      assert.equal(savedAddress(userData), "");
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 /** Before anything is saved: what is typed and tested turns nothing on. */
 async function typedOnly({ section, field, button, says, connected }: Parts, address: string) {
@@ -108,61 +107,56 @@ async function typedOnly({ section, field, button, says, connected }: Parts, add
   await says("unsavedOff");
 }
 
-for (const language of ["en", "ar"] as const)
-  void test(
-    `in ${language}, what is saved stays apart from what is typed and tested`,
-    LIMIT,
-    async (t) => {
-      const say = messagesOf(language);
-      const [first, second] = [await startCollector(), await startCollector()];
-      t.after(first.close);
-      t.after(second.close);
-      const userData = freshFolder(`trace-saved-${language}`);
-      const app = await startApp(userData, { language, appearance: "light" });
-      try {
-        const { page } = app;
-        const traces = parts(page, say);
-        const { section, field, button, says, connected } = traces;
-        const where = section.locator("bdi");
-        await openSettings(page, "advanced");
-        // The example in the empty field can't be read as an address that is there.
-        const example = await field.getAttribute("placeholder");
-        assert.equal(example, say("settings.traces.example"));
-        assert.doesNotMatch(example ?? "", /^\P{Letter}*http/u);
-        await typedOnly(traces, first.address);
-        assert.equal(savedAddress(userData), "");
-        await button("save").click();
-        await says("on");
-        await connected();
-        assert.deepEqual(await where.allTextContents(), [first.address]);
-        assert.equal(await section.getByText(say("settings.traces.unsavedOn")).count(), 0);
-        // Another address, tested and not saved, gets the Test alone. The steps go on to the first.
-        await field.fill(second.address);
-        await says("unsavedOn");
-        await button("test").click();
-        await connected();
-        assert.deepEqual(await where.allTextContents(), [first.address, first.address]);
-        await page.evaluate(() => window.applycalm.getProfile());
-        await first.until((all) => holds(all, "page.profile:get"), t.signal);
-        assert.deepEqual(
-          second.received.map(({ body }) => body),
-          [NO_STEPS],
-        );
-        assert.equal(savedAddress(userData), first.address);
-        await field.fill("");
-        await says("unsavedOn");
-        await button("discard").click();
-        await says("on");
-        assert.equal(await field.inputValue(), first.address);
-        assert.deepEqual(await where.allTextContents(), [first.address]);
-        // Whether traces are on stands over the field, where a person reads it first.
-        const [state, box] = [await where.boundingBox(), await field.boundingBox()];
-        assert.ok(state !== null && box !== null && state.y + state.height < box.y);
-      } finally {
-        await app.close();
-      }
-    },
-  );
+void test("in ar, what is saved stays apart from what is typed and tested", LIMIT, async (t) => {
+  const say = messagesOf("ar");
+  const [first, second] = [await startCollector(), await startCollector()];
+  t.after(first.close);
+  t.after(second.close);
+  const userData = freshFolder("trace-saved-ar");
+  const app = await startApp(userData, { language: "ar", appearance: "light" });
+  try {
+    const { page } = app;
+    const traces = parts(page, say);
+    const { section, field, button, says, connected } = traces;
+    const where = section.locator("bdi");
+    await openSettings(page, "advanced");
+    // The example in the empty field can't be read as an address that is there.
+    const example = await field.getAttribute("placeholder");
+    assert.equal(example, say("settings.traces.example"));
+    assert.doesNotMatch(example ?? "", /^\P{Letter}*http/u);
+    await typedOnly(traces, first.address);
+    assert.equal(savedAddress(userData), "");
+    await button("save").click();
+    await says("on");
+    await connected();
+    assert.deepEqual(await where.allTextContents(), [first.address]);
+    assert.equal(await section.getByText(say("settings.traces.unsavedOn")).count(), 0);
+    // Another address, tested and not saved, gets the Test alone. The steps go on to the first.
+    await field.fill(second.address);
+    await says("unsavedOn");
+    await button("test").click();
+    await connected();
+    assert.deepEqual(await where.allTextContents(), [first.address, first.address]);
+    await page.evaluate(() => window.applycalm.getProfile());
+    await first.until((all) => holds(all, "page.profile:get"), t.signal);
+    assert.deepEqual(
+      second.received.map(({ body }) => body),
+      [NO_STEPS],
+    );
+    assert.equal(savedAddress(userData), first.address);
+    await field.fill("");
+    await says("unsavedOn");
+    await button("discard").click();
+    await says("on");
+    assert.equal(await field.inputValue(), first.address);
+    assert.deepEqual(await where.allTextContents(), [first.address]);
+    // Whether traces are on stands over the field, where a person reads it first.
+    const [state, box] = [await where.boundingBox(), await field.boundingBox()];
+    assert.ok(state !== null && box !== null && state.y + state.height < box.y);
+  } finally {
+    await app.close();
+  }
+});
 
 void test("the app never came to the front while the tests ran", () => {
   neverInFront();

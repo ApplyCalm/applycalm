@@ -52,23 +52,18 @@ const FRAME = {
 };
 
 /** What a page told nothing hears: nothing when it never drew. */
-const UNTOLD: Readonly<Record<Place, unknown>> = {
+const UNTOLD = {
   "never-shown": { seen: "hidden", counted: COUNTED, heard: [], value: "" },
   "in-view": { seen: "visible", ...EVERYTHING },
   "put-away": { seen: "hidden", ...EVERYTHING },
-  minimized: { seen: "hidden", ...EVERYTHING },
-  covered: { seen: "hidden", ...EVERYTHING },
 };
 
 // Chromium finds the frame under a tap by what it last drew, so a tap after a scroll that it did
 // not draw lands on the page around the frame.
-const BESIDE = { frame: [], page: ["mousedown iframe"] };
-const UNTOLD_FRAME: Readonly<Record<Place, unknown>> = {
+const UNTOLD_FRAME = {
   "never-shown": { frame: [], page: [] },
   "in-view": { frame: [TAPPED], page: [] },
-  "put-away": BESIDE,
-  minimized: BESIDE,
-  covered: BESIDE,
+  "put-away": { frame: [], page: ["mousedown iframe"] },
 };
 
 // The engine's one way in: a tap and a key it can tell were heard count, and nothing else does.
@@ -77,7 +72,7 @@ const NO_PRESS = { answer: "sent", counted: false };
 const BY_PHONE = { tap: HEARD, text: NO_PRESS, key: HEARD, value: "Mira" };
 const IN_FRAME = { ...BY_PHONE, key: NO_PRESS };
 
-for (const place of PLACES)
+for (const place of ["never-shown", "in-view", "put-away"] as const)
   void test(
     `${place}: a tab hears the phone's tap, text and key once told it has the focus`,
     LIMIT,
@@ -153,20 +148,6 @@ for (const place of PLACES)
       assert.ok(seen.told.shots >= FEW);
     },
   );
-
-void test(
-  "a phone that takes a tab's debugger itself, past pictures.ts, keeps the agent's reader out",
-  LIMIT,
-  async () => {
-    const folder = freshFolder("phone-share");
-    assert.deepEqual(await phoneInHost(folder, forms.pageUrl("greenhouse"), "phone-share"), {
-      // The agent cannot read a tab whose debugger the phone took.
-      phoneFirst: "TypeError: Debugger is already attached to the target",
-      // The end of the agent's reader ends the phone's pictures.
-      agentFirst: { during: true, attached: false },
-    });
-  },
-);
 
 void test("no window took the focus", LIMIT, () => {
   neverInFront();

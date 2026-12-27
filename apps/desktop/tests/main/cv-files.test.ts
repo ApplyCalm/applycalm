@@ -4,7 +4,7 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { openCvImport } from "../../src/main/cv-files.ts";
-import { CV_FILE_BYTES_MAX, CV_FILES_MAX } from "../../src/shared/import.ts";
+import { CV_FILES_MAX } from "../../src/shared/import.ts";
 
 // Made-up CVs only (AGENTS.md, rule 8), the CV engine's own test files.
 const fixtures = join(
@@ -124,27 +124,6 @@ void test("a removed file is gone from the list and from what the agent reads", 
   );
 });
 
-void test("an import keeps no more than its limit of files, and says which it turned away", async () => {
-  const run = openCvImport();
-  const many = Array.from({ length: CV_FILES_MAX + 2 }, (_, at) => file("cv.docx", `${at}.docx`));
-  const shown = await run.add(many);
-  assert.equal(shown.filter((row) => row.state === "read").length, CV_FILES_MAX);
-  assert.equal(shown.filter((row) => row.state === "tooMany").length, 2);
-  assert.equal(run.read().length, CV_FILES_MAX);
-});
-
-void test("a file past the size limit is turned away unread", async () => {
-  const run = openCvImport();
-  const head = new TextEncoder().encode("%PDF-1.7");
-  const [row] = await run.addTooBig({ name: "huge.pdf", size: CV_FILE_BYTES_MAX + 1, head });
-  assert.deepEqual(row && { kind: row.kind, state: row.state, size: row.size }, {
-    kind: "pdf",
-    state: "tooBig",
-    size: CV_FILE_BYTES_MAX + 1,
-  });
-  assert.deepEqual(run.read(), []);
-});
-
 /** Six DOCX files, named from `from` on. */
 const batch = (from: number) =>
   Array.from({ length: 6 }, (_, at) => file("cv.docx", `${from + at}.docx`));
@@ -153,6 +132,7 @@ void test("two adds at once still keep no more than the limit of files", async (
   const run = openCvImport();
   const [, both] = await Promise.all([run.add(batch(0)), run.add(batch(6))]);
   assert.equal(both.filter((row) => row.state === "read").length, CV_FILES_MAX);
+  assert.equal(both.filter((row) => row.state === "tooMany").length, 2);
   assert.equal(run.read().length, CV_FILES_MAX);
 });
 

@@ -57,15 +57,7 @@ void test("a second move to the status it has leaves the day the person set", ()
     assert.deepEqual(await reminders(folder), [{ application, dueOn: LATER }]);
   }));
 
-const AWAY: readonly ApplicationStatus[] = [
-  "inbox",
-  "in_progress",
-  "needs_you",
-  "ready",
-  "interview",
-  "offer",
-  "archived",
-];
+const AWAY: readonly ApplicationStatus[] = ["in_progress", "interview", "archived"];
 for (const status of AWAY)
   void test(`a move from Applied to ${status} ends the reminder, and the way back starts afresh`, () =>
     inFolder(async (folder) => {

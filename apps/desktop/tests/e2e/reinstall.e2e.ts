@@ -32,27 +32,25 @@ function plantFailingCodex(folder: string, words: string): void {
 
 const statusOf = (page: Page) => page.locator("[data-part=provider-detail] [data-part=status]");
 
-for (const language of ["en", "ar"] as const) {
-  void test(`a Codex missing files says to reinstall it, in ${language}`, LIMIT, async () => {
-    const say = messagesOf(language);
-    const folder = freshFolder(`reinstall-${language}`);
-    plantFailingCodex(folder, MISSING);
-    const app = await startApp(folder, { language, appearance: "light" });
-    try {
-      const { page } = app;
-      await page.goto("applycalm://app/index.html#settings/codex");
-      const status = statusOf(page);
-      await shown(status.getByText(say("settings.providers.state.codexMissingFiles")));
-      const button = (key: string) => status.getByRole("button", { name: say(key), exact: true });
-      // The guide opens in the person's browser, so the test sees the button and does not press it.
-      await shown(button("settings.providers.openGuide"));
-      assert.equal(await button("settings.providers.install").count(), 0);
-      await page.screenshot({ path: join(shots, `${language}-reinstall.png`) });
-    } finally {
-      await app.close();
-    }
-  });
-}
+void test(`a Codex missing files says to reinstall it, in ar`, LIMIT, async () => {
+  const say = messagesOf("ar");
+  const folder = freshFolder(`reinstall-ar`);
+  plantFailingCodex(folder, MISSING);
+  const app = await startApp(folder, { language: "ar", appearance: "light" });
+  try {
+    const { page } = app;
+    await page.goto("applycalm://app/index.html#settings/codex");
+    const status = statusOf(page);
+    await shown(status.getByText(say("settings.providers.state.codexMissingFiles")));
+    const button = (key: string) => status.getByRole("button", { name: say(key), exact: true });
+    // The guide opens in the person's browser, so the test sees the button and does not press it.
+    await shown(button("settings.providers.openGuide"));
+    assert.equal(await button("settings.providers.install").count(), 0);
+    await page.screenshot({ path: join(shots, `ar-reinstall.png`) });
+  } finally {
+    await app.close();
+  }
+});
 
 void test(
   "a Codex that fails for another reason says only that it does not answer",

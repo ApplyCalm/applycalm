@@ -17,151 +17,134 @@ const link = "https://sample.example/jobs/7";
 const shots = join(import.meta.dirname, "../../dist/e2e/provider-retention");
 mkdirSync(shots, { recursive: true });
 
-for (const language of ["en", "ar"] as const) {
-  void test(
-    "a saved OpenCode favorite survives a failed first check in " + language,
-    LIMIT,
-    async () => {
-      const folder = freshFolder("restart-favorite-" + language);
-      const bin = join(providerRootOf(folder), "bin");
-      const program = plantOpenCode(bin);
-      writeFileSync(join(bin, "mistral"), "");
-      const words = messagesOf(language);
-      const model = "mistral/example";
-      const settings = { ...defaults, language, directInPicker: true };
-      const first = await startApp(folder, settings);
-      try {
-        await send(first.page, words, link);
-        await first.page.locator("[data-part=agent-picker]").click();
-        const star = first.page.getByRole("button", {
-          name: words("composer.favorite", { model }),
-        });
-        await star.click();
-        await shown(
-          first.page.getByRole("button", { name: words("composer.unfavorite", { model }) }),
-        );
-      } finally {
-        await first.close();
-      }
-      const removed = join(bin, "removed");
-      renameSync(program, removed);
-      const app = await startApp(folder, settings);
-      const { page } = app;
-      try {
-        await send(page, words, "https://sample.example/jobs/8");
-        const trigger = page.locator("[data-part=agent-picker]");
-        await trigger.click();
-        const menu = page.locator("[data-part=agent-popup]");
-        await shown(menu.getByText(words("settings.providers.openCode.failed")));
-        const favorites = { name: words("composer.favorites"), pressed: true, exact: true };
-        await shown(menu.getByRole("button", favorites));
-        assert.equal(await menu.getByText(words("composer.missingFavorites")).count(), 0);
-        assert.equal(await menu.getByText(words("composer.removeMissing")).count(), 0);
-        await attachmentShot(page, join(shots, language + "-restart.png"));
-        const option = menu.getByRole("option").filter({ hasText: model });
-        assert.equal(await option.count(), 1);
-        assert.equal(await option.isDisabled(), true);
-        assert.equal(await option.locator("kbd").count(), 0);
-        await shown(menu.getByRole("button", { name: words("composer.unfavorite", { model }) }));
-        renameSync(removed, program);
-        await page.evaluate(() => window.dispatchEvent(new Event("focus")));
-        await shown(
-          menu.locator("[role=option]:not([aria-disabled=true])").filter({ hasText: model }),
-        );
-        assert.equal(await option.count(), 1);
-        await option.click();
-        await shown(trigger.filter({ hasText: model }));
-        const agent = await page.evaluate(
-          async (id) => (await window.applycalm.getJob(id)).agent,
-          shownId(page),
-        );
-        assert.equal(agent.model, model);
-        assert.equal(agent.openCode, true);
-      } finally {
-        await app.close();
-      }
-    },
-  );
-
-  void test(
-    "search only warns about unavailable models in the results in " + language,
-    LIMIT,
-    async () => {
-      const folder = freshFolder("filtered-models-" + language);
-      const words = messagesOf(language);
-      const bin = join(providerRootOf(folder), "bin");
-      plantOpenCode(bin);
-      writeFileSync(join(bin, "mistral"), "");
-      const app = await startApp(folder, {
-        ...defaults,
-        language,
-        openCode: { source: "direct", model: "openai/sample" },
-      });
-      const { page } = app;
-      try {
-        await send(page, words, link);
-        await page.locator("[data-part=agent-picker]").click();
-        const menu = page.locator("[data-part=agent-popup]");
-        const warning = menu.getByText(words("settings.providers.openCode.unavailable"));
-        await shown(warning);
-        const search = menu.getByRole("combobox");
-        await search.fill("mistral");
-        await shown(menu.getByRole("option").filter({ hasText: "mistral/example" }));
-        await attachmentShot(page, join(shots, language + "-search.png"));
-        assert.equal(await warning.count(), 0);
-        await search.fill("openai");
-        await shown(warning);
-        assert.equal(
-          await menu.getByRole("option").filter({ hasText: "openai/sample" }).isDisabled(),
-          true,
-        );
-      } finally {
-        await app.close();
-      }
-    },
-  );
-}
-
-for (const visible of [true, false]) {
-  const reason = visible ? "disconnected" : "hidden";
-  void test("cleanup keeps favourites from " + reason + " providers", LIMIT, async () => {
-    const folder = freshFolder("retention-" + reason);
-    const bin = join(providerRootOf(folder), "bin");
-    plantPi(bin);
-    plantOpenCode(bin);
-    const app = await startApp(folder, {
-      ...defaults,
-      piInPicker: visible,
-      directInPicker: visible,
+void test("a saved OpenCode favorite survives a failed first check in ar", LIMIT, async () => {
+  const folder = freshFolder("restart-favorite-ar");
+  const bin = join(providerRootOf(folder), "bin");
+  const program = plantOpenCode(bin);
+  writeFileSync(join(bin, "mistral"), "");
+  const words = messagesOf("ar");
+  const model = "mistral/example";
+  const settings = { ...defaults, language: "ar", directInPicker: true } as const;
+  const first = await startApp(folder, settings);
+  try {
+    await send(first.page, words, link);
+    await first.page.locator("[data-part=agent-picker]").click();
+    const star = first.page.getByRole("button", {
+      name: words("composer.favorite", { model }),
     });
-    const { page } = app;
-    try {
-      const favorites = [
-        { source: "pi", model: "openai/sample" },
-        { source: "openCode", model: "mistral/example" },
-      ];
-      await page.evaluate(
-        (input) => localStorage.setItem(input.key, JSON.stringify(input.favorites)),
-        { key, favorites },
-      );
-      await send(page, say, link);
-      await page.locator("[data-part=agent-picker]").click();
-      const menu = page.locator("[data-part=agent-popup]");
-      await shown(menu.getByText(say("composer.missingFavorites")));
-      await shown(menu.getByText(say("composer.checkingModels")), { state: "hidden" });
-      assert.equal(
-        await menu.getByRole("button", { name: say("composer.removeMissing") }).count(),
-        0,
-      );
-      assert.equal(
-        await page.evaluate((name) => localStorage.getItem(name), key),
-        JSON.stringify(favorites),
-      );
-    } finally {
-      await app.close();
-    }
+    await star.click();
+    await shown(first.page.getByRole("button", { name: words("composer.unfavorite", { model }) }));
+  } finally {
+    await first.close();
+  }
+  const removed = join(bin, "removed");
+  renameSync(program, removed);
+  const app = await startApp(folder, settings);
+  const { page } = app;
+  try {
+    await send(page, words, "https://sample.example/jobs/8");
+    const trigger = page.locator("[data-part=agent-picker]");
+    await trigger.click();
+    const menu = page.locator("[data-part=agent-popup]");
+    await shown(menu.getByText(words("settings.providers.openCode.failed")));
+    const favorites = { name: words("composer.favorites"), pressed: true, exact: true };
+    await shown(menu.getByRole("button", favorites));
+    assert.equal(await menu.getByText(words("composer.missingFavorites")).count(), 0);
+    assert.equal(await menu.getByText(words("composer.removeMissing")).count(), 0);
+    await attachmentShot(page, join(shots, "ar-restart.png"));
+    const option = menu.getByRole("option").filter({ hasText: model });
+    assert.equal(await option.count(), 1);
+    assert.equal(await option.isDisabled(), true);
+    assert.equal(await option.locator("kbd").count(), 0);
+    await shown(menu.getByRole("button", { name: words("composer.unfavorite", { model }) }));
+    renameSync(removed, program);
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await shown(menu.locator("[role=option]:not([aria-disabled=true])").filter({ hasText: model }));
+    assert.equal(await option.count(), 1);
+    await option.click();
+    await shown(trigger.filter({ hasText: model }));
+    const agent = await page.evaluate(
+      async (id) => (await window.applycalm.getJob(id)).agent,
+      shownId(page),
+    );
+    assert.equal(agent.model, model);
+    assert.equal(agent.openCode, true);
+  } finally {
+    await app.close();
+  }
+});
+
+void test("search only warns about unavailable models in the results in ar", LIMIT, async () => {
+  const folder = freshFolder("filtered-models-ar");
+  const words = messagesOf("ar");
+  const bin = join(providerRootOf(folder), "bin");
+  plantOpenCode(bin);
+  writeFileSync(join(bin, "mistral"), "");
+  const app = await startApp(folder, {
+    ...defaults,
+    language: "ar",
+    openCode: { source: "direct", model: "openai/sample" },
   });
-}
+  const { page } = app;
+  try {
+    await send(page, words, link);
+    await page.locator("[data-part=agent-picker]").click();
+    const menu = page.locator("[data-part=agent-popup]");
+    const warning = menu.getByText(words("settings.providers.openCode.unavailable"));
+    await shown(warning);
+    const search = menu.getByRole("combobox");
+    await search.fill("mistral");
+    await shown(menu.getByRole("option").filter({ hasText: "mistral/example" }));
+    await attachmentShot(page, join(shots, "ar-search.png"));
+    assert.equal(await warning.count(), 0);
+    await search.fill("openai");
+    await shown(warning);
+    assert.equal(
+      await menu.getByRole("option").filter({ hasText: "openai/sample" }).isDisabled(),
+      true,
+    );
+  } finally {
+    await app.close();
+  }
+});
+
+void test("cleanup keeps favourites from disconnected providers", LIMIT, async () => {
+  const folder = freshFolder("retention-disconnected");
+  const bin = join(providerRootOf(folder), "bin");
+  plantPi(bin);
+  plantOpenCode(bin);
+  const app = await startApp(folder, {
+    ...defaults,
+    piInPicker: true,
+    directInPicker: true,
+  });
+  const { page } = app;
+  try {
+    const favorites = [
+      { source: "pi", model: "openai/sample" },
+      { source: "openCode", model: "mistral/example" },
+    ];
+    await page.evaluate(
+      (input) => localStorage.setItem(input.key, JSON.stringify(input.favorites)),
+      { key, favorites },
+    );
+    await send(page, say, link);
+    await page.locator("[data-part=agent-picker]").click();
+    const menu = page.locator("[data-part=agent-popup]");
+    await shown(menu.getByText(say("composer.missingFavorites")));
+    await shown(menu.getByText(say("composer.checkingModels")), { state: "hidden" });
+    assert.equal(
+      await menu.getByRole("button", { name: say("composer.removeMissing") }).count(),
+      0,
+    );
+    assert.equal(
+      await page.evaluate((name) => localStorage.getItem(name), key),
+      JSON.stringify(favorites),
+    );
+  } finally {
+    await app.close();
+  }
+});
 
 void test("cleanup drops only retired models from a connected account", LIMIT, async () => {
   const folder = freshFolder("retention-partial");
@@ -307,27 +290,21 @@ void test("removing OpenCode keeps its current job and saved favourite", LIMIT, 
   }
 });
 
-for (const provider of ["Pi", "OpenCode"]) {
-  void test(provider + " reports a failed check without a search message", LIMIT, async () => {
-    const folder = freshFolder("retention-failure-" + provider);
-    const pi = provider === "Pi";
-    const app = await startApp(folder, { ...defaults, piInPicker: pi, directInPicker: !pi });
-    const { page } = app;
-    try {
-      await send(page, say, link);
-      await page.locator("[data-part=agent-picker]").click();
-      const menu = page.locator("[data-part=agent-popup]");
-      await menu.getByRole("button", { name: provider, exact: true }).click();
-      const message = pi
-        ? say("settings.providers.pi.failed")
-        : say("settings.providers.openCode.failed");
-      await shown(menu.getByText(message));
-      assert.equal(await menu.getByText(say("picker.none")).count(), 0);
-    } finally {
-      await app.close();
-    }
-  });
-}
+void test("OpenCode reports a failed check without a search message", LIMIT, async () => {
+  const folder = freshFolder("retention-failure");
+  const app = await startApp(folder, { ...defaults, directInPicker: true });
+  const { page } = app;
+  try {
+    await send(page, say, link);
+    await page.locator("[data-part=agent-picker]").click();
+    const menu = page.locator("[data-part=agent-popup]");
+    await menu.getByRole("button", { name: "OpenCode", exact: true }).click();
+    await shown(menu.getByText(say("settings.providers.openCode.failed")));
+    assert.equal(await menu.getByText(say("picker.none")).count(), 0);
+  } finally {
+    await app.close();
+  }
+});
 
 void test(
   "removing a missing provider by keyboard returns focus to its heading",

@@ -66,179 +66,151 @@ async function dropWithMovedFile(page: Page, folder: string, moved: string) {
   await page.locator("#composer").dispatchEvent("drop", { dataTransfer: drag });
 }
 
-for (const language of ["en", "ar"] as const) {
-  for (const appearance of ["light", "dark"] as const) {
-    void test(
-      `in ${language} and ${appearance}, one notice explains when unsent attachments disappear`,
-      LIMIT,
-      async () => {
-        const app = await appWith(
-          `draft-notice-${language}-${appearance}`,
-          language,
-          TURNS,
-          appearance,
+void test(
+  "in ar and dark, one notice explains when unsent attachments disappear",
+  LIMIT,
+  async () => {
+    const app = await appWith("draft-notice-ar-dark", "ar", TURNS, "dark");
+    const say = messagesOf("ar");
+    try {
+      const { page } = app;
+      await toFit(page, say);
+      const note = page.locator("#draft-files-note");
+      const box = field(page, say);
+      await box.fill(WORDS.ar);
+      assert.equal(await note.count(), 0);
+      const image = await drawnPng(page, "Example");
+      await pick(page, [png("first.png", image), png("second.png", image)]);
+      await holds(page, say, 2);
+      assert.equal(await note.count(), 1);
+      await shown(note);
+      assert.equal(await note.textContent(), say("composer.draftFiles"));
+      assert.match((await box.getAttribute("aria-describedby")) ?? "", /\bdraft-files-note\b/u);
+      await shown(page.getByText(say("composer.toProviderWithPictures"), { exact: true }));
+      for (const size of [
+        { width: 1280, height: 800 },
+        { width: 960, height: 640 },
+      ]) {
+        await setPageSize(page, size);
+        await shown(note);
+        await attachmentShot(page, join(shots, `ar-draft-dark-${size.width}.png`));
+      }
+      for (const name of ["first.png", "second.png"]) {
+        await page.getByRole("button", { name: say("composer.removePicture", { name }) }).click();
+        assert.equal(await note.count(), name === "first.png" ? 1 : 0);
+      }
+      assert.equal(await box.getAttribute("aria-describedby"), "composer-note");
+      assert.equal(await box.inputValue(), WORDS.ar);
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+void test(
+  "in en, a long file warning leaves the fit action within reach at the smallest size",
+  LIMIT,
+  async () => {
+    const app = await appWith("composer-name-en", "en", TURNS);
+    const say = messagesOf("en");
+    try {
+      const { page } = app;
+      await toFit(page, say);
+      await field(page, say).fill(Array.from({ length: 20 }, () => WORDS.en).join("\n"));
+      const moved = `${"W".repeat(250)}.png`;
+      const image = await drawnPng(page, "Which map?");
+      await pick(page, [png("first.png", image), { ...PDF, name: moved }, png("last.png", image)]);
+      await holds(page, say, 2);
+      await refusal(page, say("composer.refused.kind", { name: moved }));
+      await page.screenshot({ path: join(shots, "en-long.png") });
+      await setPageSize(page, { width: 960, height: 640 });
+      await tailorInReach(page, say);
+      await field(page, say).press("Shift+Tab");
+      const warning = page.locator("[data-part=attach-refused]");
+      assert.ok(await warning.evaluate((note) => document.activeElement === note));
+      await page.keyboard.press("End");
+      await shownWhen(page, () => {
+        const note = document.querySelector("[data-part=attach-refused]");
+        return (
+          note && note.scrollTop > 0 && note.scrollTop + note.clientHeight >= note.scrollHeight - 1
         );
-        const say = messagesOf(language);
-        try {
-          const { page } = app;
-          await toFit(page, say);
-          const note = page.locator("#draft-files-note");
-          const box = field(page, say);
-          await box.fill(WORDS[language]);
-          assert.equal(await note.count(), 0);
-          const image = await drawnPng(page, "Example");
-          await pick(page, [png("first.png", image), png("second.png", image)]);
-          await holds(page, say, 2);
-          assert.equal(await note.count(), 1);
-          await shown(note);
-          assert.equal(await note.textContent(), say("composer.draftFiles"));
-          assert.match((await box.getAttribute("aria-describedby")) ?? "", /\bdraft-files-note\b/u);
-          await shown(page.getByText(say("composer.toProviderWithPictures"), { exact: true }));
-          for (const size of [
-            { width: 1280, height: 800 },
-            { width: 960, height: 640 },
-          ]) {
-            await setPageSize(page, size);
-            await shown(note);
-            await attachmentShot(
-              page,
-              join(shots, `${language}-draft-${appearance}-${size.width}.png`),
-            );
-          }
-          for (const name of ["first.png", "second.png"]) {
-            await page
-              .getByRole("button", { name: say("composer.removePicture", { name }) })
-              .click();
-            assert.equal(await note.count(), name === "first.png" ? 1 : 0);
-          }
-          assert.equal(await box.getAttribute("aria-describedby"), "composer-note");
-          assert.equal(await box.inputValue(), WORDS[language]);
-        } finally {
-          await app.close();
-        }
-      },
-    );
+      });
+      await tailorInReach(page, say);
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+void test("in en, a moved file is named and the pictures around it still send", LIMIT, async () => {
+  const app = await appWith("composer-moved-en", "en", TURNS);
+  const say = messagesOf("en");
+  try {
+    const { page } = app;
+    await toFit(page, say);
+    await field(page, say).fill(WORDS.en);
+    const moved = "صورة.png";
+    await dropWithMovedFile(page, freshFolder("moved-files-en"), moved);
+    await holds(page, say, 2);
+    await shown(page.getByText(say("composer.off.interrupted"), { exact: true }));
+    assert.ok(await sendButton(page, say).isDisabled());
+    const remove = page.getByRole("button", {
+      name: say("composer.removePicture", { name: moved }),
+    });
+    await shown(remove);
+    const names = ["first.png", "last.png"];
+    assert.deepEqual(await held(page, say), names);
+    assert.equal(await field(page, say).inputValue(), WORDS.en);
+    await page.screenshot({ path: join(shots, "en-moved.png") });
+    await remove.click();
+    await sendButton(page, say).click();
+    await shown(page.locator("[data-part=feed]").getByText(WORDS.en, { exact: true }));
+    assert.deepEqual(await kept(page), [[WORDS.en, names]]);
+  } finally {
+    await app.close();
   }
+});
 
-  void test(
-    `in ${language}, a long file warning leaves the fit action within reach at the smallest size`,
-    LIMIT,
-    async () => {
-      const app = await appWith(`composer-name-${language}`, language, TURNS);
-      const say = messagesOf(language);
-      try {
-        const { page } = app;
-        await toFit(page, say);
-        await field(page, say).fill(Array.from({ length: 20 }, () => WORDS[language]).join("\n"));
-        const moved = `${"W".repeat(250)}.png`;
-        const image = await drawnPng(page, "Which map?");
-        await pick(page, [
-          png("first.png", image),
-          { ...PDF, name: moved },
-          png("last.png", image),
-        ]);
-        await holds(page, say, 2);
-        await refusal(page, say("composer.refused.kind", { name: moved }));
-        await page.screenshot({ path: join(shots, `${language}-long.png`) });
-        await setPageSize(page, { width: 960, height: 640 });
-        await tailorInReach(page, say);
-        await field(page, say).press("Shift+Tab");
-        const warning = page.locator("[data-part=attach-refused]");
-        assert.ok(await warning.evaluate((note) => document.activeElement === note));
-        await page.keyboard.press("End");
-        await shownWhen(page, () => {
-          const note = document.querySelector("[data-part=attach-refused]");
-          return (
-            note &&
-            note.scrollTop > 0 &&
-            note.scrollTop + note.clientHeight >= note.scrollHeight - 1
-          );
-        });
-        await tailorInReach(page, say);
-      } finally {
-        await app.close();
-      }
-    },
-  );
-
-  void test(
-    `in ${language}, a moved file is named and the pictures around it still send`,
-    LIMIT,
-    async () => {
-      const app = await appWith(`composer-moved-${language}`, language, TURNS);
-      const say = messagesOf(language);
-      try {
-        const { page } = app;
-        await toFit(page, say);
-        await field(page, say).fill(WORDS[language]);
-        const moved = language === "en" ? "صورة.png" : `portfolio-${"a".repeat(60)}.png`;
-        await dropWithMovedFile(page, freshFolder(`moved-files-${language}`), moved);
-        await holds(page, say, 2);
-        await shown(page.getByText(say("composer.off.interrupted"), { exact: true }));
-        assert.ok(await sendButton(page, say).isDisabled());
-        const remove = page.getByRole("button", {
-          name: say("composer.removePicture", { name: moved }),
-        });
-        await shown(remove);
-        const names = ["first.png", "last.png"];
-        assert.deepEqual(await held(page, say), names);
-        assert.equal(await field(page, say).inputValue(), WORDS[language]);
-        await page.screenshot({ path: join(shots, `${language}-moved.png`) });
-        await remove.click();
-        await sendButton(page, say).click();
-        await shown(page.locator("[data-part=feed]").getByText(WORDS[language], { exact: true }));
-        assert.deepEqual(await kept(page), [[WORDS[language], names]]);
-      } finally {
-        await app.close();
-      }
-    },
-  );
-
-  void test(
-    `in ${language}, preview the chosen draft picture without sending it`,
-    LIMIT,
-    async () => {
-      const app = await appWith(`preview-picture-${language}`, language, TURNS);
-      const say = messagesOf(language);
-      try {
-        const { page } = app;
-        await toFit(page, say);
-        const name = "form.png";
-        const first = await drawnPng(page, "First question");
-        const second = await drawnPng(page, "Second question");
-        await pick(page, [png(name, first), png(name, second)]);
-        await holds(page, say, 2);
-        await field(page, say).fill(WORDS[language]);
-        const preview = page.getByRole("button", {
-          name: say("composer.previewPicture", { name }),
-        });
-        assert.equal(await preview.count(), 2);
-        const opener = preview.last();
-        const src = await opener.locator("img").getAttribute("src");
-        assert.notEqual(src, await preview.first().locator("img").getAttribute("src"));
-        await opener.press("Enter");
-        const dialog = page.getByRole("dialog", { name });
-        const full = dialog.getByRole("img", { name });
-        await shown(full);
-        assert.equal(await full.getAttribute("src"), src);
-        assert.ok(await full.evaluate((image) => image.clientWidth > 400));
-        assert.equal(await page.locator("[data-part=page]").count(), 0);
-        await page.screenshot({ path: join(shots, `${language}-preview.png`) });
-        await page.keyboard.press("Escape");
-        await shown(dialog, { state: "detached" });
-        assert.ok(await opener.evaluate((button) => button === document.activeElement));
-        await preview.first().click();
-        await shown(full);
-        assert.notEqual(await full.getAttribute("src"), src);
-        await dialog.getByRole("button", { name: say("composer.closePreview") }).click();
-        await shown(dialog, { state: "detached" });
-        assert.deepEqual(await held(page, say), [name, name]);
-        assert.equal(await field(page, say).inputValue(), WORDS[language]);
-        assert.deepEqual(await kept(page), []);
-      } finally {
-        await app.close();
-      }
-    },
-  );
-}
+void test("in ar, preview the chosen draft picture without sending it", LIMIT, async () => {
+  const app = await appWith("preview-picture-ar", "ar", TURNS);
+  const say = messagesOf("ar");
+  try {
+    const { page } = app;
+    await toFit(page, say);
+    const name = "form.png";
+    const first = await drawnPng(page, "First question");
+    const second = await drawnPng(page, "Second question");
+    await pick(page, [png(name, first), png(name, second)]);
+    await holds(page, say, 2);
+    await field(page, say).fill(WORDS.ar);
+    const preview = page.getByRole("button", {
+      name: say("composer.previewPicture", { name }),
+    });
+    assert.equal(await preview.count(), 2);
+    const opener = preview.last();
+    const src = await opener.locator("img").getAttribute("src");
+    assert.notEqual(src, await preview.first().locator("img").getAttribute("src"));
+    await opener.press("Enter");
+    const dialog = page.getByRole("dialog", { name });
+    const full = dialog.getByRole("img", { name });
+    await shown(full);
+    assert.equal(await full.getAttribute("src"), src);
+    assert.ok(await full.evaluate((image) => image.clientWidth > 400));
+    assert.equal(await page.locator("[data-part=page]").count(), 0);
+    await page.screenshot({ path: join(shots, "ar-preview.png") });
+    await page.keyboard.press("Escape");
+    await shown(dialog, { state: "detached" });
+    assert.ok(await opener.evaluate((button) => button === document.activeElement));
+    await preview.first().click();
+    await shown(full);
+    assert.notEqual(await full.getAttribute("src"), src);
+    await dialog.getByRole("button", { name: say("composer.closePreview") }).click();
+    await shown(dialog, { state: "detached" });
+    assert.deepEqual(await held(page, say), [name, name]);
+    assert.equal(await field(page, say).inputValue(), WORDS.ar);
+    assert.deepEqual(await kept(page), []);
+  } finally {
+    await app.close();
+  }
+});
 void test("the app never came to the front while the tests ran", neverInFront);

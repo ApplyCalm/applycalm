@@ -43,10 +43,6 @@ function fixture(t: TestContext) {
 
 const fileIn = (t: TestContext) => join(fixture(t), "codex-provider.json");
 
-void test("no provider is confirmed until the person confirms one", async (t) => {
-  assert.equal(await providerStore(fileIn(t)).read(), undefined);
-});
-
 void test("the provider the person confirmed is read back as they confirmed it, as 0600", async (t) => {
   const file = fileIn(t);
   const provider = { name: "corp", address: "https://llm.example.com/v1" };

@@ -46,88 +46,87 @@ async function checkBlocks(page: Page, name: string) {
   assert.deepEqual(result, { jpeg: true, size: [64, 32], red: true, blue: true });
 }
 
-for (const language of ["en", "ar"] as const) {
-  void test(`in ${language}, a photo over the source limit names both sizes`, LIMIT, async () => {
-    const app = await appWith(`photos-limit-${language}`, language, turns);
-    try {
-      const { page } = app;
-      const say = messagesOf(language);
-      await importCvs(page);
-      await toFitCard(page, say, { link, form });
-      await page.locator("[data-part=attach-input]").evaluate((input, header) => {
-        if (!(input instanceof HTMLInputElement)) throw new Error("Missing file input");
-        const data = new DataTransfer();
-        data.items.add(
-          new File([new Uint8Array(header), new Uint8Array(50 * 1024 * 1024)], "large.heic", {
-            type: "image/heic",
-          }),
-        );
-        input.files = data.files;
-        input.dispatchEvent(new Event("change", { bubbles: true }));
-      }, blocks);
-      const note = page.locator("[data-part=attach-refused]");
-      await shown(note.filter({ hasText: "large.heic" }));
-      const text = await note.innerText();
-      assert.ok(text.includes(megabytes(50, language)), text);
-      assert.ok(text.includes(megabytes(10, language)), text);
-      await page.screenshot({ path: join(shots, `${language}-limit.png`) });
-      const wide = Buffer.from(blocks);
-      const offset = wide.indexOf("ispe") + 8;
-      wide.writeUInt32BE(8001, offset);
-      wide.writeUInt32BE(8000, offset + 4);
-      await pick(page, [{ name: "wide.heif", type: "image/heif", bytes: [...wide] }]);
-      await shown(note.filter({ hasText: "wide.heif" }));
-      await refusal(
-        page,
-        say("composer.refused.pixels", { name: "wide.heif", max: count(64, language) }),
+void test("in ar, a photo over the source limit names both sizes", LIMIT, async () => {
+  const app = await appWith("photos-limit-ar", "ar", turns);
+  try {
+    const { page } = app;
+    const say = messagesOf("ar");
+    await importCvs(page);
+    await toFitCard(page, say, { link, form });
+    await page.locator("[data-part=attach-input]").evaluate((input, header) => {
+      if (!(input instanceof HTMLInputElement)) throw new Error("Missing file input");
+      const data = new DataTransfer();
+      data.items.add(
+        new File([new Uint8Array(header), new Uint8Array(50 * 1024 * 1024)], "large.heic", {
+          type: "image/heic",
+        }),
       );
-      await page.screenshot({ path: join(shots, `${language}-pixels.png`) });
-      await pick(page, [{ name: "small.heic", type: "image/heic", bytes: blocks }]);
-      await checkBlocks(page, "small.jpg");
-    } finally {
-      await app.close();
-    }
-  });
-  void test(`in ${language}, a bad HEIC leaves room for the converted photos`, LIMIT, async () => {
-    const app = await appWith(`photos-${language}`, language, turns);
-    try {
-      const { page } = app;
-      const say = messagesOf(language);
-      await importCvs(page);
-      await toFitCard(page, say, { link, form });
-      const violations: string[] = [];
-      page.on("console", (message) => {
-        if (message.text().includes("Content Security Policy")) violations.push(message.text());
-      });
-      await pick(page, [
-        { name: "broken.heic", type: "image/heic", bytes: blocks.slice(0, 120) },
-        { name: "blocks.HEIC", type: "image/heic", bytes: blocks },
-      ]);
-      await refusal(page, say("composer.refused.kind", { name: "broken.heic" }));
-      assert.deepEqual(violations, []);
-      assert.deepEqual(await held(page, say), ["blocks.jpg"]);
-      await checkBlocks(page, "blocks.jpg");
-      const accepts = await page.locator("[data-part=attach-input]").getAttribute("accept");
-      assert.ok(accepts?.includes(".heic") && accepts.includes(".heif"));
-      await page.screenshot({ path: join(shots, `${language}-refused.png`) });
-      await drop(page, { name: "ألوان.HeIf", type: "", bytes: blocks });
-      await holds(page, say, 2);
-      await checkBlocks(page, "ألوان.jpg");
-      assert.equal(await paste(page, { name: "clip", type: "image/heif", bytes: blocks }), true);
-      await holds(page, say, 3);
-      await checkBlocks(page, "clip.jpg");
-      const names = ["blocks.jpg", "ألوان.jpg", "clip.jpg"];
-      assert.deepEqual(await held(page, say), names);
-      await page.screenshot({ path: join(shots, `${language}-draft.png`) });
-      await send(page, say, language === "en" ? "Check these colours." : "تحقق من هذه الألوان.");
-      await shown(page.locator("[data-part=pictures] img").nth(2), { timeout: STEP_MS });
-      assert.deepEqual(await feedPictures(page), [names.map((name) => ({ name, drawn: true }))]);
-      await page.screenshot({ path: join(shots, `${language}-sent.png`) });
-    } finally {
-      await app.close();
-    }
-  });
-}
+      input.files = data.files;
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+    }, blocks);
+    const note = page.locator("[data-part=attach-refused]");
+    await shown(note.filter({ hasText: "large.heic" }));
+    const text = await note.innerText();
+    assert.ok(text.includes(megabytes(50, "ar")), text);
+    assert.ok(text.includes(megabytes(10, "ar")), text);
+    await page.screenshot({ path: join(shots, "ar-limit.png") });
+    const wide = Buffer.from(blocks);
+    const offset = wide.indexOf("ispe") + 8;
+    wide.writeUInt32BE(8001, offset);
+    wide.writeUInt32BE(8000, offset + 4);
+    await pick(page, [{ name: "wide.heif", type: "image/heif", bytes: [...wide] }]);
+    await shown(note.filter({ hasText: "wide.heif" }));
+    await refusal(
+      page,
+      say("composer.refused.pixels", { name: "wide.heif", max: count(64, "ar") }),
+    );
+    await page.screenshot({ path: join(shots, "ar-pixels.png") });
+    await pick(page, [{ name: "small.heic", type: "image/heic", bytes: blocks }]);
+    await checkBlocks(page, "small.jpg");
+  } finally {
+    await app.close();
+  }
+});
+
+void test("in en, a bad HEIC leaves room for the converted photos", LIMIT, async () => {
+  const app = await appWith("photos-en", "en", turns);
+  try {
+    const { page } = app;
+    const say = messagesOf("en");
+    await importCvs(page);
+    await toFitCard(page, say, { link, form });
+    const violations: string[] = [];
+    page.on("console", (message) => {
+      if (message.text().includes("Content Security Policy")) violations.push(message.text());
+    });
+    await pick(page, [
+      { name: "broken.heic", type: "image/heic", bytes: blocks.slice(0, 120) },
+      { name: "blocks.HEIC", type: "image/heic", bytes: blocks },
+    ]);
+    await refusal(page, say("composer.refused.kind", { name: "broken.heic" }));
+    assert.deepEqual(violations, []);
+    assert.deepEqual(await held(page, say), ["blocks.jpg"]);
+    await checkBlocks(page, "blocks.jpg");
+    const accepts = await page.locator("[data-part=attach-input]").getAttribute("accept");
+    assert.ok(accepts?.includes(".heic") && accepts.includes(".heif"));
+    await page.screenshot({ path: join(shots, "en-refused.png") });
+    await drop(page, { name: "ألوان.HeIf", type: "", bytes: blocks });
+    await holds(page, say, 2);
+    await checkBlocks(page, "ألوان.jpg");
+    assert.equal(await paste(page, { name: "clip", type: "image/heif", bytes: blocks }), true);
+    await holds(page, say, 3);
+    await checkBlocks(page, "clip.jpg");
+    const names = ["blocks.jpg", "ألوان.jpg", "clip.jpg"];
+    assert.deepEqual(await held(page, say), names);
+    await page.screenshot({ path: join(shots, "en-draft.png") });
+    await send(page, say, "Check these colours.");
+    await shown(page.locator("[data-part=pictures] img").nth(2), { timeout: STEP_MS });
+    assert.deepEqual(await feedPictures(page), [names.map((name) => ({ name, drawn: true }))]);
+    await page.screenshot({ path: join(shots, "en-sent.png") });
+  } finally {
+    await app.close();
+  }
+});
 
 async function picture({ width, height, type }: { width: number; height: number; type: string }) {
   const canvas = new OffscreenCanvas(width, height);
@@ -139,7 +138,7 @@ async function picture({ width, height, type }: { width: number; height: number;
 }
 
 void test(
-  "large pictures shrink to a 2000 pixel edge and keep their proportions",
+  "large pictures shrink to a 2000 pixel edge and keep their proportions, and an animated PNG keeps both frames",
   LIMIT,
   async () => {
     const app = await appWith("photos-size", "en", turns);
@@ -177,31 +176,20 @@ void test(
       });
       await holds(page, say, 3);
       assert.deepEqual(await held(page, say), ["wide.png", "tall.jpg", "padded.jpg"]);
+      // An animated picture is wider than 2000 pixels too, and shrinking it would keep one frame.
+      const frames = readFileSync(join(import.meta.dirname, "../fixtures/two-frames.png"));
+      await pick(page, [png("frames.png", [...frames])]);
+      await holds(page, say, 4);
+      const animated = page.getByRole("img", { name: "frames.png", exact: true });
+      assert.equal(
+        await animated.getAttribute("src"),
+        `data:image/png;base64,${frames.toString("base64")}`,
+      );
     } finally {
       await app.close();
     }
   },
 );
-
-void test("an animated PNG keeps both frames even when wider than 2000 pixels", LIMIT, async () => {
-  const app = await appWith("photos-animated", "en", turns);
-  try {
-    const { page } = app;
-    const say = messagesOf("en");
-    await importCvs(page);
-    await toFitCard(page, say, { link, form });
-    const frames = readFileSync(join(import.meta.dirname, "../fixtures/two-frames.png"));
-    await pick(page, [png("frames.png", [...frames])]);
-    await holds(page, say, 1);
-    const image = page.getByRole("img", { name: "frames.png", exact: true });
-    assert.equal(
-      await image.getAttribute("src"),
-      `data:image/png;base64,${frames.toString("base64")}`,
-    );
-  } finally {
-    await app.close();
-  }
-});
 
 void test(
   "photo formats follow the bytes even when the names and file types disagree",

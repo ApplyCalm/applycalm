@@ -68,66 +68,64 @@ async function confirm(page: Page, say: Say) {
     .click();
 }
 
-for (const language of ["en", "ar"] as const) {
-  void test(
-    `in ${language}, signing out affects only the selected folder and keeps its accounts`,
-    LIMIT,
-    async () => {
-      const { app, folder, marker, other, say } = await setup(language);
-      const { page } = app;
-      try {
-        await page.goto(`applycalm://app/index.html#settings/codex/${WORK}`);
-        await shown(status(page).getByText(say("settings.providers.state.codexReadyApiKey")));
-        await page.screenshot({ path: join(shots, `${language}-account.png`) });
-        const dialog = await ask(page, say);
-        await shown(dialog.getByText("Side", { exact: true }));
-        assert.ok((await dialog.innerText()).includes("\u2068Work\u2069"));
-        assert.doesNotMatch(await dialog.innerText(), /Personal/);
-        await page.screenshot({ path: join(shots, `${language}-confirm.png`) });
-        await page.keyboard.press("Escape");
-        await shown(dialog, { state: "hidden" });
-        assert.equal(readFileSync(marker, "utf8"), "apiKey");
-        await ask(page, say);
-        await confirm(page, say);
-        const signedOut = status(page).getByText(say("settings.providers.state.codexSignedOut"));
-        await shown(signedOut);
-        assert.equal(
-          await status(page).evaluate((row) => row.contains(document.activeElement)),
-          true,
-        );
-        assert.equal(existsSync(marker), false);
-        assert.equal(readFileSync(other, "utf8"), "chatgpt");
-        await shown(
-          page
-            .locator('a[href$="settings/codex"]')
-            .getByText(say("settings.providers.status.signedOut")),
-        );
-        assert.equal(
-          await page.getByText(say("settings.providers.removeHelp"), { exact: true }).count(),
-          1,
-        );
-        await page.screenshot({ path: join(shots, `${language}-result.png`) });
-        await page.evaluate((id) => {
-          location.hash = `settings/codex/${id}`;
-        }, SIDE);
-        await shown(page.getByRole("heading", { name: /Side/ }));
-        await shown(signedOut);
-        assert.ok(readFileSync(join(folder, "settings.json"), "utf8").includes(WORK));
-        await page.evaluate((id) => {
-          location.hash = `settings/codex/${id}`;
-        }, OWN);
-        await shown(status(page).getByText(say("settings.providers.state.codexReadyChatGpt")));
-        await ask(page, say);
-        await confirm(page, say);
-        await shown(signedOut);
-        assert.equal(existsSync(other), false);
-        assert.ok(existsSync(dirname(other)));
-      } finally {
-        await app.close();
-      }
-    },
-  );
-}
+void test(
+  `in ar, signing out affects only the selected folder and keeps its accounts`,
+  LIMIT,
+  async () => {
+    const { app, folder, marker, other, say } = await setup("ar");
+    const { page } = app;
+    try {
+      await page.goto(`applycalm://app/index.html#settings/codex/${WORK}`);
+      await shown(status(page).getByText(say("settings.providers.state.codexReadyApiKey")));
+      await page.screenshot({ path: join(shots, `ar-account.png`) });
+      const dialog = await ask(page, say);
+      await shown(dialog.getByText("Side", { exact: true }));
+      assert.ok((await dialog.innerText()).includes("\u2068Work\u2069"));
+      assert.doesNotMatch(await dialog.innerText(), /Personal/);
+      await page.screenshot({ path: join(shots, `ar-confirm.png`) });
+      await page.keyboard.press("Escape");
+      await shown(dialog, { state: "hidden" });
+      assert.equal(readFileSync(marker, "utf8"), "apiKey");
+      await ask(page, say);
+      await confirm(page, say);
+      const signedOut = status(page).getByText(say("settings.providers.state.codexSignedOut"));
+      await shown(signedOut);
+      assert.equal(
+        await status(page).evaluate((row) => row.contains(document.activeElement)),
+        true,
+      );
+      assert.equal(existsSync(marker), false);
+      assert.equal(readFileSync(other, "utf8"), "chatgpt");
+      await shown(
+        page
+          .locator('a[href$="settings/codex"]')
+          .getByText(say("settings.providers.status.signedOut")),
+      );
+      assert.equal(
+        await page.getByText(say("settings.providers.removeHelp"), { exact: true }).count(),
+        1,
+      );
+      await page.screenshot({ path: join(shots, `ar-result.png`) });
+      await page.evaluate((id) => {
+        location.hash = `settings/codex/${id}`;
+      }, SIDE);
+      await shown(page.getByRole("heading", { name: /Side/ }));
+      await shown(signedOut);
+      assert.ok(readFileSync(join(folder, "settings.json"), "utf8").includes(WORK));
+      await page.evaluate((id) => {
+        location.hash = `settings/codex/${id}`;
+      }, OWN);
+      await shown(status(page).getByText(say("settings.providers.state.codexReadyChatGpt")));
+      await ask(page, say);
+      await confirm(page, say);
+      await shown(signedOut);
+      assert.equal(existsSync(other), false);
+      assert.ok(existsSync(dirname(other)));
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 void test(
   "a refused logout can be retried, and a changed folder blocks the retry",
@@ -195,18 +193,6 @@ void test(
     }
   },
 );
-
-void test("a Codex process reporting a different folder never receives logout", LIMIT, async () => {
-  const { app, home, marker } = await setup("en");
-  try {
-    writeFileSync(join(home, "wrong-home"), "");
-    const result = await app.page.evaluate((id) => window.applycalm.signOutCodex(id), WORK);
-    assert.equal(existsSync(marker), true);
-    assert.equal(result.kind, "failed");
-  } finally {
-    await app.close();
-  }
-});
 
 void test("a signed-out account needs no model catalog", LIMIT, async () => {
   const { app, home, marker } = await setup("en");

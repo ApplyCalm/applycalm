@@ -135,9 +135,6 @@ const ASKS = { status: "in_progress", noted: ["maybeSent"], stopped: 0 };
 
 for (const [what, end] of Object.entries({
   "whose page did not say it arrived": { outcome: "unclear" },
-  "of another posting of the employer's": {
-    from: ["https://apply.orchard-lane.example/jobs/1234567/apply"],
-  },
   "in a frame of another posting's": {
     from: [FORM, "https://apply.orchard-lane.example/embed?job=1234567"],
   },

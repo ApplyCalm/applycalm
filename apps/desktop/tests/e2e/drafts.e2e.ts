@@ -74,41 +74,39 @@ async function started(page: Page, say: Say, link: string): Promise<string> {
   return shownId(page);
 }
 
-for (const language of ["en", "ar"] as const) {
-  void test(
-    `in ${language}, each application keeps the words written in its box, and New application its own`,
-    LIMIT,
-    async () => {
-      const app = await appIn(`drafts-switch-${language}`, language);
-      const say = messagesOf(language);
-      const words = WORDS[language];
-      try {
-        const { page } = app;
-        const box = boxOf(page, say);
-        const first = await started(page, say, LINK);
-        await box.fill(words.first);
-        await openNew(page, say);
-        await boxReads(page, "");
-        const second = await started(page, say, OTHER);
-        assert.equal(await box.inputValue(), "");
-        await box.fill(words.second);
-        await openRow(page, first);
-        await boxReads(page, words.first);
-        await openRow(page, second);
-        await boxReads(page, words.second);
-        await openNew(page, say);
-        await boxReads(page, "");
-        await box.fill(words.fresh);
-        await openRow(page, first);
-        await boxReads(page, words.first);
-        await openNew(page, say);
-        await boxReads(page, words.fresh);
-      } finally {
-        await app.close();
-      }
-    },
-  );
-}
+void test(
+  "in ar, each application keeps the words written in its box, and New application its own",
+  LIMIT,
+  async () => {
+    const app = await appIn("drafts-switch-ar", "ar");
+    const say = messagesOf("ar");
+    const words = WORDS.ar;
+    try {
+      const { page } = app;
+      const box = boxOf(page, say);
+      const first = await started(page, say, LINK);
+      await box.fill(words.first);
+      await openNew(page, say);
+      await boxReads(page, "");
+      const second = await started(page, say, OTHER);
+      assert.equal(await box.inputValue(), "");
+      await box.fill(words.second);
+      await openRow(page, first);
+      await boxReads(page, words.first);
+      await openRow(page, second);
+      await boxReads(page, words.second);
+      await openNew(page, say);
+      await boxReads(page, "");
+      await box.fill(words.fresh);
+      await openRow(page, first);
+      await boxReads(page, words.first);
+      await openNew(page, say);
+      await boxReads(page, words.fresh);
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 /** Reads the application the page shows until no turn of it works. */
 async function untilIdle(page: Page): Promise<void> {

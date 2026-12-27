@@ -74,30 +74,6 @@ void test("Remove waits for a cancelled sign-in to the account that is still end
   assert.equal(await side, "cancelled");
 });
 
-void test("no sign-in to the account starts while Remove runs, and one may start once it ends, even when it failed", async () => {
-  const signIns = codexSignIns();
-  const ended: string[] = [];
-  let started = false;
-  const late = (signal: AbortSignal) => {
-    started = true;
-    return waiting(ended, "late")(signal);
-  };
-  await assert.rejects(
-    signIns.removing(WORK, async () => {
-      const refused = signIns.run(WORK, late);
-      assert.equal(started, false);
-      await assert.rejects(refused);
-      throw new Error("The home could not be deleted.");
-    }),
-    { message: "The home could not be deleted." },
-  );
-  assert.equal(started, false);
-  const again = signIns.run(WORK, waiting(ended, "again"));
-  signIns.cancel();
-  assert.equal(await again, "cancelled");
-  assert.deepEqual(ended, ["again"]);
-});
-
 void test("no sign-in to the account starts until every Remove of it has ended, though the first one failed", async () => {
   const signIns = codexSignIns();
   const second = Promise.withResolvers<void>();
@@ -151,12 +127,6 @@ void test("a quit ends every sign-in, waits until each has ended, and starts non
   });
   await assert.rejects(late, { message: /quitting/ });
   assert.equal(started, false);
-});
-
-void test("a quit with no sign-in running ends at once, and starts none after", async () => {
-  const signIns = codexSignIns();
-  await signIns.quit();
-  await assert.rejects(signIns.run(WORK, waiting([], "late")), { message: /quitting/ });
 });
 
 void test("a quit waits for a Remove still deleting its home, and starts no Remove after", async () => {

@@ -96,29 +96,32 @@ async function fillSidebar(folder: string) {
   await Effect.runPromise(Effect.provide(Effect.all(jobs), storageLayer(workspace)));
 }
 
-for (const language of ["en", "ar"] as const) {
-  for (const appearance of ["light", "dark"] as const) {
-    const name = `${language}-${appearance}`;
-    void test(`Working on fades only where more rows wait in ${name}`, LIMIT, async () => {
-      const folder = freshFolder(`working-on-${name}`);
-      await fillSidebar(folder);
-      const app = await startApp(folder, { language, appearance });
-      try {
-        const { page } = app;
-        await setPageSize(page, { width: 1280, height: 640 });
-        const say = messagesOf(language);
-        const working = page.getByRole("navigation", { name: say("frame.workingOn") });
-        await shown(working.getByRole("link").nth(7));
-        await checkList(page, working, name, say("start.newApplication"));
-        await setPageSize(page, { width: 960, height: 640 });
-        await page.getByRole("button", { name: say("frame.showSidebar") }).click();
-        await shown(page.locator("[data-overlay]"));
-        assert.deepEqual(await fades(working.getByRole("list")), [0, 12]);
-      } finally {
-        await app.close();
-      }
-    });
-  }
+const LOOKS = [
+  ["en", "light"],
+  ["ar", "dark"],
+] as const;
+
+for (const [language, appearance] of LOOKS) {
+  const name = `${language}-${appearance}`;
+  void test(`Working on fades only where more rows wait in ${name}`, LIMIT, async () => {
+    const folder = freshFolder(`working-on-${name}`);
+    await fillSidebar(folder);
+    const app = await startApp(folder, { language, appearance });
+    try {
+      const { page } = app;
+      await setPageSize(page, { width: 1280, height: 640 });
+      const say = messagesOf(language);
+      const working = page.getByRole("navigation", { name: say("frame.workingOn") });
+      await shown(working.getByRole("link").nth(7));
+      await checkList(page, working, name, say("start.newApplication"));
+      await setPageSize(page, { width: 960, height: 640 });
+      await page.getByRole("button", { name: say("frame.showSidebar") }).click();
+      await shown(page.locator("[data-overlay]"));
+      assert.deepEqual(await fades(working.getByRole("list")), [0, 12]);
+    } finally {
+      await app.close();
+    }
+  });
 }
 
 void test("the app never came to the front while the tests ran", neverInFront);

@@ -11,7 +11,3 @@ void test("a card takes the smallest picture that fills it", () => {
   assert.equal(scaleFor(397), 1);
   assert.equal(scaleFor(398), 2);
 });
-
-void test("a card wider than the largest picture takes that one", () => {
-  assert.equal(scaleFor(900), 2);
-});

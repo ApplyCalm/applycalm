@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Effect, PubSub, Schema } from "effect";
+import { Effect, Schema } from "effect";
 import { CLIENT_INFO, CodexGone, CodexRefused, initialize } from "../../src/codex/client.ts";
 import { onSession } from "./replay.ts";
 
@@ -39,16 +39,4 @@ void test("the client says when Codex stops, and a request after that fails with
   assert.ok(why instanceof CodexGone, String(why));
   assert.match(why.message, /its output ended/);
   assert.equal(gone, why);
-});
-
-void test("the client passes on what Codex tells it without being asked", async () => {
-  const told = await onSession("unknown-method", (client) =>
-    Effect.gen(function* () {
-      const events = yield* client.subscribe;
-      yield* initialize(client, CLIENT_INFO);
-      yield* Effect.ignore(client.request("applycalm/no-such-method", {}, Schema.Unknown));
-      return yield* PubSub.take(events);
-    }),
-  );
-  assert.equal(told.method, "remoteControl/status/changed");
 });

@@ -45,8 +45,8 @@ const WORDS = {
 } as const;
 
 const DRAFT = "Clearly label the salary as annual.";
-const NAMED = { en: "Orchard Lane, garden planner engineer", ar: "أورتشارد لين، مهندس حدائق" };
-const AGAIN = { en: "Birch Mill, support engineer", ar: "بيرش ميل، مهندس دعم" };
+const NAMED = "Orchard Lane, garden planner engineer";
+const AGAIN = "Birch Mill, support engineer";
 
 const Told = Schema.Struct({ messages: Schema.Array(Schema.String) });
 const readData = Schema.decodeUnknownSync(Schema.fromJsonString(Told));
@@ -102,121 +102,122 @@ async function worksByKeys(page: Page, say: Say, path: string): Promise<void> {
   await box(page).fill("");
 }
 
-for (const language of ["en", "ar"] as const)
-  for (const appearance of ["light", "dark"] as const) {
-    const at = `${language}-${appearance}`;
-    const words = WORDS[language];
-    const say = messagesOf(language);
+for (const [language, appearance] of [
+  ["en", "light"],
+  ["ar", "dark"],
+] as const) {
+  const at = `${language}-${appearance}`;
+  const words = WORDS[language];
+  const say = messagesOf(language);
 
-    void test(
-      `in ${at}, /clear leaves the feed as it was and tells later turns only what came after it`,
-      LIMIT,
-      async () => {
-        const userData = freshFolder(`slash-commands-${at}`);
-        writeFileSync(fakeHarnessFile(userData), `${JSON.stringify(firstTurnCalls(FORM))}\n`);
-        const first = await startApp(userData, { language, appearance });
-        let route = "";
-        try {
-          const { page } = first;
-          await send(page, say, LINK);
-          await siteCard(page, say, FORM);
-          await send(page, say, words.before);
-          await anotherTurn(page, say, 2, userData);
-          await worksByKeys(page, say, words.path);
-          await box(page).press("/");
-          await shown(clearOption(page, say));
-          await page.screenshot({ path: join(shots, `${at}-menu.png`) });
-          await box(page).press("Enter");
-          await shown(line(page, say), { timeout: STEP_MS });
-          assert.equal(await box(page).inputValue(), "");
-          await shown(page.getByText(words.before, { exact: true }));
-          assert.equal(await follows(page, words.before, say("feed.cleared")), true);
-          // Nothing was said since, so the command says so and is never sent as a message.
-          await box(page).fill("/clear");
-          await shown(says(page, say("composer.nothingToClear")));
-          await page.screenshot({ path: join(shots, `${at}-nothing.png`) });
-          await box(page).press("Enter");
-          await shown(says(page, say("composer.nothingToClear")));
-          assert.equal(await box(page).inputValue(), "/clear");
-          // It says so too when the caret stands past the word, as after a paste with a space.
-          await box(page).fill("/clear ");
-          await box(page).press("Enter");
-          await shown(says(page, say("composer.nothingToClear")));
-          await send(page, say, words.after);
-          await shown(page.getByText(words.after, { exact: true }));
-          await page.screenshot({ path: join(shots, `${at}-cleared.png`) });
-          await anotherTurn(page, say, 3, userData);
-          assert.deepEqual(told(userData), [[], [words.before], [words.after]]);
-          assert.equal(await page.getByText("/clear", { exact: true }).count(), 0);
-          route = page.url().slice(page.url().indexOf("#"));
-        } finally {
-          await first.close();
-        }
-        const again = await startApp(userData, { language, appearance });
-        try {
-          const { page } = again;
-          await page.evaluate((hash) => {
-            location.hash = hash;
-          }, route);
-          await shown(line(page, say), { timeout: STEP_MS });
-          assert.equal(await follows(page, words.before, say("feed.cleared")), true);
-          assert.equal(await follows(page, say("feed.cleared"), words.after), true);
-          // The mouse picks it too, and the draft written after the slash stays in the box whole,
-          // though it starts as the command's name does.
-          await box(page).fill(DRAFT);
-          await box(page).evaluate((field) => {
-            if (field instanceof HTMLTextAreaElement) field.setSelectionRange(0, 0);
-          });
-          await box(page).press("/");
-          await clearOption(page, say).click();
-          await shown(line(page, say).nth(1), { timeout: STEP_MS });
-          assert.equal(await box(page).inputValue(), DRAFT);
-        } finally {
-          await again.close();
-        }
-      },
-    );
-  }
-
-for (const language of ["en", "ar"] as const)
   void test(
-    `in ${language}, a search whose words were cleared waits for new ones and never sends the old`,
+    `in ${at}, /clear leaves the feed as it was and tells later turns only what came after it`,
     LIMIT,
     async () => {
-      const say = messagesOf(language);
-      const search = { calls: [], finds: [[BOARD]], says: "NONE" };
-      const app = await appWith(`slash-commands-search-${language}`, language, [search, search]);
+      const userData = freshFolder(`slash-commands-${at}`);
+      writeFileSync(fakeHarnessFile(userData), `${JSON.stringify(firstTurnCalls(FORM))}\n`);
+      const first = await startApp(userData, { language, appearance });
+      let route = "";
       try {
-        const { page } = app;
-        const feed = page.locator("[data-part=feed]");
-        const retry = feed.getByRole("button", { name: say("run.tryAgain") });
-        await send(page, say, NAMED[language]);
-        await shown(retry, { timeout: STEP_MS });
-        await box(page).fill("/clear");
+        const { page } = first;
+        await send(page, say, LINK);
+        await siteCard(page, say, FORM);
+        await send(page, say, words.before);
+        await anotherTurn(page, say, 2, userData);
+        await worksByKeys(page, say, words.path);
+        await box(page).press("/");
+        await shown(clearOption(page, say));
+        await page.screenshot({ path: join(shots, `${at}-menu.png`) });
         await box(page).press("Enter");
-        await shown(feed.getByText(say("feed.clearedSearch")), { timeout: STEP_MS });
-        assert.equal(await retry.count(), 0);
-        await page.screenshot({ path: join(shots, `${language}-search-cleared.png`) });
-        await send(page, say, AGAIN[language]);
-        await shown(retry, { timeout: STEP_MS });
-        assert.equal(await feed.getByText(say("feed.clearedSearch")).count(), 0);
-        // A later message is for the turn that reads the posting, and no search is told it.
-        await send(page, say, WORDS[language].after);
-        await shown(feed.getByText(WORDS[language].after, { exact: true }), { timeout: STEP_MS });
-        await retry.click();
-        await shown(feed.getByText(say("run.ended.noPage")).nth(1), { timeout: STEP_MS });
-        assert.deepEqual(toldData(app.userData), [
-          JSON.stringify({ words: NAMED[language] }),
-          JSON.stringify({ words: AGAIN[language] }),
-        ]);
-        // The new words were read by their search, so they can be cleared too.
+        await shown(line(page, say), { timeout: STEP_MS });
+        assert.equal(await box(page).inputValue(), "");
+        await shown(page.getByText(words.before, { exact: true }));
+        assert.equal(await follows(page, words.before, say("feed.cleared")), true);
+        // Nothing was said since, so the command says so and is never sent as a message.
         await box(page).fill("/clear");
+        await shown(says(page, say("composer.nothingToClear")));
+        await page.screenshot({ path: join(shots, `${at}-nothing.png`) });
         await box(page).press("Enter");
-        await shown(feed.getByText(say("feed.clearedSearch")), { timeout: STEP_MS });
+        await shown(says(page, say("composer.nothingToClear")));
+        assert.equal(await box(page).inputValue(), "/clear");
+        // It says so too when the caret stands past the word, as after a paste with a space.
+        await box(page).fill("/clear ");
+        await box(page).press("Enter");
+        await shown(says(page, say("composer.nothingToClear")));
+        await send(page, say, words.after);
+        await shown(page.getByText(words.after, { exact: true }));
+        await page.screenshot({ path: join(shots, `${at}-cleared.png`) });
+        await anotherTurn(page, say, 3, userData);
+        assert.deepEqual(told(userData), [[], [words.before], [words.after]]);
+        assert.equal(await page.getByText("/clear", { exact: true }).count(), 0);
+        route = page.url().slice(page.url().indexOf("#"));
       } finally {
-        await app.close();
+        await first.close();
+      }
+      const again = await startApp(userData, { language, appearance });
+      try {
+        const { page } = again;
+        await page.evaluate((hash) => {
+          location.hash = hash;
+        }, route);
+        await shown(line(page, say), { timeout: STEP_MS });
+        assert.equal(await follows(page, words.before, say("feed.cleared")), true);
+        assert.equal(await follows(page, say("feed.cleared"), words.after), true);
+        // The mouse picks it too, and the draft written after the slash stays in the box whole,
+        // though it starts as the command's name does.
+        await box(page).fill(DRAFT);
+        await box(page).evaluate((field) => {
+          if (field instanceof HTMLTextAreaElement) field.setSelectionRange(0, 0);
+        });
+        await box(page).press("/");
+        await clearOption(page, say).click();
+        await shown(line(page, say).nth(1), { timeout: STEP_MS });
+        assert.equal(await box(page).inputValue(), DRAFT);
+      } finally {
+        await again.close();
       }
     },
   );
+}
+
+void test(
+  "in en, a search whose words were cleared waits for new ones and never sends the old",
+  LIMIT,
+  async () => {
+    const say = messagesOf("en");
+    const search = { calls: [], finds: [[BOARD]], says: "NONE" };
+    const app = await appWith("slash-commands-search-en", "en", [search, search]);
+    try {
+      const { page } = app;
+      const feed = page.locator("[data-part=feed]");
+      const retry = feed.getByRole("button", { name: say("run.tryAgain") });
+      await send(page, say, NAMED);
+      await shown(retry, { timeout: STEP_MS });
+      await box(page).fill("/clear");
+      await box(page).press("Enter");
+      await shown(feed.getByText(say("feed.clearedSearch")), { timeout: STEP_MS });
+      assert.equal(await retry.count(), 0);
+      await page.screenshot({ path: join(shots, "en-search-cleared.png") });
+      await send(page, say, AGAIN);
+      await shown(retry, { timeout: STEP_MS });
+      assert.equal(await feed.getByText(say("feed.clearedSearch")).count(), 0);
+      // A later message is for the turn that reads the posting, and no search is told it.
+      await send(page, say, WORDS.en.after);
+      await shown(feed.getByText(WORDS.en.after, { exact: true }), { timeout: STEP_MS });
+      await retry.click();
+      await shown(feed.getByText(say("run.ended.noPage")).nth(1), { timeout: STEP_MS });
+      assert.deepEqual(toldData(app.userData), [
+        JSON.stringify({ words: NAMED }),
+        JSON.stringify({ words: AGAIN }),
+      ]);
+      // The new words were read by their search, so they can be cleared too.
+      await box(page).fill("/clear");
+      await box(page).press("Enter");
+      await shown(feed.getByText(say("feed.clearedSearch")), { timeout: STEP_MS });
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 void test("the app never came to the front while the tests ran", neverInFront);

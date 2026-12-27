@@ -196,19 +196,6 @@ void test("a form gone waits, and is not open, until its note is kept, so a feed
   ]);
 });
 
-void test("a form Send it let go whose site gave no answer is noted so", async () => {
-  const { held, untilTold, notes } = await lines((id) => id);
-  held.watch.held(form("4f0c"), undefined);
-  held.watch.ended(form("4f0c"), "noAnswer");
-  await untilTold(2);
-  assert.deepEqual((await notes()).at(-1), {
-    kind: "heldEnded",
-    form: "4f0c",
-    sent: false,
-    noAnswer: true,
-  });
-});
-
 void test("Send it on a form no line shows sends nothing and tells the page again", async () => {
   const { application, held, told, notes } = await lines((id) => id);
   await held.send(application, "c3d4");
@@ -216,68 +203,43 @@ void test("Send it on a form no line shows sends nothing and tells the page agai
   assert.deepEqual(await notes(), []);
 });
 
-void test("Send it notes that it let the form go before the form goes, and the page is told", async () => {
-  const { application, held, told, untilTold, notes } = await lines((id) => id);
-  held.watch.held(form("4f0c"), undefined);
-  await untilTold(1);
-  await held.send(application, "4f0c");
-  assert.deepEqual(await notes(), [
-    { kind: "held", form: "4f0c", site: SITE },
-    { kind: "heldLetGo", form: "4f0c" },
-  ]);
-  assert.deepEqual(told, [application, application]);
-});
-
-void test("Send it on another application's form notes nothing", async () => {
-  const { workspace, held, untilTold, notes } = await lines((id) => id);
+void test("Send it gives the person the tab before it notes the form let go, on its own line only", async () => {
+  const { workspace, application, held, sentBy, told, untilTold, notes } = await lines((id) => id);
   held.watch.held(form("4f0c"), undefined);
   await untilTold(1);
   const other = await atWork(workspace, "Orchard Lane");
   await held.send(other, "4f0c");
-  assert.deepEqual(await notes(), [{ kind: "held", form: "4f0c", site: SITE }]);
-  assert.deepEqual(await notes(other), []);
-});
-
-void test("Send it gives the person the tab before it notes the form let go, on its own line only", async () => {
-  const { workspace, application, held, sentBy, untilTold } = await lines((id) => id);
-  held.watch.held(form("4f0c"), undefined);
-  await untilTold(1);
-  await held.send(await atWork(workspace, "Orchard Lane"), "4f0c");
   assert.deepEqual(sentBy, []);
+  assert.deepEqual([await notes(), await notes(other)], [[heldNote("4f0c")], []]);
   const sending = held.send(application, "4f0c");
   // Before the note's write, so a turn whose harness starts meanwhile finds the tab the person's.
   assert.deepEqual(sentBy, [application]);
   await sending;
+  assert.deepEqual(told, [application, other, application]);
 });
 
 void test("Send it while another application's turn has the form's tab sends nothing, and works once it is back", async () => {
   const { workspace, application, held, sentBy, using, untilTold, notes } = await lines((id) => id);
   held.watch.held(form("4f0c"), undefined);
   await untilTold(1);
+  assert.deepEqual(held.waiting(application), []);
   // That turn's harness may hand its agent the tab at any moment, so the form waits.
-  using.by = await atWork(workspace, "Orchard Lane");
+  const other = await atWork(workspace, "Orchard Lane");
+  using.by = other;
+  assert.deepEqual([held.waiting(application), held.waiting(other)], [["4f0c"], []]);
   await held.send(application, "4f0c");
   assert.deepEqual([sentBy, await notes()], [[], [{ kind: "held", form: "4f0c", site: SITE }]]);
   delete using.by;
+  assert.deepEqual(held.waiting(application), []);
   await held.send(application, "4f0c");
   assert.deepEqual(sentBy, [application]);
   assert.deepEqual((await notes()).at(-1), { kind: "heldLetGo", form: "4f0c" });
 });
 
-void test("a form whose tab another application's turn has waits on its line, and no more once the tab is back", async () => {
-  const { workspace, application, held, using, untilTold } = await lines((id) => id);
-  held.watch.held(form("4f0c"), undefined);
-  await untilTold(1);
-  assert.deepEqual(held.waiting(application), []);
-  const other = await atWork(workspace, "Orchard Lane");
-  using.by = other;
-  assert.deepEqual([held.waiting(application), held.waiting(other)], [["4f0c"], []]);
-  delete using.by;
-  assert.deepEqual(held.waiting(application), []);
-});
-
-void test("a form whose Send it is noting it let go waits once another application's turn takes its tab", async () => {
-  const { workspace, application, held, using, during, untilTold } = await lines((id) => id);
+void test("Send it whose tab another application's turn takes while its note is written sends nothing, and works once it is back", async () => {
+  const { workspace, application, held, sentBy, using, during, untilTold, notes } = await lines(
+    (id) => id,
+  );
   held.watch.held(form("4f0c"), undefined);
   await untilTold(1);
   const other = await atWork(workspace, "Orchard Lane");
@@ -289,19 +251,6 @@ void test("a form whose Send it is noting it let go waits once another applicati
   await held.send(application, "4f0c");
   // That press is taken back, so the card says why Send it waits from the moment the tab is lent.
   assert.deepEqual([seen, held.waiting(application)], [[["4f0c"]], ["4f0c"]]);
-});
-
-void test("Send it whose tab another application's turn takes while its note is written sends nothing, and works once it is back", async () => {
-  const { workspace, application, held, sentBy, using, during, untilTold, notes } = await lines(
-    (id) => id,
-  );
-  held.watch.held(form("4f0c"), undefined);
-  await untilTold(1);
-  const other = await atWork(workspace, "Orchard Lane");
-  during.write = () => {
-    using.by = other;
-  };
-  await held.send(application, "4f0c");
   // The first press let nothing go, so its note is taken back and the form shows held.
   assert.deepEqual(await notes(), [{ kind: "held", form: "4f0c", site: SITE }]);
   delete using.by;

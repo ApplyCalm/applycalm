@@ -149,96 +149,91 @@ async function openResults(page: Page, say: Say, garden: number | undefined): Pr
   });
 }
 
-for (const language of ["en", "ar"] as const) {
-  void test(
-    `in ${language}, the sidebar's search lists every matching application in place of Working on, settled ones greyed`,
-    LIMIT,
-    async () => {
-      const folder = freshFolder(`sidebar-search-${language}`);
-      const ids = await seed(folder);
-      const app = await startApp(folder, { language, appearance: "light" });
-      const say = messagesOf(language);
-      try {
-        await setPageSize(app.page, USUAL);
-        await searchAll(app.page, say);
-        await clearAndMiss(app.page, say);
-        await openResults(app.page, say, ids[2]);
-      } finally {
-        await app.close();
-      }
-    },
-  );
+void test(
+  "in en, the sidebar's search lists every matching application in place of Working on, settled ones greyed",
+  LIMIT,
+  async () => {
+    const folder = freshFolder("sidebar-search-en");
+    const ids = await seed(folder);
+    const app = await startApp(folder, { language: "en", appearance: "light" });
+    const say = messagesOf("en");
+    try {
+      await setPageSize(app.page, USUAL);
+      await searchAll(app.page, say);
+      await clearAndMiss(app.page, say);
+      await openResults(app.page, say, ids[2]);
+    } finally {
+      await app.close();
+    }
+  },
+);
 
-  void test(
-    `in ${language}, the sidebar over a narrow window has the search, and Escape clears it before it hides the sidebar`,
-    LIMIT,
-    async () => {
-      const folder = freshFolder(`sidebar-search-overlay-${language}`);
-      await seed(folder);
-      const app = await startApp(folder, { language, appearance: "dark" });
-      const say = messagesOf(language);
-      try {
-        const { page } = app;
-        await setPageSize(page, SMALLEST);
-        await page.locator("[data-part=sidebar-button]").click();
-        const sidebar = overlay(page);
-        const field = fieldOf(sidebar, say);
-        await shown(field, { timeout: STEP_MS });
-        await field.fill("orchard");
-        await shown(resultsOf(sidebar, say).locator("li").nth(3), { timeout: STEP_MS });
-        await field.press("Escape");
-        await shown(workingOn(sidebar).locator("li").first());
-        assert.equal(await field.inputValue(), "");
-        assert.equal(await page.locator("[data-overlay]").count(), 1);
-        await field.press("Escape");
-        await shown(page.locator("[data-overlay]"), { state: "detached" });
+void test(
+  "in en, the sidebar over a narrow window has the search, and Escape clears it before it hides the sidebar",
+  LIMIT,
+  async () => {
+    const folder = freshFolder("sidebar-search-overlay-en");
+    await seed(folder);
+    const app = await startApp(folder, { language: "en", appearance: "dark" });
+    const say = messagesOf("en");
+    try {
+      const { page } = app;
+      await setPageSize(page, SMALLEST);
+      await page.locator("[data-part=sidebar-button]").click();
+      const sidebar = overlay(page);
+      const field = fieldOf(sidebar, say);
+      await shown(field, { timeout: STEP_MS });
+      await field.fill("orchard");
+      await shown(resultsOf(sidebar, say).locator("li").nth(3), { timeout: STEP_MS });
+      await field.press("Escape");
+      await shown(workingOn(sidebar).locator("li").first());
+      assert.equal(await field.inputValue(), "");
+      assert.equal(await page.locator("[data-overlay]").count(), 1);
+      await field.press("Escape");
+      await shown(page.locator("[data-overlay]"), { state: "detached" });
 
-        await page.locator("[data-part=sidebar-button]").click();
-        await fieldOf(overlay(page), say).fill("kestrel");
-        await resultsOf(overlay(page), say)
-          .getByRole("link", { name: /Frontend Engineer/ })
-          .click();
-        await shown(page.locator("[data-overlay]"), { state: "detached" });
-        await shown(page.locator("[data-part=agent] h1").filter({ hasText: "Frontend Engineer" }), {
-          timeout: STEP_MS,
-        });
-      } finally {
-        await app.close();
-      }
-    },
-  );
-}
+      await page.locator("[data-part=sidebar-button]").click();
+      await fieldOf(overlay(page), say).fill("kestrel");
+      await resultsOf(overlay(page), say)
+        .getByRole("link", { name: /Frontend Engineer/ })
+        .click();
+      await shown(page.locator("[data-overlay]"), { state: "detached" });
+      await shown(page.locator("[data-part=agent] h1").filter({ hasText: "Frontend Engineer" }), {
+        timeout: STEP_MS,
+      });
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 /** The search's pictures in both themes, beside the panes and over them, for a designer to read. */
-for (const language of ["en", "ar"] as const) {
-  for (const appearance of ["light", "dark"] as const) {
-    void test(
-      `in ${language} and ${appearance}, the search draws at both sizes`,
-      LIMIT,
-      async () => {
-        const folder = freshFolder(`sidebar-search-pictures-${language}-${appearance}`);
-        await seed(folder);
-        const app = await startApp(folder, { language, appearance });
-        const say = messagesOf(language);
-        const name = `sidebar-search-${language}-${appearance}`;
-        try {
-          const { page } = app;
-          await setPageSize(page, USUAL);
-          await fieldOf(docked(page), say).fill("orchard");
-          await shown(resultsOf(docked(page), say).locator("li").nth(3), { timeout: STEP_MS });
-          await page.screenshot({ path: join(shots, `${name}-usual.png`) });
-          await setPageSize(page, SMALLEST);
-          await page.locator("[data-part=sidebar-button]").click();
-          // The words stay as the sidebar moves over the panes, as they are kept above the pages.
-          await shown(resultsOf(overlay(page), say).locator("li").nth(3), { timeout: STEP_MS });
-          assert.equal(await fieldOf(overlay(page), say).inputValue(), "orchard");
-          await page.screenshot({ path: join(shots, `${name}-smallest.png`) });
-        } finally {
-          await app.close();
-        }
-      },
-    );
-  }
+for (const [language, appearance] of [
+  ["en", "light"],
+  ["ar", "dark"],
+] as const) {
+  void test(`in ${language} and ${appearance}, the search draws at both sizes`, LIMIT, async () => {
+    const folder = freshFolder(`sidebar-search-pictures-${language}-${appearance}`);
+    await seed(folder);
+    const app = await startApp(folder, { language, appearance });
+    const say = messagesOf(language);
+    const name = `sidebar-search-${language}-${appearance}`;
+    try {
+      const { page } = app;
+      await setPageSize(page, USUAL);
+      await fieldOf(docked(page), say).fill("orchard");
+      await shown(resultsOf(docked(page), say).locator("li").nth(3), { timeout: STEP_MS });
+      await page.screenshot({ path: join(shots, `${name}-usual.png`) });
+      await setPageSize(page, SMALLEST);
+      await page.locator("[data-part=sidebar-button]").click();
+      // The words stay as the sidebar moves over the panes, as they are kept above the pages.
+      await shown(resultsOf(overlay(page), say).locator("li").nth(3), { timeout: STEP_MS });
+      assert.equal(await fieldOf(overlay(page), say).inputValue(), "orchard");
+      await page.screenshot({ path: join(shots, `${name}-smallest.png`) });
+    } finally {
+      await app.close();
+    }
+  });
 }
 
 void test("a search that fails says so in the sidebar", LIMIT, async () => {

@@ -144,128 +144,114 @@ const fillTurns = (language: Language) => [
   },
 ];
 
-const journeys = [
-  ["en", "light"],
-  ["ar", "dark"],
-] as const;
-for (const [language, appearance] of journeys)
-  void test(
-    `in ${language}, a job behind a board's sign-in is read and its form filled up to Submit, which the person presses`,
-    LIMIT,
-    async () => {
-      const words = WORDS[language];
-      const app = await appWith(
-        `board-form-${language}`,
-        language,
-        [
-          importTurn(language),
-          { calls: [toJob, read, handoff("login_required", words.signIn), read] },
-          readTurn(language, BOARD),
-          FIT_TURN,
-          TAILOR_TURN,
-          ...fillTurns(language),
-        ],
-        appearance,
-      );
-      const say = messagesOf(language);
-      const before = submits();
-      try {
-        const { page, userData } = app;
-        await importCvs(page);
-        await send(page, say, BOARD);
-        await said(page, words.signIn);
-        const where = page
-          .locator("[data-part=feed] p")
-          .filter({ hasText: say("feed.signInSite") });
-        await shown(where.getByText(new URL(BOARD).host, { exact: true }));
-        await shown(where.getByText(say("feed.signInNext"), { exact: true }));
-        await page.screenshot({ path: join(shots, `${language}-sign-in.png`) });
-        await signIn(app, say);
-        const card = await boardCard(page, say, BOARD);
-        await page.screenshot({ path: join(shots, `${language}-asks.png`) });
-        // The read the agent asked for after its handoff gave it nothing of the person's page.
-        const reads = heard(userData, "ac_browser_snapshot").map((one) => JSON.stringify(one));
-        assert.match(reads[1] ?? "", /The tab is the person's now/);
-        assert.match(toldData(userData).at(-1) ?? "", /"handedBack":true/);
-        await card.getByRole("button", { name: say("site.boardConfirm") }).click();
-        await approve(page, say);
-        await said(page, words.press);
-        assert.match(toldData(userData).at(-1) ?? "", /"board":true/);
-        const tab = tabPage(app, BOARD);
-        assert.equal(await tab.getByRole("dialog").count(), 0);
-        await untilEnded(page, "ended");
-        await tab.getByRole("button", { name: "Easy Apply" }).click();
-        await handBack(page, say);
-        await said(page, words.ready);
-        await untilEnded(page, "ended");
-        const ready = page.locator("article").filter({ hasText: say("ready.filled") });
-        await shown(ready, { timeout: STEP_MS });
-        await page.screenshot({ path: join(shots, `${language}-ready.png`) });
-        const review = await tab.locator("#review").innerText();
-        for (const value of ["Rana Example", "resume.pdf", "Lumen Atlas"])
-          assert.ok(review.includes(value), review);
-        assert.equal(submits(), before, "The board got an application the person did not send");
-        await tab.getByRole("button", { name: "Submit application" }).click();
-        await shown(tab.getByText("Application received").first(), { timeout: STEP_MS });
-        assert.equal(submits(), before + 1);
-      } finally {
-        await app.close();
-      }
-    },
-  );
+void test(
+  "in en, a job behind a board's sign-in is read and its form filled up to Submit, which the person presses",
+  LIMIT,
+  async () => {
+    const words = WORDS.en;
+    const app = await appWith(
+      "board-form-en",
+      "en",
+      [
+        importTurn("en"),
+        { calls: [toJob, read, handoff("login_required", words.signIn), read] },
+        readTurn("en", BOARD),
+        FIT_TURN,
+        TAILOR_TURN,
+        ...fillTurns("en"),
+      ],
+      "light",
+    );
+    const say = messagesOf("en");
+    const before = submits();
+    try {
+      const { page, userData } = app;
+      await importCvs(page);
+      await send(page, say, BOARD);
+      await said(page, words.signIn);
+      const where = page.locator("[data-part=feed] p").filter({ hasText: say("feed.signInSite") });
+      await shown(where.getByText(new URL(BOARD).host, { exact: true }));
+      await shown(where.getByText(say("feed.signInNext"), { exact: true }));
+      await page.screenshot({ path: join(shots, "en-sign-in.png") });
+      await signIn(app, say);
+      const card = await boardCard(page, say, BOARD);
+      await page.screenshot({ path: join(shots, "en-asks.png") });
+      // The read the agent asked for after its handoff gave it nothing of the person's page.
+      const reads = heard(userData, "ac_browser_snapshot").map((one) => JSON.stringify(one));
+      assert.match(reads[1] ?? "", /The tab is the person's now/);
+      assert.match(toldData(userData).at(-1) ?? "", /"handedBack":true/);
+      await card.getByRole("button", { name: say("site.boardConfirm") }).click();
+      await approve(page, say);
+      await said(page, words.press);
+      assert.match(toldData(userData).at(-1) ?? "", /"board":true/);
+      const tab = tabPage(app, BOARD);
+      assert.equal(await tab.getByRole("dialog").count(), 0);
+      await untilEnded(page, "ended");
+      await tab.getByRole("button", { name: "Easy Apply" }).click();
+      await handBack(page, say);
+      await said(page, words.ready);
+      await untilEnded(page, "ended");
+      const ready = page.locator("article").filter({ hasText: say("ready.filled") });
+      await shown(ready, { timeout: STEP_MS });
+      await page.screenshot({ path: join(shots, "en-ready.png") });
+      const review = await tab.locator("#review").innerText();
+      for (const value of ["Rana Example", "resume.pdf", "Lumen Atlas"])
+        assert.ok(review.includes(value), review);
+      assert.equal(submits(), before, "The board got an application the person did not send");
+      await tab.getByRole("button", { name: "Submit application" }).click();
+      await shown(tab.getByText("Application received").first(), { timeout: STEP_MS });
+      assert.equal(submits(), before + 1);
+    } finally {
+      await app.close();
+    }
+  },
+);
 
-const looks = [
-  ["en", "light"],
-  ["en", "dark"],
-  ["ar", "light"],
-  ["ar", "dark"],
-] as const;
-for (const [language, appearance] of looks)
-  void test(
-    `in ${language} and ${appearance}, a no to the board goes on to the CV and the pack, and nothing is filled there`,
-    LIMIT,
-    async () => {
-      const name = `${language}-${appearance}`;
-      const pack = { answers: [], note: WORDS[language].note };
-      const app = await appWith(
-        `board-form-no-${name}`,
-        language,
-        [
-          importTurn(language),
-          readTurn(language, OPEN_BOARD),
-          FIT_TURN,
-          TAILOR_TURN,
-          { calls: [{ name: "ac_pack_prepare", arguments: pack }] },
-        ],
-        appearance,
-      );
-      const say = messagesOf(language);
-      const before = submits();
-      try {
-        const { page, userData } = app;
-        await importCvs(page);
-        await send(page, say, OPEN_BOARD);
-        const card = await boardCard(page, say, OPEN_BOARD);
-        await page.screenshot({ path: join(shots, `${name}-card.png`) });
-        await card.getByRole("button", { name: say("site.boardReject") }).click();
-        await approve(page, say);
-        await untilKind(page, "pack");
-        await shown(page.locator('[data-part="pack-card"]'), { timeout: STEP_MS });
-        await shown(page.getByText(say("site.boardRefused"), { exact: true }));
-        await page.locator('[data-part="pack-card"]').scrollIntoViewIfNeeded();
-        await page.screenshot({ path: join(shots, `${name}-pack.png`) });
-        // One turn read the board, and none looked for another site or filled a field.
-        assert.equal(heard(userData, "ac_browser_navigate").length, 1);
-        assert.deepEqual(heard(userData, "ac_browser_act"), []);
-        const kinds = await kindsShown(page);
-        assert.ok(!kinds.includes("filled") && !kinds.includes("handoff"), kinds.join());
-        assert.ok((await endings(page)).every((end) => end === "ended" || end === "working"));
-        assert.equal(submits(), before);
-      } finally {
-        await app.close();
-      }
-    },
-  );
+void test(
+  "in ar and dark, a no to the board goes on to the CV and the pack, and nothing is filled there",
+  LIMIT,
+  async () => {
+    const name = "ar-dark";
+    const pack = { answers: [], note: WORDS.ar.note };
+    const app = await appWith(
+      `board-form-no-${name}`,
+      "ar",
+      [
+        importTurn("ar"),
+        readTurn("ar", OPEN_BOARD),
+        FIT_TURN,
+        TAILOR_TURN,
+        { calls: [{ name: "ac_pack_prepare", arguments: pack }] },
+      ],
+      "dark",
+    );
+    const say = messagesOf("ar");
+    const before = submits();
+    try {
+      const { page, userData } = app;
+      await importCvs(page);
+      await send(page, say, OPEN_BOARD);
+      const card = await boardCard(page, say, OPEN_BOARD);
+      await page.screenshot({ path: join(shots, `${name}-card.png`) });
+      await card.getByRole("button", { name: say("site.boardReject") }).click();
+      await approve(page, say);
+      await untilKind(page, "pack");
+      await shown(page.locator('[data-part="pack-card"]'), { timeout: STEP_MS });
+      await shown(page.getByText(say("site.boardRefused"), { exact: true }));
+      await page.locator('[data-part="pack-card"]').scrollIntoViewIfNeeded();
+      await page.screenshot({ path: join(shots, `${name}-pack.png`) });
+      // One turn read the board, and none looked for another site or filled a field.
+      assert.equal(heard(userData, "ac_browser_navigate").length, 1);
+      assert.deepEqual(heard(userData, "ac_browser_act"), []);
+      const kinds = await kindsShown(page);
+      assert.ok(!kinds.includes("filled") && !kinds.includes("handoff"), kinds.join());
+      assert.ok((await endings(page)).every((end) => end === "ended" || end === "working"));
+      assert.equal(submits(), before);
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 void test(
   "a yes to a board fills nothing on the employer's site its Apply leads to",

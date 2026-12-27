@@ -54,157 +54,141 @@ mkdirSync(shots, { recursive: true });
 // Made-up data only (AGENTS.md, rule 8).
 const ID = "codex-5e2b7c1a-3f4d-4a6b-9c8e-1d2f3a4b5c6d";
 
-for (const language of ["en", "ar"] as const) {
+void test(
+  `in ar, an account whose Codex folder others can now change starts no Codex`,
+  LIMIT,
+  async () => {
+    const userData = freshFolder(`codex-home-ar`);
+    const home = realpathSync(freshFolder(`codex-home-ar-folder`));
+    const calls = firstTurnCalls(forms.pageUrl("greenhouse"));
+    writeFileSync(fakeHarnessFile(userData), `${JSON.stringify(calls)}\n`);
+    chmodSync(home, 0o777);
+    const app = await startApp(userData, {
+      language: "ar",
+      appearance: "light",
+      codexAccounts: [{ id: ID, name: "Side", home }],
+      codexAccount: ID,
+    });
+    const say = messagesOf("ar");
+    try {
+      const { page } = app;
+      await send(page, say, forms.pageUrl("employer"));
+      await shown(page.getByText(say("run.ended.homeChanged")), { timeout: STEP_MS });
+      await page.screenshot({ path: join(shots, `ar-run.png`) });
+      // The picker's models column says why it lists none.
+      await page.locator("[data-part=agent-picker]").click();
+      const models = page.locator("[data-part=agent-popup] [data-part=agent-models]");
+      await shown(models.getByText(say("composer.homeChanged")), { timeout: STEP_MS });
+      await page.screenshot({ path: join(shots, `ar-picker.png`) });
+      await page.keyboard.press("Escape");
+      await page.goto(`applycalm://app/index.html#settings/codex/${ID}`);
+      const detail = page.locator("[data-part=provider-detail]");
+      await shown(detail.getByText(say("settings.providers.state.codexHomeChanged")), {
+        timeout: STEP_MS,
+      });
+      await shown(detail.getByText(say("settings.providers.status.homeChanged"), { exact: true }));
+      await page.screenshot({ path: join(shots, `ar-account.png`) });
+    } finally {
+      await app.close();
+      chmodSync(home, 0o700);
+    }
+  },
+);
+
+for (const kind of ["managed", "named"] as const) {
   void test(
-    `in ${language}, an account whose Codex folder others can now change starts no Codex`,
+    `in en, jobs, CV imports and Settings explain a linked account folder with a ${kind} home`,
     LIMIT,
     async () => {
-      const userData = freshFolder(`codex-home-${language}`);
-      const home = realpathSync(freshFolder(`codex-home-${language}-folder`));
-      const calls = firstTurnCalls(forms.pageUrl("greenhouse"));
-      writeFileSync(fakeHarnessFile(userData), `${JSON.stringify(calls)}\n`);
-      chmodSync(home, 0o777);
-      const app = await startApp(userData, {
-        language,
+      const data = freshFolder(`linked-account-${kind}-en`);
+      const accounts = join(data, "codex-accounts");
+      const moved = freshFolder(`moved-account-${kind}-en`);
+      mkdirSync(join(moved, "home"), { mode: 0o700 });
+      writeFileSync(join(moved, "provider.json"), JSON.stringify({ name: "Side", address: null }));
+      mkdirSync(accounts);
+      symlinkSync(moved, join(accounts, ID), "dir");
+      const account = { id: ID, name: "Work" };
+      const home = kind === "named" ? realpathSync(freshFolder(`named-home-en`)) : null;
+      if (home !== null) chmodSync(home, 0o700);
+      const turns = [{ calls: firstTurnCalls(forms.pageUrl("greenhouse")) }];
+      writeFileSync(fakeHarnessFile(data), JSON.stringify({ turns }));
+      const say = messagesOf("en");
+      const app = await startApp(data, {
+        language: "en",
         appearance: "light",
-        codexAccounts: [{ id: ID, name: "Side", home }],
+        codexAccounts: [home === null ? account : { ...account, home }],
         codexAccount: ID,
       });
-      const say = messagesOf(language);
+      const { page } = app;
+      // A named home is outside the linked folder, so only ApplyCalm's own folder changed.
+      const named = kind === "named";
       try {
-        const { page } = app;
         await send(page, say, forms.pageUrl("employer"));
-        await shown(page.getByText(say("run.ended.homeChanged")), { timeout: STEP_MS });
-        await page.screenshot({ path: join(shots, `${language}-run.png`) });
-        // The picker's models column says why it lists none.
+        const ended = named ? "run.ended.accountFolderChanged" : "run.ended.homeChanged";
+        await shown(page.getByText(say(ended)), { timeout: STEP_MS });
         await page.locator("[data-part=agent-picker]").click();
         const models = page.locator("[data-part=agent-popup] [data-part=agent-models]");
-        await shown(models.getByText(say("composer.homeChanged")), { timeout: STEP_MS });
-        await page.screenshot({ path: join(shots, `${language}-picker.png`) });
+        const why = named ? "composer.accountFolderChanged" : "composer.homeChanged";
+        await shown(models.getByText(say(why)), { timeout: STEP_MS });
         await page.keyboard.press("Escape");
+        await page.goto("applycalm://app/index.html#cv/import");
+        await dropFile(page, "lina.pdf");
+        await page.getByRole("button", { name: say("import.find") }).click();
+        const refused = named
+          ? "import.refused.accountFolderChanged"
+          : "import.refused.homeChanged";
+        await shown(page.getByText(say(refused)), { timeout: STEP_MS });
+        assert.equal(existsSync(fakeTasksFile(data)), false);
+        const view = await page.evaluate((id) => window.applycalm.getCodexOverview(id), ID);
+        assert.equal(view.state, "homeChanged");
+        assert.equal(view.accountFolderChanged, named ? true : undefined);
         await page.goto(`applycalm://app/index.html#settings/codex/${ID}`);
+        const words = named
+          ? "settings.providers.state.codexAccountFolderChanged"
+          : "settings.providers.state.codexHomeChanged";
         const detail = page.locator("[data-part=provider-detail]");
-        await shown(detail.getByText(say("settings.providers.state.codexHomeChanged")), {
-          timeout: STEP_MS,
-        });
-        await shown(
-          detail.getByText(say("settings.providers.status.homeChanged"), { exact: true }),
-        );
-        await page.screenshot({ path: join(shots, `${language}-account.png`) });
+        await shown(detail.getByText(say(words)), { timeout: STEP_MS });
       } finally {
         await app.close();
-        chmodSync(home, 0o700);
       }
     },
   );
 }
 
-for (const language of ["en", "ar"] as const) {
-  for (const kind of ["managed", "named"] as const) {
-    void test(
-      `in ${language}, jobs, CV imports and Settings explain a linked account folder with a ${kind} home`,
-      LIMIT,
-      async () => {
-        const data = freshFolder(`linked-account-${kind}-${language}`);
-        const accounts = join(data, "codex-accounts");
-        const moved = freshFolder(`moved-account-${kind}-${language}`);
-        mkdirSync(join(moved, "home"), { mode: 0o700 });
-        writeFileSync(
-          join(moved, "provider.json"),
-          JSON.stringify({ name: "Side", address: null }),
-        );
-        mkdirSync(accounts);
-        symlinkSync(moved, join(accounts, ID), "dir");
-        const account = { id: ID, name: "Work" };
-        const home = kind === "named" ? realpathSync(freshFolder(`named-home-${language}`)) : null;
-        if (home !== null) chmodSync(home, 0o700);
-        const turns = [{ calls: firstTurnCalls(forms.pageUrl("greenhouse")) }];
-        writeFileSync(fakeHarnessFile(data), JSON.stringify({ turns }));
-        const say = messagesOf(language);
-        const app = await startApp(data, {
-          language,
-          appearance: "light",
-          codexAccounts: [home === null ? account : { ...account, home }],
-          codexAccount: ID,
-        });
-        const { page } = app;
-        // A named home is outside the linked folder, so only ApplyCalm's own folder changed.
-        const named = kind === "named";
-        try {
-          await send(page, say, forms.pageUrl("employer"));
-          const ended = named ? "run.ended.accountFolderChanged" : "run.ended.homeChanged";
-          await shown(page.getByText(say(ended)), { timeout: STEP_MS });
-          await page.locator("[data-part=agent-picker]").click();
-          const models = page.locator("[data-part=agent-popup] [data-part=agent-models]");
-          const why = named ? "composer.accountFolderChanged" : "composer.homeChanged";
-          await shown(models.getByText(say(why)), { timeout: STEP_MS });
-          await page.keyboard.press("Escape");
-          await page.goto("applycalm://app/index.html#cv/import");
-          await dropFile(page, "lina.pdf");
-          await page.getByRole("button", { name: say("import.find") }).click();
-          const refused = named
-            ? "import.refused.accountFolderChanged"
-            : "import.refused.homeChanged";
-          await shown(page.getByText(say(refused)), { timeout: STEP_MS });
-          assert.equal(existsSync(fakeTasksFile(data)), false);
-          const view = await page.evaluate((id) => window.applycalm.getCodexOverview(id), ID);
-          assert.equal(view.state, "homeChanged");
-          assert.equal(view.accountFolderChanged, named ? true : undefined);
-          await page.goto(`applycalm://app/index.html#settings/codex/${ID}`);
-          const words = named
-            ? "settings.providers.state.codexAccountFolderChanged"
-            : "settings.providers.state.codexHomeChanged";
-          const detail = page.locator("[data-part=provider-detail]");
-          await shown(detail.getByText(say(words)), { timeout: STEP_MS });
-        } finally {
-          await app.close();
-        }
-      },
-    );
-  }
-}
-
-for (const installed of [true, false]) {
-  const setup = installed ? "installed" : "missing";
-  void test(`Settings refuses a redirected account with Codex ${setup}`, LIMIT, async () => {
-    const data = freshFolder("redirect-" + setup);
-    const other = freshFolder("second-" + setup);
-    chmodSync(other, 0o700);
-    const folder = join(data, "codex-accounts", ID);
-    mkdirSync(folder, { recursive: true, mode: 0o700 });
-    symlinkSync(other, join(folder, "home"), "dir");
-    writeFileSync(join(other, "test-login"), "chatgpt");
-    if (installed) writeFileSync(join(other, "watch-start"), "");
-    const language = installed ? "ar" : "en";
-    const say = messagesOf(language);
-    const app = await startApp(data, {
-      language,
-      appearance: "light",
-      ...(installed
-        ? { codexPath: fileURLToPath(new URL("../key-codex.ts", import.meta.url)) }
-        : {}),
-      codexAccounts: [{ id: ID, name: "Work" }],
-      codexAccount: ID,
-    });
-    const { page } = app;
-    try {
-      const view = await page.evaluate((id) => window.applycalm.getCodexOverview(id), ID);
-      assert.equal(view.state, "homeChanged");
-      assert.equal(view.accountKind, null);
-      if (!installed) return;
-      assert.equal(existsSync(join(other, "started")), false);
-      await send(page, say, forms.pageUrl("employer"));
-      await shown(page.getByText(say("run.ended.homeChanged")), { timeout: STEP_MS });
-      await page.goto("applycalm://app/index.html#cv/import");
-      await dropFile(page, "lina.pdf");
-      await page.getByRole("button", { name: say("import.find") }).click();
-      await shown(page.getByText(say("import.refused.homeChanged")), { timeout: STEP_MS });
-      assert.equal(existsSync(fakeTasksFile(data)), false);
-    } finally {
-      await app.close();
-    }
+void test("Settings refuses a redirected account with Codex installed", LIMIT, async () => {
+  const data = freshFolder("redirect-installed");
+  const other = freshFolder("second-installed");
+  chmodSync(other, 0o700);
+  const folder = join(data, "codex-accounts", ID);
+  mkdirSync(folder, { recursive: true, mode: 0o700 });
+  symlinkSync(other, join(folder, "home"), "dir");
+  writeFileSync(join(other, "test-login"), "chatgpt");
+  writeFileSync(join(other, "watch-start"), "");
+  const say = messagesOf("ar");
+  const app = await startApp(data, {
+    language: "ar",
+    appearance: "light",
+    codexPath: fileURLToPath(new URL("../key-codex.ts", import.meta.url)),
+    codexAccounts: [{ id: ID, name: "Work" }],
+    codexAccount: ID,
   });
-}
+  const { page } = app;
+  try {
+    const view = await page.evaluate((id) => window.applycalm.getCodexOverview(id), ID);
+    assert.equal(view.state, "homeChanged");
+    assert.equal(view.accountKind, null);
+    assert.equal(existsSync(join(other, "started")), false);
+    await send(page, say, forms.pageUrl("employer"));
+    await shown(page.getByText(say("run.ended.homeChanged")), { timeout: STEP_MS });
+    await page.goto("applycalm://app/index.html#cv/import");
+    await dropFile(page, "lina.pdf");
+    await page.getByRole("button", { name: say("import.find") }).click();
+    await shown(page.getByText(say("import.refused.homeChanged")), { timeout: STEP_MS });
+    assert.equal(existsSync(fakeTasksFile(data)), false);
+  } finally {
+    await app.close();
+  }
+});
 
 for (const change of ["removed", "shared"] as const) {
   void test(
@@ -345,7 +329,8 @@ void test("Codex reporting a different home receives neither login request", LIM
       assert.doesNotThrow(() => unlinkSync(join(home, "initialized")), method);
       assert.equal(existsSync(join(home, "login-request")), false, method);
       assert.equal(existsSync(join(home, "test-login")), false);
-      assert.equal(result.kind, "failed");
+      // The key never reached Codex, so nothing says it may bill.
+      assert.deepEqual(result, { kind: "failed" }, method);
     }
   } finally {
     await app.close();

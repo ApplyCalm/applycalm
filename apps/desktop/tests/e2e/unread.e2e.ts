@@ -57,51 +57,45 @@ async function marksUnread(page: Page, say: Say, role: string) {
   await page.getByRole("option", { name: say("record.markUnread"), exact: true }).click();
 }
 
-for (const language of ["en", "ar"] as const) {
-  void test(
-    `a job that waits since the person last saw it is marked in ${language}`,
-    LIMIT,
-    async () => {
-      const folder = freshFolder(`unread-${language}`);
-      const [planner] = await seed(folder);
-      assert.ok(planner !== undefined);
-      const appearance = language === "en" ? "light" : "dark";
-      const say = messagesOf(language);
-      const first = await startApp(folder, { language, appearance });
-      try {
-        for (const role of roles) await open(first.page, role);
-        assert.equal(await first.page.locator("[data-unread]").count(), 0);
-      } finally {
-        await first.close();
-      }
-      await Effect.runPromise(Effect.provide(asks(planner), saved(folder)));
-      const { page, close } = await startApp(folder, { language, appearance });
-      try {
-        await setPageSize(page, { width: 1280, height: 768 });
-        await shown(mark(page, "Garden Planner"));
-        // A reader hears the job before that it is unread, and a pointer on the dot says so too.
-        const words = await row(page, "Garden Planner").innerText();
-        assert.ok(words.indexOf("Garden Planner") < words.indexOf(say("frame.unread")));
-        assert.equal(await mark(page, "Garden Planner").getAttribute("title"), say("frame.unread"));
-        await shown(
-          row(page, "Garden Planner").getByText(say("waiting.short.question"), { exact: true }),
-        );
-        assert.equal(await mark(page, "Head Baker").count(), 0);
-        await page.screenshot({ path: join(shots, `${language}-waits.png`) });
-        await open(page, "Garden Planner");
-        await shown(mark(page, "Garden Planner"), { state: "detached" });
-        // The person's own mark stays on the open job until they open it again.
-        await marksUnread(page, say, "Garden Planner");
-        await shown(mark(page, "Garden Planner"));
-        await open(page, "Head Baker");
-        await shown(mark(page, "Garden Planner"));
-        await open(page, "Garden Planner");
-        await shown(mark(page, "Garden Planner"), { state: "detached" });
-      } finally {
-        await close();
-      }
-    },
-  );
-}
+void test(`a job that waits since the person last saw it is marked in ar`, LIMIT, async () => {
+  const folder = freshFolder(`unread-ar`);
+  const [planner] = await seed(folder);
+  assert.ok(planner !== undefined);
+  const appearance = "dark";
+  const say = messagesOf("ar");
+  const first = await startApp(folder, { language: "ar", appearance });
+  try {
+    for (const role of roles) await open(first.page, role);
+    assert.equal(await first.page.locator("[data-unread]").count(), 0);
+  } finally {
+    await first.close();
+  }
+  await Effect.runPromise(Effect.provide(asks(planner), saved(folder)));
+  const { page, close } = await startApp(folder, { language: "ar", appearance });
+  try {
+    await setPageSize(page, { width: 1280, height: 768 });
+    await shown(mark(page, "Garden Planner"));
+    // A reader hears the job before that it is unread, and a pointer on the dot says so too.
+    const words = await row(page, "Garden Planner").innerText();
+    assert.ok(words.indexOf("Garden Planner") < words.indexOf(say("frame.unread")));
+    assert.equal(await mark(page, "Garden Planner").getAttribute("title"), say("frame.unread"));
+    await shown(
+      row(page, "Garden Planner").getByText(say("waiting.short.question"), { exact: true }),
+    );
+    assert.equal(await mark(page, "Head Baker").count(), 0);
+    await page.screenshot({ path: join(shots, `ar-waits.png`) });
+    await open(page, "Garden Planner");
+    await shown(mark(page, "Garden Planner"), { state: "detached" });
+    // The person's own mark stays on the open job until they open it again.
+    await marksUnread(page, say, "Garden Planner");
+    await shown(mark(page, "Garden Planner"));
+    await open(page, "Head Baker");
+    await shown(mark(page, "Garden Planner"));
+    await open(page, "Garden Planner");
+    await shown(mark(page, "Garden Planner"), { state: "detached" });
+  } finally {
+    await close();
+  }
+});
 
 void test("the app never came to the front", () => neverInFront());

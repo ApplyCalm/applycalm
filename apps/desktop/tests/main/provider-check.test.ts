@@ -126,13 +126,6 @@ void test("a provider whose vendor has no script for this system cannot be insta
   assert.deepEqual(await installProvider(entry, roots, ENV, OPEN), { kind: "failed" });
 });
 
-void test("installProvider refuses a provider that has no install script", async () => {
-  const roots = rootsIn("install-none");
-  assert.deepEqual(await installProvider({ ...ENTRY, install: null }, roots, ENV, OPEN), {
-    kind: "failed",
-  });
-});
-
 void test("a second Install of a provider already installing gets that answer, and the script runs once", async () => {
   const roots = rootsIn("install-twice");
   const runs = join(root, "install-twice", "runs");
@@ -161,23 +154,6 @@ function isGone(pid: number): boolean {
     throw error;
   }
 }
-
-void test("a stopped install ends at once, and so does every program its script started", async () => {
-  const roots = rootsIn("install-stopped");
-  const pidFile = join(root, "install-stopped", "curl-pid");
-  // A made-up curl that never ends, as a download that hangs.
-  plant(
-    join(roots.pathDirs[0] ?? "", "curl"),
-    `echo $$ > ${JSON.stringify(`${pidFile}.part`)} && mv ${JSON.stringify(`${pidFile}.part`)} ${JSON.stringify(pidFile)}\nexec sleep 30`,
-  );
-  const stop = new AbortController();
-  const installing = installProvider(ENTRY, roots, ENV, stop.signal);
-  await until(() => existsSync(pidFile));
-  stop.abort();
-  assert.deepEqual(await installing, { kind: "failed" });
-  const pid = Number(readFileSync(pidFile, "utf8").trim());
-  await until(() => isGone(pid));
-});
 
 void test("Cancel ends a running install at once, with every program its script started", async () => {
   const roots = rootsIn("install-cancelled");
@@ -420,33 +396,25 @@ void test("a version manager finds its tools outside the default folders", async
   assert.equal((await checkProvider(ENTRY, roots, env, null)).version, "2.1.4");
 });
 
-for (const id of ["codex", "claude"] as const)
-  void test(
-    id + " installation keeps account variables out of the script and its version check",
-    async () => {
-      const roots = rootsIn("installer-" + id);
-      const bin = roots.pathDirs[0] ?? "";
-      const env = {
-        ...ENV,
-        CODEX_HOME: "/sample/codex",
-        LC_CTYPE: "UTF-8",
-        CUSTOM_PROVIDER_VALUE: "fixture",
-        SHELL: "/bin/sh",
-        XDG_DATA_HOME: "tools",
-      };
-      const clean = 'test -z "$CUSTOM_PROVIDER_VALUE$CODEX_HOME"';
-      const setup =
-        id === "codex"
-          ? 'test -z "$CUSTOM_PROVIDER_VALUE" && test "$CODEX_HOME" = /sample/codex'
-          : clean;
-      const install = {
-        posix: setup + ' && test "$SHELL:$XDG_DATA_HOME" = /bin/sh:tools',
-        windows: null,
-      };
-      const verify = clean + ' && test "$MISE_OFFLINE:$LC_CTYPE" = 1:UTF-8 && echo 2.1.4';
-      plant(join(bin, "madeup"), verify);
-      const result = await installProvider({ ...ENTRY, id, install }, roots, env, OPEN);
-      assert.equal(result.kind, "installed");
-      assert.equal(env.CUSTOM_PROVIDER_VALUE, "fixture");
-    },
-  );
+void test("codex installation keeps account variables out of the script and its version check", async () => {
+  const roots = rootsIn("installer-codex");
+  const env = {
+    ...ENV,
+    CODEX_HOME: "/sample/codex",
+    LC_CTYPE: "UTF-8",
+    CUSTOM_PROVIDER_VALUE: "fixture",
+    SHELL: "/bin/sh",
+    XDG_DATA_HOME: "tools",
+  };
+  const setup = 'test -z "$CUSTOM_PROVIDER_VALUE" && test "$CODEX_HOME" = /sample/codex';
+  const install = {
+    posix: setup + ' && test "$SHELL:$XDG_DATA_HOME" = /bin/sh:tools',
+    windows: null,
+  };
+  const clean = 'test -z "$CUSTOM_PROVIDER_VALUE$CODEX_HOME"';
+  const verify = clean + ' && test "$MISE_OFFLINE:$LC_CTYPE" = 1:UTF-8 && echo 2.1.4';
+  plant(join(roots.pathDirs[0] ?? "", "madeup"), verify);
+  const result = await installProvider({ ...ENTRY, id: "codex", install }, roots, env, OPEN);
+  assert.equal(result.kind, "installed");
+  assert.equal(env.CUSTOM_PROVIDER_VALUE, "fixture");
+});

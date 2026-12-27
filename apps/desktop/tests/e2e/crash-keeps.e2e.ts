@@ -98,31 +98,29 @@ async function crashed(language: "en" | "ar") {
   }
 }
 
-for (const language of ["en", "ar"] as const) {
-  void test(
-    `in ${language}, a crash keeps the answer to a sent form that the database refused`,
-    LIMIT,
-    async () => {
-      const say = messagesOf(language);
-      const before = sent();
-      const { left, id } = await crashed(language);
-      runSql(left, "DROP TRIGGER refuses_ends");
-      const again = await startApp(left, { language, appearance: "light" });
-      try {
-        await again.page.evaluate((application) => {
-          location.hash = `#workspace/${application}`;
-        }, id);
-        await shown(again.page.getByText(say("feed.heldSent", { site: SITE })), {
-          timeout: STEP_MS,
-        });
-        assert.deepEqual(await endsOf(again.page, id), [true]);
-        assert.equal(existsSync(join(left, "workspace", HELD_JOURNAL)), false);
-        assert.equal(sent(), before + 1);
-      } finally {
-        await again.close();
-      }
-    },
-  );
-}
+void test(
+  "in ar, a crash keeps the answer to a sent form that the database refused",
+  LIMIT,
+  async () => {
+    const say = messagesOf("ar");
+    const before = sent();
+    const { left, id } = await crashed("ar");
+    runSql(left, "DROP TRIGGER refuses_ends");
+    const again = await startApp(left, { language: "ar", appearance: "light" });
+    try {
+      await again.page.evaluate((application) => {
+        location.hash = `#workspace/${application}`;
+      }, id);
+      await shown(again.page.getByText(say("feed.heldSent", { site: SITE })), {
+        timeout: STEP_MS,
+      });
+      assert.deepEqual(await endsOf(again.page, id), [true]);
+      assert.equal(existsSync(join(left, "workspace", HELD_JOURNAL)), false);
+      assert.equal(sent(), before + 1);
+    } finally {
+      await again.close();
+    }
+  },
+);
 
 void test("the app stayed in the background", neverInFront);

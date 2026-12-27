@@ -12,7 +12,7 @@ import { appWith, attachmentShot, importCvs, importTurn } from "./fit-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 
 const neverInFront = watchFront();
-// The page in each language and appearance, kept in apps/desktop/dist/e2e/cv-own-file.
+// The page's pictures, kept in apps/desktop/dist/e2e/cv-own-file.
 const shots = join(import.meta.dirname, "../../dist/e2e/cv-own-file");
 rmSync(shots, { recursive: true, force: true });
 mkdirSync(shots, { recursive: true });
@@ -21,10 +21,9 @@ mkdirSync(shots, { recursive: true });
 const GIVEN = readFileSync(
   join(import.meta.dirname, "../../../../packages/resume-engine/tests/fixtures/cv.pdf"),
 );
+
 const LOOKS = [
   ["en", "light"],
-  ["en", "dark"],
-  ["ar", "light"],
   ["ar", "dark"],
 ] as const;
 

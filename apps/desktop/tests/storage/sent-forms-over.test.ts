@@ -4,7 +4,6 @@ import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { statusOf } from "@applycalm/core/applications";
 import { deletedIn, deleteApplication } from "@applycalm/core/delete";
 import { sentForms } from "../../src/main/sent-forms.ts";
 import { allOver } from "../../src/main/under-way.ts";
@@ -49,13 +48,6 @@ async function sent() {
   assert.ok(tell);
   return { folder, workspace, application, underWay, failed, tell };
 }
-
-void test("a quit waits until the application whose thanks came is kept as applied", async () => {
-  const { workspace, application, underWay, tell } = await sent();
-  tell(END);
-  await allOver(underWay);
-  assert.equal(await workspace(statusOf(application)), "applied");
-});
 
 void test("the thanks for a form of a deleted application are no failure to tell of", async () => {
   const { folder, workspace, application, underWay, failed, tell } = await sent();

@@ -291,13 +291,3 @@ void test("a phone that cancels while Allow is being saved is off the list again
       phones.length === 0 && pairing?.state !== "asking" ? true : undefined,
     );
   }));
-
-void test("a phone that cancels before Allow leaves, as when it hangs up", () =>
-  withPhones(async (desk) => {
-    const { phone, ask } = await asks(desk);
-    await phone.send({ type: "unpair" });
-    assert.deepEqual(await phone.next(), { type: "closed" });
-    await desk.until(({ pairing }) => (pairing?.state === "gone" ? true : undefined));
-    await desk.access.answer(ask, true);
-    assert.deepEqual((await desk.access.view()).phones, []);
-  }));

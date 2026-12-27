@@ -61,8 +61,14 @@ void test("a chosen file one byte past the limit is turned away by what was read
   const dir = folder();
   const big = new Uint8Array(CV_FILE_BYTES_MAX + 1);
   big.set(new TextEncoder().encode("%PDF-1.7"));
-  const [row] = await addChosen(openCvImport(), [place(dir, "big.pdf", big)]);
-  assert.deepEqual(row && { kind: row.kind, state: row.state }, { kind: "pdf", state: "tooBig" });
+  const run = openCvImport();
+  const [row] = await addChosen(run, [place(dir, "big.pdf", big)]);
+  assert.deepEqual(row && { kind: row.kind, state: row.state, size: row.size }, {
+    kind: "pdf",
+    state: "tooBig",
+    size: CV_FILE_BYTES_MAX + 1,
+  });
+  assert.deepEqual(run.read(), []);
 });
 
 void test("a chosen file of the limit's size exactly is read", async () => {

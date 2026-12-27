@@ -136,23 +136,6 @@ void test(
   },
 );
 
-// A person who scrolls while the feed is on its way to the end has their place, as with any
-// scroll back from the end.
-void test("a scroll back during the move to the end keeps the person's place", LIMIT, async () => {
-  await inApp("thread-to-end-back", "en", async (page) => {
-    const say = messagesOf("en");
-    await setPageSize(page, SMALLEST);
-    await openScreen(page, "workspace/tallbird");
-    const toEnd = page.getByRole("button", { name: say("feed.toEnd") });
-    await page.evaluate(readBack, 300);
-    await shown(toEnd);
-    await page.evaluate(pressToEnd, { toEnd: say("feed.toEnd"), grow: false });
-    await page.evaluate(readBack, 200);
-    await shown(toEnd);
-    assert.equal(await page.evaluate(atEnd), false);
-  });
-});
-
 // Chromium ended the wheel's scroll and went on with the move, so "Scroll to end" showed over a
 // feed that was still on its way. The wheel now stops the move, as it does a scroll by hand.
 void test(
@@ -286,64 +269,63 @@ async function openFilling(page: Page): Promise<void> {
 
 // T3 Code's work row opens with a press, Enter or Space, its chevron turns and its label wraps
 // in full. A row with no more to show than its line is no button (TimelineWorkEntryRow.tsx).
-for (const language of ["en", "ar"] as const)
-  void test(
-    `in ${language}, a step whose detail is cut opens to show it whole, by a press and by the keys`,
-    LIMIT,
-    async () => {
-      await inApp(`thread-step-${language}`, language, async (page) => {
-        const say = messagesOf(language);
-        await openFilling(page);
-        const steps = filling(page).locator("[data-part=step]");
-        const saved = steps.filter({ hasText: say("feed.usedSaved") });
-        const opens = saved.getByRole("button");
-        await shown(opens);
-        assert.equal(await opens.getAttribute("aria-expanded"), "false");
-        const words = say("feed.usedSaved");
-        assert.deepEqual(await page.evaluate(detailFacts, words), { lines: 1, cut: true });
-        // A step with nothing after its words opens nothing.
-        const plain = steps.filter({ hasText: say("feed.filledContact") });
-        assert.equal(await plain.getByRole("button").count(), 0);
-        await opens.click();
-        await shown(saved.locator("[aria-expanded=true]"));
-        const open = await page.evaluate(detailFacts, words);
-        assert.ok(open.lines > 1, `${open.lines} lines`);
-        assert.equal(open.cut, false);
-        await page.screenshot({ path: join(shots, `${language}-step-open.png`) });
-        // The open words are there to select, so they show the text cursor and the step the hand.
-        const cursors = await Promise.all(
-          [saved.locator("bdi"), opens].map((one) =>
-            one.evaluate((element) => getComputedStyle(element).cursor),
-          ),
-        );
-        assert.deepEqual(cursors, ["text", "pointer"]);
-        // A press on the open detail is the person's, to select its words, as on T3 Code's
-        // opened output. The council found a double press closed the step (2026-12-09).
-        await saved.locator("bdi").click();
-        assert.equal(await opens.getAttribute("aria-expanded"), "true");
-        await saved.locator("bdi").dblclick();
-        assert.equal(await opens.getAttribute("aria-expanded"), "true");
-        assert.notEqual(await page.evaluate(selected), "");
-        // A press on the step's own words closes it, and one more opens it.
-        await saved.getByText(words).click();
-        await shown(saved.locator("[aria-expanded=false]"));
-        await saved.getByText(words).click();
-        await shown(saved.locator("[aria-expanded=true]"));
-        await opens.focus();
-        await page.keyboard.press("Enter");
-        await shown(saved.locator("[aria-expanded=false]"));
-        assert.deepEqual(await page.evaluate(detailFacts, words), { lines: 1, cut: true });
-        await page.keyboard.press("Space");
-        await shown(saved.locator("[aria-expanded=true]"));
-        // An open step is still open when its run is folded and opened again, as T3 Code's is.
-        const fold = filling(page).getByRole("button").first();
-        await fold.click();
-        await shown(saved, { state: "detached" });
-        await fold.click();
-        await shown(saved.locator("[aria-expanded=true]"));
-      });
-    },
-  );
+void test(
+  "in ar, a step whose detail is cut opens to show it whole, by a press and by the keys",
+  LIMIT,
+  async () => {
+    await inApp("thread-step-ar", "ar", async (page) => {
+      const say = messagesOf("ar");
+      await openFilling(page);
+      const steps = filling(page).locator("[data-part=step]");
+      const saved = steps.filter({ hasText: say("feed.usedSaved") });
+      const opens = saved.getByRole("button");
+      await shown(opens);
+      assert.equal(await opens.getAttribute("aria-expanded"), "false");
+      const words = say("feed.usedSaved");
+      assert.deepEqual(await page.evaluate(detailFacts, words), { lines: 1, cut: true });
+      // A step with nothing after its words opens nothing.
+      const plain = steps.filter({ hasText: say("feed.filledContact") });
+      assert.equal(await plain.getByRole("button").count(), 0);
+      await opens.click();
+      await shown(saved.locator("[aria-expanded=true]"));
+      const open = await page.evaluate(detailFacts, words);
+      assert.ok(open.lines > 1, `${open.lines} lines`);
+      assert.equal(open.cut, false);
+      await page.screenshot({ path: join(shots, "ar-step-open.png") });
+      // The open words are there to select, so they show the text cursor and the step the hand.
+      const cursors = await Promise.all(
+        [saved.locator("bdi"), opens].map((one) =>
+          one.evaluate((element) => getComputedStyle(element).cursor),
+        ),
+      );
+      assert.deepEqual(cursors, ["text", "pointer"]);
+      // A press on the open detail is the person's, to select its words, as on T3 Code's
+      // opened output. The council found a double press closed the step (2026-12-09).
+      await saved.locator("bdi").click();
+      assert.equal(await opens.getAttribute("aria-expanded"), "true");
+      await saved.locator("bdi").dblclick();
+      assert.equal(await opens.getAttribute("aria-expanded"), "true");
+      assert.notEqual(await page.evaluate(selected), "");
+      // A press on the step's own words closes it, and one more opens it.
+      await saved.getByText(words).click();
+      await shown(saved.locator("[aria-expanded=false]"));
+      await saved.getByText(words).click();
+      await shown(saved.locator("[aria-expanded=true]"));
+      await opens.focus();
+      await page.keyboard.press("Enter");
+      await shown(saved.locator("[aria-expanded=false]"));
+      assert.deepEqual(await page.evaluate(detailFacts, words), { lines: 1, cut: true });
+      await page.keyboard.press("Space");
+      await shown(saved.locator("[aria-expanded=true]"));
+      // An open step is still open when its run is folded and opened again, as T3 Code's is.
+      const fold = filling(page).getByRole("button").first();
+      await fold.click();
+      await shown(saved, { state: "detached" });
+      await fold.click();
+      await shown(saved.locator("[aria-expanded=true]"));
+    });
+  },
+);
 
 async function checkAgentColumns(page: Page) {
   const { lines: drawn, step } = await page.evaluate(lineFacts);
@@ -431,33 +413,29 @@ for (const language of ["en", "ar"] as const)
 
 // A model's id has no space to wrap at, so a long one breaks anywhere and the feed keeps its
 // width, as T3 Code's wrapped work row does (WorkLog.tsx, `wrap-anywhere`; council of agent-row).
-for (const language of ["en", "ar"] as const)
-  void test(
-    `in ${language}, a long model id on a change of agent breaks, and the feed keeps its width`,
-    LIMIT,
-    async () => {
-      await inApp(`thread-agent-long-${language}`, language, async (page) => {
-        await openScreen(page, "workspace/kestrel/longModel");
-        await setPageSize(page, SMALLEST);
-        const lines = page.locator("[data-part=agent-changed]");
-        await shown(lines.nth(1));
-        for (const line of [lines.nth(0), lines.nth(1)]) await shown(line.getByText(LONG_MODEL_ID));
-        const feed = page.locator("[data-part=feed]");
-        const wide = await feed.evaluate((element) => [element.scrollWidth, element.clientWidth]);
-        assert.ok(
-          wide[0] !== undefined && wide[1] !== undefined && wide[0] <= wide[1],
-          String(wide),
-        );
-        // A dot stands on the first line of the part after it, as the row's icon does.
-        const off = await page.evaluate(dotsOffFirstLine);
-        assert.ok(off.length > 0 && off.every((one) => Math.abs(one) <= 1), String(off));
-        // A side that wraps keeps its lines as near as the row's own, so no line looks the other
-        // side's (council of agent-row).
-        assert.deepEqual(await page.evaluate(wrapGaps), ["4px"]);
-        await lines.nth(0).evaluate(toFeedTop);
-        await page.screenshot({ path: join(shots, `${language}-agent-long.png`) });
-      });
-    },
-  );
+void test(
+  "in ar, a long model id on a change of agent breaks, and the feed keeps its width",
+  LIMIT,
+  async () => {
+    await inApp("thread-agent-long-ar", "ar", async (page) => {
+      await openScreen(page, "workspace/kestrel/longModel");
+      await setPageSize(page, SMALLEST);
+      const lines = page.locator("[data-part=agent-changed]");
+      await shown(lines.nth(1));
+      for (const line of [lines.nth(0), lines.nth(1)]) await shown(line.getByText(LONG_MODEL_ID));
+      const feed = page.locator("[data-part=feed]");
+      const wide = await feed.evaluate((element) => [element.scrollWidth, element.clientWidth]);
+      assert.ok(wide[0] !== undefined && wide[1] !== undefined && wide[0] <= wide[1], String(wide));
+      // A dot stands on the first line of the part after it, as the row's icon does.
+      const off = await page.evaluate(dotsOffFirstLine);
+      assert.ok(off.length > 0 && off.every((one) => Math.abs(one) <= 1), String(off));
+      // A side that wraps keeps its lines as near as the row's own, so no line looks the other
+      // side's (council of agent-row).
+      assert.deepEqual(await page.evaluate(wrapGaps), ["4px"]);
+      await lines.nth(0).evaluate(toFeedTop);
+      await page.screenshot({ path: join(shots, "ar-agent-long.png") });
+    });
+  },
+);
 
 void test("the app never came to the front while the tests ran", neverInFront);

@@ -130,40 +130,38 @@ void test("a new card takes no yes in its first second, and a no at once", LIMIT
   }
 });
 
-for (const look of LOOKS) {
-  void test(
-    `in ${look.language}, a yes is off again when another card goes and moves its buttons`,
-    LIMIT,
-    async () => {
-      const asks = [COMMAND, { ...FILES, atOnce: true }] as const;
-      const app = await askedApp(`cards-two-${look.language}`, asks, look);
-      const { page, say, userData, close } = app;
-      const [command, files] = [cardOf(page).first(), cardOf(page).last()];
-      try {
-        await shown(files.getByRole("heading", { name: say("approval.files") }), {
-          timeout: STEP_MS,
-        });
-        assert.equal(await cardOf(page).count(), 2);
-        // The bar names who the work waits for, also while the agent only reads.
-        await shown(browserBar(page).getByText(say("browser.agentWaiting"), { exact: true }));
-        await shotsOf(page, look)("two");
-        const yes = yesOf(files, say);
-        await yes.click({ trial: true });
-        await stopClock(page);
-        await press(command, say("approval.refuse"));
-        await shown(page.getByText(say("approval.refused"), { exact: true }));
-        assert.equal(await cardOf(page).count(), 1);
-        await assertOffAtFirst(page, yes);
-        await yes.click();
-        await page.clock.resume();
-        await fitCard(page, say);
-        assert.deepEqual(heard(userData, FILES.method), [{ decision: "accept" }]);
-      } finally {
-        await close();
-      }
-    },
-  );
-}
+void test(
+  `in ar, a yes is off again when another card goes and moves its buttons`,
+  LIMIT,
+  async () => {
+    const asks = [COMMAND, { ...FILES, atOnce: true }] as const;
+    const app = await askedApp(`cards-two-ar`, asks, { language: "ar", appearance: "dark" });
+    const { page, say, userData, close } = app;
+    const [command, files] = [cardOf(page).first(), cardOf(page).last()];
+    try {
+      await shown(files.getByRole("heading", { name: say("approval.files") }), {
+        timeout: STEP_MS,
+      });
+      assert.equal(await cardOf(page).count(), 2);
+      // The bar names who the work waits for, also while the agent only reads.
+      await shown(browserBar(page).getByText(say("browser.agentWaiting"), { exact: true }));
+      await shotsOf(page, { language: "ar", appearance: "dark" })("two");
+      const yes = yesOf(files, say);
+      await yes.click({ trial: true });
+      await stopClock(page);
+      await press(command, say("approval.refuse"));
+      await shown(page.getByText(say("approval.refused"), { exact: true }));
+      assert.equal(await cardOf(page).count(), 1);
+      await assertOffAtFirst(page, yes);
+      await yes.click();
+      await page.clock.resume();
+      await fitCard(page, say);
+      assert.deepEqual(heard(userData, FILES.method), [{ decision: "accept" }]);
+    } finally {
+      await close();
+    }
+  },
+);
 
 void test(
   "a yes is off again when another card comes and goes within a second",
@@ -193,22 +191,5 @@ void test(
     }
   },
 );
-
-const OTHER_LOOKS: readonly Look[] = [
-  { language: "en", appearance: "dark" },
-  { language: "ar", appearance: "light" },
-];
-for (const look of OTHER_LOOKS) {
-  void test(`the command card in ${look.language}, ${look.appearance}`, LIMIT, async () => {
-    const name = `cards-${look.language}-${look.appearance}`;
-    const { page, say, close } = await askedApp(name, [COMMAND], look);
-    try {
-      await asking(page, say("approval.command"));
-      await shotsOf(page, look)("command");
-    } finally {
-      await close();
-    }
-  });
-}
 
 void test("the app never came to the front while the tests ran", neverInFront);

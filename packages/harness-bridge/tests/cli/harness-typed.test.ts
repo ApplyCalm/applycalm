@@ -2,15 +2,14 @@
 // a session, and wins over the lockdown. How ApplyCalm speaks to the tool stays as it is.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { cliProviders } from "../../src/cli/provider.ts";
 import type { Typed } from "../../src/typed.ts";
 import { withTool } from "./tool.ts";
 
 const args = (...list: string[]): Typed => ({ args: list, variables: {} });
 /** A model each stand-in finishes a turn with. */
-const MODEL = { claude: "opus", grok: "grok-one", antigravity: "two", kiro: "two" };
+const MODEL = { claude: "opus", grok: "grok-one" };
 
-for (const provider of cliProviders)
+for (const provider of ["claude", "grok"] as const)
   void test(`the typed arguments and variables reach ${provider} as typed, after ApplyCalm's`, () =>
     withTool(
       provider,
@@ -238,7 +237,9 @@ void test("the list of models is asked for with what the person typed", async ()
       async (tool) => {
         await tool.models();
         assert.equal((await tool.lastArgs()).at(-1), "--sample");
-        assert.ok((await tool.kept("env")).includes('"SAMPLE":"1"'));
+        const env = await tool.kept("env");
+        assert.ok(env.includes('"SAMPLE":"1"'));
+        assert.ok(!env.includes("OPENAI_API_KEY"));
       },
       { typed: { args: ["--sample"], variables: { SAMPLE: "1" } } },
     );

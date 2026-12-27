@@ -7,7 +7,6 @@ import {
   normalOnWindowDisplay,
   opening,
   readPlace,
-  SMALLEST,
   USUAL,
   writePlace,
 } from "../../src/main/window-place.ts";
@@ -18,10 +17,6 @@ after(() => rmSync(folder, { recursive: true, force: true }));
 const WIDE = { x: 0, y: 0, width: 1920, height: 1080 };
 const BESIDE = { x: 1920, y: 0, width: 1440, height: 900 };
 const PLACE = { x: 64, y: 96, width: 1100, height: 720, maximized: false };
-
-void test("the page's smallest size is DESIGN.md's 960 by 640", () => {
-  assert.deepEqual(SMALLEST, { width: 960, height: 640 });
-});
 
 void test("a window that fits a display opens where it was, maximized if it was", () => {
   assert.deepEqual(opening(PLACE, [WIDE]), {

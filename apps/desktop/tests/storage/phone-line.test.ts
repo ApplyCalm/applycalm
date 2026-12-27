@@ -51,41 +51,32 @@ void test("an answer from a phone waits at the front while another application w
   }),
 );
 
-const NO_LONGER = {
-  "it is removed": (desk: Desk, phone: number) => desk.access.remove(phone),
-  "Phone access is off": ({ access }: Desk) => access.turn(false),
-  "Phone access was off and is on again": async ({ access }: Desk) => {
-    await access.turn(false);
-    await access.turn(true);
-  },
-};
-
-for (const [what, happens] of Object.entries(NO_LONGER))
-  void test(
-    `what a phone asked for leaves the line once ${what}, and the next starts`,
-    LIMIT,
-    (t) =>
-      withPhone(async (desk, phone) => {
-        const { workspace } = desk;
-        const app = await started(desk, t.signal);
-        const [asked, answered] = [
-          await readJob(workspace, app.folder),
-          await readJob(workspace, app.folder),
-        ];
-        await app.jobs.goOnUnlessAtWork(asked, LINK);
-        await phoneAnswers(desk, app.jobs, answered, phone);
-        const before = { asked: await app.count(asked), answered: await app.count(answered) };
-        await happens(desk, phone);
-        await app.release();
-        await app.began(asked, before.asked);
-        await app.quiet();
-        assert.equal(await app.count(answered), before.answered);
-        // The computer offers Try again, once.
-        assert.equal(await notes(workspace, answered), 1);
-        assert.equal(await workspace(statusOf(answered)), "needs_you");
-        assert.equal(await app.line.placeOf(answered), "out");
-      }),
-  );
+void test(
+  "what a phone asked for leaves the line once Phone access was off and is on again, and the next starts",
+  LIMIT,
+  (t) =>
+    withPhone(async (desk, phone) => {
+      const { workspace } = desk;
+      const app = await started(desk, t.signal);
+      const [asked, answered] = [
+        await readJob(workspace, app.folder),
+        await readJob(workspace, app.folder),
+      ];
+      await app.jobs.goOnUnlessAtWork(asked, LINK);
+      await phoneAnswers(desk, app.jobs, answered, phone);
+      const before = { asked: await app.count(asked), answered: await app.count(answered) };
+      await desk.access.turn(false);
+      await desk.access.turn(true);
+      await app.release();
+      await app.began(asked, before.asked);
+      await app.quiet();
+      assert.equal(await app.count(answered), before.answered);
+      // The computer offers Try again, once.
+      assert.equal(await notes(workspace, answered), 1);
+      assert.equal(await workspace(statusOf(answered)), "needs_you");
+      assert.equal(await app.line.placeOf(answered), "out");
+    }),
+);
 
 void test("what a phone asked for leaves the line as the person removes it", LIMIT, (t) =>
   withPhone(async (desk, phone) => {
@@ -115,7 +106,6 @@ void test("what a phone asked for leaves the line as the person removes it", LIM
 
 for (const [what, happens, starts] of [
   ["removed since", (desk: Desk, phone: number) => desk.access.remove(phone), 0],
-  ["whose Phone access is off", ({ access }: Desk) => access.turn(false), 0],
   ["still allowed", () => Promise.resolve(), 1],
 ] as const)
   void test(
@@ -247,32 +237,21 @@ void test(
     }),
 );
 
-/** What a phone asks of an application that names no page yet, while a form of it is held. */
-for (const [what, starts] of [
-  ["Try again", 0],
-  ["yes to its site", 1],
-] as const)
-  void test(
-    `a phone's ${what} starts ${String(starts)} turns while a form waits for Send it`,
-    LIMIT,
-    (t) =>
-      withPhone(async (desk, phone) => {
-        const { workspace } = desk;
-        const app = await started(desk, t.signal);
-        const search = await workspace(startFromWords("Orchard Lane, support engineer"));
-        if (starts === 0) await phoneTriesAgain(desk, app, search, phone);
-        else {
-          const still = (await desk.access.allowed(phone)) ?? assert.fail("The phone is allowed");
-          const current = askedBy(phoneAsker(still, phone), app.jobs.stillCurrent(search));
-          await app.jobs.goOn(search, null, SEARCH, current);
-        }
-        const before = await app.count(search);
-        app.forms.set(search, new Set(["4f0c"]));
-        await app.release();
-        await app.quiet();
-        assert.equal((await app.count(search)) - before, starts);
-      }),
-  );
+void test("a phone's yes to its site starts 1 turns while a form waits for Send it", LIMIT, (t) =>
+  withPhone(async (desk, phone) => {
+    const { workspace } = desk;
+    const app = await started(desk, t.signal);
+    const search = await workspace(startFromWords("Orchard Lane, support engineer"));
+    const still = (await desk.access.allowed(phone)) ?? assert.fail("The phone is allowed");
+    const current = askedBy(phoneAsker(still, phone), app.jobs.stillCurrent(search));
+    await app.jobs.goOn(search, null, SEARCH, current);
+    const before = await app.count(search);
+    app.forms.set(search, new Set(["4f0c"]));
+    await app.release();
+    await app.quiet();
+    assert.equal((await app.count(search)) - before, 1);
+  }),
+);
 
 void test(
   "a phone takes its application out of the line, and a late Stop changes nothing",

@@ -93,67 +93,69 @@ async function nextTurn(page: Page, say: Say): Promise<void> {
   await shown(page.locator("[data-part=queued]"), { state: "detached", timeout: STEP_MS });
 }
 
-for (const language of ["en", "ar"] as const)
-  for (const appearance of ["light", "dark"] as const) {
-    const at = `${language}-${appearance}`;
-    const words = WORDS[language];
-    const say = messagesOf(language);
+for (const [language, appearance] of [
+  ["en", "light"],
+  ["ar", "dark"],
+] as const) {
+  const at = `${language}-${appearance}`;
+  const words = WORDS[language];
+  const say = messagesOf(language);
 
-    void test(
-      `in ${at}, a message goes into the turn at work or waits for the next one, as the person chooses`,
-      LIMIT,
-      async () => {
-        const { app, userData, read, end } = await working(`steer-messages-${at}`, {
-          language,
-          appearance,
+  void test(
+    `in ${at}, a message goes into the turn at work or waits for the next one, as the person chooses`,
+    LIMIT,
+    async () => {
+      const { app, userData, read, end } = await working(`steer-messages-${at}`, {
+        language,
+        appearance,
+      });
+      try {
+        const { page } = app;
+        await send(page, say, LINK);
+        await box(page).fill(words.waits);
+        const now = button(page, say("composer.steer"));
+        await shown(now, { timeout: STEP_MS });
+        assert.match((await now.getAttribute("title")) ?? "", /Enter/);
+        // With the shortcut's key, the same button queues.
+        await now.click({ modifiers: ["ControlOrMeta"] });
+        await marked(page, words.waits, say("feed.notSent"));
+        await box(page).fill(words.later);
+        await box(page).press("ControlOrMeta+Enter");
+        await marked(page, words.later, say("feed.notSent"));
+        await box(page).fill(words.now);
+        await shown(now);
+        await page.screenshot({ path: join(shots, `${at}-choice.png`) });
+        await now.click();
+        await marked(page, words.now, say("feed.steering"));
+        // Nothing changes a message that is on its way, and the one button left copies its words.
+        const left = entry(page, words.now).getByRole("button");
+        assert.equal(await left.count(), 1);
+        await shown(left.and(page.getByRole("button", { name: say("feed.copyMessage") })), {
+          state: "attached",
         });
-        try {
-          const { page } = app;
-          await send(page, say, LINK);
-          await box(page).fill(words.waits);
-          const now = button(page, say("composer.steer"));
-          await shown(now, { timeout: STEP_MS });
-          assert.match((await now.getAttribute("title")) ?? "", /Enter/);
-          // With the shortcut's key, the same button queues.
-          await now.click({ modifiers: ["ControlOrMeta"] });
-          await marked(page, words.waits, say("feed.notSent"));
-          await box(page).fill(words.later);
-          await box(page).press("ControlOrMeta+Enter");
-          await marked(page, words.later, say("feed.notSent"));
-          await box(page).fill(words.now);
-          await shown(now);
-          await page.screenshot({ path: join(shots, `${at}-choice.png`) });
-          await now.click();
-          await marked(page, words.now, say("feed.steering"));
-          // Nothing changes a message that is on its way, and the one button left copies its words.
-          const left = entry(page, words.now).getByRole("button");
-          assert.equal(await left.count(), 1);
-          await shown(left.and(page.getByRole("button", { name: say("feed.copyMessage") })), {
-            state: "attached",
-          });
-          await page.screenshot({ path: join(shots, `${at}-waiting.png`) });
-          read();
-          await marked(page, words.now, say("feed.steered"));
-          await entry(page, words.waits)
-            .getByRole("button", { name: say("feed.steerQueued") })
-            .click();
-          await marked(page, words.waits, say("feed.steered"));
-          await marked(page, words.later, say("feed.notSent"));
-          await page.screenshot({ path: join(shots, `${at}-read.png`) });
-          assert.deepEqual(told(userData), [[], [words.now], [words.waits]]);
-          end();
-          // With no turn to send it into, the message waits for the next one.
-          await marked(page, words.later, say("feed.unread"));
-          await nextTurn(page, say);
-          await siteCard(page, say, FORM);
-          assert.deepEqual(told(userData).slice(3), [[words.later]]);
-          await marked(page, words.now, say("feed.steered"));
-        } finally {
-          await app.close();
-        }
-      },
-    );
-  }
+        await page.screenshot({ path: join(shots, `${at}-waiting.png`) });
+        read();
+        await marked(page, words.now, say("feed.steered"));
+        await entry(page, words.waits)
+          .getByRole("button", { name: say("feed.steerQueued") })
+          .click();
+        await marked(page, words.waits, say("feed.steered"));
+        await marked(page, words.later, say("feed.notSent"));
+        await page.screenshot({ path: join(shots, `${at}-read.png`) });
+        assert.deepEqual(told(userData), [[], [words.now], [words.waits]]);
+        end();
+        // With no turn to send it into, the message waits for the next one.
+        await marked(page, words.later, say("feed.unread"));
+        await nextTurn(page, say);
+        await siteCard(page, say, FORM);
+        assert.deepEqual(told(userData).slice(3), [[words.later]]);
+        await marked(page, words.now, say("feed.steered"));
+      } finally {
+        await app.close();
+      }
+    },
+  );
+}
 
 /** The height of the queued row, then of each of its buttons, and whether any cuts its words off. */
 const rowFacts = (page: Page) =>

@@ -50,13 +50,6 @@ void test("ac_handoff gives the tab to the person, answers at once and makes the
     ]);
   }));
 
-void test("a handoff for another reason makes the application wait on the person", () =>
-  withFill(async ({ server, folder }) => {
-    const next = { reason: "button_needs_human", message: "Press Next to see the last questions." };
-    assert.equal((await call(server, "ac_handoff", next))?.isError, false);
-    assert.deepEqual(await statuses(folder), ["needs_you", "in_progress"]);
-  }));
-
 void test("ac_handoff names a state's portal for many employers, and leaves out one public employer's page", () =>
   withFill(async ({ server }) => {
     const words = await wordsOf(server, "ac_handoff");

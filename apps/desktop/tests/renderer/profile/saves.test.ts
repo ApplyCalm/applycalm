@@ -52,19 +52,6 @@ void test("after a save on the screen still open, the page goes back to My profi
   assert.deepEqual(visits, ["#profile", "#profile", "#profile"]);
 });
 
-void test("a save that ends after the person left the screen takes them nowhere", async () => {
-  const visits: string[] = [];
-  const saves = profileSaves(
-    bridge(),
-    () => false,
-    (address) => visits.push(address),
-  );
-  await saves.contact?.(CONTACT);
-  const job = { company: "Orchard Lane", role: "Support engineer", from: "2021", to: null };
-  await saves.job?.({ jobId: null, ...job });
-  assert.deepEqual(visits, []);
-});
-
 void test("after a removal the page goes back to My profile, which no longer shows the row", async () => {
   const visits: string[] = [];
   const removed: string[] = [];
@@ -92,5 +79,7 @@ void test("a save that ends after the person left and reopened the same form tak
   // Leaving draws another screen. Coming back to the same address draws a new one.
   leave();
   await saves.contact?.(CONTACT);
+  const job = { company: "Orchard Lane", role: "Support engineer", from: "2021", to: null };
+  await saves.job?.({ jobId: null, ...job });
   assert.deepEqual(visits, []);
 });

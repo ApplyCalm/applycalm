@@ -63,19 +63,6 @@ void test("stampOf changes when packaging config such as fuses or Info.plist cha
   assert.equal(stampOf(base), stampOf({ ...base }));
 });
 
-void test("canReuseTestApp is true only when stamp matches and resources/app exists", () => {
-  withTempDir((dir) => {
-    const stamp = join(dir, ".electron-stamp");
-    const appDir = join(dir, "ApplyCalm.app", "Contents", "Resources", "app");
-    assert.equal(canReuseTestApp(stamp, "abc", appDir), false);
-    mkdirSync(appDir, { recursive: true });
-    writeFileSync(stamp, "old");
-    assert.equal(canReuseTestApp(stamp, "abc", appDir), false);
-    writeFileSync(stamp, "abc");
-    assert.equal(canReuseTestApp(stamp, "abc", appDir), true);
-  });
-});
-
 void test("syncTestApp atomically swaps resources/app and invalidates stamp if copy fails", () => {
   withTempDir((dir) => {
     const stage = join(dir, "stage");

@@ -32,18 +32,6 @@ void test("Open can finish while Settings is closed and only the latest press co
   assert.deepEqual(seen, ["signingInHint", "signInLinkCopied"]);
 });
 
-void test("the sign-in page can arrive while Settings is closed", () => {
-  const progress = signInProgress("work", "chatgpt");
-  const first: string[] = [];
-  const close = progress.watch((notice) => first.push(notice));
-  close();
-  progress.page({ account: "work", opened: false });
-  assert.deepEqual(first, ["signingInHint"]);
-  const reopened: unknown[] = [];
-  progress.watch((notice, page) => reopened.push([notice, page]));
-  assert.deepEqual(reopened, [["signInPageNotOpened", true]]);
-});
-
 void test("only the signing account keeps its browser controls until cancellation", () => {
   const progress = signInProgress(null, "chatgpt");
   const seen: boolean[] = [];

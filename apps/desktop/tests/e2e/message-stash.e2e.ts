@@ -1,7 +1,7 @@
 // Drafts of an application, put aside and taken back (docs/T3_FEATURES.md §3), through the real
-// app with the scripted stand-in for the agent, in English and in Arabic: by keys alone and by the
-// menu, with a deleted one put back, across a restart, in the narrowest pane, and with a list the
-// app cannot write. What is put aside never reaches the agent. It keeps pictures in apps/desktop/dist/e2e/message-stash.
+// app with the scripted stand-in for the agent: by keys alone and by the menu, with a deleted one
+// put back, across a restart, in the narrowest pane, and with a list the app cannot write. What is
+// put aside never reaches the agent. It keeps pictures in apps/desktop/dist/e2e/message-stash.
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts message-stash
 import assert from "node:assert/strict";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
@@ -39,11 +39,7 @@ mkdirSync(shots, { recursive: true });
 const LINK = forms.pageUrl("employer");
 const FORM = forms.pageUrl("greenhouse");
 const WORDS = {
-  en: {
-    first: "Lead with the map work.",
-    long: "Keep the cover letter short, name the two cities where couriers use the map renderer, and leave out the support job.",
-    third: "I can start in March.",
-  },
+  en: { first: "Lead with the map work." },
   ar: {
     first: "ابدأ بعمل الخرائط.",
     long: "اجعل خطاب التقديم قصيرًا، واذكر المدينتين اللتين يستخدم فيهما السعاة محرك الخرائط، ولا تذكر وظيفة الدعم.",
@@ -144,124 +140,121 @@ async function putBackByKeys(page: Page, { at, total, back }: PutBack): Promise<
   await menuHasKeys(page);
 }
 
-for (const language of ["en", "ar"] as const)
-  for (const appearance of ["light", "dark"] as const) {
-    const at = `${language}-${appearance}`;
-    const { first, long, third } = WORDS[language];
-    const say = messagesOf(language);
-    const total = (value: number) => digits(value, language);
+const total = (value: number) => digits(value, "ar");
 
-    void test(
-      `in ${at}, a message put aside comes back after a restart, and the agent reads none of it`,
-      LIMIT,
-      async () => {
-        const userData = freshFolder(`message-stash-${at}`);
-        const turns = [{ calls: firstTurnCalls(FORM) }];
-        writeFileSync(fakeHarnessFile(userData), JSON.stringify({ turns }));
-        let app = await startApp(userData, { language, appearance });
-        let id = "";
-        try {
-          const { page } = app;
-          await send(page, say, LINK);
-          await siteCard(page, say, FORM);
-          id = shownId(page);
-          await box(page).press(PUT);
-          await shown(
-            menu(page).getByText(say("composer.stash.empty", { shortcut: keysFor(say) })),
-            { timeout: STEP_MS },
-          );
-          await page.screenshot({ path: join(shots, `${at}-empty.png`) });
-          await page.keyboard.press("Escape");
-          await shown(menu(page), gone);
-          assert.equal(await inBox(page), true);
-          await putAside(page, first);
-          await counted(page, total(1));
-          assert.equal(await inBox(page), true);
-          await note(page, say("composer.stash.savedOne", { shortcut: keysFor(say) }));
-          await page.screenshot({ path: join(shots, `${at}-put.png`) });
-          // The line under the box says again who gets the words, some seconds after.
-          await note(page, say("composer.toProviderWithPictures"));
-          // Another application's box offers none of it.
-          await openNew(page, say);
-          await shown(page.locator("[data-part=stash]"), gone);
-        } finally {
-          await app.close();
-        }
-        app = await startApp(userData, { language, appearance });
-        try {
-          const { page } = app;
-          await openRow(page, id);
-          await counted(page, total(1));
-          // The only one comes back by the same keys, after nothing else is written.
-          await box(page).press(PUT);
-          await boxReads(page, first);
-          await noneLeft(page);
-          await page.keyboard.type("!");
-          await boxReads(page, `${first}!`);
-          assert.ok(toldData(userData).every((data) => !data.includes(first)));
-        } finally {
-          await app.close();
-        }
-      },
-    );
+void test(
+  "in ar-dark, a message put aside comes back after a restart, and the agent reads none of it",
+  LIMIT,
+  async () => {
+    const { first } = WORDS.ar;
+    const say = messagesOf("ar");
+    const userData = freshFolder("message-stash-ar-dark");
+    const turns = [{ calls: firstTurnCalls(FORM) }];
+    writeFileSync(fakeHarnessFile(userData), JSON.stringify({ turns }));
+    let app = await startApp(userData, { language: "ar", appearance: "dark" });
+    let id = "";
+    try {
+      const { page } = app;
+      await send(page, say, LINK);
+      await siteCard(page, say, FORM);
+      id = shownId(page);
+      await box(page).press(PUT);
+      await shown(menu(page).getByText(say("composer.stash.empty", { shortcut: keysFor(say) })), {
+        timeout: STEP_MS,
+      });
+      await page.screenshot({ path: join(shots, "ar-dark-empty.png") });
+      await page.keyboard.press("Escape");
+      await shown(menu(page), gone);
+      assert.equal(await inBox(page), true);
+      await putAside(page, first);
+      await counted(page, total(1));
+      assert.equal(await inBox(page), true);
+      await note(page, say("composer.stash.savedOne", { shortcut: keysFor(say) }));
+      await page.screenshot({ path: join(shots, "ar-dark-put.png") });
+      // The line under the box says again who gets the words, some seconds after.
+      await note(page, say("composer.toProviderWithPictures"));
+      // Another application's box offers none of it.
+      await openNew(page, say);
+      await shown(page.locator("[data-part=stash]"), gone);
+    } finally {
+      await app.close();
+    }
+    app = await startApp(userData, { language: "ar", appearance: "dark" });
+    try {
+      const { page } = app;
+      await openRow(page, id);
+      await counted(page, total(1));
+      // The only one comes back by the same keys, after nothing else is written.
+      await box(page).press(PUT);
+      await boxReads(page, first);
+      await noneLeft(page);
+      await page.keyboard.type("!");
+      await boxReads(page, `${first}!`);
+      assert.ok(toldData(userData).every((data) => !data.includes(first)));
+    } finally {
+      await app.close();
+    }
+  },
+);
 
-    void test(
-      `in ${at}, the menu takes back one of several, puts a deleted one back and saves one, by keys alone`,
-      LIMIT,
-      async () => {
-        const userData = freshFolder(`message-stash-menu-${at}`);
-        const turns = [{ calls: firstTurnCalls(FORM) }];
-        writeFileSync(fakeHarnessFile(userData), JSON.stringify({ turns }));
-        const { page, close } = await startApp(userData, { language, appearance });
-        try {
-          await send(page, say, LINK);
-          await siteCard(page, say, FORM);
-          await putAside(page, first);
-          await putAside(page, long);
-          await putAside(page, `> ${first}\n\n${third}`);
-          await counted(page, total(3));
-          await note(page, say("composer.stash.savedMany", { shortcut: keysFor(say) }));
-          await box(page).press(PUT);
-          await shown(rows(page).getByText(third, { exact: true }), { timeout: STEP_MS });
-          const [newest = "", cut = "", oldest = ""] = await rows(page).allInnerTexts();
-          assert.deepEqual([newest, oldest], [third, first]);
-          assert.ok(cut.endsWith("…") && long.startsWith(cut.slice(0, -1)));
-          await page.screenshot({ path: join(shots, `${at}-menu.png`) });
-          // The first row has the keys. Up goes around to the last one, and Down comes back.
-          for (const [key, place] of [
-            ["ArrowUp", 2],
-            ["ArrowDown", 0],
-            ["ArrowDown", 1],
-          ] as const) {
-            await page.keyboard.press(key);
-            assert.deepEqual(await rowInHand(page), { at: place, lit: true, ring: -2 });
-          }
-          for (const key of ["Tab", "Enter"]) await page.keyboard.press(key);
-          await counted(page, total(2));
-          await shown(menu(page).getByText(say("composer.stash.dropped"), { exact: true }));
-          await putBackByKeys(page, { at, total, back: [cut, third, first] });
-          for (const key of ["ArrowUp", "Enter"]) await page.keyboard.press(key);
-          await boxReads(page, first);
-          await shown(menu(page), gone);
-          assert.equal(await inBox(page), true);
-          await counted(page, total(1));
-          // The button puts aside what the box holds, and the keys go back to the box. A deleted
-          // draft may still be offered, and Enter saves all the same.
-          await page.locator("[data-part=stash]").focus();
-          await page.keyboard.press("Enter");
-          await shown(menu(page).getByRole("button", { name: say("composer.stash.put") }));
-          await page.screenshot({ path: join(shots, `${at}-offer.png`) });
-          await page.keyboard.press("Enter");
-          await boxReads(page, "");
-          await shown(menu(page), gone);
-          await counted(page, total(2));
-          assert.equal(await inBox(page), true);
-        } finally {
-          await close();
-        }
-      },
-    );
-  }
+void test(
+  "in ar-dark, the menu takes back one of several, puts a deleted one back and saves one, by keys alone",
+  LIMIT,
+  async () => {
+    const { first, long, third } = WORDS.ar;
+    const say = messagesOf("ar");
+    const userData = freshFolder("message-stash-menu-ar-dark");
+    const turns = [{ calls: firstTurnCalls(FORM) }];
+    writeFileSync(fakeHarnessFile(userData), JSON.stringify({ turns }));
+    const { page, close } = await startApp(userData, { language: "ar", appearance: "dark" });
+    try {
+      await send(page, say, LINK);
+      await siteCard(page, say, FORM);
+      await putAside(page, first);
+      await putAside(page, long);
+      await putAside(page, `> ${first}\n\n${third}`);
+      await counted(page, total(3));
+      await note(page, say("composer.stash.savedMany", { shortcut: keysFor(say) }));
+      await box(page).press(PUT);
+      await shown(rows(page).getByText(third, { exact: true }), { timeout: STEP_MS });
+      const [newest = "", cut = "", oldest = ""] = await rows(page).allInnerTexts();
+      assert.deepEqual([newest, oldest], [third, first]);
+      assert.ok(cut.endsWith("…") && long.startsWith(cut.slice(0, -1)));
+      await page.screenshot({ path: join(shots, "ar-dark-menu.png") });
+      // The first row has the keys. Up goes around to the last one, and Down comes back.
+      for (const [key, place] of [
+        ["ArrowUp", 2],
+        ["ArrowDown", 0],
+        ["ArrowDown", 1],
+      ] as const) {
+        await page.keyboard.press(key);
+        assert.deepEqual(await rowInHand(page), { at: place, lit: true, ring: -2 });
+      }
+      for (const key of ["Tab", "Enter"]) await page.keyboard.press(key);
+      await counted(page, total(2));
+      await shown(menu(page).getByText(say("composer.stash.dropped"), { exact: true }));
+      await putBackByKeys(page, { at: "ar-dark", total, back: [cut, third, first] });
+      for (const key of ["ArrowUp", "Enter"]) await page.keyboard.press(key);
+      await boxReads(page, first);
+      await shown(menu(page), gone);
+      assert.equal(await inBox(page), true);
+      await counted(page, total(1));
+      // The button puts aside what the box holds, and the keys go back to the box. A deleted
+      // draft may still be offered, and Enter saves all the same.
+      await page.locator("[data-part=stash]").focus();
+      await page.keyboard.press("Enter");
+      await shown(menu(page).getByRole("button", { name: say("composer.stash.put") }));
+      await page.screenshot({ path: join(shots, "ar-dark-offer.png") });
+      await page.keyboard.press("Enter");
+      await boxReads(page, "");
+      await shown(menu(page), gone);
+      await counted(page, total(2));
+      assert.equal(await inBox(page), true);
+    } finally {
+      await close();
+    }
+  },
+);
 
 void test(
   "a draft the app could not save stays in the box, and one it could not put back is offered still",

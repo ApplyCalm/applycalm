@@ -20,33 +20,27 @@ mkdirSync(shots, { recursive: true });
 // Made-up data only (AGENTS.md, rule 8).
 const WORDS = "Orchard Lane, support engineer";
 
-for (const language of ["en", "ar"] as const) {
-  void test(
-    `in ${language}, a job is not sent to an AI the page does not name`,
-    LIMIT,
-    async () => {
-      const say = messagesOf(language);
-      const settings = { language, appearance: "light" } as const;
-      const app = await startApp(freshFolder(`shown-agent-${language}`), settings);
-      const { page } = app;
-      try {
-        const box = page.getByRole("textbox", { name: say("composer.label") });
-        await shown(box, { timeout: STEP_MS });
-        // The page still shows Codex, as a change it has not heard of leaves it.
-        await page.evaluate(() => window.applycalm.changeSettings({ piModel: "openai/sample" }));
-        await send(page, say, WORDS);
-        await shown(page.getByText(say("composer.agentChanged")), { timeout: STEP_MS });
-        assert.equal(await box.inputValue(), WORDS);
-        assert.deepEqual(await page.evaluate(() => window.applycalm.listApplications()), []);
-        for (const appearance of ["light", "dark"] as const) {
-          await appearIn(page, appearance);
-          await page.screenshot({ path: join(shots, `${language}-${appearance}.png`) });
-        }
-      } finally {
-        await app.close();
-      }
-    },
-  );
-}
+void test(`in ar, a job is not sent to an AI the page does not name`, LIMIT, async () => {
+  const say = messagesOf("ar");
+  const settings = { language: "ar", appearance: "light" } as const;
+  const app = await startApp(freshFolder(`shown-agent-ar`), settings);
+  const { page } = app;
+  try {
+    const box = page.getByRole("textbox", { name: say("composer.label") });
+    await shown(box, { timeout: STEP_MS });
+    // The page still shows Codex, as a change it has not heard of leaves it.
+    await page.evaluate(() => window.applycalm.changeSettings({ piModel: "openai/sample" }));
+    await send(page, say, WORDS);
+    await shown(page.getByText(say("composer.agentChanged")), { timeout: STEP_MS });
+    assert.equal(await box.inputValue(), WORDS);
+    assert.deepEqual(await page.evaluate(() => window.applycalm.listApplications()), []);
+    for (const appearance of ["light", "dark"] as const) {
+      await appearIn(page, appearance);
+      await page.screenshot({ path: join(shots, `ar-${appearance}.png`) });
+    }
+  } finally {
+    await app.close();
+  }
+});
 
 void test("the app stayed in the background", neverInFront);

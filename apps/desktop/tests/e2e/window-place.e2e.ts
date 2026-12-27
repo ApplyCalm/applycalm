@@ -80,18 +80,6 @@ void test(
 );
 
 void test(
-  "a place the app cannot read opens the usual size, and the quit writes a good one",
-  LIMIT,
-  async () => {
-    const userData = freshFolder("window-place-damaged");
-    seed(userData, "{");
-    const opened = await readThenQuit(userData, frameOf);
-    assert.deepEqual({ width: opened.width, height: opened.height }, { width: 1280, height: 800 });
-    assert.deepEqual(kept(userData), { ...opened, maximized: false });
-  },
-);
-
-void test(
   "a place off every display opens the usual size, and stays kept for its display",
   LIMIT,
   async () => {

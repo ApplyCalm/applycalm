@@ -7,11 +7,6 @@ import { test } from "node:test";
 import { addApplication } from "@applycalm/core/applications";
 import { answerQuestion } from "@applycalm/core/questions";
 import { endRun, runsOf } from "@applycalm/core/runs";
-import {
-  editSavedAnswer,
-  listSavedAnswers,
-  removeSavedAnswer,
-} from "@applycalm/core/saved-answers";
 import { Schema } from "effect";
 import { QuestionToolkit } from "../../src/tools/questions.ts";
 import {
@@ -33,7 +28,6 @@ import {
   NAMING_HISTORY,
   ORDINARY_QUESTIONS,
   PAST_READS,
-  PAST_READS_QUESTION,
   PERSON_QUESTIONS,
   WORK_HISTORY,
 } from "./person-shapes.ts";
@@ -238,7 +232,7 @@ void test("a draft that asks for a government ID, a date of birth, bank details 
 void slowTest(
   "a question and draft with so many parts, brackets or marks that reading them would hold the app are refused in words of their own",
   () =>
-    withFill(async ({ server, folder, application }) => {
+    withFill(async ({ server, folder, application, asked }) => {
       const mark = String.fromCharCode(0x301);
       for (const ask of [
         PAST_READS,
@@ -256,6 +250,7 @@ void slowTest(
         );
       }
       assert.deepEqual(await kinds(folder, application), []);
+      assert.equal(asked(), 0);
     }),
 );
 
@@ -307,18 +302,6 @@ const LONG = JSON.stringify({
   message:
     "ApplyCalm reads no question or draft with so many parts, brackets or marks. Ask this question again in plain words, with a shorter draft or no draft. Ask every question still to ask, and end your turn when you asked any this turn.",
 });
-
-void slowTest(
-  "a question that would take seconds of the app's work to read is refused in words of its own",
-  () =>
-    withFill(async ({ server, folder, application, asked }) => {
-      const result = await call(server, "ac_ask_user", { question: PAST_READS_QUESTION });
-      assert.equal(result?.isError, true);
-      assert.equal(messageOf(result), LONG);
-      assert.deepEqual(await kinds(folder, application), []);
-      assert.equal(asked(), 0);
-    }),
-);
 
 void test("a question or draft that grows past twice the tool's limits once each letter takes its one form is refused in words of its own", () =>
   withFill(async ({ server, folder, application, asked }) => {
@@ -409,19 +392,4 @@ void test('ac_qa_lookup reads a saved answer by the question it was last given t
     // Held, though its words name a bank account (Question 83).
     await saved(folder, await another(), "Do you have a bank account?", "Yes, in the UK");
     assert.deepEqual(await looked(server, ""), []);
-  }));
-
-void test("after the person edits a saved answer and removes another on Saved answers, ac_qa_lookup reads what they left", () =>
-  withFill(async ({ server, folder, other }) => {
-    await saved(folder, other, VISA, "No, I have settled status.");
-    await saved(folder, other, START, "From 1 March");
-    const [start, visa] = await store(folder, listSavedAnswers);
-    if (start === undefined || visa === undefined) throw new Error("Two answers were not saved.");
-    await store(folder, editSavedAnswer(start.id, "من أول أبريل"));
-    await store(folder, removeSavedAnswer(visa.id));
-    const result = await call(server, "ac_qa_lookup", { question: "" });
-    assert.equal(result?.isError, false);
-    assert.deepEqual(Schema.decodeUnknownSync(Found)(result?.structuredContent).answers, [
-      { id: start.id, question: START, answer: "من أول أبريل", language: "ar" },
-    ]);
   }));

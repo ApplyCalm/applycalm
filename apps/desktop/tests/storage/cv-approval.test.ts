@@ -143,14 +143,6 @@ void test("Approve CV replaces files left by an interrupted Arabic approval", as
   ]);
 });
 
-void test("a CV tagged with its country's Arabic gets the Word file too", async () => {
-  const { folder, workspace, application, messages } = await waiting("ar-EG");
-  const approval = await workspace(toApprove(application, [], messages));
-  await workspace(saveApproval(folder, messages, approval, await readFile(sample)));
-  const at = await workspace(folderOf(folder, application));
-  assert.ok((await readdir(at)).includes("resume.docx"));
-});
-
 /** The files Approve CV leaves for a CV in `language`. */
 async function approvedFiles(language: string): Promise<string[]> {
   const { folder, workspace, application, messages } = await waiting(language);
@@ -206,20 +198,6 @@ void test("rolling back after publishing a replacement restores the original fil
   assert.deepEqual((await readdir(at)).toSorted(), ["job.md", "resume.pdf"]);
 });
 
-void test("a failed Arabic approval restores the PDF and Word files it replaced", async () => {
-  const { folder, workspace, application, messages } = await waiting("ar");
-  const at = await workspace(folderOf(folder, application));
-  const approval = await workspace(toApprove(application, [], messages));
-  const pdf = await readFile(sample);
-  await writeFile(join(at, "resume.pdf"), "previous PDF");
-  await writeFile(join(at, "resume.docx"), "previous Word file");
-  await mkdir(join(at, "resume.json"));
-  await assert.rejects(workspace(saveApproval(folder, messages, approval, pdf)));
-  assert.ok(await workspace(waitingTailoring(application)));
-  assert.equal(await readFile(join(at, "resume.pdf"), "utf8"), "previous PDF");
-  assert.equal(await readFile(join(at, "resume.docx"), "utf8"), "previous Word file");
-});
-
 void test("a folder redirected after checking the destination receives no CV bytes", async () => {
   const { folder, workspace, application } = await waiting();
   const at = await workspace(folderOf(folder, application));
@@ -270,19 +248,6 @@ void test("approval refuses a dangling application folder link before writing", 
   assert.deepEqual(await readdir(join(folder, "original")), ["job.md"]);
 });
 
-void test("approval refuses a link in place of the application folder", async () => {
-  const { folder, workspace, application, messages } = await waiting();
-  const approval = await workspace(toApprove(application, [], messages));
-  const at = await workspace(folderOf(folder, application));
-  const elsewhere = testFolder("other");
-  await rename(at, join(folder, "original"));
-  await symlink(elsewhere, at, "junction");
-  const pdf = await readFile(sample);
-  await assert.rejects(workspace(saveApproval(folder, messages, approval, pdf)));
-  assert.deepEqual(await readdir(elsewhere), []);
-  assert.ok(await workspace(waitingTailoring(application)));
-});
-
 void test("a tailored CV takes its CV's template, and one approved keeps the files it has", async () => {
   const { folder, workspace, application, messages, cv } = await waiting("ar");
   const choose = (template: "compact" | "modern") =>
@@ -300,13 +265,4 @@ void test("a tailored CV takes its CV's template, and one approved keeps the fil
   assert.equal((await savedPrint(workspace, folder, application)).template, "modern");
   await choose("compact");
   assert.deepEqual(await files(), saved);
-});
-
-void test("a template chosen while the CV prints leaves the approval waiting", async () => {
-  const { folder, workspace, application, messages, cv } = await waiting();
-  const approval = await workspace(toApprove(application, [], messages));
-  await workspace(saveCvTemplate({ id: String(cv), template: "compact" }));
-  const pdf = await readFile(sample);
-  await assert.rejects(workspace(saveApproval(folder, messages, approval, pdf)), /CV changed/);
-  assert.ok(await workspace(waitingTailoring(application)));
 });

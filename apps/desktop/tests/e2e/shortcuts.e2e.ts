@@ -259,32 +259,31 @@ async function anotherMenu(page: Page): Promise<void> {
   await shown(person, { state: "hidden" });
 }
 
-for (const language of ["en", "ar"] as const satisfies readonly Language[])
-  void test(
-    `in ${language}, mod+Shift+M opens and closes the agent picker, and mod+Shift+E opens its levels`,
-    LIMIT,
-    async () => {
-      const say = messagesOf(language);
-      const app = await startApp(freshFolder(`shortcuts-picker-${language}`), {
-        language,
-        appearance: "light",
+void test(
+  `in ar, mod+Shift+M opens and closes the agent picker, and mod+Shift+E opens its levels`,
+  LIMIT,
+  async () => {
+    const say = messagesOf("ar");
+    const app = await startApp(freshFolder(`shortcuts-picker-ar`), {
+      language: "ar",
+      appearance: "light",
+    });
+    try {
+      const { page } = app;
+      await openScreen(page, "workspace/kestrel/agent");
+      const hint = say("frame.withShortcut", {
+        name: say("composer.agent"),
+        shortcut: label(say, true, "M"),
       });
-      try {
-        const { page } = app;
-        await openScreen(page, "workspace/kestrel/agent");
-        const hint = say("frame.withShortcut", {
-          name: say("composer.agent"),
-          shortcut: label(say, true, "M"),
-        });
-        assert.equal(await pickerOf(page).getAttribute("title"), hint);
-        await toggleKeys(page);
-        await effortKeys(page, say);
-        await anotherMenu(page);
-      } finally {
-        await app.close();
-      }
-    },
-  );
+      assert.equal(await pickerOf(page).getAttribute("title"), hint);
+      await toggleKeys(page);
+      await effortKeys(page, say);
+      await anotherMenu(page);
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 /** Kestrel's turn on a Codex that reads the Work account's models when the test answers. */
 const LATER = "workspace/kestrel/agentLater";

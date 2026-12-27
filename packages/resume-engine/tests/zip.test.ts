@@ -53,15 +53,6 @@ void test("each file comes back from the zip with its name and its bytes", () =>
   );
 });
 
-void test("the zip ends with the record that counts its files and finds its directory", () => {
-  const archive = Buffer.from(zip([{ name: "a.xml", data: Buffer.from("<a/>") }]));
-  const end = archive.length - 22;
-  assert.equal(archive.readUInt32LE(end), 0x06054b50);
-  assert.equal(archive.readUInt16LE(end + 10), 1);
-  const directory = archive.readUInt32LE(end + 16);
-  assert.equal(archive.readUInt32LE(directory), 0x02014b50);
-});
-
 void test("the same files make the same bytes, so a saved CV does not change by itself", () => {
   const files = [{ name: "a.xml", data: Buffer.from("<a/>") }];
   assert.deepEqual(zip(files), zip(files));

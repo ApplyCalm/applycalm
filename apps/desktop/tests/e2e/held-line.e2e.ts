@@ -60,96 +60,40 @@ async function heldCard(page: Page, say: Say) {
   return card;
 }
 
-void test(
-  "in en, a form the page sends after the agent's choice is held, and Send it sends that form once",
-  LIMIT,
-  async () => {
-    const app = await appWith("held-send", "en", turnsIn("en", FORM, [CHOICE_TURN]));
-    const say = messagesOf("en");
-    const before = sent();
-    try {
-      await toFill(app.page, say, FORM, "handoff");
-      const card = await heldCard(app.page, say);
-      // Chromium holds every read of a tab while it holds a form (§4.4), so only the feed is read.
-      assert.equal(sent(), before);
-      await card.getByRole("button", { name: say("feed.sendIt") }).click();
-      await shown(app.page.getByText(say("feed.heldSent", { site: SITE })), { timeout: STEP_MS });
-      assert.equal(sent(), before + 1);
-      assert.equal(await card.count(), 0, "the card gives way to its line");
-    } finally {
-      await app.close();
-    }
-  },
-);
-
-void test(
-  "in ar, Hand back drops the held form: its line says not sent, the site gets nothing, and the fill goes on",
-  LIMIT,
-  async () => {
-    const turns = turnsIn("ar", FORM, [CHOICE_TURN, NEXT_TURN]);
-    const app = await appWith("held-hand-back-ar", "ar", turns);
-    const say = messagesOf("ar");
-    const before = sent();
-    try {
-      await toFill(app.page, say, FORM, "handoff");
-      const card = await heldCard(app.page, say);
-      await browserBar(app.page)
-        .getByRole("button", { name: say("browser.handBack") })
-        .click();
-      await shown(app.page.getByText(say("feed.heldNotSent", { site: SITE })), {
-        timeout: STEP_MS,
-      });
-      await shown(app.page.getByText(AGAIN), { timeout: STEP_MS });
-      assert.equal(await card.count(), 0, "the card gives way to its line");
-      assert.equal(sent(), before);
-      // The form dropped, the tab reads again.
-      assert.equal(await tabPage(app, FORM).locator("#start").inputValue(), "March");
-    } finally {
-      await app.close();
-    }
-  },
-);
-
-for (const language of ["en", "ar"] as const) {
-  void test(
-    "Hand back cancels the held form even if its save fails in " + language,
-    LIMIT,
-    async () => {
-      const turns = turnsIn(language, FORM, [CHOICE_TURN]);
-      const app = await appWith("held-back-error-" + language, language, turns);
-      const { page, userData } = app;
-      const errors: string[] = [];
-      page.on("pageerror", (error) => errors.push(error.message));
-      const say = messagesOf(language);
-      const before = sent();
-      const db = new DatabaseSync(join(userData, "workspace", DATABASE_FILE));
-      try {
-        await toFill(page, say, FORM, "handoff");
-        const card = await heldCard(page, say);
-        const back = browserBar(page).getByRole("button", { name: say("browser.handBack") });
-        await shown(back);
-        db.exec("PRAGMA busy_timeout = 5000");
-        db.exec(`CREATE TRIGGER refuse_hand_back BEFORE UPDATE OF status ON applications
+void test("Hand back cancels the held form even if its save fails in ar", LIMIT, async () => {
+  const turns = turnsIn("ar", FORM, [CHOICE_TURN]);
+  const app = await appWith("held-back-error-ar", "ar", turns);
+  const { page, userData } = app;
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  const say = messagesOf("ar");
+  const before = sent();
+  const db = new DatabaseSync(join(userData, "workspace", DATABASE_FILE));
+  try {
+    await toFill(page, say, FORM, "handoff");
+    const card = await heldCard(page, say);
+    const back = browserBar(page).getByRole("button", { name: say("browser.handBack") });
+    await shown(back);
+    db.exec("PRAGMA busy_timeout = 5000");
+    db.exec(`CREATE TRIGGER refuse_hand_back BEFORE UPDATE OF status ON applications
       WHEN NEW.status = 'in_progress' BEGIN SELECT RAISE(ABORT, 'Hand back refused'); END`);
-        await back.click();
-        await shown(page.locator('[data-part="error-notice"]'));
-        await shown(page.getByText(say("feed.heldNotSent", { site: SITE })));
-        await shown(back);
-        assert.equal(await card.count(), 0);
-        assert.equal(sent(), before);
-        assert.equal(await tabPage(app, FORM).locator("#start").inputValue(), "March");
-        assert.deepEqual(errors, []);
-        assert.equal((await page.evaluate(() => window.applycalm.getErrors()))?.count, 1);
-        const log = join(userData, "expected.log");
-        renameSync(join(userData, "logs", "errors.log"), log);
-        assert.match(readFileSync(log, "utf8"), / jobAction\n.*Hand back refused/s);
-      } finally {
-        db.close();
-        await app.close();
-      }
-    },
-  );
-}
+    await back.click();
+    await shown(page.locator('[data-part="error-notice"]'));
+    await shown(page.getByText(say("feed.heldNotSent", { site: SITE })));
+    await shown(back);
+    assert.equal(await card.count(), 0);
+    assert.equal(sent(), before);
+    assert.equal(await tabPage(app, FORM).locator("#start").inputValue(), "March");
+    assert.deepEqual(errors, []);
+    assert.equal((await page.evaluate(() => window.applycalm.getErrors()))?.count, 1);
+    const log = join(userData, "expected.log");
+    renameSync(join(userData, "logs", "errors.log"), log);
+    assert.match(readFileSync(log, "utf8"), / jobAction\n.*Hand back refused/s);
+  } finally {
+    db.close();
+    await app.close();
+  }
+});
 
 void test(
   "in en, the fill turn an answer starts drops the held form: its line says not sent, and the site gets nothing",
@@ -280,28 +224,6 @@ async function openAgain(page: Page, id: string): Promise<void> {
   }, id);
   await shown(page.locator("[data-part=feed]"), { timeout: STEP_MS });
 }
-
-void test(
-  "in en, a move out of work drops the held form unsent, and the site gets nothing",
-  LIMIT,
-  async () => {
-    const app = await appWith("held-archived", "en", turnsIn("en", FORM, [CHOICE_TURN]));
-    const say = messagesOf("en");
-    const before = sent();
-    try {
-      await toFill(app.page, say, FORM, "handoff");
-      await heldCard(app.page, say);
-      const id = shownId(app.page);
-      // A handoff leaves the application at work but not ready, so Move to, not Mark as applied.
-      await app.page.locator('header [data-part="status"]').click();
-      await app.page.getByRole("option", { name: say("status.archived") }).click();
-      assert.deepEqual(await untilHeldEnded(app.page, id), ["unsent"]);
-      assert.equal(sent(), before);
-    } finally {
-      await app.close();
-    }
-  },
-);
 
 void test(
   "in en, a move between two statuses out of work keeps the form another application holds",

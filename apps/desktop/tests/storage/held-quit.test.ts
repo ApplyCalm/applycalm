@@ -125,12 +125,13 @@ void test("a failed feed notification cannot interrupt the last save of three an
 });
 
 void test("a failed notification after a successful save schedules no storage retry", async () => {
-  const { held, during, retries, failures, notes } = await lines((id) => id);
+  const { application, held, during, retries, failures, notes } = await lines((id) => id);
   during.change = () => {
     throw new Error("The page is gone");
   };
   held.watch.held(form("4f0c"), undefined);
   assert.deepEqual(await held.betweenNotes(notes), [heldNote("4f0c")]);
+  assert.deepEqual([held.open(application), held.waiting(application)], [["4f0c"], []]);
   assert.deepEqual(failures, ["Error: The page is gone"]);
   assert.deepEqual(retries, []);
 });

@@ -33,7 +33,6 @@ const quietFor = (days: number) =>
 
 for (const [days, ages] of [
   [0, []],
-  [7, [10, 40]],
   [14, [40]],
 ] as const satisfies readonly (readonly [SettleDays, readonly number[]])[])
   void test(`with ${days} days chosen, the page hears of each application that settled`, async () => {

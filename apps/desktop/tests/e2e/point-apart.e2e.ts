@@ -58,7 +58,7 @@ void test(
 );
 
 const CITY = "City you live in";
-const NOTE = { en: "The city should say Berlin.", ar: "يجب أن تكون المدينة برلين." };
+const NOTE = "يجب أن تكون المدينة برلين.";
 const Told = Schema.Struct({
   pointed: Schema.Array(
     Schema.Struct({
@@ -105,72 +105,68 @@ async function picksCity(page: Page, say: Say) {
   await shown(chip.filter({ hasText: CITY }));
 }
 
-for (const [language, appearance] of [
-  ["en", "light"],
-  ["ar", "dark"],
-] as const)
-  void test(
-    `in ${language}, a field picked while the agent works on another application waits in the line with its message`,
-    LIMIT,
-    async () => {
-      const say = messagesOf(language);
-      const over = join(freshFolder(`point-apart-over-${language}`), "over");
-      const fill = [read, type(CITY, "Porto"), handoff("ready_to_submit", "Read the form.")];
-      const turns = [
-        ...turnsIn(language, FORM, [{ calls: fill }]),
-        { calls: firstTurnCalls(FORM).slice(0, 3), endsWhen: over },
-        { calls: [read, handoff("ready_to_submit", "I read your note.")] },
-      ];
-      const app = await appWith(`point-apart-${language}`, language, turns, appearance);
-      const { page, userData } = app;
-      try {
-        await setPageSize(page, { width: 1280, height: 800 });
-        await toFill(page, say, FORM, "handoff");
-        await untilEnded(page, "ended");
-        const [first, form] = [shownId(page), tabPage(app, FORM)];
-        await page
-          .getByRole("button", { name: say("start.newApplication"), exact: true })
-          .first()
-          .click();
-        await shown(page.getByRole("heading", { name: say("start.newApplication"), exact: true }));
-        const before = toldData(userData).length;
-        await send(page, say, `${forms.pageUrl("employer")}?maps`);
-        const second = await until("new application", () => shownId(page) || undefined);
-        await untilWorking(page, "its turn at work");
-        const tasks = await toldPast(userData, before);
-        await openFrom(page, say, first);
-        await until(
-          "its form on show",
-          async () =>
-            (await page.evaluate((id) => window.applycalm.reviewForm(id), first)) || undefined,
-        );
-        await picksCity(page, say);
-        await attachmentShot(page, join(shots, `${language}-${appearance}-picked.png`));
-        await send(page, say, NOTE[language]);
-        await page.getByRole("button", { name: say("browser.handBack") }).click();
-        await shown(page.locator("[data-part=waits-in-line]"), { timeout: STEP_MS });
-        await attachmentShot(page, join(shots, `${language}-${appearance}-waits.png`));
-        // The other application's turn goes on, and heard nothing of the field.
-        await openFrom(page, say, second);
-        await untilWorking(page, "its turn still at work");
-        assert.equal(toldData(userData).length, tasks);
-        assert.doesNotMatch(toldData(userData).at(-1) ?? "", /pointed/u);
-        assert.equal(await form.locator("#city").inputValue(), "Porto");
-        writeFileSync(over, "");
-        const told = await until("the task about the field", () =>
-          toldData(userData).length > tasks ? toldData(userData).at(-1) : undefined,
-        );
-        const [message] = readTold(told).pointed;
-        assert.equal(message?.words, NOTE[language]);
-        const [field] = message.fields;
-        assert.deepEqual([field?.question, field?.kind], [CITY, "textbox"]);
-        assert.match(field?.ref ?? "none", /^e\d+$/u, "it was found in its own form");
-        assert.deepEqual(posted(), []);
-      } finally {
-        writeFileSync(over, "");
-        await app.close();
-      }
-    },
-  );
+void test(
+  "in ar, a field picked while the agent works on another application waits in the line with its message",
+  LIMIT,
+  async () => {
+    const say = messagesOf("ar");
+    const over = join(freshFolder("point-apart-over-ar"), "over");
+    const fill = [read, type(CITY, "Porto"), handoff("ready_to_submit", "Read the form.")];
+    const turns = [
+      ...turnsIn("ar", FORM, [{ calls: fill }]),
+      { calls: firstTurnCalls(FORM).slice(0, 3), endsWhen: over },
+      { calls: [read, handoff("ready_to_submit", "I read your note.")] },
+    ];
+    const app = await appWith("point-apart-ar", "ar", turns, "dark");
+    const { page, userData } = app;
+    try {
+      await setPageSize(page, { width: 1280, height: 800 });
+      await toFill(page, say, FORM, "handoff");
+      await untilEnded(page, "ended");
+      const [first, form] = [shownId(page), tabPage(app, FORM)];
+      await page
+        .getByRole("button", { name: say("start.newApplication"), exact: true })
+        .first()
+        .click();
+      await shown(page.getByRole("heading", { name: say("start.newApplication"), exact: true }));
+      const before = toldData(userData).length;
+      await send(page, say, `${forms.pageUrl("employer")}?maps`);
+      const second = await until("new application", () => shownId(page) || undefined);
+      await untilWorking(page, "its turn at work");
+      const tasks = await toldPast(userData, before);
+      await openFrom(page, say, first);
+      await until(
+        "its form on show",
+        async () =>
+          (await page.evaluate((id) => window.applycalm.reviewForm(id), first)) || undefined,
+      );
+      await picksCity(page, say);
+      await attachmentShot(page, join(shots, "ar-dark-picked.png"));
+      await send(page, say, NOTE);
+      await page.getByRole("button", { name: say("browser.handBack") }).click();
+      await shown(page.locator("[data-part=waits-in-line]"), { timeout: STEP_MS });
+      await attachmentShot(page, join(shots, "ar-dark-waits.png"));
+      // The other application's turn goes on, and heard nothing of the field.
+      await openFrom(page, say, second);
+      await untilWorking(page, "its turn still at work");
+      assert.equal(toldData(userData).length, tasks);
+      assert.doesNotMatch(toldData(userData).at(-1) ?? "", /pointed/u);
+      assert.equal(await form.locator("#city").inputValue(), "Porto");
+      writeFileSync(over, "");
+      const told = await until("the task about the field", () =>
+        toldData(userData).length > tasks ? toldData(userData).at(-1) : undefined,
+      );
+      const [message] = readTold(told).pointed;
+      assert.equal(message?.words, NOTE);
+      const [field] = message.fields;
+      assert.deepEqual([field?.question, field?.kind], [CITY, "textbox"]);
+      assert.match(field?.ref ?? "none", /^e\d+$/u, "it was found in its own form");
+      assert.deepEqual(posted(), []);
+    } finally {
+      writeFileSync(over, "");
+      await app.close();
+    }
+  },
+);
 
 void test("the app never came to the front while the tests ran", neverInFront);

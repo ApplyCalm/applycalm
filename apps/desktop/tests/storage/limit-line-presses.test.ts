@@ -14,37 +14,32 @@ const ASIDE = {
     workspace(setSnoozed(application, "2999-01-01T00:00:00.000Z")),
   settle: ({ workspace, application }: App) => workspace(setSettled(application, true)),
 };
-for (const [where, asker] of [
-  ["the computer", THE_PAGE],
-  ["a phone", PHONE],
+for (const [how, where, asker] of [
+  ["snooze", "the computer", THE_PAGE],
+  ["settle", "a phone", PHONE],
 ] as const)
-  for (const how of ["snooze", "settle"] as const)
-    void test(
-      `a ${how} right after Start now on ${where} read the line stands`,
-      LIMIT,
-      async (t) => {
-        const at = await app(t.signal);
-        const { going } = await at.busy();
-        await at.goesOn();
-        const { line } = at.jobs;
-        assert.ok(line);
-        let aside: unknown;
-        at.afterRead.press = async () => {
-          await ASIDE[how](at);
-          aside = await at.workspace(listThreadStates);
-        };
-        assert.equal(await line.startNow(at.application, asker), false);
-        assert.notEqual(aside, undefined);
-        assert.deepEqual(await at.workspace(listThreadStates), aside);
-        assert.deepEqual(await at.workspace(waitingLine), []);
-        at.release();
-        await going;
-        await at.until(async () => (await line.view()).running === null);
-        assert.equal(await at.began(), false);
-        assert.equal(at.state.turns, 1);
-        assert.deepEqual(await at.workspace(listThreadStates), aside);
-      },
-    );
+  void test(`a ${how} right after Start now on ${where} read the line stands`, LIMIT, async (t) => {
+    const at = await app(t.signal);
+    const { going } = await at.busy();
+    await at.goesOn();
+    const { line } = at.jobs;
+    assert.ok(line);
+    let aside: unknown;
+    at.afterRead.press = async () => {
+      await ASIDE[how](at);
+      aside = await at.workspace(listThreadStates);
+    };
+    assert.equal(await line.startNow(at.application, asker), false);
+    assert.notEqual(aside, undefined);
+    assert.deepEqual(await at.workspace(listThreadStates), aside);
+    assert.deepEqual(await at.workspace(waitingLine), []);
+    at.release();
+    await going;
+    await at.until(async () => (await line.view()).running === null);
+    assert.equal(await at.began(), false);
+    assert.equal(at.state.turns, 1);
+    assert.deepEqual(await at.workspace(listThreadStates), aside);
+  });
 
 void test("a form sent as a phone's Start now is kept starts nothing", LIMIT, async (t) => {
   const at = await app(t.signal);

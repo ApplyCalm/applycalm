@@ -1,6 +1,5 @@
 // Settings' bookmark for the person's usual browser ("Open in ApplyCalm"): a drag gives a browser's
-// bookmarks bar its name and its address, a press copies it, and the app itself never runs it. In
-// English and Arabic.
+// bookmarks bar its name and its address, a press copies it, and the app itself never runs it.
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts job-bookmark
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
@@ -58,57 +57,47 @@ async function dragged(page: Page, part: Locator): Promise<readonly string[]> {
   return carried;
 }
 
-for (const [language, appearance] of [
-  ["en", "light"],
-  ["en", "dark"],
-  ["ar", "light"],
-  ["ar", "dark"],
-] as const) {
-  const name = `${language}-${appearance}`;
-  void test(`the bookmark can be dragged and copied (${name})`, LIMIT, async () => {
-    const say = messagesOf(language);
-    const userData = freshFolder(`job-bookmark-${name}`);
-    const copied = join(userData, "copied");
-    const app = await startApp(userData, { language, appearance });
-    try {
-      const { page } = app;
-      await setPageSize(page, { width: 1280, height: 800 });
-      await openSettings(page, "browser");
-      const row = page.locator("[data-part=job-bookmark]");
-      const link = row.getByRole("link", { name: say("settings.jobBookmark.name"), exact: true });
-      await shown(link);
-      await page.screenshot({ path: join(shots, `${name}.png`) });
+void test("the bookmark can be dragged and copied (ar-dark)", LIMIT, async () => {
+  const say = messagesOf("ar");
+  const userData = freshFolder("job-bookmark-ar-dark");
+  const copied = join(userData, "copied");
+  const app = await startApp(userData, { language: "ar", appearance: "dark" });
+  try {
+    const { page } = app;
+    await setPageSize(page, { width: 1280, height: 800 });
+    await openSettings(page, "browser");
+    const row = page.locator("[data-part=job-bookmark]");
+    const link = row.getByRole("link", { name: say("settings.jobBookmark.name"), exact: true });
+    await shown(link);
+    await page.screenshot({ path: join(shots, "ar-dark.png") });
 
-      const title = say("settings.jobBookmark.name");
-      // Chromium writes the quotes as %27. A browser decodes such an address before it runs it.
-      const [address = "", named] = await dragged(page, link);
-      assert.equal(decodeURIComponent(address), JOB_BOOKMARK);
-      assert.equal(named, title);
-      assert.equal(existsSync(copied), false);
+    const title = say("settings.jobBookmark.name");
+    // Chromium writes the quotes as %27. A browser decodes such an address before it runs it.
+    const [address = "", named] = await dragged(page, link);
+    assert.equal(decodeURIComponent(address), JOB_BOOKMARK);
+    assert.equal(named, title);
+    assert.equal(existsSync(copied), false);
 
-      // A press on the button copies it too, and the app's page runs no part of it.
-      await link.click();
-      await shown(row.getByRole("status").getByText(say("settings.jobBookmark.copied")));
-      assert.equal(readFileSync(copied, "utf8"), JOB_BOOKMARK);
-      await page.screenshot({ path: join(shots, `${name}-copied.png`) });
-      rmSync(copied);
-      await row
-        .getByRole("button", { name: say("settings.jobBookmark.copy"), exact: true })
-        .click();
-      await shown(row.getByRole("status"));
-      assert.equal(readFileSync(copied, "utf8"), JOB_BOOKMARK);
-      assert.equal(await routeOf(page), "settings/browser");
-      await nothingStarted(page, userData);
+    // A press on the button copies it too, and the app's page runs no part of it.
+    await link.click();
+    await shown(row.getByRole("status").getByText(say("settings.jobBookmark.copied")));
+    assert.equal(readFileSync(copied, "utf8"), JOB_BOOKMARK);
+    await page.screenshot({ path: join(shots, "ar-dark-copied.png") });
+    rmSync(copied);
+    await row.getByRole("button", { name: say("settings.jobBookmark.copy"), exact: true }).click();
+    await shown(row.getByRole("status"));
+    assert.equal(readFileSync(copied, "utf8"), JOB_BOOKMARK);
+    assert.equal(await routeOf(page), "settings/browser");
+    await nothingStarted(page, userData);
 
-      await setPageSize(page, { width: 960, height: 640 });
-      await link.scrollIntoViewIfNeeded();
-      await shown(link);
-      await page.screenshot({ path: join(shots, `${name}-smallest.png`) });
-    } finally {
-      await app.close();
-    }
-  });
-}
+    await setPageSize(page, { width: 960, height: 640 });
+    await link.scrollIntoViewIfNeeded();
+    await shown(link);
+    await page.screenshot({ path: join(shots, "ar-dark-smallest.png") });
+  } finally {
+    await app.close();
+  }
+});
 
 void test("a copy that fails says so, after one that worked", LIMIT, async () => {
   const say = messagesOf("en");

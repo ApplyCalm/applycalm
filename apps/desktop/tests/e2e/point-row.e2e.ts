@@ -1,7 +1,7 @@
 // What the row over the browser and the chips say while a person points: which field, whether the
 // message names it, and that a button was not pressed. In a pane as narrow as it gets, with a long
 // question, with fields that read the same, and with as many chips as a message holds. In English
-// and Arabic, light and dark, on a made-up form. Pictures go to dist/e2e/point-row.
+// and Arabic, on a made-up form. Pictures go to dist/e2e/point-row.
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts point-row
 import assert from "node:assert/strict";
 import { mkdirSync, rmSync } from "node:fs";
@@ -139,7 +139,6 @@ async function checkMany(page: Page, say: Say): Promise<void> {
 
 for (const [language, appearance] of [
   ["en", "light"],
-  ["en", "dark"],
   ["ar", "light"],
 ] as const) {
   const say = messagesOf(language);

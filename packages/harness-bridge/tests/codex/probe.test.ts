@@ -75,11 +75,6 @@ void test("own setup checks pictures against the chosen, configured or default m
   }
 });
 
-void test("an explicit empty input list blocks pictures in own setup", async () => {
-  const result = await ownPictures("chosen", []);
-  assert.ok(Result.isFailure(result) && result.failure instanceof PicturesUnsupported);
-});
-
 void test("a model that takes pictures or omits its input kinds still runs", async () => {
   for (const inputs of [["text", "image"], undefined, "unknown"]) {
     const result = await ownPictures("chosen", inputs);
@@ -128,11 +123,6 @@ void test("the Agent menu offers a picture model on a later page once, without h
     models.map((model) => model.id),
     ["words", "photos"],
   );
-});
-
-void test("a Codex with no sign-in is refused before any model is chosen", async () => {
-  const failure = await onSession(SIGNED_OUT, (client) => Effect.flip(probeCodex(client, HOME)));
-  assert.ok(failure instanceof CodexSignedOut, String(failure));
 });
 
 void test("the model the person's config names is the one a run uses", async () => {

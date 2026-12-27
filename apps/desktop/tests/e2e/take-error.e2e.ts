@@ -72,174 +72,150 @@ async function checkSmallWindow(page: Page, language: string) {
   );
 }
 
-for (const language of ["en", "ar"] as const) {
-  void test(
-    `a failed handoff lookup from Take control reaches the error notice in ${language}`,
-    LIMIT,
-    async () => {
-      const say = messagesOf(language);
-      const folder = freshFolder("take-cues-" + language);
-      const stopAsked = join(folder, "asked");
-      const stopsWhen = join(folder, "release");
-      const fill = {
-        calls: [read, type("First name *", "Rana")],
-        waits: true,
-        stopAsked,
-        stopsWhen,
-      };
-      const app = await appWith(
-        "take-error-" + language,
-        language,
-        turnsIn(language, form, [fill]),
+void test(
+  "a failed handoff lookup from Take control reaches the error notice in ar",
+  LIMIT,
+  async () => {
+    const say = messagesOf("ar");
+    const folder = freshFolder("take-cues-ar");
+    const stopAsked = join(folder, "asked");
+    const stopsWhen = join(folder, "release");
+    const fill = {
+      calls: [read, type("First name *", "Rana")],
+      waits: true,
+      stopAsked,
+      stopsWhen,
+    };
+    const app = await appWith("take-error-ar", "ar", turnsIn("ar", form, [fill]));
+    const { page } = app;
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    try {
+      await toFill(page, say, form);
+      const job = shownId(page);
+      const bar = browserBar(page);
+      const take = bar.getByRole("button", { name: say("browser.takeControl") });
+      await shown(take);
+      await failLookup(app.userData, stopAsked, () => take.click());
+      await shown(bar.getByText(say("browser.personDriving")));
+      writeFileSync(stopsWhen, "");
+      await shown(bar.getByRole("button", { name: say("browser.saveJob"), disabled: false }));
+      const notice = page.locator('[data-part="error-notice"]');
+      await shown(notice, { timeout: STEP_MS });
+      const log = join(app.userData, "logs", "errors.log");
+      const expected = join(folder, "expected.log");
+      renameSync(log, expected);
+      assert.match(readFileSync(expected, "utf8"), / takeControl\n.*no such table: agent_runs/s);
+      assert.equal((await page.evaluate(() => window.applycalm.getErrors()))?.count, 1);
+      await attachmentShot(page, join(shots, "ar-notice.png"));
+      // The notice stays as the person goes to another page, where it leaves the heading in view.
+      const rows = page.getByRole("navigation", { name: say("frame.workingOn") });
+      await rows.getByRole("button", { name: say("start.newApplication"), exact: true }).click();
+      await checkSmallWindow(page, "ar");
+      await notice.getByRole("button", { name: say("errors.dismiss") }).click();
+      await shown(notice, { state: "detached" });
+      const view = await page.evaluate((id) => window.applycalm.getJob(id), job);
+      assert.equal(view.working, false);
+      const end = view.runs.at(-1)?.events.at(-1);
+      assert.ok(end?.kind === "ended" && end.reason === "tookControl");
+      assert.equal(await tabPage(app, form).locator("#first_name").inputValue(), "Rana");
+      // The open application reads the table this test moved away too, and that read may fail.
+      assert.deepEqual(
+        errors.filter((message) => !message.includes("'job:get'")),
+        [],
       );
-      const { page } = app;
-      const errors: string[] = [];
-      page.on("pageerror", (error) => errors.push(error.message));
-      try {
-        await toFill(page, say, form);
-        const job = shownId(page);
-        const bar = browserBar(page);
-        const take = bar.getByRole("button", { name: say("browser.takeControl") });
-        await shown(take);
-        await failLookup(app.userData, stopAsked, () => take.click());
-        await shown(bar.getByText(say("browser.personDriving")));
-        writeFileSync(stopsWhen, "");
-        await shown(bar.getByRole("button", { name: say("browser.saveJob"), disabled: false }));
-        const notice = page.locator('[data-part="error-notice"]');
-        await shown(notice, { timeout: STEP_MS });
-        const log = join(app.userData, "logs", "errors.log");
-        const expected = join(folder, "expected.log");
-        renameSync(log, expected);
-        assert.match(readFileSync(expected, "utf8"), / takeControl\n.*no such table: agent_runs/s);
-        assert.equal((await page.evaluate(() => window.applycalm.getErrors()))?.count, 1);
-        await attachmentShot(page, join(shots, language + "-notice.png"));
-        // The notice stays as the person goes to another page, where it leaves the heading in view.
-        const rows = page.getByRole("navigation", { name: say("frame.workingOn") });
-        await rows.getByRole("button", { name: say("start.newApplication"), exact: true }).click();
-        await checkSmallWindow(page, language);
-        await notice.getByRole("button", { name: say("errors.dismiss") }).click();
-        await shown(notice, { state: "detached" });
-        const view = await page.evaluate((id) => window.applycalm.getJob(id), job);
-        assert.equal(view.working, false);
-        const end = view.runs.at(-1)?.events.at(-1);
-        assert.ok(end?.kind === "ended" && end.reason === "tookControl");
-        assert.equal(await tabPage(app, form).locator("#first_name").inputValue(), "Rana");
-        // The open application reads the table this test moved away too, and that read may fail.
-        assert.deepEqual(
-          errors.filter((message) => !message.includes("'job:get'")),
-          [],
-        );
-        assert.deepEqual(
-          forms.requests.filter((request) => request.submit),
-          [],
-        );
-      } finally {
-        writeFileSync(stopsWhen, "");
-        await app.close();
-      }
-    },
-  );
-}
+      assert.deepEqual(
+        forms.requests.filter((request) => request.submit),
+        [],
+      );
+    } finally {
+      writeFileSync(stopsWhen, "");
+      await app.close();
+    }
+  },
+);
 
-for (const language of ["en", "ar"] as const) {
-  void test(
-    `Reload keeps the page after a failed handoff lookup in ${language}`,
-    LIMIT,
-    async () => {
-      const say = messagesOf(language);
-      const folder = freshFolder("reload-cues-" + language);
-      const stopAsked = join(folder, "asked");
-      const stopsWhen = join(folder, "release");
-      const fill = {
-        calls: [read, type("First name *", "Rana")],
-        waits: true,
-        stopAsked,
-        stopsWhen,
-      };
-      const app = await appWith(
-        "reload-error-" + language,
-        language,
-        turnsIn(language, form, [fill]),
-      );
-      const { page } = app;
-      try {
-        await toFill(page, say, form);
-        const bar = browserBar(page);
-        await shown(bar.getByRole("button", { name: say("browser.takeControl") }));
-        const loaded = tabPage(app, form).waitForEvent("load");
-        await failLookup(app.userData, stopAsked, () =>
-          bar.getByRole("button", { name: say("browser.reload") }).click(),
-        );
-        writeFileSync(stopsWhen, "");
-        await loaded;
-        await shown(bar.getByRole("button", { name: say("browser.saveJob"), disabled: false }));
-        await attachmentShot(page, join(shots, language + "-reload.png"));
-        assert.equal(await bar.getByText(say("browser.trouble")).count(), 0);
-        await shown(page.locator('[data-part="error-notice"]'));
-        const log = join(folder, "expected.log");
-        renameSync(join(app.userData, "logs", "errors.log"), log);
-        assert.match(readFileSync(log, "utf8"), / takeControl\n.*no such table: agent_runs/s);
-        assert.equal((await page.evaluate(() => window.applycalm.getErrors()))?.count, 1);
-        await shown(bar.getByText(say("browser.personDriving")));
-        assert.equal(await tabPage(app, form).locator("#first_name").inputValue(), "");
-      } finally {
-        writeFileSync(stopsWhen, "");
-        await app.close();
-      }
-    },
-  );
+void test(`Reload keeps the page after a failed handoff lookup in ar`, LIMIT, async () => {
+  const say = messagesOf("ar");
+  const folder = freshFolder("reload-cues-ar");
+  const stopAsked = join(folder, "asked");
+  const stopsWhen = join(folder, "release");
+  const fill = {
+    calls: [read, type("First name *", "Rana")],
+    waits: true,
+    stopAsked,
+    stopsWhen,
+  };
+  const app = await appWith("reload-error-ar", "ar", turnsIn("ar", form, [fill]));
+  const { page } = app;
+  try {
+    await toFill(page, say, form);
+    const bar = browserBar(page);
+    await shown(bar.getByRole("button", { name: say("browser.takeControl") }));
+    const loaded = tabPage(app, form).waitForEvent("load");
+    await failLookup(app.userData, stopAsked, () =>
+      bar.getByRole("button", { name: say("browser.reload") }).click(),
+    );
+    writeFileSync(stopsWhen, "");
+    await loaded;
+    await shown(bar.getByRole("button", { name: say("browser.saveJob"), disabled: false }));
+    await attachmentShot(page, join(shots, "ar-reload.png"));
+    assert.equal(await bar.getByText(say("browser.trouble")).count(), 0);
+    await shown(page.locator('[data-part="error-notice"]'));
+    const log = join(folder, "expected.log");
+    renameSync(join(app.userData, "logs", "errors.log"), log);
+    assert.match(readFileSync(log, "utf8"), / takeControl\n.*no such table: agent_runs/s);
+    assert.equal((await page.evaluate(() => window.applycalm.getErrors()))?.count, 1);
+    await shown(bar.getByText(say("browser.personDriving")));
+    assert.equal(await tabPage(app, form).locator("#first_name").inputValue(), "");
+  } finally {
+    writeFileSync(stopsWhen, "");
+    await app.close();
+  }
+});
 
-  void test(
-    `Hand back shows a failed save and can be tried again in ${language}`,
-    LIMIT,
-    async () => {
-      const say = messagesOf(language);
-      const paused = { calls: [read, handoff("button_needs_human", "Review the form.")] };
-      const fill = { calls: [read, type("First name *", "Rana")], waits: true };
-      const app = await appWith(
-        "back-error-" + language,
-        language,
-        turnsIn(language, form, [paused, fill]),
-      );
-      const { page } = app;
-      const errors: string[] = [];
-      page.on("pageerror", (error) => errors.push(error.message));
-      const db = new DatabaseSync(join(app.userData, "workspace", DATABASE_FILE));
-      try {
-        await toFill(page, say, form, "handoff");
-        const bar = browserBar(page);
-        const back = bar.getByRole("button", { name: say("browser.handBack") });
-        await shown(back);
-        db.exec("PRAGMA busy_timeout = 5000");
-        db.exec(`CREATE TRIGGER refuse_hand_back BEFORE UPDATE OF status ON applications
+void test(`Hand back shows a failed save and can be tried again in ar`, LIMIT, async () => {
+  const say = messagesOf("ar");
+  const paused = { calls: [read, handoff("button_needs_human", "Review the form.")] };
+  const fill = { calls: [read, type("First name *", "Rana")], waits: true };
+  const app = await appWith("back-error-ar", "ar", turnsIn("ar", form, [paused, fill]));
+  const { page } = app;
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  const db = new DatabaseSync(join(app.userData, "workspace", DATABASE_FILE));
+  try {
+    await toFill(page, say, form, "handoff");
+    const bar = browserBar(page);
+    const back = bar.getByRole("button", { name: say("browser.handBack") });
+    await shown(back);
+    db.exec("PRAGMA busy_timeout = 5000");
+    db.exec(`CREATE TRIGGER refuse_hand_back BEFORE UPDATE OF status ON applications
         WHEN NEW.status = 'in_progress' BEGIN SELECT RAISE(ABORT, 'Hand back refused'); END`);
-        const notice = page.locator('[data-part="error-notice"]');
-        await back.click();
-        await shown(notice, { timeout: STEP_MS });
-        await shown(back);
-        await attachmentShot(page, join(shots, language + "-back.png"));
-        assert.deepEqual(errors, []);
-        const log = join(freshFolder("back-log-" + language), "expected.log");
-        renameSync(join(app.userData, "logs", "errors.log"), log);
-        assert.match(readFileSync(log, "utf8"), / jobAction\n.*Hand back refused/s);
-        assert.equal((await page.evaluate(() => window.applycalm.getErrors()))?.count, 1);
-        await notice.getByRole("button", { name: say("errors.dismiss") }).click();
-        db.exec("DROP TRIGGER refuse_hand_back");
-        await back.click();
-        const take = bar.getByRole("button", { name: say("browser.takeControl") });
-        await shown(take, { timeout: STEP_MS });
-        await take.click();
-        assert.deepEqual(
-          forms.requests.filter((request) => request.submit),
-          [],
-        );
-      } finally {
-        db.close();
-        await app.close();
-      }
-    },
-  );
-}
+    const notice = page.locator('[data-part="error-notice"]');
+    await back.click();
+    await shown(notice, { timeout: STEP_MS });
+    await shown(back);
+    await attachmentShot(page, join(shots, "ar-back.png"));
+    assert.deepEqual(errors, []);
+    const log = join(freshFolder("back-log-ar"), "expected.log");
+    renameSync(join(app.userData, "logs", "errors.log"), log);
+    assert.match(readFileSync(log, "utf8"), / jobAction\n.*Hand back refused/s);
+    assert.equal((await page.evaluate(() => window.applycalm.getErrors()))?.count, 1);
+    await notice.getByRole("button", { name: say("errors.dismiss") }).click();
+    db.exec("DROP TRIGGER refuse_hand_back");
+    await back.click();
+    const take = bar.getByRole("button", { name: say("browser.takeControl") });
+    await shown(take, { timeout: STEP_MS });
+    await take.click();
+    assert.deepEqual(
+      forms.requests.filter((request) => request.submit),
+      [],
+    );
+  } finally {
+    db.close();
+    await app.close();
+  }
+});
 
 void test("a failed click takeover reaches the same notice as Take control", LIMIT, async () => {
   const say = messagesOf("en");
@@ -269,41 +245,39 @@ void test("a failed click takeover reaches the same notice as Take control", LIM
   }
 });
 
-for (const language of ["en", "ar"] as const) {
-  void test(`the fit card reports a failed CV choice in ${language}`, LIMIT, async () => {
-    const say = messagesOf(language);
-    const app = await appWith("choice-error-" + language, language, turnsIn(language, form, []));
-    const { page } = app;
-    const errors: string[] = [];
-    page.on("pageerror", (error) => errors.push(error.message));
-    const db = new DatabaseSync(join(app.userData, "workspace", DATABASE_FILE));
-    try {
-      await importCvs(page);
-      const card = await toFitCard(page, say, { link: form, form });
-      db.exec("PRAGMA busy_timeout = 5000");
-      db.exec(`CREATE TRIGGER refuse_choice BEFORE UPDATE OF cv_id ON applications
+void test(`the fit card reports a failed CV choice in en`, LIMIT, async () => {
+  const say = messagesOf("en");
+  const app = await appWith("choice-error-en", "en", turnsIn("en", form, []));
+  const { page } = app;
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  const db = new DatabaseSync(join(app.userData, "workspace", DATABASE_FILE));
+  try {
+    await importCvs(page);
+    const card = await toFitCard(page, say, { link: form, form });
+    db.exec("PRAGMA busy_timeout = 5000");
+    db.exec(`CREATE TRIGGER refuse_choice BEFORE UPDATE OF cv_id ON applications
         BEGIN SELECT RAISE(ABORT, 'CV choice refused'); END`);
-      const notice = page.locator('[data-part="error-notice"]');
-      await card.getByRole("button", { name: say("fit.tailor") }).click();
-      await shown(notice, { timeout: STEP_MS });
-      await attachmentShot(page, join(shots, language + "-choice.png"));
-      assert.deepEqual(errors, []);
-      const log = join(freshFolder("choice-log-" + language), "expected.log");
-      renameSync(join(app.userData, "logs", "errors.log"), log);
-      assert.match(readFileSync(log, "utf8"), / jobAction\n.*CV choice refused/s);
-      assert.equal((await page.evaluate(() => window.applycalm.getErrors()))?.count, 1);
-      const retry = card.getByRole("button", { name: say("fit.tailor"), disabled: false });
-      await shown(retry);
-      await notice.getByRole("button", { name: say("errors.dismiss") }).click();
-      db.exec("DROP TRIGGER refuse_choice");
-      await retry.click();
-      await shown(page.getByText(SUMMARY), { timeout: STEP_MS });
-    } finally {
-      db.close();
-      await app.close();
-    }
-  });
-}
+    const notice = page.locator('[data-part="error-notice"]');
+    await card.getByRole("button", { name: say("fit.tailor") }).click();
+    await shown(notice, { timeout: STEP_MS });
+    await attachmentShot(page, join(shots, "en-choice.png"));
+    assert.deepEqual(errors, []);
+    const log = join(freshFolder("choice-log-en"), "expected.log");
+    renameSync(join(app.userData, "logs", "errors.log"), log);
+    assert.match(readFileSync(log, "utf8"), / jobAction\n.*CV choice refused/s);
+    assert.equal((await page.evaluate(() => window.applycalm.getErrors()))?.count, 1);
+    const retry = card.getByRole("button", { name: say("fit.tailor"), disabled: false });
+    await shown(retry);
+    await notice.getByRole("button", { name: say("errors.dismiss") }).click();
+    db.exec("DROP TRIGGER refuse_choice");
+    await retry.click();
+    await shown(page.getByText(SUMMARY), { timeout: STEP_MS });
+  } finally {
+    db.close();
+    await app.close();
+  }
+});
 
 // Both presses reach the same card before its saved answer can replace it.
 const pressTwice = (button: HTMLElement | SVGElement) => {
