@@ -80,7 +80,7 @@ export interface HeldOptions {
   readonly userOf: (tabId: number) => number | undefined;
   /** Gives the tab to the person if `application`'s turn drives it, as its line holds a form on `tabId`. */
   readonly toPerson: (application: number, tabId: number) => void;
-  /** Gives the person the tab of `application`'s turn still starting, as their Send it acts on `tabId`. */
+  /** Gives the person the tab of `application`'s turn still starting, as they send a form on `tabId`. */
   readonly sends: (application: number, tabId: number) => void;
   readonly changed: (application: number) => void;
   /** Reports a note that could not be kept, as the error log and the page's notice do. */

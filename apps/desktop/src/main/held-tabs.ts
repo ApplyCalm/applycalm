@@ -50,11 +50,11 @@ export interface HeldTabs extends PagesKept {
    */
   readonly heldFor: (tabId?: number) => number | undefined;
   /**
-   * Gives the person the tab `application`'s turn drives (or all when omitted), for a form on `tabId`.
-   * One in a tab they opened takes nothing from the agent, which works on in the first.
+   * Gives the person the tab `application`'s turn drives (or all when omitted), for a form on
+   * `tabId`. One in a tab they opened takes nothing from the agent, which works on in the first.
    */
   readonly givePersonTab: (application?: number, tabId?: number) => void;
-  /** Gives the person the tab of `application`'s turn still starting, as their Send it on `tabId` does. */
+  /** Gives the person the tab of `application`'s turn still starting, as they send a form on `tabId`. */
   readonly sentByPerson: (application: number, tabId?: number) => void;
   /** Whether the person has `application`'s tab since its last turn, by more than their Stop. */
   readonly personHasTab: (application: number) => boolean;

@@ -356,10 +356,10 @@ function tabsOnShow(
   const looked = looksOrLists(states);
   const sets = { open: make, close, profileOf: profiles.of, alone, looked, given };
   const tabs = keptTabs(sets, holdsPage, (page) => childPagesOf(page), pageUser);
-  /** Shows the tabs the open application has now. Those that `stay` were on show for it already. */
-  const follow = (stay = shown) => {
+  /** Shows the tabs the open application has now. Those on show `stay` unless it just came. */
+  const follow = (stay = true) => {
     if (window.isDestroyed()) return;
-    const next = tabs.onShow(open, stay);
+    const next = tabs.onShow(open, stay ? shown : undefined);
     if (next === shown) return;
     shown?.place(undefined);
     shown = next;
@@ -371,7 +371,7 @@ function tabsOnShow(
     if (open !== undefined) onSwitch(open);
   };
   followApplication(window, (application) => {
-    const stay = application === open ? shown : undefined;
+    const stay = application === open;
     open = application;
     opens(application);
     for (const tab of tabs.all()) tab.closeOtherSources(application);

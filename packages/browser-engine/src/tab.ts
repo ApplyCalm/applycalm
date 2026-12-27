@@ -315,8 +315,9 @@ function drop(tabs: Tabs, view: WebContentsView): void {
 /**
  * Makes the page Chromium opened for a popup a tab after the others, on the same session, so
  * `window.opener` still reaches the page that opened it. It shows at once only to the person, as one
- * opened from a tab beside the agent's while they look at it does. It `carries` the press that opened it, unless the guard refused the form it posts, which it holds. One
- * the person opened `beside` the first page has no opener to take anything from, and is their own.
+ * opened from a tab beside the agent's while they look at it does. It `carries` the press that
+ * opened it, unless the guard refused the form it posts, which it holds. One the person opened
+ * `beside` the first page has no opener to take anything from, and is their own.
  */
 function adopt(
   tabs: Tabs,
