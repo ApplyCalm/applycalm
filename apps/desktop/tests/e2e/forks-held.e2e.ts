@@ -246,42 +246,43 @@ async function tabsTo(page: Page, part: string) {
   await untilFocused(page, `${part} button`);
 }
 
-void test(
-  "in en, a copy says why its CV can't go back to an open form, and waits to be asked for its own",
-  LIMIT,
-  async () => {
-    const turns = turnsIn("en", FORM, [{ calls: FILLS }, { calls: [OPENS_FORM, ...FILLS] }]);
-    const app = await appWith("forks-waits-en", "en", turns);
-    const { page } = app;
-    const say = messagesOf("en");
-    try {
-      await setPageSize(page, WIDE);
-      await toFill(page, say, FORM);
-      await shown(page.getByText(FILLED), { timeout: STEP_MS });
-      await forks(page, say, JOB.role);
-      const card = cvCard(page, say);
-      const reason = say("fork.refusedForm", { name: isolated(JOB.role) });
-      await shown(card.getByText(reason));
-      const back = card.getByRole("button", { name: say("fork.bringBack") });
-      assert.equal(await back.getAttribute("aria-disabled"), "true");
-      await tabsTo(page, "[data-part=fork-cv]");
-      await page.keyboard.press("Enter");
-      assert.equal(await page.getByRole("alertdialog").count(), 0);
-      await pictures(page, shot("en-refused"), "[data-part=fork-cv]");
-      await confirmsItsSite(page, say);
-      await card.getByRole("button", { name: say("workspace.approveCv") }).click();
-      const strip = notice(page);
-      await shown(strip.getByText(say("fork.asksForm")), { timeout: STEP_MS });
-      await tabsTo(page, "[data-part=fork-notice]");
-      await pictures(page, shot("en-waits"));
-      await page.keyboard.press("Enter");
-      await shown(strip, { state: "detached" });
-      await untilFocused(page, "[data-draft] textarea");
-      await shown(page.getByText(FILLED), { timeout: STEP_MS });
-    } finally {
-      await app.close();
-    }
-  },
-);
+for (const language of ["en", "ar"] as const)
+  void test(
+    `in ${language}, a copy says why its CV can't go back to an open form, and waits to be asked for its own`,
+    LIMIT,
+    async () => {
+      const turns = turnsIn(language, FORM, [{ calls: FILLS }, { calls: [OPENS_FORM, ...FILLS] }]);
+      const app = await appWith(`forks-waits-${language}`, language, turns);
+      const { page } = app;
+      const say = messagesOf(language);
+      try {
+        await setPageSize(page, WIDE);
+        await toFill(page, say, FORM);
+        await shown(page.getByText(FILLED), { timeout: STEP_MS });
+        await forks(page, say, JOB.role);
+        const card = cvCard(page, say);
+        const reason = say("fork.refusedForm", { name: isolated(JOB.role) });
+        await shown(card.getByText(reason));
+        const back = card.getByRole("button", { name: say("fork.bringBack") });
+        assert.equal(await back.getAttribute("aria-disabled"), "true");
+        await tabsTo(page, "[data-part=fork-cv]");
+        await page.keyboard.press("Enter");
+        assert.equal(await page.getByRole("alertdialog").count(), 0);
+        await pictures(page, shot(`${language}-refused`), "[data-part=fork-cv]");
+        await confirmsItsSite(page, say);
+        await card.getByRole("button", { name: say("workspace.approveCv") }).click();
+        const strip = notice(page);
+        await shown(strip.getByText(say("fork.asksForm")), { timeout: STEP_MS });
+        await tabsTo(page, "[data-part=fork-notice]");
+        await pictures(page, shot(`${language}-waits`));
+        await page.keyboard.press("Enter");
+        await shown(strip, { state: "detached" });
+        await untilFocused(page, "[data-draft] textarea");
+        await shown(page.getByText(FILLED), { timeout: STEP_MS });
+      } finally {
+        await app.close();
+      }
+    },
+  );
 
 void test("the app never came to the front while the tests ran", neverInFront);

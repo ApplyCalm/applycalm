@@ -88,25 +88,28 @@ void test(
   },
 );
 
-void test(
-  `in en, a start on data from a newer build says so, and changes nothing in it`,
-  LIMIT,
-  async () => {
-    const { userData, folder } = await madeUp(`newer-en`);
-    speaks(userData, "en");
-    const file = join(folder, DATABASE_FILE);
-    const database = new DatabaseSync(file);
-    database.exec("INSERT INTO effect_sql_migrations (migration_id, name) VALUES (9000, 'later')");
-    database.close();
-    const before = readFileSync(file);
-    const ended = exitCodeOf(userData);
-    // The box advises the newest version, so Return quits and opens no chooser.
-    await pressInBox(userData, messagesOf("en")("errors.startNewer"), "return");
-    assert.equal(await ended, 1);
-    assert.deepEqual(readFileSync(file), before);
-    assert.deepEqual(asideIn(userData), []);
-  },
-);
+for (const language of ["en", "ar"] as const)
+  void test(
+    `in ${language}, a start on data from a newer build says so, and changes nothing in it`,
+    LIMIT,
+    async () => {
+      const { userData, folder } = await madeUp(`newer-${language}`);
+      speaks(userData, language);
+      const file = join(folder, DATABASE_FILE);
+      const database = new DatabaseSync(file);
+      database.exec(
+        "INSERT INTO effect_sql_migrations (migration_id, name) VALUES (9000, 'later')",
+      );
+      database.close();
+      const before = readFileSync(file);
+      const ended = exitCodeOf(userData);
+      // The box advises the newest version, so Return quits and opens no chooser.
+      await pressInBox(userData, messagesOf(language)("errors.startNewer"), "return");
+      assert.equal(await ended, 1);
+      assert.deepEqual(readFileSync(file), before);
+      assert.deepEqual(asideIn(userData), []);
+    },
+  );
 
 void test("a second start while the box is open brings up no blank window", LIMIT, async () => {
   const { userData, folder } = await madeUp("again");

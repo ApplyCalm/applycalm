@@ -352,80 +352,84 @@ const accountsUsed = async (page: Page) =>
     (run) => run.events.find((event) => event.kind === "agentUsed")?.account,
   );
 
-void test(
-  "in en, an account picked while a turn works runs the next turn, and the feed says so",
-  LIMIT,
-  async () => {
-    if (WORK === undefined) throw new Error("The preview has no Work account");
-    const userData = freshFolder("agent-picker-live-en");
-    mkdirSync(join(userData, "codex-accounts", WORK.id, "home"), {
-      recursive: true,
-      mode: 0o700,
-    });
-    // Every turn opens the job, then works until it is stopped. The second one's stop lands on
-    // the test's cue, so its pressed Stop stays while the picker is measured.
-    const calls = firstTurnCalls(forms.pageUrl("greenhouse")).slice(0, 1);
-    const lands = join(userData, "stop-lands");
-    const turns = [
-      { calls, waits: true },
-      { calls, waits: true, stopsWhen: lands },
-    ];
-    writeFileSync(fakeHarnessFile(userData), `${JSON.stringify({ turns })}\n`);
-    const app = await startApp(userData, {
-      language: "en",
-      appearance: "light",
-      codexAccounts: [{ id: WORK.id, name: WORK.name }],
-    });
-    const say = messagesOf("en");
-    try {
-      const { page } = app;
-      await send(page, say, forms.pageUrl("employer"));
-      const stop = page.getByRole("button", { name: say("composer.stop"), exact: true });
-      await shown(stop, { timeout: STEP_MS });
-      await openPicker(page, say("composer.account"));
-      // The menu is as wide as the message box, so it stays in the pane beside the sidebar too.
-      assert.deepEqual(await menuPlace(page), { inPane: true, overBrowser: false });
-      await shown(menuOf(page).getByText(say("composer.nextTurn")));
-      // The test app has no Codex, so the account's models cannot be read.
-      await shown(menuOf(page).getByText(say("composer.modelsFailed")), { timeout: STEP_MS });
-      // With no model read there is no level to pick, so no heading stands over an empty column.
-      const reasoning = menuOf(page).getByText(say("composer.reasoning"), { exact: true });
-      assert.equal(await reasoning.count(), 0);
-      await page.screenshot({ path: join(shots, "live-en-menu.png") });
-      await menuOf(page).getByRole("option", { name: WORK.name }).click();
-      await shown(pickerOf(page).getByText(WORK.name, { exact: true }));
-      await closePicker(page);
-      // The turn at work keeps the agent it started with.
-      assert.equal(await lineOf(page).count(), 0);
-      await stop.click();
-      await shown(stopNote(page, say), { timeout: STEP_MS });
-      await send(page, say, say("composer.ownCodex"));
-      await shown(lineOf(page).getByText(WORK.name, { exact: true }), { timeout: STEP_MS });
-      await page.screenshot({ path: join(shots, "live-en-line.png") });
-      assert.deepEqual(await accountsUsed(page), [null, WORK.id]);
-      // At the smallest window, with Queue beside a pressed Stop, the picker has the least
-      // room. Its menu stays in the pane, clear of the browser, whose view covers what lies
-      // under it. The page is sized last, because a picture of this window taken after it shows
-      // a frame from before.
-      const box = page.getByRole("textbox", { name: say("composer.label") });
-      await setPageSize(page, SIZES[1]);
-      await stop.click();
-      await box.fill(say("composer.ownCodex"));
-      await shown(page.getByRole("button", { name: say("composer.queue") }));
-      assert.equal(await stoppingOf(page, say).isDisabled(), true);
-      await openPicker(page, say("composer.account"));
-      assert.deepEqual(await menuPlace(page), { inPane: true, overBrowser: false });
-      await closePicker(page);
-      await box.fill("");
-      writeFileSync(lands, "");
-      await shown(stopNote(page, say).nth(1), { timeout: STEP_MS });
-    } finally {
-      // A test that failed before its cue leaves no stop held.
-      writeFileSync(lands, "");
-      await app.close();
-    }
-  },
-);
+for (const [language, appearance] of [
+  ["en", "light"],
+  ["ar", "dark"],
+] as const)
+  void test(
+    `in ${language}, an account picked while a turn works runs the next turn, and the feed says so`,
+    LIMIT,
+    async () => {
+      if (WORK === undefined) throw new Error("The preview has no Work account");
+      const userData = freshFolder(`agent-picker-live-${language}`);
+      mkdirSync(join(userData, "codex-accounts", WORK.id, "home"), {
+        recursive: true,
+        mode: 0o700,
+      });
+      // Every turn opens the job, then works until it is stopped. The second one's stop lands on
+      // the test's cue, so its pressed Stop stays while the picker is measured.
+      const calls = firstTurnCalls(forms.pageUrl("greenhouse")).slice(0, 1);
+      const lands = join(userData, "stop-lands");
+      const turns = [
+        { calls, waits: true },
+        { calls, waits: true, stopsWhen: lands },
+      ];
+      writeFileSync(fakeHarnessFile(userData), `${JSON.stringify({ turns })}\n`);
+      const app = await startApp(userData, {
+        language,
+        appearance,
+        codexAccounts: [{ id: WORK.id, name: WORK.name }],
+      });
+      const say = messagesOf(language);
+      try {
+        const { page } = app;
+        await send(page, say, forms.pageUrl("employer"));
+        const stop = page.getByRole("button", { name: say("composer.stop"), exact: true });
+        await shown(stop, { timeout: STEP_MS });
+        await openPicker(page, say("composer.account"));
+        // The menu is as wide as the message box, so it stays in the pane beside the sidebar too.
+        assert.deepEqual(await menuPlace(page), { inPane: true, overBrowser: false });
+        await shown(menuOf(page).getByText(say("composer.nextTurn")));
+        // The test app has no Codex, so the account's models cannot be read.
+        await shown(menuOf(page).getByText(say("composer.modelsFailed")), { timeout: STEP_MS });
+        // With no model read there is no level to pick, so no heading stands over an empty column.
+        const reasoning = menuOf(page).getByText(say("composer.reasoning"), { exact: true });
+        assert.equal(await reasoning.count(), 0);
+        await page.screenshot({ path: join(shots, `live-${language}-menu.png`) });
+        await menuOf(page).getByRole("option", { name: WORK.name }).click();
+        await shown(pickerOf(page).getByText(WORK.name, { exact: true }));
+        await closePicker(page);
+        // The turn at work keeps the agent it started with.
+        assert.equal(await lineOf(page).count(), 0);
+        await stop.click();
+        await shown(stopNote(page, say), { timeout: STEP_MS });
+        await send(page, say, say("composer.ownCodex"));
+        await shown(lineOf(page).getByText(WORK.name, { exact: true }), { timeout: STEP_MS });
+        await page.screenshot({ path: join(shots, `live-${language}-line.png`) });
+        assert.deepEqual(await accountsUsed(page), [null, WORK.id]);
+        // At the smallest window, with Queue beside a pressed Stop, the picker has the least
+        // room. Its menu stays in the pane, clear of the browser, whose view covers what lies
+        // under it. The page is sized last, because a picture of this window taken after it shows
+        // a frame from before.
+        const box = page.getByRole("textbox", { name: say("composer.label") });
+        await setPageSize(page, SIZES[1]);
+        await stop.click();
+        await box.fill(say("composer.ownCodex"));
+        await shown(page.getByRole("button", { name: say("composer.queue") }));
+        assert.equal(await stoppingOf(page, say).isDisabled(), true);
+        await openPicker(page, say("composer.account"));
+        assert.deepEqual(await menuPlace(page), { inPane: true, overBrowser: false });
+        await closePicker(page);
+        await box.fill("");
+        writeFileSync(lands, "");
+        await shown(stopNote(page, say).nth(1), { timeout: STEP_MS });
+      } finally {
+        // A test that failed before its cue leaves no stop held.
+        writeFileSync(lands, "");
+        await app.close();
+      }
+    },
+  );
 
 void test("in ar, a Codex account named Codex is announced once", LIMIT, async () => {
   if (WORK === undefined) throw new Error("The preview has no Work account");

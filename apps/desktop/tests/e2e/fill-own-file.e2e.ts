@@ -182,39 +182,43 @@ void test(
 );
 
 // The agent finds that the form takes only the Word file.
-void test(
-  "in en, the card, the form and the record say that resume.docx is ApplyCalm's",
-  LIMIT,
-  async () => {
-    const turns = turnsIn("en", FORM, [fillWith("resume.docx")]);
-    const app = await appWith("fill-made-en-dark", "en", turns, "dark");
-    const { page } = app;
-    const say = messagesOf("en");
-    const shot = (name: string) =>
-      attachmentShot(page, join(shots, `resume.docx-${name}-en-dark.png`));
-    try {
-      const card = await toCard(page, say);
-      await setPageSize(page, { width: 1440, height: 1000 });
-      await card.own.click();
-      const ready = await toReady(page, say);
-      // Two boxes, as an Arabic label's last letter would join the word after it in one.
-      const line = await approvedLine(page, say).innerText();
-      assert.ok(line.startsWith(`${say("cv.file")}\n${say("sentFile.madeWord")}`), line);
-      for (const words of [say("sentFile.madeWord"), "resume.docx"]) {
-        await shown(approvedLine(page, say).getByText(words));
-        await shown(ready.getByText(words));
+for (const [language, appearance] of [
+  ["en", "light"],
+  ["ar", "dark"],
+] as const)
+  void test(
+    `in ${language}, the card, the form and the record say that resume.docx is ApplyCalm's`,
+    LIMIT,
+    async () => {
+      const turns = turnsIn(language, FORM, [fillWith("resume.docx")]);
+      const app = await appWith(`fill-made-${language}-${appearance}`, language, turns, appearance);
+      const { page } = app;
+      const say = messagesOf(language);
+      const shot = (name: string) =>
+        attachmentShot(page, join(shots, `resume.docx-${name}-${language}-${appearance}.png`));
+      try {
+        const card = await toCard(page, say);
+        await setPageSize(page, { width: 1440, height: 1000 });
+        await card.own.click();
+        const ready = await toReady(page, say);
+        // Two boxes, as an Arabic label's last letter would join the word after it in one.
+        const line = await approvedLine(page, say).innerText();
+        assert.ok(line.startsWith(`${say("cv.file")}\n${say("sentFile.madeWord")}`), line);
+        for (const words of [say("sentFile.madeWord"), "resume.docx"]) {
+          await shown(approvedLine(page, say).getByText(words));
+          await shown(ready.getByText(words));
+        }
+        await shot("ready");
+        assert.equal((await heldBy(tabPage(app, FORM))).name, "resume.docx");
+        const record = await toRecord(page);
+        await shown(record.getByText("resume.docx", { exact: true }), { timeout: STEP_MS });
+        await shown(record.getByText(say("sentFile.madeWord"), { exact: true }));
+        await shot("record");
+      } finally {
+        await app.close();
       }
-      await shot("ready");
-      assert.equal((await heldBy(tabPage(app, FORM))).name, "resume.docx");
-      const record = await toRecord(page);
-      await shown(record.getByText("resume.docx", { exact: true }), { timeout: STEP_MS });
-      await shown(record.getByText(say("sentFile.madeWord"), { exact: true }));
-      await shot("record");
-    } finally {
-      await app.close();
-    }
-  },
-);
+    },
+  );
 
 const LONG =
   "Rana-Example-Support-Engineer-CV-for-Greenhouse-forms-December-2026-final-version.pdf";

@@ -167,48 +167,49 @@ void test(
   },
 );
 
-void test(
-  "in en, pictures the application has no room for come back to the box with their words",
-  LIMIT,
-  async () => {
-    const app = await appWith("composer-pictures-full-en", "en", TURNS);
-    const say = messagesOf("en");
-    try {
-      const { page } = app;
-      await toFit(page, say);
-      const form = await drawnPng(page, "Why do you want this job?");
-      const named = (from: number, to: number) =>
-        Array.from({ length: to - from }, (_, at) => png(`form-${from + at + 1}.png`, form));
-      await pick(page, named(0, 3));
-      await holds(page, say, 3);
-      await field(page, say).fill(WORDS.en);
-      await sendButton(page, say).click();
-      await shown(page.locator("[data-part=pictures] img").nth(2), { timeout: STEP_MS });
-      // The box may hold 18 more, and the application 17.
-      await pick(page, named(3, 21));
-      await holds(page, say, 18);
-      await field(page, say).fill(`${WORDS.en} 2`);
-      await sendButton(page, say).click();
-      await refusal(page, say("composer.refused.count", { max: count(20, "en") }));
-      await holds(page, say, 18);
-      assert.equal(await field(page, say).inputValue(), `${WORDS.en} 2`);
-      // The message that was refused is kept in no part.
-      assert.deepEqual(
-        (await kept(page)).map(([text]) => text),
-        [WORDS.en],
-      );
-      await page.screenshot({ path: join(shots, "en-full.png") });
-      // Pictures attached while the answer is on its way stay beside those that come back only
-      // while they fit: the box never holds more than a message may carry.
-      await atOnce(page, { send: true, drop: named(21, 24) });
-      await holds(page, say, 20);
-      await refusal(page, say("composer.refused.count", { max: count(20, "en") }));
-      assert.equal(await field(page, say).inputValue(), `${WORDS.en} 2`);
-    } finally {
-      await app.close();
-    }
-  },
-);
+for (const language of ["en", "ar"] as const)
+  void test(
+    `in ${language}, pictures the application has no room for come back to the box with their words`,
+    LIMIT,
+    async () => {
+      const app = await appWith(`composer-pictures-full-${language}`, language, TURNS);
+      const say = messagesOf(language);
+      try {
+        const { page } = app;
+        await toFit(page, say);
+        const form = await drawnPng(page, "Why do you want this job?");
+        const named = (from: number, to: number) =>
+          Array.from({ length: to - from }, (_, at) => png(`form-${from + at + 1}.png`, form));
+        await pick(page, named(0, 3));
+        await holds(page, say, 3);
+        await field(page, say).fill(WORDS[language]);
+        await sendButton(page, say).click();
+        await shown(page.locator("[data-part=pictures] img").nth(2), { timeout: STEP_MS });
+        // The box may hold 18 more, and the application 17.
+        await pick(page, named(3, 21));
+        await holds(page, say, 18);
+        await field(page, say).fill(`${WORDS[language]} 2`);
+        await sendButton(page, say).click();
+        await refusal(page, say("composer.refused.count", { max: count(20, language) }));
+        await holds(page, say, 18);
+        assert.equal(await field(page, say).inputValue(), `${WORDS[language]} 2`);
+        // The message that was refused is kept in no part.
+        assert.deepEqual(
+          (await kept(page)).map(([text]) => text),
+          [WORDS[language]],
+        );
+        await page.screenshot({ path: join(shots, `${language}-full.png`) });
+        // Pictures attached while the answer is on its way stay beside those that come back only
+        // while they fit: the box never holds more than a message may carry.
+        await atOnce(page, { send: true, drop: named(21, 24) });
+        await holds(page, say, 20);
+        await refusal(page, say("composer.refused.count", { max: count(20, language) }));
+        assert.equal(await field(page, say).inputValue(), `${WORDS[language]} 2`);
+      } finally {
+        await app.close();
+      }
+    },
+  );
 
 void test(
   "in ar, a full message at the smallest window leaves the fit card's Tailor and fill in reach",

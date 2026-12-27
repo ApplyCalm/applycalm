@@ -59,42 +59,47 @@ async function editOpenCv(page: Page, language: "en" | "ar") {
   return page.getByRole("button", { name: say("workspace.approveCv") });
 }
 
-void test(
-  "in en, reloading a changed CV after a failed read does not approve it",
-  LIMIT,
-  async () => {
-    const app = await appWith("cv-reload-en", "en", turnsIn("en", form, [{ calls: [] }]));
-    const { page } = app;
-    const say = messagesOf("en");
-    try {
-      const approve = await editOpenCv(page, "en");
-      // Only the job refresh lists the form pictures. The approval can still read the CV.
-      const pictures = join(app.userData, "workspace", "attachments");
-      mkdirSync(pictures, { recursive: true });
-      const blocked = join(pictures, shownId(page));
-      writeFileSync(blocked, "", { flag: "wx" });
-      await approve.click();
-      const reload = page.getByRole("button", { name: say("cv.reload") });
-      await shown(reload, { timeout: STEP_MS });
-      await shown(page.getByText(say("cv.reloadFailed"), { exact: true }));
-      assert.equal(await approve.count(), 0);
-      await shown(page.getByText(LUMEN.en.line, { exact: true }));
-      unlinkSync(blocked);
-      await reload.click();
-      await shown(page.getByText(revised.en, { exact: true }), { timeout: STEP_MS });
-      await shown(page.getByText(say("cv.changed"), { exact: true }));
-      const events = (await runsShown(page)).flatMap((run) => run.events);
-      assert.equal(
-        events.some((event) => event.kind === "tailorApproved"),
-        false,
+for (const language of ["en", "ar"] as const)
+  void test(
+    `in ${language}, reloading a changed CV after a failed read does not approve it`,
+    LIMIT,
+    async () => {
+      const app = await appWith(
+        `cv-reload-${language}`,
+        language,
+        turnsIn(language, form, [{ calls: [] }]),
       );
-      await approve.click();
-      await untilKind(page, "tailorApproved");
-    } finally {
-      await app.close();
-    }
-  },
-);
+      const { page } = app;
+      const say = messagesOf(language);
+      try {
+        const approve = await editOpenCv(page, language);
+        // Only the job refresh lists the form pictures. The approval can still read the CV.
+        const pictures = join(app.userData, "workspace", "attachments");
+        mkdirSync(pictures, { recursive: true });
+        const blocked = join(pictures, shownId(page));
+        writeFileSync(blocked, "", { flag: "wx" });
+        await approve.click();
+        const reload = page.getByRole("button", { name: say("cv.reload") });
+        await shown(reload, { timeout: STEP_MS });
+        await shown(page.getByText(say("cv.reloadFailed"), { exact: true }));
+        assert.equal(await approve.count(), 0);
+        await shown(page.getByText(LUMEN[language].line, { exact: true }));
+        unlinkSync(blocked);
+        await reload.click();
+        await shown(page.getByText(revised[language], { exact: true }), { timeout: STEP_MS });
+        await shown(page.getByText(say("cv.changed"), { exact: true }));
+        const events = (await runsShown(page)).flatMap((run) => run.events);
+        assert.equal(
+          events.some((event) => event.kind === "tailorApproved"),
+          false,
+        );
+        await approve.click();
+        await untilKind(page, "tailorApproved");
+      } finally {
+        await app.close();
+      }
+    },
+  );
 
 void test("in ar, an edit while the CV card stays open needs a fresh approval", LIMIT, async () => {
   const app = await appWith("cv-review-ar", "ar", turnsIn("ar", form, [{ calls: [] }]));

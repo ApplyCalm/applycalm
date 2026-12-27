@@ -138,38 +138,42 @@ void test(
   },
 );
 
-void test(
-  "in en-light, a change to a message the agent read meanwhile comes back to the box with a line that says so",
-  LIMIT,
-  async () => {
-    const words = WORDS.en;
-    const say = messagesOf("en");
-    const userData = freshFolder("queued-messages-late-en-light");
-    writeFileSync(fakeHarnessFile(userData), `${JSON.stringify(firstTurnCalls(FORM))}\n`);
-    const app = await startApp(userData, { language: "en", appearance: "light" });
-    try {
-      const { page } = app;
-      await send(page, say, LINK);
-      const card = await siteCard(page, say, FORM);
-      await queue(page, say, words.first);
-      await box(page).fill(words.draft);
-      await pencil(page, say, words.first).click();
-      await shown(entry(page, words.first).getByText(say("feed.editingQueued")));
-      await box(page).fill(words.changed);
-      await card.getByRole("button", { name: say("site.reject") }).click();
-      await shown(page.getByText(say("composer.alreadyRead"), { exact: true }), {
-        timeout: STEP_MS,
-      });
-      assert.equal(await box(page).inputValue(), `${words.draft}\n\n${words.changed}`);
-      assert.equal(await page.locator("[data-part=queued]").count(), 0);
-      await page.screenshot({ path: join(shots, "en-light-late.png") });
-      await shown(page.getByText(say("site.refused"), { exact: true }), { timeout: STEP_MS });
-      await siteCard(page, say, FORM);
-      assert.deepEqual(told(userData), [[], [words.first]]);
-    } finally {
-      await app.close();
-    }
-  },
-);
+for (const [language, appearance] of [
+  ["en", "light"],
+  ["ar", "dark"],
+] as const)
+  void test(
+    `in ${language}-${appearance}, a change to a message the agent read meanwhile comes back to the box with a line that says so`,
+    LIMIT,
+    async () => {
+      const words = WORDS[language];
+      const say = messagesOf(language);
+      const userData = freshFolder(`queued-messages-late-${language}-${appearance}`);
+      writeFileSync(fakeHarnessFile(userData), `${JSON.stringify(firstTurnCalls(FORM))}\n`);
+      const app = await startApp(userData, { language, appearance });
+      try {
+        const { page } = app;
+        await send(page, say, LINK);
+        const card = await siteCard(page, say, FORM);
+        await queue(page, say, words.first);
+        await box(page).fill(words.draft);
+        await pencil(page, say, words.first).click();
+        await shown(entry(page, words.first).getByText(say("feed.editingQueued")));
+        await box(page).fill(words.changed);
+        await card.getByRole("button", { name: say("site.reject") }).click();
+        await shown(page.getByText(say("composer.alreadyRead"), { exact: true }), {
+          timeout: STEP_MS,
+        });
+        assert.equal(await box(page).inputValue(), `${words.draft}\n\n${words.changed}`);
+        assert.equal(await page.locator("[data-part=queued]").count(), 0);
+        await page.screenshot({ path: join(shots, `${language}-${appearance}-late.png`) });
+        await shown(page.getByText(say("site.refused"), { exact: true }), { timeout: STEP_MS });
+        await siteCard(page, say, FORM);
+        assert.deepEqual(told(userData), [[], [words.first]]);
+      } finally {
+        await app.close();
+      }
+    },
+  );
 
 void test("the app never came to the front while the tests ran", neverInFront);

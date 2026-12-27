@@ -332,37 +332,47 @@ void test(
   },
 );
 
-void test("in en, a worker that fails to start cannot block later attachments", LIMIT, async () => {
-  const app = await open("photo-worker-failure-en", "en");
-  const say = messagesOf("en");
-  try {
-    const { page } = app;
-    await shown(page.locator("[data-screen]"), { timeout: STEP_MS });
-    await importCvs(page);
-    await toFitCard(page, say, { link, form });
-    await page.context().route(/worker_file/u, (route) => route.abort(), { times: 1 });
-    await pick(page, [blocks]);
-    const message = page.locator("[data-part=attach-refused]").filter({ hasText: blocks.name });
-    await shown(message, { timeout: STEP_MS });
-    assert.notEqual(
-      await message.textContent(),
-      say("composer.refused.kind", { name: blocks.name }),
-    );
-    await refusal(page, say("composer.refused.conversion", { name: blocks.name }));
-    assert.equal(await page.locator("[data-part=preparing-photo]").count(), 0);
-    await page.screenshot({ path: join(desktop, "dist", "photo-failure-en.png") });
-    await pick(page, [
-      { ...blocks, name: "new.heif" },
-      png("after.png", await drawnPng(page, "Next")),
-    ]);
-    await holds(page, say, 2);
-    assert.deepEqual(await held(page, say), ["new.jpg", "after.png"]);
-    await page.getByRole("textbox", { name: say("composer.label") }).fill("Check these pictures.");
-    assert.equal(await page.getByRole("button", { name: say("composer.send") }).isEnabled(), true);
-  } finally {
-    await app.close();
-  }
-});
+for (const language of ["en", "ar"] as const)
+  void test(
+    `in ${language}, a worker that fails to start cannot block later attachments`,
+    LIMIT,
+    async () => {
+      const app = await open(`photo-worker-failure-${language}`, language);
+      const say = messagesOf(language);
+      try {
+        const { page } = app;
+        await shown(page.locator("[data-screen]"), { timeout: STEP_MS });
+        await importCvs(page);
+        await toFitCard(page, say, { link, form });
+        await page.context().route(/worker_file/u, (route) => route.abort(), { times: 1 });
+        await pick(page, [blocks]);
+        const message = page.locator("[data-part=attach-refused]").filter({ hasText: blocks.name });
+        await shown(message, { timeout: STEP_MS });
+        assert.notEqual(
+          await message.textContent(),
+          say("composer.refused.kind", { name: blocks.name }),
+        );
+        await refusal(page, say("composer.refused.conversion", { name: blocks.name }));
+        assert.equal(await page.locator("[data-part=preparing-photo]").count(), 0);
+        await page.screenshot({ path: join(desktop, "dist", `photo-failure-${language}.png`) });
+        await pick(page, [
+          { ...blocks, name: "new.heif" },
+          png("after.png", await drawnPng(page, "Next")),
+        ]);
+        await holds(page, say, 2);
+        assert.deepEqual(await held(page, say), ["new.jpg", "after.png"]);
+        await page
+          .getByRole("textbox", { name: say("composer.label") })
+          .fill("Check these pictures.");
+        assert.equal(
+          await page.getByRole("button", { name: say("composer.send") }).isEnabled(),
+          true,
+        );
+      } finally {
+        await app.close();
+      }
+    },
+  );
 
 for (const action of ["remove", "replace", "cancel active"] as const) {
   void test(`${action} replacement during photo preparation`, LIMIT, async () => {

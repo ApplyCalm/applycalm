@@ -795,3 +795,8 @@ The numbers from 648 to 684 and from 687 to 694 are left for other branches.
 
 874. Line up the controls of the Codex sign-in when they wrap in a narrow Settings (`SettingsRow.tsx`, council on #526).
 875. Read a clip in pixels right on a part that is scaled too. The check of a screen takes the clip at full size there (`textRuns` in `page-facts.ts`, council on #526).
+
+## Tests
+
+876. Give the speed test "many marks inside a hint" (`packages/browser-engine/tests/answer-words.test.ts`) more room, or measure it another way. In a coverage run on GitHub it once took 71.1 ms of processor time where 68 was allowed (#528).
+877. Test that a CV approval undoes its work when the record can't be written. The two tests named for it, in `cv-approval.test.ts` and `cv-approval-own.test.ts`, stop before anything is written (council on #528).

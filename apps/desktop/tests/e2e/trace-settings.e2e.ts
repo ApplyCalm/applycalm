@@ -58,42 +58,46 @@ async function refused(page: Page, say: Say, { section, field, button }: Parts):
   }
 }
 
-void test(
-  "in en, an address that can't be used takes the keyboard back to the field",
-  LIMIT,
-  async (t) => {
-    const say = messagesOf("en");
-    const collector = await startCollector();
-    t.after(collector.close);
-    const userData = freshFolder("trace-keys-en");
-    const app = await startApp(userData, { language: "en", appearance: "light" });
-    try {
-      const { page } = app;
-      const traces = parts(page, say);
-      const { field, button, says, connected, onTest } = traces;
-      await openSettings(page, "advanced");
-      await refused(page, say, traces);
-      assert.equal(savedAddress(userData), "");
-      assert.deepEqual(collector.received, []);
-      await button("discard").press("Enter");
-      await onTest();
-      await field.fill(collector.address);
-      await button("save").press("Enter");
-      await says("on");
-      await connected();
-      await onTest();
-      // With the address gone, Save and Discard go off. The keyboard stays on a button that works.
-      await field.fill("");
-      await button("save").press("Enter");
-      await says("off");
-      await onTest();
-      assert.equal(await button("test").isEnabled(), true);
-      assert.equal(savedAddress(userData), "");
-    } finally {
-      await app.close();
-    }
-  },
-);
+for (const [language, appearance] of [
+  ["en", "light"],
+  ["ar", "dark"],
+] as const)
+  void test(
+    `in ${language}, an address that can't be used takes the keyboard back to the field`,
+    LIMIT,
+    async (t) => {
+      const say = messagesOf(language);
+      const collector = await startCollector();
+      t.after(collector.close);
+      const userData = freshFolder(`trace-keys-${language}`);
+      const app = await startApp(userData, { language, appearance });
+      try {
+        const { page } = app;
+        const traces = parts(page, say);
+        const { field, button, says, connected, onTest } = traces;
+        await openSettings(page, "advanced");
+        await refused(page, say, traces);
+        assert.equal(savedAddress(userData), "");
+        assert.deepEqual(collector.received, []);
+        await button("discard").press("Enter");
+        await onTest();
+        await field.fill(collector.address);
+        await button("save").press("Enter");
+        await says("on");
+        await connected();
+        await onTest();
+        // With the address gone, Save and Discard go off. The keyboard stays on a button that works.
+        await field.fill("");
+        await button("save").press("Enter");
+        await says("off");
+        await onTest();
+        assert.equal(await button("test").isEnabled(), true);
+        assert.equal(savedAddress(userData), "");
+      } finally {
+        await app.close();
+      }
+    },
+  );
 
 /** Before anything is saved: what is typed and tested turns nothing on. */
 async function typedOnly({ section, field, button, says, connected }: Parts, address: string) {

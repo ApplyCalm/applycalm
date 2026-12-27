@@ -149,24 +149,28 @@ async function openResults(page: Page, say: Say, garden: number | undefined): Pr
   });
 }
 
-void test(
-  "in en, the sidebar's search lists every matching application in place of Working on, settled ones greyed",
-  LIMIT,
-  async () => {
-    const folder = freshFolder("sidebar-search-en");
-    const ids = await seed(folder);
-    const app = await startApp(folder, { language: "en", appearance: "light" });
-    const say = messagesOf("en");
-    try {
-      await setPageSize(app.page, USUAL);
-      await searchAll(app.page, say);
-      await clearAndMiss(app.page, say);
-      await openResults(app.page, say, ids[2]);
-    } finally {
-      await app.close();
-    }
-  },
-);
+for (const [language, appearance] of [
+  ["en", "light"],
+  ["ar", "dark"],
+] as const)
+  void test(
+    `in ${language}, the sidebar's search lists every matching application in place of Working on, settled ones greyed`,
+    LIMIT,
+    async () => {
+      const folder = freshFolder(`sidebar-search-${language}`);
+      const ids = await seed(folder);
+      const app = await startApp(folder, { language, appearance });
+      const say = messagesOf(language);
+      try {
+        await setPageSize(app.page, USUAL);
+        await searchAll(app.page, say);
+        await clearAndMiss(app.page, say);
+        await openResults(app.page, say, ids[2]);
+      } finally {
+        await app.close();
+      }
+    },
+  );
 
 void test(
   "in en, the sidebar over a narrow window has the search, and Escape clears it before it hides the sidebar",

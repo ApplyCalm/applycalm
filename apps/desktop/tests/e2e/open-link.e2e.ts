@@ -99,45 +99,50 @@ void test(
   },
 );
 
-void test("hostile links put nothing in the box and move no page", LIMIT, async () => {
-  const say = messagesOf("en");
-  const userData = freshFolder("open-link-hostile");
-  const app = await startApp(userData, ENGLISH);
-  try {
-    const { page } = app;
-    await page.goto("applycalm://app/index.html#applications");
-    await shown(page.locator("[data-screen=applications]"));
-    const settings = settingsOf(userData);
-    for (const links of [
-      [linkTo("javascript:alert(1)")],
-      [linkTo("file:///Users/rana/cv.pdf")],
-      [linkTo("https://rana:secret@orchard-lane.example/careers")],
-      [linkTo(`https://orchard-lane.example/${"a".repeat(3000)}`)],
-      [linkTo(`${JOB} ${OTHER}`)],
-      [`${linkTo(JOB)}&address=${encodeURIComponent(OTHER)}`],
-      [linkTo(JOB), linkTo(OTHER)],
-      [linkTo("applycalm://app/index.html#settings/advanced")],
-      [`${linkTo(JOB)}&send=1`],
-    ]) {
-      await openLinks(userData, ...links);
-      await shown(noticeOf(page).getByText(say("jobLink.refused"), { exact: true }));
-      assert.equal(await noticeOf(page).getByRole("button").count(), 1);
-      await press(page, say, "errors.dismiss");
-      await noticeGone(page);
-    }
-    // The app's own address and a bare one are no link at all, so they only bring it forward.
-    await openLinks(userData, "applycalm://app/index.html#settings/advanced", JOB);
-    assert.equal(await page.evaluate(() => window.applycalm.takeJobLink()), undefined);
-    assert.equal(await noticeOf(page).count(), 0);
-    assert.equal(await routeOf(page), "applications");
-    assert.equal(settingsOf(userData), settings);
-    await nothingStarted(page, userData);
-    await page.goto("applycalm://app/index.html#workspace/new");
-    await boxReads(page, "");
-  } finally {
-    await app.close();
-  }
-});
+for (const language of ["en", "ar"] as const)
+  void test(
+    `hostile links put nothing in the box and move no page, in ${language}`,
+    LIMIT,
+    async () => {
+      const say = messagesOf(language);
+      const userData = freshFolder(`open-link-hostile-${language}`);
+      const app = await startApp(userData, { language, appearance: "light" });
+      try {
+        const { page } = app;
+        await page.goto("applycalm://app/index.html#applications");
+        await shown(page.locator("[data-screen=applications]"));
+        const settings = settingsOf(userData);
+        for (const links of [
+          [linkTo("javascript:alert(1)")],
+          [linkTo("file:///Users/rana/cv.pdf")],
+          [linkTo("https://rana:secret@orchard-lane.example/careers")],
+          [linkTo(`https://orchard-lane.example/${"a".repeat(3000)}`)],
+          [linkTo(`${JOB} ${OTHER}`)],
+          [`${linkTo(JOB)}&address=${encodeURIComponent(OTHER)}`],
+          [linkTo(JOB), linkTo(OTHER)],
+          [linkTo("applycalm://app/index.html#settings/advanced")],
+          [`${linkTo(JOB)}&send=1`],
+        ]) {
+          await openLinks(userData, ...links);
+          await shown(noticeOf(page).getByText(say("jobLink.refused"), { exact: true }));
+          assert.equal(await noticeOf(page).getByRole("button").count(), 1);
+          await press(page, say, "errors.dismiss");
+          await noticeGone(page);
+        }
+        // The app's own address and a bare one are no link at all, so they only bring it forward.
+        await openLinks(userData, "applycalm://app/index.html#settings/advanced", JOB);
+        assert.equal(await page.evaluate(() => window.applycalm.takeJobLink()), undefined);
+        assert.equal(await noticeOf(page).count(), 0);
+        assert.equal(await routeOf(page), "applications");
+        assert.equal(settingsOf(userData), settings);
+        await nothingStarted(page, userData);
+        await page.goto("applycalm://app/index.html#workspace/new");
+        await boxReads(page, "");
+      } finally {
+        await app.close();
+      }
+    },
+  );
 
 void test("macOS's links come before the app is ready and while it runs", LIMIT, async () => {
   const userData = freshFolder("open-link-event");
