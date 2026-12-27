@@ -1,0 +1,71 @@
+// What a set of tabs tells of its pages, and which of them keep it from another application
+// (ARCHITECTURE §4.1).
+import assert from "node:assert/strict";
+import { afterEach, test } from "node:test";
+import { tabOwners } from "@applycalm/browser-engine/tab-owners";
+import { looksIn, type States, tabTells } from "../../src/main/tabs-told.ts";
+
+// Made-up data only (AGENTS.md, rule 8).
+const [AGENTS, OPENED] = [8901, 8902];
+const PAGE = "https://jobs.example/apply";
+afterEach(() => {
+  for (const id of [AGENTS, OPENED]) tabOwners.forget(id);
+});
+
+const tab = { page: { id: AGENTS }, discard: () => undefined };
+type Tab = typeof tab;
+
+/** What the set tells while it holds `ids`, with the one at `shown` on show. */
+const state = (ids: readonly number[], shown = 0) => ({
+  address: PAGE,
+  title: "",
+  canGoBack: false,
+  canGoForward: false,
+  loading: false,
+  tabs: ids.map((id) => ({ id, address: PAGE, title: "" })),
+  shown,
+  look: "system" as const,
+});
+
+void test("a page that closes is told once, and one that opens or changes is not", () => {
+  const states: States<Tab> = new Map();
+  const heard: string[] = [];
+  const { told, close } = tabTells<Tab, null>(
+    states,
+    { turned: () => undefined, pageClosed: () => heard.push("closed") },
+    () => undefined,
+  );
+  const tells = (...ids: number[]) => told(tab, { state: state(ids), page: null });
+  tells(AGENTS);
+  tells(AGENTS, OPENED);
+  tells(AGENTS, OPENED);
+  assert.deepEqual(heard, []);
+  tells(AGENTS);
+  tells(AGENTS);
+  assert.deepEqual(heard, ["closed"]);
+  close(tab);
+  assert.equal(states.size, 0);
+});
+
+void test("a site card's page keeps the tabs once the person used it, until its application left work", () => {
+  const states: States<Tab> = new Map([[tab, state([AGENTS, OPENED])]]);
+  const looks = () => looksIn(states)(tab);
+  tabOwners.bindPrimary(AGENTS, 1);
+  tabOwners.bindSource(OPENED, 1);
+  tabOwners.markAsked(OPENED, { application: 1, address: PAGE });
+  assert.equal(looks(), false, "it is not on show, and nothing was pressed there");
+  tabOwners.personUsed(OPENED);
+  assert.equal(looks(), true);
+  tabOwners.leaveOwner(1);
+  assert.equal(looks(), false);
+});
+
+void test("the page the agent's own tab shows for a site card keeps it too, once the person used it", () => {
+  const states: States<Tab> = new Map([[tab, state([AGENTS])]]);
+  tabOwners.bindPrimary(AGENTS, 1);
+  tabOwners.markAsked(AGENTS, { application: 1, address: PAGE });
+  tabOwners.personUsed(AGENTS);
+  assert.equal(looksIn(states)(tab), true);
+  tabOwners.bindPrimary(AGENTS, 1);
+  assert.equal(looksIn(states)(tab), false, "a turn took it again");
+});

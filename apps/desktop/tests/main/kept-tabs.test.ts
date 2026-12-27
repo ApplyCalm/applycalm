@@ -22,6 +22,8 @@ function browser(first: number) {
   const closed: number[] = [];
   /** The first pages beside which the person looks at another one. */
   const looked = new Set<number>();
+  /** Which application each first page was given to, in order. */
+  const given: [number, number | undefined][] = [];
   let made = 0;
   const tabs = keptTabs(
     {
@@ -33,6 +35,7 @@ function browser(first: number) {
       profileOf: (application) => profiles.get(application) ?? "1",
       alone: ({ page }) => !popups.has(page.id),
       looked: ({ page }) => looked.has(page.id),
+      given: ({ page }, application) => void given.push([page.id, application]),
     },
     (application) => waiting.has(application),
     ({ id }) => (popups.get(id) ?? []).map(pageOf),
@@ -48,7 +51,7 @@ function browser(first: number) {
   const end = () => {
     for (const { page } of tabs.all()) tabOwners.forget(page.id);
   };
-  return { tabs, waiting, popups, looked, shows, profiles, closed, turn, end };
+  return { tabs, waiting, popups, looked, given, shows, profiles, closed, turn, end };
 }
 
 void test("the next application works in the same tab until a page waits for the person there", () => {
@@ -64,6 +67,24 @@ void test("the next application works in the same tab until a page waits for the
     waiting.add(4);
     tabOwners.leaveOwner(2);
     assert.equal(turn(5), 9100);
+  } finally {
+    end();
+  }
+});
+
+void test("who gets tabs, by a turn or by the person, is told so the pages of the one before close", () => {
+  const { tabs, given, turn, end } = browser(9950);
+  try {
+    turn(1);
+    tabOwners.leaveOwner(1);
+    turn(2);
+    tabs.persons(3);
+    tabs.persons(3);
+    assert.deepEqual(given, [
+      [9950, 1],
+      [9950, 2],
+      [9951, 3],
+    ]);
   } finally {
     end();
   }

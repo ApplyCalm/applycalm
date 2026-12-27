@@ -853,3 +853,4 @@ The numbers from 648 to 684 and from 687 to 694 are left for other branches.
 925. Have Open page pass over a tab of another application that shows the same address, such as its popup or a page a phone holds (`serveAskedSite` in `asked-site-ipc.ts`).
 926. Let a "Not this site" pressed between the site's receipt and the kept move stop the move to Applied (`moves` in `sent-forms.ts`).
 927. Show a form that an opened page sends more than five seconds after the press. It is cancelled with no line now, as with no press at all (Next 921, `heldFor` in `held-tabs.ts`).
+928. Give the browser's tabs back to an application whose page they still show, when another one had them and left work without opening a page there. A page opened from its site card closes there as the person leaves, with what they typed (`persons` in `kept-tabs.ts` binds nothing then). Seen by reading only, and rare.

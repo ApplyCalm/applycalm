@@ -13,6 +13,7 @@ import {
   fakeHarnessFile,
   freshFolder,
   LIMIT,
+  type RunningApp,
   shown,
   startApp,
   STEP_MS,
@@ -160,6 +161,33 @@ for (const [what, name, linked, nth] of [
     },
   );
 
+/** Moves the app to a page of its own. */
+const goesIn = (page: Page) => (hash: string) =>
+  page.evaluate((to) => {
+    location.hash = to;
+  }, hash);
+
+/** Waits until the agent asked about the site of `application`, whatever page the app shows. */
+async function asks(page: Page, application: string) {
+  const asked = () =>
+    page.evaluate(async (id) => {
+      const { runs } = await window.applycalm.getJob(id);
+      return runs.some(({ events }) => events.some(({ kind }) => kind === "site"));
+    }, application);
+  const until = Date.now() + STEP_MS;
+  while (!(await asked())) {
+    assert.ok(Date.now() < until, "the agent asks about the site");
+    await page.evaluate(() => new Promise(requestAnimationFrame));
+  }
+}
+
+/** Types a name on the opened page as a person does, by a click and keys. */
+async function types(app: RunningApp, form: string) {
+  const named = tabPage(app, form).getByRole("textbox", { name: "Full name" });
+  await named.click();
+  await named.pressSequentially("Rana Example");
+}
+
 void test(
   "what the person typed on the opened page is there when they come back",
   LIMIT,
@@ -170,10 +198,7 @@ void test(
     const app = await startApp(folder, { language: "en", appearance: "light" });
     const { page } = app;
     const say = messagesOf("en");
-    const goes = (hash: string) =>
-      page.evaluate((to) => {
-        location.hash = to;
-      }, hash);
+    const goes = goesIn(page);
     const named = () => tabPage(app, form).getByRole("textbox", { name: "Full name" });
     try {
       await send(page, say, LINK);
@@ -181,7 +206,7 @@ void test(
       const first = `#workspace/${shownId(page)}`;
       await card.getByRole("button", { name: say("site.open"), exact: true }).click();
       await shown(tabs(page, say).nth(1).getByText("Field engineer"), { timeout: STEP_MS });
-      await named().fill("Rana Example");
+      await types(app, form);
       await goes("#profile");
       await shown(page.locator("[aria-current=page]").getByText(say("frame.profile")));
       // Another application's turn works meanwhile, in tabs of its own.
@@ -202,5 +227,79 @@ void test(
     }
   },
 );
+
+void test("an opened page is never left among another application's tabs", LIMIT, async () => {
+  const form = `${forms.pageUrl("person-sends")}#script=/sent/json`;
+  const folder = freshFolder("next-steps-leaves-none");
+  writeFileSync(fakeHarnessFile(folder), `${JSON.stringify(firstTurnCalls(form))}\n`);
+  const app = await startApp(folder, { language: "en", appearance: "light" });
+  const { page } = app;
+  const say = messagesOf("en");
+  try {
+    await send(page, say, LINK);
+    const card = await siteCard(page, say, form);
+    const application = shownId(page);
+    await card.getByRole("button", { name: say("site.open"), exact: true }).click();
+    await shown(tabs(page, say).nth(1).getByText("Field engineer"), { timeout: STEP_MS });
+    await types(app, form);
+    await goesIn(page)("#profile");
+    // Marked and started from elsewhere, as on a phone, while its page is out of sight.
+    await page.evaluate(
+      (id) => window.applycalm.moveApplication({ application: id, status: "applied" }),
+      application,
+    );
+    const next = await page.evaluate(
+      (link) => window.applycalm.startJob(link, { provider: "codex", model: null }),
+      FORM,
+    );
+    assert.ok(next.kind === "started");
+    await asks(page, next.application);
+    assert.equal(tabsAt(page, form), 0);
+  } finally {
+    await app.close();
+  }
+});
+
+void test("closing an opened page lets the next application start", LIMIT, async () => {
+  const form = `${forms.pageUrl("person-sends")}#script=/sent/json`;
+  const folder = freshFolder("next-steps-makes-room");
+  writeFileSync(fakeHarnessFile(folder), `${JSON.stringify(firstTurnCalls(form))}\n`);
+  const app = await startApp(folder, { language: "en", appearance: "light" });
+  const { page } = app;
+  const say = messagesOf("en");
+  const starts = async (nth: number) => {
+    await goesIn(page)("#workspace");
+    await send(page, say, `${LINK}?job=${nth}`);
+  };
+  try {
+    // One for each set of tabs the app keeps.
+    for (const nth of [1, 2, 3, 4, 5, 6]) {
+      await starts(nth);
+      const card = await siteCard(page, say, form);
+      await card.getByRole("button", { name: say("site.open"), exact: true }).click();
+      await shown(tabs(page, say).nth(1).getByText("Field engineer"), { timeout: STEP_MS });
+      const field = page
+        .context()
+        .browser()
+        ?.contexts()
+        .flatMap((context) => context.pages())
+        .findLast((one) => one.url() === form);
+      await field?.getByRole("textbox", { name: "Full name" }).click();
+    }
+    const sixth = `#workspace/${shownId(page)}`;
+    await starts(7);
+    await shown(page.locator("[data-part=waits-in-line]"), { timeout: STEP_MS });
+    const seventh = shownId(page);
+    await goesIn(page)(sixth);
+    await shown(tabs(page, say).nth(1).getByText("Field engineer"), { timeout: STEP_MS });
+    await tabs(page, say)
+      .nth(1)
+      .getByRole("button", { name: say("browser.closeTab") })
+      .click();
+    await asks(page, seventh);
+  } finally {
+    await app.close();
+  }
+});
 
 void test("the app never came to the front while the tests ran", neverInFront);

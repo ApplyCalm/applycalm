@@ -37,6 +37,7 @@ async function tabsOf(first: number, { options }: Awaited<ReturnType<typeof setu
       profileOf: () => "1",
       alone: () => true,
       looked: () => false,
+      given: () => undefined,
     },
     (application) => application === FILLED,
     () => [],

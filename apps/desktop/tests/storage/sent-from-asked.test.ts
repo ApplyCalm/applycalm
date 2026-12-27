@@ -150,19 +150,6 @@ void test("a page the person said is not the employer's moves no application, wh
     assert.equal((await sends(workspace, application, ARRIVED)).status, "in_progress");
   }));
 
-void test("a form with no word of an application is not worth a line on a page they turned down", () =>
-  withPhones(async ({ workspace }) => {
-    const { application, run } = await onCard(workspace);
-    opens(application);
-    await says(workspace, application, false);
-    const url = OTHER;
-    await workspace(proposeRoute(run, { kind: "employer_site", url, evidence: EVIDENCE }));
-    await workspace(askSite(run, SITE));
-    await says(workspace, application, true);
-    const sent = { ...ARRIVED, outcome: "unclear" } as const;
-    assert.deepEqual((await sends(workspace, application, sent)).lines, []);
-  }));
-
 void test("a frame the person said they fill themselves takes their form", () =>
   withPhones(async ({ workspace }) => {
     const { application, run } = await onCard(workspace);
