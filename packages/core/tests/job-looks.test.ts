@@ -120,6 +120,7 @@ void test("a new look is a job search of the app, with its wishes and nothing re
       onPage: 0,
       leftOnPage: 0,
       searched: false,
+      searchedAt: null,
       otherWords: false,
       pages: [],
       jobs: [],

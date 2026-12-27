@@ -17,19 +17,11 @@ import {
   type Given,
   judged,
   LIST,
-  LISTED,
   PROVIDER,
   SITE,
   started,
 } from "./find-flow-setup.ts";
-
-const WORDS = ["Frontend jobs in Berlin", "no agencies"];
-const ASK = { search: null, wishes: WORDS, to: CODEX };
-const PAGE = { address: LIST, title: "Map jobs", why: "Lists 310 jobs" };
-const OTHER = { address: "https://orchard.example.com/careers", title: "Careers", why: "" };
-type Told = NonNullable<Parameters<typeof fakeHarness>[2]>;
-const finds = (told?: Told) => () =>
-  fakeHarness([], { finds: [[LIST], [OTHER.address]], says: JSON.stringify([PAGE, OTHER]) }, told);
+import { ASK, finds, lists, LOOK, OTHER, PAGE, withPages, WORDS } from "./find-pages-setup.ts";
 
 void test("the person's words give a list of pages, and nothing of their profile goes along", async () => {
   const told: string[] = [];
@@ -61,8 +53,6 @@ void test("the person's words give a list of pages, and nothing of their profile
   assert.deepEqual([seen.reads, seen.opened], [0, []]);
 });
 
-const LOOK = { page: "1", wishes: [], agreed: null, more: false };
-
 void test("Read its jobs opens the page, asks for its site once, reads it and counts its jobs", async () => {
   const { flow, look, workspace, seen } = await flowOn({
     turns: [finds(), lists, () => fakeHarness([judged(2)])],
@@ -86,13 +76,6 @@ void test("Read its jobs opens the page, asks for its site once, reads it and co
     ],
   );
 });
-
-/** The turn that reads a list, with an answer to each of the two wishes. */
-function lists() {
-  const wishes = ["yes", "unknown"].map((holds) => ({ holds, quote: "" }));
-  const jobs = LISTED.arguments.jobs.map((job) => ({ ...job, wishes }));
-  return fakeHarness([{ ...LISTED, arguments: { ...LISTED.arguments, jobs } }]);
-}
 
 void test("a page that does not open or asks for a password says so, and stays not read", async () => {
   for (const [given, why] of [
@@ -248,14 +231,6 @@ void test("a search removed while the web is searched for it ends with no error"
   assert.equal((await workspace(listLooks)).length, 0);
 });
 
-/** A search with its pages, whose site the person said yes to. */
-async function withPages(given: Given = {}) {
-  const on = await flowOn({ turns: [finds()], profile: false, ...given });
-  await on.workspace(agreeToSite(SITE));
-  const search = started(await on.flow.search(ASK));
-  await on.look(search);
-  return { ...on, search, ask: { ...LOOK, search: String(search) } };
-}
 const JOB = `https://${SITE}/job/7`;
 const away = { kind: "refused", why: "away" };
 

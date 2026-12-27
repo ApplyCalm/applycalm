@@ -159,6 +159,8 @@ const StoredLook = Schema.Struct({
   searched: Schema.BooleanFromBit,
   /** The wishes its last web search was for, as `soughtIn` writes them, or null before any. */
   searchedFor: Schema.NullOr(Schema.String),
+  /** When its last web search began. */
+  searchedAt: Schema.NullOr(Schema.String),
 });
 
 /** The look of a job search, without its jobs. */
@@ -173,7 +175,7 @@ const storedLook = (search: number) =>
           l.problem, l.resets_at AS resetsAt, l.page_url AS pageUrl, l.page_title AS pageTitle,
           l.profile, l.looked_at AS lookedAt, l.ended_at AS endedAt, l.found, l.compared,
           l.total, l.unlinked, l.on_page AS onPage, l.left_on_page AS leftOnPage, l.searched,
-          l.searched_for AS searchedFor
+          l.searched_for AS searchedFor, l.searched_at AS searchedAt
         FROM job_looks l JOIN saved_searches s ON s.id = l.search_id WHERE s.id = ${id}
       `,
     });
@@ -197,6 +199,7 @@ const Listed = Schema.Struct({
   problem: Schema.NullOr(Schema.String),
   pageUrl: Schema.NullOr(Schema.String),
   lookedAt: Schema.NullOr(Schema.String),
+  searchedAt: Schema.NullOr(Schema.String),
   endedAt: Schema.NullOr(Schema.String),
   found: Schema.Int,
   compared: Schema.NullOr(Schema.Int),
@@ -207,7 +210,7 @@ const Listed = Schema.Struct({
   searched: Schema.BooleanFromBit,
 });
 
-/** Every look with how many jobs it holds, the one whose page was read last first. */
+/** Every look with how many jobs it holds, the one that read a page or searched last first. */
 export const listLooks = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const list = SqlSchema.findAll({
@@ -215,11 +218,11 @@ export const listLooks = Effect.gen(function* () {
     Result: Listed,
     execute: () => sql`
       SELECT s.id, s.name, l.stage, l.problem, l.page_url AS pageUrl, l.looked_at AS lookedAt,
-        l.ended_at AS endedAt, l.found, l.compared, l.searched,
+        l.searched_at AS searchedAt, l.ended_at AS endedAt, l.found, l.compared, l.searched,
         (SELECT COUNT(*) FROM found_jobs j WHERE j.search_id = s.id) AS jobs,
         (SELECT COUNT(*) FROM look_pages p WHERE p.search_id = s.id AND p.read_at IS NULL) AS pages
       FROM job_looks l JOIN saved_searches s ON s.id = l.search_id
-      ORDER BY l.looked_at DESC NULLS LAST, s.id DESC
+      ORDER BY MAX(COALESCE(l.looked_at, ''), COALESCE(l.searched_at, '')) DESC, s.id DESC
     `,
   });
   return yield* list();
@@ -342,7 +345,15 @@ export const beginJudge = (search: number) =>
     yield* storedLook(search);
     yield* forgetAsked;
     const sql = yield* SqlClient.SqlClient;
-    const begun = { stage: "judging", problem: null, resets_at: null, ended_at: null, compared: 0 };
+    const begun = {
+      stage: "judging",
+      // It is no part of a web search before it, whose end was told already.
+      searched: 0,
+      problem: null,
+      resets_at: null,
+      ended_at: null,
+      compared: 0,
+    };
     yield* sql`UPDATE job_looks SET ${sql.update(begun)} WHERE search_id = ${search}`;
   });
 

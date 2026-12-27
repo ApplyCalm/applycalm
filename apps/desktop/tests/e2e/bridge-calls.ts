@@ -41,6 +41,7 @@ export const CALLS: Record<keyof Window["applycalm"], true> = {
   addSearch: true,
   searchWeb: true,
   openLookPage: true,
+  holdsLookPage: true,
   answerApproval: true,
   answerQuestion: true,
   answerQuestionPictures: true,

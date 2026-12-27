@@ -40,7 +40,8 @@ export const listedLook = (look: Listed): ListedLook => {
 /** What the sidebar says of a search's look, or null for a search with none. */
 export function searchLook(look: Listed | undefined): SavedSearch["look"] {
   if (look === undefined) return null;
-  const { jobs, found, compared, pages, lookedAt, endedAt } = look;
+  const { jobs, found, compared, pages, endedAt } = look;
+  const lookedAt = look.lookedAt ?? look.searchedAt;
   const now = nowOf(look);
   const about = now === "pages" ? pages : (compared ?? found);
   return { now, jobs, about, lookedAt, endedAt };
@@ -53,6 +54,7 @@ export const shownLook = (look: Stored, asks: Look["provider"]): Look | null => 
   return parseLook({
     ...rest,
     id: String(id),
+    lookedAt: look.searched ? look.searchedAt : look.lookedAt,
     // The provider itself is the question.
     problem: problem === ASKS ? null : problem,
     provider: asks,

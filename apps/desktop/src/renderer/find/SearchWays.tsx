@@ -16,7 +16,7 @@ import { SearchNote } from "./SearchNote.tsx";
 import { SearchTrouble } from "./SearchTrouble.tsx";
 import { useWebSearch } from "./use-web-search.ts";
 
-const looksFor = ({ wishes }: Look): boolean => wishes.some(({ on }) => on);
+export const looksFor = ({ wishes }: Look): boolean => wishes.some(({ on }) => on);
 
 /** What stands in the way of the words as they are, or what they no longer say of the pages. */
 function WordsNow({ look }: { readonly look: Look }) {

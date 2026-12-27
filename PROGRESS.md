@@ -29,6 +29,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-28 The second review of the pages Find jobs finds: a page behind a sign-in says so and is never read, removing a search ends its AI, a site's card stays while its page does, and a comparison is told as one.
 - 2026-12-28 With no new page found and one still unread, only that page's button is the main one.
 - 2026-12-28 What a second search for pages says comes into view, a page that opens has Cancel alone beside its mark, and Search again waits while one opens.
 - 2026-12-28 The pages Find jobs finds, after their first walk and council: new pages stay in view with how many are new, a page that opens says so with Cancel, one that asks to sign in lets the next lead, and no end hides a way on.
@@ -58,4 +59,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-27 The read test gives a page that must be read 2.5 s instead of 1 s, and names the page whose read failed.
 - 2026-12-27 Four end-to-end tests name an application by its own row in the sidebar, as Workspace leads to the one at work too. GitHub's Mac found it.
 - 2026-12-27 A test holds that a status the person set after the agent stopped leaves nothing waiting on the phone, whose card still says why it stopped and offers Try again. The pictures of the sidebar's signs are in docs/design/reviews.
-- 2026-12-27 A status the person sets after the agent stopped counts in the header, the rows and the count of the sidebar, a sign-in made during a run outlives that run's failure, and a helper's sign shows in the waiting line too.

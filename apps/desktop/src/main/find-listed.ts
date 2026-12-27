@@ -48,6 +48,14 @@ export interface Opened {
   readonly stop: AbortSignal;
 }
 
+/** What came of an opened page, unless a Stop or a move ended it. A card would stand beside another. */
+function stillSo<R extends { readonly kind: string }>(came: R, { hold, stop }: Opened) {
+  // What was read is that page's, whatever is on show now.
+  if (came.kind === "read") return came;
+  if (stop.aborted) return { kind: "refused", why: "cancelled" } as const;
+  return hold.stands() ? came : ({ kind: "refused", why: "away" } as const);
+}
+
 /** The page a yes to a site's card is for, while it still stands. */
 function stillHeld(held: Held | undefined, { search, page }: Omit<Held, "hold">): PageOpened {
   const same = held?.search === search && held.page === page;
@@ -102,11 +110,13 @@ export function listedPages(options: OpensListed) {
       if (ask.page === null) return reads(undefined);
       const hold = await open({ ...ask, page: ask.page }, stop);
       if (typeof hold === "string") return { kind: "refused", why: hold } as const;
-      const page = await reads({ hold, stop });
+      const page = stillSo(await reads({ hold, stop }), { hold, stop });
       // It stays held while its site's card waits for a yes.
       if (page.kind !== "ask") drop();
       return page;
     },
+    /** Whether the page `page` of `search`, whose card waits, is still the one on show. */
+    holds: (row: Omit<Held, "hold">): boolean => typeof stillHeld(held, row) !== "string",
     /** Ends the press for `search`, or any, and answers once it has ended. */
     stop: async (search?: string) => {
       if (now === undefined || (search !== undefined && now.search !== search)) return;

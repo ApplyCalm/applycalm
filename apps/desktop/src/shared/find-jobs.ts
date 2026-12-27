@@ -91,6 +91,7 @@ const LookSchema = Schema.Struct({
   site: Schema.NullOr(Schema.String),
   /** Whether some of its jobs are on another site than that. */
   elsewhere: Schema.Boolean,
+  /** When its last step began: the read of a page, or a web search. */
   lookedAt: Schema.NullOr(Schema.String),
   endedAt: Schema.NullOr(Schema.String),
   total: Schema.NullOr(Schema.Int),
@@ -267,6 +268,7 @@ export const FIND_CHANNELS = {
   search: "find:search",
   here: "find:here",
   openPage: "find:open-page",
+  holdsPage: "find:holds-page",
   judge: "find:judge",
   confirm: "find:confirm",
   stop: "find:stop",
@@ -291,6 +293,8 @@ export interface FindBridge {
   readonly searchWeb: (ask: SearchWeb) => Promise<LookStarted>;
   /** Opens a page that search listed in the browser, and reads nothing. Gives why it did not. */
   readonly openLookPage: (page: PageRowId) => Promise<PageShown>;
+  /** Whether a listed page whose site's card waits for a yes is still the page on show. */
+  readonly holdsLookPage: (page: PageRowId) => Promise<boolean>;
   /** Reads the page the person has open, once they said yes for its site. */
   readonly lookHere: (ask: LookHere) => Promise<LookStarted>;
   /** Compares the jobs nobody judged yet with the profile. */

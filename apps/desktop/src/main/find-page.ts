@@ -3,8 +3,10 @@
 import { asksPassword } from "@applycalm/browser-engine/asks-password";
 import { linksOf } from "@applycalm/browser-engine/links";
 import { type ListedPage, listedPage } from "@applycalm/browser-engine/listed-page";
+import { isPrivatePage } from "@applycalm/browser-engine/private-page";
 import type { PageReader } from "@applycalm/browser-engine/snapshot";
 import { jobAddresses } from "@applycalm/core/job-address";
+import type { LookRefused } from "../shared/find-jobs.ts";
 
 /** Whether the page asks for a password. One that can't be read says so once it is to be read. */
 export async function asksToSignIn(
@@ -66,3 +68,15 @@ export async function readList(
     return { refused: "unreadable" };
   }
 }
+
+/** Why the page at `address` is not read, if it is not. */
+export function refusalOf(address: string): LookRefused | undefined {
+  if (!URL.canParse(address) || !/^https?:$/.test(new URL(address).protocol)) return "noPage";
+  return isPrivatePage(address) ? "private" : undefined;
+}
+
+/** Whether two addresses are of one page. A site may note the job looked at in the rest of it. */
+export const onePage = (address: string, other: string): boolean => {
+  const [one, two] = [new URL(address), new URL(other)];
+  return one.host === two.host && one.pathname === two.pathname;
+};

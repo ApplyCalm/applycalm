@@ -52,6 +52,7 @@ function usePress({ state, list }: PressProps) {
     noPage: t("findJobs.here.press"),
     reading: t("findJobs.here.reading"),
     comparing: t("findJobs.here.comparing"),
+    searching: t("findPages.searchingNow"),
   };
   const title = now === "noPage" ? t("findJobs.here.needsPage") : words[now];
   return { name: words[now], title, disabled: now !== "ready", onClick: here.press };

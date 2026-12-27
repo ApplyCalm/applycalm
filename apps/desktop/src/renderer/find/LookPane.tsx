@@ -95,7 +95,12 @@ function Trouble({ actions }: { readonly actions: LookActions }) {
         </a>
       </SaveNotice>
     );
-  const words = { save: t("findJobs.look.saveFailed"), open: t("findJobs.look.openFailed") };
+  const words = {
+    save: t("findJobs.look.saveFailed"),
+    open: t("findJobs.look.openFailed"),
+    // The way to change them stands in the place of the question.
+    noWords: t("findPages.noWords"),
+  };
   return <SaveNotice onDismiss={dismiss}>{words[trouble]}</SaveNotice>;
 }
 

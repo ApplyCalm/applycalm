@@ -85,6 +85,7 @@ export interface Given {
   /** What each turn runs on, the last one for every turn after. */
   readonly turns?: readonly ((
     confirmed: ConfirmedProvider | undefined,
+    picked: Parameters<FindFlowOptions["harness"]>[2],
   ) => ReturnType<typeof fakeHarness>)[];
   readonly page?: Partial<OpenPage>;
   readonly read?: PageRead;
@@ -97,6 +98,10 @@ export interface Given {
   /** Runs as a page is read, as the person may go elsewhere by then. */
   readonly atRead?: (seen: Seen) => void;
   readonly offline?: boolean;
+  /** Runs as the app asks whether there is internet, right before a web search. */
+  readonly atOnline?: () => void;
+  /** The settings that name the agent, where they change on the way. */
+  readonly agent?: () => Settings;
   readonly settings?: Settings;
   readonly profile?: boolean;
 }
@@ -167,14 +172,14 @@ export async function flowOn(given: Given = {}) {
     ...given.page,
   };
   const flow = findFlow({
-    harness: (confirmed) => {
+    harness: (confirmed, _ownSetup, picked) => {
       const turn = turns[Math.min(seen.turns, turns.length - 1)];
       seen.turns += 1;
       if (turn === undefined) throw new Error("No turn was to run");
-      return turn(confirmed);
+      return turn(confirmed, picked);
     },
     runs: folder,
-    agentOf: () => runAgent(folder, settings.current(), undefined),
+    agentOf: () => runAgent(folder, given.agent?.() ?? settings.current(), undefined),
     settings: settings.current,
     recipientRevision: settings.recipientRevision,
     workspace,
@@ -183,7 +188,10 @@ export async function flowOn(given: Given = {}) {
         ? undefined
         : { ...page, address: seen.address ?? page.address, tab: seen.tab ?? page.tab },
     openPage: opensIn(seen, given),
-    online: () => given.offline !== true,
+    online: () => {
+      given.atOnline?.();
+      return given.offline !== true;
+    },
     changed: () => {
       seen.changes += 1;
     },

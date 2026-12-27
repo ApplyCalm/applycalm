@@ -37,10 +37,12 @@ interface PageRowProps {
   /** Whether it is the one to read next, whose button is the main one. */
   readonly next: boolean;
   readonly open: (page: string) => void;
+  /** Whether that press opens it now, so one more would open it again. */
+  readonly opens: boolean;
 }
 
 /** The press that has the page read, off with the reason while something else is at work. */
-function ReadButton({ page, look, next }: Omit<PageRowProps, "open">) {
+function ReadButton({ page, look, next }: Omit<PageRowProps, "open" | "opens">) {
   const { t } = useTranslation();
   const here = use(FindHereContext);
   const working = lookWorks(look);
@@ -63,11 +65,12 @@ function ReadButton({ page, look, next }: Omit<PageRowProps, "open">) {
   );
 }
 
-export function PageRow({ page, look, next, open }: PageRowProps) {
+export function PageRow({ page, look, next, open, opens }: PageRowProps) {
   const { t } = useTranslation();
   const opening = use(FindHereContext)?.opening === page.id;
   const reading = page.last && look.stage === "reading";
-  const at = opening ? t("findPages.opening") : reading ? t("findPages.reading") : undefined;
+  const at =
+    opening || opens ? t("findPages.opening") : reading ? t("findPages.reading") : undefined;
   const site = `${isolated(page.site)} · `;
   return (
     <li data-part="found-page" className="flex flex-col gap-1 border-b border-line px-4 py-3">
@@ -93,7 +96,7 @@ export function PageRow({ page, look, next, open }: PageRowProps) {
         ) : (
           <ReadButton page={page} look={look} next={next} />
         )}
-        {opening ? null : (
+        {opening || opens ? null : (
           <Button
             kind="plain"
             size="small"
