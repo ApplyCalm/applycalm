@@ -1,4 +1,4 @@
-// The button under a site card's address, which opens the page in ApplyCalm so the person can look
+// The button beside a site card's address, which opens the page in ApplyCalm so the person can look
 // at the site before they say whose it is.
 import { Button } from "@applycalm/ui";
 import { AppWindow } from "lucide-react";
@@ -30,15 +30,15 @@ export function OpenAskedSite({ domain, at }: OpenAskedSiteProps) {
     }
   };
   return (
-    <div className="mt-3 flex flex-col items-start gap-1">
+    <>
       <Button size="small" icon={AppWindow} onClick={() => void press()}>
         {t("site.open")}
       </Button>
       {failed ? (
-        <p role="alert" className="text-small text-danger">
+        <p role="alert" className="basis-full text-small text-danger">
           {t("site.openFailed")}
         </p>
       ) : null}
-    </div>
+    </>
   );
 }

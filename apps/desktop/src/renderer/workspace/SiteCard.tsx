@@ -149,9 +149,12 @@ export function SiteCard({ item }: SiteProps) {
     <article className={CARD} data-part="site-ask">
       <h2 className={HEADING}>{siteWords(t, item).question}</h2>
       <div className="mt-3">
-        <SiteAddress host={item.domain} address={item.address} />
+        <SiteAddress
+          host={item.domain}
+          address={item.address}
+          open={<OpenAskedSite domain={item.domain} at={item.at} />}
+        />
       </div>
-      <OpenAskedSite domain={item.domain} at={item.at} />
       {item.portal ? <p className="mt-3 text-body text-pretty">{t("site.portal")}</p> : null}
       {item.board && !item.portal ? <BoardWords /> : null}
       {item.framed ? <p className="mt-3 text-body text-pretty">{t("site.framed")}</p> : null}
