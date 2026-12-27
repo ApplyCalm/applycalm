@@ -12,6 +12,7 @@ import { withAshbyMarked } from "../ashby-form.ts";
 import { cvsOfJob } from "../job-cvs.ts";
 import { withLookedNames } from "../looked-names.ts";
 import { phoneHistory } from "../phone-history.ts";
+import { type Beside, besideKind } from "../notice-words.ts";
 import { type Stage, stageOf } from "./stage.ts";
 
 /** The version of the JSON's shape. */
@@ -23,7 +24,7 @@ export interface Entry {
   readonly role: string | null;
   readonly status: Status;
   /** What it waits on the person for, or `failed` when its agent did not finish. */
-  readonly needs: Pick<Attention, "kind" | "otherSite" | "suggestion"> | null;
+  readonly needs: Pick<Attention, "kind" | Beside> | null;
   readonly link: string | null;
   readonly changedAt: string;
 }
@@ -39,12 +40,7 @@ export interface ShownEntry extends Entry {
 
 function entryOf(application: StoredApplication, needs: Attention | undefined): Entry {
   const { company, role, status, sourceUrl, changedAt } = listedOf(application);
-  const waits = needs && {
-    kind: needs.kind,
-    ...(needs.otherSite === true ? { otherSite: needs.otherSite } : {}),
-    // The agent suggests a new application, which is no permission it needs.
-    ...(needs.suggestion === true ? { suggestion: needs.suggestion } : {}),
-  };
+  const waits = needs && { kind: needs.kind, ...besideKind(needs) };
   const { id: number } = application;
   return { number, company, role, status, needs: waits ?? null, link: sourceUrl, changedAt };
 }

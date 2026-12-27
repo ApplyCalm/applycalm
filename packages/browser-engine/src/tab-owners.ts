@@ -2,7 +2,10 @@
 // Child tabs inherit their opener's application and keep it even when the primary tab moves on to
 // another application, so their held forms and downloads always land on the right application.
 
-/** The page a site card asks about, which the person opened to look at. */
+/**
+ * The page a site card asks about, which the person opened to look at, or that of the form itself,
+ * opened again once the one filled was gone.
+ */
 export interface Asked {
   readonly application: number;
   readonly address: string;
@@ -28,8 +31,18 @@ export interface TabOwners {
   readonly askedOn: (tabId: number) => Asked | undefined;
   /** Notes that the person pressed in the page of `tabId`, so they may have typed there. */
   readonly personUsed: (tabId: number) => void;
+  /** Whether they did, on the page it has now. */
+  readonly usedIn: (tabId: number) => boolean;
   /** Whether `tabId` shows the page of a site card of `application` that the person used. */
   readonly keepsAsked: (tabId: number, application: number) => boolean;
+  /** Notes that the person sent `tabId` to another address, so nothing they did there is left. */
+  readonly movesOn: (tabId: number) => void;
+  /** Notes that a fill of the form at `form.address` took `tabId`. */
+  readonly markFilled: (tabId: number, form: Asked) => void;
+  /** Whether `tabId` is where the last fill of `form` worked, and nothing moved it on since. */
+  readonly holdsForm: (tabId: number, form: Asked) => boolean;
+  /** The application whose fill worked in `tabId` last, unless another one had the tab since. */
+  readonly filledFor: (tabId: number) => number | undefined;
   /** The application bound to `tabId`, or undefined when none is bound. */
   readonly ownerOf: (tabId: number) => number | undefined;
   /** The one bound to `tabId` last, also once that one left work or its posting closed. */
@@ -106,6 +119,7 @@ function lookedAt(children: Set<number>) {
       markAsked: (tabId: number, page: Asked) => void asked.set(tabId, page),
       askedOn: (tabId: number) => asked.get(tabId),
       personUsed: (tabId: number) => void used.add(tabId),
+      usedIn: (tabId: number) => used.has(tabId),
       keepsAsked: (tabId: number, application: number) =>
         used.has(tabId) && asked.get(tabId)?.application === application,
     },
@@ -132,11 +146,42 @@ function lookedAt(children: Set<number>) {
   };
 }
 
+/** The form each tab was last filled for. */
+function filledIn() {
+  const filled = new Map<number, Asked>();
+  const left = new Set<number>();
+  return {
+    calls: {
+      markFilled: (tabId: number, form: Asked) => {
+        filled.set(tabId, form);
+        left.delete(tabId);
+      },
+      holdsForm: (tabId: number, form: Asked) => {
+        const held = filled.get(tabId);
+        const same = held?.application === form.application && held.address === form.address;
+        return same && !left.has(tabId);
+      },
+      filledFor: (tabId: number) => filled.get(tabId)?.application,
+    },
+    /** `application` has the tab from now on, and only its own form stays there. */
+    taken: (tabId: number, application: number) => {
+      if (filled.get(tabId)?.application !== application) filled.delete(tabId);
+    },
+    /** The person sent the tab to another address, though its Back may bring the form again. */
+    leaves: (tabId: number) => void left.add(tabId),
+    forget: (tabId: number) => {
+      filled.delete(tabId);
+      left.delete(tabId);
+    },
+  };
+}
+
 /** Creates an isolated tab-ownership registry. */
 export function createTabOwners(): TabOwners {
   const owners = new Map<number, number>();
   const children = new Set<number>();
   const looked = lookedAt(children);
+  const filled = filledIn();
   // The tabs of each application that left work, until another has them.
   const left = new Map<number, number>();
   const last = new Map<number, number>();
@@ -148,11 +193,17 @@ export function createTabOwners(): TabOwners {
     children.delete(tabId);
     left.delete(tabId);
     looked.worksOn(tabId);
+    filled.taken(tabId, application);
     own(tabId, application);
   });
   return {
     ...binds,
     ...looked.calls,
+    ...filled.calls,
+    movesOn: (tabId) => {
+      looked.worksOn(tabId);
+      filled.leaves(tabId);
+    },
     inheritChild: (openerTabId, childTabId) => {
       children.add(childTabId);
       if (persons.has(openerTabId)) persons.add(childTabId);
@@ -172,6 +223,7 @@ export function createTabOwners(): TabOwners {
       owners.delete(tabId);
       last.delete(tabId);
       looked.forget(tabId);
+      filled.forget(tabId);
       children.delete(tabId);
       left.delete(tabId);
       persons.delete(tabId);

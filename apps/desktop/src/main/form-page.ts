@@ -4,29 +4,34 @@ import { addressToOpen } from "@applycalm/browser-engine/address";
 import type { Resolve } from "@applycalm/browser-engine/guard/public";
 import { onConfirmedSite } from "@applycalm/browser-engine/guard/site";
 import { publicOrFailed } from "@applycalm/browser-engine/navigate";
+import { siteSettled } from "@applycalm/core/fork-hold";
+import { formOver } from "@applycalm/core/page-waits";
 import { confirmedSite } from "@applycalm/core/runs";
 import type { JobView } from "../shared/job.ts";
 import type { FormPress } from "../shared/sent-form.ts";
 import { LOOKUP_MS } from "./asked-site.ts";
 import type { Workspace } from "./workspace.ts";
 
-/** What the browser has of an application's form. */
+/** What the browser has in the first tab of an application, where its form is. */
 export interface FormTab {
-  /** Whether a turn of the application worked on the page. */
-  readonly held: boolean;
-  /** The address of the page in its first tab. */
   readonly address: string;
+  /** Whether the page did not load. */
+  readonly failed: boolean;
+  /** Whether a fill of the application worked there last. */
+  readonly held: boolean;
+  /** Whether the person pressed or typed on the page. */
+  readonly used: boolean;
+  /** The form's address, where the card's button opened the page. */
+  readonly opened?: string;
 }
 
 /** An event of a run, as the workspace keeps it. */
-interface Seen {
-  readonly kind: string;
-  readonly reason?: string | undefined;
-}
+type Seen = Parameters<typeof formOver>[0][number];
 
 /**
  * Whether the form `runs` handed over last is gone. Once it is noted as gone it stays so, also
- * while the agent fills it again in a tab that it `held` since, until a new one is handed over.
+ * while the agent fills it again in a tab that it `held` since, until a new one is handed over. One
+ * on a site the person said is not the one is a record, whose page nobody needs.
  */
 export function formGone(
   runs: readonly { readonly events: readonly Seen[] }[],
@@ -36,12 +41,21 @@ export function formGone(
   const at = events.findLastIndex(({ kind }) => kind === "handoff");
   const handoff = events[at];
   if (handoff?.reason !== "ready_to_submit") return false;
-  return !held || events.slice(at).some(({ kind }) => kind === "formGone");
+  const since = events.slice(at);
+  if (formOver(since.filter(({ kind }) => kind !== "formGone"))) return false;
+  return !held || since.some(({ kind }) => kind === "formGone" || kind === "pageClosed");
 }
+
+/** The part of an address after the # where it names a page, as `#/job/8`, and else nothing. */
+const routeOf = ({ hash }: URL) => /^#!?\/(.*?)\/?$/.exec(hash)?.[1] ?? "";
+
+const isUnder = (asked: string, shown: string) =>
+  shown === asked || (asked !== "" && shown.startsWith(`${asked}/`));
 
 /**
  * Whether the page at `address` is the form at `form`, or a step under it. The same site can show
- * another posting of the employer, which its path or a part of its query tells apart.
+ * another posting of the employer, which its path, a part of its query or the page after its # tells
+ * apart.
  */
 export function sameForm(form: string, address: string): boolean {
   if (!onConfirmedSite(address, [form])) return false;
@@ -49,27 +63,45 @@ export function sameForm(form: string, address: string): boolean {
   const path = asked.pathname.replace(/\/$/, "");
   const under = shown.pathname === path || shown.pathname.startsWith(`${path}/`);
   return (
-    under && [...asked.searchParams].every(([key, value]) => shown.searchParams.get(key) === value)
+    under &&
+    isUnder(routeOf(asked), routeOf(shown)) &&
+    [...asked.searchParams].every(([key, value]) => shown.searchParams.get(key) === value)
   );
 }
 
-/** What the page says of the last form of `runs`, once the browser has it in `tab` no more. */
+/**
+ * Whether `tab` has the page of `form` still. A site may lead it to another address and change that
+ * at each step, so a page its button opened counts wherever it led, and so does one on the confirmed
+ * `sites` that a fill or the person used. A second load would lose what is typed there.
+ */
+export function formOpen(form: string, sites: readonly string[], tab: FormTab): boolean {
+  if (tab.failed) return false;
+  if (tab.opened === form || sameForm(form, tab.address)) return true;
+  return (tab.held || tab.used) && onConfirmedSite(tab.address, sites);
+}
+
+/**
+ * What the page says of the last form of `runs` once the browser has it in `tab` no more, and
+ * whether the person took back the yes their last card about its site got.
+ */
 export async function formShown(
   workspace: Workspace,
   application: number,
-  runs: Parameters<typeof formGone>[0],
+  runs: Parameters<typeof siteSettled>[0],
   tab: FormTab | undefined,
-): Promise<Pick<JobView, "formGone" | "formOpen">> {
-  if (!formGone(runs, tab?.held === true)) return {};
-  const { form } = await workspace(confirmedSite(application));
-  const open = form !== undefined && tab !== undefined && sameForm(form, tab.address);
-  return { formGone: true, ...(open ? { formOpen: true } : {}) };
+): Promise<Pick<JobView, "formGone" | "formOpen" | "siteTaken">> {
+  const gone = formGone(runs, tab?.held === true) ? { formGone: true as const } : {};
+  if (!siteSettled(runs)) return gone;
+  const site = await standingSite(workspace, application);
+  if (site === undefined) return { ...gone, siteTaken: true };
+  const open = tab !== undefined && formOpen(site.form, site.sites, tab);
+  return { ...gone, ...(open && gone.formGone ? { formOpen: true } : {}) };
 }
 
-/** Whether the person's yes to the site of `application`'s form stands. */
-export async function siteStands(workspace: Workspace, application: number): Promise<boolean> {
+/** The form of `application` and the confirmed sites, while the person's yes to its site stands. */
+export async function standingSite(workspace: Workspace, application: number) {
   const { form, sites } = await workspace(confirmedSite(application));
-  return form !== undefined && onConfirmedSite(form, sites);
+  return form !== undefined && onConfirmedSite(form, sites) ? { form, sites } : undefined;
 }
 
 interface OpenSteps {
@@ -77,8 +109,9 @@ interface OpenSteps {
   /** Whether the person still looks at the application, and no turn of it has its page or waits. */
   readonly stands: () => boolean;
   /** Shows the page of `form` where a tab has it already, and gives whether one did. */
-  readonly shows: (form: string) => boolean;
-  readonly moves: (address: URL) => Promise<void>;
+  readonly shows: (form: string, sites: readonly string[]) => boolean;
+  /** Opens `address`, the one of `form`, and gives whether a page came. */
+  readonly moves: (address: URL, form: string) => Promise<boolean>;
 }
 
 /**
@@ -91,18 +124,16 @@ export async function openForm(
   application: number,
   { resolve, stands, shows, moves }: OpenSteps,
 ): Promise<FormPress> {
-  const { form = "" } = await workspace(confirmedSite(application));
-  if (!(await siteStands(workspace, application))) return "notConfirmed";
-  if (!stands()) return "done";
-  if (shows(form)) return "done";
-  const address = addressToOpen(form);
+  const site = await standingSite(workspace, application);
+  if (site === undefined) return "notConfirmed";
+  if (!stands() || shows(site.form, site.sites)) return "done";
+  const address = addressToOpen(site.form);
   if (address === undefined) return "failed";
   const open = (await publicOrFailed(address.href, resolve, LOOKUP_MS)) === true;
-  // Asked again after the lookup, as the person may have taken their yes back meanwhile, or had
-  // the agent fill in this very tab.
-  if (!(await siteStands(workspace, application))) return "notConfirmed";
-  if (!stands()) return "done";
-  if (!open) return "failed";
-  await moves(address);
-  return "done";
+  // Asked again after the lookup, as the person may have taken their yes back meanwhile, had the
+  // agent fill in this very tab, or opened the page there and typed in it.
+  const now = await standingSite(workspace, application);
+  if (now === undefined) return "notConfirmed";
+  if (!stands() || shows(now.form, now.sites)) return "done";
+  return open && (await moves(address, site.form)) ? "done" : "failed";
 }

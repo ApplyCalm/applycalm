@@ -3,12 +3,13 @@
 import { ipcRenderer } from "electron";
 import { type ApplyCalmBridge, CHANNELS } from "../shared/bridge.ts";
 import { parsePictureAddress } from "../shared/job-pictures.ts";
+import { FORM_CHANNELS, parseAskedAgain } from "../shared/form-asks.ts";
 import { parseFormPress } from "../shared/sent-form.ts";
 import { answeredTrue } from "./send.ts";
 
 type Calls = Pick<
   ApplyCalmBridge,
-  "formPicture" | "reviewForm" | "openForm" | "fillAgain" | "askSiteAgain"
+  "formPicture" | "reviewForm" | "openForm" | "fillAgain" | "askSiteAgain" | "notArrived"
 >;
 
 export const formCalls: Calls = {
@@ -19,5 +20,14 @@ export const formCalls: Calls = {
     parseFormPress(await ipcRenderer.invoke(CHANNELS.openForm, application)),
   fillAgain: async (application) =>
     parseFormPress(await ipcRenderer.invoke(CHANNELS.fillAgain, application)),
-  askSiteAgain: (application) => answeredTrue(CHANNELS.askSiteAgain, application),
+  askSiteAgain: async (application, way) =>
+    parseAskedAgain(
+      await ipcRenderer.invoke(FORM_CHANNELS.askSiteAgain, {
+        application,
+        ...(way === undefined ? {} : { way }),
+      }),
+    ),
+  notArrived: async (application) => {
+    await ipcRenderer.invoke(FORM_CHANNELS.notArrived, application);
+  },
 };

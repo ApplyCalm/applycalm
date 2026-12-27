@@ -67,7 +67,8 @@ function MainAction({ application }: { readonly application: Application }) {
   if (closedBeforeApplying(application)) return null;
   // The line of a form the person sent offers it where they read what happened.
   const offered = application.feed.some((item) => item.kind === "maybeSent" && item.asks === true);
-  if (application.waiting === "ready" && atWork(application.status) && !offered) {
+  const filled = application.waiting === "ready" || application.waiting === "refill";
+  if (filled && atWork(application.status) && !offered) {
     // Once a form may have been sent, the ready card leads no more, so this is the next step.
     const sent = application.feed.findLast((item) => item.kind === "ready")?.sent === "maybe";
     return (

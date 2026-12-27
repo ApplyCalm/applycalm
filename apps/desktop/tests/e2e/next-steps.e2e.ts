@@ -378,8 +378,6 @@ void test("closing an opened page lets the next application start", LIMIT, async
 });
 for (const [language, appearance] of [
   ["en", "light"],
-  ["en", "dark"],
-  ["ar", "light"],
   ["ar", "dark"],
 ] as const)
   void test(

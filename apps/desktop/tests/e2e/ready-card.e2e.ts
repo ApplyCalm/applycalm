@@ -168,15 +168,16 @@ void test(
     try {
       await openAgain(again.page, id);
       assert.equal(await checkPicture(card(again.page), say, size), kept);
-      // The person opens the form again by its address, so the tab shows a page no turn of this
-      // application has read since the app started again: the card still says that what was filled
-      // is gone, and does not call the page this form (gone-form.e2e.ts has its buttons).
+      // The person opens the form again by its address. The card hears of the move, and says that the
+      // page is open again and not that it is ready (gone-form.e2e.ts has its buttons).
       const field = again.page.getByRole("textbox", { name: say("browser.address") });
       await field.fill(FORM);
       await field.press("Enter");
       const form = "Job Application for Support Engineer at Orchard Lane";
       await shown(browserBar(again.page).locator("[aria-current=true]", { hasText: form }));
-      await shown(card(again.page).getByText(say("ready.goneFills"), { exact: true }));
+      await shown(card(again.page).getByText(say("ready.goneOpened"), { exact: true }), {
+        timeout: STEP_MS,
+      });
       const review = card(again.page).getByRole("button", { name: say("ready.review") });
       assert.equal(await review.count(), 0);
     } finally {

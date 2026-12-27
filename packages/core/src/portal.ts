@@ -152,6 +152,8 @@ const nextCard = (application: number) =>
     const card = events.findLast((event) => event.kind === "site");
     const answer = events.findLast((event) => event.kind === "siteAnswer");
     if (run === undefined || card === undefined || answer === undefined) return;
+    // A yes asked for again changes nothing but the yes (site-again.ts).
+    if (card.again && answer.confirmed) return;
     if (!events.some(isPortals)) {
       const { route, address } = yield* routeOf(run.id);
       const met = events.some((event) => event.kind === "handoff" && event.portal);

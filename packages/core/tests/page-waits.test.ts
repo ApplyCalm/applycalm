@@ -1,7 +1,15 @@
 // Where the CV of an application stands, as its runs say (docs/T3_FEATURES.md §2).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { askedNothing, cvStep, maybeSentIn, onThisForm, sinceCard } from "../src/page-waits.ts";
+import {
+  askedNothing,
+  cvStep,
+  formOver,
+  maybeSentIn,
+  onThisForm,
+  readyStands,
+  sinceCard,
+} from "../src/page-waits.ts";
 import type { RunEvent } from "../src/run-events.ts";
 
 const at = "2026-12-25T08:00:00.000Z";
@@ -65,4 +73,33 @@ void test("the form that stands now is the one filled since the last page of it 
   assert.deepEqual(onThisForm([before, gone, after]), [after]);
   assert.deepEqual(onThisForm([before, cut, after]), [after], "the app closed on that turn");
   assert.deepEqual(onThisForm([before, stopped, after]), [before, stopped, after]);
+});
+
+void test("a no to the form's site leaves it ready no more, and a no to a frame does not", () => {
+  const site: RunEvent = {
+    kind: "site",
+    address: "https://jobs.orchard.example/apply",
+    domain: "jobs.orchard.example",
+    at,
+  };
+  const ready: RunEvent = { kind: "handoff", reason: "ready_to_submit", message: "Read it.", at };
+  const answer = (confirmed: boolean): RunEvent => ({ kind: "siteAnswer", confirmed, at });
+  const frame: RunEvent = { ...site, kind: "site", framed: true };
+  assert.equal(readyStands([{ events: [ready, site, answer(true)] }]), true);
+  assert.equal(readyStands([{ events: [ready, site, answer(false)] }]), false);
+  assert.equal(readyStands([{ events: [frame, answer(false), ready] }]), true);
+  const noted: RunEvent = { kind: "formGone", at };
+  for (const [since, over] of [
+    [[], false],
+    [[noted], true],
+    [[site, answer(true)], false],
+    [[site, answer(false)], true],
+    [[frame, answer(false)], false],
+  ] as const)
+    assert.equal(formOver(since), over);
+});
+
+void test("a form the person said did not arrive counts as sent no more", () => {
+  const maybe: RunEvent = { kind: "maybeSent", site: "orchard.example", at };
+  assert.equal(maybeSentIn([{ ...maybe, kind: "maybeSent", notArrived: true }]), false);
 });

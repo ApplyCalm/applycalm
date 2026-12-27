@@ -59,7 +59,8 @@ const BY_PERSON: readonly RunEnd[] = [
  * The run ended before its work was done: why, what to do, and Try again, as the owner chose on
  * 2026-12-02. Codex's reasons take CV import's approved words. An error Codex ended on shows what
  * Codex said, as T3 Code shows a provider's failure: as text, never as a link. Where Try again
- * would start no turn, or Hand back is not offered after Take control, the end says only why. An
+ * would start no turn, the ready card has the button that fills the form again, or Hand back is not
+ * offered after Take control, the end says only why. An
  * agent that can't do this job still offers the agent menu, as another agent brings Try again back.
  */
 export function RunEnded({ item }: { readonly item: Item<"ended"> }) {
@@ -68,14 +69,16 @@ export function RunEnded({ item }: { readonly item: Item<"ended"> }) {
   const words = useEndWords(item);
   const why = useWhyWords(words, item.cli);
   const retryOff = actions?.retryOff === true;
-  const whyOnly = retryOff || (item.reason === "tookControl" && actions?.handBackOff === true);
-  const canRetry = !(retryOff || item.retryOff || NO_RETRY.includes(item.reason));
+  const onCard = item.onCard === true;
+  const whyOnly =
+    retryOff || onCard || (item.reason === "tookControl" && actions?.handBackOff === true);
+  const canRetry = !(retryOff || onCard || item.retryOff || NO_RETRY.includes(item.reason));
   const otherAgent =
     (actions?.agentWanted === true && NEEDS_LINK.includes(item.reason)) ||
     (item.retryOff === true && !retryOff);
   // The person's own end takes a quiet mark, and so does the app's closing.
   const quiet = BY_PERSON.includes(item.reason) || QUIET.includes(item.reason);
-  const fixes = canRetry || otherAgent || NAMES_A_PAGE.includes(item.reason);
+  const fixes = canRetry || onCard || otherAgent || NAMES_A_PAGE.includes(item.reason);
   const mark = markOf(item.reason);
   // A newer build may have ended any agent's run, not only Codex's.
   const saidBy = item.reason === "laterBuild" ? t("run.ended.agentSaid") : t("run.ended.codexSaid");

@@ -14,6 +14,10 @@ import type { FrameSearch } from "./use-sidebar-search.ts";
 /** What the frame shows of the person's own data: their applications in progress and name. */
 export interface FrameData {
   readonly workingOn: readonly Listed[];
+  /** The applications could not be read, so `workingOn` holds none of them. */
+  readonly listFailed?: true;
+  /** Reads the sidebar's lists again. A preview page has nothing to read. */
+  readonly readAgain?: () => Promise<void>;
   /** The applications at rest, which Settled holds under Working on. A preview page has none. */
   readonly settled?: readonly Listed[];
   readonly threads?: readonly ThreadState[];

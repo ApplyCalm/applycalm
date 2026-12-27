@@ -5,6 +5,7 @@ import { test } from "node:test";
 import { statusOf } from "@applycalm/core/applications";
 import { handOff } from "@applycalm/core/fill";
 import { dueTurn } from "@applycalm/core/fit";
+import { forkApplication } from "@applycalm/core/forks";
 import {
   endRun,
   listConfirmedSites,
@@ -12,6 +13,7 @@ import {
   runsOf,
   startRun,
 } from "@applycalm/core/runs";
+import { moveApplication } from "@applycalm/core/tracking";
 import { THE_PAGE } from "../../src/main/asker.ts";
 import { filledAgain } from "../../src/main/job-hand-back.ts";
 import type { Workspace } from "../../src/main/workspace.ts";
@@ -69,5 +71,15 @@ void test("no fill starts on a site whose yes the person took back", () =>
       await workspace(revokeConfirmedSite(id));
     const pressed = await press(workspace, application, true);
     assert.deepEqual(pressed, { how: "notConfirmed", started: [] });
+    assert.equal(await workspace(dueTurn(application)), "none");
+  }));
+
+void test("another application sent for the job is named as what holds the fill back", () =>
+  withPhones(async ({ workspace, data }) => {
+    const application = await gone(workspace, data);
+    const copy = await workspace(forkApplication(data, application));
+    await workspace(moveApplication(copy, "applied"));
+    const pressed = await press(workspace, application, true);
+    assert.deepEqual(pressed, { how: "otherSent", started: [] });
     assert.equal(await workspace(dueTurn(application)), "none");
   }));

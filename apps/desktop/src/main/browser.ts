@@ -36,8 +36,7 @@ import { type KeptPages, type KeptTabs, keptTabs } from "./kept-tabs.ts";
 import { profilePages } from "./profile-pages.ts";
 import { serveFloating } from "./floating-tab.ts";
 import { type LiveTabs, tabsForPhone } from "./live-tabs.ts";
-import type { FormTab } from "./form-page.ts";
-import { type FormPageOptions, formTab, serveJobPages } from "./form-page-ipc.ts";
+import { type FormPageOptions, type FormPages, serveJobPages } from "./form-page-ipc.ts";
 import { serveFind } from "./page-find.ts";
 import { agentHas } from "./tab-driver.ts";
 import type { Workspace } from "./workspace.ts";
@@ -55,11 +54,15 @@ function serveNavigation(
 ) {
   const { persons } = onShow;
   serveKeysTo(window, onShow);
-  serveJobPages(window, workspace, onShow, (tab, to) => byPerson(() => tab.open(to), { tab }));
+  const forms = serveJobPages(window, workspace, onShow, (tab, to) =>
+    byPerson(() => tab.open(to), { tab }),
+  );
   handle(window, CHANNELS.openPage, AddressTextSchema, async (typed) => {
     const address = addressToOpen(typed);
     if (address === undefined) return false;
     const tab = persons();
+    // Nothing they did on the page there is left.
+    if (onShow.onFirst(tab)) tabOwners.movesOn(tab.page.id);
     await byPerson(() => tab.open(address), { tab });
     return true;
   });
@@ -78,6 +81,7 @@ function serveNavigation(
     if (new URL(window.webContents.getURL()).hash !== `#workspace/${application}`) return false;
     return persons().openSource(address, Number(application));
   });
+  return forms;
 }
 
 /** A move of the person's in `tab`, or else in the tabs on show. */
@@ -187,14 +191,12 @@ export interface BrowserOptions extends FormPageOptions {
   readonly turned: () => void;
 }
 
-export interface ServedBrowser {
+export interface ServedBrowser extends FormPages {
   /** The page the agent's turns work on, made when first asked for. */
   readonly tab: () => WebContents;
   /** The first page of each set of tabs. */
   readonly pages: () => readonly WebContents[];
   readonly kept: KeptPages;
-  /** What the first tab of the application has of its form. */
-  readonly formTab: (application: number) => FormTab | undefined;
   readonly liveTabs: LiveTabs;
   /** The shown tab's latest state, or null while the open application has no page. */
   readonly currentTab: () => TabState | null;
@@ -238,16 +240,31 @@ interface Start {
   readonly place: Bounds | undefined;
   /** Called as its first page came to another address, failed to or crashed. */
   readonly moved: () => void;
+  /** Tells an application's card that the page there moved, as it says whether the form is open. */
+  readonly changed: (application: number) => void;
 }
 
 /** The size of a tab made before the window showed any pane, as for a job a phone started. */
 const NO_PANE_YET: Bounds = { x: 0, y: 0, width: 1024, height: 768 };
 
 /** Gives a new tab its look, and the size of the pane at `place`, hidden until it comes on show. */
-function startsTab(tab: BrowserTab, { look, place, moved }: Start) {
-  tab.page.on("did-navigate", () => moved());
-  tab.page.on("did-fail-load", () => moved());
-  tab.page.on("render-process-gone", () => moved());
+function startsTab(tab: BrowserTab, { look, place, moved, changed }: Start) {
+  const { page } = tab;
+  const tells = () => {
+    const application = tabOwners.ownerOf(page.id);
+    if (application !== undefined) changed(application);
+  };
+  const went = () => {
+    moved();
+    tells();
+  };
+  page.on("did-navigate", went);
+  page.on("did-fail-load", went);
+  page.on("render-process-gone", went);
+  // The agent's own steps on a page tell the card of themselves.
+  page.on("did-navigate-in-page", () => {
+    if (tabOwners.turnOf(page.id) === undefined) tells();
+  });
   // The tab starts in the look Settings gives, as a tab of T3 Code's starts in its default. The
   // tabs report nothing for it: no page has opened, and the pane says so until one does.
   void setLook(tab.page, look);
@@ -320,7 +337,7 @@ function tabsOnShow(
     startsTab(
       madeTab(window, options, { profile, agents: () => tabs.made(), told }),
       // The tab passed to an application shows once the page there is that application's.
-      { look: look(), place: pane.last(), moved: () => follow() },
+      { look: look(), place: pane.last(), moved: () => follow(), changed: options.changed },
     );
   const { told, close } = tabTells(states, options, (tab, on) => {
     if (tab !== shown) return;
@@ -450,7 +467,7 @@ export function serveBrowser(
     await Promise.all([agents ? options.personMoves(named) : undefined, move()]);
   };
   watchUses(options.personUses);
-  serveNavigation(window, workspace, { ...options, ...onShow, states }, byPerson);
+  const forms = serveNavigation(window, workspace, { ...options, ...onShow, states }, byPerson);
   servePlace(window, onShow.place);
   serveBar(window, now, byPerson);
   // The picture goes to the app's own page alone, and is written nowhere. One taken as the tab
@@ -468,7 +485,7 @@ export function serveBrowser(
     tab: () => tabs.agents().page,
     pages: () => tabs.all().map((one) => one.page),
     kept: keptPages({ ...onShow, states }, options.turned),
-    formTab: (application) => formTab(onShow, application),
+    ...forms,
     liveTabs,
     currentTab: () => latest,
     openJob: onShow.open,

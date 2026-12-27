@@ -281,6 +281,8 @@ export const NewRunEvent = Schema.Union([
     framed: Schema.optionalKey(Schema.Literal(true)),
     /** On a frame's card, as on a question (below). */
     needsHandBack: Schema.optionalKey(Schema.Literal(true)),
+    /** The person took back their yes in Settings and asked for the card again (site-again.ts). */
+    again: Schema.optionalKey(Schema.Literal(true)),
     ...at,
   }),
   Schema.Struct({ kind: Schema.Literal("siteAnswer"), confirmed: Schema.Boolean, ...at }),
@@ -497,12 +499,20 @@ export const NewRunEvent = Schema.Union([
     ...at,
   }),
   /**
-   * The page of the form handed over as ready was gone, and the person had the agent fill it again
-   * (fill.ts). An earlier build takes it for an event it can't show.
+   * The page of a form filled before was gone as the agent filled the form again, or as the person
+   * asked it to (fill.ts). An earlier build takes it for an event it can't show.
    */
   Schema.Struct({ kind: Schema.Literal("formGone"), ...at }),
+  /** The app closed on a form that waited as ready, and the page it was on with it (fill.ts). */
+  Schema.Struct({ kind: Schema.Literal("pageClosed"), ...at }),
   /** The person sent a form on `site` that may have been the application. Only the last is kept. */
-  Schema.Struct({ kind: Schema.Literal("maybeSent"), site: Schema.String, ...at }),
+  Schema.Struct({
+    kind: Schema.Literal("maybeSent"),
+    site: Schema.String,
+    /** The person said since that the employer did not get it, so it counts as sent no more. */
+    notArrived: Schema.optionalKey(Schema.Literal(true)),
+    ...at,
+  }),
   /** The prepared pack for a job-board-only application (PRD, Journey C1). */
   Schema.Struct({
     kind: Schema.Literal("pack"),

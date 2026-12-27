@@ -3,6 +3,17 @@ import type { Attention, AttentionKind } from "@applycalm/core/attention";
 import type { TFunction } from "i18next";
 import type { Settings } from "../shared/settings.ts";
 
+/** What the words of a wait need beside its kind. */
+export type Beside = "otherSite" | "suggestion" | "refill";
+
+/** Those of `waits` that it has. */
+export const besideKind = ({ otherSite, suggestion, refill }: Pick<Attention, Beside>) => ({
+  ...(otherSite === true ? { otherSite } : {}),
+  // The agent suggests a new application, which is no permission it needs.
+  ...(suggestion === true ? { suggestion } : {}),
+  ...(refill === true ? { refill } : {}),
+});
+
 interface Named {
   readonly role: string | null;
   readonly company: string | null;
@@ -18,7 +29,7 @@ export function aboutWords(t: TFunction, { role, company }: Named): string {
 /** The title and the words of a notification about an application that waits on `waits`. */
 export function noticeWords(
   t: TFunction,
-  { kind, otherSite, suggestion }: Pick<Attention, "kind" | "otherSite" | "suggestion">,
+  { kind, otherSite, suggestion, refill }: Pick<Attention, "kind" | Beside>,
   named: Named,
 ) {
   const titles: Record<AttentionKind, string> = {
@@ -28,7 +39,7 @@ export function noticeWords(
     fit: t("notice.fit"),
     cvChanges: t("notice.cvChanges"),
     helper: t("notice.helper"),
-    form: t("notice.form"),
+    form: refill === true ? t("notice.refill") : t("notice.form"),
     ready: t("notice.ready"),
     agent: t("notice.agent"),
     failed: t("notice.failed"),

@@ -3,6 +3,7 @@
 // rule 8).
 import assert from "node:assert/strict";
 import { mock, test } from "node:test";
+import { handOff, noteClosedPages } from "@applycalm/core/fill";
 import type { NeedsYou } from "@applycalm/core/phone-link/messages";
 import { endRun, runsOf, startRun } from "@applycalm/core/runs";
 import { setSettled } from "@applycalm/core/settle";
@@ -57,6 +58,20 @@ void test("a form whose tab the person took needs them in the page, and not the 
     desk.moment();
     const waits = { ...named(application), kind: "form", key: `page:${last}` };
     assert.deepEqual((await hearsList(phone)).waiting, [waits]);
+  }));
+
+void test("a form that waited as ready when the app closed is to be filled again on the computer", () =>
+  withPhones(async (desk) => {
+    const { workspace } = desk;
+    const { phone } = await paired(desk, "Rana’s phone");
+    const { application } = await stopsShort(desk);
+    const fill = await workspace(startRun(application, "codex"));
+    await workspace(handOff(fill, { reason: "ready_to_submit", message: "Read it." }));
+    await workspace(endRun(fill, "ended"));
+    await workspace(noteClosedPages);
+    desk.access.jobChanged(application);
+    const [row] = (await hearsList(phone)).waiting;
+    assert.deepEqual([row?.kind, row?.refill, row?.onComputer], ["form", true, true]);
   }));
 
 const ASIDE = {

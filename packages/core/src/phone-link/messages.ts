@@ -129,6 +129,8 @@ const NeedsYou = Schema.Struct({
       otherSite: Schema.optionalKey(Schema.Literal(true)),
       /** What stands ready in place of a filled-in form. A computer from before leaves it out. */
       made: Schema.optionalKey(MadeKind),
+      /** The page of the filled form closed with the app. A computer from before leaves it out. */
+      refill: Schema.optionalKey(Schema.Literal(true)),
     }),
   ),
   /** Those that wait for the agent. Left out while none does. */

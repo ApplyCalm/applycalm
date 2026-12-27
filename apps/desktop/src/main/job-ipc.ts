@@ -53,11 +53,11 @@ import { handovers } from "./command/handover.ts";
 import type { TailoredFiles } from "./cv-approve.ts";
 import type { HeldLines } from "./held-lines.ts";
 import { sentIt } from "./held-send.ts";
-import type { FormTab } from "./form-page.ts";
 import { serveForks } from "./fork-ipc.ts";
 import { serveHelpers } from "./helper-ipc.ts";
 import { handle, handlePhone } from "./ipc.ts";
-import { serveGoneForm } from "./gone-form-ipc.ts";
+import type { FormPages } from "./form-page-ipc.ts";
+import { afterSiteAnswer, serveGoneForm } from "./gone-form-ipc.ts";
 import { handedBack } from "./job-hand-back.ts";
 import { serveLine } from "./line-ipc.ts";
 import { reported } from "./job-line.ts";
@@ -92,7 +92,7 @@ import { type OffersModels, serveTwoModels } from "./two-model-ipc.ts";
 import type { Workspace } from "./workspace.ts";
 
 export interface JobServices
-  extends Pick<StandIns, "signedInSince" | "heard" | "providers">, OffersModels {
+  extends Pick<StandIns, "signedInSince" | "heard" | "providers">, OffersModels, FormPages {
   readonly directModels: ReadonlyMap<ToolKey, ReadonlyMap<string, readonly string[] | undefined>>;
   readonly cliListed: (model: string, account: string | null) => boolean;
   readonly cliLevels: (model: string, account: string | null) => readonly string[] | undefined;
@@ -121,8 +121,6 @@ export interface JobServices
   readonly tab: () => WebContents;
   /** The shown tab's latest state, for Save this job (PRD, Journey B step 1). */
   readonly currentTab: () => TabState | null;
-  /** What the first tab of the application has of its form. */
-  readonly formTab: (application: number) => FormTab | undefined;
   /** The application whose Workspace is open, which that tab's page is of. */
   readonly openJob: () => number | undefined;
   /** The lines of the forms the guard held, with Send it (ARCHITECTURE §4.4). */
@@ -287,7 +285,8 @@ async function goesOnFilling(services: JobServices, id: number, current: Current
  * the CV of the pack the person sends. After "Not this site" the agent looks again (ARCHITECTURE §5).
  * An answer about a frame of the form's page goes on with the fill, as a question's does. A site
  * the person says is no portal, where the agent gave them the tab, waits for their Hand back, and
- * so does the job board's card that can follow. One they filled by hand until then does not.
+ * so does the job board's card that can follow. One they filled by hand until then does not. A yes
+ * asked for again starts nothing here: `afterSiteAnswer` goes on with the press that asked for it.
  */
 async function answer(
   services: JobServices,
@@ -299,6 +298,7 @@ async function answer(
   const { link, asked } = await linkOf(services, id);
   checkStill(asker);
   await services.runs.answerSite(id, given);
+  if (asked?.again && given.confirmed) return;
   if (asked?.framed === true && !given.change) return goesOnFilling(services, id, current);
   if (asked?.board && given.confirmed && !given.change)
     if (await services.workspace(waitsForHandBack(id))) return;
@@ -410,9 +410,9 @@ function serveJobActions(window: BrowserWindow, services: JobServices, ordered: 
     pickStepMode(services, pick).catch(services.actionFailed),
   );
   handle(window, CHANNELS.answerSite, SiteAnswerSchema, (given, asker) =>
-    ordered(given.application, (current) => answer(services, given, current, asker), asker).catch(
-      asker.failed(cardFailed(given.application)),
-    ),
+    ordered(given.application, (current) => answer(services, given, current, asker), asker)
+      .then(() => afterSiteAnswer(services, given, ordered, asker))
+      .catch(asker.failed(cardFailed(given.application))),
   );
   handle(window, CHANNELS.skipJob, ApplicationIdSchema, (id, asker) =>
     runs.skip(Number(id)).catch(asker.failed(cardFailed(id))),
