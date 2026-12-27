@@ -16,7 +16,7 @@ function PageState({ page, at }: { readonly page: ListedPage; readonly at: strin
   const locale = useLocale();
   if (at !== undefined)
     return (
-      <span role="status" className="inline-flex items-center gap-1.5">
+      <span role="status" className="inline-flex items-center gap-1.5 align-top">
         <Turning />
         {at}
       </span>
@@ -93,16 +93,17 @@ export function PageRow({ page, look, next, open }: PageRowProps) {
         ) : (
           <ReadButton page={page} look={look} next={next} />
         )}
-        <Button
-          kind="plain"
-          size="small"
-          icon={ExternalLink}
-          aria-label={t("findPages.openNamed", { title: isolated(page.title) })}
-          disabled={opening}
-          onClick={() => open(page.id)}
-        >
-          {t("findPages.open")}
-        </Button>
+        {opening ? null : (
+          <Button
+            kind="plain"
+            size="small"
+            icon={ExternalLink}
+            aria-label={t("findPages.openNamed", { title: isolated(page.title) })}
+            onClick={() => open(page.id)}
+          >
+            {t("findPages.open")}
+          </Button>
+        )}
       </div>
     </li>
   );

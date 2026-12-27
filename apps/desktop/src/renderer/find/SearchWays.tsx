@@ -2,13 +2,14 @@
 // words again, other words or a site, with who gets the words (ARCHITECTURE §6.6).
 import { Button } from "@applycalm/ui";
 import { Globe, PencilLine, Search } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, use, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Look } from "../../shared/find-jobs.ts";
 import { useImportPick } from "../cv-import/ImportAgent.tsx";
 import type { SettingsState } from "../use-settings.ts";
 import { searchesWeb } from "./can-search.ts";
 import { ChangeWords } from "./ChangeWords.tsx";
+import { FindHereContext } from "./find-here.ts";
 import { LookAgent } from "./LookAgent.tsx";
 import { SearchNote } from "./SearchNote.tsx";
 import { SearchTrouble } from "./SearchTrouble.tsx";
@@ -45,6 +46,8 @@ export function SearchWays({ look, state, wordsFirst, menu, onSite }: SearchWays
   const pick = useImportPick(state);
   const [changes, setChanges] = useState(false);
   const can = searchesWeb(settings);
+  // One press is at work at a time, and a page that opens has its Cancel in its row.
+  const opens = use(FindHereContext)?.pressing === true;
   if (changes)
     return (
       <div className="flex flex-col gap-3">
@@ -54,10 +57,10 @@ export function SearchWays({ look, state, wordsFirst, menu, onSite }: SearchWays
     );
   const again = (
     <Button
-      key="again"
       size="small"
       icon={Search}
-      disabled={!can || pick.saving || web.asking || !looksFor(look)}
+      title={opens ? t("findPages.waitsOpening") : undefined}
+      disabled={!can || opens || pick.saving || web.asking || !looksFor(look)}
       onClick={() => void web.ask({ search: look.id, wishes: [] })}
     >
       {t("findPages.again")}
@@ -65,7 +68,6 @@ export function SearchWays({ look, state, wordsFirst, menu, onSite }: SearchWays
   );
   const words = (
     <Button
-      key="words"
       kind={wordsFirst ? "main" : "quiet"}
       size="small"
       icon={PencilLine}
@@ -80,12 +82,15 @@ export function SearchWays({ look, state, wordsFirst, menu, onSite }: SearchWays
       <WordsNow look={look} />
       {menu || !can ? <LookAgent state={state} onPick={pick.onPick} /> : null}
       <Side three={onSite !== undefined}>
-        {wordsFirst ? [words, again] : [again, words]}
-        {onSite === undefined ? null : (
-          <Button size="small" icon={Globe} onClick={onSite}>
-            {t("findJobs.siteOpen")}
-          </Button>
-        )}
+        {wordsFirst ? words : again}
+        <Side three={onSite !== undefined}>
+          {wordsFirst ? again : words}
+          {onSite === undefined ? null : (
+            <Button size="small" icon={Globe} onClick={onSite}>
+              {t("findJobs.siteOpen")}
+            </Button>
+          )}
+        </Side>
       </Side>
       {looksFor(look) ? <SearchNote settings={settings} /> : null}
     </div>

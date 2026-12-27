@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import type { Page } from "playwright-core";
+import type { Locator, Page } from "playwright-core";
 import { freshFolder, LIMIT, setPageSize, shown, startApp, STEP_MS, watchFront } from "./app.ts";
 import {
   jobRow,
@@ -149,18 +149,31 @@ async function needsSignIn({ page, say, picture }: Way) {
   await picture("sign-in");
 }
 
+/** Whether the person sees it, with nothing over it and not scrolled away. */
+const inView = (found: Locator): Promise<boolean> =>
+  found.evaluate((element) => {
+    const { x, y, width, height } = element.getBoundingClientRect();
+    const top = document.elementFromPoint(x + width / 2, y + height / 2);
+    return top !== null && (element === top || element.contains(top));
+  });
+
 /** The same search once more says how many pages are new, and then that none is. */
 async function searchesAgain({ page, say, picture }: Way) {
   await button(page, say("findPages.again")).click();
   const one = say("findPages.new_one", { n: "1" });
-  await shown(main(page).getByText(one, EXACT), { timeout: STEP_MS });
+  const news = main(page).getByText(one, EXACT);
+  await shown(news, { timeout: STEP_MS });
+  // Search again stands under the pages, and what came of it over them.
+  assert.ok(await inView(news));
   assert.equal(
     await main(page).locator("[data-part=found-page]").first().getByText(MORE).count(),
     1,
   );
   await picture("new-pages");
   await button(page, say("findPages.again")).click();
-  await shown(main(page).getByText(say("findPages.end.noNewTitle"), EXACT), { timeout: STEP_MS });
+  const none = main(page).getByText(say("findPages.end.noNewTitle"), EXACT);
+  await shown(none, { timeout: STEP_MS });
+  assert.ok(await inView(none));
   assert.equal(await button(page, say("findPages.again")).count(), 1);
   await picture("no-new-pages");
 }
