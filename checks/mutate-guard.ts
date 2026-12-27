@@ -70,7 +70,7 @@ export const mutate = (text: string, { offset, from, to }: Mutant): string =>
 export const TESTS = "packages/browser-engine/tests/guard";
 
 /** Whether `tests` of the guard pass in the copy at `root`. */
-export async function passes(root: string, tests: readonly string[]): Promise<boolean> {
+async function passes(root: string, tests: readonly string[]): Promise<boolean> {
   const child = Bun.spawn(["bun", "test", "--bail", ...tests], {
     cwd: root,
     stdout: "ignore",
