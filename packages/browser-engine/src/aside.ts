@@ -5,6 +5,7 @@ import type { Page } from "playwright-core";
 import type { Seen } from "./elements.ts";
 import { type Documents, refsIn, stillShown } from "./frame-refs.ts";
 import { asOneTurn } from "./last-few.ts";
+import { type Found, forgetFound } from "./marks.ts";
 import type { Snapshot, SnapshotResult } from "./snapshot.ts";
 
 /** What a read for the person gave, or why the page could not be read. */
@@ -68,7 +69,7 @@ interface Connection {
   readonly end: () => Promise<void>;
 }
 
-/** What a reader keeps of the agent's last read. */
+/** What a reader keeps of the agent's last read, and of the person's fields in the document. */
 export interface KeptRead {
   links: ReadonlyMap<string, string>;
   seen: ReadonlyMap<string, Seen> | undefined;
@@ -76,6 +77,8 @@ export interface KeptRead {
   shown: Documents;
   /** How many documents the frames had committed. */
   commits: number;
+  /** The refs of the fields found the person's in the document, theirs until another one comes. */
+  readonly found: Found;
 }
 
 export function forgetRead(kept: KeptRead): void {
@@ -87,6 +90,8 @@ export function forgetRead(kept: KeptRead): void {
 interface LastRead {
   readonly isOld: () => boolean;
   readonly forget: () => void;
+  /** Forgets the page as well: its frames, and the person's fields with the answers they showed. */
+  readonly forgetPage: () => void;
   /** Forgets what it showed in the frames that show another document, unless `over` aborts first. */
   readonly forgetOld: (over: AbortSignal) => Promise<void>;
 }
@@ -95,6 +100,11 @@ interface LastRead {
 export const lastReadOf = (kept: KeptRead, commits: () => number): LastRead => ({
   isOld: () => kept.commits !== commits(),
   forget: () => forgetRead(kept),
+  forgetPage: () => {
+    forgetRead(kept);
+    kept.shown = new Map();
+    forgetFound(kept.found);
+  },
   forgetOld: async (over) => {
     const same = await stillShown(kept.shown);
     if (over.aborted || kept.seen === undefined) return;
@@ -105,7 +115,8 @@ export const lastReadOf = (kept: KeptRead, commits: () => number): LastRead => (
 
 /**
  * A reader's turns, and what forgets its last read in one of them, once every read and act before
- * it has ended. A page that is destroyed asks for it too, until the reader is `closing`.
+ * it has ended. The person's fields stay known, as they guard the next turn, until the page is
+ * destroyed, which forgets them too. The reader hears of that until it is `closing`.
  */
 export function forgetsInTurn(
   page: WebContents,
@@ -114,7 +125,7 @@ export function forgetsInTurn(
   closing: AbortSignal,
 ) {
   const forget = () => inTurn(async () => last.forget());
-  const destroyed = () => void forget();
+  const destroyed = () => void inTurn(async () => last.forgetPage());
   page.once("destroyed", destroyed);
   closing.addEventListener("abort", () => page.off("destroyed", destroyed), { once: true });
   return { inTurn, forget };
