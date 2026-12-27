@@ -11,15 +11,15 @@ import { tabWithPerson } from "./resume.ts";
 import { changeStatus } from "./runs.ts";
 
 /**
- * Notes that Send it, pressed at `pressed`, let `form` go, and that the person has the tab. Answers
- * false, and notes nothing, while they were not told that another application for the job was sent.
+ * Notes that Send it, pressed at `pressed`, let `form` go, and that the person has the tab, unless the
+ * form is in one of `theirs`, which no agent has. Answers false, and notes nothing, while they were not told that another application for the job was sent.
  */
-export const letGoAlone = (application: number, form: string, pressed: string) =>
+export const letGoAlone = (application: number, form: string, pressed: string, theirs = false) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const letting = Effect.gen(function* () {
       yield* noOtherSent(application);
-      yield* tabWithPerson(application);
+      if (!theirs) yield* tabWithPerson(application);
       yield* noteLetGo(application, form, pressed);
       return true;
     });

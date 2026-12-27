@@ -195,3 +195,16 @@ void test("a tab opened while the profile is written is asked about its form, an
   assert.equal(typeof moved, "function");
   assert.deepEqual(did, ["close 6", "empty 5"]);
 });
+
+void test("an empty tab the person opened closes with the rest, and counts for no page", async () => {
+  tabOwners.bindPrimary(1, A);
+  tabOwners.inheritChild(1, 2);
+  tabOwners.markOwn(2);
+  const tabs = [
+    { id: 1, address: PAGE },
+    { id: 2, address: "" },
+  ];
+  const { closes, goes } = browserWith([{ of: A, tabs }]);
+  assert.deepEqual(closes(A), { pages: 1, others: false, opens: "again" });
+  assert.deepEqual((await goes(A)).did, ["given", "close 2", "empty 1", `open ${PAGE}`]);
+});

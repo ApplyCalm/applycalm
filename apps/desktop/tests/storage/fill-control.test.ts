@@ -205,6 +205,30 @@ void test("a form the page sent by itself leaves them the tab before its note is
   assert.equal(await afterCrash(application), "person");
 });
 
+void test("a form in a tab the person opened has its line, and takes the first tab from no agent", async () => {
+  const { application, runs, driven } = await filling();
+  const { heldFor, givePersonTab: toPerson, sentByPerson: sends } = heldTabs(runs, () => undefined);
+  const [first, own] = [9710, 9711];
+  tabOwners.bindPrimary(first, application);
+  tabOwners.inheritChild(first, own);
+  tabOwners.markOwn(own);
+  const before = runs.control.get(application);
+  try {
+    runs.working.set(application, Effect.runFork(Effect.never));
+    toPerson(application, own);
+    sends(application, own);
+    assert.equal(driven.owner.isPersons(), false);
+    assert.deepEqual(runs.control.get(application), before);
+    assert.equal(runs.sent.get(application), undefined, "no turn asked for before gives way");
+    assert.equal(heldFor(own), application);
+    // While a turn that never drives the tab works, a popup's form is cancelled, and this one waits.
+    runs.driven.delete(application);
+    assert.equal(heldFor(own), application);
+  } finally {
+    for (const id of [first, own]) tabOwners.forget(id);
+  }
+});
+
 void test("a page whose form was held stays its application's as the person sends that form", async () => {
   const { application, runs } = await filling();
   runs.driven.delete(application);

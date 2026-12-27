@@ -80,17 +80,32 @@ function ConfirmSite({ busy, press, leads }: Presses & { readonly leads: boolean
   );
 }
 
+/** Why an empty browser tab opened no page, in the middle under its button. */
+export function NotOpened({ children }: { readonly children: string }) {
+  return (
+    <div className="flex basis-full justify-center">
+      <p role="alert" className="max-w-80 text-center text-small text-balance text-danger">
+        {children}
+      </p>
+    </div>
+  );
+}
+
 /** Why the last press did nothing, and the way on where the site has no yes any more. */
-function Ended(presses: Presses) {
+function Ended({ inTab = false, ...presses }: Presses & { readonly inTab?: boolean }) {
   const { t } = useTranslation();
   const { ended } = presses;
   const words = ended && endWords(t, ended);
   if (words === undefined) return null;
   return (
     <>
-      <p role="alert" className="basis-full text-small text-pretty text-danger">
-        {words}
-      </p>
+      {inTab ? (
+        <NotOpened>{words}</NotOpened>
+      ) : (
+        <p role="alert" className="basis-full text-small text-pretty text-danger">
+          {words}
+        </p>
+      )}
       {ended?.how === "notConfirmed" ? <ConfirmSite {...presses} leads={false} /> : null}
     </>
   );
@@ -121,7 +136,7 @@ export function OpenFormPage() {
   return (
     <>
       <OpenPage {...presses} />
-      <Ended {...presses} />
+      <Ended {...presses} inTab />
     </>
   );
 }

@@ -121,16 +121,54 @@ void test("who gets tabs, by a turn or by the person, is told so the pages of th
   }
 });
 
-void test("tabs of nobody's, which a new application gets, are told so too", () => {
-  const { tabs, given, turn, end } = browser(9970);
+void test("tabs of nobody's, which the person opens a page in, are told so too", () => {
+  const { tabs, given, shows, turn, end } = browser(9970);
+  try {
+    turn(1);
+    shows.set(9970, 1);
+    tabOwners.leaveOwner(1);
+    assert.equal(tabs.persons(1).page.id, 9970);
+    assert.equal(tabs.persons(undefined).page.id, 9971);
+    assert.equal(tabs.persons(undefined).page.id, 9971);
+    assert.deepEqual(given, [
+      [9970, 1],
+      [9970, 1],
+      [9971, undefined],
+      [9971, undefined],
+    ]);
+  } finally {
+    end();
+  }
+});
+
+void test("a page the person opens in an archived application with none left stays in the tabs on show", () => {
+  const { tabs, turn, end } = browser(10_450);
   try {
     turn(1);
     tabOwners.leaveOwner(1);
-    assert.equal(tabs.persons(undefined).page.id, 9970);
-    assert.deepEqual(given, [
-      [9970, 1],
-      [9970, undefined],
-    ]);
+    // They closed its first page, so nothing there says whose the tabs are.
+    const [shown] = tabs.all();
+    assert.equal(tabs.persons(1, shown), shown);
+    turn(2);
+    assert.notEqual(tabs.persons(1, shown), shown, "another one has them by now");
+  } finally {
+    end();
+  }
+});
+
+void test("the tabs an application left never come back under a new one, whose form there stays", () => {
+  const { tabs, turn, end } = browser(10_400);
+  try {
+    // Its first page is closed, so the tab shows nobody's page.
+    turn(1);
+    tabOwners.leaveOwner(1);
+    assert.equal(tabs.onShow(undefined), undefined, "what was typed beside it would show");
+    const { id } = tabs.persons(undefined).page;
+    markStarted(document(id));
+    assert.equal(turn(2), 10_400, "the turn takes the tab that was left");
+    assert.notEqual(turn(3), id);
+    assert.equal(tabs.waiting(3), 1, "the form begun there waits for the person");
+    forgetStarted(document(id));
   } finally {
     end();
   }

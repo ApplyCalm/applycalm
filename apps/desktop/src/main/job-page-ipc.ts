@@ -2,11 +2,12 @@
 // browser pane). The job's link can come from a search, so it has to be on the public web, as the
 // form's (form-page.ts).
 import { addressToOpen } from "@applycalm/browser-engine/address";
+import { personsUses } from "@applycalm/browser-engine/box-owner";
 import { publicOrFailed } from "@applycalm/browser-engine/navigate";
 import type { BrowserTab } from "@applycalm/browser-engine/tab";
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
 import { sourceUrlOf } from "@applycalm/core/applications";
-import type { BrowserWindow } from "electron";
+import { type BrowserWindow, webContents } from "electron";
 import { CHANNELS } from "../shared/bridge.ts";
 import { ApplicationIdSchema } from "../shared/job.ts";
 import type { JobPagePress } from "../shared/sent-form.ts";
@@ -31,12 +32,13 @@ export function serveJobPage(
   /** Opens an address in a tab as the person's own move. */
   moves: (tab: BrowserTab, address: URL) => Promise<void>,
 ): void {
-  /** Which tab is on show, and which of its pages. */
+  /** Which tab is on show, which of its pages, and how often the person used or moved it. */
   const at = () => {
     const tab = now();
     const state = tab && states.get(tab);
     const one = state?.tabs[state.shown];
-    return one && `${one.id} ${one.visit}`;
+    const page = one && webContents.fromId(one.id);
+    return page && `${one.id} ${one.visit} ${personsUses(page)}`;
   };
   handle(window, CHANNELS.openJobPage, ApplicationIdSchema, async (id): Promise<JobPagePress> => {
     const application = Number(id);
@@ -49,10 +51,14 @@ export function serveJobPage(
     if (found !== true) return found === false ? "notPublic" : "failed";
     // The person may have gone elsewhere during the lookup, or a turn taken the first tab.
     if (window.isDestroyed() || open() !== application || at() !== before) return "done";
-    const first = before === undefined || onFirst(persons());
-    if (first && goesOn(application)) return "done";
     const tab = persons();
-    if (first) tabOwners.movesOn(tab.page.id);
+    const first = before === undefined || onFirst(tab);
+    if (first && goesOn(application)) return "done";
+    if (first) {
+      // Tabs that were another application's can have a page beside the first on show.
+      tab.show(0);
+      tabOwners.movesOn(tab.page.id);
+    }
     await moves(tab, address);
     return "done";
   });

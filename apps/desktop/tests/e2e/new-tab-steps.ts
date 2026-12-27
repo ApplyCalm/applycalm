@@ -67,10 +67,11 @@ export async function appWith(
   name: string,
   [language, appearance]: (typeof LOOKS)[number],
   turns: object[],
+  start: { readonly main?: string } = {},
 ) {
   const userData = freshFolder(`${name}-${language}`);
   writeFileSync(fakeHarnessFile(userData), JSON.stringify({ turns }));
-  const app = await startApp(userData, { language, appearance });
+  const app = await startApp(userData, { language, appearance }, start);
   const picture = (shot: string) =>
     app.page.screenshot({ path: join(shots, `${language}-${appearance}-${shot}.png`) });
   return { app, userData, page: app.page, say: messagesOf(language), picture };

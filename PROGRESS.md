@@ -29,6 +29,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-28 A form held in a tab the person opened leaves the first tab to the agent, and the tabs an archived application left stay out of a new one (Next 890, council round 2).
 - 2026-12-28 Why a job's link stays closed stands under its button in the empty browser tab, in a wide pane too (Next 890).
 - 2026-12-28 A tab opened with the plus is the person's own: the agent never hears of it, its X and the phone work beside a fill, and it stays behind as the tabs pass to another application (Next 890, council round 1).
 - 2026-12-28 A form begun in the browser of a new application keeps its tab from another application's turn while it shows (Next 1010).
@@ -58,4 +59,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-28 When a job list goes on, ApplyCalm presses its Load more or Next page itself and reads on up to 40 jobs, says how far it is, stops as the person uses the page, and offers one button for the next 40.
 - 2026-12-28 An end-to-end test takes off all the person looks for while an AI's question stands, and goes on with new words.
 - 2026-12-28 The second review of the pages Find jobs finds: a page behind a sign-in says so and is never read, removing a search ends its AI, a site's card stays while its page does, and a comparison is told as one.
-- 2026-12-28 With no new page found and one still unread, only that page's button is the main one.

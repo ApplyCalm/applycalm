@@ -91,8 +91,11 @@ export interface KeptTabs<T extends Tabs> extends Omit<KeptPages, "showsAgents" 
    * one's. Those it `shows` stay while no other has them, as once it left work.
    */
   readonly onShow: (application: number | undefined, shows?: T) => T | undefined;
-  /** The tabs for a page the person opens there, which the agent and no other application have. */
-  readonly persons: (application: number | undefined) => T;
+  /**
+   * The tabs for a page the person opens there, which the agent and no other application have: those
+   * the pane `shows`, or its own.
+   */
+  readonly persons: (application: number | undefined, shows?: T) => T;
   readonly all: () => readonly T[];
   /** Closes every tab in the browser profile `profile`, which the person removed. */
   readonly leave: (profile: string) => void;
@@ -113,11 +116,16 @@ function tabsOf<T extends Tabs>(
     application === undefined
       ? undefined
       : tabs.find((one) => ownerOf(one) === application && fits(one, application));
+  // Those an application left can hold what was typed for it, so a new one gets none of them.
+  const neverHad = ({ page }: T) => tabOwners.lastOwnerOf(page.id) === undefined;
   /** The tabs of no application, which show `application`'s page still, or a page of nobody's. */
   const nobodys = (application: number | undefined) =>
     tabs.find(
       (one) =>
-        ownerOf(one) === undefined && whose(one.page) === application && fits(one, application),
+        ownerOf(one) === undefined &&
+        whose(one.page) === application &&
+        (application !== undefined || neverHad(one)) &&
+        fits(one, application),
     );
   const onShow: KeptTabs<T>["onShow"] = (application, shows) => {
     const own = of(application);
@@ -128,7 +136,7 @@ function tabsOf<T extends Tabs>(
     const user = whose(own.page);
     return user === undefined || user === application ? own : undefined;
   };
-  return { fits, of, nobodys, onShow };
+  return { fits, of, onShow };
 }
 
 type Holds = (application: number) => boolean;
@@ -196,17 +204,17 @@ export function keptTabs<T extends Tabs>(
   whose: Whose<T>,
 ): KeptTabs<T> {
   const { tabs, now, free, spent, add, leave } = shelf(sets, holds, opened);
-  const { fits, of, nobodys, onShow } = tabsOf(tabs, whose, sets.profileOf);
+  const { fits, of, onShow } = tabsOf(tabs, whose, sets.profileOf);
   const heldBeside = (running: number | undefined) =>
     tabs.filter((one) => !free(one) && ownerOf(one) !== running);
   const next = (application: number) => {
     const suits = (one: T | undefined) => one !== undefined && free(one) && fits(one, application);
     return of(application) ?? (suits(now.agents) ? now.agents : tabs.find(suits));
   };
-  const persons = (application: number | undefined) => {
+  const persons = (application: number | undefined, shows?: T) => {
     const own = of(application);
     if (own !== undefined) return own;
-    const left = nobodys(application);
+    const left = onShow(application, shows);
     if (left !== undefined) {
       sets.given(left, application);
       return left;

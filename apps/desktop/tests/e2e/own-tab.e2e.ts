@@ -3,9 +3,11 @@
 // application. The AI is the scripted stand-in and the pages come from the local server.
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts own-tab
 import assert from "node:assert/strict";
+import { join } from "node:path";
 import { after, test } from "node:test";
 import { startFormServer } from "../forms/server.ts";
 import { LIMIT, shown, STEP_MS, watchFront } from "./app.ts";
+import { FOUND } from "./close-words.ts";
 import { browserBar, findTab, tabPage, toFill, turnsIn, untilEnded } from "./fill-steps.ts";
 import { LOOKS } from "./gone-steps.ts";
 import { firstTurnCalls, heard, send, shownId, siteCard } from "./job-steps.ts";
@@ -176,6 +178,138 @@ void test(
       // What it said stays with that tab.
       await opensOwn(page, say, 2, 1);
       assert.equal(await browserBar(page).getByText(say("browser.jobNotPublic")).count(), 0);
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+void test(
+  "a form a page sends by itself in a tab of the person's own waits for Send it while the agent works on",
+  LIMIT,
+  async () => {
+    const { app, page, say } = await appWith(
+      "new-tab-held",
+      LOOKS[0],
+      turnsIn("en", FORM, [WORKS]),
+    );
+    const sends = forms.pageUrl("choice-posts-here");
+    const sent = () => forms.requests.filter((request) => request.submit).length;
+    const before = sent();
+    const works = () => shown(browserBar(page).getByText(say("browser.agentDriving")));
+    try {
+      await toFill(page, say, FORM);
+      await opensOwn(page, say, 2, 1);
+      await types(page, say, sends, "Orchard Lane start date");
+      await tabPage(app, sends).getByLabel("Start date").selectOption("March");
+      const site = new URL(sends).host;
+      const card = page.getByRole("article").filter({ hasText: say("feed.held", { site }) });
+      await shown(card, { timeout: STEP_MS });
+      await works();
+      assert.equal(sent(), before);
+      await card.getByRole("button", { name: say("feed.sendIt"), exact: true }).click();
+      await until("the form at its site", () => (sent() === before + 1 ? true : undefined));
+      await shown(card, { state: "detached", timeout: STEP_MS });
+      await works();
+      assert.equal(await nameOn(app, FORM), "Rana");
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+void test(
+  "an address the person sends while the job's link is looked up stays",
+  LIMIT,
+  async () => {
+    const start = { main: join(import.meta.dirname, "lookup-main.ts") };
+    const { app, page, say } = await appWith("new-tab-away", LOOKS[0], [{ calls: [] }], start);
+    try {
+      await send(page, say, "http://orchard-lane.example/jobs/1");
+      await untilEnded(page, "ended");
+      await opensOwn(page, say, 2, 1);
+      const opens = browserBar(page).getByRole("button", { name: say("browser.openJob") });
+      await opens.click();
+      await until("the lookup", async () =>
+        (await opens.getAttribute("aria-busy")) === "true" ? true : undefined,
+      );
+      // Its page is still on the way as the lookup ends, so no tab has shown it yet.
+      await page.evaluate(
+        async ([to, said]) => {
+          const opened = window.applycalm.openPage(to);
+          console.info(said);
+          await opened;
+        },
+        [ACCOUNT, FOUND] as const,
+      );
+      await shown(strip(page, say).nth(1).getByText("Orchard Lane account"), { timeout: STEP_MS });
+      const state = await page.evaluate(() => window.applycalm.getTabState());
+      assert.deepEqual([state?.address, state?.failed], [ACCOUNT, undefined]);
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+void test(
+  "Hand back of an application that is not on show leaves the agent's tab on show there",
+  LIMIT,
+  async () => {
+    const { app, page, say } = await appWith(
+      "new-tab-elsewhere",
+      LOOKS[0],
+      turnsIn("en", FORM, [WORKS, WORKS]),
+    );
+    try {
+      await toFill(page, say, FORM);
+      await browserBar(page)
+        .getByRole("button", { name: say("browser.takeControl") })
+        .click();
+      await untilEnded(page, "ended: tookControl");
+      const id = shownId(page);
+      await opensOwn(page, say, 2, 1);
+      await types(page, say, ACCOUNT, "Orchard Lane account");
+      const goes = (to: string) =>
+        page.evaluate((one) => {
+          location.hash = `#workspace/${one}`;
+        }, to);
+      await goes("new");
+      await until("the new application", () => (shownId(page) === id ? undefined : true));
+      // The person gives it from their phone, which calls the same.
+      await page.evaluate((one) => window.applycalm.handBack(one), id);
+      await goes(id);
+      await untilTabs(page, 2, 0);
+      assert.equal(await nameOn(app, FORM), "Rana");
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+void test(
+  "a tab of an archived application stays out of a new one, whose own tab keeps the page opened there",
+  LIMIT,
+  async () => {
+    const { app, page, say } = await appWith("new-tab-left", LOOKS[0], [{ calls: [] }]);
+    try {
+      await send(page, say, forms.pageUrl("employer"));
+      await untilEnded(page, "ended");
+      const id = shownId(page);
+      await opensOwn(page, say, 2, 1);
+      await types(page, say, ACCOUNT, "Orchard Lane account");
+      await page.evaluate(
+        (application) => window.applycalm.moveApplication({ application, status: "archived" }),
+        id,
+      );
+      await page.evaluate(() => {
+        location.hash = "#workspace/new";
+      });
+      await until("the new application", () => (shownId(page) === id ? undefined : true));
+      assert.equal(await page.evaluate(() => window.applycalm.getTabState()), undefined);
+      await opensOwn(page, say, 2, 1);
+      await types(page, say, FORM, "Job Application for Support Engineer at Orchard Lane");
+      await untilTabs(page, 2, 1);
+      assert.notEqual(findTab(app, FORM), undefined);
     } finally {
       await app.close();
     }

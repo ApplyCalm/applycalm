@@ -9,3 +9,5 @@ export const LEFT = "the window left the full screen";
 export const TAILSCALE = "Tailscale is turned on";
 /** The file of the app's data folder that says what became of the window and the computer. */
 export const HAPPENED = "happened";
+/** Lets each lookup of a site's host answer (lookup-main.ts). */
+export const FOUND = "applycalm test: found";

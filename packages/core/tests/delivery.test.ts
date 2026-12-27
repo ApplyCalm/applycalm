@@ -5,6 +5,7 @@ import { test } from "node:test";
 import { statusOf } from "../src/applications.ts";
 import { letGoAlone, startUnlessHeld } from "../src/delivery.ts";
 import { noteHeld } from "../src/held-forms.ts";
+import { endWorkingRuns } from "../src/resume.ts";
 import { runsOf, startRun } from "../src/runs.ts";
 import { moveApplication } from "../src/tracking.ts";
 import { joinLine, startWaiting, waitingLine } from "../src/waiting-line.ts";
@@ -21,6 +22,23 @@ void test("a form is let go only while no other application for the job was sent
     await atTime(folder, NOW, moveApplication(made, "applied"));
     assert.equal(await atTime(folder, NOW, letGoAlone(id, "b", at)), false);
     assert.equal((await kinds(folder, id)).filter((kind) => kind === "heldLetGo").length, 1);
+  }));
+
+void test("a form let go in a tab the person opened leaves the agent's tab to the run at work", () =>
+  inFolder(async (folder) => {
+    const id = await tailored(folder);
+    const at = new Date(NOW).toISOString();
+    const run = await atTime(folder, NOW, startRun(id, "codex"));
+    const tabOf = async () => {
+      await inStore(folder, endWorkingRuns);
+      const ended = (await inStore(folder, runsOf(id)))
+        .find((one) => one.id === run)
+        ?.events.at(-1);
+      return ended?.kind === "ended" ? ended.cutOff : undefined;
+    };
+    await atTime(folder, NOW, noteHeld(id, { form: "a", site: HOST }));
+    assert.equal(await atTime(folder, NOW, letGoAlone(id, "a", at, true)), true);
+    assert.equal(await tabOf(), "agent");
   }));
 
 void test("a turn that delivers begins, or leaves the line for the person once another was sent", () =>

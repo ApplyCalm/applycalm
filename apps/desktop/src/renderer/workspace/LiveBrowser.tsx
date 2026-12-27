@@ -11,6 +11,7 @@ import type { Control } from "./browser-control.ts";
 import { DrivingMark, NoPage, TOOLBAR } from "./BrowserPane.tsx";
 import { EmptyPane, type EmptyPaneProps, HandBack, LINE } from "./EmptyPane.tsx";
 import type { JobPages } from "./next-page.ts";
+import { isFirst, refillsAt } from "./hand-back-place.ts";
 import { HistoryButtons } from "./HistoryButtons.tsx";
 import { useDragStill } from "./drag-still.ts";
 import { AddressRefused, LiveAddress, useAddressField } from "./LiveAddress.tsx";
@@ -189,20 +190,6 @@ function Placed({ more, tab, onTrouble }: PlacedProps) {
   );
 }
 
-const offersBack = (control: Control | undefined): boolean =>
-  control !== undefined && "handBack" in control;
-
-const isFirst = (tabs: TabState | undefined): boolean => (tabs?.shown ?? 0) === 0;
-
-/**
- * Whether the page area can name Hand back, as the agent's tab has no page or a crashed one. Its one
- * button then stands under those words and not in the bar.
- */
-function namesHandBack(tabs: TabState | undefined): boolean {
-  const page = tabWithPage(tabs);
-  return isFirst(tabs) && (page === undefined || page.crashed === true);
-}
-
 /** The button that gives the tab to the person, or back to the agent. */
 function ControlButton({ control }: { readonly control: Control | undefined }) {
   const { t } = useTranslation();
@@ -303,7 +290,7 @@ export function LiveBrowserPane(props: PaneProps) {
   const pointing = usePointing(application, placed, onTrouble);
   const profile = usePaneProfile(application, settings);
   const closing = usePageClosing(tabs);
-  const fills = refills && offersBack(control) && namesHandBack(tabs) ? application : undefined;
+  const fills = refillsAt({ tabs, control, trouble, refills, application });
   const area = { more, tab, tabs, onTrouble, application, fills };
   return (
     <section

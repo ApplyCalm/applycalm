@@ -8,7 +8,7 @@ import type { JobPagePress } from "../../shared/sent-form.ts";
 import { useFrameData } from "../frame/frame-data.ts";
 import { NoPage } from "./BrowserPane.tsx";
 import { type JobPages, nextPage } from "./next-page.ts";
-import { OpenFormPage } from "./ReadyActions.tsx";
+import { NotOpened, OpenFormPage } from "./ReadyActions.tsx";
 
 /** A line under what the pane says in the page's place. */
 export const LINE = "max-w-80 px-4 text-center text-small text-balance";
@@ -60,11 +60,9 @@ function OpenJobPage({ application }: { readonly application: string }) {
         {t("browser.openJob")}
       </Button>
       {state === "failed" || state === "notPublic" ? (
-        <div className="flex basis-full justify-center">
-          <p role="alert" className="max-w-80 text-center text-small text-balance text-danger">
-            {state === "failed" ? t("ready.openFailed") : t("browser.jobNotPublic")}
-          </p>
-        </div>
+        <NotOpened>
+          {state === "failed" ? t("ready.openFailed") : t("browser.jobNotPublic")}
+        </NotOpened>
       ) : null}
     </>
   );

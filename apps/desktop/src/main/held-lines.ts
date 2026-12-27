@@ -7,6 +7,7 @@ import {
   type HeldForm,
   sendForm,
 } from "@applycalm/browser-engine/held";
+import { tabOwners } from "@applycalm/browser-engine/tab-owners";
 import { letGoAlone } from "@applycalm/core/delivery";
 import {
   type HeldRecord,
@@ -45,7 +46,7 @@ export function heldBy(current: () => JobRuns | undefined) {
     runForHold: (id: number) => current()?.runForHold(id),
     userOf: (tab: number) => current()?.sendsOn(tab),
     toPerson: (id: number, tab: number) => current()?.givePersonTab(id, tab),
-    sends: (id: number) => current()?.sentByPerson(id),
+    sends: (id: number, tab: number) => current()?.sentByPerson(id, tab),
   };
 }
 
@@ -79,8 +80,8 @@ export interface HeldOptions {
   readonly userOf: (tabId: number) => number | undefined;
   /** Gives the tab to the person if `application`'s turn drives it, as its line holds a form on `tabId`. */
   readonly toPerson: (application: number, tabId: number) => void;
-  /** Gives the person the tab of `application`'s turn still starting, as their Send it acts on it. */
-  readonly sends: (application: number) => void;
+  /** Gives the person the tab of `application`'s turn still starting, as their Send it acts on `tabId`. */
+  readonly sends: (application: number, tabId: number) => void;
   readonly changed: (application: number) => void;
   /** Reports a note that could not be kept, as the error log and the page's notice do. */
   readonly failed: (error: unknown) => void;
@@ -203,18 +204,21 @@ async function letGoOf(sending: Sending, { application, form, holds }: Asked): P
     if (line === undefined || !holds(line.tab)) return false;
     return notes.phase === "open" && mayGo(options, application, line);
   };
-  if (!eligible() || letGo.has(form)) return false;
+  const tab = sending.owners.get(form)?.tab;
+  if (tab === undefined || !eligible() || letGo.has(form)) return false;
   // Marked first, so a press while the note is written does nothing.
   letGo.set(form, "pressed");
   const pressed = new Date().toISOString();
   try {
-    options.sends(application);
+    options.sends(application, tab);
     // The note goes first, so a form on its way when the app quits says no answer, never unsent.
     const saved = await writes.inTurn(async () => {
       if (!eligible()) return false;
       // With whose tab it is, so no press sends a form on a run that says the agent has it. Another
       // application for the job may have been sent since the press looked, which its notice says.
-      const kept = await options.workspace(letGoAlone(application, form, pressed));
+      const kept = await options.workspace(
+        letGoAlone(application, form, pressed, tabOwners.isOwn(tab)),
+      );
       if (!kept) options.changed(application);
       return kept;
     });
