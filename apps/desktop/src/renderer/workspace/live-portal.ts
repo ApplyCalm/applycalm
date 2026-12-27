@@ -3,12 +3,14 @@
 // or right after all.
 import { byHand } from "@applycalm/core/page-waits";
 import type { JobView } from "../../shared/job.ts";
+import { atWork } from "../applications/live-record.ts";
 import type { Application, FeedItem } from "../preview/model.ts";
 
 /**
  * The site of the form, which the latest card but a frame's asked about, and whether the person
  * confirmed it, if they did. A portal is no site to confirm, and is the route until they say that
- * it is none. A frame's card waits on them too.
+ * it is none. A frame's card waits on them too. Out of work nothing waits, and a site that nobody
+ * confirmed is no fact of the application.
  */
 export function siteOf(
   view: JobView,
@@ -23,6 +25,8 @@ export function siteOf(
   const confirmed = reply?.kind === "siteAnswer" ? reply.confirmed : undefined;
   if (confirmed === true) return { site: ask.domain, siteConfirmed: true, ...waits };
   const route = ask.portal ? { route: "portal" as const } : {};
+  if (confirmed === undefined && !atWork(view.application.status))
+    return { siteConfirmed: false, ...route };
   if (confirmed === false) return { siteConfirmed: false, ...route, ...waits };
   if (ask.portal) return { siteConfirmed: false, ...route, waiting: "portal" };
   return { site: ask.domain, siteConfirmed: false, waiting: "site" };
@@ -48,3 +52,7 @@ export const withClosed = (view: JobView, feed: readonly FeedItem[]): readonly F
         item.kind === "question" && item.sentAt === undefined ? { ...item, closed: true } : item,
       )
     : feed;
+
+/** Out of work nobody is asked about a site any more, and back at work its card is there again. */
+export const settledSite = (items: readonly FeedItem[]): FeedItem[] =>
+  items.filter((item) => item.kind !== "site" || item.answer !== undefined);

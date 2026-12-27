@@ -23,6 +23,19 @@ void test("a search result and its popups never own work, even after the posting
   }
 });
 
+void test("a page opened to look at a site keeps the address asked about, with its popups", () => {
+  const owners = createTabOwners();
+  const asked = { application: 1, address: "https://jobs.example/apply" };
+  owners.bindSource(11, 1);
+  assert.equal(owners.askedOn(11), undefined, "a search result asks about nothing");
+  owners.bindAsked(12, asked);
+  owners.inheritChild(12, 13);
+  assert.deepEqual([owners.askedOn(12), owners.askedOn(13)], [asked, asked]);
+  assert.deepEqual([owners.sourceOf(13), owners.ownerOf(13)], [1, undefined]);
+  owners.forget(12);
+  assert.equal(owners.askedOn(12), undefined);
+});
+
 void test("an application that comes back to work has the tabs no other one took since", () => {
   const owners = createTabOwners();
   owners.bindPrimary(10, 1);

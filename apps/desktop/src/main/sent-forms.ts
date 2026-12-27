@@ -3,6 +3,7 @@
 // application's, moves nothing, and its line in the feed offers Mark as applied.
 import { onConfirmedSite } from "@applycalm/browser-engine/guard/site";
 import type { SendEnd, SendWatch } from "@applycalm/browser-engine/send-watch";
+import { type Asked, tabOwners } from "@applycalm/browser-engine/tab-owners";
 import { ApplicationNotFound, AT_WORK, statusOf } from "@applycalm/core/applications";
 import { noteNotApplication } from "@applycalm/core/held-forms";
 import { confirmedSite } from "@applycalm/core/runs";
@@ -82,15 +83,21 @@ async function moves(options: SentOptions, { application, site, since, latest }:
 async function settle(
   options: SentOptions,
   end: SendEnd,
-  left: Pick<Arrived, "application" | "latest"> & { readonly since: number | undefined },
+  left: Pick<Arrived, "application" | "latest"> & {
+    readonly since: number | undefined;
+    /** The page of the site card the form left from, when the person opened it there. */
+    readonly asked: Asked | undefined;
+  },
 ): Promise<void> {
   const { workspace } = options;
-  const { application, latest, since } = left;
+  const { application, latest, since, asked } = left;
   const status = await workspace(statusOf(application));
   const atWork = AT_WORK.includes(status);
   // One archived meanwhile moves nowhere, but the others for its job still tell that it may have gone.
   if (!atWork && status !== "archived") return;
-  const { sites } = await workspace(confirmedSite(application));
+  const confirmed = await workspace(confirmedSite(application));
+  // Their own press sends a form there, so that page needs no yes on the card to be theirs.
+  const sites = asked === undefined ? confirmed.sites : [...confirmed.sites, asked.address];
   const onSite = end.from.some((address) => onConfirmedSite(address, sites));
   const arrived = end.outcome === "applied";
   // A step the person went on from, or a form on some other site with no word that an application
@@ -112,7 +119,8 @@ async function settle(
 export const sentForms = (options: SentOptions): SendWatch => ({
   begins: (tabId) => {
     const runs = options.runs();
-    const application = runs?.tabUser(tabId);
+    const page = tabOwners.askedOn(tabId);
+    const application = runs?.tabUser(tabId) ?? page?.application;
     if (runs === undefined || application === undefined) return undefined;
     const asked = runs.moves.get(application);
     const latest = () => runs.moves.get(application) === asked;
@@ -123,7 +131,7 @@ export const sentForms = (options: SentOptions): SendWatch => ({
     });
     return (end) => {
       const settling = since.then((last) =>
-        settle(options, end, { application, latest, since: last }),
+        settle(options, end, { application, latest, since: last, asked: page }),
       );
       void untilOver(options.underWay, settling).catch((error: unknown) => {
         // The person deleted the application meanwhile, so there is none to move or to ask about.

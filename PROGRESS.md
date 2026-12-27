@@ -2,9 +2,9 @@
 
 ## Now
 
-Give the phone's live page its room, as the owner asked on 2026-12-27 (`feat/live-page-room`): one slim line while it is not connected, the company in the title, the site on one line, no button that can't do anything, and the site card's answers under the page.
+Notice an application the person sends themselves on the page they opened from the site card (`feat/notice-own-send`), so that no later yes fills the same form again.
 
-Then come Next 910, 881 with 902, 882 and 884, then the person's own CVs on the phone, whose computer half waits on `feat/phone-my-cvs`.
+Then come Next 881 with 902, 882 and 884, then the person's own CVs on the phone, whose computer half waits on `feat/phone-my-cvs`.
 
 Finish the [roadmap](./docs/ROADMAP.md). Until the app is built, the agent merges every pull request, including those under rule 31.
 
@@ -28,6 +28,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-27 An application the person sends on the page they opened from the site card moves to Applied by itself, and an application out of work asks about its site no more.
 - 2026-12-27 The council's second round on [#531](https://github.com/ApplyCalm/applycalm/pull/531): the phone asks about a site only when the whole address matches, a late picture of the page before keeps its own address, and no button takes the place of another under a second tap.
 - 2026-12-27 The council on [#531](https://github.com/ApplyCalm/applycalm/pull/531) found that the phone could ask about a site under the picture of another page. It asks only under the very page the card names now, and a tap meant for the page presses no answer.
 - 2026-12-27 The phone's live page gives the page its room: one slim line while it is not connected, the company in its title, the site on one line, and only buttons that can do something. The site card is answered there too.
@@ -57,4 +58,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-26 A list with no name after a birth date asks its own question over a line of dashes, a place such as "Washington, D.C." or a Ukrainian apostrophe too, and where its first option says "your country" in one word, as Arabic does. A month with Arabic vowel marks and a date in Chinese words keep it with the person. A name "as on" any document of the lists goes to the agent.
 - 2026-12-26 Each of the four new rules for a field's own words opens only what it knows in full. A name "as on" a document needs a document's whole name and nothing beside it, a list after a birth date needs a known question and no option that may be a date, and a Latin "i" reads the same in every word around a field.
 - 2026-12-26 A yes to a helper also ends when its tool's folder or program path changes, and ApplyCalm compares it again just before the text goes. A Codex account added with empty fields still follows Codex's own.
-- 2026-12-26 A search or a helper that waits in line keeps the account it started with. The page of an added account names it, the last step of Add provider shows the folder first and the rest under Advanced, and a custom model can be removed from its row.
