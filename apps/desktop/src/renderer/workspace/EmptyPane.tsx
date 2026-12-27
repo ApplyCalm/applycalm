@@ -60,12 +60,11 @@ function OpenJobPage({ application }: { readonly application: string }) {
         {t("browser.openJob")}
       </Button>
       {state === "failed" || state === "notPublic" ? (
-        <p
-          role="alert"
-          className="max-w-80 basis-full text-center text-small text-balance text-danger"
-        >
-          {state === "failed" ? t("ready.openFailed") : t("browser.jobNotPublic")}
-        </p>
+        <div className="flex basis-full justify-center">
+          <p role="alert" className="max-w-80 text-center text-small text-balance text-danger">
+            {state === "failed" ? t("ready.openFailed") : t("browser.jobNotPublic")}
+          </p>
+        </div>
       ) : null}
     </>
   );
