@@ -2,7 +2,7 @@
 
 ## Now
 
-Keep what the person typed on the page they opened from the site card while they look at something else (`feat/keep-opened-page`).
+Close a page opened from the site card with its deleted application, and say in the full line that closing one makes room (`fix/kept-page-ends`).
 
 Eight pieces are built side by side since the owner asked for it on 2026-12-27, each on a branch of its own: Next 881 (sidebar), 882 (one model choice), 885 (a CV import stays), 887 (a button for every stop), 884 (Find jobs, and the guard's "Next page" for it), 922 (the release run and slow tests), and the person's own CVs on the phone with 889. They merge one after another.
 
@@ -28,7 +28,8 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-27 What the person typed on the page they opened from the site card is still there when they come back from another application or their profile, and no other application's turn takes its tabs.
+- 2026-12-27 A commit runs only the tests linked to what changed, 35 of 961 for a small change, and AGENTS.md says the same for work by hand and for sub-agents. GitHub still runs them all on each pull request. The owner ordered it.
+- 2026-12-27 While its application is in work, what the person typed on the page they opened from the site card is still there when they come back from another application or their profile, and no other application's turn takes its tabs.
 - 2026-12-27 The council on [#532](https://github.com/ApplyCalm/applycalm/pull/532) found that a page the person had turned down could still move its application to Applied. It can't now, and a page that was open already or that opens again in another browser profile counts like a new one.
 - 2026-12-27 An application the person sends on the page they opened from the site card moves to Applied by itself, and an application out of work asks about its site no more.
 - 2026-12-27 The council's second round on [#531](https://github.com/ApplyCalm/applycalm/pull/531): the phone asks about a site only when the whole address matches, a late picture of the page before keeps its own address, and no button takes the place of another under a second tap.
@@ -57,4 +58,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-27 Two end-to-end tests wait for the state they count: off-web for the turn an answer starts, provider-retry for Settings to be gone.
 - 2026-12-27 Five end-to-end tests go by the new names of a provider's accounts: the page of one is titled "Codex · Work", and a model's row in the agent menu shows its account.
 - 2026-12-27 Tailored with two models on added accounts and on models the person typed: each version starts with the models of its own account, and the card names them as the person did.
-- 2026-12-26 A list with no name after a birth date asks its own question over a line of dashes, a place such as "Washington, D.C." or a Ukrainian apostrophe too, and where its first option says "your country" in one word, as Arabic does. A month with Arabic vowel marks and a date in Chinese words keep it with the person. A name "as on" any document of the lists goes to the agent.

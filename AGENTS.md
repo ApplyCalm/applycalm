@@ -33,7 +33,8 @@ Ask every decision with your question tool (`AskUserQuestion` in Claude Code). N
 | Command                      | What it does                                                                                                        |
 | :--------------------------- | :------------------------------------------------------------------------------------------------------------------ |
 | `bun install`                | Installs the packages and points git at the hooks in `.githooks/`                                                   |
-| `bun run check`              | Runs every check: format, lint, types, tests and repository rules. Run it before a commit                           |
+| `bun run check`              | Runs every check: format, lint, types, all tests and repository rules. CI runs it on every pull request             |
+| `bun run check:changed`      | The same quick checks, and only the tests linked to what changed. The commit hook runs it                           |
 | `bun run fmt`                | Formats every file. Run it before `bun run check`                                                                   |
 | `bun run test`               | Runs the unit tests alone                                                                                           |
 | `bun run test:speed`         | Runs the guard unit and speed tests directly                                                                        |
@@ -52,7 +53,7 @@ Work on a branch and open a pull request. The branch rules on `main` refuse a di
 3. Verify that each merged pull request works on updated `origin/main` and record anything dropped if the owner closed it without merging.
 4. Report work on a branch, work waiting for merge and work verified on `main` separately. Count only the last group as delivered. Say which build you tested and what remains unverified.
 
-The commit hooks run `bun run check` and the commit rules. Never skip a hook with `--no-verify`. CI runs the same checks on every pull request, so a skipped hook only moves the failure.
+The commit hooks run `bun run check:changed` and the commit rules. Never skip a hook with `--no-verify`. CI runs every check and every unit test on each pull request, so a skipped hook only moves the failure.
 
 ## Clean up after every task
 
@@ -73,6 +74,8 @@ Each rule ends with the check that enforces it, or with "by eye". Before each co
 ### How to work
 
 **Any site comes first.** ApplyCalm must fill the form of any website that has a job, in one general way with the agent's help. Never tie an ability to a system it knows: a playbook is a hint. Leave the open items under Next in `PROGRESS.md` until this works on real forms. Take one only when it blocks that or risks an unwanted submission, data loss or a privacy leak. The owner chose this on 2026-12-22.
+
+**Test only what changed.** Run the tests of what you touched or added and of any other system linked with it, never the whole app for one change. That is the changed unit tests, the end-to-end file of the new behaviour, and another one only when you can name the line of yours it could break: one to three files as a rule. Commit and hand over first, so that reviews start while tests run. The same goes for every sub-agent, so write it in its brief. GitHub runs every unit test and its own end-to-end set once for each pull request. The owner ordered this on 2026-12-27.
 
 **Keep the owner informed.** Before long work, say in a sentence or two what you plan to do. Then write a short line only when a major part begins, the plan changes or something slow starts. The owner chose this on 2026-12-22.
 
