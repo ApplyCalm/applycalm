@@ -40,7 +40,13 @@ export const TabStateSchema = Schema.Struct({
   crashed: Schema.optionalKey(Schema.Literal(true)),
   /** Every tab, the agent's first, then those its pages opened (ARCHITECTURE §4.5). */
   tabs: Schema.Array(
-    Schema.Struct({ id: TabIdSchema, title: Schema.String, address: Schema.String }),
+    Schema.Struct({
+      id: TabIdSchema,
+      title: Schema.String,
+      address: Schema.String,
+      /** Which page it shows, by how many it showed (page-close.ts). */
+      visit: Schema.Int,
+    }),
   ),
   /** The tab on show, by its place in `tabs`. */
   shown: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),

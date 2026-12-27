@@ -23,8 +23,20 @@ export type Tells<T extends Told = BrowserTab, P = WebContents> = (tab: T, on: O
 interface Hearing {
   /** Hears each change of any tabs. */
   readonly turned: () => void;
-  /** Hears that a page beside the first one of a set closed. */
-  readonly pageClosed: () => void;
+  /** Hears that a page closed, and of the application it left with no page, if it did. */
+  readonly pageClosed: (left?: number) => void;
+}
+
+/**
+ * The application of `tab` once the person closed its page there and no other tab holds one of its
+ * pages, in which they may have typed.
+ */
+export function leftEmpty<T extends Told>(states: States<T>, tab: T): number | undefined {
+  const { id } = tab.page;
+  const application = states.get(tab)?.emptied ? tabOwners.ownerOf(id) : undefined;
+  const all = [...states.values()].flatMap(({ tabs }) => tabs);
+  const others = all.some((one) => one.id !== id && tabOwners.ownerOf(one.id) === application);
+  return others ? undefined : application;
 }
 
 /** Keeps in `states` what tabs tell until they close, which `passes` on, a close with nothing. */
@@ -34,11 +46,12 @@ export function tabTells<T extends Told, P = WebContents>(
   passes: (tab: T, on?: On<P>) => void,
 ) {
   const told: Tells<T, P> = (tab, on) => {
-    const before = states.get(tab)?.tabs.length ?? 0;
+    const { tabs = [], emptied } = states.get(tab) ?? {};
     states.set(tab, on.state);
     passes(tab, on);
     turned();
-    if (on.state.tabs.length < before) pageClosed();
+    const fewer = on.state.tabs.length < tabs.length;
+    if (fewer || (on.state.emptied && !emptied)) pageClosed(leftEmpty(states, tab));
   };
   const close = (tab: T) => {
     states.delete(tab);

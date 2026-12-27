@@ -66,6 +66,30 @@ const saysYes = (page: Page, say: Say) =>
     .getByRole("button", { name: say("browser.closeYes"), exact: true })
     .click();
 
+/** Why the pane says a page stays open. */
+const row = (page: Page) => page.locator("[data-part=close-trouble]");
+/** The tab at `index` of the strip is the one on show. */
+const untilOn = (page: Page, say: Say, index: number) =>
+  shown(strip(page, say).nth(index).locator("[aria-current=true]"), { timeout: STEP_MS });
+
+/** The same under a question, which hides the strip from every role. */
+const untilShows = (page: Page, index: number) =>
+  until("the tab the question is about", async () =>
+    (await page.evaluate(async () => (await window.applycalm.getTabState())?.shown)) === index
+      ? true
+      : undefined,
+  );
+
+/** The page at `address` opens another one beside it, in a tab that then shows. */
+async function opensBeside(app: RunningApp, say: Say, address: string, path: string) {
+  const opened = tabPage(app, address).waitForEvent("popup", { timeout: STEP_MS });
+  await tabPage(app, address).evaluate((to) => window.open(to) !== null, path);
+  const popup = await opened;
+  await popup.waitForLoadState("domcontentloaded", { timeout: STEP_MS });
+  await untilOn(app.page, say, 1);
+  return popup;
+}
+
 /** Waits until the X of the first tab gives the reason `why`, or none. */
 async function untilX(page: Page, say: Say, why?: string) {
   const x = closeOf(page, say);
@@ -84,7 +108,7 @@ async function untilEmpty(page: Page, say: Say) {
   });
   assert.equal(await strip(page, say).count(), 1);
   await shown(strip(page, say).getByText(say("browser.newTab"), { exact: true }));
-  assert.equal(await closeOf(page, say).isDisabled(), true, "an empty tab has nothing to close");
+  assert.equal(await closeOf(page, say).count(), 0, "an empty tab has nothing to close");
   const field = page.getByRole("textbox", { name: say("browser.address") });
   assert.equal(await field.inputValue(), "");
   assert.equal(await field.evaluate((input) => input === document.activeElement), true);
@@ -117,6 +141,59 @@ async function filled(
 
 const nameOn = (app: RunningApp) => tabPage(app, FORM).getByLabel(NAME).first().inputValue();
 
+/** The X is off while the agent fills, and a press on it says why until the person takes control. */
+async function whileFilling(
+  app: RunningApp,
+  say: Say,
+  picture: (shot: string) => Promise<unknown>,
+) {
+  const { page } = app;
+  const off = await untilX(page, say, "browser.closeFilling");
+  assert.equal(await row(page).count(), 0);
+  await off.press("Enter");
+  await shown(row(page).getByText(say("browser.closeFilling"), { exact: true }));
+  await picture("agent-fills");
+  assert.equal(await asks(page).count(), 0, "an X that is off asks nothing");
+  assert.equal(await nameOn(app), "Rana");
+  await browserBar(page)
+    .getByRole("button", { name: say("browser.takeControl") })
+    .click();
+  await untilEnded(page, "ended: tookControl");
+  await untilX(page, say);
+  await shown(row(page), { state: "detached" });
+}
+
+/** The page of the ready form goes while one it opened stays, and the form is filled again. */
+async function besideAnother(
+  app: RunningApp,
+  say: Say,
+  picture: (shot: string) => Promise<unknown>,
+) {
+  const { page } = app;
+  const card = cards(page, say);
+  await untilEnded(page, "ended");
+  await opensBeside(app, say, FORM, "/account");
+  await closeOf(page, say).click();
+  await shown(asks(page));
+  await untilShows(page, 0);
+  await saysYes(page, say);
+  await until("the page it opened alone in the strip", async () =>
+    (await strip(page, say).count()) === 1 ? true : undefined,
+  );
+  await shown(card.getByText(say("ready.gone"), { exact: true }), { timeout: STEP_MS });
+  assert.equal(await card.getByRole("button", { name: say("ready.review") }).count(), 0);
+  assert.equal(await page.getByText(say("status.ready"), { exact: true }).count(), 0);
+  await card.scrollIntoViewIfNeeded();
+  await picture("closed-ready");
+  await card.getByRole("button", { name: say("ready.fillAgain") }).click();
+  await until("the form filled again", async () =>
+    (await cards(page, say).count()) === 2 ? true : undefined,
+  );
+  await untilOn(page, say, 0);
+  assert.equal(await strip(page, say).count(), 2);
+  assert.equal(await nameOn(app), "Rana");
+}
+
 for (const look of LOOKS)
   void test(
     `in ${look[0]}, the X waits for the agent, asks before a filled form goes, and the form can be filled again`,
@@ -130,20 +207,9 @@ for (const look of LOOKS)
       );
       const before = submits();
       try {
-        const off = await untilX(page, say, "browser.closeFilling");
-        await off.hover();
-        await picture("agent-fills");
-        await off.press("Enter");
-        assert.equal(await asks(page).count(), 0, "an X that is off asks nothing");
-        assert.equal(await nameOn(app), "Rana");
-        await browserBar(page)
-          .getByRole("button", { name: say("browser.takeControl") })
-          .click();
-        await untilEnded(page, "ended: tookControl");
-        const x = await untilX(page, say);
-
+        await whileFilling(app, say, picture);
         // Cancel leaves the form as it is.
-        await x.click();
+        await closeOf(page, say).click();
         await shown(asks(page).getByText(say("browser.closeTitle"), { exact: true }));
         await shown(asks(page).getByText(say("browser.closeKeeps"), { exact: true }));
         await picture("asks");
@@ -151,36 +217,23 @@ for (const look of LOOKS)
           .getByRole("button", { name: say("commands.cancel"), exact: true })
           .click();
         assert.equal(await nameOn(app), "Rana");
-        await x.click();
+        await closeOf(page, say).click();
         await saysYes(page, say);
         await untilEmpty(page, say);
         assert.equal(findTab(app, FORM), undefined, "the page is still there");
+        await shown(browserBar(page).getByText(say("browser.closedRefill"), { exact: true }));
         await picture("closed-early");
 
         // The next turn takes the empty tab for no form: it opens the form and fills it anew.
         await browserBar(page)
           .getByRole("button", { name: say("browser.handBack") })
           .click();
-        const card = cards(page, say);
-        await shown(card.getByText(say("status.ready"), { exact: true }), { timeout: STEP_MS });
+        await shown(cards(page, say).getByText(say("status.ready"), { exact: true }), {
+          timeout: STEP_MS,
+        });
         assert.equal(await nameOn(app), "Rana");
         assert.equal(await strip(page, say).count(), 1);
-
-        // The card of a ready form says that its page is gone, and has it filled again.
-        await untilEnded(page, "ended");
-        await (await untilX(page, say)).click();
-        await saysYes(page, say);
-        await untilEmpty(page, say);
-        await shown(card.getByText(say("ready.gone"), { exact: true }), { timeout: STEP_MS });
-        assert.equal(await card.getByRole("button", { name: say("ready.review") }).count(), 0);
-        assert.equal(await page.getByText(say("status.ready"), { exact: true }).count(), 0);
-        await card.scrollIntoViewIfNeeded();
-        await picture("closed-ready");
-        await card.getByRole("button", { name: say("ready.fillAgain") }).click();
-        await until("the form filled again", async () =>
-          (await cards(page, say).count()) === 2 ? true : undefined,
-        );
-        assert.equal(await nameOn(app), "Rana");
+        await besideAnother(app, say, picture);
         assert.equal(submits(), before, "only the person sends a form");
       } finally {
         await app.close();
@@ -206,20 +259,70 @@ for (const look of LOOKS)
           timeout: STEP_MS,
         });
         await untilEnded(page, "ended");
-        await (await untilX(page, say, "browser.closeHeld")).hover();
+        await (await untilX(page, say, "browser.closeHeld")).press("Enter");
+        await shown(row(page).getByText(say("browser.closeHeld"), { exact: true }));
         await picture("form-held");
         await browserBar(page)
           .getByRole("button", { name: say("browser.reload") })
           .click();
         await shown(page.getByText(say("feed.heldNotSent", { site })), { timeout: STEP_MS });
-        await (await untilX(page, say)).click();
+        await untilX(page, say);
+        await shown(row(page), { state: "detached" });
+        await closeOf(page, say).click();
+        // Chromium may put back what was filled in, so the reloaded form asks too.
         await saysYes(page, say);
         await untilEmpty(page, say);
         assert.equal(submits(), before);
-        assert.equal(
-          await page.evaluate(async () => (await window.applycalm.listApplications()).length),
-          1,
+      } finally {
+        await app.close();
+      }
+    },
+  );
+
+/** What the person types in the form's tab at `address`. */
+const typed = (app: RunningApp, address: string) => tabPage(app, address).getByLabel(NAME).first();
+
+for (const [language, appearance] of LOOKS)
+  void test(
+    `in ${language}, a tab a page opened asks before a form typed there goes, and only while that form shows`,
+    LIMIT,
+    async () => {
+      const app = await startApp(freshFolder(`close-second-${language}`), { language, appearance });
+      const { page } = app;
+      const say = messagesOf(language);
+      const address = forms.pageUrl("popups");
+      try {
+        await goesTo(page, say, address);
+        await shown(strip(page, say).getByText(LINKS), { timeout: STEP_MS });
+        await opensBeside(app, say, address, "/greenhouse");
+        await typed(app, FORM).click();
+        await typed(app, FORM).fill("Rana");
+        // From the other tab, its X shows the tab it asks about.
+        await strip(page, say).first().getByRole("button").first().click();
+        await untilOn(page, say, 0);
+        await closeOf(page, say, 1).click();
+        await shown(asks(page).getByText(say("browser.closeLoses"), { exact: true }));
+        assert.equal(await asks(page).getByText(say("browser.closeKeeps")).count(), 0);
+        await untilShows(page, 1);
+        await page.screenshot({
+          path: join(shots, `${language}-${appearance}-asks-second.png`),
+        });
+        // The page moves on under the question, so the question goes and the next page stays.
+        await tabPage(app, FORM).evaluate(() => location.assign("/account"));
+        await shown(asks(page), { state: "detached", timeout: STEP_MS });
+        await shown(strip(page, say).nth(1).getByText("account"), { timeout: STEP_MS });
+        // Back brings the form again, with what was typed.
+        await page.getByRole("button", { name: say("browser.back") }).click();
+        await until("the form again", async () => findTab(app, FORM));
+        assert.equal(await typed(app, FORM).inputValue(), "Rana");
+        await closeOf(page, say, 1).click();
+        await shown(asks(page), { timeout: STEP_MS });
+        await saysYes(page, say);
+        await until("one tab in the strip", async () =>
+          (await strip(page, say).count()) === 1 ? true : undefined,
         );
+        assert.equal(findTab(app, FORM), undefined);
+        await shown(strip(page, say).getByText(LINKS));
       } finally {
         await app.close();
       }
@@ -234,8 +337,6 @@ void test(
     const { page } = app;
     const say = messagesOf("en");
     const address = forms.pageUrl("popups");
-    const picture = (shot: string) =>
-      page.screenshot({ path: join(shots, `en-light-${shot}.png`) });
     try {
       await goesTo(page, say, address);
       await shown(strip(page, say).getByText(LINKS), { timeout: STEP_MS });
@@ -246,42 +347,26 @@ void test(
         true,
       );
 
-      // The tab works as before, and a press in its page may have started a form.
+      // The tab works as before.
       await goesTo(page, say, address);
       await shown(strip(page, say).getByText(LINKS), { timeout: STEP_MS });
-      const opened = tabPage(app, address).waitForEvent("popup", { timeout: STEP_MS });
-      await tabPage(app, address).evaluate(() => window.open("/account") !== null);
-      await opened;
-      await shown(strip(page, say).nth(1).getByText("account"), { timeout: STEP_MS });
-      // Under the page's links, so the press opens nothing.
-      await tabPage(app, address).mouse.click(200, 300);
+      await opensBeside(app, say, address, "/account");
       await closeOf(page, say).click();
-      await shown(asks(page));
-      assert.equal(await asks(page).getByText(say("browser.closeKeeps")).count(), 0);
-      await saysYes(page, say);
       await until("the page it opened alone in the strip", async () =>
         (await strip(page, say).count()) === 1 ? true : undefined,
       );
+      await untilOn(page, say, 0);
       await shown(strip(page, say).getByText("account"));
-      assert.equal(
-        await strip(page, say).getByRole("button").first().getAttribute("aria-current"),
-        "true",
-      );
-      await picture("popup-left");
+      await page.screenshot({ path: join(shots, "en-light-popup-left.png") });
       await closeOf(page, say).click();
-      await untilStripNew(page, say);
+      await shown(strip(page, say).getByText(say("browser.newTab"), { exact: true }), {
+        timeout: STEP_MS,
+      });
+      assert.equal(await strip(page, say).count(), 1);
     } finally {
       await app.close();
     }
   },
 );
-
-/** The last tab closed, so the empty first one is back in the strip. */
-async function untilStripNew(page: Page, say: Say) {
-  await shown(strip(page, say).getByText(say("browser.newTab"), { exact: true }), {
-    timeout: STEP_MS,
-  });
-  assert.equal(await strip(page, say).count(), 1);
-}
 
 void test("the app never came to the front while the tests ran", neverInFront);

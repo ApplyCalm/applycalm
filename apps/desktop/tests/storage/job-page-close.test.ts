@@ -1,5 +1,5 @@
-// When the person may close the page of a first tab, and what is left of it (Next 942): not while
-// the agent works there or a form waits for their Send it, and only on a yes once a form was started.
+// When the person may close a page of the browser, and what is left of it (Next 942): not while the
+// agent works or a form there is held or on its way, and only on a yes once a form was started.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
@@ -10,6 +10,7 @@ import { pageClosing } from "../../src/main/job-page-close.ts";
 import { readerManager } from "../../src/main/job-readers.ts";
 import { sharedRuns } from "../../src/main/job-tools.ts";
 import { oneAtATime } from "../../src/main/one-at-a-time.ts";
+import type { PageClosed } from "../../src/shared/page-close.ts";
 import { inWorkspace, setup } from "./job-run-setup.ts";
 
 const APPLICATION = 1;
@@ -22,11 +23,15 @@ const withRuns = (
     readonly runs: ReturnType<typeof sharedRuns>;
     /** The forms held on each tab. */
     readonly held: Map<number, string>;
-    readonly way: { sends: boolean };
+    /** The page the tab shows. */
+    readonly page: { sends: boolean; started: boolean; visit: number };
     readonly starting: ReturnType<typeof oneAtATime>;
-    readonly keeps: () => string | null;
-    /** The person's press, with their yes once `sure`, and whether the page was emptied. */
-    readonly press: (sure?: boolean) => Promise<{ said: string; emptied: boolean }>;
+    readonly closing: ReturnType<typeof pageClosing>;
+    /** The person's press on the X of `tab`, or their yes to the page `yesTo`, and what closed. */
+    readonly press: (
+      yesTo?: number | null,
+      tab?: number,
+    ) => Promise<{ said: PageClosed; closed: boolean }>;
   }) => Promise<void>,
 ) =>
   inWorkspace(async (workspace, folder) => {
@@ -42,19 +47,28 @@ const withRuns = (
     const readers = readerManager(() => assert.fail("No turn opens a page"), asked.changed, asked);
     const runs = sharedRuns(asked, readers);
     const starting = oneAtATime();
-    const way = { sends: false };
-    const { keepsPage, closesPage } = pageClosing(runs, starting);
-    const press = async (sure = false) => {
-      let emptied = false;
-      const close = async () => {
-        emptied = true;
-      };
-      const said = await closesPage({ tab: TAB, sure, sending: () => way.sends, close });
-      return { said, emptied };
+    const page = { sends: false, started: false, visit: 1 };
+    const closing = pageClosing(runs, starting);
+    const press = async (yesTo: number | null = null, tab = TAB) => {
+      let closed = false;
+      const said = await closing.closesPage(
+        { tab, yesTo },
+        {
+          visit: () => page.visit,
+          started: () => page.started,
+          sending: () => page.sends,
+          close: async () => {
+            closed = true;
+            return tab === TAB;
+          },
+        },
+      );
+      return { said, closed };
     };
     tabOwners.bindPrimary(TAB, APPLICATION);
+    tabOwners.inheritChild(TAB, POPUP);
     try {
-      await body({ runs, held, way, starting, press, keeps: () => keepsPage(TAB) });
+      await body({ runs, held, page, starting, closing, press });
     } finally {
       tabOwners.forget(TAB);
       tabOwners.forget(POPUP);
@@ -62,44 +76,52 @@ const withRuns = (
   });
 
 const unexpected = () => assert.fail("This turn never starts");
-const CLOSED = { said: "closed", emptied: true };
+const CLOSED = { said: "closed", closed: true };
 
-void test("a page nobody wrote in closes at once, and its tab stays the application's", () =>
-  withRuns(async ({ keeps, press }) => {
-    assert.equal(keeps(), null);
+void test("a page nobody began a form in closes at once, and a first tab stays its application's", () =>
+  withRuns(async ({ press }) => {
+    tabOwners.markFilled(TAB, FORM);
+    assert.deepEqual(await press(null, POPUP), CLOSED);
+    assert.equal(tabOwners.filledFor(TAB), APPLICATION, "the first tab has its form still");
     assert.deepEqual(await press(), CLOSED);
+    assert.equal(tabOwners.filledFor(TAB), undefined);
     assert.equal(tabOwners.ownerOf(TAB), APPLICATION);
   }));
 
-void test("a page with a form the agent filled or the person used closes only on their yes", () =>
-  withRuns(async ({ press }) => {
-    for (const starts of [() => tabOwners.markFilled(TAB, FORM), () => tabOwners.personUsed(TAB)]) {
-      starts();
-      assert.deepEqual(await press(), { said: "asks", emptied: false });
-      assert.equal(tabOwners.startedIn(TAB), true, "the question changes nothing");
-      assert.deepEqual(await press(true), CLOSED);
-      assert.equal(tabOwners.filledFor(TAB), undefined);
-      assert.equal(tabOwners.startedIn(TAB), false);
+void test("a started form closes in any tab only on a yes about that very page", () =>
+  withRuns(async ({ page, press }) => {
+    page.started = true;
+    for (const tab of [TAB, POPUP]) {
+      const asked = { said: { asks: page.visit }, closed: false };
+      assert.deepEqual(await press(null, tab), asked);
+      page.visit += 1;
+      assert.deepEqual(await press(page.visit - 1, tab), { said: "moved", closed: false });
+      assert.deepEqual(await press(page.visit, tab), CLOSED);
     }
   }));
 
-void test("a page stays while the agent works, a form on it is held or one is on its way, whatever the person said", () =>
-  withRuns(async ({ runs, held, way, keeps, press }) => {
+void test("any tab's page stays while the agent works, its form is held or is on its way, whatever the person said", () =>
+  withRuns(async ({ runs, held, page, closing, press }) => {
+    const keeps = (tab: number) => closing.keepsPage(tab, { sending: () => page.sends });
+    const stays = async (why: PageClosed, ...tabs: number[]) => {
+      for (const tab of tabs) {
+        assert.equal(keeps(tab), why);
+        assert.deepEqual(await press(page.visit, tab), { said: why, closed: false });
+      }
+    };
     const fiber = Effect.runFork(Effect.never);
     runs.working.set(APPLICATION, fiber);
-    assert.equal(keeps(), "working");
-    assert.deepEqual(await press(true), { said: "working", emptied: false });
+    await stays("working", TAB, POPUP);
     runs.working.delete(APPLICATION);
     await Effect.runPromise(Fiber.interrupt(fiber));
-    held.set(POPUP, "a form in another tab");
-    assert.equal(keeps(), null, "that form keeps its own tab alone");
-    held.set(TAB, "a form");
-    assert.equal(keeps(), "held");
-    assert.deepEqual(await press(true), { said: "held", emptied: false });
+    held.set(POPUP, "a form");
+    await stays("held", POPUP);
+    assert.equal(keeps(TAB), null, "that form keeps its own tab alone");
     held.clear();
-    way.sends = true;
-    assert.equal(keeps(), null, "nothing tells the button when the site answers");
-    assert.deepEqual(await press(true), { said: "sending", emptied: false });
+    page.sends = true;
+    await stays("sending", TAB, POPUP);
+    page.sends = false;
+    assert.equal(keeps(TAB), null);
   }));
 
 void test("a turn that is starting has begun before the page may close", () =>
@@ -110,22 +132,19 @@ void test("a turn that is starting has begun before the page may close", () =>
       await begun.promise;
       runs.working.set(APPLICATION, fiber);
     });
-    const pressed = press(true);
+    const pressed = press(1);
     begun.resolve();
     await turn;
-    assert.deepEqual(await pressed, { said: "working", emptied: false });
+    assert.deepEqual(await pressed, { said: "working", closed: false });
     await Effect.runPromise(Fiber.interrupt(fiber));
   }));
 
-void test("a closed page keeps no tab from another application, unless one it opened is still there", () =>
-  withRuns(async ({ runs, press }) => {
+void test("another application may have the tab once no page of this one is left there", () =>
+  withRuns(async ({ runs, closing, press }) => {
     formHeld(runs, APPLICATION);
-    assert.equal(holdsPage(runs, APPLICATION), true);
-    tabOwners.inheritChild(TAB, POPUP);
-    assert.deepEqual(await press(), CLOSED);
-    assert.equal(holdsPage(runs, APPLICATION), true, "the person may have typed in the other tab");
-    tabOwners.forget(POPUP);
-    assert.deepEqual(await press(), CLOSED);
+    await press();
+    assert.equal(holdsPage(runs, APPLICATION), true, "the tab beside it may hold a form");
+    closing.pageLetGo(APPLICATION);
     assert.equal(holdsPage(runs, APPLICATION), false);
   }));
 
@@ -140,7 +159,8 @@ void test("a fill asked for before the page closed takes no tab after it", () =>
       fillSite: unexpected,
     });
     const stands = () => "unsent" in queued && queued.unsent?.();
-    assert.equal(stands(), true);
+    await press(null, POPUP);
+    assert.equal(stands(), true, "a fill takes the first tab alone");
     await press();
     assert.equal(stands(), false);
   }));

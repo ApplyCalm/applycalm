@@ -24,7 +24,6 @@ import {
   LookSchema,
   pageOnShow,
   PlaceSchema,
-  TabIdSchema,
   TabIndexSchema,
 } from "../shared/browser.ts";
 import { ApplicationIdSchema, SearchLinkSchema } from "../shared/job.ts";
@@ -103,7 +102,6 @@ function serveBar(window: BrowserWindow, now: () => BrowserTab | undefined, byPe
     byPerson(() => now()?.reload(), { named: "reload" }),
   );
   handle(window, CHANNELS.showTab, TabIndexSchema, (index) => now()?.show(index));
-  handle(window, CHANNELS.closeTab, TabIdSchema, (id) => now()?.close(id));
   handle(window, CHANNELS.setTabLook, LookSchema, (look) => now()?.look(look));
 }
 
@@ -174,8 +172,8 @@ export interface BrowserOptions extends FormPageOptions, PageClosing {
   readonly holdsPage: (application: number) => boolean;
   /** The person pressed in a page of `application`, or moved it from the browser bar. */
   readonly personUses: (application: number) => void;
-  /** A page the person opened to look at closed, so another application may have room now. */
-  readonly pageClosed: () => void;
+  /** A page closed, so another application may have room now, or the tab of the one it `left`. */
+  readonly pageClosed: (left?: number) => void;
   /** Called as the pane shows other tabs or none, with the application that is open. */
   readonly onSwitch: (application: number) => void;
   readonly forms: FormWatch;
@@ -413,7 +411,9 @@ const keptPages = (
     follow();
     // A page the person opened to look at, as from the site card, would hide the one filled.
     const tab = tabs.of(application);
-    if (tab !== undefined && looksAt(states, tab)) tab.show(0);
+    // So would one left on show as the person closed the first.
+    if (tab !== undefined && (looksAt(states, tab) || states.get(tab)?.emptied === true))
+      tab.show(0);
     turned();
   },
   given: (id) => {

@@ -18,7 +18,7 @@ function browser(first: number) {
       address,
       look: "system",
       shown: 0,
-      tabs: [{ id: tab.page.id, address, title: "" }],
+      tabs: [{ id: tab.page.id, address, title: "", visit: 1 }],
     });
   const tabIn = (profile: string): ListTab => {
     const page = { id: first + made.length };

@@ -1,21 +1,22 @@
-// The tabs of the live browser, and what the X of the first one says and asks (DESIGN.md).
+// The tabs of the live browser, and what the X of each says and asks (DESIGN.md).
 import { ConfirmDialog } from "@applycalm/ui";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import type { TabState } from "../../shared/browser.ts";
+import type { PageKept } from "../../shared/page-close.ts";
 import type { Control } from "./browser-control.ts";
 import { Tabs } from "./BrowserPane.tsx";
-import type { NotClosed, PageClosing } from "./page-closing.ts";
+import { firstHasPage, type PageClosing } from "./page-closing.ts";
 import { PaneNotice } from "./PaneNotice.tsx";
 
 interface ClosingProps {
   readonly closing: PageClosing;
-  /** What the toolbar offers there: Take control while the agent fills the page. */
+  /** What the toolbar offers there: Take control while the agent fills a form. */
   readonly control: Control | undefined;
 }
 
-/** Why the page stays, and what ends that. */
-function whyOf(t: TFunction, why: NotClosed, control: Control | undefined): string {
+/** Why a page stays, and what ends that. */
+function whyOf(t: TFunction, why: PageKept | "failed", control: Control | undefined): string {
   const fills = control !== undefined && "turnId" in control;
   return {
     working: fills ? t("browser.closeFilling") : t("browser.closeWorking"),
@@ -30,6 +31,8 @@ interface LiveTabsProps extends ClosingProps {
   readonly onTrouble: () => void;
 }
 
+const NO_TAB: TabState["tabs"] = [{ id: 0, title: "", address: "", visit: 0 }];
+
 /**
  * The tabs: the agent's first, then those its pages opened (ARCHITECTURE §4.5). Once the person
  * closed the first one's page, that tab shows only while it is the one on show.
@@ -37,31 +40,27 @@ interface LiveTabsProps extends ClosingProps {
 export function LiveTabs({ state, onTrouble, closing, control }: LiveTabsProps) {
   const { t } = useTranslation();
   const skipped = state?.emptied === true && state.shown > 0 ? 1 : 0;
-  const shown = (state?.tabs ?? [{ title: "", address: "" }]).slice(skipped);
-  const isFirst = (index: number) => index + skipped === 0;
+  const tabs = (state?.tabs ?? NO_TAB).slice(skipped);
+  const on = (state?.shown ?? 0) - skipped;
+  const show = (index: number) => void window.applycalm.showTab(index + skipped).catch(onTrouble);
   return (
     <Tabs
-      tabs={shown.map(({ title, address }) => ({
+      tabs={tabs.map(({ title, address }) => ({
         name: title === "" ? t("browser.newTab") : title,
         host: address,
         path: "",
       }))}
-      shown={(state?.shown ?? 0) - skipped}
+      shown={on}
       off
-      canClose={(index) => !isFirst(index) || closing.hasPage}
-      whyOpen={(index) =>
-        isFirst(index) && closing.hasPage && closing.kept !== undefined
-          ? whyOf(t, closing.kept, control)
-          : undefined
-      }
-      onShow={(index) => {
-        void window.applycalm.showTab(index + skipped).catch(onTrouble);
+      canClose={(index) => index + skipped > 0 || firstHasPage(state)}
+      whyOpen={(index) => {
+        const why = closing.keptBy(tabs[index]?.id ?? 0);
+        return why && whyOf(t, why, control);
       }}
+      onShow={show}
       onClose={(index) => {
-        if (isFirst(index)) return closing.close();
-        // A tab that closes by itself meanwhile moves the ones after it, so its page names it.
-        const id = state?.tabs[index + skipped]?.id;
-        if (id !== undefined) void window.applycalm.closeTab(id).catch(onTrouble);
+        const tab = tabs[index];
+        if (tab !== undefined) closing.close(tab);
       }}
     />
   );
@@ -74,7 +73,7 @@ export function ClosingRow({
   application,
 }: ClosingProps & { readonly application: string | undefined }) {
   const { t } = useTranslation();
-  const { asks, trouble, answer, dismiss } = closing;
+  const { asks, trouble, answer, again, dismiss } = closing;
   if (asks)
     return (
       <ConfirmDialog
@@ -92,5 +91,12 @@ export function ClosingRow({
       </ConfirmDialog>
     );
   if (trouble === undefined) return null;
-  return <PaneNotice part="close-trouble" words={whyOf(t, trouble, control)} onDismiss={dismiss} />;
+  return (
+    <PaneNotice
+      part="close-trouble"
+      words={whyOf(t, trouble, control)}
+      again={trouble === "failed" ? again : undefined}
+      onDismiss={dismiss}
+    />
+  );
 }

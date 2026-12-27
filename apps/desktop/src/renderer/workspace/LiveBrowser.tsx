@@ -95,13 +95,13 @@ function useWaits(application: string | undefined): boolean {
 }
 
 /** What the pane says while the open application has no page. */
-function Empty({ application }: Pick<PageAreaProps, "application">) {
+function Empty({ application, refills }: Pick<PageAreaProps, "application" | "refills">) {
   const { t } = useTranslation();
   const waits = useWaits(application);
-  if (!waits) return <NoPage />;
+  if (!waits && !refills) return <NoPage />;
   return (
     <NoPage text={t("browser.noPage")}>
-      <p className={LINE}>{t("browser.opensOnTurn")}</p>
+      <p className={LINE}>{waits ? t("browser.opensOnTurn") : t("browser.closedRefill")}</p>
     </NoPage>
   );
 }
@@ -118,7 +118,7 @@ interface PageAreaProps extends PlacedProps {
 function PageArea({ state, trouble, refills, application, ...placed }: PageAreaProps) {
   const { t } = useTranslation();
   if (trouble) return <NoPage text={t("browser.trouble")} />;
-  if (state === undefined) return <Empty application={application} />;
+  if (state === undefined) return <Empty application={application} refills={refills} />;
   if (state.failed !== undefined) return <NoPage text={t("browser.notOpened")} />;
   // The agent fills on the first tab alone.
   if (state.crashed === true)
@@ -301,13 +301,10 @@ export function LiveBrowserPane(props: PaneProps) {
   const pointing = usePointing(application, placed, onTrouble);
   const profile = usePaneProfile(application, settings);
   const profiles = useProfileGroup(profile);
-  const covered = use(CoveredContext);
-  const pane = useRef<HTMLElement>(null);
-  const closing = usePageClosing(tabs, pane);
+  const closing = usePageClosing(tabs);
   const area = { more, tab, onTrouble, application, refills: refills && offersBack(control) };
   return (
     <section
-      ref={pane}
       data-part="browser"
       aria-label={t("browser.label")}
       className="flex min-w-0 flex-1 flex-col"
@@ -339,7 +336,7 @@ export function LiveBrowserPane(props: PaneProps) {
       <PointRow pointing={pointing} />
       <ProfileRow {...profile} />
       <ClosingRow closing={closing} control={control} application={application} />
-      <CoveredContext value={covered || profile.asked !== undefined || closing.asks}>
+      <CoveredContext value={use(CoveredContext) || profile.asked !== undefined || closing.asks}>
         <PageArea state={state} trouble={trouble} {...area} />
       </CoveredContext>
     </section>

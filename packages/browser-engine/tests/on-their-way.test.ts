@@ -21,6 +21,20 @@ void test("a form the person sent is on its way until its site answers", () => {
   assert.equal(way.anyOf([TAB]), false, "a second end of it changes nothing");
 });
 
+void test("each answer is told once, so what waits for it can go on", () => {
+  const way = onTheirWay();
+  let heard = 0;
+  const stop = way.onOver(() => (heard += 1));
+  way.left({ id: 11, tab: TAB, pressed: true, at: 0 });
+  way.over(11);
+  way.over(11);
+  assert.equal(heard, 1);
+  stop();
+  way.left({ id: 12, tab: TAB, pressed: true, at: 0 });
+  way.over(12);
+  assert.equal(heard, 1);
+});
+
 void test("what the page sends later as part of the same press is on its way too, for a minute", () => {
   const way = onTheirWay();
   way.left({ id: 10, tab: TAB, pressed: false, at: 0 });

@@ -9,7 +9,7 @@ const EMPTY: TabState = {
   canGoBack: false,
   canGoForward: false,
   loading: false,
-  tabs: [{ id: 1, title: "", address: "" }],
+  tabs: [{ id: 1, title: "", address: "", visit: 0 }],
   shown: 0,
   look: "system",
 };

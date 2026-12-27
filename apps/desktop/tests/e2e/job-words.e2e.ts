@@ -110,7 +110,7 @@ void test("closing the first result after restarting returns to No page open", L
     await shown(tabs.getByText("Careers at Orchard Lane"), { timeout: STEP_MS });
     const close = { name: say("browser.closeTab") };
     const items = tabs.getByRole("listitem");
-    assert.ok(await items.first().getByRole("button", close).isDisabled());
+    assert.equal(await items.first().getByRole("button", close).count(), 0, "nothing to close");
     await items.nth(1).getByRole("button", close).click();
     await shown(tabs.getByRole("listitem").nth(1), { state: "hidden" });
     assert.equal(await empty.count(), 1);

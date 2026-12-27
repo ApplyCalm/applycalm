@@ -44,7 +44,7 @@ async function read(pages: readonly WebContents[], dark: readonly boolean[]) {
  * the look for it left the first tab's look alone, and whether a picture came.
  */
 async function askedAtEnd(tab: BrowserTab, last: Look, id: number) {
-  tab.close(id);
+  void tab.close(id);
   const picture = tab.picture();
   const before = lookOf(tab.page);
   const own = tab.look(before === "dark" ? "light" : "dark");

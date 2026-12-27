@@ -5,6 +5,7 @@
 import type { Act } from "@applycalm/browser-engine/guard/act";
 import { onConfirmedSite } from "@applycalm/browser-engine/guard/site";
 import { pictureOf } from "@applycalm/browser-engine/look";
+import { markStarted } from "@applycalm/browser-engine/page-started";
 import { withoutOutline } from "@applycalm/browser-engine/outline";
 import { PersonsTab } from "@applycalm/browser-engine/owner";
 import type { FillOwner } from "./fill-control.ts";
@@ -120,7 +121,7 @@ interface FillIds {
 }
 
 /** The fill, how it asks before each step, and whether its agent looked at another application. */
-interface FillReach extends FillIds, Pick<TurnTools, "looked"> {
+interface FillReach extends FillIds, Pick<TurnTools, "looked" | "page"> {
   readonly asksFor: TurnTools["steps"];
 }
 
@@ -132,7 +133,7 @@ interface FillReach extends FillIds, Pick<TurnTools, "looked"> {
  */
 function filling(
   next: NextTurns,
-  { application, run, asksFor, looked }: FillReach,
+  { application, run, asksFor, looked, page }: FillReach,
   base: TabRun,
   owner: FillOwner,
 ): BrowserRun {
@@ -188,6 +189,8 @@ function filling(
     // An act whose page then tried to send its form went in all the same, so it is kept, unless
     // the page does not show the answer.
     const went = "acted" in result || ("pagePosted" in result && result.kept !== false);
+    // Closing the page asks the person first from here on.
+    if (went) markStarted(page());
     const kept = went ? keptOf(run, action, place) : undefined;
     if (kept !== undefined) {
       await next.workspace(kept);
@@ -265,7 +268,7 @@ export async function fillingTurn(
       };
       // A question's card shows at once, as the agent ends its turn.
       const asked = () => next.changed(application);
-      const reach = { application, run, asksFor: steps, looked };
+      const reach = { application, run, asksFor: steps, looked, page };
       const browsing = browserCalls(next, scope, filling(next, reach, await browser(), owner));
       return startFillTools(scope, browsing, { handedOver, asked }, next.playbooks);
     },
