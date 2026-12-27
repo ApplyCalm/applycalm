@@ -17,6 +17,10 @@ const FILES = {
   "packages/a/src/look.css": "",
   "packages/a/src/started.ts": "export const started = 1;",
   "packages/a/tests/program.ts": 'import { started } from "../src/started.ts";\nvoid started;',
+  "packages/a/src/helper.ts": "export {};",
+  "packages/a/src/starts.ts":
+    'export const helper = new URL(\n  built() ? "./helper.js" : "./helper.ts",\n  import.meta.url,\n);',
+  "packages/a/tests/starts.test.ts": 'import { helper } from "../src/starts.ts";\nvoid helper;',
   "packages/a/tests/reads.test.ts":
     'void [join(here, "../src/look.css"), join(here, "program.ts"), `${here}/shape.txt`];',
   "packages/a/tests/shape.txt": "",
@@ -39,7 +43,8 @@ void test("a change runs its own tests and those of what imports it, and no othe
     assert.deepEqual(linked("docs/ROADMAP.md"), []);
     for (const read of ["src/look.css", "src/started.ts", "tests/shape.txt"])
       assert.deepEqual(linked(`packages/a/${read}`), ["reads.test.ts"], read);
-    assert.equal(linked("package.json").length, 4, "a changed package can change every test");
+    assert.deepEqual(linked("packages/a/src/helper.ts"), ["starts.test.ts"]);
+    assert.equal(linked("package.json").length, 5, "a changed package can change every test");
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
