@@ -28,6 +28,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-27 The end-to-end test of the sidebar's signs runs the behaviour in one look, and the three others only take their pictures. What the reviews left open is Next 949 to 953.
 - 2026-12-27 The sidebar's Workspace row opens the application at work, its badge names those ready to submit, a hidden sidebar's button says what waits, an application whose CV was added says "Try again", and a signed-out or missing AI is known from any provider's run, as the reviews of the sidebar's signs asked.
 - 2026-12-27 The row of the application the agent works on says "Working" with a turning mark, in the sidebar and the Applications list, and one in the waiting line says "Waits its turn" in the list.
 - 2026-12-27 The sidebar's own rows say how many applications need the person, that the agent works, and that the AI for new applications is missing or signed out, from what the app knows already (Next 881).
@@ -57,4 +58,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-27 The phone's live page gives the page its room: one slim line while it is not connected, the company in its title, the site on one line, and only buttons that can do something. The site card is answered there too.
 - 2026-12-27 The council's second round on [#530](https://github.com/ApplyCalm/applycalm/pull/530): a page the person looks at keeps its tabs from another application's turn, does not open once they answered, is found again after a restart, and Hand back on the phone lets go of it alone.
 - 2026-12-27 The button that opens the page stands beside the address on the site card, as its own row pushed the answer out of sight under a very long address. GitHub's macOS run found it.
-- 2026-12-27 The council on [#530](https://github.com/ApplyCalm/applycalm/pull/530) found that the page opened from the site card hid the form being filled, closed under a phone's hand and could be on the person's own network, and that a failed Save of an import lost what the person changed. All are fixed, and a phone says when there is no CV.
