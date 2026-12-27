@@ -1,14 +1,7 @@
 // The IPC handlers of the page that finds jobs (rule 26; ARCHITECTURE §6.6). The page names a
 // search and a job by their ids alone, and never gives the address an application starts on.
-import {
-  addLook,
-  forgetSite,
-  listLooks,
-  listSites,
-  lookOf,
-  setFilter,
-  setWish,
-} from "@applycalm/core/job-looks";
+import { addLook, listLooks, lookOf, setFilter, setWish } from "@applycalm/core/job-looks";
+import { forgetSite, listSites, siteAgreed } from "@applycalm/core/look-sites";
 import { type BrowserWindow, net } from "electron";
 import { Effect, Schema } from "effect";
 import { CHANNELS } from "../shared/bridge.ts";
@@ -31,6 +24,7 @@ import {
 import { SearchIdSchema, searchNameOf } from "../shared/searches.ts";
 import { type ChosenOptions, startsChosen } from "./find-chosen.ts";
 import { type FindFlow, type FindFlowOptions, findFlow } from "./find-flow.ts";
+import { followsList, listTabOf } from "./find-more.ts";
 import { asksToSignIn, readList } from "./find-page.ts";
 import { opensListed } from "./find-listed.ts";
 import type { ListTabs } from "./find-open.ts";
@@ -141,18 +135,22 @@ function serveSites(window: BrowserWindow, workspace: FindServices["workspace"])
 }
 
 /** The page on show, with the one read of its list. */
-const pageOf =
-  ({ find, jobs, failed }: FindServices): FindFlowOptions["page"] =>
-  () => {
+const pageOf = ({ find, jobs, workspace, failed }: FindServices): FindFlowOptions["page"] => {
+  const { readOnce } = jobs;
+  const agreed = (site: string) => workspace(siteAgreed(site));
+  return () => {
     const shown = find.onShow();
     if (shown === undefined) return undefined;
     return {
       ...shown,
       tab: shown.page,
-      asksSignIn: () => jobs.readOnce(shown.page, (reader) => asksToSignIn(reader, failed)),
-      read: (had) => jobs.readOnce(shown.page, (reader) => readList(reader, had, failed)),
+      asksSignIn: () => readOnce(shown.page, (reader) => asksToSignIn(reader, failed)),
+      read: (had) => readOnce(shown.page, (reader) => readList(reader, had, failed)),
+      follow: (address, stop) =>
+        followsList(listTabOf(shown.page, { readOnce, agreed, failed }), { address, stop }),
     };
   };
+};
 
 /** Answers the page that finds jobs, and counts each look the app left at work as stopped. */
 export function serveFinds(window: BrowserWindow, services: FindServices): ServedFinds {

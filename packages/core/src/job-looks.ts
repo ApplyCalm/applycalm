@@ -5,6 +5,7 @@ import { Clock, Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 import { jobAddress, plainAddress, sharedIn } from "./job-address.ts";
 import { Fact, Filter, Holds, soughtIn, Verdict, Wish } from "./job-groups.ts";
+import { ListGoesOn } from "./look-more.ts";
 import { countRead, forgetVerdicts, type PageAt, pageRead, pagesOf } from "./look-pages.ts";
 import { addSearch, SearchNotFound } from "./searches.ts";
 
@@ -67,6 +68,10 @@ export interface ReadPage {
 export interface KeptPage extends Omit<ReadPage, "full"> {
   readonly onPage: number;
   readonly leftOnPage: number;
+  /** Whether it goes on with a list whose jobs before it the look has. */
+  readonly later?: boolean;
+  /** Whether more of the list is read next, before its jobs are judged. */
+  readonly readsOn?: boolean;
 }
 
 const StoredJob = Schema.Struct({
@@ -146,8 +151,12 @@ const StoredLook = Schema.Struct({
   lookedAt: Schema.NullOr(Schema.String),
   /** When its last work ended, or null before that. */
   endedAt: Schema.NullOr(Schema.String),
-  /** How many jobs the page read last added. */
+  /** How many jobs the pages of the last read added. */
   found: Schema.Int,
+  /** How many pages of the list that was. */
+  pagesRead: Schema.Int,
+  /** What stands after them, or null before anyone looked. */
+  goesOn: Schema.NullOr(ListGoesOn),
   /** How many jobs the last work compared, or null when that read a page. */
   compared: Schema.NullOr(Schema.Int),
   total: Schema.NullOr(Schema.Int),
@@ -174,7 +183,7 @@ const storedLook = (search: number) =>
         SELECT s.id, s.name, l.wishes_json AS wishes, l.filters_json AS filters, l.stage,
           l.problem, l.resets_at AS resetsAt, l.page_url AS pageUrl, l.page_title AS pageTitle,
           l.profile, l.looked_at AS lookedAt, l.ended_at AS endedAt, l.found, l.compared,
-          l.total, l.unlinked, l.on_page AS onPage, l.left_on_page AS leftOnPage, l.searched,
+          l.pages_read AS pagesRead, l.goes_on AS goesOn, l.total, l.unlinked, l.on_page AS onPage, l.left_on_page AS leftOnPage, l.searched,
           l.searched_for AS searchedFor, l.searched_at AS searchedAt
         FROM job_looks l JOIN saved_searches s ON s.id = l.search_id WHERE s.id = ${id}
       `,
@@ -257,8 +266,14 @@ export const forgetAsked = Effect.gen(function* () {
 
 const momentNow = Effect.map(Clock.currentTimeMillis, (now) => new Date(now).toISOString());
 
+/** A page to read, with its browser profile. A `later` one goes on with the list read last. */
+interface PageToRead extends PageAt {
+  readonly profile: string;
+  readonly later?: boolean;
+}
+
 /** Counts the page as looked at now, by its address, its title and its browser profile. */
-export const beginRead = (search: number, page: PageAt & { readonly profile: string }) =>
+export const beginRead = (search: number, { later = false, ...page }: PageToRead) =>
   Effect.gen(function* () {
     yield* storedLook(search);
     yield* forgetAsked;
@@ -266,7 +281,7 @@ export const beginRead = (search: number, page: PageAt & { readonly profile: str
     const begun = {
       stage: "reading",
       searched: 0,
-      page_id: yield* pageRead(search, page),
+      ...(later ? {} : { page_id: yield* pageRead(search, page) }),
       problem: null,
       resets_at: null,
       page_url: page.address,
@@ -275,6 +290,8 @@ export const beginRead = (search: number, page: PageAt & { readonly profile: str
       looked_at: yield* momentNow,
       ended_at: null,
       found: 0,
+      pages_read: 1,
+      goes_on: null,
       compared: null,
       on_page: 0,
       left_on_page: 0,
@@ -306,27 +323,28 @@ const keepJob = (search: number, { wishes, facts, ...job }: ReadJob) =>
   });
 
 /**
- * Keeps what the reading turn found on a page, after which the jobs are judged. A question the
- * person has met already, answered or not, is not asked again.
+ * Keeps what the reading turn found on a page, after which more is read or the jobs are judged. A
+ * question the person has met already, answered or not, is not asked again.
  */
-export const keepRead = (
-  search: number,
-  { jobs, questions, total, unlinked, onPage, leftOnPage }: KeptPage,
-) =>
+export const keepRead = (search: number, page: KeptPage) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
+    const { jobs, questions, onPage, leftOnPage, later = false, readsOn = false } = page;
     const keeping = Effect.gen(function* () {
-      const { filters } = yield* storedLook(search);
+      const { filters, found, total, goesOn } = yield* storedLook(search);
       const had = new Set((yield* jobsOf(search)).map(({ address }) => address));
       for (const job of jobs) yield* keepJob(search, job);
-      yield* countRead(search, onPage);
+      const fresh = new Set(jobs.map(({ address }) => address)).difference(had).size;
+      yield* countRead(search, later ? { more: fresh } : { all: onPage });
       const met = new Set(filters.map(({ label }) => label));
       const asked = [...new Set(questions)].filter((label) => !met.has(label));
       const kept = {
-        stage: "judging",
-        found: new Set(jobs.map(({ address }) => address)).difference(had).size,
-        total,
-        unlinked,
+        stage: readsOn ? "reading" : "judging",
+        found: found + fresh,
+        goes_on: goesOn ?? "more",
+        // A site may say it on the first page of its list alone.
+        total: later ? (page.total ?? total) : page.total,
+        unlinked: page.unlinked,
         on_page: onPage,
         left_on_page: leftOnPage,
         filters_json: JSON.stringify([
@@ -466,32 +484,3 @@ export const toStart = (search: number, ids: readonly number[]) =>
   Effect.map(jobsOf(search), (jobs) =>
     jobs.filter(({ id, application }) => application === null && ids.includes(id)),
   );
-
-/** Whether the person let the agent read lists of jobs on `host`. */
-export const siteAgreed = (host: string) =>
-  Effect.gen(function* () {
-    const sql = yield* SqlClient.SqlClient;
-    return (yield* sql`SELECT host FROM list_sites WHERE host = ${host}`).length > 0;
-  });
-
-/** The sites whose lists the person let the agent read, the last one first. */
-export const listSites = Effect.gen(function* () {
-  const sql = yield* SqlClient.SqlClient;
-  const rows = yield* sql<{ readonly host: string }>`
-    SELECT host FROM list_sites ORDER BY agreed_at DESC, host
-  `;
-  return rows.map(({ host }) => host);
-});
-
-export const forgetSite = (host: string) =>
-  Effect.gen(function* () {
-    const sql = yield* SqlClient.SqlClient;
-    yield* sql`DELETE FROM list_sites WHERE host = ${host}`;
-  });
-
-export const agreeToSite = (host: string) =>
-  Effect.gen(function* () {
-    const sql = yield* SqlClient.SqlClient;
-    const row = { host, agreed_at: new Date(yield* Clock.currentTimeMillis).toISOString() };
-    yield* sql`INSERT INTO list_sites ${sql.insert(row)} ON CONFLICT (host) DO NOTHING`;
-  });

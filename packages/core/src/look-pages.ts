@@ -174,14 +174,21 @@ export const asksSignIn = (search: number, row: number) =>
     return (yield* pagesOf(search)).find(({ id }) => id === row)?.address;
   });
 
-/** Counts the page the look reads as read, with how many of its `jobs` the look has. */
-export const countRead = (search: number, jobs: number) =>
+/**
+ * Counts the page the look reads as read, with how many of its jobs the look has: `all` of them, or
+ * so many `more` since it read the page's list last.
+ */
+export const countRead = (
+  search: number,
+  jobs: { readonly all: number } | { readonly more: number },
+) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const read_at = new Date(yield* Clock.currentTimeMillis).toISOString();
-    const read = { jobs, read_at, sign_in: 0 };
+    const read = { read_at, sign_in: 0 };
+    const count = "all" in jobs ? sql`${jobs.all}` : sql`COALESCE(jobs, 0) + ${jobs.more}`;
     yield* sql`
-      UPDATE look_pages SET ${sql.update(read)}
+      UPDATE look_pages SET ${sql.update(read)}, jobs = ${count}
       WHERE id = (SELECT page_id FROM job_looks WHERE search_id = ${search})
     `;
   });

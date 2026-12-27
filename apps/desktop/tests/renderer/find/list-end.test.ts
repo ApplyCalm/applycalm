@@ -1,0 +1,47 @@
+// What stands after the jobs of a list, and why ApplyCalm stopped before its end (ARCHITECTURE
+// §6.6). Made-up data only (AGENTS.md, rule 8).
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { stoppedEarly, wayOn } from "../../../src/renderer/find/list-end.ts";
+
+const done = {
+  stage: "done",
+  jobs: 40,
+  total: null,
+  leftOnPage: 0,
+  goesOn: null,
+  searched: false,
+} as const;
+
+void test("a list with its forty jobs offers the next ones, also when its page has some left", () => {
+  assert.deepEqual(wayOn({ ...done, goesOn: "more" }), { kind: "more" });
+  assert.deepEqual(wayOn({ ...done, goesOn: "more", leftOnPage: 10 }), { kind: "more" });
+  assert.deepEqual(wayOn({ ...done, goesOn: "end" }), { kind: "end" });
+});
+
+void test("a list read before ApplyCalm showed more of one still has its way on", () => {
+  assert.deepEqual(wayOn({ ...done, leftOnPage: 60 }), { kind: "rest", next: 40 });
+  assert.deepEqual(wayOn({ ...done, leftOnPage: 3 }), { kind: "rest", next: 3 });
+  assert.deepEqual(wayOn({ ...done, total: 310 }), { kind: "more" });
+  assert.equal(wayOn({ ...done, total: 40 }), undefined);
+});
+
+void test("a list at work, with no job, or whose notice names the way on offers none", () => {
+  assert.equal(wayOn({ ...done, goesOn: "more", stage: "judging" }), undefined);
+  assert.equal(wayOn({ ...done, goesOn: "more", jobs: 0 }), undefined);
+  for (const goesOn of ["taken", "away", "byHand", "signIn"] as const)
+    assert.equal(wayOn({ ...done, goesOn }), undefined);
+});
+
+void test("why the reading stopped early is said at once, and until the next step", () => {
+  for (const goesOn of ["taken", "away", "byHand", "signIn"] as const) {
+    assert.equal(stoppedEarly({ ...done, goesOn }), goesOn);
+    assert.equal(stoppedEarly({ ...done, goesOn, stage: "judging" }), goesOn);
+    assert.equal(stoppedEarly({ ...done, goesOn, stage: "failed" }), goesOn);
+    // The AI may still sort the part read before that.
+    assert.equal(stoppedEarly({ ...done, goesOn, stage: "reading" }), goesOn);
+    assert.equal(stoppedEarly({ ...done, goesOn, searched: true }), undefined);
+  }
+  assert.equal(stoppedEarly({ ...done, goesOn: "more" }), undefined);
+  assert.equal(stoppedEarly({ ...done, goesOn: "end" }), undefined);
+});

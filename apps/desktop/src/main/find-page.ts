@@ -7,6 +7,7 @@ import { isPrivatePage } from "@applycalm/browser-engine/private-page";
 import type { PageReader } from "@applycalm/browser-engine/snapshot";
 import { jobAddresses } from "@applycalm/core/job-address";
 import type { LookRefused } from "../shared/find-jobs.ts";
+import type { ListAhead } from "./find-more.ts";
 
 /** Whether the page asks for a password. One that can't be read says so once it is to be read. */
 export async function asksToSignIn(
@@ -22,8 +23,14 @@ export async function asksToSignIn(
   }
 }
 
+/** What a page with a list showed as it was read. */
+export interface ListRead {
+  readonly address: string;
+  readonly title: string;
+  readonly page: ListedPage;
+}
 export type PageRead =
-  | { readonly address: string; readonly title: string; readonly page: ListedPage }
+  | ListRead
   /** `signIn`: the page asks for a password. `unreadable`: it gave nothing, or moved meanwhile. */
   | { readonly refused: "signIn" | "unreadable" };
 
@@ -43,12 +50,14 @@ export interface OpenPage {
   readonly read: (had: ReadonlySet<string>) => Promise<PageRead>;
   /** Keeps the page beside the list, so no application's turn takes its tab. */
   readonly stays: () => Promise<void>;
+  /** Follows the list the page showed at `address` as it goes on, until `stop` aborts. */
+  readonly follow: (address: string, stop: AbortSignal) => ListAhead;
 }
 
 /**
- * What the page shows now, without the rows of the jobs the search `had`. Pressing Next page or
- * Load more would come here, between one read and the next. A page or a frame that goes meanwhile
- * fails the read, which the person can press for again, and `failed` hears of it.
+ * What the page shows now, without the rows of the jobs the search `had`. find-more.ts shows more of
+ * a list between one read and the next. A page or a frame that goes meanwhile fails the read, which
+ * the person can press for again, and `failed` hears of it.
  */
 export async function readList(
   reader: Pick<PageReader, "aside">,

@@ -71,11 +71,16 @@ export function ListHeader({ title, search, end }: ListHeaderProps) {
 
 /** What the look does now, or what it read, in a line under its name. */
 function statusWords(t: TFunction, look: Look, unjudged: number, locale: Locale) {
-  const { stage, site: host, elsewhere, jobs, total } = look;
+  const { stage, site: host, elsewhere, jobs, total, goesOn, pagesRead } = look;
   if (stage === "searching") return t("findPages.searching");
   if (host === null) return undefined;
   const site = isolated(host);
-  if (stage === "reading") return t("findJobs.look.reading", { site });
+  if (stage === "reading" && goesOn === null) return t("findJobs.look.reading", { site });
+  if (stage === "reading" && goesOn !== "more") return t("findJobs.look.readingLast", { site });
+  if (stage === "reading")
+    return pagesRead > 1
+      ? t("findJobs.look.readingNext", { site })
+      : t("findJobs.look.readingMore", { site });
   if (stage === "judging")
     return t("findJobs.look.judging", { count: unjudged, n: count(unjudged, locale) });
   if (jobs.length === 0) return site;
@@ -206,6 +211,8 @@ function Status({ look, list, actions }: LookHeadProps) {
 
 export function LookHead({ look, list, actions }: LookHeadProps) {
   const { t } = useTranslation();
+  const locale = useLocale();
+  const { stage, goesOn, found } = look;
   const working = lookWorks(look);
   const { chips, offers } = list;
   const add =
@@ -229,7 +236,14 @@ export function LookHead({ look, list, actions }: LookHeadProps) {
       <ListHeader title={look.name} search={look.id} end={working ? stop : undefined} />
       <Status look={look} list={list} actions={actions} />
       {working ? (
-        <p className="px-4 text-small text-ink-muted">{t("findJobs.look.goesOn")}</p>
+        <p className="px-4 text-small text-ink-muted">
+          {stage === "reading" && goesOn !== null ? (
+            <span className="me-1 text-ink">
+              {t("findJobs.look.soFar", { count: found, n: count(found, locale) })}
+            </span>
+          ) : null}
+          {t("findJobs.look.goesOn")}
+        </p>
       ) : null}
       {chips.length === 0 && !filters ? null : (
         <div className="px-4">

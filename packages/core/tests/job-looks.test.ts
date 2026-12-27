@@ -11,26 +11,23 @@ import { join } from "node:path";
 import {
   addLook,
   addWish,
-  agreeToSite,
   beginJudge,
   beginRead,
   endLook,
   forgetAsked,
-  forgetSite,
   type JudgedJob,
   keepJudged,
   keepRead,
   listLooks,
-  listSites,
   lookOf,
   type ReadJob,
   setFilter,
   setWish,
-  siteAgreed,
   stopLeftLooks,
   toJudge,
   toStart,
 } from "../src/job-looks.ts";
+import { agreeToSite, forgetSite, listSites, siteAgreed } from "../src/look-sites.ts";
 import { listSearches, removeSearch, SearchNotFound } from "../src/searches.ts";
 import { atTime, failure, inStore, KESTREL, NOW } from "./filling.ts";
 import { inFolder } from "./folder.ts";
@@ -114,6 +111,8 @@ void test("a new look is a job search of the app, with its wishes and nothing re
       lookedAt: null,
       endedAt: null,
       found: 0,
+      pagesRead: 1,
+      goesOn: null,
       compared: null,
       total: null,
       unlinked: 0,

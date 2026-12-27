@@ -1,0 +1,145 @@
+<!doctype html>
+<!-- A made-up company's list of openings that goes on, as the address says: "way" is its way on
+     ("load" for a button, "next" for a link, "script" for a link only a script follows), "each" and
+     "total" how many jobs a page and the whole list have, "page" which page this is. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Openings at Kestrel Maps</title>
+    <style>
+      body {
+        font-family: sans-serif;
+        margin: 0;
+        color: #1d2733;
+        background: #fff;
+      }
+      main {
+        padding: 16px 24px;
+      }
+      ul {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+      }
+      li {
+        border: 1px solid #d5dbe1;
+        border-radius: 6px;
+        padding: 12px 16px;
+        margin: 0 0 12px;
+      }
+      li p {
+        margin: 4px 0 0;
+      }
+      button,
+      nav a {
+        display: inline-block;
+        font-size: 15px;
+        padding: 8px 14px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1></h1>
+      <ul></ul>
+      <div id="way"></div>
+    </main>
+    <script>
+      const asked = new URLSearchParams(location.search);
+      const [each, total] = [Number(asked.get("each")), Number(asked.get("total"))];
+      const arabic = asked.get("lang") === "ar";
+      const words = arabic
+        ? {
+            title: "وظائف في خرائط العاصفة",
+            job: "محرّر خرائط",
+            about: "خرائط العاصفة · القاهرة",
+            text: "تحرّر خرائطنا.",
+            load: "عرض المزيد من الوظائف",
+            next: "الصفحة التالية",
+          }
+        : {
+            title: "Openings at Kestrel Maps",
+            job: "Map Editor",
+            about: "Kestrel Maps · Vienna",
+            text: "You edit our maps.",
+            load: "Load more jobs",
+            next: "Next page",
+          };
+      if (arabic) {
+        document.documentElement.lang = "ar";
+        document.documentElement.dir = "rtl";
+      }
+      document.title = words.title;
+      document.querySelector("h1").textContent = words.title;
+      const list = document.querySelector("ul");
+      const way = document.getElementById("way");
+      let page = Number(asked.get("page") ?? 1);
+
+      const rowOf = (at) => {
+        const row = document.createElement("li");
+        const link = document.createElement("a");
+        link.href = `employer?editor-${at}`;
+        link.textContent = `${words.job} ${at}`;
+        const [about, text] = [words.about, words.text].map((said) => {
+          const line = document.createElement("p");
+          line.textContent = said;
+          return line;
+        });
+        row.append(link, about, text);
+        return row;
+      };
+      const rows = () => {
+        const first = (page - 1) * each + 1;
+        const last = Math.min(page * each, total);
+        return Array.from({ length: last - first + 1 }, (_, at) => rowOf(first + at));
+      };
+      const nav = (link) => {
+        const pager = document.createElement("nav");
+        pager.setAttribute("aria-label", "Pagination");
+        pager.append(link);
+        return pager;
+      };
+      const ways = {
+        load: () => {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.textContent = words.load;
+          button.addEventListener("click", () => {
+            // As a site that has to ask for them first.
+            setTimeout(() => {
+              page += 1;
+              list.append(...rows());
+              goesOn();
+            }, 400);
+          });
+          return button;
+        },
+        next: () => {
+          const link = document.createElement("a");
+          asked.set("page", String(page + 1));
+          link.href = `?${asked}`;
+          link.textContent = words.next;
+          return nav(link);
+        },
+        script: () => {
+          const link = document.createElement("a");
+          link.href = "#";
+          link.textContent = words.next;
+          link.addEventListener("click", (event) => {
+            event.preventDefault();
+            page += 1;
+            list.replaceChildren(...rows());
+            goesOn();
+            scrollTo(0, 0);
+          });
+          return nav(link);
+        },
+      };
+      const goesOn = () => {
+        way.replaceChildren(...(page * each < total ? [ways[asked.get("way")]()] : []));
+      };
+      list.append(...rows());
+      goesOn();
+    </script>
+  </body>
+</html>

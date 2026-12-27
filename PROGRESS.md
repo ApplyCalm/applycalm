@@ -45,6 +45,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-28 Eight small things in the web search for pages: a page found again keeps its sign-in mark, a removed search takes its question along, and the privacy page says that the AI's own search may open a site. Next 993 is new.
 - 2026-12-28 The end-to-end test of Find jobs opens each application by its own row, where it took the Workspace row, and the made-up AI answers the pay a posting shows.
 - 2026-12-28 A press meant for one application in the sidebar no longer opens another that came under the pointer a moment before, as in T3 Code. Next 992 is new.
+- 2026-12-28 When a job list goes on, ApplyCalm presses its Load more or Next page itself and reads on up to 40 jobs, says how far it is, stops as the person uses the page, and offers one button for the next 40.
 - 2026-12-28 An end-to-end test takes off all the person looks for while an AI's question stands, and goes on with new words.
 - 2026-12-28 The second review of the pages Find jobs finds: a page behind a sign-in says so and is never read, removing a search ends its AI, a site's card stays while its page does, and a comparison is told as one.
 - 2026-12-28 With no new page found and one still unread, only that page's button is the main one.
@@ -58,4 +59,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-28 Find jobs names the CV of each job as a CV in the one yes, and its Filter menu says which jobs a pick hides
 - 2026-12-28 A CV added from Find jobs leads back to its search through the import that stays, also when the person opened that import again from another page.
 - 2026-12-28 Find jobs after its first walk: a line for each job in the one yes, rows while the first page is read, true words for each end of a look, Remove beside each search, and Find jobs here in the browser's menu beside an application. Next 971 is new.
-- 2026-12-28 Tell what is true in Find jobs: what each answer leaves out, which started job waits, a list being read, and an agent that stopped with words alone.

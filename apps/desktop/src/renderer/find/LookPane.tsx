@@ -1,9 +1,7 @@
 // The pane of one search: its head, what it has to say, the one question, the list and its foot.
-import { JOBS_MAX } from "@applycalm/core/job-groups";
 import { Button, FOCUS } from "@applycalm/ui";
 import type { TFunction } from "i18next";
-import { ListPlus } from "lucide-react";
-import { use, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { CHOSEN_MAX, type FoundJob, type Look } from "../../shared/find-jobs.ts";
 import { startsWith } from "../../shared/shown-agent.ts";
@@ -13,12 +11,12 @@ import { SaveNotice } from "../frame/SaveNotice.tsx";
 import { useSeesLook } from "../frame/visits.ts";
 import { useLocale } from "../i18n.ts";
 import type { SettingsState } from "../use-settings.ts";
-import { FindHereContext } from "./find-here.ts";
 import { lookHash } from "./find-route.ts";
 import { answersTo, foundList, type FoundList } from "./found-list.ts";
 import { FoundPages } from "./FoundPages.tsx";
 import { JobGroup, LeftOut, type RowActions } from "./JobRows.tsx";
 import { type LookActions, useLookActions } from "./look-actions.ts";
+import { ListStopped, MoreJobs } from "./ListEnd.tsx";
 import { LookHead } from "./LookHead.tsx";
 import { Begun, LookNotice, Unjudged } from "./LookNotice.tsx";
 import { NewJobs } from "./NewJobs.tsx";
@@ -140,33 +138,6 @@ function Foot({ chosen, gone, onStart }: FootProps) {
   );
 }
 
-/** The way to the jobs that are not in the list yet: on this page first, then on the site's next. */
-function MoreJobs({ look }: { readonly look: Look }) {
-  const { t } = useTranslation();
-  const locale = useLocale();
-  const here = use(FindHereContext);
-  const { stage, jobs, total, onPage, leftOnPage } = look;
-  if (stage !== "done" || jobs.length === 0) return null;
-  if (leftOnPage === 0)
-    return total === null || total <= jobs.length ? null : (
-      <p className="px-4 py-3 text-small text-ink-muted">{t("findJobs.look.nextPage")}</p>
-    );
-  const next = Math.min(leftOnPage, JOBS_MAX);
-  return (
-    <div className="flex flex-wrap items-center gap-3 px-4 py-3">
-      <Button size="small" icon={ListPlus} disabled={here?.pressing} onClick={here?.more}>
-        {t("findJobs.look.readMore", { count: next, n: count(next, locale) })}
-      </Button>
-      <span className="text-small text-ink-muted">
-        {t("findJobs.look.readSoFar", {
-          n: count(onPage, locale),
-          all: count(onPage + leftOnPage, locale),
-        })}
-      </span>
-    </div>
-  );
-}
-
 interface GroupsProps {
   readonly look: Look;
   readonly list: FoundList;
@@ -213,6 +184,7 @@ function Says({ look, list, state, actions, gave, toJobs }: SaysProps) {
       ) : (
         <LookNotice look={look} list={list} state={state} actions={actions} />
       )}
+      <ListStopped look={look} />
       {ended && unjudged > 0 ? <Unjudged list={list} actions={actions} /> : null}
       {gave === undefined ? null : <NewJobs {...gave} onSee={toJobs} />}
       {question === undefined ? null : (

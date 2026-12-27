@@ -2,7 +2,8 @@
 // (ARCHITECTURE §6.6). Real SQLite and the scripted harness. Made-up data only (AGENTS.md, rule 8).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { agreeToSite, listLooks, setWish } from "@applycalm/core/job-looks";
+import { listLooks, setWish } from "@applycalm/core/job-looks";
+import { agreeToSite } from "@applycalm/core/look-sites";
 import { addEntry } from "@applycalm/core/profile";
 import { removeSearch, renameSearch } from "@applycalm/core/searches";
 import { ProviderNotConfirmed } from "@applycalm/harness-bridge/codex/lockdown";

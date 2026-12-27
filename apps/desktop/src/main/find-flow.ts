@@ -5,28 +5,25 @@ import { JOBS_MAX } from "@applycalm/core/job-groups";
 import {
   addLook,
   addWish,
-  agreeToSite,
   ASKS,
   beginJudge,
   beginRead,
   endLook,
   forgetAsked,
   keepJudged,
-  keepRead,
   type LookEnd,
   lookOf,
-  siteAgreed,
   stopLeftLooks,
   toJudge,
 } from "@applycalm/core/job-looks";
 import { beginSearch, keepPages } from "@applycalm/core/look-pages";
+import { agreeToSite, siteAgreed } from "@applycalm/core/look-sites";
 import { listSearches, removeSearch, renameSearch, SearchNotFound } from "@applycalm/core/searches";
 import { Effect } from "effect";
 import {
   type AddWish,
   type Look,
   type LookHere,
-  type LookProblem,
   type LookRefused,
   type LookStarted,
   type PageRowId,
@@ -35,25 +32,16 @@ import {
 } from "../shared/find-jobs.ts";
 import { nameWithSite, searchNameOf, searchNumber } from "../shared/searches.ts";
 import { linkOnly } from "../shared/shown-agent.ts";
-import {
-  type AgentTurnOptions,
-  currentQuestion,
-  keepYes,
-  type PendingProvider,
-} from "./cv-import-flow.ts";
-import { providerLabel, type Unfound } from "./cv-import-run.ts";
+import { type AgentTurnOptions, currentQuestion, keepYes } from "./cv-import-flow.ts";
+import { providerLabel } from "./cv-import-run.ts";
 import { listedPages, type Opened, type OpensListed } from "./find-listed.ts";
 import { readDrawn } from "./find-open.ts";
-import { onePage, type OpenPage, type PageRead, refusalOf } from "./find-page.ts";
+import { onePage, type OpenPage, refusalOf } from "./find-page.ts";
 import { searchingTurn } from "./find-pages.ts";
+import { readsList, type ToRead } from "./find-reads.ts";
 import { leadsToSignIn, signIns } from "./find-sign-in.ts";
-import {
-  cvsToJudge,
-  judgingTurn,
-  profileToJudge,
-  readingTurn,
-  type TurnHow,
-} from "./find-turns.ts";
+import { type Asked, endOf, failedBy, type Rest } from "./find-steps.ts";
+import { cvsToJudge, judgingTurn, profileToJudge, type TurnHow } from "./find-turns.ts";
 import { looksFor, toSearch } from "./find-words.ts";
 import { type LookTold, newsOf } from "./look-notice.ts";
 import { oneAtATime } from "./one-at-a-time.ts";
@@ -97,40 +85,6 @@ export interface FindFlow {
   readonly quit: () => Promise<void>;
 }
 
-/** What is left to do of a look, run once more with the provider the person says yes to. */
-type Rest = (how: TurnHow) => Promise<LookEnd | Asked>;
-interface Asked {
-  readonly ask: PendingProvider;
-  readonly rest: Rest;
-  /** The same for a web search, with what the person looks for by then. */
-  readonly anew?: (sought: readonly string[]) => Rest;
-  /** What the look goes on with. */
-  readonly stage: "searching" | "reading" | "judging";
-}
-
-type Ended = Exclude<Unfound, { readonly kind: "provider" }>;
-type Turned<T> =
-  | { readonly kind: "found"; readonly found: T }
-  | Ended
-  | { readonly kind: "provider"; readonly ask: PendingProvider };
-
-const failedBy = (problem: LookProblem, resetsAt?: string): LookEnd => ({
-  stage: "failed",
-  problem,
-  ...(resetsAt === undefined ? {} : { resetsAt }),
-});
-
-/** How a look ends at a turn that found nothing. */
-function endOf(
-  turned: Exclude<Turned<unknown>, { kind: "found" }>,
-  goesOn: Omit<Asked, "ask">,
-): LookEnd | Asked {
-  if (turned.kind === "provider") return { ask: turned.ask, ...goesOn };
-  if (turned.kind === "cancelled") return { stage: "stopped" };
-  if (turned.kind === "nothing") return failedBy("noAnswer");
-  return failedBy(turned.reason, turned.resetsAt);
-}
-
 /** The turns of the look of `search`, one after another. */
 function stepsOf(options: FindFlowOptions, search: number) {
   const { workspace, changed } = options;
@@ -150,26 +104,7 @@ function stepsOf(options: FindFlowOptions, search: number) {
       changed();
       return judges(new Set([...tried, ...jobs.map(({ id }) => id)]))(how);
     };
-  const reads =
-    (page: Exclude<PageRead, { readonly refused: unknown }>): Rest =>
-    async (how) => {
-      const look = await workspace(lookOf(search));
-      const turned = await readingTurn(options, page, look, how);
-      if (turned.kind !== "found") return endOf(turned, { rest: reads(page), stage: "reading" });
-      const { full, ...found } = turned.found;
-      const had = new Set(look.jobs.map(({ address }) => address));
-      const now = new Set([...had, ...found.jobs.map(({ address }) => address)]);
-      const { read: onPage, left } = page.page.standing(now);
-      // An agent that gave fewer than it may left the other links out, as they are no jobs.
-      const leftOnPage = full || page.page.cut ? left : 0;
-      // Also with none to list, as the page may have jobs with no link of their own.
-      await workspace(keepRead(search, { ...found, onPage, leftOnPage }));
-      changed();
-      if (found.jobs.length === 0 && !page.page.had) return failedBy("noList");
-      const ended = await judges(new Set())(how);
-      const isNew = found.jobs.some(({ address }) => !had.has(address));
-      return isNew || ended.stage !== "done" ? ended : { stage: "done", problem: "nothingNew" };
-    };
+  const reads = (begun: ToRead) => readsList(options, search, begun, judges(new Set()));
   const searches =
     (sought: readonly string[]): Rest =>
     async (how) => {
@@ -293,7 +228,9 @@ async function readHere(
   const moved = refusalOf(read.address);
   if (moved !== undefined) return refused(moved);
   if (new URL(read.address).host !== site) return refused("unreadable");
-  return { kind: "read", read, site, page } as const;
+  // What the page showed is in the list, so the press asks for what comes after it.
+  const known = more && look?.leftOnPage === 0 && look.pageUrl === read.address;
+  return { kind: "read", read, site, page, later: more, known } as const;
 }
 
 /** Begins the first page of `id`, whose site joins a name that another search has too. */
@@ -306,6 +243,22 @@ const beginsAt = (id: number, page: Parameters<typeof beginRead>[1]) =>
     if (twin) yield* renameSearch(id, nameWithSite(name, new URL(page.address).host));
     return id;
   });
+
+/**
+ * Follows the list the look read, in the tab `stays` leaves it in. What keeps it from a tab of its
+ * own is told, and then the person shows more of it themselves.
+ */
+const followsFrom =
+  ({ page, failed }: Pick<FindFlowOptions, "page" | "failed">, stays: Promise<void>) =>
+  async (address: string, stop: AbortSignal) => {
+    try {
+      await stays;
+    } catch (error) {
+      failed(error);
+      return undefined;
+    }
+    return page()?.follow(address, stop);
+  };
 
 const looking = (search: number) => ({ kind: "looking", search: String(search) }) as const;
 
@@ -340,7 +293,7 @@ function starters(
   work: ReturnType<typeof works>,
   listed: ReturnType<typeof listedPages>,
 ) {
-  const { workspace, failed } = options;
+  const { workspace } = options;
   const passwords = signIns(options);
   const here = async (ask: LookHere, stop: AbortSignal): Promise<LookStarted> => {
     const { search, wishes } = ask;
@@ -351,18 +304,18 @@ function starters(
       return refused("signIn");
     }
     if (page.kind !== "read") return page;
-    const { read, site } = page;
+    const { read, site, later, known: shown } = page;
     const { stays, profile } = page.page;
-    const at = { ...read, profile, ...passwords.placeOf(ask, page.page) };
+    const at = { ...read, profile, later, ...passwords.placeOf(ask, page.page) };
     const begins = (id: number) => beginsAt(id, at);
     const adds = Effect.flatMap(addLook(searchNameOf(wishes, read.title, site), wishes), begins);
     // One the person removed meanwhile makes way for a new one.
     const id = await workspace(
       known === null ? adds : Effect.catchTag(begins(known), "SearchNotFound", () => adds),
     );
-    // The list is read already, so a page that does not open beside it ends nothing.
-    void stays().catch(failed);
-    work.begin(id, stepsOf(options, id).reads(read));
+    // The page is read already, so one that does not open beside its list ends nothing.
+    const follow = followsFrom(options, stays());
+    work.begin(id, stepsOf(options, id).reads({ read, later, known: shown, follow }));
     return looking(id);
   };
   const judge = async (search: string): Promise<LookStarted> => {
