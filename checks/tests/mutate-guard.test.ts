@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { rmSync } from "node:fs";
+import { join } from "node:path";
 import { test } from "node:test";
-import { copyGuard, mutantsOf, mutate, passes } from "../mutate-guard.ts";
+import { copyGuard, mutantsOf, mutate, passes, TESTS } from "../mutate-guard.ts";
 
 const changes = (text: string) => mutantsOf(text).map((mutant) => mutate(text, mutant));
 
@@ -36,7 +37,9 @@ void test("words, patterns, comments and types are left as they are", () => {
 void test("the copy holds what the guard and its tests use from outside its folder", async () => {
   const root = copyGuard();
   try {
-    assert.ok(await passes(root, ["packages/browser-engine/tests/guard/known-in-full.test.ts"]));
+    // These two use files of the folders above the guard's own, in src and in tests.
+    const tests = ["known-in-full.test.ts", "mentions.test.ts"].map((name) => join(TESTS, name));
+    assert.ok(await passes(root, tests));
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
