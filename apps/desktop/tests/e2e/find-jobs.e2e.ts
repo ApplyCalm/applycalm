@@ -159,9 +159,11 @@ async function leavesIt({ page, say, language, picture }: Way, userData: string)
   const { length } = jobsOf(language);
   const n = new Intl.NumberFormat(language).format(length);
   const found = say(`notice.look.found_${new Intl.PluralRules(language).select(length)}`, { n });
+  // The English page has a "Next page" that does nothing, so its list was not read to the end.
+  const ends = language === "en" ? say("notice.look.early", { what: found }) : found;
   const [notice] = told(userData);
-  assert.ok(JSON.stringify(notice).includes(found), JSON.stringify(notice));
-  await signIs(page, say, "find", found);
+  assert.ok(JSON.stringify(notice).includes(ends), JSON.stringify(notice));
+  await signIs(page, say, "find", ends);
   await picture("found-elsewhere");
   await pageRow(page, say, "find").click();
   await shown(groupOf(page, say("findJobs.look.good")), { timeout: STEP_MS });
