@@ -12,8 +12,10 @@ import {
   addLook,
   addWish,
   agreeToSite,
+  beginJudge,
   beginRead,
   endLook,
+  forgetAsked,
   forgetSite,
   type JudgedJob,
   keepJudged,
@@ -110,6 +112,9 @@ void test("a new look is a job search of the app, with its wishes and nothing re
       pageTitle: null,
       profile: null,
       lookedAt: null,
+      endedAt: null,
+      found: 0,
+      compared: null,
       total: null,
       unlinked: 0,
       onPage: 0,
@@ -306,6 +311,52 @@ void test("a look says how it ended, and one cut short by a closed app is stoppe
     assert.deepEqual([begun.stage, begun.problem, begun.resetsAt], ["reading", null, null]);
     await inStore(folder, stopLeftLooks);
     assert.equal((await inStore(folder, lookOf(search))).stage, "stopped");
+  }));
+
+const at = (ms: number) => new Date(ms).toISOString();
+
+/** What the last work of a look came to, and when it ended. */
+const lastOf = async (folder: string, search: number) => {
+  const { found, compared, endedAt } = await inStore(folder, lookOf(search));
+  return { found, compared, endedAt };
+};
+
+void test("a second reading counts its new jobs alone, and a comparison what it compared", () =>
+  inFolder(async (folder) => {
+    const search = await looked(folder);
+    assert.deepEqual(await lastOf(folder, search), { found: 2, compared: null, endedAt: null });
+    await atTime(folder, NOW + 1000, endLook(search, { stage: "done" }));
+    assert.equal((await lastOf(folder, search)).endedAt, at(NOW + 1000));
+    await atTime(folder, NOW + 2000, beginRead(search, PAGE));
+    assert.deepEqual(await lastOf(folder, search), { found: 0, compared: null, endedAt: null });
+    const third = { ...MAPS, address: "https://jobs.example.com/maps-3" };
+    await inStore(folder, keepRead(search, read([MAPS, third])));
+    assert.equal((await lastOf(folder, search)).found, 1);
+    await atTime(folder, NOW + 3000, endLook(search, { stage: "done" }));
+    await inStore(folder, beginJudge(search));
+    assert.deepEqual(await lastOf(folder, search), { found: 1, compared: 0, endedAt: null });
+    const [first] = await inStore(folder, toJudge(search));
+    assert.ok(first);
+    await inStore(folder, keepJudged(search, new Map([[first.id, JUDGED]])));
+    await atTime(folder, NOW + 4000, endLook(search, { stage: "done" }));
+    assert.deepEqual(await lastOf(folder, search), {
+      found: 1,
+      compared: 1,
+      endedAt: at(NOW + 4000),
+    });
+  }));
+
+void test("a question of a look goes once another one begins or the app closed", () =>
+  inFolder(async (folder) => {
+    const search = await looked(folder);
+    const other = await inStore(folder, addLook("Other", []));
+    const problem = async () => (await inStore(folder, lookOf(search))).problem;
+    for (const goes of [beginRead(other, PAGE), beginJudge(other), stopLeftLooks, forgetAsked]) {
+      await inStore(folder, endLook(search, { stage: "stopped", problem: "asks" }));
+      assert.equal(await problem(), "asks");
+      await inStore(folder, goes);
+      assert.equal(await problem(), null);
+    }
   }));
 
 void test("the start page lists each look with its page and jobs, the one read last first", () =>

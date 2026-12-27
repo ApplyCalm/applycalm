@@ -7,7 +7,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { IconButton, type PickerChoice, type PickerGroup, SearchPicker } from "@applycalm/ui";
 import { Schema } from "effect";
-import { type Look, LookSchema } from "../../shared/browser.ts";
+import { type Look, LookSchema, type TabState } from "../../shared/browser.ts";
+import { useFindInMenu } from "../find/FindHere.tsx";
 import { latestMoves } from "../latest.ts";
 import { pickerWords } from "../picker-words.ts";
 import { chordLabel, FIND, onMac } from "../shortcuts.ts";
@@ -92,6 +93,8 @@ interface MoreMenuProps {
   readonly more: More;
   /** Opens find on page, which takes the keys. With no page on show there is nothing to search. */
   readonly onFind: (() => void) | undefined;
+  /** The page it offers Find jobs here for, beside an application, whose toolbar has little room. */
+  readonly reads?: TabState | undefined;
   /** The browser profiles to pick from, once there is more than one. */
   readonly profiles?: readonly PickerGroup[];
   readonly onTrouble: () => void;
@@ -101,8 +104,10 @@ interface MoreMenuProps {
  * The toolbar's last button and its menu: Find on page while a page is on show, then Appearance and
  * the browser profile. A chosen look closes it, so the live page shows the look.
  */
-export function MoreMenu({ look, more, onFind, profiles = [], onTrouble }: MoreMenuProps) {
+export function MoreMenu(props: MoreMenuProps) {
+  const { look, more, onFind, reads, profiles = [], onTrouble } = props;
   const { t } = useTranslation();
+  const jobs = useFindInMenu({ state: reads, list: undefined });
   // The page behind the list is inert until the list has closed, so the find bar opens then.
   const finds = useRef(false);
   const keys = { ctrl: t("frame.keyCtrl"), shift: t("frame.keyShift") };
@@ -138,6 +143,7 @@ export function MoreMenu({ look, more, onFind, profiles = [], onTrouble }: MoreM
       onOpenChange={more.setOpen}
       groups={[
         ...(onFind === undefined ? [] : [finding]),
+        ...jobs,
         ...(look === undefined
           ? []
           : [{ label: t("browser.appearance"), choices: looks, selected: look, onPick }]),

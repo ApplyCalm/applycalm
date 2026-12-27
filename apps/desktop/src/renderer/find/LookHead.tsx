@@ -1,15 +1,26 @@
 // The top of a search's pane: its name, what is being read, and the chips that sort its list.
-import { Button, FOCUS, Icon, IconButton, SearchPicker, SidebarButton } from "@applycalm/ui";
+import {
+  Button,
+  CutText,
+  FOCUS,
+  Icon,
+  IconButton,
+  SearchPicker,
+  SidebarButton,
+} from "@applycalm/ui";
 import type { TFunction } from "i18next";
 import { ArrowLeft, Ellipsis, ExternalLink, LoaderCircle, Plus, Square } from "lucide-react";
 import { type ReactNode, use } from "react";
 import { useTranslation } from "react-i18next";
 import { type Look, WISH_MAX, WISHES_MAX } from "../../shared/find-jobs.ts";
 import { count, isolated, type Locale } from "../format.ts";
+import { useFrameData } from "../frame/frame-data.ts";
 import { RowMenuContext } from "../frame/row-menu.ts";
 import { searchMenuId } from "../frame/SearchActions.tsx";
 import { useLocale } from "../i18n.ts";
 import { pickerWords } from "../picker-words.ts";
+import { whenWords } from "../when-words.ts";
+import { FILLED } from "../workspace/composer-look.ts";
 import { useTabState } from "../workspace/LiveBrowser.tsx";
 import { ADD_CHIP, ADD_ITEM, Chip, Chips } from "./Chips.tsx";
 import { FIND_ROUTE } from "./find-route.ts";
@@ -29,29 +40,29 @@ export function ListHeader({ title, search, end }: ListHeaderProps) {
   const { t } = useTranslation();
   const menu = use(RowMenuContext);
   return (
-    <header className="flex shrink-0 items-start gap-2 px-4 pt-3">
-      <SidebarButton />
-      <div className="min-w-0 flex-1">
+    <header className="flex shrink-0 flex-col gap-1 px-4 pt-3">
+      <div className="flex min-h-8 items-center gap-2">
+        <SidebarButton />
         <a
           href={`#${FIND_ROUTE}`}
-          className={`-ms-1 inline-flex h-6 items-center gap-1 rounded-control px-1 text-small text-ink-muted hover:text-ink ${FOCUS}`}
+          className={`-ms-1 me-auto inline-flex h-6 items-center gap-1 rounded-control px-1 text-small text-ink-muted hover:text-ink ${FOCUS}`}
         >
           <Icon icon={ArrowLeft} pointing />
           {t("findJobs.title")}
         </a>
-        <h1 dir="auto" className="text-title leading-snug font-semibold wrap-anywhere">
-          {title}
-        </h1>
+        {end}
+        {search === undefined || menu === undefined ? null : (
+          <IconButton
+            name={t("searches.actions", { name: title })}
+            icon={Ellipsis}
+            aria-haspopup="dialog"
+            onClick={(event) => menu(searchMenuId(search), event.currentTarget)}
+          />
+        )}
       </div>
-      {end}
-      {search === undefined || menu === undefined ? null : (
-        <IconButton
-          name={t("searches.actions", { name: title })}
-          icon={Ellipsis}
-          aria-haspopup="dialog"
-          onClick={(event) => menu(searchMenuId(search), event.currentTarget)}
-        />
-      )}
+      <h1 className="flex text-title leading-snug font-semibold">
+        <CutText text={title} title={title} className="min-w-0" />
+      </h1>
     </header>
   );
 }
@@ -85,6 +96,12 @@ function chipName(t: TFunction, chip: Used): string {
     : t("findJobs.look.out", { label });
 }
 
+/** What a pick does to the list, which its chip then says of the list. */
+const offerName = (t: TFunction, offer: Offer): string =>
+  "label" in offer && offer.keep === "plus"
+    ? t("findJobs.look.hideMust", { label: isolated(offer.label) })
+    : chipName(t, "wish" in offer ? offer : { label: offer.label, keep: offer.keep });
+
 /** The dashed button with what the list can be sorted by, all of it saved facts. */
 function FilterPicker({
   offers,
@@ -101,7 +118,7 @@ function FilterPicker({
   const choices = offers.map((offer, at) => ({
     wish: "wish" in offer,
     value: String(at),
-    label: chipName(t, "wish" in offer ? offer : { label: offer.label, keep: offer.keep }),
+    label: offerName(t, offer),
     note: "wish" in offer ? undefined : count(offer.count, locale),
   }));
   const pick = (value: string) => {
@@ -147,13 +164,47 @@ interface LookHeadProps {
   readonly actions: LookActions;
 }
 
-export function LookHead({ look, list, actions }: LookHeadProps) {
+/** What the look does or read, and beside it the way to the page of the list. */
+function Status({ look, list, actions }: LookHeadProps) {
   const { t } = useTranslation();
   const locale = useLocale();
-  const working = isWorking(look);
+  const { now } = useFrameData();
   // The browser says itself when it does not answer.
   const onShow = useTabState(window.reportError)?.address;
-  const status = statusWords(t, look, list.unjudged, locale);
+  const opens = offersPage(look, onShow);
+  const { stage, lookedAt } = look;
+  const does = statusWords(t, look, list.unjudged, locale);
+  const words =
+    does === undefined || stage !== "reading" || lookedAt === null
+      ? does
+      : t("findJobs.look.since", {
+          what: does,
+          when: whenWords(t, new Date(lookedAt), now, locale).when,
+        });
+  return (
+    <div
+      className={words === undefined && !opens ? "hidden" : "flex min-h-8 items-center gap-2 px-4"}
+    >
+      <div role="status" className="flex min-w-0 flex-1 items-center gap-2 text-small">
+        {isWorking(look) ? (
+          <Icon icon={LoaderCircle} className="animate-spin text-link motion-reduce:animate-none" />
+        ) : null}
+        {words === undefined ? null : (
+          <span className="min-w-0 text-ink-muted wrap-anywhere">{words}</span>
+        )}
+      </div>
+      {opens ? (
+        <Button size="small" icon={ExternalLink} onClick={actions.openPage}>
+          {t("findJobs.look.page")}
+        </Button>
+      ) : null}
+    </div>
+  );
+}
+
+export function LookHead({ look, list, actions }: LookHeadProps) {
+  const { t } = useTranslation();
+  const working = isWorking(look);
   const { chips, offers } = list;
   const add =
     working || look.jobs.length === 0 || look.wishes.length >= WISHES_MAX
@@ -161,30 +212,22 @@ export function LookHead({ look, list, actions }: LookHeadProps) {
       : actions.addWish;
   const filters = offers.length > 0 || add !== undefined;
   const stop = (
-    <Button size="small" icon={Square} disabled={actions.stopping} onClick={actions.stop}>
+    <Button
+      size="small"
+      icon={Square}
+      className={FILLED}
+      disabled={actions.stopping}
+      onClick={actions.stop}
+    >
       {t("findJobs.look.stop")}
     </Button>
   );
   return (
-    <div className="flex shrink-0 flex-col gap-3 border-b border-line pb-3">
+    <div className="flex shrink-0 flex-col gap-2 border-b border-line pb-3">
       <ListHeader title={look.name} search={look.id} end={working ? stop : undefined} />
-      <div role="status" className="flex items-center gap-2 px-4 text-small empty:hidden">
-        {working ? (
-          <Icon icon={LoaderCircle} className="animate-spin text-link motion-reduce:animate-none" />
-        ) : null}
-        {status === undefined ? null : (
-          <span className="min-w-0 text-ink-muted wrap-anywhere">{status}</span>
-        )}
-      </div>
+      <Status look={look} list={list} actions={actions} />
       {working ? (
         <p className="px-4 text-small text-ink-muted">{t("findJobs.look.goesOn")}</p>
-      ) : null}
-      {offersPage(look, onShow) ? (
-        <div className="px-4">
-          <Button size="small" icon={ExternalLink} onClick={actions.openPage}>
-            {t("findJobs.look.page")}
-          </Button>
-        </div>
       ) : null}
       {chips.length === 0 && !filters ? null : (
         <div className="px-4">

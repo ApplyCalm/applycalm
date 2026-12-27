@@ -5,36 +5,39 @@ import { Button, FOCUS, Icon, PAGE_ICON, SearchPicker } from "@applycalm/ui";
 import { FileText } from "lucide-react";
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
-import { count, isolated } from "../format.ts";
-import { useLocale } from "../i18n.ts";
+import { isolated } from "../format.ts";
 import { pickerWords } from "../picker-words.ts";
 import { PageLink } from "../workspace/PageLink.tsx";
 import { addCvFrom } from "./find-route.ts";
-import type { JobCv, JobCvs, OfferedCv } from "./start-cvs.ts";
+import type { JobCv, OfferedCv } from "./start-cvs.ts";
 
-interface RowProps {
-  readonly name: string;
-  readonly note: string;
-  /** What Change changes, read aloud. */
-  readonly label: string;
-  readonly cv: OfferedCv;
+interface StartCvsProps {
+  readonly chosen: readonly JobCv[];
   readonly cvs: readonly OfferedCv[];
   readonly disabled: boolean;
-  readonly onPick: (cv: string) => void;
+  readonly onPick: (job: string, cv: string) => void;
 }
 
-function CvLine({ name, note, label, cv, cvs, disabled, onPick }: RowProps) {
+/** One job with its company and the CV that goes with it. */
+function JobLine({ row, cvs, disabled, onPick }: Omit<StartCvsProps, "chosen"> & { row: JobCv }) {
   const { t } = useTranslation();
+  const { job, cv, best } = row;
+  const named = isolated(cv.name);
   return (
-    <div className="flex items-center gap-3">
+    <li className="flex items-center gap-3 px-3 py-2">
       <Icon icon={FileText} className={PAGE_ICON.pink} />
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className="text-body font-medium wrap-anywhere">{name}</span>
-        <span className="text-small wrap-anywhere text-ink-muted">{note}</span>
+        <bdi className="text-body font-medium wrap-anywhere">{job.title}</bdi>
+        <span className="text-small wrap-anywhere text-ink-muted">
+          {[
+            ...(job.company === "" ? [] : [isolated(job.company)]),
+            best ? t("findJobs.start.bestOne", { cv: named }) : named,
+          ].join(" · ")}
+        </span>
       </span>
       <SearchPicker
         part="start-cv"
-        label={label}
+        label={t("findJobs.start.changeOne", { title: isolated(job.title) })}
         triggerClass=""
         render={<Button size="small" />}
         trigger={t("findJobs.start.change")}
@@ -47,7 +50,7 @@ function CvLine({ name, note, label, cv, cvs, disabled, onPick }: RowProps) {
               ...(one.title === "" ? {} : { description: one.title }),
             })),
             selected: cv.id,
-            onPick,
+            onPick: (picked) => onPick(job.id, picked),
           },
         ]}
         words={pickerWords(t)}
@@ -55,61 +58,23 @@ function CvLine({ name, note, label, cv, cvs, disabled, onPick }: RowProps) {
         align="end"
         popupClass="w-72"
       />
-    </div>
+    </li>
   );
 }
 
-interface StartCvsProps {
-  readonly chosen: JobCvs;
-  readonly cvs: readonly OfferedCv[];
-  readonly disabled: boolean;
-  readonly onPick: (jobs: readonly JobCv[], cv: string) => void;
-}
-
-/** One line for all the jobs where one CV fits each best, or a line for each job. */
-export function StartCvs({ chosen, cvs, disabled, onPick }: StartCvsProps) {
+/** A line for each job, which scroll in a box of their own so what follows stays in view. */
+export function StartCvs({ chosen, ...rest }: StartCvsProps) {
   const { t } = useTranslation();
-  const locale = useLocale();
-  const { rows, together } = chosen;
-  const [first] = rows;
-  if (first === undefined) return null;
-  const many = rows.length;
-  const n = count(many, locale);
-  const notes =
-    many === 2
-      ? { best: t("findJobs.start.bestBoth"), goes: t("findJobs.start.goesBoth") }
-      : {
-          best: t("findJobs.start.best", { count: many, n }),
-          goes: t("findJobs.start.goes", { count: many, n }),
-        };
-  if (together)
-    return (
-      <CvLine
-        name={first.cv.name}
-        note={rows.every(({ best }) => best) ? notes.best : notes.goes}
-        label={t("findJobs.start.changeAll")}
-        cv={first.cv}
-        cvs={cvs}
-        disabled={disabled}
-        onPick={(cv) => onPick(rows, cv)}
-      />
-    );
-  return rows.map((row) => {
-    const { job, cv, best } = row;
-    const named = isolated(cv.name);
-    return (
-      <CvLine
-        key={job.id}
-        name={job.title}
-        note={best ? t("findJobs.start.bestOne", { cv: named }) : named}
-        label={t("findJobs.start.changeOne", { title: isolated(job.title) })}
-        cv={cv}
-        cvs={cvs}
-        disabled={disabled}
-        onPick={(picked) => onPick([row], picked)}
-      />
-    );
-  });
+  return (
+    <ul
+      aria-label={t("findJobs.start.list")}
+      className="flex max-h-64 shrink-0 flex-col divide-y divide-line overflow-y-auto rounded-card border border-line"
+    >
+      {chosen.map((row) => (
+        <JobLine key={row.job.id} row={row} {...rest} />
+      ))}
+    </ul>
+  );
 }
 
 /** What the person does with no CV yet. Their ticks stay for when they come back. */

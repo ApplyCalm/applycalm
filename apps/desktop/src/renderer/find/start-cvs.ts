@@ -14,19 +14,15 @@ export interface JobCv {
   readonly best: boolean;
 }
 
-export interface JobCvs {
-  readonly rows: readonly JobCv[];
-  /** Whether one row stands for them all, as one CV was the best for each. */
-  readonly together: boolean;
-}
-
 /** The CV of each of `jobs`. One nobody compared takes the first of `cvs`, the one used last. */
-export function jobCvs(jobs: readonly FoundJob[], cvs: readonly OfferedCv[], picks: Picks): JobCvs {
+export function jobCvs(
+  jobs: readonly FoundJob[],
+  cvs: readonly OfferedCv[],
+  picks: Picks,
+): readonly JobCv[] {
   const offered = (id: string | null | undefined) => cvs.find((cv) => cv.id === id);
-  const proposed = jobs.map((job) => offered(job.cv) ?? cvs[0]);
-  const rows = jobs.flatMap((job, at) => {
-    const cv = offered(picks.get(job.id)) ?? proposed[at];
+  return jobs.flatMap((job) => {
+    const cv = offered(picks.get(job.id)) ?? offered(job.cv) ?? cvs[0];
     return cv === undefined ? [] : [{ job, cv, best: cv.id === job.cv }];
   });
-  return { rows, together: new Set(proposed.map((cv) => cv?.id)).size === 1 };
 }

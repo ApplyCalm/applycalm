@@ -22,6 +22,7 @@ import { LookHead } from "./LookHead.tsx";
 import { Begun, LookNotice } from "./LookNotice.tsx";
 import { StartDialog } from "./StartDialog.tsx";
 import { useChosen } from "./use-chosen.ts";
+import { WaitingRows } from "./WaitingRows.tsx";
 
 /** What an answer leaves out, in words with its number. */
 function answerWords(
@@ -94,7 +95,14 @@ function Trouble({ actions }: { readonly actions: LookActions }) {
   return <SaveNotice onDismiss={dismiss}>{words[trouble]}</SaveNotice>;
 }
 
-function Foot({ chosen, onStart }: { readonly chosen: number; readonly onStart: () => void }) {
+interface FootProps {
+  readonly chosen: number;
+  /** How many the person ticked that were left out since. */
+  readonly gone: number;
+  readonly onStart: () => void;
+}
+
+function Foot({ chosen, gone, onStart }: FootProps) {
   const { t } = useTranslation();
   const locale = useLocale();
   const n = count(chosen, locale);
@@ -104,9 +112,16 @@ function Foot({ chosen, onStart }: { readonly chosen: number; readonly onStart: 
       : t("findJobs.look.chosen", { count: chosen, n });
   return (
     <footer className="flex shrink-0 items-center justify-between gap-3 border-t border-line px-4 py-3">
-      <p role="status" className="text-small">
-        {chosen === 0 ? t("findJobs.look.choose", { max: count(CHOSEN_MAX, locale) }) : picked}
-      </p>
+      <div role="status" className="flex min-w-0 flex-col text-small">
+        <p>
+          {chosen === 0 ? t("findJobs.look.choose", { max: count(CHOSEN_MAX, locale) }) : picked}
+        </p>
+        {gone === 0 ? null : (
+          <p className="text-ink-muted">
+            {t("findJobs.look.tickGone", { count: gone, n: count(gone, locale) })}
+          </p>
+        )}
+      </div>
       <Button kind="main" disabled={chosen === 0} aria-haspopup="dialog" onClick={onStart}>
         {chosen === 0
           ? t("findJobs.look.prepareNone")
@@ -184,7 +199,7 @@ export function LookPane({ look, state, cover }: LookPaneProps) {
   const list = foundList(look);
   useSeesLook(look);
   const actions = useLookActions(look, list.unjudged);
-  const { jobs, chosen, tick, made, setMade, began } = useChosen(look, list);
+  const { jobs, chosen, gone, tick, made, setMade, began } = useChosen(look, list);
   // The jobs as the person pressed, so one that gets its application meanwhile stays in the question.
   const [asks, setAsks] = useState<readonly FoundJob[]>();
   useEffect(() => {
@@ -208,11 +223,12 @@ export function LookPane({ look, state, cover }: LookPaneProps) {
             <Question key={question.label} fact={question} answer={actions.answer} />
           )}
         </div>
+        {look.stage === "reading" && look.jobs.length === 0 ? <WaitingRows /> : null}
         <Groups look={look} list={list} rows={rows} />
       </div>
       {made === undefined ? null : <Begun made={made} onDismiss={() => setMade(undefined)} />}
       {look.jobs.length === 0 ? null : (
-        <Foot chosen={chosen.length} onStart={() => setAsks(jobs)} />
+        <Foot chosen={chosen.length} gone={gone} onStart={() => setAsks(jobs)} />
       )}
       {asks === undefined ? null : (
         <StartDialog

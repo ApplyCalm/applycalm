@@ -6,8 +6,11 @@ import {
   addLook,
   addWish,
   agreeToSite,
+  ASKS,
+  beginJudge,
   beginRead,
   endLook,
+  forgetAsked,
   keepJudged,
   keepRead,
   type LookEnd,
@@ -36,6 +39,7 @@ import {
 } from "./cv-import-flow.ts";
 import { providerLabel, type Unfound } from "./cv-import-run.ts";
 import type { OpenPage, PageRead } from "./find-page.ts";
+import { nowOf } from "./find-view.ts";
 import {
   cvsToJudge,
   judgingTurn,
@@ -43,7 +47,7 @@ import {
   readingTurn,
   type TurnHow,
 } from "./find-turns.ts";
-import type { LookNews } from "./look-notice.ts";
+import type { LookTold } from "./look-notice.ts";
 import { oneAtATime } from "./one-at-a-time.ts";
 import type { Agreed } from "./run-agent.ts";
 import { stillShown } from "./stand-in.ts";
@@ -55,8 +59,8 @@ export interface FindFlowOptions extends AgentTurnOptions {
   readonly page: () => OpenPage | undefined;
   /** Tells the page that a look changed. */
   readonly changed: () => void;
-  /** Tells the person how the look of `search` ended, unless they stopped it. */
-  readonly told: (search: number, news: LookNews) => void;
+  /** Tells the person how a look ended, unless they stopped it. */
+  readonly told: (told: LookTold) => void;
   readonly failed: (error: unknown) => void;
 }
 
@@ -154,14 +158,15 @@ function stepsOf(options: FindFlowOptions, search: number) {
   return { reads, judges: judges(new Set()) };
 }
 
-/** What the person hears of an end, and nothing of one of their own. */
-function newsOf(ended: LookEnd | Asked): LookNews | undefined {
-  if ("ask" in ended) return "asks";
-  const { stage, problem } = ended;
-  if (stage === "stopped") return undefined;
-  if (problem === "noList" || problem === "nothingNew") return "none";
-  return stage === "done" ? "found" : "cut";
-}
+/** What the person hears of a look that ended, and nothing of one they stopped. */
+const newsOf = (search: number) =>
+  Effect.map(lookOf(search), (look): LookTold | undefined => {
+    const { name, stage, problem, found, compared } = look;
+    const news = nowOf(look);
+    if (news === "reading" || news === "comparing" || news === "ended") return undefined;
+    if (stage === "stopped" && problem !== ASKS) return undefined;
+    return { search, name, news, jobs: compared ?? found };
+  });
 
 interface Work {
   readonly search: number;
@@ -174,18 +179,20 @@ function works({ workspace, changed, told, failed }: FindFlowOptions) {
   let now: Work | undefined;
   let waits: (Asked & { readonly search: number }) | undefined;
   let closed = false;
+  const ends = async (search: number, ended: LookEnd) => {
+    await workspace(endLook(search, ended));
+    const news = await workspace(newsOf(search));
+    if (news !== undefined) told(news);
+  };
   const run = async (search: number, rest: Rest, how: TurnHow) => {
     try {
       const ended = await rest(how);
       if ("ask" in ended) waits = { ...ended, search };
-      await workspace(endLook(search, "ask" in ended ? { stage: "stopped" } : ended));
-      const news = newsOf(ended);
-      if (news !== undefined) told(search, news);
+      await ends(search, "ask" in ended ? { stage: "stopped", problem: ASKS } : ended);
     } catch (error) {
       // The person removed the search while its page was read.
       if (error instanceof SearchNotFound) return;
-      await workspace(endLook(search, failedBy("stopped")));
-      told(search, "cut");
+      await ends(search, failedBy("stopped"));
       failed(error);
     }
   };
@@ -205,8 +212,9 @@ function works({ workspace, changed, told, failed }: FindFlowOptions) {
       void done.catch(failed);
       changed();
     },
-    forget: () => {
+    forget: async () => {
       waits = undefined;
+      await workspace(forgetAsked);
       changed();
     },
     stop: async (search?: number) => {
@@ -303,7 +311,7 @@ function starters(options: FindFlowOptions, work: ReturnType<typeof works>) {
   };
   const judge = async (search: string): Promise<LookStarted> => {
     const id = Number(search);
-    await workspace(endLook(id, { stage: "judging" }));
+    await workspace(beginJudge(id));
     work.begin(id, stepsOf(options, id).judges);
     return looking(id);
   };
@@ -318,7 +326,8 @@ function starters(options: FindFlowOptions, work: ReturnType<typeof works>) {
     const id = Number(search);
     const asked = work.waits(id);
     // An answer to a question about another agent is no yes to this one.
-    if (!asked || !currentQuestion(options, asked.ask, options.agentOf(undefined))) work.forget();
+    if (!asked || !currentQuestion(options, asked.ask, options.agentOf(undefined)))
+      await work.forget();
     else {
       const agreed = await keepYes(options, asked.ask, new AbortController().signal);
       await workspace(endLook(id, { stage: asked.stage }));

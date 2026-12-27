@@ -32,9 +32,9 @@ void test("an end is told once, with whether it found jobs, was cut short or ask
     limit: { resetsAt: "2026-12-27T18:00:00.000Z" },
   });
   const cases = [
-    ["1 found", [() => fakeHarness([LISTED]), () => fakeHarness([judged(2)])]],
-    ["1 cut", [() => fakeHarness([], { fails: limit })]],
-    ["1 asks", [() => fakeHarness([], { fails: new ProviderNotConfirmed(PROVIDER) })]],
+    ["1 found 2", [() => fakeHarness([LISTED]), () => fakeHarness([judged(2)])]],
+    ["1 cut 0", [() => fakeHarness([], { fails: limit })]],
+    ["1 asks 0", [() => fakeHarness([], { fails: new ProviderNotConfirmed(PROVIDER) })]],
   ] as const;
   for (const [news, turns] of cases) assert.deepEqual(await heard(turns), [news]);
 });
@@ -52,7 +52,23 @@ void test("a page with nothing new says so", async () => {
   await look(search);
   await flow.here({ ...HERE, search: String(search) });
   assert.equal((await look(search)).problem, "nothingNew");
-  assert.deepEqual(seen.told, [`${search} found`, `${search} none`]);
+  assert.deepEqual(seen.told, [`${search} found 2`, `${search} none 0`]);
+});
+
+void test("something added is told as a comparison, with how many jobs it compared", async () => {
+  const { flow, look, workspace, seen } = await flowOn({
+    turns: [
+      () => fakeHarness([LISTED]),
+      () => fakeHarness([judged(2)]),
+      () => fakeHarness([judged(2)]),
+    ],
+  });
+  await workspace(addEntry(ENTRY));
+  const search = started(await flow.here(HERE));
+  await look(search);
+  await flow.addWish({ search: String(search), text: "Four days a week" });
+  await look(search);
+  assert.deepEqual(seen.told, [`${search} found 2`, `${search} compared 2`]);
 });
 
 void test("one the person stopped is no news to them", { timeout: 20_000 }, async () => {

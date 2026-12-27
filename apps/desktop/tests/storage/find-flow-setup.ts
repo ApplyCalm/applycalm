@@ -139,7 +139,7 @@ export async function flowOn(given: Given = {}) {
     changed: () => {
       seen.changes += 1;
     },
-    told: (search, news) => seen.told.push(`${search} ${news}`),
+    told: ({ search, news, jobs }) => seen.told.push(`${search} ${news} ${jobs}`),
     failed: (error) => seen.failures.push(error),
   });
   const look = async (search: number) => {

@@ -1,13 +1,24 @@
 // The searches the person made for jobs, and the employers they follow, under the box of Find jobs.
-import { Button, FOCUS, Icon } from "@applycalm/ui";
-import { ChevronRight, ExternalLink, LoaderCircle, RotateCcw } from "lucide-react";
+import { Button, FOCUS, Icon, IconButton } from "@applycalm/ui";
+import {
+  ChevronRight,
+  CircleAlert,
+  CircleStop,
+  ExternalLink,
+  LoaderCircle,
+  RotateCcw,
+  Trash2,
+} from "lucide-react";
 import { type ReactNode, use, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ListedLook } from "../../shared/find-jobs.ts";
+import type { Settings } from "../../shared/settings.ts";
 import { EMPLOYERS_ROUTE, useFollowed } from "../employers/use-followed.ts";
 import { count, isolated } from "../format.ts";
 import { useFrameData } from "../frame/frame-data.ts";
 import { PageAddressContext } from "../frame/page-address.ts";
+import { useSearchActions } from "../frame/SearchActions.tsx";
+import { looksNow } from "../frame/visits.ts";
 import { useLocale } from "../i18n.ts";
 import { whenWords } from "../when-words.ts";
 import { lookHash } from "./find-route.ts";
@@ -45,38 +56,56 @@ function Row({ href, name, about, end, button }: RowProps) {
   );
 }
 
+const TURNS = "animate-spin text-link motion-reduce:animate-none";
+
+/** What a look does or where it was, and first that it stopped early or needs the person's yes. */
+function About({ look }: { readonly look: ListedLook }) {
+  const { t } = useTranslation();
+  const locale = useLocale();
+  const frame = useFrameData();
+  const { now, site, lookedAt } = look;
+  const mark = looksNow(look)
+    ? { icon: LoaderCircle, tone: TURNS, words: t("findJobs.atWork") }
+    : now === "asks"
+      ? { icon: CircleAlert, tone: "text-attention", words: t("findJobs.needsYes") }
+      : now === "cut"
+        ? { icon: CircleStop, tone: "text-ink-muted", words: t("findJobs.cutShort") }
+        : undefined;
+  const { when } = lookedAt === null ? {} : whenWords(t, new Date(lookedAt), frame.now, locale);
+  const looked =
+    site === null || when === undefined
+      ? t("findJobs.notYet")
+      : t("findJobs.looked", { site: isolated(site), when });
+  if (mark === undefined) return looked;
+  return (
+    <span className="flex items-center gap-1.5">
+      <Icon icon={mark.icon} className={mark.tone} />
+      {looksNow(look) ? mark.words : [mark.words, looked].join(" · ")}
+    </span>
+  );
+}
+
 interface LookRowProps {
   readonly look: ListedLook;
   /** Opens the page its list was read from, beside the list. */
   readonly onOpen: (search: string) => void;
+  /** Asks whether to remove the search, and hears the button that asked. */
+  readonly onRemove: (search: string, anchor: HTMLElement) => void;
 }
 
-function LookRow({ look, onOpen }: LookRowProps) {
+function LookRow({ look, onOpen, onRemove }: LookRowProps) {
   const { t } = useTranslation();
   const locale = useLocale();
-  const { now } = useFrameData();
-  const { id, name, stage, site, lookedAt, jobs } = look;
-  const working = stage === "reading" || stage === "judging";
-  const when = lookedAt === null ? undefined : whenWords(t, new Date(lookedAt), now, locale).when;
-  const about = working ? (
-    <span className="flex items-center gap-1.5">
-      <Icon icon={LoaderCircle} className="animate-spin text-link motion-reduce:animate-none" />
-      {t("findJobs.atWork")}
-    </span>
-  ) : site === null || when === undefined ? (
-    t("findJobs.notYet")
-  ) : (
-    t("findJobs.looked", { site: isolated(site), when })
-  );
+  const { id, name, site, jobs } = look;
   return (
     <Row
       href={lookHash(id)}
       name={name}
-      about={about}
+      about={<About look={look} />}
       end={jobs === 0 ? undefined : t("findJobs.jobs", { count: jobs, n: count(jobs, locale) })}
       button={
-        site === null || working ? undefined : (
-          <div className="px-4 py-2">
+        <div className="flex items-center gap-1 px-4 py-2">
+          {site === null || looksNow(look) ? null : (
             <Button
               size="small"
               icon={ExternalLink}
@@ -85,8 +114,14 @@ function LookRow({ look, onOpen }: LookRowProps) {
             >
               {t("findJobs.look.page")}
             </Button>
-          </div>
-        )
+          )}
+          <IconButton
+            icon={Trash2}
+            name={t("findJobs.removeSearch", { name: isolated(name) })}
+            aria-haspopup="dialog"
+            onClick={(event) => onRemove(id, event.currentTarget)}
+          />
+        </div>
       }
     />
   );
@@ -130,10 +165,17 @@ function useListPage() {
   return { failed, open };
 }
 
-export function SavedLooks() {
+export function SavedLooks({ settings }: { readonly settings: Settings }) {
   const { t } = useTranslation();
   const { now, again } = useLooks();
   const { failed, open } = useListPage();
+  const { searches } = useFrameData();
+  // The question of its folder's menu in the sidebar.
+  const { ask, dialog } = useSearchActions(settings);
+  const remove = (id: string, anchor: HTMLElement) => {
+    const search = searches?.find((one) => one.id === id);
+    if (search !== undefined) ask({ kind: "remove", search, anchor });
+  };
   const looks = now !== undefined && "value" in now ? now.value : [];
   return (
     <section aria-labelledby="find-searches" className="flex flex-col gap-3">
@@ -155,10 +197,11 @@ export function SavedLooks() {
       ) : null}
       <ul className="overflow-hidden rounded-card border border-line bg-raised">
         {looks.map((look) => (
-          <LookRow key={look.id} look={look} onOpen={open} />
+          <LookRow key={look.id} look={look} onOpen={open} onRemove={remove} />
         ))}
         <EmployersRow />
       </ul>
+      {dialog}
     </section>
   );
 }

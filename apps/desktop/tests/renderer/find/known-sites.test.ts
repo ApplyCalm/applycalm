@@ -6,7 +6,7 @@ import { knownSites } from "../../../src/renderer/find/known-sites.ts";
 const look = (id: string, site: string | null) => ({
   id,
   name: `Search ${id}`,
-  stage: "done" as const,
+  now: "found" as const,
   site,
   lookedAt: null,
   jobs: 1,

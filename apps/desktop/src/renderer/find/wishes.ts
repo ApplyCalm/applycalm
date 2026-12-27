@@ -24,6 +24,16 @@ export function withWishes(
   return all.length > WISHES_MAX ? "most" : all;
 }
 
+/**
+ * What the chips that are on and the words still in the box look for. The person's own words come
+ * first, as a search is named by them.
+ */
+export function soughtIn(chips: readonly SoughtChip[], written: string) {
+  const on = (own: boolean) =>
+    chips.filter((chip) => chip.on && (chip.kind === "own") === own).map(({ text }) => text);
+  return withWishes([], [...partsOf(written), ...on(true), ...on(false)]);
+}
+
 export interface Tongue {
   readonly t: TFunction;
   readonly language: Language;

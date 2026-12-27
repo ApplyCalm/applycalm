@@ -91,9 +91,8 @@ function OwnProblem({ look, problem, actions, list }: NoticeProps & { readonly p
   return (
     <Notice icon={UserRound} iconClass="text-attention" title={t("findJobs.state.noProfileTitle")}>
       <p className="text-small text-ink-muted">{t("findJobs.state.noProfile")}</p>
-      <div className="mt-2 flex flex-wrap items-center gap-2 *:mt-0">
+      <div className="mt-2">
         <PageLink to={addCvFrom(look.id)} words={t("findJobs.state.addCv")} />
-        {again}
       </div>
     </Notice>
   );
@@ -114,7 +113,12 @@ function Refused({ look, state, actions }: NoticeProps) {
       account={settings.agentSetup}
       again={actions.again}
       off={pick.saving}
-      picker={<LookAgent state={state} onPick={pick.onPick} />}
+      picker={
+        // As tall as the button beside it.
+        <div className="min-w-0 [&_[data-part=agent-picker]]:h-8">
+          <LookAgent state={state} onPick={pick.onPick} />
+        </div>
+      }
       words={{
         again: t("findJobs.tryAgain"),
         usageLimit: t("findJobs.state.limit"),

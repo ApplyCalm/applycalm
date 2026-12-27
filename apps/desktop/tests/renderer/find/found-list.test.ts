@@ -9,6 +9,7 @@ import {
   namesPay,
   stillTicked,
   ticked,
+  untickedBy,
   whysOf,
 } from "../../../src/renderer/find/found-list.ts";
 
@@ -44,6 +45,7 @@ const look = (jobs: readonly FoundJob[], given: Partial<Look> = {}): Look => ({
   site: "jobs.example.com",
   elsewhere: false,
   lookedAt: "2026-12-03T14:00:00.000Z",
+  endedAt: "2026-12-03T14:02:00.000Z",
   total: null,
   unlinked: 0,
   onPage: 0,
@@ -188,5 +190,9 @@ void test("a job an answer leaves out loses its tick, and one ticked there keeps
   assert.deepEqual(
     stillTicked(ticks, without).map(({ id }) => id),
     ["2", "3"],
+  );
+  assert.deepEqual(
+    [foundList(look(jobs)), without].map((list) => untickedBy(ticks, list)),
+    [0, 1],
   );
 });

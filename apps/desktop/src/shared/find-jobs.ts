@@ -4,7 +4,7 @@ import { Line, LookStage } from "@applycalm/core/job-looks";
 import { Schema } from "effect";
 import { RefusedReasonSchema } from "./import.ts";
 import { ApplicationIdSchema } from "./job.ts";
-import { SearchIdSchema } from "./searches.ts";
+import { LookNowSchema, SearchIdSchema } from "./searches.ts";
 import { ShownAgentSchema } from "./shown-agent.ts";
 
 /** The most jobs one yes starts. */
@@ -70,6 +70,7 @@ const LookSchema = Schema.Struct({
   /** Whether some of its jobs are on another site than that. */
   elsewhere: Schema.Boolean,
   lookedAt: Schema.NullOr(Schema.String),
+  endedAt: Schema.NullOr(Schema.String),
   total: Schema.NullOr(Schema.Int),
   unlinked: Schema.Int,
   /** How many jobs of the page read last are in the list, and how many like them are not yet. */
@@ -84,7 +85,7 @@ export const parseLook = Schema.decodeUnknownSync(Schema.NullOr(LookSchema));
 const ListedLookSchema = Schema.Struct({
   id: SearchIdSchema,
   name: Schema.String,
-  stage: LookStage,
+  now: LookNowSchema,
   site: Schema.NullOr(Schema.String),
   lookedAt: Schema.NullOr(Schema.String),
   jobs: Schema.Int,

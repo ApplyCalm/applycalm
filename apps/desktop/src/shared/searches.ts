@@ -3,6 +3,22 @@
 import { Schema } from "effect";
 import { agentParts, ApplicationIdSchema, PickedAgentSchema } from "./job.ts";
 
+/**
+ * What a look for jobs does now or how its last work ended: with new jobs or `none`, with jobs
+ * `compared`, at a question to the person, or `cut` early. `ended` is one with nothing to tell.
+ */
+export const LookNowSchema = Schema.Literals([
+  "reading",
+  "comparing",
+  "found",
+  "compared",
+  "none",
+  "asks",
+  "cut",
+  "ended",
+]);
+export type LookNow = typeof LookNowSchema.Type;
+
 export const SEARCH_NAME_MAX = 80;
 export const SearchIdSchema = Schema.String.check(Schema.isPattern(/^\d{1,9}$/));
 
@@ -16,10 +32,12 @@ const SavedSearchSchema = Schema.Struct({
   /** Its look for jobs, or null for one that only holds applications. */
   look: Schema.NullOr(
     Schema.Struct({
-      /** Whether a page is read or its jobs are compared now, or how it ended: `cut` early. */
-      now: Schema.Literals(["reading", "comparing", "cut", "ended"]),
+      now: LookNowSchema,
       jobs: Schema.Int,
+      /** How many of them its last work found or compared. */
+      about: Schema.Int,
       lookedAt: Schema.NullOr(Schema.String),
+      endedAt: Schema.NullOr(Schema.String),
     }),
   ),
 });

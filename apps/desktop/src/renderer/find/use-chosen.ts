@@ -1,7 +1,7 @@
 // The jobs of a list the person ticked, and what their last yes made of them.
 import { useState } from "react";
 import type { Look } from "../../shared/find-jobs.ts";
-import { type FoundList, stillTicked, type Ticked, ticked } from "./found-list.ts";
+import { type FoundList, stillTicked, type Ticked, ticked, untickedBy } from "./found-list.ts";
 
 // Kept by search, so the ticks are there still when the person comes back from adding a CV.
 const keptTicks = new Map<string, readonly Ticked[]>();
@@ -25,6 +25,8 @@ export function useChosen(look: Look, list: FoundList) {
   return {
     jobs,
     chosen,
+    /** How many they ticked that were left out since, until the next tick. */
+    gone: untickedBy(ticks, list),
     tick: (job: string) => {
       setMade(undefined);
       setTicks(ticked(chosen, job, look.jobs).map((id) => ({ id, leftOut: leftOut(id) })));

@@ -131,6 +131,10 @@ export function stillTicked(ticks: readonly Ticked[], { out }: FoundList): reado
   return ticks.filter(({ id, leftOut }) => leftOut || !gone.has(id));
 }
 
+/** How many ticks of the person's went as their job was left out, by a comparison or a filter. */
+export const untickedBy = (ticks: readonly Ticked[], list: FoundList): number =>
+  ticks.length - stillTicked(ticks, list).length;
+
 /** The ids chosen once the person pressed the tick of `id`. */
 export function ticked(
   chosen: readonly string[],
