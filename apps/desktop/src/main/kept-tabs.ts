@@ -1,5 +1,6 @@
 // The browser each application's page stays in. A page that waits for the person, as a filled form
 // does, stays as it is while the next application's turn works in another one (ARCHITECTURE §4.1).
+import { startedIn } from "@applycalm/browser-engine/page-started";
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
 import type { WebContents } from "electron";
 
@@ -149,7 +150,10 @@ function shelf<T extends Tabs>(sets: TabSets<T>, holds: Holds, opened: Opened<T>
   const now: { agents: T | undefined } = { agents: undefined };
   const isFree = (page: Page) => {
     const owner = tabOwners.ownerOf(page.id);
-    return owner === undefined || !holds(owner);
+    if (owner !== undefined) return !holds(owner);
+    // A form begun where no application is yet waits for the person. One that an application left
+    // behind, as it was archived, waits for nobody.
+    return !startedIn(page.id) || tabOwners.lastOwnerOf(page.id) !== undefined;
   };
   const free = (one: T) => isFree(one.page) && !sets.looked(one);
   /** Whether no page there waits for the person, nor one opened from it. */
