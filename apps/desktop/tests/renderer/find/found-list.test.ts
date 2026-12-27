@@ -1,0 +1,110 @@
+// What the page of found jobs draws from a look (ARCHITECTURE §6.6). Made-up data only (AGENTS.md,
+// rule 8).
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import type { FoundJob, Look } from "../../../src/shared/find-jobs.ts";
+import { foundList, ticked } from "../../../src/renderer/find/found-list.ts";
+
+const PAY = "From €70,000 a year";
+const german = { label: "German", kind: "must" as const, quote: "Deutsch C1" };
+const plus = { ...german, kind: "plus" as const };
+
+const job = (id: string, given: Partial<FoundJob> = {}): FoundJob => ({
+  id,
+  title: `Engineer ${id}`,
+  company: "Kestrel Maps",
+  place: "Berlin",
+  pay: "",
+  wishes: { [PAY]: "yes" },
+  facts: [],
+  verdict: "good",
+  fits: null,
+  gap: null,
+  application: null,
+  ...given,
+});
+const look = (jobs: readonly FoundJob[], given: Partial<Look> = {}): Look => ({
+  id: "4",
+  name: "Maps",
+  wishes: [{ text: PAY, on: true }],
+  filters: [],
+  stage: "done",
+  problem: null,
+  resetsAt: null,
+  provider: null,
+  site: "jobs.example.com",
+  lookedAt: "2026-12-03T14:00:00.000Z",
+  total: null,
+  unlinked: 0,
+  jobs,
+  ...given,
+});
+const ids = (rows: readonly { readonly job: FoundJob }[]) => rows.map((row) => row.job.id);
+
+void test("the jobs stand in three groups, each in the order of the page", () => {
+  const list = foundList(
+    look([
+      job("1", { wishes: { [PAY]: "unknown" } }),
+      job("2"),
+      job("3", { wishes: { [PAY]: "no" } }),
+      job("4", { verdict: null }),
+      job("5"),
+    ]),
+  );
+  assert.deepEqual(
+    [ids(list.good), ids(list.look), ids(list.out)],
+    [["2", "5"], ["1", "4"], ["3"]],
+  );
+  assert.deepEqual(list.look[0]?.missing, [PAY]);
+  assert.deepEqual(list.out[0]?.because, { wish: PAY });
+  assert.equal(list.unjudged, 1);
+});
+
+void test("each wish and answer in use is a chip, and what is off is offered again", () => {
+  const jobs = [job("1", { facts: [german] }), job("2", { facts: [plus] }), job("3")];
+  const using = foundList(look(jobs, { filters: [{ label: "German", keep: "out" }] }));
+  assert.deepEqual(using.chips, [{ wish: PAY }, { label: "German", keep: "out" }]);
+  assert.deepEqual(using.offers, []);
+
+  const off = foundList(
+    look(jobs, {
+      wishes: [{ text: PAY, on: false }],
+      filters: [{ label: "German", keep: "show" }],
+    }),
+  );
+  assert.deepEqual(off.chips, []);
+  assert.deepEqual(off.offers, [
+    { wish: PAY },
+    { label: "German", keep: "out", count: 2 },
+    { label: "German", keep: "plus", count: 1 },
+    { label: "German", keep: "only", count: 2 },
+  ]);
+});
+
+void test("only a fact some jobs demand and some welcome offers to keep the ones that welcome it", () => {
+  const { offers } = foundList(look([job("1", { facts: [german] }), job("2")]));
+  assert.deepEqual(offers, [
+    { label: "German", keep: "out", count: 1 },
+    { label: "German", keep: "only", count: 1 },
+  ]);
+});
+
+void test("a question waits until its page was read, and then stands alone", () => {
+  const jobs = [job("1", { facts: [german] }), job("2")];
+  const filters = [{ label: "German", keep: "ask" as const }];
+  assert.equal(foundList(look(jobs, { filters })).question?.label, "German");
+  assert.equal(foundList(look(jobs, { filters, stage: "reading" })).question, undefined);
+  assert.equal(foundList(look(jobs, { filters, stage: "judging" })).question?.label, "German");
+});
+
+void test("a tick is the person's, at most ten, and never on a job applied to already", () => {
+  const jobs = Array.from({ length: 12 }, (_, at) => job(String(at + 1)));
+  let chosen: readonly string[] = [];
+  for (const { id } of jobs) chosen = ticked(chosen, id, jobs);
+  assert.deepEqual(chosen, ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"]);
+  assert.equal(ticked(chosen, "3", jobs).includes("3"), false);
+  const taken = [job("1", { application: "9" }), job("2")];
+  assert.deepEqual(ticked([], "1", taken), []);
+  // One that got an application of its own since is no longer chosen.
+  assert.deepEqual(ticked(["1"], "2", taken), ["2"]);
+});

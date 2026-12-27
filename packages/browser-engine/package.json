@@ -23,6 +23,8 @@
     "./frames": "./src/frames.ts",
     "./held": "./src/held.ts",
     "./links": "./src/links.ts",
+    "./listed-page": "./src/listed-page.ts",
+    "./private-page": "./src/private-page.ts",
     "./look": "./src/look.ts",
     "./navigate": "./src/navigate.ts",
     "./resolver": "./src/resolver.ts",

@@ -1,4 +1,5 @@
 import type { ApplyCalmBridge } from "../shared/bridge.ts";
+import type { FindBridge } from "../shared/find-jobs.ts";
 import type { FloatingBridge } from "../shared/floating-tab.ts";
 import type { FollowUpBridge } from "../shared/follow-ups.ts";
 import type { ForkCalls } from "../shared/forks.ts";
@@ -26,6 +27,7 @@ declare global {
     readonly applycalm: ApplyCalmBridge &
       FollowUpBridge &
       ScoutBridge &
+      FindBridge &
       LineBridge &
       LimitBridge &
       UsageBridge &

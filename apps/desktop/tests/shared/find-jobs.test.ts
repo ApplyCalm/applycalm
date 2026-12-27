@@ -1,0 +1,59 @@
+// What the page may ask of the search for jobs, before the main process does any of it (AGENTS.md,
+// rule 26).
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { Schema } from "effect";
+import {
+  CHOSEN_MAX,
+  JobRowIdSchema,
+  LookHereSchema,
+  NewLookSchema,
+  SetFilterSchema,
+  StartChosenSchema,
+  WISH_MAX,
+  WISHES_MAX,
+} from "../../src/shared/find-jobs.ts";
+
+const takes = <S extends Schema.Top>(schema: S, input: unknown) => Schema.is(schema)(input);
+
+void test("a yes starts from one to ten jobs, each named once by its number", () => {
+  const ids = Array.from({ length: CHOSEN_MAX }, (_, at) => String(at + 1));
+  const yes = { search: "4", jobs: ids, goOn: true };
+  assert.equal(CHOSEN_MAX, 10);
+  assert.ok(takes(StartChosenSchema, yes));
+  assert.ok(!takes(StartChosenSchema, { ...yes, jobs: [] }));
+  assert.ok(!takes(StartChosenSchema, { ...yes, jobs: [...ids, "11"] }));
+  assert.ok(!takes(StartChosenSchema, { ...yes, jobs: ["1", "1"] }));
+  assert.ok(!takes(StartChosenSchema, { ...yes, jobs: ["https://jobs.example.com/1"] }));
+});
+
+void test("a wish is some words on one line, and a look has at most a dozen", () => {
+  const decode = Schema.decodeUnknownSync(NewLookSchema);
+  assert.deepEqual(decode({ wishes: ["  مهندس واجهات  "] }), { wishes: ["مهندس واجهات"] });
+  assert.ok(!takes(NewLookSchema, { wishes: [] }));
+  assert.ok(!takes(NewLookSchema, { wishes: [""] }));
+  assert.ok(!takes(NewLookSchema, { wishes: ["two\nlines"] }));
+  assert.ok(!takes(NewLookSchema, { wishes: ["x".repeat(WISH_MAX + 1)] }));
+  const many = Array.from({ length: WISHES_MAX + 1 }, (_, at) => `Wish ${String(at)}`);
+  assert.ok(!takes(NewLookSchema, { wishes: many }));
+});
+
+void test("the page never gives an address to read, only the site whose card it shows", () => {
+  const ask = { search: null, wishes: [], agreed: null };
+  assert.ok(takes(LookHereSchema, ask));
+  assert.ok(takes(LookHereSchema, { ...ask, search: "4", agreed: "jobs.example.com" }));
+  assert.ok(!takes(LookHereSchema, { ...ask, agreed: "https://jobs.example.com/list" }));
+});
+
+void test("a job is opened by its number, and the list's own page by none", () => {
+  assert.ok(takes(JobRowIdSchema, { search: "4", job: "2" }));
+  assert.ok(takes(JobRowIdSchema, { search: "4", job: null }));
+  assert.ok(!takes(JobRowIdSchema, { search: "4", job: "https://jobs.example.com/1" }));
+});
+
+void test("the page answers a question or sets a filter, and never opens a question itself", () => {
+  const set = { search: "4", label: "German" };
+  for (const keep of ["out", "plus", "only", "show"])
+    assert.ok(takes(SetFilterSchema, { ...set, keep }));
+  assert.ok(!takes(SetFilterSchema, { ...set, keep: "ask" }));
+});

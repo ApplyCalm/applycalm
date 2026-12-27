@@ -91,7 +91,7 @@ export const addedTo = <E, R>(searchId: number | null, adding: Effect.Effect<num
     return yield* sql.withTransaction(added);
   });
 
-/** Removes a search. Its applications stay, in no search. */
+/** Removes a search with the jobs found for it. Its applications stay, in no search. */
 export const removeSearch = (id: number) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
@@ -99,6 +99,8 @@ export const removeSearch = (id: number) =>
       yield* ensureSearch(id);
       yield* sql`UPDATE thread_state SET search_id = NULL WHERE search_id = ${id}`;
       yield* sql`DELETE FROM search_agents WHERE search_id = ${id}`;
+      yield* sql`DELETE FROM found_jobs WHERE search_id = ${id}`;
+      yield* sql`DELETE FROM job_looks WHERE search_id = ${id}`;
       yield* sql`DELETE FROM saved_searches WHERE id = ${id}`;
     });
     yield* sql.withTransaction(removing);

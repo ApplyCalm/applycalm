@@ -21,7 +21,6 @@ import {
   SCOUT_CHANNELS,
   type ScoutBridge,
 } from "../shared/scout.ts";
-import { LINK_CHANNELS, parseJobLink } from "../shared/job-link.ts";
 import { parseHelperAsked } from "../shared/helper-calls.ts";
 import {
   parseApplicationId,
@@ -75,7 +74,9 @@ import { agentCalls } from "./agent-calls.ts";
 import { cvChoiceCalls } from "./cv-choice.ts";
 import { importCalls } from "./cv-import.ts";
 import { formCalls } from "./form-calls.ts";
+import { findBridge } from "./find-jobs.ts";
 import { lineBridge } from "./line.ts";
+import { linkCalls } from "./link-calls.ts";
 import { profilesBridge } from "./browser-profiles.ts";
 import { providerCalls } from "./provider-calls.ts";
 import { tabPictureCalls } from "./tab-pictures.ts";
@@ -89,6 +90,7 @@ const bridge: ApplyCalmBridge & FollowUpBridge & ScoutBridge = {
   ...profilesBridge,
   ...providerCalls,
   ...tabPictureCalls,
+  ...linkCalls,
   getSettings: async () => parseLoadedSettings(await ipcRenderer.invoke(CHANNELS.getSettings)),
   changeSettings: async (change) =>
     parseSettings(await ipcRenderer.invoke(CHANNELS.changeSettings, change)),
@@ -366,13 +368,6 @@ const bridge: ApplyCalmBridge & FollowUpBridge & ScoutBridge = {
     ipcRenderer.on(FOLLOW_UP_CHANNELS.open, receive);
     return () => ipcRenderer.off(FOLLOW_UP_CHANNELS.open, receive);
   },
-  takeJobLink: async () => parseJobLink(await ipcRenderer.invoke(LINK_CHANNELS.take)) ?? undefined,
-  onJobLink: (listener) => {
-    const receive = () => listener();
-    ipcRenderer.on(LINK_CHANNELS.came, receive);
-    return () => ipcRenderer.off(LINK_CHANNELS.came, receive);
-  },
-  copyJobBookmark: () => answeredTrue(LINK_CHANNELS.copyBookmark),
   getErrors: async () => parseErrorsSeen(await ipcRenderer.invoke(CHANNELS.getErrors)) ?? undefined,
   dismissErrors: () => done(CHANNELS.dismissErrors),
   showErrorLog: () => done(CHANNELS.showErrorLog),
@@ -388,4 +383,5 @@ window.addEventListener("focus", () => {
   void done(CHANNELS.getPiModels, "retire");
   void done(CHANNELS.getOpenCodeModels, "retire");
 });
-contextBridge.exposeInMainWorld("applycalm", { ...bridge, ...lineBridge, ...boxCalls });
+const calls = { ...bridge, ...lineBridge, ...boxCalls, ...findBridge };
+contextBridge.exposeInMainWorld("applycalm", calls);

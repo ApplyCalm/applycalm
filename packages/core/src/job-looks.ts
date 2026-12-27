@@ -1,0 +1,325 @@
+// The lists of jobs an agent read for a person (ARCHITECTURE §6.6). A list belongs to one job
+// search of the app, so the applications made from it are grouped there. The words of each job are
+// what its page showed, and never the agent's.
+import { Clock, Effect, Option, Schema } from "effect";
+import { SqlClient, SqlSchema } from "effect/sql";
+import { Fact, Filter, Holds, Verdict, Wish } from "./job-groups.ts";
+import { addSearch, SearchNotFound } from "./searches.ts";
+
+/**
+ * How far a look came. `new` is one whose person has opened no page yet, and `stopped` one the
+ * person ended, or the app when it closed.
+ */
+export const LookStage = Schema.Literals([
+  "new",
+  "reading",
+  "judging",
+  "done",
+  "stopped",
+  "failed",
+]);
+
+/** A line on why a job fits or what it lacks, with the posting's words it stands on. */
+export const Line = Schema.Struct({ text: Schema.String, quote: Schema.String });
+
+const Wishes = Schema.Record(Schema.String, Holds);
+const read = {
+  address: Schema.String,
+  title: Schema.String,
+  /** Each of these is empty when the list does not say it. */
+  company: Schema.String,
+  place: Schema.String,
+  pay: Schema.String,
+  words: Schema.String,
+};
+
+/** A job as the reading turn found it, each part checked against its page. */
+export interface ReadJob extends Schema.Struct.Type<typeof read> {
+  readonly wishes: typeof Wishes.Type;
+  readonly facts: readonly (typeof Fact.Type)[];
+}
+
+/** What the judging turn says of a job. */
+export interface JudgedJob {
+  readonly verdict: typeof Verdict.Type;
+  readonly fits: typeof Line.Type | null;
+  readonly gap: typeof Line.Type | null;
+}
+
+export interface ReadPage {
+  readonly jobs: readonly ReadJob[];
+  /** The facts to ask the person about. */
+  readonly questions: readonly string[];
+  /** How many jobs the site says it has, when it says so. */
+  readonly total: number | null;
+  /** How many jobs of the page have no link of their own. */
+  readonly unlinked: number;
+}
+
+const StoredJob = Schema.Struct({
+  id: Schema.Int,
+  ...read,
+  wishes: Schema.fromJsonString(Wishes),
+  facts: Schema.fromJsonString(Schema.Array(Fact)),
+  verdict: Schema.NullOr(Verdict),
+  fits: Schema.NullOr(Schema.fromJsonString(Line)),
+  gap: Schema.NullOr(Schema.fromJsonString(Line)),
+  /** The latest application on the job's address. */
+  application: Schema.NullOr(Schema.Int),
+});
+
+/** Every job of a look, in the order its pages showed them. */
+const jobsOf = (search: number) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const list = SqlSchema.findAll({
+      Request: Schema.Int,
+      Result: StoredJob,
+      execute: (id) => sql`
+        SELECT id, address, title, company, place, pay, words, wishes_json AS wishes,
+          facts_json AS facts, verdict, fits_json AS fits, gap_json AS gap,
+          (SELECT MAX(a.id) FROM applications a WHERE a.source_url = found_jobs.address) AS application
+        FROM found_jobs WHERE search_id = ${id} ORDER BY id
+      `,
+    });
+    return yield* list(search);
+  });
+
+const StoredLook = Schema.Struct({
+  id: Schema.Int,
+  name: Schema.String,
+  wishes: Schema.fromJsonString(Schema.Array(Wish)),
+  filters: Schema.fromJsonString(Schema.Array(Filter)),
+  stage: LookStage,
+  /** Why it gave less than the person asked for, in the app's own word for it. */
+  problem: Schema.NullOr(Schema.String),
+  /** When the usage limit it ended at resets, where the tool said. */
+  resetsAt: Schema.NullOr(Schema.String),
+  pageUrl: Schema.NullOr(Schema.String),
+  pageTitle: Schema.NullOr(Schema.String),
+  lookedAt: Schema.NullOr(Schema.String),
+  total: Schema.NullOr(Schema.Int),
+  unlinked: Schema.Int,
+});
+
+/** The look of a job search, without its jobs. */
+const storedLook = (search: number) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const find = SqlSchema.findOneOption({
+      Request: Schema.Int,
+      Result: StoredLook,
+      execute: (id) => sql`
+        SELECT s.id, s.name, l.wishes_json AS wishes, l.filters_json AS filters, l.stage,
+          l.problem, l.resets_at AS resetsAt, l.page_url AS pageUrl, l.page_title AS pageTitle, l.looked_at AS lookedAt,
+          l.total, l.unlinked
+        FROM job_looks l JOIN saved_searches s ON s.id = l.search_id WHERE s.id = ${id}
+      `,
+    });
+    const found = yield* find(search);
+    if (Option.isNone(found)) return yield* new SearchNotFound({ id: search });
+    return found.value;
+  });
+
+export const lookOf = (search: number) =>
+  Effect.gen(function* () {
+    return { ...(yield* storedLook(search)), jobs: yield* jobsOf(search) };
+  });
+
+const Listed = Schema.Struct({
+  id: Schema.Int,
+  name: Schema.String,
+  stage: LookStage,
+  pageUrl: Schema.NullOr(Schema.String),
+  lookedAt: Schema.NullOr(Schema.String),
+  jobs: Schema.Int,
+});
+
+/** Every look with how many jobs it holds, the one whose page was read last first. */
+export const listLooks = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  const list = SqlSchema.findAll({
+    Request: Schema.Void,
+    Result: Listed,
+    execute: () => sql`
+      SELECT s.id, s.name, l.stage, l.page_url AS pageUrl, l.looked_at AS lookedAt,
+        (SELECT COUNT(*) FROM found_jobs j WHERE j.search_id = s.id) AS jobs
+      FROM job_looks l JOIN saved_searches s ON s.id = l.search_id
+      ORDER BY l.looked_at DESC NULLS LAST, s.id DESC
+    `,
+  });
+  return yield* list();
+});
+
+/** Saves a job search with what the person looks for in it, and answers with its id. */
+export const addLook = (name: string, wishes: readonly string[]) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const adding = Effect.gen(function* () {
+      const search = yield* addSearch(name);
+      const row = {
+        search_id: search,
+        wishes_json: JSON.stringify([...new Set(wishes)].map((text) => ({ text, on: true }))),
+        filters_json: "[]",
+        stage: "new",
+      };
+      yield* sql`INSERT INTO job_looks ${sql.insert(row)}`;
+      return search;
+    });
+    return yield* sql.withTransaction(adding);
+  });
+
+/** Counts the page as looked at now, by its address and title. */
+export const beginRead = (
+  search: number,
+  page: { readonly address: string; readonly title: string },
+) =>
+  Effect.gen(function* () {
+    yield* storedLook(search);
+    const sql = yield* SqlClient.SqlClient;
+    const begun = {
+      stage: "reading",
+      problem: null,
+      resets_at: null,
+      page_url: page.address,
+      page_title: page.title,
+      looked_at: new Date(yield* Clock.currentTimeMillis).toISOString(),
+    };
+    yield* sql`UPDATE job_looks SET ${sql.update(begun)} WHERE search_id = ${search}`;
+  });
+
+/** Keeps one job. A job whose words changed is judged again. */
+const keepJob = (search: number, { wishes, facts, ...job }: ReadJob) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const row = {
+      search_id: search,
+      ...job,
+      wishes_json: JSON.stringify(wishes),
+      facts_json: JSON.stringify(facts),
+    };
+    yield* sql`
+      INSERT INTO found_jobs ${sql.insert(row)}
+      ON CONFLICT (search_id, address) DO UPDATE SET
+        title = excluded.title, company = excluded.company, place = excluded.place,
+        pay = excluded.pay, wishes_json = excluded.wishes_json, facts_json = excluded.facts_json,
+        verdict = CASE words WHEN excluded.words THEN verdict END,
+        fits_json = CASE words WHEN excluded.words THEN fits_json END,
+        gap_json = CASE words WHEN excluded.words THEN gap_json END,
+        words = excluded.words
+    `;
+  });
+
+/**
+ * Keeps what the reading turn found on a page, after which the jobs are judged. A question the
+ * person has met already, answered or not, is not asked again.
+ */
+export const keepRead = (search: number, { jobs, questions, total, unlinked }: ReadPage) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const keeping = Effect.gen(function* () {
+      const { filters } = yield* storedLook(search);
+      for (const job of jobs) yield* keepJob(search, job);
+      const met = new Set(filters.map(({ label }) => label));
+      const asked = [...new Set(questions)].filter((label) => !met.has(label));
+      const kept = {
+        stage: "judging",
+        total,
+        unlinked,
+        filters_json: JSON.stringify([
+          ...filters,
+          ...asked.map((label): Filter => ({ label, keep: "ask" })),
+        ]),
+      };
+      yield* sql`UPDATE job_looks SET ${sql.update(kept)} WHERE search_id = ${search}`;
+    });
+    yield* sql.withTransaction(keeping);
+  });
+
+/** The jobs of a look that nobody judged yet. */
+export const toJudge = (search: number) =>
+  Effect.map(jobsOf(search), (jobs) => jobs.filter(({ verdict }) => verdict === null));
+
+/** Keeps what the judging turn says, by the id of each job. */
+export const keepJudged = (search: number, judged: ReadonlyMap<number, JudgedJob>) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const keeping = Effect.gen(function* () {
+      for (const [id, { verdict, fits, gap }] of judged) {
+        const said = {
+          verdict,
+          fits_json: fits && JSON.stringify(fits),
+          gap_json: gap && JSON.stringify(gap),
+        };
+        yield* sql`
+          UPDATE found_jobs SET ${sql.update(said)} WHERE id = ${id} AND search_id = ${search}
+        `;
+      }
+    });
+    yield* sql.withTransaction(keeping);
+  });
+
+/** How a look or a part of it ended. */
+export interface LookEnd {
+  readonly stage: "reading" | "judging" | "done" | "stopped" | "failed";
+  readonly problem?: string;
+  readonly resetsAt?: string;
+}
+
+export const endLook = (search: number, { stage, problem, resetsAt }: LookEnd) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const ended = { stage, problem: problem ?? null, resets_at: resetsAt ?? null };
+    yield* sql`UPDATE job_looks SET ${sql.update(ended)} WHERE search_id = ${search}`;
+  });
+
+/** Counts each look an app that closed left at work as stopped, so its page offers to go on. */
+export const stopLeftLooks = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  yield* sql`UPDATE job_looks SET stage = 'stopped' WHERE stage IN ('reading', 'judging')`;
+});
+
+/** Turns a wish on or off. */
+export const setWish = (search: number, text: string, on: boolean) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const { wishes } = yield* storedLook(search);
+    const changed = wishes.map((wish) => (wish.text === text ? { text, on } : wish));
+    yield* sql`
+      UPDATE job_looks SET wishes_json = ${JSON.stringify(changed)} WHERE search_id = ${search}
+    `;
+  });
+
+/** Sets what the person says about jobs with a fact, in place of what they said before. */
+export const setFilter = (search: number, filter: Filter) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const { filters } = yield* storedLook(search);
+    const met = filters.some(({ label }) => label === filter.label);
+    const changed = met
+      ? filters.map((each) => (each.label === filter.label ? filter : each))
+      : [...filters, filter];
+    yield* sql`
+      UPDATE job_looks SET filters_json = ${JSON.stringify(changed)} WHERE search_id = ${search}
+    `;
+  });
+
+/** The jobs of `ids` in this look that no application stands on yet. */
+export const toStart = (search: number, ids: readonly number[]) =>
+  Effect.map(jobsOf(search), (jobs) =>
+    jobs.filter(({ id, application }) => application === null && ids.includes(id)),
+  );
+
+/** Whether the person let the agent read lists of jobs on `host`. */
+export const siteAgreed = (host: string) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    return (yield* sql`SELECT host FROM list_sites WHERE host = ${host}`).length > 0;
+  });
+
+export const agreeToSite = (host: string) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const row = { host, agreed_at: new Date(yield* Clock.currentTimeMillis).toISOString() };
+    yield* sql`INSERT INTO list_sites ${sql.insert(row)} ON CONFLICT (host) DO NOTHING`;
+  });

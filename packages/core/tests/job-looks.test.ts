@@ -1,0 +1,269 @@
+// The lists of jobs an agent read for a person, kept in the job search they belong to
+// (ARCHITECTURE §6.6). Made-up data only (AGENTS.md, rule 8).
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { Effect } from "effect";
+import { addApplication } from "../src/applications.ts";
+import { deleteApplication } from "../src/delete.ts";
+import { join } from "node:path";
+import {
+  addLook,
+  agreeToSite,
+  beginRead,
+  endLook,
+  type JudgedJob,
+  keepJudged,
+  keepRead,
+  listLooks,
+  lookOf,
+  type ReadJob,
+  setFilter,
+  setWish,
+  siteAgreed,
+  stopLeftLooks,
+  toJudge,
+  toStart,
+} from "../src/job-looks.ts";
+import { listSearches, removeSearch, SearchNotFound } from "../src/searches.ts";
+import { atTime, failure, inStore, KESTREL, NOW } from "./filling.ts";
+import { inFolder } from "./folder.ts";
+
+const REMOTE = "Berlin or remote";
+const PAGE = { address: "https://jobs.example.com/list?q=maps", title: "Map jobs" };
+const MAPS: ReadJob = {
+  address: "https://jobs.example.com/maps-1",
+  title: "Frontend Engineer, Maps",
+  company: "Kestrel Maps",
+  place: "Berlin",
+  pay: "",
+  words: "Frontend Engineer, Maps Kestrel Maps Berlin TypeScript every day",
+  wishes: { [REMOTE]: "yes" },
+  facts: [{ label: "German", kind: "plus", quote: "TypeScript every day" }],
+};
+const ARABIC: ReadJob = {
+  address: "https://jobs.example.com/maps-2",
+  title: "مهندس واجهات",
+  company: "دار الخرائط",
+  place: "القاهرة",
+  pay: "٤٠ ألف جنيه",
+  words: "مهندس واجهات دار الخرائط القاهرة ٤٠ ألف جنيه",
+  wishes: { [REMOTE]: "no" },
+  facts: [],
+};
+const read = (jobs: readonly ReadJob[], questions: readonly string[] = []) => ({
+  jobs,
+  questions,
+  total: 310,
+  unlinked: 2,
+});
+const JUDGED: JudgedJob = {
+  verdict: "good",
+  fits: { text: "You write TypeScript", quote: "TypeScript every day" },
+  gap: null,
+};
+
+/** A search whose page was read at NOW and gave both jobs. */
+async function looked(folder: string) {
+  const search = await inStore(folder, addLook("Maps", [REMOTE]));
+  await atTime(folder, NOW, beginRead(search, PAGE));
+  await atTime(folder, NOW, keepRead(search, read([MAPS, ARABIC], ["German"])));
+  return search;
+}
+
+void test("a new look is a job search of the app, with its wishes and nothing read", () =>
+  inFolder(async (folder) => {
+    const search = await inStore(folder, addLook("Maps", [REMOTE, "From €70,000 a year"]));
+    assert.deepEqual(await inStore(folder, listSearches), [{ id: search, name: "Maps" }]);
+    assert.deepEqual(await inStore(folder, lookOf(search)), {
+      id: search,
+      name: "Maps",
+      wishes: [
+        { text: REMOTE, on: true },
+        { text: "From €70,000 a year", on: true },
+      ],
+      filters: [],
+      stage: "new",
+      problem: null,
+      resetsAt: null,
+      pageUrl: null,
+      pageTitle: null,
+      lookedAt: null,
+      total: null,
+      unlinked: 0,
+      jobs: [],
+    });
+    assert.ok((await failure(folder, lookOf(search + 1))) instanceof SearchNotFound);
+  }));
+
+void test("a page read keeps its jobs in their order, its count and the questions to ask", () =>
+  inFolder(async (folder) => {
+    const search = await looked(folder);
+    const look = await inStore(folder, lookOf(search));
+    assert.equal(look.stage, "judging");
+    assert.deepEqual(
+      [look.pageUrl, look.pageTitle, look.lookedAt, look.total, look.unlinked],
+      [PAGE.address, PAGE.title, new Date(NOW).toISOString(), 310, 2],
+    );
+    assert.deepEqual(look.filters, [{ label: "German", keep: "ask" }]);
+    assert.deepEqual(
+      look.jobs.map(({ id: _id, ...job }) => job),
+      [MAPS, ARABIC].map((job) => ({
+        ...job,
+        verdict: null,
+        fits: null,
+        gap: null,
+        application: null,
+      })),
+    );
+  }));
+
+void test("the same address on a second page is one row, which keeps what was judged", () =>
+  inFolder(async (folder) => {
+    const search = await looked(folder);
+    const [first] = (await inStore(folder, lookOf(search))).jobs;
+    assert.ok(first);
+    await inStore(folder, keepJudged(search, new Map([[first.id, JUDGED]])));
+    await inStore(folder, setFilter(search, { label: "German", keep: "out" }));
+    const again = { ...MAPS, pay: "€72,000" };
+    const third = { ...MAPS, address: "https://jobs.example.com/maps-3" };
+    await inStore(folder, keepRead(search, read([again, third], ["German", "Agency"])));
+    const look = await inStore(folder, lookOf(search));
+    assert.deepEqual(
+      look.jobs.map(({ address, pay, verdict }) => [address, pay, verdict]),
+      [
+        [MAPS.address, "€72,000", "good"],
+        [ARABIC.address, ARABIC.pay, null],
+        [third.address, "", null],
+      ],
+    );
+    // What the person answered stays answered.
+    assert.deepEqual(look.filters, [
+      { label: "German", keep: "out" },
+      { label: "Agency", keep: "ask" },
+    ]);
+  }));
+
+void test("a job whose words changed on the page is judged again", () =>
+  inFolder(async (folder) => {
+    const search = await looked(folder);
+    const [first] = (await inStore(folder, lookOf(search))).jobs;
+    assert.ok(first);
+    await inStore(folder, keepJudged(search, new Map([[first.id, JUDGED]])));
+    await inStore(folder, keepRead(search, read([{ ...MAPS, words: "Now something else" }])));
+    const [changed] = (await inStore(folder, lookOf(search))).jobs;
+    assert.deepEqual([changed?.verdict, changed?.fits, changed?.gap], [null, null, null]);
+  }));
+
+void test("what the judging turn says is kept for the jobs of that search alone", () =>
+  inFolder(async (folder) => {
+    const search = await looked(folder);
+    const other = await looked(folder);
+    const [first, second] = await inStore(folder, toJudge(search));
+    assert.ok(first && second);
+    const gap = { text: "Asks for Arabic", quote: "مهندس واجهات" };
+    const out: JudgedJob = { verdict: "out", fits: null, gap };
+    const judged = new Map([
+      [first.id, JUDGED],
+      [second.id, out],
+    ]);
+    await inStore(folder, keepJudged(other, judged));
+    assert.equal((await inStore(folder, toJudge(search))).length, 2);
+    await inStore(folder, keepJudged(search, judged));
+    assert.deepEqual(await inStore(folder, toJudge(search)), []);
+    const { jobs } = await inStore(folder, lookOf(search));
+    assert.deepEqual(
+      jobs.map(({ verdict, fits, gap: lacks }) => ({ verdict, fits, gap: lacks })),
+      [JUDGED, out],
+    );
+  }));
+
+void test("a wish goes off and on, and a filter is set, changed and taken off", () =>
+  inFolder(async (folder) => {
+    const search = await looked(folder);
+    await inStore(folder, setWish(search, REMOTE, false));
+    await inStore(folder, setFilter(search, { label: "German", keep: "plus" }));
+    await inStore(folder, setFilter(search, { label: "Agency", keep: "out" }));
+    const changed = await inStore(folder, lookOf(search));
+    assert.deepEqual(changed.wishes, [{ text: REMOTE, on: false }]);
+    assert.deepEqual(changed.filters, [
+      { label: "German", keep: "plus" },
+      { label: "Agency", keep: "out" },
+    ]);
+    await inStore(folder, setWish(search, REMOTE, true));
+    await inStore(folder, setFilter(search, { label: "German", keep: "show" }));
+    const back = await inStore(folder, lookOf(search));
+    assert.deepEqual(back.wishes, [{ text: REMOTE, on: true }]);
+    assert.deepEqual(back.filters[0], { label: "German", keep: "show" });
+  }));
+
+void test("a job is ready to start until an application stands on its address", () =>
+  inFolder(async (folder) => {
+    const search = await looked(folder);
+    const { jobs } = await inStore(folder, lookOf(search));
+    const ids = jobs.map(({ id }) => id);
+    const ready = Effect.map(toStart(search, ids), (all) => all.map(({ title }) => title));
+    assert.deepEqual(await inStore(folder, ready), [MAPS.title, ARABIC.title]);
+    const application = await inStore(
+      folder,
+      addApplication({ ...KESTREL, sourceUrl: MAPS.address }),
+    );
+    assert.deepEqual(await inStore(folder, ready), [ARABIC.title]);
+    assert.equal((await inStore(folder, lookOf(search))).jobs[0]?.application, application);
+    // Once the person deletes the application, they may choose the job again.
+    await inStore(folder, deleteApplication(folder, application, join(folder, "aside")));
+    assert.deepEqual(await inStore(folder, ready), [MAPS.title, ARABIC.title]);
+    const other = await inStore(folder, addLook("Other", []));
+    assert.deepEqual(await inStore(folder, toStart(other, ids)), []);
+  }));
+
+void test("a look says how it ended, and one cut short by a closed app is stopped", () =>
+  inFolder(async (folder) => {
+    const search = await looked(folder);
+    const resetsAt = "2026-12-03T18:00:00.000Z";
+    await inStore(folder, endLook(search, { stage: "failed", problem: "usageLimit", resetsAt }));
+    const ended = await inStore(folder, lookOf(search));
+    assert.deepEqual(
+      [ended.stage, ended.problem, ended.resetsAt],
+      ["failed", "usageLimit", resetsAt],
+    );
+    await inStore(folder, stopLeftLooks);
+    assert.equal((await inStore(folder, lookOf(search))).stage, "failed");
+    await atTime(folder, NOW, beginRead(search, PAGE));
+    const begun = await inStore(folder, lookOf(search));
+    assert.deepEqual([begun.stage, begun.problem, begun.resetsAt], ["reading", null, null]);
+    await inStore(folder, stopLeftLooks);
+    assert.equal((await inStore(folder, lookOf(search))).stage, "stopped");
+  }));
+
+void test("the start page lists each look with its page and jobs, the one read last first", () =>
+  inFolder(async (folder) => {
+    const first = await looked(folder);
+    const second = await inStore(folder, addLook("Not read", []));
+    const third = await inStore(folder, addLook("Later", []));
+    await atTime(folder, NOW + 1000, beginRead(third, PAGE));
+    assert.deepEqual(
+      (await inStore(folder, listLooks)).map(({ id, jobs, stage }) => [id, jobs, stage]),
+      [
+        [third, 0, "reading"],
+        [first, 2, "judging"],
+        [second, 0, "new"],
+      ],
+    );
+  }));
+
+void test("removing the job search removes its list", () =>
+  inFolder(async (folder) => {
+    const search = await looked(folder);
+    await inStore(folder, removeSearch(search));
+    assert.deepEqual(await inStore(folder, listLooks), []);
+    assert.ok((await failure(folder, lookOf(search))) instanceof SearchNotFound);
+  }));
+
+void test("a site is agreed to once, by its own name alone", () =>
+  inFolder(async (folder) => {
+    assert.equal(await inStore(folder, siteAgreed("jobs.example.com")), false);
+    await inStore(folder, agreeToSite("jobs.example.com"));
+    await inStore(folder, agreeToSite("jobs.example.com"));
+    assert.equal(await inStore(folder, siteAgreed("jobs.example.com")), true);
+    assert.equal(await inStore(folder, siteAgreed("other.example.com")), false);
+  }));
