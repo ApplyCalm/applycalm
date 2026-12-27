@@ -90,6 +90,8 @@ export const HAIRLINE = 1;
 export const EDGE = 2;
 /** How much is left of a part that takes no press now, as in T3 Code. */
 export const OFF = 0.45;
+/** A picture from before the connection was lost, which the person can still read. */
+export const OLD = 0.65;
 /** How much is left of a main button while a finger is on it. */
 export const PRESSED = 0.8;
 

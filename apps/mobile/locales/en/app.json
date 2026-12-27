@@ -377,6 +377,8 @@
     "noPage": "No page open"
   },
   "live": {
+    "late": "No picture of this page has come yet. If it stays so, look at the page on your computer.",
+    "working": "The agent is working. Take control to stop it and use this page.",
     "title": "Live page",
     "open": "Open the page",
     "loading": "The page is loading",
@@ -386,8 +388,7 @@
     "gone": "This page is no longer open here",
     "goneHelp": "If you sent the form, look on your computer to see whether it arrived.",
     "back": "Back to the application",
-    "old": "Not connected. This is the page as it was, and nothing on it can be pressed.",
-    "free": "Take control to use this page.",
+    "old": "Not connected. Trying again…",
     "held": "ApplyCalm held this form and has not sent it. Read it, then press Send it.",
     "takeToSend": "ApplyCalm held this form and has not sent it. Take control to send it.",
     "stands": "This page takes no taps while its form waits. Press Send it, or go on at your computer.",

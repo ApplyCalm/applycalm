@@ -7,7 +7,7 @@ import type { LivePage } from "../../live/live-page.ts";
 import type { Frame, PageShown } from "../../live/page-shown.ts";
 import { Spinner } from "../../parts/Spinner.tsx";
 import { useColours } from "../../theme/look.tsx";
-import { OFF } from "../../theme/tokens.ts";
+import { OLD } from "../../theme/tokens.ts";
 
 /** Few enough bytes at a time for one call to take. */
 const CHUNK = 8192;
@@ -87,7 +87,7 @@ export function PagePicture({ page, shown, typing }: PagePictureProps) {
         style={{
           width: "100%",
           height: "100%",
-          opacity: old ? OFF : 1,
+          opacity: old ? OLD : 1,
           transformOrigin: [0, 0, 0],
           transform: [{ translateX: x }, { translateY: y }, { scale: zoom }],
         }}

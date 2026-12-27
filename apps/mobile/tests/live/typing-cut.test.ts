@@ -21,7 +21,7 @@ import {
 
 /** The line the screen draws under the page, which it tells the page of as it does. */
 function draws({ at, page }: Watching): Line | undefined {
-  const around = { asks: false, held: false, working: false, review: false, reader: false };
+  const around = { asks: false, held: false, working: false, review: false, late: false };
   const shown = page.shown();
   const drawn = shown.drawn !== undefined;
   const line = lineOf({ ...shown, ...around, drawn, ended: undefined, ready: at.link.isOpen() });
@@ -66,7 +66,7 @@ void test("a person who put the phone away while it was cut off reads so on the 
     assert.equal(draws(now), "cut");
     // They read it with the page before them.
     leavesAndReturns(page);
-    assert.equal(draws(now), "free");
+    assert.equal(draws(now), undefined);
   }),
 );
 
