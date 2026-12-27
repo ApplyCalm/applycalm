@@ -7,6 +7,8 @@ import type { AgentChanged } from "./use-composer-send.ts";
 
 export interface LinkStarterOptions {
   readonly start: (sent: string, to: StartJob["to"]) => Promise<StartJobResult>;
+  /** Told of each job that started, also once the person left the page. */
+  readonly started?: () => void;
   readonly open: (application: string) => void;
   /** Checks whether the location is still on the new-application screen before applying a reply. */
   readonly stillHere?: () => boolean;
@@ -41,6 +43,7 @@ export function linkStarter(options: LinkStarterOptions): LinkStarter {
       try {
         const result = await options.start(sent, to);
         if (result.kind === "agentChanged") return { reason: "agentChanged" };
+        if (result.kind === "started") options.started?.();
         if (left || options.stillHere?.() === false) return undefined;
         if (result.kind === "started") options.open(result.application);
         return undefined;

@@ -1,13 +1,10 @@
 // The calls that keep an agent the person picked.
 import { ipcRenderer } from "electron";
-import { type ApplyCalmBridge, CHANNELS } from "../shared/bridge.ts";
-import { parseNewAgent } from "../shared/new-agent.ts";
+import { CHANNELS } from "../shared/bridge.ts";
+import { type AgentPicks, parseNewAgent } from "../shared/new-agent.ts";
 import { answeredTrue, done } from "./send.ts";
 
-export const agentCalls: Pick<
-  ApplyCalmBridge,
-  "pickJobAgent" | "pickNewAgent" | "pickSearchAgent" | "dropSearchAgent"
-> = {
+export const agentCalls: AgentPicks = {
   pickJobAgent: (pick) => answeredTrue(CHANNELS.pickJobAgent, pick),
   pickNewAgent: async (pick) =>
     parseNewAgent(await ipcRenderer.invoke(CHANNELS.pickNewAgent, pick)),

@@ -28,7 +28,6 @@ import type {
   QuestionAnswer,
   Agent,
   AgentMessage,
-  AgentPick,
   SaveTabJobResult,
   SearchLink,
   SiteAnswer,
@@ -37,7 +36,7 @@ import type {
 import type { AskedSite } from "./asked-site.ts";
 import { JOB_STOP_CHANNELS } from "./job-channels.ts";
 import type { MessageCalls } from "./job-queued.ts";
-import type { NewAgentPick } from "./new-agent.ts";
+import type { AgentPicks } from "./new-agent.ts";
 import type { StartJob, ToNamed } from "./shown-agent.ts";
 import type {
   DocumentAsk,
@@ -94,13 +93,7 @@ import type {
   ConfirmedSite,
   ExportResult,
 } from "./settings-info.ts";
-import type {
-  MoveSearch,
-  PutInSearch,
-  RenameSearch,
-  SavedSearch,
-  SearchAgentPick,
-} from "./searches.ts";
+import type { MoveSearch, PutInSearch, RenameSearch, SavedSearch } from "./searches.ts";
 import type { PhonesBridge } from "./phones.ts";
 import { THREAD_CHANNELS, type ThreadsBridge } from "./threads.ts";
 import type { BackupBridge } from "./backup.ts";
@@ -259,6 +252,7 @@ export interface ApplyCalmBridge
     ApprovalCalls,
     BackupBridge,
     CvChoiceCalls,
+    AgentPicks,
     ErrorsBridge,
     JobLinkBridge,
     JobStops,
@@ -339,8 +333,10 @@ export interface ApplyCalmBridge
   readonly addCvFiles: (files: readonly DroppedFile[]) => Promise<readonly CvFileRow[]>;
   /** Takes a file out of the import and answers with the files left. */
   readonly removeCvFile: (id: string) => Promise<readonly CvFileRow[]>;
-  /** Runs the agent on the files the import read, and answers with what it found. */
-  /** Reads the CVs with `to`, the agent the page names, or answers that it is no longer that one. */
+  /**
+   * Runs `to`, the agent the page names, on the files the import read, and answers with what it
+   * found, or that the usual agent is another by now.
+   */
   readonly findCvEntries: (to: Agent) => Promise<FindResult>;
   /** Keeps the provider the last run asked about, as the person confirmed it, and finds again. */
   readonly confirmCodexProvider: () => Promise<FindResult>;
@@ -372,13 +368,6 @@ export interface ApplyCalmBridge
   readonly removeSearch: (search: string) => Promise<void>;
   /** Puts an application in a job search, or in none. */
   readonly putInSearch: (input: PutInSearch) => Promise<void>;
-  /**
-   * Keeps the part of the agent the person picked for a job search's new applications, or answers
-   * false when the picker showed an earlier one. The applications already there keep theirs.
-   */
-  readonly pickSearchAgent: (pick: SearchAgentPick) => Promise<boolean>;
-  /** Lets a job search follow Settings' agent again. */
-  readonly dropSearchAgent: (search: string) => Promise<void>;
   /** Calls `listener` when a job search is made, renamed, moved or removed, or its agent changes. */
   readonly onSearchesChanged: (listener: () => void) => () => void;
   /**
@@ -402,16 +391,6 @@ export interface ApplyCalmBridge
   readonly tryJobAgain: (application: string, searchModel?: string | null) => Promise<void>;
   /** Keeps the provider the last turn asked about, as the person confirmed it, and runs again. */
   readonly confirmJobProvider: (application: string) => Promise<void>;
-  /**
-   * Keeps the agent the person picked for an application, which its next turn runs with. New
-   * applications and CV imports start with it from then on.
-   */
-  readonly pickJobAgent: (pick: AgentPick) => Promise<boolean>;
-  /**
-   * Keeps the agent picked where no application is open, for new ones and CV imports. Answers it
-   * whole, or null when the picker showed an earlier one.
-   */
-  readonly pickNewAgent: (pick: NewAgentPick) => Promise<Agent | null>;
   /** Keeps the person's answer on the site card. */
   readonly answerSite: (answer: SiteAnswer) => Promise<void>;
   /** Keeps the CV the person chose on the fit card. */
