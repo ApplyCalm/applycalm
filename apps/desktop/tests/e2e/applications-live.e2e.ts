@@ -63,11 +63,13 @@ const KESTREL: NewApplication = {
   sourceUrl: "http://127.0.0.1:1/kestrel-maps/frontend",
   status: "needs_you",
 };
+/** What a job the agent has not read yet goes by in every list: its link. */
+const BY_LINK = "127.0.0.1:1/orchard-lane/support";
 const UNREAD: NewApplication = {
   company: null,
   roleTitle: null,
   location: null,
-  sourceUrl: "http://127.0.0.1:1/orchard-lane/support",
+  sourceUrl: `http://${BY_LINK}`,
   status: "inbox",
 };
 
@@ -230,7 +232,7 @@ void test(
         "# Needs you 1",
         "Frontend Engineer, Maps",
         "# Inbox 1",
-        say("start.newApplication"),
+        BY_LINK,
       ]);
       // A row the agent works on opens the Workspace, and any other its record (Questions 16).
       await app.page
@@ -242,10 +244,7 @@ void test(
         { timeout: STEP_MS },
       );
       await openApplications(app.page, say("frame.applications"));
-      await app.page
-        .locator("main")
-        .getByRole("link", { name: say("start.newApplication") })
-        .click();
+      await app.page.locator("main").getByRole("link", { name: BY_LINK }).click();
       const record = app.page.locator('section[data-part="record"]');
       await shown(record.getByRole("heading", { name: say("start.newApplication") }), {
         timeout: STEP_MS,
@@ -254,11 +253,7 @@ void test(
         say("record.saved"),
       ]);
       assert.equal(await record.getByText(say("record.job"), { exact: true }).count(), 0);
-      await shown(
-        app.page
-          .locator('main a[aria-current="true"]')
-          .filter({ hasText: say("start.newApplication") }),
-      );
+      await shown(app.page.locator('main a[aria-current="true"]').filter({ hasText: BY_LINK }));
     } finally {
       await app.close();
     }
@@ -282,7 +277,7 @@ void test(
     const say = messagesOf("en");
     try {
       await openApplications(app.page, say("frame.applications"));
-      const row = app.page.locator("main li a").filter({ hasText: say("start.newApplication") });
+      const row = app.page.locator("main li a").filter({ hasText: BY_LINK });
       await shown(row.getByText(say("posting.closed")), { timeout: STEP_MS });
       assert.equal(await row.locator("span.rounded-full").count(), 0);
     } finally {
