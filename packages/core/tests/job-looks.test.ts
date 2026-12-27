@@ -63,7 +63,8 @@ const read = (jobs: readonly ReadJob[], questions: readonly string[] = []) => ({
   questions,
   total: 310,
   unlinked: 2,
-  full: false,
+  onPage: 2,
+  leftOnPage: 60,
 });
 const JUDGED: JudgedJob = {
   verdict: "good",
@@ -110,6 +111,8 @@ void test("a new look is a job search of the app, with its wishes and nothing re
       lookedAt: null,
       total: null,
       unlinked: 0,
+      onPage: 0,
+      leftOnPage: 0,
       jobs: [],
     });
     assert.ok((await failure(folder, lookOf(search + 1))) instanceof SearchNotFound);

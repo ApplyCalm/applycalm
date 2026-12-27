@@ -61,6 +61,12 @@ export interface ReadPage {
   readonly full: boolean;
 }
 
+/** What a look keeps of a page read: also how many of its jobs were read by now, and were not. */
+export interface KeptPage extends Omit<ReadPage, "full"> {
+  readonly onPage: number;
+  readonly leftOnPage: number;
+}
+
 const StoredJob = Schema.Struct({
   id: Schema.Int,
   ...read,
@@ -138,6 +144,9 @@ const StoredLook = Schema.Struct({
   lookedAt: Schema.NullOr(Schema.String),
   total: Schema.NullOr(Schema.Int),
   unlinked: Schema.Int,
+  /** How many jobs of the page last read this look has, and how many it has not. */
+  onPage: Schema.Int,
+  leftOnPage: Schema.Int,
 });
 
 /** The look of a job search, without its jobs. */
@@ -150,7 +159,8 @@ const storedLook = (search: number) =>
       execute: (id) => sql`
         SELECT s.id, s.name, l.wishes_json AS wishes, l.filters_json AS filters, l.stage,
           l.problem, l.resets_at AS resetsAt, l.page_url AS pageUrl, l.page_title AS pageTitle,
-          l.profile, l.looked_at AS lookedAt, l.total, l.unlinked
+          l.profile, l.looked_at AS lookedAt, l.total, l.unlinked, l.on_page AS onPage,
+          l.left_on_page AS leftOnPage
         FROM job_looks l JOIN saved_searches s ON s.id = l.search_id WHERE s.id = ${id}
       `,
     });
@@ -223,6 +233,8 @@ export const beginRead = (
       page_title: page.title,
       profile: page.profile,
       looked_at: new Date(yield* Clock.currentTimeMillis).toISOString(),
+      on_page: 0,
+      left_on_page: 0,
     };
     yield* sql`UPDATE job_looks SET ${sql.update(begun)} WHERE search_id = ${search}`;
   });
@@ -254,7 +266,10 @@ const keepJob = (search: number, { wishes, facts, ...job }: ReadJob) =>
  * Keeps what the reading turn found on a page, after which the jobs are judged. A question the
  * person has met already, answered or not, is not asked again.
  */
-export const keepRead = (search: number, { jobs, questions, total, unlinked }: ReadPage) =>
+export const keepRead = (
+  search: number,
+  { jobs, questions, total, unlinked, onPage, leftOnPage }: KeptPage,
+) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const keeping = Effect.gen(function* () {
@@ -266,6 +281,8 @@ export const keepRead = (search: number, { jobs, questions, total, unlinked }: R
         stage: "judging",
         total,
         unlinked,
+        on_page: onPage,
+        left_on_page: leftOnPage,
         filters_json: JSON.stringify([
           ...filters,
           ...asked.map((label): Filter => ({ label, keep: "ask" })),

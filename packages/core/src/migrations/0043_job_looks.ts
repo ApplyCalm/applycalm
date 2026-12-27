@@ -21,7 +21,9 @@ export default Effect.gen(function* () {
       profile TEXT,
       looked_at TEXT,
       total INTEGER,
-      unlinked INTEGER NOT NULL DEFAULT 0
+      unlinked INTEGER NOT NULL DEFAULT 0,
+      on_page INTEGER NOT NULL DEFAULT 0,
+      left_on_page INTEGER NOT NULL DEFAULT 0
     )
   `;
   // The words are the posting's own, as its page showed them, so each quote can be checked.

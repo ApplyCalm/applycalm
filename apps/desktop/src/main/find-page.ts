@@ -18,18 +18,20 @@ export interface OpenPage {
   readonly profile: string;
   /** Whether a turn of an application's agent works in it now. */
   readonly agentAtWork: boolean;
-  readonly read: () => Promise<PageRead>;
+  /** Reads it without the rows of the jobs the search `had`, by their addresses. */
+  readonly read: (had: ReadonlySet<string>) => Promise<PageRead>;
   /** Keeps the page beside the list, so no application's turn takes its tab. */
   readonly stays: () => Promise<void>;
 }
 
 /**
- * What the page shows now. Pressing Next page or Load more would come here, between one read and
- * the next. A page or a frame that goes while it is read fails the read, which the person can press
+ * What the page shows now, without the rows of the jobs the search `had`. Pressing Next page or
+ * Load more would come here, between one read and the next. A page or a frame that goes while it is read fails the read, which the person can press
  * for again, and `failed` hears of it.
  */
 export async function readList(
   reader: Pick<PageReader, "aside">,
+  had: ReadonlySet<string>,
   failed: (error: unknown) => void,
 ): Promise<PageRead> {
   try {
@@ -37,7 +39,7 @@ export async function readList(
       if (await asksPassword(tab)) return { refused: "signIn" } as const;
       const links = await linksOf(tab, tree);
       if (links === undefined) return { refused: "unreadable" } as const;
-      return { address, title, page: listedPage({ address, tree }, jobAddresses(links)) };
+      return { address, title, page: listedPage({ address, tree }, jobAddresses(links), had) };
     });
     return "value" in read ? read.value : { refused: "unreadable" };
   } catch (error) {

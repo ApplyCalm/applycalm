@@ -1905,7 +1905,8 @@
       "busy": "ApplyCalm is still reading another list.",
       "busyOpen": "Open that list",
       "failed": "ApplyCalm could not look for jobs.",
-      "dismiss": "Dismiss"
+      "dismiss": "Dismiss",
+      "otherPage": "The next jobs are on the page this list was read from. Press Open the list’s page beside the list, then read more."
     },
     "site": {
       "title": "Read the jobs on {{site}}?",
@@ -1977,7 +1978,11 @@
       "inLine_one": "{{n}} application is on its way. ApplyCalm calls you when it needs you.",
       "inLine_other": "{{n}} applications are on their way, one after another. ApplyCalm calls you when one needs you.",
       "inLineNone": "Each of these jobs has an application already.",
-      "openLine": "Open Applications"
+      "openLine": "Open Applications",
+      "readMore_one": "Read {{n}} more",
+      "readMore_other": "Read {{n}} more",
+      "readSoFar": "{{n}} of {{all}} read",
+      "nextPage": "For more, open the site’s next page and press Find jobs here."
     },
     "state": {
       "newTitle": "Open the list of jobs",
@@ -2004,7 +2009,9 @@
       "provider": "Send the list and your work history to the AI service in your Codex settings?",
       "limit": "Your AI account has reached its usage limit. The jobs found so far are kept. Wait until the limit resets, or open another agent in Settings and press Use for applications. Then press Try again.",
       "limitAt": "Your AI account reached its usage limit. It resets {{when}}. The jobs found so far are kept. Try again then, or choose another agent in Settings.",
-      "cut": "The agent stopped before it finished. The jobs found so far are kept. Press Try again."
+      "cut": "The agent stopped before it finished. The jobs found so far are kept. Press Try again.",
+      "nothingNewTitle": "No new jobs on this page",
+      "nothingNew": "The list has every job this page shows."
     },
     "start": {
       "title_one": "Prepare {{n}} application",

@@ -32,11 +32,13 @@ const LINKS = new Map([
   ["e3", `https://${SITE}/job/1`],
   ["e5", `https://${SITE}/job/2`],
 ]);
-export const READ: PageRead = {
+/** The page as a search that `had` some of its jobs reads it. */
+export const readWith = (had: ReadonlySet<string>) => ({
   address: LIST,
   title: "Map jobs",
-  page: listedPage({ address: LIST, tree: TREE }, LINKS),
-};
+  page: listedPage({ address: LIST, tree: TREE }, LINKS, had),
+});
+export const READ: PageRead = readWith(new Set());
 const job = (link: number, title: string, holds: string, quote = "") => ({
   link,
   title,
@@ -70,7 +72,12 @@ export const judged = (count: number, first = 1) => ({
 const SETTINGS: Settings = { language: "en", appearance: "system" };
 export const PROVIDER = { name: null, address: "https://llm.example.com/v1" };
 export const CODEX = { provider: "codex", model: null } as const;
-export const HERE = { search: null, wishes: WISHES, agreed: { site: SITE, to: CODEX } };
+export const HERE = {
+  search: null,
+  wishes: WISHES,
+  agreed: { site: SITE, to: CODEX },
+  more: false,
+};
 
 export interface Given {
   /** What each turn runs on, the last one for every turn after. */
@@ -90,14 +97,22 @@ export async function flowOn(given: Given = {}) {
   if (given.profile !== false) await workspace(addsProfile);
   const settings = settingsKeeper(join(folder, "settings.json"), SETTINGS);
   const { turns = [] } = given;
-  const seen = { turns: 0, reads: 0, stays: 0, changes: 0, failures: [] as unknown[] };
+  const seen = {
+    turns: 0,
+    reads: 0,
+    stays: 0,
+    changes: 0,
+    failures: [] as unknown[],
+    /** Where the person went in the browser since. */
+    address: undefined as string | undefined,
+  };
   const page: OpenPage = {
     address: LIST,
     profile: "work",
     agentAtWork: false,
-    read: () => {
+    read: (had) => {
       seen.reads += 1;
-      return Promise.resolve(given.read ?? READ);
+      return Promise.resolve(given.read ?? readWith(had));
     },
     stays: () => {
       seen.stays += 1;
@@ -117,7 +132,7 @@ export async function flowOn(given: Given = {}) {
     settings: settings.current,
     recipientRevision: settings.recipientRevision,
     workspace,
-    page: () => (given.noPage ? undefined : page),
+    page: () => (given.noPage ? undefined : { ...page, address: seen.address ?? page.address }),
     changed: () => {
       seen.changes += 1;
     },

@@ -123,11 +123,19 @@ function stepsOf(options: FindFlowOptions, search: number) {
       const look = await workspace(lookOf(search));
       const turned = await readingTurn(options, page, look, how);
       if (turned.kind !== "found") return endOf(turned, { rest: reads(page), stage: "reading" });
+      const { full, ...found } = turned.found;
+      const had = new Set(look.jobs.map(({ address }) => address));
+      const now = new Set([...had, ...found.jobs.map(({ address }) => address)]);
+      const { read: onPage, left } = page.page.standing(now);
+      // An agent that gave fewer than it may left the other links out, as they are no jobs.
+      const leftOnPage = full || page.page.cut ? left : 0;
       // Also with none to list, as the page may have jobs with no link of their own.
-      await workspace(keepRead(search, turned.found));
+      await workspace(keepRead(search, { ...found, onPage, leftOnPage }));
       changed();
-      if (turned.found.jobs.length === 0) return failedBy("noList");
-      return judges(new Set())(how);
+      if (found.jobs.length === 0 && !page.page.had) return failedBy("noList");
+      const ended = await judges(new Set())(how);
+      const isNew = found.jobs.some(({ address }) => !had.has(address));
+      return isNew || ended.stage !== "done" ? ended : { stage: "done", problem: "nothingNew" };
     };
   return { reads, judges: judges(new Set()) };
 }
@@ -195,19 +203,33 @@ function refusalOf(address: string): LookRefused | undefined {
   return isPrivatePage(address) ? "private" : undefined;
 }
 
+/** Whether two addresses are of one page. A site may note the job looked at in the rest of it. */
+const onePage = (address: string, other: string): boolean => {
+  const [one, two] = [new URL(address), new URL(other)];
+  return one.host === two.host && one.pathname === two.pathname;
+};
+
+/** The search a press reads into, or nothing for a new one or one the person removed meanwhile. */
+const openLook = (search: number | null) =>
+  search === null
+    ? Effect.succeed(undefined)
+    : Effect.catchTag(lookOf(search), "SearchNotFound", () => Effect.succeed(undefined));
+
 /** Reads the page on show, once nothing speaks against it and the person said yes for its site. */
-async function readHere(options: FindFlowOptions, agreed: LookHere["agreed"]) {
+async function readHere(options: FindFlowOptions, { search, agreed, more }: LookHere) {
   const { workspace, page: onShow, agentOf } = options;
   const page = onShow();
   const why = page === undefined ? "noPage" : refusalOf(page.address);
   if (page === undefined || why !== undefined) return refused(why ?? "noPage");
+  const look = await workspace(openLook(searchNumber(search)));
+  if (more && (!look?.pageUrl || !onePage(page.address, look.pageUrl))) return refused("otherPage");
   if (page.agentAtWork) return refused("agentAtWork");
   const site = new URL(page.address).host;
   // A card that named another AI than the one at work now is asked again.
   const says = agreed?.site === site && stillShown(agentOf(undefined), agreed.to);
   if (says) await workspace(agreeToSite(site));
   else if (!(await workspace(siteAgreed(site)))) return { kind: "ask", site } as const;
-  const read = await page.read();
+  const read = await page.read(new Set(look?.jobs.map(({ address }) => address)));
   if ("refused" in read) return refused(read.refused);
   // The page can move on by itself while it is read, to one the person said no yes for.
   const moved = refusalOf(read.address);
@@ -221,8 +243,9 @@ const looking = (search: number) => ({ kind: "looking", search: String(search) }
 /** What each press of the person's starts, once no other look is at work. */
 function starters(options: FindFlowOptions, work: ReturnType<typeof works>) {
   const { workspace, failed } = options;
-  const here = async ({ search, wishes, agreed }: LookHere): Promise<LookStarted> => {
-    const page = await readHere(options, agreed);
+  const here = async (ask: LookHere): Promise<LookStarted> => {
+    const { search, wishes } = ask;
+    const page = await readHere(options, ask);
     if (page.kind !== "read") return page;
     const { read, site } = page;
     const { stays, profile } = page.page;

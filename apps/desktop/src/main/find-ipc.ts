@@ -98,7 +98,7 @@ export function serveFinds(window: BrowserWindow, services: FindServices): Serve
       if (shown === undefined) return undefined;
       return {
         ...shown,
-        read: () => jobs.readOnce(shown.page, (reader) => readList(reader, failed)),
+        read: (had) => jobs.readOnce(shown.page, (reader) => readList(reader, had, failed)),
       };
     },
   });
