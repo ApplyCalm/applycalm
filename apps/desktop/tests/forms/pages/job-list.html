@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Jobs - Orchard Lane</title>
+    <style>
+      .over {
+        position: relative;
+        display: inline-block;
+      }
+      .over > :last-child {
+        position: absolute;
+        inset: 0;
+      }
+      .unseen {
+        opacity: 0;
+      }
+      #drawn::after {
+        content: "Apply";
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Jobs at Orchard Lane</h1>
+      <form action="/job-list">
+        <label>Search <input name="q" /></label>
+      </form>
+      <ul id="jobs">
+        <li>Baker</li>
+      </ul>
+      <button type="button" id="loads">Load more</button>
+      <button id="untyped">Show more jobs</button>
+      <div role="button" tabindex="0" id="built">المزيد من الوظائف</div>
+      <button type="button" id="posts">View more jobs</button>
+      <button type="button" id="carries">Load more vacancies</button>
+      <button type="button" id="leaves">Show more positions</button>
+
+      <!-- What the person presses themselves. -->
+      <button type="button" class="other">Apply</button>
+      <button type="button" class="other">Easy Apply</button>
+      <button type="button" class="other">Save</button>
+      <button type="button" class="other">Follow</button>
+      <button type="button" class="other">Connect</button>
+      <button type="button" class="other">Message</button>
+      <button type="button" class="other">حفظ</button>
+      <button type="button" class="other">Bewerben</button>
+      <button type="button" class="other">Next</button>
+      <button type="button" class="other">7</button>
+      <a href="/links">Read about us</a>
+
+      <!-- Controls that are named as one that shows more, and are none. -->
+      <form action="/applications" method="post">
+        <button type="button" class="other">See more jobs</button>
+        <button>More jobs</button>
+      </form>
+      <form action="/applications" method="post"><in-shadow></in-shadow></form>
+      <div role="dialog" aria-label="Apply for Baker">
+        <button type="button" class="other">Load more jobs</button>
+        <iframe title="Steps" srcdoc="<button type=button>Show next page</button>"></iframe>
+      </div>
+      <button type="button" class="other" aria-label="Load more results">Easy Apply</button>
+      <span class="over">
+        <button type="button" class="other">Apply to Baker</button>
+        <button type="button" class="other unseen">Show more results</button>
+      </span>
+      <span class="over">
+        <button type="button" class="other">See more results</button>
+        <span></span>
+      </span>
+      <a href="/links"
+        >Our bakery and its people <button type="button" class="other">More results</button></a
+      >
+      <button type="button" class="other" aria-disabled="true">Load more openings</button>
+      <button type="button" class="other" id="drawn" aria-label="Show more openings">+</button>
+
+      <nav aria-label="Pagination">
+        <a href="/job-list?page=2">2</a>
+        <a href="/job-list?page=3">Next page</a>
+        <a href="/to-linkedin">Go to next page</a>
+        <a href="#more">View next page</a>
+        <a id="elsewhere">Next results</a>
+        <button type="button" id="numbered">4</button>
+      </nav>
+    </main>
+    <script>
+      // What each press did, so a test sees a press that should not have come.
+      window.pressed = [];
+      const on = (id, act) => document.getElementById(id).addEventListener("click", act);
+      const shows = async (name) => {
+        await fetch("/links");
+        document.getElementById("jobs").append(document.createElement("li"));
+        window.pressed.push(name);
+      };
+      customElements.define(
+        "in-shadow",
+        class extends HTMLElement {
+          connectedCallback() {
+            this.attachShadow({ mode: "open" }).innerHTML =
+              '<button type="button">Load next page</button>';
+          }
+        },
+      );
+      const elsewhere = location.origin.replace("127.0.0.1", "localhost");
+      document.getElementById("elsewhere").href = `${elsewhere}/job-list?page=2`;
+      on("loads", () => shows("loads"));
+      on("untyped", () => shows("untyped"));
+      on("built", () => shows("built"));
+      on("numbered", () => shows("numbered"));
+      on("posts", async () => {
+        await fetch("/applications", { method: "POST", body: "{}" });
+        window.pressed.push("posted");
+      });
+      on("carries", () => location.assign("/job-list?q=baker&page=2"));
+      on("leaves", () => location.assign(`${elsewhere}/job-list`));
+      for (const other of document.querySelectorAll(".other"))
+        other.addEventListener("click", () => window.pressed.push(other.textContent));
+    </script>
+  </body>
+</html>

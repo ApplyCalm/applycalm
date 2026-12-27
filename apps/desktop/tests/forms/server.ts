@@ -116,6 +116,7 @@ const PAGES = {
   "box-values": {},
   "own-form": { action: "/applications" },
   steps: { action: "/applications" },
+  "job-list": { action: "/applications" },
   holds: { action: "/applications" },
   "hold-gaps": { action: "/applications" },
   languages: { action: "/applications" },
