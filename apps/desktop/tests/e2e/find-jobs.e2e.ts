@@ -158,7 +158,7 @@ async function leavesIt({ page, say, language, picture }: Way, userData: string)
   await untilTold(userData, 1);
   const { length } = jobsOf(language);
   const n = new Intl.NumberFormat(language).format(length);
-  const found = say(`notice.look.compared_${new Intl.PluralRules(language).select(length)}`, { n });
+  const found = say(`notice.look.found_${new Intl.PluralRules(language).select(length)}`, { n });
   const [notice] = told(userData);
   assert.ok(JSON.stringify(notice).includes(found), JSON.stringify(notice));
   await signIs(page, say, "find", found);
@@ -196,8 +196,14 @@ async function answers({ page, say, language, picture }: Way, userData: string) 
   await shown(groupOf(page, say("findJobs.look.worth")).getByText(first, { exact: true }));
   await picture("list");
   await main(page).locator("[data-part=list-filter]").click();
-  const hides = say("findJobs.look.hideMust", { label: "" });
-  await shown(page.getByRole("option").filter({ hasText: hides }));
+  // Each says what it hides, as the number beside it counts those jobs.
+  for (const hides of ["findJobs.look.hideMust", "findJobs.look.hideAll"] as const)
+    await shown(
+      page
+        .getByRole("option")
+        .filter({ hasText: say(hides, { label: "" }) })
+        .first(),
+    );
   await picture("filter");
   await page.keyboard.press("Escape");
   await shown(page.getByRole("listbox"), { state: "detached" });
@@ -222,6 +228,8 @@ async function choosesCv(dialog: Locator, { page, say, language, picture }: Way)
   const changes = dialog.locator("[data-part=start-cv]");
   assert.ok(await dialog.getByRole("checkbox").isChecked());
   assert.equal(await changes.count(), 2);
+  // A CV can be named anything, such as Support, so its line says what the name is.
+  assert.equal(await dialog.getByText(say("findJobs.start.cv", { cv: "" })).count(), 2);
   if (language === "en") {
     const best = dialog.getByText(say("findJobs.start.bestOne", { cv: "" }));
     assert.equal(await best.count(), 2);
@@ -317,7 +325,7 @@ async function readsInItsTab({ page, say, picture }: Way, address: string) {
   await shown(press, { state: "attached", timeout: STEP_MS });
   // The bar beside an application has no room for it, so it stands in the More menu.
   assert.ok(!(await press.isVisible()));
-  await page.getByRole("button", { name: say("browser.more"), exact: true }).click();
+  await page.getByRole("combobox", { name: say("browser.more"), exact: true }).click();
   const choice = page.getByRole("option", { name: say("findJobs.here.press"), exact: true });
   await shown(choice, { timeout: STEP_MS });
   await picture("more-menu");

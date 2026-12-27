@@ -31,7 +31,9 @@ function JobLine({ row, cvs, disabled, onPick }: Omit<StartCvsProps, "chosen"> &
         <span className="text-small wrap-anywhere text-ink-muted">
           {[
             ...(job.company === "" ? [] : [isolated(job.company)]),
-            best ? t("findJobs.start.bestOne", { cv: named }) : named,
+            t("findJobs.start.cv", {
+              cv: best ? t("findJobs.start.bestOne", { cv: named }) : named,
+            }),
           ].join(" · ")}
         </span>
       </span>

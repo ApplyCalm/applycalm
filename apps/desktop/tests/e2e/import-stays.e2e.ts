@@ -208,7 +208,10 @@ for (const [language, appearance] of LOOKS)
         // With its tool gone the second try ends in other words, so it did run again.
         unlinkSync(tool);
         await button(page, say("import.findAgain")).click();
-        const grok = { name: say("settings.providers.names.grok") };
+        const grok = {
+          name: say("settings.providers.names.grok"),
+          again: say("import.findAgain"),
+        };
         await shown(page.getByText(say("import.refused.cliMissing", grok)), { timeout: STEP_MS });
         await leadsToWork(page, say);
         plantCli(bin, "grok");

@@ -206,7 +206,8 @@ void test("a look that ends early keeps what it found and offers a way on", LIMI
       limitAt: { ...limitAt, resetsAt: new Date(Date.now() + 7_200_000).toISOString() },
     },
     judgedTurn(DRAWN),
-    listedTurn(DRAWN, ["unknown"]),
+    // The person's own words, and the pay of the profile, which they don't switch off.
+    listedTurn(DRAWN, ["unknown", "unknown"]),
     { calls: [], limitAt },
   ]);
   const settings = { language: "en", appearance: "light" } as const;
