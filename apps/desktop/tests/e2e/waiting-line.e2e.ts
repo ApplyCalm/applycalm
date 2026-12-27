@@ -64,8 +64,12 @@ async function sendNew(page: Page, say: Say, link: string): Promise<string> {
 }
 
 /** Opens the application `id` from its one row in the sidebar, of Working on or of the line. */
-const openFrom = (page: Page, id: string) =>
-  page.locator(`:is(nav, [data-part=waiting-line]) a[href$="workspace/${id}"]`).click();
+const openFrom = (page: Page, say: Say, id: string) =>
+  page
+    .getByRole("navigation", { name: say("frame.workingOn") })
+    .or(lineOf(page))
+    .locator(`a[href$="workspace/${id}"]`)
+    .click();
 
 /** The pane of an application that waits: no page, no driving mark and no Take control. */
 async function emptyPane(page: Page, say: Say) {
@@ -156,7 +160,7 @@ void test(
       await attachmentShot(page, join(shots, "waits-ar-dark.png"));
       // The person looks at the form as its turn ends, and the next one works in a tab of its own.
       const form = tabPage(app, FORM);
-      await openFrom(page, first);
+      await openFrom(page, say, first);
       writeFileSync(over, "");
       await until("the next one's turn", () => toldTasks(app.userData).length > tasks || undefined);
       const beside = await until("its site question", async () => {
@@ -167,7 +171,7 @@ void test(
         [beside, form].map((one) => one.evaluate(() => innerWidth)),
       );
       assert.equal(wide, across, "a page not on show yet is as wide as the pane, as reads need");
-      await openFrom(page, next);
+      await openFrom(page, say, next);
       await siteCard(page, say, OTHER_FORM);
       assert.equal(await lineOf(page).count(), 0);
       assert.equal(await notice(page).count(), 0);
@@ -175,7 +179,7 @@ void test(
       await form.getByLabel("Last name").first().fill("Example");
       // The filled form stands as it was, in its own tab, which its application shows.
       assert.equal(await form.getByLabel("First name").first().inputValue(), "Rana");
-      await openFrom(page, first);
+      await openFrom(page, say, first);
       await shown(page.getByRole("button", { name: say("browser.handBack") }), {
         timeout: STEP_MS,
       });
@@ -293,7 +297,7 @@ for (const [language, appearance] of looks)
         assert.equal(toldTasks(userData).length, 2);
         assert.equal((await endings(page)).length, 2);
         await shown(lineOf(page).getByText(say("line.afterRestart")));
-        await openFrom(page, second);
+        await openFrom(page, say, second);
         await shown(notice(page).getByText(say("line.startsWhenPressed")));
         await attachmentShot(page, join(shots, `restart-${language}-${appearance}.png`));
         await lineOf(page)
@@ -374,12 +378,12 @@ for (const [language, appearance] of looks)
         await emptyPane(page, say);
         await attachmentShot(page, join(shots, `room-beside-${language}-${appearance}.png`));
         const seventh = shownId(page);
-        await openFrom(page, first);
+        await openFrom(page, say, first);
         await shown(lineOf(page).getByText(noRoom(language, say, 5)));
         const others = lineOf(page).locator("[data-part=room-holders]").getByRole("link");
         assert.deepEqual((await others.allTextContents()).toSorted(), TABS.slice(1).map(shortOf));
         await attachmentShot(page, join(shots, `room-other-${language}-${appearance}.png`));
-        await openFrom(page, seventh);
+        await openFrom(page, say, seventh);
         // A deleted one's page is emptied before the next takes its tab.
         await page.evaluate(
           async ({ application, deletes }) => {
