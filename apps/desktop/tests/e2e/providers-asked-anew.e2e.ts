@@ -321,9 +321,10 @@ void test("the keyboard goes to the page's heading when the model rows go", LIMI
   const { page } = app;
   try {
     const model = await pageOf(page, "antigravity");
-    await shown(model.and(page.locator(":enabled")));
+    const choose = model.getByRole("button", { name: say("settings.menuModels.choose") });
+    await shown(choose.and(page.locator(":enabled")));
     await shown(page.getByText(now));
-    await model.focus();
+    await choose.focus();
     remove(made, "antigravity");
     await comeBack(page);
     await shown(model, { state: "hidden" });

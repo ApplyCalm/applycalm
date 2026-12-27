@@ -14,8 +14,9 @@ interface Pick {
 
 /** Picks the model whose row says `model`, and a level of it, then closes the menu. */
 export async function pickAgent(page: Page, model: string, { account, level }: Pick = {}) {
-  await agentPicker(page).click();
   const popup = popupOf(page);
+  // Settings leads to the message box with its menu open.
+  if (!(await popup.isVisible())) await agentPicker(page).click();
   if (account !== undefined)
     await popup
       .locator("[data-part=agent-providers]")
@@ -35,22 +36,27 @@ export async function pickAgent(page: Page, model: string, { account, level }: P
 /** The row of a provider's page that says whether new applications start with it. */
 export const runsRow = (page: Page) => page.locator("[data-part=provider-detail] [data-part=runs]");
 
-/** Puts the provider of the page in the agent menu, where the row that says so leads. */
+/** Puts the provider of the page in the agent menu, where its row then leads to the message box. */
 export async function addToMenu(page: Page, say: Say) {
-  const lead = { name: say("settings.providers.runsToMenu"), exact: true };
-  await runsRow(page).getByRole("button", lead).click();
-  const add = page.getByRole("button", { name: say("settings.providers.keep"), exact: true });
-  await shown(add.and(page.locator(":focus")));
+  const add = { name: say("settings.providers.keep"), exact: true };
+  const waits = page.locator("[aria-disabled=false]");
   // The button waits, still in place, while the models are checked anew.
-  await shown(add.and(page.locator("[aria-disabled=false]")));
-  await page.keyboard.press("Enter");
+  await runsRow(page).getByRole("button", add).and(waits).click();
+  const lead = { name: say("settings.providers.runsOpen"), exact: true };
+  await shown(runsRow(page).getByRole("link", lead).and(page.locator(":focus")));
 }
 
-/** Goes from a provider's page to the message box where the person picks it. */
-export async function toMessageBox(page: Page, say: Say) {
+/** The provider or setup whose models the open menu shows. */
+export const browsed = (page: Page) =>
+  popupOf(page).locator("[data-part=agent-providers] button[aria-pressed=true]");
+
+/** Goes from a provider's page to the message box, whose menu opens at that provider's models. */
+export async function toMessageBox(page: Page, say: Say, provider: string) {
   await runsRow(page)
     .getByRole("link", { name: say("settings.providers.runsOpen"), exact: true })
     .click();
   await shown(page.locator("[data-part=provider-detail]"), { state: "detached" });
-  await shown(agentPicker(page), { timeout: STEP_MS });
+  await shown(browsed(page).and(page.getByRole("button", { name: provider, exact: true })), {
+    timeout: STEP_MS,
+  });
 }

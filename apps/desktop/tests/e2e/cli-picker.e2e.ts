@@ -4,7 +4,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { plantCli } from "../../../../packages/harness-bridge/tests/cli/tool.ts";
-import { agentPicker, pickAgent, runsRow, toMessageBox } from "./agent-menu.ts";
+import { pickAgent, runsRow, toMessageBox } from "./agent-menu.ts";
 import {
   freshFolder,
   LIMIT,
@@ -107,10 +107,10 @@ void test(
       await shown(runsRow(page).getByText(say("settings.providers.runsPick")));
       await runsRow(page).scrollIntoViewIfNeeded();
       await attachmentShot(page, join(shots, "ar-settings.png"));
-      await toMessageBox(page, say);
+      await toMessageBox(page, say, "Antigravity");
       const words = { name: "Antigravity", vendor: "Google" };
       assert.equal(await page.getByText(say("training.cli", words)).count(), 0);
-      await agentPicker(page).click();
+      // The menu is open at the provider's models, and nothing is picked for the person.
       await shown(page.getByText(say("start.agentApplies")));
       await attachmentShot(page, join(shots, "ar-new-menu.png"));
       await page.keyboard.press("Escape");

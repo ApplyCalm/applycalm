@@ -141,8 +141,8 @@ export function forProvider(
     : view;
 }
 
-/** The page once the person picked `now` in place of `since`, the agent it named as a refusal came. */
+/** The page once the person picked `now` in place of `since`, the usual agent as a notice came. */
 export const afterPick = (view: ImportView, since: Agent, now: Agent): ImportView =>
-  view.step === "refused" && !sameFallback(since, now)
+  (view.step === "refused" || view.step === "agentChanged") && !sameFallback(since, now)
     ? { step: "ready", files: view.files }
     : view;

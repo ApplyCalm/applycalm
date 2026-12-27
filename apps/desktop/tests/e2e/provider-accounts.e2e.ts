@@ -94,7 +94,7 @@ async function addModel(page: Page) {
 async function runOnIt(page: Page, account: string) {
   await page.goto(`applycalm://app/index.html#settings/claude/${account}`);
   await shown(titled(page, "Research"));
-  await toMessageBox(page, say);
+  await toMessageBox(page, say, "Research");
   await pickAgent(page, "Long context", { account: "Research" });
   await page.goto(`applycalm://app/index.html#settings/claude/${account}`);
   await shown(runsRow(page).getByText(say("settings.providers.runsThis")));

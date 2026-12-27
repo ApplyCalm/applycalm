@@ -21,52 +21,40 @@ export function inMenu(settings: Settings, provider: ProviderId): boolean {
   return !settings.offMenu?.includes(provider);
 }
 
-function menuChange(provider: ProviderId, shown: boolean): SettingsChange {
+export function menuChange(provider: ProviderId, shown: boolean): SettingsChange {
   if (provider === "pi") return { piInPicker: shown };
   if (provider === "opencode") return { directInPicker: shown };
   return { menu: { provider, shown } };
 }
 
-/** Whether the provider's models are in the agent menu, and the button that changes it. */
+/** That the provider is in the Agent menu, and the way out of it. The row on applications adds it. */
 export function PickerRow({
   pickerState,
   provider,
   available,
-  checking,
 }: PickerAccess & {
   readonly provider: ProviderId;
   readonly available: boolean;
-  readonly checking?: boolean;
 }) {
   const { t } = useTranslation();
   if (!pickerState) return null;
   const { settings, choose } = pickerState;
-  const kept = inMenu(settings, provider);
-  if (!available && !kept) return null;
-  const waiting = !kept && checking;
-  const name = providerName(t, provider);
-  const change = () => choose(menuChange(provider, !kept));
+  if (!inMenu(settings, provider)) return null;
   return (
     <SettingsRow
       part="keep-provider"
       title={t("settings.providers.jobMenu")}
-      description={
-        kept
-          ? t("settings.providers.keptInMenu", { name })
-          : t("settings.providers.keepInMenu", { name })
-      }
+      description={t("settings.providers.keptInMenu", { name: providerName(t, provider) })}
       control={
         <Button
           size="small"
-          aria-disabled={waiting}
-          className="aria-disabled:bg-sunken aria-disabled:text-ink-muted"
           onClick={(event) => {
-            if (waiting || event.detail > 1) return;
+            if (event.detail > 1) return;
             if (!available && event.detail === 0) pickerState.headingRef?.current?.focus();
-            change();
+            choose(menuChange(provider, false));
           }}
         >
-          {kept ? t("settings.providers.unkeep") : t("settings.providers.keep")}
+          {t("settings.providers.unkeep")}
         </Button>
       }
     />

@@ -1,6 +1,7 @@
 // A link to another page of the app, which looks as the buttons beside it.
 import { FOCUS, Icon } from "@applycalm/ui";
 import type { LucideIcon } from "lucide-react";
+import type { MouseEvent } from "react";
 import { useFrameData } from "../frame/frame-data.ts";
 
 const SIZES = {
@@ -21,7 +22,7 @@ export interface PageLinkProps {
   readonly to: string;
   readonly words: string;
   /** Runs as the link is pressed, as a menu that holds it closes. */
-  readonly onPress?: () => void;
+  readonly onPress?: (event: MouseEvent<HTMLAnchorElement>) => void;
 }
 
 export function PageLink({

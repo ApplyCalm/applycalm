@@ -2,6 +2,7 @@
 // a name, a colour and what its tool starts with. A Codex one is an account (codex-accounts.ts).
 import { randomUUID } from "node:crypto";
 import { type ProviderId, providerOfKey } from "../shared/providers.ts";
+import { withoutSetup as withoutLevelsOf } from "../shared/model-levels.ts";
 import type { Settings } from "../shared/settings.ts";
 import type { SetupAdd, SetupAdded, SetupLook } from "../shared/setup-calls.ts";
 import { MAX_SETUPS, type Setup, setupNamed, setupsOf } from "../shared/setups.ts";
@@ -102,14 +103,12 @@ export function changeLook(settings: Settings, look: SetupLook): Settings {
  * application or a job search set to it keeps its pick, and its run ends and asks (run-agent.ts).
  */
 function withoutSetup(settings: Settings, id: string): Settings {
-  const { setups = [], agentSetup, fallback, signedIn, levels = {}, ...rest } = settings;
+  const { setups = [], agentSetup, fallback, signedIn, ...rest } = withoutLevelsOf(settings, id);
   const left = setups.filter((setup) => setup.id !== id);
   const { [id]: _time, ...times } = signedIn ?? {};
-  const kept = Object.entries(levels).filter(([of]) => !of.startsWith(`${id} `));
   return {
     ...rest,
     ...(left.length === 0 ? {} : { setups: left }),
-    ...(kept.length === 0 ? {} : { levels: Object.fromEntries(kept) }),
     ...(agentSetup === undefined || agentSetup === id ? {} : { agentSetup }),
     ...(fallback === undefined || fallback.account === id ? {} : { fallback }),
     ...(signedIn === undefined ? {} : { signedIn: times }),

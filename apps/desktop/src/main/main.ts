@@ -398,11 +398,11 @@ async function start(): Promise<void> {
   const { held, watches } = formWatches(told, () => runs);
   const asks = await askedByBrowser({ ...told, window, settings, text }, () => runs, caught);
   const browser = serveBrowser(window, workspace, { ...forTabs, downloads, ...watches, ...asks });
-  serveSettings(window, loaded, settings, { text, browser, tell });
+  serveSettings(window, loaded, settings, { text, browser, tell, workspace });
   serveProfile(window, last);
   const heard = await runSetup(playbooks, settings);
   const setup = { ...serveUsage(window, heard, last), ...browser, held, changed };
-  serveCodexAccounts(window, setup.providers, settings, signIns);
+  serveCodexAccounts(window, { ...setup.providers, workspace }, settings, signIns);
   const imports = importFlow({ ...setup, workspace, folder });
   serveCvImport(window, text, imports);
   serveCvs(window, { ...last, messages: text, faces, drawing: join(here, "pdf-page") });

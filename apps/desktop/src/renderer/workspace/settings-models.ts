@@ -8,8 +8,9 @@ import type { ModelProps } from "./picker-models.ts";
 const NO_ACCOUNTS: readonly CodexAccount[] = [];
 
 /** The accounts and providers Settings has, as the agent picker and the box's "@" menu read them. */
-export const settingsModels = (agent: Agent, settings: Settings) =>
+export const settingsModels = (agent: Agent, settings: Settings, sticky = false) =>
   ({
+    usual: sticky ? defaultAgent(settings) : undefined,
     settingsOpen: isSettings(location.hash.slice(1)),
     agent,
     piInPicker: settings.piInPicker,

@@ -349,9 +349,9 @@ void test("Read my CVs sends nothing to another agent than the page names", asyn
   });
   const named = defaultAgent(SETTINGS);
   await use({ ...SETTINGS, codexAccount: SIDE.id });
-  assert.deepEqual(await flow.find(FILES, named), { kind: "agentChanged" });
-  assert.equal(runs, 0);
   const now = defaultAgent({ ...SETTINGS, codexAccount: SIDE.id });
+  assert.deepEqual(await flow.find(FILES, named), { kind: "agentChanged", now });
+  assert.equal(runs, 0);
   assert.equal((await flow.find(FILES, now)).kind, "found");
 });
 

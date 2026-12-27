@@ -119,8 +119,8 @@ function usePhase(settings: Settings) {
     const view = afterPick(asked, phase.since, usual);
     if (view !== phase.view) setPhase({ ...phase, view });
   }
-  const show = (view: ImportView) => {
-    const since = defaultAgent(latest.current);
+  const show = (view: ImportView, now?: Agent) => {
+    const since = now ?? defaultAgent(latest.current);
     setPhase({ kind: "shown", account: codexAccount, ran: usual, since, view });
   };
   return { phase, setPhase, show, usual };
@@ -156,7 +156,8 @@ function useImport({ route, state, onSaved }: ImportScreenProps): {
   // A Stop pressed as the run's answer came still wins (owner, 2026-12-07).
   const stopped = useRef(false);
   const answered = (result: FindResult) => {
-    show(viewOf(result, filesOf(rows, false), stopped.current));
+    const now = result.kind === "agentChanged" ? result.now : undefined;
+    show(viewOf(result, filesOf(rows, false), stopped.current), now);
   };
 
   const run = (find: () => Promise<FindResult>) =>

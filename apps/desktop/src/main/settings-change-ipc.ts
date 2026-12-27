@@ -6,14 +6,16 @@ import { choicesOf } from "../shared/choices.ts";
 import { type Settings, SettingsChangeSchema } from "../shared/settings.ts";
 import { CollectorAddress, TEST_COLLECTOR } from "../shared/traces.ts";
 import type { ServedBrowser } from "./browser.ts";
+import { keepingFollowers } from "./default-agent.ts";
 import { handle } from "./ipc.ts";
 import { followLanguage } from "./main-i18n.ts";
-import type { settingsKeeper } from "./settings-store.ts";
+import { mergeSettings, type settingsKeeper } from "./settings-store.ts";
 import type { startSettings } from "./setup-due.ts";
 import { showMenu } from "./show-menu.ts";
 import type { Telling } from "./telling.ts";
 import { testCollector } from "./trace-post.ts";
 import { appTraces } from "./traces.ts";
+import type { Workspace } from "./workspace.ts";
 
 /** The traces go where `settings` says, or nowhere, from this moment on. */
 const sendTraces = (settings: Settings) =>
@@ -31,7 +33,13 @@ export function serveSettings(
     text,
     browser,
     tell,
-  }: { readonly text: i18n; readonly browser: ServedBrowser; readonly tell: Telling },
+    workspace,
+  }: {
+    readonly text: i18n;
+    readonly browser: ServedBrowser;
+    readonly tell: Telling;
+    readonly workspace: Workspace;
+  },
 ): void {
   sendTraces(settings.current());
   handle(window, TEST_COLLECTOR, CollectorAddress, (address) => testCollector(address));
@@ -40,7 +48,8 @@ export function serveSettings(
     settings: settings.current(),
   }));
   handle(window, CHANNELS.changeSettings, SettingsChangeSchema, async (change) => {
-    const saved = await settings.change(change);
+    const merge = (current: Settings) => mergeSettings(current, change);
+    const saved = await settings.edit(keepingFollowers(workspace, merge));
     sendTraces(saved);
     nativeTheme.themeSource = saved.appearance;
     if (change.browserLook !== undefined) browser.lookAll(change.browserLook);

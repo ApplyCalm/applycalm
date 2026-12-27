@@ -6,6 +6,7 @@ import { basename, dirname, isAbsolute, join, relative, sep } from "node:path";
 import { Data } from "effect";
 import { type AccountLook } from "../shared/account-look.ts";
 import { MAX_SETUPS } from "../shared/setups.ts";
+import { withoutSetup } from "../shared/model-levels.ts";
 import {
   type CodexAccount,
   type CodexAccountAdd,
@@ -437,13 +438,15 @@ export function deleteAccountFolder(data: string, id: string): Promise<void> {
 
 /**
  * The settings without `id`. What follows Settings goes back to the person's own Codex, and a
- * fallback agent on it and the time of its sign-in go with it. An application or a job search that
- * was set to the account keeps its pick, and its run ends and asks (run-agent.ts).
+ * fallback agent on it, the time of its sign-in and the levels of its models go with it. An
+ * application or a job search that was set to the account keeps its pick, and its run ends and asks
+ * (run-agent.ts).
  */
 export function withoutAccount(settings: Settings, id: string): Settings {
   accountIn(settings, id);
-  const { fallback, ...others } = settings;
-  const left = fallback?.account === id ? others : settings;
+  const levelled = withoutSetup(settings, id);
+  const { fallback, ...others } = levelled;
+  const left = fallback?.account === id ? others : levelled;
   const { codexAccount: _previous, ...rest } = left;
   const kept = settings.codexAccount === id ? rest : left;
   const { [id]: _time, ...signedIn } = settings.signedIn ?? {};

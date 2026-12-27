@@ -30,12 +30,15 @@ import type { KnownStore } from "./known-providers.ts";
 import type { OwnTools } from "./own-tools.ts";
 import type { SettingsKeeper } from "./settings-store.ts";
 import type { ToolSecrets } from "./tool-secrets.ts";
+import { keepingFollowers } from "./default-agent.ts";
+import type { Workspace } from "./workspace.ts";
 
 interface AccountsPlace {
   readonly data: string;
   readonly tools: Pick<OwnTools, "placed" | "saving">;
   readonly known: Pick<KnownStore, "accountGone">;
   readonly secrets: ToolSecrets;
+  readonly workspace: Workspace;
 }
 
 /** Removes an account, with what the last check said of it. */
@@ -100,7 +103,7 @@ export function serveCodexAccounts(
     accountRemoved(place, keeper, signIns, id),
   );
   handle(window, CHANNELS.chooseCodexAccount, CodexAccountRefSchema, (account) =>
-    keeper.edit((current) => chooseAccount(current, account)),
+    keeper.edit(keepingFollowers(place.workspace, (current) => chooseAccount(current, account))),
   );
   // Codex's home is a hidden folder, such as ~/.codex, so the picker shows hidden folders.
   handle(

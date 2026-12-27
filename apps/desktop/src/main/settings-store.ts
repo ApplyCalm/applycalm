@@ -11,6 +11,7 @@ import {
 import { keptProfiles } from "../shared/browser-profiles.ts";
 import { choicesOf, madeChoices } from "../shared/choices.ts";
 import { withMenuModels } from "../shared/menu-models.ts";
+import { withoutSetup } from "../shared/model-levels.ts";
 import { isMissing } from "./file-errors.ts";
 
 /** The file's value, or undefined when it is not JSON at all. */
@@ -84,9 +85,13 @@ export interface SettingsKeeper {
   readonly change: (change: SettingsChange) => Promise<Settings>;
   /**
    * Saves what `apply` makes of the settings, in turn with the changes. The same settings, unsaved.
-   * `stand` runs in the step in which the saved ones become the current ones.
+   * `apply` may first save what must stand before them, but edits no settings, as that edit would
+   * wait for this one. `stand` runs in the step in which the saved ones become the current ones.
    */
-  readonly edit: (apply: (current: Settings) => Settings, stand?: () => void) => Promise<Settings>;
+  readonly edit: (
+    apply: (current: Settings) => Settings | Promise<Settings>,
+    stand?: () => void,
+  ) => Promise<Settings>;
 }
 
 function trimmedOptional(
@@ -127,7 +132,24 @@ const keptSetups = ({
   ...(ownColours === undefined ? {} : { ownColours }),
 });
 
-function mergeSettings(current: Settings, change: SettingsChange): Settings {
+/** Whether `change` is Reset of the person's own Codex, which takes its levels along. */
+const resetsCodex = ({ codexModel, codexEffort, codexServiceTier }: SettingsChange) =>
+  codexModel === "" && codexEffort === "" && codexServiceTier === "";
+
+/**
+ * Whether the Agent menu keeps Pi and OpenCode. One taken out while it is the usual agent is noted,
+ * so another pick doesn't bring it back.
+ */
+function inPicker(current: Settings, change: SettingsChange, usual: Settings | SettingsChange) {
+  const pi = change.piInPicker ?? current.piInPicker;
+  const direct = change.directInPicker ?? current.directInPicker;
+  return {
+    ...(pi === true || (pi === false && usual.piModel) ? { piInPicker: pi } : {}),
+    ...(direct === true || (direct === false && usual.openCode) ? { directInPicker: direct } : {}),
+  };
+}
+
+export function mergeSettings(current: Settings, change: SettingsChange): Settings {
   const codexPath = trimmedOptional(change.codexPath, current.codexPath);
   const codexModel = trimmedOptional(change.codexModel, current.codexModel);
   const codexEffort = trimmedOptional(change.codexEffort, current.codexEffort);
@@ -168,12 +190,11 @@ function mergeSettings(current: Settings, change: SettingsChange): Settings {
     ...keptListening(current),
     ...(toldItStays === undefined ? {} : { toldItStays }),
     ...(signedIn === undefined ? {} : { signedIn }),
-    ...keptSetups(current),
+    ...keptSetups(resetsCodex(change) ? withoutSetup(current, "codex") : current),
     ...(offMenu.length > 0 ? { offMenu } : {}),
     ...(tools === undefined ? {} : { tools }),
     ...(agentSetup === undefined ? {} : { agentSetup }),
-    ...((change.piInPicker ?? current.piInPicker) ? { piInPicker: true } : {}),
-    ...((change.directInPicker ?? current.directInPicker) ? { directInPicker: true } : {}),
+    ...inPicker(current, change, agent),
     ...(piModel === undefined ? {} : { piModel }),
     ...(piModel && piEffort ? { piEffort } : {}),
     ...(openCode === undefined ? {} : { openCode }),
@@ -199,7 +220,7 @@ export function settingsKeeper(file: string, initial: Settings): SettingsKeeper 
   let recordingsOff = 0;
   let last: Promise<unknown> = Promise.resolve();
   const save: SettingsKeeper["edit"] = async (apply, stand = () => {}) => {
-    const next = apply(settings);
+    const next = await apply(settings);
     if (next === settings) {
       stand();
       return settings;

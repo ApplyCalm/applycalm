@@ -2,6 +2,7 @@
 // not the agent finds where the files differ and what My profile holds (ARCHITECTURE §7, step 1).
 import { Schema } from "effect";
 import { RefusedReasonSchema } from "./import.ts";
+import { AgentSchema } from "./settings.ts";
 
 /** A file the import keeps as a CV, with the name and title the agent read from it. */
 export const ReviewCvSchema = Schema.Struct({
@@ -109,7 +110,7 @@ export const FindResultSchema = Schema.Union([
     eachTime: Schema.optionalKey(Schema.Literal(true)),
   }),
   /** The page named another agent than new applications start with, so nothing was sent. */
-  Schema.Struct({ kind: Schema.Literal("agentChanged") }),
+  Schema.Struct({ kind: Schema.Literal("agentChanged"), now: AgentSchema }),
   /** The person pressed Stop, and the run kept nothing. */
   Schema.Struct({ kind: Schema.Literal("cancelled") }),
 ]);

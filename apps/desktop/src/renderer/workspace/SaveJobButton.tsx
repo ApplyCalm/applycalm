@@ -6,6 +6,7 @@ import type { TabState } from "../../shared/browser.ts";
 import { searchOfNew } from "../applications/search-route.ts";
 import { useKnownSearch } from "../applications/use-known-search.ts";
 import { PageAddressContext } from "../frame/page-address.ts";
+import { dropPick } from "./picked-here.ts";
 import { canSavePage } from "./save-page.ts";
 import { StandInContext } from "./stand-in.ts";
 
@@ -35,9 +36,12 @@ function useSaveJob(onTrouble: () => void): {
     void (async () => {
       try {
         const result = await window.applycalm.saveTabJob(known(searchOfNew(from)), to);
+        if (result.kind === "started") dropPick(known(searchOfNew(from)));
         if (!mounted.current || address.current() !== from) return;
         if (result.kind === "started") address.go(`#workspace/${result.application}`);
       } catch {
+        // A pick the menu offers no more would fail each time.
+        dropPick(known(searchOfNew(from)));
         onTrouble();
       } finally {
         inFlight.current = false;

@@ -11,7 +11,13 @@ import { Clock, Effect } from "effect";
 import { SqlClient } from "effect/sql";
 import { sameFallback } from "../shared/fallback.ts";
 import type { Agent, NamedAgent } from "../shared/job.ts";
-import { type GoOnWith, type LimitedAgent, sameLimit, type StandIn } from "../shared/limits.ts";
+import {
+  type GoOnWith,
+  type LimitedAgent,
+  sameLimit,
+  type StandIn,
+  type StandInAsk,
+} from "../shared/limits.ts";
 import { searchNumber } from "../shared/searches.ts";
 import type { Settings } from "../shared/settings.ts";
 import type { SaveTabJob, ToFallback, ToNamed } from "../shared/shown-agent.ts";
@@ -37,36 +43,41 @@ export const stillFallback = ({ settings }: Pick<StandIns, "settings">, fallback
   return saved !== undefined && sameFallback(saved, fallback);
 };
 
-interface NewIn extends Pick<StandIns, "workspace" | "settings" | "agentOf"> {
+export interface NewIn extends StandIns {
   /** Whether the person can pick `choice` now, as a pick in the agent menu is checked. */
   readonly offers: (choice: AgentChoice) => Promise<boolean>;
 }
 
-/** The agent a new application in `search` starts with: the search's own, or Settings'. */
+/** The agent a new application in `search` starts with: `picked`, the search's own, or Settings'. */
 export async function agentIn(
   { workspace, agentOf }: Pick<NewIn, "workspace" | "agentOf">,
   search: string | null,
+  picked?: Agent,
 ) {
+  if (picked !== undefined) return agentOf(choiceOfShown(picked));
   const id = searchNumber(search);
   return agentOf(id === null ? undefined : (await workspace(searchAgents)).get(id));
 }
 
-/** Whether the fallback agent a page named is still the one, and stands in for the same account. */
+/**
+ * Whether the fallback agent a page named stands in still, for the same account. The limit is read
+ * anew, as a page may be old, or name what it likes.
+ */
 async function stillStandsIn(services: NewIn, to: ToFallback, search: string | null) {
-  // Read first, as Settings can change while the search is read.
-  const agent = await agentIn(services, search);
-  // Nothing starts in place of a removed account, as its work stops and asks the person.
-  if (agent.removed) return false;
-  return stillFallback(services, to.fallback) && sameLimit(namedAgent(agent), to.instead);
+  const { fallback, instead, picked } = to;
+  if (picked !== undefined && !(await services.offers(choiceOfShown(picked)))) return false;
+  const now = await standInOf(services, { search, ...(picked === undefined ? {} : { picked }) });
+  // Read last, as Settings can change while the search and its limit are read.
+  return now !== null && stillFallback(services, fallback) && sameLimit(now.agent, instead);
 }
 
-/** The agent a page named itself, as the application keeps it. */
+/** The agent a page named itself, as the application keeps it. A pick beside a fallback is at its limit. */
 export const choiceNamed = (to: ToNamed): AgentChoice =>
-  choiceOfShown("picked" in to ? to.picked : to.fallback);
+  choiceOfShown("fallback" in to ? to.fallback : to.picked);
 
 /** Whether the agent a page named itself can start an application in `search` still. */
 export const stillNamed = async (services: NewIn, to: ToNamed, search: string | null) =>
-  "picked" in to ? services.offers(choiceNamed(to)) : stillStandsIn(services, to, search);
+  "fallback" in to ? stillStandsIn(services, to, search) : services.offers(choiceNamed(to));
 
 /** The agent a page named for a job it saves, as the application keeps it, if it did. */
 export async function chosenFallback(
@@ -155,10 +166,10 @@ export async function standsInFor(
 /** What starts a new application in `search` in place of its agent, or null while none has to. */
 export async function standInOf(
   services: StandIns,
-  search: string | null,
+  { search, picked }: StandInAsk,
 ): Promise<StandIn | null> {
   if (services.settings().fallback === undefined) return null;
-  const agent = await agentIn(services, search);
+  const agent = await agentIn(services, search, picked);
   if (agent.removed) return null;
   const resetsAt = await reachedUntil(services, agent);
   if (resetsAt === undefined) return null;

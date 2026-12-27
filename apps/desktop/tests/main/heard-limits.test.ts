@@ -146,7 +146,8 @@ void test("a new sign-in forgets the limits of the account it took the place of 
   const told: typeof ended = [];
   const runs = { accountChanged: (of: (used: AgentUsed) => boolean) => void told.push(of) };
   let saved = SETTINGS;
-  const editSettings = async (apply: (current: Settings) => Settings) => (saved = apply(saved));
+  const editSettings = async (apply: (current: Settings) => Settings | Promise<Settings>) =>
+    (saved = await apply(saved));
   const changed = signInChanged({ ...app, runs, editSettings }, watch);
   await changed("claude");
   assert.deepEqual(left(), ["codex", "work"]);

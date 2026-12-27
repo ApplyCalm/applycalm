@@ -5,6 +5,7 @@ import { after, test } from "node:test";
 import { plantOpenCode } from "../../../../packages/harness-bridge/tests/opencode/installation.ts";
 import { plantPi } from "../../../../packages/harness-bridge/tests/pi/installation.ts";
 import { freshFolder, LIMIT, providerRootOf, shown, startApp, watchFront } from "./app.ts";
+import { addToMenu, runsRow } from "./agent-menu.ts";
 import { attachmentShot } from "./fit-steps.ts";
 import { send, shownId } from "./job-steps.ts";
 import { messagesOf } from "./messages.ts";
@@ -206,10 +207,14 @@ void test("a double click on Add to menu keeps Pi", LIMIT, async () => {
   const { page } = app;
   try {
     await page.goto("applycalm://app/index.html#settings/pi");
-    const button = page.locator("[data-part=keep-provider] button");
-    await button.click();
-    await shown(button.filter({ hasText: say("settings.providers.unkeep") }));
-    await button.dispatchEvent("click", { detail: 2 });
+    await addToMenu(page, say);
+    const remove = page.locator("[data-part=keep-provider] button");
+    await shown(remove.filter({ hasText: say("settings.providers.unkeep") }));
+    // The second click of the two lands on the link that took the button's place.
+    await runsRow(page).getByRole("link").dispatchEvent("click", { detail: 2 });
+    await shown(runsRow(page));
+    assert.match(page.url(), /#settings\/pi$/);
+    await remove.dispatchEvent("click", { detail: 2 });
     await page.evaluate(() => window.applycalm.changeSettings({ appearance: "dark" }));
   } finally {
     await app.close();

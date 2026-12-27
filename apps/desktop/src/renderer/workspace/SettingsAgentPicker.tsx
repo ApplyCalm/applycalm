@@ -14,6 +14,11 @@ interface SettingsAgentPickerProps {
   readonly applies?: string;
   /** The same for the message box of a new application. */
   readonly starts?: string;
+  /** Whether new applications start with a pick here, so the model in use can be picked for them. */
+  readonly sticky?: boolean;
+  /** The provider to open the menu at, once, and what then forgets it. */
+  readonly opensAt?: string | undefined;
+  readonly onOpened?: () => void;
   /** Whether Settings covers the picker, which then reads nothing. Omitted, the address tells. */
   readonly settingsOpen?: boolean;
   /** For a setting that can name no agent: the button's words then, or null while it names one. */
@@ -25,12 +30,17 @@ interface SettingsAgentPickerProps {
 }
 
 /** The agent picker with the accounts and providers Settings has. */
-export function SettingsAgentPicker({ agent, settings, ...rest }: SettingsAgentPickerProps) {
+export function SettingsAgentPicker({
+  agent,
+  settings,
+  sticky,
+  ...rest
+}: SettingsAgentPickerProps) {
   const { t } = useTranslation();
   const gone = agent.removed ? t("composer.removedAccount") : undefined;
   return (
     <AgentPicker
-      {...settingsModels(agent, settings)}
+      {...settingsModels(agent, settings, sticky)}
       readCatalog={readCatalog}
       gone={gone}
       {...rest}

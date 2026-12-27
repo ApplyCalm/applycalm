@@ -21,6 +21,8 @@ export interface AccountStatus {
   readonly changedAccount: string | null;
   /** Whether a check failed for a reason Codex's own folder doesn't explain. */
   readonly failed: boolean;
+  /** Whether Codex isn't on this computer, which another read may find. */
+  readonly missing: boolean;
   readonly retry: (() => void) | undefined;
 }
 
@@ -60,6 +62,10 @@ function foldersOf(accounts: readonly Source[], viewOf: (id: string) => CodexVie
   };
 }
 
+/** Whether Try again can bring another answer than `view`. */
+const readsAgain = (view: CodexView | undefined): boolean =>
+  ["failed", "folderUnusable", "missing"].includes(modelsStatus(view ?? "loading") ?? "");
+
 /** Read only accounts the person uses, browses or has starred. Retry empty checks on reopening. */
 export function useCatalogs(
   read: (account: string | null) => Promise<CodexView>,
@@ -97,9 +103,7 @@ export function useCatalogs(
     const accounts = visible.filter(({ kind }) => kind === "model");
     const readings = accounts.map(({ id }) => viewOf(id) ?? "loading");
     // Try again reads a folder the person may since have mended, as well as a failed check.
-    const failed = accounts.filter(({ id }) =>
-      ["failed", "folderUnusable"].includes(modelsStatus(viewOf(id) ?? "loading") ?? ""),
-    );
+    const failed = accounts.filter(({ id }) => readsAgain(viewOf(id)));
     const codex = readings.includes("loading")
       ? ("loading" as const)
       : readings.find((reading) => modelsStatus(reading) !== undefined);
@@ -116,6 +120,7 @@ export function useCatalogs(
       checking: accounts.some(({ id }) => (catalogs[id] ?? "loading") === "loading"),
       ...foldersOf(accounts, viewOf),
       failed: readings.some((view) => modelsStatus(view) === "failed"),
+      missing: readings.some((view) => modelsStatus(view) === "missing"),
       retry: failed.length ? retry : undefined,
     };
   };

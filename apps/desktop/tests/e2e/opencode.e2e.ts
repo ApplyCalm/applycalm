@@ -54,7 +54,6 @@ for (const [language, appearance] of [
       await setPageSize(page, { width: 1280, height: 800 });
       await chooseModel(page, say, bin, language + "-" + appearance);
       assert.match(readFileSync(join(folder, "settings.json"), "utf8"), /openai\/sample/);
-      await page.goto("applycalm://app/index.html#settings/codex");
       await page.goto("applycalm://app/index.html#workspace/new");
       await pickAgent(page, say("composer.ownCodex"));
       await page.goto("applycalm://app/index.html#settings/codex");
@@ -170,9 +169,14 @@ async function chooseModel(page: Page, say: Say, bin: string, shot: string) {
   await page.screenshot({ path: join(shots, shot + "-catalog.png") });
   await option("Hy4 flash Free").click();
   await shown(page.getByText("opencode/hy4-flash-free", { exact: true }));
+  // Free models run nothing yet, so the row leads on to a key instead of round to them.
+  await shown(runsRow(page).getByText(say("settings.providers.openCode.freeWaits")));
+  const key = { name: say("settings.providers.openCode.useKey"), exact: true };
+  await runsRow(page).evaluate((el) => el.scrollIntoView({ block: "center" }));
   await page.screenshot({ path: join(shots, shot + "-free.png") });
-  await source.click();
-  await option(say("settings.providers.openCode.direct")).click();
+  await runsRow(page).getByRole("button", key).click();
+  await shown(source.filter({ hasText: say("settings.providers.openCode.direct") }));
+  await shown(source.and(page.locator(":focus")));
   await shown(page.getByText(say("settings.providers.openCode.signIn")));
   await page.getByRole("button", { name: say("settings.providers.openCode.retry") }).click();
   await shown(page.getByText(say("settings.providers.openCode.signIn")));
@@ -195,7 +199,7 @@ async function chooseModel(page: Page, say: Say, bin: string, shot: string) {
   await page.getByRole("button", { name: say("settings.providers.refresh") }).click();
   await shown(listed);
   await addToMenu(page, say);
-  await toMessageBox(page, say);
+  await toMessageBox(page, say, "OpenCode");
   await pickAgent(page, "openai/sample");
   await page.goto("applycalm://app/index.html#settings/opencode");
   await shown(runsRow(page).getByText(say("settings.providers.runsThis")));

@@ -10,14 +10,20 @@ import type { Effect } from "effect";
 import type { SqlClient } from "effect/sql";
 import type { StartJobResult } from "../shared/job.ts";
 import { searchNumber } from "../shared/searches.ts";
-import { sameAgent, shownAgentOf, startsWithAgent, type StartJob } from "../shared/shown-agent.ts";
+import {
+  sameAgent,
+  shownAgentOf,
+  startsWithAgent,
+  type StartJob,
+  type ToNamed,
+} from "../shared/shown-agent.ts";
 import { sentJob } from "../shared/sent-job.ts";
 import type { AddsApplication } from "./browser-profiles.ts";
 import type { Asked } from "./fill-control.ts";
 import { whileAllowed } from "./job-handover.ts";
 import { jobTurnOf, type NextTurns, searchThenJob, turnThenFit } from "./job-next.ts";
 import { choiceOf, type RunAgent, shownAgent } from "./run-agent.ts";
-import { agentIn, choiceNamed, type StandIns, stillNamed } from "./stand-in.ts";
+import { agentIn, choiceNamed, type StandIns } from "./stand-in.ts";
 
 /** What a link the person sent started (ARCHITECTURE §5). */
 export type StartResult =
@@ -145,8 +151,8 @@ export function startsOf(next: NextTurns, agentOf: (picked: undefined) => RunAge
 }
 
 interface Starts extends Pick<StandIns, "settings"> {
-  /** Whether the person can pick the agent a page named itself. */
-  readonly offers: (choice: AgentChoice) => Promise<boolean>;
+  /** Whether an agent a page named itself can start an application there still (stand-in.ts). */
+  readonly namedStands: (to: ToNamed, search: string | null) => Promise<boolean>;
   readonly workspace: NextTurns["workspace"];
   readonly agentOf: (picked: AgentChoice | undefined) => RunAgent;
   readonly runs: {
@@ -171,7 +177,7 @@ export async function startShown(
   const stands =
     "provider" in to
       ? sameAgent(to, shownAgentOf(startsWithAgent(shownAgent(await agentIn(services, search)))))
-      : await stillNamed(services, to, search);
+      : await services.namedStands(to, search);
   if (!stands) return { kind: "agentChanged" };
   const chosen = named && choiceNamed(named);
   const result = await services.runs.send(sent, searchNumber(search), chosen);

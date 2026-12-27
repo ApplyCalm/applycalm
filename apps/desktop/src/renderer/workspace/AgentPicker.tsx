@@ -28,6 +28,7 @@ import { AntigravityMark, ClaudeMark, CodexMark, GrokMark, KiroMark } from "./Pr
 import type { Marks } from "./ProviderRail.tsx";
 import { PickerNotice } from "./PickerNotice.tsx";
 import { useMarkFits } from "./mark-room.ts";
+import { useAsked } from "./menu-ask.ts";
 import { agentTraits, agentWords, pickedEffort, ready } from "./agent-pick.ts";
 import { toolEffortRow } from "../settings/providers/codex-traits.ts";
 import { providerName } from "../settings/providers/provider-words.ts";
@@ -187,6 +188,9 @@ interface AgentPickerProps extends ModelProps {
   readonly applies?: string;
   /** The same for the message box of a new application, over which it stands as over any other. */
   readonly starts?: string;
+  /** The provider to open at, once, as Settings asked, and what then forgets it. */
+  readonly opensAt?: string | undefined;
+  readonly onOpened?: () => void;
   /** What the button and its open list are called, or nothing for "Agent". */
   readonly name?: string;
   /** The model's name, for a button that names it before its account. */
@@ -349,7 +353,7 @@ function PickerPopup({ name, choices, trigger, popupRef, height }: PopupProps) {
  * in the message box as T3 Code's model picker is. A pick applies from the next turn.
  */
 export function AgentPicker(props: AgentPickerProps) {
-  const { agent, readCatalog, onPick, name } = props;
+  const { agent, readCatalog, onPick, name, none, gone, modelFirst, applies, starts } = props;
   const popup = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const search = usePickerSearch(popup);
@@ -368,9 +372,10 @@ export function AgentPicker(props: AgentPickerProps) {
     popup,
     catalog: browser.tool ? browser.tool.status : browser.catalog,
     // A setting's picker stays on the page behind the others, where they are the ones to open.
-    listens: props.none === undefined,
+    listens: none === undefined,
   });
   const { onOpenChange } = keys;
+  useAsked(props, browser.browse, search.openWith);
   return (
     <Popover.Root
       open={search.open}
@@ -378,15 +383,12 @@ export function AgentPicker(props: AgentPickerProps) {
       onOpenChangeComplete={keys.onOpenChangeComplete}
     >
       <PickerButton
-        {...{ agent, trigger, name }}
+        {...{ agent, trigger, name, none, gone, modelFirst }}
         added={props}
         colour={colourIn(props, keyOf(sourceOf(agent)))}
         catalog={browser.catalog}
         modelName={browser.modelName}
-        modelFirst={props.modelFirst}
-        field={props.applies !== undefined}
-        none={props.none}
-        gone={props.gone}
+        field={applies !== undefined}
         onLetter={search.openWith}
       />
       <PickerPopup
@@ -396,8 +398,8 @@ export function AgentPicker(props: AgentPickerProps) {
           agent,
           browser,
           onPick,
-          applies: props.applies,
-          starts: props.starts,
+          applies,
+          starts,
           search,
           onModelPicked: levels.picked,
           onClose: () => onOpenChange(false),
@@ -453,7 +455,7 @@ function AgentChoices(input: ChoicesProps) {
         {speed === null ? null : <SpeedSegments row={speed} onPick={props.onPick} />}
         {failed ? (
           <p role="alert" className="px-2 text-small text-danger">
-            {t("settings.saveFailed")}
+            {failed === "gone" ? t("composer.pickGone") : t("settings.saveFailed")}
           </p>
         ) : null}
         <PickerNotice {...props} />

@@ -47,14 +47,9 @@ export function PiRows(props: PiRowsProps) {
           }
         />
       )}
-      <PickerRow
-        pickerState={props.pickerState}
-        provider="pi"
-        available={available}
-        checking={checking}
-      />
+      <PickerRow pickerState={props.pickerState} provider="pi" available={available} />
       {props.installed
-        ? props.runs(available || (checking ? undefined : false), "no-models")
+        ? props.runs(available || (checking ? undefined : false), "no-models", checking)
         : null}
     </>
   );

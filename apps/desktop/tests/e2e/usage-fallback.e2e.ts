@@ -146,7 +146,7 @@ for (const at of LOOKS) {
       assert.equal(await page.locator("[data-part=limit-fallback]").count(), 0);
       await open(page, "#workspace/new");
       await shown(page.getByText(say("start.title")));
-      assert.equal(await page.evaluate(() => window.applycalm.standIn(null)), null);
+      assert.equal(await page.evaluate(() => window.applycalm.standIn({ search: null })), null);
       assert.equal(await notice(page).count(), 0);
       await pickInSettings(page, say, look);
       await open(page, "#workspace/new");

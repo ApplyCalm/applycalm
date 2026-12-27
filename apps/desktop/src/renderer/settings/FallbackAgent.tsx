@@ -49,11 +49,14 @@ export function FallbackAgent({ state, visible }: FallbackAgentProps) {
   const { settings, saveWith } = state;
   const { fallback } = settings;
   const shown = shownIn(settings);
-  const pick = (change: Partial<Agent>) =>
-    saveWith(async (latest) => {
+  const pick = async (change: Partial<Agent>) => {
+    const kept = await saveWith(async (latest) => {
       const next = fallbackAfter(latest, shown, change);
       return next && window.applycalm.changeSettings({ fallback: next });
     });
+    if (!kept) throw new Error("The fallback agent was not saved.");
+    return true;
+  };
   const remove = async () => {
     if (!(await saveWith(() => window.applycalm.changeSettings({ fallback: null })))) return;
     // The button went with the pick, and the focus goes to the picker beside it.

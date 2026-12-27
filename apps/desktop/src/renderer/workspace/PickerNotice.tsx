@@ -1,6 +1,7 @@
 import { cliProviders } from "@applycalm/harness-bridge/cli/provider";
 import { useTranslation } from "react-i18next";
 import type { Agent } from "../../shared/job.ts";
+import { useFrameData } from "../frame/frame-data.ts";
 import { useLanguage } from "../i18n.ts";
 import { lostLevel } from "../settings/providers/codex-traits.ts";
 import { cliWords } from "../settings/providers/provider-words.ts";
@@ -18,10 +19,12 @@ interface NoticeProps {
   readonly starts: string | undefined;
 }
 
-/** Where the application's details go, and when a pick applies. */
+/** What a pick is for, and where the application's details go. */
 export function PickerNotice({ browser, agent, search, applies, starts }: NoticeProps) {
   const { t } = useTranslation();
   const language = useLanguage();
+  // Only a job search with an agent of its own goes past a pick.
+  const searches = useFrameData().searches?.some(({ ownAgent }) => ownAgent) === true;
   const list = search.query.trim() ? browser.searchGroups : browser.shown;
   const names = (id: string) => {
     const models = list
@@ -49,6 +52,10 @@ export function PickerNotice({ browser, agent, search, applies, starts }: Notice
   return (
     <div className="px-2 py-1 text-meta text-ink-muted">
       {retired ? <p role="alert">{t("settings.providers.effortRetired")}</p> : null}
+      <p>
+        {applies ?? starts ?? t("composer.nextTurn")}
+        {applies === undefined && searches ? ` ${t("composer.searchesKeep")}` : null}
+      </p>
       {codex ? <p>{t("settings.providers.codexSharing")}</p> : null}
       {providers ? <p>{t("settings.providers.pi.sharing", { providers })}</p> : null}
       {direct ? <p>{t("settings.providers.openCode.sharing", { providers: direct })}</p> : null}
@@ -57,7 +64,6 @@ export function PickerNotice({ browser, agent, search, applies, starts }: Notice
       ) : cli ? (
         <p>{t("settings.providers.cli.sharing", cliWords(t, cli))}</p>
       ) : null}
-      <p>{applies ?? starts ?? t("composer.nextTurn")}</p>
     </div>
   );
 }
