@@ -144,6 +144,19 @@ function byVersion(all: Map<string, Kept>) {
   };
 }
 
+/** When someone last changed the sign-in of each home, by the turns of `versions`. */
+function signIns({ begin }: Pick<ReturnType<typeof byVersion>, "begin">) {
+  const all = new Map<string, { readonly provider: ProviderId; of: InHome; at: number }>();
+  return {
+    changed: (provider: ProviderId, home: string, of: InHome) =>
+      void all.set(`${provider}\n${home}`, { provider, of, at: begin() }),
+    /** Whether that of `stamp`'s home changed after turn `began`. */
+    since: (provider: ProviderId, stamp: Stamp, began: number) =>
+      [...all.values()].some((one) => one.provider === provider && one.at > began && one.of(stamp)),
+  };
+}
+type InHome = (stamp: Stamp) => boolean;
+
 /** The answers kept, what drops them, and who hears of each change. */
 function keeping(options: KnownOptions) {
   const { stampOf } = options;
@@ -175,29 +188,55 @@ function keeping(options: KnownOptions) {
 
 type Asking = (provider: ProviderId, account?: string | null) => Told;
 
+interface Turns {
+  readonly versions: ReturnType<typeof byVersion>;
+  readonly signedIn: ReturnType<typeof signIns>;
+  readonly asking: Asking;
+}
+
+type Refusal = Extract<KnownEntry, { readonly kind: "refused" }>;
+
 /** Notes the setup a run starts with, for what the run tells of that setup alone. */
 const runsTell =
-  ({ stampOf }: KnownOptions, { changed, drop }: ReturnType<typeof keeping>, asking: Asking) =>
+  (
+    { stampOf }: KnownOptions,
+    { all, changed, drop }: ReturnType<typeof keeping>,
+    { versions, signedIn, asking }: Turns,
+  ) =>
   (provider: ProviderId, account: string | null, vendor?: string) => {
     const stamp = stampOf(provider, account);
     const told = asking(provider, account);
+    const began = versions.begin();
+    const since = ({ entry }: Kept) => versions.since(keyOf(entry), began);
     const ofRun = (kept: Kept) => ofSetup(kept.entry, provider, account) && same(kept.stamp, stamp);
     const warns = (kept: Kept) =>
       troubleIn(kept.entry) !== undefined &&
       (vendorOf(kept.entry) ?? vendor) === vendor &&
       ofRun(kept);
+    /** Whether something newer than the run says otherwise than `refusal`. */
+    const outdated = (refusal: Refusal) => {
+      if (refusal.why === "signedOut" && stamp && signedIn.since(provider, stamp, began))
+        return true;
+      const contradicts = (kept: Kept) =>
+        troubleIn(kept.entry) !== refusal.why && settles(kept.entry, refusal);
+      return [...all.values()].some((kept) => since(kept) && ofRun(kept) && contradicts(kept));
+    };
     return {
       /** Keeps why it could not start, until a check or a run says otherwise. */
       refused: (why: Trouble) => {
+        // Codex says so too when it is there and only slow to answer.
+        if (why === "missing" && provider === "codex" && stamp?.tool) return;
         const setup = account === null ? {} : { account };
         const whose = vendor === undefined || why === "missing" ? {} : { vendor };
+        const refusal: Refusal = { kind: "refused", provider, ...setup, ...whose, why };
+        if (outdated(refusal)) return;
         // What an earlier check said of the sign-in is over. Another company's key can still work.
-        if (vendor === undefined) drop((kept) => kept.entry.kind !== "tool" && ofRun(kept));
-        told({ kind: "refused", provider, ...setup, ...whose, why });
+        if (!("vendor" in whose)) drop((kept) => kept.entry.kind !== "tool" && ofRun(kept));
+        told(refusal);
       },
-      /** Drops what said that it can't run. */
+      /** Drops what said before it began that it can't run. */
       worked: () => {
-        if (drop(warns)) changed();
+        if (drop((kept) => warns(kept) && !since(kept))) changed();
       },
     };
   };
@@ -207,6 +246,7 @@ export function knownProviders(options: KnownOptions) {
   const answers = keeping(options);
   const { all, listeners, now, changed, drop } = answers;
   const versions = byVersion(all);
+  const signedIn = signIns(versions);
 
   const asking: Asking = (provider, account = null) => {
     const stamp = stampOf(provider, account);
@@ -235,7 +275,7 @@ export function knownProviders(options: KnownOptions) {
     now,
     /** Notes which tool and home a check asks, for what it answers. */
     asking,
-    running: runsTell(options, answers, asking),
+    running: runsTell(options, answers, { versions, signedIn, asking }),
     /** Drops the answers about the setup of `key`, or only those of one `kind`. */
     forget: (key: ToolKey, kind?: KnownEntry["kind"]) => {
       const about = ({ entry }: Kept) =>
@@ -248,6 +288,7 @@ export function knownProviders(options: KnownOptions) {
       const current = stampOf(provider, account);
       const inHome = ({ home, folder }: Stamp) =>
         home === current?.home || (folder !== undefined && folder === current?.folder);
+      if (current !== undefined) signedIn.changed(provider, current.home, inHome);
       const about = ({ entry, stamp }: Kept) =>
         entry.kind !== "tool" && providerOf(entry) === provider && inHome(stamp);
       if (drop(about)) changed();

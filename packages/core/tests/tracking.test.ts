@@ -18,7 +18,7 @@ import { keepAttached } from "../src/fill.ts";
 import { dueTurn } from "../src/fit.ts";
 import { listFollowUps, takeDue } from "../src/follow-ups.ts";
 import { answerQuestion, askQuestion } from "../src/questions.ts";
-import { startRun } from "../src/runs.ts";
+import { endRun, startRun } from "../src/runs.ts";
 import { setSettled } from "../src/settle.ts";
 import { listThreadStates } from "../src/threads.ts";
 import { askFrame } from "../src/frame-ask.ts";
@@ -127,6 +127,18 @@ void test("a move to the status the application has keeps nothing", () =>
       { status: "in_progress", appliedAt: null, updatedAt: iso(NOW) },
     ]);
     assert.deepEqual((await inStore(folder, keptRecord(folder, application))).moves, []);
+  }));
+
+void test("a move to the saved status is kept while the row shows that the agent stopped", () =>
+  inFolder(async (folder) => {
+    const application = await approved(folder);
+    const run = await atTime(folder, NOW, startRun(application, "codex"));
+    await atTime(folder, NOW, endRun(run, "failed", { kind: "ended", reason: "stopped" }));
+    await atTime(folder, NOW + MINUTE, moveApplication(application, "in_progress"));
+    await atTime(folder, NOW + 2 * MINUTE, moveApplication(application, "in_progress"));
+    assert.deepEqual((await inStore(folder, keptRecord(folder, application))).moves, [
+      { status: "in_progress", at: iso(NOW + MINUTE) },
+    ]);
   }));
 
 void test("an application that does not exist is neither moved nor read", () =>

@@ -258,6 +258,23 @@ void test("a row says that the agent works on it, or what it waits for as the si
   assert.equal(withSteps(rows, helped, line)[4]?.agent, "works");
 });
 
+void test("in the waiting line a helper's work and its question win over the wait for a turn", () => {
+  const row = listedOf({ ...ROW, status: "inProgress" }, "New application");
+  const waits = { running: null, entries: [entry(row.id)] };
+  const shown = (more: Partial<typeof row>) => {
+    const [one] = withSteps([row], [{ ...row, ...more }], waits);
+    return [one?.waiting, one?.status, one?.agent];
+  };
+  const turn = { why: "turn", room: true };
+  assert.deepEqual(shown({ helped: true }), [undefined, "inProgress", "works"]);
+  const asks = { waiting: "helper", status: "needsYou" } as const;
+  assert.deepEqual(shown(asks), ["helper", "needsYou", turn]);
+  // What its last turn left is answered by the turn it waits for, also while a helper works.
+  const left = { waiting: "cvChanges", status: "needsYou" } as const;
+  assert.deepEqual(shown(left), [undefined, "inProgress", turn]);
+  assert.deepEqual(shown({ ...left, helped: true }), [undefined, "inProgress", "works"]);
+});
+
 const listed = (id: string, more: { agentAsks?: true; helped?: true } = {}) => ({ id, ...more });
 const line = (running: string | null) => ({ running, entries: [] });
 

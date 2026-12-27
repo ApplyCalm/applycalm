@@ -372,3 +372,20 @@ export const keepMove = (application: number, status: ApplicationStatus, at: str
     const move = { application_id: application, status, moved_at: at };
     yield* sql`INSERT INTO status_moves ${sql.insert(move)}`;
   });
+
+const Chosen = Schema.Struct({ status: ApplicationStatus, at: Schema.String });
+
+/** The last status `application` was moved to, and when, or undefined where it never was. */
+export const lastMove = (application: number) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const find = SqlSchema.findOneOption({
+      Request: Schema.Int,
+      Result: Chosen,
+      execute: (id) => sql`
+        SELECT status, moved_at AS at FROM status_moves
+        WHERE application_id = ${id} ORDER BY id DESC LIMIT 1
+      `,
+    });
+    return Option.getOrUndefined(yield* find(application));
+  });

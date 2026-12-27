@@ -17,27 +17,25 @@ export interface LineRow extends Pick<LineEntry, "why" | "room"> {
   readonly down: ReturnType<typeof movedBefore>;
 }
 
-/** What the frame knows of the applications: those it lists, and the links of the ones not read. */
+/** What the frame knows of the applications: those it lists, and the names of the ones not read. */
 export interface LineJobs {
   readonly jobs: readonly Pick<Listed, "id" | "role" | "company">[];
   readonly unread: ReadonlyMap<string, string | undefined>;
 }
 
 /**
- * The job link of each application whose job the agent has not read yet, without its scheme. One
- * the person renamed goes by their name instead.
+ * What each application goes by whose job the agent has not read yet: the name the person gave it,
+ * or else its job link without the scheme.
  */
 export const unreadJobs = (
   rows: readonly Pick<ListedApplication, "id" | "role" | "sourceUrl">[],
   threads: readonly Pick<ThreadState, "applicationId" | "name">[],
 ): Map<string, string | undefined> => {
-  const renamed = new Set(
-    threads.flatMap(({ applicationId, name }) => (name === null ? [] : [applicationId])),
-  );
+  const names = new Map(threads.map(({ applicationId, name }) => [applicationId, name]));
   return new Map(
     rows.flatMap(({ id, role, sourceUrl }) =>
-      role === null && !renamed.has(id)
-        ? [[id, sourceUrl?.replace(/^https?:\/\/(www\.)?|#.*$/g, "")]]
+      role === null
+        ? [[id, names.get(id) ?? sourceUrl?.replace(/^https?:\/\/(www\.)?|#.*$/g, "")]]
         : [],
     ),
   );
@@ -62,7 +60,7 @@ export function runningName(
   return unread.has(running) ? unread.get(running) : job.role;
 }
 
-/** `jobs`, with the link of each the agent has not read yet as its name, which tells two apart. */
+/** `jobs`, with what each goes by that the agent has not read yet, which tells two apart. */
 export const byLink = <A extends Pick<Listed, "id" | "role">>(
   jobs: readonly A[],
   unread: LineJobs["unread"] = new Map(),
