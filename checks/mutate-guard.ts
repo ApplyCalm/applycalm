@@ -67,7 +67,7 @@ export function mutantsOf(text: string): Mutant[] {
 export const mutate = (text: string, { offset, from, to }: Mutant): string =>
   text.slice(0, offset) + to + text.slice(offset + from.length);
 
-const TESTS = "packages/browser-engine/tests/guard";
+export const TESTS = "packages/browser-engine/tests/guard";
 
 /** Whether `tests` of the guard pass in the copy at `root`. */
 export async function passes(root: string, tests: readonly string[]): Promise<boolean> {
@@ -83,7 +83,7 @@ export async function passes(root: string, tests: readonly string[]): Promise<bo
 
 export function copyGuard(): string {
   const root = mkdtempSync(join(tmpdir(), "applycalm-mutants-"));
-  for (const folder of [dirname(GUARD), TESTS])
+  for (const folder of [dirname(GUARD), dirname(TESTS)])
     cpSync(folder, join(root, folder), { recursive: true });
   const packages = "packages/browser-engine/node_modules";
   symlinkSync(resolve(packages), join(root, packages));
