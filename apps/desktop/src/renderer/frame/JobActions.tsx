@@ -12,7 +12,7 @@ import {
   Trash2,
 } from "lucide-react";
 import type { TFunction } from "i18next";
-import { use, useEffect, useState } from "react";
+import { type ComponentProps, use, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { APPLICATION_NAME_MAX } from "../../shared/threads.ts";
 import { atWork, hrefOf, listedOf } from "../applications/live-record.ts";
@@ -40,7 +40,11 @@ export function returnToRow(anchor: HTMLElement) {
   return anchor;
 }
 
-type Asked = NamedJob & { readonly kind: AskedKind; readonly anchor: HTMLElement };
+export type Asked = NamedJob &
+  Pick<ComponentProps<typeof AskJob>, "again"> & {
+    readonly kind: AskedKind;
+    readonly anchor: HTMLElement;
+  };
 
 function useAsked() {
   const [job, ask] = useState<Asked>();
@@ -81,6 +85,7 @@ export function useJobActions() {
   // Deleting always asks, whatever the person chose for archiving.
   const ask = (asked: Asked) => {
     if (asked.kind === "delete" || askBeforeArchive) askFirst(asked);
+    else if (asked.again !== undefined) void asked.again();
     else void save(asked, "archived", () => archive(asked, address));
   };
   const dismissed = use(CommandDismissed);
@@ -89,7 +94,13 @@ export function useJobActions() {
     askFirst(undefined);
   };
   const dialog = job ? (
-    <AskJob job={job} kind={job.kind} onClose={close} finalFocus={() => returnToRow(job.anchor)} />
+    <AskJob
+      job={job}
+      kind={job.kind}
+      again={job.again}
+      onClose={close}
+      finalFocus={() => returnToRow(job.anchor)}
+    />
   ) : null;
   const notice = <JobNotice ask={ask} />;
   return { ask, dialog, save, notice, renaming: useRenaming(save) };

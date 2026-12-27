@@ -53,6 +53,8 @@ export type AskedKind = "archive" | "delete";
 interface AskProps {
   readonly job: NamedJob;
   readonly kind: AskedKind;
+  /** Makes the change once more, where the question comes before another try of it. */
+  readonly again?: (() => Promise<void>) | undefined;
   /** Closes the question, whether the person confirmed it or not. */
   readonly onClose: (event: Event) => void;
   readonly finalFocus?: () => HTMLElement | boolean;
@@ -72,7 +74,7 @@ function Named({ job }: { readonly job: NamedJob }) {
 }
 
 /** Asks before an application is archived or deleted, and does it once the person says yes. */
-export function AskJob({ job, kind, onClose, finalFocus }: AskProps) {
+export function AskJob({ job, kind, again, onClose, finalFocus }: AskProps) {
   const { t } = useTranslation();
   const address = use(PageAddressContext);
   const save = useSaveJob();
@@ -114,7 +116,7 @@ export function AskJob({ job, kind, onClose, finalFocus }: AskProps) {
       }}
       onConfirm={(event) => {
         onClose(event);
-        void save(job, what, () => run(job, address));
+        void (again === undefined ? save(job, what, () => run(job, address)) : again());
       }}
     >
       <Named job={job} />

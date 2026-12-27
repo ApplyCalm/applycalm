@@ -4,13 +4,13 @@ import { count } from "../format.ts";
 import { useLocale } from "../i18n.ts";
 import { focusBack } from "./focus-after.ts";
 import { useFrameData } from "./frame-data.ts";
-import type { AskedKind, NamedJob } from "./job-changes.tsx";
+import type { Asked } from "./JobActions.tsx";
 import { SaveNotice } from "./SaveNotice.tsx";
 import { asksAgain, failureWords } from "./save-failure.ts";
 
 interface JobNoticeProps {
   /** Asks about an application, as its row's menu does. */
-  readonly ask: (asked: NamedJob & { kind: AskedKind; anchor: HTMLElement }) => void;
+  readonly ask: (asked: Asked) => void;
 }
 
 /** The last change that failed, and how many others did. Each shows once the one over it is gone. */
@@ -26,7 +26,7 @@ export function JobNotice({ ask }: JobNoticeProps) {
   const press = (anchor: HTMLElement) => {
     const kind = asksAgain(what);
     if (kind === undefined) void again();
-    else ask({ kind, ...about, company: about.company ?? "", anchor });
+    else ask({ kind, ...about, company: about.company ?? "", anchor, again });
   };
   return (
     <SaveNotice

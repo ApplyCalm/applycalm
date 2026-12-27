@@ -12,12 +12,17 @@ function focusAfter({ about, from }: JobFailure): HTMLElement | null {
   );
 }
 
+// The lists are read again in a moment, and what goes later is another change's.
+const WATCHED_MS = 2000;
+let ends = () => {};
+
 /**
  * Gives the focus back after `failed`. The change that was saved can take that place away too as the
  * lists are read again, as Snooze goes for Unsnooze and a row into its folder. The next one then gets
- * it, until the person takes the focus elsewhere.
+ * it, for a moment, unless the person pressed something or the focus went elsewhere.
  */
 export function focusBack(failed: JobFailure): void {
+  ends();
   let target: HTMLElement | null = null;
   const give = () => {
     target = focusAfter(failed);
@@ -26,12 +31,17 @@ export function focusBack(failed: JobFailure): void {
   const watch = new MutationObserver(() => {
     if (target?.isConnected !== true && document.activeElement === document.body) give();
   });
-  const elsewhere = (event: FocusEvent) => {
-    if (event.target === target) return;
+  const over = new AbortController();
+  const timer = setTimeout(() => ends(), WATCHED_MS);
+  ends = () => {
+    clearTimeout(timer);
     watch.disconnect();
-    document.removeEventListener("focusin", elsewhere);
+    over.abort();
   };
-  document.addEventListener("focusin", elsewhere);
+  const how = { signal: over.signal, capture: true };
+  document.addEventListener("pointerdown", () => ends(), how);
+  document.addEventListener("keydown", () => ends(), how);
+  document.addEventListener("focusin", ({ target: to }) => to === target || ends(), how);
   give();
   watch.observe(document.body, { childList: true, subtree: true });
 }
