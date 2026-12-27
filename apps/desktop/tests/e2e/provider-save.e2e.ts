@@ -72,36 +72,40 @@ for (const flow of ["job", "import"] as const) {
   );
 }
 
-void test(
-  `a job keeps no answer about a provider whose address ApplyCalm cannot tell in en`,
-  LIMIT,
-  async () => {
-    const folder = freshFolder(`provider-each-en`);
-    const turns = [
-      { calls: [], unconfirmedService: "Amazon Bedrock" },
-      { calls: [], waits: true },
-    ];
-    writeFileSync(fakeHarnessFile(folder), JSON.stringify({ turns }));
-    const app = await startApp(folder, { language: "en", appearance: "light" });
-    const say = messagesOf("en");
-    const { page } = app;
-    try {
-      await send(page, say, forms.pageUrl("employer"));
-      const yes = page.getByRole("button", { name: say("import.providerYes") });
-      await shown(yes, { timeout: STEP_MS });
-      await shown(page.getByText(say("import.providerEachTime")));
-      await shown(page.getByText(say("run.providerWaits")));
-      await page.screenshot({ path: picture(`en-light-each-job`) });
-      // The card stays until the next turn begins, so a double click presses the button twice.
-      await yes.dblclick();
-      await shown(yes, { state: "hidden", timeout: STEP_MS });
-      await untilEnded(page, "working");
-      assert.deepEqual(await endings(page), ["failed", "working"]);
-      assert.equal(existsSync(join(folder, "codex-provider.json")), false);
-    } finally {
-      await app.close();
-    }
-  },
-);
+for (const [language, appearance] of [
+  ["en", "light"],
+  ["ar", "dark"],
+] as const)
+  void test(
+    `a job keeps no answer about a provider whose address ApplyCalm cannot tell in ${language}`,
+    LIMIT,
+    async () => {
+      const folder = freshFolder(`provider-each-${language}`);
+      const turns = [
+        { calls: [], unconfirmedService: "Amazon Bedrock" },
+        { calls: [], waits: true },
+      ];
+      writeFileSync(fakeHarnessFile(folder), JSON.stringify({ turns }));
+      const app = await startApp(folder, { language, appearance });
+      const say = messagesOf(language);
+      const { page } = app;
+      try {
+        await send(page, say, forms.pageUrl("employer"));
+        const yes = page.getByRole("button", { name: say("import.providerYes") });
+        await shown(yes, { timeout: STEP_MS });
+        await shown(page.getByText(say("import.providerEachTime")));
+        await shown(page.getByText(say("run.providerWaits")));
+        await page.screenshot({ path: picture(`${language}-${appearance}-each-job`) });
+        // The card stays until the next turn begins, so a double click presses the button twice.
+        await yes.dblclick();
+        await shown(yes, { state: "hidden", timeout: STEP_MS });
+        await untilEnded(page, "working");
+        assert.deepEqual(await endings(page), ["failed", "working"]);
+        assert.equal(existsSync(join(folder, "codex-provider.json")), false);
+      } finally {
+        await app.close();
+      }
+    },
+  );
 
 void test("the app stayed in the background", neverInFront);

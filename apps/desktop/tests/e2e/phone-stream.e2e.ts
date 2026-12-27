@@ -23,7 +23,7 @@ const readRate = Schema.decodeUnknownSync(
   }),
 );
 
-for (const place of ["never-shown", "in-view", "put-away"] as const)
+for (const place of ["never-shown", "in-view", "put-away", "minimized", "covered"] as const)
   void test(
     `${place}: a tab streams its pictures, and the agent's reader comes and goes beside them`,
     LIMIT,

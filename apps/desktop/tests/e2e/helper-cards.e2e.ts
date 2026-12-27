@@ -201,39 +201,40 @@ void test(
   },
 );
 
-void test(
-  "in en, a helper that fails says why, and stopping the turn stops the helper still at work with it",
-  LIMIT,
-  async () => {
-    const cues = cuesIn("helper-cues-stop-en");
-    const { slow, quick } = WORDS.en;
-    const say = messagesOf("en");
-    const asks = {
-      calls: [delegate(slow), { ...delegate(quick), when: cues.slowStarted }],
-      waits: true,
-    };
-    const app = await appWith("helpers-stop-en", "en", [
-      IMPORT_TURN,
-      { calls: firstTurnCalls(FORM) },
-      asks,
-      { calls: [], waits: true, startAsked: cues.slowStarted },
-      { calls: [], failsWith: "The model is not available." },
-    ]);
-    try {
-      const { page } = app;
-      await toFitTurn(page, say, LINK, FORM);
-      await stands(rowOf(page, quick), say, "feed.helper.failed");
-      await shown(rowOf(page, quick).getByText(say("feed.helper.noAnswer"), { exact: true }));
-      await stands(rowOf(page, slow), say, "feed.helper.working");
-      await page.getByRole("button", { name: say("composer.stop"), exact: true }).click();
-      await shown(stopNote(page, say), { timeout: STEP_MS });
-      await stands(rowOf(page, slow), say, "feed.helper.stoppedWithRun");
-      await picture(page, rowOf(page, slow), join(shots, "en-stopped-with-turn"));
-    } finally {
-      await app.close();
-    }
-  },
-);
+for (const language of ["en", "ar"] as const)
+  void test(
+    `in ${language}, a helper that fails says why, and stopping the turn stops the helper still at work with it`,
+    LIMIT,
+    async () => {
+      const cues = cuesIn(`helper-cues-stop-${language}`);
+      const { slow, quick } = WORDS[language];
+      const say = messagesOf(language);
+      const asks = {
+        calls: [delegate(slow), { ...delegate(quick), when: cues.slowStarted }],
+        waits: true,
+      };
+      const app = await appWith(`helpers-stop-${language}`, language, [
+        IMPORT_TURN,
+        { calls: firstTurnCalls(FORM) },
+        asks,
+        { calls: [], waits: true, startAsked: cues.slowStarted },
+        { calls: [], failsWith: "The model is not available." },
+      ]);
+      try {
+        const { page } = app;
+        await toFitTurn(page, say, LINK, FORM);
+        await stands(rowOf(page, quick), say, "feed.helper.failed");
+        await shown(rowOf(page, quick).getByText(say("feed.helper.noAnswer"), { exact: true }));
+        await stands(rowOf(page, slow), say, "feed.helper.working");
+        await page.getByRole("button", { name: say("composer.stop"), exact: true }).click();
+        await shown(stopNote(page, say), { timeout: STEP_MS });
+        await stands(rowOf(page, slow), say, "feed.helper.stoppedWithRun");
+        await picture(page, rowOf(page, slow), join(shots, `${language}-stopped-with-turn`));
+      } finally {
+        await app.close();
+      }
+    },
+  );
 
 void test(
   "a Stop the app could not save shows its notice, and the next press stops the helper",

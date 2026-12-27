@@ -266,3 +266,12 @@ void test("a tailored CV takes its CV's template, and one approved keeps the fil
   await choose("compact");
   assert.deepEqual(await files(), saved);
 });
+
+void test("a template chosen while the CV prints leaves the approval waiting", async () => {
+  const { folder, workspace, application, messages, cv } = await waiting();
+  const approval = await workspace(toApprove(application, [], messages));
+  await workspace(saveCvTemplate({ id: String(cv), template: "compact" }));
+  const pdf = await readFile(sample);
+  await assert.rejects(workspace(saveApproval(folder, messages, approval, pdf)), /CV changed/);
+  assert.ok(await workspace(waitingTailoring(application)));
+});
