@@ -910,3 +910,4 @@ The numbers from 987 to 989 are left for other branches.
 
 990. Let a web search for pages, and a look at a list, go on by themselves once a usage limit resets. Both wait for the person's press now, and the notice says so. An application has such a wait (`goOnAt` in `find-chosen.ts`), and a look has none (`find-flow.ts`).
 991. Stop a public page from sending the tab on to an address in the person's own network, for every page the person or the agent opens. Today such a page may be asked for, though ApplyCalm never reads it or sends it to the AI (`will-redirect` in `tab.ts`).
+992. Say in a list that the AI's no had no proof, and not that the posting doesn't say it. ApplyCalm counts a no as unknown when the row does not hold its words, so a job that shows its pay can say “Doesn't say” of the wish for one (`provenJobs` in `tools/find-jobs.ts`, `Facts` in `JobRows.tsx`).
