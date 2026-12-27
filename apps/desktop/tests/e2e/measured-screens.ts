@@ -113,6 +113,7 @@ export const SCREENS = [
   "cv/import/reading",
   "cv/import/provider",
   "cv/import/refused",
+  "cv/import/stopped",
   "cv/import/nothing",
   "cv/import/review",
   "cv/import/no-name",
