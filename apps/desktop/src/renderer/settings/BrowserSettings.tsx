@@ -14,31 +14,40 @@ import { SettingsRow } from "./providers/SettingsRow.tsx";
 import { SettingsSection } from "./SettingsSection.tsx";
 
 /** The confirmed sites as read, or that they could not be read. */
-export type SitesView = { readonly sites: readonly ConfirmedSite[] } | { readonly failed: "load" };
+export type SitesView =
+  | {
+      readonly sites: readonly ConfirmedSite[];
+      /** The sites whose lists of jobs the person let the AI read. */
+      readonly lists: readonly string[];
+    }
+  | { readonly failed: "load" };
 
 interface SitesProps {
   /** Undefined until the first read answers. */
   readonly view: SitesView | undefined;
   readonly onRevoke: (id: string) => void;
+  readonly onForget: (site: string) => void;
   readonly revokeFailed: boolean;
   /** Reads the sites once more, after a read that failed. */
   readonly onReadAgain: () => Promise<void>;
 }
 
-function SiteRow({
-  site,
-  onRevoke,
-}: { readonly site: ConfirmedSite } & Pick<SitesProps, "onRevoke">) {
+interface SiteRowProps {
+  readonly domain: string;
+  readonly about: ReactNode;
+  readonly onRemove: () => void;
+}
+
+function SiteRow({ domain, about, onRemove }: SiteRowProps) {
   const { t } = useTranslation();
-  const about = [site.company, site.roleTitle].filter(Boolean).join(" — ");
-  const domain = <bdi dir="ltr">{site.domain}</bdi>;
+  const name = <bdi dir="ltr">{domain}</bdi>;
   return (
     <SettingsRow
       heading="h3"
-      title={domain}
-      description={about === "" ? undefined : <ContentText>{about}</ContentText>}
+      title={name}
+      description={about}
       control={
-        <Button size="small" onClick={() => onRevoke(site.id)}>
+        <Button size="small" onClick={onRemove}>
           {t("settings.sites.revoke")}
         </Button>
       }
@@ -46,11 +55,18 @@ function SiteRow({
   );
 }
 
+/** What the person confirmed the site for. */
+function aboutSite({ company, roleTitle }: ConfirmedSite): ReactNode {
+  const about = [company, roleTitle].filter(Boolean).join(" — ");
+  return about === "" ? undefined : <ContentText>{about}</ContentText>;
+}
+
 function SiteRows({
   view,
   onRevoke,
+  onForget,
   onReadAgain,
-}: Pick<SitesProps, "onRevoke" | "onReadAgain"> & { readonly view: SitesView }) {
+}: Omit<SitesProps, "revokeFailed" | "view"> & { readonly view: SitesView }) {
   const { t } = useTranslation();
   if ("failed" in view)
     return (
@@ -61,13 +77,32 @@ function SiteRows({
         className="px-4 py-3"
       />
     );
-  if (view.sites.length === 0)
+  if (view.sites.length + view.lists.length === 0)
     return <p className="px-4 py-3 text-body text-ink-muted">{t("settings.sites.none")}</p>;
-  return view.sites.map((site) => <SiteRow key={site.id} site={site} onRevoke={onRevoke} />);
+  return (
+    <>
+      {view.sites.map((site) => (
+        <SiteRow
+          key={site.id}
+          domain={site.domain}
+          about={aboutSite(site)}
+          onRemove={() => onRevoke(site.id)}
+        />
+      ))}
+      {view.lists.map((site) => (
+        <SiteRow
+          key={site}
+          domain={site}
+          about={t("settings.sites.lists")}
+          onRemove={() => onForget(site)}
+        />
+      ))}
+    </>
+  );
 }
 
 /** The sites the person confirmed, each with its Remove. */
-export function Sites({ view, onRevoke, revokeFailed, onReadAgain }: SitesProps) {
+export function Sites({ view, revokeFailed, ...calls }: SitesProps) {
   const { t } = useTranslation();
   if (view === undefined) return null;
   const failed = revokeFailed ? (
@@ -81,14 +116,18 @@ export function Sites({ view, onRevoke, revokeFailed, onReadAgain }: SitesProps)
       description={t("settings.sites.description")}
       after={failed}
     >
-      <SiteRows {...{ view, onRevoke, onReadAgain }} />
+      <SiteRows view={view} {...calls} />
     </SettingsSection>
   );
 }
 
 async function readSites(): Promise<SitesView> {
   try {
-    return { sites: await window.applycalm.listConfirmedSites() };
+    const [sites, lists] = await Promise.all([
+      window.applycalm.listConfirmedSites(),
+      window.applycalm.listSites(),
+    ]);
+    return { sites, lists };
   } catch {
     return { failed: "load" };
   }
@@ -105,11 +144,11 @@ export function LiveSites() {
     void reader.read(readSites);
     return () => reader.stop();
   }, []);
-  const revoke = useCallback((id: string) => {
+  const remove = useCallback((removed: Promise<void>) => {
     setRevokeFailed(false);
     void (async () => {
       try {
-        await window.applycalm.revokeConfirmedSite(id);
+        await removed;
         await reads.current.read(readSites);
       } catch {
         setRevokeFailed(true);
@@ -117,7 +156,15 @@ export function LiveSites() {
     })();
   }, []);
   const again = useCallback(() => reads.current.read(readSites), []);
-  return <Sites view={view} onRevoke={revoke} revokeFailed={revokeFailed} onReadAgain={again} />;
+  return (
+    <Sites
+      view={view}
+      onRevoke={(id) => remove(window.applycalm.revokeConfirmedSite(id))}
+      onForget={(site) => remove(window.applycalm.forgetSite(site))}
+      revokeFailed={revokeFailed}
+      onReadAgain={again}
+    />
+  );
 }
 
 interface BrowserSettingsProps {

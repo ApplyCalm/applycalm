@@ -25,10 +25,14 @@ function useSeen<A>(read: () => Promise<A>) {
     const latest = latestReads<Seen<A>>(setNow);
     reads.current = latest;
     again();
-    const stop = window.applycalm.onLooksChanged(again);
+    const stops = [
+      window.applycalm.onLooksChanged(again),
+      // A search is deleted or renamed from the sidebar too.
+      window.applycalm.onSearchesChanged(again),
+    ];
     return () => {
       latest.stop();
-      stop();
+      for (const stop of stops) stop();
     };
   }, [again]);
   return { now, again };

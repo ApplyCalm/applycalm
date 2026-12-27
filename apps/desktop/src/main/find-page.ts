@@ -1,8 +1,10 @@
 // Reading the page the person has open for its jobs, on their press alone (ARCHITECTURE §6.6). The
 // app reads it, so no agent has a browser while it looks for jobs.
+import { asksPassword } from "@applycalm/browser-engine/asks-password";
 import { linksOf } from "@applycalm/browser-engine/links";
 import { type ListedPage, listedPage } from "@applycalm/browser-engine/listed-page";
 import type { PageReader } from "@applycalm/browser-engine/snapshot";
+import { jobAddresses } from "@applycalm/core/job-address";
 
 export type PageRead =
   | { readonly address: string; readonly title: string; readonly page: ListedPage }
@@ -16,7 +18,7 @@ export interface OpenPage {
   readonly agentAtWork: boolean;
   readonly read: () => Promise<PageRead>;
   /** Keeps the page beside the list, so no application's turn takes its tab. */
-  readonly stays: () => void;
+  readonly stays: () => Promise<void>;
 }
 
 /**
@@ -25,11 +27,10 @@ export interface OpenPage {
  */
 export async function readList(reader: PageReader): Promise<PageRead> {
   const read = await reader.aside(async (tab, { address, title, tree }) => {
-    const passwords = tab.locator('input[type="password"]').filter({ visible: true });
-    if ((await passwords.count()) > 0) return { refused: "signIn" } as const;
+    if (await asksPassword(tab)) return { refused: "signIn" } as const;
     const links = await linksOf(tab, tree);
     if (links === undefined) return { refused: "unreadable" } as const;
-    return { address, title, page: listedPage({ address, tree }, links) };
+    return { address, title, page: listedPage({ address, tree }, jobAddresses(links)) };
   });
   return "value" in read ? read.value : { refused: "unreadable" };
 }

@@ -29,7 +29,7 @@ const PAGE = listedPage(
   new Map([
     ["e3", at("/job/1")],
     ["e5", at("/job/2")],
-    ["e7", at("/job/1?utm_source=list")],
+    ["e7", at("/job/1")],
   ]),
 );
 

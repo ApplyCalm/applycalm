@@ -1,0 +1,45 @@
+// The address of a job without what sites add to follow the reader, so one job has one address on
+// each look (ARCHITECTURE §6.6).
+
+// Added to a link from anywhere, and never what a page is found by.
+const FOLLOWS = /^(?:utm_.*|gclid|fbclid|msclkid|mc_[ce]id)$/i;
+// Job sites' own marks of the same kind. Another site may tell its jobs apart by one of them.
+const MARKS = /^(?:trk|trackingid|refid|ebp)$/i;
+
+function without(address: string, extra: (name: string) => boolean): string {
+  if (!URL.canParse(address)) return address;
+  const url = new URL(address);
+  const gone = [...url.searchParams.keys()].filter(extra);
+  for (const name of gone) url.searchParams.delete(name);
+  return gone.length === 0 ? address : url.href;
+}
+
+export const plainAddress = (address: string): string =>
+  without(address, (name) => FOLLOWS.test(name));
+
+/** The shortest address of a job, with a job site's own marks off too. */
+export const jobAddress = (address: string): string =>
+  without(address, (name) => FOLLOWS.test(name) || MARKS.test(name));
+
+/** The short addresses of `addresses` that more than one plain address has. */
+export function sharedIn(addresses: Iterable<string>): ReadonlySet<string> {
+  const plainOf = new Map<string, string>();
+  const shared = new Set<string>();
+  for (const address of addresses) {
+    const [short, plain] = [jobAddress(address), plainAddress(address)];
+    if ((plainOf.get(short) ?? plain) !== plain) shared.add(short);
+    plainOf.set(short, plain);
+  }
+  return shared;
+}
+
+/** The links of one page, each short unless two that lead apart would become the same. */
+export function jobAddresses<K>(links: ReadonlyMap<K, string>): ReadonlyMap<K, string> {
+  const shared = sharedIn(links.values());
+  return new Map(
+    [...links].map(([key, address]) => {
+      const short = jobAddress(address);
+      return [key, shared.has(short) ? plainAddress(address) : short];
+    }),
+  );
+}

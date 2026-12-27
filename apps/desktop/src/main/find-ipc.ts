@@ -1,8 +1,17 @@
 // The IPC handlers of the page that finds jobs (rule 26; ARCHITECTURE §6.6). The page names a
 // search and a job by their ids alone, and never gives the address an application starts on.
-import { listLooks, addLook, lookOf, setFilter, setWish } from "@applycalm/core/job-looks";
+import {
+  addLook,
+  forgetSite,
+  listLooks,
+  listSites,
+  lookOf,
+  setFilter,
+  setWish,
+} from "@applycalm/core/job-looks";
 import type { BrowserWindow } from "electron";
 import { Effect, Schema } from "effect";
+import { CHANNELS } from "../shared/bridge.ts";
 import {
   FIND_CHANNELS,
   JobRowIdSchema,
@@ -10,6 +19,7 @@ import {
   NewLookSchema,
   SetFilterSchema,
   SetWishSchema,
+  SiteHostSchema,
   StartChosenSchema,
 } from "../shared/find-jobs.ts";
 import { SearchIdSchema, searchNameOf } from "../shared/searches.ts";
@@ -49,12 +59,35 @@ const openRow = async (
   return address ? find.openJob(address) : false;
 };
 
+/** What the person turns on and off in a list. */
+function serveChoices(
+  window: BrowserWindow,
+  workspace: FindServices["workspace"],
+  changed: () => void,
+) {
+  handle(window, FIND_CHANNELS.setWish, SetWishSchema, async ({ search, text, on }) => {
+    await workspace(setWish(Number(search), text, on));
+    changed();
+  });
+  handle(window, FIND_CHANNELS.setFilter, SetFilterSchema, async ({ search, label, keep }) => {
+    await workspace(setFilter(Number(search), { label, keep }));
+    changed();
+  });
+}
+
+/** The sites a person let the agent read lists on, which Settings shows and forgets. */
+function serveSites(window: BrowserWindow, workspace: FindServices["workspace"]) {
+  handle(window, FIND_CHANNELS.sites, Schema.Undefined, () => workspace(listSites));
+  handle(window, FIND_CHANNELS.forgetSite, SiteHostSchema, (site) => workspace(forgetSite(site)));
+}
+
 /** Answers the page that finds jobs, and counts each look the app left at work as stopped. */
 export function serveFinds(window: BrowserWindow, services: FindServices): ServedFinds {
   const { workspace, find, jobs, failed } = services;
-  const changed = () => {
-    if (!window.isDestroyed()) window.webContents.send(FIND_CHANNELS.changed);
+  const tell = (channel: string) => {
+    if (!window.isDestroyed()) window.webContents.send(channel);
   };
+  const changed = () => tell(FIND_CHANNELS.changed);
   const flow = findFlow({
     ...services,
     changed,
@@ -76,20 +109,20 @@ export function serveFinds(window: BrowserWindow, services: FindServices): Serve
   handle(window, FIND_CHANNELS.add, NewLookSchema, async ({ wishes }) => {
     const id = await workspace(addLook(searchNameOf(wishes), wishes));
     changed();
+    tell(CHANNELS.searchesChanged);
     return String(id);
   });
-  handle(window, FIND_CHANNELS.here, LookHereSchema, flow.here);
+  handle(window, FIND_CHANNELS.here, LookHereSchema, async (ask) => {
+    const answer = await flow.here(ask);
+    // A press on a page with no search open made one, which the sidebar names at once.
+    if (answer.kind === "looking" && answer.search !== ask.search) tell(CHANNELS.searchesChanged);
+    return answer;
+  });
   handle(window, FIND_CHANNELS.judge, SearchIdSchema, flow.judge);
   handle(window, FIND_CHANNELS.confirm, SearchIdSchema, flow.confirm);
   handle(window, FIND_CHANNELS.stop, SearchIdSchema, flow.stop);
-  handle(window, FIND_CHANNELS.setWish, SetWishSchema, async ({ search, text, on }) => {
-    await workspace(setWish(Number(search), text, on));
-    changed();
-  });
-  handle(window, FIND_CHANNELS.setFilter, SetFilterSchema, async ({ search, label, keep }) => {
-    await workspace(setFilter(Number(search), { label, keep }));
-    changed();
-  });
+  serveChoices(window, workspace, changed);
+  serveSites(window, workspace);
   handle(window, FIND_CHANNELS.open, JobRowIdSchema, (row) => openRow(services, row));
   handle(window, FIND_CHANNELS.start, StartChosenSchema, async (ask) => {
     const result = await chosen.start(ask);

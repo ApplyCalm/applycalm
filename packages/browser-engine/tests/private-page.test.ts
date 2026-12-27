@@ -4,29 +4,89 @@ import { test } from "node:test";
 import { isPrivatePage } from "../src/private-page.ts";
 
 const at = (path: string) => `https://jobs.example.com${path}`;
+const refused = (addresses: readonly string[]) => {
+  for (const address of addresses) assert.ok(isPrivatePage(address), address);
+};
+const read = (addresses: readonly string[]) => {
+  for (const address of addresses) assert.ok(!isPrivatePage(address), address);
+};
 
 void test("messages, network and account pages are not read, on any site and in any language", () => {
-  for (const path of [
-    "/messaging/thread/2/",
-    "/messages",
-    "/inbox?x=1",
-    "/mynetwork/",
-    "/notifications/",
-    "/account/security",
-    "/settings",
-    "/en/user/profile/edit",
-    "/login",
-    "/%D8%A7%D9%84%D8%B1%D8%B3%D8%A7%D8%A6%D9%84",
-  ])
-    assert.ok(isPrivatePage(at(path)), path);
-  assert.ok(isPrivatePage("https://mail.example.com/"));
-  assert.ok(isPrivatePage("https://accounts.example.com/x"));
-  for (const path of [
-    "/jobs/search?keywords=network%20engineer",
-    "/jobs/network-engineer",
-    "/careers/account-manager",
-    "/",
-    "/message-in-a-bottle-ltd/jobs",
-  ])
-    assert.ok(!isPrivatePage(at(path)), path);
+  refused(
+    [
+      "/messaging/thread/2/",
+      "/messages",
+      "/messages.php",
+      "/my-messages",
+      "/inbox?x=1",
+      "/index.php?page=inbox",
+      "/app?view=/account/settings",
+      "/mynetwork/",
+      "/my-network",
+      "/notifications/",
+      "/account/security",
+      "/settings",
+      "/jobs/settings/security",
+      "/careers/account/security",
+      "/careers/profile",
+      "/en/user/profile/edit",
+      "/login",
+      "/#/messages/4",
+      "/#/messages?tab=unread",
+      "/app#!/home?page=inbox",
+      "/%D8%A7%D9%84%D8%B1%D8%B3%D8%A7%D8%A6%D9%84",
+    ].map(at),
+  );
+  refused(["https://mail.example.com/", "https://accounts.example.com/x"]);
+  read(
+    [
+      "/jobs/search?keywords=network%20engineer",
+      "/jobs/network-engineer",
+      "/careers/account-manager",
+      "/jobs?q=inbox",
+      "/",
+      "/message-in-a-bottle-ltd/jobs",
+      "/profile/kestrel-maps/jobs",
+    ].map(at),
+  );
+});
+
+void test("a person's own page and a search for people are not read", () => {
+  refused(
+    [
+      "/in/rana-example",
+      "/in/rana-example-recruiter/",
+      "/search/results/people/?keywords=maps",
+      "/company/kestrel-maps/people/",
+      "/user/rana",
+      "/@rana",
+    ].map(at),
+  );
+  refused(["https://profile.example.com/rana", "https://de.profile.example.co.uk/"]);
+  read(["/in/jobs", "/in/en/search", "/in/search?q=maps", "/people/jobs"].map(at));
+});
+
+void test("a country in the host is no account", () => {
+  read(
+    ["id", "me", "my", "in", "de", "eg", "sa", "br"].map(
+      (country) => `https://${country}.example.com/jobs?q=maps`,
+    ),
+  );
+  read(["https://id.example.com/lowongan", "https://www.example.co.id/lowongan"]);
+  refused(["https://id.example.com/signin", "https://id.example.com/settings"]);
+});
+
+void test("a field of work below the jobs of a site is a list, in each language", () => {
+  read(
+    [
+      "/jobs/security",
+      "/careers/payments",
+      "/jobs/billing",
+      "/jobs/network",
+      "/karriere/security",
+      "/%D9%88%D8%B8%D8%A7%D8%A6%D9%81/security",
+      "/jobs/accounts",
+    ].map(at),
+  );
+  refused(["/security", "/payments/jobs-paid", "/jobs/messages", "/jobs/alerts"].map(at));
 });

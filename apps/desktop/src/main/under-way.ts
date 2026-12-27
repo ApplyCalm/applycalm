@@ -1,6 +1,7 @@
 // What a quit waits for besides the turns at work (ARCHITECTURE §9; Next 94): the steps between one
 // turn and the next, and what the page asked the app to keep, also when it asks as the app waits.
 import { CHANNELS } from "../shared/bridge.ts";
+import { FIND_CHANNELS } from "../shared/find-jobs.ts";
 import { FOLLOW_UP_CHANNELS } from "../shared/follow-ups.ts";
 import { FORM_CHANNELS } from "../shared/form-asks.ts";
 import { FORK_CHANNELS } from "../shared/forks.ts";
@@ -91,6 +92,12 @@ const KEEPS: ReadonlySet<string> = new Set([
   CHANNELS.setSettled,
   FOLLOW_UP_CHANNELS.set,
   CHANNELS.renameApplication,
+  FIND_CHANNELS.add,
+  FIND_CHANNELS.confirm,
+  FIND_CHANNELS.setWish,
+  FIND_CHANNELS.setFilter,
+  FIND_CHANNELS.start,
+  FIND_CHANNELS.forgetSite,
   SCOUT_CHANNELS.follow,
   SCOUT_CHANNELS.followFrom,
   SCOUT_CHANNELS.changeWords,

@@ -1,6 +1,7 @@
 // Per-application page reader lifecycle: keeps the agent's one active reader while preserving each
 // application's named hosts across application switches (ARCHITECTURE §4.4, Next 42).
 import { dropForms } from "@applycalm/browser-engine/held";
+import { readableFor } from "@applycalm/browser-engine/page-owners";
 import { type PageReader, pageReaderFor, READ_LIMIT_MS } from "@applycalm/browser-engine/snapshot";
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
 import type { WebContents } from "electron";
@@ -21,7 +22,7 @@ export interface ReaderManager {
   readonly readerFor: (application: number) => Promise<PageReader>;
   /** The tab's reader for the person of `application`, which takes no tab, or none while it has none. */
   readonly personReads: PersonReads;
-  /** Reads `page` once, with the reader it has, if any, for a list of jobs the person opened. */
+  /** Reads `page` once for a list of jobs the person opened, whoever's reader it has. */
   readonly readOnce: ReadsOnce;
   /** Gives the tab `application`'s turn opened back to the application that had it before. */
   readonly giveBack: (application: number) => void;
@@ -63,6 +64,10 @@ function tabReaders() {
     agents: undefined,
     persons: undefined,
   };
+  const keepHosts = ({ application, reader }: Reading) => {
+    const named = hostsByApp.get(application) ?? [];
+    hostsByApp.set(application, new Set([...named, ...reader.namedHosts()]));
+  };
   // A turn that starts as the person's reader opens waits, or it would get the one closing.
   const { inTurn } = oneAtATime();
   const open = async (whose: keyof typeof now, page: WebContents, application: number) => {
@@ -76,8 +81,7 @@ function tabReaders() {
     // agent the task, which drops it, so a harness that fails before then leaves it (§4.4).
     for (const one of new Set(before)) {
       if (one === undefined) continue;
-      const named = hostsByApp.get(one.application) ?? [];
-      hostsByApp.set(one.application, new Set([...named, ...one.reader.namedHosts()]));
+      keepHosts(one);
       if (one !== now.agents && one !== now.persons) await one.reader.close();
     }
     if (fits !== undefined) return fits.reader;
@@ -91,9 +95,19 @@ function tabReaders() {
     tabOwners.ownerOf(page.id) === application
       ? inTurn(() => open("persons", page, application))
       : undefined;
+  /** The reader `page` has, or none once the page is no longer its application's, as it closes. */
+  const readingNow = async (page: WebContents) => {
+    const has = [now.agents, now.persons].find((one) => one?.page === page);
+    if (has === undefined || readableFor(page, has.application)) return has;
+    if (now.agents === has) now.agents = undefined;
+    if (now.persons === has) now.persons = undefined;
+    keepHosts(has);
+    await has.reader.close();
+    return undefined;
+  };
   const readOnce: ReadsOnce = (page, use) =>
     inTurn(async () => {
-      const has = [now.agents, now.persons].find((one) => one?.page === page);
+      const has = await readingNow(page);
       if (has !== undefined) return use(has.reader);
       const reader = pageReaderFor(page, READ_LIMIT_MS);
       try {

@@ -74,9 +74,19 @@ const isOwn = (problem: LookProblem): problem is Own =>
   problem === "noList" || problem === "noAnswer" || problem === "noProfile";
 
 /** A look that ended with less than the person asked for, for a reason of the look's own. */
-function OwnProblem({ problem, actions, list }: NoticeProps & { readonly problem: Own }) {
+function OwnProblem({ look, problem, actions, list }: NoticeProps & { readonly problem: Own }) {
   const { t } = useTranslation();
+  const locale = useLocale();
+  const { unlinked } = look;
   const again = <TryAgain actions={actions} unjudged={list.unjudged} />;
+  if (problem === "noList" && unlinked > 0)
+    return (
+      <Notice icon={FileSearch} iconClass="text-ink-muted" title={t("findJobs.state.noLinksTitle")}>
+        <p className="text-small text-ink-muted">
+          {t("findJobs.state.noLinks", { count: unlinked, n: count(unlinked, locale) })}
+        </p>
+      </Notice>
+    );
   if (problem === "noList")
     return (
       <Notice icon={FileSearch} iconClass="text-ink-muted" title={t("findJobs.state.noListTitle")}>

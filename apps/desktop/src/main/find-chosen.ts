@@ -37,12 +37,19 @@ export function startsChosen(options: ChosenOptions): Chosen {
   const startAll = async ({ search, jobs, goOn, to }: StartChosen): Promise<ChosenStarted> => {
     const rows = await workspace(toStart(Number(search), jobs.map(Number)));
     let count = 0;
+    let first: number | undefined;
     for (const { address, title } of rows) {
       if (!stillShown(await agentIn(options, search), to)) return { kind: "agentChanged" };
-      const started = await start(address, { roleTitle: title, search: Number(search) });
+      const started = await start(address, {
+        roleTitle: title,
+        search: Number(search),
+        // The first takes the browser profile the list stands in, and the others follow it.
+        from: first,
+      });
       if (started.kind !== "started") continue;
       if (goOn) goesOn.set(started.application, 0);
       changed(started.application);
+      first ??= started.application;
       count += 1;
     }
     return { kind: "started", count };
@@ -52,7 +59,10 @@ export function startsChosen(options: ChosenOptions): Chosen {
     const run = runs.at(-1)?.id;
     if (run === undefined || limitEnd(runs) === undefined || goesOn.get(application) === run)
       return;
-    if (await goOnAt(application, run)) goesOn.set(application, run);
+    // Noted first, as the answer changes the application too, whatever it is. One refused has the
+    // button on its page.
+    goesOn.set(application, run);
+    await goOnAt(application, run);
   };
   return {
     start: (chosen) => starts.inTurn(() => startAll(chosen)),

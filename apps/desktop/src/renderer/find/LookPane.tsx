@@ -2,7 +2,7 @@
 import { Button } from "@applycalm/ui";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { CHOSEN_MAX, type Look } from "../../shared/find-jobs.ts";
+import { CHOSEN_MAX, type FoundJob, type Look } from "../../shared/find-jobs.ts";
 import type { Settings } from "../../shared/settings.ts";
 import { startsWith } from "../../shared/shown-agent.ts";
 import { count, isolated } from "../format.ts";
@@ -122,12 +122,14 @@ interface GroupsProps {
 function Groups({ list, unlinked, rows }: GroupsProps) {
   const { t } = useTranslation();
   const locale = useLocale();
+  // With none listed, the notice in place of the list says it.
+  const total = list.good.length + list.look.length + list.out.length;
   return (
     <>
       <JobGroup name={t("findJobs.look.good")} rows={list.good} actions={rows} />
       <JobGroup name={t("findJobs.look.worth")} rows={list.look} actions={rows} />
       <LeftOut rows={list.out} actions={rows} />
-      {unlinked === 0 ? null : (
+      {unlinked === 0 || total === 0 ? null : (
         <p className="px-4 py-3 text-small text-ink-muted">
           {t("findJobs.look.unlinked", { count: unlinked, n: count(unlinked, locale) })}
         </p>
@@ -149,9 +151,10 @@ export function LookPane({ look, settings, cover }: LookPaneProps) {
   const list = foundList(look);
   const actions = useLookActions(look, list.unjudged);
   const { jobs, chosen, tick, made, setMade, began } = useChosen(look);
-  const [asks, setAsks] = useState(false);
+  // The jobs as the person pressed, so one that gets its application meanwhile stays in the question.
+  const [asks, setAsks] = useState<readonly FoundJob[]>();
   useEffect(() => {
-    cover(asks);
+    cover(asks !== undefined);
     return () => cover(false);
   }, [asks, cover]);
   const rows = { chosen, tick, openJob: actions.openJob };
@@ -175,23 +178,23 @@ export function LookPane({ look, settings, cover }: LookPaneProps) {
         <Groups list={list} unlinked={look.unlinked} rows={rows} />
       </div>
       {look.jobs.length === 0 ? null : (
-        <Foot chosen={chosen.length} onStart={() => setAsks(true)} />
+        <Foot chosen={chosen.length} onStart={() => setAsks(jobs)} />
       )}
-      {asks ? (
+      {asks === undefined ? null : (
         <StartDialog
           search={look.id}
-          jobs={jobs}
+          jobs={asks}
           agent={startsWith(
             settings,
             searches?.find(({ id }) => id === look.id),
           )}
-          onClose={() => setAsks(false)}
+          onClose={() => setAsks(undefined)}
           onStarted={(applications) => {
-            setAsks(false);
+            setAsks(undefined);
             began(applications);
           }}
         />
-      ) : null}
+      )}
     </>
   );
 }

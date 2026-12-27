@@ -1,0 +1,31 @@
+// One job has one address on each look (ARCHITECTURE §6.6). Made-up data only (AGENTS.md, rule 8).
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { jobAddress, jobAddresses, plainAddress } from "../src/job-address.ts";
+
+const at = (path: string) => `https://a.example.com${path}`;
+const cleaned = (...paths: readonly string[]) =>
+  [...jobAddresses(new Map(paths.map((path, key) => [key, at(path)]))).values()].map((address) =>
+    address.replace(at(""), ""),
+  );
+
+void test("what only follows the reader is no part of a job's address", () => {
+  assert.equal(
+    jobAddress(at("/v?jk=7&utm_source=x&refId=1&trackingId=2&trk=y&gclid=3")),
+    at("/v?jk=7"),
+  );
+  assert.equal(plainAddress(at("/v?jk=7&utm_source=x&refId=1")), at("/v?jk=7&refId=1"));
+  assert.equal(jobAddress(at("/#/job/7")), at("/#/job/7"));
+  // Nothing to take off leaves it as the page wrote it.
+  assert.equal(jobAddress(at("/v?q=a%20b")), at("/v?q=a%20b"));
+  assert.equal(jobAddress("a role by hand"), "a role by hand");
+});
+
+void test("two links of a page that lead apart stay apart", () => {
+  assert.deepEqual(cleaned("/v?refId=1&utm_medium=x", "/v?refId=2", "/v?jk=3&trk=y"), [
+    "/v?refId=1",
+    "/v?refId=2",
+    "/v?jk=3",
+  ]);
+  assert.deepEqual(cleaned("/v?refId=1", "/v?refId=1&utm_source=x"), ["/v", "/v"]);
+});

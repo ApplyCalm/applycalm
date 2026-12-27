@@ -2,11 +2,12 @@
 // the steps to a list, then the jobs read from it, which the person ticks and starts with one yes.
 import { Button } from "@applycalm/ui";
 import { RotateCcw } from "lucide-react";
-import { use, useState } from "react";
+import { use, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Look } from "../../shared/find-jobs.ts";
 import { AppFrame } from "../frame/AppFrame.tsx";
 import { CoveredContext } from "../frame/covered.ts";
+import { PageAddressContext } from "../frame/page-address.ts";
 import type { SettingsState } from "../use-settings.ts";
 import { AgentPane } from "../workspace/AgentPane.tsx";
 import { LiveBrowserPane } from "../workspace/LiveBrowser.tsx";
@@ -44,8 +45,15 @@ interface SavedProps {
 
 function SavedLook({ search, state, cover }: SavedProps) {
   const { now, again } = useLook(search);
+  const address = use(PageAddressContext);
+  const shown = useRef(false);
+  const look: Look | null | undefined = now && "value" in now ? now.value : undefined;
+  useEffect(() => {
+    // Its page has nothing left to say once the person deleted it. An old link to it does.
+    if (look === null && shown.current) address.go(`#${FIND_ROUTE}`);
+    if (look) shown.current = true;
+  }, [look, address]);
   if (now === undefined) return null;
-  const look: Look | null | undefined = "value" in now ? now.value : undefined;
   if (!look) return <Unread gone={look === null} again={again} />;
   return <LookPane look={look} settings={state.settings} cover={cover} />;
 }
@@ -79,7 +87,7 @@ export function ListScreen({ route, state }: ListScreenProps) {
         {search === NEW_LOOK ? (
           <NewLook />
         ) : (
-          <SavedLook search={search} state={state} cover={setAsks} />
+          <SavedLook key={search} search={search} state={state} cover={setAsks} />
         )}
       </AgentPane>
       <CoveredContext value={covered || asks}>

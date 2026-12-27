@@ -45,7 +45,10 @@ export function StartDialog({ search, jobs, agent, onClose, onStarted }: StartDi
   const locale = useLocale();
   const cancel = useRef<HTMLButtonElement>(null);
   const [goOn, setGoOn] = useState(false);
-  const { name, vendor } = recipientOf(t, agent);
+  const { name, vendor, byAccount } = recipientOf(t, agent);
+  const unnamed = byAccount
+    ? t("findJobs.start.codex", { name })
+    : t("findJobs.start.settings", { name });
   const chosen = { search, jobs: jobs.map(({ id }) => id), goOn, to: shownAgentOf(agent) };
   const { starting, trouble, start } = useStart(chosen, onStarted);
   return (
@@ -85,9 +88,7 @@ export function StartDialog({ search, jobs, agent, onClose, onStarted }: StartDi
         onCheckedChange={setGoOn}
       />
       <p className="text-small text-ink-muted">
-        {vendor === undefined
-          ? t("findJobs.start.codex", { name })
-          : t("findJobs.start.vendor", { vendor, name })}
+        {vendor === undefined ? unnamed : t("findJobs.start.vendor", { vendor, name })}
       </p>
       <p className="text-small text-ink-muted">{t("findJobs.start.submit")}</p>
       <p role="alert" className="text-small text-danger empty:hidden">

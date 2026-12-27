@@ -71,6 +71,8 @@ type Rest = (how: TurnHow) => Promise<LookEnd | Asked>;
 interface Asked {
   readonly ask: PendingProvider;
   readonly rest: Rest;
+  /** What the look goes on with. */
+  readonly stage: "reading" | "judging";
 }
 
 type Ended = Exclude<Unfound, { readonly kind: "provider" }>;
@@ -86,8 +88,11 @@ const failedBy = (problem: LookProblem, resetsAt?: string): LookEnd => ({
 });
 
 /** How a look ends at a turn that found nothing. */
-function endOf(turned: Exclude<Turned<unknown>, { kind: "found" }>, rest: Rest): LookEnd | Asked {
-  if (turned.kind === "provider") return { ask: turned.ask, rest };
+function endOf(
+  turned: Exclude<Turned<unknown>, { kind: "found" }>,
+  goesOn: Omit<Asked, "ask">,
+): LookEnd | Asked {
+  if (turned.kind === "provider") return { ask: turned.ask, ...goesOn };
   if (turned.kind === "cancelled") return { stage: "stopped" };
   if (turned.kind === "nothing") return failedBy("noAnswer");
   return failedBy(turned.reason, turned.resetsAt);
@@ -107,7 +112,7 @@ function stepsOf(options: FindFlowOptions, search: number) {
       if (profile === undefined) return failedBy("noProfile");
       const cvs = await workspace(cvsToJudge);
       const turned = await judgingTurn(options, { ...look, jobs, profile, cvs }, how);
-      if (turned.kind !== "found") return endOf(turned, judges(tried));
+      if (turned.kind !== "found") return endOf(turned, { rest: judges(tried), stage: "judging" });
       await workspace(keepJudged(search, turned.found));
       changed();
       return judges(new Set([...tried, ...jobs.map(({ id }) => id)]))(how);
@@ -117,10 +122,11 @@ function stepsOf(options: FindFlowOptions, search: number) {
     async (how) => {
       const look = await workspace(lookOf(search));
       const turned = await readingTurn(options, page, look, how);
-      if (turned.kind !== "found") return endOf(turned, reads(page));
-      if (turned.found.jobs.length === 0) return failedBy("noList");
+      if (turned.kind !== "found") return endOf(turned, { rest: reads(page), stage: "reading" });
+      // Also with none to list, as the page may have jobs with no link of their own.
       await workspace(keepRead(search, turned.found));
       changed();
+      if (turned.found.jobs.length === 0) return failedBy("noList");
       return judges(new Set())(how);
     };
   return { reads, judges: judges(new Set()) };
@@ -214,7 +220,7 @@ const looking = (search: number) => ({ kind: "looking", search: String(search) }
 
 /** What each press of the person's starts, once no other look is at work. */
 function starters(options: FindFlowOptions, work: ReturnType<typeof works>) {
-  const { workspace } = options;
+  const { workspace, failed } = options;
   const here = async ({ search, wishes, agreed }: LookHere): Promise<LookStarted> => {
     const page = await readHere(options, agreed);
     if (page.kind !== "read") return page;
@@ -226,7 +232,8 @@ function starters(options: FindFlowOptions, work: ReturnType<typeof works>) {
     const id = await workspace(
       known === null ? adds : Effect.catchTag(begins(known), "SearchNotFound", () => adds),
     );
-    stays();
+    // The list is read already, so a page that does not open beside it ends nothing.
+    void stays().catch(failed);
     work.begin(id, stepsOf(options, id).reads(read));
     return looking(id);
   };
@@ -243,8 +250,7 @@ function starters(options: FindFlowOptions, work: ReturnType<typeof works>) {
     if (!asked || !currentQuestion(options, asked.ask, options.agentOf(undefined))) work.forget();
     else {
       const agreed = await keepYes(options, asked.ask, new AbortController().signal);
-      const { jobs } = await workspace(lookOf(id));
-      await workspace(endLook(id, { stage: jobs.length === 0 ? "reading" : "judging" }));
+      await workspace(endLook(id, { stage: asked.stage }));
       work.begin(id, asked.rest, agreed);
     }
     return looking(id);

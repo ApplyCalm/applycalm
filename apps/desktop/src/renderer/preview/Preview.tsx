@@ -45,7 +45,7 @@ import { findKept } from "./data/others.ts";
 import { OUTSIDE_JOB, outsideView } from "./data/outside-agents.ts";
 import { phonesView } from "./data/phones.ts";
 import { EMPTY_PROFILE, PROFILE } from "./data/profile.ts";
-import { SITES } from "./data/sites.ts";
+import { LISTS, SITES } from "./data/sites.ts";
 
 interface PreviewProps {
   readonly route: string;
@@ -209,7 +209,7 @@ function PreviewApplications({ route, path, state }: MadeUpProps) {
 const keep = (): void => undefined;
 /** A made-up page reads nothing again. */
 const reads = (): Promise<void> => Promise.resolve();
-const SITE_CALLS = { onRevoke: keep, onReadAgain: reads, revokeFailed: false };
+const SITE_CALLS = { onRevoke: keep, onForget: keep, onReadAgain: reads, revokeFailed: false };
 
 /** Your data's buttons in the preview: the export is cancelled and nothing is copied. */
 const MADE_UP_DATA: DataActions = {
@@ -252,7 +252,8 @@ function PreviewSettings({ route, state, first }: PreviewProps & { readonly firs
   const section = sectionInRoute(route);
   const phonesState = /^settings\/phones\/(.+)$/.exec(route)?.[1];
   const outsideState = /^settings\/outside\/(.+)$/.exec(route)?.[1];
-  const sites = <Sites view={{ sites: first ? [] : SITES }} {...SITE_CALLS} />;
+  const view = first ? { sites: [], lists: [] } : { sites: SITES, lists: LISTS };
+  const sites = <Sites view={view} {...SITE_CALLS} />;
   return (
     <>
       <CoveredContext value>

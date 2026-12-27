@@ -11,6 +11,9 @@ import { BOX, BOX_AT_REST, FIELD, FOOT } from "../workspace/composer-look.ts";
 import { ADD_CHIP, ADD_ITEM, Chip, Chips } from "./Chips.tsx";
 import type { Sought } from "./use-sought.ts";
 
+// Named once, so a word that does not fit takes the focus back at no other press on the page.
+const focused = (field: HTMLInputElement | null) => field?.focus();
+
 /** The dashed button, which becomes a field for one more chip. */
 function AddChip({ onAdd }: { readonly onAdd: (text: string) => boolean }) {
   const { t } = useTranslation();
@@ -39,7 +42,7 @@ function AddChip({ onAdd }: { readonly onAdd: (text: string) => boolean }) {
     <li>
       <input
         // The person pressed Add to write here.
-        ref={(field) => field?.focus()}
+        ref={focused}
         type="text"
         dir={inputDirection(draft)}
         aria-label={t("findJobs.addName")}

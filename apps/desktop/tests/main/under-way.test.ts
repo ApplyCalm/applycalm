@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { setImmediate } from "node:timers/promises";
 import { test } from "node:test";
 import { CHANNELS } from "../../src/shared/bridge.ts";
+import { FIND_CHANNELS } from "../../src/shared/find-jobs.ts";
 import { FOLLOW_UP_CHANNELS } from "../../src/shared/follow-ups.ts";
 import { FORK_CHANNELS } from "../../src/shared/forks.ts";
 import { PROFILE_CHANNELS } from "../../src/shared/profile-calls.ts";
@@ -44,6 +45,12 @@ void test("a call that keeps the person's words is waited for, and a read is not
     CHANNELS.saveContact,
     CHANNELS.saveSetupFacts,
     CHANNELS.deleteApplication,
+    FIND_CHANNELS.add,
+    FIND_CHANNELS.confirm,
+    FIND_CHANNELS.setWish,
+    FIND_CHANNELS.setFilter,
+    FIND_CHANNELS.start,
+    FIND_CHANNELS.forgetSite,
     PROFILE_CHANNELS.add,
     PROFILE_CHANNELS.rename,
     PROFILE_CHANNELS.choose,

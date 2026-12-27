@@ -29,7 +29,10 @@ function SiteCard({ site, agent, onYes, onNo }: SiteCardProps) {
   const { t } = useTranslation();
   const locale = useLocale();
   const no = useRef<HTMLButtonElement>(null);
-  const { name, vendor } = recipientOf(t, agent);
+  const { name, vendor, byAccount } = recipientOf(t, agent);
+  const unnamed = byAccount
+    ? t("findJobs.site.codex", { name })
+    : t("findJobs.site.settings", { name });
   return (
     <Dialog
       open
@@ -50,10 +53,9 @@ function SiteCard({ site, agent, onYes, onNo }: SiteCardProps) {
     >
       <p className="text-body">{t("findJobs.site.reads", { max: count(JOBS_MAX, locale) })}</p>
       <p className="text-body">
-        {vendor === undefined
-          ? t("findJobs.site.codex", { name })
-          : t("findJobs.site.vendor", { vendor, name })}
+        {vendor === undefined ? unnamed : t("findJobs.site.vendor", { vendor, name })}
       </p>
+      <p className="text-body">{t("findJobs.site.compared")}</p>
       <p className="text-body">{t("findJobs.site.limits")}</p>
       <p className="text-small text-ink-muted">{t("findJobs.site.once")}</p>
     </Dialog>

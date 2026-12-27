@@ -55,11 +55,11 @@ export const LISTED = {
     unlinked: 0,
   },
 };
-export const judged = (count: number) => ({
+export const judged = (count: number, first = 1) => ({
   name: "ac_jobs_judged",
   arguments: {
     jobs: Array.from({ length: count }, (_none, at) => ({
-      job: at + 1,
+      job: at + first,
       verdict: "look",
       fits: null,
       gap: null,
@@ -80,6 +80,7 @@ export interface Given {
   readonly page?: Partial<OpenPage>;
   readonly read?: PageRead;
   readonly noPage?: boolean;
+  readonly staysFails?: boolean;
   readonly profile?: boolean;
 }
 
@@ -99,6 +100,7 @@ export async function flowOn(given: Given = {}) {
     },
     stays: () => {
       seen.stays += 1;
+      return given.staysFails ? Promise.reject(new Error("No page opened")) : Promise.resolve();
     },
     ...given.page,
   };
