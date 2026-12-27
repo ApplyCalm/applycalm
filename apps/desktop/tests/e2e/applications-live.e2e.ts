@@ -134,7 +134,8 @@ void test("Working on still opens other jobs with unreadable CVs in en light", L
     await setPageSize(page, { width: 1280, height: 800 });
     for (const id of [missing, damaged])
       await assert.rejects(page.evaluate((key) => window.applycalm.getJob(key), String(id)));
-    const job = (id: number) => page.locator(`[data-part=sidebar] a[href="#workspace/${id}"]`);
+    const job = (id: number) =>
+      page.locator(`[data-part=sidebar] nav[aria-labelledby] a[href="#workspace/${id}"]`);
     const row = job(healthy);
     await shown(row, { timeout: STEP_MS });
     await page.screenshot({

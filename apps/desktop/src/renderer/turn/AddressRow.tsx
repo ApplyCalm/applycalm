@@ -51,17 +51,77 @@ interface AddressRowProps {
   readonly children?: ReactNode;
 }
 
-/** The host whole and the address of the form under it, so nothing of either hides. */
-export function AddressRow(props: AddressRowProps) {
-  const { row, tick, changed, busy, open, answers, children } = props;
-  const { t } = useTranslation();
-  const { asked, company, role } = row;
-  const [job, host] = [useId(), useId()];
+interface WhoseProps extends Pick<AddressRowProps, "row" | "tick" | "busy"> {
+  /** The ids of the name and of the host, which a screen reader hears with the buttons. */
+  readonly job: string;
+  readonly host: string;
+}
+
+type WhereProps = Pick<AddressRowProps, "row" | "changed"> & Pick<WhoseProps, "host">;
+
+/** Whose form it should be, as the tick's own words where the address has one. */
+function Whose({ row, tick, busy, job, host }: WhoseProps) {
+  const { company, role } = row;
   const name = (
     <span id={job} className="wrap-anywhere">
       <bdi className="text-body font-medium">{company === "" ? role : company}</bdi>
-      {company === "" ? null : <bdi className="block text-small text-ink-muted">{role}</bdi>}
+      {company === "" ? null : (
+        <span className="block text-small text-ink-muted">
+          <bdi>{role}</bdi>
+        </span>
+      )}
     </span>
+  );
+  return tick === undefined ? (
+    name
+  ) : (
+    <CheckboxField
+      label={name}
+      checked={tick.on}
+      disabled={busy}
+      describedBy={host}
+      onCheckedChange={tick.turn}
+    />
+  );
+}
+
+/** The host whole and the address of the form under it, so nothing of either hides. */
+function Where({ row, changed, host }: WhereProps) {
+  const { t } = useTranslation();
+  const { asked } = row;
+  return (
+    <>
+      <p id={host} className="text-body break-all">
+        <bdi>{asked.domain}</bdi>
+      </p>
+      <p dir="ltr" className="text-small break-all text-ink-muted rtl:text-end">
+        {asked.address}
+      </p>
+      {asked.ashby ? <p className="mt-1 text-small text-pretty">{t("site.ashby")}</p> : null}
+      {changed ? (
+        <p role="status" className="mt-1 text-small text-pretty text-attention">
+          {t("turn.changed")}
+        </p>
+      ) : null}
+    </>
+  );
+}
+
+const BESIDE = "flex flex-col gap-3 @2xl:flex-row @2xl:items-center @2xl:gap-4";
+
+/**
+ * One line where it fits: whose it is, where it leads and what the person can do. A narrow pane has
+ * them under each other, clear of the tick's box.
+ */
+export function AddressRow(props: AddressRowProps) {
+  const { row, tick, changed, busy, open, answers, children } = props;
+  const [job, host] = [useId(), useId()];
+  const inset = tick === undefined ? "" : "ps-6 @2xl:ps-0";
+  const actions = (
+    <div className={`flex flex-wrap items-center gap-2 ${inset}`}>
+      <OpenPage open={open} describedBy={job} />
+      {answers}
+    </div>
   );
   return (
     <div
@@ -69,39 +129,23 @@ export function AddressRow(props: AddressRowProps) {
       aria-labelledby={job}
       data-part="address"
       data-application={row.id}
-      className="flex flex-col gap-2"
+      className="flex flex-col gap-3"
     >
-      {tick === undefined ? (
-        name
-      ) : (
-        <CheckboxField
-          label={name}
-          checked={tick.on}
-          disabled={busy}
-          describedBy={host}
-          onCheckedChange={tick.turn}
-        />
-      )}
-      {/* Under the name, clear of the box. */}
-      <div className={`flex flex-col gap-2 ${tick === undefined ? "" : "ps-6"}`}>
-        <p id={host} className="text-body font-medium break-all">
-          <bdi>{asked.domain}</bdi>
-        </p>
-        <p dir="ltr" className="text-small break-all text-ink-muted rtl:text-end">
-          {asked.address}
-        </p>
-        {children}
-        {asked.ashby ? <p className="text-small text-pretty">{t("site.ashby")}</p> : null}
-        {changed ? (
-          <p role="status" className="text-small text-attention">
-            {t("turn.changed")}
-          </p>
-        ) : null}
-        <div className="flex flex-wrap items-center gap-2">
-          <OpenPage open={open} describedBy={job} />
-          {answers}
+      <div className={BESIDE}>
+        <div className="min-w-0 @2xl:flex-1">
+          <Whose {...{ row, tick, busy, job, host }} />
         </div>
+        <div className={`min-w-0 @2xl:flex-1 ${inset}`}>
+          <Where {...{ row, changed, host }} />
+        </div>
+        {children === undefined ? actions : null}
       </div>
+      {children === undefined ? null : (
+        <div className={BESIDE}>
+          <div className="min-w-0 @2xl:flex-1">{children}</div>
+          {actions}
+        </div>
+      )}
     </div>
   );
 }

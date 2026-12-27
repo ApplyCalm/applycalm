@@ -17,7 +17,7 @@ const kindName = (t: TFunction, kind: TurnKind): string =>
     rest: t("turn.kinds.rest"),
   })[kind];
 
-const TAB = "flex min-h-8 items-center gap-2 rounded-control px-3 py-1 text-body";
+const TAB = "flex min-h-8 items-center gap-2 px-3 py-1 text-body";
 const BADGE =
   "grid h-5 min-w-5 place-items-center rounded-chip px-1 text-meta font-medium tabular-nums";
 
@@ -54,7 +54,7 @@ export function TurnTabs({ sections, shown, onPick }: TurnTabsProps) {
                   href={`#${turnRoute(kind)}`}
                   aria-current={kind === shown ? "true" : undefined}
                   onClick={() => onPick(kind)}
-                  className={`${TAB} hover:bg-lit/60 aria-[current=true]:bg-lit aria-[current=true]:font-medium ${FOCUS}`}
+                  className={`${TAB} rounded-control hover:bg-lit/60 aria-[current=true]:bg-lit aria-[current=true]:font-medium ${FOCUS}`}
                 >
                   {name}
                   {badge}

@@ -110,7 +110,9 @@ void test(
       await boxReads(page, WORDS.en);
       await openNew(page, say);
       await boxReads(page, "");
-      const row = page.locator(`[data-part=sidebar] a[href$="workspace/${id}"]`).first();
+      const row = page
+        .locator(`[data-part=sidebar] nav[aria-labelledby] a[href$="workspace/${id}"]`)
+        .first();
       await row.focus();
       // The list is asked for until the message is out of it, and once more, after which the page has
       // the late answer too.

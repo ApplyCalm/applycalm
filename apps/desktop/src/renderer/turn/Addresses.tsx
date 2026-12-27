@@ -8,7 +8,6 @@ import { count } from "../format.ts";
 import type { WaitingJob } from "../frame/waiting-now.ts";
 import { useLocale } from "../i18n.ts";
 import type { SettingsState } from "../use-settings.ts";
-import { CARD } from "../workspace/Cards.tsx";
 import { type AddressJob, AddressRow, Doubts } from "./AddressRow.tsx";
 import { type AskedAt, changedSince, tickedIn, toggled } from "./address-ticks.ts";
 import { TurnJob } from "./TurnJob.tsx";
@@ -31,18 +30,18 @@ function Group({ heading, hint, closely, rows, children, foot }: GroupProps) {
     <section
       aria-labelledby={id}
       data-part={closely ? "check-closely" : "reached"}
-      className={`${CARD} ${closely ? "border-attention" : ""}`}
+      className={`@container rounded-card border bg-raised ${closely ? "border-attention" : "border-line"}`}
     >
-      <h3 id={id} className="flex items-center gap-2 text-body font-medium">
-        {closely ? <Icon icon={TriangleAlert} className="text-attention" /> : null}
-        {heading}
-      </h3>
-      {hint === undefined ? null : (
-        <p className="mt-1 text-small text-pretty text-ink-muted">{hint}</p>
-      )}
-      <div className="mt-3 flex flex-col divide-y divide-line *:py-4 *:first:pt-0 *:last:pb-0">
-        {children}
+      <div className="border-b border-line px-4 py-3">
+        <h3 id={id} className="flex items-center gap-2 text-body font-medium">
+          {closely ? <Icon icon={TriangleAlert} className="text-attention" /> : null}
+          {heading}
+        </h3>
+        {hint === undefined ? null : (
+          <p className="mt-1 text-small text-pretty text-ink-muted">{hint}</p>
+        )}
       </div>
+      <div className="flex flex-col divide-y divide-line *:px-4 *:py-3">{children}</div>
       {foot}
     </section>
   );
@@ -61,7 +60,7 @@ function Confirm({ ticked, answers: { sending, answer } }: ConfirmProps) {
   const words =
     many === 0 ? t("turn.confirmNone") : t("turn.confirm", { count: many, n: count(many, locale) });
   return (
-    <div className="mt-4 flex justify-end border-t border-line pt-4">
+    <div className="flex justify-end border-t border-line px-4 py-3">
       <Button
         kind="main"
         icon={ShieldCheck}

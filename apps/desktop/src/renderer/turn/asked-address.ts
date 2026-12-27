@@ -4,6 +4,7 @@ import { addressDoubts, type AskedAddress } from "./address-doubts.ts";
 
 type SiteEvent = Extract<FeedEvent, { readonly kind: "site" }>;
 
+const isAbout = ({ kind }: FeedEvent) => kind === "site" || kind === "siteAnswer";
 const eventsOf = (view: Pick<JobView, "runs">) => view.runs.flatMap((run) => run.events);
 
 /** Whether the person gave the job's link, and no agent found or suggested the job. */
@@ -20,7 +21,7 @@ function kindOf({ portal, board, framed }: SiteEvent): AskedAddress["kind"] {
 
 /** The address `view`'s last site card asks about, or undefined while none waits. */
 export function askedAddress(view: JobView): AskedAddress | undefined {
-  const last = eventsOf(view).findLast(({ kind }) => kind === "site" || kind === "siteAnswer");
+  const last = eventsOf(view).findLast(isAbout);
   if (last?.kind !== "site") return undefined;
   const { address, domain, at, ashby, again, linked } = last;
   const { company } = view.application;
@@ -35,22 +36,25 @@ export function askedAddress(view: JobView): AskedAddress | undefined {
   };
 }
 
-/** What came of an answer: the application kept it, or asks about another address, or neither. */
-export type SiteOutcome = "yes" | "no" | "changed" | "none";
+/**
+ * What came of an answer: the application kept it, asks about another address, had an answer from
+ * elsewhere already, such as the phone, or kept nothing.
+ */
+export type SiteOutcome = "yes" | "no" | "changed" | "already" | "none";
 
 /** What `view` kept of the answer to the card of `asked`, read once the answer was sent. */
 export function answerIn(
   view: Pick<JobView, "runs">,
-  asked: Pick<SiteAnswer, "domain"> & { readonly at: string },
+  asked: Pick<SiteAnswer, "domain" | "confirmed"> & { readonly at: string },
 ): SiteOutcome {
   const events = eventsOf(view);
   const card = events.findIndex(
     (event) => event.kind === "site" && event.at === asked.at && event.domain === asked.domain,
   );
-  const next = events
-    .slice(card + 1)
-    .find((event) => event.kind === "site" || event.kind === "siteAnswer");
-  if (card === -1 || next?.kind === "site") return "changed";
-  if (next?.kind !== "siteAnswer") return "none";
-  return next.confirmed ? "yes" : "no";
+  const next = events.slice(card + 1).find(isAbout);
+  if (card !== -1 && next === undefined) return "none";
+  const { confirmed } = asked;
+  if (card !== -1 && next?.kind === "siteAnswer" && next.confirmed === confirmed)
+    return confirmed ? "yes" : "no";
+  return events.findLast(isAbout)?.kind === "site" ? "changed" : "already";
 }

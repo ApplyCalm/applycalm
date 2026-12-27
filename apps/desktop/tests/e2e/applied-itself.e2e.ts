@@ -97,7 +97,9 @@ void test(
         location.hash = "#applications";
       });
       await shown(page.locator('[data-screen="applications"]'), { timeout: STEP_MS });
-      await page.locator(`[data-part=sidebar] a[href="#workspace/${id}"]`).click();
+      await page
+        .locator(`[data-part=sidebar] nav[aria-labelledby] a[href="#workspace/${id}"]`)
+        .click();
       await shown(line(page), { timeout: STEP_MS });
       assert.equal(await said(page), "");
     } finally {

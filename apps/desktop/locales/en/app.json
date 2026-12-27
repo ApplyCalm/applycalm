@@ -2725,6 +2725,7 @@
       "yes_other": "{{n}} employers confirmed. The agent goes on there.",
       "no": "The agent types nothing on the site for {{name}}. It looks for the right one.",
       "changed": "The address for {{name}} changed before your answer. The new one waits for your yes.",
+      "already": "The address for {{name}} had an answer already, so this one was not kept.",
       "failed": "Your answer for {{name}} could not be saved. Try again.",
       "dismiss": "Close this message"
     },

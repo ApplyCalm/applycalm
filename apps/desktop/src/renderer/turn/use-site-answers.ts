@@ -10,6 +10,7 @@ export interface Answered {
   readonly yes: readonly WaitingJob[];
   readonly no: readonly WaitingJob[];
   readonly changed: readonly WaitingJob[];
+  readonly already: readonly WaitingJob[];
   readonly failed: readonly WaitingJob[];
 }
 
@@ -22,7 +23,7 @@ async function answered(row: WaitingJob, confirmed: boolean): Promise<Came> {
   try {
     // The main process checks it once more against the card that waits by then.
     await window.applycalm.answerSite({ application, domain, asked: at, confirmed });
-    return answerIn(await window.applycalm.getJob(application), { domain, at });
+    return answerIn(await window.applycalm.getJob(application), { domain, at, confirmed });
   } catch (error) {
     // The page says that it failed and keeps the row. The cause goes to the developer console.
     console.error(error);
@@ -56,7 +57,13 @@ export function useSiteAnswers(): SiteAnswers {
     const ended = (how: Came) => came.filter((one) => one.how === how).map(({ row }) => row);
     const [yes, no] = [ended("yes"), ended("no")];
     setKept((now) => new Map([...now, ...[...yes, ...no].map(entryOf)]));
-    setSaid({ yes, no, changed: ended("changed"), failed: [...ended("none"), ...ended("failed")] });
+    setSaid({
+      yes,
+      no,
+      changed: ended("changed"),
+      already: ended("already"),
+      failed: [...ended("none"), ...ended("failed")],
+    });
     setSending(false);
     busy.current = false;
   }, []);

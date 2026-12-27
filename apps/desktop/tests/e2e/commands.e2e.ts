@@ -301,7 +301,7 @@ void test("a job awaiting its name has a named menu", LIMIT, async () => {
     const say = messagesOf("en");
     await send(page, say, forms.pageUrl("employer"));
     await shown(page.getByRole("button", { name: say("composer.stop"), exact: true }));
-    const row = page.locator(`a[href="#workspace/${shownId(page)}"]`);
+    const row = page.locator(`nav[aria-labelledby] a[href="#workspace/${shownId(page)}"]`);
     await shown(row);
     await row.click({ button: "right" });
     await shown(palette(page));
@@ -333,7 +333,7 @@ void test(
       await palette(page).fill(say("frame.profile"));
       await page.getByRole("option", { name: say("frame.profile"), exact: true }).click();
       await shownWhen(page, () => location.hash === "#profile");
-      const row = page.locator(`a[href="#workspace/${id}"]`);
+      const row = page.locator(`nav[aria-labelledby] a[href="#workspace/${id}"]`);
       await shown(row);
       await row.click({ button: "right" });
       await shown(palette(page));

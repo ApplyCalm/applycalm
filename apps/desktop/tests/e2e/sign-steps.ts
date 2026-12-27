@@ -6,16 +6,17 @@ import { shown, STEP_MS } from "./app.ts";
 import type { Say } from "./messages.ts";
 import { until } from "./until.ts";
 
+const pages = (page: Page, say: Say) =>
+  page.getByRole("navigation", { name: say("frame.navigation"), exact: true });
+
 export const pageRow = (page: Page, say: Say, id: string) =>
-  page
-    .getByRole("navigation", { name: say("frame.navigation"), exact: true })
-    .getByRole("link", { name: say(`frame.${id}`), exact: true });
+  pages(page, say).getByRole("link", { name: say(`frame.${id}`), exact: true });
 
 /** The sign of one page's row. A count that leads somewhere is a link of its own beside the row. */
 export const signOf = (page: Page, say: Say, id: string) =>
-  page
-    .locator("[data-part=sidebar] li")
-    .filter({ has: pageRow(page, say, id) })
+  pages(page, say)
+    .getByRole("listitem")
+    .filter({ has: page.getByRole("link", { name: say(`frame.${id}`), exact: true }) })
     .locator("[data-sign]");
 
 /** The sign of one page's row, which a pointer names and a screen reader hears after the name. */
