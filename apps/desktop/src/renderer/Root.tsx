@@ -1,5 +1,5 @@
 import { DirectionProvider } from "@base-ui/react/direction-provider";
-import { type ReactNode, use, useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { choicesOf } from "../shared/choices.ts";
 import type { MenuModels, MenuSource } from "../shared/menu-models.ts";
 import { directionOf, type Settings } from "../shared/settings.ts";
@@ -34,7 +34,7 @@ import { ReportDialog } from "./report/ReportDialog.tsx";
 import { AdvancedSettings } from "./settings/AdvancedSettings.tsx";
 import { LiveSites } from "./settings/BrowserSettings.tsx";
 import { DataSettings } from "./settings/DataSettings.tsx";
-import { backFromCv, lookHash } from "./find/find-route.ts";
+import { lookHash } from "./find/find-route.ts";
 import { FindHereProvider } from "./find/FindHere.tsx";
 import { FindScreen } from "./find/FindScreen.tsx";
 import { ListScreen } from "./find/ListScreen.tsx";
@@ -138,10 +138,6 @@ function LiveSettings({ route, state, setAside, back }: PageProps & { readonly b
 
 /** The app's own pages. It opens on a new application (DESIGN.md). */
 function AppPage({ route, state }: Omit<PageProps, "setAside">) {
-  const address = use(PageAddressContext);
-  const back = backFromCv(route);
-  if (back !== undefined)
-    return <ImportScreen route={route} state={state} onSaved={() => address.go(back)} />;
   if (route === "cv/import" || route.startsWith("cv/import/"))
     return <ImportScreen route={route} state={state} />;
   if (route === "find") return <FindScreen route={route} state={state} />;

@@ -174,6 +174,18 @@ export async function importCvs(page: Page, support = SUPPORT): Promise<void> {
   );
 }
 
+/** Adds the two CVs' files to the import on show and has the agent read them. */
+export const addCvFiles = async (page: Page): Promise<void> =>
+  page.evaluate(
+    async ({ names, bytes, to }) => {
+      const { id } = await window.applycalm.openCvImport(null);
+      const files = names.map((name) => ({ name, bytes: new Uint8Array(bytes) }));
+      await window.applycalm.addCvFiles(id, files);
+      await window.applycalm.findCvEntries(to);
+    },
+    { names: [MAPS, SUPPORT], bytes: CV_PDF, to: await usualAgent(page) },
+  );
+
 /** Waits for the fit card the fit turn shows. */
 export async function fitCard(page: Page, say: Say) {
   const card = page.locator("article").filter({ hasText: say("fit.title") });

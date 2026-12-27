@@ -107,6 +107,8 @@ interface RefusedWords {
   readonly usageLimit: string;
   readonly usageLimitAt: (when: string) => string;
   readonly stopped: string;
+  /** What stands of the work so far, as the start of a sentence. */
+  readonly kept: string;
 }
 
 interface RunRefusedProps extends AgainProps {
@@ -152,7 +154,8 @@ export function RunRefused(props: RunRefusedProps) {
   const { reason, resetsAt, stoppedAt } = refused;
   const limit = useLimitWords(resetsAt, own);
   const button = own?.again ?? t("import.findAgain");
-  const tool = { ...cliWords(t, cli ?? "claude"), again: button };
+  const kept = own?.kept ?? t("import.refused.kept");
+  const tool = { ...cliWords(t, cli ?? "claude"), again: button, kept };
   // Each reason's words by its whole key, so every message is found where it is used.
   const words: Record<Exclude<RefusedReason, "provider">, string> = {
     cliFailed: t("import.refused.cliFailed", tool),

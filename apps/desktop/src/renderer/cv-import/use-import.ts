@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { defaultAgent } from "../../shared/fallback.ts";
 import type { ImportSave, Saved } from "../../shared/import-review.ts";
-import type { ImportState } from "../../shared/import-state.ts";
+import type { ImportFor, ImportState } from "../../shared/import-state.ts";
 import type { Agent } from "../../shared/job.ts";
 import { latestReads } from "../latest.ts";
 import type { SettingsState } from "../use-settings.ts";
@@ -41,9 +41,9 @@ function useAttempt() {
   };
 }
 
-async function readImport(application: number | null): Promise<Read> {
+async function readImport(from: ImportFor): Promise<Read> {
   try {
-    return { state: await window.applycalm.openCvImport(application) };
+    return { state: await window.applycalm.openCvImport(from) };
   } catch (error) {
     // The page says the import could not be read. The cause goes to the console.
     console.error(error);
@@ -52,13 +52,13 @@ async function readImport(application: number | null): Promise<Read> {
 }
 
 /** The import as the main process has it, or undefined until it is read, and a way to read it. */
-function useKept(application: number | null): readonly [Read | undefined, () => void] {
+function useKept(from: ImportFor): readonly [Read | undefined, () => void] {
   const [kept, setKept] = useState<Read>();
   const reload = useRef<() => void>(() => undefined);
   useEffect(() => {
     const reads = latestReads(setKept);
     reload.current = () => {
-      void reads.read(() => readImport(application));
+      void reads.read(() => readImport(from));
     };
     reload.current();
     const stop = window.applycalm.onCvImportChanged(() => reload.current());
@@ -66,7 +66,7 @@ function useKept(application: number | null): readonly [Read | undefined, () => 
       reads.stop();
       stop();
     };
-  }, [application]);
+  }, [from]);
   return [kept, useCallback(() => reload.current(), [])];
 }
 
@@ -154,22 +154,22 @@ function useSteps() {
 }
 
 interface ImportOf {
-  /** The application that waits for a CV, or null. */
-  readonly application: number | null;
+  /** What the CV is for, the same object as long as it is for the same. */
+  readonly from: ImportFor;
   readonly state: SettingsState;
   /** Hears where a Save led that ended with the page open. */
   readonly saved: (result: Saved) => void;
 }
 
 /** What the page shows of the import, and what its buttons do. */
-export function useImport({ application, state: settings, saved }: ImportOf): {
+export function useImport({ from, state: settings, saved }: ImportOf): {
   readonly view: ImportView | undefined;
   readonly late: readonly string[] | undefined;
   readonly actions: ImportActions;
 } {
   const steps = useSteps();
   const { begin, tell } = steps;
-  const [kept, readAgain] = useKept(application);
+  const [kept, readAgain] = useKept(from);
   const state = kept !== undefined && "state" in kept ? kept.state : undefined;
   useSaved(state, saved);
   const review = state?.phase.kind === "review" ? state.phase.id : undefined;

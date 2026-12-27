@@ -1,6 +1,7 @@
 // The shapes of the preview's made-up data. Step 7 replaces them with the app's own records.
 import type { CliProvider } from "@applycalm/harness-bridge/cli/provider";
-import type { AgentStep, CvAsksAgain, DownloadWhy } from "@applycalm/core/run-events";
+import type { CvAsksAgain } from "@applycalm/core/cv-asks-again";
+import type { AgentStep, DownloadWhy } from "@applycalm/core/run-events";
 import { type Language, SOURCE_LANGUAGE } from "../../shared/languages.ts";
 import type { HelperRow } from "./helper-row.ts";
 import type { CardFile } from "../../shared/job.ts";

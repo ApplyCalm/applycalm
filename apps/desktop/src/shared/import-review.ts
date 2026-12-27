@@ -149,6 +149,8 @@ export const SavedSchema = Schema.Struct({
   leftOut: Schema.Array(Schema.String),
   /** The application that waited for a CV, while it is still at work. */
   application: Schema.optionalKey(Schema.Int),
+  /** The search of Find jobs the CV was added from, or null for the start of Find jobs. */
+  find: Schema.optionalKey(Schema.NullOr(Schema.Int)),
 });
 export type Saved = typeof SavedSchema.Type;
 

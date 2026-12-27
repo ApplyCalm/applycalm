@@ -1,4 +1,4 @@
-import { useContext } from "react";
+import { useContext, useMemo } from "react";
 import type { Saved } from "../../shared/import-review.ts";
 import { keepAdded } from "../cvs/last-added.ts";
 import { PageAddressContext } from "../frame/page-address.ts";
@@ -21,6 +21,7 @@ export function ImportScreen({ route, state, around, onSaved }: ImportScreenProp
     if (onSaved === undefined) address.go(savedTo(result));
     else onSaved();
   };
-  const { view, late, actions } = useImport({ application: waitingIn(route), state, saved });
+  const from = useMemo(() => waitingIn(route), [route]);
+  const { view, late, actions } = useImport({ from, state, saved });
   return <ImportPage {...{ route, view, late, actions, state, around }} />;
 }

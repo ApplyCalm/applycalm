@@ -72,8 +72,16 @@ export const ImportStatusSchema = Schema.NullOr(Schema.Literals(["reading", "wai
 export type ImportStatus = typeof ImportStatusSchema.Type;
 export const parseImportStatus = Schema.decodeUnknownSync(ImportStatusSchema);
 
-/** The application that waits for a CV, or null as the person opens the import for itself. */
-export const ImportForSchema = Schema.NullOr(Schema.Int.check(Schema.isGreaterThan(0)));
+const IdSchema = Schema.Int.check(Schema.isGreaterThan(0));
+
+/**
+ * What the CV is for: the application that waits for one, or a search of Find jobs, whose start has
+ * no search yet. It is null as the person opens the import for itself.
+ */
+export const ImportForSchema = Schema.NullOr(
+  Schema.Union([IdSchema, Schema.Struct({ find: Schema.NullOr(IdSchema) })]),
+);
+export type ImportFor = typeof ImportForSchema.Type;
 
 /** What Start over leaves: a review, for its files, or the files, for none. */
 export const StartFromSchema = Schema.Literals(["review", "files"]);
@@ -96,8 +104,8 @@ export const IMPORT_CHANNELS = {
 } as const;
 
 export interface ImportBridge {
-  /** The import as it stands. A CV an application waits for leads back to it once saved. */
-  readonly openCvImport: (application: number | null) => Promise<ImportState>;
+  /** The import as it stands. A CV for an application or a search leads back to it once saved. */
+  readonly openCvImport: (from: ImportFor) => Promise<ImportState>;
   /** Keeps what the person changed in the review, for when they come back to it. */
   readonly keepCvImportField: (field: ImportField) => Promise<void>;
   readonly getCvImportStatus: () => Promise<ImportStatus>;
