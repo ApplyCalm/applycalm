@@ -19,7 +19,6 @@ import {
   STEP_MS,
   watchFront,
 } from "./app.ts";
-import { tabPage } from "./fill-steps.ts";
 import {
   findHere,
   jobRow,
@@ -33,7 +32,9 @@ import {
   SITE,
 } from "./find-jobs-steps.ts";
 import { attachmentShot } from "./fit-steps.ts";
+import { toldTasks } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
+import { opens } from "./profile-steps.ts";
 import { until } from "./until.ts";
 
 const EXACT = { exact: true } as const;
@@ -68,7 +69,7 @@ const jobsOf = (language: Language, { from, to }: Part) =>
 
 /** The turn that reads the jobs of `part`, held until the file `endsWhen` stands, if it names one. */
 function partTurn(language: Language, part: Part, endsWhen?: string) {
-  const { calls } = listedTurn(jobsOf(language, part), ["yes", "unknown", "unknown"]);
+  const { calls } = listedTurn(jobsOf(language, part), []);
   const from = (part.link ?? part.from) - 1;
   const linked = calls.map(({ name, arguments: given }) => {
     const jobs = given.jobs.map((job) => ({ ...job, link: job.link + from }));
@@ -79,6 +80,7 @@ function partTurn(language: Language, part: Part, endsWhen?: string) {
 const judged = (language: Language, part: Part) => judgedTurn(jobsOf(language, part));
 
 interface Way {
+  readonly userData: string;
   readonly app: RunningApp;
   readonly page: Page;
   readonly say: Say;
@@ -98,19 +100,32 @@ async function reads({ page, say, picture }: Way, asks: string): Promise<void> {
   await yes.click();
 }
 
-const rowsOnPage = (app: RunningApp): Promise<number> =>
-  tabPage(app, LIST).locator("main li").count();
+/** The tab with the list, whatever its address says of it now. */
+function listTab(app: RunningApp): Page {
+  const pages = app.page.context().browser()?.contexts() ?? [];
+  const tab = pages.flatMap((each) => each.pages()).find((page) => page.url().startsWith(LIST));
+  assert.ok(tab !== undefined, "no tab shows the list");
+  return tab;
+}
+/** Waits until the AI has `count` turns, the last of them at work. */
+const turnsBegun = ({ userData }: Way, count: number) =>
+  until(`turn ${String(count)}`, () => (toldTasks(userData).length >= count ? true : undefined));
+/** How many new jobs the head says there are by now. */
+const soFar = ({ say }: Way, n: string) => say("findJobs.look.soFar", { n, max: "40" });
+const rowsOnPage = (app: RunningApp): Promise<number> => listTab(app).locator("main li").count();
 const rows = (page: Page): Promise<number> => main(page).locator("[data-part=found-job]").count();
 
 const ended = ({ page, say }: Way) =>
   shown(button(page, say("findJobs.look.stop")), { state: "detached", timeout: STEP_MS });
 
 /** What a person sees while a later part of the list is read: what it does, how far it is, and Stop. */
-async function goesOn({ page, say }: Way, does: "readingMore" | "readingNext", soFar: string) {
-  const says = say(`findJobs.look.${does}`, { site: `\u2068${SITE}\u2069` });
+async function goesOn(way: Way, does: "readingMore" | "readingNext", jobs: string) {
+  const { page, say } = way;
+  const says = say(`findJobs.look.${does}`, { site: `\u2068${new URL(LIST).host}\u2069` });
   const status = main(page).getByRole("status").filter({ hasText: says });
   await shown(status, { timeout: STEP_MS });
-  await shown(main(page).getByText(soFar, EXACT));
+  await shown(main(page).getByText(soFar(way, jobs), EXACT));
+  await shown(main(page).getByText(say("findJobs.look.whileReading")));
   await shown(button(page, say("findJobs.look.stop")));
 }
 
@@ -129,8 +144,8 @@ async function inApp(
   try {
     await setPageSize(page, { width: 1280, height: 760 });
     await savePerson(page, language);
-    await page.goto("applycalm://app/index.html#find");
-    await steps({ app, page, say: messagesOf(language), picture });
+    await page.goto("applycalm://app/index.html#find/new");
+    await steps({ userData, app, page, say: messagesOf(language), picture });
   } finally {
     await app.close();
   }
@@ -148,8 +163,15 @@ void test("Load more is pressed until the list ends", LIMIT, async () => {
   ];
   await inApp("load-en", { language: "en", turns }, async (way) => {
     const { app, page, say, picture } = way;
-    await reads(way, "way=load&each=3&total=7");
-    await goesOn(way, "readingMore", say("findJobs.look.soFar_other", { n: "3" }));
+    await reads(way, "way=load&each=3&total=7&waits=2");
+    // The site first says that it loads, which is no sign that its list ends.
+    const tab = () => listTab(app);
+    await until("press on Load more", async () =>
+      (await tab().locator("button:disabled").count()) === 1 ? true : undefined,
+    );
+    await goesOn(way, "readingMore", "3");
+    await tab().evaluate(() => document.dispatchEvent(new Event("rows")));
+    await turnsBegun(way, 2);
     // One press at a time: the next waits until this part is read.
     assert.equal(await rowsOnPage(app), 6);
     await picture("reading");
@@ -174,8 +196,9 @@ void test("the link to the next page is opened, in Arabic too", LIMIT, async () 
   await inApp("next-ar", { language: "ar", turns }, async (way) => {
     const { app, page, say, picture } = way;
     await reads(way, "way=next&each=3&total=5&lang=ar");
-    await goesOn(way, "readingNext", say("findJobs.look.soFar_few", { n: "3" }));
-    assert.equal(new URL(tabPage(app, LIST).url()).searchParams.get("page"), "2");
+    await turnsBegun(way, 2);
+    await goesOn(way, "readingNext", "3");
+    assert.equal(new URL(listTab(app).url()).searchParams.get("page"), "2");
     await picture("reading");
     writeFileSync(end, "");
     await shown(jobRow(page, titleOf("ar", 5)), { timeout: STEP_MS });
@@ -192,6 +215,8 @@ for (const language of ["en", "ar"] as const)
       partTurn(language, { from: 1, to: 20 }),
       partTurn(language, { from: 21, to: 40 }),
       judged(language, { from: 1, to: 40 }),
+      // In English the page is loaded anew and shows its first 20 jobs, and the list has all 40.
+      ...(language === "en" ? [partTurn(language, { from: 41, to: 40 })] : []),
       partTurn(language, { from: 41, to: 46 }),
       judged(language, { from: 41, to: 46 }),
     ];
@@ -206,6 +231,10 @@ for (const language of ["en", "ar"] as const)
       assert.deepEqual([await rows(page), await rowsOnPage(app)], [40, 40]);
       await more.scrollIntoViewIfNeeded();
       await picture("stopped");
+      if (language === "en") {
+        await listTab(app).reload();
+        assert.equal(await rowsOnPage(app), 20);
+      }
       await more.click();
       await shown(jobRow(page, titleOf(language, 46)), { timeout: STEP_MS });
       await ended(way);
@@ -227,49 +256,114 @@ for (const language of ["en", "ar"] as const)
     await inApp(`taken-${language}`, { language, turns }, async (way) => {
       const { app, page, say, picture } = way;
       await reads(way, `way=load&each=3&total=30&lang=${language}`);
-      await until("second part of the list", async () =>
-        (await rowsOnPage(app)) === 6 ? true : undefined,
-      );
-      const soFar = language === "en" ? "findJobs.look.soFar_other" : "findJobs.look.soFar_few";
-      await goesOn(way, "readingMore", say(soFar, { n: "3" }));
-      await tabPage(app, LIST).locator("h1").click();
+      await turnsBegun(way, 2);
+      await goesOn(way, "readingMore", "3");
+      await listTab(app).locator("h1").click();
       // It says so at once, though the AI still sorts what was read before.
       const notice = main(page).getByText(say("findJobs.state.takenTitle"), EXACT);
       await shown(notice, { timeout: STEP_MS });
+      await shown(main(page).getByText(say("findJobs.look.finishing"), EXACT));
+      await shown(main(page).getByText(say("findJobs.state.onceSorted"), EXACT));
+      // It offers no press that can't be taken yet.
+      assert.equal(await button(page, say("findJobs.here.comparing")).count(), 0);
+      assert.equal(await inNotice(way, "taken").getByRole("button").count(), 0);
       await picture("at-once");
       writeFileSync(end, "");
       await shown(jobRow(page, titleOf(language, 6)), { timeout: STEP_MS });
       await ended(way);
       await shown(notice);
+      await shown(inNotice(way, "taken").getByRole("button", { name: say("findJobs.here.press") }));
       assert.deepEqual([await rows(page), await rowsOnPage(app)], [6, 6]);
       await picture("kept");
     });
   });
 
-void test("a way on that only the person may press is left to them", LIMIT, async () => {
-  const turns = [
-    partTurn("en", { from: 1, to: 3 }),
-    judged("en", { from: 1, to: 3 }),
-    partTurn("en", { from: 4, to: 5, link: 1 }),
-    judged("en", { from: 4, to: 5 }),
-  ];
-  await inApp("by-hand-en", { language: "en", turns }, async (way) => {
-    const { app, page, say, picture } = way;
-    await reads(way, "way=script&each=3&total=5");
-    await shown(main(page).getByText(say("findJobs.state.byHandTitle"), EXACT), {
-      timeout: STEP_MS,
+type Early = "taken" | "byHand" | "away" | "signIn" | "empty";
+/** The notice over the jobs that says why the reading stopped. */
+const inNotice = ({ page, say }: Way, why: Early) =>
+  main(page)
+    .getByRole("alert")
+    .filter({ hasText: say(`findJobs.state.${why}Title`) });
+
+/** Waits until the reading ended early for the reason `why`, with `jobs` in the list. */
+async function stops(way: Way, why: Early, jobs: number): Promise<void> {
+  const { page, picture } = way;
+  await shown(inNotice(way, why), { timeout: STEP_MS });
+  await ended(way);
+  assert.equal(await rows(page), jobs);
+  await picture(why);
+}
+
+for (const language of ["en", "ar"] as const)
+  void test(`in ${language}, a list that can't be read on says why`, LIMIT, async () => {
+    const end = cue(`stops-${language}`);
+    const first = { from: 1, to: 3 };
+    const turns = [
+      partTurn(language, first),
+      judged(language, first),
+      partTurn(language, { from: 4, to: 5, link: 1 }),
+      judged(language, { from: 4, to: 5 }),
+      partTurn(language, first, end),
+      judged(language, first),
+      partTurn(language, first),
+      judged(language, first),
+    ];
+    await inApp(`stops-${language}`, { language, turns }, async (way) => {
+      const { app, page, say, picture } = way;
+      const lists = (asks: string) =>
+        openList(page, say, `${LIST}?each=3&total=5&lang=${language}&${asks}`);
+      await reads(way, `each=3&total=5&lang=${language}&way=script`);
+      await stops(way, "byHand", 3);
+      // They press the site's own link, and Find jobs here reads on.
+      await listTab(app).locator("nav a").click();
+      await findHere(page, say).click();
+      await shown(jobRow(page, titleOf(language, 5)), { timeout: STEP_MS });
+      await ended(way);
+      assert.equal(await rows(page), 5);
+      // They go to another page while the AI reads the first part.
+      await page.goto("applycalm://app/index.html#find/new");
+      await lists("way=load");
+      await findHere(page, say).click();
+      await shown(button(page, say("findJobs.look.stop")), { timeout: STEP_MS });
+      await opens(page, say, forms.pageUrl("employer").replace("127.0.0.1", SITE));
+      await shown(main(page).getByText(say("findJobs.state.awayTitle"), EXACT), {
+        timeout: STEP_MS,
+      });
+      writeFileSync(end, "");
+      await stops(way, "away", 3);
+      // The browser shows another page, so the one button leads back to the list, and then reads it.
+      const notice = inNotice(way, "away");
+      const open = main(page).getByRole("button", { name: say("findJobs.look.page"), ...EXACT });
+      assert.equal(await open.count(), 1);
+      await notice.getByRole("button").click();
+      await shown(notice.getByRole("button", { name: say("findJobs.here.press") }), {
+        timeout: STEP_MS,
+      });
+      assert.equal(await open.count(), 0);
+      await picture("back");
+      await page.goto("applycalm://app/index.html#find/new");
+      await lists("way=load&gate=2");
+      await findHere(page, say).click();
+      await stops(way, "signIn", 3);
+      await setPageSize(page, { width: 900, height: 760 });
+      await picture("narrow");
     });
-    await ended(way);
-    assert.equal(await rows(page), 3);
-    await picture("asks");
-    await tabPage(app, LIST).getByRole("link", { name: "Next page" }).click();
-    await findHere(page, say).click();
-    await shown(jobRow(page, titleOf("en", 5)), { timeout: STEP_MS });
-    await ended(way);
-    assert.equal(await rows(page), 5);
-    await shown(main(page).getByText(say("findJobs.look.listEnds"), EXACT));
   });
-});
+
+for (const language of ["en", "ar"] as const)
+  void test(
+    `in ${language}, a next page that shows no job is not the list's end`,
+    LIMIT,
+    async () => {
+      const first = { from: 1, to: 3 };
+      const turns = [partTurn(language, first), judged(language, first)];
+      await inApp(`empty-${language}`, { language, turns }, async (way) => {
+        await reads(way, `way=next&each=3&total=6&empty=2&lang=${language}`);
+        await stops(way, "empty", 3);
+        assert.equal(await main(way.page).getByText(way.say("findJobs.look.listEnds")).count(), 0);
+      });
+    },
+  );
 
 after(() => {
   neverInFront();

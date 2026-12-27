@@ -13,6 +13,8 @@ export interface Asked {
   readonly rest: Rest;
   /** The same for a web search, with what the person looks for by then. */
   readonly anew?: (sought: readonly string[]) => Rest;
+  /** Lets go of what `rest` holds, when nobody says yes. */
+  readonly lets?: () => void;
   /** What the look goes on with. */
   readonly stage: "searching" | "reading" | "judging";
 }

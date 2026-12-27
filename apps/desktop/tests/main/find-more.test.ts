@@ -88,6 +88,9 @@ void test("a press or a move of the person's takes the tab, and a move of the ap
   other.onLeft((why) => told.push(why));
   shut.closes();
   assert.deepEqual([other.why(), told.at(-1)], ["away", "away"]);
+  // One that listens later hears it at once, and it alone.
+  other.onLeft((why) => told.push(`${why} before`));
+  assert.equal(told.at(-1), "away before");
   other.end();
   at.gone = true;
   assert.equal(watchOf(tells).why(), "away");
@@ -144,11 +147,12 @@ void test("a control the guard keeps from being pressed is left to the person", 
   assert.equal((await pressing({ e4: off, e5: off })).came, "none");
 });
 
-const pageWith = (jobs: number, address = LIST): PageRead => {
+const pageWith = (jobs: number, address = LIST, says = ""): PageRead => {
   const at = Array.from({ length: jobs }, (_none, index) => index + 1);
   const tree = [
     "- main [ref=e1]:",
     ...at.map((job) => `  - link "Map Editor ${job}" [ref=j${job}]`),
+    ...(says === "" ? [] : [`  - text: ${says}`]),
   ];
   const links = new Map(at.map((job) => [`j${job}`, `${SITE}/job/${job}`]));
   return { address, title: "Jobs", page: listedPage({ address, tree: tree.join("\n") }, links) };
@@ -162,21 +166,31 @@ interface Given {
     expects: Watch["expects"],
     shows: (page: PageRead) => void,
   ) => Pressed;
-  readonly hasMore?: boolean;
+  /** Whether the page shows a control for more, or why nobody knows. */
+  readonly hasMore?: boolean | "unread";
   readonly agreed?: () => boolean;
+  /** The address the list has at first. */
+  readonly from?: string;
 }
 
 /** A list on a tab that shows what the test says. */
 function follows(given: Given = {}) {
   const tab = played();
   const stop = new AbortController();
-  const at = { page: pageWith(2), reads: 0, presses: 0 };
+  const at = {
+    page: pageWith(2, given.from),
+    reads: 0,
+    presses: 0,
+    readsUntil: undefined as { count: number; page: PageRead } | undefined,
+  };
   const address = () => ("address" in at.page ? at.page.address : LIST);
   const list: ListTab = {
     address,
     tells: tab.tells,
     read: () => {
       at.reads += 1;
+      if (at.readsUntil !== undefined && at.reads > at.readsUntil.count)
+        at.page = at.readsUntil.page;
       return Promise.resolve(at.page);
     },
     agreed: (site) => {
@@ -190,16 +204,18 @@ function follows(given: Given = {}) {
       };
       return Promise.resolve(given.press?.(scope, expects, shows) ?? "none");
     },
-    hasMore: () => Promise.resolve(given.hasMore === true),
+    hasMore: () => Promise.resolve(given.hasMore === "unread" ? undefined : given.hasMore === true),
   };
   const pace = { wait: 1, most: 30 };
-  const ahead = followsList(list, { address: LIST, stop: stop.signal, pace });
-  return { ...tab, stop, page: at, ahead, next: () => ahead.next({ had: new Set(), most: 7 }) };
+  const ahead = followsList(list, { address: given.from ?? LIST, pace });
+  const next = (had: ReadonlySet<string> = new Set()) =>
+    ahead.next({ had, most: 7, stop: stop.signal });
+  return { ...tab, stop, page: at, ahead, next };
 }
 const said = (next: object) => ("ends" in next ? next.ends : "address" in next && next.address);
 
 void test("what a press shows is read once it stays the same, on this page or the next", async () => {
-  for (const shown of [pageWith(4), pageWith(2, SECOND)]) {
+  for (const shown of [pageWith(4), pageWith(4, SECOND)]) {
     const { next, page } = follows({
       press: ({ sites, most }, _expects, shows) => {
         assert.deepEqual([sites, most], [[LIST], 7]);
@@ -210,6 +226,34 @@ void test("what a press shows is read once it stays the same, on this page or th
     assert.equal(await next(), shown);
     assert.equal(page.reads, 3);
   }
+  // A next page with the same jobs is given too, once it had its time to show others.
+  const same = pageWith(2, SECOND);
+  const press: Given["press"] = (_scope, _expects, shows) => {
+    shows(same);
+    return "acted";
+  };
+  assert.equal(await follows({ press }).next(), same);
+});
+
+void test("a page that says it loads is waited for until it shows a job it had not", async () => {
+  const more = pageWith(4);
+  const list = follows({
+    press: (_scope, _expects, shows) => {
+      shows(pageWith(2, LIST, "Loading more jobs"));
+      // Two reads of the same words are no sign that the jobs came.
+      list.page.readsUntil = { count: list.page.reads + 4, page: more };
+      return "acted";
+    },
+  });
+  assert.equal(await list.next(), more);
+  const stuck = follows({
+    hasMore: true,
+    press: (_scope, _expects, shows) => {
+      shows(pageWith(2, LIST, "Loading more jobs"));
+      return "acted";
+    },
+  });
+  assert.equal(said(await stuck.next()), "byHand");
 });
 
 void test("a list with no way on ends, and one that needs the person's press says so", async () => {
@@ -218,8 +262,57 @@ void test("a list with no way on ends, and one that needs the person's press say
   // The press changed nothing: its control stands there still, or it went.
   assert.equal(said(await follows({ press: () => "acted", hasMore: true }).next()), "byHand");
   assert.equal(said(await follows({ press: () => "acted" }).next()), "end");
-  assert.equal(await follows({ hasMore: true }).ahead.after(), "more");
-  assert.equal(await follows().ahead.after(), "end");
+  const { signal } = new AbortController();
+  assert.equal(await follows({ hasMore: true }).ahead.after(signal), "more");
+  assert.equal(await follows().ahead.after(signal), "end");
+  // Nobody knows what stands on a page that could not be read.
+  assert.equal(await follows({ hasMore: "unread" }).ahead.after(signal), "more");
+  assert.equal(said(await follows({ press: () => "acted", hasMore: "unread" }).next()), "more");
+});
+
+/** The next page with nothing but `links` and the word that it loads. */
+const drawing = (links: ReadonlyMap<string, string>): PageRead => {
+  const tree = [
+    "- main [ref=e1]:",
+    ...[...links.keys()].map((ref) => `  - link "${ref}" [ref=${ref}]`),
+  ];
+  const page = listedPage(
+    { address: SECOND, tree: [...tree, "  - text: Loading"].join("\n") },
+    links,
+  );
+  return { address: SECOND, title: "Jobs", page };
+};
+const opens =
+  (page: PageRead): NonNullable<Given["press"]> =>
+  (_scope, _expects, shows) => {
+    shows(page);
+    return "acted";
+  };
+
+void test("a next page that shows no job yet is waited for, and is no end of the list", async () => {
+  const had = new Set([`${SITE}/job/1`, `${SITE}/job/2`]);
+  // An ordinary link of the page is no sign of its jobs.
+  const about = drawing(new Map([["about", `${SITE}/about`]]));
+  const slow = follows({ press: opens(about) });
+  slow.page.readsUntil = { count: 6, page: pageWith(4, SECOND) };
+  assert.equal(said(await slow.next(had)), SECOND);
+  assert.ok(slow.page.reads > 6);
+  // With no link at all when the time is up, there is nothing for a turn to read.
+  assert.equal(said(await follows({ press: opens(drawing(new Map())) }).next(had)), "empty");
+});
+
+void test("a list that goes from http to https is the same site, and the other way is not", async () => {
+  const plain = "http://jobs.example.com/list";
+  for (const [from, to, ends] of [
+    [plain, `${SITE}/list?page=2`, `${SITE}/list?page=2`],
+    [LIST, `${plain}?page=2`, "away"],
+  ] as const) {
+    const press: Given["press"] = (_scope, _expects, shows) => {
+      shows(pageWith(4, to));
+      return "acted";
+    };
+    assert.equal(said(await follows({ press, from }).next()), ends);
+  }
 });
 
 void test("a page that fails a check of the first read is not pressed", async () => {
@@ -284,11 +377,9 @@ void test("a stop ends it, and a page that is not the list's is not followed", a
   assert.equal(said(await stopped.next()), "more");
   const other = played();
   const list = { tells: other.tells, read: never, agreed: never, press: never, hasMore: never };
-  const ahead = followsList(
-    { ...list, address: () => `${SITE}/job/7` },
-    { address: LIST, stop: new AbortController().signal },
-  );
-  assert.equal(said(await ahead.next({ had: new Set(), most: 1 })), "away");
+  const ahead = followsList({ ...list, address: () => `${SITE}/job/7` }, { address: LIST });
+  const { signal: stop } = new AbortController();
+  assert.equal(said(await ahead.next({ had: new Set(), most: 1, stop })), "away");
   ahead.end();
   assert.equal(other.heard(), 0);
 });

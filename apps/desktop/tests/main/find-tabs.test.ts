@@ -43,7 +43,7 @@ function browser(first: number) {
     follow: () => (shown = persons()),
     states,
     personDrives: () => true,
-    pageOf: () => ({ getURL: () => LIST }),
+    pageOf: (id) => ({ id, getURL: () => LIST }),
     profiles: {
       of: (application) => (application === undefined ? picked : "own"),
       give: async (_application, profile) => {
@@ -59,8 +59,10 @@ void test("a list read in an application's tab goes on beside its jobs, in that 
   const { tabs, first, shown } = browser(9600);
   tabOwners.bindPrimary(first.page.id, 7);
   try {
-    await tabs.onShow()?.stays();
+    const held = await tabs.onShow()?.stays();
     assert.notEqual(shown(), first);
+    // The page that stays, and not the one that was read.
+    assert.equal(held?.id, shown().page.id);
     assert.equal(shown().profile, "own");
   } finally {
     tabOwners.forget(first.page.id);

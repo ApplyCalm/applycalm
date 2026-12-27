@@ -175,8 +175,9 @@ export const asksSignIn = (search: number, row: number) =>
   });
 
 /**
- * Counts the page the look reads as read, with how many of its jobs the look has: `all` of them, or
- * so many `more` since it read the page's list last.
+ * Counts the page the look reads as read, with how many of its jobs the look has: `all` its first
+ * page has, or so many `more` since it read the page's list last. A list read again keeps the jobs
+ * its later pages gave.
  */
 export const countRead = (
   search: number,
@@ -186,7 +187,10 @@ export const countRead = (
     const sql = yield* SqlClient.SqlClient;
     const read_at = new Date(yield* Clock.currentTimeMillis).toISOString();
     const read = { read_at, sign_in: 0 };
-    const count = "all" in jobs ? sql`${jobs.all}` : sql`COALESCE(jobs, 0) + ${jobs.more}`;
+    const count =
+      "all" in jobs
+        ? sql`MAX(COALESCE(jobs, 0), ${jobs.all})`
+        : sql`COALESCE(jobs, 0) + ${jobs.more}`;
     yield* sql`
       UPDATE look_pages SET ${sql.update(read)}, jobs = ${count}
       WHERE id = (SELECT page_id FROM job_looks WHERE search_id = ${search})

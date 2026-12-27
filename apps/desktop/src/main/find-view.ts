@@ -32,6 +32,18 @@ export function nowOf(look: LookEnds): LookNow {
   return found > 0 ? "found" : "none";
 }
 
+/** Whether a reading that gave its jobs stopped before the end of the list, not by the person. */
+export const endedEarly = ({
+  stage,
+  goesOn,
+  compared,
+  searched,
+}: Pick<Listed, "stage" | "goesOn" | "compared" | "searched">): boolean =>
+  stage === "done" &&
+  compared === null &&
+  !searched &&
+  (goesOn === "byHand" || goesOn === "away" || goesOn === "signIn" || goesOn === "empty");
+
 export const listedLook = (look: Listed): ListedLook => {
   const { id, name, pageUrl, lookedAt, jobs, pages } = look;
   return { id: String(id), name, now: nowOf(look), site: siteOf(pageUrl), lookedAt, jobs, pages };
@@ -44,7 +56,7 @@ export function searchLook(look: Listed | undefined): SavedSearch["look"] {
   const lookedAt = look.lookedAt ?? look.searchedAt;
   const now = nowOf(look);
   const about = now === "pages" ? pages : (compared ?? found);
-  return { now, jobs, about, lookedAt, endedAt };
+  return { now, jobs, about, early: endedEarly(look), lookedAt, endedAt };
 }
 
 /** The look as the page draws it, with the provider it `asks` a yes for, if any. */

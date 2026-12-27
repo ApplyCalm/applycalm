@@ -146,8 +146,12 @@ const pageOf = ({ find, jobs, workspace, failed }: FindServices): FindFlowOption
       tab: shown.page,
       asksSignIn: () => readOnce(shown.page, (reader) => asksToSignIn(reader, failed)),
       read: (had) => readOnce(shown.page, (reader) => readList(reader, had, failed)),
-      follow: (address, stop) =>
-        followsList(listTabOf(shown.page, { readOnce, agreed, failed }), { address, stop }),
+      stays: async () => {
+        const page = await shown.stays();
+        if (page === undefined) return undefined;
+        const tab = listTabOf(page, { readOnce, agreed, failed });
+        return { follow: (address) => followsList(tab, { address }) };
+      },
     };
   };
 };

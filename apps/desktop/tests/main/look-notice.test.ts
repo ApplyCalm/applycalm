@@ -5,7 +5,14 @@ import { createInstance } from "i18next";
 import en from "../../locales/en/app.json" with { type: "json" };
 import { lookNotice, type LookTold } from "../../src/main/look-notice.ts";
 
-const LOOK: LookTold = { search: 7, name: "Backend, remote", news: "found", jobs: 40, pages: 0 };
+const LOOK: LookTold = {
+  search: 7,
+  name: "Backend, remote",
+  news: "found",
+  jobs: 40,
+  pages: 0,
+  early: false,
+};
 
 async function told(mode: "off" | "sound" | "banner" | "both", isFront = false) {
   const i18n = createInstance();
@@ -42,6 +49,12 @@ void test("it says how a look ended, and a newer one takes its place", async () 
     "closed",
     "Looking for jobs stopped early: Backend, remote",
   ]);
+});
+
+void test("a reading that stopped early says so after what it found", async () => {
+  const { tell, did } = await told("banner");
+  tell({ ...LOOK, early: true });
+  assert.deepEqual(did, ["40 jobs found. Reading stopped early.: Backend, remote"]);
 });
 
 void test("a web search tells of its pages, or that it found none", async () => {

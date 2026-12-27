@@ -1,7 +1,9 @@
 <!doctype html>
 <!-- A made-up company's list of openings that goes on, as the address says: "way" is its way on
      ("load" for a button, "next" for a link, "script" for a link only a script follows), "each" and
-     "total" how many jobs a page and the whole list have, "page" which page this is. -->
+     "total" how many jobs a page and the whole list have, "page" which page this is, "gate" the
+     page that asks for a password, "empty" the one that never shows its jobs, and "waits" the one
+     whose jobs come once the test sends the page a "rows" event. -->
 <html lang="en">
   <head>
     <meta charset="utf-8" />
@@ -43,6 +45,10 @@
       <h1></h1>
       <ul></ul>
       <div id="way"></div>
+      <form id="gate" hidden>
+        <label for="word"></label>
+        <input id="word" type="password" />
+      </form>
     </main>
     <script>
       const asked = new URLSearchParams(location.search);
@@ -55,7 +61,9 @@
             about: "خرائط العاصفة · القاهرة",
             text: "تحرّر خرائطنا.",
             load: "عرض المزيد من الوظائف",
+            loading: "جارٍ التحميل…",
             next: "الصفحة التالية",
+            gate: "سجّل الدخول لترى المزيد. كلمة المرور:",
           }
         : {
             title: "Openings at Kestrel Maps",
@@ -63,7 +71,9 @@
             about: "Kestrel Maps · Vienna",
             text: "You edit our maps.",
             load: "Load more jobs",
+            loading: "Loading…",
             next: "Next page",
+            gate: "Sign in to see more. Password:",
           };
       if (arabic) {
         document.documentElement.lang = "ar";
@@ -78,7 +88,7 @@
       const rowOf = (at) => {
         const row = document.createElement("li");
         const link = document.createElement("a");
-        link.href = `employer?editor-${at}`;
+        link.href = `employer?job=${at}`;
         link.textContent = `${words.job} ${at}`;
         const [about, text] = [words.about, words.text].map((said) => {
           const line = document.createElement("p");
@@ -105,12 +115,15 @@
           button.type = "button";
           button.textContent = words.load;
           button.addEventListener("click", () => {
-            // As a site that has to ask for them first.
-            setTimeout(() => {
+            const shows = () => {
               page += 1;
               list.append(...rows());
               goesOn();
-            }, 400);
+            };
+            if (Number(asked.get("waits")) !== page + 1) return shows();
+            button.disabled = true;
+            button.textContent = words.loading;
+            document.addEventListener("rows", shows, { once: true });
           });
           return button;
         },
@@ -135,11 +148,16 @@
           return nav(link);
         },
       };
+      document.querySelector("#gate label").textContent = words.gate;
       const goesOn = () => {
+        document.getElementById("gate").hidden = page !== Number(asked.get("gate"));
         way.replaceChildren(...(page * each < total ? [ways[asked.get("way")]()] : []));
       };
-      list.append(...rows());
-      goesOn();
+      if (page === Number(asked.get("empty"))) way.textContent = words.loading;
+      else {
+        list.append(...rows());
+        goesOn();
+      }
     </script>
   </body>
 </html>

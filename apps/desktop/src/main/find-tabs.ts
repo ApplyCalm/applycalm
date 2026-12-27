@@ -31,8 +31,11 @@ interface Shown<P extends Page> {
   readonly profile: string;
   /** Whether a turn of the agent's drives it now. */
   readonly agentAtWork: boolean;
-  /** Keeps the page beside the list: in its own tab, or opened once more off an application's. */
-  readonly stays: () => Promise<void>;
+  /**
+   * Keeps the page beside the list: in its own tab, or opened once more off an application's. It
+   * gives the page that stays, unless that is gone.
+   */
+  readonly stays: () => Promise<P | undefined>;
 }
 
 export interface FindTabs<P extends Page = WebContents> {
@@ -60,45 +63,63 @@ interface Tabs<T extends ListTab, P extends Page> {
   readonly profiles: Pick<BrowserProfiles, "of" | "give">;
 }
 
-export function findTabs<T extends ListTab, P extends Page>(options: Tabs<T, P>): FindTabs<P> {
-  const { tabs, now, onFirst, follow, states, pageOf, personDrives, profiles } = options;
-  /** Opens `url` in a tab of its own, and in the first one only while that has no page. */
-  const opensIn = async (tab: ListTab, url: URL): Promise<boolean> => {
-    if (pagesIn(states, tab).some((address) => /^https?:/.test(address)))
-      return tab.openSource(url, undefined);
-    await tab.open(url);
-    return true;
+/** Opens `url` in a tab of its own, and in the first one only while that has no page. */
+async function opensIn(states: States, tab: ListTab, url: URL): Promise<boolean> {
+  if (pagesIn(states, tab).some((address) => /^https?:/.test(address)))
+    return tab.openSource(url, undefined);
+  await tab.open(url);
+  return true;
+}
+
+/** Tells the page a tab shows and its title, unless it is gone. */
+const shownBy =
+  <P extends Page>({ states, pageOf }: Pick<Tabs<ListTab, P>, "states" | "pageOf">) =>
+  (tab: ListTab) => {
+    const { tabs: names = [], shown = 0 } = states.get(tab) ?? {};
+    const name = names[shown];
+    const page = name && pageOf(name.id);
+    return page && { page, title: name.title };
   };
+
+export function findTabs<T extends ListTab, P extends Page>(options: Tabs<T, P>): FindTabs<P> {
+  const { tabs, now, onFirst, follow, states, personDrives, profiles } = options;
   /** Has the pages of no application open in `profile`, where the list's site knows the person. */
   const standsIn = async (profile: string) => {
     if (profiles.of(undefined) !== profile) await profiles.give(undefined, profile);
   };
-  const stays = async (tab: ListTab, address: string) => {
+  const shownIn = shownBy(options);
+  const stays = async (tab: ListTab, page: P, address: string): Promise<P | undefined> => {
     const owner = tabOwners.ownerOf(tab.page.id);
     const url = addressToOpen(address);
-    if (owner === undefined || url === undefined) return lists.holds(tab, address);
+    if (owner === undefined || url === undefined) {
+      await lists.holds(tab, address);
+      return page;
+    }
     // Off the application's tabs, in its browser profile, or the site would ask to sign in again.
     await standsIn(profiles.of(owner));
     const own = tabs.persons(undefined);
     // The pane would stay on the tab of the profile before.
     follow();
-    await lists.holds(own, address, () => opensIn(own, url));
+    let opened = true;
+    await lists.holds(own, address, async () => {
+      opened = await opensIn(states, own, url);
+    });
+    return opened ? shownIn(own)?.page : undefined;
   };
   return {
     onShow: () => {
       const tab = now();
-      const { tabs: names = [], shown = 0 } = (tab && states.get(tab)) ?? {};
-      const name = names[shown];
-      const page = name && pageOf(name.id);
-      if (tab === undefined || !page) return undefined;
+      const on = tab && shownIn(tab);
+      if (tab === undefined || !on) return undefined;
+      const { page, title } = on;
       const address = page.getURL();
       return {
         page,
         address,
-        title: name.title,
+        title,
         profile: tab.profile,
         agentAtWork: tab === tabs.made() && onFirst(tab) && !personDrives(),
-        stays: () => stays(tab, address),
+        stays: () => stays(tab, page, address),
       };
     },
     openJob: async (address, profile) => {
@@ -115,7 +136,7 @@ export function findTabs<T extends ListTab, P extends Page>(options: Tabs<T, P>)
       }
       let opened = false;
       await lists.holds(tab, address, async () => {
-        opened = await opensIn(tab, url);
+        opened = await opensIn(states, tab, url);
       });
       return opened;
     },

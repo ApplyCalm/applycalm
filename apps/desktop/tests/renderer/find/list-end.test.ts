@@ -13,6 +13,8 @@ const done = {
   searched: false,
 } as const;
 
+const EARLY = ["taken", "away", "byHand", "signIn", "empty"] as const;
+
 void test("a list with its forty jobs offers the next ones, also when its page has some left", () => {
   assert.deepEqual(wayOn({ ...done, goesOn: "more" }), { kind: "more" });
   assert.deepEqual(wayOn({ ...done, goesOn: "more", leftOnPage: 10 }), { kind: "more" });
@@ -29,15 +31,19 @@ void test("a list read before ApplyCalm showed more of one still has its way on"
 void test("a list at work, with no job, or whose notice names the way on offers none", () => {
   assert.equal(wayOn({ ...done, goesOn: "more", stage: "judging" }), undefined);
   assert.equal(wayOn({ ...done, goesOn: "more", jobs: 0 }), undefined);
-  for (const goesOn of ["taken", "away", "byHand", "signIn"] as const)
+  for (const goesOn of EARLY) {
     assert.equal(wayOn({ ...done, goesOn }), undefined);
+    assert.equal(wayOn({ ...done, goesOn, leftOnPage: 15 }), undefined);
+  }
 });
 
 void test("why the reading stopped early is said at once, and until the next step", () => {
-  for (const goesOn of ["taken", "away", "byHand", "signIn"] as const) {
+  for (const goesOn of EARLY) {
     assert.equal(stoppedEarly({ ...done, goesOn }), goesOn);
     assert.equal(stoppedEarly({ ...done, goesOn, stage: "judging" }), goesOn);
-    assert.equal(stoppedEarly({ ...done, goesOn, stage: "failed" }), goesOn);
+    // How the look ended is said alone, with its own way on.
+    assert.equal(stoppedEarly({ ...done, goesOn, stage: "failed" }), undefined);
+    assert.equal(stoppedEarly({ ...done, goesOn, stage: "stopped" }), undefined);
     // The AI may still sort the part read before that.
     assert.equal(stoppedEarly({ ...done, goesOn, stage: "reading" }), goesOn);
     assert.equal(stoppedEarly({ ...done, goesOn, searched: true }), undefined);

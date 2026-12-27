@@ -9,7 +9,15 @@ import type { SavedSearch } from "../../../src/shared/searches.ts";
 const AT = "2026-12-27T09:00:00.000Z";
 const one = (id: string, look: Partial<NonNullable<SavedSearch["look"]>> = {}) => ({
   id,
-  look: { now: "found" as const, jobs: 40, about: 12, lookedAt: AT, endedAt: AT, ...look },
+  look: {
+    now: "found" as const,
+    jobs: 40,
+    about: 12,
+    early: false,
+    lookedAt: AT,
+    endedAt: AT,
+    ...look,
+  },
 });
 
 async function signs(searches: Parameters<typeof lookSign>[2], visits = {}) {
@@ -29,6 +37,13 @@ void test("the new jobs of a look stand until the person opens its list, and com
   assert.equal(await signs([one("1")], { "look-1": AT }), undefined);
   const later = one("1", { endedAt: "2026-12-27T10:00:00.000Z" });
   assert.deepEqual(await signs([later], { "look-1": AT }), { sign: count, search: "1" });
+});
+
+void test("a list whose reading stopped early says so after its count, and two together do not", async () => {
+  const early = one("1", { early: true });
+  const words = "12 jobs found. Reading stopped early.";
+  assert.deepEqual((await signs([early]))?.sign, { kind: "count", count: "12", words });
+  assert.deepEqual((await signs([early, one("2")]))?.sign.words, "24 jobs found");
 });
 
 void test("two lists count together, and name no single one", async () => {

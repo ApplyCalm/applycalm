@@ -164,6 +164,8 @@ const StoredLook = Schema.Struct({
   /** How many jobs of the page last read this look has, and how many it has not. */
   onPage: Schema.Int,
   leftOnPage: Schema.Int,
+  /** Whether a turn read all that page showed, so a press to read on begins after it. */
+  pageRead: Schema.BooleanFromBit,
   /** Whether its last step was a web search for pages, so its end is that search's. */
   searched: Schema.BooleanFromBit,
   /** The wishes its last web search was for, as `soughtIn` writes them, or null before any. */
@@ -183,7 +185,8 @@ const storedLook = (search: number) =>
         SELECT s.id, s.name, l.wishes_json AS wishes, l.filters_json AS filters, l.stage,
           l.problem, l.resets_at AS resetsAt, l.page_url AS pageUrl, l.page_title AS pageTitle,
           l.profile, l.looked_at AS lookedAt, l.ended_at AS endedAt, l.found, l.compared,
-          l.pages_read AS pagesRead, l.goes_on AS goesOn, l.total, l.unlinked, l.on_page AS onPage, l.left_on_page AS leftOnPage, l.searched,
+          l.pages_read AS pagesRead, l.goes_on AS goesOn, l.total, l.unlinked,
+          l.on_page AS onPage, l.left_on_page AS leftOnPage, l.page_read AS pageRead, l.searched,
           l.searched_for AS searchedFor, l.searched_at AS searchedAt
         FROM job_looks l JOIN saved_searches s ON s.id = l.search_id WHERE s.id = ${id}
       `,
@@ -212,6 +215,7 @@ const Listed = Schema.Struct({
   endedAt: Schema.NullOr(Schema.String),
   found: Schema.Int,
   compared: Schema.NullOr(Schema.Int),
+  goesOn: Schema.NullOr(ListGoesOn),
   jobs: Schema.Int,
   /** How many pages a web search listed for it that nobody read yet. */
   pages: Schema.Int,
@@ -228,6 +232,7 @@ export const listLooks = Effect.gen(function* () {
     execute: () => sql`
       SELECT s.id, s.name, l.stage, l.problem, l.page_url AS pageUrl, l.looked_at AS lookedAt,
         l.searched_at AS searchedAt, l.ended_at AS endedAt, l.found, l.compared, l.searched,
+        l.goes_on AS goesOn,
         (SELECT COUNT(*) FROM found_jobs j WHERE j.search_id = s.id) AS jobs,
         (SELECT COUNT(*) FROM look_pages p WHERE p.search_id = s.id AND p.read_at IS NULL) AS pages
       FROM job_looks l JOIN saved_searches s ON s.id = l.search_id
@@ -295,6 +300,7 @@ export const beginRead = (search: number, { later = false, ...page }: PageToRead
       compared: null,
       on_page: 0,
       left_on_page: 0,
+      page_read: 0,
     };
     yield* sql`UPDATE job_looks SET ${sql.update(begun)} WHERE search_id = ${search}`;
   });
@@ -347,6 +353,7 @@ export const keepRead = (search: number, page: KeptPage) =>
         unlinked: page.unlinked,
         on_page: onPage,
         left_on_page: leftOnPage,
+        page_read: leftOnPage === 0 ? 1 : 0,
         filters_json: JSON.stringify([
           ...filters,
           ...asked.map((label): Filter => ({ label, keep: "ask" })),

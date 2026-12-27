@@ -10,7 +10,7 @@ import {
   type ReadJob,
   stopLeftLooks,
 } from "../src/job-looks.ts";
-import { endRead, leftList, nextPage } from "../src/look-more.ts";
+import { endRead, leftList, morePart, nextPage } from "../src/look-more.ts";
 import { beginSearch, keepPages } from "../src/look-pages.ts";
 import { atTime, inStore, NOW } from "./filling.ts";
 import { inFolder } from "./folder.ts";
@@ -103,6 +103,39 @@ void test("the person's press in the page is noted at once, and what was read is
     await inStore(folder, endRead(search, "end"));
     await inStore(folder, leftList(search, "away"));
     assert.equal((await inStore(folder, lookOf(search))).goesOn, "end");
+  }));
+
+void test("a page counts as read only once a turn read it to its end", () =>
+  inFolder(async (folder) => {
+    const search = await reading(folder);
+    const isRead = async () => (await inStore(folder, lookOf(search))).pageRead;
+    assert.equal(await isRead(), false);
+    await inStore(folder, keepRead(search, { ...read([1, 2]), leftOnPage: 3 }));
+    assert.equal(await isRead(), false, "it has jobs left");
+    await inStore(folder, keepRead(search, { ...read([3]), later: true }));
+    assert.equal(await isRead(), true);
+    await inStore(folder, morePart(search));
+    assert.equal(await isRead(), false, "it shows a part nobody read");
+    await inStore(folder, keepRead(search, { ...read([4]), later: true }));
+    await inStore(folder, nextPage(search, pageAt(2)));
+    assert.equal(await isRead(), false);
+    await inStore(folder, keepRead(search, { ...read([5]), later: true }));
+    await atTime(folder, NOW, beginRead(search, FIRST));
+    assert.equal(await isRead(), false);
+  }));
+
+void test("a listed page read again keeps the jobs its later parts gave", () =>
+  inFolder(async (folder) => {
+    const search = await reading(folder);
+    await inStore(folder, keepRead(search, read([1, 2])));
+    await inStore(folder, keepRead(search, { ...read([3, 4]), later: true }));
+    await atTime(folder, NOW, beginRead(search, FIRST));
+    await inStore(folder, keepRead(search, read([1, 2])));
+    const { pages } = await inStore(folder, lookOf(search));
+    assert.deepEqual(
+      pages.map(({ jobs }) => jobs),
+      [4],
+    );
   }));
 
 void test("a list the app left as it closed may go on", () =>

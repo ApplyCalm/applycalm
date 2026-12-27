@@ -7,9 +7,17 @@ import { SqlClient } from "effect/sql";
  * Why the reading of a list ended. `more`: it had its jobs, or was cut off, and there may be more.
  * `end`: the page shows no way on. `byHand`: the way on did not work, so it takes the person's own
  * press. `taken`: the person used the page. `away`: the page went or changed. `signIn`: it asks for a
- * password.
+ * password. `empty`: the next page showed no job.
  */
-export const ListGoesOn = Schema.Literals(["more", "end", "byHand", "taken", "away", "signIn"]);
+export const ListGoesOn = Schema.Literals([
+  "more",
+  "end",
+  "byHand",
+  "taken",
+  "away",
+  "signIn",
+  "empty",
+]);
 export type ListGoesOn = typeof ListGoesOn.Type;
 
 /** The look of `search` came to the next page of its list, which is read now. */
@@ -21,9 +29,16 @@ export const nextPage = (
     const sql = yield* SqlClient.SqlClient;
     yield* sql`
       UPDATE job_looks SET page_url = ${address}, page_title = ${title},
-        pages_read = pages_read + 1
+        pages_read = pages_read + 1, page_read = 0
       WHERE search_id = ${search}
     `;
+  });
+
+/** The page the look of `search` read shows more of its list, which is read now. */
+export const morePart = (search: number) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    yield* sql`UPDATE job_looks SET page_read = 0 WHERE search_id = ${search}`;
   });
 
 /** The tab of the list is the person's again, or the list's page went, while a part of it is read. */

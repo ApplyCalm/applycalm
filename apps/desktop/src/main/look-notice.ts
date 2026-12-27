@@ -5,7 +5,7 @@ import { Effect } from "effect";
 import type { TFunction } from "i18next";
 import type { LookNow } from "../shared/searches.ts";
 import type { Settings } from "../shared/settings.ts";
-import { nowOf } from "./find-view.ts";
+import { endedEarly, nowOf } from "./find-view.ts";
 import type { Banner } from "./notices.ts";
 import { oneBanner, type OneBannerOptions } from "./one-banner.ts";
 
@@ -25,6 +25,8 @@ export interface LookTold {
   readonly jobs: number;
   /** How many new pages a web search listed. */
   readonly pages: number;
+  /** Whether the reading of its list stopped before the end. */
+  readonly early: boolean;
 }
 
 /** What the person hears of a look that ended, and nothing of one they stopped. */
@@ -34,12 +36,13 @@ export const newsOf = (search: number) =>
     const now = nowOf(look);
     if (!isEnd(now)) return undefined;
     if (stage === "stopped" && problem !== ASKS) return undefined;
-    return { search, name, news: now, jobs: compared ?? found, pages: found };
+    const early = endedEarly(look);
+    return { search, name, news: now, jobs: compared ?? found, pages: found, early };
   });
 
 function titleOf(
   t: TFunction,
-  { news, jobs, pages }: LookTold,
+  { news, jobs, pages, early }: LookTold,
   { language, digits }: Settings,
 ): string {
   const numbers = new Intl.NumberFormat(`${language}-u-nu-${digits ?? "latn"}`);
@@ -52,7 +55,7 @@ function titleOf(
     asks: t("notice.look.asks"),
     cut: t("notice.look.cut"),
   };
-  return titles[news];
+  return early ? t("notice.look.early", { what: titles[news] }) : titles[news];
 }
 
 interface LookNoticeOptions extends OneBannerOptions {
