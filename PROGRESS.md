@@ -28,6 +28,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-27 The tax number "ПИБ" as on an ID stays the person's with any mark in or after it too, as in "ПИБ:" and "П-И-Б" ([#529](https://github.com/ApplyCalm/applycalm/pull/529)).
 - 2026-12-27 The council's second round on [#529](https://github.com/ApplyCalm/applycalm/pull/529) found that "ПИБ (as on ID card)", a Serbian tax number, went to the agent as a Ukrainian full name, and that "Iзберете година" hid the birth date over it from the guard. Both are the person's now, and a button named "Дали" is no step.
 - 2026-12-27 The guard's lists read "и" and "і" as one letter, after the council on [#529](https://github.com/ApplyCalm/applycalm/pull/529) found private fields that reading a field twice still gave the agent, and ordinary ones that it took away.
 - 2026-12-27 The guard reads a Latin "i" in a Cyrillic word of a field as "и" as well as "і", and leaves the field to the person if either reading is private. Merged the second audit of the tests in #528: 1,098 of 10,259 tests are gone, and each screen is still looked at in English and Arabic.
@@ -57,4 +58,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-26 In Arabic a custom model's ID starts under its name in Settings.
 - 2026-12-26 A new version of one provider's tool no longer clears the last model list of another provider that runs through the same launcher file.
 - 2026-12-26 The steps of Add provider fit in their dialog, with no sideways scrollbar and no colour cut off.
-- 2026-12-26 New applications start with an account added to a provider, when Settings names it.
