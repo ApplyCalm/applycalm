@@ -43,6 +43,9 @@ type PhoneRun =
 /** The parts of the run in forms that send something as they are typed in (tab-typed-sends.ts). */
 type TypedRun = "typed-sends" | "typed-leaves" | "typed-besides";
 
+/** The parts of the run on a modern ATS form (tab-ats.ts). */
+type AtsRun = "ats" | "ats-traps" | "ats-private" | "ats-buttons";
+
 /** The runs tab-host.ts knows. */
 export type HostRun =
   | "read"
@@ -53,7 +56,7 @@ export type HostRun =
   | "public"
   | "turn"
   | "phone-tries"
-  | "ats"
+  | AtsRun
   | "slow-lists"
   | "own-form"
   | "holds"
@@ -162,8 +165,9 @@ export const lookInHost = (folder: string, address: string) => runHost(folder, a
 export const lookAllInHost = (folder: string, address: string) =>
   runHost(folder, address, "look-all");
 
-/** Runs tab-host.ts's modern ATS form test (playbook clicks and ARIA comboboxes) on `address`. */
-export const atsInHost = (folder: string, address: string) => runHost(folder, address, "ats");
+/** Runs a part of tab-host.ts's modern ATS form test (playbook clicks and ARIA comboboxes) on `address`. */
+export const atsInHost = (folder: string, address: string, run: AtsRun) =>
+  runHost(folder, address, run);
 
 /** Runs tab-host.ts's choices in drawn lists that load their options, on `address`. */
 export const slowListsInHost = (folder: string, address: string) =>

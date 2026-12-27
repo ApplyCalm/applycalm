@@ -3,6 +3,7 @@
 ## Now
 
 Close a page opened from the site card with its deleted application, and say in the full line that closing one makes room (`fix/kept-page-ends`).
+Notice an application the person sends themselves on the page they opened from the site card (`feat/notice-own-send`), so that no later yes fills the same form again.
 
 Eight pieces are built side by side since the owner asked for it on 2026-12-27, each on a branch of its own: Next 881 (sidebar), 882 (one model choice), 885 (a CV import stays), 887 (a button for every stop), 884 (Find jobs, and the guard's "Next page" for it), 922 (the release run and slow tests), and the person's own CVs on the phone with 889. They merge one after another.
 
@@ -32,6 +33,9 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-27 A commit runs only the tests linked to what changed, 78 of 962 for a small change, also those that read a changed file by its path or whose code starts it, and AGENTS.md says the same for work by hand and for sub-agents. GitHub still runs them all on each pull request. The owner ordered it.
 - 2026-12-27 While its application is in work, what the person typed on the page they opened from the site card is still there when they come back from another application or their profile, and no other application's turn takes its tabs.
 - 2026-12-27 The test of forms that send something as they are typed in runs in three parts. As one it had grown past its limit of 120 seconds with a phone watching, which stopped the release run of 2026-12-26. No form was sent.
+- 2026-12-27 The test of a modern application form, ats-fill, runs in four parts, as one took longer than its 120 seconds on GitHub's Mac.
+- 2026-12-27 The test of forms that send something as they are typed in runs in three parts. As one it had grown past its limit of 120 seconds with a phone watching, which stopped the release run of 2026-12-26. No form was sent.
+- 2026-12-27 A commit runs only the tests linked to what changed, 35 of 961 for a small change, and AGENTS.md says the same for work by hand and for sub-agents. GitHub still runs them all on each pull request. The owner ordered it.
 - 2026-12-27 The council on [#532](https://github.com/ApplyCalm/applycalm/pull/532) found that a page the person had turned down could still move its application to Applied. It can't now, and a page that was open already or that opens again in another browser profile counts like a new one.
 - 2026-12-27 An application the person sends on the page they opened from the site card moves to Applied by itself, and an application out of work asks about its site no more.
 - 2026-12-27 The council's second round on [#531](https://github.com/ApplyCalm/applycalm/pull/531): the phone asks about a site only when the whole address matches, a late picture of the page before keeps its own address, and no button takes the place of another under a second tap.
@@ -58,3 +62,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-27 The shared-folder test looks for the new title of an account's page too.
 - 2026-12-27 Took the 27 pictures of the provider accounts again on the combined build.
 - 2026-12-27 Two end-to-end tests wait for the state they count: off-web for the turn an answer starts, provider-retry for Settings to be gone.
+- 2026-12-27 Five end-to-end tests go by the new names of a provider's accounts: the page of one is titled "Codex · Work", and a model's row in the agent menu shows its account.
