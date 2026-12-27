@@ -29,6 +29,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-28 The end-to-end test of the row menu expects a row with no company to be as high as the others, as #539 made it.
 - 2026-12-28 Every tab of the browser has the same X. It asks before a started form goes, about that page alone, and a press on one that is off says what ends the wait. An empty tab has no X, and a site's thanks after a form warn of nothing.
 - 2026-12-28 A change of an application that could not be saved says which one it was. Its Try again asks first for an archive or a delete, only the same change of the same application ends it, and a second failure hides no first one.
 - 2026-12-28 The X on the browser's first tab closes its page and leaves an empty tab. It asks first once a form was started, and while the agent works there or a form waits for Send it, it says what ends that. The ready card then says that the page is gone, and the next turn opens its own (Next 942).
@@ -58,4 +59,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-27 A socket a page opens for the agent's press waits for Send it, as a request does. A page that had opened one to the same site keeps its live updates, and of a page's tries of one socket only the newest goes. A job list with cards kept back for its button is a list. Its cases fail on the version before each fix. A page that joins while a press is prepared is asked for sockets too.
 - 2026-12-27 Five end-to-end files fill in the button's name in the CV import's notices, which Find jobs now shares.
 - 2026-12-27 Find jobs shows in the sidebar that a list is being read and how many jobs it found, and a notification says when it ends or waits for the person. A search's page has its own menu, the agent can be chosen in the box, and adding a CV leads back to the list.
-- 2026-12-27 Find jobs for a first use: numbered steps with the sites used before, the site's card beside its page, reasons on what is left out, jobs not compared yet under a heading of their own, and a wish of the person's own as a filter.

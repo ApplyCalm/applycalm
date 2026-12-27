@@ -222,7 +222,7 @@ void test("the overlay job menu uses the Context Menu key in ar", LIMIT, async (
   }
 });
 
-void test("a job with no company or next step uses one compact line", LIMIT, async () => {
+void test("a job with no company or next step keeps the height of the others", LIMIT, async () => {
   const folder = freshFolder("job-menu-compact");
   await seed(folder);
   const app = await startApp(folder, { language: "en", appearance: "light" });
@@ -233,7 +233,7 @@ void test("a job with no company or next step uses one compact line", LIMIT, asy
     const heights = await jobs.evaluateAll((items) =>
       items.map((el) => el.getBoundingClientRect().height).toSorted((a, b) => a - b),
     );
-    assert.deepEqual(heights, [32, 44]);
+    assert.deepEqual(heights, [44, 44]);
   } finally {
     await app.close();
   }
