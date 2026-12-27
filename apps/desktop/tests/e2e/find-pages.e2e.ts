@@ -56,10 +56,12 @@ const drawn = [
   gap: null,
 }));
 
-/** A posting that names its pay says something of the wish for one, and it is enough in each. */
+/** A posting that shows its pay says something of the wish for one. The Arabic ones name no period. */
 const answered = (language: Language) =>
   jobsOf(language).map((job) =>
-    job.pay === undefined ? job : { ...job, holds: ["yes", "yes", "yes"] as const },
+    language === "ar" || job.pay === undefined
+      ? job
+      : { ...job, holds: ["yes", "yes", "yes"] as const },
   );
 
 interface Way {
