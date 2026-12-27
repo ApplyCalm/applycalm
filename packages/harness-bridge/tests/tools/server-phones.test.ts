@@ -6,6 +6,7 @@ import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { listedPage } from "@applycalm/browser-engine/listed-page";
 import { Schema } from "effect";
 import { connect } from "../../src/mcp-client.ts";
 import { type HelperRunner, startHelperSessionTools } from "../../src/tools/helpers.ts";
@@ -14,6 +15,8 @@ import {
   startFillTools,
   startFitTools,
   startImportTools,
+  startJudgeTools,
+  startListTools,
   startPackTools,
   startRunTools,
   startTailorTools,
@@ -27,6 +30,7 @@ const unused = () => Promise.reject(new Error("Nothing is called in this test.")
 const nothing = () => undefined;
 const BROWSER = { snapshot: unused, navigate: unused, act: unused, handsOver: false };
 const HELPERS: HelperRunner = { delegate: unused, status: unused };
+const EMPTY = { address: "https://jobs.example.com/", tree: "" };
 const CV = { id: 1, title: "Engineer", summary: "Draws maps.", entries: [], skills: [] };
 
 /** The server of each kind of turn, with everything it can be given. */
@@ -34,6 +38,8 @@ const servers = (folder: string): (() => Promise<ToolServer>)[] => {
   const scope = { folder, application: 1, run: 1 };
   return [
     () => startImportTools({ files: [], propose: nothing }),
+    () => startListTools({ page: listedPage(EMPTY, new Map()), wishes: [], keep: nothing }),
+    () => startJudgeTools({ jobs: [], keep: nothing }),
     () => startTailorTools({ cv: CV, citable: new Set(), propose: nothing }),
     () => startFitTools(scope, nothing, HELPERS),
     () => startRunTools(scope, BROWSER, { answered: nothing, handedOver: nothing, site: nothing }),
@@ -70,6 +76,8 @@ void test("no turn's tools reach the phones the person allowed", async () => {
       "ac_experience_search",
       "ac_handoff",
       "ac_job_record",
+      "ac_jobs_judged",
+      "ac_jobs_listed",
       "ac_pack_prepare",
       "ac_playbook_get",
       "ac_profile_get",

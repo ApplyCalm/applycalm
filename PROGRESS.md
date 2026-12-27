@@ -58,4 +58,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-27 A read of a page no longer works out the same text up to twelve times, which had made it about 50% slower since 2026-12-24. Three runs of phone-turns failed on this Mac as its jobs ran on the four small cores, and pass on all cores.
 - 2026-12-27 The tests that wait for a file made by a stand-in program look for it again and again. A watch of a folder may miss it on a Mac, which stopped commits in opencode.test.ts.
 - 2026-12-27 A page opened from the site card closes with a deleted application, but not an address typed over it nor a copy's page with the same form, never shows in a new one, and the full line says that closing such a page makes room.
-- 2026-12-27 Add what Find jobs keeps: a search's found jobs, the site card's yes, the three groups with their filters, and what an agent is given of a list page. No screen uses it yet.
+- 2026-12-27 Add the two tools of a look for jobs: one hands back the jobs of a page by the numbers of their links, the other says how each fits the profile. Neither turn has a browser or another tool.
