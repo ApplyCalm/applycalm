@@ -19,14 +19,15 @@ export function SiteAddress({ host, address, open }: SiteAddressProps) {
       <p className="text-body font-medium break-all">
         <bdi>{host}</bdi>
       </p>
-      {/* A long address scrolls inside, so the buttons stay close under the host. */}
+      {/* A long address scrolls inside, so the buttons stay close under the host. One line
+          is as tall as the small button, so their words stand level in every text size. */}
       <div className="flex flex-wrap items-start gap-2">
         <div
           role="region"
           aria-label={t("site.address")}
           tabIndex={0}
           dir="ltr"
-          className={`max-h-20 min-w-0 flex-1 overflow-y-auto rounded-control bg-sunken px-3 py-1.5 text-small break-all ${FOCUS}`}
+          className={`max-h-20 min-w-0 flex-1 overflow-y-auto rounded-control bg-sunken px-3 py-1 text-small leading-6! break-all ${FOCUS}`}
         >
           {address}
         </div>
