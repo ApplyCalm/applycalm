@@ -49,6 +49,13 @@ export const knownPi = (all: KnownProviders, key: ToolKey = "pi") =>
 export const knownOpenCode = (all: KnownProviders, key: ToolKey = "opencode") =>
   all.filter(isKind("openCode")).find(isOf(key))?.models;
 
+/** Why the last run with the setup of `key` could not start, until something says otherwise. */
+export const knownRefusal = (all: KnownProviders, key: ToolKey) =>
+  all
+    .filter(isKind("refused"))
+    .filter(isOf(key))
+    .find((entry) => entry.provider === providerOfKey(key))?.why;
+
 /** The models the setup of `key` listed when it was last asked. */
 export function knownModels(all: KnownProviders, key: ToolKey): readonly string[] {
   const provider = providerOfKey(key);

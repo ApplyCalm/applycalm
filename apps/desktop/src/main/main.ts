@@ -76,6 +76,7 @@ import { startSettings } from "./setup-due.ts";
 import { takeOnShow } from "./take-control.ts";
 import { type Telling, telling, type TellingOptions } from "./telling.ts";
 import { activityCheck, hideSystem, iconByFile, noticesByFile, testRun } from "./test-run.ts";
+import { tellsOfRuns } from "./told-by-runs.ts";
 import { catchUncaught, failOnMoves } from "./uncaught.ts";
 import { pageWork } from "./under-way.ts";
 import { serveUsage } from "./usage-ipc.ts";
@@ -231,7 +232,7 @@ async function runSetup(
     quitting: quitting.signal,
     deletionFailed: caught.deletionFailed,
   });
-  return hearing({
+  const setup = tellsOfRuns({
     harness,
     runs,
     providers: {
@@ -256,6 +257,7 @@ async function runSetup(
     playbooks,
     ...runSettings(currentSettings),
   });
+  return hearing(setup);
 }
 
 type RunSetup = Awaited<ReturnType<typeof runSetup>> &

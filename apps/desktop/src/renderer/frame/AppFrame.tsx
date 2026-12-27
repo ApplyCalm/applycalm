@@ -59,6 +59,7 @@ import { useRowDrop } from "./use-row-drop.ts";
 import { useUndo } from "./use-undo.ts";
 import { useSearchActions } from "./SearchActions.tsx";
 import { shownOrder } from "./search-groups.ts";
+import { useSignedPages } from "./page-signs.ts";
 import { useSearchFolders } from "./use-search-folders.tsx";
 import { isUnread, useVisits } from "./visits.ts";
 import { WaitingLine } from "./WaitingLine.tsx";
@@ -333,7 +334,7 @@ export function AppFrame({ screen, current, openId, state, children }: AppFrameP
   );
   // The page of a new application, where the card of a job from outside stands.
   const onNew = current === "workspace" && openId === undefined;
-  const pages = destinations(t, base);
+  const pages = useSignedPages(destinations(t, base), workingOn.rows, state.settings);
   const actions = { current: active, pages, close: commands.close, jobs, searches };
   const settled = useSettled();
   const listed = shownOrder(workingOn.rows, workingOn.folders, openId);

@@ -8,6 +8,8 @@ import {
   type KnownEntry,
   KnownEntrySchema,
   type KnownProviders,
+  type Trouble,
+  troubleIn,
 } from "../shared/known-providers.ts";
 import type { ProviderId, ToolKey } from "../shared/providers.ts";
 
@@ -47,7 +49,7 @@ const MODEL_PROVIDERS = { codex: "codex", pi: "pi", openCode: "opencode" } as co
 
 function providerOf(entry: KnownEntry): ProviderId {
   if (entry.kind === "tool") return entry.overview.id;
-  return entry.kind === "cli" ? entry.provider : MODEL_PROVIDERS[entry.kind];
+  return "provider" in entry ? entry.provider : MODEL_PROVIDERS[entry.kind];
 }
 
 const accountIn = (entry: KnownEntry): string | null =>
@@ -122,11 +124,11 @@ function byVersion(all: Map<string, Kept>) {
   };
 }
 
-export function knownProviders(options: KnownOptions) {
-  const { stampOf, quitting } = options;
+/** The answers kept, what drops them, and who hears of each change. */
+function keeping(options: KnownOptions) {
+  const { stampOf } = options;
   const all = new Map(saved(options).map((kept) => [keyOf(kept.entry), kept]));
   const listeners = new Set<(known: KnownProviders) => void>();
-  const versions = byVersion(all);
 
   /** The answers that still hold. The others leave the memory, and the file with its next write. */
   const now = (): KnownProviders => {
@@ -148,21 +150,46 @@ export function knownProviders(options: KnownOptions) {
     return gone.length > 0;
   };
 
+  return { all, listeners, now, changed, drop };
+}
+
+export function knownProviders(options: KnownOptions) {
+  const { stampOf, quitting } = options;
+  const { all, listeners, now, changed, drop } = keeping(options);
+  const versions = byVersion(all);
+
+  const asking = (provider: ProviderId, account: string | null = null): Told => {
+    const stamp = stampOf(provider, account);
+    const began = versions.begin();
+    return (entry) => {
+      if (quitting.aborted) return;
+      if (entry === undefined || stamp === undefined) return;
+      // The tool or the account changed while the check ran, so its answer is about neither, and
+      // what was known of the old one goes.
+      if (!same(stamp, stampOf(provider, account))) return changed();
+      // A newer check says itself whether the setup can run. A tool's version alone does not.
+      if (entry.kind !== "tool") all.delete(keyFor("refused", provider, account));
+      versions.keep(stamp, entry, began);
+      changed();
+    };
+  };
+
   return {
     now,
     /** Notes which tool and home a check asks, for what it answers. */
-    asking: (provider: ProviderId, account: string | null = null): Told => {
-      const stamp = stampOf(provider, account);
-      const began = versions.begin();
-      return (entry) => {
-        if (quitting.aborted) return;
-        if (entry === undefined || stamp === undefined) return;
-        // The tool or the account changed while the check ran, so its answer is about neither, and
-        // what was known of the old one goes.
-        if (!same(stamp, stampOf(provider, account))) return changed();
-        versions.keep(stamp, entry, began);
-        changed();
-      };
+    asking,
+    /** Keeps why a run with this setup could not start, until a check or a run says otherwise. */
+    refused: (provider: ProviderId, account: string | null, why: Trouble) => {
+      const setup = account === null ? {} : { account };
+      asking(provider, account)({ kind: "refused", provider, ...setup, why });
+    },
+    /** Drops what said that a setup can't run, as a run with it worked. */
+    worked: (provider: ProviderId, account: string | null) => {
+      const about = ({ entry }: Kept) =>
+        providerOf(entry) === provider &&
+        accountIn(entry) === account &&
+        troubleIn(entry) !== undefined;
+      if (drop(about)) changed();
     },
     /** Drops the answers about the setup of `key`, or only those of one `kind`. */
     forget: (key: ToolKey, kind?: KnownEntry["kind"]) => {
