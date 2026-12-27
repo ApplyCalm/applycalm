@@ -864,3 +864,4 @@ The numbers from 648 to 684 and from 687 to 694 are left for other branches.
 936. Go on to the other pages of a deleted application when emptying the first tab fails, and tell the person when one of its pages stays open. One failure ends the round now (`closePages` in `job-delete.ts`).
 937. Close a page opened from the site card when its application is deleted while that page waits for its first load. The tab stays open now, as `ownPage` knows no page of it yet (`beforeFirstPage`).
 938. Read more jobs of a list that loads them by POST. It stops at the first page, as the guard holds that request.
+939. Forget the agent's last read of a page as its turn ends and as the page is destroyed. The reader keeps that text, from before the private values are hidden, until the page loads another one or another reader opens (`state.seen` in `snapshot.ts`, `now` in `job-readers.ts`). It stays in memory alone. Test it with Hand back and with a form held for Send it.
