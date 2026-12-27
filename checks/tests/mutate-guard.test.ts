@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
+import { rmSync } from "node:fs";
 import { test } from "node:test";
-import { mutantsOf, mutate } from "../mutate-guard.ts";
+import { copyGuard, mutantsOf, mutate, passes } from "../mutate-guard.ts";
 
 const changes = (text: string) => mutantsOf(text).map((mutant) => mutate(text, mutant));
 
@@ -30,4 +31,13 @@ void test("words, patterns, comments and types are left as they are", () => {
     "const arrow = (a: string): boolean => a.length;",
   ].join("\n");
   assert.deepEqual(mutantsOf(text), []);
+});
+
+void test("the copy holds what the guard and its tests use from outside its folder", async () => {
+  const root = copyGuard();
+  try {
+    assert.ok(await passes(root, ["packages/browser-engine/tests/guard/known-in-full.test.ts"]));
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });

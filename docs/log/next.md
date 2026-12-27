@@ -862,3 +862,5 @@ The numbers from 648 to 684 and from 687 to 694 are left for other branches.
 934. Bind tabs of nobody's to the application the person opens a page in. Until then another application's turn can take them and close that page (`persons` in `kept-tabs.ts` binds only spare and new tabs).
 935. Keep an address the person typed over an opened page as those tabs pass to another application. A delete leaves it, and the next application then closes it with the other opened pages (`closeOtherSources` in `child-tabs.ts`).
 936. Go on to the other pages of a deleted application when emptying the first tab fails, and tell the person when one of its pages stays open. One failure ends the round now (`closePages` in `job-delete.ts`).
+937. Close a page opened from the site card when its application is deleted while that page waits for its first load. The tab stays open now, as `ownPage` knows no page of it yet (`beforeFirstPage`).
+938. Read more jobs of a list that loads them by POST. It stops at the first page, as the guard holds that request.

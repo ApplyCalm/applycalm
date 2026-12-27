@@ -1,9 +1,17 @@
 // ENGINEERING §3.2: makes one small change at a time to the guard's code and runs the guard's tests
 // on it. A change no test catches is printed, for a person to weigh: it needs a test, or it changes
 // nothing the guard answers. Run by hand: bun checks/mutate-guard.ts [file name, such as act.ts]
-import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, join } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { GUARD } from "./guard-coverage.ts";
 import { lineOf, withoutComments } from "./lib.ts";
 
@@ -62,7 +70,7 @@ export const mutate = (text: string, { offset, from, to }: Mutant): string =>
 const TESTS = "packages/browser-engine/tests/guard";
 
 /** Whether `tests` of the guard pass in the copy at `root`. */
-async function passes(root: string, tests: readonly string[]): Promise<boolean> {
+export async function passes(root: string, tests: readonly string[]): Promise<boolean> {
   const child = Bun.spawn(["bun", "test", "--bail", ...tests], {
     cwd: root,
     stdout: "ignore",
@@ -73,9 +81,12 @@ async function passes(root: string, tests: readonly string[]): Promise<boolean> 
   return (await child.exited) === 0;
 }
 
-function copyGuard(): string {
+export function copyGuard(): string {
   const root = mkdtempSync(join(tmpdir(), "applycalm-mutants-"));
-  for (const folder of [GUARD, TESTS]) cpSync(folder, join(root, folder), { recursive: true });
+  for (const folder of [dirname(GUARD), TESTS])
+    cpSync(folder, join(root, folder), { recursive: true });
+  const packages = "packages/browser-engine/node_modules";
+  symlinkSync(resolve(packages), join(root, packages));
   return root;
 }
 
