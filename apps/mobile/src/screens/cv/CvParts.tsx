@@ -5,7 +5,15 @@ import Plus from "lucide-react-native/icons/plus";
 import { useTranslation } from "react-i18next";
 import { Pressable, View } from "react-native";
 import { joined } from "../../isolated.ts";
-import { type CvDraft, type CvForm, shownEntries, skillsOf, typing } from "../../jobs/cv-draft.ts";
+import {
+  type CvDraft,
+  type CvForm,
+  shownEntries,
+  skillsOf,
+  TEMPLATES,
+  theirSkills,
+  typing,
+} from "../../jobs/cv-draft.ts";
 import type { Language } from "../../languages.ts";
 import { nameOfLanguage } from "../../language-names.ts";
 import { Card } from "../../parts/Card.tsx";
@@ -58,18 +66,18 @@ export function LanguagePart({ draft, off }: PartProps) {
   );
 }
 
-const templates = (t: TFunction) =>
-  [
-    { id: "classic", label: t("cvs.classic"), note: t("cvs.classicNote") },
-    { id: "compact", label: t("cvs.compact"), note: t("cvs.compactNote") },
-    { id: "modern", label: t("cvs.modern"), note: t("cvs.modernNote") },
-  ] as const;
+type Look = { readonly label: string; readonly note: string };
+const looks = (t: TFunction): Readonly<Record<(typeof TEMPLATES)[number], Look>> => ({
+  "clean-classic": { label: t("cvs.classic"), note: t("cvs.classicNote") },
+  compact: { label: t("cvs.compact"), note: t("cvs.compactNote") },
+  modern: { label: t("cvs.modern"), note: t("cvs.modernNote") },
+});
 
 /** The three looks ApplyCalm's PDF can have. */
 export function TemplatePart({ draft, write, off }: PartProps) {
   const { t } = useTranslation();
   const { form, theirs } = draft;
-  const all = templates(t);
+  const all = TEMPLATES.map((id) => ({ id, ...looks(t)[id] }));
   return (
     <>
       <Card title={t("cvs.template")} note={t("cvs.templateHint")}>
@@ -168,8 +176,8 @@ export function SkillsPart({ draft, off }: PartProps) {
   const { t } = useTranslation();
   const language = useLanguage();
   const navigation = useOpens();
-  const { base, form, theirs } = draft;
-  const skills = skillsOf(draft);
+  const { base } = draft;
+  const [skills, theirs] = [skillsOf(draft), theirSkills(draft)];
   return (
     <>
       <Card title={t("cvs.skills")}>
@@ -186,14 +194,30 @@ export function SkillsPart({ draft, off }: PartProps) {
           />
         )}
       </Card>
-      {theirs.skillOrder === undefined ? null : (
-        <Theirs
-          text={joined(
-            skillsOf({ base, form: { ...form, skillOrder: theirs.skillOrder } }),
-            language,
-          )}
-        />
-      )}
+      {theirs === undefined ? null : <Theirs text={joined(theirs, language)} />}
     </>
+  );
+}
+
+/** The person's own file, which goes with the CV when they remove it. The phone shows a PDF. */
+export function OwnFile({ base }: Pick<CvDraft, "base">) {
+  const { t } = useTranslation();
+  const navigation = useOpens();
+  const { id, file } = base;
+  if (file === undefined) return null;
+  return (
+    <Card title={t("sentFile.own")}>
+      {file.kind === "pdf" ? (
+        <LinkRow
+          label={file.name}
+          hint={t("cvs.seeOwn")}
+          onPress={() => navigation.navigate("cvFile", { id, own: true })}
+        />
+      ) : (
+        <View style={{ padding: SPACE.l }}>
+          <Words>{file.name}</Words>
+        </View>
+      )}
+    </Card>
   );
 }

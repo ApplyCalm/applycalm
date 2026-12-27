@@ -53,3 +53,9 @@ void test("a save that failed opens the gate again, so the person can press Save
   });
   assert.equal(saves, 1);
 });
+
+void test("a save that leaves the person a choice opens the gate again", async () => {
+  const gate = saveGate();
+  await gate.run(() => Promise.resolve("stays"));
+  assert.equal(gate.open(), true);
+});

@@ -25,6 +25,8 @@ export interface PagesShown {
   /** The pages that did not come. */
   readonly failed: ReadonlySet<number>;
   readonly none: NoPages | undefined;
+  /** Names the CV these pages were drawn from. An approval names its own. */
+  readonly mark: string | undefined;
 }
 
 const EMPTY: PagesShown = {
@@ -33,9 +35,11 @@ const EMPTY: PagesShown = {
   pictures: new Map(),
   failed: new Set(),
   none: undefined,
+  mark: undefined,
 };
 
-const decode = Schema.decodeUnknownOption(Schema.Union([CvPage, CvPicture]));
+// The one with a mark comes first, as the other would pass over it.
+const decode = Schema.decodeUnknownOption(Schema.Union([CvPicture, CvPage]));
 
 /** What the pages are of: an approval the person could give, or a CV as it is saved. */
 type Of = typeof ApproveCv.Type | SentCv;
@@ -130,10 +134,15 @@ export class CvPages {
     else if (typeof came.value === "string") this.#show({ pictures: new Map(), none: came.value });
     else {
       const { pages } = came.value;
+      const mark = "mark" in came.value ? came.value.mark : undefined;
+      // The CV changed between two pages, so those from before are asked for anew.
+      const same = pictures.size === 0 || mark === this.#shown.mark;
       this.#show({
         count: Math.min(pages, CV_PAGES_MAX),
         more: pages > CV_PAGES_MAX,
-        pictures: new Map([...pictures, [page, came.value]]),
+        pictures: new Map([...(same ? pictures : []), [page, came.value]]),
+        ...(same ? {} : { failed: EMPTY.failed }),
+        mark,
       });
     }
   }

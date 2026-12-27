@@ -37,6 +37,9 @@ const Id = Text(20).check(Schema.isPattern(/^\d+$/));
 
 const Template = Schema.Literals(CV_TEMPLATES);
 
+/** Names the CV as the form or the phone showed it (core's cv-seen.ts). */
+export const CvMarkSchema = Schema.String.check(Schema.isPattern(/^[0-9a-f]{64}$/));
+
 /** What the person saves on a CV's form. */
 export const CvEditInputSchema = Schema.Struct({
   id: Id,
@@ -50,8 +53,15 @@ export const CvEditInputSchema = Schema.Struct({
   /** The person's own order of its skills, or empty while they follow its entries. */
   skillOrder: Schema.Array(Text(200)).check(Schema.isMaxLength(1000)),
   template: Template,
+  /** The CV they opened. A save over another one changes nothing. */
+  mark: CvMarkSchema,
 });
 export type CvEditInput = typeof CvEditInputSchema.Type;
+
+/** What a save came to: done, or nothing, as the CV is another than the form was opened on. */
+const CvSavedSchema = Schema.Literals(["done", "changedSince"]);
+export type CvSaved = typeof CvSavedSchema.Type;
+export const parseCvSaved = Schema.decodeUnknownSync(CvSavedSchema);
 
 /** The template the person chose for one CV on the CVs page. */
 export const CvTemplateInputSchema = Schema.Struct({ id: Id, template: Template });

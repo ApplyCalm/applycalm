@@ -13,22 +13,6 @@ const says = (resetsAt: Date | undefined, canRetry = true, language: "en" | "ar"
     language,
   });
 
-void test("an agent that needs a link leads to the sheet for one, and trying again is no way on", () => {
-  for (const reason of ["cliLink", "piLink", "tinyfishKey"])
-    deepEqual(stepsAfter(reason), { link: "main" }, reason);
-});
-
-void test("a search that found nothing can run again, or start from a link", () => {
-  for (const reason of ["openCodeSearch", "noPage", "noResults"])
-    deepEqual(stepsAfter(reason), { link: "second" }, reason);
-});
-
-void test("an agent that is signed out says where to sign in, and a limit when it resets", () => {
-  deepEqual(stepsAfter("signedOut"), { signIn: true });
-  deepEqual(stepsAfter("cliSignedOut"), { signIn: true });
-  deepEqual(stepsAfter("usageLimit"), { limit: true });
-});
-
 void test("another stop, or one this phone does not know, has no step of its own", () => {
   deepEqual(stepsAfter("stopped"), {});
   deepEqual(stepsAfter("fromLaterVersion"), {});

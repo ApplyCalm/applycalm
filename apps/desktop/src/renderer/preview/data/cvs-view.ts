@@ -99,6 +99,7 @@ export function previewCvToEdit(
     entries: cv.sections.flatMap((section) => section.lines.map((line) => line.entry)),
     skillOrder: [],
     template: "clean-classic",
+    mark: "0".repeat(64),
     printable: printableOf(cv, wordsIn(cv.language)),
     choices: PROFILE.jobs.flatMap((job) =>
       job.entries

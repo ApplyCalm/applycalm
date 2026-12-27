@@ -1,6 +1,5 @@
 import CircleAlert from "lucide-react-native/icons/circle-alert";
 import FileText from "lucide-react-native/icons/file-text";
-import MonitorUp from "lucide-react-native/icons/monitor-up";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { coverOf } from "../jobs/cv-covers.ts";
@@ -16,6 +15,7 @@ import { Words } from "../parts/Words.tsx";
 import { cvList } from "../phone.ts";
 import { QUIET_MS, useCovers, useCvs, useHeld, useLink } from "../use.ts";
 import { useAfterInitial } from "./ApplicationRow.tsx";
+import { TooOld } from "./cv/NoCv.tsx";
 import { CvRow } from "./cvs/CvRow.tsx";
 import { LoadingRows } from "./LoadingRows.tsx";
 import { whyOld } from "./pinned.ts";
@@ -55,15 +55,7 @@ function NoneYet({ connection }: Pick<InsideProps, "connection">) {
 /** Why the computer gave no list, though the phone reaches it. */
 function NoList({ trouble }: { readonly trouble: NonNullable<CvsShown["trouble"]> }) {
   const { t } = useTranslation();
-  if (trouble === "updateComputer")
-    return (
-      <Notice
-        icon={MonitorUp}
-        tone="attention"
-        title={t("settings.updateComputer")}
-        help={t("cvs.tooOld")}
-      />
-    );
+  if (trouble === "updateComputer") return <TooOld />;
   return (
     <Notice icon={CircleAlert} tone="danger" title={t("cvs.failed")} help={t("cvs.failedHelp")}>
       <Button kind="main" label={t("action.again")} onPress={cvList.again} />

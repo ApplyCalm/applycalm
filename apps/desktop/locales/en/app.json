@@ -2277,7 +2277,7 @@
     "title": "Title",
     "titleHint": "Prints under your name.",
     "summary": "Summary",
-    "languageHint": "Sets the reading direction and the headings, which are Arabic for an Arabic CV and English for any other. Your own words stay as you wrote them.",
+    "languageHint": "Sets the reading direction and the language of the headings, which are English where ApplyCalm has none in the CV’s language. Your own words stay as you wrote them.",
     "entriesHint": "Jobs print first, then education, certifications and other entries. Each part keeps this order.",
     "addEntry": "Add entry",
     "noEntries": "This CV shows no entries yet.",
@@ -2294,7 +2294,17 @@
     "noOwn": "Employers get ApplyCalm’s PDF, printed in the template you choose below. To send the file you made yourself, add it here.",
     "addOwn": "Add your file",
     "addOwnFailed": "Your file was not added. Try again.",
-    "previewMade": "This is ApplyCalm’s PDF of the CV. Employers get your file."
+    "previewMade": "This is ApplyCalm’s PDF of the CV. Employers get your file.",
+    "clash": {
+      "title": "This CV changed after you opened it here",
+      "help": "Nothing was saved. What you typed is still in the form.",
+      "now": "What it says now:",
+      "elsewhere": "The form’s own fields are as they were. An entry it shows, your contact details or your file changed.",
+      "none": "Nothing",
+      "take": "Use the newer CV",
+      "takeHelp": "Use the newer CV drops what you typed here.",
+      "over": "Save mine over it"
+    }
   },
   "order": {
     "up": "Move {{name}} up",

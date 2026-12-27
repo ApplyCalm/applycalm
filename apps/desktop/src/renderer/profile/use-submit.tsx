@@ -8,10 +8,10 @@ import { ENTRY_TEXT_MAX } from "../../shared/profile.ts";
 import { useLocale } from "../i18n.ts";
 import { Button } from "@applycalm/ui";
 import { type Fields, fieldsOf, type Problem, type Read } from "./form-values.ts";
-import { saveGate } from "./save-gate.ts";
+import { saveGate, type Saved } from "./save-gate.ts";
 
 /** Saves what the form read. Undefined on a preview page, which saves nothing. */
-export type Save<I> = ((input: I) => Promise<void>) | undefined;
+export type Save<I> = ((input: I) => Promise<Saved>) | undefined;
 
 export interface Submit<I, K extends string> {
   readonly problems: Partial<Record<K, Problem>>;

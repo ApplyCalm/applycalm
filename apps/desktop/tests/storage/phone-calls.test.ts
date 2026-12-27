@@ -54,35 +54,36 @@ const readJob = Schema.decodeUnknownSync(PhoneJob);
 
 /** The calls on a tab, which only a phone that holds it may make (phone-seat.e2e.ts). */
 const ON_TAB = ["takeControl", "handBack", "sendHeldForm", "goBack", "goForward", "reload"];
-/** Every other call of plan part 4. */
-const ALLOWED = [
-  "answerQuestion",
-  "answerSite",
-  "approveCv",
-  "askCvChanges",
-  "chooseCv",
-  "chooseCvSent",
-  "cvPage",
-  "cvPicture",
-  "cvToEdit",
-  "getJob",
-  "goOnWithLine",
-  "keepCvSwitches",
-  "listApplications",
-  "listCvs",
-  "moveApplication",
-  "moveInLine",
-  "openAskedSite",
-  "removeCv",
-  "renamePhone",
-  "saveCv",
-  "savedCvPdf",
-  "skipJob",
-  "startJob",
-  "startWaiting",
-  "stopJob",
-  "tryJobAgain",
-];
+/** Every other call of plan part 4, with the channel each reaches. The page's own save, choice of the
+ * file and removal of a CV name no mark a phone showed, so no phone may reach those. */
+const ALLOWED: Readonly<Record<string, string>> = {
+  answerQuestion: CHANNELS.answerQuestion,
+  answerSite: CHANNELS.answerSite,
+  approveCv: CHANNELS.approveCv,
+  askCvChanges: CHANNELS.askCvChanges,
+  chooseCv: CHANNELS.chooseCv,
+  chooseCvSent: PHONE_CVS.send,
+  cvPage: CV_PAGE,
+  cvPicture: PHONE_CVS.picture,
+  cvToEdit: PHONE_CVS.open,
+  getJob: CHANNELS.getJob,
+  goOnWithLine: LINE_CHANNELS.goOn,
+  keepCvSwitches: CHANNELS.keepCvSwitches,
+  listApplications: CHANNELS.listApplications,
+  listCvs: CHANNELS.listCvs,
+  moveApplication: CHANNELS.moveApplication,
+  moveInLine: LINE_CHANNELS.move,
+  openAskedSite: CHANNELS.openAskedSite,
+  removeCv: PHONE_CVS.remove,
+  renamePhone: RENAME_PHONE,
+  saveCv: PHONE_CVS.save,
+  savedCvPdf: CHANNELS.savedCvPdf,
+  skipJob: CHANNELS.skipJob,
+  startJob: START_LINK,
+  startWaiting: LINE_CHANNELS.start,
+  stopJob: CHANNELS.stopJob,
+  tryJobAgain: CHANNELS.tryJobAgain,
+};
 
 /** An application whose fill failed, so a phone may try it again. */
 async function failedFill(workspace: Workspace, data: string): Promise<number> {
@@ -130,20 +131,14 @@ void test("a phone that holds no tab reaches the other calls of the list alone",
     const tried = await Promise.allSettled(
       CallName.literals.map((name) => calls.make({ name, input }, CALLER, readOf(workspace))),
     );
+    const others = CallName.literals.filter((name) => !ON_TAB.includes(name));
+    assert.deepEqual(others.toSorted(), Object.keys(ALLOWED));
     const refused = CallName.literals.filter((_name, at) => {
       const end = tried[at];
       return end?.status === "rejected" && end.reason instanceof Refused;
     });
     assert.deepEqual(refused, ON_TAB);
-    const { move, start, goOn } = LINE_CHANNELS;
-    const lined = { moveInLine: move, startWaiting: start, goOnWithLine: goOn };
-    const names: ReadonlyMap<string, string> = new Map(
-      Object.entries({ ...CHANNELS, ...lined, renamePhone: RENAME_PHONE }).map(
-        ([name, channel]) => [channel, name],
-      ),
-    );
-    const heard = [...reached].map((one) => names.get(one) ?? one.replace("phone:", ""));
-    assert.deepEqual(heard.toSorted(), ALLOWED);
+    assert.deepEqual([...reached].toSorted(), Object.values(ALLOWED).toSorted());
   }));
 
 void test("a phone reads that a form is the computer's while the person's own setup is on", () =>

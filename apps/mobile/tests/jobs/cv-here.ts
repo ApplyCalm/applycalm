@@ -31,7 +31,7 @@ export const MAPS: PhoneCv = {
     { id: "1", name: "Cartographer", org: "Sample Geo", skills: ["QGIS", "SQL"] },
     { id: "2", name: "Courier", org: "Sample Post", skills: ["Driving"] },
   ],
-  usedBy: [],
+  usedBy: { applications: [], total: 0, more: false },
 };
 
 /** A phone that is allowed by a computer which carries out `calls`. */

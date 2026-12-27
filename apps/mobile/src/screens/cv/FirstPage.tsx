@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Image, Pressable, View } from "react-native";
 import { CvPages } from "../../jobs/cv-pages.ts";
+import type { OpenCv } from "../../jobs/open-cv.ts";
 import { Button } from "../../parts/Button.tsx";
 import { Card } from "../../parts/Card.tsx";
 import { LinkRow } from "../../parts/LinkRow.tsx";
@@ -29,18 +30,28 @@ function Instead({ text }: { readonly text: string }) {
   );
 }
 
-interface PictureProps {
+interface FirstPageProps {
+  readonly cv: PhoneCv;
+  readonly open: OpenCv;
+}
+
+interface PictureProps extends Pick<FirstPageProps, "cv" | "open"> {
   readonly pages: CvPages;
   readonly onOpen: () => void;
 }
 
 /** The first page as wide as its card, which opens all of them. */
-function Picture({ pages, onOpen }: PictureProps) {
+function Picture({ pages, cv: { mark }, open, onOpen }: PictureProps) {
   const { t } = useTranslation();
   const { shown, ready } = usePages(pages);
   useEffect(() => {
     if (ready) pages.want([1]);
   }, [pages, ready]);
+  // The computer drew another CV than the one on show, or has it no more, so the phone reads it again.
+  const other = shown.none === "gone" || (shown.mark !== undefined && shown.mark !== mark);
+  useEffect(() => {
+    if (other) open.look();
+  }, [other, open]);
   const offline = useOffline();
   const page = shown.pictures.get(1);
   if (shown.failed.has(1))
@@ -50,7 +61,7 @@ function Picture({ pages, onOpen }: PictureProps) {
         <Button label={t("action.again")} onPress={() => pages.again(1)} />
       </View>
     );
-  if (shown.none !== undefined) return <Instead text={t("job.pages.noneHelp")} />;
+  if (shown.none === "noPicture") return <Instead text={t("job.pages.noneHelp")} />;
   if (page === undefined && offline) return <Instead text={t("cvs.pageLater")} />;
   const shape = { aspectRatio: page === undefined ? SHEET : page.width / page.height };
   if (page === undefined)
@@ -84,7 +95,8 @@ function Picture({ pages, onOpen }: PictureProps) {
 
 /** The first page of the file employers get, and the way to all of them. The computer has no picture
  * of a Word file. */
-export function FirstPage({ cv: { id, file } }: { readonly cv: PhoneCv }) {
+export function FirstPage({ cv, open }: FirstPageProps) {
+  const { id, file } = cv;
   const { t } = useTranslation();
   const own = file?.goes === true;
   const navigation = useNavigation<NativeStackNavigationProp<Screens>>();
@@ -98,7 +110,7 @@ export function FirstPage({ cv: { id, file } }: { readonly cv: PhoneCv }) {
     );
   return (
     <Card inset={0}>
-      <Picture pages={pages} onOpen={opens} />
+      <Picture {...{ pages, cv, open }} onOpen={opens} />
       <LinkRow label={t("job.pages.see")} onPress={opens} />
     </Card>
   );

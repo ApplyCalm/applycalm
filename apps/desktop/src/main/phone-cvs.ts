@@ -14,7 +14,7 @@ import { CvPageAsked } from "@applycalm/core/phone-link/job";
 import { removeCv } from "@applycalm/core/remove-cv";
 import { Effect, Schema } from "effect";
 import { SqlClient } from "effect/sql";
-import { CvEditInputSchema, CvIdSchema, CvSentInputSchema } from "../shared/cvs.ts";
+import { CvEditInputSchema, CvIdSchema, CvMarkSchema, CvSentInputSchema } from "../shared/cvs.ts";
 import { listListedApplications } from "./applications-view.ts";
 import { type Asker, checkStill, queueOf, Refused } from "./asker.ts";
 import { cvToEdit, saveCvEdit } from "./cv-edit.ts";
@@ -23,51 +23,65 @@ import type { CvsSources } from "./cvs-view.ts";
 import { pageDrawings } from "./one-at-a-time.ts";
 import { phoneList } from "./phone-list.ts";
 
-const mark = Schema.String.check(Schema.isPattern(/^[0-9a-f]{64}$/));
-
 /** What each call takes, with the limits of the desktop's own forms. */
 export const PhoneCvInputs = {
   open: CvIdSchema,
   picture: Schema.Struct({ ...CvSentInputSchema.fields, page: CvPageAsked.fields.page }),
-  save: Schema.Struct({ ...CvEditInputSchema.fields, mark }),
-  send: Schema.Struct({ ...CvSentInputSchema.fields, mark }),
-  remove: Schema.Struct({ id: CvIdSchema, mark }),
+  save: CvEditInputSchema,
+  send: Schema.Struct({ ...CvSentInputSchema.fields, mark: CvMarkSchema }),
+  remove: Schema.Struct({ id: CvIdSchema, mark: CvMarkSchema }),
 };
+type Original = Effect.Success<ReturnType<typeof originalOf>>;
 type Input<Call extends keyof typeof PhoneCvInputs> = (typeof PhoneCvInputs)[Call]["Type"];
 
-/** The person's own file of CV `id`, and its bytes while it is still the one they gave. */
-const ownOf = (folder: string, id: number) =>
-  Effect.gen(function* () {
-    const file = yield* originalOf(id);
-    return { file, bytes: file && ((yield* originalBytes(folder, file)) ?? undefined) };
-  });
+/** `file` of the person's, and its bytes while they are still the ones they gave. */
+const withBytes = (folder: string, file: Original) =>
+  Effect.map(file === undefined ? Effect.succeed(null) : originalBytes(folder, file), (bytes) => ({
+    file,
+    bytes: bytes ?? undefined,
+  }));
 
-/** CV `id` as it is saved, all of it read at one moment. */
+/** The person's own file of CV `id`. */
+const ownOf = (folder: string, id: number) =>
+  Effect.flatMap(originalOf(id), (file) => withBytes(folder, file));
+
+/** Reads all of `reading` at one moment. */
+const atOnce = <A, E, R>(reading: Effect.Effect<A, E, R>) =>
+  Effect.flatMap(SqlClient.SqlClient, (sql) =>
+    sql.withTransaction(reading).pipe(Effect.provideService(SqlClient.BeginTransaction, "BEGIN")),
+  );
+
+/** CV `id` as it is saved with the person's own file, which its mark covers too. */
 const readCv = (id: string, { messages }: CvsSources) =>
-  Effect.gen(function* () {
-    const sql = yield* SqlClient.SqlClient;
-    const reading = Effect.gen(function* () {
-      const saved = yield* cvToEdit(id, messages);
+  atOnce(
+    Effect.gen(function* () {
+      const cv = yield* cvToEdit(id, messages);
+      return cv && { cv, file: yield* originalOf(Number(id)) };
+    }),
+  );
+
+/** As `readCv`, with the applications that used it. */
+const readWhole = (id: string, sources: CvsSources) =>
+  atOnce(
+    Effect.gen(function* () {
+      const saved = yield* readCv(id, sources);
       if (saved === null) return null;
-      const { printable: _printable, ...form } = saved;
+      const { printable: _printable, ...form } = saved.cv;
       const users = yield* usersOfCv(Number(id));
       const used = (yield* listListedApplications).filter((one) => users.has(Number(one.id)));
-      const { applications } = phoneList(used, yield* listKin, { after: null });
-      return { ...form, usedBy: applications, mark: yield* cvSeen(Number(id)) };
-    });
-    return yield* sql
-      .withTransaction(reading)
-      .pipe(Effect.provideService(SqlClient.BeginTransaction, "BEGIN"));
-  });
+      const usedBy = phoneList(used, yield* listKin, { after: null });
+      return { form: { ...form, usedBy }, file: saved.file };
+    }),
+  );
 
 async function open(sources: CvsSources, id: string, asker: Asker): Promise<PhoneCv | null> {
   const { workspace, folder } = sources;
-  const cv = await workspace(readCv(id, sources));
-  const { file, bytes } = await workspace(ownOf(folder, Number(id)));
+  const read = await workspace(readWhole(id, sources));
+  const { file, bytes } = await workspace(withBytes(folder, read?.file));
   checkStill(asker);
-  if (cv === null || file === undefined || bytes === undefined) return cv;
+  if (read === null || file === undefined || bytes === undefined) return read && read.form;
   const { name, kind, hasText, goes } = file;
-  return { ...cv, file: { name, kind, hasText, goes } };
+  return { ...read.form, file: { name, kind, hasText, goes } };
 }
 
 /** Page `page` of the CV's own file, or of the PDF ApplyCalm prints of it. */
@@ -77,10 +91,11 @@ async function picture(
   { print, draw }: Makes,
   asker: Asker,
 ): Promise<CvPicture> {
-  const { workspace, folder, messages, faces, drawing } = sources;
-  const cv = await workspace(cvToEdit(id, messages));
-  if (cv === null) return "gone";
-  const { file, bytes } = await workspace(ownOf(folder, Number(id)));
+  const { workspace, folder, faces, drawing } = sources;
+  const read = await workspace(readCv(id, sources));
+  if (read === null) return "gone";
+  const { cv } = read;
+  const { file, bytes } = await workspace(withBytes(folder, read.file));
   const given = file?.kind === "pdf" ? bytes : undefined;
   const pdf = own ? given : await print(cv.printable, await faces());
   if (pdf === undefined) return "noPicture";
@@ -89,7 +104,7 @@ async function picture(
   checkStill(asker);
   if (drawn === "unreadable") return "noPicture";
   if (drawn === "noPage") throw new Refused("The PDF has no such page.");
-  return { ...drawn, text: wordsOn(drawn, cv.printable, own) };
+  return { ...drawn, text: wordsOn(drawn, cv.printable, own), mark: cv.mark };
 }
 
 /**
@@ -114,7 +129,7 @@ const since = () => Effect.succeed("changedSince" as const);
 const gone = () => Effect.succeed("gone" as const);
 
 const save = (input: Input<"save">, asker: Asker) =>
-  changed(input, asker, Effect.as(saveCvEdit(input), "done")).pipe(
+  changed(input, asker, saveCvEdit(input)).pipe(
     Effect.catchTags({ CvNotFound: gone, EntryKeptOut: since, EntryNotFound: since }),
   );
 

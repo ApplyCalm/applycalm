@@ -1,6 +1,7 @@
 // What the person changes on a CV's form, and what becomes of it when the CV changed meanwhile.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { CV_TEMPLATES } from "../../../../packages/resume-engine/src/templates.ts";
 import {
   addedEntry,
   draftOf,
@@ -12,6 +13,8 @@ import {
   saveOf,
   shownEntries,
   skillsOf,
+  TEMPLATES,
+  theirSkills,
   typing,
 } from "../../src/jobs/cv-draft.ts";
 import { MAPS } from "./cv-here.ts";
@@ -95,10 +98,24 @@ void test("a part that both changed keeps the person's words and shows the compu
   assert.deepEqual([again.theirs.title, again.form.name], ["Map maker", "Maps 2"]);
 });
 
+void test("the computer's skills are those of its own entries, and not of the form's", () => {
+  const now = { ...MAPS, mark: "b".repeat(64), entries: ["2"], skillOrder: ["Driving"] };
+  const both = typed({ entries: ["1"], skillOrder: ["SQL", "QGIS"] });
+  const next = onto(typing(both, { entries: ["1", "2"] }), now);
+  assert.deepEqual(skillsOf(next), ["SQL", "QGIS", "Driving"]);
+  assert.deepEqual(skillsOf(draftOf(next.base)), ["Driving"]);
+  assert.deepEqual(theirSkills(next), ["Driving"]);
+  assert.equal(theirSkills(typed({ title: "Teacher" })), undefined);
+});
+
 void test("an entry that may no longer be in a CV leaves the form, which says what is there", () => {
   const now = { ...MAPS, mark: "b".repeat(64), choices: MAPS.choices.slice(0, 1) };
   const next = onto(typed({ entries: ["2", "1"] }), now);
   assert.deepEqual(next.form.entries, ["1"]);
   assert.deepEqual(next.lost, ["Courier"]);
   assert.deepEqual(onto(typed({ title: "Teacher" }), now).lost, []);
+});
+
+void test("the phone offers the very templates the computer prints", () => {
+  assert.deepEqual(TEMPLATES, CV_TEMPLATES);
 });

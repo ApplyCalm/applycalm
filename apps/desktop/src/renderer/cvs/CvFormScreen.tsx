@@ -1,5 +1,5 @@
 import { useContext, useEffect, useState } from "react";
-import type { CvToEdit } from "../../shared/cvs.ts";
+import type { CvEditInput, CvToEdit } from "../../shared/cvs.ts";
 import { PageAddressContext } from "../frame/page-address.ts";
 import { formShowing } from "../profile/saves.ts";
 import type { SettingsState } from "../use-settings.ts";
@@ -10,6 +10,41 @@ interface CvFormScreenProps {
   readonly route: string;
   readonly id: string;
   readonly state: SettingsState;
+}
+
+interface OpenedProps extends Pick<CvFormScreenProps, "route" | "state"> {
+  readonly cv: CvToEdit;
+  /** Leaves for the page at `to`, unless the person has left the form already. */
+  readonly goes: (to: string) => void;
+  /** Opens the form anew on a newer one. */
+  readonly onTake: (cv: CvToEdit) => void;
+}
+
+/** The form on `cv`, whose save keeps nothing once the CV is another one. */
+function Opened({ route, state, cv, goes, onTake }: OpenedProps) {
+  const { id } = cv;
+  const [newer, setNewer] = useState<CvToEdit>();
+  const save = async (input: CvEditInput) => {
+    if ((await window.applycalm.saveCv(input)) === "done") {
+      goes(`#cv/${id}`);
+      return undefined;
+    }
+    const there = await window.applycalm.cvToEdit(id);
+    if (there === null) goes("#cv");
+    else setNewer(there);
+    return "stays" as const;
+  };
+  return (
+    <CvForm
+      {...{ route, state, cv, save }}
+      clash={newer && { opened: cv, newer, take: () => onTake(newer) }}
+      remove={async () => {
+        await window.applycalm.removeCv(id);
+        goes("#cv");
+      }}
+      asked={false}
+    />
+  );
 }
 
 /** The form of the workspace's CV with `id`. A CV that is not there leads back to the CVs. */
@@ -49,19 +84,15 @@ export function CvFormScreen({ route, id, state }: CvFormScreenProps) {
       />
     );
   return (
-    <CvForm
-      route={route}
+    <Opened
+      // The fields start anew on another CV.
+      key={loaded.mark}
+      {...{ route, state }}
       cv={loaded}
-      state={state}
-      save={async (input) => {
-        await window.applycalm.saveCv(input);
-        if (form.open()) address.go(`#cv/${id}`);
+      goes={(to) => {
+        if (form.open()) address.go(to);
       }}
-      remove={async () => {
-        await window.applycalm.removeCv(id);
-        if (form.open()) address.go("#cv");
-      }}
-      asked={false}
+      onTake={setLoaded}
     />
   );
 }
