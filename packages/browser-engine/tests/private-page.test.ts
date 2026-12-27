@@ -90,3 +90,33 @@ void test("a field of work below the jobs of a site is a list, in each language"
   );
   refused(["/security", "/payments/jobs-paid", "/jobs/messages", "/jobs/alerts"].map(at));
 });
+
+void test("a word that only holds the one for jobs opens no private page", () => {
+  refused(
+    [
+      "/jobseeker/messaging/thread/2",
+      "/recruiter/messaging",
+      "/jobs/messaging",
+      "/jobseeker/billing/invoices",
+      "/jobseeker/security",
+      "/job-seeker/security",
+      "/recruiting/billing",
+      "/jobs/billing/invoices",
+      "/jobs/people/rana-example",
+      "/recruiter/in/rana-example",
+      "/in/jobina-example",
+      "/account/jobseeker",
+      "/profile/recruiter-details",
+      "/app?view=/jobseeker/security",
+    ].map(at),
+  );
+  refused(["https://accounts.example.com/jobseeker"]);
+  read(
+    [
+      "/profile/kestrel-maps/stellenangebote",
+      "/job-search/in/berlin",
+      "/open-positions/security",
+      "/en/jobs/security",
+    ].map(at),
+  );
+});

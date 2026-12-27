@@ -18,15 +18,19 @@ const ALWAYS = wordsIn(
 );
 // A site may keep its jobs under one of these, as an employer's profile page does.
 const ACCOUNT = wordsIn("account accounts myaccount profile me feed user users dashboard people");
-// Work an employer hires for, so below a part that means jobs each is the name of a list.
-const FIELDS = wordsIn(
-  "security billing payment payments checkout wallet network accounts people messaging",
-);
+// Work an employer hires for, so right below a part that means jobs each is the name of a list.
+const FIELDS = wordsIn("security billing payment payments checkout wallet network accounts people");
 // The part after one of these is a person's name.
 const NAMED = wordsIn("in u user users person people member members profile profiles");
-const JOBS =
-  /job|career|vacanc|position|opening|recruit|stelle|karriere|emploi|empleo|vagas|lavoro|وظ|عمل|ваканс|职位|求人|채용/u;
-const LIST_OF_JOBS = new RegExp(`^(?:${JOBS.source})`, "u");
+// Whole words, as "jobseeker" and "recruiter" stand for a person and their account.
+const JOBS = wordsIn(
+  "job jobs jobsearch career careers vacancy vacancies position positions opening openings",
+  "job-search all-jobs open-jobs open-positions job-openings",
+  "stelle stellen stellenangebote jobsuche karriere emploi emplois empleo empleos vaga vagas lavoro",
+  "وظيفة وظائف الوظائف عمل вакансия вакансии",
+);
+// These are written without a space between words.
+const JOBS_UNSPACED = /职位|求人|채용/u;
 // The words sites put around one of the words above, as in "my-messages".
 const AROUND = wordsIn("my your all new center centre overview list view page index home");
 // What a site calls the part of its address that says which of its pages is open. Any other holds
@@ -58,6 +62,16 @@ function isOne(part: string, words: ReadonlySet<string>): boolean {
   return rest.length > 0 && rest.every((word) => words.has(word));
 }
 
+/** Whether `part` is the word for jobs and nothing else. */
+const isJobs = (part: string | undefined): boolean =>
+  part !== undefined && (JOBS.has(part) || JOBS_UNSPACED.test(part));
+
+/** Whether `part` names jobs among other words, as in "open-positions". */
+const namesJobs = (part: string): boolean => part.split(/[-_]/).some(isJobs);
+
+/** Whether `part` starts with the word for jobs, as a person's name may end in one. */
+const startsWithJobs = (part: string): boolean => isJobs(part.split(/[-_]/)[0]);
+
 /** Whether `parts` lead to one person's own page, as in /in/rana-example or /@rana. */
 const isPersons = (parts: readonly string[]): boolean =>
   parts.some((part, at) => {
@@ -66,22 +80,19 @@ const isPersons = (parts: readonly string[]): boolean =>
     // "in" is India to some sites, whose next part is a language, a search or its jobs.
     if (!NAMED.has(part) || name === undefined || /^(?:.{1,2}|search)$/.test(name)) return false;
     // An employer's profile may hold its jobs, and a person may call themselves a recruiter.
-    return (
-      !LIST_OF_JOBS.test(name) && !parts.slice(at + 2).some((after) => LIST_OF_JOBS.test(after))
-    );
+    return !parts.slice(at + 1).some(startsWithJobs);
   });
 
 function isPrivatePath(parts: readonly string[]): boolean {
-  const jobsAt = parts.findIndex((part) => JOBS.test(part));
-  const below = (at: number) => jobsAt >= 0 && jobsAt < at;
+  // Below the list itself comes a page of its own, such as "/jobs/billing/invoices".
+  const isField = (part: string, at: number) =>
+    FIELDS.has(part) && isJobs(parts[at - 1]) && at === parts.length - 1;
   const account = parts.some(
     (part, at) =>
-      isOne(part, ACCOUNT) &&
-      !(below(at) && FIELDS.has(part)) &&
-      !parts.slice(at + 1).some((after) => JOBS.test(after)),
+      isOne(part, ACCOUNT) && !isField(part, at) && !parts.slice(at + 1).some(namesJobs),
   );
-  if (account || (!below(1) && isPersons(parts))) return true;
-  return parts.some((part, at) => isOne(part, ALWAYS) && !(below(at) && FIELDS.has(part)));
+  if (account || (!isJobs(parts[0]) && isPersons(parts))) return true;
+  return parts.some((part, at) => isOne(part, ALWAYS) && !isField(part, at));
 }
 
 /** Whether `address` is one of a site's messages, network, account or people's pages. */
@@ -96,8 +107,7 @@ export function isPrivatePage(address: string): boolean {
   const hosts = hostname.split(".").slice(0, -2);
   if (hosts.some((host) => MAIL.has(host))) return true;
   const parts = partsIn(pathname);
-  if (hosts.some((host) => ACCOUNTS.has(host)) && !parts.some((part) => JOBS.test(part)))
-    return true;
+  if (hosts.some((host) => ACCOUNTS.has(host)) && !parts.some(namesJobs)) return true;
   const named = [...searchParams].filter(([name]) => PAGES.has(name.toLowerCase()));
   return isPrivatePath(parts) || named.some(([, value]) => isPrivatePath(partsIn(value)));
 }
