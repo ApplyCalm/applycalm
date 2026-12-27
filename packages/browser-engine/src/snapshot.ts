@@ -5,6 +5,7 @@ import type { Page } from "playwright-core";
 import {
   asideOf,
   forgetRead,
+  forgetsInTurn,
   type KeptRead,
   lastReadOf,
   nowOf,
@@ -109,6 +110,11 @@ export interface PageReader {
    * ends, as a move between pages does, so no act runs on a page the tab is leaving.
    */
   readonly inTurn: <A>(step: () => Promise<A>) => Promise<A>;
+  /**
+   * Forgets what the agent's last read showed, once every read and act before it has ended. The
+   * fields found the person's stay theirs, and the next act needs a read of its own.
+   */
+  readonly forget: () => Promise<void>;
   /** Ends the reader and Playwright's connection. The tab stays open, and the person keeps using it. */
   readonly close: () => Promise<void>;
 }
@@ -524,7 +530,7 @@ export function pageReaderFor(
   });
   return {
     snapshot: (stops) => inTurn(() => reads.agents(stops)),
-    inTurn,
+    ...forgetsInTurn(page, inTurn, last, closing.signal),
     inRead: (use) =>
       inTurn(async () => {
         const [open, shown] = [playwright.current(), state.seen];

@@ -97,6 +97,12 @@ async function phoneRun(name: string, made: { readonly page: string; readonly re
   return picturesRun(name, made);
 }
 
+/** A whole turn of the agent, or what it forgets once the turn is over. */
+async function turnRun(name: string, at: { result: string; local: string[] }) {
+  if (name === "turn") return (await import("./tab-turn.ts")).turnOfTab(at);
+  return (await import("./tab-forget-read.ts")).forgetReadOfTab(at);
+}
+
 if (userData === undefined || page === undefined || result === undefined) {
   fail(new Error("tab-host needs APPLYCALM_USER_DATA, APPLYCALM_TAB_URL and APPLYCALM_RESULT"));
 } else {
@@ -123,7 +129,7 @@ if (userData === undefined || page === undefined || result === undefined) {
       if (run === "scheme") return (await import("./tab-scheme.ts")).schemeOfTab({ page, result });
       if (run === "look") return (await import("./tab-look.ts")).lookOfTab({ page, result });
       if (run === "public") return (await import("./tab-public.ts")).publicOfTab({ page, result });
-      if (run === "turn") return (await import("./tab-turn.ts")).turnOfTab({ result, local });
+      if (run === "turn" || run === "forget-read") return turnRun(run, { result, local });
       if (run === "look-all")
         return (await import("./tab-look-all.ts")).lookOfEveryTab({ page, result });
       if (run?.startsWith("ats")) return atsRun(run, { page, result });

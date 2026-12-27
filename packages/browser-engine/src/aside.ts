@@ -1,5 +1,6 @@
 // A read of the tab for the person, who points at a field of it, between the agent's own reads and
 // acts, and the turns all of them take (snapshot.ts).
+import type { WebContents } from "electron";
 import type { Page } from "playwright-core";
 import type { Seen } from "./elements.ts";
 import { type Documents, refsIn, stillShown } from "./frame-refs.ts";
@@ -101,6 +102,23 @@ export const lastReadOf = (kept: KeptRead, commits: () => number): LastRead => (
     kept.seen = refsIn(kept.seen, same);
   },
 });
+
+/**
+ * A reader's turns, and what forgets its last read in one of them, once every read and act before
+ * it has ended. A page that is destroyed asks for it too, until the reader is `closing`.
+ */
+export function forgetsInTurn(
+  page: WebContents,
+  inTurn: InTurn,
+  last: LastRead,
+  closing: AbortSignal,
+) {
+  const forget = () => inTurn(async () => last.forget());
+  const destroyed = () => void forget();
+  page.once("destroyed", destroyed);
+  closing.addEventListener("abort", () => page.off("destroyed", destroyed), { once: true });
+  return { inTurn, forget };
+}
 
 /** How long the frames have to say whether each still shows its document. */
 const FRAMES_MS = 2000;

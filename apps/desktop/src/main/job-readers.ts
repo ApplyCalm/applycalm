@@ -214,6 +214,15 @@ export function readerManager(
   };
 }
 
+/**
+ * `reader` for a turn, which forgets what the turn read once it has `ended`, as that text can hold
+ * what the person typed.
+ */
+export function forgottenAt(ended: AbortSignal, reader: PageReader): PageReader {
+  ended.addEventListener("abort", () => void reader.forget(), { once: true });
+  return reader;
+}
+
 /** Which application has a tab, as the runs tell the rest of the app. */
 export interface TabUsers {
   /** The application owning `tabId` (child tab or primary), or undefined when none did since start. */

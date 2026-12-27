@@ -19,7 +19,7 @@ import { goingTurns } from "./job-going.ts";
 import { turnHelpers } from "./helper-runs.ts";
 import type { ManagedHelperRunner } from "./job-helpers.ts";
 import { type FieldReads, fieldsNow } from "./job-pointed.ts";
-import type { ReaderManager } from "./job-readers.ts";
+import { forgottenAt, type ReaderManager } from "./job-readers.ts";
 import type { Confirmed } from "./job-next.ts";
 import type { JobRunOptions } from "./job-run.ts";
 import type { OwnSetup } from "./own-setup.ts";
@@ -362,7 +362,7 @@ async function toolsOf(
     const isPersons = () => made.owner?.owner.isPersons() === true;
     const handed = () => scope.tools === undefined && isPersons();
     const theirs = () => stoppedBySend(runs, scope, made.fiber) || handed();
-    reader = await runs.readers.readerFor(application);
+    reader = forgottenAt(scope.ended, await runs.readers.readerFor(application));
     const ends = { owner, offWeb, crashed, theirs };
     const browser = browserRun({ ...options, tab: page }, reader, scope, ends);
     return recordedTurn(options, scope, { page: page(), reader, isPersons }, browser);
