@@ -102,7 +102,8 @@ void test(
       await shown(page.getByRole("button", { name: say("run.tryAgain") }));
       await page.screenshot({ path: join(shots, `ar-run.png`) });
       await findEntries(page, say);
-      await shown(page.getByText(say("import.refused.signInLocked")), { timeout: STEP_MS });
+      const again = { again: say("import.findAgain") };
+      await shown(page.getByText(say("import.refused.signInLocked", again)), { timeout: STEP_MS });
       await page.screenshot({ path: join(shots, `ar-import.png`) });
     } finally {
       chmodSync(file, 0o600);
@@ -129,7 +130,8 @@ void test(
       await send(page, say, link);
       await shown(page.getByText(say("run.ended.signedOut")), { timeout: STEP_MS });
       await findEntries(page, say);
-      await shown(page.getByText(say("import.refused.signedOut")), { timeout: STEP_MS });
+      const again = { again: say("import.findAgain") };
+      await shown(page.getByText(say("import.refused.signedOut", again)), { timeout: STEP_MS });
       await page.goto("applycalm://app/index.html#settings/codex");
       await shown(status.getByText(say("settings.providers.state.codexSignedOut")));
       await shown(page.getByRole("button", { name: say("settings.providers.signIn") }));

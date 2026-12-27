@@ -75,7 +75,8 @@ for (const { language, flow, kind } of CASES) {
           await dropFile(page, "lina.pdf");
           await page.getByRole("button", { name: say("import.find"), exact: true }).click();
         }
-        await shown(page.getByText(say(NOTICE[flow])), { timeout: STEP_MS });
+        const words = { again: say("import.findAgain") };
+        await shown(page.getByText(say(NOTICE[flow], words)), { timeout: STEP_MS });
         assert.equal(await page.getByText(say(STOPPED[flow])).count(), 0);
         // No turn started in the folder, so the agent was told nothing.
         assert.equal(existsSync(fakeTasksFile(data)), false);
