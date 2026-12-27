@@ -20,8 +20,11 @@ export interface TabOwners {
   /** Search results leave with the application, but have no job for forms or downloads. */
   readonly bindSource: (tabId: number, application: number) => void;
   readonly sourceOf: (tabId: number) => number | undefined;
-  /** Such a source too, whose page can be the application's own form. */
-  readonly bindAsked: (tabId: number, asked: Asked) => void;
+  /**
+   * Notes that `tabId` shows the page of a site card, whose form can be the application's own. It
+   * holds until a turn or the person's own work takes the tab.
+   */
+  readonly markAsked: (tabId: number, asked: Asked) => void;
   readonly askedOn: (tabId: number) => Asked | undefined;
   /** The application bound to `tabId`, or undefined when none is bound. */
   readonly ownerOf: (tabId: number) => number | undefined;
@@ -88,19 +91,20 @@ function bindings(bound: (tabId: number, application: number) => void) {
 function lookedAt(children: Set<number>) {
   const sources = new Map<number, number>();
   const asked = new Map<number, Asked>();
-  const bindSource = (tabId: number, application: number) => {
-    children.add(tabId);
-    sources.set(tabId, application);
-  };
   return {
     calls: {
-      bindSource,
-      sourceOf: (tabId: number) => sources.get(tabId),
-      bindAsked: (tabId: number, page: Asked) => {
-        bindSource(tabId, page.application);
-        asked.set(tabId, page);
+      bindSource: (tabId: number, application: number) => {
+        children.add(tabId);
+        sources.set(tabId, application);
       },
+      sourceOf: (tabId: number) => sources.get(tabId),
+      markAsked: (tabId: number, page: Asked) => void asked.set(tabId, page),
       askedOn: (tabId: number) => asked.get(tabId),
+    },
+    /** Work on `tabId` moves its page on. */
+    worksOn: (tabId: number) => void asked.delete(tabId),
+    forgetOwner: (application: number) => {
+      for (const [tabId, page] of asked) if (page.application === application) asked.delete(tabId);
     },
     /** A page that `openerTabId` opened is of the same kind. */
     passesOn: (openerTabId: number, childTabId: number) => {
@@ -131,6 +135,7 @@ export function createTabOwners(): TabOwners {
   const { persons, ...binds } = bindings((tabId, application) => {
     children.delete(tabId);
     left.delete(tabId);
+    looked.worksOn(tabId);
     own(tabId, application);
   });
   return {
@@ -161,6 +166,7 @@ export function createTabOwners(): TabOwners {
     },
     forgetOwner: (application) => {
       handOver(application, owners, left);
+      looked.forgetOwner(application);
       for (const [tabId, owner] of left) if (owner === application) left.delete(tabId);
     },
     leaveOwner: (application) => void handOver(application, owners, left),

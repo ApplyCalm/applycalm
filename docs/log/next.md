@@ -848,3 +848,4 @@ The numbers from 648 to 684 and from 687 to 694 are left for other branches.
 920. Send the address of the page inside each picture of a tab, so that the phone never labels a first picture that is already old with the next address (`phone-seat.ts`, `live-tab.ts`).
 921. Show a form that the opened page tries to send with no press of the person's. It is cancelled with no line now, as no application holds it (`heldFor` in `held-tabs.ts`).
 922. Bring `ats-fill.e2e.ts` under its limit of 120 seconds. It needs 156 on the Mac used here and 102 to 121 on GitHub's, so it failed in 3 of 8 runs there. Find first whether the guard's reads got slower, as a person would wait for that too, or split the test.
+923. Close the unanswered site card of an application whose posting closed. Its buttons still show, though Open page can do nothing (`feedOf` in `live-job.ts`, `canWait` in `attention.ts`).

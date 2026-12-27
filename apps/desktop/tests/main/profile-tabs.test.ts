@@ -33,7 +33,8 @@ function browserWith(sets: readonly { of?: number; tabs: readonly Tab[]; shown?:
   const setOf = (id: number): TabSet => ({
     page: { id },
     open: async ({ href }) => void did.push(`open ${href}`),
-    openSource: async ({ href }, application) => did.push(`result ${href} ${application}`) > 0,
+    openSource: async ({ href }, application, card) =>
+      did.push(["result", href, application, ...(card ? [card] : [])].join(" ")) > 0,
     close: (child) => void did.push(`close ${child}`),
   });
   for (const { of, tabs, shown = 0 } of sets) {
@@ -118,6 +119,26 @@ void test("a first tab with no page counts for none, and what stands beside it s
   assert.deepEqual((await goes(A)).did, ["given", "close 2", "empty 1", `result ${RESULT} ${A}`]);
   const empty = browserWith([{ tabs: [{ id: 5, address: "" }] }]);
   assert.deepEqual(empty.closes(undefined), { pages: 0, others: false, opens: "none" });
+});
+
+void test("a page opened from the site card stays the one its form counts for", async () => {
+  const asked = { application: A, address: PAGE };
+  const tabs = [
+    { id: 1, address: PAGE },
+    { id: 2, address: `${PAGE}/step-2` },
+  ];
+  tabOwners.bindPrimary(1, A);
+  tabOwners.bindSource(2, A);
+  tabOwners.markAsked(2, asked);
+  const beside = browserWith([{ of: A, tabs, shown: 1 }]);
+  assert.equal((await beside.goes(A)).did.at(-1), `result ${PAGE}/step-2 ${A} ${PAGE}`);
+  tabOwners.markAsked(1, asked);
+  try {
+    assert.equal((await browserWith([{ of: A, tabs }]).goes(A)).did.at(-1), `open ${PAGE}`);
+    assert.deepEqual(tabOwners.askedOn(999), asked);
+  } finally {
+    tabOwners.forget(999);
+  }
 });
 
 void test("a first page that still loads counts, and opens again where its address is known", async () => {

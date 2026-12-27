@@ -1,6 +1,6 @@
 // Which tabs a change of an application's browser profile closes, what opens in their place, and
 // the change itself (ARCHITECTURE §4.1). profile-pages.ts gives it the browser.
-import { tabOwners } from "@applycalm/browser-engine/tab-owners";
+import { type Asked, tabOwners } from "@applycalm/browser-engine/tab-owners";
 import type { TabState } from "../shared/browser.ts";
 import type { ProfileCloses, ProfileKept } from "../shared/profile-calls.ts";
 import type { GivesUp } from "./job-profile.ts";
@@ -9,7 +9,7 @@ import type { GivesUp } from "./job-profile.ts";
 export interface TabSet {
   readonly page: { readonly id: number };
   readonly open: (address: URL) => Promise<void>;
-  readonly openSource: (address: URL, application: number) => Promise<boolean>;
+  readonly openSource: (address: URL, application: number, asked?: string) => Promise<boolean>;
   readonly close: (id: number) => void;
 }
 
@@ -79,6 +79,8 @@ interface Closing {
   readonly address: URL | undefined;
   /** The application whose search result it is there too. */
   readonly source: number | undefined;
+  /** The page of a site card it was opened for. */
+  readonly asked: Asked | undefined;
 }
 
 /** What a move of the tabs `found` closes, and what opens again: the page on show, or the first. */
@@ -106,6 +108,7 @@ function closingOf<T extends TabSet>(
     },
     address,
     source: beside && shown !== undefined ? tabOwners.sourceOf(shown.id) : undefined,
+    asked: page && tabOwners.askedOn(page.id),
   };
 }
 
@@ -134,14 +137,18 @@ export function movesTabs<T extends TabSet>(browser: TabsBrowser<T>): MovesTabs 
     foundWith(browser, fromOf(application), application);
   const sendingIn = ({ from, opened }: Found<T>) =>
     browser.sending([...(from ? [from.page.id] : []), ...opened.map(({ id }) => id)]);
-  const reopens = (application: number | undefined, { address, source }: Closing) =>
+  const reopens = (application: number | undefined, { address, source, asked }: Closing) =>
     async function reopen() {
       if (address === undefined) return;
       const tab = tabs.persons(application);
       follow();
-      // A search result stays one, so nothing sent there counts as the application's.
-      if (source !== undefined) await tab.openSource(address, source);
-      else await byPerson(() => tab.open(address), { tab });
+      // A search result stays one, so nothing sent there counts as the application's. A form on the
+      // page of a site card goes on counting.
+      if (source !== undefined) await tab.openSource(address, source, asked?.address);
+      else {
+        await byPerson(() => tab.open(address), { tab });
+        if (asked !== undefined) tabOwners.markAsked(tab.page.id, asked);
+      }
     };
   return {
     closes: (application) => closingOf(browser, find(application)).closes,

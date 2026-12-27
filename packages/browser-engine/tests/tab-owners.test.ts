@@ -28,12 +28,26 @@ void test("a page opened to look at a site keeps the address asked about, with i
   const asked = { application: 1, address: "https://jobs.example/apply" };
   owners.bindSource(11, 1);
   assert.equal(owners.askedOn(11), undefined, "a search result asks about nothing");
-  owners.bindAsked(12, asked);
+  owners.bindSource(12, 1);
+  owners.markAsked(12, asked);
   owners.inheritChild(12, 13);
   assert.deepEqual([owners.askedOn(12), owners.askedOn(13)], [asked, asked]);
   assert.deepEqual([owners.sourceOf(13), owners.ownerOf(13)], [1, undefined]);
   owners.forget(12);
   assert.equal(owners.askedOn(12), undefined);
+  owners.forgetOwner(1);
+  assert.equal(owners.askedOn(13), undefined, "a job whose posting closed takes no form");
+});
+
+void test("the agent's own tab keeps the address asked about until a turn takes it again", () => {
+  const owners = createTabOwners();
+  const asked = { application: 1, address: "https://jobs.example/apply" };
+  owners.bindPrimary(10, 1);
+  owners.markAsked(10, asked);
+  assert.deepEqual([owners.askedOn(10), owners.ownerOf(10)], [asked, 1]);
+  assert.deepEqual([owners.isChild(10), owners.sourceOf(10)], [false, undefined]);
+  owners.bindPrimary(10, 1);
+  assert.equal(owners.askedOn(10), undefined);
 });
 
 void test("an application that comes back to work has the tabs no other one took since", () => {

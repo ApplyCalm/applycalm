@@ -17,7 +17,9 @@ export function siteOf(
 ): Pick<Application, "site" | "siteConfirmed" | "waiting" | "route"> {
   const events = view.runs.flatMap((run) => run.events);
   const last = events.findLast((event) => event.kind === "site" || event.kind === "siteAnswer");
-  const waits = last?.kind === "site" && last.framed ? { waiting: "frameSite" as const } : {};
+  const working = atWork(view.application.status);
+  const framed = working && last?.kind === "site" && last.framed;
+  const waits = framed ? { waiting: "frameSite" as const } : {};
   const at = events.findLastIndex((event) => event.kind === "site" && !event.framed);
   const ask = events[at];
   if (ask?.kind !== "site") return { siteConfirmed: false };
@@ -25,8 +27,7 @@ export function siteOf(
   const confirmed = reply?.kind === "siteAnswer" ? reply.confirmed : undefined;
   if (confirmed === true) return { site: ask.domain, siteConfirmed: true, ...waits };
   const route = ask.portal ? { route: "portal" as const } : {};
-  if (confirmed === undefined && !atWork(view.application.status))
-    return { siteConfirmed: false, ...route };
+  if (confirmed === undefined && !working) return { siteConfirmed: false, ...route };
   if (confirmed === false) return { siteConfirmed: false, ...route, ...waits };
   if (ask.portal) return { siteConfirmed: false, ...route, waiting: "portal" };
   return { site: ask.domain, siteConfirmed: false, waiting: "site" };
