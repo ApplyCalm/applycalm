@@ -83,6 +83,10 @@ async function picksAnother(page: Page, say: Say, words: Readonly<Record<string,
   await shown(page.getByText(say("training.cli", words)));
   await pickAgent(page, say("composer.ownCodex"));
   await shown(page.getByText(say("training.cli", words)), { state: "hidden" });
+  // The line names the model that the search keeps as the menu does.
+  const keeps = say("limits.withModel", { name: "Claude Code", model: "Opus" });
+  const line = await page.locator("[data-part=search-agent]").innerText();
+  assert.ok(line.includes(keeps), `The line reads "${line}"`);
   await send(page, say, "https://sample.example/jobs/8");
   assert.equal((await agentOf(page, shownId(page))).cli, undefined);
 }

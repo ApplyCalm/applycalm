@@ -195,7 +195,7 @@ function NewTools({ of, state }: { readonly of: NewAgent; readonly state: Settin
   const { t } = useTranslation();
   const [asked, ask] = useKept(menuAsked, ASKED);
   return (
-    <span className="flex min-w-0 flex-1 items-center justify-end gap-1 rtl:justify-start">
+    <span className="flex min-w-0 flex-1 items-center justify-end gap-2 rtl:justify-start">
       <span role="status">
         {of.saving ? (
           <span className="flex items-center text-ink-muted" title={t("start.agentSaving")}>

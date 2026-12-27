@@ -7,6 +7,7 @@ import type { Settings } from "../../shared/settings.ts";
 import { isolated } from "../format.ts";
 import { SearchAgentDialog } from "../frame/SearchAgentDialog.tsx";
 import { providerName } from "../settings/providers/provider-words.ts";
+import { useModelNames } from "./use-model-names.ts";
 
 interface SearchAgentLineProps {
   /** A job search with an agent of its own. */
@@ -26,7 +27,8 @@ export function SearchAgentLine({ search, picked, settings }: SearchAgentLinePro
   const [anchor, open] = useState<HTMLElement>();
   const { agent } = search;
   const provider = providerName(t, providerOf(agent));
-  const model = agent.cli ? agent.model?.slice(agent.cli.length + 1) : agent.model;
+  const { nameOf } = useModelNames([agent]);
+  const model = agent.model === null ? null : nameOf(agent);
   const names = {
     search: isolated(search.name),
     agent: model ? t("limits.withModel", { name: provider, model }) : provider,
