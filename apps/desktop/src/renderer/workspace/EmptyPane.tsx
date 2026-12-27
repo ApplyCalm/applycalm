@@ -66,18 +66,17 @@ export interface EmptyPaneProps {
   readonly application: string | undefined;
   /** What the application has to open, or none with no job yet. */
   readonly opens: JobPages | undefined;
-  /** Whether the Hand back on show has the agent fill the form. */
-  readonly refills: boolean;
+  /** The application whose form Hand back has the agent fill, if it does. */
+  readonly fills: string | undefined;
   /** Whether the tab on show is the agent's. */
   readonly first: boolean;
 }
 
 /** What the pane says while its tab has no page. */
-export function EmptyPane({ application, opens, refills, first }: EmptyPaneProps) {
+export function EmptyPane({ application, opens, fills, first }: EmptyPaneProps) {
   const { t } = useTranslation();
   // The agent opens nothing in a tab of the person's own.
   const waits = useWaits(application) && first;
-  const fills = refills && first && !waits ? application : undefined;
   const next = waits ? undefined : nextPage(opens, first);
   if (!waits && fills === undefined && next === undefined) return <NoPage />;
   return (
