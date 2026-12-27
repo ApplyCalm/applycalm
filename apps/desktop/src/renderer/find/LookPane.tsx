@@ -184,7 +184,7 @@ function Says({ look, list, state, actions, gave, toJobs }: SaysProps) {
       ) : (
         <LookNotice look={look} list={list} state={state} actions={actions} />
       )}
-      <ListStopped look={look} />
+      <ListStopped look={look} openPage={actions.openPage} />
       {ended && unjudged > 0 ? <Unjudged list={list} actions={actions} /> : null}
       {gave === undefined ? null : <NewJobs {...gave} onSee={toJobs} />}
       {question === undefined ? null : (

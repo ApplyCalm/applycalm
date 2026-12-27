@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { lookOf } from "@applycalm/core/job-looks";
 import { addEntry } from "@applycalm/core/profile";
+import { ProviderNotConfirmed } from "@applycalm/harness-bridge/codex/lockdown";
 import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
 import {
   ENTRY,
@@ -15,6 +16,7 @@ import {
   judged,
   LIST,
   pageOf,
+  PROVIDER,
   started,
 } from "./find-flow-setup.ts";
 
@@ -188,10 +190,166 @@ void test("the person's press is told while the AI still sorts what was read", a
   await at.promise;
   seen.leaves?.("taken");
   const now = await workspace(lookOf(search));
-  assert.deepEqual([now.stage, now.goesOn, now.jobs.length], ["reading", "taken", 0]);
+  // Before the check, as a turn that waits on would keep a failed run open.
   goes.resolve();
+  assert.deepEqual([now.stage, now.goesOn, now.jobs.length], ["reading", "taken", 0]);
   const found = await look(search);
   assert.deepEqual([found.stage, found.goesOn, found.jobs.length], ["done", "taken", 2]);
+});
+
+/** A turn that asks about its provider first. */
+const asks: NonNullable<Given["turns"]>[number] = (confirmed) =>
+  confirmed?.address === PROVIDER.address
+    ? fakeHarness([gives(2)])
+    : fakeHarness([], { fails: new ProviderNotConfirmed(PROVIDER) });
+
+void test("a question about the provider keeps the hold on the list until it is settled", async () => {
+  const given: Given = {
+    turns: [turn(gives(2)), asks, asks, turn(judged(4))],
+    shows: ({ had }, times) =>
+      times === 1 ? pageOf(upTo(4, 3), { address: second, had }) : { ends: "end" },
+  };
+  const { found, flow, seen, look, search } = await reads(upTo(2), given);
+  assert.deepEqual([found.stage, seen.follows], ["stopped", 1]);
+  assert.equal(started(await flow.confirm(String(search))), search);
+  const next = await look(search);
+  assert.deepEqual([next.stage, next.jobs.length, next.goesOn], ["done", 4, "end"]);
+  // The same hold, so a press of the person's meanwhile counts.
+  assert.deepEqual([seen.followed, seen.follows], [1, 0]);
+  const removed = await reads(upTo(2), given);
+  assert.equal(removed.seen.follows, 1);
+  await removed.flow.remove(String(removed.search));
+  assert.equal(removed.seen.follows, 0);
+  const left = await reads(upTo(2), given);
+  await left.flow.quit();
+  assert.equal(left.seen.follows, 0);
+});
+
+void test("a press to read on has a turn read what the person showed there themselves", async () => {
+  let shown = 40;
+  const { flow, look, search, seen } = await reads(upTo(40), {
+    page: {
+      read: (had) => Promise.resolve(pageOf(upTo(shown), { had })),
+    },
+    turns: [turn(gives(40)), turn(judged(40)), turn(gives(2, 41)), turn(judged(2))],
+    after: "more",
+  });
+  // The same address with two jobs more.
+  shown = 42;
+  await flow.here(more(search));
+  const next = await look(search);
+  assert.deepEqual([next.jobs.length, next.found, next.goesOn], [42, 2, "end"]);
+  assert.deepEqual([seen.turns, seen.shown], [4, 1]);
+});
+
+/** The answer that gives one `job`, and asks about its facts `labels`. */
+const asking = (job: number, labels: readonly string[]) => {
+  const { name, arguments: said } = gives(1, job);
+  const facts = labels.map((label) => ({ label, kind: "must", quote: `Editor ${String(job)}` }));
+  const jobs = said.jobs.map((one) => ({ ...one, facts }));
+  return { name, arguments: { ...said, jobs, questions: labels } };
+};
+
+void test("the pages of one press ask three questions in all", async () => {
+  const names = ["German", "French", "Dutch", "Danish"];
+  const { found } = await reads([1], {
+    turns: [turn(asking(1, names.slice(0, 2))), turn(asking(2, names.slice(1))), turn(judged(2))],
+    shows: ({ had }, times) => (times === 1 ? pageOf(upTo(2), { had }) : { ends: "end" }),
+  });
+  assert.deepEqual(
+    found.filters.map(({ label }) => label),
+    names.slice(0, 3),
+  );
+});
+
+void test("a next page nobody read yet is read by the next press, and not passed", async () => {
+  let onSecond = false;
+  const { flow, look, search, found } = await reads(upTo(2), {
+    page: {
+      read: (had) =>
+        Promise.resolve(
+          onSecond ? pageOf(upTo(4, 3), { address: second, had }) : pageOf(upTo(2), { had }),
+        ),
+    },
+    turns: [
+      turn(gives(2)),
+      // The AI ended there without an answer.
+      () => fakeHarness([]),
+      turn(judged(2)),
+      turn(gives(2)),
+      turn(judged(2)),
+    ],
+    shows: ({ had }, times) => {
+      if (times > 1) return { ends: "end" };
+      onSecond = true;
+      return pageOf(upTo(4, 3), { address: second, had });
+    },
+  });
+  assert.deepEqual([found.stage, found.pageUrl, found.jobs.length], ["failed", second, 2]);
+  await flow.judge(String(search));
+  await look(search);
+  await flow.here(more(search));
+  const next = await look(search);
+  assert.deepEqual([next.jobs.length, next.found, next.goesOn], [4, 2, "end"]);
+});
+
+/** Reads a list again that begins with two of the 30 jobs the search has and goes on in `parts`. */
+const readAgain = async (parts: number) => {
+  let again = false;
+  const { flow, look, search } = await reads(upTo(30), {
+    turns: [turn(gives(30)), turn(judged(30)), turn(gives(0))],
+    page: { read: (had) => Promise.resolve(pageOf(upTo(again ? 2 : 30), { had })) },
+    shows: ({ had }, times) =>
+      again && times - 1 <= parts ? pageOf(upTo(times * 2), { had }) : { ends: "end" },
+  });
+  again = true;
+  started(await flow.here({ ...HERE, search: String(search), wishes: [] }));
+  return look(search);
+};
+
+void test("parts of one page whose jobs the list has are passed, five at most", async () => {
+  assert.equal((await readAgain(3)).goesOn, "end");
+  // Six parts with nothing new say nothing of what comes after them.
+  assert.equal((await readAgain(9)).goesOn, "more");
+});
+
+void test("a list opened again at its first page is read on after the jobs it gave", async () => {
+  let again = false;
+  const { flow, look, search } = await reads(upTo(40), {
+    turns: [turn(gives(40)), turn(judged(40)), turn(gives(0)), turn(gives(6, 41)), turn(judged(6))],
+    after: "more",
+    page: { read: (had) => Promise.resolve(pageOf(upTo(again ? 20 : 40), { had })) },
+    // Its "Load more" shows the other twenty jobs from before, and then the six new ones.
+    shows: ({ had }, times) =>
+      times > 2 ? { ends: "end" } : pageOf(upTo(times === 1 ? 40 : 46), { had }),
+  });
+  again = true;
+  await flow.here(more(search));
+  const { jobs, found, goesOn } = await look(search);
+  assert.deepEqual([jobs.length, found, goesOn], [46, 6, "end"]);
+});
+
+void test("a next page with no job is said to show none, and not to end the list", async () => {
+  const { found } = await reads(upTo(2), {
+    turns: [turn(gives(2)), turn(gives(0)), turn(judged(2))],
+    shows: () => pageOf([], { address: second }),
+  });
+  assert.deepEqual([found.stage, found.goesOn, found.problem], ["done", "empty", null]);
+});
+
+/** What a press on the list of a search says of its jobs, as its next part `ends` the reading. */
+const problemAt = async (ends: "taken" | "end") => {
+  const made = await reads(upTo(2), {
+    turns: [turn(gives(2)), turn(judged(2)), turn(gives(2))],
+    shows: () => ({ ends }),
+  });
+  await made.flow.here({ ...HERE, search: String(made.search), wishes: [] });
+  return (await made.look(made.search)).problem;
+};
+
+void test("no new job is said only of a list that was read to its end", async () => {
+  assert.equal(await problemAt("end"), "nothingNew");
+  assert.equal(await problemAt("taken"), null);
 });
 
 void test("Stop while more is shown keeps the jobs read, and there may be more", async () => {

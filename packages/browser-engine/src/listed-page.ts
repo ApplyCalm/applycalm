@@ -205,6 +205,17 @@ type Shape = ReturnType<typeof shapeOf>;
 const alikeJobs = (one: Shape, other: Shape) =>
   one.rest === other.rest && (one.first === other.first || one.deep);
 
+/** The links of the page that are jobs, by those of `jobs` they are or look like. */
+function jobLinksOf(addresses: readonly string[]) {
+  const all = [...new Set(addresses)].map((address) => ({ address, shape: shapeOf(address) }));
+  return (jobs: ReadonlySet<string>): ReadonlySet<string> => {
+    const shapes = [...jobs].map(shapeOf);
+    const isJob = ({ address, shape }: (typeof all)[number]) =>
+      jobs.has(address) || shapes.some((job) => alikeJobs(shape, job));
+    return new Set(all.filter(isJob).map(({ address }) => address));
+  };
+}
+
 /** The jobs of the page a search has, and how many links beside those look like more of them. */
 function standingOf(addresses: readonly string[]) {
   const all = [...new Set(addresses)];
@@ -284,6 +295,8 @@ export interface ListedPage {
     readonly read: number;
     readonly left: number;
   };
+  /** Where the links lead that are among `jobs`, wherever those stand, or look like one of them. */
+  readonly jobLinks: (jobs: ReadonlySet<string>) => ReadonlySet<string>;
   /** Where the link of that number leads. */
   readonly address: (link: number) => string | undefined;
   /** The words of each job of `links`, as the page shows them around its link. */
@@ -322,6 +335,7 @@ export function listedPage(
     ),
     had: known.length > 0,
     standing: standingOf(addresses),
+    jobLinks: jobLinksOf(addresses),
     address: (link) => addresses[link - 1],
     wordsOf: (chosen) =>
       new Map(

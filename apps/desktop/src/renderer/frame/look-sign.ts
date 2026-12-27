@@ -45,7 +45,10 @@ export function lookSign(
     compared: t("notice.look.compared", { count: about, n }),
     pages: t("notice.look.pages", { count: about, n }),
   };
-  return { sign: { kind: "count", count: n, words: words[told] }, search };
+  // Of several lists, each says it on its own folder.
+  const early = ended.length === 1 && ended[0]?.look?.early === true;
+  const what = early ? t("notice.look.early", { what: words[told] }) : words[told];
+  return { sign: { kind: "count", count: n, words: what }, search };
 }
 
 /** What the list of a search holds, in place of its applications, or undefined before a page was read. */

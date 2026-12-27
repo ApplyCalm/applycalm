@@ -2,7 +2,7 @@
 // rule 8).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { listedLook, nowOf, searchLook } from "../../src/main/find-view.ts";
+import { endedEarly, listedLook, nowOf, searchLook } from "../../src/main/find-view.ts";
 
 const READ = {
   stage: "done",
@@ -10,6 +10,7 @@ const READ = {
   found: 6,
   compared: null,
   searched: false,
+  goesOn: null,
   pages: 0,
 } as const;
 const SEARCHED = { ...READ, found: 0, searched: true } as const;
@@ -38,6 +39,18 @@ void test("each end of a look has a word of its own", () => {
   for (const [now, look] of cases) assert.equal(nowOf(look), now, JSON.stringify(look));
 });
 
+void test("a reading that stopped short of the list's end is told, unless the person stopped it", () => {
+  for (const goesOn of ["byHand", "away", "signIn", "empty"] as const) {
+    assert.ok(endedEarly({ ...READ, goesOn }));
+    // The jobs were compared again since, or the web was searched.
+    assert.ok(!endedEarly({ ...READ, goesOn, compared: 3 }));
+    assert.ok(!endedEarly({ ...READ, goesOn, searched: true }));
+    assert.ok(!endedEarly({ ...READ, goesOn, stage: "failed" }));
+  }
+  for (const goesOn of ["taken", "more", "end", null] as const)
+    assert.ok(!endedEarly({ ...READ, goesOn }));
+});
+
 void test("the sidebar and the start page hear how it ended and how many jobs that is about", () => {
   const AT = "2026-12-27T09:00:00.000Z";
   const row = { id: 4, name: "Maps", pageUrl: "https://jobs.example.com/list", jobs: 40 };
@@ -46,6 +59,7 @@ void test("the sidebar and the start page hear how it ended and how many jobs th
     now: "found",
     jobs: 40,
     about: 6,
+    early: false,
     lookedAt: AT,
     endedAt: AT,
   });

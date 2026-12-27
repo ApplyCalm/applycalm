@@ -8,4 +8,8 @@ export default Effect.gen(function* () {
   // read before this says nothing of it.
   yield* sql`ALTER TABLE job_looks ADD COLUMN pages_read INTEGER NOT NULL DEFAULT 1`;
   yield* sql`ALTER TABLE job_looks ADD COLUMN goes_on TEXT`;
+  // Whether a turn read the page last looked at to its end, which nobody noted before.
+  yield* sql`ALTER TABLE job_looks ADD COLUMN page_read INTEGER NOT NULL DEFAULT 0`;
+  // A yes given before this was for one page alone, so the site's card asks once more.
+  yield* sql`DELETE FROM list_sites`;
 });

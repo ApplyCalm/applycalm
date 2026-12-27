@@ -1,6 +1,7 @@
 // A look for jobs on the page the person has open (ARCHITECTURE §6.6): their press, the site's
 // card, the turn that reads the page and the one that judges its jobs, and before them the web
 // search that finds such pages. One runs at a time.
+import { onConfirmedSite } from "@applycalm/browser-engine/guard/site";
 import { JOBS_MAX } from "@applycalm/core/job-groups";
 import {
   addLook,
@@ -26,6 +27,7 @@ import {
   type LookHere,
   type LookRefused,
   type LookStarted,
+  onePage,
   type PageRowId,
   type SearchWeb,
   WISHES_MAX,
@@ -36,7 +38,7 @@ import { type AgentTurnOptions, currentQuestion, keepYes } from "./cv-import-flo
 import { providerLabel } from "./cv-import-run.ts";
 import { listedPages, type Opened, type OpensListed } from "./find-listed.ts";
 import { readDrawn } from "./find-open.ts";
-import { onePage, type OpenPage, refusalOf } from "./find-page.ts";
+import { type Held, type OpenPage, refusalOf } from "./find-page.ts";
 import { searchingTurn } from "./find-pages.ts";
 import { readsList, type ToRead } from "./find-reads.ts";
 import { leadsToSignIn, signIns } from "./find-sign-in.ts";
@@ -128,16 +130,26 @@ interface Work {
   readonly done: Promise<unknown>;
 }
 
+/** Ends a look and tells the person of it. */
+const endsLook =
+  ({ workspace, told }: Pick<FindFlowOptions, "workspace" | "told">) =>
+  async (search: number, ended: LookEnd) => {
+    await workspace(endLook(search, ended));
+    const news = await workspace(newsOf(search));
+    if (news !== undefined) told(news);
+  };
+
 /** The look at work, and the one that waits for a yes to its provider. */
 function works({ workspace, changed, told, failed }: FindFlowOptions) {
   let now: Work | undefined;
   let waits: (Asked & { readonly search: number }) | undefined;
   let closed = false;
-  const ends = async (search: number, ended: LookEnd) => {
-    await workspace(endLook(search, ended));
-    const news = await workspace(newsOf(search));
-    if (news !== undefined) told(news);
+  /** Lets go of what the look that waits for a yes holds, as nobody goes on with it. */
+  const drops = () => {
+    waits?.lets?.();
+    waits = undefined;
   };
+  const ends = endsLook({ workspace, told });
   const run = async (search: number, rest: Rest, how: TurnHow) => {
     try {
       const ended = await rest(how);
@@ -154,12 +166,9 @@ function works({ workspace, changed, told, failed }: FindFlowOptions) {
     busy: () => now?.search,
     closed: () => closed,
     waits: (search: number) => (waits?.search === search ? waits : undefined),
-    /** Lets go of the question of `search`, which is gone. */
-    drop: (search: number) => {
-      if (waits?.search === search) waits = undefined;
-    },
     begin: (search: number, rest: Rest, agreed: Agreed = {}) => {
-      waits = undefined;
+      if (waits?.rest === rest) waits = undefined;
+      drops();
       const stop = new AbortController();
       if (closed) stop.abort();
       const done = run(search, rest, { ...agreed, stop: stop.signal }).finally(() => {
@@ -170,8 +179,12 @@ function works({ workspace, changed, told, failed }: FindFlowOptions) {
       void done.catch(failed);
       changed();
     },
+    /** Lets go of the question of `search`, which is gone. */
+    drop: (search: number) => {
+      if (waits?.search === search) drops();
+    },
     forget: async () => {
-      waits = undefined;
+      drops();
       await workspace(forgetAsked);
       changed();
     },
@@ -183,6 +196,7 @@ function works({ workspace, changed, told, failed }: FindFlowOptions) {
     settled: async () => now?.done,
     close: () => {
       closed = true;
+      drops();
     },
   };
 }
@@ -227,9 +241,12 @@ async function readHere(
   // The page can move on by itself while it is read, to one the person said no yes for.
   const moved = refusalOf(read.address);
   if (moved !== undefined) return refused(moved);
-  if (new URL(read.address).host !== site) return refused("unreadable");
+  if (!onConfirmedSite(read.address, [page.address])) return refused("unreadable");
   // What the page showed is in the list, so the press asks for what comes after it.
-  const known = more && look?.leftOnPage === 0 && look.pageUrl === read.address;
+  // The person may have shown more there themselves, which a turn reads first.
+  const { read: shown, left } = read.page.standing(had);
+  const isKnown = look?.pageRead === true && look.pageUrl === read.address;
+  const known = more && isKnown && shown > 0 && left === 0;
   return { kind: "read", read, site, page, later: more, known } as const;
 }
 
@@ -249,15 +266,14 @@ const beginsAt = (id: number, page: Parameters<typeof beginRead>[1]) =>
  * own is told, and then the person shows more of it themselves.
  */
 const followsFrom =
-  ({ page, failed }: Pick<FindFlowOptions, "page" | "failed">, stays: Promise<void>) =>
-  async (address: string, stop: AbortSignal) => {
+  ({ failed }: Pick<FindFlowOptions, "failed">, stays: Promise<Held | undefined>) =>
+  async (address: string) => {
     try {
-      await stays;
+      return (await stays)?.follow(address);
     } catch (error) {
       failed(error);
       return undefined;
     }
-    return page()?.follow(address, stop);
   };
 
 const looking = (search: number) => ({ kind: "looking", search: String(search) }) as const;

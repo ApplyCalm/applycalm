@@ -29,7 +29,7 @@ const layerOf = (folder: string, migrations: Parameters<typeof SqliteMigrator.fr
     Layer.provideMerge(SqliteClient.layer({ filename: join(folder, DATABASE_FILE) })),
   );
 
-void test("a list from before keeps its count, and says nothing of what stands after it", () =>
+void test("a list from before keeps its count and its sites are asked about again, and says nothing of what stands after it", () =>
   inFolder(async (folder) => {
     await run(
       layerOf(folder, EARLIER),
@@ -40,14 +40,22 @@ void test("a list from before keeps its count, and says nothing of what stands a
           INSERT INTO job_looks (search_id, wishes_json, filters_json, stage, found, left_on_page)
           VALUES (3, '[]', '[]', 'done', 12, 4)
         `;
+        yield* sql`
+          INSERT INTO list_sites (host, agreed_at) VALUES ('jobs.example.com', '2026-12-27')
+        `;
       }),
     );
     const read = Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
-      return plain(yield* sql`SELECT found, left_on_page, pages_read, goes_on FROM job_looks`);
+      const looks = yield* sql`
+        SELECT found, left_on_page, pages_read, goes_on, page_read FROM job_looks
+      `;
+      return { looks: plain(looks), sites: plain(yield* sql`SELECT host FROM list_sites`) };
     });
     const after = layerOf(folder, { ...EARLIER, "0045_list_ends": listEnds });
-    assert.deepEqual(await run(after, read), [
-      { found: 12, left_on_page: 4, pages_read: 1, goes_on: null },
-    ]);
+    assert.deepEqual(await run(after, read), {
+      looks: [{ found: 12, left_on_page: 4, pages_read: 1, goes_on: null, page_read: 0 }],
+      // Their yes was for one page alone.
+      sites: [],
+    });
   }));

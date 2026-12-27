@@ -1,4 +1,5 @@
 // The top of a search's pane: its name, what is being read, and the chips that sort its list.
+import { JOBS_MAX } from "@applycalm/core/job-groups";
 import {
   Button,
   CutText,
@@ -25,6 +26,7 @@ import { useTabState } from "../workspace/LiveBrowser.tsx";
 import { ADD_CHIP, ADD_ITEM, Chip, Chips } from "./Chips.tsx";
 import { FIND_ROUTE } from "./find-route.ts";
 import type { Chip as Used, FoundList, Offer } from "./found-list.ts";
+import { stoppedEarly, wayOn } from "./list-end.ts";
 import { offersPage } from "./list-page.ts";
 import { rowsHavePage } from "./page-list.ts";
 import { Turning } from "./Turning.tsx";
@@ -167,6 +169,29 @@ function FilterPicker({
   );
 }
 
+/** What the person can do while the look is at work, and how many jobs it has by now. */
+function WhileAtWork({ look }: { readonly look: Look }) {
+  const { t } = useTranslation();
+  const locale = useLocale();
+  const { stage, goesOn, found } = look;
+  if (stoppedEarly(look) !== undefined) return <Says>{t("findJobs.look.finishing")}</Says>;
+  if (stage !== "reading") return <Says>{t("findJobs.look.goesOn")}</Says>;
+  return (
+    <Says>
+      {goesOn === null ? null : (
+        <span className="me-1 text-ink">
+          {t("findJobs.look.soFar", { n: count(found, locale), max: count(JOBS_MAX, locale) })}
+        </span>
+      )}
+      {t("findJobs.look.whileReading")}
+    </Says>
+  );
+}
+
+const Says = ({ children }: { readonly children: ReactNode }) => (
+  <p className="px-4 text-small text-ink-muted">{children}</p>
+);
+
 interface LookHeadProps {
   readonly look: Look;
   readonly list: FoundList;
@@ -211,9 +236,8 @@ function Status({ look, list, actions }: LookHeadProps) {
 
 export function LookHead({ look, list, actions }: LookHeadProps) {
   const { t } = useTranslation();
-  const locale = useLocale();
-  const { stage, goesOn, found } = look;
   const working = lookWorks(look);
+  const goesOn = wayOn({ ...look, jobs: look.jobs.length })?.kind === "more";
   const { chips, offers } = list;
   const add =
     working || look.jobs.length === 0 || look.wishes.length >= WISHES_MAX
@@ -235,16 +259,8 @@ export function LookHead({ look, list, actions }: LookHeadProps) {
     <div className="flex shrink-0 flex-col gap-2 border-b border-line pb-3">
       <ListHeader title={look.name} search={look.id} end={working ? stop : undefined} />
       <Status look={look} list={list} actions={actions} />
-      {working ? (
-        <p className="px-4 text-small text-ink-muted">
-          {stage === "reading" && goesOn !== null ? (
-            <span className="me-1 text-ink">
-              {t("findJobs.look.soFar", { count: found, n: count(found, locale) })}
-            </span>
-          ) : null}
-          {t("findJobs.look.goesOn")}
-        </p>
-      ) : null}
+      {working ? <WhileAtWork look={look} /> : null}
+      {goesOn ? <Says>{t("findJobs.look.moreAtEnd")}</Says> : null}
       {chips.length === 0 && !filters ? null : (
         <div className="px-4">
           <Chips label={t("findJobs.look.filterName")}>

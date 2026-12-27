@@ -40,6 +40,8 @@ const SavedSearchSchema = Schema.Struct({
       jobs: Schema.Int,
       /** How many jobs or pages its last work found, or how many jobs it compared. */
       about: Schema.Int,
+      /** Whether the reading of its list stopped before the end, for no press of the person's. */
+      early: Schema.Boolean,
       /** When it last read a page, or searched the web where it read none yet. */
       lookedAt: Schema.NullOr(Schema.String),
       endedAt: Schema.NullOr(Schema.String),

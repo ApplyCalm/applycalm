@@ -3,9 +3,9 @@
 // judged once, after that.
 import { JOBS_MAX } from "@applycalm/core/job-groups";
 import { keepRead, type LookEnd, lookOf } from "@applycalm/core/job-looks";
-import { endRead, leftList, nextPage } from "@applycalm/core/look-more";
+import { endRead, leftList, type ListGoesOn, morePart, nextPage } from "@applycalm/core/look-more";
 import type { AgentTurnOptions } from "./cv-import-flow.ts";
-import type { ListAhead, ListNext } from "./find-more.ts";
+import { linksIn, type ListAhead, type ListNext } from "./find-more.ts";
 import type { ListRead } from "./find-page.ts";
 import { type Asked, endOf, failedBy, type Rest } from "./find-steps.ts";
 import { readingTurn, type TurnHow } from "./find-turns.ts";
@@ -13,6 +13,8 @@ import type { Workspace } from "./workspace.ts";
 
 // A site may show page after page of jobs the list has from before, and each takes a turn.
 const KNOWN_MAX = 5;
+/** How many questions about the postings one press asks, however many pages it reads. */
+const ASKED_MAX = 3;
 
 export interface ReadsOptions extends AgentTurnOptions {
   readonly workspace: Workspace;
@@ -28,7 +30,7 @@ export interface ToRead {
   /** Whether the look has every job the page showed, so more is shown before a turn reads it. */
   readonly known: boolean;
   /** Follows the list at `address` in its tab, or nothing when it stands in none of its own. */
-  readonly follow: (address: string, stop: AbortSignal) => Promise<ListAhead | undefined>;
+  readonly follow: (address: string) => Promise<ListAhead | undefined>;
 }
 
 /** Where the reading of one press stands. */
@@ -40,13 +42,34 @@ interface Stand {
   known: boolean;
   /** How many jobs the press gave that the look had not. */
   fresh: number;
+  /** How many questions it asked. */
+  asked: number;
   presses: number;
-  /** How many pages with nothing but jobs from before the press it passed. */
+  /** The links that page or part brought. */
+  brought: ReadonlySet<string>;
+  /** How many pages and parts with nothing but jobs from before the press it passed. */
   passed: number;
-  /** The jobs the look had as the person pressed. */
+  /** Why the reading ended. */
+  ends: ListGoesOn | undefined;
+  /** The jobs the look had as the person pressed, once a turn read a page. */
   before: ReadonlySet<string> | undefined;
   readonly seen: Set<string>;
 }
+
+const beginsWith = ({ read, later, known }: ToRead): Stand => ({
+  now: read,
+  came: "as it was",
+  later,
+  known,
+  fresh: 0,
+  asked: 0,
+  presses: 0,
+  brought: new Set(),
+  passed: 0,
+  ends: undefined,
+  before: undefined,
+  seen: new Set([read.address]),
+});
 
 /** What one turn made of a page. */
 interface Kept {
@@ -86,11 +109,19 @@ async function readsPage(
   at.fresh += taken.size;
   const none = jobs.length === 0 && !page.had && at.came === "as it was";
   const readsOn = !none && !HAS_ITS_JOBS(at, { full });
+  const met = new Set(look.filters.map(({ label }) => label));
+  const asks = [...new Set(found.questions).difference(met)].slice(0, ASKED_MAX - at.asked);
+  at.asked += asks.length;
+  const kept = { ...found, questions: asks, jobs, onPage, leftOnPage, later: at.later, readsOn };
   // Also with none to list, as the page may have jobs with no link of their own.
-  await workspace(
-    keepRead(search, { ...found, jobs, onPage, leftOnPage, later: at.later, readsOn }),
-  );
+  await workspace(keepRead(search, kept));
   return none ? { over: "noList" } : { fresh: taken.size, left: leftOnPage, full };
+}
+
+/** The list as it goes on, until `stop` aborts. */
+interface Ahead {
+  readonly ahead: ListAhead | undefined;
+  readonly stop: AbortSignal;
 }
 
 /** Shows more of the list `at` stands on, or says why the reading ends there. */
@@ -98,29 +129,36 @@ async function showsMore(
   { workspace }: ReadsOptions,
   search: number,
   at: Stand,
-  ahead: ListAhead | undefined,
+  { ahead, stop }: Ahead,
 ): Promise<ListNext> {
   if (ahead === undefined) return { ends: "byHand" };
   const had = addressesOf((await workspace(lookOf(search))).jobs);
-  const next = await ahead.next({ had, most: JOBS_MAX - at.presses });
+  const next = await ahead.next({ had, most: JOBS_MAX - at.presses, stop });
   at.presses += 1;
   if ("ends" in next) return next;
   at.came = "more of it";
-  if (next.address === at.now.address) return next;
+  at.brought = linksIn(next).difference(linksIn(at.now));
+  if (next.address === at.now.address) {
+    await workspace(morePart(search));
+    return next;
+  }
   // The list goes round in a circle.
   if (at.seen.has(next.address)) return { ends: "end" };
   at.came = "next page";
+  at.brought = linksIn(next);
   at.seen.add(next.address);
   await workspace(nextPage(search, next));
   return next;
 }
 
-/** Whether what a press showed brought nothing, so the list is taken to end there. */
-function bringsNothing(at: Stand, { fresh }: Kept): boolean {
-  if (at.came === "as it was" || fresh > 0) return false;
-  at.passed += 1;
-  const fromBefore = at.now.page.standing(at.before ?? new Set()).read > 0;
-  return at.came !== "next page" || !fromBefore || at.passed > KNOWN_MAX;
+/** Why the reading ends at what a press showed, as it gave no new job, or nothing to go on. */
+function endsThere(at: Stand, { fresh }: Kept): ListGoesOn | undefined {
+  if (at.came === "as it was" || fresh > 0) return undefined;
+  if (!at.brought.isDisjointFrom(at.before ?? new Set())) {
+    at.passed += 1;
+    return at.passed > KNOWN_MAX ? "more" : undefined;
+  }
+  return at.came === "next page" && !at.now.page.had ? "empty" : "end";
 }
 
 /** What comes after the page `at` stands on, of which a turn `kept` what it found. */
@@ -128,20 +166,26 @@ async function comesNext(
   options: ReadsOptions,
   search: number,
   at: Stand,
-  { kept, ahead }: { readonly kept: Kept | undefined; readonly ahead: ListAhead | undefined },
+  { kept, ...goesOn }: Ahead & { readonly kept: Kept | undefined },
 ): Promise<ListNext> {
+  const { ahead, stop } = goesOn;
   if (kept !== undefined) {
     if (HAS_ITS_JOBS(at, kept))
-      return { ends: kept.left > 0 ? "more" : ((await ahead?.after()) ?? "more") };
-    if (bringsNothing(at, kept)) return { ends: "end" };
+      return { ends: kept.left > 0 ? "more" : ((await ahead?.after(stop)) ?? "more") };
+    const ends = endsThere(at, kept);
+    if (ends !== undefined) return { ends };
     // The agent was given the first part of a long page alone.
     if (at.now.page.cut && kept.left > 0 && kept.fresh > 0) {
       const had = addressesOf((await options.workspace(lookOf(search))).jobs);
-      return ahead === undefined ? { ends: "more" } : ahead.again({ had });
+      return ahead === undefined ? { ends: "more" } : ahead.again({ had, stop });
     }
   }
-  return showsMore(options, search, at, ahead);
+  return showsMore(options, search, at, goesOn);
 }
+
+/** Whether turns read the list as far as it was to be read, and it had no job the look had not. */
+const foundNothing = ({ fresh, before, ends }: Stand): boolean =>
+  fresh === 0 && before !== undefined && (ends === "more" || ends === "end");
 
 /** Has the person hear at once that the list was left, though the AI may still sort a part of it. */
 async function tellsLeft(
@@ -163,18 +207,8 @@ export function readsList(
   begun: ToRead,
   judges: Rest,
 ): Rest {
-  const { workspace, changed } = options;
-  const at: Stand = {
-    now: begun.read,
-    came: "as it was",
-    later: begun.later,
-    known: begun.known,
-    fresh: 0,
-    presses: 0,
-    passed: 0,
-    before: undefined,
-    seen: new Set([begun.read.address]),
-  };
+  const { workspace, changed, failed } = options;
+  const at = beginsWith(begun);
   const reads = async (
     follows: Promise<ListAhead | undefined>,
     how: TurnHow,
@@ -186,14 +220,17 @@ export function readsList(
         return kept.over === "noList"
           ? failedBy("noList")
           : endOf(kept.over, { rest: walks, stage: "reading" });
-      const next = await comesNext(options, search, at, { kept, ahead: await follows });
-      if (how.stop.aborted) return { stage: "stopped" };
+      const { stop } = how;
+      const next = await comesNext(options, search, at, { kept, ahead: await follows, stop });
+      if (stop.aborted) return { stage: "stopped" };
       const wasKnown = at.known;
       at.known = false;
       if (!("ends" in next)) {
         at.now = next;
         at.later = true;
+        changed();
       } else if (!wasKnown || next.ends !== "end") {
+        at.ends = next.ends;
         await workspace(endRead(search, next.ends));
         changed();
         return undefined;
@@ -201,18 +238,26 @@ export function readsList(
       // With no way on, a turn reads the page after all, as the person may have shown more there.
     }
   };
+  // One hold from the first page on, which a question about the provider does not end.
+  let held: Promise<ListAhead | undefined> | undefined;
+  const ends = async () => (await held)?.end();
+  const lets = () => void ends().catch(failed);
   const walks: Rest = async (how) => {
-    const follows = tellsLeft(options, search, begun.follow(at.now.address, how.stop));
+    held ??= begun.follow(at.now.address);
+    let over: LookEnd | Asked | undefined;
     try {
-      const over = await reads(follows, how);
-      if (over !== undefined) return over;
-    } finally {
-      (await follows)?.end();
+      over = await reads(tellsLeft(options, search, held), how);
+    } catch (error) {
+      await ends();
+      throw error;
     }
+    if (over !== undefined && "ask" in over) return { ...over, lets };
+    await ends();
+    if (over !== undefined) return over;
     const ended = await judges(how);
-    return at.fresh > 0 || ended.stage !== "done"
-      ? ended
-      : { stage: "done", problem: "nothingNew" };
+    return ended.stage === "done" && foundNothing(at)
+      ? { stage: "done", problem: "nothingNew" }
+      : ended;
   };
   return walks;
 }

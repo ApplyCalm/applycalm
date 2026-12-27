@@ -130,7 +130,7 @@ async function leavesIt({ page, say, language, picture }: Way, userData: string)
   const list = new URL(page.url()).hash;
   // A turning mark's box grows and shrinks, so its place is measured while it stands still.
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await shown(main(page).getByText(say("findJobs.look.goesOn"), { exact: true }), {
+  await shown(main(page).getByText(say("findJobs.look.whileReading"), { exact: true }), {
     timeout: STEP_MS,
   });
   await signIs(page, say, "find", say("findJobs.atWork"));

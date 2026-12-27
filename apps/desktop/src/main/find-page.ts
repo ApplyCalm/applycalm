@@ -34,6 +34,12 @@ export type PageRead =
   /** `signIn`: the page asks for a password. `unreadable`: it gave nothing, or moved meanwhile. */
   | { readonly refused: "signIn" | "unreadable" };
 
+/** The page of a list in the tab it stays in. */
+export interface Held {
+  /** Follows the list the page showed at `address` as it goes on. */
+  readonly follow: (address: string) => ListAhead;
+}
+
 /** The page on show as the person presses Find jobs here. */
 export interface OpenPage {
   readonly address: string;
@@ -48,10 +54,8 @@ export interface OpenPage {
   readonly asksSignIn: () => Promise<boolean>;
   /** Reads it without the rows of the jobs the search `had`, by their addresses. */
   readonly read: (had: ReadonlySet<string>) => Promise<PageRead>;
-  /** Keeps the page beside the list, so no application's turn takes its tab. */
-  readonly stays: () => Promise<void>;
-  /** Follows the list the page showed at `address` as it goes on, until `stop` aborts. */
-  readonly follow: (address: string, stop: AbortSignal) => ListAhead;
+  /** Keeps the page beside the list, so no application's turn takes its tab, unless it is gone. */
+  readonly stays: () => Promise<Held | undefined>;
 }
 
 /**
@@ -83,9 +87,3 @@ export function refusalOf(address: string): LookRefused | undefined {
   if (!URL.canParse(address) || !/^https?:$/.test(new URL(address).protocol)) return "noPage";
   return isPrivatePage(address) ? "private" : undefined;
 }
-
-/** Whether two addresses are of one page. A site may note the job looked at in the rest of it. */
-export const onePage = (address: string, other: string): boolean => {
-  const [one, two] = [new URL(address), new URL(other)];
-  return one.host === two.host && one.pathname === two.pathname;
-};

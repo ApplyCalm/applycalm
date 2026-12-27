@@ -11,8 +11,9 @@ export type WayOn =
   | { readonly kind: "more" | "end" };
 
 /** The way on under the jobs of a list. One the reading stopped early on has it in its notice. */
-export function wayOn({ stage, jobs, goesOn, total, leftOnPage }: Stands): WayOn | undefined {
-  if (stage !== "done" || jobs === 0) return undefined;
+export function wayOn(list: Stands): WayOn | undefined {
+  const { stage, jobs, goesOn, total, leftOnPage } = list;
+  if (stage !== "done" || jobs === 0 || stoppedEarly(list) !== undefined) return undefined;
   if (goesOn === "more" || goesOn === "end") return { kind: goesOn };
   if (leftOnPage > 0) return { kind: "rest", next: Math.min(leftOnPage, JOBS_MAX) };
   // A list read before ApplyCalm showed more of one says nothing of what comes after it.
@@ -23,9 +24,9 @@ export type StoppedEarly = Exclude<Look["goesOn"], "more" | "end" | null>;
 
 /**
  * Why the reading stopped before the end of the list, until the look's next step. It is known while
- * the AI still sorts the part read before that.
+ * the AI still sorts the part read before that. A look that failed or was stopped says so alone.
  */
 export function stoppedEarly({ stage, goesOn, searched }: Ends): StoppedEarly | undefined {
-  if (searched || stage === "searching") return undefined;
+  if (searched || !["reading", "judging", "done"].includes(stage)) return undefined;
   return goesOn === null || goesOn === "more" || goesOn === "end" ? undefined : goesOn;
 }

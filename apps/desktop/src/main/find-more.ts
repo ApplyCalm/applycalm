@@ -1,6 +1,7 @@
 // Showing more of a list ApplyCalm reads, page after page, until the person takes the tab or the
 // list ends (ARCHITECTURE §6.6). Each press goes through the guard's one way to do it (§4.4).
 import type { Act } from "@applycalm/browser-engine/guard/act";
+import { onConfirmedSite } from "@applycalm/browser-engine/guard/site";
 import { moreControls } from "@applycalm/browser-engine/more-controls";
 import { PersonsTab } from "@applycalm/browser-engine/owner";
 import { actsForMore, type MoreResult, type MoreScope } from "@applycalm/browser-engine/show-more";
@@ -26,7 +27,7 @@ export interface Watch {
   readonly why: () => "taken" | "away" | undefined;
   /** Aborts at that moment. */
   readonly signal: AbortSignal;
-  /** Has `heard` told of it at that moment. */
+  /** Has `heard`, and no other, told of it at that moment, or now when that has been. */
   readonly onLeft: (heard: (why: "taken" | "away") => void) => void;
   /** Counts what the page does until it is called with none as come of the app's own press. */
   readonly expects: (press: { readonly opens: string | undefined } | undefined) => void;
@@ -40,12 +41,12 @@ export function watchOf(tells: ListTells): Watch {
   const left = new AbortController();
   let why: "taken" | "away" | undefined;
   let press: { readonly opens: string | undefined } | undefined;
-  const listeners: ((why: "taken" | "away") => void)[] = [];
+  let hears: ((why: "taken" | "away") => void) | undefined;
   const leaves = (for_: "taken" | "away") => {
     if (why !== undefined) return;
     why = for_;
     left.abort();
-    for (const heard of listeners) heard(for_);
+    hears?.(for_);
   };
   /** Whether the app's press led there. A move of the browser bar's has the link's own address. */
   const isOurs = ({ url, byPage }: Move): boolean => {
@@ -64,7 +65,8 @@ export function watchOf(tells: ListTells): Watch {
     why: () => why ?? (tells.gone() ? "away" : undefined),
     signal: left.signal,
     onLeft: (heard) => {
-      listeners.push(heard);
+      hears = heard;
+      if (why !== undefined) heard(why);
     },
     expects: (next) => {
       press = next;
@@ -123,8 +125,8 @@ export interface ListTab {
   readonly agreed: (site: string) => Promise<boolean>;
   /** Presses what shows more of the list, as the guard lets it. */
   readonly press: (scope: MoreScope, expects: Watch["expects"]) => Promise<Pressed>;
-  /** Whether the page shows a control that may show more. */
-  readonly hasMore: () => Promise<boolean>;
+  /** Whether the page shows a control that may show more, or nothing when it can't be read. */
+  readonly hasMore: () => Promise<boolean | undefined>;
 }
 
 /** The list on `page`, read and pressed by the reader the page has. */
@@ -154,7 +156,7 @@ export const listTabOf = (
   hasMore: () =>
     readOnce(page, async (reader) => {
       const seen = await reader.snapshot();
-      return "read" in seen && moreControls(seen.read.tree).length > 0;
+      return "read" in seen ? moreControls(seen.read.tree).length > 0 : undefined;
     }),
 });
 
@@ -164,6 +166,8 @@ export interface Asked {
   readonly had: ReadonlySet<string>;
   /** How many presses are left. */
   readonly most: number;
+  /** Aborts as the person stops the look. */
+  readonly stop: AbortSignal;
 }
 
 /** What the page shows next, or why nothing more of it is read. */
@@ -172,18 +176,23 @@ export type ListNext = ListRead | { readonly ends: ListGoesOn };
 /** A list on the page the look read last, for as long as the tab is not the person's. */
 export interface ListAhead {
   /** Reads the page as it stands once more. */
-  readonly again: (ask: Pick<Asked, "had">) => Promise<ListNext>;
+  readonly again: (ask: Omit<Asked, "most">) => Promise<ListNext>;
   /** Shows more of the list and reads what came. */
   readonly next: (ask: Asked) => Promise<ListNext>;
   /** Has `heard` told as the tab is the person's again or the page goes. */
   readonly onLeft: Watch["onLeft"];
   /** What stands after what was read, with nothing pressed. */
-  readonly after: () => Promise<"more" | "end">;
+  readonly after: (stop: AbortSignal) => Promise<"more" | "end">;
   readonly end: () => void;
 }
 
-const isSame = (one: ListRead, other: ListRead): boolean =>
-  one.address === other.address && one.page.text === other.page.text;
+/** Where the links of a page lead, those of the jobs the search has among them. */
+export function linksIn({ page }: ListRead): ReadonlySet<string> {
+  const links = new Set<string>();
+  for (let link = 1, to = page.address(link); to !== undefined; to = page.address(++link))
+    links.add(to);
+  return links;
+}
 
 const REFUSED = { signIn: "signIn", unreadable: "away", away: "away", cancelled: "more" } as const;
 /** A read that failed, as one does while the page changes. */
@@ -192,71 +201,97 @@ const UNREADABLE = { refused: "unreadable" } as const;
 interface Following {
   readonly tab: ListTab;
   readonly address: string;
-  readonly stop: AbortSignal;
   readonly watch: Watch;
 }
 
+type Reading = Omit<Asked, "most">;
+
 /** The reads of a list, each between the checks a first read makes. */
-function checkedReads({ tab, address, stop, watch }: Following) {
+function checkedReads({ tab, address, watch }: Following) {
   const site = new URL(address).host;
   const stays = tab.address() === address;
   /** Why the page at `now` is not read or pressed. */
-  const whyNot = async (now = tab.address()): Promise<ListGoesOn | undefined> => {
+  const whyNot = async (
+    stop: AbortSignal,
+    now = tab.address(),
+  ): Promise<ListGoesOn | undefined> => {
     if (stop.aborted) return "more";
     const left = watch.why() ?? (stays ? undefined : "away");
     if (left !== undefined) return left;
-    if (refusalOf(now) !== undefined || new URL(now).host !== site) return "away";
+    if (refusalOf(now) !== undefined || !onConfirmedSite(now, [address])) return "away";
     // The press to read on asks for their yes again.
     return (await tab.agreed(site)) ? undefined : "more";
   };
-  const reads = async (had: ReadonlySet<string>): Promise<ListNext | typeof UNREADABLE> => {
-    const before = await whyNot();
+  const reads = async ({ had, stop }: Reading): Promise<ListNext | typeof UNREADABLE> => {
+    const before = await whyNot(stop);
     if (before !== undefined) return { ends: before };
     const read = await tab.read(had);
     const left = watch.why();
     if (left !== undefined) return { ends: left };
     if ("refused" in read) return read.refused === "signIn" ? { ends: "signIn" } : UNREADABLE;
-    const after = await whyNot(read.address);
+    const after = await whyNot(stop, read.address);
     return after === undefined ? read : { ends: after };
   };
-  const once = async (had: ReadonlySet<string>): Promise<ListNext> => {
-    const read = await reads(had);
+  const once = async (ask: Reading): Promise<ListNext> => {
+    const read = await reads(ask);
     return "refused" in read ? { ends: "away" } : read;
   };
   return { whyNot, reads, once };
 }
 
-/** Reads what a press brought, once it differs from what stood `before` and stays the same. */
+/** The links of a page that are jobs, by those the search `had`, or all of them while it has none. */
+const jobsIn = (read: ListRead, had: ReadonlySet<string>): ReadonlySet<string> =>
+  had.size === 0 ? linksIn(read) : read.page.jobLinks(had);
+
+/** What stands after a press that showed nothing. */
+const WITH_MORE = (hasMore: boolean | undefined): ListGoesOn => {
+  // Nobody knows what stands on a page that can't be read.
+  if (hasMore === undefined) return "more";
+  return hasMore ? "byHand" : "end";
+};
+
+/**
+ * Reads what a press brought, once the page shows a job it did not show `before` and stays the same.
+ * Until then it may say no more than that it loads.
+ */
 async function readsNew(
-  { tab, stop, watch }: Following,
+  { tab, watch }: Following,
   reads: ReturnType<typeof checkedReads>["reads"],
-  { had, before, pace }: { had: ReadonlySet<string>; before: ListRead; pace: Pace | undefined },
+  { ask, before, pace }: { ask: Reading; before: ListRead; pace: Pace | undefined },
 ): Promise<ListNext> {
+  const { stop } = ask;
   let ends: ListGoesOn | undefined;
   const read = async (): Promise<PageRead> => {
-    const next = await reads(had);
+    const next = await reads(ask);
     if (!("ends" in next)) return next;
     ends = next.ends;
     return UNREADABLE;
   };
   const hold = { stands: () => ends === undefined && watch.why() === undefined };
-  const isNew = (page: ListRead) => !isSame(page, before);
+  const stood = linksIn(before);
+  const isNew = (page: ListRead) => !jobsIn(page, ask.had).isSubsetOf(stood);
   const drawn = await readDrawn(read, hold, { stop, isNew, ...pace });
   if ("refused" in drawn) return { ends: watch.why() ?? ends ?? REFUSED[drawn.refused] };
-  if (isNew(drawn)) return drawn;
-  return { ends: (await tab.hasMore()) ? "byHand" : "end" };
+  // Its jobs may have addresses unlike those before them, so a turn looks at any new link.
+  if (!linksIn(drawn).isSubsetOf(stood)) return drawn;
+  if (drawn.address === before.address) return { ends: WITH_MORE(await tab.hasMore()) };
+  // A page of its own can show nothing but jobs from before, and the next one others.
+  return jobsIn(drawn, ask.had).size > 0 ? drawn : { ends: "empty" };
 }
 
-/** Follows the list on the page at `address`, which `tab` shows, until `stop` aborts. */
+/** Follows the list on the page at `address`, which `tab` shows, until its end. */
 export function followsList(
   tab: ListTab,
-  { address, stop, pace }: { address: string; stop: AbortSignal; pace?: Pace },
+  { address, pace }: { address: string; pace?: Pace },
 ): ListAhead {
   const watch = watchOf(tab.tells);
-  const following = { tab, address, stop, watch };
+  const following = { tab, address, watch };
   const { whyNot, reads, once } = checkedReads(following);
   /** Runs `step`, which a stop, a press of the person's or a tab that closes can cut off. */
-  const unlessLeft = async <T>(step: () => Promise<T>): Promise<T | { ends: ListGoesOn }> => {
+  const unlessLeft = async <T>(
+    stop: AbortSignal,
+    step: () => Promise<T>,
+  ): Promise<T | { ends: ListGoesOn }> => {
     try {
       return await step();
     } catch (error) {
@@ -271,19 +306,20 @@ export function followsList(
   const mayDrive = () => {
     if (watch.why() !== undefined) throw new PersonsTab();
   };
-  const next = async ({ had, most }: Asked): Promise<ListNext> => {
-    const before = await once(had);
+  const next = async ({ most, ...ask }: Asked): Promise<ListNext> => {
+    const before = await once(ask);
     if ("ends" in before) return before;
-    const scope = { sites: [address], most, ended: stop, mayDrive, taken: watch.signal };
+    const scope = { sites: [address], most, ended: ask.stop, mayDrive, taken: watch.signal };
     const pressed = await tab.press(scope, watch.expects);
-    if (pressed === "acted") return readsNew(following, reads, { had, before, pace });
+    if (pressed === "acted") return readsNew(following, reads, { ask, before, pace });
     return { ends: watch.why() ?? (pressed === "none" ? "end" : pressed) };
   };
-  const mayGoOn = async () => (await whyNot()) !== undefined || tab.hasMore();
+  const mayGoOn = async (stop: AbortSignal) => (await whyNot(stop)) !== undefined || tab.hasMore();
   return {
-    again: ({ had }) => unlessLeft(() => once(had)),
-    next: (ask) => unlessLeft(() => next(ask)),
-    after: async () => ((await unlessLeft(mayGoOn)) === false ? "end" : "more"),
+    again: (ask) => unlessLeft(ask.stop, () => once(ask)),
+    next: (ask) => unlessLeft(ask.stop, () => next(ask)),
+    after: async (stop) =>
+      (await unlessLeft(stop, () => mayGoOn(stop))) === false ? "end" : "more",
     onLeft: watch.onLeft,
     end: watch.end,
   };

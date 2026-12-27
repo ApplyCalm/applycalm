@@ -116,6 +116,11 @@ export type Look = typeof LookSchema.Type;
 /** Whether the AI is at work on a look: it searches the web, reads a page or compares jobs. */
 export const lookWorks = ({ stage }: Pick<Look, "stage">): boolean =>
   stage === "searching" || stage === "reading" || stage === "judging";
+/** Whether two addresses are of one page. A site may note the job looked at in the rest of it. */
+export const onePage = (address: string, other: string): boolean => {
+  const [one, two] = [new URL(address), new URL(other)];
+  return one.host === two.host && one.pathname === two.pathname;
+};
 /** A look, or null for a job search that has none or is gone. */
 export const parseLook = Schema.decodeUnknownSync(Schema.NullOr(LookSchema));
 

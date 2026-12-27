@@ -12,7 +12,7 @@ import type { ConfirmedProvider } from "../../src/main/cv-import-run.ts";
 import { findFlow, type FindFlowOptions } from "../../src/main/find-flow.ts";
 import type { Asked, ListNext } from "../../src/main/find-more.ts";
 import type { NotOpened } from "../../src/main/find-open.ts";
-import type { OpenPage, PageRead } from "../../src/main/find-page.ts";
+import type { Held, OpenPage, PageRead } from "../../src/main/find-page.ts";
 import { runAgent } from "../../src/main/run-agent.ts";
 import { settingsKeeper } from "../../src/main/settings-store.ts";
 import { openWorkspace } from "../../src/main/workspace.ts";
@@ -150,6 +150,8 @@ const nothingSeen = () => ({
   /** How often the app asked for more of the list, and how many lists it follows now. */
   shown: 0,
   follows: 0,
+  /** How many it began to follow. */
+  followed: 0,
   changes: 0,
   opened: [] as string[],
   failures: [] as unknown[],
@@ -213,17 +215,26 @@ const pageFor = (seen: Seen, given: Given): OpenPage => ({
   },
   stays: () => {
     seen.stays += 1;
-    return given.staysFails ? Promise.reject(new Error("No page opened")) : Promise.resolve();
+    return given.staysFails
+      ? Promise.reject(new Error("No page opened"))
+      : Promise.resolve({ follow: followedIn(seen, given) });
   },
-  follow: () => {
+  ...given.page,
+});
+
+/** The list on that page as it goes on, as the test says. */
+const followedIn =
+  (seen: Seen, given: Given): Held["follow"] =>
+  () => {
     seen.follows += 1;
+    seen.followed += 1;
     const next = async (ask: Asked): Promise<ListNext> => {
       seen.shown += 1;
       return given.shows?.(ask, seen.shown, seen) ?? { ends: "end" };
     };
     return {
       next,
-      again: ({ had }) => next({ had, most: 0 }),
+      again: (ask) => next({ ...ask, most: 0 }),
       after: () => Promise.resolve(given.after ?? "end"),
       onLeft: (heard) => {
         seen.leaves = heard;
@@ -232,9 +243,7 @@ const pageFor = (seen: Seen, given: Given): OpenPage => ({
         seen.follows -= 1;
       },
     };
-  },
-  ...given.page,
-});
+  };
 
 export async function flowOn(given: Given = {}) {
   const folder = mkdtempSync(join(tmpdir(), "applycalm-find-flow-"));
