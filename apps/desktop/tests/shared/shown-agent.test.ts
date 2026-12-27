@@ -8,7 +8,13 @@ import { searchModelOf, shownAgentOf, startsWith } from "../../src/shared/shown-
 
 const PI: Settings = { language: "en", appearance: "light", piModel: "openai/sample" };
 const CODEX: Agent = { account: null, model: null, effort: "high", serviceTier: null };
-const search = (agent: Agent, ownAgent = true) => ({ id: "1", name: "Maps", agent, ownAgent });
+const search = (agent: Agent, ownAgent = true) => ({
+  id: "1",
+  name: "Maps",
+  agent,
+  ownAgent,
+  look: null,
+});
 const shown = (agent: Partial<Agent>) =>
   shownAgentOf(startsWith(PI, search({ ...CODEX, ...agent })));
 

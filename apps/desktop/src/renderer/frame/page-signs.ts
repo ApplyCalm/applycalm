@@ -25,6 +25,8 @@ import { lastCodex, lastTool, savedPath } from "../settings/providers/last-answe
 import { codexStatus } from "../settings/providers/provider-status.ts";
 import { providerName } from "../settings/providers/provider-words.ts";
 import { useFrameData } from "./frame-data.ts";
+import { lookSign } from "./look-sign.ts";
+import { useSeen } from "./visits.ts";
 
 interface Row {
   readonly id: string;
@@ -151,7 +153,8 @@ export function withSigns<Page extends object & { readonly id: string }>(
 
 /**
  * The signs of `pages`, where `rows` are Working on's. A preview page, which reads no workspace,
- * shows none. While the agent works, Workspace opens the application it works on.
+ * shows none. While the agent works, Workspace opens the application it works on, and Find jobs the
+ * list that is being read or that the person has not seen.
  */
 export function useSignedPages(
   pages: readonly NavigationItem[],
@@ -160,7 +163,8 @@ export function useSignedPages(
 ): Signed {
   const { t } = useTranslation();
   const locale = useLocale();
-  const { base, cvImport, line, threads, workingOn } = useFrameData();
+  const { base, cvImport, line, threads, workingOn, searches = [] } = useFrameData();
+  const seen = useSeen();
   const known = useKnownProviders();
   const cv = importSign(t, cvImport, locale);
   if (threads === undefined) return withSigns(t, pages, { cv, jobs: undefined });
@@ -170,10 +174,13 @@ export function useSignedPages(
   const at = atWorkNow(line, workingOn);
   const total = count(waiting.asks + waiting.ready, locale);
   const works = { kind: "works", words: t("frame.signs.agentWorks") } as const;
+  const look = lookSign(t, locale, searches, seen);
+  const list = look?.search === undefined ? {} : { href: `${base}find/${look.search}` };
   const signs: Signs = {
     ...(words === undefined
       ? {}
       : { applications: { sign: { kind: "count", count: total, words } } }),
+    ...(look && { find: { sign: look.sign, ...list } }),
     ...(at === undefined ? {} : { workspace: { sign: works, href: `${base}workspace/${at}` } }),
     ...(trouble && { settings: { sign: { kind: "warning", words: troubleWords(t, trouble) } } }),
   };

@@ -46,19 +46,28 @@
         ["tiles", "Map Tiles Engineer", "Remote", "Rust, and map tiles."],
         ["office", "Office Manager", "Vienna", "You run our office in Vienna."],
       ];
-      const drawn = openings.map(([query, title, place, words]) => {
-        const job = document.createElement("div");
-        job.className = "job";
-        const link = document.createElement("a");
-        link.href = `employer?${query}`;
-        link.textContent = title;
-        const about = document.createElement("p");
-        about.textContent = `Kestrel Maps · ${place}`;
-        const more = document.createElement("p");
-        more.textContent = words;
-        job.append(link, about, more);
-        return job;
-      });
+      // The same page with twelve openings, more than one yes may start.
+      const many = Array.from({ length: 12 }, (_, at) => [
+        `editor-${at + 1}`,
+        `Map Editor ${at + 1}`,
+        "Vienna",
+        "You edit our maps.",
+      ]);
+      const drawn = (location.search === "?many" ? many : openings).map(
+        ([query, title, place, words]) => {
+          const job = document.createElement("div");
+          job.className = "job";
+          const link = document.createElement("a");
+          link.href = `employer?${query}`;
+          link.textContent = title;
+          const about = document.createElement("p");
+          about.textContent = `Kestrel Maps · ${place}`;
+          const more = document.createElement("p");
+          more.textContent = words;
+          job.append(link, about, more);
+          return job;
+        },
+      );
       addEventListener("load", () => {
         requestAnimationFrame(() => document.getElementById("openings").replaceChildren(...drawn));
       });

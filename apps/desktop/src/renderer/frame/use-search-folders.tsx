@@ -9,6 +9,7 @@ import { useLocale } from "../i18n.ts";
 import type { Listed } from "../preview/model.ts";
 import { statusMark, statusWord } from "../workspace/words.ts";
 import { useFrameData } from "./frame-data.ts";
+import { FolderLook } from "./FolderLook.tsx";
 import { useFoldedSearches } from "./pane-store.ts";
 import { searchMenuId } from "./SearchActions.tsx";
 import { NO_SEARCH, searchFolders } from "./search-groups.ts";
@@ -61,6 +62,7 @@ export function useSearchFolders<R extends Row>(rows: readonly R[]): Folder<R>[]
       open: !folded.has(id),
       onOpen: (open) => fold(id, open),
       empty: t("frame.nothingInProgress"),
+      doing: search && <FolderLook search={search} />,
       waiting: <Waiting applications={workingOn.filter((job) => ids.has(job.id))} />,
       actions:
         search === undefined

@@ -1,5 +1,5 @@
 // The page's calls for finding jobs (ARCHITECTURE §6.6), which preload.ts gives it with the rest.
-import { ipcRenderer } from "electron";
+import { ipcRenderer, type IpcRendererEvent } from "electron";
 import {
   FIND_CHANNELS,
   type FindBridge,
@@ -35,5 +35,10 @@ export const findBridge: FindBridge = {
     const receive = () => listener();
     ipcRenderer.on(FIND_CHANNELS.changed, receive);
     return () => ipcRenderer.off(FIND_CHANNELS.changed, receive);
+  },
+  onShowLook: (listener) => {
+    const receive = (_event: IpcRendererEvent, raw: unknown) => listener(parseSearchId(raw));
+    ipcRenderer.on(FIND_CHANNELS.show, receive);
+    return () => ipcRenderer.off(FIND_CHANNELS.show, receive);
   },
 };

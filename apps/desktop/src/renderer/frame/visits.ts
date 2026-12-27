@@ -2,6 +2,8 @@
 // keeps threadLastVisitedAtById, so a row can say that something waits there since.
 import { useEffect, useSyncExternalStore } from "react";
 import { Option, Schema } from "effect";
+import type { Look } from "../../shared/find-jobs.ts";
+import type { SavedSearch } from "../../shared/searches.ts";
 import { usePageShown } from "../page-shown.ts";
 import type { Listed } from "../preview/model.ts";
 
@@ -59,6 +61,32 @@ function keep(visits: Visits): void {
 }
 
 export const markUnread = (id: string): void => keep(withUnread(visitsNow(), id));
+
+const lookKey = (search: string): string => `look-${search}`;
+
+/** Whether a look of this search ended, and the person has not opened its list since. */
+export function lookUnseen(
+  visits: Visits,
+  { id, look }: Pick<SavedSearch, "id" | "look">,
+): boolean {
+  if (look === null || look.works || look.lookedAt === null) return false;
+  return visits[lookKey(id)] !== look.lookedAt;
+}
+
+export const useSeen = (): Visits => readVisits(useSyncExternalStore(watch, kept));
+
+/** Counts the list of a look that ended as seen, once the person has it in view. */
+export function useSeesLook({
+  id,
+  stage,
+  lookedAt,
+}: Pick<Look, "id" | "stage" | "lookedAt">): void {
+  const shown = usePageShown();
+  const ended = stage !== "reading" && stage !== "judging";
+  useEffect(() => {
+    if (shown && ended && lookedAt !== null) keep(withVisit(visitsNow(), lookKey(id), lookedAt));
+  }, [shown, ended, id, lookedAt]);
+}
 
 /**
  * The visits, which the open application's row joins at each change the person has it in view for.

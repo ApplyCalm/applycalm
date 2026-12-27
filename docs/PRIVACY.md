@@ -23,7 +23,7 @@ The folder holds:
 - a copy of each job description, and the tailored CV and answers you used for it, with a copy of your own CV file if you sent that one. A copy you make to try another CV for the same job has its own tailored CV and answers. ApplyCalm makes its PDF anew and copies no CV file to it
 - when an application goes on by itself after a usage limit, if you asked for that, whether that ended early, and what your AI tool said as it reached the limit
 - the day of each follow-up reminder. Its notification names no company or role
-- what you look for in each search on **Find jobs**, the jobs it found with their words, addresses and how each fits, and the sites whose lists you let the AI read. Deleting the job search deletes its jobs
+- what you look for in each search on **Find jobs**, the jobs it found with their words, addresses and how each fits, and the sites whose lists you let the AI read. Deleting the job search deletes its jobs, and the question before it says so
 - the CV you chose for each job you started from that list, and whether the agent may adjust it. Deleting the application deletes it
 - the employers you follow, the words you limit them by, and the title and place of each job on their public lists, with which ones you started or dismissed
 - the steps the agent took on each application, by name, without what it typed

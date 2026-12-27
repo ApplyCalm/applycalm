@@ -23,6 +23,8 @@ export interface Folder<R extends { readonly id: string }> {
   readonly onOpen: (open: boolean) => void;
   /** Said in place of the rows of an open folder that has none. */
   readonly empty: string;
+  /** What goes on in the folder itself, said while it is open too. */
+  readonly doing?: ReactNode;
   /** What a row folded away asks of the person. */
   readonly waiting: ReactNode;
   /** What the person can do with a folder they named. */
@@ -131,6 +133,7 @@ function Heading({ folder, list, menu, onPick }: HeadingProps) {
         <span
           className={`flex shrink-0 items-center gap-2 ${actions ? "group-hover:opacity-0 group-has-focus-visible:opacity-0" : ""}`}
         >
+          {folder.doing}
           {open ? null : folder.waiting}
           {open ? null : <span className="font-normal tabular-nums">{folder.count}</span>}
           <Icon icon={open ? ChevronDown : ChevronRight} pointing={!open} />

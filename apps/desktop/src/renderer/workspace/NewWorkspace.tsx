@@ -1,4 +1,4 @@
-import { BookmarkPlus, Building2, Link, LoaderCircle } from "lucide-react";
+import { BookmarkPlus, Building2, Link, LoaderCircle, SearchCheck } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { type ReactNode, use, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
@@ -8,6 +8,7 @@ import { SearchCrumb } from "../applications/SearchCrumb.tsx";
 import { useKnownSearch } from "../applications/use-known-search.ts";
 import { AppFrame } from "../frame/AppFrame.tsx";
 import { useFrameData } from "../frame/frame-data.ts";
+import { FIND_ROUTE } from "../find/find-route.ts";
 import { AgentPane } from "./AgentPane.tsx";
 import { PageAddressContext } from "../frame/page-address.ts";
 import { cliOf } from "../../shared/settings.ts";
@@ -26,6 +27,7 @@ import { ASKED, menuAsked } from "./menu-ask.ts";
 import { dropPick, usePickedHere } from "./picked-here.ts";
 import { SearchAgentLine } from "./SearchAgentLine.tsx";
 import { LiveBrowserPane } from "./LiveBrowser.tsx";
+import { PageLink } from "./PageLink.tsx";
 import { goesToWords } from "./handover-words.ts";
 import { HandoverNote, TrainingNote } from "./TrainingNote.tsx";
 import { cliWords, providerName } from "../settings/providers/provider-words.ts";
@@ -133,6 +135,7 @@ function AddJob({ links, note }: AddJobProps) {
             <Way icon={BookmarkPlus} text={t("start.browse")} />
           </ul>
           <p className="text-small text-ink-muted">{t("start.next")}</p>
+          <PageLink icon={SearchCheck} to={FIND_ROUTE} words={t("findJobs.title")} />
         </>
       )}
       {note}

@@ -9,6 +9,7 @@ import { count, isolated } from "../format.ts";
 import { useLocale } from "../i18n.ts";
 import { pickerWords } from "../picker-words.ts";
 import { PageLink } from "../workspace/PageLink.tsx";
+import { addCvFrom } from "./find-route.ts";
 import type { JobCv, JobCvs, OfferedCv } from "./start-cvs.ts";
 
 interface RowProps {
@@ -112,12 +113,12 @@ export function StartCvs({ chosen, cvs, disabled, onPick }: StartCvsProps) {
 }
 
 /** What the person does with no CV yet. Their ticks stay for when they come back. */
-export function NoCvYet() {
+export function NoCvYet({ search }: { readonly search: string }) {
   const { t } = useTranslation();
   return (
     <div className="flex flex-col items-start gap-2">
       <p className="text-body">{t("findJobs.start.noCv")}</p>
-      <PageLink to="cv/import" words={t("findJobs.state.addCv")} />
+      <PageLink to={addCvFrom(search)} words={t("findJobs.state.addCv")} />
     </div>
   );
 }

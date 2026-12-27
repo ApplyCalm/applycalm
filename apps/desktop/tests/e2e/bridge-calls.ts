@@ -190,6 +190,7 @@ export const CALLS: Record<keyof Window["applycalm"], true> = {
   listSites: true,
   forgetSite: true,
   onLooksChanged: true,
+  onShowLook: true,
   listFollowed: true,
   followEmployer: true,
   followState: true,

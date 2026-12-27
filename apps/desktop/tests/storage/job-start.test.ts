@@ -264,7 +264,13 @@ void test("a job starts with the account the page showed, and not once Settings 
     const account = setupIdOf("claude", 2);
     await workspace(changeSearchAgent(id, {}, () => ({ ...pick, account })));
     const agent = { ...pick, account, cli: "claude", model: "claude/opus" } as const;
-    const search: SavedSearch = { id: String(id), name: "Remote", ownAgent: true, agent };
+    const search: SavedSearch = {
+      id: String(id),
+      name: "Remote",
+      ownAgent: true,
+      agent,
+      look: null,
+    };
     const [settings = CODEX] = WITH_SETUPS;
     const to = shownAgentOf(startsWith(settings, search));
     assert.equal(to.account, account);

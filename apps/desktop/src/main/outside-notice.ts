@@ -3,18 +3,17 @@
 import type { TFunction } from "i18next";
 import type { OutsideJob } from "../shared/outside-agents.ts";
 import { aboutWords } from "./notice-words.ts";
-import type { Banner, NoticeOptions } from "./notices.ts";
-import type { DrawBanner } from "./telling.ts";
+import type { Banner } from "./notices.ts";
+import { oneBanner, type OneBannerOptions } from "./one-banner.ts";
 
-interface OutsideNoticeOptions extends Pick<NoticeOptions, "mode" | "inFront" | "beep"> {
-  readonly draw: DrawBanner;
+interface OutsideNoticeOptions extends OneBannerOptions {
   readonly t: TFunction;
   /** Brings the app to the front on the page with the card. */
   readonly open: () => void;
 }
 
 /** Tells of the job that waits from now on, once, and takes its notification back as it goes. */
-export function outsideNotice({ mode, inFront, beep, draw, t, open }: OutsideNoticeOptions) {
+export function outsideNotice({ t, open, ...ways }: OutsideNoticeOptions) {
   let shown: (Banner & { readonly card: number }) | undefined;
   const close = () => {
     shown?.close();
@@ -25,18 +24,12 @@ export function outsideNotice({ mode, inFront, beep, draw, t, open }: OutsideNot
     if (job?.card !== shown?.card) close();
     if (job === undefined || job.card === told) return;
     told = job.card;
-    const how = mode();
-    const sound = how === "sound" || how === "both";
-    if (inFront() || how === "sound") {
-      if (sound) beep();
-      return;
-    }
-    if (how === "off") return;
     const words = { title: t("notice.outsideJob"), body: aboutWords(t, job) };
     const press = () => {
       close();
       open();
     };
-    shown = { card: job.card, ...draw({ application: undefined, ...words }, sound, press) };
+    const banner = oneBanner(ways, words, press);
+    shown = banner && { card: job.card, ...banner };
   };
 }

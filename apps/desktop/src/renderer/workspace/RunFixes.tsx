@@ -1,7 +1,7 @@
 // The buttons that settle the end of a run or a refused import. Each opens a place the app already
 // has: a page of Settings, My profile, a new application, or the agent menu of the page.
 import { Bot, Download, FilePlus, Settings, SquarePen, UserRound } from "lucide-react";
-import { useContext } from "react";
+import { type ReactNode, useContext } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@applycalm/ui";
 import { importFrom } from "../cv-import/import-route.ts";
@@ -34,9 +34,11 @@ interface FixButtonProps {
   readonly fix: Fix;
   /** Off for a moment, while a press beside it is saved. */
   readonly off: boolean;
+  /** The agent menu itself, in place of the button that opens the page's. */
+  readonly picker?: ReactNode;
 }
 
-function FixButton({ fix, off }: FixButtonProps) {
+function FixButton({ fix, off, picker }: FixButtonProps) {
   const { t } = useTranslation();
   const address = useContext(PageAddressContext);
   if (fix.kind === "addCv") {
@@ -58,6 +60,7 @@ function FixButton({ fix, off }: FixButtonProps) {
       />
     );
   }
+  if (picker !== undefined) return picker;
   return (
     <Button size="small" icon={Bot} aria-disabled={off} onClick={off ? undefined : openAgentMenu}>
       {fix.kind === "agent" ? t("run.fix.agent") : t("run.fix.menu")}
@@ -68,15 +71,16 @@ function FixButton({ fix, off }: FixButtonProps) {
 type RunFixesProps = Parameters<typeof fixesOf>[1] & {
   readonly reason: Parameters<typeof fixesOf>[0];
   readonly off?: boolean;
+  readonly picker?: ReactNode;
 };
 
-export function RunFixes({ reason, off = false, ...ended }: RunFixesProps) {
+export function RunFixes({ reason, off = false, picker, ...ended }: RunFixesProps) {
   const fixes = fixesOf(reason, ended);
   if (fixes.length === 0) return null;
   return (
     <div className="flex flex-wrap items-center gap-2" data-part="run-fixes">
       {fixes.map((fix) => (
-        <FixButton key={fix.kind} fix={fix} off={off} />
+        <FixButton key={fix.kind} fix={fix} off={off} picker={picker} />
       ))}
     </div>
   );

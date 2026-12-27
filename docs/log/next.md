@@ -906,3 +906,7 @@ The numbers up to 979 are left for other branches.
 984. Open the review of a CV import at its top after a long wait, whatever the page had scrolled to.
 985. Say in the set-up that Skip leaves a CV import at work, and where the person finds it again.
 986. Let a close of the window in the seconds while the app already quits do nothing. It hides the window or asks once more now (`window-close.ts`, `quit-ask.ts`).
+
+The number 966 is left for another branch.
+
+967. Say on the phone's CV card why it asks again though the person chose a CV in Find jobs. The computer's card says that the CV is gone, that it changed or which wish has a gap (`AsksAgain` in `Cards.tsx`).

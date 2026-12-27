@@ -59,14 +59,15 @@ export function useWorkingOn(): Working & Pick<FrameData, "listFailed" | "readAg
     reload();
     addEventListener("hashchange", reload);
     const stop = window.applycalm.onJobChanged((id) => void reads.read(readLists(), { job: id }));
-    const stopSearches = window.applycalm.onSearchesChanged(
-      () => void reads.read(readLists(), "searches"),
-    );
+    const searches = () => void reads.read(readLists(), "searches");
+    const stopSearches = window.applycalm.onSearchesChanged(searches);
+    const stopLooks = window.applycalm.onLooksChanged(searches);
     return () => {
       reads.stop();
       removeEventListener("hashchange", reload);
       stop();
       stopSearches();
+      stopLooks();
     };
   }, [untitled]);
   useEffect(() => {

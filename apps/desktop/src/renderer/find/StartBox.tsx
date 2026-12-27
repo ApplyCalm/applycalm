@@ -2,7 +2,7 @@
 // profile under it (screen 1 of the approved design). Nothing here goes to the AI yet.
 import { FOCUS, Icon, IconButton, inputDirection } from "@applycalm/ui";
 import { ArrowUp, Plus } from "lucide-react";
-import { type KeyboardEvent, useRef, useState } from "react";
+import { type KeyboardEvent, type ReactNode, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { WISH_MAX } from "../../shared/find-jobs.ts";
 import { count } from "../format.ts";
@@ -61,6 +61,8 @@ interface StartBoxProps {
   /** Saves the search with these wishes and opens the browser beside it. */
   readonly onSend: (wishes: readonly string[]) => void;
   readonly sending: boolean;
+  /** The menu of the agent that reads the list. */
+  readonly agent: ReactNode;
 }
 
 function WishField({ sought, onSend }: { readonly sought: Sought; readonly onSend: () => void }) {
@@ -101,7 +103,7 @@ function Trouble({ why }: { readonly why: Sought["trouble"] }) {
   );
 }
 
-export function StartBox({ sought, onSend, sending }: StartBoxProps) {
+export function StartBox({ sought, onSend, sending, agent }: StartBoxProps) {
   const { t } = useTranslation();
   const { chips, press, add, text, trouble, all } = sought;
   const ready = !sending && (text.trim() !== "" || chips.some(({ on }) => on));
@@ -124,7 +126,8 @@ export function StartBox({ sought, onSend, sending }: StartBoxProps) {
         }}
       >
         <WishField sought={sought} onSend={send} />
-        <div className={`${FOOT} justify-end`}>
+        <div className={`${FOOT} justify-between`}>
+          <div className="min-w-0">{agent}</div>
           <IconButton
             type="submit"
             icon={ArrowUp}

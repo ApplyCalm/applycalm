@@ -103,6 +103,8 @@ export async function flowOn(given: Given = {}) {
     stays: 0,
     changes: 0,
     failures: [] as unknown[],
+    /** What the person heard of each look that ended. */
+    told: [] as string[],
     /** Where the person went in the browser since. */
     address: undefined as string | undefined,
   };
@@ -137,6 +139,7 @@ export async function flowOn(given: Given = {}) {
     changed: () => {
       seen.changes += 1;
     },
+    told: (search, news) => seen.told.push(`${search} ${news}`),
     failed: (error) => seen.failures.push(error),
   });
   const look = async (search: number) => {

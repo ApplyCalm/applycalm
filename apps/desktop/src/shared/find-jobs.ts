@@ -211,6 +211,7 @@ export const FIND_CHANNELS = {
   sites: "find:sites",
   forgetSite: "find:forget-site",
   changed: "find:changed",
+  show: "find:show",
 } as const;
 
 /** The part of what the preload script gives the page that finds jobs. */
@@ -239,4 +240,6 @@ export interface FindBridge {
   readonly forgetSite: (site: string) => Promise<void>;
   /** Calls `listener` when a look or its jobs change. */
   readonly onLooksChanged: (listener: () => void) => () => void;
+  /** Calls `listener` with the search whose notification the person pressed. */
+  readonly onShowLook: (listener: (search: string) => void) => () => void;
 }

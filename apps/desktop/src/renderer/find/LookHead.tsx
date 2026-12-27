@@ -1,11 +1,13 @@
 // The top of a search's pane: its name, what is being read, and the chips that sort its list.
-import { Button, FOCUS, Icon, SearchPicker, SidebarButton } from "@applycalm/ui";
+import { Button, FOCUS, Icon, IconButton, SearchPicker, SidebarButton } from "@applycalm/ui";
 import type { TFunction } from "i18next";
-import { ArrowLeft, ExternalLink, LoaderCircle, Plus, Square } from "lucide-react";
-import type { ReactNode } from "react";
+import { ArrowLeft, Ellipsis, ExternalLink, LoaderCircle, Plus, Square } from "lucide-react";
+import { type ReactNode, use } from "react";
 import { useTranslation } from "react-i18next";
 import { type Look, WISH_MAX, WISHES_MAX } from "../../shared/find-jobs.ts";
 import { count, isolated, type Locale } from "../format.ts";
+import { RowMenuContext } from "../frame/row-menu.ts";
+import { searchMenuId } from "../frame/SearchActions.tsx";
 import { useLocale } from "../i18n.ts";
 import { pickerWords } from "../picker-words.ts";
 import { ADD_CHIP, ADD_ITEM, Chip, Chips } from "./Chips.tsx";
@@ -13,9 +15,17 @@ import { FIND_ROUTE } from "./find-route.ts";
 import type { Chip as Used, FoundList, Offer } from "./found-list.ts";
 import type { LookActions } from "./look-actions.ts";
 
+interface ListHeaderProps {
+  readonly title: string;
+  /** The search whose menu it has, once there is one. */
+  readonly search?: string;
+  readonly end?: ReactNode;
+}
+
 /** The name of the search under the way back to Find jobs, as an application names its search. */
-export function ListHeader({ title, end }: { readonly title: string; readonly end?: ReactNode }) {
+export function ListHeader({ title, search, end }: ListHeaderProps) {
   const { t } = useTranslation();
+  const menu = use(RowMenuContext);
   return (
     <header className="flex shrink-0 items-start gap-2 px-4 pt-3">
       <SidebarButton />
@@ -32,6 +42,14 @@ export function ListHeader({ title, end }: { readonly title: string; readonly en
         </h1>
       </div>
       {end}
+      {search === undefined || menu === undefined ? null : (
+        <IconButton
+          name={t("searches.actions", { name: title })}
+          icon={Ellipsis}
+          aria-haspopup="dialog"
+          onClick={(event) => menu(searchMenuId(search), event.currentTarget)}
+        />
+      )}
     </header>
   );
 }
@@ -145,7 +163,7 @@ export function LookHead({ look, list, actions }: LookHeadProps) {
   );
   return (
     <div className="flex shrink-0 flex-col gap-3 border-b border-line pb-3">
-      <ListHeader title={look.name} end={working ? stop : undefined} />
+      <ListHeader title={look.name} search={look.id} end={working ? stop : undefined} />
       <div role="status" className="flex items-center gap-2 px-4 text-small empty:hidden">
         {working ? (
           <Icon icon={LoaderCircle} className="animate-spin text-link motion-reduce:animate-none" />
@@ -154,6 +172,9 @@ export function LookHead({ look, list, actions }: LookHeadProps) {
           <span className="min-w-0 text-ink-muted wrap-anywhere">{status}</span>
         )}
       </div>
+      {working ? (
+        <p className="px-4 text-small text-ink-muted">{t("findJobs.look.goesOn")}</p>
+      ) : null}
       {look.site === null || working ? null : (
         <div className="px-4">
           <Button size="small" icon={ExternalLink} onClick={actions.openPage}>

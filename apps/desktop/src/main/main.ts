@@ -264,10 +264,10 @@ async function runSetup(
 }
 
 type RunSetup = Awaited<ReturnType<typeof runSetup>> &
+  Pick<Telling, "changed" | "look"> &
   ServedBrowser &
   Omit<ReturnType<typeof serveProviders>, "endVendors"> & {
     readonly held: HeldLines;
-    readonly changed: Telling["changed"];
     readonly active: ActiveTime;
   };
 
@@ -387,7 +387,7 @@ async function start(): Promise<void> {
   // The tab is made before the runs are served, so a download asks them which application used it.
   let runs: JobRuns | undefined;
   const tell = tellingIn(window, { workspace, settings: settings.current, text, runs: () => runs });
-  const { changed } = tell;
+  const { changed, look } = tell;
   const downloads = placeDownloads({
     workspace,
     folder,
@@ -403,7 +403,7 @@ async function start(): Promise<void> {
   serveSettings(window, loaded, settings, { text, browser, tell, workspace });
   serveProfile(window, last);
   const heard = await runSetup(playbooks, settings);
-  const setup = { ...serveUsage(window, heard, last), ...browser, held, changed };
+  const setup = { ...serveUsage(window, heard, last), ...browser, held, changed, look };
   serveCodexAccounts(window, { ...setup.providers, workspace }, settings, signIns);
   const imports = serveCvImport(window, text, { ...setup, workspace, folder });
   serveCvs(window, { ...last, messages: text, faces, drawing: join(here, "pdf-page") });

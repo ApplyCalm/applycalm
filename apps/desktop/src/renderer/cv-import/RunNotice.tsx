@@ -115,6 +115,8 @@ interface RunRefusedProps extends AgainProps {
     "reason" | "resetsAt" | "stoppedAt"
   >;
   readonly words?: RefusedWords;
+  /** The agent menu itself, on a page that has none for the button to open. */
+  readonly picker?: ReactNode;
   /** The provider with its own command line tool that ran, if one did. */
   readonly cli?: CliProvider | undefined;
   /** The account the person added that ran, if one did. */
@@ -145,7 +147,7 @@ function useRefusedTitle(reason: RefusedReason, tool: string): string {
 
 /** The agent would not run, why, and what the person can do before running it again. */
 export function RunRefused(props: RunRefusedProps) {
-  const { refused, cli, account, again, off, words: own } = props;
+  const { refused, cli, account, again, off, picker, words: own } = props;
   const { t } = useTranslation();
   const { reason, resetsAt, stoppedAt } = refused;
   const limit = useLimitWords(resetsAt, own);
@@ -193,7 +195,7 @@ export function RunRefused(props: RunRefusedProps) {
       ) : null}
       <div className="mt-2 flex flex-wrap items-center gap-2 empty:hidden">
         <Again again={again} off={off} name={own?.again} />
-        <RunFixes reason={reason} cli={cli} account={account} />
+        <RunFixes reason={reason} cli={cli} account={account} picker={picker} />
       </div>
     </Notice>
   );
