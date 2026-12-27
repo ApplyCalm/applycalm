@@ -7,6 +7,7 @@ import { withCyrillicI } from "./guard/cyrillic-i.ts";
 import { type OwnQuestion, questionIn } from "./guard/first-option.ts";
 import { holdsOdd, isPersonsField } from "./guard/odd.ts";
 import { type HeadLine, headsIn, wordsBeforeEach } from "./heads.ts";
+import { rememberingLast } from "./last-few.ts";
 import { partReader } from "./part-kind.ts";
 
 /** What a read showed of an element: its role, its accessible name or "", and its groups. */
@@ -476,13 +477,7 @@ function withBeside(
   return withUnder(read, shown);
 }
 
-const NO_LISTS: ListButtons = new Map();
-
-/**
- * Each element of `tree`, with what the read showed of it, in the order of its lines. The buttons
- * of `lists` get the words beside them as fields do.
- */
-export function elementLinesOf(tree: string, lists: ListButtons = NO_LISTS): ElementLine[] {
+function linesOf(tree: string, lists: ListButtons = new Map()): readonly ElementLine[] {
   const lines = tree.split("\n");
   const found: ElementLine[] = [];
   let open: readonly OpenGroup[] = [];
@@ -497,10 +492,9 @@ export function elementLinesOf(tree: string, lists: ListButtons = NO_LISTS): Ele
     const { ref } = element;
     const label = lists.get(ref ?? "");
     const seen = typeof label === "string" ? { ...element.seen, name: label } : element.seen;
-    const groups = open.map((group) => group.name);
     const shown = {
       ...seen,
-      ...(groups.length === 0 ? {} : { groups }),
+      ...(open.length === 0 ? {} : { groups: open.map((group) => group.name) }),
       ...(inside.length === 0 ? {} : { inList: true }),
     };
     found.push(
@@ -512,6 +506,12 @@ export function elementLinesOf(tree: string, lists: ListButtons = NO_LISTS): Ele
   }
   return withBeside(lines, found, lists);
 }
+
+/**
+ * Each element of `tree`, with what the read showed of it, in the order of its lines. The buttons
+ * of `lists` get the words beside them as fields do.
+ */
+export const elementLinesOf = rememberingLast(linesOf);
 
 // The tree each map of elements came from, as an act asks more of it than most acts need.
 const trees = new WeakMap<ReadonlyMap<string, Seen>, string>();
