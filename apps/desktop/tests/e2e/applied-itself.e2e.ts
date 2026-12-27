@@ -64,6 +64,15 @@ void test(
       });
       assert.equal(await statusNow(page), "applied");
       assert.equal(await said(page), say("feed.applied", { site: SITE }));
+      const next = line(page).getByRole("link");
+      assert.deepEqual(await next.allTextContents(), [
+        say("feed.seeApplications"),
+        say("feed.another"),
+      ]);
+      assert.deepEqual(
+        await next.evaluateAll((links) => links.map((link) => link.getAttribute("href"))),
+        ["#applications", "#workspace/new"],
+      );
       await pictures(page, "applied-ar");
       const mark = page.getByRole("button", { name: say("workspace.markApplied") });
       assert.equal(await mark.count(), 0, "an application in Applied has nothing to mark");

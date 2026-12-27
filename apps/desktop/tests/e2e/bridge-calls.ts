@@ -165,6 +165,7 @@ export const CALLS: Record<keyof Window["applycalm"], true> = {
   openEmailDraft: true,
   openPage: true,
   openSearchLink: true,
+  openAskedSite: true,
   openProviderGuide: true,
   getPhones: true,
   turnPhoneAccess: true,

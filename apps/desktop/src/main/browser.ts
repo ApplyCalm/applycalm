@@ -36,6 +36,7 @@ import { type KeptPages, type KeptTabs, keptTabs } from "./kept-tabs.ts";
 import { profilePages } from "./profile-pages.ts";
 import { serveFloating } from "./floating-tab.ts";
 import { type LiveTabs, tabsForPhone } from "./live-tabs.ts";
+import { serveAskedSite } from "./asked-site-ipc.ts";
 import { serveFind } from "./page-find.ts";
 import { agentHas } from "./tab-driver.ts";
 import type { Workspace } from "./workspace.ts";
@@ -47,9 +48,11 @@ import { watchUses } from "./page-uses.ts";
 function serveNavigation(
   window: BrowserWindow,
   workspace: Workspace,
-  { persons }: OnShow,
+  onShow: OnShow & { readonly states: States },
   byPerson: ByPerson,
 ) {
+  const { persons } = onShow;
+  serveAskedSite(window, workspace, onShow);
   handle(window, CHANNELS.openPage, AddressTextSchema, async (typed) => {
     const address = addressToOpen(typed);
     if (address === undefined) return false;
@@ -452,7 +455,7 @@ export function serveBrowser(
     await Promise.all([agents ? options.personMoves(named) : undefined, move()]);
   };
   watchUses(options.personUses);
-  serveNavigation(window, workspace, onShow, byPerson);
+  serveNavigation(window, workspace, { ...onShow, states }, byPerson);
   servePlace(window, onShow.place);
   serveBar(window, now, byPerson);
   // The picture goes to the app's own page alone, and is written nowhere. One taken as the tab

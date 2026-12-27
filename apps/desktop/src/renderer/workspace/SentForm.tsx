@@ -1,18 +1,19 @@
 // The lines of a form the person sent themselves (PRD, Journey B step 9): the application moved to
 // Applied by itself, with the way back, or the site did not say, so the line offers Mark as applied.
-import { Send, Undo2 } from "lucide-react";
+import { Briefcase, Send, SquarePen, Undo2 } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import type { FeedItem } from "../preview/model.ts";
 import { Button, Icon } from "@applycalm/ui";
+import { PageLink } from "./PageLink.tsx";
 import { useRunActions } from "./run-actions.ts";
 import { When } from "./When.tsx";
 import { statusMark, statusWord } from "./words.ts";
 
 type Item<K extends FeedItem["kind"]> = Extract<FeedItem, { kind: K }>;
 
-/** A line of the feed as the held form's is, with the one button it still offers under it. */
+/** A line of the feed as the held form's is, with the buttons it still offers under it. */
 function Line({
   at,
   mark,
@@ -79,9 +80,16 @@ export function AppliedByItself({ item }: { readonly item: Item<"applied"> }) {
       words={t("feed.applied", { site: item.site })}
     >
       {back === undefined ? null : (
-        <Button icon={Undo2} pointing onClick={() => actions?.move(back)}>
-          {t("feed.moveBack", { status: statusWord(t, back) })}
-        </Button>
+        <>
+          <p className="text-small text-pretty text-ink-muted">{t("feed.appliedNext")}</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <PageLink icon={Briefcase} to="applications" words={t("feed.seeApplications")} />
+            <PageLink icon={SquarePen} to="workspace/new" words={t("feed.another")} />
+            <Button size="small" icon={Undo2} pointing onClick={() => actions?.move(back)}>
+              {t("feed.moveBack", { status: statusWord(t, back) })}
+            </Button>
+          </div>
+        </>
       )}
     </Line>
   );

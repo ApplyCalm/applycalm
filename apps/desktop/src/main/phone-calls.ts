@@ -155,6 +155,7 @@ const LISTED: ReadonlyMap<CallName, Listed> = new Map<CallName, Listed>([
   ["renamePhone", { channel: RENAME_PHONE }],
   ["answerQuestion", { channel: CHANNELS.answerQuestion }],
   ["answerSite", { channel: CHANNELS.answerSite, only: FirstSiteAnswer }],
+  ["openAskedSite", { channel: CHANNELS.openAskedSite }],
   ["chooseCv", { channel: CHANNELS.chooseCv }],
   ["skipJob", { channel: CHANNELS.skipJob }],
   ["keepCvSwitches", { channel: CHANNELS.keepCvSwitches, only: PhoneSwitches }],

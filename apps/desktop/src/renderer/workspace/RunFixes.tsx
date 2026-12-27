@@ -1,11 +1,11 @@
 // The buttons that settle the end of a run or a refused import. Each opens a place the app already
 // has: a provider's page in Settings, or the agent menu by the message box.
-import { Bot, Download, type LucideIcon, Settings } from "lucide-react";
+import { Bot, Download, FilePlus, Settings } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { Button, FOCUS, Icon } from "@applycalm/ui";
-import { useFrameData } from "../frame/frame-data.ts";
+import { Button } from "@applycalm/ui";
 import type { ProviderId } from "../../shared/providers.ts";
 import { providerName } from "../settings/providers/provider-words.ts";
+import { PageLink, type PageLinkProps } from "./PageLink.tsx";
 import { type Fix, fixesOf } from "./run-fixes.ts";
 
 /** Opens the agent menu as a press on its own button does, so it keeps its place and its keys. */
@@ -13,31 +13,14 @@ function openAgentMenu() {
   document.querySelector<HTMLElement>("[data-part=agent-picker]")?.click();
 }
 
-const SIZES = {
-  usual: "min-h-9 gap-2 px-3 text-body font-medium",
-  small: "min-h-8 gap-1.5 px-2 text-small",
-} as const;
-
-interface SettingsLinkProps {
-  readonly icon?: LucideIcon;
-  readonly size?: keyof typeof SIZES;
+interface SettingsLinkProps extends Omit<PageLinkProps, "to"> {
   readonly page: string;
-  readonly words: string;
 }
 
-/** A link to a page of Settings, which looks as the buttons beside it. */
-export function SettingsLink({ icon, size = "small", page, words }: SettingsLinkProps) {
-  const { base } = useFrameData();
-  return (
-    <a
-      href={`${base}settings${page}`}
-      className={`inline-flex w-fit items-center rounded-control border border-line-strong bg-raised text-ink ${SIZES[size]} hover:bg-lit ${FOCUS}`}
-    >
-      {icon === undefined ? null : <Icon icon={icon} />}
-      {words}
-    </a>
-  );
-}
+/** A link to a page of Settings. */
+export const SettingsLink = ({ page, ...link }: SettingsLinkProps) => (
+  <PageLink {...link} to={`settings${page}`} />
+);
 
 interface FixButtonProps {
   readonly fix: Fix;
@@ -50,6 +33,8 @@ interface FixButtonProps {
 
 function FixButton({ fix, menu, failed, off }: FixButtonProps) {
   const { t } = useTranslation();
+  if (fix.kind === "addCv")
+    return <PageLink size="usual" icon={FilePlus} to="cv/import" words={t("cvs.add")} />;
   if (fix.kind === "install" || fix.kind === "open") {
     const name = providerName(t, fix.provider);
     const account = fix.kind === "open" && fix.account !== undefined ? `/${fix.account}` : "";

@@ -2,9 +2,9 @@
 
 ## Now
 
-Read "и" and "і" as one letter in the guard's lists, as a Latin "i" in a Cyrillic word may stand for either, so that a private field of a Russian, Bulgarian or Serbian form stays with the person in that spelling (`fix/latin-i-two-ways`). The second audit of the tests is on main since [#528](https://github.com/ApplyCalm/applycalm/pull/528), and no other branch waits.
+Give each message that names a next step the button for it, as the owner asked on 2026-12-27 (`feat/open-asked-site`): the card about the employer's site opens the page it asks about, on the computer and the phone, a run with no CV leads to adding one, a failed CV import has Try again, and the line after a sent application leads on.
 
-Next, go on with the roadmap, starting with the person's own CVs on the phone.
+Then come Next 900, 881, 882 and 884, then the person's own CVs on the phone, whose computer half waits on `feat/phone-my-cvs`.
 
 Finish the [roadmap](./docs/ROADMAP.md). Until the app is built, the agent merges every pull request, including those under rule 31.
 
@@ -28,6 +28,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-27 The site card opens the page it asks about, on the computer and from the phone, and three more messages have the button for the step they name. A page opened that way, or from another one, shows on the phone also while the computer is on another screen.
 - 2026-12-27 The tax number "ПИБ" as on an ID stays the person's with any mark in or after it too, as in "ПИБ:" and "П-И-Б" ([#529](https://github.com/ApplyCalm/applycalm/pull/529)).
 - 2026-12-27 The council's second round on [#529](https://github.com/ApplyCalm/applycalm/pull/529) found that "ПИБ (as on ID card)", a Serbian tax number, went to the agent as a Ukrainian full name, and that "Iзберете година" hid the birth date over it from the guard. Both are the person's now, and a button named "Дали" is no step.
 - 2026-12-27 The guard's lists read "и" and "і" as one letter, after the council on [#529](https://github.com/ApplyCalm/applycalm/pull/529) found private fields that reading a field twice still gave the agent, and ordinary ones that it took away.
@@ -57,4 +58,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-26 The page of a Codex account says so when nothing runs at the path set for Codex.
 - 2026-12-26 In Arabic a custom model's ID starts under its name in Settings.
 - 2026-12-26 A new version of one provider's tool no longer clears the last model list of another provider that runs through the same launcher file.
-- 2026-12-26 The steps of Add provider fit in their dialog, with no sideways scrollbar and no colour cut off.

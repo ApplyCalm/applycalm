@@ -1,0 +1,83 @@
+// A message that names a next step has the button for it, as the owner asked on 2026-12-27: the
+// site card opens the page it asks about in a tab of its own, and a run that found no CV leads to
+// the page that adds one. The AI is the scripted stand-in and the pages come from the local server.
+//   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts next-steps
+import assert from "node:assert/strict";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { after, test } from "node:test";
+import { fileURLToPath } from "node:url";
+import type { Page } from "playwright-core";
+import { startFormServer } from "../forms/server.ts";
+import {
+  fakeHarnessFile,
+  freshFolder,
+  LIMIT,
+  shown,
+  startApp,
+  STEP_MS,
+  watchFront,
+} from "./app.ts";
+import { tabsAt } from "./fill-steps.ts";
+import { firstTurnCalls, send, siteCard } from "./job-steps.ts";
+import { messagesOf, type Say } from "./messages.ts";
+
+const neverInFront = watchFront();
+const forms = await startFormServer();
+after(() => forms.close());
+const shots = fileURLToPath(new URL("../../dist/e2e/next-steps", import.meta.url));
+mkdirSync(shots, { recursive: true });
+
+// Made-up data only (AGENTS.md, rule 8).
+const LINK = forms.pageUrl("employer");
+const FORM = forms.pageUrl("greenhouse");
+const tabs = (page: Page, say: Say) =>
+  page.getByRole("list", { name: say("browser.tabs") }).getByRole("listitem");
+
+for (const [language, appearance] of [
+  ["en", "light"],
+  ["ar", "dark"],
+] as const)
+  void test(
+    `in ${language} and ${appearance}, the site card opens its page, and no CV leads to adding one`,
+    LIMIT,
+    async () => {
+      const name = `${language}-${appearance}`;
+      const folder = freshFolder(`next-steps-${name}`);
+      writeFileSync(fakeHarnessFile(folder), `${JSON.stringify(firstTurnCalls(FORM))}\n`);
+      const app = await startApp(folder, { language, appearance });
+      const { page } = app;
+      const say = messagesOf(language);
+      try {
+        await send(page, say, LINK);
+        const card = await siteCard(page, say, FORM);
+        assert.equal(tabsAt(page, FORM), 0);
+        const open = card.getByRole("button", { name: say("site.open"), exact: true });
+        await shown(open);
+        await page.screenshot({ path: join(shots, `${name}-card.png`) });
+        await open.click();
+        await shown(tabs(page, say).nth(1), { timeout: STEP_MS });
+        await shown(tabs(page, say).nth(1).getByText("Job Application"), { timeout: STEP_MS });
+        // A second press shows the tab that is open, and the card still waits for the answer.
+        await open.click();
+        await shown(card.getByRole("button", { name: say("site.confirm") }));
+        await page.screenshot({ path: join(shots, `${name}-opened.png`) });
+        assert.equal(await tabs(page, say).count(), 2);
+        assert.equal(tabsAt(page, FORM), 1);
+        assert.equal(await card.getByRole("alert").count(), 0);
+        await card.getByRole("button", { name: say("site.confirm") }).click();
+        await shown(page.getByText(say("run.ended.noCv")), { timeout: STEP_MS });
+        const add = page.locator("[data-part=run-fixes]").getByRole("link");
+        assert.deepEqual(await add.allTextContents(), [say("cvs.add")]);
+        await add.scrollIntoViewIfNeeded();
+        await page.screenshot({ path: join(shots, `${name}-no-cv.png`) });
+        await add.click();
+        await shown(page.getByRole("button", { name: say("import.choose") }), { timeout: STEP_MS });
+        assert.match(page.url(), /#cv\/import$/);
+      } finally {
+        await app.close();
+      }
+    },
+  );
+
+void test("the app never came to the front while the tests ran", neverInFront);

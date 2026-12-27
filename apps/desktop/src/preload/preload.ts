@@ -91,6 +91,7 @@ const bridge: ApplyCalmBridge & FollowUpBridge & ScoutBridge = {
     parseSettings(await ipcRenderer.invoke(CHANNELS.changeSettings, change)),
   openPage: (typed) => answeredTrue(CHANNELS.openPage, typed),
   openSearchLink: (ask) => answeredTrue(CHANNELS.openSearchLink, ask),
+  openAskedSite: (card) => answeredTrue(CHANNELS.openAskedSite, card),
   placeBrowser: (bounds) => done(CHANNELS.placeBrowser, bounds),
   goBack: () => done(CHANNELS.goBack),
   goForward: () => done(CHANNELS.goForward),

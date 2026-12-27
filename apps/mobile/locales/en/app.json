@@ -122,6 +122,7 @@
   "site": {
     "question": "Is this the employer’s site?",
     "address": "The whole address",
+    "openFailed": "Couldn’t open this page. If all tabs are in use, close one and try again.",
     "ashby": "Ashby, a service employers use for job forms, saves each answer on its server as it is filled in, before you press Submit.",
     "confirm": "This is the employer’s site",
     "reject": "Not this site",
@@ -311,9 +312,13 @@
       "byPerson": "You stopped the agent. Your saved work is still on your computer.",
       "otherApplication": "You set the agent to work on another application, so it stopped work on this one. What it saved is kept.",
       "tabCrashed": "The page in the browser stopped working, so the agent stopped. Your saved work is still on your computer.",
+      "noCv": "You have no CV yet, so the agent has none to propose. Add one in ApplyCalm on your computer, then press Try again.",
       "notPublic": "ApplyCalm stopped the agent because the page is on your computer or private network, or ApplyCalm couldn’t check the site. Your saved work is still on your computer."
     },
     "site": "Confirm the site",
+    "openSite": "Open this page",
+    "openingSite": "Opening this page…",
+    "openSiteTooOld": "ApplyCalm on your computer is too old to open this page from here. Update it first.",
     "questions": "The agent has questions for you ({{number}})",
     "skip": {
       "ask": "Skip this job?",

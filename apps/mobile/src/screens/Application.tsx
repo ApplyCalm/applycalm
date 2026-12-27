@@ -243,7 +243,9 @@ function Cards({ picked, review, told, hasPage, onOpen, ...props }: CardsProps) 
       {job.questions.map((asked) => (
         <QuestionCard key={asked.number} {...props} asked={asked} />
       ))}
-      {job.site === null ? null : <SiteCard key={job.site.asked} {...props} site={job.site} />}
+      {job.site === null ? null : (
+        <SiteCard key={job.site.asked} {...props} {...{ onOpen }} site={job.site} />
+      )}
       {stopped(job) ? <StoppedCard {...props} /> : null}
       {job.inLine === true ? <InLineCard {...props} /> : null}
       {atWork ? <Working {...props} hasPage={hasPage} /> : null}
@@ -321,8 +323,8 @@ function Opened({ route, navigation }: Props) {
   const opens = () => navigation.navigate("live", route.params);
   // Back leads to the list, and not through every application before it.
   const onNext = (application: string) => navigation.replace("application", { application });
-  // A card that is about the page has the button itself.
-  const inCard = inPage(job, hasPage) !== undefined || looksOnly(job, hasPage);
+  // A card that is about a page has the button itself, and that of a site opens another page.
+  const inCard = job.site !== null || inPage(job, hasPage) !== undefined || looksOnly(job, hasPage);
   return (
     <Page pinned={<Pinned {...{ now, connection }} />}>
       <Head job={job} />

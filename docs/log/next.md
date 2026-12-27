@@ -802,3 +802,27 @@ The numbers from 648 to 684 and from 687 to 694 are left for other branches.
 877. Test that a CV approval undoes its work when the record can't be written. The two tests named for it, in `cv-approval.test.ts` and `cv-approval-own.test.ts`, stop before anything is written (council on #528).
 878. Make the `ac_qa_lookup` tests that read a slow question hold on a slow computer (`person-only.test.ts` and `person-reader.test.ts`). Two failed once on GitHub, and one on `main` before them, when the lookup passed the 5 s the app gives it. It takes about 1.1 s on the owner's computer.
 879. Read a Latin "i" in the options of a list the page draws itself as the guard reads it in a field's words. `combobox-safety.ts` calls such an option odd, so the agent cannot choose an ordinary one such as "Ваше мiсто". `first-option.ts` does the same with the options of a list with no name after a birth date, so a list of countries stays the person's (council on #529).
+880. Say at which step a provider's own tool stopped. "Claude Code couldn’t finish" gives no reason, and the app keeps none: `CliFailure` has the step, and nothing writes it down or tells it. The owner met it in an import on 2026-12-27.
+881. Show in the sidebar what is at work and what waits, on each page's own row, as the owner asked on 2026-12-27.
+882. Use the model picked in the message box for new applications and CV imports too, and take "Use for applications" out of Settings, as the owner asked on 2026-12-27.
+883. Build the CV with the agent: it asks before it reads the person's own LinkedIn, puts what it finds through the import's review, and asks for the rest, as the owner asked on 2026-12-27.
+884. Find jobs on any page, as the owner asked on 2026-12-27: the person opens a site with jobs, such as LinkedIn, and asks the agent to look there for what fits them. The agent asks what to filter by, reads the list in the tab the person watches, and shows the jobs with why each one fits. The ones the person ticks each become an application of that job search and go into the waiting line.
+
+## The walk of 2026-12-27 through every screen
+
+885. Keep a CV import when the person leaves its page. Each visit starts a new one now, and the files and entries of the last are gone (`ImportScreen.tsx`, `cv-import-ipc.ts`).
+886. Mark the row of an application whose agent stopped, as the phone does. It looks the same as one at work now (`NextStep.tsx`, `preview/model.ts`).
+887. Give every reason a run ends with its own button: My profile for an entry kept out of CVs, a new application where the text asks for one (`run-fixes.ts`). Give Settings and My profile a link wherever a text names them, as in `RunNotice.tsx`, `ModelsStatus.tsx` and `CvChanges.tsx`.
+888. Lead on from a filled form whose page closed with the app. "Review the form" answers that the page is no longer open, and nothing opens it again (`Cards.tsx`).
+889. Give the phone's card of a stopped run its next step: the sheet for a link, the time a usage limit resets, and where on the computer to sign in (`StoppedCard.tsx`).
+890. Make the "+" beside the browser's tabs open a tab, and give "No page open" a button for the job's page (`BrowserPane.tsx`, `LiveBrowser.tsx`).
+891. Put Try again where a page says "Restart ApplyCalm to try again". Eleven places do.
+892. Say when the agent ended its turn with nothing to do next, with Continue beside it. The application says "In progress" now.
+893. Stop leading with "Review the form" once a form may have been sent. "Mark as applied" is the next step then (`live-fill.ts`, `Cards.tsx`).
+894. Name the applications that hold the open pages when the line waits for one of them (`WaitingLine.tsx`, the phone's `LineCard.tsx`).
+895. Let the person read a posting before Start in Employers, and open the posting from the record of an application (`EmployerJobs.tsx`, `Record.tsx`).
+896. Lead on after an import is saved, and offer Add a CV in an empty My profile (`ImportScreen.tsx`, `Profile.tsx`).
+897. Show the reason when pin, snooze, settle or a follow-up day can't be saved. They fail with no word now (`ApplicationsScreen.tsx`).
+898. Take up the smaller flaws of that walk: Send off with no reason for an agent that can't search, no reason beside Phones when access is off, profile names that aren't links, lines in the feed with no button, and links written as text.
+899. Say what a message sent at a ready form waits for. It stands in the queue with no reason now (B24 of that walk).
+900. Give the phone's live page to the page, as the owner said on 2026-12-27 that it is no good UI. While the phone is not connected, one slim line says so and that it tries again, with Connect again at its end, and Take control, Back, Forward and Reload are left out instead of standing there off. The title says the company and not "Live page", the site is one line, and the room kept for a second line goes while there is nothing to say (`Live.tsx`, `ControlBar.tsx`, `AddressBar.tsx`, `Unreached.tsx`).

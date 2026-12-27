@@ -215,6 +215,7 @@ export const CallName = Schema.Literals([
   "listApplications",
   "startJob",
   "renamePhone",
+  "openAskedSite",
 ]);
 export type CallName = typeof CallName.Type;
 

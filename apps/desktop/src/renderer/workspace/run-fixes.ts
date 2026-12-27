@@ -11,7 +11,9 @@ export type Fix =
   | { readonly kind: "open"; readonly provider: ProviderId; readonly account?: string }
   /** Another agent, or another model or level of this one, in the agent menu. */
   | { readonly kind: "agent" }
-  | { readonly kind: "menu" };
+  | { readonly kind: "menu" }
+  /** The page that adds a CV. */
+  | { readonly kind: "addCv" };
 
 interface Ended {
   /** Whether the agent menu is on the page. An import runs with the agent Settings names. */
@@ -44,6 +46,7 @@ const levelOf =
     ended.menu ? [{ kind: "menu" }] : [openOf(provider, ended)];
 
 const FIXES: Partial<Record<RunEnd | RefusedReason, FixesOf>> = {
+  noCv: () => [{ kind: "addCv" }],
   codexMissing: () => [{ kind: "install", provider: "codex" }, AGENT],
   // An added account can have a path of its own, which its page shows.
   cliMissing: ({ cli, ...ended }) => {
