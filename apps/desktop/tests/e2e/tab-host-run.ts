@@ -63,6 +63,7 @@ export type HostRun =
   | "hold-gaps"
   | "steps"
   | "more"
+  | "more-turns"
   | "send-keys"
   | "settles"
   | "find"
@@ -190,6 +191,10 @@ export const stepsInHost = (folder: string, address: string) => runHost(folder, 
 
 /** Runs tab-host.ts's presses of what shows more of the list of jobs at `address`. */
 export const moreInHost = (folder: string, address: string) => runHost(folder, address, "more");
+
+/** Runs tab-host.ts's turns on that list: how they end, move, send, open and leave its page. */
+export const moreTurnsInHost = (folder: string, address: string) =>
+  runHost(folder, address, "more-turns");
 
 /** Runs tab-host.ts's forms the person sends with a key, on `address`, and gives how each ended. */
 export const sendKeysInHost = (folder: string, address: string) =>

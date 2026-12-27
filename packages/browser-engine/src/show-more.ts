@@ -2,8 +2,10 @@
 // more of the list (guard/more.ts, ARCHITECTURE §4.4). A change here is the owner's to read line by
 // line (AGENTS.md, rule 28).
 import type { WebContents } from "electron";
-import type { ElementHandle, Page } from "playwright-core";
+import type { ElementHandle, Frame, Page } from "playwright-core";
 import { talksBySocket } from "./agent-press.ts";
+import { boxCame } from "./boxes.ts";
+import { drawnAtFile } from "./drawn-file.ts";
 import type { Seen } from "./elements.ts";
 import { addressOf } from "./frame-site.ts";
 import { type Act, pressedByBrowser } from "./guard/act.ts";
@@ -35,7 +37,7 @@ export interface MoreScope {
   readonly taken?: AbortSignal | undefined;
 }
 
-export type MoreResult =
+type MoreAnswer =
   /** The control was pressed or its page opened. The next read shows what came of it. */
   | { readonly acted: true }
   | { readonly refused: MoreRefusal | "not_read" | "page_box" | "persons_tab" }
@@ -49,10 +51,13 @@ export type MoreResult =
   /** Why the press or the load did not happen, in Playwright's or Chromium's words. */
   | { readonly failed: string };
 
-const ACTED: MoreResult = { acted: true };
-const NEEDS_HUMAN: MoreResult = { handoff: "button_needs_human" };
-const POSTED: MoreResult = { handoff: "button_needs_human", pagePosted: true };
-const OFF_SITE: MoreResult = { handoff: "site_not_confirmed" };
+/** What came of an act, and whether the page opened a box that no act told of yet (§4.3). */
+export type MoreResult = MoreAnswer & { readonly openedBox?: true };
+
+const ACTED: MoreAnswer = { acted: true };
+const NEEDS_HUMAN: MoreAnswer = { handoff: "button_needs_human" };
+const POSTED: MoreAnswer = { handoff: "button_needs_human", pagePosted: true };
+const OFF_SITE: MoreAnswer = { handoff: "site_not_confirmed" };
 // How long a press waits for its control to show and to take a press.
 const PRESS_MS = 5000;
 
@@ -74,10 +79,14 @@ interface OnControl {
   readonly seen: Seen;
 }
 
-/** What the guard says of the control as the page shows it now, and the control. */
-async function judged(element: ElementHandle, { turn, act, tab, page, seen }: OnControl) {
-  const frame = await element.ownerFrame();
-  if (frame === null) return undefined;
+/**
+ * What the guard says of the control as the page shows it now, and the control. It is judged first by
+ * what can be read with the page where it is. Reading what is drawn in its place scrolls to it, so
+ * only a control that passes is scrolled to, and only while the tab is the agent's.
+ */
+async function judged(element: ElementHandle, frame: Frame, on: OnControl) {
+  const { turn, act, tab, page, seen } = on;
+  turn.stillAtWork();
   const read = await controlOfRef(tab, act.ref, element, seen);
   const around = await moreOnPage(element);
   // A link of a frame would take the whole tab along.
@@ -90,12 +99,20 @@ async function judged(element: ElementHandle, { turn, act, tab, page, seen }: On
   };
   const context: MoreContext = {
     page: await addressOf(frame),
+    tab: page.getURL(),
     sites: turn.sites,
     bySocket: [page, ...reachedFrom(page)].some(talksBySocket),
     pressed: turn.pressed,
     most: turn.most,
   };
-  return { control, decision: decideMore(act, control, context) };
+  const first = decideMore(act, control, context);
+  if (first.verdict === "refuse" || first.verdict === "handoff")
+    return { control, decision: first };
+  turn.stillAtWork();
+  const drawn = await drawnAtFile(element, true);
+  const unread = around.shows === "unread" || drawn === "unread";
+  const shows = unread ? "unread" : [...around.shows, ...drawn];
+  return { control, decision: decideMore(act, { ...control, shows }, context) };
 }
 
 /** Presses the control when the guard lets it, or gives the address of a link to open. */
@@ -103,11 +120,11 @@ async function pressMore(
   element: ElementHandle,
   on: OnControl,
   ready = false,
-): Promise<MoreResult | { readonly opens: string }> {
+): Promise<MoreAnswer | { readonly opens: string }> {
   const { turn, tab, page, act, seen } = on;
-  const now = await judged(element, on);
-  if (now === undefined) return { refused: "unknown_element" };
-  const { control, decision } = now;
+  const frame = await element.ownerFrame();
+  if (frame === null) return { refused: "unknown_element" };
+  const { control, decision } = await judged(element, frame, on);
   if (decision.verdict === "refuse") return { refused: decision.reason };
   if (decision.verdict === "handoff") return { handoff: decision.reason };
   turn.stillAtWork();
@@ -125,11 +142,14 @@ async function pressMore(
   turn.pressed += 1;
   const working = { ended: turn.stops, stillAtWork: turn.stillAtWork };
   const pressed = await pressStep(element, pressedByBrowser(control), page, working);
-  return pressed ? ACTED : NEEDS_HUMAN;
+  if (!pressed) return NEEDS_HUMAN;
+  // The list, or the page around its frame, may be another site's by now.
+  const shown = [page.getURL(), ...(frame.isDetached() ? [] : [await addressOf(frame)])];
+  return shown.every((one) => onConfirmedSite(one, turn.sites)) ? ACTED : OFF_SITE;
 }
 
 /** What `cause`, which stopped a press or a load, answers, once the turn still is at work. */
-function failedMore(cause: unknown, { stillAtWork }: Turn): MoreResult {
+function failedMore(cause: unknown, { stillAtWork }: Turn): MoreAnswer {
   try {
     stillAtWork();
   } catch (stopped) {
@@ -162,6 +182,8 @@ async function takeMore(turn: Turn, act: OnControl["act"]): Promise<MoreResult> 
     await pressOver(page, { ended: turn.stops, stillAtWork: turn.stillAtWork });
     const seen = all.get(act.ref);
     if (seen === undefined) return { page, answer: { refused: "unknown_element" } as const };
+    // Before anything counts as the agent's, which would end the person's own press.
+    turn.stillAtWork();
     const posted = postsRefused(page);
     const on = { turn, act, tab, page, seen };
     const lookup = await agentMoves(() =>
@@ -171,16 +193,17 @@ async function takeMore(turn: Turn, act: OnControl["act"]): Promise<MoreResult> 
     );
     if (lookup.gone) return { page, answer: { refused: "unknown_element" } as const };
     const answer = lookup.value;
-    if ("handoff" in answer || "opens" in answer) return { page, answer };
+    if ("opens" in answer) return { page, answer };
     // What the page sent is held, also when it kept the press from ending well.
     const sent = workerStopped(page) || postsRefused(page) !== posted;
-    if (sent) return { page, answer: POSTED };
-    const left = "acted" in answer && !onConfirmedSite(page.getURL(), turn.sites);
-    return { page, answer: left ? OFF_SITE : answer };
+    return { page, answer: sent ? POSTED : answer };
   });
   if (done === undefined) return { refused: reader.boxWaits() ? "page_box" : "not_read" };
   const { page, answer } = done;
-  return "opens" in answer ? openMore(turn, page, act.ref, answer.opens) : answer;
+  const told = "opens" in answer ? await openMore(turn, page, act.ref, answer.opens) : answer;
+  // The agent hears nothing more of the person's tab.
+  const theirs = "refused" in told && told.refused === "persons_tab";
+  return !theirs && boxCame(page) ? { ...told, openedBox: true } : told;
 }
 
 /**

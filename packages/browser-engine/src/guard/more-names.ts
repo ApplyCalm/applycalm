@@ -24,6 +24,7 @@ const named = (of: (words: (typeof MORE_WORDS)[number]) => string): ReadonlySet<
   );
 
 const MORE = named(({ more }) => more);
+const SOME = named(({ some }) => some);
 const NEXT = named(({ next }) => next);
 const PAGE = named(({ page }) => page);
 const PAGERS = named(({ pager }) => pager);
@@ -36,14 +37,23 @@ export function isPager(label: string): boolean {
   return letters !== undefined && PAGERS.has(letters);
 }
 
+/** Where a control stands, which a name that does not say of what needs. */
+export interface MorePlace {
+  /** Inside a pager with a label. */
+  readonly inPager: boolean;
+  /** Right after a list of links. */
+  readonly afterList: boolean;
+}
+
 /**
  * Whether a control named `name` shows more of a list. A lone "Next" and a page's number do so only
- * `inPager`, inside a pager with a label, since a form's step has such names too.
+ * in a labelled pager, since a form's step has such names too, and "Show more" only after a list,
+ * since it unfolds a text as well.
  */
-export function showsMore(name: string, inPager: boolean): boolean {
+export function showsMore(name: string, { inPager, afterList }: MorePlace): boolean {
   const letters = lettersOf(name);
   if (letters === undefined) return false;
-  if (MORE.has(letters)) return true;
+  if (MORE.has(letters) || (afterList && SOME.has(letters))) return true;
   if (!inPager) return false;
   if (letters === "") return PAGE_NUMBER.test(fold(name).squashed);
   return NEXT.has(letters) || (PAGE.has(letters) && holdsNumber(name));
@@ -54,4 +64,4 @@ export function showsMore(name: string, inPager: boolean): boolean {
  * else: an arrow, a page's number, the pager's own label or such a name.
  */
 export const saysNoMore = (words: string): boolean =>
-  lettersOf(words) === "" || showsMore(words, true) || isPager(words);
+  lettersOf(words) === "" || showsMore(words, { inPager: true, afterList: true }) || isPager(words);

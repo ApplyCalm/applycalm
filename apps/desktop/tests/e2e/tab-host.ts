@@ -74,6 +74,11 @@ async function typedRun(name: string, at: { page: string; result: string }): Pro
   throw new Error(`tab-host has no run ${name}`);
 }
 
+/** The runs of a turn that looks for jobs. */
+async function moreRun(name: "more" | "more-turns", at: { page: string; result: string }) {
+  return (await import("./tab-more.ts")).moreOfTab(name, at);
+}
+
 /** The runs of what a phone sees of the tab, sends to it and starts beside it. */
 async function phoneRun(name: string, made: { readonly page: string; readonly result: string }) {
   if (name === "phone-tries") return (await import("./tab-phone-tries.ts")).phoneTriesOfTab(made);
@@ -130,7 +135,7 @@ if (userData === undefined || page === undefined || result === undefined) {
       if (run === "send-keys")
         return (await import("./tab-send-keys.ts")).sendKeysOfTab({ page, result });
       if (run === "steps") return (await import("./tab-steps.ts")).stepsOfTab({ page, result });
-      if (run === "more") return (await import("./tab-more.ts")).moreOfTab({ page, result });
+      if (run === "more" || run === "more-turns") return moreRun(run, { page, result });
       if (run === "slow-lists")
         return (await import("./tab-slow-lists.ts")).slowListsOfTab({ page, result });
       if (run === "settles")

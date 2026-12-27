@@ -6,7 +6,14 @@ import { type Act, submitsForm } from "../../src/guard/act.ts";
 import { decideMore, type MoreContext, type MoreControl } from "../../src/guard/more.ts";
 
 const PAGE = "https://jobs.orchard-lane.example/search?q=baker";
-const CONTEXT: MoreContext = { page: PAGE, sites: [PAGE], bySocket: false, pressed: 0, most: 4 };
+const CONTEXT: MoreContext = {
+  page: PAGE,
+  tab: PAGE,
+  sites: [PAGE],
+  bySocket: false,
+  pressed: 0,
+  most: 4,
+};
 const MORE: MoreControl = {
   role: "button",
   name: "Load more",
@@ -15,6 +22,8 @@ const MORE: MoreControl = {
   inForm: false,
   inDialog: false,
   off: false,
+  visible: true,
+  afterList: true,
   labels: [],
   shows: ["Load more"],
 };
@@ -57,6 +66,7 @@ void test("a link to more of the list is opened by its own address and never pre
   assert.equal(
     verdictOf(NEXT, {
       page: "http://jobs.orchard-lane.example/",
+      tab: "http://jobs.orchard-lane.example/",
       sites: ["http://jobs.orchard-lane.example/"],
     }),
     `open:${PAGE}&page=2`,
@@ -113,6 +123,27 @@ void test("a page's number and a lone Next count only inside a labelled pager", 
   }
   for (const name of ["Page", "Apply", "Save", "Previous", "2 days ago", "12345", ""])
     assert.equal(verdictOf({ ...MORE, name, shows: [name], labels: ["Pagination"] }), ONLY, name);
+});
+
+void test("a name that does not say of what counts only right after a list", () => {
+  for (const name of [
+    "Load more",
+    "Show more",
+    "See more",
+    "عرض المزيد",
+    "Mehr anzeigen",
+    "もっと見る",
+  ]) {
+    const control = { ...MORE, name, shows: [name] };
+    assert.equal(verdictOf(control), "press", name);
+    assert.equal(verdictOf({ ...control, afterList: false }), ONLY, name);
+  }
+  for (const name of ["Load more jobs", "Next page", "المزيد من الوظائف", "Mehr Jobs anzeigen"])
+    assert.equal(verdictOf({ ...MORE, name, shows: [name], afterList: false }), "press", name);
+});
+
+void test("a control the person can't see is refused", () => {
+  for (const control of [MORE, NEXT]) assert.equal(verdictOf({ ...control, visible: false }), ONLY);
 });
 
 void test("a disguised name is refused", () => {
@@ -197,6 +228,12 @@ void test("nothing is pressed off the site the person asked to read, or on a mis
       "handoff:site_not_confirmed",
     );
   }
+  // A listed list in a frame of a page that is not listed, and the other way round.
+  for (const more of [
+    { tab: "https://jobs.elsewhere.example/" },
+    { page: "https://jobs.elsewhere.example/" },
+  ])
+    assert.equal(verdictOf(MORE, more), "handoff:site_not_confirmed", JSON.stringify(more));
   assert.equal(verdictOf(undefined), "refuse:unknown_element");
 });
 
@@ -246,6 +283,8 @@ void test("no mix of a role, a shape, a name and a place lets another control th
           shows: [name],
           labels,
           off: false,
+          visible: true,
+          afterList: true,
         })),
       ),
     ),
@@ -259,7 +298,8 @@ void test("no mix of a role, a shape, a name and a place lets another control th
     assert.ok(shown.includes(name) && !inForm && !inDialog, told);
     assert.ok(!leadsTo.includes("elsewhere"), told);
     assert.equal(said, role === "link" ? `open:${leadsTo}` : "press", told);
-    const plain = !submitsForm(control) && (tag !== "input" || type === "button");
+    const own = tag === "input" ? type === "button" : ["button", "div", "span"].includes(tag);
+    const plain = own && !submitsForm(control) && !(tag === "button" && type === "reset");
     assert.ok(role === "link" || (role === "button" && plain), told);
   }
 });
