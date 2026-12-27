@@ -119,15 +119,15 @@ async function takesTab(input: unknown, { asker, seat }: Caller): Promise<Given>
 }
 
 /**
- * The phone holds nothing from before the turn that Hand back starts. A page it opened to look at
- * is no agent's, so letting go of it is all, and no call goes on.
+ * The phone holds nothing from before the turn that Hand back starts. A page the person opened to
+ * look at, or in a tab of their own, is no agent's, so letting go of it is all, and no call goes on.
  */
 function handsBack(input: unknown, { asker, seat }: Caller): Given | undefined {
   const { tab, application } = onTabOfJob(input);
   needs(seat.holds(tab, Number(application)));
   seat.givesBack();
-  if (tabOwners.ownerOf(tab) === undefined && tabOwners.sourceOf(tab) !== undefined)
-    return undefined;
+  const looked = tabOwners.ownerOf(tab) === undefined && tabOwners.sourceOf(tab) !== undefined;
+  if (looked || tabOwners.isOwn(tab)) return undefined;
   return { input: application, asker };
 }
 

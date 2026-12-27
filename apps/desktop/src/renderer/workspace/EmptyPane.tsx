@@ -1,14 +1,13 @@
 // What the browser pane says while its tab has no page, and the button that opens the next one: the
 // job's, or its form's (DESIGN.md, the browser pane).
 import { Button } from "@applycalm/ui";
-import { AppWindow } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { JobPagePress } from "../../shared/sent-form.ts";
 import { useFrameData } from "../frame/frame-data.ts";
 import { NoPage } from "./BrowserPane.tsx";
 import { type JobPages, nextPage } from "./next-page.ts";
-import { NotOpened, OpenFormPage } from "./ReadyActions.tsx";
+import { NotOpened, OpenFormPage, OpensPage } from "./ReadyActions.tsx";
 
 /** A line under what the pane says in the page's place. */
 export const LINE = "max-w-80 px-4 text-center text-small text-balance";
@@ -48,17 +47,13 @@ function OpenJobPage({ application }: { readonly application: string }) {
       setState("failed");
     }
   };
-  const opening = state === "opening";
   return (
     <>
-      <Button
-        icon={AppWindow}
-        aria-busy={opening}
-        aria-disabled={opening}
-        onClick={opening ? undefined : () => void press()}
-      >
-        {t("browser.openJob")}
-      </Button>
+      <OpensPage
+        name={t("browser.openJob")}
+        opening={state === "opening"}
+        onPress={() => void press()}
+      />
       {state === "failed" || state === "notPublic" ? (
         <NotOpened>
           {state === "failed" ? t("ready.openFailed") : t("browser.jobNotPublic")}
@@ -85,11 +80,23 @@ export function EmptyPane({ application, opens, fills, first, onTrouble }: Empty
   // The agent opens nothing in a tab of the person's own.
   const waits = useWaits(application) && first;
   const next = waits ? undefined : nextPage(opens, first);
-  if (!waits && fills === undefined && next === undefined) return <NoPage />;
+  if (!waits && fills === undefined && next === undefined) {
+    // Under an agent about to open its page, and until the application is read, it says that alone.
+    const theirs = application === undefined || (opens !== undefined && !(opens.busy && first));
+    if (!theirs) return <NoPage />;
+    return (
+      <NoPage text={t("browser.noPage")}>
+        <p className={LINE}>{t("browser.typeAbove")}</p>
+      </NoPage>
+    );
+  }
   return (
     <NoPage text={t("browser.noPage")}>
       {waits ? <p className={LINE}>{t("browser.opensOnTurn")}</p> : null}
       {fills === undefined ? null : <p className={LINE}>{t("browser.closedRefill")}</p>}
+      {fills !== undefined && next === "form" ? (
+        <p className={LINE}>{t("browser.closedYourself")}</p>
+      ) : null}
       {fills === undefined && next === undefined ? null : (
         <div className="mt-2 flex flex-wrap justify-center gap-2 px-4">
           {fills === undefined ? null : <HandBack application={fills} onTrouble={onTrouble} />}

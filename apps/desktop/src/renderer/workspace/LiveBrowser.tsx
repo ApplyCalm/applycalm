@@ -111,9 +111,26 @@ function PageArea({ state, trouble, opens, ...rest }: PageAreaProps) {
     const { onTrouble } = placed;
     return <EmptyPane key={at} {...{ application, opens, fills, first, onTrouble }} />;
   }
-  if (state.failed !== undefined) return <NoPage text={t("browser.notOpened")} />;
+  if (state.failed !== undefined)
+    return (
+      <NoPage text={t("browser.notOpened")}>
+        <div className="mt-2">
+          <Reload {...placed} />
+        </div>
+      </NoPage>
+    );
   if (state.crashed === true) return <Crashed fills={fills} {...placed} />;
   return <Placed {...placed} />;
+}
+
+/** Opens the page again that the pane says did not open or stopped. */
+function Reload({ onTrouble }: Pick<PlacedProps, "onTrouble">) {
+  const { t } = useTranslation();
+  return (
+    <Button icon={RotateCw} onClick={() => void window.applycalm.reload().catch(onTrouble)}>
+      {t("browser.reload")}
+    </Button>
+  );
 }
 
 /** What the pane says of a page that crashed, and the Reload that opens it again. */
@@ -124,14 +141,7 @@ function Crashed({ fills, onTrouble }: Pick<PageAreaProps, "fills" | "onTrouble"
       <p className={LINE}>{t("browser.crashedDetail")}</p>
       {fills === undefined ? null : <p className={LINE}>{t("browser.crashedRefill")}</p>}
       <div className="mt-2 flex flex-wrap justify-center gap-2">
-        <Button
-          icon={RotateCw}
-          onClick={() => {
-            void window.applycalm.reload().catch(onTrouble);
-          }}
-        >
-          {t("browser.reload")}
-        </Button>
+        <Reload onTrouble={onTrouble} />
         {fills === undefined ? null : <HandBack application={fills} onTrouble={onTrouble} />}
       </div>
     </NoPage>
@@ -252,14 +262,19 @@ function ActivityNotice() {
 }
 
 interface LiveMarkProps {
+  /** The tabs, as the agent works in the first alone. */
+  readonly tabs: TabState | undefined;
   readonly agent: boolean | null;
   readonly reads: boolean;
   readonly waits: boolean;
 }
 
 /** Who drives the tab, once that is known. */
-function LiveMark({ agent, ...does }: LiveMarkProps) {
-  return agent === null ? null : <DrivingMark agent={agent} {...does} />;
+function LiveMark({ agent, tabs, ...does }: LiveMarkProps) {
+  if (agent === null) return null;
+  // The strip leaves out a first tab whose page the person closed (LiveTabs.tsx).
+  const away = tabs?.emptied === true ? "other" : "first";
+  return <DrivingMark agent={agent} {...does} away={isFirst(tabs) ? undefined : away} />;
 }
 
 /** Whether the bridge failed the pane, until it answers once more. */
@@ -268,6 +283,26 @@ function useTrouble() {
   const onTrouble = useCallback(() => setTrouble(true), []);
   const onAnswer = useCallback(() => setTrouble(false), []);
   return { trouble, onTrouble, onAnswer };
+}
+
+interface RowsProps extends Omit<Parameters<typeof ClosingRow>[0], "application"> {
+  readonly address: Parameters<typeof AddressRefused>[0]["field"];
+  readonly pointing: Parameters<typeof PointRow>[0]["pointing"];
+  readonly profile: Parameters<typeof ProfileRow>[0];
+  readonly application: string | undefined;
+}
+
+/** The rows under the toolbar, each there while it has something to say. */
+function Rows({ address, pointing, profile, ...closes }: RowsProps) {
+  return (
+    <>
+      <AddressRefused field={address} />
+      <FindHereRow />
+      <PointRow pointing={pointing} />
+      <ProfileRow {...profile} />
+      <ClosingRow {...closes} />
+    </>
+  );
 }
 
 /** The real tab, through the main process, and who drives it: the agent while a run works. */
@@ -287,7 +322,7 @@ export function LiveBrowserPane(props: PaneProps) {
   const placed = hasPlace(state, trouble);
   const more = useMore(placed, tab, onTrouble);
   const find = usePageFind(placed);
-  const pointing = usePointing(application, placed, onTrouble);
+  const pointing = usePointing({ application, tab: tabs?.tabs[tabs.shown]?.id, placed }, onTrouble);
   const profile = usePaneProfile(application, settings);
   const closing = usePageClosing(tabs);
   const fills = refillsAt({ tabs, control, trouble, refills, application });
@@ -305,7 +340,7 @@ export function LiveBrowserPane(props: PaneProps) {
         <ProfileMark current={profile.current} crowded={agent === true} />
         <LiveAddress field={address} />
         {outage ? <ActivityNotice /> : null}
-        <LiveMark agent={list === undefined ? agent : null} reads={reads} waits={asks} />
+        <LiveMark {...{ tabs, reads }} agent={list === undefined ? agent : null} waits={asks} />
         <ControlButton control={fills === undefined ? control : undefined} />
         <FindHereButton state={state} list={list} crowded={application !== undefined} />
         <SaveJobButton state={state} busy={busy} onTrouble={onTrouble} />
@@ -320,11 +355,7 @@ export function LiveBrowserPane(props: PaneProps) {
         />
       </div>
       {find.asked === 0 ? null : <PageFindBar find={find} onTrouble={onTrouble} />}
-      <AddressRefused field={address} />
-      <FindHereRow />
-      <PointRow pointing={pointing} />
-      <ProfileRow {...profile} />
-      <ClosingRow closing={closing} control={control} application={application} />
+      <Rows {...{ address, pointing, profile, closing, control, application }} />
       <CoveredContext value={use(CoveredContext) || profile.asked !== undefined || closing.asks}>
         <PageArea state={state} trouble={trouble} opens={props.opens} {...area} />
       </CoveredContext>

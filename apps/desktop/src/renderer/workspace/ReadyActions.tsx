@@ -111,23 +111,38 @@ function Ended({ inTab = false, ...presses }: Presses & { readonly inTab?: boole
   );
 }
 
-/** Opens the form's page with nothing filled in, for the person to read or fill themselves. */
-function OpenPage({ busy, press }: Presses) {
+interface OpensProps {
+  readonly name: string;
+  readonly opening: boolean;
+  /** Whether another press goes on, so this one does nothing. */
+  readonly off?: boolean;
+  readonly onPress: () => void;
+}
+
+/** A button that opens a page, and says so while the page is looked up. */
+export function OpensPage({ name, opening, off = opening, onPress }: OpensProps) {
   const { t } = useTranslation();
-  const opening = busy === "openForm";
   return (
     <Button
       {...(opening ? {} : { icon: AppWindow })}
       aria-busy={opening}
-      aria-disabled={busy !== undefined}
-      onClick={press("openForm")}
+      aria-disabled={off}
+      onClick={off ? undefined : onPress}
     >
       {opening ? (
         <Icon icon={LoaderCircle} className="animate-spin text-link motion-reduce:animate-none" />
       ) : null}
-      {opening ? t("ready.opening") : t("ready.openPage")}
+      {opening ? t("ready.opening") : name}
     </Button>
   );
+}
+
+/** Opens the form's page with nothing filled in, for the person to read or fill themselves. */
+function OpenPage({ busy, press }: Presses) {
+  const { t } = useTranslation();
+  const opening = busy === "openForm";
+  const off = busy !== undefined;
+  return <OpensPage name={t("ready.openPage")} {...{ opening, off }} onPress={press("openForm")} />;
 }
 
 /** The same button on its own, in a browser tab with no page. */

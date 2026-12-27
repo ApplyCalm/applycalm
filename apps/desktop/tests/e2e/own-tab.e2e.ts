@@ -75,7 +75,14 @@ void test("the X of a tab of the person's own works while the agent does", LIMIT
       .getByRole("button", { name: say("browser.closeTab") })
       .click();
     await untilTabs(page, 1, 0);
-    await shown(browserBar(page).getByText(say("browser.agentDriving")));
+    // The middle button does the same, and is refused where the X is.
+    await opensOwn(page, say, 2, 1);
+    await types(page, say, ACCOUNT, "Orchard Lane account");
+    await strip(page, say).nth(1).click({ button: "middle" });
+    await untilTabs(page, 1, 0);
+    await strip(page, say).first().click({ button: "middle" });
+    await shown(browserBar(page).getByText(say("browser.closeFilling")), { timeout: STEP_MS });
+    await shown(browserBar(page).getByText(say("browser.agentDriving"), { exact: true }));
     assert.equal(await nameOn(app, FORM), "Rana");
   } finally {
     await app.close();
@@ -103,7 +110,7 @@ void test(
         .getByRole("button", { name: say("browser.closeTab") })
         .click();
       await untilTabs(page, 3, 1);
-      await shown(browserBar(page).getByText(say("browser.agentDriving")));
+      await shown(browserBar(page).getByText(say("browser.agentDrivingFirst")));
     } finally {
       await app.close();
     }
@@ -196,7 +203,7 @@ void test(
     const sends = forms.pageUrl("choice-posts-here");
     const sent = () => forms.requests.filter((request) => request.submit).length;
     const before = sent();
-    const works = () => shown(browserBar(page).getByText(say("browser.agentDriving")));
+    const works = () => shown(browserBar(page).getByText(say("browser.agentDrivingFirst")));
     try {
       await toFill(page, say, FORM);
       await opensOwn(page, say, 2, 1);
@@ -223,16 +230,21 @@ void test(
   LIMIT,
   async () => {
     const start = { main: join(import.meta.dirname, "lookup-main.ts") };
-    const { app, page, say } = await appWith("new-tab-away", LOOKS[0], [{ calls: [] }], start);
+    const { app, page, say, picture } = await appWith(
+      "new-tab-away",
+      LOOKS[0],
+      [{ calls: [] }],
+      start,
+    );
     try {
       await send(page, say, "http://orchard-lane.example/jobs/1");
       await untilEnded(page, "ended");
       await opensOwn(page, say, 2, 1);
-      const opens = browserBar(page).getByRole("button", { name: say("browser.openJob") });
-      await opens.click();
-      await until("the lookup", async () =>
-        (await opens.getAttribute("aria-busy")) === "true" ? true : undefined,
-      );
+      await browserBar(page)
+        .getByRole("button", { name: say("browser.openJob") })
+        .click();
+      await shown(browserBar(page).getByRole("button", { name: say("ready.opening") }));
+      await picture("opening");
       // Its page is still on the way as the lookup ends, so no tab has shown it yet.
       await page.evaluate(
         async ([to, said]) => {
@@ -310,6 +322,66 @@ void test(
       await types(page, say, FORM, "Job Application for Support Engineer at Orchard Lane");
       await untilTabs(page, 2, 1);
       assert.notEqual(findTab(app, FORM), undefined);
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+void test(
+  "over a page of the person's own the mark names the agent's tab, also once that one has no page",
+  LIMIT,
+  async () => {
+    const turns = turnsIn("en", FORM, [WORKS, { calls: [], waits: true }]);
+    const { app, page, say } = await appWith("new-tab-mark", LOOKS[0], turns);
+    const bar = browserBar(page);
+    try {
+      await toFill(page, say, FORM);
+      await bar.getByRole("button", { name: say("browser.takeControl") }).click();
+      await untilEnded(page, "ended: tookControl");
+      await opensOwn(page, say, 2, 1);
+      await types(page, say, ACCOUNT, "Orchard Lane account");
+      await strip(page, say)
+        .first()
+        .getByRole("button", { name: say("browser.closeTab") })
+        .click();
+      await page
+        .getByRole("alertdialog")
+        .getByRole("button", { name: say("browser.closeYes"), exact: true })
+        .click();
+      await bar.getByRole("button", { name: say("browser.handBack") }).click();
+      // The agent opened no page yet, so its tab is empty and leaves the strip to the person's.
+      await untilTabs(page, 2, 0);
+      await strip(page, say).getByText("Orchard Lane account").click();
+      await shown(bar.getByText(say("browser.agentDrivingOther"), { exact: true }), {
+        timeout: STEP_MS,
+      });
+      assert.equal(await strip(page, say).count(), 1);
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+void test(
+  "a page that did not open can be asked for again under the words that say so",
+  LIMIT,
+  async () => {
+    const { app, page, say, picture } = await appWith("new-tab-failed", LOOKS[0], [{ calls: [] }]);
+    const area = browserBar(page).locator("[data-part=page]");
+    // Nothing answers at this port, which a browser may ask.
+    const nowhere = "http://127.0.0.1:9/";
+    try {
+      await address(page, say).fill(nowhere);
+      await address(page, say).press("Enter");
+      await shown(area.getByText(say("browser.notOpened")), { timeout: STEP_MS });
+      await picture("not-opened");
+      const before = await page.evaluate(() => window.applycalm.getTabState());
+      await area.getByRole("button", { name: say("browser.reload") }).click();
+      await until("the page asked for again", async () => {
+        const now = await page.evaluate(() => window.applycalm.getTabState());
+        return now?.tabs[0]?.visit !== before?.tabs[0]?.visit ? true : undefined;
+      });
     } finally {
       await app.close();
     }

@@ -2,6 +2,7 @@
 // of the person's phone while it holds that tab (ARCHITECTURE §8).
 import type { BrowserWindow, Rectangle, WebContents, WebContentsView } from "electron";
 import { markSized } from "./find.ts";
+import { MOST_TABS } from "./most-tabs.ts";
 import { phoneBounds, type PhoneSize } from "./tab-size.ts";
 
 export interface TabViews {
@@ -40,9 +41,6 @@ export function startsAsFirst({ views, sized }: TabViews, view: WebContentsView)
   const held = sized !== undefined && sized.page === pageOf(first)?.id;
   lay(view, held ? sized.before : first.getBounds());
 }
-
-// A page that opens window after window gets no more tabs than this, as each costs memory (§4.1).
-const MOST_TABS = 10;
 
 export const isFull = ({ views }: Pick<TabViews, "views">): boolean => views.length >= MOST_TABS;
 

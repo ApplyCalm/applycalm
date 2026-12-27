@@ -8,13 +8,15 @@ import { CHANNELS } from "../../src/shared/bridge.ts";
 import { withPhones } from "./phone-desk.ts";
 import { readOf } from "./phone-view.ts";
 
-const [AGENTS, LOOKED_AT] = [9801, 9802];
+const [AGENTS, LOOKED_AT, OWN] = [9801, 9802, 9803];
 const unasked = async () => assert.fail("Hand back asks for no tab");
 
-void test("Hand back of a page opened to look at lets go of it alone, and starts no turn", () =>
+void test("Hand back of a page opened to look at, or of a tab of their own, lets go of it alone, and starts no turn", () =>
   withPhones(async ({ workspace }) => {
     tabOwners.bindPrimary(AGENTS, 7);
     tabOwners.bindSource(LOOKED_AT, 7);
+    tabOwners.inheritChild(AGENTS, OWN);
+    tabOwners.markOwn(OWN);
     const calls = new PhoneCalls();
     const did: string[] = [];
     calls.serve(CHANNELS.handBack, async (input) => {
@@ -37,8 +39,9 @@ void test("Hand back of a page opened to look at lets go of it alone, and starts
     };
     try {
       assert.deepEqual(await back(LOOKED_AT), ["let go"]);
+      assert.deepEqual(await back(OWN), ["let go"]);
       assert.deepEqual(await back(AGENTS), ["let go", "turn of 7"]);
     } finally {
-      for (const tab of [AGENTS, LOOKED_AT]) tabOwners.forget(tab);
+      for (const tab of [AGENTS, LOOKED_AT, OWN]) tabOwners.forget(tab);
     }
   }));
