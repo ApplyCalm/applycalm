@@ -49,6 +49,10 @@ function TryAgain({ actions, unjudged }: { readonly actions: LookActions; unjudg
 }
 
 type Own = Extract<LookProblem, "noList" | "noAnswer" | "noProfile">;
+/** The ends of a web search, which SearchNotice.tsx says. */
+const OF_SEARCH = ["noPages", "noResults", "noSearch", "searchKey", "offline"] as const;
+const isOfSearch = (problem: LookProblem): problem is (typeof OF_SEARCH)[number] =>
+  OF_SEARCH.some((each) => each === problem);
 const isOwn = (problem: LookProblem): problem is Own =>
   problem === "noList" || problem === "noAnswer" || problem === "noProfile";
 
@@ -104,8 +108,8 @@ function Refused({ look, state, actions }: NoticeProps) {
   const { settings } = state;
   const pick = useImportPick(state);
   const { problem, resetsAt } = look;
-  if (problem === null || problem === "provider" || problem === "nothingNew" || isOwn(problem))
-    return null;
+  if (problem === null || problem === "provider" || problem === "nothingNew") return null;
+  if (isOwn(problem) || isOfSearch(problem)) return null;
   return (
     <RunRefused
       refused={{ reason: problem, ...(resetsAt === null ? {} : { resetsAt: new Date(resetsAt) }) }}

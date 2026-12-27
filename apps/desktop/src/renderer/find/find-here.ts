@@ -30,7 +30,11 @@ export interface FindHere {
   readonly more: () => void;
   /** Opens the page the open search was read from. */
   readonly openList: () => void;
+  /** Opens a page the web search listed for `search`, and reads it into that search. */
+  readonly lookAt: (search: string, page: string) => void;
   readonly pressing: boolean;
+  /** The listed page that opens now. */
+  readonly opening: string | undefined;
   readonly refusal: Refusal | undefined;
   readonly dismiss: () => void;
   readonly asks: AsksSite | undefined;
@@ -41,13 +45,14 @@ export interface FindHere {
 /** Undefined where no page of the app can be read, as on a preview of the design. */
 export const FindHereContext = createContext<FindHere | undefined>(undefined);
 
+const NOTHING_YET: LookHere = { search: null, page: null, wishes: [], agreed: null, more: false };
+
 /** What a press asks for on the page at `route`. A new search starts with the profile's wishes. */
 async function askOf(route: string, tongue: Tongue): Promise<LookHere> {
   const open = lookInRoute(route);
-  if (open !== undefined)
-    return { search: open === NEW_LOOK ? null : open, wishes: [], agreed: null, more: false };
+  if (open !== undefined) return { ...NOTHING_YET, search: open === NEW_LOOK ? null : open };
   const { preferences } = await window.applycalm.getProfile();
-  return { search: null, wishes: wishesOf(preferences, tongue), agreed: null, more: false };
+  return { ...NOTHING_YET, wishes: wishesOf(preferences, tongue) };
 }
 
 /**
@@ -104,7 +109,7 @@ interface Asked {
 /** The one press at work, the site it asks a yes for, and why it read nothing. */
 function usePressing() {
   const address = use(PageAddressContext);
-  const [pressing, setPressing] = useState(false);
+  const [at, setAt] = useState<{ readonly opening: string | undefined }>();
   const [asked, setAsked] = useState<Asked>();
   const [refusal, setRefusal] = useState<Refusal>();
   const inFlight = useRef(false);
@@ -121,16 +126,17 @@ function usePressing() {
     }, [clear]),
   );
   const run = useCallback(
-    async (from: string, asks: () => Promise<LookHere>) => {
+    async (from: string, asks: () => Promise<LookHere>, opening?: string) => {
       if (inFlight.current) return;
       inFlight.current = true;
-      setPressing(true);
+      setAt({ opening });
       clear();
       const before = lefts.current;
       // The person may have gone to another page while this one was read.
       const stays = () => ({
         route: address.current() === from,
-        page: lefts.current === before,
+        // The app moves the browser itself to a listed page, and tells when the person left it.
+        page: opening !== undefined || lefts.current === before,
       });
       const refuses = (why: Refusal) => {
         if (shownHere(why, stays())) setRefusal(why);
@@ -147,7 +153,7 @@ function usePressing() {
         refuses({ kind: "failed" });
       } finally {
         inFlight.current = false;
-        setPressing(false);
+        setAt(undefined);
       }
     },
     [address, clear],
@@ -161,7 +167,8 @@ function usePressing() {
       setRefusal({ kind: "failed" });
     });
   }, [address, clear]);
-  return { pressing, asked, refusal, clear, run, openList };
+  const [pressing, opening] = [at !== undefined, at?.opening];
+  return { pressing, opening, asked, refusal, clear, run, openList };
 }
 
 /** The press on Find jobs here, with the card of a site it asks a yes for. */
@@ -170,7 +177,7 @@ export function useFindHere() {
   const language = useLanguage();
   const locale = useLocale();
   const address = use(PageAddressContext);
-  const { pressing, asked, refusal, clear, run, openList } = usePressing();
+  const { pressing, opening, asked, refusal, clear, run, openList } = usePressing();
   const press = useCallback(() => {
     const from = address.current();
     void run(from, () => askOf(from, { t, language, locale }));
@@ -180,11 +187,18 @@ export function useFindHere() {
     const next = async () => ({ ...(await askOf(from, { t, language, locale })), more: true });
     void run(from, next);
   }, [address, run, t, language, locale]);
+  const lookAt = useCallback(
+    (search: string, page: string) => {
+      const ask = { ...NOTHING_YET, search, page };
+      void run(address.current(), () => Promise.resolve(ask), page);
+    },
+    [address, run],
+  );
   const asks = useMemo((): AsksSite | undefined => {
     if (asked === undefined) return undefined;
     const { ask, about, from } = asked;
     const yes = (to: ShownAgent) => Promise.resolve({ ...ask, agreed: { site: about.site, to } });
     return { ...about, onYes: (to) => void run(from, () => yes(to)), onNo: clear };
   }, [asked, run, clear]);
-  return { press, more, openList, pressing, refusal, dismiss: clear, asks };
+  return { press, more, openList, lookAt, pressing, opening, refusal, dismiss: clear, asks };
 }

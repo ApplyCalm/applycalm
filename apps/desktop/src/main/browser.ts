@@ -37,7 +37,8 @@ import { profilePages } from "./profile-pages.ts";
 import { serveFloating } from "./floating-tab.ts";
 import { type LiveTabs, tabsForPhone } from "./live-tabs.ts";
 import { type FormPageOptions, type FormPages, serveJobPages } from "./form-page-ipc.ts";
-import { type FindTabs, findTabs, showsList } from "./find-tabs.ts";
+import { type ListTabs, listTabsOf } from "./find-open.ts";
+import { showsList } from "./find-tabs.ts";
 import { serveFind } from "./page-find.ts";
 import { agentHas } from "./tab-driver.ts";
 import type { Workspace } from "./workspace.ts";
@@ -200,7 +201,7 @@ export interface ServedBrowser extends FormPages {
   readonly kept: KeptPages;
   readonly liveTabs: LiveTabs;
   /** The page on show for a look for jobs, and the tabs beside a list. */
-  readonly find: FindTabs;
+  readonly find: ListTabs;
   /** The shown tab's latest state, or null while the open application has no page. */
   readonly currentTab: () => TabState | null;
   /** The application whose Workspace is open. */
@@ -499,7 +500,7 @@ export function serveBrowser(
     kept: keptPages({ ...onShow, states }, options.turned),
     ...forms,
     liveTabs,
-    find: findTabs({ ...options, ...onShow, states, pageOf: (id) => webContents.fromId(id) }),
+    find: listTabsOf({ ...options, ...onShow, states, pageOf: (id) => webContents.fromId(id) }),
     currentTab: () => latest,
     openJob: onShow.open,
     lookAll: (chosen) => looksAll(tabs.all(), chosen),

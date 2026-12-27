@@ -5,14 +5,18 @@ import { agentParts, ApplicationIdSchema, PickedAgentSchema } from "./job.ts";
 
 /**
  * What a look for jobs does now or how its last work ended: with new jobs or `none`, with jobs
- * `compared`, at a question to the person, or `cut` early. `ended` is one with nothing to tell.
+ * `compared`, with `pages` of a web search or `noPages`, at a question to the person, or `cut`
+ * early. `ended` is one with nothing to tell.
  */
 export const LookNowSchema = Schema.Literals([
+  "searching",
   "reading",
   "comparing",
   "found",
   "compared",
   "none",
+  "pages",
+  "noPages",
   "asks",
   "cut",
   "ended",
@@ -34,7 +38,7 @@ const SavedSearchSchema = Schema.Struct({
     Schema.Struct({
       now: LookNowSchema,
       jobs: Schema.Int,
-      /** How many of them its last work found or compared. */
+      /** How many jobs or pages its last work found, or how many jobs it compared. */
       about: Schema.Int,
       lookedAt: Schema.NullOr(Schema.String),
       endedAt: Schema.NullOr(Schema.String),

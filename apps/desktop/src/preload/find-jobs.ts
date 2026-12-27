@@ -7,6 +7,7 @@ import {
   parseLook,
   parseLooks,
   parseLookStarted,
+  parsePageShown,
   parseSites,
 } from "../shared/find-jobs.ts";
 import { parseSearchId } from "../shared/searches.ts";
@@ -16,6 +17,9 @@ export const findBridge: FindBridge = {
   listLooks: async () => parseLooks(await ipcRenderer.invoke(FIND_CHANNELS.list)),
   getLook: async (search) => parseLook(await ipcRenderer.invoke(FIND_CHANNELS.get, search)),
   addLook: async (look) => parseSearchId(await ipcRenderer.invoke(FIND_CHANNELS.add, look)),
+  searchWeb: async (ask) => parseLookStarted(await ipcRenderer.invoke(FIND_CHANNELS.search, ask)),
+  openLookPage: async (page) =>
+    parsePageShown(await ipcRenderer.invoke(FIND_CHANNELS.openPage, page)),
   lookHere: async (ask) => parseLookStarted(await ipcRenderer.invoke(FIND_CHANNELS.here, ask)),
   judgeLook: async (search) =>
     parseLookStarted(await ipcRenderer.invoke(FIND_CHANNELS.judge, search)),

@@ -12,7 +12,7 @@ import type { TFunction } from "i18next";
 import { ArrowLeft, Ellipsis, ExternalLink, LoaderCircle, Plus, Square } from "lucide-react";
 import { type ReactNode, use } from "react";
 import { useTranslation } from "react-i18next";
-import { type Look, WISH_MAX, WISHES_MAX } from "../../shared/find-jobs.ts";
+import { type Look, lookWorks, WISH_MAX, WISHES_MAX } from "../../shared/find-jobs.ts";
 import { count, isolated, type Locale } from "../format.ts";
 import { useFrameData } from "../frame/frame-data.ts";
 import { RowMenuContext } from "../frame/row-menu.ts";
@@ -67,12 +67,10 @@ export function ListHeader({ title, search, end }: ListHeaderProps) {
   );
 }
 
-export const isWorking = ({ stage }: Pick<Look, "stage">): boolean =>
-  stage === "reading" || stage === "judging";
-
 /** What the look does now, or what it read, in a line under its name. */
 function statusWords(t: TFunction, look: Look, unjudged: number, locale: Locale) {
   const { stage, site: host, elsewhere, jobs, total } = look;
+  if (stage === "searching") return t("findPages.searching");
   if (host === null) return undefined;
   const site = isolated(host);
   if (stage === "reading") return t("findJobs.look.reading", { site });
@@ -179,7 +177,7 @@ function Status({ look, list, actions }: LookHeadProps) {
   const { stage, lookedAt } = look;
   const does = statusWords(t, look, list.unjudged, locale);
   const words =
-    does === undefined || stage !== "reading" || lookedAt === null
+    does === undefined || (stage !== "searching" && stage !== "reading") || lookedAt === null
       ? does
       : t("findJobs.look.since", {
           what: does,
@@ -190,8 +188,12 @@ function Status({ look, list, actions }: LookHeadProps) {
       className={words === undefined && !opens ? "hidden" : "flex min-h-8 items-center gap-2 px-4"}
     >
       <div role="status" className="flex min-w-0 flex-1 items-center gap-2 text-small">
-        {isWorking(look) ? (
-          <Icon icon={LoaderCircle} className="animate-spin text-link motion-reduce:animate-none" />
+        {lookWorks(look) ? (
+          // The drawing turns in its icon, whose own box would grow and stand off the line.
+          <Icon
+            icon={LoaderCircle}
+            className="text-link *:origin-center *:animate-spin motion-reduce:*:animate-none"
+          />
         ) : null}
         {words === undefined ? null : (
           <span className="min-w-0 text-ink-muted wrap-anywhere">{words}</span>
@@ -208,7 +210,7 @@ function Status({ look, list, actions }: LookHeadProps) {
 
 export function LookHead({ look, list, actions }: LookHeadProps) {
   const { t } = useTranslation();
-  const working = isWorking(look);
+  const working = lookWorks(look);
   const { chips, offers } = list;
   const add =
     working || look.jobs.length === 0 || look.wishes.length >= WISHES_MAX

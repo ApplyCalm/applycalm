@@ -46,6 +46,7 @@ void test("a call that keeps the person's words is waited for, and a read is not
     CHANNELS.saveSetupFacts,
     CHANNELS.deleteApplication,
     FIND_CHANNELS.add,
+    FIND_CHANNELS.search,
     FIND_CHANNELS.confirm,
     FIND_CHANNELS.setWish,
     FIND_CHANNELS.addWish,

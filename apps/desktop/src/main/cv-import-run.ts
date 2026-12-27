@@ -183,6 +183,43 @@ export interface ToolTurn<T> {
 }
 
 /**
+ * Runs `turn` to its end or to a Stop through `stop`, and gives what `kept` holds of it by then,
+ * or how it ended with nothing.
+ */
+export async function turnEnd<T, E>(
+  turn: Effect.Effect<string, E>,
+  stop: AbortSignal,
+  kept: () => { readonly found: T } | undefined,
+): Promise<{ readonly kind: "found"; readonly found: T } | Unfound> {
+  const exit = await stoppable(Effect.result(turn), stop);
+  // A Stop keeps nothing, even what the tool took before it (owner, 2026-12-07).
+  if (stop.aborted) return { kind: "cancelled" };
+  const ended = await Effect.runPromise(exit);
+  // What the tool took is whole and checked, so it is kept however the turn ended after it,
+  // Codex stopping included, as the owner chose for an import on 2026-12-02.
+  const has = kept();
+  if (has !== undefined) return { kind: "found", found: has.found };
+  if (Result.isFailure(ended)) {
+    const { failure } = ended;
+    if (failure instanceof ProviderNotConfirmed) {
+      return { kind: "provider", provider: providerAsked(failure) };
+    }
+    const resetsAt = limitReached(failure)?.resetsAt;
+    const reason = reasonOf(failure);
+    const reset = resetsAt === undefined ? {} : { resetsAt };
+    return {
+      kind: "refused",
+      reason,
+      ...reset,
+      ...(reason === "cliFailed" ? stepOf(failure) : {}),
+    };
+  }
+  return ended.success === "completed"
+    ? { kind: "nothing" }
+    : { kind: "refused", reason: "stopped" };
+}
+
+/**
  * Runs the agent's one turn, in a new folder under `runs` that is gone after it. A Stop through
  * `stop` ends the turn.
  */
@@ -202,31 +239,9 @@ export async function toolTurn<T, E>(
     // A Stop while the folder and the tools started ends the run before Codex starts.
     if (stop.aborted) return { kind: "cancelled" };
     const server = { ...tools, toolTimeoutSec: TOOL_TIMEOUT_SEC };
-    const exit = await stoppable(Effect.result(harness.runTurn({ ...words, cwd, server })), stop);
-    // A Stop keeps nothing, even what the tool took before it (owner, 2026-12-07).
-    if (stop.aborted) return { kind: "cancelled" };
-    const ended = await Effect.runPromise(exit);
-    // What the tool took is whole and checked, so it is kept however the turn ended after it,
-    // Codex stopping included, as the owner chose for an import on 2026-12-02.
-    if (found !== undefined) return { kind: "found", found };
-    if (Result.isFailure(ended)) {
-      const { failure } = ended;
-      if (failure instanceof ProviderNotConfirmed) {
-        return { kind: "provider", provider: providerAsked(failure) };
-      }
-      const resetsAt = limitReached(failure)?.resetsAt;
-      const reason = reasonOf(failure);
-      const reset = resetsAt === undefined ? {} : { resetsAt };
-      return {
-        kind: "refused",
-        reason,
-        ...reset,
-        ...(reason === "cliFailed" ? stepOf(failure) : {}),
-      };
-    }
-    return ended.success === "completed"
-      ? { kind: "nothing" }
-      : { kind: "refused", reason: "stopped" };
+    return await turnEnd(harness.runTurn({ ...words, cwd, server }), stop, () =>
+      found === undefined ? undefined : { found },
+    );
   } finally {
     await tools.stop();
     await rm(cwd, { recursive: true, force: true });

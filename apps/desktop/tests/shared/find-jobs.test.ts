@@ -44,12 +44,14 @@ void test("a wish is some words on one line, and a look has at most a dozen", ()
 });
 
 void test("the page never gives an address to read, only the site whose card it shows", () => {
-  const ask = { search: null, wishes: [], agreed: null, more: false };
+  const ask = { search: null, page: null, wishes: [], agreed: null, more: false };
   assert.ok(takes(LookHereSchema, ask));
   const to = { provider: "codex", model: null };
   const agreed = { site: "jobs.example.com", to };
   assert.ok(takes(LookHereSchema, { ...ask, search: "4", agreed }));
   assert.ok(!takes(LookHereSchema, { ...ask, agreed: { site: agreed.site } }));
+  assert.ok(takes(LookHereSchema, { ...ask, search: "4", page: "2" }));
+  assert.ok(!takes(LookHereSchema, { ...ask, page: "https://jobs.example.com/list" }));
   const list = { site: "https://jobs.example.com/list", to };
   assert.ok(!takes(LookHereSchema, { ...ask, agreed: list }));
 });

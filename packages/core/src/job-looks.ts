@@ -198,6 +198,8 @@ const Listed = Schema.Struct({
   jobs: Schema.Int,
   /** How many pages a web search listed for it. */
   pages: Schema.Int,
+  /** Whether its last step was that search. */
+  searched: Schema.BooleanFromBit,
 });
 
 /** Every look with how many jobs it holds, the one whose page was read last first. */
@@ -208,7 +210,7 @@ export const listLooks = Effect.gen(function* () {
     Result: Listed,
     execute: () => sql`
       SELECT s.id, s.name, l.stage, l.problem, l.page_url AS pageUrl, l.looked_at AS lookedAt,
-        l.ended_at AS endedAt, l.found, l.compared,
+        l.ended_at AS endedAt, l.found, l.compared, l.searched,
         (SELECT COUNT(*) FROM found_jobs j WHERE j.search_id = s.id) AS jobs,
         (SELECT COUNT(*) FROM look_pages p WHERE p.search_id = s.id) AS pages
       FROM job_looks l JOIN saved_searches s ON s.id = l.search_id

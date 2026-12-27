@@ -46,7 +46,7 @@ const at = new Date(NOW).toISOString();
 
 async function searched(folder: string, names: readonly string[]) {
   const search = await inStore(folder, addLook("Maps", ["Maps", "Berlin"]));
-  await inStore(folder, beginSearch(search));
+  await atTime(folder, NOW, beginSearch(search));
   await inStore(folder, keepPages(search, names.map(page)));
   await inStore(folder, endLook(search, { stage: "done" }));
   return search;
@@ -60,7 +60,7 @@ void test("a search keeps its pages in their order, six at most, and none is rea
     const names = ["a", "b", "c", "d", "e", "f", "g"];
     const search = await searched(folder, names);
     const look = await inStore(folder, lookOf(search));
-    assert.deepEqual([look.stage, look.searched], ["done", true]);
+    assert.deepEqual([look.stage, look.searched, look.lookedAt], ["done", true, at]);
     assert.equal(PAGES_MAX, 6);
     assert.deepEqual(
       await pagesNow(folder, search),

@@ -171,7 +171,7 @@ void test("a page with more jobs than one turn gives is read on where it stood",
   const search = started(await flow.here(HERE));
   const first = await look(search);
   assert.deepEqual([first.jobs.length, first.onPage, first.leftOnPage], [1, 1, 1]);
-  const more = { search: String(search), wishes: [], agreed: null, more: true };
+  const more = { search: String(search), page: null, wishes: [], agreed: null, more: true };
   assert.equal(started(await flow.here(more)), search);
   const second = await look(search);
   assert.doesNotMatch(told[2] ?? "", /Map Editor/);
@@ -191,7 +191,7 @@ void test("the next jobs of a list are read only while its page is the one on sh
   });
   const search = started(await flow.here(HERE));
   await look(search);
-  const more = { search: String(search), wishes: [], agreed: null, more: true };
+  const more = { search: String(search), page: null, wishes: [], agreed: null, more: true };
   seen.address = `https://${SITE}/job/1`;
   assert.deepEqual(await flow.here(more), whyNot("otherPage"));
   assert.equal(seen.reads, 1);

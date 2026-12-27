@@ -58,6 +58,8 @@ export const beginSearch = (search: number) =>
       ended_at: null,
       found: 0,
       compared: null,
+      // The sidebar tells of its end until the person has seen it since then.
+      looked_at: new Date(yield* Clock.currentTimeMillis).toISOString(),
     };
     yield* sql`UPDATE job_looks SET ${sql.update(begun)} WHERE search_id = ${search}`;
   });
@@ -69,7 +71,7 @@ export const keepPages = (search: number, pages: readonly FoundPage[]) =>
     const keeping = Effect.gen(function* () {
       // The person may have removed the search while the web was searched for it.
       const look = yield* sql`SELECT 1 FROM job_looks WHERE search_id = ${search}`;
-      if (look.length === 0) return yield* new SearchNotFound({ id: search });
+      if (look.length === 0) yield* new SearchNotFound({ id: search });
       yield* sql`DELETE FROM look_pages WHERE search_id = ${search} AND read_at IS NULL`;
       for (const { address, title, why } of pages.slice(0, PAGES_MAX)) {
         const row = { search_id: search, address, title, why };

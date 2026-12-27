@@ -13,8 +13,11 @@ import { PageLink } from "../workspace/PageLink.tsx";
 import { addCvFrom, lookHash, NEW_LOOK } from "./find-route.ts";
 import { LookAgent } from "./LookAgent.tsx";
 import { SavedLooks } from "./SavedLooks.tsx";
+import { SearchNote } from "./SearchNote.tsx";
+import { SearchTrouble } from "./SearchTrouble.tsx";
 import { StartBox } from "./StartBox.tsx";
 import { useSought } from "./use-sought.ts";
+import { useWebSearch } from "./use-web-search.ts";
 
 interface WayProps {
   readonly icon: LucideIcon;
@@ -83,6 +86,7 @@ export function FindScreen({
   const { t } = useTranslation();
   const sought = useSought();
   const pick = useImportPick(state);
+  const web = useWebSearch();
   const [sending, setSending] = useState(false);
   const [failed, setFailed] = useState(false);
   const save = async (wishes: readonly string[]) => {
@@ -113,12 +117,16 @@ export function FindScreen({
         <div className="min-h-0 flex-1 page-scroll overflow-y-auto">
           <div className="mx-auto flex max-w-3xl flex-col gap-8 px-6 py-6">
             {sought.noWork ? <NoWork /> : null}
-            <StartBox
-              sought={sought}
-              sending={sending || pick.saving}
-              onSend={(wishes) => void save(wishes)}
-              agent={<LookAgent state={state} onPick={pick.onPick} />}
-            />
+            <div className="flex flex-col gap-3">
+              <StartBox
+                sought={sought}
+                sending={sending || web.asking || pick.saving}
+                onSend={(wishes) => void web.ask({ search: null, wishes })}
+                agent={<LookAgent state={state} onPick={pick.onPick} />}
+              />
+              <SearchNote settings={state.settings} />
+              <SearchTrouble web={web} />
+            </div>
             <Ways sending={sending} openSite={openSite} />
             <SavedLooks settings={state.settings} />
           </div>

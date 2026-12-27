@@ -63,7 +63,7 @@ function About({ look }: { readonly look: ListedLook }) {
   const { t } = useTranslation();
   const locale = useLocale();
   const frame = useFrameData();
-  const { now, site, lookedAt } = look;
+  const { now, site, lookedAt, pages } = look;
   const mark = looksNow(look)
     ? { icon: LoaderCircle, tone: TURNS, words: t("findJobs.atWork") }
     : now === "asks"
@@ -72,9 +72,13 @@ function About({ look }: { readonly look: ListedLook }) {
         ? { icon: CircleStop, tone: "text-ink-muted", words: t("findJobs.cutShort") }
         : undefined;
   const { when } = lookedAt === null ? {} : whenWords(t, new Date(lookedAt), frame.now, locale);
+  const none =
+    pages === 0
+      ? t("findJobs.notYet")
+      : t("findPages.found", { count: pages, n: count(pages, locale) });
   const looked =
     site === null || when === undefined
-      ? t("findJobs.notYet")
+      ? none
       : t("findJobs.looked", { site: isolated(site), when });
   if (mark === undefined) return looked;
   return (

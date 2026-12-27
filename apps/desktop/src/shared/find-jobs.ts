@@ -14,6 +14,9 @@ export const WISHES_MAX = 12;
 export const LABEL_MAX = 60;
 
 const RowId = Schema.String.check(Schema.isPattern(/^\d{1,9}$/));
+/** A page a web search listed for a search. */
+export const PageRowIdSchema = Schema.Struct({ search: SearchIdSchema, page: RowId });
+export type PageRowId = typeof PageRowIdSchema.Type;
 /** A job of a list, or null for the page the list was read from. */
 export const JobRowIdSchema = Schema.Struct({ search: SearchIdSchema, job: Schema.NullOr(RowId) });
 export type JobRowId = typeof JobRowIdSchema.Type;
@@ -36,12 +39,29 @@ const FoundJobSchema = Schema.Struct({
 });
 export type FoundJob = typeof FoundJobSchema.Type;
 
+const ListedPageSchema = Schema.Struct({
+  id: RowId,
+  title: Schema.String,
+  /** The site of its address, as ApplyCalm reads it there. */
+  site: Schema.String,
+  /** The AI's line on why it fits, or empty. */
+  why: Schema.String,
+  /** How many jobs it gave when it was read last, or null before that. */
+  jobs: Schema.NullOr(Schema.Int),
+  /** Whether it is the page the look read last, or reads now. */
+  last: Schema.Boolean,
+});
+export type ListedPage = typeof ListedPageSchema.Type;
+
 /**
  * Why a look gave less than the person asked for: the page had no list or no job the list had not,
- * the AI gave no answer, the profile is empty, or why the AI would not run.
+ * the AI gave no answer, the profile is empty, or why the AI would not run. Of a web search: no page
+ * fits, the search listed nothing, this AI can't search, its search is blocked by a saved key, or
+ * there is no internet.
  */
 export const LookProblemSchema = Schema.Union([
   Schema.Literals(["noList", "nothingNew", "noAnswer", "noProfile"]),
+  Schema.Literals(["noPages", "noResults", "noSearch", "searchKey", "offline"]),
   RefusedReasonSchema,
 ]);
 export type LookProblem = typeof LookProblemSchema.Type;
@@ -76,9 +96,15 @@ const LookSchema = Schema.Struct({
   /** How many jobs of the page read last are in the list, and how many like them are not yet. */
   onPage: Schema.Int,
   leftOnPage: Schema.Int,
+  /** Whether its last step was a web search for pages, so its stage and problem are that search's. */
+  searched: Schema.Boolean,
+  pages: Schema.Array(ListedPageSchema),
   jobs: Schema.Array(FoundJobSchema),
 });
 export type Look = typeof LookSchema.Type;
+/** Whether the AI is at work on a look: it searches the web, reads a page or compares jobs. */
+export const lookWorks = ({ stage }: Pick<Look, "stage">): boolean =>
+  stage === "searching" || stage === "reading" || stage === "judging";
 /** A look, or null for a job search that has none or is gone. */
 export const parseLook = Schema.decodeUnknownSync(Schema.NullOr(LookSchema));
 
@@ -89,6 +115,7 @@ const ListedLookSchema = Schema.Struct({
   site: Schema.NullOr(Schema.String),
   lookedAt: Schema.NullOr(Schema.String),
   jobs: Schema.Int,
+  pages: Schema.Int,
 });
 export type ListedLook = typeof ListedLookSchema.Type;
 export const parseLooks = Schema.decodeUnknownSync(Schema.Array(ListedLookSchema));
@@ -103,13 +130,24 @@ const Wishes = Schema.Array(WishText).check(Schema.isMaxLength(WISHES_MAX));
 export const NewLookSchema = Schema.Struct({ wishes: Wishes.check(Schema.isMinLength(1)) });
 export type NewLook = typeof NewLookSchema.Type;
 
+/** The person has the web searched for pages with such jobs. */
+export const SearchWebSchema = Schema.Struct({
+  /** The search to look for once more, or null for a new one. */
+  search: Schema.NullOr(SearchIdSchema),
+  /** What to look for now, or none to leave it as it stands. */
+  wishes: Wishes,
+});
+export type SearchWeb = typeof SearchWebSchema.Type;
+
 export const SiteHostSchema = Schema.String.check(Schema.isPattern(/^[^\s/]{1,255}$/));
 export const parseSites = Schema.decodeUnknownSync(Schema.Array(Schema.String));
 
-/** The person pressed Find jobs here. */
+/** The person pressed Find jobs here, or Look here on a page the web search listed. */
 export const LookHereSchema = Schema.Struct({
   /** The search whose list the page shows, or null for a new one. */
   search: Schema.NullOr(SearchIdSchema),
+  /** The listed page to open first, or null for the page on show. */
+  page: Schema.NullOr(RowId),
   /** What a new search starts with. */
   wishes: Wishes,
   /** The site whose card the person said yes to just now, and the AI that card named. */
@@ -124,7 +162,10 @@ export const LookHereSchema = Schema.Struct({
 });
 export type LookHere = typeof LookHereSchema.Type;
 
-/** Why a page is not read. `otherPage`: it is not the one whose next jobs the person asked for. */
+/**
+ * Why a page is not read, or for `noWords`, why the web is not searched. `otherPage`: it is not the
+ * one whose next jobs the person asked for. `away`: they went to another while it opened.
+ */
 const Refused = Schema.Literals([
   "noPage",
   "otherPage",
@@ -132,6 +173,10 @@ const Refused = Schema.Literals([
   "signIn",
   "agentAtWork",
   "unreadable",
+  "noTab",
+  "notOpened",
+  "away",
+  "noWords",
 ]);
 export type LookRefused = typeof Refused.Type;
 
@@ -151,6 +196,10 @@ const LookStartedSchema = Schema.Union([
 ]);
 export type LookStarted = typeof LookStartedSchema.Type;
 export const parseLookStarted = Schema.decodeUnknownSync(LookStartedSchema);
+
+const PageShownSchema = Schema.Literals(["opened", "noTab", "notOpened", "away"]);
+export type PageShown = typeof PageShownSchema.Type;
+export const parsePageShown = Schema.decodeUnknownSync(PageShownSchema);
 
 export const SetWishSchema = Schema.Struct({
   search: SearchIdSchema,
@@ -201,7 +250,9 @@ export const FIND_CHANNELS = {
   list: "find:list",
   get: "find:get",
   add: "find:add",
+  search: "find:search",
   here: "find:here",
+  openPage: "find:open-page",
   judge: "find:judge",
   confirm: "find:confirm",
   stop: "find:stop",
@@ -222,6 +273,10 @@ export interface FindBridge {
   readonly getLook: (search: string) => Promise<Look | null>;
   /** Saves a search with what the person looks for, before any page is read, and gives its id. */
   readonly addLook: (look: NewLook) => Promise<string>;
+  /** Has the AI search the web for pages with what the person looks for. */
+  readonly searchWeb: (ask: SearchWeb) => Promise<LookStarted>;
+  /** Opens a page that search listed in the browser, and reads nothing. Gives why it did not. */
+  readonly openLookPage: (page: PageRowId) => Promise<PageShown>;
   /** Reads the page the person has open, once they said yes for its site. */
   readonly lookHere: (ask: LookHere) => Promise<LookStarted>;
   /** Compares the jobs nobody judged yet with the profile. */

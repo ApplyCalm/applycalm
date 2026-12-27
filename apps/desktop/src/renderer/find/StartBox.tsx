@@ -1,5 +1,5 @@
 // The box of Find jobs, where the person writes what they look for, with the chips of their
-// profile under it (screen 1 of the approved design). Nothing here goes to the AI yet.
+// profile under it (screen 1 of the approved design). Its arrow has the web searched for them.
 import { FOCUS, Icon, IconButton, inputDirection } from "@applycalm/ui";
 import { ArrowUp, Plus } from "lucide-react";
 import { type KeyboardEvent, type ReactNode, useRef, useState } from "react";
@@ -58,7 +58,7 @@ function AddChip({ onAdd }: { readonly onAdd: (text: string) => boolean }) {
 
 interface StartBoxProps {
   readonly sought: Sought;
-  /** Saves the search with these wishes and opens the browser beside it. */
+  /** Has the web searched for pages with these wishes. */
   readonly onSend: (wishes: readonly string[]) => void;
   readonly sending: boolean;
   /** The menu of the agent that reads the list. */

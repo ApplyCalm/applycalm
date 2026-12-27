@@ -895,6 +895,7 @@ The numbers from 958 to 962 are left for other branches.
 969. Keep the line of a held request when the page gives up a socket that was held with it. The line ends with the socket now (`held.ts`).
 970. Count no list whose cards stand in a box of no height that cuts off what is in it, before a button that shows more jobs (`more-list.ts`).
 971. Let a look for jobs go on by itself once its usage limit resets, as an application does. It says when the limit resets and waits for "Try again" (`find-flow.ts`, `LookNotice.tsx`).
+968. Let a web search for pages, and a look at a list, go on by themselves once a usage limit resets. Both wait for the person's press now, and the notice says so. An application has such a wait (`goOnAt` in `find-chosen.ts`), and a look has none (`find-flow.ts`).
 
 The numbers from 972 to 979 are left for other branches.
 
