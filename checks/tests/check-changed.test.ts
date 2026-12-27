@@ -1,5 +1,13 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
@@ -47,6 +55,27 @@ void test("a change runs its own tests and those of what imports it, and no othe
     assert.equal(linked("package.json").length, 5, "a changed package can change every test");
   } finally {
     rmSync(root, { recursive: true, force: true });
+  }
+});
+
+// Bun gives the real path for the first such folder it looks in alone, and /var is a link on macOS.
+void test("the imports in each folder reached by a link are those of the folder", () => {
+  const real = realpathSync(mkdtempSync(join(tmpdir(), "applycalm-linked-")));
+  try {
+    const uses = ["one", "two"].map((name) => {
+      const src = join(real, name, "packages/a/src");
+      mkdirSync(src, { recursive: true });
+      writeFileSync(join(src, "base.ts"), "export const base = 1;");
+      writeFileSync(join(src, "use.ts"), 'import { base } from "./base.ts";\nvoid base;');
+      const link = join(real, `${name}-link`);
+      symlinkSync(join(real, name), link);
+      return importsOf(link, ["packages/a/src/base.ts", "packages/a/src/use.ts"]).get(
+        "packages/a/src/use.ts",
+      );
+    });
+    assert.deepEqual(uses, [["packages/a/src/base.ts"], ["packages/a/src/base.ts"]]);
+  } finally {
+    rmSync(real, { recursive: true, force: true });
   }
 });
 

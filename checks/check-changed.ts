@@ -70,7 +70,9 @@ export function importsOf(
     const { imports } = (file.endsWith("x") ? tsx : ts).scan(text);
     const own = imports
       .filter(({ path }) => /^(\.|@applycalm\/)/.test(path))
-      .map(({ path }) => relative(real, Bun.resolveSync(path, join(root, file, ".."))));
+      .map(({ path }) =>
+        relative(real, realpathSync(Bun.resolveSync(path, join(root, file, "..")))),
+      );
     // The app's own code names many files, and uses those it finds from its own place.
     const others = named(NAMES.test(file) ? text : (text.match(FROM_HERE) ?? []).join("\n"));
     return [...own.map((path) => path.split(sep).join("/")), ...others];
