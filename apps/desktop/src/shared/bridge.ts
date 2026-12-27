@@ -95,6 +95,7 @@ import type {
   ExportResult,
 } from "./settings-info.ts";
 import type { MoveSearch, PutInSearch, RenameSearch, SavedSearch } from "./searches.ts";
+import type { PageCloseBridge } from "./page-close.ts";
 import type { PhonesBridge } from "./phones.ts";
 import { THREAD_CHANNELS, type ThreadsBridge } from "./threads.ts";
 import type { BackupBridge } from "./backup.ts";
@@ -259,6 +260,7 @@ export interface ApplyCalmBridge
     JobLinkBridge,
     JobStops,
     MessageCalls,
+    PageCloseBridge,
     PhonesBridge,
     PointCalls,
     ProviderSignInCalls,
@@ -280,7 +282,7 @@ export interface ApplyCalmBridge
   readonly reload: () => Promise<void>;
   /** Shows the tab at this place in the strip. */
   readonly showTab: (index: number) => Promise<void>;
-  /** Closes the tab with this id, one a page opened, and does nothing when it is gone. */
+  /** Closes the tab with this id, one a page opened. page-close.ts has the first tab's. */
   readonly closeTab: (id: number) => Promise<void>;
   /** Sets the look of the tab on show: the app's own appearance, Light or Dark. */
   readonly setTabLook: (look: Look) => Promise<void>;

@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
-import { looksIn, type States, tabTells } from "../../src/main/tabs-told.ts";
+import { looksIn, type States, tabTells, withPages } from "../../src/main/tabs-told.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
 const [AGENTS, OPENED] = [8901, 8902];
@@ -80,4 +80,13 @@ void test("a form the person opened again and wrote in keeps its tab from anothe
   assert.equal(looks(), true);
   tabOwners.movesOn(AGENTS);
   assert.equal(looks(), false, "they went to another address");
+});
+
+void test("a phone hears of no first tab whose page the person closed", () => {
+  const both = state([AGENTS, OPENED], 1);
+  assert.equal(withPages(both), both);
+  const { tabs, shown } = withPages({ ...both, emptied: true });
+  assert.deepEqual([tabs.map(({ id }) => id), tabs[shown]?.id], [[OPENED], OPENED]);
+  const alone = withPages({ ...state([AGENTS]), emptied: true });
+  assert.deepEqual([alone.tabs, alone.tabs[alone.shown]], [[], undefined]);
 });

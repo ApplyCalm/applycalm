@@ -17,6 +17,7 @@ import { useTranslation } from "react-i18next";
 import type { Application, Tab } from "../preview/model.ts";
 import { Button, FOCUS, Icon, IconButton, PAGE_ICON } from "@applycalm/ui";
 import { CoveredContext } from "../frame/covered.ts";
+import { OFF } from "./use-action.ts";
 import { WebPage } from "./WebPage.tsx";
 
 interface TabsProps {
@@ -27,6 +28,8 @@ interface TabsProps {
   readonly off?: boolean;
   /** Whether the tab at `index` can close, as a tab a page opened can while adding stays off. */
   readonly canClose?: (index: number) => boolean;
+  /** Why the tab at `index` can't close now, which a pointer on its X and a screen reader get. */
+  readonly whyOpen?: (index: number) => string | undefined;
   readonly onShow?: (index: number) => void;
   readonly onClose?: (index: number) => void;
 }
@@ -45,7 +48,33 @@ function revealTab(strip: HTMLUListElement | null, shown: number) {
   return () => sizes.disconnect();
 }
 
-export function Tabs({ tabs, shown = 0, off = false, canClose, onShow, onClose }: TabsProps) {
+/** The X of a tab. One that waits for something keeps the focus and says what ends the wait. */
+function CloseTab({
+  off,
+  why,
+  onClose,
+}: {
+  readonly off: boolean;
+  readonly why: string | undefined;
+  readonly onClose: () => void;
+}) {
+  const { t } = useTranslation();
+  const name = t("browser.closeTab");
+  return (
+    <IconButton
+      icon={X}
+      name={name}
+      title={why ?? name}
+      className={`size-6 ${OFF}`}
+      disabled={off}
+      aria-disabled={why === undefined ? undefined : true}
+      onClick={why === undefined ? onClose : undefined}
+    />
+  );
+}
+
+export function Tabs(props: TabsProps) {
+  const { tabs, shown = 0, off = false, canClose, whyOpen, onShow, onClose } = props;
   const { t } = useTranslation();
   // Three tabs fit at the minimum pane width. Keep their outlines outside the buttons.
   const scroll = tabs.length > 3;
@@ -75,12 +104,10 @@ export function Tabs({ tabs, shown = 0, off = false, canClose, onShow, onClose }
             >
               {tab.name}
             </button>
-            <IconButton
-              icon={X}
-              name={t("browser.closeTab")}
-              className="size-6"
-              disabled={!(canClose?.(index) ?? !off)}
-              onClick={() => onClose?.(index)}
+            <CloseTab
+              off={!(canClose?.(index) ?? !off)}
+              why={whyOpen?.(index)}
+              onClose={() => onClose?.(index)}
             />
           </li>
         ))}

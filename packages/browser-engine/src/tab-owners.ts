@@ -41,6 +41,10 @@ export interface TabOwners {
   readonly markFilled: (tabId: number, form: Asked) => void;
   /** Whether `tabId` is where the last fill of `form` worked, and nothing moved it on since. */
   readonly holdsForm: (tabId: number, form: Asked) => boolean;
+  /** Whether a form may be started in `tabId`: a fill took it, or the person pressed there. */
+  readonly startedIn: (tabId: number) => boolean;
+  /** Notes that the page of `tabId` closed and the tab stays, so nothing done there is left. */
+  readonly emptied: (tabId: number) => void;
   /** The application whose fill worked in `tabId` last, unless another one had the tab since. */
   readonly filledFor: (tabId: number) => number | undefined;
   /** The application bound to `tabId`, or undefined when none is bound. */
@@ -163,6 +167,8 @@ function filledIn() {
       },
       filledFor: (tabId: number) => filled.get(tabId)?.application,
     },
+    /** Whether a fill worked there and nothing moved the tab on since. */
+    stands: (tabId: number) => filled.has(tabId) && !left.has(tabId),
     /** `application` has the tab from now on, and only its own form stays there. */
     taken: (tabId: number, application: number) => {
       if (filled.get(tabId)?.application !== application) filled.delete(tabId);
@@ -172,6 +178,21 @@ function filledIn() {
     forget: (tabId: number) => {
       filled.delete(tabId);
       left.delete(tabId);
+    },
+  };
+}
+
+/** What a tab still has of the forms done there, and how each is over. */
+function formsLeft(looked: ReturnType<typeof lookedAt>, filled: ReturnType<typeof filledIn>) {
+  return {
+    movesOn: (tabId: number) => {
+      looked.worksOn(tabId);
+      filled.leaves(tabId);
+    },
+    startedIn: (tabId: number) => looked.calls.usedIn(tabId) || filled.stands(tabId),
+    emptied: (tabId: number) => {
+      looked.worksOn(tabId);
+      filled.forget(tabId);
     },
   };
 }
@@ -200,10 +221,7 @@ export function createTabOwners(): TabOwners {
     ...binds,
     ...looked.calls,
     ...filled.calls,
-    movesOn: (tabId) => {
-      looked.worksOn(tabId);
-      filled.leaves(tabId);
-    },
+    ...formsLeft(looked, filled),
     inheritChild: (openerTabId, childTabId) => {
       children.add(childTabId);
       if (persons.has(openerTabId)) persons.add(childTabId);

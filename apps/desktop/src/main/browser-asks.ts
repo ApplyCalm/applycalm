@@ -1,6 +1,7 @@
 // What the browser asks of the rest of the app.
 import { type ProfilesStart, startProfiles } from "./browser-profiles-ipc.ts";
 import type { FormPageOptions } from "./form-page-ipc.ts";
+import type { PageClosing } from "./job-page-close.ts";
 import type { JobRuns } from "./job-run.ts";
 import type { PersonReads } from "./page-point.ts";
 
@@ -25,6 +26,10 @@ export const askedByBrowser = async (
   },
   personUses: (application: number) => runs()?.used(application),
   keptTabMoved: (application: number) => runs()?.keptTabMoved(application),
+  keepsPage: ((tab) => runs()?.keepsPage(tab) ?? null) satisfies PageClosing["keepsPage"],
+  // The runs are served before the page can call.
+  closesPage: (async (closing) =>
+    (await runs()?.closesPage(closing)) ?? "closed") satisfies PageClosing["closesPage"],
   pageClosed: () => void runs()?.line?.next().catch(takeFailed),
   onSwitch: (application: number) => runs()?.tabsSwitched(application),
   onCrash: (tabId: number) => runs()?.pageCrashed(tabId),

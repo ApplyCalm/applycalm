@@ -6,10 +6,11 @@ import { forgetTab, quitRuns, stopTurn } from "./job-cleanup.ts";
 import { cancelWaiting, refresh, type Runs } from "./job-tools.ts";
 import { type TabsGivenUp, tabsGivenUp } from "./job-profile.ts";
 import type { JobLine } from "./job-line.ts";
+import { type PageClosing, pageClosing } from "./job-page-close.ts";
 import type { OneAtATime } from "./one-at-a-time.ts";
 import { pageCrashed } from "./page-crash.ts";
 
-export interface Endings extends TabsGivenUp {
+export interface Endings extends TabsGivenUp, PageClosing {
   /** Ends every turn, waits until each one's end is kept, Codex gone, and starts none after. */
   readonly quit: () => Promise<void>;
   /**
@@ -60,6 +61,7 @@ export function endings(
   return {
     quit: () => quitRuns(runs, starting),
     ...tabsGivenUp(runs, starting),
+    ...pageClosing(runs, starting),
     pageCrashed: (tabId) => pageCrashed(runs, tabId),
     remove: (application, erase) => {
       const before = removed.get(application);

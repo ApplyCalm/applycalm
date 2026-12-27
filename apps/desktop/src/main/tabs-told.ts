@@ -68,3 +68,12 @@ export const looksIn =
     const pages = states.get(tab)?.tabs ?? [];
     return looksAt(states, tab) || pages.some(({ id }) => tabOwners.keepsAsked(id, owner));
   };
+
+/**
+ * `state` without a first tab whose page the person closed, which has nothing to look at. None is
+ * on show then, unless the person looks at another tab.
+ */
+export function withPages(state: TabState): TabState {
+  if (state.emptied !== true) return state;
+  return { ...state, tabs: state.tabs.slice(1), shown: state.shown - 1 };
+}

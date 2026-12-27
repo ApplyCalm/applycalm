@@ -132,7 +132,7 @@ void test(
       await untilStrip(app, both, "Orchard Lane account");
       const field = app.page.getByRole("textbox", { name: say("browser.address") });
       assert.equal(await field.inputValue(), forms.pageUrl("account"));
-      assert.equal(await closeOf(app, 0).isDisabled(), true, "the first tab can close");
+      assert.equal(await closeOf(app, 0).isDisabled(), false, "the first tab can't close");
       await app.page.getByRole("button", { name: "Orchard Lane links" }).click();
       await untilStrip(app, both, "Orchard Lane links");
       await popup.evaluate(() => window.opener?.postMessage("Signed in", "*"));
