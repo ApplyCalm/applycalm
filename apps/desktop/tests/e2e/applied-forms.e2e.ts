@@ -192,15 +192,19 @@ async function clicksInARow(tab: Page, names: readonly string[]): Promise<void> 
   await Promise.all(clicks);
 }
 
-void test(
-  '"Submit application" just after "Save and exit", on a page slow to read, is applied',
-  LIMIT,
-  () =>
-    onForm("slow", "slow", async ({ page, tab }) => {
-      await clicksInARow(tab, ["Save and exit", "Submit application"]);
-      assert.deepEqual(await ending(page), APPLIED);
-    }),
-);
+for (const [first, second, end] of [
+  ["Submit application", "Save and exit", ASKED],
+  ["Save and exit", "Submit application", APPLIED],
+] as const)
+  void test(
+    `"${second}" just after "${first}", on a page slow to read, is ${end.status}`,
+    LIMIT,
+    () =>
+      onForm(`slow-${end.status}`, "slow", async ({ page, tab }) => {
+        await clicksInARow(tab, [first, second]);
+        assert.deepEqual(await ending(page), end);
+      }),
+  );
 
 void test(
   "a page that says the person pressed its Submit, as they save, moves nothing",
