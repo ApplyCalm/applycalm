@@ -29,6 +29,7 @@ import {
   runsOf,
   startRun,
 } from "../src/runs.ts";
+import { moveApplication } from "../src/tracking.ts";
 import { approved as approvedCv, atTime, HOST, inStore, iso, MINUTE, NOW } from "./filling.ts";
 import { HOST as FORM_HOST, ON_SITE } from "./fit-job.ts";
 import { inFolder } from "./folder.ts";
@@ -306,6 +307,9 @@ void test("it is refused while a turn works, a site waits for a yes or a questio
     await atTime(folder, at, askSite(run, FORM_HOST));
     await atTime(folder, at, endRun(run, "ended"));
     await refused();
+    // Out of work nobody is asked about the site, and no card is there to answer first.
+    await atTime(folder, at, moveApplication(application, "applied"));
+    assert.equal(await atTime(folder, at, rewindTo(application, short)), true);
   }));
 
 void test("an open question refuses it, and once answered the answer and the site stay", () =>

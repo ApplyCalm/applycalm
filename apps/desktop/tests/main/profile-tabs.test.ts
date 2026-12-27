@@ -32,7 +32,8 @@ function browserWith(sets: readonly { of?: number; tabs: readonly Tab[]; shown?:
   const asked: { loading?: string; sends: boolean } = { sends: false };
   const setOf = (id: number): TabSet => ({
     page: { id },
-    open: async ({ href }) => void did.push(`open ${href}`),
+    open: async ({ href }) =>
+      void did.push(`open ${href}${tabOwners.askedOn(id) ? " for its card" : ""}`),
     openSource: async ({ href }, application, card) =>
       did.push(["result", href, application, ...(card ? [card] : [])].join(" ")) > 0,
     close: (child) => void did.push(`close ${child}`),
@@ -134,7 +135,8 @@ void test("a page opened from the site card stays the one its form counts for", 
   assert.equal((await beside.goes(A)).did.at(-1), `result ${PAGE}/step-2 ${A} ${PAGE}`);
   tabOwners.markAsked(1, asked);
   try {
-    assert.equal((await browserWith([{ of: A, tabs }]).goes(A)).did.at(-1), `open ${PAGE}`);
+    const first = await browserWith([{ of: A, tabs }]).goes(A);
+    assert.equal(first.did.at(-1), `open ${PAGE} for its card`, "known before the page loads");
     assert.deepEqual(tabOwners.askedOn(999), asked);
   } finally {
     tabOwners.forget(999);

@@ -146,8 +146,9 @@ export function movesTabs<T extends TabSet>(browser: TabsBrowser<T>): MovesTabs 
       // page of a site card goes on counting.
       if (source !== undefined) await tab.openSource(address, source, asked?.address);
       else {
-        await byPerson(() => tab.open(address), { tab });
+        // Marked before it loads, so what ends the mark meanwhile stands.
         if (asked !== undefined) tabOwners.markAsked(tab.page.id, asked);
+        await byPerson(() => tab.open(address), { tab });
       }
     };
   return {
