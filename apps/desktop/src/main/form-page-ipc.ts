@@ -1,16 +1,19 @@
 // The buttons that open a page of an application's own: a site card's, and the form's once the
 // browser holds it no more. Opening the form fills nothing. That takes the person's other press,
 // which starts a fill as Hand back does (job-hand-back.ts).
+import { failedLoadOf } from "@applycalm/browser-engine/failed-load";
+import { LOAD_LIMIT_MS } from "@applycalm/browser-engine/navigate";
 import { partitionOf } from "@applycalm/browser-engine/browser-profiles";
 import { resolverOf } from "@applycalm/browser-engine/resolver";
 import type { BrowserTab } from "@applycalm/browser-engine/tab";
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
-import { type BrowserWindow, session } from "electron";
+import { type BrowserWindow, session, type WebContents } from "electron";
 import { CHANNELS } from "../shared/bridge.ts";
 import { ApplicationIdSchema } from "../shared/job.ts";
 import { serveAskedSite } from "./asked-site-ipc.ts";
 import type { ServedProfiles } from "./browser-profiles-ipc.ts";
-import { type FormTab, openForm, sameForm } from "./form-page.ts";
+import type { FormPress } from "../shared/sent-form.ts";
+import { formOpen, type FormTab, openForm } from "./form-page.ts";
 import { handle } from "./ipc.ts";
 import type { KeptTabs } from "./kept-tabs.ts";
 import type { Workspace } from "./workspace.ts";
@@ -34,11 +37,48 @@ export interface FormPageOptions {
 /** Opens an address in a tab as the person's own move. */
 type Moves = (tab: BrowserTab, address: URL) => Promise<void>;
 
+/** What the rest of the app asks of the page of an application's form. */
+export interface FormPages {
+  /** What the first tab of the application has of its form. */
+  readonly formTab: (application: number) => FormTab | undefined;
+  /** Opens the form's page, as its card's button does. */
+  readonly openForm: (application: number) => Promise<FormPress>;
+}
+
 /** What the first tab of an application has of its form. */
-export function formTab({ tabs }: Pick<Tabs, "tabs">, application: number): FormTab | undefined {
+function tabOf({ tabs }: Pick<Tabs, "tabs">, application: number): FormTab | undefined {
   const page = tabs.of(application)?.page;
   if (page === undefined || page.isDestroyed()) return undefined;
-  return { held: tabOwners.turnOf(page.id) !== undefined, address: page.getURL() };
+  const asked = tabOwners.askedOn(page.id);
+  return {
+    address: page.getURL(),
+    failed: failedLoadOf(page)() !== undefined,
+    held: tabOwners.filledFor(page.id) === application,
+    used: tabOwners.usedIn(page.id),
+    ...(asked?.application === application ? { opened: asked.address } : {}),
+  };
+}
+
+// Chromium gives -3, ERR_ABORTED, to a load that another one took the place of.
+const ABORTED = -3;
+
+/** Whether a page of the web comes to `page` next. One still on its way after a while counts. */
+function comes(page: WebContents): Promise<boolean> {
+  const { promise, resolve } = Promise.withResolvers<boolean>();
+  // A new tab's own empty page can come before the one asked for.
+  const came = (_event: unknown, url: string) => /^https?:/.test(url) && resolve(true);
+  const failed = (...failure: [unknown, number, string, string, boolean]) => {
+    const [, code, , , isMainFrame] = failure;
+    if (isMainFrame && code !== ABORTED) resolve(false);
+  };
+  const gone = () => resolve(false);
+  page.on("did-navigate", came).on("did-fail-load", failed).once("destroyed", gone);
+  const clock = setTimeout(() => resolve(true), LOAD_LIMIT_MS);
+  return promise.finally(() => {
+    clearTimeout(clock);
+    if (page.isDestroyed()) return;
+    page.off("did-navigate", came).off("did-fail-load", failed).off("destroyed", gone);
+  });
 }
 
 function serveForm(
@@ -46,44 +86,41 @@ function serveForm(
   workspace: Workspace,
   { tabs, open, follow, goesOn, changed, profiles }: Tabs & FormPageOptions,
   moves: Moves,
-): void {
-  /** Where each form's own address led, as a site may send it on to another one. */
-  const led = new Map<number, string>();
+): FormPages {
   /** Shows the first tab, which the agent fills and whose form counts as the application's. */
   const first = (tab: BrowserTab) => {
     tab.show(0);
     follow();
     return tab;
   };
-  handle(window, CHANNELS.openForm, ApplicationIdSchema, async (id) => {
-    const application = Number(id);
+  const opens = async (application: number) => {
     const pressed = await openForm(workspace, application, {
       // By the sign-ins its tab will have, with no tab made before the address is known to be good.
       resolve: resolverOf(session.fromPartition(partitionOf(profiles.of(application)))),
       stands: () => !window.isDestroyed() && open() === application && !goesOn(application),
-      shows: (form) => {
-        const tab = tabs.of(application);
-        const at = tab?.page.getURL() ?? "";
+      shows: (form, sites) => {
+        const [tab, has] = [tabs.of(application), tabOf({ tabs }, application)];
         // What they typed there since stays, as it would not after a second load.
-        if (tab === undefined || !(sameForm(form, at) || led.get(application) === at)) return false;
+        if (tab === undefined || has === undefined || !formOpen(form, sites, has)) return false;
         first(tab);
         return true;
       },
-      moves: async (address) => {
+      moves: async (address, form) => {
         const tab = first(tabs.persons(application));
+        // Marked before it loads, so what ends the mark meanwhile stands. Once the person used the
+        // page no other application takes its tab, as with the page of a site card (tabs-told.ts).
+        tabOwners.movesOn(tab.page.id);
+        tabOwners.markAsked(tab.page.id, { application, address: form });
+        const came = comes(tab.page);
         await moves(tab, address);
-        // The load has only begun, and the card says that the page is open once it is.
-        const { page } = tab;
-        if (page.isDestroyed()) return;
-        page.once("did-navigate", (_event, url) => {
-          led.set(application, url);
-          changed(application);
-        });
+        return came;
       },
     });
     changed(application);
     return pressed;
-  });
+  };
+  handle(window, CHANNELS.openForm, ApplicationIdSchema, (id) => opens(Number(id)));
+  return { openForm: opens, formTab: (application) => tabOf({ tabs }, application) };
 }
 
 export function serveJobPages(
@@ -91,7 +128,7 @@ export function serveJobPages(
   workspace: Workspace,
   tabs: Parameters<typeof serveAskedSite>[2] & Tabs & FormPageOptions,
   moves: Moves,
-): void {
+): FormPages {
   serveAskedSite(window, workspace, tabs);
-  serveForm(window, workspace, tabs, moves);
+  return serveForm(window, workspace, tabs, moves);
 }

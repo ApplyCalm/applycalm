@@ -3,8 +3,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Effect } from "effect";
-import { runsOf } from "../src/runs.ts";
-import { appliedByItself, lastMoveOf, noteMaybeSent } from "../src/sent-forms.ts";
+import { fillAgain, handOff } from "../src/fill.ts";
+import { sentOf } from "../src/fork-hold.ts";
+import { noteHeld, noteLetGo } from "../src/held-forms.ts";
+import { endRun, runsOf, startRun } from "../src/runs.ts";
+import { appliedByItself, lastMoveOf, noteMaybeSent, noteNotArrived } from "../src/sent-forms.ts";
 import { keptRecord, moveApplication } from "../src/tracking.ts";
 import { approved, atTime, inStore, iso, MINUTE, NOW, status } from "./filling.ts";
 import { inFolder } from "./folder.ts";
@@ -32,6 +35,31 @@ void test("a form its page said arrived moves the application to Applied, with t
     const { moves, cv } = await inStore(folder, keptRecord(folder, application));
     assert.deepEqual(moves, [{ status: "applied", at: iso(NOW + MINUTE), site: SITE }]);
     assert.equal(cv?.file, "resume.pdf");
+  }));
+
+void test("a form the person says did not arrive is filled again on their word, and its line asks no more", () =>
+  inFolder(async (folder) => {
+    const application = await approved(folder);
+    const fill = await atTime(folder, NOW, startRun(application, "codex"));
+    const ready = { reason: "ready_to_submit" as const, message: "Read it, then submit." };
+    await atTime(folder, NOW, noteHeld(application, { form: "a", site: SITE }));
+    await atTime(folder, NOW, noteLetGo(application, "a"));
+    await atTime(folder, NOW, handOff(fill, ready));
+    await atTime(folder, NOW, endRun(fill, "ended"));
+    await atTime(folder, NOW + MINUTE, noteHeld(application, { form: "b", site: SITE }));
+    await atTime(folder, NOW + MINUTE, noteLetGo(application, "b"));
+    await atTime(folder, NOW + MINUTE, noteMaybeSent(application, SITE));
+    assert.equal(await atTime(folder, NOW + 2 * MINUTE, fillAgain(application)), false);
+    assert.equal(await inStore(folder, sentOf(application)), "maybe");
+    await inStore(folder, noteNotArrived(application));
+    assert.equal(await inStore(folder, sentOf(application)), null);
+    assert.deepEqual(await noted(folder, application), [
+      { kind: "maybeSent", site: SITE, notArrived: true, at: iso(NOW + MINUTE) },
+    ]);
+    assert.equal(await atTime(folder, NOW + 3 * MINUTE, fillAgain(application)), true);
+    // One they send after that asks on a line of its own.
+    await atTime(folder, NOW + 4 * MINUTE, noteMaybeSent(application, SITE));
+    assert.equal(await inStore(folder, sentOf(application)), "maybe");
   }));
 
 void test("an application the person moved out of work first keeps the status they chose", () =>

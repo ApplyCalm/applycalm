@@ -1,6 +1,7 @@
 // A page that could not read what it shows says so with Try again, which reads it once more
 // (Next 891). The tests take the table a page reads away from the running app, and put it back.
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts read-failed
+import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -23,6 +24,7 @@ const PAGES: readonly (readonly [route: string, table: string, words: string])[]
   ["cv", "cvs", "cvs.readFailed"],
   ["answers", "qa_memory", "answers.readFailed"],
   ["settings/browser", "confirmed_sites", "settings.sites.loadFailed"],
+  ["settings/usage", "usage_counts", "usage.readFailed"],
 ];
 
 /** Takes `table` away from the app on `userData`, and gives what puts it back. */
@@ -78,16 +80,37 @@ for (const [language, appearance] of [
           await page.screenshot({
             path: join(shots, `${language}-${appearance}-${route.replace("/", "-")}.png`),
           });
-          // A read that fails again leaves the words and the button.
+          // A read that fails again says so, and leaves the button where it was, with the keys.
           const again = failed.getByRole("button", { name: say("run.tryAgain") });
           const tried = readsOnce(again);
           await again.click();
           await tried;
-          await shown(failed.getByText(say(words), { exact: true }));
+          const twice = say("run.failedAgain", { words: say(words) });
+          await shown(failed.getByText(twice, { exact: true }));
+          assert.equal(await again.evaluate((button) => button === document.activeElement), true);
+          await page.screenshot({
+            path: join(shots, `${language}-${appearance}-${route.replace("/", "-")}-twice.png`),
+          });
           back();
           await again.click();
           await shown(failed, { state: "detached", timeout: STEP_MS });
         }
+        // As the app opens on it, the sidebar has nothing to show either, and one press reads both.
+        const back = without(userData, "thread_state");
+        await page.evaluate(() => {
+          location.hash = "#applications";
+        });
+        await page.reload();
+        const failed = page.locator("[data-part=read-failed]");
+        await shown(failed, { timeout: STEP_MS });
+        const list = page.locator("[data-part=sidebar]");
+        await shown(list.getByText(say("frame.readFailed"), { exact: true }));
+        await page.screenshot({ path: join(shots, `${language}-${appearance}-sidebar.png`) });
+        back();
+        await failed.getByRole("button", { name: say("run.tryAgain") }).click();
+        await shown(list.getByText(say("frame.nothingInProgress"), { exact: true }), {
+          timeout: STEP_MS,
+        });
       } finally {
         await app.close();
       }

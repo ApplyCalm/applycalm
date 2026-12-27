@@ -25,7 +25,8 @@ export function siteOf(
   if (ask?.kind !== "site") return { siteConfirmed: false };
   const reply = events.slice(at + 1).find((event) => event.kind === "siteAnswer");
   const confirmed = reply?.kind === "siteAnswer" ? reply.confirmed : undefined;
-  if (confirmed === true) return { site: ask.domain, siteConfirmed: true, ...waits };
+  if (confirmed === true)
+    return { site: ask.domain, siteConfirmed: view.siteTaken !== true, ...waits };
   const route = ask.portal ? { route: "portal" as const } : {};
   if (confirmed === undefined && !working) return { siteConfirmed: false, ...route };
   if (confirmed === false) return { siteConfirmed: false, ...route, ...waits };

@@ -34,7 +34,7 @@ import { recordedTurn } from "./tab-recorder.ts";
 import { endedByTools, offTheWeb, type Stops } from "./tools-end.ts";
 import { forcedEnd } from "./forced-end.ts";
 import { cleanup, type Quitting, type TurnEnds, turnEnds } from "./turn-ends.ts";
-import { hostOf, pageOfTurn } from "./turn-page.ts";
+import { hostOf, pageOfTurn, takesForm } from "./turn-page.ts";
 import { oneReach } from "./turn-reach.ts";
 import { helpersAfterLook, turnLooks } from "./turn-looks.ts";
 import { askedTab, turnSteps } from "./turn-steps.ts";
@@ -355,7 +355,7 @@ async function toolsOf(
   let reader: PageReader | undefined;
   const openPages = async () => {
     made.onTab = true;
-    page();
+    await takesForm(options, page(), scope);
     const offWeb = () => offTheWeb(runs, application, scope.ended);
     const crashed = () => endedByTools(runs, application, scope.ended, "tabCrashed");
     // A fill's own tools ask who drives before each step. A first turn has only these.

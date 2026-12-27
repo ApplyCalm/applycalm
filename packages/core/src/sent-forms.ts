@@ -5,6 +5,7 @@ import { SqlClient, SqlSchema } from "effect/sql";
 import { keepMove, statusOf } from "./applications.ts";
 import { followMove } from "./follow-ups.ts";
 import { familyOf } from "./fork-hold.ts";
+import { noteNotApplication } from "./held-forms.ts";
 import { type NewRunEvent, WorkStatus } from "./run-events.ts";
 import { append, changeApplication, rewriteEvents, runsOf, type StoredRun } from "./runs.ts";
 
@@ -84,6 +85,26 @@ export const noteMaybeSent = (application: number, site: string) =>
       // One archived since may have been sent all the same, which the others for its job tell of.
       const told = status === "archived" && (yield* familyOf(application)).length > 0;
       if (isWork(status) || told) yield* note(application, { kind: "maybeSent", site, at });
+    });
+    yield* sql.withTransaction(noting);
+  });
+
+/**
+ * Keeps the person's word that the form they may have sent did not arrive, so none of it counts as
+ * sent: the agent may fill the form again, and the others for its job are held back no more.
+ */
+export const noteNotArrived = (application: number) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const noting = Effect.gen(function* () {
+      const runs = yield* runsOf(application);
+      for (const run of runs.filter(({ events }) =>
+        events.some(({ kind }) => kind === "maybeSent"),
+      ))
+        yield* rewriteEvents(run.id, (event) =>
+          event.kind === "maybeSent" ? { ...event, notArrived: true } : event,
+        );
+      yield* noteNotApplication(application);
     });
     yield* sql.withTransaction(noting);
   });

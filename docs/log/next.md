@@ -817,7 +817,7 @@ The numbers from 648 to 684 and from 687 to 694 are left for other branches.
 889. Done. The phone's card of a stopped run has its next step: a button that opens the sheet for a job link, the time a usage limit resets, or where on the computer to sign in.
 886. Mark the row of an application whose agent stopped, as the phone does. It looks the same as one at work now (`NextStep.tsx`, `preview/model.ts`).
 887. Done. An entry kept out of CVs has "Open My profile", and an end whose words ask for a new application has "Start a new application". The agent menu, the CV card and the import link to the page of Settings or My profile that their words name.
-888. Done. Once its page closed with the app, the ready card says that what was filled is gone from the site. "Open the form's page" opens it with nothing filled in, and "Fill the form again" has the agent fill it and stop before Submit. Neither happens without a press, and no fill is offered once a form may have been sent.
+888. Done. Once its page closed with the app, the ready card says so, and that the site may have kept some of what was filled in. "Open the form's page" opens it with nothing filled in, and "Fill the form again" has the agent fill it and stop before Submit. Neither happens without a press, and no fill is offered once a form may have been sent.
 889. Give the phone's card of a stopped run its next step: the sheet for a link, the time a usage limit resets, and where on the computer to sign in (`StoppedCard.tsx`).
 890. Make the "+" beside the browser's tabs open a tab, and give "No page open" a button for the job's page (`BrowserPane.tsx`, `LiveBrowser.tsx`).
 891. Done. Try again stands beside each page or menu that could not be read (`ReadFailed.tsx`), and no such text asks for a restart. The two rows in the providers' settings (`LimitRow.tsx`, `ToolSetupRows.tsx`) still ask to open the page again.
@@ -885,6 +885,10 @@ The numbers from 648 to 684 and from 687 to 694 are left for other branches.
 951. Give the command line a word for an application that goes on by itself at its limit's reset. It says "Waits its turn" now, as its answer has no field for the time. Once such a wait lapsed, `start --wait` ends with the old failure, and has to say that the app asks before it goes on (`command/stage.ts`).
 952. Count a failure as told at the start of the app while its application still waits for a limit's reset. When the person calls that wait off after a restart, a notification tells them of the old failure again (`oldNews` in `notices.ts`).
 939. Say on the "Site" chip of an application that the person took back their yes in Settings. It still reads "Confirmed" then (`live-portal.ts`, `Facts.tsx`).
+939. Done. Say on the "Site" chip of an application that the person took back their yes in Settings. It still reads "Confirmed" then (`live-portal.ts`, `Facts.tsx`).
+940. Mark an application that stopped before its end in the sidebar, with what it asks for next. It shows its age alone now (`NextStep.tsx`). It belongs with the other signs of the sidebar.
+941. Say the next step beside each name in the "no room" list, so the person knows which one to finish first (`RoomHolders.tsx`).
+942. Shorten "Fill the form again" and "Open the form's page", so the two buttons share a row in a narrow pane (`ReadyActions.tsx`).
 
 The numbers from 953 to 962 are left for other branches.
 

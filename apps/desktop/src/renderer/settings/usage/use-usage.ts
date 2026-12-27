@@ -100,19 +100,22 @@ export function watchUsage(
 export function useUsage(actions: UsageActions, days: Period, visible: boolean) {
   const [state, setState] = useState<UsageState>("reading");
   const stop = useRef<() => void>(undefined);
-  const watch = useCallback(() => {
-    stop.current?.();
-    stop.current = watchUsage(actions, days, setState);
-  }, [actions, days]);
+  const watch = useCallback(
+    (told?: () => void) => {
+      stop.current?.();
+      stop.current = watchUsage(actions, days, (read) => {
+        setState(read);
+        told?.();
+      });
+    },
+    [actions, days],
+  );
   useEffect(() => {
     if (!visible) return undefined;
     watch();
     return () => stop.current?.();
   }, [visible, watch]);
-  /** Watches anew after a failure, which reads both parts again. */
-  const again = useCallback(async () => {
-    setState("reading");
-    watch();
-  }, [watch]);
+  /** Watches anew after a failure, which reads both parts again. What failed stands until then. */
+  const again = useCallback(() => new Promise<void>((resolve) => watch(resolve)), [watch]);
   return { state, again };
 }

@@ -35,6 +35,13 @@ void test("a helper that waits for a yes is told of in words of its own", async 
   }
 });
 
+void test("a form whose page closed with the app is to be filled again", async () => {
+  const named = { role: "Tool Library Coordinator", company: "Lantern Repairs" };
+  const { t } = await startMainI18n("en");
+  assert.equal(noticeWords(t, { kind: "form", refill: true }, named).title, "Fill the form again");
+  assert.equal(noticeWords(t, { kind: "form" }, named).title, "The form needs you");
+});
+
 void test("a job board's site or a frame's is not called the employer's", async () => {
   for (const [language, own, other] of [
     ["en", "Confirm the employer's site", "Confirm the site"],

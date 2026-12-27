@@ -3,12 +3,22 @@
 // handoff gives the tab to the person. Claude chose these while the owner was away (Questions 14).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { fillAgain, handBack, handedOver, handOff, keepAttached, keepFilled } from "../src/fill.ts";
+import {
+  fillAgain,
+  handBack,
+  handedOver,
+  handOff,
+  keepAttached,
+  keepFilled,
+  noteClosedPages,
+  noteFormGone,
+} from "../src/fill.ts";
 import { dueByAnswers, dueTurn } from "../src/fit.ts";
+import { listApplications } from "../src/applications.ts";
 import { loadProfile, saveProfile } from "../src/profile.ts";
 import { keepMessage, startsOnMessage, takeMessages, toldMessages } from "../src/messages.ts";
 import { answerQuestion, askQuestion } from "../src/questions.ts";
-import { endRun, RunEnded, startRun } from "../src/runs.ts";
+import { endRun, RunEnded, runsOf, startRun } from "../src/runs.ts";
 import { noteMaybeSent } from "../src/sent-forms.ts";
 import { moveApplication } from "../src/tracking.ts";
 import {
@@ -262,33 +272,48 @@ void test("a form that may have been sent, or whose application left work, is no
     assert.equal(await inStore(folder, dueTurn(application)), "none");
   }));
 
-void test("a fill that a message made due notes the gone page too, on the button and on Hand back", () =>
-  inFolder(async (folder) => {
-    for (const press of [fillAgain, (id: number) => handBack(id, true)]) {
-      const application = await approved(folder);
-      const fill = await atTime(folder, NOW, startRun(application, "codex"));
-      await atTime(folder, NOW + MINUTE, handOff(fill, READY));
-      await atTime(folder, NOW + MINUTE, endRun(fill, "ended"));
-      await atTime(folder, NOW + 2 * MINUTE, keepMessage(application, "Is my phone in?"));
-      assert.equal(await inStore(folder, dueTurn(application)), "fill");
-      for (const minute of [3, 4]) await atTime(folder, NOW + minute * MINUTE, press(application));
-      const noted = [READY.reason, "formGone"];
-      const events = await lastEvents(folder, application, 2);
-      assert.deepEqual(
-        events?.map((event) => ("reason" in event ? event.reason : event.kind)),
-        noted,
-        "noted once",
-      );
-    }
-  }));
-
-void test("Hand back of a page still open notes nothing as gone", () =>
+void test("a form that waited as ready when the app closed waits on the person, once, and moves no row", () =>
   inFolder(async (folder) => {
     const { application, fill } = await handedReady(folder);
     await atTime(folder, NOW + MINUTE, endRun(fill, "ended"));
-    await atTime(folder, NOW + 2 * MINUTE, keepMessage(application, "Is my phone in?"));
-    await atTime(folder, NOW + 3 * MINUTE, handBack(application));
-    assert.equal((await lastEvents(folder, application, 1))?.[0]?.kind, "handoff");
+    const changed = async () =>
+      (await inStore(folder, listApplications)).map(({ status: is, updatedAt }) => [is, updatedAt]);
+    const [[, before] = []] = await changed();
+    for (const minute of [2, 3]) await atTime(folder, NOW + minute * MINUTE, noteClosedPages);
+    assert.deepEqual(await changed(), [["needs_you", before]]);
+    const noted = [{ kind: "pageClosed", at: iso(NOW + 2 * MINUTE) }];
+    assert.deepEqual((await lastEvents(folder, application, 2))?.slice(1), noted);
+    assert.equal(await inStore(folder, dueTurn(application)), "none", "nothing starts by itself");
+    assert.equal(await atTime(folder, NOW + 4 * MINUTE, fillAgain(application)), true);
+    const next = await atTime(folder, NOW + 5 * MINUTE, startRun(application, "codex"));
+    await atTime(folder, NOW + 6 * MINUTE, handOff(next, READY));
+    assert.deepEqual(
+      (await changed()).map(([is]) => is),
+      ["ready"],
+    );
+  }));
+
+void test("a fill that takes a tab without the form notes it as gone once, and one with nothing filled notes nothing", () =>
+  inFolder(async (folder) => {
+    const application = await approved(folder);
+    const kinds = async () =>
+      (await inStore(folder, runsOf(application)))
+        .flatMap((run) => run.events)
+        .flatMap(({ kind }) => (kind === "formGone" ? [kind] : []));
+    const first = await atTime(folder, NOW, startRun(application, "codex"));
+    await atTime(folder, NOW, noteFormGone(application));
+    await atTime(folder, NOW, handOff(first, { reason: "login_required", message: "Sign in." }));
+    await atTime(folder, NOW, endRun(first, "ended"));
+    const second = await atTime(folder, NOW, startRun(application, "codex"));
+    await atTime(folder, NOW, noteFormGone(application));
+    assert.deepEqual(await kinds(), [], "nothing was filled in yet");
+    await atTime(folder, NOW, handOff(second, READY));
+    await atTime(folder, NOW, endRun(second, "ended"));
+    await atTime(folder, NOW, keepMessage(application, "Is my phone number in?"));
+    assert.equal(await inStore(folder, dueTurn(application)), "fill");
+    await atTime(folder, NOW, startRun(application, "codex"));
+    for (const _ of [1, 2]) await atTime(folder, NOW, noteFormGone(application));
+    assert.deepEqual(await kinds(), ["formGone"]);
   }));
 
 // Gap review of 2026-12-13, finding 1: a message after a form ready to submit was never read.

@@ -7,7 +7,15 @@ import { helpersOf } from "./helpers.ts";
 import { familyOf, holdOf, isShown, noticeOf } from "./fork-hold.ts";
 import { closedBeforeApplying } from "./postings.ts";
 import { goesOnAtReset } from "./limit-waits.ts";
-import { byHand, countedRuns, cvStep, saidByHand, waitingApprovals } from "./page-waits.ts";
+import {
+  byHand,
+  countedRuns,
+  cvStep,
+  formOver,
+  maybeSentIn,
+  saidByHand,
+  waitingApprovals,
+} from "./page-waits.ts";
 import { waitingQuestions } from "./questions.ts";
 import type { RunEndReason, RunEvent } from "./run-events.ts";
 import { runsOf, type StoredRun, waitingAsk } from "./runs.ts";
@@ -45,6 +53,8 @@ export interface Attention {
   readonly made?: "email" | "pack";
   /** The request is about a new application the agent suggested, so its words ask for no permission. */
   readonly suggestion?: true;
+  /** The page of the filled form is gone, so the next step is to have it filled again. */
+  readonly refill?: true;
   /** The page to go on in is the person's already. One they took themselves is no news to them. */
   readonly page?: PagesHand;
 }
@@ -88,10 +98,27 @@ function corrected(runs: readonly StoredRun[]): string | undefined {
 }
 
 /**
+ * What the last handoff `at` asks of the person, by what came `since`. A form on its way to be
+ * filled again asks nothing, and neither does one on a site they said is not the one. One whose
+ * page closed with the app is to be filled again, unless they may have sent it.
+ */
+function ofHandoff(
+  { reason, at }: Extract<RunEvent, { kind: "handoff" }>,
+  run: StoredRun,
+  since: readonly RunEvent[],
+): Attention | undefined {
+  const key = `handoff:${String(run.id)}:${at}`;
+  if (reason !== "ready_to_submit") return { kind: "form", key };
+  if (formOver(since)) return undefined;
+  if (!since.some(({ kind }) => kind === "pageClosed")) return { kind: "ready", key };
+  return { kind: "form", key, ...(maybeSentIn(since) ? {} : { refill: true as const }) };
+}
+
+/**
  * What the runs of an application ask of the person beside its cards. While `due`, a turn goes on
  * with what they last said, or is about to.
  */
-function ofRuns(runs: readonly StoredRun[], due: boolean) {
+function ofRuns(runs: readonly StoredRun[], due: boolean): Attention | undefined {
   const counted = countedRuns(runs);
   const run = counted.at(-1);
   if (run === undefined) return undefined;
@@ -100,10 +127,7 @@ function ofRuns(runs: readonly StoredRun[], due: boolean) {
   const hands = byHand(runs);
   const handoff = run.events.findLast((event) => event.kind === "handoff");
   if (handoff?.kind === "handoff" && !hands)
-    return {
-      kind: handoff.reason === "ready_to_submit" ? ("ready" as const) : ("form" as const),
-      key: `handoff:${String(run.id)}:${handoff.at}`,
-    };
+    return ofHandoff(handoff, run, run.events.slice(run.events.indexOf(handoff)));
   // Back to by hand, the pack an earlier run made is what they send, whatever came late after that,
   // such as a phone's answer to a question of this run.
   const since = runs.slice(runs.indexOf(run)).flatMap(({ events }) => events);

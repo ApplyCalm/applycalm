@@ -55,6 +55,8 @@ export type Waiting =
   | "page"
   | "form"
   | "ready"
+  /** The page of the filled form closed, so the form is to be filled again. */
+  | "refill"
   /** Another application for its job was sent, or its form waits for the person to ask for it. */
   | "goAhead"
   /** The agent stopped before it finished. */
@@ -293,10 +295,21 @@ export type FeedItem =
       /**
        * Its page is gone with all that was filled. `fills`: a press has the agent fill it again, and
        * `opened`: also on the page that is open again. `filling`: it does, and `queued`: it will.
-       * `opens`: only its page opens again, and `stays`: a card about the site comes first. `over`: a
-       * later form took its place.
+       * `opens`: only its page opens again, and `stays`: a card about the site comes first.
+       * `siteTaken`: the person took back their yes to the site, so they give it again first.
+       * `maySent`: the person may have sent it. `over`: a later form took its place, or they said
+       * that the site is not the one.
        */
-      readonly gone?: "fills" | "opened" | "filling" | "queued" | "opens" | "stays" | "over";
+      readonly gone?:
+        | "fills"
+        | "opened"
+        | "filling"
+        | "queued"
+        | "opens"
+        | "stays"
+        | "siteTaken"
+        | "maySent"
+        | "over";
     }
   /** The site a job link's turn asks the person to sign in to, as ApplyCalm's tab names it. */
   | { readonly kind: "signIn"; readonly at: Date; readonly site: string }
@@ -355,6 +368,8 @@ export type FeedItem =
       readonly reason: RunEnd;
       readonly said?: string;
       readonly retryOff?: true;
+      /** The ready card offers to fill the form again, so the end has no Try again of its own. */
+      readonly onCard?: true;
       /** The provider the words name, for a run of one with its own command line tool. */
       readonly cli?: CliProvider;
       /** The added Codex account that ran it, if one did. */
@@ -377,6 +392,8 @@ export type FeedItem =
       readonly sent?: Date;
       readonly notSent?: Date;
       readonly noAnswer?: Date;
+      /** It was no application, or the person said that it did not arrive. */
+      readonly notApplication?: true;
       /** Another application's turn has the form's tab now, so Send it waits (Next 340). */
       readonly waits?: true;
       /** Another application for the job was sent, and the person has not said to go on. */
@@ -398,6 +415,8 @@ export type FeedItem =
       readonly site: string;
       readonly asks?: true;
       readonly older?: true;
+      /** They said that it did not arrive. */
+      readonly notArrived?: true;
     }
   /** The person's Codex sends runs to another provider, and ApplyCalm asks before the first. */
   | {

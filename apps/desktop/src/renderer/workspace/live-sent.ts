@@ -33,6 +33,7 @@ export function sentLine(sent: Sent, view: JobView): FeedItem {
     const older = events
       .slice(events.indexOf(sent))
       .some((event) => event.kind === "handoff" && event.reason === "ready_to_submit");
+    if (sent.notArrived === true) return { kind: "maybeSent", ...line, notArrived: true };
     const asks = atWork(status) ? { asks: true as const } : {};
     return { kind: "maybeSent", ...line, ...asks, ...(older ? { older } : {}) };
   }

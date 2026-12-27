@@ -159,7 +159,6 @@ export const CHANNELS = {
   reviewForm: "browser:review-form",
   openForm: "browser:open-form",
   fillAgain: "job:fill-again",
-  askSiteAgain: "job:ask-site-again",
   findOnPage: "browser:find",
   stopFind: "browser:stop-find",
   pageFind: "browser:find-event",

@@ -50,6 +50,40 @@ void test("the agent's own tab keeps the address asked about until a turn takes 
   assert.equal(owners.askedOn(10), undefined);
 });
 
+void test("a page the person used counts as used until a turn or their own way elsewhere moves it on", () => {
+  const owners = createTabOwners();
+  const asked = { application: 1, address: "https://jobs.example/apply" };
+  owners.bindPersons(10, 1);
+  assert.equal(owners.usedIn(10), false);
+  for (const moves of [() => owners.movesOn(10), () => owners.bindPrimary(10, 1)]) {
+    owners.markAsked(10, asked);
+    owners.personUsed(10);
+    assert.deepEqual([owners.usedIn(10), owners.keepsAsked(10, 1)], [true, true]);
+    moves();
+    assert.deepEqual([owners.usedIn(10), owners.askedOn(10)], [false, undefined]);
+  }
+});
+
+void test("a tab holds the form a fill took it for until another application or form takes it", () => {
+  const owners = createTabOwners();
+  const form = { application: 1, address: "https://jobs.example/apply" };
+  owners.bindPrimary(10, 1);
+  assert.equal(owners.holdsForm(10, form), false);
+  owners.markFilled(10, form);
+  owners.bindPrimary(10, 1);
+  assert.equal(owners.holdsForm(10, form), true, "its own next turn leaves the form there");
+  assert.equal(owners.holdsForm(10, { ...form, address: "https://other.example/apply" }), false);
+  owners.movesOn(10);
+  assert.equal(owners.holdsForm(10, form), false, "the person sent the tab to another address");
+  assert.equal(owners.filledFor(10), 1, "which Back can undo");
+  owners.bindPrimary(10, 2);
+  owners.bindPrimary(10, 1);
+  assert.equal(owners.holdsForm(10, form), false);
+  owners.markFilled(10, form);
+  owners.forget(10);
+  assert.equal(owners.filledFor(10), undefined);
+});
+
 void test("an application that comes back to work has the tabs no other one took since", () => {
   const owners = createTabOwners();
   owners.bindPrimary(10, 1);

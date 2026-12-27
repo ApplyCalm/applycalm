@@ -2,7 +2,14 @@
 // on one step row, the agent's words when it handed the tab over, the ready card once the form is
 // ready to submit, and who drives the tab.
 import { filesHeld, heldCvFile } from "@applycalm/core/approved-files";
-import { byHand, onThisForm, pageWaitsAfter } from "@applycalm/core/page-waits";
+import {
+  byHand,
+  formOver,
+  maybeSentIn,
+  onThisForm,
+  pageWaitsAfter,
+  readyStands,
+} from "@applycalm/core/page-waits";
 import type { FeedEvent, JobView } from "../../shared/job.ts";
 import { namedCvFile } from "../cv-file.ts";
 import type { Application, FeedItem, StepRow } from "../preview/model.ts";
@@ -101,10 +108,23 @@ export function handoffNotes(event: Handoff, view: JobView): FeedItem[] {
     ...heldCv(before),
     ...keptPicture(event, view),
     ...sentSince(all.slice(place), view.application.status),
-    // Only a new handoff may say ready once this form was gone (live-ready.ts).
-    ...(all.slice(place).some(({ kind }) => kind === "formGone") ? { gone: "over" as const } : {}),
+    // Only a new handoff may say ready once this form is over (live-ready.ts).
+    ...(formOver(all.slice(place)) ? { gone: "over" as const } : {}),
   };
   return [words, ready];
+}
+
+/**
+ * What a form that stands as ready waits on: the person's Submit, or, once its page is gone, to be
+ * filled again. A site they took back they confirm first, and a form they may have sent they look
+ * into first.
+ */
+function readyWaits(view: JobView): Pick<Application, "waiting"> {
+  if (view.formGone !== true) return { waiting: "ready" };
+  if (view.siteTaken === true) return { waiting: "site" };
+  const events = eventsOf(view);
+  const at = events.findLastIndex((event) => event.kind === "handoff");
+  return maybeSentIn(events.slice(at)) ? { waiting: "form" } : { waiting: "refill" };
 }
 
 type Driving = Pick<Application, "agentDriving" | "agentReads" | "handBack" | "waiting">;
@@ -121,15 +141,13 @@ export const pageWaits = (view: JobView): boolean => view.turnDue && pageWaitsAf
 export function drivingOf(view: JobView): Driving {
   const handoff = view.runs.at(-1)?.events.findLast((event) => event.kind === "handoff");
   const handed = handoff?.kind === "handoff" ? handoff.reason : undefined;
-  const ready = eventsOf(view).findLast((event) => event.kind === "handoff");
   // Once the person fills a portal by hand, the pack is what is ready.
   const formReady =
     !view.fillDue &&
     !byHand(view.runs) &&
     // Asked about its site again, the form waits on that card first.
     siteOf(view).waiting !== "site" &&
-    ready?.kind === "handoff" &&
-    ready.reason === "ready_to_submit";
+    readyStands(view.runs);
   const reading = !view.fillDue && pageWaits(view);
   // One that waits in the line has its Hand back, or needs none until its turn is over.
   const idle = !view.working && view.waitsInLine !== true && (view.fillDue || reading);
@@ -137,7 +155,7 @@ export function drivingOf(view: JobView): Driving {
     agentDriving: view.working && handed === undefined && !view.personsTab,
     ...(view.working && !view.drives ? { agentReads: true } : {}),
     ...(idle ? { handBack: true } : {}),
-    ...(formReady ? { waiting: "ready" as const } : {}),
+    ...(formReady ? readyWaits(view) : {}),
     ...(idle && reading ? { waiting: "page" as const } : {}),
     ...(idle && view.fillDue && handed !== undefined ? { waiting: "form" as const } : {}),
   };
@@ -152,7 +170,9 @@ export function fillsAgain({ handBack, waiting, feed }: Application): boolean {
   return !feed.some(
     (item) =>
       item.kind === "applied" ||
-      item.kind === "maybeSent" ||
-      (item.kind === "held" && (item.sent !== undefined || item.noAnswer !== undefined)),
+      (item.kind === "maybeSent" && item.notArrived !== true) ||
+      (item.kind === "held" &&
+        item.notApplication !== true &&
+        (item.sent !== undefined || item.noAnswer !== undefined)),
   );
 }

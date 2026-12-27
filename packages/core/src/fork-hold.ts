@@ -27,7 +27,8 @@ const sentState = (sql: SqlClient.SqlClient) => sql`
     WHEN EXISTS (
       SELECT 1 FROM agent_runs r, json_each(r.events_json) e
       WHERE r.application_id = a.id AND (
-        json_extract(e.value, '$.kind') = 'maybeSent'
+        (json_extract(e.value, '$.kind') = 'maybeSent'
+          AND json_extract(e.value, '$.notArrived') IS NULL)
         -- A form that went counts unless its site is known not to have got it, or it is known
         -- not to be the application. The line that says what came of it is written later
         -- than its end, or never.

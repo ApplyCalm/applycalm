@@ -101,25 +101,56 @@ export function AppliedByItself({ item }: { readonly item: Item<"applied"> }) {
   );
 }
 
-export function MaybeSent({ item }: { readonly item: Item<"maybeSent"> }) {
+/** What the line says of a form that may have been the application. */
+function maybeWords(t: TFunction, { asks, notArrived, site }: Item<"maybeSent">): string {
+  if (notArrived === true) return t("feed.saidNotArrived", { site });
+  return asks === true ? t("feed.maybeSent", { site }) : t("feed.formSent", { site });
+}
+
+/** What the person says of it: that it arrived, or that it did not, so it can be filled again. */
+function DidItArrive({ older }: Pick<Item<"maybeSent">, "older">) {
   const { t } = useTranslation();
   const actions = useRunActions();
+  const [state, setState] = useState<"saving" | "failed">();
+  const lost = async () => {
+    if (actions === undefined || state === "saving") return;
+    setState("saving");
+    try {
+      await actions.notArrived();
+      setState(undefined);
+    } catch (error) {
+      // The words beside the button say so. The cause goes to the developer console.
+      console.error(error);
+      setState("failed");
+    }
+  };
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {/* The step the person takes next, so the ready card over it leads no more (live-fill.ts). */}
+      <Button kind={older ? "quiet" : "main"} onClick={() => actions?.move("applied")}>
+        {t("workspace.markApplied")}
+      </Button>
+      <Button aria-disabled={state === "saving"} onClick={() => void lost()}>
+        {t("feed.notArrived")}
+      </Button>
+      {state === "failed" ? (
+        <p role="alert" className="basis-full text-small text-danger">
+          {t("feed.notArrivedFailed")}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+export function MaybeSent({ item }: { readonly item: Item<"maybeSent"> }) {
+  const { t } = useTranslation();
   return (
     <Line
       at={item.at}
       mark={<Icon icon={Send} pointing className="mt-0.5 self-start text-ink-muted" />}
-      words={
-        item.asks === true
-          ? t("feed.maybeSent", { site: item.site })
-          : t("feed.formSent", { site: item.site })
-      }
+      words={maybeWords(t, item)}
     >
-      {item.asks === true ? (
-        // The step the person takes next, so the ready card over it leads no more (live-fill.ts).
-        <Button kind={item.older ? "quiet" : "main"} onClick={() => actions?.move("applied")}>
-          {t("workspace.markApplied")}
-        </Button>
-      ) : null}
+      {item.asks === true ? <DidItArrive {...(item.older ? { older: item.older } : {})} /> : null}
     </Line>
   );
 }

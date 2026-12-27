@@ -28,15 +28,15 @@ const ON_COMPUTER: Readonly<Record<AttentionKind, boolean>> = {
 
 /**
  * Whether only the computer answers what waits. A question of the agent's own setup is one too, as
- * is an email, which opens there alone. A pack is for a form the person may fill in the tab. What
+ * is an email, which opens there alone, and a form whose page closed with the app. A pack is for a form the person may fill in the tab. What
  * the tab holds is the computer's alone while `tabLocked` says that no phone may touch it.
  */
 export function onComputer(
-  { kind, request, made }: Attention,
+  { kind, request, made, refill }: Attention,
   tabLocked: boolean,
 ): { readonly onComputer?: true } {
   const locked = tabLocked && (kind === "form" || kind === "ready");
-  return request === true || made === "email" || locked || ON_COMPUTER[kind]
+  return request === true || refill === true || made === "email" || locked || ON_COMPUTER[kind]
     ? { onComputer: true }
     : {};
 }
@@ -118,11 +118,12 @@ export class PhoneNeeds {
       const known = await this.#knownOf(id);
       if (known !== undefined) {
         const { waits, since } = known;
-        const { kind, key, otherSite, made } = waits;
+        const { kind, key, otherSite, made, refill } = waits;
         const about = {
           ...(since === undefined ? {} : { since }),
           ...(otherSite === true ? { otherSite } : {}),
           ...(made === undefined ? {} : { made }),
+          ...(refill === true ? { refill } : {}),
         };
         waiting.push({ ...named, kind, key, ...onComputer(waits, tabLocked()), ...about });
       } else if (!aside.has(id)) {

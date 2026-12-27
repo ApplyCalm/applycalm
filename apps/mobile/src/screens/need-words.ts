@@ -19,6 +19,7 @@ export function needWords(t: TFunction, line: NeedLine): string {
     cvChanges: t("needs.cvChanges"),
     helper: t("needs.helper"),
     form: t("needs.form"),
+    refill: t("needs.refill"),
     approval: t("needs.approval"),
     ready: t("needs.ready"),
     emailMade: t("needs.emailMade"),

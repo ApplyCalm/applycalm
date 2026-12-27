@@ -265,7 +265,7 @@ function useWorkingList(
 ) {
   const { t } = useTranslation();
   const locale = useLocale();
-  const { base } = useFrameData();
+  const { base, listFailed } = useFrameData();
   const commands = useCommands();
   const jobs = useJobActions();
   const searches = useSearchActions(settings);
@@ -274,7 +274,7 @@ function useWorkingList(
   const workingOn = {
     title: t("frame.workingOn"),
     count: count(rows.length, locale),
-    empty: t("frame.nothingInProgress"),
+    empty: listFailed === true ? t("frame.readFailed") : t("frame.nothingInProgress"),
     rows,
     folders,
     newFolder: useNewSearch(() => searches.ask({ kind: "create" })),

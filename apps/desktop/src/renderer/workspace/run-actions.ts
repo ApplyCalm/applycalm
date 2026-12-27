@@ -4,6 +4,7 @@ import type { ApprovalGiven } from "../../shared/approval-answer.ts";
 import type { AskedSite } from "../../shared/asked-site.ts";
 import type { JobView, NamedAgent, OpenEmailResult, SiteAnswer } from "../../shared/job.ts";
 import type { QueuedMessage } from "../../shared/job-queued.ts";
+import type { AskedAgain, FormWay } from "../../shared/form-asks.ts";
 import type { FormPress } from "../../shared/sent-form.ts";
 import { linkOnly } from "../../shared/shown-agent.ts";
 import { pageWaits } from "./live-fill.ts";
@@ -63,8 +64,10 @@ export interface RunActions {
   readonly openForm: () => Promise<FormPress>;
   /** Has the agent fill that form again. It fails when no fill is due. */
   readonly fillAgain: () => Promise<FormPress>;
-  /** Asks again about the form's site, whose yes the person took back. */
-  readonly askSiteAgain: () => Promise<boolean>;
+  /** Asks again about the form's site, whose yes the person took back. `way` goes on after it. */
+  readonly askSiteAgain: (way?: FormWay) => Promise<AskedAgain>;
+  /** Keeps that the form the person may have sent did not arrive. */
+  readonly notArrived: () => Promise<void>;
   /** Stop on helper `helper` alone. It fails when the helper was not stopped. */
   readonly stopHelper?: (helper: number) => Promise<void>;
   /** The person's yes or no to a helper that would tell a new provider. It fails when not kept. */

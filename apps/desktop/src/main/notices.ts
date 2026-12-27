@@ -8,6 +8,7 @@ import { wake } from "@applycalm/core/settle";
 import { Effect } from "effect";
 import type { NoticeMode } from "../shared/settings.ts";
 import type { WaitsNow } from "./waits-now.ts";
+import { type Beside, besideKind } from "./notice-words.ts";
 import type { Workspace } from "./workspace.ts";
 
 export interface Banner {
@@ -35,7 +36,7 @@ export interface Again {
 }
 
 /** What a banner says: about which application, what it waits on, and whether it makes a sound. */
-export interface Told extends Pick<Attention, "kind" | "otherSite" | "suggestion"> {
+export interface Told extends Pick<Attention, "kind" | Beside> {
   readonly application: number;
   readonly sound: boolean;
   readonly role: string | null;
@@ -83,12 +84,6 @@ export function twice({ later, failed }: Again, check: Check): Notices["changed"
     if (well && waits !== undefined && waits.newest < look) again.delete(application);
   };
 }
-
-/** What the words of a banner need beside the kind of a wait. */
-const besideKind = ({ otherSite, suggestion }: Attention) => ({
-  ...(otherSite === true ? { otherSite } : {}),
-  ...(suggestion === true ? { suggestion } : {}),
-});
 
 /** What waits as the app starts, by its keys. A failure whose retry stands in the line is old too,
  * should the person take it out again. */

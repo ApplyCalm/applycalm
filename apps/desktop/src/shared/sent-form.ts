@@ -1,6 +1,7 @@
 // What the feed says of a form sent in the tab: one held for Send it, and one the person sent
 // themselves (ARCHITECTURE §4.4 and §4.7).
 import { Schema } from "effect";
+import type { FormAsks } from "./form-asks.ts";
 
 const at = { at: Schema.String };
 
@@ -18,18 +19,21 @@ export const readyFormFields = {
   formGone: Schema.optionalKey(Schema.Literal(true)),
   /** Its page is open again, where the person or a fill that stopped may have typed. */
   formOpen: Schema.optionalKey(Schema.Literal(true)),
+  /** The person took back their yes to its site, so nothing opens there until they give it again. */
+  siteTaken: Schema.optionalKey(Schema.Literal(true)),
 };
 
 /**
  * What a press on a form that is gone did: opened or filled it, or left it to what overtook the
- * press, or failed, or found that the person took back their yes to the site.
+ * press, or failed, or found that the person took back their yes to the site, or that another
+ * application for the job was sent since.
  */
-const FormPressSchema = Schema.Literals(["done", "failed", "notConfirmed"]);
+const FormPressSchema = Schema.Literals(["done", "failed", "notConfirmed", "otherSent"]);
 export type FormPress = typeof FormPressSchema.Type;
 export const parseFormPress = Schema.decodeUnknownSync(FormPressSchema);
 
 /** What the page asks of an application's form. */
-export interface FormCalls {
+export interface FormCalls extends FormAsks {
   /**
    * Shows the first tab, the form the agent filled for `application`, and moves the keys into its
    * page. Gives false, and shows nothing, when that tab holds no page of `application` now.
@@ -45,8 +49,6 @@ export interface FormCalls {
    * fill is due, as once a form may have been sent.
    */
   readonly fillAgain: (application: string) => Promise<FormPress>;
-  /** Asks again about the form's site, whose yes the person took back. False when nothing asks. */
-  readonly askSiteAgain: (application: string) => Promise<boolean>;
 }
 
 export const FormEventSchema = Schema.Union([
@@ -87,8 +89,16 @@ export const FormEventSchema = Schema.Union([
     from: Schema.Literals(["in_progress", "needs_you", "ready"]),
     ...at,
   }),
-  /** The person had the agent fill again a form whose page was gone (core's fill.ts). */
+  /** The page of a form filled before was gone as it was to be filled again (core's fill.ts). */
   Schema.Struct({ kind: Schema.Literal("formGone"), ...at }),
+  /** The page of a form that waited as ready closed with the app. */
+  Schema.Struct({ kind: Schema.Literal("pageClosed"), ...at }),
   /** The person sent a form on `site` that may have been the application. */
-  Schema.Struct({ kind: Schema.Literal("maybeSent"), site: Schema.String, ...at }),
+  Schema.Struct({
+    kind: Schema.Literal("maybeSent"),
+    site: Schema.String,
+    /** They said since that it did not arrive. */
+    notArrived: Schema.optionalKey(Schema.Literal(true)),
+    ...at,
+  }),
 ]);

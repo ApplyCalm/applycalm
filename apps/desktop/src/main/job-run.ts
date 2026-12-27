@@ -173,6 +173,8 @@ export interface TurnScope extends Pick<Asked, "allowed" | "phone">, DueOnSite {
    * job link, the form the person confirmed and pages on the sites they confirmed (ARCHITECTURE §4.4).
    */
   readonly fillSite?: () => Promise<Filling>;
+  /** The address of the form a fill turn fills in. */
+  readonly form?: string;
   /**
    * Whether the person pressed no Send it on the application's forms since the turn was asked. A
    * fill asked before one ends as it starts, as Take control ends it (Next 335), and so does one

@@ -12,12 +12,20 @@ import {
   listConfirmedSites,
   proposeRoute,
   revokeConfirmedSite,
+  runsOf,
   startRun,
   waitingAsk,
 } from "@applycalm/core/runs";
 import { askSiteAgain } from "@applycalm/core/site-again";
 import type { FeedEvent } from "../../src/shared/job.ts";
-import { formGone, openForm, sameForm } from "../../src/main/form-page.ts";
+import {
+  formGone,
+  formOpen,
+  formShown,
+  type FormTab,
+  openForm,
+  sameForm,
+} from "../../src/main/form-page.ts";
 import type { Workspace } from "../../src/main/workspace.ts";
 import { withPhones } from "./phone-desk.ts";
 
@@ -53,7 +61,7 @@ async function onForm(workspace: Workspace) {
 /** The steps the button takes in the browser, with what they did. */
 function steps(resolve: Resolve = onWeb) {
   const moved: string[] = [];
-  const now = { stands: true, shows: false };
+  const now = { stands: true, shows: false, loads: true };
   return {
     moved,
     now,
@@ -61,7 +69,10 @@ function steps(resolve: Resolve = onWeb) {
       resolve,
       stands: () => now.stands,
       shows: () => now.shows,
-      moves: async (address: URL) => void moved.push(address.href),
+      moves: async (address: URL) => {
+        moved.push(address.href);
+        return now.loads;
+      },
     },
   };
 }
@@ -82,6 +93,56 @@ void test("the form opens again on the confirmed site alone, and on the public w
     web.now.shows = true;
     assert.equal(await openForm(workspace, application, web.with), "done");
     assert.deepEqual(web.moved, [FORM]);
+  }));
+
+void test("a page that does not load says so, and one opened during the lookup is not loaded over", () =>
+  withPhones(async ({ workspace }) => {
+    const { application, confirm } = await onForm(workspace);
+    await confirm();
+    const offline = steps();
+    offline.now.loads = false;
+    assert.equal(await openForm(workspace, application, offline.with), "failed");
+    const slow = steps(async () => {
+      slow.now.shows = true;
+      return onWeb();
+    });
+    assert.equal(await openForm(workspace, application, slow.with), "done");
+    assert.deepEqual(slow.moved, []);
+  }));
+
+const TAB: FormTab = { address: "", failed: false, held: false, used: false };
+
+void test("a page on the confirmed site that a fill or the person used is the form's, on any path", () => {
+  const sites = [FORM];
+  const step = `https://${HOST}/session/42/step-2`;
+  assert.equal(formOpen(FORM, sites, { ...TAB, address: FORM }), true);
+  assert.equal(formOpen(FORM, sites, { ...TAB, address: step }), false, "nobody was there");
+  for (const by of [{ used: true }, { held: true }]) {
+    assert.equal(formOpen(FORM, sites, { ...TAB, address: step, ...by }), true);
+    assert.equal(formOpen(FORM, sites, { ...TAB, address: "about:blank", ...by }), false);
+    const failed = { ...TAB, address: FORM, failed: true, ...by };
+    assert.equal(formOpen(FORM, sites, failed), false, "the page did not load");
+  }
+  // Opened by its button, it may have led to another site, as to a sign-in.
+  const led = { ...TAB, address: "https://login.example/apply", opened: FORM };
+  assert.equal(formOpen(FORM, sites, led), true);
+  assert.equal(formOpen(FORM, sites, { ...led, opened: `https://${HOST}/other` }), false);
+});
+
+void test("the card is told that the site was taken back, and nothing of a page there", () =>
+  withPhones(async ({ workspace }) => {
+    const { application, run, confirm } = await onForm(workspace);
+    await confirm();
+    await workspace(handOff(run, { reason: "ready_to_submit", message: "Read it." }));
+    const runs = await workspace(runsOf(application));
+    const tab = { ...TAB, address: FORM };
+    const shown = () => formShown(workspace, application, runs, tab);
+    assert.deepEqual(await shown(), { formGone: true, formOpen: true });
+    for (const { id } of await workspace(listConfirmedSites))
+      await workspace(revokeConfirmedSite(id));
+    assert.deepEqual(await shown(), { formGone: true, siteTaken: true });
+    const held = { ...tab, held: true };
+    assert.deepEqual(await formShown(workspace, application, runs, held), { siteTaken: true });
   }));
 
 void test("a slow address moves no tab once the agent has the application", () =>
@@ -115,12 +176,12 @@ void test("a site taken back in Settings is asked about again, and the yes leave
     await confirm();
     await workspace(handOff(run, { reason: "ready_to_submit", message: "Read it." }));
     await workspace(endRun(run, "ended"));
-    assert.equal(await workspace(askSiteAgain(application)), false, "the yes stands");
+    assert.equal(await workspace(askSiteAgain(application)), "confirmed", "the yes stands");
     for (const { id } of await workspace(listConfirmedSites))
       await workspace(revokeConfirmedSite(id));
     assert.equal(await openForm(workspace, application, steps().with), "notConfirmed");
-    assert.equal(await workspace(askSiteAgain(application)), true);
-    assert.equal(await workspace(askSiteAgain(application)), false, "the card waits already");
+    assert.equal(await workspace(askSiteAgain(application)), "asked");
+    assert.equal(await workspace(askSiteAgain(application)), "notNow", "the card waits already");
     assert.equal(await workspace(statusOf(application)), "needs_you");
     assert.equal((await workspace(waitingAsk(application)))?.ask.address, FORM);
     await confirm();
@@ -140,6 +201,13 @@ void test("another posting of the same employer is not the form's page", () => {
     "",
   ])
     assert.equal(sameForm(form, other), false, other);
+  // Some sites keep the posting after the #.
+  const board = `https://${HOST}/careers#/job/7`;
+  for (const same of [board, `${board}/`, `${board}/apply`])
+    assert.equal(sameForm(board, same), true, same);
+  for (const other of [`https://${HOST}/careers#/job/8`, `https://${HOST}/careers`, `${board}8`])
+    assert.equal(sameForm(board, other), false, other);
+  assert.equal(sameForm(`https://${HOST}/careers`, `https://${HOST}/careers#!/job/8`), false);
 });
 
 void test("a form once noted as gone stays gone in a tab the agent fills, until a new one is handed over", () => {
@@ -149,4 +217,10 @@ void test("a form once noted as gone stays gone in a tab the agent fills, until 
   assert.equal(formGone([{ events: [ready] }], false), true);
   assert.equal(formGone([{ events: [ready, noted] }, { events: [] }], true), true);
   assert.equal(formGone([{ events: [ready, noted] }, { events: [ready] }], true), false);
+  const closed: FeedEvent = { kind: "pageClosed", at };
+  assert.equal(formGone([{ events: [ready, closed] }], true), true);
+  // On a site they said is not the one, the card is a record of what was filled in.
+  const site: FeedEvent = { kind: "site", address: FORM, domain: HOST, at };
+  const refused: FeedEvent = { kind: "siteAnswer", confirmed: false, at };
+  assert.equal(formGone([{ events: [ready, site, refused] }], false), false);
 });

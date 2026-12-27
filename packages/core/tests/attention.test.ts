@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Effect } from "effect";
 import { attentionOf, canWait } from "../src/attention.ts";
-import { handBack, handOff } from "../src/fill.ts";
+import { fillAgain, handBack, handOff, noteClosedPages } from "../src/fill.ts";
 import { chooseCv, proposeCv } from "../src/fit.ts";
 import { declineHelper } from "../src/helper-asks.ts";
 import { forkHold } from "../src/fork-hold.ts";
@@ -17,7 +17,7 @@ import { keepEmailDraft, preparePack } from "../src/pack.ts";
 import { keepPostingAnswer } from "../src/postings.ts";
 import { answerQuestion, askQuestion } from "../src/questions.ts";
 import type { RunEndNote } from "../src/run-events.ts";
-import { askSite, endRun, proposeRoute, startRun } from "../src/runs.ts";
+import { append, askSite, endRun, proposeRoute, startRun } from "../src/runs.ts";
 import { approveTailoring, keepTailoring } from "../src/tailor.ts";
 import { askForChanges } from "../src/tailor-ask.ts";
 import { moveApplication } from "../src/tracking.ts";
@@ -124,6 +124,34 @@ void test("a form handed over needs the person, or is ready, until the next turn
     await inStore(folder, moveApplication(application, "applied"));
     assert.equal(await waits(folder, application), undefined);
     assert.equal(await inStore(folder, canWait(application)), false);
+  }));
+
+void test("a form whose page is gone asks to be filled again, and is never ready while it is, nor on a refused site", () =>
+  inFolder(async (folder) => {
+    const application = await approved(folder);
+    const fill = await atTime(folder, NOW, startRun(application, "codex"));
+    await atTime(folder, NOW, handOff(fill, { reason: "ready_to_submit", message: "Read it." }));
+    await atTime(folder, NOW, endRun(fill, "ended"));
+    const ready = await waits(folder, application);
+    assert.equal(ready?.kind, "ready");
+    await inStore(folder, noteClosedPages);
+    assert.deepEqual(await waits(folder, application), {
+      kind: "form",
+      key: ready?.key,
+      refill: true,
+    });
+    assert.equal(await atTime(folder, NOW, fillAgain(application)), true);
+    assert.equal(await waits(folder, application), undefined, "its fill is on its way");
+    const other = await approved(folder);
+    const next = await atTime(folder, NOW, startRun(other, "codex"));
+    await atTime(folder, NOW, handOff(next, { reason: "ready_to_submit", message: "Read it." }));
+    await atTime(folder, NOW, endRun(next, "ended"));
+    await inStore(
+      folder,
+      append(next, [{ kind: "site", address: `https://${HOST}/form`, domain: HOST, at: "" }]),
+    );
+    await inStore(folder, append(next, [{ kind: "siteAnswer", confirmed: false, at: "" }]));
+    assert.equal(await waits(folder, other), undefined);
   }));
 
 const DRAFT = { to: "jobs@harbor-grid.example", subject: "Designer", body: "My CV is attached." };

@@ -32,7 +32,8 @@ const formActions = (application: string) =>
     reviewForm: () => window.applycalm.reviewForm(application),
     openForm: () => window.applycalm.openForm(application),
     fillAgain: () => window.applycalm.fillAgain(application),
-    askSiteAgain: () => window.applycalm.askSiteAgain(application),
+    askSiteAgain: (way) => window.applycalm.askSiteAgain(application, way),
+    notArrived: () => window.applycalm.notArrived(application),
     formPicture: (run, handoff) => window.applycalm.formPicture({ application, run, handoff }),
   }) satisfies Partial<RunActions>;
 

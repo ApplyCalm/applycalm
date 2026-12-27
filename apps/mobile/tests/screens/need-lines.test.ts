@@ -18,6 +18,11 @@ void test("a row names the email or the pack that is ready on the computer", () 
   assert.deepEqual(needLines({ ...made, made: "pack" }), ["packMade", "onComputer"]);
 });
 
+void test("a form whose page closed with the app is to be filled again, on the computer", () => {
+  const gone = { ...ROW, kind: "form", refill: true, onComputer: true } as const;
+  assert.deepEqual(needLines(gone), ["refill", "onComputer"]);
+});
+
 void test("a job board's site or a frame's is not called the employer's", () => {
   assert.deepEqual(needLines({ ...ROW, kind: "site" }), ["site"]);
   assert.deepEqual(needLines({ ...ROW, kind: "site", otherSite: true }), ["otherSite"]);

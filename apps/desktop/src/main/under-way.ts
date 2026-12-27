@@ -2,6 +2,7 @@
 // turn and the next, and what the page asked the app to keep, also when it asks as the app waits.
 import { CHANNELS } from "../shared/bridge.ts";
 import { FOLLOW_UP_CHANNELS } from "../shared/follow-ups.ts";
+import { FORM_CHANNELS } from "../shared/form-asks.ts";
 import { FORK_CHANNELS } from "../shared/forks.ts";
 import { OUTSIDE_CHANNELS } from "../shared/outside-agents.ts";
 import { STASH_CHANNELS } from "../shared/message-stash.ts";
@@ -66,7 +67,8 @@ const KEEPS: ReadonlySet<string> = new Set([
   RECORDING_CHANNELS.remove,
   CHANNELS.handBack,
   CHANNELS.fillAgain,
-  CHANNELS.askSiteAgain,
+  FORM_CHANNELS.askSiteAgain,
+  FORM_CHANNELS.notArrived,
   CHANNELS.moveApplication,
   CHANNELS.undoArchive,
   CHANNELS.pickJobAgent,

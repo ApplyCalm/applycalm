@@ -76,8 +76,8 @@ export const needsHandBack = (run: ShownRun | undefined) =>
  * Whether the last handoff of `runs`, the first first, stands as a form ready to submit. An answer
  * or a card a later turn asked leaves more to fill. So does a yes to a frame's card, before the
  * handoff too, as only the turn after the one that asked fills the frame. So does any word on a
- * portal since, as the form is not looked after while the person fills it by hand, and the person's
- * word to fill again a form whose page is gone.
+ * portal since, as the form is not looked after while the person fills it by hand, a no to the
+ * form's own site, and the note that its page is gone.
  */
 export function readyStands(runs: SeenRuns): boolean {
   let ready = false;
@@ -89,10 +89,36 @@ export function readyStands(runs: SeenRuns): boolean {
       if (event.kind === "siteAnswer" && framed && event.confirmed === true) allowed = true;
       if (event.kind === "handoff") ready = event.reason === "ready_to_submit";
       const asked = event.kind === "site" && (framed || event.portal === true);
-      if (event.kind === "answer" || event.kind === "formGone" || asked || allowed) ready = false;
+      const refused = event.kind === "siteAnswer" && !framed && event.confirmed === false;
+      if (event.kind === "answer" || event.kind === "formGone") ready = false;
+      if (asked || allowed || refused) ready = false;
     }
   }
   return ready;
+}
+
+/**
+ * What the form of `runs` waits as while it stands as ready to submit: ready, or on the person once
+ * its page closed with the app, as they have it filled or opened again first.
+ */
+export function readyAs(runs: SeenRuns): "ready" | "needs_you" | undefined {
+  if (!readyStands(runs)) return undefined;
+  const events = runs.flatMap((run) => run.events);
+  const at = events.findLastIndex(({ kind }) => kind === "handoff");
+  return events.slice(at).some(({ kind }) => kind === "pageClosed") ? "needs_you" : "ready";
+}
+
+/**
+ * Whether what was filled in is over for good by what came `since`: its page was noted as gone, or
+ * the person said that its site is not the one.
+ */
+export function formOver(since: readonly Seen[]): boolean {
+  let framed = false;
+  return since.some((event) => {
+    if (event.kind === "site") framed = event.framed === true;
+    const refused = event.kind === "siteAnswer" && !framed && event.confirmed === false;
+    return refused || event.kind === "formGone";
+  });
 }
 
 /**
@@ -114,15 +140,18 @@ interface SeenForm {
   readonly sent?: boolean | undefined;
   readonly noAnswer?: true | undefined;
   readonly notApplication?: true | undefined;
+  readonly notArrived?: true | undefined;
 }
 
 /**
  * Whether a form of the application was sent in `events`, or may have been. One that Send it let go
- * counts until its end says that it never went, unless it was known to be no application.
+ * counts until its end says that it never went, unless it was known to be no application. One the
+ * person said did not arrive counts no more.
  */
 export function maybeSentIn(events: readonly SeenForm[]): boolean {
   return events.some((event) => {
-    if (event.kind === "applied" || event.kind === "maybeSent") return true;
+    if (event.kind === "applied") return true;
+    if (event.kind === "maybeSent") return event.notArrived !== true;
     if (event.kind !== "heldLetGo" || event.notApplication === true) return false;
     const end = events.find(({ kind, form }) => kind === "heldEnded" && form === event.form);
     return end === undefined || end.sent === true || end.noAnswer === true;

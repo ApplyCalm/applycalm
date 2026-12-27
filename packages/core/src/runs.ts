@@ -28,7 +28,7 @@ import {
   needsHandBack,
   pageWaitsAfter,
   questionWaits,
-  readyStands,
+  readyAs,
 } from "./page-waits.ts";
 
 const now = Effect.map(Clock.currentTimeMillis, (millis) => new Date(millis).toISOString());
@@ -408,8 +408,8 @@ const askShown = (application: number, { domain, asked }: ShownAsk) =>
  * left out. An answer about one works on once no question and no Hand back waits, unless the form
  * still stands as ready to submit, also in a tab the person took. A yes to a portal's card says that
  * the site is none (portal.ts), so its route is that of any site. Where its sign-in gave them the
- * tab, it waits for their Hand back too. A yes asked for again (`askSiteAgain`) leaves a form that
- * stands as ready to submit so.
+ * tab, it waits for their Hand back too. A yes asked for again (`askSiteAgain`) only keeps the yes:
+ * a form that stands as ready to submit stays so, and a fill that is due waits for their press.
  */
 export const answerSite = (
   application: number,
@@ -419,8 +419,8 @@ export const answerSite = (
     const sql = yield* SqlClient.SqlClient;
     const happened = yield* now;
     const answering = Effect.gen(function* () {
-      let status: ApplicationStatus = "in_progress";
       const { ask, run } = yield* askShown(application, shown);
+      let status: ApplicationStatus = ask.again && confirmed ? "needs_you" : "in_progress";
       if (confirmed) {
         const row = { application_id: application, domain: ask.domain, confirmed_at: happened };
         yield* sql`INSERT OR IGNORE INTO confirmed_sites ${sql.insert(row)}`;
@@ -433,15 +433,15 @@ export const answerSite = (
       yield* append(run, [{ kind: "siteAnswer", confirmed, at: happened }]);
       if (ask.framed === true) {
         const runs = yield* runsOf(application);
-        if (questionWaits(runs)) return;
-        if (readyStands(runs)) status = "ready";
-        else if (needsHandBack(runs.at(-1))) return;
+        const stands = readyAs(runs);
+        if (questionWaits(runs) || (!stands && needsHandBack(runs.at(-1)))) return;
+        status = stands ?? status;
       } else if (!confirmed) {
         yield* changeApplication(application, routeColumns(ask.board ? "board_only" : null));
       } else if (ask.portal) {
         yield* changeApplication(application, routeColumns("employer_site", ask.address));
         if (pageWaitsAfter(yield* runsOf(application))) return;
-      } else if (readyStands(yield* runsOf(application))) status = "ready";
+      } else status = readyAs(yield* runsOf(application)) ?? status;
       yield* changeStatus(application, status);
     });
     yield* sql.withTransaction(answering);

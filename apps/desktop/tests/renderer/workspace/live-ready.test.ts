@@ -23,6 +23,7 @@ const cardIn = (events: readonly FeedEvent[], shape: Parameters<typeof view>[1] 
   return card?.kind === "ready" ? { waits: card.waits, sent: card.sent, gone: card.gone } : card;
 };
 const SITE = "apply.workable.example";
+const GONE = { kind: "formGone", at: at(36) } as const;
 const MAYBE = { kind: "maybeSent", site: SITE, at: at(35) } as const;
 
 void test("once a form may have been sent, the ready card leads no more and says it is a record", () => {
@@ -74,8 +75,6 @@ void test("while the person is asked about the site again, the card of the form 
   assert.equal(card?.kind === "ready" && card.gone, "stays");
 });
 
-const GONE = { kind: "formGone", at: at(36) } as const;
-
 void test("a filled form whose page closed offers to fill it again, unless one may have been sent", () => {
   const gone = { formGone: true } as const;
   const lost = { waits: undefined, sent: undefined, gone: "fills" };
@@ -84,8 +83,64 @@ void test("a filled form whose page closed offers to fill it again, unless one m
   assert.deepEqual(cardIn([], { ...gone, fillDue: true, turnDue: true }), lost);
   // The person opened its page, and may have typed there.
   assert.deepEqual(cardIn([], { ...gone, formOpen: true }), { ...lost, gone: "opened" });
-  assert.deepEqual(cardIn([MAYBE], gone), { ...lost, sent: "maybe", gone: "opens" });
+  // One that may have been sent warns first, until the person says that it did not arrive.
+  assert.deepEqual(cardIn([MAYBE], gone), { ...lost, sent: "maybe", gone: "maySent" });
+  assert.deepEqual(cardIn([{ ...MAYBE, notArrived: true }], gone), lost);
   assert.equal(cardIn([], { ...gone, status: "archived" })?.gone, undefined);
+});
+
+/** What the header and the sidebar say the application waits for. */
+const waitingIn = (shape: Parameters<typeof view>[1], events: readonly FeedEvent[] = []) =>
+  applicationOf(
+    view([run([...FILLING, HANDED, ...events])], { fillDue: false, turnDue: false, ...shape }),
+    WORDS,
+    NOW,
+  ).waiting;
+
+void test("a form whose page closed is never ready: the header and the sidebar say to fill it again", () => {
+  assert.equal(waitingIn({ status: "ready" }), "ready");
+  assert.equal(waitingIn({ status: "needsYou", formGone: true }), "refill");
+  // A form that may have been sent is looked for first, and not filled again.
+  assert.equal(waitingIn({ status: "needsYou", formGone: true }, [MAYBE]), "form");
+  const refused = [
+    { kind: "site", address: `https://${SITE}/kestrel`, domain: SITE, at: at(36) },
+    { kind: "siteAnswer", confirmed: false, at: at(37) },
+  ] as const;
+  assert.equal(waitingIn({ status: "inProgress" }, refused), undefined);
+  assert.equal(cardIn(refused)?.gone, "over");
+});
+
+void test("a site taken back leaves one way on, and is confirmed no more", () => {
+  const site = {
+    kind: "site",
+    address: `https://${SITE}/kestrel`,
+    domain: SITE,
+    at: at(1),
+  } as const;
+  const yes = { kind: "siteAnswer", confirmed: true, at: at(2) } as const;
+  const shown = (shape: Parameters<typeof view>[1]) => {
+    const runs = [run([site, yes, ...FILLING, HANDED], "ended", 1)];
+    const job = view(runs, { fillDue: false, turnDue: false, status: "needsYou", ...shape });
+    const { feed, siteConfirmed, waiting } = applicationOf(job, WORDS, NOW);
+    const card = feed.find((item) => item.kind === "ready");
+    return [siteConfirmed, waiting, card?.kind === "ready" ? card.gone : undefined];
+  };
+  assert.deepEqual(shown({ formGone: true }), [true, "refill", "fills"]);
+  assert.deepEqual(shown({ formGone: true, siteTaken: true }), [false, "site", "siteTaken"]);
+  assert.deepEqual(shown({ siteTaken: true }), [false, "ready", undefined]);
+});
+
+void test("after Stop the card's button is the one way to fill the form again", () => {
+  const stopped = { kind: "ended", reason: "byPerson", at: at(40) } as const;
+  const triesIn = (shape: Parameters<typeof view>[1]) => {
+    const runs = [run([...FILLING, HANDED, GONE], "ended", 1), run([stopped], "ended", 2)];
+    return applicationOf(view(runs, { status: "inProgress", ...shape }), WORDS, NOW).feed.flatMap(
+      (item) => (item.kind === "ended" ? [item.onCard] : []),
+    );
+  };
+  assert.deepEqual(triesIn({ formGone: true }), [true]);
+  assert.deepEqual(triesIn({ formGone: true, siteTaken: true }), [true]);
+  assert.deepEqual(triesIn({}), [undefined]);
 });
 
 void test("a form being filled again says so, and never reads as ready until it is handed over anew", () => {

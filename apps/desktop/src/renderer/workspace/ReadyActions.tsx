@@ -1,10 +1,11 @@
 // What the ready card says of its form and offers for it: Review the form while the page is open,
 // and once the page is gone with all that was filled, the ways to have it filled or opened again.
-import { Button } from "@applycalm/ui";
+import { Button, Icon } from "@applycalm/ui";
 import type { TFunction } from "i18next";
-import { AppWindow, FilePen, ScanSearch, ShieldCheck } from "lucide-react";
+import { AppWindow, FilePen, LoaderCircle, ScanSearch, ShieldCheck } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import type { AskedAgain, FormWay } from "../../shared/form-asks.ts";
 import type { FormPress } from "../../shared/sent-form.ts";
 import type { FeedItem } from "../preview/model.ts";
 import { useRunActions } from "./run-actions.ts";
@@ -15,58 +16,82 @@ type Ready = Extract<FeedItem, { kind: "ready" }>;
 export function readyTitle(t: TFunction, { sent, gone }: Pick<Ready, "sent" | "gone">): string {
   if (sent !== undefined || gone === "over") return t("ready.record");
   if (gone === "filling") return t("ready.filling");
+  if (gone === "opened") return t("ready.openAgain");
   return gone === undefined ? t("status.ready") : t("ready.gone");
 }
 
-type Way = "openForm" | "fillAgain" | "askSiteAgain";
+type Way = FormWay | "askSiteAgain";
+type How = FormPress | AskedAgain;
 
 /**
  * The card's presses, one at a time for all its buttons, as opening the page under an agent that
  * fills it again would break into its work. `ended` is how the last one ended, if it did nothing.
  */
-function usePresses() {
+function usePresses(opened?: () => void) {
   const actions = useRunActions();
-  const [busy, setBusy] = useState(false);
-  const [ended, setEnded] = useState<{ readonly way: Way; readonly how: FormPress }>();
+  const [busy, setBusy] = useState<Way>();
+  const [ended, setEnded] = useState<{ readonly way: Way; readonly how: How }>();
   const press = async (way: Way) => {
-    if (actions === undefined || busy) return;
-    setBusy(true);
+    if (actions === undefined || busy !== undefined) return;
+    setBusy(way);
     setEnded(undefined);
+    // The press that found the site taken back goes on once the person says yes to it again.
+    const first =
+      ended?.how === "notConfirmed" && ended.way !== "askSiteAgain" ? ended.way : undefined;
     try {
-      // Where nothing asks about the site any more, the card reads what stands now and says it.
-      const how =
-        way === "askSiteAgain"
-          ? await actions[way]().then(() => "done" as const)
-          : await actions[way]();
+      const how = way === "askSiteAgain" ? await actions[way](first) : await actions[way]();
       setEnded({ way, how });
+      if (way === "openForm" && how === "done") opened?.();
     } catch (error) {
       // The words beside the button say so. The cause goes to the developer console.
       console.error(error);
       setEnded({ way, how: "failed" });
     } finally {
-      setBusy(false);
+      setBusy(undefined);
     }
   };
   return { busy, ended, press: (way: Way) => () => void press(way) };
 }
 type Presses = ReturnType<typeof usePresses>;
 
-/** Why the last press did nothing, and the way on where the site has no yes any more. */
-function Ended({ busy, ended, press }: Presses) {
+/** What the last press on the card did not do, and why. */
+function endWords(t: TFunction, { way, how }: NonNullable<Presses["ended"]>): string | undefined {
+  if (how === "done" || how === "asked") return undefined;
+  if (how === "notConfirmed") return t("ready.siteTaken");
+  if (how === "confirmed") return t("ready.siteConfirmed");
+  // The strip over the message box names the other one and has this button.
+  if (how === "otherSent") return t("ready.otherSent", { button: t("fork.goOn") });
+  if (way === "askSiteAgain") return t("ready.askNotNow");
+  return way === "fillAgain" ? t("ready.fillFailed") : t("ready.openFailed");
+}
+
+/** Asks about the site once more, which the person took back in Settings. */
+function ConfirmSite({ busy, press, leads }: Presses & { readonly leads: boolean }) {
   const { t } = useTranslation();
-  if (ended === undefined || ended.how === "done") return null;
-  const taken = ended.how === "notConfirmed";
-  const failed = ended.way === "fillAgain" ? t("ready.fillFailed") : t("ready.openFailed");
+  return (
+    <Button
+      kind={leads ? "main" : "quiet"}
+      icon={ShieldCheck}
+      aria-disabled={busy !== undefined}
+      onClick={press("askSiteAgain")}
+    >
+      {t("ready.confirmSite")}
+    </Button>
+  );
+}
+
+/** Why the last press did nothing, and the way on where the site has no yes any more. */
+function Ended(presses: Presses) {
+  const { t } = useTranslation();
+  const { ended } = presses;
+  const words = ended && endWords(t, ended);
+  if (words === undefined) return null;
   return (
     <>
       <p role="alert" className="basis-full text-small text-pretty text-danger">
-        {taken ? t("ready.siteTaken") : failed}
+        {words}
       </p>
-      {taken ? (
-        <Button icon={ShieldCheck} aria-disabled={busy} onClick={press("askSiteAgain")}>
-          {t("ready.confirmSite")}
-        </Button>
-      ) : null}
+      {ended?.how === "notConfirmed" ? <ConfirmSite {...presses} leads={false} /> : null}
     </>
   );
 }
@@ -74,9 +99,18 @@ function Ended({ busy, ended, press }: Presses) {
 /** Opens the form's page with nothing filled in, for the person to read or fill themselves. */
 function OpenPage({ busy, press }: Presses) {
   const { t } = useTranslation();
+  const opening = busy === "openForm";
   return (
-    <Button icon={AppWindow} aria-disabled={busy} onClick={press("openForm")}>
-      {t("ready.openPage")}
+    <Button
+      {...(opening ? {} : { icon: AppWindow })}
+      aria-busy={opening}
+      aria-disabled={busy !== undefined}
+      onClick={press("openForm")}
+    >
+      {opening ? (
+        <Icon icon={LoaderCircle} className="animate-spin text-link motion-reduce:animate-none" />
+      ) : null}
+      {opening ? t("ready.opening") : t("ready.openPage")}
     </Button>
   );
 }
@@ -85,10 +119,27 @@ const ROW = "mt-4 flex flex-wrap gap-2";
 
 /** The words on a form whose page is gone, or none where the title or the line below says it. */
 function goneWords(t: TFunction, { gone, sent }: Pick<Ready, "gone" | "sent">) {
+  if (gone === "siteTaken") return t("ready.siteTaken");
+  if (gone === "maySent") return t("ready.maybeSent");
   if (sent !== undefined || gone === "filling") return undefined;
   if (gone === "fills") return t("ready.goneFills");
   if (gone === "opened") return t("ready.goneOpened");
   return gone === "queued" ? t("ready.goneQueued") : t("ready.goneStays");
+}
+
+/** Has the agent fill the form again. Over a page the person may be in, it is no main step. */
+function FillAgain({ busy, press, leads }: Presses & { readonly leads: boolean }) {
+  const { t } = useTranslation();
+  return (
+    <Button
+      kind={leads ? "main" : "quiet"}
+      icon={FilePen}
+      aria-disabled={busy !== undefined}
+      onClick={press("fillAgain")}
+    >
+      {t("ready.fillAgain")}
+    </Button>
+  );
 }
 
 /** The page is gone, and what was filled with it. */
@@ -98,24 +149,19 @@ function Gone(card: Pick<Ready, "gone" | "sent">) {
   const { gone } = card;
   const words = goneWords(t, card);
   const fills = gone === "fills" || gone === "opened";
+  const opens = fills || gone === "opens" || gone === "maySent";
+  const taken = gone === "siteTaken";
+  // The card's own words say that the site was taken back, with the button.
+  const said = taken && presses.ended?.how === "notConfirmed";
   return (
     <>
       {words === undefined ? null : <p className="mt-3 text-body text-pretty">{words}</p>}
-      {fills || gone === "opens" ? (
+      {opens || taken ? (
         <div className={ROW}>
-          {fills ? (
-            // Over a page the person may be filling in themselves, it is no main step.
-            <Button
-              kind={gone === "fills" ? "main" : "quiet"}
-              icon={FilePen}
-              aria-disabled={presses.busy}
-              onClick={presses.press("fillAgain")}
-            >
-              {t("ready.fillAgain")}
-            </Button>
-          ) : null}
-          <OpenPage {...presses} />
-          <Ended {...presses} />
+          {taken ? <ConfirmSite {...presses} leads /> : null}
+          {fills ? <FillAgain {...presses} leads={gone === "fills"} /> : null}
+          {opens ? <OpenPage {...presses} /> : null}
+          {said ? null : <Ended {...presses} />}
         </div>
       ) : null}
     </>
@@ -126,8 +172,8 @@ function Gone(card: Pick<Ready, "gone" | "sent">) {
 function Review({ waits }: { readonly waits: boolean }) {
   const { t } = useTranslation();
   const actions = useRunActions();
-  const presses = usePresses();
   const [notOpen, setNotOpen] = useState(false);
+  const presses = usePresses(() => setNotOpen(false));
   const review = () => void actions?.reviewForm().then((shown) => setNotOpen(!shown));
   return (
     <div className={ROW}>

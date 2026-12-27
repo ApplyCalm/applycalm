@@ -69,3 +69,15 @@ void test("the page the agent's own tab shows for a site card keeps it too, once
   tabOwners.bindPrimary(AGENTS, 1);
   assert.equal(looksIn(states)(tab), false, "a turn took it again");
 });
+
+void test("a form the person opened again and wrote in keeps its tab from another application", () => {
+  const states: States<Tab> = new Map([[tab, state([AGENTS])]]);
+  const looks = () => looksIn(states)(tab);
+  tabOwners.bindPersons(AGENTS, 1);
+  tabOwners.markAsked(AGENTS, { application: 1, address: PAGE });
+  assert.equal(looks(), false, "nothing was pressed there");
+  tabOwners.personUsed(AGENTS);
+  assert.equal(looks(), true);
+  tabOwners.movesOn(AGENTS);
+  assert.equal(looks(), false, "they went to another address");
+});

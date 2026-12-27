@@ -29,6 +29,7 @@ function ShortStep({ waiting, status }: { readonly waiting: Waiting; readonly st
     noCv: t("waiting.noCv"),
     tryAgain: t("waiting.tryAgain"),
     provider: t("waiting.short.provider"),
+    refill: t("waiting.short.refill"),
   };
   return words[waiting];
 }
@@ -92,6 +93,7 @@ export function NextStep({
     noCv: t("waiting.noCv"),
     tryAgain: t("waiting.tryAgain"),
     provider: t("waiting.provider"),
+    refill: t("waiting.refill"),
     ready: t("waiting.readySince", { time: clock(application.changed, locale) }),
   };
   const full = short ? words[application.waiting] : undefined;
