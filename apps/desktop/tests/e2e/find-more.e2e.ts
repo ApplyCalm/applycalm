@@ -360,6 +360,33 @@ for (const language of ["en", "ar"] as const)
     });
   });
 
+void test("the X of the list's tab ends the reading, and the list opens again", LIMIT, async () => {
+  const end = cue("closed");
+  const turns = [
+    partTurn("en", { from: 1, to: 3 }),
+    partTurn("en", { from: 4, to: 6 }, end),
+    judged("en", { from: 1, to: 6 }),
+  ];
+  await inApp("closed", { language: "en", turns }, async (way) => {
+    const { app, page, say } = way;
+    await reads(way, "way=load&each=3&total=30");
+    await turnsBegun(way, 2);
+    await goesOn(way, "readingMore", "3");
+    const strip = page.getByRole("list", { name: say("browser.tabs") });
+    await strip.getByRole("button", { name: say("browser.closeTab") }).click();
+    const notice = inNotice(way, "away");
+    await shown(notice, { timeout: STEP_MS });
+    await shown(strip.getByText(say("browser.newTab"), EXACT));
+    writeFileSync(end, "");
+    await stops(way, "away", 6);
+    await notice.getByRole("button").click();
+    await shown(notice.getByRole("button", { name: say("findJobs.here.press") }), {
+      timeout: STEP_MS,
+    });
+    assert.equal(await rowsOnPage(app), 3);
+  });
+});
+
 for (const language of ["en", "ar"] as const)
   void test(
     `in ${language}, a next page that shows no job is not the list's end`,
