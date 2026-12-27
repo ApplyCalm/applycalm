@@ -30,8 +30,32 @@ void test("a stopped agent, a missing CV and a provider to confirm each need the
   assert.deepEqual(shown(job("form", stopped)), ["form", "needsYou"]);
 });
 
-void test("an application core's rule says nothing of stays as it is", () => {
-  assert.deepEqual(shown(job(undefined, stopped)), [undefined, "inProgress"]);
+void test("one whose CV was added since asks for another try, and still needs the person", () => {
+  assert.deepEqual(shown(job("again", noCv)), ["tryAgain", "needsYou"]);
+});
+
+void test("one that only its saved status says needs the person says so on its row too", () => {
+  const saved = (status: "needsYou" | "ready" | "inProgress", more: Partial<JobView> = {}) => {
+    const still = job(undefined, { kind: "ended", reason: "byPerson", at: at(8) }, more);
+    return shown({ ...still, application: { ...still.application, status } });
+  };
+  assert.deepEqual(saved("needsYou"), ["savedStatus", "needsYou"]);
+  assert.deepEqual(saved("ready"), ["savedStatus", "ready"]);
+  // The person stopped this one, or its next turn is about to work.
+  assert.deepEqual(saved("inProgress"), [undefined, "inProgress"]);
+  assert.deepEqual(saved("needsYou", { goingOn: true }), [undefined, "needsYou"]);
+  const closed = job(undefined, stopped);
+  const application = {
+    ...closed.application,
+    status: "needsYou",
+    postingClosedAt: at(9),
+  } as const;
+  assert.deepEqual(shown({ ...closed, application }), [undefined, "needsYou"]);
+});
+
+void test("a run that ended by itself tells when it came to wait, so its row can be unread", () => {
+  assert.deepEqual(jobSummary(job("failed", stopped), "").askedAt, new Date(at(40)));
+  assert.equal(jobSummary(job(undefined, stopped), "").askedAt, undefined);
 });
 
 void test("nothing is asked while its next turn works, is about to or waits in the line", () => {
@@ -49,8 +73,33 @@ void test("a card that waits says its own step first", () => {
   assert.equal(jobSummary(asked, "New application").waiting, "question");
 });
 
-void test("a form that is ready stays ready when a later turn stopped", () => {
+void test("one that was ready needs the person once a later turn stopped, as its step says", () => {
   const ready = job("failed", stopped);
   const application = { ...ready.application, status: "ready" as const };
-  assert.deepEqual(shown({ ...ready, application }), ["stopped", "ready"]);
+  assert.deepEqual(shown({ ...ready, application }), ["stopped", "needsYou"]);
+});
+
+const helper = (state: "asking" | "working"): JobView["helpers"][number] => ({
+  id: 21,
+  run: 1,
+  startedAt: at(10),
+  workedFrom: at(10),
+  endedAt: null,
+  task: "Check the gaps.",
+  agent: null,
+  asker: "person",
+  state,
+  why: null,
+  result: null,
+});
+
+void test("a helper that waits for a yes needs the person, also while the agent works on", () => {
+  const working = { ...view([run([], "working")], { helpers: [helper("asking")], working: true }) };
+  assert.deepEqual(shown(working), ["helper", "needsYou"]);
+});
+
+void test("a helper that works alone is work under way on its application", () => {
+  const alone = view([run([], "ended")], { helpers: [helper("working")] });
+  assert.equal(jobSummary(alone, "").helped, true);
+  assert.equal("helped" in jobSummary(view([run([], "ended")]), ""), false);
 });

@@ -43,6 +43,8 @@ export const KnownEntrySchema = Schema.Union([
     provider: ProviderIdSchema,
     ...ofSetup,
     why: Schema.Literals(["missing", "signedOut"]),
+    /** Whose key was missing, as Pi and OpenCode take one for each company whose models they run. */
+    vendor: Schema.optionalKey(Schema.String),
   }),
 ]);
 export type KnownEntry = typeof KnownEntrySchema.Type;

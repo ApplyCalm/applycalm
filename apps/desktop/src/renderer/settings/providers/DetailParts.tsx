@@ -136,9 +136,9 @@ interface LocationRowProps {
 export function LocationRow({ provider, follows = false, children }: LocationRowProps) {
   const { t } = useTranslation();
   const name = providerName(t, provider.id);
-  const { foundIn, binaryPath } = provider;
+  const { foundIn, binaryPath, state } = provider;
   const where =
-    foundIn === null || (foundIn === "configured" && !follows)
+    state === "missing" || foundIn === null || (foundIn === "configured" && !follows)
       ? undefined
       : foundIn === "configured"
         ? t("settings.providers.foundAtSet", { name })

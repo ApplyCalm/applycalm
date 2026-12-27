@@ -23,7 +23,7 @@ export function useLineWords() {
   const stopped = (id: string) => line && runningName(line, known, id);
   return {
     /** What an application waits for. */
-    reason: ({ why, room, after, place }: Said): string => {
+    reason: ({ why, room, after, place }: Omit<Said, "id">): string => {
       if (why === "restart") return t("line.notStarted");
       if (why === "forms" || !room) return t("line.waitsForRoom");
       if (after !== undefined) return t("line.startsAfter", { name: isolated(after) });

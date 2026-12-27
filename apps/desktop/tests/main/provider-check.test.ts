@@ -73,6 +73,13 @@ void test("checkProvider reports a missing tool, and whether the desktop app is 
   assert.equal(withApp.installable, false);
 });
 
+void test("checkProvider names the file the person set for a tool that is not there", async () => {
+  const roots = rootsIn("missing-set");
+  const path = join(roots.pathDirs[0] ?? "", "moved", "madeup");
+  const set = await checkProvider(ENTRY, roots, ENV, { path, variables: () => ({}) });
+  assert.deepEqual([set.state, set.binaryPath, set.foundIn], ["missing", path, "configured"]);
+});
+
 void test("checkProvider reads the version of a tool it finds, and an error when it fails", async () => {
   const roots = rootsIn("found");
   const tool = plant(join(roots.pathDirs[0] ?? "", "madeup"), 'echo "madeup 1.14.2"');

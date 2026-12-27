@@ -29,7 +29,7 @@ import { forkedLine, isForkStart, withCopies } from "./live-forks.ts";
 import { heldLine } from "./live-held.ts";
 import { withLook } from "./live-looks.ts";
 import { madeWithCv, onCard } from "./live-pack.ts";
-import { helperNote, helperWaits, placedAt, withHelpers } from "./live-helpers.ts";
+import { helperNote, helperSigns, placedAt, withHelpers } from "./live-helpers.ts";
 import {
   type EntryPlace,
   entriesAt,
@@ -450,7 +450,7 @@ export function jobSummary(
     ...(goAheadWaits(view) && site.waiting === undefined ? { waiting: "goAhead" as const } : {}),
     ...(site.waiting === "frameSite" ? { waiting: site.waiting } : {}),
     ...(readyByPack(view) ? { waiting: "ready" as const } : {}),
-    ...helperWaits(view),
+    ...helperSigns(view),
     ...(unanswered.size > 0 ? { waiting: "question" as const } : {}),
     ...approvalWaits(view),
     ...(application.location === null ? {} : { location: application.location }),

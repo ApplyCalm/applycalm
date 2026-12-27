@@ -1,6 +1,8 @@
 // The folders of Working on, in the app's words (DESIGN.md, The frame).
 import { type Folder, Icon } from "@applycalm/ui";
+import { LoaderCircle } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { atWorkNow } from "../applications/live-record.ts";
 import { newInSearch } from "../applications/search-route.ts";
 import { count } from "../format.ts";
 import { useLocale } from "../i18n.ts";
@@ -17,20 +19,27 @@ interface Row {
   readonly snoozed: boolean;
 }
 
-const needsYou = ({ status, waiting }: Listed) => status === "needsYou" || waiting === "helper";
-
-/** What the applications of a folded folder ask of the person, the most pressing one alone. */
+/**
+ * What the applications of a folded folder ask of the person, the most pressing one alone, or else
+ * that the agent works on one of them.
+ */
 function Waiting({ applications }: { readonly applications: readonly Listed[] }) {
   const { t } = useTranslation();
-  const asks = applications.filter((application) => application.waiting !== undefined);
-  const first = asks.find(needsYou) ?? asks[0];
-  if (first === undefined) return null;
-  const status = needsYou(first) ? "needsYou" : first.status;
-  const mark = statusMark(status);
+  const { line } = useFrameData();
+  const asks = applications.filter(({ waiting }) => waiting !== undefined);
+  const first = asks.find(({ status }) => status === "needsYou") ?? asks[0];
+  if (first === undefined)
+    return atWorkNow(line, applications) === undefined ? null : (
+      <span data-agent="works" title={t("frame.signs.agentWorks")} className="flex">
+        <Icon icon={LoaderCircle} className="animate-spin text-link motion-reduce:animate-none" />
+        <span className="sr-only">{t("frame.signs.agentWorks")}</span>
+      </span>
+    );
+  const mark = statusMark(first.status);
   return (
     <>
       <Icon icon={mark.icon} className={mark.tone} />
-      <span className="sr-only">{statusWord(t, status)}</span>
+      <span className="sr-only">{statusWord(t, first.status)}</span>
     </>
   );
 }

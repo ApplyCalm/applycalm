@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  atWorkNow,
   hrefOf,
   keptOf,
   listedOf,
@@ -11,6 +12,13 @@ import {
 } from "../../../src/renderer/applications/live-record.ts";
 import type { ListedApplication } from "../../../src/shared/applications.ts";
 import type { KeptRecord } from "../../../src/shared/record.ts";
+import type { LineEntry } from "../../../src/shared/waiting-line.ts";
+
+const entry = (application: string, why: LineEntry["why"] = "turn", room = true): LineEntry => ({
+  application,
+  why,
+  room,
+});
 
 // Made-up data only (AGENTS.md, rule 8).
 const ROW: ListedApplication = {
@@ -213,29 +221,55 @@ void test("a row the agent works on says the step and the status the sidebar has
   );
   const stopped = { waiting: "stopped", status: "needsYou" } as const;
   const workingOn = rows.map((row) => ({ ...row, ...stopped }));
-  const steps = (entries: readonly { readonly application: string }[]) =>
-    withSteps(rows, workingOn, { running: null, entries }).map(({ waiting, status }) => [
-      waiting,
-      status,
-    ]);
-  assert.deepEqual(steps([]), [
+  const steps = (...entries: Parameters<typeof entry>[0][]) =>
+    withSteps(rows, workingOn, { running: null, entries: entries.map((id) => entry(id)) }).map(
+      ({ waiting, status }) => [waiting, status],
+    );
+  assert.deepEqual(steps(), [
     ["stopped", "needsYou"],
     ["stopped", "needsYou"],
     // One that was sent since says its own.
     [undefined, "applied"],
   ]);
   // One in the waiting line waits for the agent, whatever its last turn left.
-  assert.deepEqual(steps([{ application: "2" }])[1], [undefined, "inProgress"]);
+  assert.deepEqual(steps("2")[1], [undefined, "inProgress"]);
   assert.deepEqual(withSteps(rows, [], undefined), rows);
 });
 
-void test("a row says that the agent works on it, or that it waits its turn", () => {
+void test("a row says that the agent works on it, or what it waits for as the sidebar does", () => {
   const status = "inProgress";
-  const rows = ["1", "2", "3"].map((id) => listedOf({ ...ROW, id, status }, "New application"));
-  const line = { running: "1", entries: [{ application: "2" }] };
+  const ids = ["1", "2", "3", "4", "5"];
+  const rows = ids.map((id) => listedOf({ ...ROW, id, status }, "New application"));
+  const entries = [entry("2"), entry("3", "restart"), entry("4", "forms", false)];
+  const line = { running: "1", entries };
   const agents = withSteps(rows, [], line).map(({ agent }) => agent);
-  assert.deepEqual(agents, ["works", "waits", undefined]);
+  assert.deepEqual(agents, [
+    "works",
+    { why: "turn", room: true },
+    { why: "restart", room: true },
+    { why: "forms", room: false },
+    undefined,
+  ]);
   // What the person must do stays on the row while the agent works on beside it.
   const asked = rows.map((row) => ({ ...row, waiting: "helper" as const }));
   assert.equal(withSteps(rows, asked, line)[0]?.waiting, "helper");
+  // A helper can work with no turn of the agent beside it.
+  const helped = rows.map((row) => ({ ...row, helped: true as const }));
+  assert.equal(withSteps(rows, helped, line)[4]?.agent, "works");
+});
+
+const listed = (id: string, more: { agentAsks?: true; helped?: true } = {}) => ({ id, ...more });
+const line = (running: string | null) => ({ running, entries: [] });
+
+void test("the application at work is one the page lists that does not stand still for an answer", () => {
+  assert.equal(atWorkNow(undefined, []), undefined);
+  assert.equal(atWorkNow(line(null), [listed("1")]), undefined);
+  assert.equal(atWorkNow(line("1"), [listed("2"), listed("1")]), "1");
+  assert.equal(atWorkNow(line("1"), [listed("1", { agentAsks: true })]), undefined);
+  // One the person deleted a moment ago can still be at work in the line, and opens nothing.
+  assert.equal(atWorkNow(line("9"), [listed("1")]), undefined);
+  // A helper works on beside a line with no turn, or with one that waits for an answer.
+  assert.equal(atWorkNow(undefined, [listed("1"), listed("2", { helped: true })]), "2");
+  const asks = listed("1", { agentAsks: true });
+  assert.equal(atWorkNow(line("1"), [asks, listed("2", { helped: true })]), "2");
 });

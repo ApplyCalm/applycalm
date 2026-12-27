@@ -13,3 +13,17 @@ void test("a tool only the picker ever read is in the picker's first frame", () 
     ["antigravity"],
   );
 });
+
+void test("a tool whose set file is not there is in no first frame", () => {
+  const checkedAt = "2026-12-25T08:00:00.000Z";
+  const gone = {
+    id: "claude",
+    state: "missing",
+    version: "",
+    binaryPath: "/made/up/moved/claude",
+    foundIn: "configured",
+    desktopApp: false,
+    installable: true,
+  } as const;
+  assert.deepEqual(lastFound([{ kind: "tool", checkedAt, overview: gone }]), []);
+});

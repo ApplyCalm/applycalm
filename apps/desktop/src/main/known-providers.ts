@@ -58,7 +58,25 @@ const accountIn = (entry: KnownEntry): string | null =>
 const keyFor = (kind: KnownEntry["kind"], provider: ProviderId, account: string | null = null) =>
   [kind, provider, account ?? ""].join("\n");
 
-const keyOf = (entry: KnownEntry) => keyFor(entry.kind, providerOf(entry), accountIn(entry));
+const vendorOf = (entry: KnownEntry) => ("vendor" in entry ? entry.vendor : undefined);
+
+const keyOf = (entry: KnownEntry) => {
+  const key = keyFor(entry.kind, providerOf(entry), accountIn(entry));
+  const vendor = vendorOf(entry);
+  return vendor === undefined ? key : `${key}\n${vendor}`;
+};
+
+const ofSetup = (entry: KnownEntry, provider: ProviderId, account: string | null) =>
+  providerOf(entry) === provider && accountIn(entry) === account;
+
+/** Whether `entry`, which a newer check gave, says of itself whether `refusal` still holds. */
+function settles(entry: KnownEntry, refusal: KnownEntry): boolean {
+  // A tool's version tells nothing of the sign-in.
+  if (entry.kind === "tool" || entry.kind === "refused") return false;
+  const vendor = vendorOf(refusal);
+  if (vendor === undefined || !("models" in entry)) return true;
+  return entry.models.some(({ id }) => id.startsWith(`${vendor}/`));
+}
 
 const sameFile = (one: Stamp, other: Stamp) =>
   one.tool === other.tool && one.changed === other.changed && one.size === other.size;
@@ -109,6 +127,8 @@ function byVersion(all: Map<string, Kept>) {
   };
   return {
     begin: () => ++turn,
+    /** Whether the answer of `key` came after turn `began`. */
+    since: (key: string, began: number) => (cameAt.get(key) ?? 0) > began,
     keep: (stamp: Stamp, entry: KnownEntry, began: number) => {
       const own = keyOf(entry);
       const said = "overview" in entry ? entry.overview.version : "";
@@ -153,12 +173,42 @@ function keeping(options: KnownOptions) {
   return { all, listeners, now, changed, drop };
 }
 
+type Asking = (provider: ProviderId, account?: string | null) => Told;
+
+/** Notes the setup a run starts with, for what the run tells of that setup alone. */
+const runsTell =
+  ({ stampOf }: KnownOptions, { changed, drop }: ReturnType<typeof keeping>, asking: Asking) =>
+  (provider: ProviderId, account: string | null, vendor?: string) => {
+    const stamp = stampOf(provider, account);
+    const told = asking(provider, account);
+    const ofRun = (kept: Kept) => ofSetup(kept.entry, provider, account) && same(kept.stamp, stamp);
+    const warns = (kept: Kept) =>
+      troubleIn(kept.entry) !== undefined &&
+      (vendorOf(kept.entry) ?? vendor) === vendor &&
+      ofRun(kept);
+    return {
+      /** Keeps why it could not start, until a check or a run says otherwise. */
+      refused: (why: Trouble) => {
+        const setup = account === null ? {} : { account };
+        const whose = vendor === undefined || why === "missing" ? {} : { vendor };
+        // What an earlier check said of the sign-in is over. Another company's key can still work.
+        if (vendor === undefined) drop((kept) => kept.entry.kind !== "tool" && ofRun(kept));
+        told({ kind: "refused", provider, ...setup, ...whose, why });
+      },
+      /** Drops what said that it can't run. */
+      worked: () => {
+        if (drop(warns)) changed();
+      },
+    };
+  };
+
 export function knownProviders(options: KnownOptions) {
   const { stampOf, quitting } = options;
-  const { all, listeners, now, changed, drop } = keeping(options);
+  const answers = keeping(options);
+  const { all, listeners, now, changed, drop } = answers;
   const versions = byVersion(all);
 
-  const asking = (provider: ProviderId, account: string | null = null): Told => {
+  const asking: Asking = (provider, account = null) => {
     const stamp = stampOf(provider, account);
     const began = versions.begin();
     return (entry) => {
@@ -167,8 +217,15 @@ export function knownProviders(options: KnownOptions) {
       // The tool or the account changed while the check ran, so its answer is about neither, and
       // what was known of the old one goes.
       if (!same(stamp, stampOf(provider, account))) return changed();
-      // A newer check says itself whether the setup can run. A tool's version alone does not.
-      if (entry.kind !== "tool") all.delete(keyFor("refused", provider, account));
+      // A run refused while the check was under way is the newer word.
+      for (const [key, { entry: before }] of all)
+        if (
+          before.kind === "refused" &&
+          ofSetup(before, provider, account) &&
+          settles(entry, before) &&
+          !versions.since(key, began)
+        )
+          all.delete(key);
       versions.keep(stamp, entry, began);
       changed();
     };
@@ -178,19 +235,7 @@ export function knownProviders(options: KnownOptions) {
     now,
     /** Notes which tool and home a check asks, for what it answers. */
     asking,
-    /** Keeps why a run with this setup could not start, until a check or a run says otherwise. */
-    refused: (provider: ProviderId, account: string | null, why: Trouble) => {
-      const setup = account === null ? {} : { account };
-      asking(provider, account)({ kind: "refused", provider, ...setup, why });
-    },
-    /** Drops what said that a setup can't run, as a run with it worked. */
-    worked: (provider: ProviderId, account: string | null) => {
-      const about = ({ entry }: Kept) =>
-        providerOf(entry) === provider &&
-        accountIn(entry) === account &&
-        troubleIn(entry) !== undefined;
-      if (drop(about)) changed();
-    },
+    running: runsTell(options, answers, asking),
     /** Drops the answers about the setup of `key`, or only those of one `kind`. */
     forget: (key: ToolKey, kind?: KnownEntry["kind"]) => {
       const about = ({ entry }: Kept) =>

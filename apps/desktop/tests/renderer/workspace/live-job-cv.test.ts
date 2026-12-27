@@ -14,7 +14,8 @@ const eventsOf = (job: JobView) => job.runs.flatMap(({ events }) => events);
 void test("a withheld CV explains how to correct it without asking for approval", () => {
   const job = view([proposal], { fillDue: false, status: "needsYou" });
   const shown = applicationOf(job, WORDS, NOW);
-  assert.equal(shown.waiting, undefined);
+  // It needs the person, as its status says, and has no CV they could approve.
+  assert.equal(shown.waiting, "savedStatus");
   assert.equal(
     shown.feed.find((item) => item.kind === "cv"),
     undefined,

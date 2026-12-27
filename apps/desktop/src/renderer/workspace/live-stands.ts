@@ -16,17 +16,28 @@ export function approvalWaits({
 
 function standsFor(view: JobView): Waiting | undefined {
   if (view.working || view.goingOn || view.waitsInLine === true) return undefined;
-  if (view.needs === undefined || view.needs === "form") return view.needs;
+  if (view.needs === "form") return "form";
   if (view.needs === "failed") return "stopped";
-  return view.runs.at(-1)?.events.at(-1)?.kind === "noCv" ? "noCv" : "provider";
+  if (view.needs === "again") return "tryAgain";
+  if (view.needs === "agent")
+    return view.runs.at(-1)?.events.at(-1)?.kind === "noCv" ? "noCv" : "provider";
+  // Its header says the saved status, as after the person took it out of the waiting line.
+  const { status, postingClosedAt } = view.application;
+  const saved = postingClosedAt === null && (status === "needsYou" || status === "ready");
+  return saved ? "savedStatus" : undefined;
 }
 
+type Shown = Pick<Application, "waiting" | "status" | "askedAt">;
+
 /** `shown` with what it stands still for, where nothing else on it asks the person. */
-export function withStanding<Shown extends Pick<Application, "waiting" | "status">>(
-  view: JobView,
-  shown: Shown,
-): Shown {
+export function withStanding<Row extends Shown>(view: JobView, shown: Row): Row {
+  // The agent can work on while its helper waits for a yes.
+  if (shown.waiting === "helper") return { ...shown, status: "needsYou" };
   const waiting = shown.waiting === undefined ? standsFor(view) : undefined;
   if (waiting === undefined) return shown;
-  return { ...shown, waiting, status: shown.status === "inProgress" ? "needsYou" : shown.status };
+  if (waiting === "savedStatus") return { ...shown, waiting };
+  // The end of a run changes nothing else of the application, so its row could not be unread.
+  const ended = view.runs.at(-1)?.endedAt;
+  const askedAt = ended == null ? {} : { askedAt: new Date(ended) };
+  return { ...shown, waiting, status: "needsYou", ...askedAt };
 }
