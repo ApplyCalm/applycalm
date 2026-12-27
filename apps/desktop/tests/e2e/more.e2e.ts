@@ -65,6 +65,19 @@ const REFUSED = {
     // One that unfolds a text, and one that unfolds a card.
     "Show more": ONLY,
     "See more": ONLY,
+    // One around a picture named Apply, and one around a field that says it.
+    "Mehr Jobs laden": ONLY,
+    "Mehr Jobs anzeigen": ONLY,
+    // One over an Apply in a shadow root, and one over an Apply in a frame.
+    "Weitere Jobs laden": ONLY,
+    "Weitere Jobs anzeigen": ONLY,
+    // Strength counts through the frame, and so does a colour's own.
+    "Mehr Stellen anzeigen": ONLY,
+    "Weitere Stellen laden": ONLY,
+    "Weitere Stellen anzeigen": ONLY,
+    "Weitere Stellenangebote laden": PERSONS,
+    // After the links of the site's own header.
+    "Weitere anzeigen": ONLY,
   },
   // Something with no words lies over it, so no press would reach it.
   covered: { failed: "Timeout 5000ms exceeded." },
@@ -81,12 +94,22 @@ void test(
     assert.deepEqual(seen, {
       shows: {
         answers: {
-          ...all(["Load more", "Show more jobs", "المزيد من الوظائف", "4"], ACTED),
+          ...all(
+            [
+              "Load more",
+              "Show more jobs",
+              "المزيد من الوظائف",
+              "التالي",
+              "Mehr laden",
+              "Weitere laden",
+            ],
+            ACTED,
+          ),
           // Its page opened a box, which ApplyCalm closed.
           "View more results": { ...ACTED, openedBox: true },
         },
         jobs: 7,
-        pressed: ["loads", "untyped", "built", "numbered", "parts"],
+        pressed: ["loads", "untyped", "built", "alone", "parts", "board", "board"],
       },
       refuses: REFUSED,
       refusedPressed: [],
@@ -130,12 +153,14 @@ void test(
         pressed: [],
       },
       opens: [
-        [ACTED, "/job-list?page=2"],
+        // A number goes to any page.
+        [ONLY, "/job-list"],
         [ACTED, "/job-list?page=5"],
         [ACTED, "/job-list?page=3"],
         [OFF_SITE, "/account"],
       ],
       leaves: { left: OFF_SITE, live: PERSONS },
+      works: { link: [POSTED, "/job-list"], taken: { refused: "persons_tab" } },
     });
     assert.deepEqual(written(), []);
   },

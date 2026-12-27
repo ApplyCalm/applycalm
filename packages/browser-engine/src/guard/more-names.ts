@@ -8,7 +8,6 @@ import { oddOnAButton } from "./odd.ts";
 // No name or label of the lists is as long, and folding a page's own text takes time.
 const LONGEST = 200;
 const NUMBERS = /\d+/g;
-const PAGE_NUMBER = /^\d{1,4}$/;
 
 /** The letters of `name` with nothing between them, or undefined when it can't be read plainly. */
 const lettersOf = (name: string): string | undefined =>
@@ -26,10 +25,7 @@ const named = (of: (words: (typeof MORE_WORDS)[number]) => string): ReadonlySet<
 const MORE = named(({ more }) => more);
 const SOME = named(({ some }) => some);
 const NEXT = named(({ next }) => next);
-const PAGE = named(({ page }) => page);
 const PAGERS = named(({ pager }) => pager);
-
-const holdsNumber = (name: string): boolean => /\d/.test(fold(name).squashed);
 
 /** Whether `label` says that what it names is a list's pager. */
 export function isPager(label: string): boolean {
@@ -46,17 +42,14 @@ export interface MorePlace {
 }
 
 /**
- * Whether a control named `name` shows more of a list. A lone "Next" and a page's number do so only
- * in a labelled pager, since a form's step has such names too, and "Show more" only after a list,
+ * Whether a control named `name` shows more of a list. A lone "Next" does so only in a labelled
+ * pager, since a form's step has that name too, and "Show more" only after a list,
  * since it unfolds a text as well.
  */
 export function showsMore(name: string, { inPager, afterList }: MorePlace): boolean {
   const letters = lettersOf(name);
   if (letters === undefined) return false;
-  if (MORE.has(letters) || (afterList && SOME.has(letters))) return true;
-  if (!inPager) return false;
-  if (letters === "") return PAGE_NUMBER.test(fold(name).squashed);
-  return NEXT.has(letters) || (PAGE.has(letters) && holdsNumber(name));
+  return MORE.has(letters) || (afterList && SOME.has(letters)) || (inPager && NEXT.has(letters));
 }
 
 /**

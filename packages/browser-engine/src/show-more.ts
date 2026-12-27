@@ -108,8 +108,7 @@ async function judged(element: ElementHandle, frame: Frame, on: OnControl) {
   const first = decideMore(act, control, context);
   if (first.verdict === "refuse" || first.verdict === "handoff")
     return { control, decision: first };
-  turn.stillAtWork();
-  const drawn = await drawnAtFile(element, true);
+  const drawn = await drawnAtFile(element, { strict: true, mayMove: turn.stillAtWork });
   const unread = around.shows === "unread" || drawn === "unread";
   const shows = unread ? "unread" : [...around.shows, ...drawn];
   return { control, decision: decideMore(act, { ...control, shows }, context) };
@@ -193,7 +192,8 @@ async function takeMore(turn: Turn, act: OnControl["act"]): Promise<MoreResult> 
     );
     if (lookup.gone) return { page, answer: { refused: "unknown_element" } as const };
     const answer = lookup.value;
-    if ("opens" in answer) return { page, answer };
+    // The person's tab tells the agent nothing more, and a link waits once its page sent something.
+    if ("refused" in answer && answer.refused === "persons_tab") return { page, answer };
     // What the page sent is held, also when it kept the press from ending well.
     const sent = workerStopped(page) || postsRefused(page) !== posted;
     return { page, answer: sent ? POSTED : answer };

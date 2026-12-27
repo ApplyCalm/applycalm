@@ -80,7 +80,7 @@ interface Drawn {
   readonly isHidden: (element: unknown) => boolean;
   readonly valued: string;
   readonly most: number;
-  /** Whether a longer text there leaves the words unread, or counts for nothing. */
+  /** Whether what can't be judged there leaves the words unread, or counts for nothing. */
   readonly strict: boolean;
 }
 
@@ -109,7 +109,12 @@ function wordsOnPage(
     // What a large element holds just here is judged by itself.
     if (place.around.has(element)) return words;
     const short = words.filter((one) => typeof one === "string" && one.split(/\s+/).length <= most);
-    state.unread ||= strict && words.some((one) => typeof one === "string" && !short.includes(one));
+    // Nor can what stands in a shadow root or a frame of its own.
+    const hides =
+      (call("Element", "shadowRoot", element) ?? null) !== null ||
+      call("Element", "matches", element, "iframe, object, embed") === true;
+    const long = words.some((one) => typeof one === "string" && !short.includes(one));
+    state.unread ||= strict && (hides || long);
     return short;
   };
   const words = place.roots
@@ -127,16 +132,18 @@ function wordsOnPage(
 /**
  * The words of what the page draws under, over and around `field`, a file field a person can see or
  * could, no further than the field reaches, and nothing behind the ground it lies on. `unread` when
- * the page kept them from the guard. A text too long for a button's counts for nothing there, or
- * leaves them `unread` when `strict`.
+ * the page kept them from the guard. A text too long for a button's, a shadow root and a frame count
+ * for nothing there, or leave them `unread` when `strict`. `mayMove` throws where the page may not
+ * scroll to the field.
  */
 export async function drawnAtFile(
   field: ElementHandle,
-  strict = false,
+  { strict = false, mayMove }: { readonly strict?: boolean; readonly mayMove?: () => void } = {},
 ): Promise<readonly string[] | "unread"> {
   const kit = await field.evaluateHandle(kitOnPage);
   const held: { dispose(): Promise<void> }[] = [kit];
   try {
+    mayMove?.();
     const place = await field.evaluateHandle(placeOnPage, { kit, edge: EDGE_PX, button: BUTTON });
     held.push(place);
     const ground = await field.evaluateHandle(groundOnPage, { kit, place });

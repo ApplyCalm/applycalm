@@ -11,18 +11,25 @@ const DIALOG =
   'dialog, [popover], [role~="dialog" i], [role~="alertdialog" i], [aria-modal="true" i]';
 // Under half of its strength a control reads as switched off, or as the thing under it.
 const FAINTEST = 0.5;
+// What draws or holds words that no text or name of the control tells.
+const HOLDS = "input, select, textarea, iframe, object, embed, video, canvas, [contenteditable]";
 const OFF = ':disabled, [aria-disabled="true" i]';
 
 const Around = Schema.Struct({
   inForm: Schema.Boolean,
   inDialog: Schema.Boolean,
   off: Schema.Boolean,
-  visible: Schema.Boolean,
   labels: Schema.Array(Schema.String),
   /** The words on the control itself, or null when the page kept some part from being read. */
   own: Schema.NullOr(Schema.Array(Schema.String)),
 });
+const Sight = Schema.Struct({
+  shown: Schema.Boolean,
+  /** From 0 to 1. */
+  strength: Schema.Number,
+});
 // What the page's own code answers is parsed.
+const readSight = Schema.decodeUnknownSync(Sight);
 const readAround = Schema.decodeUnknownSync(Around);
 
 interface Asked {
@@ -30,20 +37,32 @@ interface Asked {
   readonly css: Css;
   readonly dialog: string;
   readonly off: string;
-  readonly faintest: number;
+  readonly holding: string;
+  readonly line: readonly unknown[];
 }
 
-/** What stands around `node`, through slots and out of shadow roots, and the words on it. */
-function aroundOnPage(node: unknown, { kit, css, dialog, off, faintest }: Asked): unknown {
-  const { call, listOf, labelledBy, state } = kit;
-  const is = (element: unknown, selector: string) =>
-    call("Element", "matches", element, selector) === true;
+/** `node` and each element around it, through slots and out of shadow roots. */
+function lineOnPage(node: unknown, { call, charge, state }: Kit): unknown[] {
   const outOf = (element: unknown): unknown => {
     const root = call("Node", "getRootNode", element);
     const host = call("Node", "nodeType", root) === 11 ? call("ShadowRoot", "host", root) : null;
     const slot = call("Element", "assignedSlot", element);
     return slot ?? call("Node", "parentElement", element) ?? host;
   };
+  const line: unknown[] = [];
+  for (let at = node; at !== null && at !== undefined && !state.unread; at = outOf(at)) {
+    charge(1);
+    line.push(at);
+  }
+  return line;
+}
+
+/** Whether `node` is drawn at all, and how much of its strength is left to it. */
+function sightOnPage(
+  node: unknown,
+  { kit, line, inked }: Pick<Asked, "kit" | "line"> & { readonly inked: boolean },
+): unknown {
+  const { call, state } = kit;
   const styleOf = (element: unknown, name: string): string => {
     const computed: unknown = Reflect.get(globalThis, "getComputedStyle");
     const styles: unknown =
@@ -51,25 +70,13 @@ function aroundOnPage(node: unknown, { kit, css, dialog, off, faintest }: Asked)
     state.unread ||= typeof styles !== "object" || styles === null;
     return String(call("CSSStyleDeclaration", "getPropertyValue", styles, name));
   };
-  const around: unknown[] = [];
-  for (let at = outOf(node); at !== null && at !== undefined && !state.unread; at = outOf(at)) {
-    kit.charge(1);
-    around.push(at);
-  }
-  const labels = around.flatMap((each) => [
-    call("Element", "getAttribute", each, "aria-label"),
-    ...labelledBy(each).map((one) => call("Node", "textContent", one)),
-  ]);
-  const all = [node, ...listOf(call("Element", "querySelectorAll", node, "*"))];
-  // A part with a shadow root of its own draws words that no text of the control holds.
-  state.unread ||= all.some((each) => (call("Element", "shadowRoot", each) ?? null) !== null);
-  const own = [
-    call("HTMLElement", "innerText", node),
-    is(node, "input") ? call("HTMLInputElement", "value", node) : "",
-    ...all.flatMap((each) => ["::before", "::after"].map((one) => css(each, one).words)),
-  ];
-  const line = [node, ...around];
-  const strength = line.reduce((so: number, one) => so * Number(styleOf(one, "opacity")), 1);
+  const alphaOf = (name: string): number => {
+    const [, alpha = "1"] =
+      /(?:\/ *|^rgba\((?:[^,]*,){3} *)([^)\s]+)\)$/.exec(styleOf(node, name)) ?? [];
+    return Number(alpha);
+  };
+  const ink = inked ? Math.min(...["color", "-webkit-text-fill-color"].map(alphaOf)) : 1;
+  const strength = line.reduce((so: number, one) => so * Number(styleOf(one, "opacity")), ink);
   const cut = (one: unknown) =>
     styleOf(one, "clip-path") !== "none" ||
     styleOf(one, "clip") !== "auto" ||
@@ -77,12 +84,37 @@ function aroundOnPage(node: unknown, { kit, css, dialog, off, faintest }: Asked)
     styleOf(one, "filter").includes("opacity");
   const drawn = { opacityProperty: true, visibilityProperty: true };
   return {
-    // Words of a colour that lets all through show nothing either.
-    visible:
-      call("Element", "checkVisibility", node, drawn) === true &&
-      strength >= faintest &&
-      !line.some(cut) &&
-      !/^rgba\(.*, 0\)$/.test(styleOf(node, "color")),
+    shown: call("Element", "checkVisibility", node, drawn) === true && !line.some(cut),
+    strength,
+  };
+}
+
+/** What stands around `node`, the first of `line`, and the words on it. */
+function aroundOnPage(node: unknown, { kit, css, dialog, off, holding, line }: Asked): unknown {
+  const { call, listOf, labelledBy, state } = kit;
+  const is = (element: unknown, selector: string) =>
+    call("Element", "matches", element, selector) === true;
+  const around = line.slice(1);
+  const labels = around.flatMap((each) => [
+    call("Element", "getAttribute", each, "aria-label"),
+    ...labelledBy(each).map((one) => call("Node", "textContent", one)),
+  ]);
+  const all = [node, ...listOf(call("Element", "querySelectorAll", node, "*"))];
+  // A part with a shadow root of its own draws words that no text of the control holds.
+  const inside = all.slice(1);
+  state.unread ||= all.some((each) => (call("Element", "shadowRoot", each) ?? null) !== null);
+  state.unread ||= inside.some((each) => is(each, holding));
+  const own = [
+    ...["alt", "title", "aria-label"].flatMap((name) =>
+      inside.map((each) => call("Element", "getAttribute", each, name)),
+    ),
+    ...inside.map((each) => (is(each, "title") ? call("Node", "textContent", each) : "")),
+    call("Element", "getAttribute", node, "title"),
+    call("HTMLElement", "innerText", node),
+    is(node, "input") ? call("HTMLInputElement", "value", node) : "",
+    ...all.flatMap((each) => ["::before", "::after"].map((one) => css(each, one).words)),
+  ];
+  return {
     inForm: around.some((each) => is(each, "form")),
     inDialog: line.some((one) => is(one, dialog)),
     // What a group is switched off for, its buttons are too.
@@ -92,31 +124,29 @@ function aroundOnPage(node: unknown, { kit, css, dialog, off, faintest }: Asked)
   };
 }
 
-async function aroundOf(element: ElementHandle): Promise<typeof Around.Type> {
+/** What stands around `element`, a control whose own colour counts when `inked` or a frame. */
+async function aroundOf(element: ElementHandle, inked: boolean) {
   const kit = await element.evaluateHandle(kitOnPage);
+  const held: { dispose(): Promise<void> }[] = [kit];
   try {
     const css = await element.evaluateHandle(cssOnPage, kit);
-    try {
-      return readAround(
-        await element.evaluate(aroundOnPage, {
-          kit,
-          css,
-          dialog: DIALOG,
-          off: OFF,
-          faintest: FAINTEST,
-        }),
-      );
-    } finally {
-      await css.dispose();
-    }
+    held.push(css);
+    const line = await element.evaluateHandle(lineOnPage, kit);
+    held.push(line);
+    // Read first, as a style the page keeps back leaves the words unread too.
+    const sight = readSight(await element.evaluate(sightOnPage, { kit, line, inked }));
+    const asked = { kit, css, line, dialog: DIALOG, off: OFF, holding: HOLDS };
+    return { ...sight, ...readAround(await element.evaluate(aroundOnPage, asked)) };
   } finally {
-    await kit.dispose();
+    await Promise.all(held.map((handle) => handle.dispose()));
   }
 }
 
 /** What stands around each frame that holds `element`, the innermost first. */
-async function aroundFrames(element: ElementHandle): Promise<(typeof Around.Type)[]> {
-  const found: (typeof Around.Type)[] = [];
+async function aroundFrames(
+  element: ElementHandle,
+): Promise<Awaited<ReturnType<typeof aroundOf>>[]> {
+  const found: Awaited<ReturnType<typeof aroundOf>>[] = [];
   for (
     let frame = await element.ownerFrame();
     frame !== null && frame.parentFrame() !== null;
@@ -124,7 +154,7 @@ async function aroundFrames(element: ElementHandle): Promise<(typeof Around.Type
   ) {
     const holder = await frame.frameElement();
     try {
-      found.push(await aroundOf(holder));
+      found.push(await aroundOf(holder, false));
     } finally {
       await holder.dispose();
     }
@@ -141,14 +171,15 @@ export async function moreOnPage(
 ): Promise<
   Pick<MoreControl, "inForm" | "inDialog" | "off" | "visible" | "afterList" | "labels" | "shows">
 > {
-  const stands = await aroundOf(element);
+  const stands = await aroundOf(element, true);
   const all = [stands, ...(await aroundFrames(element))];
+  const strength = all.reduce((so, one) => so * one.strength, 1);
   const unread = all.some(({ own }) => own === null);
   return {
     labels: stands.labels,
     afterList: await isAfterList(element),
     off: all.some(({ off }) => off),
-    visible: all.every(({ visible }) => visible),
+    visible: all.every(({ shown }) => shown) && strength >= FAINTEST,
     inForm: all.some(({ inForm }) => inForm),
     inDialog: all.some(({ inDialog }) => inDialog),
     shows: unread ? "unread" : (stands.own ?? []),
