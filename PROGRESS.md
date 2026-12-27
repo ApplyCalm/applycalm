@@ -34,8 +34,6 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-27 While its application is in work, what the person typed on the page they opened from the site card is still there when they come back from another application or their profile, and no other application's turn takes its tabs.
 - 2026-12-27 The test of forms that send something as they are typed in runs in three parts. As one it had grown past its limit of 120 seconds with a phone watching, which stopped the release run of 2026-12-26. No form was sent.
 - 2026-12-27 The test of a modern application form, ats-fill, runs in four parts, as one took longer than its 120 seconds on GitHub's Mac.
-- 2026-12-27 The test of forms that send something as they are typed in runs in three parts. As one it had grown past its limit of 120 seconds with a phone watching, which stopped the release run of 2026-12-26. No form was sent.
-- 2026-12-27 A commit runs only the tests linked to what changed, 35 of 961 for a small change, and AGENTS.md says the same for work by hand and for sub-agents. GitHub still runs them all on each pull request. The owner ordered it.
 - 2026-12-27 The council on [#532](https://github.com/ApplyCalm/applycalm/pull/532) found that a page the person had turned down could still move its application to Applied. It can't now, and a page that was open already or that opens again in another browser profile counts like a new one.
 - 2026-12-27 An application the person sends on the page they opened from the site card moves to Applied by itself, and an application out of work asks about its site no more.
 - 2026-12-27 The council's second round on [#531](https://github.com/ApplyCalm/applycalm/pull/531): the phone asks about a site only when the whole address matches, a late picture of the page before keeps its own address, and no button takes the place of another under a second tap.
@@ -59,7 +57,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-27 The tests of the button Tailor and fill bring it into view as the keyboard does again, and allow half a pixel for the rounding of a scroll.
 - 2026-12-27 The check of the words on a screen counts them only as far as a part's clip lets them show, as the feed clips itself under Scroll to end. It used to report words that nobody sees.
 - 2026-12-27 Four end-to-end files pass on main again. A wide choice in Settings wraps before it takes its words' room, which also mends two rows on the list of `pseudo-known.ts`. The test of a message that was not sent no longer waits 30 seconds for a lock.
-- 2026-12-27 The shared-folder test looks for the new title of an account's page too.
-- 2026-12-27 Took the 27 pictures of the provider accounts again on the combined build.
-- 2026-12-27 Two end-to-end tests wait for the state they count: off-web for the turn an answer starts, provider-retry for Settings to be gone.
-- 2026-12-27 Five end-to-end tests go by the new names of a provider's accounts: the page of one is titled "Codex · Work", and a model's row in the agent menu shows its account.
