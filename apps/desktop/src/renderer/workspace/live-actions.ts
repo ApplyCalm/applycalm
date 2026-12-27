@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import type { JobView } from "../../shared/job.ts";
 import type { GoOnWith } from "../../shared/limits.ts";
 import { searchModelOf } from "../../shared/shown-agent.ts";
+import { justApplied } from "../applications/just-applied.ts";
 import { atWork } from "../applications/live-record.ts";
 import { type Changed, offerArchive, snooze } from "../frame/job-saves.ts";
 import { type PageAddress, PageAddressContext } from "../frame/page-address.ts";
@@ -24,6 +25,15 @@ async function goneOnWith(to: GoOnWith, sourceUrl: string | null): Promise<boole
     void window.applycalm.tryJobAgain(to.application, searchModelOf(to.fallback, sourceUrl));
   return kept;
 }
+
+/** What the ready card does with the form of `application`. */
+const formActions = (application: string) =>
+  ({
+    reviewForm: () => window.applycalm.reviewForm(application),
+    openForm: () => window.applycalm.openForm(application),
+    fillAgain: () => window.applycalm.fillAgain(application),
+    formPicture: (run, handoff) => window.applycalm.formPicture({ application, run, handoff }),
+  }) satisfies Partial<RunActions>;
 
 const actionsFor = (
   { id: application, role }: Changed,
@@ -54,7 +64,7 @@ const actionsFor = (
   move: (status) => {
     void moved({ id: application, role }, status, address);
   },
-  reviewForm: () => window.applycalm.reviewForm(application),
+  ...formActions(application),
   stopHelper: (helper) => window.applycalm.stopHelper(application, helper),
   answerHelper: (helper, allow) => window.applycalm.answerHelper({ application, helper, allow }),
   openAskedSite: (card) => window.applycalm.openAskedSite({ application, ...card }),
@@ -83,7 +93,6 @@ const actionsFor = (
       ...(copy === undefined ? {} : { copy }),
     }),
   picture: (id) => window.applycalm.jobPicture({ application, picture: id }),
-  formPicture: (run, handoff) => window.applycalm.formPicture({ application, run, handoff }),
 });
 
 /**
@@ -95,6 +104,7 @@ async function moved(job: Changed, status: Status, address: PageAddress): Promis
   if (!kept) return;
   if (status === "archived") offerArchive(job, address, true);
   else undos.forget(job.id);
+  if (status === "applied") justApplied.note(job.id);
   if (!atWork(status)) address.go(`#applications/${job.id}`);
 }
 

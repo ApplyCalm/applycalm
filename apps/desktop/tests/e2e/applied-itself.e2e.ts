@@ -74,6 +74,10 @@ void test(
         ["#applications", "#workspace/new"],
       );
       await pictures(page, "applied-ar");
+      // The card over it keeps what was filled, and no longer says ready or offers the form.
+      const card = page.locator("article").filter({ hasText: say("ready.filled") });
+      await shown(card.getByText(say("ready.record"), { exact: true }));
+      assert.equal(await card.getByRole("button").count(), 0);
       const mark = page.getByRole("button", { name: say("workspace.markApplied") });
       assert.equal(await mark.count(), 0, "an application in Applied has nothing to mark");
       // The record keeps the day, the CV sent and the job, and says the site confirmed it.
@@ -120,9 +124,31 @@ for (const language of ["en", "ar"] as const)
         await pictures(page, `unclear-${language}`);
         const mark = page.getByRole("button", { name: say("workspace.markApplied") });
         assert.equal(await mark.count(), 1, "the header leaves the button to the line");
+        // It is the one main action: the form that may have been sent leads no more.
+        const main = page.locator("[data-part=feed] button.bg-action, header button.bg-action");
+        assert.deepEqual(await main.allTextContents(), [say("workspace.markApplied")]);
+        const card = page.locator("article").filter({ hasText: say("ready.filled") });
+        await shown(card.getByText(say("ready.record"), { exact: true }));
+        await shown(card.getByRole("button", { name: say("ready.review") }));
         await mark.click();
-        await shown(page.locator('section[data-part="record"]'), { timeout: STEP_MS });
+        const record = page.locator('section[data-part="record"]');
+        await shown(record, { timeout: STEP_MS });
+        // The record says where the application is and what comes next, this one time.
+        const next = record.locator("[data-part=just-applied]");
+        await shown(next.getByText(say("record.appliedNext"), { exact: true }));
+        const another = next.getByRole("link", { name: say("feed.another") });
+        assert.equal(await another.getAttribute("href"), "#workspace/new");
+        for (const colorScheme of ["light", "dark"] as const) {
+          await page.emulateMedia({ colorScheme });
+          await page.screenshot({ path: join(shots, `record-${language}-${colorScheme}.png`) });
+        }
+        await page.emulateMedia({ colorScheme: null });
         assert.equal(await statusNow(page), "applied");
+        await another.click();
+        await shown(page.locator("#composer"), { timeout: STEP_MS });
+        await page.evaluate(() => history.back());
+        await shown(record, { timeout: STEP_MS });
+        assert.equal(await next.count(), 0);
       } finally {
         await app.close();
       }

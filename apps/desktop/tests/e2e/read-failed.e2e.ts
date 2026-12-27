@@ -1,0 +1,79 @@
+// A page that could not read what it shows says so with Try again, which reads it once more
+// (Next 891). The tests take the table a page reads away from the running app, and put it back.
+//   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts read-failed
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
+import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+import { DatabaseSync } from "node:sqlite";
+import { DATABASE_FILE } from "@applycalm/core/storage";
+import { freshFolder, LIMIT, shown, startApp, STEP_MS, watchFront } from "./app.ts";
+import { messagesOf } from "./messages.ts";
+
+const neverInFront = watchFront();
+const shots = fileURLToPath(new URL("../../dist/e2e/read-failed", import.meta.url));
+mkdirSync(shots, { recursive: true });
+
+/** Each page, the table it can't do without, and what it says without it. */
+const PAGES: readonly (readonly [route: string, table: string, words: string])[] = [
+  ["applications", "thread_state", "applications.readFailed"],
+  ["applications/employers", "followed_employers", "employers.readFailed"],
+  ["profile", "candidate_profile", "profile.readFailed"],
+  ["cv", "cvs", "cvs.readFailed"],
+  ["answers", "qa_memory", "answers.readFailed"],
+  ["settings/browser", "confirmed_sites", "settings.sites.loadFailed"],
+];
+
+/** Takes `table` away from the app on `userData`, and gives what puts it back. */
+function without(userData: string, table: string): () => void {
+  const change = (from: string, to: string) => {
+    const db = new DatabaseSync(join(userData, "workspace", DATABASE_FILE));
+    try {
+      db.exec(`PRAGMA busy_timeout = 5000; PRAGMA legacy_alter_table = ON;`);
+      db.exec(`ALTER TABLE "${from}" RENAME TO "${to}"`);
+    } finally {
+      db.close();
+    }
+  };
+  change(table, `${table}_away`);
+  return () => change(`${table}_away`, table);
+}
+
+for (const [language, appearance] of [
+  ["en", "light"],
+  ["ar", "dark"],
+] as const)
+  void test(
+    `in ${language}, every page that could not be read has Try again, which reads it`,
+    LIMIT,
+    async () => {
+      const userData = freshFolder(`read-failed-${language}`);
+      const app = await startApp(userData, { language, appearance });
+      const { page } = app;
+      const say = messagesOf(language);
+      try {
+        for (const [route, table, words] of PAGES) {
+          const back = without(userData, table);
+          await page.evaluate((to) => {
+            location.hash = `#${to}`;
+          }, route);
+          const failed = page.locator("[data-part=read-failed]");
+          await shown(failed.getByText(say(words), { exact: true }), { timeout: STEP_MS });
+          await page.screenshot({
+            path: join(shots, `${language}-${appearance}-${route.replace("/", "-")}.png`),
+          });
+          // A read that fails again leaves the words and the button.
+          const again = failed.getByRole("button", { name: say("run.tryAgain") });
+          await again.click();
+          await shown(again);
+          back();
+          await again.click();
+          await shown(failed, { state: "detached", timeout: STEP_MS });
+        }
+      } finally {
+        await app.close();
+      }
+    },
+  );
+
+void test("the app stayed in the background", neverInFront);

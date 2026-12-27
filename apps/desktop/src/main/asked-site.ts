@@ -8,7 +8,7 @@ import { searchAddress } from "./job-search.ts";
 import type { Workspace } from "./workspace.ts";
 
 /** How long the lookup of the site's host may take. */
-const LOOKUP_MS = 10_000;
+export const LOOKUP_MS = 10_000;
 
 /** The address of `card` while it waits, when a tab may open it. */
 async function waitingAddress(

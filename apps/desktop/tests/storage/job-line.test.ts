@@ -98,7 +98,9 @@ void test("an entry with no tab free for its form waits until one is", LIMIT, (t
     full.add(first);
     await ask(first);
     const waiting = { application: String(first), why: "forms", room: false };
-    assert.deepEqual(await line.view(), { running: null, pages: 6, entries: [waiting] });
+    // Only while one has no room does the line name the applications that hold the pages.
+    const holders = ["41", "42"];
+    assert.deepEqual(await line.view(), { running: null, pages: 6, holders, entries: [waiting] });
     assert.equal(await line.startNow(first), false);
     // One whose own form is kept already needs no other tab, so it goes on.
     const own = ask(second);

@@ -1,4 +1,4 @@
-import { useContext, useEffect, useMemo, useState } from "react";
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ListedApplication, Status } from "../../shared/applications.ts";
 import type { KeptRecord } from "../../shared/record.ts";
@@ -68,12 +68,14 @@ async function readApplications(chosen: string | undefined): Promise<Loaded> {
   }
 }
 
-function useApplications(chosen: string | undefined, moves: LatestMoves): Loaded | undefined {
+function useApplications(chosen: string | undefined, moves: LatestMoves) {
   const [loaded, setLoaded] = useState<Loaded | undefined>(undefined);
+  const again = useRef<() => Promise<void>>(undefined);
   useEffect(() => {
     moves.shown();
     const reads = latestReads(setLoaded);
     const load = () => reads.read(() => readApplications(chosen));
+    again.current = load;
     void load();
     if (chosen !== undefined) void window.applycalm.checkPosting(chosen);
     const stops = [
@@ -87,7 +89,7 @@ function useApplications(chosen: string | undefined, moves: LatestMoves): Loaded
       for (const stop of stops) stop();
     };
   }, [chosen, moves]);
-  return loaded;
+  return { loaded, again: useCallback(async () => again.current?.(), []) };
 }
 
 type Rows = Extract<Loaded, { readonly rows: readonly ListedApplication[] }>;
@@ -209,7 +211,7 @@ export function ApplicationsScreen({
   const [opened] = useState(() => new Date());
   const { application: selectedId } = applicationsAt(route);
   const [moves] = useState(latestMoves);
-  const loaded = useApplications(selectedId, moves);
+  const { loaded, again } = useApplications(selectedId, moves);
   const untitled = t("start.newApplication");
   const rows = loaded !== undefined && "rows" in loaded ? loaded : undefined;
   const { now } = useFrameData();
@@ -233,7 +235,7 @@ export function ApplicationsScreen({
     <Applications
       route={route}
       applications={waits ? undefined : applications}
-      readFailed={loaded !== undefined && "failed" in loaded}
+      readAgain={loaded !== undefined && "failed" in loaded ? again : undefined}
       now={rows?.now ?? opened}
       selectedId={selectedId}
       kept={record && { ...keptOf(record, untitled), ...(selected && { status: selected.status }) }}

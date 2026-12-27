@@ -3,10 +3,10 @@
 // ready to submit, and who drives the tab.
 import { filesHeld, heldCvFile } from "@applycalm/core/approved-files";
 import { byHand, pageWaitsAfter } from "@applycalm/core/page-waits";
-import { atWork } from "../applications/live-record.ts";
 import type { FeedEvent, JobView } from "../../shared/job.ts";
 import { namedCvFile } from "../cv-file.ts";
 import type { Application, FeedItem, StepRow } from "../preview/model.ts";
+import { sentSince } from "./live-sent.ts";
 
 type Filled = Extract<FeedEvent, { kind: "filled" }>;
 type Handoff = Extract<FeedEvent, { kind: "handoff" }>;
@@ -88,7 +88,8 @@ export function handoffNotes(event: Handoff, view: JobView): FeedItem[] {
   const at = new Date(event.at);
   const words: FeedItem = { kind: "agent", at, text: { en: event.message, ar: event.message } };
   const all = eventsOf(view);
-  const before = all.slice(0, all.indexOf(event) + 1);
+  const place = all.indexOf(event) + 1;
+  const before = all.slice(0, place);
   if (event.reason === "login_required" && event.site !== undefined)
     return [words, { kind: "signIn", at, site: event.site }];
   if (event.reason !== "ready_to_submit") return [words];
@@ -98,6 +99,7 @@ export function handoffNotes(event: Handoff, view: JobView): FeedItem[] {
     ...counts(before),
     ...heldCv(before),
     ...keptPicture(event, view),
+    ...sentSince(all.slice(place), view.application.status),
   };
   return [words, ready];
 }
@@ -148,19 +150,4 @@ export function fillsAgain({ handBack, waiting, feed }: Application): boolean {
       item.kind === "maybeSent" ||
       (item.kind === "held" && (item.sent !== undefined || item.noAnswer !== undefined)),
   );
-}
-
-/**
- * `application` with its last ready card marked as the one the form waits on, while it waits as
- * ready, so the screen holds one main action (council on #209). One that was sent has none, and
- * neither has one in `runs` the person now fills by hand.
- */
-export function withReadyWaiting(application: Application, runs: JobView["runs"]): Application {
-  if (application.waiting !== "ready" || !atWork(application.status)) return application;
-  if (byHand(runs)) return application;
-  const last = application.feed.findLastIndex((item) => item.kind === "ready");
-  const feed = application.feed.map((item, index) =>
-    index === last && item.kind === "ready" ? { ...item, waits: true as const } : item,
-  );
-  return { ...application, feed };
 }

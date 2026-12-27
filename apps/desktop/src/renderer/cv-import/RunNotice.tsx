@@ -1,5 +1,13 @@
 import type { CliProvider } from "@applycalm/harness-bridge/cli/provider";
-import { CircleAlert, FileSearch, Globe, type LucideIcon, RotateCcw, Send } from "lucide-react";
+import {
+  Bot,
+  CircleAlert,
+  FileSearch,
+  Globe,
+  type LucideIcon,
+  RotateCcw,
+  Send,
+} from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { RefusedReason } from "../../shared/import.ts";
@@ -11,7 +19,7 @@ import { useNowUntil } from "../use-now-until.ts";
 import { whenWords } from "../when-words.ts";
 import { Button, FOCUS, Icon } from "@applycalm/ui";
 import { ProviderPlaces } from "../workspace/ProviderPlaces.tsx";
-import { RunFixes } from "../workspace/RunFixes.tsx";
+import { RunFixes, SettingsLink } from "../workspace/RunFixes.tsx";
 import type { ImportView } from "./view.ts";
 
 interface NoticeProps {
@@ -58,9 +66,12 @@ export function ProviderQuestion({ provider, eachTime, confirm }: ProviderQuesti
       <p className="text-small text-ink-muted">
         {eachTime ? t("import.providerEachTime") : t("import.providerOnce")}
       </p>
-      <Button kind="main" icon={Send} pointing className="mt-2 w-fit" onClick={confirm}>
-        {t("import.providerYes")}
-      </Button>
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <Button kind="main" icon={Send} pointing onClick={confirm}>
+          {t("import.providerYes")}
+        </Button>
+        <SettingsLink icon={Bot} page="" words={t("run.fix.all")} />
+      </div>
     </Notice>
   );
 }

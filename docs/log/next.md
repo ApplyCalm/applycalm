@@ -815,11 +815,15 @@ The numbers from 648 to 684 and from 687 to 694 are left for other branches.
 887. Give every reason a run ends with its own button: My profile for an entry kept out of CVs, a new application where the text asks for one (`run-fixes.ts`). Give Settings and My profile a link wherever a text names them, as in `RunNotice.tsx`, `ModelsStatus.tsx` and `CvChanges.tsx`.
 888. Lead on from a filled form whose page closed with the app. "Review the form" answers that the page is no longer open, and nothing opens it again (`Cards.tsx`).
 889. Done. The phone's card of a stopped run has its next step: a button that opens the sheet for a job link, the time a usage limit resets, or where on the computer to sign in.
+886. Mark the row of an application whose agent stopped, as the phone does. It looks the same as one at work now (`NextStep.tsx`, `preview/model.ts`).
+887. Done. An entry kept out of CVs has "Open My profile", and an end whose words ask for a new application has "Start a new application". The agent menu, the CV card and the import link to the page of Settings or My profile that their words name.
+888. Done. Once its page closed with the app, the ready card says that what was filled is gone from the site. "Open the form's page" opens it with nothing filled in, and "Fill the form again" has the agent fill it and stop before Submit. Neither happens without a press, and no fill is offered once a form may have been sent.
+889. Give the phone's card of a stopped run its next step: the sheet for a link, the time a usage limit resets, and where on the computer to sign in (`StoppedCard.tsx`).
 890. Make the "+" beside the browser's tabs open a tab, and give "No page open" a button for the job's page (`BrowserPane.tsx`, `LiveBrowser.tsx`).
-891. Put Try again where a page says "Restart ApplyCalm to try again". Eleven places do.
-892. Say when the agent ended its turn with nothing to do next, with Continue beside it. The application says "In progress" now.
-893. Stop leading with "Review the form" once a form may have been sent. "Mark as applied" is the next step then (`live-fill.ts`, `Cards.tsx`).
-894. Name the applications that hold the open pages when the line waits for one of them (`WaitingLine.tsx`, the phone's `LineCard.tsx`).
+891. Done. Try again stands beside each page or menu that could not be read (`ReadFailed.tsx`), and no such text asks for a restart. The two rows in the providers' settings (`LimitRow.tsx`, `ToolSetupRows.tsx`) still ask to open the page again.
+892. Done. "The agent stopped here and asked you for nothing" ends the feed after such a turn, with Continue.
+893. Done. Once a form may have been sent, "Mark as applied" is the one main action, and the ready card is a quiet record titled "What the agent filled in".
+894. Done on the computer: the line and the strip over the message box link to each application that holds a page. The phone's `LineCard.tsx` is left.
 895. Let the person read a posting before Start in Employers, and open the posting from the record of an application (`EmployerJobs.tsx`, `Record.tsx`).
 896. Lead on after an import is saved, and offer Add a CV in an empty My profile (`ImportScreen.tsx`, `Profile.tsx`).
 897. Show the reason when pin, snooze, settle or a follow-up day can't be saved. They fail with no word now (`ApplicationsScreen.tsx`).
@@ -829,12 +833,14 @@ The numbers from 648 to 684 and from 687 to 694 are left for other branches.
 901. Go back to the application that waits once a CV added from it is saved. Save leads to My profile now (`ImportScreen.tsx`).
 902. Done. An application that waits for a CV says "Needs you" in its header, and its row says "Add a CV".
 903. Retitle the "Ready to submit" card once the application is sent, and take its button away (`Cards.tsx`).
+902. Say "Needs you" on an application that waits for a CV, in its header and on its row in the sidebar. It says "In progress" now. Do it with Next 881.
+903. Done. The card is titled "What the agent filled in" once the application is sent, and has no button.
 904. Say on the site card that many employers use an outside service for their forms, and what each answer leads to, on both apps. The owner approves the words.
 905. Done. The phone's live page has the site card's two answers under a page of that site.
 906. Leave no blank first tab beside a page opened in an application that had no tab yet (`asked-site-ipc.ts`, `openSearchLink`).
 907. Keep a page opened from a site card on a phone that only looks at it, when the person at the computer goes to another application. It stays only while the phone holds it now (`closeOtherSources` in `child-tabs.ts`).
 908. Keep "Needs you" after Hand back of the agent's own tab on the phone while the site card still waits (`handBack` in `fill.ts`).
-909. Say after Mark as applied, and on the phone, where a sent application is and what comes next, as the line of one that moved by itself does (`SentForm.tsx`).
+909. Done on the computer: the record that Mark as applied opens says once where the application is and what comes next. The phone is left.
 910. Done. A form the person sends on the page they opened from the site card counts for its application.
 911. Name the field that is too long or has too many lines when Save of a CV import refuses it. The notice says to press Save again, which can't work then (`import-review.ts`, `ImportScreen.tsx`).
 912. Check where a page from the site card or the search ends up when its address redirects, as the agent's own moves do. The first address alone is checked now (`openSource` in `tab.ts`).

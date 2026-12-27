@@ -58,7 +58,8 @@ export function StatusMenu({ status, onMove }: StatusMenuProps) {
 /**
  * The header's action for the state the application is in, or none. A step that waits on a card
  * is taken on that card only, as T3 Code keeps a pending approval's buttons on its timeline row.
- * Mark as applied waits here as a plain button while the form waits for the person's Submit.
+ * Mark as applied waits here as a plain button while the form waits for the person's Submit, and
+ * leads once one may have been sent.
  */
 function MainAction({ application }: { readonly application: Application }) {
   const { t } = useTranslation();
@@ -66,8 +67,15 @@ function MainAction({ application }: { readonly application: Application }) {
   if (closedBeforeApplying(application)) return null;
   // The line of a form the person sent offers it where they read what happened.
   const offered = application.feed.some((item) => item.kind === "maybeSent" && item.asks === true);
-  if (application.waiting === "ready" && atWork(application.status) && !offered)
-    return <Button onClick={() => actions?.move("applied")}>{t("workspace.markApplied")}</Button>;
+  if (application.waiting === "ready" && atWork(application.status) && !offered) {
+    // Once a form may have been sent, the ready card leads no more, so this is the next step.
+    const sent = application.feed.findLast((item) => item.kind === "ready")?.sent === "maybe";
+    return (
+      <Button kind={sent ? "main" : "quiet"} onClick={() => actions?.move("applied")}>
+        {t("workspace.markApplied")}
+      </Button>
+    );
+  }
   return application.waiting === "question" ? <GoToQuestion application={application.id} /> : null;
 }
 

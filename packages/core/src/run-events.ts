@@ -496,6 +496,11 @@ export const NewRunEvent = Schema.Union([
     from: WorkStatus,
     ...at,
   }),
+  /**
+   * The page of the form handed over as ready was gone, and the person had the agent fill it again
+   * (fill.ts). An earlier build takes it for an event it can't show.
+   */
+  Schema.Struct({ kind: Schema.Literal("formGone"), ...at }),
   /** The person sent a form on `site` that may have been the application. Only the last is kept. */
   Schema.Struct({ kind: Schema.Literal("maybeSent"), site: Schema.String, ...at }),
   /** The prepared pack for a job-board-only application (PRD, Journey C1). */

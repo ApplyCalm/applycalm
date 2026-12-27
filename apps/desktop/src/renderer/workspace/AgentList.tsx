@@ -315,7 +315,7 @@ export function AgentList(props: AgentListProps) {
           />
           {status === "loading" ? null : <EmptyModels {...list} />}
           <Groups {...list} />
-          <ModelsStatus {...list} />
+          <ModelsStatus {...list} close={props.onClose} />
           <FavoriteStatus {...list} />
         </div>
       </Combobox.Root>

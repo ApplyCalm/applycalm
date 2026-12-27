@@ -1,5 +1,6 @@
 // The line of a form the person sent themselves: the application moved to Applied by itself, or the
 // line asks, as the page did not say it arrived (PRD, Journey B step 9).
+import { maybeSentIn } from "@applycalm/core/page-waits";
 import type { FeedEvent, JobView } from "../../shared/job.ts";
 import { atWork } from "../applications/live-record.ts";
 import type { FeedItem, Status } from "../preview/model.ts";
@@ -32,4 +33,13 @@ export function sentLine(sent: Sent, view: JobView): FeedItem {
   const stands = status === "applied" && view.appliedAt === sent.at;
   const back = stands ? { back: WORK[sent.from] } : {};
   return { kind: "applied", ...line, ...back };
+}
+
+// The statuses of an application that went out. An archived one may never have.
+const WENT_OUT: readonly Status[] = ["applied", "interview", "offer"];
+
+/** Whether the form of a ready card was sent, as far as `later`, the events after it, tell. */
+export function sentSince(later: readonly FeedEvent[], status: Status): { sent?: "yes" | "maybe" } {
+  if (WENT_OUT.includes(status)) return { sent: "yes" };
+  return maybeSentIn(later) ? { sent: "maybe" } : {};
 }

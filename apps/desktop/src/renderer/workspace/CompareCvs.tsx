@@ -6,6 +6,7 @@ import { type ReactNode, use, useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { isolated } from "../format.ts";
 import { CommandDismissed, CoversPage, useCommandCover } from "../frame/covered.ts";
+import { ReadFailed } from "../ReadFailed.tsx";
 import { CompareColumns } from "./CompareColumns.tsx";
 import { CvKeepContext } from "./cv-keep.ts";
 import { whyNot } from "./fork-words.ts";
@@ -128,7 +129,7 @@ interface CompareCvsProps {
 function CompareCvs({ application, onClose }: CompareCvsProps) {
   const { t } = useTranslation();
   const { held, dismissed } = useCommandCover();
-  const { shown, keep, finish } = useComparison(application, onClose, dismissed);
+  const { shown, keep, finish, again } = useComparison(application, onClose, dismissed);
   if (shown.step === "choose") return <Choose {...{ application, shown, keep, onClose }} />;
   if (shown.step === "kept") return <AfterKept {...{ shown, held, finish }} />;
   // The read takes a moment at most, so nothing flashes up for it.
@@ -144,7 +145,11 @@ function CompareCvs({ application, onClose }: CompareCvsProps) {
       }
     >
       <CoversPage />
-      <p>{shown.step === "gone" ? t("twoModels.gone") : t("twoModels.readFailed")}</p>
+      {shown.step === "gone" ? (
+        <p>{t("twoModels.gone")}</p>
+      ) : (
+        <ReadFailed words={t("twoModels.readFailed")} again={again} />
+      )}
     </Dialog>
   );
 }

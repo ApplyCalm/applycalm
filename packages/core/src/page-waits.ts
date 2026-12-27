@@ -76,7 +76,8 @@ export const needsHandBack = (run: ShownRun | undefined) =>
  * Whether the last handoff of `runs`, the first first, stands as a form ready to submit. An answer
  * or a card a later turn asked leaves more to fill. So does a yes to a frame's card, before the
  * handoff too, as only the turn after the one that asked fills the frame. So does any word on a
- * portal since, as the form is not looked after while the person fills it by hand.
+ * portal since, as the form is not looked after while the person fills it by hand, and the person's
+ * word to fill again a form whose page is gone.
  */
 export function readyStands(runs: SeenRuns): boolean {
   let ready = false;
@@ -88,10 +89,31 @@ export function readyStands(runs: SeenRuns): boolean {
       if (event.kind === "siteAnswer" && framed && event.confirmed === true) allowed = true;
       if (event.kind === "handoff") ready = event.reason === "ready_to_submit";
       const asked = event.kind === "site" && (framed || event.portal === true);
-      if (event.kind === "answer" || asked || allowed) ready = false;
+      if (event.kind === "answer" || event.kind === "formGone" || asked || allowed) ready = false;
     }
   }
   return ready;
+}
+
+interface SeenForm {
+  readonly kind: RunEvent["kind"];
+  readonly form?: string | undefined;
+  readonly sent?: boolean | undefined;
+  readonly noAnswer?: true | undefined;
+  readonly notApplication?: true | undefined;
+}
+
+/**
+ * Whether a form of the application was sent in `events`, or may have been. One that Send it let go
+ * counts until its end says that it never went, unless it was known to be no application.
+ */
+export function maybeSentIn(events: readonly SeenForm[]): boolean {
+  return events.some((event) => {
+    if (event.kind === "applied" || event.kind === "maybeSent") return true;
+    if (event.kind !== "heldLetGo" || event.notApplication === true) return false;
+    const end = events.find(({ kind, form }) => kind === "heldEnded" && form === event.form);
+    return end === undefined || end.sent === true || end.noAnswer === true;
+  });
 }
 
 /** Whether a question of `runs` still waits on the person's answer. By hand, none does. */
@@ -100,6 +122,32 @@ export function questionWaits(runs: readonly ShownRun[]): boolean {
   const events = runs.flatMap((run) => run.events);
   const answered = new Set(events.map((event) => (event.kind === "answer" ? event.number : 0)));
   return events.some((event) => event.kind === "question" && !answered.has(event.number));
+}
+
+// What an agent does on its way. A turn with nothing else left the person nothing to answer.
+const ON_THE_WAY: readonly RunEvent["kind"][] = [
+  "agentUsed",
+  "ownSetup",
+  "missingFiles",
+  "step",
+  "agent",
+  "call",
+  "lookedAt",
+  "filled",
+  "attached",
+  "download",
+  "approval",
+  "approvalAnswer",
+];
+
+/**
+ * Whether the last turn of `runs` ended by itself with nothing for the person to answer. One that
+ * ended early or left a card has its own words, and a page still with the person has Hand back.
+ */
+export function askedNothing(runs: readonly (ShownRun & { readonly state: string })[]): boolean {
+  const last = runs.at(-1);
+  if (last?.state !== "ended" || last.hidden !== undefined || pageWaitsAfter(runs)) return false;
+  return last.events.every(({ kind }) => ON_THE_WAY.includes(kind));
 }
 
 /** The requests of `run` that wait on the person's yes or no, the first first (approvals.ts). */

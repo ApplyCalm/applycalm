@@ -1,5 +1,5 @@
 import type { TFunction } from "i18next";
-import { FileText } from "lucide-react";
+import { FileText, SquarePen } from "lucide-react";
 import { useCallback, useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { PrintableCv } from "@applycalm/resume-engine/print";
@@ -12,11 +12,13 @@ import type { Kept, RecordEvent, Status } from "../preview/model.ts";
 import { Button, ContentText, Dot, Icon, PAGE_ICON } from "@applycalm/ui";
 import { StatusMenu } from "../workspace/AgentHeader.tsx";
 import { cvVersion, Facts } from "../workspace/Facts.tsx";
+import { PageLink } from "../workspace/PageLink.tsx";
 import { statusWord } from "../workspace/words.ts";
 import { closedBeforeApplying } from "./closed-posting.ts";
 import { Crumbs } from "./Crumbs.tsx";
 import { FamilyList } from "./FamilyList.tsx";
 import { FollowUp } from "./FollowUp.tsx";
+import { justApplied } from "./just-applied.ts";
 import { atWork } from "./live-record.ts";
 import { PostingMark } from "./PostingMark.tsx";
 import { Organize, type ThreadActions } from "./Organize.tsx";
@@ -327,6 +329,22 @@ function Parts({ kept, savedCv, recording }: PartsProps) {
   );
 }
 
+/** Where an application is that the person just marked as applied, and what comes next. */
+function JustApplied({ kept: { id, status } }: { readonly kept: Kept }) {
+  const { t } = useTranslation();
+  const [moved] = useState(() => justApplied.is(id));
+  useEffect(() => () => justApplied.over(id), [id]);
+  if (!moved || status !== "applied") return null;
+  return (
+    <div data-part="just-applied" className="flex flex-col items-start gap-2">
+      <p role="status" className="max-w-2xl text-small text-pretty text-ink-muted">
+        {t("record.appliedNext")}
+      </p>
+      <PageLink icon={SquarePen} to="workspace/new" words={t("feed.another")} />
+    </div>
+  );
+}
+
 /**
  * The record of an application that is not in progress, beside the list, as in Linear. It keeps
  * what was sent and offers no action that would change it (DESIGN.md, An open application).
@@ -375,6 +393,7 @@ export function ApplicationRecord({
           {closedBeforeApplying(kept) ? <PostingMark /> : null}
           {threadActions === undefined ? null : <Organize job={kept} actions={threadActions} />}
         </div>
+        <JustApplied kept={kept} />
         <FollowUp actions={threadActions?.followUp} />
         <Facts application={kept} />
       </header>

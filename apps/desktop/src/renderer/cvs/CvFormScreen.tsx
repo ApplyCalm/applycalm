@@ -1,11 +1,23 @@
-import { useContext, useEffect, useState } from "react";
+import { useCallback, useContext, useEffect, useState } from "react";
 import type { CvEditInput, CvToEdit } from "../../shared/cvs.ts";
 import { PageAddressContext } from "../frame/page-address.ts";
 import { formShowing } from "../profile/saves.ts";
+import { useRead } from "../use-read.ts";
 import type { SettingsState } from "../use-settings.ts";
 import type { Found } from "./CvClash.tsx";
 import { CvForm } from "./CvForm.tsx";
 import { Cvs } from "./Cvs.tsx";
+
+/** The CV to edit, or null when it is not there. */
+async function readCv(id: string): Promise<CvToEdit | "failed" | null> {
+  try {
+    return await window.applycalm.cvToEdit(id);
+  } catch (error) {
+    // The page says the CVs could not be read. The cause goes to the console.
+    console.error(error);
+    return "failed";
+  }
+}
 
 interface CvFormScreenProps {
   readonly route: string;
@@ -49,36 +61,21 @@ function Opened({ route, state, cv, goes, onTake }: OpenedProps) {
 
 /** The form of the workspace's CV with `id`. A CV that is not there leads back to the CVs. */
 export function CvFormScreen({ route, id, state }: CvFormScreenProps) {
-  const [loaded, setLoaded] = useState<CvToEdit | "failed" | undefined>(undefined);
+  const read = useCallback(() => readCv(id), [id]);
+  const { loaded, setLoaded, again } = useRead(read);
   const [now] = useState(() => new Date());
   const address = useContext(PageAddressContext);
   const [form] = useState(() => formShowing(route, address.current));
   useEffect(() => form.shown(), [form]);
   useEffect(() => {
-    let current = true;
-    const load = async () => {
-      try {
-        const cv = await window.applycalm.cvToEdit(id);
-        if (!current) return;
-        if (cv === null) address.go("#cv");
-        else setLoaded(cv);
-      } catch (error) {
-        // The page says the CVs could not be read. The cause goes to the console.
-        console.error(error);
-        if (current) setLoaded("failed");
-      }
-    };
-    void load();
-    return () => {
-      current = false;
-    };
-  }, [id, address]);
-  if (loaded === undefined || loaded === "failed")
+    if (loaded === null) address.go("#cv");
+  }, [loaded, address]);
+  if (loaded === undefined || loaded === null || loaded === "failed")
     return (
       <Cvs
         route={route}
         view={undefined}
-        readFailed={loaded === "failed"}
+        readAgain={loaded === "failed" ? again : undefined}
         now={now}
         state={state}
       />

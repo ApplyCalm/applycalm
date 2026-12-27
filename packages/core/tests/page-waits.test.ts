@@ -1,7 +1,7 @@
 // Where the CV of an application stands, as its runs say (docs/T3_FEATURES.md §2).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { cvStep, sinceCard } from "../src/page-waits.ts";
+import { askedNothing, cvStep, maybeSentIn, sinceCard } from "../src/page-waits.ts";
 import type { RunEvent } from "../src/run-events.ts";
 
 const at = "2026-12-25T08:00:00.000Z";
@@ -23,4 +23,34 @@ void test("changes with no CV card this build can read are still read, and no CV
   const runs = [{ events: [tailor(9)], hidden: 1 }];
   assert.deepEqual(sinceCard(runs), [tailor(9)]);
   assert.equal(cvStep(runs), "unproposed");
+});
+
+const ended = (events: readonly RunEvent[]) => ({ state: "ended", events });
+
+void test("a turn that ended with words alone asked for nothing, and one that left a card did", () => {
+  const said: RunEvent = { kind: "agent", text: "I opened the posting.", at };
+  assert.equal(askedNothing([ended([said])]), true);
+  assert.equal(askedNothing([ended([])]), true);
+  assert.equal(askedNothing([]), false);
+  for (const state of ["working", "failed"])
+    assert.equal(askedNothing([{ state, events: [said] }]), false);
+  assert.equal(askedNothing([{ ...ended([said]), hidden: 1 }]), false);
+  assert.equal(askedNothing([ended([said, fit])]), false);
+  // At a sign-in the page stays the person's until a later turn got past it.
+  const signIn: RunEvent = { kind: "handoff", reason: "login_required", message: "Sign in.", at };
+  assert.equal(askedNothing([ended([signIn])]), false);
+  assert.equal(askedNothing([ended([signIn]), ended([said])]), false);
+});
+
+void test("a form Send it let go may have been sent until its end says that it never went", () => {
+  const letGo: RunEvent = { kind: "heldLetGo", form: "4f0c", at };
+  const end = (sent: boolean): RunEvent => ({ kind: "heldEnded", form: "4f0c", sent, at });
+  assert.equal(maybeSentIn([letGo]), true);
+  assert.equal(maybeSentIn([letGo, end(true)]), true);
+  assert.equal(maybeSentIn([letGo, end(false)]), false);
+  assert.equal(maybeSentIn([letGo, { ...end(false), kind: "heldEnded", noAnswer: true }]), true);
+  assert.equal(maybeSentIn([{ ...letGo, kind: "heldLetGo", notApplication: true }]), false);
+  const maybe: RunEvent = { kind: "maybeSent", site: "orchard.example", at };
+  assert.equal(maybeSentIn([maybe]), true);
+  assert.equal(maybeSentIn([fit]), false);
 });

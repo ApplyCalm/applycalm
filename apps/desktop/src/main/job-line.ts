@@ -12,7 +12,7 @@ import {
   type Waiting,
   waitingLine,
 } from "@applycalm/core/waiting-line";
-import type { WaitingLine } from "../shared/waiting-line.ts";
+import type { LineEntry, WaitingLine } from "../shared/waiting-line.ts";
 import { type Asker, checkStill, Refused, THE_PAGE } from "./asker.ts";
 import type { Asks, LineUp } from "./job-next.ts";
 import type { KeptPages } from "./kept-tabs.ts";
@@ -22,7 +22,7 @@ import type { Workspace } from "./workspace.ts";
 
 export interface LineOptions {
   readonly workspace: Workspace;
-  readonly kept: Pick<KeptPages, "room" | "waiting">;
+  readonly kept: Pick<KeptPages, "room" | "waiting" | "holders">;
   /** Tells the page to read the line again. */
   readonly changed: (application: number) => void;
   readonly failed: (error: unknown) => void;
@@ -372,20 +372,24 @@ async function lineShown({ kept }: LineOptions, entries: Entries): Promise<Waiti
   const { chains, asked } = entries;
   const line = await entries.line();
   const running = [...chains.keys()][0];
-  const why = (application: number) => {
+  const why = (application: number): LineEntry["why"] => {
     if (!asked.has(application)) return "restart";
     return running === undefined && !kept.room(application) ? "forms" : "turn";
   };
+  const waits = line
+    .filter(({ application }) => !chains.has(application))
+    .map(({ application }) => ({
+      application: String(application),
+      why: why(application),
+      room: kept.room(application),
+    }));
+  // Which one to finish matters only to one that finds no room.
+  const holders = waits.every(({ room }) => room) ? [] : kept.holders(running);
   return {
     running: running === undefined ? null : String(running),
     pages: kept.waiting(running),
-    entries: line
-      .filter(({ application }) => !chains.has(application))
-      .map(({ application }) => ({
-        application: String(application),
-        why: why(application),
-        room: kept.room(application),
-      })),
+    ...(holders.length === 0 ? {} : { holders: holders.map(String) }),
+    entries: waits,
   };
 }
 

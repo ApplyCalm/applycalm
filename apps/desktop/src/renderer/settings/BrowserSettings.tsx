@@ -7,6 +7,7 @@ import type { ConfirmedSite } from "../../shared/settings-info.ts";
 import { latestReads } from "../latest.ts";
 import type { SettingsState } from "../use-settings.ts";
 import { BrowserProfiles } from "./BrowserProfiles.tsx";
+import { ReadFailed } from "../ReadFailed.tsx";
 import { SaveFailed } from "./GeneralSettings.tsx";
 import { JobBookmark } from "./JobBookmark.tsx";
 import { SettingsRow } from "./providers/SettingsRow.tsx";
@@ -20,6 +21,8 @@ interface SitesProps {
   readonly view: SitesView | undefined;
   readonly onRevoke: (id: string) => void;
   readonly revokeFailed: boolean;
+  /** Reads the sites once more, after a read that failed. */
+  readonly onReadAgain: () => Promise<void>;
 }
 
 function SiteRow({
@@ -43,13 +46,20 @@ function SiteRow({
   );
 }
 
-function SiteRows({ view, onRevoke }: Pick<SitesProps, "onRevoke"> & { readonly view: SitesView }) {
+function SiteRows({
+  view,
+  onRevoke,
+  onReadAgain,
+}: Pick<SitesProps, "onRevoke" | "onReadAgain"> & { readonly view: SitesView }) {
   const { t } = useTranslation();
   if ("failed" in view)
     return (
-      <p role="alert" className="px-4 py-3 text-small text-danger">
-        {t("settings.sites.loadFailed")}
-      </p>
+      <ReadFailed
+        small
+        words={t("settings.sites.loadFailed")}
+        again={onReadAgain}
+        className="px-4 py-3"
+      />
     );
   if (view.sites.length === 0)
     return <p className="px-4 py-3 text-body text-ink-muted">{t("settings.sites.none")}</p>;
@@ -57,7 +67,7 @@ function SiteRows({ view, onRevoke }: Pick<SitesProps, "onRevoke"> & { readonly 
 }
 
 /** The sites the person confirmed, each with its Remove. */
-export function Sites({ view, onRevoke, revokeFailed }: SitesProps) {
+export function Sites({ view, onRevoke, revokeFailed, onReadAgain }: SitesProps) {
   const { t } = useTranslation();
   if (view === undefined) return null;
   const failed = revokeFailed ? (
@@ -71,7 +81,7 @@ export function Sites({ view, onRevoke, revokeFailed }: SitesProps) {
       description={t("settings.sites.description")}
       after={failed}
     >
-      <SiteRows view={view} onRevoke={onRevoke} />
+      <SiteRows {...{ view, onRevoke, onReadAgain }} />
     </SettingsSection>
   );
 }
@@ -106,7 +116,8 @@ export function LiveSites() {
       }
     })();
   }, []);
-  return <Sites view={view} onRevoke={revoke} revokeFailed={revokeFailed} />;
+  const again = useCallback(() => reads.current.read(readSites), []);
+  return <Sites view={view} onRevoke={revoke} revokeFailed={revokeFailed} onReadAgain={again} />;
 }
 
 interface BrowserSettingsProps {

@@ -980,6 +980,7 @@
   "line": {
     "title": "Waiting line",
     "waits": "Waits its turn",
+    "holders": "Applications with an open page",
     "startsAfter": "Starts after {{name}}",
     "placeOf": "Place {{place}} of {{total}} in the line",
     "waitsForRoom": "Waits for room",
@@ -1004,7 +1005,7 @@
     "addJob": "Add job",
     "intro": "Each application is one job. The agent finds where to apply, tailors a CV and fills the form, and you press Submit.",
     "none": "No applications yet. Add a job by its link, or by its company and role.",
-    "readFailed": "Your applications could not be read. Restart ApplyCalm to try again.",
+    "readFailed": "Your applications could not be read.",
     "searchLabel": "Search applications",
     "searchPlaceholder": "Search companies, roles, descriptions, and answers",
     "noMatch": "No applications match that search.",
@@ -1054,7 +1055,7 @@
     "intro": "While ApplyCalm is open, it reads each employer’s public job list about once a day and shows the jobs added since you followed them. An application starts only when you press Start.",
     "none": "You don’t follow an employer yet.",
     "noneHint": "Paste the address of an employer’s job list on Greenhouse, Lever or Ashby. You can also open the record of an application there and press “Follow this employer”.",
-    "readFailed": "The employers you follow could not be read. Restart ApplyCalm to try again.",
+    "readFailed": "The employers you follow could not be read.",
     "followIntro": "ApplyCalm shows the jobs this employer adds from now on.",
     "followYes": "Follow",
     "followFailed": "Could not follow this employer. Try again.",
@@ -1137,7 +1138,8 @@
     "moved": "Moved to {{status}}",
     "postingClosed": "Posting closed",
     "workers": "Agents and helpers",
-    "active": "You were active on this application for {{time}}."
+    "active": "You were active on this application for {{time}}.",
+    "appliedNext": "This application is on your Applications page from now on. When the employer replies, change its status above."
   },
   "recording": {
     "title": "Recording",
@@ -1210,7 +1212,7 @@
     "intro": "The agent writes every CV line and every answer from these facts, and from nothing else.",
     "links": "Links",
     "saveFailed": "This was not saved. Try again.",
-    "readFailed": "Your profile could not be read. Restart ApplyCalm to try again.",
+    "readFailed": "Your profile could not be read.",
     "editJob": "Edit {{role}} at {{company}}",
     "workAs": "Your work as {{role}}",
     "editWork": "Edit your work as {{role}} at {{company}}",
@@ -1679,7 +1681,7 @@
     "keepBoth": "Keep both applications",
     "deleteFork": "Delete the copy",
     "gone": "There are no two versions to compare now. One was deleted, or its agent is working on it again.",
-    "readFailed": "The two versions could not be read. Close this and try again."
+    "readFailed": "The two versions could not be read."
   },
   "question": {
     "title": "A question for you",
@@ -1801,7 +1803,15 @@
     "attached": "CV attached",
     "review": "Review the form",
     "picture": "The filled form",
-    "notOpen": "This form is no longer open in the browser."
+    "notOpen": "This form is not open in the browser now.",
+    "record": "What the agent filled in",
+    "gone": "The filled form is gone",
+    "goneFills": "The form’s page closed, so what was filled in is no longer on the site. Your CV and answers are kept here, and the agent can fill the form again.",
+    "goneStays": "The form’s page closed, so what was filled in is no longer on the site. Your CV and answers are kept here.",
+    "fillAgain": "Fill the form again",
+    "fillFailed": "The agent didn’t start. Press the button again.",
+    "openPage": "Open the form’s page",
+    "openFailed": "The page did not open. Check your internet connection, then press the button again."
   },
   "pack": {
     "heading": "Prepared application pack",
@@ -1951,7 +1961,7 @@
       "files": "A draft can’t hold files. Remove the files first.",
       "model": "Remove the model from your message first.",
       "full": "You can keep up to {{total}} drafts. Delete one first.",
-      "readFailed": "ApplyCalm couldn’t read your drafts. Close this and open it again.",
+      "readFailed": "ApplyCalm couldn’t read your drafts.",
       "putFailed": "Your draft was not saved. Your words are still in the box. Try again.",
       "dropFailed": "ApplyCalm couldn’t change your drafts. Try again.",
       "undoFailed": "The draft was not put back. Try again.",
@@ -2288,7 +2298,7 @@
     "none": "No CVs yet. Add the CV files you have, and the AI reads them into My profile.",
     "sheet": "{{name}}, as it prints",
     "sheetFailed": "The preview could not be drawn.",
-    "readFailed": "Your CVs could not be read. Restart ApplyCalm to try again.",
+    "readFailed": "Your CVs could not be read.",
     "edit": "Edit CV",
     "editNamed": "Edit {{name}}",
     "save": "Save CV",
@@ -2608,6 +2618,7 @@
       "cutOff": "ApplyCalm closed before the agent finished. Your saved work is still here. Press Continue to go on.",
       "wentOn": "ApplyCalm closed while the agent worked. The agent went on from here later.",
       "notStarted": "The agent’s next step hasn’t started yet. Press Continue to go on.",
+      "askedNothing": "The agent stopped here and asked you for nothing. Press Continue to go on.",
       "codexError": "Codex stopped with an error. What the agent saved is kept. Press Try again to go on. If it keeps stopping, choose another agent in the Agent menu by the message box.",
       "laterBuild": "A newer version of ApplyCalm ended this run, so this version can’t say why. What the agent saved is kept. Press Try again to go on.",
       "codexSaid": "Codex said",
@@ -2620,7 +2631,7 @@
       "notPublicQuestion": "ApplyCalm stopped the agent because the page is on your computer or private network, or ApplyCalm couldn't check the site. Answer the remaining questions above to continue.",
       "notPublicSaved": "ApplyCalm stopped the agent because the page is on your computer or private network, or ApplyCalm couldn't check the site. Your saved work is still here.",
       "tabCrashed": "The page in the browser stopped working, so the agent stopped. Your saved work is still here. Press Reload in the browser, then press Try again.",
-      "savedCvGone": "The saved copy of this CV is missing from this computer, so ApplyCalm can’t show the changes you approved.",
+      "savedCvGone": "The saved copy of this CV is missing from this computer, so ApplyCalm can’t show the changes you approved. If you still need it, start a new application for this job, and the agent tailors the CV again.",
       "noCv": "You have no CV yet, so the agent has none to propose. Add one, then come back here and press Try again.",
       "excludedCv": "This CV still includes an entry you excluded. In My profile, save the entry again with CV use turned off, then return to this application.",
       "tookControl": "You took control, so the agent stopped. Press Hand back when you want it to go on filling.",
@@ -2652,6 +2663,7 @@
       "stopped": "Codex stopped before it finished. What the agent saved is kept.",
       "cutOff": "ApplyCalm closed before the agent finished. Your saved work is still here.",
       "notStarted": "The agent’s next step hasn’t started yet.",
+      "askedNothing": "The agent stopped here and asked you for nothing.",
       "codexError": "Codex stopped with an error. What the agent saved is kept.",
       "laterBuild": "A newer version of ApplyCalm ended this run, so this version can’t say why. What the agent saved is kept.",
       "byPerson": "You stopped the agent. Your saved work is still here.",
@@ -2684,7 +2696,8 @@
       "open": "Open {{name}} in Settings",
       "agent": "Choose another agent",
       "all": "See all agents in Settings",
-      "menu": "Open the Agent menu"
+      "menu": "Open the Agent menu",
+      "newJob": "Start a new application"
     }
   },
   "answers": {
@@ -2704,7 +2717,7 @@
     "remove": "Remove answer",
     "removeTitle": "Remove this saved answer?",
     "removeHint": "The agent will no longer type it into a form.",
-    "readFailed": "Your saved answers could not be read. Restart ApplyCalm to try again."
+    "readFailed": "Your saved answers could not be read."
   },
   "jobLink": {
     "title": "A job’s page came from your browser",
@@ -2836,7 +2849,7 @@
       "intro": "Choose how ApplyCalm looks, then add what applications often ask about. You can change it all later in Settings and in My profile.",
       "work": "About your work",
       "reading": "Reading your profile…",
-      "notRead": "Your profile couldn’t be read. You can fill this in later in My profile.",
+      "notRead": "Your profile couldn’t be read. Try again, or skip this and fill it in later in My profile.",
       "finish": "Save and open the Workspace"
     }
   },
@@ -2938,7 +2951,7 @@
       "month": "30 days",
       "quarter": "90 days"
     },
-    "readFailed": "The usage counts could not be read. Close Settings and open it again.",
+    "readFailed": "The usage counts could not be read.",
     "empty": "No AI worked for you in this period. Counts appear here once one does.",
     "tokensUsed": "tokens",
     "paidOnKeys": "on your own API keys",

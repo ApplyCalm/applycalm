@@ -1,6 +1,7 @@
 import { type Dispatch, type SetStateAction, useEffect, useMemo, useState } from "react";
 import type { CvTemplate } from "@applycalm/resume-engine/templates";
 import type { CvRow } from "../../shared/cvs.ts";
+import { useRead } from "../use-read.ts";
 import type { SettingsState } from "../use-settings.ts";
 import { Cvs } from "./Cvs.tsx";
 import { type OwnFileActions, thenRead } from "./own-file.ts";
@@ -90,7 +91,7 @@ export function CvsScreen({
   readonly route: string;
   readonly state: SettingsState;
 }) {
-  const [loaded, setLoaded] = useState<Loaded | undefined>(undefined);
+  const { loaded, setLoaded, again } = useRead(readCvs);
   const [now] = useState(() => new Date());
   useEffect(() => {
     let current = true;
@@ -101,13 +102,12 @@ export function CvsScreen({
       setLoaded((shown) => ("failed" in read && rowsOf(shown) !== undefined ? shown : read));
     };
     const returned = () => void load();
-    returned();
     window.addEventListener("focus", returned);
     return () => {
       current = false;
       window.removeEventListener("focus", returned);
     };
-  }, []);
+  }, [setLoaded]);
   const [choose] = useState(() => choicesOn(setLoaded));
   const [ownFile] = useState(() => thenRead(saving, readCvs, setLoaded));
   const id = route.split("/")[1];
@@ -120,7 +120,7 @@ export function CvsScreen({
     <Cvs
       route={route}
       view={view}
-      readFailed={loaded !== undefined && "failed" in loaded}
+      readAgain={loaded !== undefined && "failed" in loaded ? again : undefined}
       now={now}
       state={state}
       choose={choose}

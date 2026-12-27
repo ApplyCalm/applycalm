@@ -178,7 +178,7 @@ function linedApp(workspace: Workspace) {
   };
   const line = jobLine({
     workspace,
-    kept: { room: () => true, waiting: () => 0 },
+    kept: { room: () => true, waiting: () => 0, holders: () => [] },
     changed: () => undefined,
     failed: takeFailed,
     quitting: { now: false },

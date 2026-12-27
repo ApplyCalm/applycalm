@@ -16,7 +16,7 @@ const showEmployers = () => {
 export function EmployersButton() {
   const { t } = useTranslation();
   const locale = useLocale();
-  const followed = useFollowed();
+  const { followed } = useFollowed();
   const found =
     followed === undefined || "failed" in followed
       ? 0

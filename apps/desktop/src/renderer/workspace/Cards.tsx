@@ -9,7 +9,6 @@ import {
   FileText,
   Minus,
   Plus,
-  ScanSearch,
 } from "lucide-react";
 import { Fragment, useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -24,6 +23,7 @@ import { Button, CutText, Dot, FOCUS, Icon, PAGE_ICON } from "@applycalm/ui";
 import { lineDirection } from "@applycalm/resume-engine/line-direction";
 import { ChosenLanguage, LanguagePick } from "./ApplicationLanguage.tsx";
 import { FormPicture } from "./FormPicture.tsx";
+import { ReadyActions, readyTitle } from "./ReadyActions.tsx";
 import { useRunActions } from "./run-actions.ts";
 import { TwoModels } from "./TwoModels.tsx";
 
@@ -321,9 +321,6 @@ function AttachedCv({ name, whose }: NamedCvFile) {
 export function ReadyCard({ item }: { readonly item: Item<"ready"> }) {
   const { t } = useTranslation();
   const locale = useLocale();
-  const actions = useRunActions();
-  const [notOpen, setNotOpen] = useState(false);
-  const review = () => void actions?.reviewForm().then((shown) => setNotOpen(!shown));
   const facts = [
     { key: "filled", name: t("ready.filled"), value: count(item.filled, locale) },
     { key: "profile", name: t("ready.fromProfile"), value: count(item.fromProfile, locale) },
@@ -336,8 +333,11 @@ export function ReadyCard({ item }: { readonly item: Item<"ready"> }) {
       <div className="flex gap-4">
         <div className="min-w-0 flex-1">
           <h2 className={`flex items-center gap-2 ${HEADING}`}>
-            <Icon icon={ClipboardCheck} className="text-ready" />
-            {t("status.ready")}
+            <Icon
+              icon={ClipboardCheck}
+              className={(item.sent ?? item.gone) ? "text-ink-muted" : "text-ready"}
+            />
+            {readyTitle(t, item)}
           </h2>
           <dl className="mt-3 grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 text-small">
             {facts.map((fact) => (
@@ -354,20 +354,7 @@ export function ReadyCard({ item }: { readonly item: Item<"ready"> }) {
         <FormPicture at={item.picture} />
       </div>
       {item.file === undefined ? null : <AttachedCv {...item.file} />}
-      {/* Only the card of the form that waits now leads: an older one is a record of the run. */}
-      <Button
-        kind={item.waits ? "main" : "quiet"}
-        icon={ScanSearch}
-        className="mt-4"
-        onClick={review}
-      >
-        {t("ready.review")}
-      </Button>
-      {notOpen ? (
-        <p role="status" className="mt-2 text-small text-ink-muted">
-          {t("ready.notOpen")}
-        </p>
-      ) : null}
+      <ReadyActions item={item} />
     </article>
   );
 }

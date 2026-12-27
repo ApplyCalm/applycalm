@@ -8,7 +8,8 @@ import { linkOnly } from "../../shared/shown-agent.ts";
 import { closedBeforeApplying } from "../applications/closed-posting.ts";
 import { atWork } from "../applications/live-record.ts";
 import type { Application, FeedItem, RunRow, StepRow } from "../preview/model.ts";
-import { drivingOf, handoffNotes, type Rows, withFilled, withReadyWaiting } from "./live-fill.ts";
+import { drivingOf, handoffNotes, type Rows, withFilled } from "./live-fill.ts";
+import { withReadyWaiting } from "./live-ready.ts";
 import { detailedRows } from "./live-calls.ts";
 import { answeredApproval, approvalCard } from "./live-approvals.ts";
 import { ranWith, tookOverLine, usedIn } from "./live-agent.ts";
@@ -471,12 +472,11 @@ export function applicationOf(view: JobView, words: FeedWords, now: Date | null)
   const line = withClosed(view, feedOf(view, words, now, unanswered));
   const feed = withCopies(view, line, words.newApplication);
   const feedNow = workOnIn(view) ? withChange(view, feed) : feed;
-  const shown: Application = {
+  return withReadyWaiting(view, {
     ...jobSummary(view, words.newApplication, unanswered),
     ...(ranWithOwnSetup(view) ? { ownSetup: true as const } : {}),
     ...(view.family === undefined ? {} : { forks: view.family }),
     tabs: [],
     feed: [...withAnswerFiles(feedNow, view.answerFiles), ...queuedItems(view)],
-  };
-  return withReadyWaiting(shown, view.runs);
+  });
 }

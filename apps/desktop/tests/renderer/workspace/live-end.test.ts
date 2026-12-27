@@ -157,3 +157,19 @@ void test("a next step that never started before the app closed offers Continue 
   assert.deepEqual(endsOf(view([done], { leftOver: true, working: true })), []);
   assert.deepEqual(endsOf(view([done])), []);
 });
+
+void test("a turn that asked for nothing ends the feed with the way on, while more is due", () => {
+  const said: FeedEvent = { kind: "agent", text: "I opened the posting.", at: at(8) };
+  const quiet = (shape: Parameters<typeof view>[1]) =>
+    endsOf(view([run([used(false), said])], { fillDue: false, askedNothing: true, ...shape }));
+  assert.deepEqual(quiet({}), ["askedNothing"]);
+  for (const busy of [
+    { working: true },
+    { goingOn: true },
+    { waitsInLine: true },
+    { turnDue: false },
+  ] as const)
+    assert.deepEqual(quiet(busy), []);
+  // One the app closed on before its next step says that, and nothing twice.
+  assert.deepEqual(quiet({ leftOver: true }), ["notStarted"]);
+});

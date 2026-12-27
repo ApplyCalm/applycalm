@@ -5,6 +5,7 @@ import { test } from "node:test";
 import { fixesOf } from "../../../src/renderer/workspace/run-fixes.ts";
 
 const AGENT = { kind: "agent" } as const;
+const NEW_JOB = { kind: "newJob" } as const;
 const run = { menu: true } as const;
 const imported = { menu: false } as const;
 
@@ -82,4 +83,22 @@ void test("so is a level OpenCode or a command line tool refused, on that provid
 void test("an end that Try again or Sign in settles offers no other way", () => {
   for (const reason of ["stopped", "signedOut", "cliSignedOut", "byPerson"] as const)
     assert.deepEqual(fixesOf(reason, run), []);
+});
+
+void test("an entry kept out of CVs opens My profile, where the person saves it again", () => {
+  for (const reason of ["excludedCv", "excludedCvCard"] as const)
+    assert.deepEqual(fixesOf(reason, run), [{ kind: "profile" }]);
+});
+
+void test("an end that asks for a new application has the button that starts one", () => {
+  for (const reason of ["noPage", "notPublic", "savedCvGone"] as const)
+    assert.deepEqual(fixesOf(reason, run), [NEW_JOB]);
+  for (const reason of ["noResults", "tinyfishKey", "openCodeSearch"] as const)
+    assert.deepEqual(fixesOf(reason, run), [AGENT, NEW_JOB]);
+  for (const reason of ["cliLink", "piLink"] as const)
+    assert.deepEqual(fixesOf(reason, run), [NEW_JOB, AGENT]);
+});
+
+void test("an error that keeps stopping Codex offers another agent, as its words do", () => {
+  assert.deepEqual(fixesOf("codexError", run), [AGENT]);
 });

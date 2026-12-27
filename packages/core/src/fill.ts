@@ -3,11 +3,15 @@
 // these while the owner was away (PROGRESS, Questions 14).
 import { Clock, Effect } from "effect";
 import { SqlClient } from "effect/sql";
+import { AT_WORK, statusOf } from "./applications.ts";
+import { dueTurn } from "./fit.ts";
+import { forkHold } from "./fork-hold.ts";
+import { closedBeforeApplying } from "./postings.ts";
 import { preferenceFacts } from "./preferences.ts";
 import { listEntries, loadProfile } from "./profile.ts";
 import { givenAnswers, plainOf, savedAnswers, waitingQuestions } from "./questions.ts";
 import type { NewRunEvent, PauseReason } from "./run-events.ts";
-import { pageWaitsAfter, readyStands } from "./page-waits.ts";
+import { byHand, maybeSentIn, pageWaitsAfter, questionWaits, readyStands } from "./page-waits.ts";
 import { append, atWork, changeStatus, runsOf, waitingAsk } from "./runs.ts";
 
 const now = Effect.map(Clock.currentTimeMillis, (millis) => new Date(millis).toISOString());
@@ -187,6 +191,36 @@ export const refusedSite = (application: number) =>
     if (card?.kind !== "site" || card.board === true) return undefined;
     const answer = events.slice(asked).find((event) => event.kind === "siteAnswer");
     return answer?.kind === "siteAnswer" && !answer.confirmed ? card.address : undefined;
+  });
+
+/**
+ * The person's word to fill again the form of `application`, handed over as ready on a page that is
+ * gone, as after the app closed. The fill is due from then on. Gives false, and changes nothing,
+ * while a turn works, and where no such form waits or one of it may have been sent, as filling it
+ * again could send the application twice.
+ */
+export const fillAgain = (application: number) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const at = yield* now;
+    const filling = Effect.gen(function* () {
+      const runs = yield* runsOf(application);
+      const last = runs.at(-1);
+      if (last === undefined || last.state === "working") return false;
+      const events = runs.flatMap((run) => run.events);
+      const ready = events.findLastIndex((event) => event.kind === "handoff");
+      if (maybeSentIn(events.slice(ready + 1))) return false;
+      if ((yield* dueTurn(application)) === "fill") return true;
+      if (!AT_WORK.includes(yield* statusOf(application))) return false;
+      if (yield* closedBeforeApplying(application)) return false;
+      if (byHand(runs) || questionWaits(runs) || !readyStands(runs)) return false;
+      // Another application for the job holds this one back until the person says to go on.
+      if ((yield* forkHold(application)) !== undefined) return false;
+      yield* append(last.id, [{ kind: "formGone", at }]);
+      yield* changeStatus(application, "in_progress");
+      return true;
+    });
+    return yield* sql.withTransaction(filling);
   });
 
 /**

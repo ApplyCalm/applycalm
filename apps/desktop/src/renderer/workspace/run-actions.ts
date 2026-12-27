@@ -58,6 +58,10 @@ export interface RunActions {
    * false when the first tab holds no form of this application, as after the app started again.
    */
   readonly reviewForm: () => Promise<boolean>;
+  /** Opens the page of a form the browser holds no more. False when it did not open. */
+  readonly openForm: () => Promise<boolean>;
+  /** Has the agent fill that form again. False when no fill is due. */
+  readonly fillAgain: () => Promise<boolean>;
   /** Stop on helper `helper` alone. It fails when the helper was not stopped. */
   readonly stopHelper?: (helper: number) => Promise<void>;
   /** The person's yes or no to a helper that would tell a new provider. It fails when not kept. */

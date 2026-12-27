@@ -85,5 +85,6 @@ export function useComparison(
     close(event);
     if (deletes) void save(name, deleteJob(pair.fork, address));
   };
-  return { shown, keep, finish };
+  const again = async () => show(await readPair(application));
+  return { shown, keep, finish, again };
 }

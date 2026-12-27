@@ -153,6 +153,7 @@ export function useStash(application: string) {
     toBox,
     put,
     take,
+    readAgain: () => readNow(application, calls),
     drop: (message: StashedMessage) => deleteNow(application, message, calls),
     undo: () => undoNow(application, calls),
   };

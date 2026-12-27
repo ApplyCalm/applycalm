@@ -1,38 +1,28 @@
 import { AppWindow } from "lucide-react";
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Contact, SetupFacts } from "../../shared/profile.ts";
 import { Button, TextField } from "@applycalm/ui";
 import { fieldsOf, type Problem } from "../profile/form-values.ts";
 import { useProblemText } from "../profile/use-submit.tsx";
 import { AppearanceRow, LanguageRow, SaveFailed } from "../settings/GeneralSettings.tsx";
+import { ReadFailed } from "../ReadFailed.tsx";
+import { useRead } from "../use-read.ts";
 import type { SettingsState } from "../use-settings.ts";
 import { PreferencesFields } from "./PreferencesFields.tsx";
 import { readSetupFacts } from "./preferences.ts";
 import { StepActions, StepHeading } from "./Step.tsx";
 
-type Loaded = { readonly contact: Contact | undefined } | "loading" | "failed";
+type Loaded = { readonly contact: Contact | undefined } | "failed";
 
-function useContact(): Loaded {
-  const [loaded, setLoaded] = useState<Loaded>("loading");
-  useEffect(() => {
-    let current = true;
-    const keep = (next: Loaded) => {
-      if (current) setLoaded(next);
-    };
-    window.applycalm.getProfile().then(
-      ({ contact }) => keep({ contact }),
-      (error: unknown) => {
-        // The step says the profile was not read. The cause goes to the developer console.
-        console.error(error);
-        keep("failed");
-      },
-    );
-    return () => {
-      current = false;
-    };
-  }, []);
-  return loaded;
+async function readContact(): Promise<Loaded> {
+  try {
+    return { contact: (await window.applycalm.getProfile()).contact };
+  } catch (error) {
+    // The step says the profile was not read. The cause goes to the developer console.
+    console.error(error);
+    return "failed";
+  }
 }
 
 interface PreferencesProps {
@@ -44,7 +34,7 @@ interface PreferencesProps {
 /** The interface language, and what applications ask about the person's work (Journey A step 5). */
 export function Preferences({ state, onDone }: PreferencesProps) {
   const { t } = useTranslation();
-  const loaded = useContact();
+  const { loaded, again } = useRead(readContact);
   return (
     <>
       <StepHeading title={t("setup.preferences.title")}>{t("setup.preferences.intro")}</StepHeading>
@@ -53,16 +43,14 @@ export function Preferences({ state, onDone }: PreferencesProps) {
         <AppearanceRow state={state} />
       </div>
       <SaveFailed state={state} />
-      {loaded === "loading" ? (
+      {loaded === undefined ? (
         <p role="status" className="text-small text-ink-muted">
           {t("setup.preferences.reading")}
         </p>
       ) : null}
       {loaded === "failed" ? (
         <>
-          <p role="alert" className="text-small text-danger">
-            {t("setup.preferences.notRead")}
-          </p>
+          <ReadFailed small words={t("setup.preferences.notRead")} again={again} />
           <StepActions onSkip={onDone} />
         </>
       ) : null}

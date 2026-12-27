@@ -16,6 +16,7 @@ import { useTranslation } from "react-i18next";
 import { Button, FOCUS, Icon, IconButton, useInertBehind } from "@applycalm/ui";
 import { clockOrDay, count, isolated, listed } from "../format.ts";
 import { useLanguage, useLocale } from "../i18n.ts";
+import { ReadFailed } from "../ReadFailed.tsx";
 import { chordLabel, onMac, pressedChord, STASH, UNDO, withShortcut } from "../shortcuts.ts";
 import { DraftOwnerContext } from "./kept.ts";
 import { titleOf } from "./mention-words.ts";
@@ -201,7 +202,14 @@ function StashMenu({ stash }: { readonly stash: StashMenuState }) {
           <p className="text-small text-ink-muted">{t("composer.stash.about")}</p>
         )}
       </div>
-      {problem === undefined ? null : (
+      {problem === undefined ? null : stash.problem === "read" ? (
+        <ReadFailed
+          small
+          words={problem}
+          again={stash.readAgain}
+          className={`px-2 ${stash.written ? "" : "pb-2"}`}
+        />
+      ) : (
         <p role="alert" className="px-2 text-small text-danger">
           {problem}
         </p>

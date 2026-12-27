@@ -77,6 +77,13 @@ async function endReads(page: Page, say: Say, { id, end, name }: Opened) {
   // None of the cases is the person's Stop, so no run's line says they stopped it.
   const stoppedLine = say("feed.stoppedAfter", { duration: "" }).trim();
   assert.equal(await feed.getByText(stoppedLine).count(), 0, name);
+  // The words that name My profile have the button that opens it.
+  const profile = feed.getByRole("link", { name: say("import.openProfile") });
+  const named = end.reads === say("run.ended.excludedCv") ? ["#profile"] : [];
+  const leads = await profile.evaluateAll((links) =>
+    links.map((link) => link.getAttribute("href")),
+  );
+  assert.deepEqual(leads, named, name);
   const retries = feed.getByRole("button", { name: say("run.tryAgain") });
   assert.equal(await retries.count(), end.retry ? 1 : 0, name);
   await feed.evaluate((box) => {

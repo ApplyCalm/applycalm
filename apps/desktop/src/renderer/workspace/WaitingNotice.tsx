@@ -6,6 +6,7 @@ import { Button, Icon } from "@applycalm/ui";
 import { useFrameData } from "../frame/frame-data.ts";
 import { type LineRow, lineRows } from "../frame/line-rows.ts";
 import { useLineJobs, useLineWords } from "../frame/line-words.ts";
+import { RoomHolders } from "../frame/RoomHolders.tsx";
 
 /** The one reason it waits, and below it what Start now does to the application at work. */
 function Reason({ row }: { readonly row: LineRow }) {
@@ -25,6 +26,7 @@ function Reason({ row }: { readonly row: LineRow }) {
         <p role="status" className="text-ink">
           {row.room ? waits : words.noRoom}
         </p>
+        {row.room ? null : <RoomHolders className="mt-1" />}
         {stops === undefined ? null : <p>{stops}</p>}
       </div>
     </div>

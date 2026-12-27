@@ -28,6 +28,7 @@ const kept: KeptPages = {
   take: () => undefined,
   room: () => true,
   waiting: () => 0,
+  holders: () => [],
   given: () => undefined,
   agentTabs: () => [],
   showsAgents: () => true,

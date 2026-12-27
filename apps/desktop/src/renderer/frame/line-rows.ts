@@ -67,6 +67,21 @@ export const byLink = <A extends Pick<Listed, "id" | "role">>(
 ): A[] => jobs.map((one) => ({ ...one, role: unread.get(one.id) ?? one.role }));
 
 /**
+ * The applications whose open pages leave no room for one more, by the name of each: its company,
+ * or its role or link where two of them share one or it has none.
+ */
+export function holdersOf(
+  { holders = [] }: Pick<WaitingLine, "holders">,
+  { jobs, unread }: LineJobs,
+): { readonly id: string; readonly name: string }[] {
+  const held = holders.flatMap((id) => jobs.find((job) => job.id === id) ?? []);
+  return held.map(({ id, role, company }) => {
+    const alone = held.every((other) => other.id === id || other.company !== company);
+    return { id, name: company !== "" && alone ? company : (unread.get(id) ?? role) };
+  });
+}
+
+/**
  * The applications Working on lists: all but those in the line, which has a row for each.
  */
 export function workingRows<A extends Pick<Listed, "id" | "role">>(

@@ -9,6 +9,7 @@ import { useLanguage, useLocale } from "../i18n.ts";
 import { nameOfLanguage } from "../language-names.ts";
 import { Button, CutText, Dot, FOCUS, Icon, PAGE_ICON, PageHeader } from "@applycalm/ui";
 import { ActionLink } from "../profile/parts.tsx";
+import { ReadFailed } from "../ReadFailed.tsx";
 import type { SettingsState } from "../use-settings.ts";
 import { Fact } from "../workspace/Facts.tsx";
 import type { OwnFileActions } from "./own-file.ts";
@@ -226,8 +227,8 @@ interface CvsProps {
   readonly route: string;
   /** Undefined while the CVs are read, when the page shows its header only. */
   readonly view: CvsView | undefined;
-  /** The CVs could not be read. */
-  readonly readFailed?: boolean;
+  /** Reads once more, once they could not be read. */
+  readonly readAgain?: (() => Promise<void>) | undefined;
   /** The time the list's "last used" counts from. */
   readonly now: Date;
   readonly state: SettingsState;
@@ -239,7 +240,7 @@ interface CvsProps {
  * The CVs page: the person's CVs, each built on the one profile, beside the open one. It opens
  * on the CV used last (PRD, Screens; DESIGN.md, The CVs page).
  */
-export function Cvs({ route, view, readFailed = false, now, state, ...actions }: CvsProps) {
+export function Cvs({ route, view, readAgain, now, state, ...actions }: CvsProps) {
   const { t } = useTranslation();
   const { base } = useFrameData();
   return (
@@ -256,21 +257,23 @@ export function Cvs({ route, view, readFailed = false, now, state, ...actions }:
             {t("cvs.add")}
           </Button>
         </PageHeader>
-        <CvsBody view={view} readFailed={readFailed} now={now} {...actions} />
+        <CvsBody view={view} readAgain={readAgain} now={now} {...actions} />
       </div>
     </AppFrame>
   );
 }
 
 /** The list beside the open CV, or what the page says with no CV, or while it has none to show. */
-function CvsBody({ view, readFailed, now, choose, ownFile }: Omit<CvsProps, "route" | "state">) {
+function CvsBody({ view, readAgain, now, choose, ownFile }: Omit<CvsProps, "route" | "state">) {
   const { t } = useTranslation();
   if (view === undefined)
-    return readFailed ? (
-      <p role="alert" className="mx-auto max-w-2xl px-6 py-6 text-body text-danger">
-        {t("cvs.readFailed")}
-      </p>
-    ) : null;
+    return readAgain === undefined ? null : (
+      <ReadFailed
+        words={t("cvs.readFailed")}
+        again={readAgain}
+        className="mx-auto w-full max-w-2xl px-6 py-6"
+      />
+    );
   const { open } = view;
   if (open === undefined) return <NoCvs />;
   return (
