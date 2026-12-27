@@ -55,6 +55,16 @@ async function keptRun(name: "profiles" | "recorded", at: { page: string; result
   return (await import("./tab-recorded.ts")).recordedOfTab(at);
 }
 
+/** The runs on a modern ATS form, each on a tab of its own. */
+async function atsRun(name: string, at: { page: string; result: string }): Promise<void> {
+  const ats = await import("./tab-ats.ts");
+  if (name === "ats") return ats.atsOfTab(at);
+  if (name === "ats-traps") return ats.atsTrapsOfTab(at);
+  if (name === "ats-private") return ats.atsPrivateOfTab(at);
+  if (name === "ats-buttons") return ats.atsButtonsOfTab(at);
+  throw new Error(`tab-host has no run ${name}`);
+}
+
 /** The runs in forms that send something as they are typed in, each on a tab of its own. */
 async function typedRun(name: string, at: { page: string; result: string }): Promise<void> {
   const typed = await import("./tab-typed-sends.ts");
@@ -111,7 +121,7 @@ if (userData === undefined || page === undefined || result === undefined) {
       if (run === "turn") return (await import("./tab-turn.ts")).turnOfTab({ result, local });
       if (run === "look-all")
         return (await import("./tab-look-all.ts")).lookOfEveryTab({ page, result });
-      if (run === "ats") return (await import("./tab-ats.ts")).atsOfTab({ page, result });
+      if (run?.startsWith("ats")) return atsRun(run, { page, result });
       if (run === "own-form")
         return (await import("./tab-own-form.ts")).ownFormOfTab({ page, result });
       if (run === "holds") return (await import("./tab-holds.ts")).holdsOfTab({ page, result });

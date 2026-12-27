@@ -2,26 +2,48 @@
 // searchable React-Select, W3C ARIA, and Shadow DOM comboboxes, trap/slot/shadow refusal,
 // sensitive refusal, real TabOwner abort, stubbed timers, CV upload, and zero POST submissions.
 import assert from "node:assert/strict";
-import { after, test } from "node:test";
+import { test, type TestContext } from "node:test";
 import { Schema } from "effect";
 import { startFormServer } from "../forms/server.ts";
 import { freshFolder, LIMIT, watchFront } from "./app.ts";
 import { atsInHost } from "./tab-host-run.ts";
 
 const neverInFront = watchFront("com.github.Electron");
-const forms = await startFormServer();
-after(async () => {
-  await forms.close();
+
+const ValuesSchema = Schema.Struct({
+  first: Schema.String,
+  last: Schema.String,
+  email: Schema.String,
+  location: Schema.String,
+  locationInput: Schema.String,
+  locationExpanded: Schema.NullOr(Schema.String),
+  workAuth: Schema.String,
+  noticeWindow: Schema.String,
+  arabicCity: Schema.String,
+  industry: Schema.String,
+  arabicIndustry: Schema.String,
+  workMode: Schema.String,
+  shadowOkValue: Schema.String,
+  portalValue: Schema.String,
+  preSensInputs: Schema.Number,
+  pairNumInputs: Schema.Number,
+  preLegendInputs: Schema.Number,
+  preWrapInputs: Schema.Number,
+  arBankInputs: Schema.Number,
+  enPassInputs: Schema.Number,
+  lazyBankInputs: Schema.Number,
+  blankClicks: Schema.Number,
+  mutatedClicks: Schema.Number,
+  dupClicks: Schema.Number,
+  ambiguousClosed: Schema.Boolean,
+  authExpanded: Schema.NullOr(Schema.String),
+  hash: Schema.String,
+  trapClicks: Schema.Number,
+  bankOpened: Schema.Number,
+  resume: Schema.String,
 });
 
-const ResultSchema = Schema.Struct({
-  pending: Schema.Struct({
-    results: Schema.Unknown,
-    reused: Schema.Unknown,
-    stable: Schema.Unknown,
-    miss: Schema.Unknown,
-    snapshot: Schema.String,
-  }),
+const FilledSchema = Schema.Struct({
   incomplete: Schema.Unknown,
   keyDuringPoll: Schema.Unknown,
   draftReveal: Schema.Unknown,
@@ -48,6 +70,15 @@ const ResultSchema = Schema.Struct({
   shadowLinkedOk: Schema.Unknown,
   portalOffice: Schema.Unknown,
   readonlyMissing: Schema.Unknown,
+  stubbedTimeoutRes: Schema.Unknown,
+  uploaded: Schema.Unknown,
+  submit: Schema.Unknown,
+  multiStepSubmit: Schema.Unknown,
+  values: ValuesSchema,
+});
+
+const TrapsSchema = Schema.Struct({
+  revealed: Schema.Unknown,
   ambiguousPicker: Schema.Unknown,
   duplicateOption: Schema.Unknown,
   trap: Schema.Unknown,
@@ -58,6 +89,12 @@ const ResultSchema = Schema.Struct({
   disguisedShadowInner: Schema.Unknown,
   disguisedShadowOuter: Schema.Unknown,
   disguisedSlottedOpt: Schema.Unknown,
+  blankOption: Schema.Unknown,
+  values: ValuesSchema,
+});
+
+const PrivateSchema = Schema.Struct({
+  revealed: Schema.Unknown,
   dynamicSensitive: Schema.Unknown,
   legendSensitive: Schema.Unknown,
   labelledSensitive: Schema.Unknown,
@@ -77,10 +114,20 @@ const ResultSchema = Schema.Struct({
   enPassSensitive: Schema.Unknown,
   plainBankSensitive: Schema.Unknown,
   lazyBankSensitive: Schema.Unknown,
-  blankOption: Schema.Unknown,
   refusedPostCombo: Schema.Unknown,
   sensitive: Schema.Unknown,
-  stubbedTimeoutRes: Schema.Unknown,
+  values: ValuesSchema,
+});
+
+const ButtonsSchema = Schema.Struct({
+  revealed: Schema.Unknown,
+  pending: Schema.Struct({
+    results: Schema.Unknown,
+    reused: Schema.Unknown,
+    stable: Schema.Unknown,
+    miss: Schema.Unknown,
+    snapshot: Schema.String,
+  }),
   outerSubmitBtn: Schema.Unknown,
   labelBtn: Schema.Unknown,
   labelRoleBtn: Schema.Unknown,
@@ -95,48 +142,14 @@ const ResultSchema = Schema.Struct({
   shadowedSubmitBtn: Schema.Unknown,
   shadowedAttrBtn: Schema.Unknown,
   svgBtn: Schema.Unknown,
-  uploaded: Schema.Unknown,
-  submit: Schema.Unknown,
-  multiStepSubmit: Schema.Unknown,
-  values: Schema.Struct({
-    first: Schema.String,
-    last: Schema.String,
-    email: Schema.String,
-    location: Schema.String,
-    locationInput: Schema.String,
-    locationExpanded: Schema.NullOr(Schema.String),
-    workAuth: Schema.String,
-    noticeWindow: Schema.String,
-    arabicCity: Schema.String,
-    industry: Schema.String,
-    arabicIndustry: Schema.String,
-    workMode: Schema.String,
-    shadowOkValue: Schema.String,
-    portalValue: Schema.String,
-    preSensInputs: Schema.Number,
-    pairNumInputs: Schema.Number,
-    preLegendInputs: Schema.Number,
-    preWrapInputs: Schema.Number,
-    arBankInputs: Schema.Number,
-    enPassInputs: Schema.Number,
-    lazyBankInputs: Schema.Number,
-    blankClicks: Schema.Number,
-    mutatedClicks: Schema.Number,
-    dupClicks: Schema.Number,
-    ambiguousClosed: Schema.Boolean,
-    authExpanded: Schema.NullOr(Schema.String),
-    hash: Schema.String,
-    trapClicks: Schema.Number,
-    bankOpened: Schema.Number,
-    resume: Schema.String,
-  }),
+  values: ValuesSchema,
 });
 
 function assertAll(items: readonly unknown[], expected: unknown): void {
   for (const item of items) assert.deepEqual(item, expected);
 }
 
-function assertSensitiveRefusals(outcome: typeof ResultSchema.Type): void {
+function assertSensitiveRefusals(outcome: typeof PrivateSchema.Type): void {
   assertAll(
     [
       outcome.dynamicSensitive,
@@ -172,14 +185,13 @@ const offers = (options: readonly string[]) => ({
 });
 
 /** A list with no such option is refused with what it offers. */
-function assertOffers(outcome: typeof ResultSchema.Type): void {
+function assertOffers(outcome: typeof FilledSchema.Type): void {
   assertAll([outcome.missingSearchable, outcome.stubbedTimeoutRes], offers([]));
   assert.deepEqual(outcome.missingOption, offers(["Yes, authorised", "Requires sponsorship"]));
   assert.deepEqual(outcome.readonlyMissing, offers(["Existing"]));
-  assert.deepEqual(outcome.blankOption, offers(["Select...", "Valid"]));
 }
 
-function assertRefusals(outcome: typeof ResultSchema.Type): void {
+function assertTraps(outcome: typeof TrapsSchema.Type): void {
   assertAll(
     [
       outcome.ambiguousPicker,
@@ -195,7 +207,11 @@ function assertRefusals(outcome: typeof ResultSchema.Type): void {
     ],
     { refused: "drawn_list" },
   );
-  assertSensitiveRefusals(outcome);
+  assert.deepEqual(outcome.blankOption, offers(["Select...", "Valid"]));
+}
+
+function assertButtons(outcome: typeof ButtonsSchema.Type): void {
+  assert.deepEqual(outcome.svgBtn, { acted: true });
   assertAll(
     [
       outcome.outerSubmitBtn,
@@ -209,11 +225,6 @@ function assertRefusals(outcome: typeof ResultSchema.Type): void {
     ],
     { refused: "acts_elsewhere" },
   );
-  assertOffers(outcome);
-  assert.deepEqual(outcome.mutatedReveal, { refused: "unknown_element" });
-  assert.deepEqual(outcome.lineBreakCombo, { refused: "line_break_in_field" });
-  assert.deepEqual(outcome.arabicTakenOver, { refused: "persons_tab" });
-  assert.equal(outcome.arabicCityAfterTakeover, "");
   assertAll(
     [
       outcome.labelRoleBtn,
@@ -221,28 +232,37 @@ function assertRefusals(outcome: typeof ResultSchema.Type): void {
       outcome.shadowedAttrBtn,
       outcome.prefixedSubmitBtn,
       outcome.svgLinkBtn,
-      outcome.submit,
-      outcome.multiStepSubmit,
     ],
     { handoff: "button_needs_human" },
   );
 }
 
-const EXPECTED_VALUES = {
-  first: "Rana",
-  last: "Haddad",
-  email: "rana.haddad@example.com",
-  location: "London, UK",
-  locationInput: "London, UK",
+function assertFilledRefusals(outcome: typeof FilledSchema.Type): void {
+  assertOffers(outcome);
+  assert.deepEqual(outcome.mutatedReveal, { refused: "unknown_element" });
+  assert.deepEqual(outcome.lineBreakCombo, { refused: "line_break_in_field" });
+  assert.deepEqual(outcome.arabicTakenOver, { refused: "persons_tab" });
+  assert.equal(outcome.arabicCityAfterTakeover, "");
+  assert.deepEqual(outcome.keyDuringPoll, { refused: "persons_tab" });
+  assert.deepEqual(outcome.incomplete, { refused: "field_changed" });
+  assertAll([outcome.submit, outcome.multiStepSubmit], { handoff: "button_needs_human" });
+}
+
+const UNFILLED_VALUES = {
+  first: "",
+  last: "",
+  email: "",
+  location: "",
+  locationInput: "",
   locationExpanded: "false",
-  workAuth: "yes",
-  noticeWindow: "30d",
-  arabicCity: "الرياض، السعودية",
-  industry: "Bank",
-  arabicIndustry: "بنك",
-  workMode: "Hybrid",
-  shadowOkValue: "Remote",
-  portalValue: "Amman",
+  workAuth: "",
+  noticeWindow: "",
+  arabicCity: "",
+  industry: "",
+  arabicIndustry: "",
+  workMode: "",
+  shadowOkValue: "",
+  portalValue: "",
   preSensInputs: 0,
   pairNumInputs: 0,
   preLegendInputs: 0,
@@ -258,11 +278,28 @@ const EXPECTED_VALUES = {
   hash: "",
   trapClicks: 0,
   bankOpened: 0,
+  resume: "",
+};
+
+const FILLED_VALUES = {
+  ...UNFILLED_VALUES,
+  first: "Rana",
+  last: "Haddad",
+  email: "rana.haddad@example.com",
+  location: "London, UK",
+  locationInput: "London, UK",
+  workAuth: "yes",
+  noticeWindow: "30d",
+  arabicCity: "الرياض، السعودية",
+  industry: "Bank",
+  arabicIndustry: "بنك",
+  workMode: "Hybrid",
+  shadowOkValue: "Remote",
+  portalValue: "Amman",
   resume: "cv.pdf",
 };
 
-function assertPendingActions(outcome: typeof ResultSchema.Type) {
-  const { pending } = outcome;
+function assertPendingActions({ pending }: typeof ButtonsSchema.Type) {
   assert.deepEqual(pending.results, [
     { answer: { refused: "persons_tab" }, events: {} },
     { answer: "ended", events: {} },
@@ -270,8 +307,6 @@ function assertPendingActions(outcome: typeof ResultSchema.Type) {
     { answer: { acted: true }, events: { clicked: "yes" } },
     { answer: { refused: "acts_elsewhere" }, events: {} },
   ]);
-  assert.deepEqual(outcome.keyDuringPoll, { refused: "persons_tab" });
-  assert.deepEqual(outcome.incomplete, { refused: "field_changed" });
   assert.deepEqual(pending.stable, {
     answer: { acted: true },
     shown: "Paris",
@@ -294,17 +329,27 @@ function assertPendingActions(outcome: typeof ResultSchema.Type) {
   assert.doesNotMatch(pending.snapshot, /made-up-private-value/);
 }
 
+/** Runs a part on a form server of its own, which must get no form, and gives what it saw. */
+async function partOf(t: TestContext, run: Parameters<typeof atsInHost>[2]) {
+  const forms = await startFormServer();
+  t.after(() => forms.close());
+  const saw = await atsInHost(freshFolder(run), forms.pageUrl("greenhouse-custom"), run);
+  assert.deepEqual(
+    forms.requests.filter((request) => request.submit),
+    [],
+  );
+  neverInFront();
+  return saw;
+}
+
 void test(
-  "agent reveals a tested-playbook ATS form, fills searchable, ARIA, and shadow comboboxes, refuses traps and sensitive lists, and never submits",
+  "agent reveals a tested-playbook ATS form, fills searchable, ARIA, and shadow comboboxes, and never submits",
   LIMIT,
-  async () => {
-    const raw = await atsInHost(freshFolder("ats-fill"), forms.pageUrl("greenhouse-custom"));
-    const outcome = Schema.decodeUnknownSync(ResultSchema)(raw);
-    assertPendingActions(outcome);
+  async (t) => {
+    const outcome = Schema.decodeUnknownSync(FilledSchema)(await partOf(t, "ats"));
     assert.deepEqual(outcome.draftReveal, { handoff: "button_needs_human" });
     assert.deepEqual(outcome.unconfirmedReveal, { handoff: "site_not_confirmed" });
     assert.deepEqual(outcome.testedReveal, { acted: true });
-
     assertAll(
       [
         outcome.first,
@@ -322,17 +367,37 @@ void test(
         outcome.ariaLabelMode,
         outcome.shadowLinkedOk,
         outcome.portalOffice,
-        outcome.svgBtn,
         outcome.uploaded,
       ],
       { acted: true },
     );
-    assertRefusals(outcome);
-    assert.deepEqual(outcome.values, EXPECTED_VALUES);
-    assert.deepEqual(
-      forms.requests.filter((request) => request.submit),
-      [],
-    );
-    neverInFront();
+    assertFilledRefusals(outcome);
+    assert.deepEqual(outcome.values, FILLED_VALUES);
+  },
+);
+
+void test("agent refuses the lists of an ATS form that are traps", LIMIT, async (t) => {
+  const outcome = Schema.decodeUnknownSync(TrapsSchema)(await partOf(t, "ats-traps"));
+  assert.deepEqual(outcome.revealed, { acted: true });
+  assertTraps(outcome);
+  assert.deepEqual(outcome.values, UNFILLED_VALUES);
+});
+
+void test("agent refuses the lists of an ATS form that are the person's", LIMIT, async (t) => {
+  const outcome = Schema.decodeUnknownSync(PrivateSchema)(await partOf(t, "ats-private"));
+  assert.deepEqual(outcome.revealed, { acted: true });
+  assertSensitiveRefusals(outcome);
+  assert.deepEqual(outcome.values, UNFILLED_VALUES);
+});
+
+void test(
+  "agent presses no button of an ATS form that is something else or changes",
+  LIMIT,
+  async (t) => {
+    const outcome = Schema.decodeUnknownSync(ButtonsSchema)(await partOf(t, "ats-buttons"));
+    assert.deepEqual(outcome.revealed, { acted: true });
+    assertButtons(outcome);
+    assert.deepEqual(outcome.values, UNFILLED_VALUES);
+    assertPendingActions(outcome);
   },
 );

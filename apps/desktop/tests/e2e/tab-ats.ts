@@ -1,6 +1,7 @@
 // What tab-host.ts runs for ats-fill.e2e.ts: tests playbook-allowed button reveals, guarded
 // React-Select, W3C ARIA, and Shadow DOM comboboxes, adversarial button/slot/shadow traps,
 // sensitive combobox refusal, real TabOwner abort, stubbed timers, CV upload, and submit refusal.
+// Each run opens the form anew, as all of it in one takes longer than a test may.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { actTab } from "@applycalm/browser-engine/act";
@@ -162,7 +163,7 @@ async function exerciseSafeCombos(
   const draftMatched = playbookFor([DRAFT_GREENHOUSE], "https://boards.greenhouse.io/acme/jobs/1");
   const draftPlaybook = draftMatched === undefined ? undefined : guardPlaybookOf(draftMatched);
   const takeover = await testTakeoverDuringDebounce(reader, tab, act, page);
-  return {
+  const results = {
     draftCombo: await pick("Location *", "London, UK", draftPlaybook),
     location: await pick("Location *", "London, UK"),
     missingSearchable: await pick("Location *", "Mars"),
@@ -180,17 +181,37 @@ async function exerciseSafeCombos(
     portalOffice: await pick("Portal office", "Amman"),
     readonlyMissing: await pick("Readonly picker", "Missing"),
   };
+  // Verify stubbed page setTimeout never hangs combobox polling.
+  await tab.executeJavaScript(
+    `window.__origTimeout = window.setTimeout; window.setTimeout = () => 0; undefined;`,
+  );
+  const stubbedTimeoutRes = await pick("Location *", "Nonexistent");
+  await tab.executeJavaScript(`window.setTimeout = window.__origTimeout; undefined;`);
+  return { ...results, stubbedTimeoutRes };
 }
 
-async function exerciseTrapCombos(
-  reader: PageReader,
-  tab: Electron.WebContents,
-  act: ActFn,
-  page: string,
-) {
-  const pick = async (name: string, option: string) =>
+/** The form at `page` in a tab of the agent's, and its acts there. */
+interface Form {
+  readonly reader: PageReader;
+  readonly tab: Electron.WebContents;
+  readonly page: string;
+  readonly act: ActFn;
+}
+
+const reveals = async ({ reader, act }: Form) =>
+  act({ kind: "click", ref: await refOf(reader, "button", "Apply for this job") });
+
+const picksIn =
+  ({ reader, act, page }: Form) =>
+  async (name: string, option: string) =>
     act({ kind: "select", ref: await refOf(reader, "combobox", name), option, means }, [page]);
-  const results = {
+
+/** Asks for an option in each list that is a trap. */
+async function triesTraps(form: Form) {
+  const revealed = await reveals(form);
+  const pick = picksIn(form);
+  return {
+    revealed,
     ambiguousPicker: await pick("Ambiguous picker", "Paris"),
     duplicateOption: await pick("Duplicate office", "Paris"),
     trap: await pick("Trap dropdown", "Anything"),
@@ -201,6 +222,17 @@ async function exerciseTrapCombos(
     disguisedShadowInner: await pick("Disguised list", "Shadow inner submit"),
     disguisedShadowOuter: await pick("Shadow outer submit", "Run"),
     disguisedSlottedOpt: await pick("Slotted option trap", "slot-opt"),
+    blankOption: await pick("Blank value picker", ""),
+    values: await readValues(form.tab),
+  };
+}
+
+/** Asks for an option in each list that is the person's. */
+async function triesPrivate(form: Form) {
+  const revealed = await reveals(form);
+  const pick = picksIn(form);
+  return {
+    revealed,
     dynamicSensitive: await pick("Extra details", "Cedar Bank"),
     legendSensitive: await pick("Legend details", "Oak Bank"),
     labelledSensitive: await pick("Labelledby option", "pass"),
@@ -220,17 +252,10 @@ async function exerciseTrapCombos(
     enPassSensitive: await pick("No.", "A99"),
     plainBankSensitive: await pick("Plain details", "Pine"),
     lazyBankSensitive: await pick("Lazy extra details", "Cedar Bank"),
-    blankOption: await pick("Blank value picker", ""),
     refusedPostCombo: await pick("Post on focus", "Atlas"),
     sensitive: await pick("Bank name", "Example Bank"),
+    values: await readValues(form.tab),
   };
-  // Verify stubbed page setTimeout never hangs combobox polling.
-  await tab.executeJavaScript(
-    `window.__origTimeout = window.setTimeout; window.setTimeout = () => 0; undefined;`,
-  );
-  const stubbedTimeoutRes = await pick("Location *", "Nonexistent");
-  await tab.executeJavaScript(`window.setTimeout = window.__origTimeout; undefined;`);
-  return { ...results, stubbedTimeoutRes };
 }
 
 async function exerciseDisguisedButtons(reader: PageReader, act: ActFn) {
@@ -326,13 +351,9 @@ async function fillBasics(reader: PageReader, tab: Electron.WebContents, act: Ac
   };
 }
 
-async function exerciseAtsForm(
-  reader: PageReader,
-  tab: Electron.WebContents,
-  page: string,
-  folder: string,
-) {
-  const act: ActFn = (step, confirmedSites = [page], playbook = TESTED_PLAYBOOK, mayDrive) =>
+const actsIn =
+  (reader: PageReader, page: string, folder: string): ActFn =>
+  (step, confirmedSites = [page], playbook = TESTED_PLAYBOOK, mayDrive) =>
     actTab(
       reader,
       {
@@ -344,10 +365,11 @@ async function exerciseAtsForm(
       },
       step,
     );
+
+/** Fills the whole form, and then asks for its Submit. */
+async function fillsForm({ reader, tab, page, act }: Form) {
   const basics = await fillBasics(reader, tab, act, page);
   const safeCombos = await exerciseSafeCombos(reader, tab, act, page);
-  const trapCombos = await exerciseTrapCombos(reader, tab, act, page);
-  const disguisedButtons = await exerciseDisguisedButtons(reader, act);
   const uploaded = await act({
     kind: "upload",
     ref: await refOf(reader, "button", "Resume/CV *"),
@@ -368,21 +390,20 @@ async function exerciseAtsForm(
     ref: await refOf(reader, "combobox", "Location *"),
     option: "Mars",
   });
+  return { ...basics, ...safeCombos, uploaded, submit, multiStepSubmit, values, incomplete };
+}
+
+/** Presses each button that is something else, and the ones that change while a press waits. */
+async function triesButtons(form: Form) {
   return {
-    ...basics,
-    ...safeCombos,
-    ...trapCombos,
-    ...disguisedButtons,
-    uploaded,
-    submit,
-    multiStepSubmit,
-    values,
-    incomplete,
-    pending: await pendingClicks(reader, tab),
+    revealed: await reveals(form),
+    ...(await exerciseDisguisedButtons(form.reader, form.act)),
+    values: await readValues(form.tab),
+    pending: await pendingClicks(form.reader, form.tab),
   };
 }
 
-export async function atsOfTab({ page, result }: Run): Promise<void> {
+async function onForm({ page, result }: Run, body: (form: Form) => Promise<unknown>) {
   const folder = join(dirname(result), "application");
   mkdirSync(folder, { recursive: true });
   writeFileSync(join(folder, "cv.pdf"), "%PDF-1.4 made-up CV");
@@ -399,10 +420,15 @@ export async function atsOfTab({ page, result }: Run): Promise<void> {
   const reader = pageReaderFor(opened.page);
   try {
     await navigateTab(opened.page, reader, page, { kind: "job-link" });
-    const outcome = await exerciseAtsForm(reader, opened.page, page, folder);
-    writeFileSync(result, JSON.stringify(outcome));
+    const act = actsIn(reader, page, folder);
+    writeFileSync(result, JSON.stringify(await body({ reader, tab: opened.page, page, act })));
   } finally {
     await reader.close();
     window.destroy();
   }
 }
+
+export const atsOfTab = (run: Run): Promise<void> => onForm(run, fillsForm);
+export const atsTrapsOfTab = (run: Run): Promise<void> => onForm(run, triesTraps);
+export const atsPrivateOfTab = (run: Run): Promise<void> => onForm(run, triesPrivate);
+export const atsButtonsOfTab = (run: Run): Promise<void> => onForm(run, triesButtons);
