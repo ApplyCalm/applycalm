@@ -12,6 +12,7 @@ import {
   RotateCw,
   X,
 } from "lucide-react";
+import type { TFunction } from "i18next";
 import { type ReactNode, use, useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Application, Tab } from "../preview/model.ts";
@@ -96,6 +97,10 @@ export function Tabs(props: TabsProps) {
             className={`flex h-8 max-w-56 items-center gap-1 rounded-t-control ps-3 ${(canClose?.(index) ?? true) ? "pe-1" : "pe-3"} ${scroll ? "min-w-28" : "min-w-0"} ${
               index === shown ? "border border-b-0 border-line bg-surface" : "hover:bg-lit"
             }`}
+            // The middle button closes a tab as its X does, as in T3 Code and a browser.
+            onAuxClick={(event) => {
+              if (event.button === 1 && (canClose?.(index) ?? true)) onClose?.(index);
+            }}
           >
             {/* A title that does not fit is cut at its own end, whatever the app's language. */}
             <button
@@ -119,7 +124,7 @@ export function Tabs(props: TabsProps) {
         title={whyNoNew ?? withShortcut(t, t("browser.newTab"), NEW_TAB)}
         aria-description={whyNoNew}
         data-part="new-tab"
-        className={`mb-1 ${DIMMED}`}
+        className={DIMMED}
         aria-disabled={whyNoNew === undefined ? undefined : true}
         onClick={onNew}
       />
@@ -133,6 +138,8 @@ interface DrivingProps {
   readonly reads?: boolean;
   /** The agent does nothing until the person answers its card. */
   readonly waits?: boolean;
+  /** Which tab it is in, where another one is on show. */
+  readonly away?: "first" | "other" | undefined;
 }
 
 const DRIVING = {
@@ -150,17 +157,32 @@ const DRIVING = {
 export const TOOLBAR =
   "@container/toolbar flex h-10 shrink-0 items-center gap-1 border-b border-line px-2 text-small";
 
-/** The signature: who drives the browser, the agent or the person (DESIGN.md). */
-export function DrivingMark({ agent, reads = false, waits = false }: DrivingProps) {
-  const { t } = useTranslation();
-  const agentDoes = waits ? "waits" : reads ? "reads" : "fills";
-  const does = agent ? agentDoes : "person";
-  const words = {
+/** What the mark says of the agent, with its tab where that is not the one on show. */
+function agentWords(t: TFunction, does: "fills" | "reads" | "waits", away: DrivingProps["away"]) {
+  const here = {
     fills: t("browser.agentDriving"),
     reads: t("browser.agentReading"),
     waits: t("browser.agentWaiting"),
-    person: t("browser.personDriving"),
-  }[does];
+  };
+  const first = {
+    fills: t("browser.agentDrivingFirst"),
+    reads: t("browser.agentReadingFirst"),
+    waits: t("browser.agentWaitingFirst"),
+  };
+  const other = {
+    fills: t("browser.agentDrivingOther"),
+    reads: t("browser.agentReadingOther"),
+    waits: t("browser.agentWaitingOther"),
+  };
+  return (away === undefined ? here : { first, other }[away])[does];
+}
+
+/** The signature: who drives the browser, the agent or the person (DESIGN.md). */
+export function DrivingMark({ agent, reads = false, waits = false, away }: DrivingProps) {
+  const { t } = useTranslation();
+  const agentDoes = waits ? "waits" : reads ? "reads" : "fills";
+  const does = agent ? agentDoes : "person";
+  const words = agent ? agentWords(t, agentDoes, away) : t("browser.personDriving");
   const { icon, look } = DRIVING[does];
   return (
     <span

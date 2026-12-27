@@ -921,6 +921,9 @@ The numbers from 972 to 979 are left for other branches.
 The numbers from 1000 to 1009 are left for other branches.
 1010. Done. A form begun in the browser of a new application keeps its tabs from another application's turn while it shows (`isFree` in `kept-tabs.ts`).
 1011. Tell the agent why its link opened no tab when ten are open. The tabs the person opened with the plus count toward the ten, and the agent hears nothing of that (`isFull` in `tab-views.ts`, `opened` in `tab.ts`).
+1012. Mark the agent's tab in the strip, so the person sees which one it works in without reading the driving mark (`Tabs` in `BrowserPane.tsx`).
+1013. Show that a full strip of tabs goes on past its edge, with a fade or arrows (`Tabs` in `BrowserPane.tsx`).
+1014. Keep room for the message under a button of an empty browser tab, so the button stays where it is as the message comes (`EmptyPane.tsx`).
 1000. Let the readers of other applications go on while a press for a list waits for its page. They wait up to six seconds now (`find-more.ts`, `job-readers.ts`).
 1001. Count only the list's own “Show more” as a way on. One in a column of filters counts too now (`more-controls.ts`).
 1002. Let “Read 40 more” go on after a Stop between opening the next page and noting it. It is refused now until the person presses “Open the page” (`find-reads.ts`).

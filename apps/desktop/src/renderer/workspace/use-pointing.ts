@@ -16,6 +16,8 @@ import { closeSide } from "./side-box.ts";
 interface Points {
   /** The application whose form this is about. */
   readonly at?: string | undefined;
+  /** The tab on show as it began, which the line of a trouble is about. */
+  readonly tab?: number | undefined;
   /** What was asked of the main process, while the person points. */
   readonly ask?: PageAskToPoint;
   readonly over?: PointedField | undefined;
@@ -86,7 +88,8 @@ function useSession(
     const change = (next: (now: Points) => Points) =>
       setPoints((now) => (now.ask === ask ? next(now) : now));
     return startsPointing(window.applycalm, ask, {
-      answered: (began) => change((now) => (began ? { ...now, began } : { at, trouble: "notYet" })),
+      answered: (began) =>
+        change((now) => (began ? { ...now, began } : { at, tab: now.tab, trouble: "notYet" })),
       over: (over) => change((now) => ({ ...now, over })),
       picked: (field) => {
         // The message may have been sent a moment before, and the next one names nothing yet.
@@ -98,7 +101,7 @@ function useSession(
         change((now) => ({ ...now, over: field, picked }));
       },
       ended: (why) => {
-        change(() => (why === "unread" ? { at, trouble: why } : OFF));
+        change(({ tab }) => (why === "unread" ? { at, tab, trouble: why } : OFF));
         if (why === "person") giveKeys(at, picked);
       },
       trouble: onTrouble,
@@ -106,22 +109,29 @@ function useSession(
   }, [ask, setPoints, onTrouble]);
 }
 
+interface Pane {
+  readonly application: string | undefined;
+  /** The tab on show. */
+  readonly tab: number | undefined;
+  /** Whether a page shows. */
+  readonly placed: boolean;
+}
+
 /**
- * Pointing at the page's fields for the message to `application`. `placed` says that a page shows.
- * With no application open there is no message to name a field in, so nothing begins.
+ * Pointing at the page's fields for the message to `application`. With none open there is no message
+ * to name a field in, so nothing begins.
  */
-export function usePointing(
-  application: string | undefined,
-  placed: boolean,
-  onTrouble: () => void,
-): Pointing {
+export function usePointing({ application, tab, placed }: Pane, onTrouble: () => void): Pointing {
   const [points, setPoints] = useState(OFF);
   const [{ sending = false, fields }] = useKept(boxes, application ?? "");
   const [edit] = useKept(edits, application ?? "");
   const blocked = edit !== undefined;
   // The outline would be on the pictures the agent takes of the page once it has the message.
   const allowed = placed && !sending && !blocked;
-  const left = points.at !== application || (points.ask !== undefined && !allowed);
+  const left =
+    points.at !== application ||
+    (points.ask !== undefined && !allowed) ||
+    (points.trouble !== undefined && points.tab !== tab);
   if (left && points !== OFF) setPoints(OFF);
   const { ask, over, trouble, picked = false, byKeys, began } = left ? OFF : points;
   const on = ask !== undefined;
@@ -142,7 +152,7 @@ export function usePointing(
       if (on) end();
       else if (application !== undefined) {
         closeSide(application);
-        setPoints({ at: application, ask: newAsk(application, linkNow()), byKeys: keys });
+        setPoints({ at: application, tab, ask: newAsk(application, linkNow()), byKeys: keys });
       }
     },
     end,

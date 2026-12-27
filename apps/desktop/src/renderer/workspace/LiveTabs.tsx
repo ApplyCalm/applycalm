@@ -1,4 +1,5 @@
 // The tabs of the live browser, and what the X of each says and asks (DESIGN.md).
+import { MOST_TABS } from "@applycalm/browser-engine/most-tabs";
 import { ConfirmDialog } from "@applycalm/ui";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
@@ -14,6 +15,8 @@ interface ClosingProps {
   readonly control: Control | undefined;
 }
 
+const fullWords = (t: TFunction) => t("browser.tabsFull", { most: MOST_TABS });
+
 /** Why a page stays or no tab opens, and what ends that. */
 function whyOf(t: TFunction, why: Trouble, control: Control | undefined): string {
   const fills = control !== undefined && "turnId" in control;
@@ -22,7 +25,7 @@ function whyOf(t: TFunction, why: Trouble, control: Control | undefined): string
     held: t("browser.closeHeld"),
     sending: t("browser.closeSending"),
     failed: t("browser.closeFailed"),
-    full: t("browser.tabsFull"),
+    full: fullWords(t),
     noTab: t("browser.newTabFailed"),
   }[why];
 }
@@ -58,7 +61,7 @@ export function LiveTabs({ state, onTrouble, closing, control }: LiveTabsProps) 
         return why && whyOf(t, why, control);
       }}
       onShow={show}
-      whyNoNew={state?.full ? t("browser.tabsFull") : undefined}
+      whyNoNew={state?.full ? fullWords(t) : undefined}
       onNew={closing.open}
       onClose={(index) => {
         const tab = tabs[index];

@@ -256,7 +256,7 @@ void test(
       const link = tabPage(app, links).getByRole("link", { name: "The job in a new tab" });
       assert.equal(await hand.taps(link), "sent");
       await until("the page of the link", () => findTab(app, forms.pageUrl("greenhouse")));
-      await shown(browserBar(page).getByText(say("browser.agentDriving")));
+      await shown(browserBar(page).getByText(say("browser.agentDrivingFirst")));
       assert.equal(await field.inputValue(), "Noor");
     } finally {
       await app.close();

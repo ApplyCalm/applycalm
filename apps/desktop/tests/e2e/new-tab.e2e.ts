@@ -4,6 +4,7 @@
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts new-tab
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
+import type { Locator, Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
 import { LIMIT, shown, STEP_MS, watchFront } from "./app.ts";
 import { browserBar, findTab, tabPage, toFill, turnsIn, untilEnded } from "./fill-steps.ts";
@@ -34,9 +35,24 @@ const ACCOUNT = forms.pageUrl("account");
 const FILL = filling(`${NAME} *`, "Rana", true);
 const submits = () => forms.requests.filter((request) => request.submit).length;
 
+/** The driving mark with these very words. */
+const mark = (page: Page, words: string) => browserBar(page).getByText(words, { exact: true });
+
+/** How far down the window the middle of `target` is. */
+async function middleOf(target: Locator) {
+  const box = await target.boundingBox();
+  assert.ok(box);
+  return box.y + box.height / 2;
+}
+
 /** A tab of the person's own beside the form the agent fills, which works on there alone. */
 async function besideTheAgent({ app, page, say, picture }: Looking) {
   await opensOwn(page, say, 2, 1);
+  const x = strip(page, say)
+    .last()
+    .getByRole("button", { name: say("browser.closeTab") });
+  const apart = (await middleOf(plus(page, say))) - (await middleOf(x));
+  assert.ok(Math.abs(apart) <= 1, `the plus stands ${apart} px off the X beside it`);
   // The form waits for the agent, so the tab offers the job's page alone.
   await shown(browserBar(page).getByRole("button", { name: say("browser.openJob") }));
   assert.equal(
@@ -48,12 +64,19 @@ async function besideTheAgent({ app, page, say, picture }: Looking) {
   await picture("beside-agent");
   await types(page, say, ACCOUNT, "Orchard Lane account");
   assert.equal(await nameOn(app, FORM), "Rana", "the agent's form is as it was");
-  await shown(browserBar(page).getByText(say("browser.agentDriving")));
+  // The bar is over the person's page, so it names the tab the agent is in.
+  await shown(mark(page, say("browser.agentDrivingFirst")));
   // Pointing is for the form's own tab, and the row says so.
   await browserBar(page)
     .getByRole("button", { name: say("point.start") })
     .click();
-  await shown(browserBar(page).getByText(say("point.notYet")), { timeout: STEP_MS });
+  const notYet = browserBar(page).getByText(say("point.notYet"));
+  await shown(notYet, { timeout: STEP_MS });
+  await picture("own-page");
+  await strip(page, say).first().getByRole("button").first().click();
+  await untilTabs(page, 2, 0);
+  await shown(mark(page, say("browser.agentDriving")));
+  assert.equal(await notYet.count(), 0, "what it says is untrue of the form's own tab");
 }
 
 /** Hand back from that tab has the agent work in the first one, which then shows. */
@@ -79,6 +102,7 @@ async function handsBack({ app, page, say, picture }: Looking) {
   await untilTabs(page, 1, 0);
   await shown(browserBar(page).getByText(say("browser.closedRefill")), { timeout: STEP_MS });
   await shown(browserBar(page).getByRole("button", { name: say("ready.openPage") }));
+  await shown(browserBar(page).getByText(say("browser.closedYourself")));
   await picture("no-page");
   await opensOwn(page, say, 2, 1);
   await types(page, say, ACCOUNT, "Orchard Lane account");
@@ -142,6 +166,8 @@ for (const look of LOOKS)
       try {
         await shown(browserBar(page).getByText(say("browser.noPage"), { exact: true }));
         assert.equal(await offers.count(), 0, "with no job yet there is nothing to open");
+        await shown(browserBar(page).getByText(say("browser.typeAbove")));
+        await picture("new-application");
         await send(page, say, link);
         await untilEnded(page, "ended");
         await shown(offers, { timeout: STEP_MS });
@@ -160,7 +186,7 @@ async function untilFull({ page, say, picture }: Looking) {
   for (let count = 3; count <= 10; count += 1) {
     await opensOwn(page, say, count, count - 1);
   }
-  const full = say("browser.tabsFull");
+  const full = say("browser.tabsFull", { most: "10" });
   await until("the plus that says why", async () =>
     (await plus(page, say).getAttribute("title")) === full ? true : undefined,
   );

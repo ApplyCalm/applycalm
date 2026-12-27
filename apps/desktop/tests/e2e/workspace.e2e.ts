@@ -361,7 +361,7 @@ const NEW_WORDS = {
   driving: "التحكم لك",
   address: "العنوان",
   back: "رجوع",
-  newTab: "علامة تبويب جديدة",
+  newTab: "تبويب جديد",
 } as const;
 
 void test("in ar, Add job opens a new application that asks for the job", LIMIT, async () => {
