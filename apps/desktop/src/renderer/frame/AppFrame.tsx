@@ -372,7 +372,7 @@ export function AppFrame({ screen, current, openId, state, children }: AppFrameP
   );
   // The page of a new application, where the card of a job from outside stands.
   const onNew = current === "workspace" && openId === undefined;
-  const { pages, waits } = useSignedPages(destinations(t, base), workingOn.rows, state.settings);
+  const { pages, waits } = useSignedPages(destinations(t, base), state.settings);
   const actions = { current: active, pages, close: commands.close, jobs, searches };
   const settled = useSettled();
   const listed = shownOrder(workingOn.rows, workingOn.folders, openId);

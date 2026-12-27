@@ -14,17 +14,23 @@ interface OpenAskedSiteProps extends Pick<Site, "at"> {
   readonly domain: string | undefined;
 }
 
-export function OpenAskedSite({ domain, at }: OpenAskedSiteProps) {
+interface OpenPageProps {
+  /** Opens the page, and gives false when it did not open. */
+  readonly open: () => Promise<boolean | undefined>;
+  /** The id of the words that say whose page it is, where several such buttons stand. */
+  readonly describedBy?: string;
+}
+
+/** The button alone, with the words for a page that did not open. */
+export function OpenPage({ open, describedBy }: OpenPageProps) {
   const { t } = useTranslation();
-  const open = useRunActions()?.openAskedSite;
   const [presses] = useState(latestMoves);
   const [failed, setFailed] = useState(false);
-  if (domain === undefined) return null;
   const press = async () => {
     const latest = presses.begin();
     setFailed(false);
     try {
-      const opened = await open?.({ domain, asked: at.toISOString() });
+      const opened = await open();
       if (latest()) setFailed(opened === false);
     } catch {
       if (latest()) setFailed(true);
@@ -32,7 +38,12 @@ export function OpenAskedSite({ domain, at }: OpenAskedSiteProps) {
   };
   return (
     <>
-      <Button size="small" icon={AppWindow} onClick={() => void press()}>
+      <Button
+        size="small"
+        icon={AppWindow}
+        aria-describedby={describedBy}
+        onClick={() => void press()}
+      >
         {t("site.open")}
       </Button>
       {failed ? (
@@ -42,4 +53,10 @@ export function OpenAskedSite({ domain, at }: OpenAskedSiteProps) {
       ) : null}
     </>
   );
+}
+
+export function OpenAskedSite({ domain, at }: OpenAskedSiteProps) {
+  const open = useRunActions()?.openAskedSite;
+  if (domain === undefined) return null;
+  return <OpenPage open={async () => open?.({ domain, asked: at.toISOString() })} />;
 }

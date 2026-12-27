@@ -37,6 +37,7 @@ import {
   listed,
   pageRow,
   signIs,
+  signOf,
   signs,
   waitsOf,
   working,
@@ -113,7 +114,7 @@ const lookOf = (page: Page, say: Say, name: string): Look => ({
 async function opensWaiting({ page, say, shot }: Look) {
   await setPageSize(page, USUAL);
   await goTo(page, "#applications");
-  await shown(pageRow(page, say, "applications").locator("[data-sign]"), { timeout: STEP_MS });
+  await shown(signOf(page, say, "applications"), { timeout: STEP_MS });
   await shot("needs-you");
   for (const [role, picture] of [
     ["Garden Planner", "stopped"],
@@ -143,7 +144,7 @@ async function opensWork({ page, say, shot }: Look, address: string): Promise<st
   await goTo(page, address);
   await send(page, say, LINK);
   const id = await until("the new application", () => shownId(page) || undefined);
-  await shown(pageRow(page, say, "workspace").locator("[data-sign]"), { timeout: STEP_MS });
+  await shown(signOf(page, say, "workspace"), { timeout: STEP_MS });
   await shot("works");
   return id;
 }
@@ -288,7 +289,10 @@ void test("the sidebar says what needs the person and what works", LIMIT, async 
     const look = lookOf(page, say, "en-light");
     await goTo(page, "#applications");
     await signIs(page, say, "applications", waitsOf(say));
-    assert.equal(await pageRow(page, say, "applications").locator("[data-sign]").innerText(), "3");
+    const three = signOf(page, say, "applications");
+    assert.equal(await three.innerText(), "3");
+    // The row leads to every application, and its count to the page of all that waits.
+    assert.equal(await three.getAttribute("href"), "#applications/turn");
     // The page of a new application asked Claude Code for its models, to name the one in use. So the
     // person knows that nobody is signed in before they send anything.
     const claude = say("settings.providers.names.claude");

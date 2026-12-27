@@ -6,6 +6,7 @@ import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import type { FeedItem } from "../preview/model.ts";
 import { Button, Icon } from "@applycalm/ui";
+import { NextWaiting } from "../turn/WaitingLinks.tsx";
 import { PageLink } from "./PageLink.tsx";
 import { useRunActions } from "./run-actions.ts";
 import { When } from "./When.tsx";
@@ -83,6 +84,7 @@ export function AppliedByItself({ item }: { readonly item: Item<"applied"> }) {
         <>
           <p className="text-small text-pretty text-ink-muted">{t("feed.appliedNext")}</p>
           <div className="flex flex-wrap items-center gap-2">
+            <NextWaiting />
             <PageLink icon={Briefcase} to="applications" words={t("feed.seeApplications")} />
             <PageLink icon={SquarePen} to="workspace/new" words={t("feed.another")} />
             <Button

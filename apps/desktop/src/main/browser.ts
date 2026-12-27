@@ -27,6 +27,7 @@ import {
   TabIndexSchema,
 } from "../shared/browser.ts";
 import { ApplicationIdSchema, SearchLinkSchema } from "../shared/job.ts";
+import { openApplication } from "../shared/open-application.ts";
 import { runsOf } from "@applycalm/core/runs";
 import { searchAddress } from "./job-search.ts";
 import type { ServedProfiles } from "./browser-profiles-ipc.ts";
@@ -118,14 +119,13 @@ function serveBar(window: BrowserWindow, now: () => BrowserTab | undefined, byPe
   handle(window, CHANNELS.setTabLook, LookSchema, (look) => now()?.look(look));
 }
 
-/** Tells `open` of the application whose Workspace the window shows, or of none. */
+/** Tells `open` of the application the window has open, or of none. */
 function followApplication(window: BrowserWindow, open: (application?: number) => void) {
   const follow = (url: string, inPage: boolean) => {
     const { hash } = new URL(url);
     // After a reload Settings has no application behind it to return to.
     if (inPage && (hash === "#settings" || hash.startsWith("#settings/"))) return;
-    const id = /^#workspace\/(\d{1,9})$/.exec(hash)?.[1];
-    open(id === undefined ? undefined : Number(id));
+    open(openApplication(hash));
   };
   window.webContents.on("did-navigate", (_event, url) => follow(url, false));
   window.webContents.on("did-navigate-in-page", (_event, url, mainFrame) => {

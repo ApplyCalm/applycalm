@@ -1,0 +1,74 @@
+// The addresses of Your turn, and where something that waits is opened from the rest of the app.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import type { Listed, Waiting } from "../../../src/renderer/preview/model.ts";
+import { waitingNow } from "../../../src/renderer/frame/waiting-now.ts";
+import {
+  nextStep,
+  placeOf,
+  placeShown,
+  rowShown,
+  turnInRoute,
+  turnRoute,
+  waitingRoute,
+} from "../../../src/renderer/turn/turn-route.ts";
+
+const NOW = new Date("2026-12-28T10:00:00.000Z");
+const listed = (id: string, waiting: Waiting): Listed => ({
+  id,
+  waiting,
+  role: `Role ${id}`,
+  company: `Company ${id}`,
+  status: "needsYou",
+  changed: NOW,
+});
+const now = (...workingOn: Listed[]) => waitingNow({ workingOn, now: NOW });
+
+void test("an address of the page names a place and what is open there", () => {
+  assert.deepEqual(turnInRoute("applications/turn"), {});
+  assert.deepEqual(turnInRoute("applications/turn/ready"), { kind: "ready" });
+  assert.deepEqual(turnInRoute(turnRoute("addresses", "7")), { kind: "addresses", id: "7" });
+  assert.deepEqual(turnInRoute("applications/turn/elsewhere"), {});
+  assert.equal(turnInRoute("applications/7"), undefined);
+  assert.equal(turnInRoute("applications/turned"), undefined);
+});
+
+void test("one that waits opens itself, and several open the page", () => {
+  assert.equal(waitingRoute(now()), undefined);
+  assert.equal(waitingRoute(now(listed("4", "site"))), "workspace/4");
+  assert.equal(waitingRoute(now(listed("4", "site"), listed("5", "fit"))), "applications/turn");
+});
+
+void test("a notification opens its own kind while several wait, or else its application", () => {
+  const several = now(listed("4", "site"), listed("5", "question"));
+  assert.equal(placeOf(several, "5"), "applications/turn/questions/5");
+  assert.equal(placeOf(several, "4"), "applications/turn/addresses");
+  assert.equal(placeOf(several, "9"), "workspace/9");
+  assert.equal(placeOf(now(listed("5", "question")), "5"), "workspace/5");
+});
+
+void test("the application the person just finished is not the next step", () => {
+  const several = now(listed("4", "site"), listed("5", "question"));
+  assert.equal(nextStep(several, "4"), "workspace/5");
+  assert.equal(nextStep(now(listed("4", "site")), "4"), undefined);
+  assert.equal(nextStep(several, "9"), "applications/turn");
+});
+
+void test("a place stays until it is empty, then the next one with something comes", () => {
+  const waits = now(listed("1", "cvChanges"), listed("2", "ready"));
+  assert.equal(placeShown(undefined, waits), "changes");
+  assert.equal(placeShown("addresses", waits), "changes");
+  assert.equal(placeShown("ready", waits), "ready");
+  assert.equal(placeShown("questions", waits), "ready");
+  assert.equal(placeShown("rest", waits), "changes");
+  assert.equal(placeShown("ready", now()), undefined);
+});
+
+void test("the application in hand stays, and the one at its place follows it", () => {
+  const rows = now(listed("1", "question"), listed("2", "question"), listed("3", "question"));
+  assert.deepEqual(rowShown(rows, { id: "2", at: 0 }), { id: "2", at: 1 });
+  assert.deepEqual(rowShown(rows, { id: "9", at: 1 }), { id: "2", at: 1 });
+  assert.deepEqual(rowShown(rows, { id: "9", at: 7 }), { id: "3", at: 2 });
+  assert.deepEqual(rowShown(rows, undefined), { id: "1", at: 0 });
+  assert.equal(rowShown([], { id: "9", at: 7 }), undefined);
+});

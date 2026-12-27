@@ -302,6 +302,11 @@ async function inTheLine({ page, say, language, picture }: Way) {
   // The sidebar's Workspace row leads to the application at work, which changes meanwhile.
   const row = (id: string) => working(page).locator(`a[href$="${id.slice(1)}"]`);
   for (const id of ids) await shown(row(id), { timeout: STEP_MS });
+  // The search's page leads to both on one page, as each waits for its yes.
+  const waits = main(page).locator("[data-part=search-waits]");
+  const all = waits.getByRole("link", { name: say("turn.see"), exact: true });
+  await shown(all, { timeout: STEP_MS });
+  assert.equal(await all.getAttribute("href"), "#applications/turn");
   await picture("in-line");
   // Each still asks about its employer's address before anything is typed.
   for (const [at, id] of ids.entries()) {

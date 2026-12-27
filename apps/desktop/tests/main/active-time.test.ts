@@ -91,6 +91,12 @@ void test("only the Workspace of an application is one's, and a page with no add
   assert.equal(applicationAt("applycalm://app/index.html#workspace/7"), 7);
   assert.equal(applicationAt("applycalm://app/index.html#applications/7"), undefined);
   assert.equal(applicationAt("applycalm://app/index.html#workspace/7x"), undefined);
+  // The page Your turn opened to look at the address of one application is that one's.
+  assert.equal(applicationAt("applycalm://app/index.html#applications/turn/addresses/7"), 7);
+  assert.equal(
+    applicationAt("applycalm://app/index.html#applications/turn/questions/7"),
+    undefined,
+  );
   assert.equal(applicationAt(""), undefined);
 });
 

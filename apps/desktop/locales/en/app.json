@@ -2675,6 +2675,78 @@
       "ready": "Ready"
     }
   },
+  "turn": {
+    "title": "Your turn",
+    "waits_one": "{{n}} thing waits for you.",
+    "waits_other": "{{n}} things wait for you.",
+    "goesOn": "The agent goes on with the rest.",
+    "kindsLabel": "What waits for you",
+    "kinds": {
+      "addresses": "Addresses",
+      "changes": "CV changes",
+      "questions": "Questions",
+      "ready": "Ready to submit",
+      "rest": "Other steps"
+    },
+    "heads": {
+      "addresses": "Are these the real employers?",
+      "changes": "Changes to your CV",
+      "questions": "Questions from the form",
+      "ready": "Forms ready to submit",
+      "rest": "Other steps that need you"
+    },
+    "hints": {
+      "addresses": "The agent types nothing about you on a site before you say yes.",
+      "changes": "Keep or drop each change, then approve the CV.",
+      "questions": "The agent goes on with the form once you answer.",
+      "ready": "Read each form, then press Submit on the site yourself.",
+      "rest": "Open an application to see what it needs."
+    },
+    "reached": "Reached from the job you chose",
+    "reachedHint": "A page of the job led to each address. Tick the ones you know. If you are not sure, open the page first.",
+    "check_one": "Check this one closely",
+    "check_other": "Check these closely",
+    "changed": "This address changed after you ticked it. Look at the new one.",
+    "closePage": "Close page",
+    "confirm_one": "Yes, this one is the employer",
+    "confirm_other": "Yes, these {{n}} are the employers",
+    "confirmNone": "Tick an address first",
+    "confirming": "Confirming",
+    "doubts": {
+      "takenBack": "You took back your yes to this site before.",
+      "found": "The agent found this job itself. You did not give its link.",
+      "notLinked": "No page the agent read for this job links to this address.",
+      "notKnown": "ApplyCalm did not keep how the agent came to this address.",
+      "noName": "The name {{company}} is not in this address.",
+      "noEmployer": "ApplyCalm does not know the employer's name yet."
+    },
+    "said": {
+      "yes_one": "{{n}} employer confirmed. The agent goes on there.",
+      "yes_other": "{{n}} employers confirmed. The agent goes on there.",
+      "no": "The agent types nothing on the site for {{name}}. It looks for the right one.",
+      "changed": "The address for {{name}} changed before your answer. The new one waits for your yes.",
+      "failed": "Your answer for {{name}} could not be saved. Try again.",
+      "dismiss": "Close this message"
+    },
+    "place": "{{at}} of {{total}}",
+    "previous": "Previous",
+    "next": "Next",
+    "openApplication": "Open application",
+    "unread": "This application could not be read here. Open it to go on.",
+    "empty": {
+      "title": "Nothing waits for you",
+      "works": "The agent is working on this application:",
+      "line_one": "{{n}} application waits for the agent.",
+      "line_other": "{{n}} applications wait for the agent.",
+      "idle": "The agent has nothing to work on now. Find a job to start an application.",
+      "applications": "See applications",
+      "find": "Find jobs"
+    },
+    "see": "See all that waits",
+    "seeNext": "Go to the next step",
+    "inSearch_one": "{{n}} application from this search waits for you.",
+    "inSearch_other": "{{n}} applications from this search wait for you."
+  },
   "posting": {
     "closed": "Posting closed"
   },
