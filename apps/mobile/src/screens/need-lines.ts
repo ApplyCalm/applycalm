@@ -6,10 +6,12 @@ export type NeedLine =
   | Need["kind"]
   | "otherSite"
   | "refill"
+  | "siteAgain"
   | "emailMade"
   | "packMade"
   | "onComputer";
 
+const GONE = { refill: "refill", site: "siteAgain" } as const;
 const MADE = { email: "emailMade", pack: "packMade" } as const;
 
 /** Whether the person already asked for the next turn, so what stopped the agent needs them no more. */
@@ -18,8 +20,9 @@ export const askedOn = (kind: Need["kind"] | null, inLine: true | undefined): bo
 
 /** What the row of an application says under its name, a line for each. */
 export function needLines(need: Need): readonly NeedLine[] {
-  const { kind, otherSite, made, refill, onComputer } = need;
-  const named = refill === true ? "refill" : otherSite === true ? "otherSite" : kind;
+  const { kind, otherSite, made, gone, onComputer } = need;
+  const own = otherSite === true ? "otherSite" : kind;
+  const named = gone === undefined ? own : GONE[gone];
   return [
     made === undefined ? named : MADE[made],
     ...(onComputer === true ? (["onComputer"] as const) : []),

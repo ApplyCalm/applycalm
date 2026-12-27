@@ -812,16 +812,12 @@ The numbers from 648 to 684 and from 687 to 694 are left for other branches.
 
 885. Keep a CV import when the person leaves its page. Each visit starts a new one now, and the files and entries of the last are gone (`ImportScreen.tsx`, `cv-import-ipc.ts`).
 886. Done. The row of an application whose agent stopped says "Agent stopped" in the sidebar and the Applications list, under Needs you.
-887. Give every reason a run ends with its own button: My profile for an entry kept out of CVs, a new application where the text asks for one (`run-fixes.ts`). Give Settings and My profile a link wherever a text names them, as in `RunNotice.tsx`, `ModelsStatus.tsx` and `CvChanges.tsx`.
-888. Lead on from a filled form whose page closed with the app. "Review the form" answers that the page is no longer open, and nothing opens it again (`Cards.tsx`).
-889. Done. The phone's card of a stopped run has its next step: a button that opens the sheet for a job link, the time a usage limit resets, or where on the computer to sign in.
-886. Mark the row of an application whose agent stopped, as the phone does. It looks the same as one at work now (`NextStep.tsx`, `preview/model.ts`).
 887. Done. An entry kept out of CVs has "Open My profile", and an end whose words ask for a new application has "Start a new application". The agent menu, the CV card and the import link to the page of Settings or My profile that their words name.
 888. Done. Once its page closed with the app, the ready card says so, and that the site may have kept some of what was filled in. "Open the form's page" opens it with nothing filled in, and "Fill the form again" has the agent fill it and stop before Submit. Neither happens without a press, and no fill is offered once a form may have been sent.
-889. Give the phone's card of a stopped run its next step: the sheet for a link, the time a usage limit resets, and where on the computer to sign in (`StoppedCard.tsx`).
+889. Done. The phone's card of a stopped run has its next step: a button that opens the sheet for a job link, the time a usage limit resets, or where on the computer to sign in.
 890. Make the "+" beside the browser's tabs open a tab, and give "No page open" a button for the job's page (`BrowserPane.tsx`, `LiveBrowser.tsx`).
 891. Done. Try again stands beside each page or menu that could not be read (`ReadFailed.tsx`), and no such text asks for a restart. The two rows in the providers' settings (`LimitRow.tsx`, `ToolSetupRows.tsx`) still ask to open the page again.
-892. Done. "The agent stopped here and asked you for nothing" ends the feed after such a turn, with Continue.
+892. Done. "The agent stopped before it finished" ends the feed after such a turn, with Continue.
 893. Done. Once a form may have been sent, "Mark as applied" is the one main action, and the ready card is a quiet record titled "What was filled in".
 894. Done on the computer: the line and the strip over the message box link to each application that holds a page. The phone's `LineCard.tsx` is left.
 895. Let the person read a posting before Start in Employers, and open the posting from the record of an application (`EmployerJobs.tsx`, `Record.tsx`).
@@ -832,8 +828,6 @@ The numbers from 648 to 684 and from 687 to 694 are left for other branches.
 900. Done. The phone's live page has the room: one slim line while it is not connected, the company in its title, the site on one line, and only buttons that can do something.
 901. Go back to the application that waits once a CV added from it is saved. Save leads to My profile now (`ImportScreen.tsx`).
 902. Done. An application that waits for a CV says "Needs you" in its header, and its row says "Add a CV".
-903. Retitle the "Ready to submit" card once the application is sent, and take its button away (`Cards.tsx`).
-902. Say "Needs you" on an application that waits for a CV, in its header and on its row in the sidebar. It says "In progress" now. Do it with Next 881.
 903. Done. The card is titled "What was filled in" once the application is sent, and has no button.
 904. Say on the site card that many employers use an outside service for their forms, and what each answer leads to, on both apps. The owner approves the words.
 905. Done. The phone's live page has the site card's two answers under a page of that site.
@@ -884,12 +878,12 @@ The numbers from 648 to 684 and from 687 to 694 are left for other branches.
 950. Say "Try again" on the phone once a CV was added to an application that waited for one. The phone still says that a CV is missing (`endedOf` in `phone-job.ts`).
 951. Give the command line a word for an application that goes on by itself at its limit's reset. It says "Waits its turn" now, as its answer has no field for the time. Once such a wait lapsed, `start --wait` ends with the old failure, and has to say that the app asks before it goes on (`command/stage.ts`).
 952. Count a failure as told at the start of the app while its application still waits for a limit's reset. When the person calls that wait off after a restart, a notification tells them of the old failure again (`oldNews` in `notices.ts`).
-939. Say on the "Site" chip of an application that the person took back their yes in Settings. It still reads "Confirmed" then (`live-portal.ts`, `Facts.tsx`).
-939. Done. Say on the "Site" chip of an application that the person took back their yes in Settings. It still reads "Confirmed" then (`live-portal.ts`, `Facts.tsx`).
-940. Mark an application that stopped before its end in the sidebar, with what it asks for next. It shows its age alone now (`NextStep.tsx`). It belongs with the other signs of the sidebar.
-941. Say the next step beside each name in the "no room" list, so the person knows which one to finish first (`RoomHolders.tsx`).
-942. Shorten "Fill the form again" and "Open the form's page", so the two buttons share a row in a narrow pane (`ReadyActions.tsx`).
+953. Done. Say on the "Site" chip of an application that the person took back their yes in Settings. It reads "Confirm site" then, and the row asks for the same (`live-portal.ts`, `attention.ts`).
+954. Say on its row that an application waits for Continue after a turn that ended without asking anything. The feed and the phone say it, and the row shows its age alone (`live-stands.ts`, `nextStep` in core's `next-step.ts`).
+955. Say the next step beside each name in the "no room" list, so the person knows which one to finish first (`RoomHolders.tsx`).
+956. Shorten "Fill the form again" and "Open the form's page", so the two buttons share a row in a narrow pane (`ReadyActions.tsx`).
+957. Say on the phone's page of an application that its form is to be filled again on the computer. The phone's lists say it, and the page itself only says to go on there (`waits.ts`, `head-line.ts`).
 
-The numbers from 953 to 962 are left for other branches.
+The numbers from 958 to 962 are left for other branches.
 
 963. Give the first read after Hand back something to compare with. The turn before forgot its read (Next 939), so on a page that blocks its fields for a moment that read waits less for them (`lostRef` in `settled.ts`), and it can show filled values as hidden. The next read is right again.

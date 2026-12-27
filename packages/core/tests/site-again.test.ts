@@ -1,9 +1,10 @@
-// The site card asked once more after the person took their yes back in Settings (Next 939).
+// The site card asked once more after the person took their yes back in Settings (Next 953).
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Effect } from "effect";
 import { statusOf } from "../src/applications.ts";
-import { handOff, noteClosedPages } from "../src/fill.ts";
+import { noteClosedPages } from "../src/closed-pages.ts";
+import { handOff } from "../src/fill.ts";
 import { dueTurn } from "../src/fit.ts";
 import { keepMessage } from "../src/messages.ts";
 import { readyStands } from "../src/page-waits.ts";

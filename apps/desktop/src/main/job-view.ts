@@ -8,7 +8,7 @@ import type { JobView } from "../shared/job.ts";
 import { linkOnly } from "../shared/shown-agent.ts";
 import { listedOf } from "./applications-view.ts";
 import { withAshbyMarked } from "./ashby-form.ts";
-import { formShown } from "./form-page.ts";
+import { formShown, needsShown } from "./form-page.ts";
 import { tailoredView } from "./cv-approve.ts";
 import { familyView } from "./family-view.ts";
 import type { JobServices } from "./job-ipc.ts";
@@ -68,6 +68,7 @@ export async function jobView(services: JobServices, id: number): Promise<JobVie
   const derives = kept === null && stored.fit !== null;
   const family = await workspace(familyView(id, (one) => runs.goingOn(one) || runs.working(one)));
   const twoModels = await twoModelsOffer(services, id);
+  const form = await formShown(workspace, id, stored.runs, services.formTab(id));
   return {
     application: listedOf(stored.application),
     appliedAt: stored.appliedAt,
@@ -91,7 +92,7 @@ export async function jobView(services: JobServices, id: number): Promise<JobVie
     ...dueShown(stored, runs.touched(id), place),
     ...(askedNothing(stored.runs) ? { askedNothing: true as const } : {}),
     goingOn: runs.goingOn(id),
-    ...(stored.needs === undefined ? {} : { needs: stored.needs }),
+    ...needsShown(stored, form),
     ...(await limitShown(services, stored)),
     ...(await fallbackShown(services, stored)),
     messages: stored.messages,
@@ -99,7 +100,7 @@ export async function jobView(services: JobServices, id: number): Promise<JobVie
     canClear: stored.canClear,
     ...(stored.answerFiles.length === 0 ? {} : { answerFiles: stored.answerFiles }),
     takesPictures: stored.takesPictures,
-    ...(await formShown(workspace, id, stored.runs, services.formTab(id))),
+    ...form,
     formPictures: await keptFormPictures(files.folder, id),
     heldOpen,
     heldWaiting,

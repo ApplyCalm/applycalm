@@ -99,9 +99,10 @@ const waitingIn = (shape: Parameters<typeof view>[1], events: readonly FeedEvent
 
 void test("a form whose page closed is never ready: the header and the sidebar say to fill it again", () => {
   assert.equal(waitingIn({ status: "ready" }), "ready");
-  assert.equal(waitingIn({ status: "needsYou", formGone: true }), "refill");
+  assert.equal(waitingIn({ status: "needsYou", formGone: true, needs: "refill" }), "refill");
   // A form that may have been sent is looked for first, and not filled again.
-  assert.equal(waitingIn({ status: "needsYou", formGone: true }, [MAYBE]), "form");
+  const looked = waitingIn({ status: "needsYou", formGone: true, needs: "form" }, [MAYBE]);
+  assert.equal(looked, "form");
   const refused = [
     { kind: "site", address: `https://${SITE}/kestrel`, domain: SITE, at: at(36) },
     { kind: "siteAnswer", confirmed: false, at: at(37) },
@@ -125,8 +126,12 @@ void test("a site taken back leaves one way on, and is confirmed no more", () =>
     const card = feed.find((item) => item.kind === "ready");
     return [siteConfirmed, waiting, card?.kind === "ready" ? card.gone : undefined];
   };
-  assert.deepEqual(shown({ formGone: true }), [true, "refill", "fills"]);
-  assert.deepEqual(shown({ formGone: true, siteTaken: true }), [false, "site", "siteTaken"]);
+  assert.deepEqual(shown({ formGone: true, needs: "refill" }), [true, "refill", "fills"]);
+  assert.deepEqual(shown({ formGone: true, siteTaken: true, needs: "siteAgain" }), [
+    false,
+    "site",
+    "siteTaken",
+  ]);
   assert.deepEqual(shown({ siteTaken: true }), [false, "ready", undefined]);
 });
 

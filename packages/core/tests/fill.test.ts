@@ -10,11 +10,9 @@ import {
   handOff,
   keepAttached,
   keepFilled,
-  noteClosedPages,
   noteFormGone,
 } from "../src/fill.ts";
 import { dueByAnswers, dueTurn } from "../src/fit.ts";
-import { listApplications } from "../src/applications.ts";
 import { loadProfile, saveProfile } from "../src/profile.ts";
 import { keepMessage, startsOnMessage, takeMessages, toldMessages } from "../src/messages.ts";
 import { answerQuestion, askQuestion } from "../src/questions.ts";
@@ -270,27 +268,6 @@ void test("a form that may have been sent, or whose application left work, is no
     await atTime(folder, NOW + 4 * MINUTE, noteMaybeSent(application, "apply.kestrel.example"));
     assert.equal(await atTime(folder, NOW + 5 * MINUTE, fillAgain(application)), false);
     assert.equal(await inStore(folder, dueTurn(application)), "none");
-  }));
-
-void test("a form that waited as ready when the app closed waits on the person, once, and moves no row", () =>
-  inFolder(async (folder) => {
-    const { application, fill } = await handedReady(folder);
-    await atTime(folder, NOW + MINUTE, endRun(fill, "ended"));
-    const changed = async () =>
-      (await inStore(folder, listApplications)).map(({ status: is, updatedAt }) => [is, updatedAt]);
-    const [[, before] = []] = await changed();
-    for (const minute of [2, 3]) await atTime(folder, NOW + minute * MINUTE, noteClosedPages);
-    assert.deepEqual(await changed(), [["needs_you", before]]);
-    const noted = [{ kind: "pageClosed", at: iso(NOW + 2 * MINUTE) }];
-    assert.deepEqual((await lastEvents(folder, application, 2))?.slice(1), noted);
-    assert.equal(await inStore(folder, dueTurn(application)), "none", "nothing starts by itself");
-    assert.equal(await atTime(folder, NOW + 4 * MINUTE, fillAgain(application)), true);
-    const next = await atTime(folder, NOW + 5 * MINUTE, startRun(application, "codex"));
-    await atTime(folder, NOW + 6 * MINUTE, handOff(next, READY));
-    assert.deepEqual(
-      (await changed()).map(([is]) => is),
-      ["ready"],
-    );
   }));
 
 void test("a fill that takes a tab without the form notes it as gone once, and one with nothing filled notes nothing", () =>

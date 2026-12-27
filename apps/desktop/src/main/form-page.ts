@@ -5,11 +5,12 @@ import type { Resolve } from "@applycalm/browser-engine/guard/public";
 import { onConfirmedSite } from "@applycalm/browser-engine/guard/site";
 import { publicOrFailed } from "@applycalm/browser-engine/navigate";
 import { siteSettled } from "@applycalm/core/fork-hold";
-import { formOver } from "@applycalm/core/page-waits";
+import { formOver, readyAs } from "@applycalm/core/page-waits";
 import { confirmedSite } from "@applycalm/core/runs";
 import type { JobView } from "../shared/job.ts";
 import type { FormPress } from "../shared/sent-form.ts";
 import { LOOKUP_MS } from "./asked-site.ts";
+import type { StoredJob } from "./stored-job.ts";
 import type { Workspace } from "./workspace.ts";
 
 /** What the browser has in the first tab of an application, where its form is. */
@@ -96,6 +97,19 @@ export async function formShown(
   if (site === undefined) return { ...gone, siteTaken: true };
   const open = tab !== undefined && formOpen(site.form, site.sites, tab);
   return { ...gone, ...(open && gone.formGone ? { formOpen: true } : {}) };
+}
+
+/**
+ * What an application stands still for: `needs`, by core's rule, or a form that waits as ready in a
+ * page lost while the app ran, as with a change of its browser profile, which core has no note of.
+ */
+export function needsShown(
+  { application, runs, needs }: Pick<StoredJob, "application" | "runs" | "needs">,
+  { formGone: gone, siteTaken }: Awaited<ReturnType<typeof formShown>>,
+): Pick<JobView, "needs"> {
+  const lost = gone && application.status === "ready" && readyAs(runs) === "ready";
+  const asks = needs ?? (lost ? (siteTaken ? "siteAgain" : "refill") : undefined);
+  return asks === undefined ? {} : { needs: asks };
 }
 
 /** The form of `application` and the confirmed sites, while the person's yes to its site stands. */

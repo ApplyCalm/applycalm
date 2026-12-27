@@ -1,9 +1,9 @@
 // What the last quit, crash or lost power left half done in the workspace, settled as the app starts.
 import { rm } from "node:fs/promises";
 import { dirname } from "node:path";
+import { noteClosedPages } from "@applycalm/core/closed-pages";
 import { sweepOriginals } from "@applycalm/core/cv-originals";
 import { putBackKept, wipeDeleted } from "@applycalm/core/delete";
-import { noteClosedPages } from "@applycalm/core/fill";
 import { endWorkingRuns, type GoesOn, goesOn } from "@applycalm/core/resume";
 import { endSideQuestions } from "@applycalm/core/side-chat";
 import { recoverApprovals } from "./cv-recover.ts";

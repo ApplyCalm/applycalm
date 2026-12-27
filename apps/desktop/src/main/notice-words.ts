@@ -4,14 +4,14 @@ import type { TFunction } from "i18next";
 import type { Settings } from "../shared/settings.ts";
 
 /** What the words of a wait need beside its kind. */
-export type Beside = "otherSite" | "suggestion" | "refill";
+export type Beside = "otherSite" | "suggestion" | "gone";
 
 /** Those of `waits` that it has. */
-export const besideKind = ({ otherSite, suggestion, refill }: Pick<Attention, Beside>) => ({
+export const besideKind = ({ otherSite, suggestion, gone }: Pick<Attention, Beside>) => ({
   ...(otherSite === true ? { otherSite } : {}),
   // The agent suggests a new application, which is no permission it needs.
   ...(suggestion === true ? { suggestion } : {}),
-  ...(refill === true ? { refill } : {}),
+  ...(gone === undefined ? {} : { gone }),
 });
 
 interface Named {
@@ -29,9 +29,10 @@ export function aboutWords(t: TFunction, { role, company }: Named): string {
 /** The title and the words of a notification about an application that waits on `waits`. */
 export function noticeWords(
   t: TFunction,
-  { kind, otherSite, suggestion, refill }: Pick<Attention, "kind" | Beside>,
+  { kind, otherSite, suggestion, gone }: Pick<Attention, "kind" | Beside>,
   named: Named,
 ) {
+  const closed = { refill: t("notice.refill"), site: t("notice.siteAgain") };
   const titles: Record<AttentionKind, string> = {
     approval: suggestion === true ? t("notice.suggestion") : t("notice.approval"),
     question: t("notice.question"),
@@ -39,7 +40,7 @@ export function noticeWords(
     fit: t("notice.fit"),
     cvChanges: t("notice.cvChanges"),
     helper: t("notice.helper"),
-    form: refill === true ? t("notice.refill") : t("notice.form"),
+    form: gone === undefined ? t("notice.form") : closed[gone],
     ready: t("notice.ready"),
     agent: t("notice.agent"),
     failed: t("notice.failed"),

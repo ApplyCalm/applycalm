@@ -26,9 +26,12 @@ export const askFields = {
   /**
    * What it stands still for that no card may ask, by the rule the phones are told by: its agent
    * failed, it needs a CV or a provider first, or a form waits (core's attention.ts). "again" is one
-   * that waited for a CV the person added since.
+   * that waited for a CV the person added since. "refill" is a filled form whose page closed, and
+   * "siteAgain" one whose site they confirm again first.
    */
-  needs: Schema.optionalKey(Schema.Literals(["failed", "agent", "form", "again"])),
+  needs: Schema.optionalKey(
+    Schema.Literals(["failed", "agent", "form", "again", "refill", "siteAgain"]),
+  ),
   /** Whether its agent waits for a yes before each step, where the person picked that here. */
   stepMode: Schema.optionalKey(StepMode),
   /** When the person added it, where an agent suggested it. */

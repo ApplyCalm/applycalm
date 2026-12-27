@@ -3,7 +3,8 @@
 // rule 8).
 import assert from "node:assert/strict";
 import { mock, test } from "node:test";
-import { handOff, noteClosedPages } from "@applycalm/core/fill";
+import { noteClosedPages } from "@applycalm/core/closed-pages";
+import { handOff } from "@applycalm/core/fill";
 import type { NeedsYou } from "@applycalm/core/phone-link/messages";
 import { endRun, runsOf, startRun } from "@applycalm/core/runs";
 import { setSettled } from "@applycalm/core/settle";
@@ -71,7 +72,7 @@ void test("a form that waited as ready when the app closed is to be filled again
     await workspace(noteClosedPages);
     desk.access.jobChanged(application);
     const [row] = (await hearsList(phone)).waiting;
-    assert.deepEqual([row?.kind, row?.refill, row?.onComputer], ["form", true, true]);
+    assert.deepEqual([row?.kind, row?.gone, row?.onComputer], ["form", "refill", true]);
   }));
 
 const ASIDE = {

@@ -12,6 +12,13 @@ const provider: FeedEvent = { kind: "provider", provider: "acme.example", at: at
 const asks = { kind: "question", question: "Which city?", draft: "", saveable: true } as const;
 const question: FeedEvent = { ...asks, number: 1, at: at(6) };
 
+const handed = (reason: "ready_to_submit"): FeedEvent => ({
+  kind: "handoff",
+  reason,
+  message: "Read it, then submit.",
+  at: at(8),
+});
+
 type Needs = NonNullable<JobView["needs"]>;
 const job = (needs: Needs | undefined, last: FeedEvent, more: Partial<JobView> = {}): JobView => ({
   ...view([run([last], "failed")], { fillDue: false }),
@@ -28,6 +35,22 @@ void test("a stopped agent, a missing CV and a provider to confirm each need the
   assert.deepEqual(shown(job("agent", noCv)), ["noCv", "needsYou"]);
   assert.deepEqual(shown(job("agent", provider)), ["provider", "needsYou"]);
   assert.deepEqual(shown(job("form", stopped)), ["form", "needsYou"]);
+});
+
+void test("a form whose page closed asks to be filled again, or for its site first, by core's word", () => {
+  const gone: Partial<JobView> = { formGone: true };
+  const filled = handed("ready_to_submit");
+  assert.deepEqual(shown(job("refill", filled, gone)), ["refill", "needsYou"]);
+  assert.deepEqual(shown(job("siteAgain", filled, gone)), ["site", "needsYou"]);
+  // One that may have been sent is looked into first.
+  assert.deepEqual(shown(job("form", filled, gone)), ["form", "needsYou"]);
+  // Without core's word the person chose a status since, which stands.
+  const chosen = (status: "ready" | "inProgress") => {
+    const still = job(undefined, filled, gone);
+    return shown({ ...still, application: { ...still.application, status } });
+  };
+  assert.deepEqual(chosen("ready"), ["savedStatus", "ready"]);
+  assert.deepEqual(chosen("inProgress"), [undefined, "inProgress"]);
 });
 
 void test("one whose CV was added since asks for another try, and still needs the person", () => {

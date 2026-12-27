@@ -23,6 +23,7 @@ function standsFor(waits: Attention | undefined, runs: readonly StoredRun[], cvs
   // Its last run noted that there was no CV, and there is one now.
   if (kind === "agent" && cvs > 0 && runs.at(-1)?.events.at(-1)?.kind === "noCv")
     return "again" as const;
+  if (waits.gone !== undefined) return waits.gone === "site" ? ("siteAgain" as const) : waits.gone;
   return kind === "failed" || kind === "agent" || kind === "form" ? kind : undefined;
 }
 
