@@ -3,7 +3,6 @@
 ## Now
 
 Close a page opened from the site card with its deleted application, and say in the full line that closing one makes room (`fix/kept-page-ends`).
-Notice an application the person sends themselves on the page they opened from the site card (`feat/notice-own-send`), so that no later yes fills the same form again.
 
 Eight pieces are built side by side since the owner asked for it on 2026-12-27, each on a branch of its own: Next 881 (sidebar), 882 (one model choice), 885 (a CV import stays), 887 (a button for every stop), 884 (Find jobs, and the guard's "Next page" for it), 922 (the release run and slow tests), and the person's own CVs on the phone with 889. They merge one after another.
 

@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
-import { rmSync } from "node:fs";
+import { readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { copyGuard, mutantsOf, mutate, passes, TESTS } from "../mutate-guard.ts";
+import { importsOf } from "../check-changed.ts";
+import { GUARD } from "../guard-coverage.ts";
+import { copyGuard, mutantsOf, mutate, TESTS } from "../mutate-guard.ts";
 
 const changes = (text: string) => mutantsOf(text).map((mutant) => mutate(text, mutant));
 
@@ -34,12 +36,18 @@ void test("words, patterns, comments and types are left as they are", () => {
   assert.deepEqual(mutantsOf(text), []);
 });
 
-void test("the copy holds what the guard and its tests use from outside its folder", async () => {
+void test("the copy holds what the guard and its tests use from outside its folder", () => {
   const root = copyGuard();
   try {
-    // These two use files of the folders above the guard's own, in src and in tests.
-    const tests = ["known-in-full.test.ts", "mentions.test.ts"].map((name) => join(TESTS, name));
-    assert.ok(await passes(root, tests));
+    const files = [GUARD, TESTS].flatMap((folder) =>
+      readdirSync(join(root, folder), { recursive: true, encoding: "utf8" })
+        .filter((name) => name.endsWith(".ts"))
+        .map((name) => join(folder, name)),
+    );
+    // It throws at the first import the copy lacks.
+    const imports = importsOf(root, files);
+    const used = imports.get(join(TESTS, "mentions.test.ts")) ?? [];
+    assert.ok(used.includes("packages/browser-engine/tests/read-lines.ts"));
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
