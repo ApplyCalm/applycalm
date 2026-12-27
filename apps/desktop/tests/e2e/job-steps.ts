@@ -199,3 +199,7 @@ export async function untilStatus(page: Page, status: string): Promise<void> {
   while ((await statusNow(page)) !== status)
     if (Date.now() > deadline) throw new Error(`The application did not become ${status} in time`);
 }
+
+/** The row of application `id` in the sidebar's list. Workspace leads there too while it is at work. */
+export const jobRow = (page: Page, id: string) =>
+  page.locator(`[data-part=sidebar] nav[aria-labelledby] a[href$='workspace/${id}']`);

@@ -28,6 +28,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-27 Four end-to-end tests name an application by its own row in the sidebar, as Workspace leads to the one at work too. GitHub's Mac found it.
 - 2026-12-27 A test holds that a status the person set after the agent stopped leaves nothing waiting on the phone, whose card still says why it stopped and offers Try again. The pictures of the sidebar's signs are in docs/design/reviews.
 - 2026-12-27 A status the person sets after the agent stopped counts in the header, the rows and the count of the sidebar, a sign-in made during a run outlives that run's failure, and a helper's sign shows in the waiting line too.
 - 2026-12-27 The end-to-end test of the sidebar's signs runs the behaviour in one look, and the three others only take their pictures. What the reviews left open is Next 949 to 952.
@@ -57,4 +58,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-27 An application the person sends on the page they opened from the site card moves to Applied by itself, and an application out of work asks about its site no more.
 - 2026-12-27 The council's second round on [#531](https://github.com/ApplyCalm/applycalm/pull/531): the phone asks about a site only when the whole address matches, a late picture of the page before keeps its own address, and no button takes the place of another under a second tap.
 - 2026-12-27 The council on [#531](https://github.com/ApplyCalm/applycalm/pull/531) found that the phone could ask about a site under the picture of another page. It asks only under the very page the card names now, and a tap meant for the page presses no answer.
-- 2026-12-27 The phone's live page gives the page its room: one slim line while it is not connected, the company in its title, the site on one line, and only buttons that can do something. The site card is answered there too.
