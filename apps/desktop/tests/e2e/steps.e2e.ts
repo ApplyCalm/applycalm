@@ -31,6 +31,13 @@ const BEYOND_THE_PAGE = {
     itself: ["itself heard"],
     // The line named the page's site alone, so the person's own press opens no other's.
     hosts: { answer: POSTED, asked: ["asked"], sites: [SITE], heard: [] },
+    // The newest try of the first goes, and the older ones hear nothing.
+    tries: {
+      answer: POSTED,
+      asked: ["asked"],
+      sites: [SITE],
+      heard: ["notes heard", "try 3 heard"],
+    },
     late: { answer: PERSONS, pressed: [] },
   },
   // A window the page opened before is held with it, as the page's scripts reach it.
@@ -52,6 +59,8 @@ const BEYOND_THE_PAGE = {
   moves: { answer: POSTED, sites: [SITE, OTHER] },
   spreads: { answer: POSTED, sites: [SITE, OTHER] },
 };
+// What Send it let go over a socket, and what the page said by itself. The dropped one never came.
+const SAID = ["itself: ", "notes: ", "press: Mira Haddad", "try 3: "];
 const REFUSED = {
   submit: PERSONS,
   google: PERSONS,
@@ -118,8 +127,7 @@ void test(
       // The same job's link, opened again, lets nothing go. Another job's starts anew.
       goesElsewhere: { held: true, again: true, anew: false },
     });
-    // What Send it let go, and what the page said by itself. The dropped one never came.
-    assert.deepEqual(forms.said, ["press: Mira Haddad", "itself: "]);
+    assert.deepEqual(forms.said.toSorted(), SAID);
     const sent = forms.requests.filter(({ method }) => method !== "GET");
     const paths = sent
       .map(({ method, path }) => `${method} ${path}`)

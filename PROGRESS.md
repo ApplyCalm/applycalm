@@ -28,7 +28,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-27 A socket a page opens for the agent's press waits for Send it, as a request does. A page that had one open to the same site keeps its live updates. A job list with cards kept back for its button is a list. Its cases fail on the version before each fix.
+- 2026-12-27 A socket a page opens for the agent's press waits for Send it, as a request does. A page that had opened one to the same site keeps its live updates, and of a page's tries of one socket only the newest goes. A job list with cards kept back for its button is a list. Its cases fail on the version before each fix.
 - 2026-12-27 Every end of a run has the button for the step it names. A filled form whose page closed with the app can be opened or filled again, wherever its address leads. Its row, header, count and the phone ask for that by one rule, and a status the person chose stands. One that may have been sent warns first, and a yes given again to a site starts nothing by itself. A page that could not be read has Try again.
 - 2026-12-27 What the reader knew of the person's fields leaves memory as their page is destroyed. Next 963 is new.
 - 2026-12-27 Open page on the site card stands level with the address in every text size, in English and Arabic.
