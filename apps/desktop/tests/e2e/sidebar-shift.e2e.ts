@@ -124,10 +124,10 @@ void test("a scroll moves the rows for the person, who can press one at once", L
     await page.mouse.move(x, y);
     await page.mouse.wheel(0, 100);
     const list = working(page).locator(".working-list");
-    await until(
-      "the scroll",
-      async () => (await list.evaluate((one) => one.scrollTop)) > 0 || undefined,
-    );
+    // It glides, so the row under the pointer is known at its end alone.
+    const ends = () =>
+      list.evaluate((one) => one.scrollTop === Math.min(100, one.scrollHeight - one.clientHeight));
+    await until("the end of the scroll", async () => (await ends()) || undefined);
     const under = await page.evaluate(
       ([left, top]) => document.elementFromPoint(left, top)?.closest("a")?.getAttribute("href"),
       [x, y] as const,

@@ -77,6 +77,9 @@ export const beginSearch = (search: number) =>
     const sql = yield* SqlClient.SqlClient;
     const beginning = Effect.gen(function* () {
       const { wishes, searchedFor } = yield* wordsOf(search);
+      const words = wishes.filter(({ on }) => on).map(({ text }) => text);
+      // With nothing to look for no search begins.
+      if (words.length === 0) return words;
       const sought = soughtIn(wishes);
       if (sought !== searchedFor)
         yield* sql`DELETE FROM look_pages WHERE search_id = ${search} AND read_at IS NULL`;
@@ -92,7 +95,7 @@ export const beginSearch = (search: number) =>
         searched_at: new Date(yield* Clock.currentTimeMillis).toISOString(),
       };
       yield* sql`UPDATE job_looks SET ${sql.update(begun)} WHERE search_id = ${search}`;
-      return wishes.filter(({ on }) => on).map(({ text }) => text);
+      return words;
     });
     return yield* sql.withTransaction(beginning);
   });
@@ -112,12 +115,15 @@ export const keepPages = (search: number, pages: readonly FoundPage[]) =>
       const listed = pages.slice(0, PAGES_MAX);
       const found = listed.filter(({ address }) => !had.has(address)).length;
       if (found === 0) return found;
-      const stay = sql.in(
+      const again = sql.in(
         "address",
         listed.map(({ address }) => address),
       );
+      // The tab of one that asked to sign in knows its row, so that stays. The rest go in anew, in
+      // the order of this search.
       yield* sql`
-        DELETE FROM look_pages WHERE search_id = ${search} AND read_at IS NULL AND NOT ${stay}
+        DELETE FROM look_pages WHERE search_id = ${search} AND read_at IS NULL
+          AND NOT (sign_in = 1 AND ${again})
       `;
       for (const { address, title, why } of listed) {
         const row = { search_id: search, address, title, why };

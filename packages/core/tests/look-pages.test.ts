@@ -154,20 +154,31 @@ void test("a search tells how many of its pages are new, and one the person has 
     assert.deepEqual(await titles(), all);
   }));
 
-void test("a page nobody read stays the same one as it is found again beside a new one", () =>
+void test("a page that asked to sign in stays the same one as it is found again, and the rest take the new order", () =>
   inFolder(async (folder) => {
-    const search = await searched(folder, ["kestrel", "orchard"]);
-    const [first] = (await inStore(folder, lookOf(search))).pages;
+    const search = await searched(folder, ["orchard", "kestrel"]);
+    const first = (await inStore(folder, lookOf(search))).pages[1];
     assert.ok(first);
     await inStore(folder, asksSignIn(search, first.id));
     const again = { ...page("kestrel"), title: "Kestrel, all jobs", why: "It has more now" };
-    assert.equal(await inStore(folder, keepPages(search, [page("saffron"), again])), 1);
+    const listed = [page("saffron"), page("orchard"), again];
+    assert.equal(await inStore(folder, keepPages(search, listed)), 1);
     const { pages } = await inStore(folder, lookOf(search));
     assert.deepEqual(pages[0], { ...first, title: again.title, why: again.why, signIn: true });
     assert.deepEqual(
       pages.map(({ title }) => title),
-      ["Kestrel, all jobs", "Jobs at saffron"],
+      // The best match comes before one found before it. The tab of the sign-in knows its row.
+      ["Kestrel, all jobs", "Jobs at saffron", "Jobs at orchard"],
     );
+  }));
+
+void test("a search with nothing to look for begins nothing, and takes no page away", () =>
+  inFolder(async (folder) => {
+    const search = await searched(folder, ["kestrel"]);
+    for (const wish of ["Maps", "Berlin"]) await inStore(folder, setWish(search, wish, false));
+    const before = await inStore(folder, lookOf(search));
+    assert.deepEqual(await inStore(folder, beginSearch(search)), []);
+    assert.deepEqual(await inStore(folder, lookOf(search)), before);
   }));
 
 void test("a comparison after a web search counts no page of it as a new job", () =>
