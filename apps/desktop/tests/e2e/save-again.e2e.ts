@@ -13,6 +13,7 @@ import { freshFolder, LIMIT, setPageSize, shown, startApp, STEP_MS, watchFront }
 import { keepSent, PLANNER, SENT } from "./follow-ups-steps.ts";
 import { isolated } from "../../src/renderer/format.ts";
 import { messagesOf, type Say } from "./messages.ts";
+import { until } from "./until.ts";
 
 const neverInFront = watchFront();
 const shots = join(import.meta.dirname, "../../dist/e2e/save-again");
@@ -202,6 +203,7 @@ async function inRowMenu(looking: Looking, id: string, search: string) {
     },
     async () => typeof (await stateOf(page, id))?.searchId === "string",
   );
+  await staysAway(page, id, row);
   // Two failures: the newer shows, says that there is one more, and gives way to the older.
   const older = await fails(looking, "notSaved.renamed", SECOND, async () => {
     await pick("commands.rename");
@@ -220,6 +222,22 @@ async function inRowMenu(looking: Looking, id: string, search: string) {
   await focusOn(page, row);
   takesAgain(userData);
   await asksEachTime(looking, id, pick, dismiss);
+}
+
+/** Once the person pressed elsewhere, a later change of the lists takes no focus back. */
+async function staysAway(page: Page, id: string, row: Locator) {
+  const { searchId = null } = (await stateOf(page, id)) ?? {};
+  await page.locator("[data-part=record] h2").click();
+  const puts = (search: string | null) =>
+    page.evaluate((to) => window.applycalm.putInSearch(to), { application: id, search });
+  const old = await row.elementHandle();
+  await puts(null);
+  await until("the row in another list", async () =>
+    (await old?.evaluate((one) => one.isConnected)) ? undefined : true,
+  );
+  await shown(row);
+  assert.equal(await page.evaluate(() => document.activeElement === document.body), true);
+  await puts(searchId);
 }
 
 /** Archive and Delete ask before each try, also the one after a failure. */
@@ -257,7 +275,14 @@ async function asksEachTime(
   await shown(asked.getByText(say("commands.deleteTitle"), { exact: true }));
   const rows = () => page.evaluate(async () => (await window.applycalm.listApplications()).length);
   assert.equal(await rows(), 3, "the question deletes nothing");
+  // An undo that can still be made speaks first (Next 993).
+  await shown(page.locator("[data-part=undo]"), { state: "detached", timeout: STEP_MS });
   await says("commands.delete");
+  await until("the word that it was saved", async () =>
+    (await page.locator("[data-part=undo-said]").textContent()) === say("notSaved.savedNow")
+      ? true
+      : undefined,
+  );
   await shown(deleted, { state: "detached", timeout: STEP_MS });
   assert.equal(await rows(), 2);
 }

@@ -29,6 +29,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-28 The question before a page closes waits for the news of its tab, Try again after a failed Archive or Delete says that it was saved, and the focus is given back for two seconds at most.
 - 2026-12-28 A form the person began by hand keeps its tab from another application's turn, a page that hangs as it closes stops no turn for more than five seconds, and a saved change ends a failed undo of the same application.
 - 2026-12-28 The end-to-end test of the row menu expects a row with no company to be as high as the others, as #539 made it.
 - 2026-12-28 Every tab of the browser has the same X. It asks before a started form goes, about that page alone, and a press on one that is off says what ends the wait. An empty tab has no X, and a site's thanks after a form warn of nothing.
@@ -58,4 +59,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-28 Find jobs after its first walk: a line for each job in the one yes, rows while the first page is read, true words for each end of a look, Remove beside each search, and Find jobs here in the browser's menu beside an application. Next 971 is new.
 - 2026-12-28 Tell what is true in Find jobs: what each answer leaves out, which started job waits, a list being read, and an agent that stopped with words alone.
 - 2026-12-27 A socket a page opens for the agent's press waits for Send it, as a request does. A page that had opened one to the same site keeps its live updates, and of a page's tries of one socket only the newest goes. A job list with cards kept back for its button is a list. Its cases fail on the version before each fix. A page that joins while a press is prepared is asked for sockets too.
-- 2026-12-27 Five end-to-end files fill in the button's name in the CV import's notices, which Find jobs now shares.

@@ -74,10 +74,11 @@ function useKept(tabs: readonly Tab[], heard: (kept: readonly KeptTab[]) => void
 
 /**
  * Whether `said` still tells of a tab here. A reason holds for the tab, whatever page it shows, and
- * ends with what keeps it. The rest is about one page.
+ * ends with what keeps it. The rest is about one page, which the answer can tell of before the state of
+ * the tabs does.
  */
-const stands = (said: Said, tabs: readonly Tab[]): boolean =>
-  tabs.some(({ id, visit }) => id === said.tab && (said.what === "stays" || visit === said.visit));
+export const stands = (said: Said, tabs: readonly Tab[]): boolean =>
+  tabs.some(({ id, visit }) => id === said.tab && (said.what === "stays" || visit <= said.visit));
 
 /** Gives the keys to the browser's address, unless the person is somewhere else by now. */
 function toAddress() {
