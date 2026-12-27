@@ -28,7 +28,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-27 A page opened from the site card closes with a deleted application, never shows in a new one, and the full line says that closing such a page makes room.
+- 2026-12-27 A page opened from the site card closes with a deleted application, but not an address typed over it, never shows in a new one, and the full line says that closing such a page makes room.
 - 2026-12-27 A commit runs only the tests linked to what changed, 78 of 962 for a small change, also those that read or start a changed file by its path, and AGENTS.md says the same for work by hand and for sub-agents. GitHub still runs them all on each pull request. The owner ordered it.
 - 2026-12-27 While its application is in work, what the person typed on the page they opened from the site card is still there when they come back from another application or their profile, and no other application's turn takes its tabs.
 - 2026-12-27 The test of forms that send something as they are typed in runs in three parts. As one it had grown past its limit of 120 seconds with a phone watching, which stopped the release run of 2026-12-26. No form was sent.

@@ -15,7 +15,7 @@ afterEach(() => {
 function closes(next: number | undefined, held?: number) {
   const closed: number[] = [];
   const pages = all.map((id) => ({ id, close: () => void closed.push(id) }));
-  closeOtherSources(pages, next, held);
+  assert.deepEqual(closeOtherSources(pages, next, held), closed, "it tells which it closed");
   return closed;
 }
 
