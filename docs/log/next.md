@@ -878,3 +878,7 @@ The numbers from 648 to 684 and from 687 to 694 are left for other branches.
 950. Say "Try again" on the phone once a CV was added to an application that waited for one. The phone still says that a CV is missing (`endedOf` in `phone-job.ts`).
 951. Give the command line a word for an application that goes on by itself at its limit's reset. It says "Waits its turn" now, as its answer has no field for the time. Once such a wait lapsed, `start --wait` ends with the old failure, and has to say that the app asks before it goes on (`command/stage.ts`).
 952. Count a failure as told at the start of the app while its application still waits for a limit's reset. When the person calls that wait off after a restart, a notification tells them of the old failure again (`oldNews` in `notices.ts`).
+
+The numbers from 953 to 962 are left for other branches.
+
+963. Give the first read after Hand back something to compare with. The turn before forgot its read (Next 939), so on a page that blocks its fields for a moment that read waits less for them (`lostRef` in `settled.ts`), and it can show filled values as hidden. The next read is right again.

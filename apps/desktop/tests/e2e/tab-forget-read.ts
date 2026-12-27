@@ -1,6 +1,6 @@
-// What the tab's reader keeps of the agent's last read, whose text can hold what the person typed,
-// once its turn or its page is over: nothing but which fields are the person's. The next turn after
-// Hand back reads for itself, and a form held on the page still waits for Send it (Next 939).
+// The tab's reader forgets the agent's last read, whose text can hold what the person typed, as its
+// turn ends. The fields found the person's stay known, with the names and answers a read showed of
+// them, as they guard the next turn, until the page goes too (Next 939).
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import { writeFileSync } from "node:fs";
@@ -9,21 +9,26 @@ import { type HeldForm, holdForm, sendForm } from "@applycalm/browser-engine/hel
 import { handedTo, pageEmptied } from "@applycalm/browser-engine/page-owners";
 import { type PageReader, pageReaderFor } from "@applycalm/browser-engine/snapshot";
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
+import { handBack } from "@applycalm/core/fill";
 import { fakeHarness, type FakeReply } from "@applycalm/harness-bridge/fake-harness";
 import { Schema } from "effect";
 import { BrowserWindow, type WebContents } from "electron";
+import { watchHandBack } from "../../src/main/hand-back.ts";
 import { stopTurn } from "../../src/main/job-cleanup.ts";
 import { fillingTurn } from "../../src/main/job-fill.ts";
 import { nextTurnsOf } from "../../src/main/job-run.ts";
+import { takeControl } from "../../src/main/job-tools.ts";
 import { oneAtATime } from "../../src/main/one-at-a-time.ts";
 import { openWorkspace } from "../../src/main/workspace.ts";
 import { approvedFill, LINK } from "../storage/approved-fill.ts";
 import { formRequest } from "./tab-held-close.ts";
 import { outcomeOf, READ, replyPage, runsOnTab } from "./tab-read-after.ts";
 
+const BIRTH = "Month of birth May";
 const FORM = `<!doctype html><title>Apply to Orchard Lane</title><h1>Apply</h1>
 <label>First name <input id="first"></label>
-<label>Passport number <input id="passport" value="X1234567"></label>
+<label><span id="whose">Passport number</span> <input id="passport" value="X1234567"></label>
+<button id="birth" type="button" aria-haspopup="listbox">${BIRTH}</button>
 <a href="/terms">Terms</a>`;
 
 const Acted = Schema.Struct({ structuredContent: Schema.Struct({ acted: Schema.Literal(true) }) });
@@ -51,13 +56,33 @@ async function fillsOf(page: WebContents, folder: string, address: string, harne
     made.push(reader);
     return reader;
   });
-  const { next } = nextTurnsOf(runs, oneAtATime());
+  const { next, unlessAtWork, stillCurrent } = nextTurnsOf(runs, oneAtATime());
   const reader = () => made[0] ?? assert.fail("No turn read the tab");
   return {
     runs,
     application,
     reader,
     fill: async () => next.runTurn(await fillingTurn(next, application, LINK)),
+    /** The person's Hand back, as the app takes it, until the turn it starts is over. */
+    handBack: async () => {
+      const ready = async () => {
+        await workspace(handBack(application));
+        return { link: LINK, current: stillCurrent(application) };
+      };
+      const started = Promise.withResolvers<Promise<boolean>>();
+      await watchHandBack(runs, application, ready, {
+        unlessAtWork: (current, driven) => {
+          const turns = unlessAtWork(current, driven);
+          const runTurn: typeof turns.runTurn = (scope) => {
+            const turn = turns.runTurn(scope);
+            started.resolve(turn);
+            return turn;
+          };
+          return { ...turns, runTurn };
+        },
+      });
+      await started.promise;
+    },
     done: async () => {
       await (await readers.readerFor(application)).close();
       tabOwners.forgetOwner(application);
@@ -92,30 +117,45 @@ const typing = (ref: unknown, text: string) => ({
 const field = (name: string) => ({ refOf: { role: "textbox", name } });
 
 /**
- * The turn after Hand back names no element of the read before it, and fills once it has read the
- * page itself. The field found the person's before stays theirs.
+ * The person takes control of the tab and hands it back. The turn that starts names no element of
+ * the read before, and fills once it has read the page itself. The field found the person's before
+ * stays theirs, though its page gave it an ordinary name meanwhile.
  */
 async function readsAfterHandBack(page: WebContents, folder: string, address: string) {
   const heard: string[] = [];
+  let taking: Promise<void> | undefined;
   const hears: Heard = async (reply) => {
     heard.push(Schema.is(Acted)(reply.reply.result) ? "acted" : outcomeOf(reply));
+    taking ??= takeControl(fills.runs);
+  };
+  const old = () => {
+    const ref = /textbox "First name" \[ref=(e\d+)\]/.exec(heard[0] ?? "")?.[1];
+    assert.ok(ref !== undefined, heard[0]);
+    return typing(ref, "Old");
   };
   const scripts = [
-    () => [READ],
-    () => {
-      const ref = /textbox "First name" \[ref=(e\d+)\]/.exec(heard[0] ?? "")?.[1];
-      assert.ok(ref !== undefined, heard[0]);
-      return [typing(ref, "Old")];
-    },
-    () => [READ, typing(field("First name"), "Maya"), typing(field("Passport number"), "Y7654321")],
+    () => fakeHarness([READ], { waits: true }, undefined, hears),
+    () =>
+      fakeHarness(
+        [old(), READ, typing(field("First name"), "Maya"), typing(field("Team"), "Y7654321")],
+        {},
+        undefined,
+        hears,
+      ),
   ];
-  const harness = () => fakeHarness(scripts.shift()?.() ?? [], {}, undefined, hears);
-  const fills = await fillsOf(page, folder, address, harness);
-  for (const _ of [1, 2, 3]) await fills.fill();
+  const harness = () => scripts.shift()?.() ?? assert.fail("A turn nobody asked for started");
+  const fills: Fills = await fillsOf(page, folder, address, harness);
+  await fills.fill();
+  await taking;
+  assert.equal(fills.runs.control.get(fills.application)?.owner, "person");
+  await page.executeJavaScript(`document.getElementById("whose").textContent = "Team"`);
+  await fills.handBack();
   const shows = `["first", "passport"].map((id) => document.getElementById(id).value)`;
   assert.deepEqual(await page.executeJavaScript(shows), ["Maya", "X1234567"]);
-  const [, early = "", , filled = "", refused = ""] = heard;
+  const [, early = "", again = "", filled = "", refused = ""] = heard;
   assert.match(early, /has not been read/);
+  assert.match(again, /textbox "Team"/);
+  assert.doesNotMatch(again, /X1234567/);
   assert.match(filled, /^acted$/);
   assert.match(refused, /only the person fills it/);
   await fills.done();
@@ -145,19 +185,30 @@ async function sentAfterForgotten(page: WebContents, folder: string, address: st
   await fills.done();
 }
 
-/** A tab that closes while its turn goes on leaves nothing of what was read there. */
+/**
+ * A tab that closes takes along what was read there, and which fields were the person's with it:
+ * the name of a button found theirs holds the answer picked in it.
+ */
 async function forgottenAsClosed(address: string) {
   const window = new BrowserWindow({ show: false });
   const { webContents: page } = window;
   const reader = pageReaderFor(page);
   await window.loadURL(address);
   await reader.snapshot();
-  const before = reader.links().size;
+  const found = await reader.inRead(async (_tab, _seen, _page, persons) => persons);
+  assert.ok(found !== undefined);
+  const kept = () => ({
+    links: reader.links().size,
+    fields: [found.theirs, found.guarded, found.captions].map((refs) => refs.size),
+    answers: found.marked.marks.flatMap(({ answers }) => [...(answers ?? [])]),
+    marks: found.marked.marks.length,
+  });
+  assert.deepEqual(kept(), { links: 1, fields: [2, 2, 1], answers: [BIRTH], marks: 2 });
   const destroyed = once(page, "destroyed");
   window.destroy();
   await destroyed;
   await reader.inTurn(async () => undefined);
-  assert.deepEqual([before, reader.links().size], [1, 0]);
+  assert.deepEqual(kept(), { links: 0, fields: [0, 0, 0], answers: [], marks: 0 });
   await reader.close();
 }
 

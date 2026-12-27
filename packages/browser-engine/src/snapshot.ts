@@ -426,8 +426,6 @@ function collectHosts(named: Set<string>, links: ReadonlyMap<string, string>): v
 
 interface ReaderState extends KeptRead {
   documents: number;
-  /** The refs of the fields found the person's in the document, theirs until another one comes. */
-  readonly found: Found;
 }
 
 /** A reader's state before its first read. */
