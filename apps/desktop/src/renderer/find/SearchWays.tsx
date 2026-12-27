@@ -11,6 +11,7 @@ import { searchesWeb } from "./can-search.ts";
 import { ChangeWords } from "./ChangeWords.tsx";
 import { FindHereContext } from "./find-here.ts";
 import { LookAgent } from "./LookAgent.tsx";
+import { nextPage } from "./page-list.ts";
 import { SearchNote } from "./SearchNote.tsx";
 import { SearchTrouble } from "./SearchTrouble.tsx";
 import { useWebSearch } from "./use-web-search.ts";
@@ -68,7 +69,8 @@ export function SearchWays({ look, state, wordsFirst, menu, onSite }: SearchWays
   );
   const words = (
     <Button
-      kind={wordsFirst ? "main" : "quiet"}
+      // A page that waits has the main button.
+      kind={wordsFirst && nextPage(look.pages) === undefined ? "main" : "quiet"}
       size="small"
       icon={PencilLine}
       onClick={() => setChanges(true)}
