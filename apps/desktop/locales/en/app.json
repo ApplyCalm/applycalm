@@ -910,7 +910,7 @@
     "idNotCopied": "ID not copied",
     "archive": "Archive",
     "archiveTitle": "Archive this application?",
-    "jobFailed": "Could not save the change to “{{role}}”. Try again.",
+    "jobFailed": "Could not save the change to “{{role}}”.",
     "archiveReason": "Archiving stops any active run. You can reopen the application from its record.",
     "delete": "Delete",
     "deleteAsk": "Delete…",

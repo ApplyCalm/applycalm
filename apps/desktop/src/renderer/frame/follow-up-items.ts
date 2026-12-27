@@ -20,7 +20,7 @@ export function followUpItems({
   if (job.status !== "applied") return [];
   const today = new Date();
   const set = (day: string | null) => () =>
-    save(window.applycalm.setFollowUp({ application: job.id, day }));
+    save(() => window.applycalm.setFollowUp({ application: job.id, day }));
   const choose: Command = {
     label: job.followUpOn === undefined ? t("followUp.set") : t("followUp.change"),
     icon: Bell,

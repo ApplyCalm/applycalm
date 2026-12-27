@@ -822,7 +822,7 @@ The numbers from 648 to 684 and from 687 to 694 are left for other branches.
 894. Done on the computer: the line and the strip over the message box link to each application that holds a page. The phone's `LineCard.tsx` is left.
 895. Let the person read a posting before Start in Employers, and open the posting from the record of an application (`EmployerJobs.tsx`, `Record.tsx`).
 896. Done. A saved import opens the new CV with the way to a new application and to My profile, and an empty My profile offers Add CV.
-897. Show the reason when pin, snooze, settle or a follow-up day can't be saved. They fail with no word now (`ApplicationsScreen.tsx`).
+897. Done. A pin, snooze, settle, move or follow-up day that can't be saved is named in a line over the page with Try again, from the record and from the row menu alike (`save-failure.ts`).
 898. Take up the smaller flaws of that walk: Send off with no reason for an agent that can't search, no reason beside Phones when access is off, profile names that aren't links, lines in the feed with no button, and links written as text.
 899. Say what a message sent at a ready form waits for. It stands in the queue with no reason now (B24 of that walk).
 900. Done. The phone's live page has the room: one slim line while it is not connected, the company in its title, the site on one line, and only buttons that can do something.

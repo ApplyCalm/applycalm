@@ -83,7 +83,7 @@ export function useComparison(
     if (address.current() === `#workspace/${pair.fork.id}`)
       address.go(`#workspace/${pair.first.id}`);
     close(event);
-    if (deletes) void save(name, deleteJob(pair.fork, address));
+    if (deletes) void save(name, () => deleteJob(pair.fork, address));
   };
   const again = async () => show(await readPair(application));
   return { shown, keep, finish, again };

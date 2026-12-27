@@ -20,6 +20,7 @@ import { UndoVoice } from "./frame/UndoVoice.tsx";
 import { FloatingTab } from "./frame/FloatingTab.tsx";
 import { FIRST_RUN, FrameDataContext } from "./frame/frame-data.ts";
 import { type PageAddress, PageAddressContext } from "./frame/page-address.ts";
+import type { JobFailure } from "./frame/save-failure.ts";
 import { useErrors } from "./frame/use-errors.ts";
 import { useJobLink } from "./frame/use-job-link.ts";
 import { useOutsideJob } from "./frame/use-outside-job.ts";
@@ -206,10 +207,10 @@ function LiveFrame({ page, covered, children }: LiveFrameProps) {
   const jobLink = useJobLink(page, covered);
   const outside = useOutsideJob();
   const cvImport = useImportStatus();
-  const [failedJob, setFailedJob] = useState<string>();
+  const [failedJob, setFailedJob] = useState<JobFailure>();
   const [failedSearch, setFailedSearch] = useState<string>();
   const failures = {
-    jobFailure: { role: failedJob, setRole: setFailedJob },
+    jobFailure: { failed: failedJob, set: setFailedJob },
     searchFailure: { name: failedSearch, setName: setFailedSearch },
   };
   const waits = { errors, jobLink, outside, cvImport };
