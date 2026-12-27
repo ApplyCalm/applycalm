@@ -13,14 +13,34 @@ const BAR = { tab: 5, canGoBack: false, canGoForward: false, loading: false };
 /** The live page with a picture of the page at `address`. */
 const at = (address: string) => ({
   tab: { id: 5, application: "7", title: "Careers", address },
-  drawn: { key: 1, picture: { type: "picture", ...PICTURE } as const },
+  drawn: { key: 1, address, picture: { type: "picture", ...PICTURE } as const },
   bar: BAR,
+  old: false,
 });
 
-void test("the live page asks whose site it is while it shows a page of that site", () => {
+void test("the live page asks whose site it is while it shows the very page asked about", () => {
   assert.equal(siteHere(SITE, at(SITE.address)), SITE);
-  // A site can lead on to another of its own pages, or answer at a port.
-  assert.equal(siteHere(SITE, at("https://Jobs.Orchard.example:8443/welcome")), SITE);
+  // What a site adds behind the path names no other page, and neither does a last slash.
+  assert.equal(siteHere(SITE, at(`${SITE.address}/?from=board#form`)), SITE);
+  assert.equal(siteHere(SITE, at("https://Jobs.Orchard.example/garden-planner/apply")), SITE);
+});
+
+void test("another employer's page, port or scheme on the same host is answered on the card", () => {
+  assert.equal(siteHere(SITE, at("https://jobs.orchard.example/another-firm/apply")), undefined);
+  assert.equal(
+    siteHere(SITE, at("https://jobs.orchard.example:8443/garden-planner/apply")),
+    undefined,
+  );
+  assert.equal(siteHere(SITE, at("http://jobs.orchard.example/garden-planner/apply")), undefined);
+});
+
+void test("the picture before the person has to be of that page too", () => {
+  const here = at(SITE.address);
+  const before = at("https://elsewhere.example/");
+  // The tab went on to the page asked about, and its picture is still to come.
+  assert.equal(siteHere(SITE, { ...here, drawn: before.drawn }), undefined);
+  assert.equal(siteHere(SITE, { ...here, bar: { ...BAR, loading: true } }), undefined);
+  assert.equal(siteHere(SITE, { ...here, old: true }), undefined);
 });
 
 void test("it does not ask about a site the person cannot see there", () => {

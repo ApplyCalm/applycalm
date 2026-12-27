@@ -330,7 +330,8 @@ export class LivePage {
     if (!("tab" in message) || message.tab !== this.#watching) return;
     if (message.type === "picture") {
       LivePage.#frames += 1;
-      this.#shows({ coming: { key: LivePage.#frames, picture: message } });
+      const address = this.#shown.tab?.address ?? "";
+      this.#shows({ coming: { key: LivePage.#frames, address, picture: message } });
     } else if (message.type === "control") this.#controls(message);
     else if (message.type === "unwatched") this.#unwatched();
     else this.#wants(message);

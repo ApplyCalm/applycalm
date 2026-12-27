@@ -36,6 +36,8 @@ export type Told =
 /** A picture on the phone, by a number no other one has since the app started. */
 export interface Frame {
   readonly key: number;
+  /** Where the tab was as the picture came. */
+  readonly address: string;
   readonly picture: Picture;
 }
 

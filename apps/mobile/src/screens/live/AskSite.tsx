@@ -1,7 +1,9 @@
+import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 import { Button } from "../../parts/Button.tsx";
-import { Words } from "../../parts/Words.tsx";
+import { Said } from "../../parts/Said.tsx";
+import { landing } from "../../phone.ts";
 import { MOST, SPACE } from "../../theme/tokens.ts";
 import { type Site, siteWords } from "../application/site-words.ts";
 
@@ -15,12 +17,17 @@ export interface SiteAsk {
 export function AskSite({ site, off, answers }: SiteAsk) {
   const { t } = useTranslation();
   const words = siteWords(t, site);
+  // It comes over the page by itself, so a tap that was meant for the page presses nothing.
+  useEffect(() => {
+    landing.landed();
+    return landing.landed;
+  }, []);
   const most = { maxFontSizeMultiplier: MOST.bar };
   return (
     <View style={{ gap: SPACE.s }}>
-      <Words size="small" weight="strong" {...most}>
+      <Said size="small" weight="strong" {...most}>
         {words.question}
-      </Words>
+      </Said>
       <Button
         kind="main"
         label={words.confirm}

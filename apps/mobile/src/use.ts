@@ -143,16 +143,17 @@ export function usePages(pages: CvPages) {
 /** A connection that is back sooner than this is never said to be lost, as in T3 Code. */
 export const QUIET_MS = 800;
 
-/** Whether `now` has held for `ms`, so something that is over at once is never shown. */
-export function useHeld(now: boolean, ms: number): boolean {
-  const [held, setHeld] = useState(false);
+/** Whether `now` has held for `ms`, so something that is over at once is never shown. It starts anew
+ * for another thing it is `about`. */
+export function useHeld(now: boolean, ms: number, about?: number): boolean {
+  const [held, setHeld] = useState<{ readonly about: number | undefined }>();
   useEffect(() => {
     if (!now) return undefined;
-    const timer = setTimeout(() => setHeld(true), ms);
+    const timer = setTimeout(() => setHeld({ about }), ms);
     return () => {
       clearTimeout(timer);
-      setHeld(false);
+      setHeld(undefined);
     };
-  }, [now, ms]);
-  return now && held;
+  }, [now, ms, about]);
+  return now && held !== undefined && held.about === about;
 }

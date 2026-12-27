@@ -18,8 +18,10 @@ import { HAIRLINE, MOST, SPACE, TOUCH } from "../../theme/tokens.ts";
 interface AddressBarProps {
   readonly page: LivePage;
   readonly shown: PageShown;
-  /** Whether the person can move the page now. */
-  readonly drives: boolean;
+  /** Whether the computer hears the phone, and no button's answer is still to come. */
+  readonly ready: boolean;
+  /** Whether the connection is gone for longer than a moment. */
+  readonly closed: boolean;
   /** Whether ApplyCalm holds a form of the page, which then stands still and never ends loading. */
   readonly held: boolean;
   /** Opens the choice of its tabs. */
@@ -27,7 +29,7 @@ interface AddressBarProps {
 }
 
 /** Where the page is, with its site in full, the tabs when there are several, and Reload. */
-export function AddressBar({ page, shown, drives, held, onTabs }: AddressBarProps) {
+export function AddressBar({ page, shown, ready, closed, held, onTabs }: AddressBarProps) {
   const { t } = useTranslation();
   const colours = useColours();
   const { tabs = [], tab, bar } = shown;
@@ -73,11 +75,11 @@ export function AddressBar({ page, shown, drives, held, onTabs }: AddressBarProp
           )}
         </View>
       </View>
-      {tabs.length > 1 ? (
+      {tabs.length > 1 && !closed ? (
         <IconButton icon={Layers} label={t("browser.tabs")} onPress={onTabs} />
       ) : null}
       <Zoom page={page} off={shown.drawn === undefined} />
-      <Reload {...{ page, bar, drives, held }} />
+      {closed ? null : <Reload {...{ page, bar, ready, held }} yours={shown.yours} />}
     </View>
   );
 }
@@ -102,9 +104,10 @@ function Zoom({ page, off }: { readonly page: LivePage; readonly off: boolean })
 function Reload({
   page,
   bar,
-  drives,
+  ready,
   held,
-}: Pick<AddressBarProps, "page" | "drives" | "held"> & Pick<PageShown, "bar">) {
+  yours,
+}: Pick<AddressBarProps, "page" | "ready" | "held"> & Pick<PageShown, "bar" | "yours">) {
   const { t } = useTranslation();
   if (bar?.loading === true && !held)
     return (
@@ -117,12 +120,12 @@ function Reload({
         <Spinner />
       </View>
     );
-  if (!drives) return null;
+  if (!yours) return null;
   return (
     <IconButton
       icon={RotateCw}
       label={t("browser.reload")}
-      disabled={held || bar === undefined}
+      disabled={!ready || held || bar === undefined}
       onPress={() => void page.reload()}
     />
   );
