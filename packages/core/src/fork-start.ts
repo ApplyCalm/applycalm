@@ -99,14 +99,33 @@ export function siteCard(
   }
   if (!fillsForm(route) || address === null) return [];
   const board = route === "board_form" ? { board: true as const } : {};
-  return [{ kind: "site", address, domain: new URL(address).hostname, ...board, at }];
+  const domain = new URL(address).hostname;
+  const before = words.findLast((event) => event.kind === "site" && event.domain === domain);
+  const linked =
+    before?.kind === "site" && before.linked !== undefined ? { linked: before.linked } : {};
+  return [{ kind: "site", address, domain, ...board, ...linked, at }];
+}
+
+/** Whether an agent found the job, also before the one with `events` was made a fork. */
+const foundIn = (events: readonly RunEvent[]): boolean =>
+  events.some(
+    (event) =>
+      (event.kind === "step" && event.step === "foundJob") ||
+      (event.kind === "forked" && event.found === true),
+  );
+
+/** A fork's way, and whether an agent suggested the job. */
+interface Origin extends Way {
+  readonly suggested: boolean;
 }
 
 /** The feed a fork of the application with `runs` starts with at `at`, and its questions' numbers. */
-export function forkFeed(runs: readonly StoredRun[], way: Way, at: string) {
-  const { copies, numbers } = answered(runs.flatMap((run) => run.events));
+export function forkFeed(runs: readonly StoredRun[], way: Origin, at: string) {
+  const before = runs.flatMap((run) => run.events);
+  const { copies, numbers } = answered(before);
+  const found = way.suggested || foundIn(before) ? { found: true as const } : {};
   const events: NewRunEvent[] = [
-    { kind: "forked", at },
+    { kind: "forked", ...found, at },
     ...copies,
     ...siteCard(runs, way, at),
     ...cards(runs, at),

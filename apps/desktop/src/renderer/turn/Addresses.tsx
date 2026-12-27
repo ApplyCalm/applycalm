@@ -2,14 +2,15 @@
 // confirm together once ticked, and apart from them each one that a fact speaks against.
 import { Button, Icon } from "@applycalm/ui";
 import { ShieldCheck, TriangleAlert } from "lucide-react";
-import { type ReactNode, useId, useState } from "react";
+import { type MouseEvent, type ReactNode, useCallback, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { count } from "../format.ts";
 import type { WaitingJob } from "../frame/waiting-now.ts";
 import { useLocale } from "../i18n.ts";
 import type { SettingsState } from "../use-settings.ts";
+import { keepClear } from "../workspace/second-click.ts";
 import { type AddressJob, AddressRow, Doubts } from "./AddressRow.tsx";
-import { type AskedAt, changedSince, tickedIn, toggled } from "./address-ticks.ts";
+import { type AskedAt, changedSince, tickedIn, toggled, unticked } from "./address-ticks.ts";
 import { TurnJob } from "./TurnJob.tsx";
 import type { SiteAnswers } from "./use-site-answers.ts";
 
@@ -47,6 +48,16 @@ function Group({ heading, hint, closely, rows, children, foot }: GroupProps) {
   );
 }
 
+/**
+ * A press that takes its row away, where the next address then comes up. The second click of a double
+ * click must not answer for that one unread.
+ */
+const oncePressed = (answer: () => void) => (event: MouseEvent<HTMLElement>) => {
+  // A key presses the button that has the focus, and none that came up in its place.
+  if (event.detail !== 0) keepClear(event.currentTarget.getBoundingClientRect());
+  answer();
+};
+
 interface ConfirmProps {
   readonly ticked: readonly WaitingJob[];
   readonly answers: SiteAnswers;
@@ -67,7 +78,7 @@ function Confirm({ ticked, answers: { sending, answer } }: ConfirmProps) {
         disabled={many === 0}
         aria-busy={sending}
         aria-disabled={sending}
-        onClick={sending ? undefined : () => answer(ticked, true)}
+        onClick={sending ? undefined : oncePressed(() => answer(ticked, true))}
       >
         {sending ? t("turn.confirming") : words}
       </Button>
@@ -88,7 +99,11 @@ interface AddressesProps {
 
 export function useTicks() {
   const [ticks, setTicks] = useState<AskedAt>(new Map());
-  return { ticks, turn: (row: WaitingJob) => setTicks((now) => toggled(now, row)) };
+  const drop = useCallback(
+    (rows: readonly WaitingJob[]) => setTicks((now) => unticked(now, rows)),
+    [],
+  );
+  return { ticks, turn: (row: WaitingJob) => setTicks((now) => toggled(now, row)), drop };
 }
 
 interface OneProps extends Omit<AddressesProps, "rows" | "state"> {
@@ -127,7 +142,7 @@ function Doubtful({ row, answers, open, ticking: { ticks } }: OneProps) {
             size="small"
             icon={ShieldCheck}
             aria-disabled={sending}
-            onClick={() => answer([row], true)}
+            onClick={oncePressed(() => answer([row], true))}
           >
             {t("site.confirm")}
           </Button>
@@ -143,7 +158,7 @@ function Refuse({ row, answers }: Pick<OneProps, "row" | "answers">) {
   const { t } = useTranslation();
   const { sending, answer } = answers;
   return (
-    <Button size="small" aria-disabled={sending} onClick={() => answer([row], false)}>
+    <Button size="small" aria-disabled={sending} onClick={oncePressed(() => answer([row], false))}>
       {t("site.reject")}
     </Button>
   );

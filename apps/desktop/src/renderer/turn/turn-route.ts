@@ -53,6 +53,23 @@ export function placeShown(
   return order.find((kind) => full.has(kind));
 }
 
+/**
+ * What led the person to `place`, as one word: another place or application, or one more press of a
+ * notification for the same. The page of an address opens and closes beside the same list.
+ */
+export const askOf = ({ kind, id }: TurnPlace, press: number): string =>
+  [press, kind, kind === "addresses" ? undefined : id].join(" ");
+
+/** What a part of the page shows, and what led the person there. */
+export interface Since<T> {
+  readonly ask: string;
+  readonly shown: T;
+}
+
+/** What stays on show: what the person went on to since `ask`, or `to`, where a new one leads. */
+export const shownSince = <T>(last: Since<T>, ask: string, to: T): T =>
+  last.ask === ask ? last.shown : to;
+
 /** The application in hand, and its place among the others of its kind. */
 export interface InHand {
   readonly id: string;

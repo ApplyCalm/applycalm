@@ -146,12 +146,12 @@ export function toolCalls(kept: Kept, scope: CallScope): CallHeard {
 
 interface Reads {
   readonly options: Kept;
-  readonly readers: Pick<ReaderManager, "namedHosts">;
+  readonly readers: Pick<ReaderManager, "ledHosts">;
 }
 
 /**
  * `heard`, which first keeps on a new site card whether a page the agent read led there: the job's
- * own page at `link`, or one whose links name the site.
+ * own page at `link`, or a page of another site whose links name this one.
  */
 export function sitesLinked(
   { options: { workspace }, readers }: Reads,
@@ -162,7 +162,10 @@ export function sitesLinked(
     if (tool === "ac_site_confirm" && done) {
       const own = URL.parse(link)?.hostname;
       await workspace(
-        noteLinked(run, [...(own === undefined ? [] : [own]), ...readers.namedHosts(application)]),
+        noteLinked({ application, run }, [
+          ...(own === undefined ? [] : [own]),
+          ...readers.ledHosts(application),
+        ]),
       );
     }
     await heard(tool, done);

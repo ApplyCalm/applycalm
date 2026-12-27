@@ -2718,6 +2718,7 @@
       "notLinked": "No page the agent read for this job links to this address.",
       "notKnown": "ApplyCalm did not keep how the agent came to this address.",
       "noName": "The name {{company}} is not in this address.",
+      "notCompared": "The name {{company}} has no Latin letters, so ApplyCalm can't look for it in this address.",
       "noEmployer": "ApplyCalm does not know the employer's name yet."
     },
     "said": {

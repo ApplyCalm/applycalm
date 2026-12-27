@@ -220,7 +220,7 @@ void test("a site card keeps whether the job's page or a link the agent read led
         .flatMap((event) => (event.kind === "site" ? [event.linked] : []));
     const seen: (boolean | undefined)[] = [];
     const heard = sitesLinked(
-      { options: kept, readers: { namedHosts: (id) => (id === application ? named : []) } },
+      { options: kept, readers: { ledHosts: (id) => (id === application ? named : []) } },
       { application, run, link },
       async () => void seen.push(...(await cards())),
     );

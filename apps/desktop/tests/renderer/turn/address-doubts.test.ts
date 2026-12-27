@@ -51,10 +51,18 @@ void test("a short name counts only as a whole part, and the search part of an a
   assert.equal(namesEmployer("Kestrel", "https://other.example/apply?for=kestrel"), false);
 });
 
-void test("a name with no Latin letters can't be compared, so it raises no doubt", () => {
-  assert.equal(namesEmployer("شركة النورس", "https://jobs.example/7"), undefined);
-  assert.deepEqual(
-    addressDoubts({ ...REACHED, company: "شركة النورس", address: "https://jobs.example/7" }),
-    [],
-  );
+void test("a name with no Latin letters can't be compared, which is a fact of its own", () => {
+  for (const company of ["شركة النورس", "شركة 24", "株式会社カモメ", "---"]) {
+    assert.equal(namesEmployer(company, "https://jobs.example/24"), undefined, company);
+    assert.deepEqual(doubt({ company, address: "https://jobs.example/24" }), ["notCompared"]);
+  }
+  assert.equal(namesEmployer("1024", "https://1024.example/jobs"), true);
+});
+
+void test("a common first word alone does not name the employer", () => {
+  assert.equal(namesEmployer("National Trust Bank", "https://national.example/7"), false);
+  assert.equal(namesEmployer("First American", "https://first.example/7"), false);
+  assert.equal(namesEmployer("United Global Digital", "https://united-jobs.example"), false);
+  assert.equal(namesEmployer("First American", "https://firstamerican.example/7"), true);
+  assert.equal(namesEmployer("General Lanterns", "https://lanterns.example/7"), true);
 });

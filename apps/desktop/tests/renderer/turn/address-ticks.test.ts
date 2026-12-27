@@ -6,6 +6,7 @@ import {
   changedSince,
   tickedIn,
   toggled,
+  unticked,
   untilRead,
 } from "../../../src/renderer/turn/address-ticks.ts";
 
@@ -41,6 +42,15 @@ void test("an address that changed loses its tick, and says so until it is ticke
   const again = toggled(ticks, changed);
   assert.equal(tickedIn([changed], again).length, 1);
   assert.equal(changedSince(changed, again), false);
+});
+
+void test("the tick goes with the answer, so the agent's next address was never ticked", () => {
+  const ticks = toggled(toggled(new Map(), job("1", EARLY)), job("2", EARLY));
+  const left = unticked(ticks, [job("1", EARLY)]);
+  assert.equal(changedSince(job("1", LATE), left), false);
+  assert.equal(tickedIn([job("2", EARLY)], left).length, 1);
+  // The person can answer the address that came after the one they ticked, too.
+  assert.equal(changedSince(job("2", LATE), unticked(ticks, [job("2", LATE)])), false);
 });
 
 void test("an answered address is gone at once, and a new one of its application is not", () => {

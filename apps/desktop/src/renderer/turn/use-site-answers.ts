@@ -41,32 +41,37 @@ export interface SiteAnswers {
   readonly dismiss: () => void;
 }
 
-export function useSiteAnswers(): SiteAnswers {
+/** Sends the answers, and tells `ended` which applications have one, so that their ticks go. */
+export function useSiteAnswers(ended: (rows: readonly WaitingJob[]) => void): SiteAnswers {
   const busy = useRef(false);
   const [sending, setSending] = useState(false);
   const [said, setSaid] = useState<Answered>();
   const [kept, setKept] = useState<AskedAt>(new Map());
-  const send = useCallback(async (rows: readonly WaitingJob[], confirmed: boolean) => {
-    if (busy.current || rows.length === 0) return;
-    busy.current = true;
-    setSending(true);
-    setSaid(undefined);
-    const came: { readonly row: WaitingJob; readonly how: Came }[] = [];
-    // One after another, so the applications join the line in the order of the list.
-    for (const row of rows) came.push({ row, how: await answered(row, confirmed) });
-    const ended = (how: Came) => came.filter((one) => one.how === how).map(({ row }) => row);
-    const [yes, no] = [ended("yes"), ended("no")];
-    setKept((now) => new Map([...now, ...[...yes, ...no].map(entryOf)]));
-    setSaid({
-      yes,
-      no,
-      changed: ended("changed"),
-      already: ended("already"),
-      failed: [...ended("none"), ...ended("failed")],
-    });
-    setSending(false);
-    busy.current = false;
-  }, []);
+  const send = useCallback(
+    async (rows: readonly WaitingJob[], confirmed: boolean) => {
+      if (busy.current || rows.length === 0) return;
+      busy.current = true;
+      setSending(true);
+      setSaid(undefined);
+      const came: { readonly row: WaitingJob; readonly how: Came }[] = [];
+      // One after another, so the applications join the line in the order of the list.
+      for (const row of rows) came.push({ row, how: await answered(row, confirmed) });
+      const those = (how: Came) => came.filter((one) => one.how === how).map(({ row }) => row);
+      const [yes, no, already] = [those("yes"), those("no"), those("already")];
+      ended([...yes, ...no, ...already]);
+      setKept((now) => new Map([...now, ...[...yes, ...no].map(entryOf)]));
+      setSaid({
+        yes,
+        no,
+        changed: those("changed"),
+        already,
+        failed: [...those("none"), ...those("failed")],
+      });
+      setSending(false);
+      busy.current = false;
+    },
+    [ended],
+  );
   return {
     sending,
     said,

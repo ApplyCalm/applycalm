@@ -22,6 +22,7 @@ export function Doubts({ row }: { readonly row: AddressJob }) {
     notLinked: t("turn.doubts.notLinked"),
     notKnown: t("turn.doubts.notKnown"),
     noName: t("turn.doubts.noName", { company: isolated(row.company) }),
+    notCompared: t("turn.doubts.notCompared", { company: isolated(row.company) }),
     noEmployer: t("turn.doubts.noEmployer"),
   };
   return (

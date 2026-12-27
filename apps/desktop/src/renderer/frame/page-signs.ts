@@ -27,7 +27,7 @@ import { useFrameData } from "./frame-data.ts";
 import { waitingRoute } from "../turn/turn-route.ts";
 import { lookSign } from "./look-sign.ts";
 import { useSeen } from "./visits.ts";
-import { kindOf, type WaitingJob, waitingNow } from "./waiting-now.ts";
+import { type WaitingJob, waitingNow } from "./waiting-now.ts";
 
 /** The applications that wait on the person, and which of them they only have to submit. */
 export interface Waits {
@@ -35,9 +35,13 @@ export interface Waits {
   readonly ready: number;
 }
 
+/** Whether only Submit is left, also by the status the person set themselves. */
+const onlySubmits = ({ waiting, status }: Pick<WaitingJob, "waiting" | "status">): boolean =>
+  waiting === "ready" || (waiting === "savedStatus" && status === "ready");
+
 /** How many of those that wait only have to be submitted, and how many ask for something else. */
 export function needYou(waiting: readonly Pick<WaitingJob, "waiting" | "status">[]): Waits {
-  const ready = waiting.filter((one) => kindOf(one) === "ready").length;
+  const ready = waiting.filter(onlySubmits).length;
   return { asks: waiting.length - ready, ready };
 }
 

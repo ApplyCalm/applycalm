@@ -9,7 +9,7 @@ import type { TurnKind, WaitingJob } from "../frame/waiting-now.ts";
 import { useLocale } from "../i18n.ts";
 import type { SettingsState } from "../use-settings.ts";
 import { TurnJob } from "./TurnJob.tsx";
-import { type InHand, rowShown } from "./turn-route.ts";
+import { type InHand, rowShown, shownSince, type Since } from "./turn-route.ts";
 
 interface PlaceProps {
   readonly at: number;
@@ -52,24 +52,26 @@ function Place({ at, total, onMove }: PlaceProps) {
 interface OneByOneProps {
   readonly rows: readonly WaitingJob[];
   readonly kind: Exclude<TurnKind, "rest" | "addresses">;
-  /** The application the page was opened for, if any. */
+  /** The application the page was opened for, if any, and what led there. */
   readonly asked: string | undefined;
+  readonly ask: string;
   readonly open: (row: WaitingJob) => Promise<boolean>;
   readonly state: SettingsState;
 }
 
-export function OneByOne({ rows, kind, asked, open, state }: OneByOneProps) {
-  const [last, setLast] = useState<InHand | undefined>(
-    asked === undefined ? undefined : { id: asked, at: 0 },
-  );
-  const shown = rowShown(rows, last);
+export function OneByOne({ rows, kind, asked, ask, open, state }: OneByOneProps) {
+  const to: InHand | undefined = asked === undefined ? undefined : { id: asked, at: 0 };
+  const [last, setLast] = useState<Since<InHand | undefined>>({ ask, shown: to });
+  const from = shownSince(last, ask, to);
+  const shown = rowShown(rows, from);
   // Kept as it is drawn, so the next one comes from the place the last one had.
-  if (shown !== undefined && (shown.id !== last?.id || shown.at !== last.at)) setLast(shown);
+  if (shown !== undefined && (last.ask !== ask || shown.id !== from?.id || shown.at !== from.at))
+    setLast({ ask, shown });
   const row = rows.find(({ id }) => id === shown?.id);
   if (shown === undefined || row === undefined) return null;
-  const move = (to: number) => {
-    const next = rows[to];
-    if (next !== undefined) setLast({ id: next.id, at: to });
+  const move = (at: number) => {
+    const next = rows[at];
+    if (next !== undefined) setLast({ ask, shown: { id: next.id, at } });
   };
   return (
     <>

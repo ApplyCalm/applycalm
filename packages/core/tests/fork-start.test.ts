@@ -3,14 +3,16 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { listApplications } from "../src/applications.ts";
+import { noteLinked } from "../src/asked-link.ts";
 import { shownMessages, toldAfterSite } from "../src/attachments.ts";
 import { dueTurn } from "../src/fit.ts";
 import { buildHandoverBrief } from "../src/helpers.ts";
 import { clearsOf } from "../src/message-clear.ts";
+import { markSuggested } from "../src/message-reads.ts";
 import { rewindTo } from "../src/message-rewind.ts";
 import { keepMessage, takeMessages, toldMessages } from "../src/messages.ts";
 import { handOffPortal, keepSiteAnswer } from "../src/portal.ts";
-import { addRunEvent, confirmedHosts, endRun, runsOf, startRun } from "../src/runs.ts";
+import { addRunEvent, askSite, confirmedHosts, endRun, runsOf, startRun } from "../src/runs.ts";
 import { waitsForHandBack } from "../src/fill.ts";
 import {
   approve,
@@ -87,6 +89,40 @@ void test("a site the person said is no portal is asked about in a fork as any o
     assert.deepEqual(await inStore(folder, confirmedHosts(made)), []);
     await yes(folder, made);
     assert.deepEqual(await inStore(folder, confirmedHosts(made)), [HOST]);
+  }));
+
+/** What the fork's own card and its first line say of how the agent came to the job and the site. */
+const cameBy = async (folder: string, made: number) => {
+  const events = (await inStore(folder, runsOf(made))).flatMap((run) => run.events);
+  const [begins] = events;
+  const card = events.find((event) => event.kind === "site");
+  return [begins?.kind === "forked" && begins.found, card?.kind === "site" && card.linked];
+};
+
+void test("a fork keeps whether a page led to the site, and that the agent found the job", () =>
+  inFolder(async (folder) => {
+    const id = await tailored(folder);
+    assert.deepEqual(await cameBy(folder, await fork(folder, id)), [undefined, undefined]);
+    const run = await atTime(folder, NOW, startRun(id, "codex"));
+    const found = { kind: "step", step: "foundJob", detail: "jobs.example.com/7" } as const;
+    await atTime(folder, NOW, addRunEvent(run, found));
+    await atTime(folder, NOW, askSite(run, HOST));
+    await inStore(folder, noteLinked({ application: id, run }, []));
+    await atTime(folder, NOW, answerCard(id, { domain: HOST, confirmed: true }));
+    await atTime(folder, NOW, endRun(run, "ended"));
+    const made = await fork(folder, id);
+    assert.deepEqual(await cameBy(folder, made), [true, false]);
+    await yes(folder, made);
+    await approve(folder, made, [0]);
+    assert.deepEqual(await cameBy(folder, await fork(folder, made)), [true, false], "a fork's too");
+  }));
+
+void test("a fork of a job an agent suggested is none the person chose either", () =>
+  inFolder(async (folder) => {
+    const id = await tailored(folder);
+    const words = await atTime(folder, NOW, keepMessage(id, "Kestrel Maps looks for you."));
+    await inStore(folder, markSuggested(words, "inside"));
+    assert.deepEqual(await cameBy(folder, await fork(folder, id)), [true, undefined]);
   }));
 
 void test("a fork holds no message, so what the person set aside is neither shown nor told there", () =>

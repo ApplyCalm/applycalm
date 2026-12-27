@@ -45,6 +45,7 @@ import type { Workspace } from "./workspace.ts";
 import { handle } from "./ipc.ts";
 import type { PageClosing } from "./job-page-close.ts";
 import { type ClosesPages, servePageClose } from "./page-close-ipc.ts";
+import { type OpenNow, openNow } from "./open-now.ts";
 import { panePlace } from "./pane-place.ts";
 import { serveJobPage } from "./job-page-ipc.ts";
 import type { NewTabOptions } from "./new-tab.ts";
@@ -245,6 +246,8 @@ interface OnShow {
   readonly persons: () => BrowserTab;
   readonly now: () => BrowserTab | undefined;
   readonly open: () => number | undefined;
+  /** Whether an application the page goes to now is open, as soon as it is (open-now.ts). */
+  readonly comes: OpenNow["comes"];
   /** Whether `tab` shows its first page, the only one the agent drives. */
   readonly onFirst: (tab: BrowserTab) => boolean;
   readonly place: (place: Bounds | undefined) => void;
@@ -320,17 +323,18 @@ function madeTab(
   return tab;
 }
 
-/**
- * A list of jobs stays as a page looked at does, while the applications made from it work, and so
- * does a page in a tab the person opened.
- */
-const looksOrLists = (states: States) => (tab: BrowserTab) =>
-  showsList(states, tab) || looksIn(states)(tab) || ownPages(states, tab);
-
-function given(tab: BrowserTab, to?: number) {
-  tab.closeOtherSources(to);
-  tab.closeOtherOwn(to);
-}
+/** What the tabs kept for later are told by. */
+const factsOf = (states: States) => ({
+  alone: (tab: BrowserTab) => !holdsMore(states, tab),
+  // A list of jobs stays as a page looked at does, while the applications made from it work, and so
+  // does a page in a tab the person opened.
+  looked: (tab: BrowserTab) =>
+    showsList(states, tab) || looksIn(states)(tab) || ownPages(states, tab),
+  given: (tab: BrowserTab, to?: number) => {
+    tab.closeOtherSources(to);
+    tab.closeOtherOwn(to);
+  },
+});
 
 /** The tabs of the window, one set on show at a time, whose state goes to `send`. */
 function tabsOnShow(
@@ -339,7 +343,7 @@ function tabsOnShow(
   send: Shows,
 ): OnShow {
   const pane = panePlace(window);
-  let open: number | undefined;
+  const open = openNow();
   let shown: BrowserTab | undefined;
   const make = (profile: string): BrowserTab =>
     startsTab(
@@ -352,14 +356,12 @@ function tabsOnShow(
     if (on === undefined) shown = undefined;
     send(on);
   });
-  const alone = (tab: BrowserTab) => !holdsMore(states, tab);
-  const looked = looksOrLists(states);
-  const sets = { open: make, close, profileOf: profiles.of, alone, looked, given };
+  const sets = { open: make, close, profileOf: profiles.of, ...factsOf(states) };
   const tabs = keptTabs(sets, holdsPage, (page) => childPagesOf(page), pageUser);
   /** Shows the tabs the open application has now. Those on show `stay` unless it just came. */
   const follow = (stay = true) => {
     if (window.isDestroyed()) return;
-    const next = tabs.onShow(open, stay ? shown : undefined);
+    const next = tabs.onShow(open.now(), stay ? shown : undefined);
     if (next === shown) return;
     shown?.place(undefined);
     shown = next;
@@ -368,11 +370,12 @@ function tabsOnShow(
     const state = next && states.get(next);
     if (state === undefined) send();
     else next?.show(state.shown);
-    if (open !== undefined) onSwitch(open);
+    const application = open.now();
+    if (application !== undefined) onSwitch(application);
   };
   followApplication(window, (application) => {
-    const stay = application === open;
-    open = application;
+    const stay = application === open.now();
+    open.set(application);
     opens(application);
     for (const tab of tabs.all()) tab.closeOtherSources(application);
     follow(stay);
@@ -382,12 +385,13 @@ function tabsOnShow(
   return {
     tabs,
     persons: () => {
-      const tab = tabs.persons(open, shown);
+      const tab = tabs.persons(open.now(), shown);
       follow();
       return tab;
     },
     now: () => shown,
-    open: () => open,
+    open: open.now,
+    comes: open.comes,
     onFirst: (tab) => (states.get(tab)?.shown ?? 0) === 0,
     place: (place) => {
       const at = pane.move(place);
@@ -400,12 +404,13 @@ function tabsOnShow(
 /** Gives the keys to the page on show, as Review the form and the app's shortcut do. */
 function serveKeysTo(
   window: BrowserWindow,
-  { tabs, now, states }: OnShow & { readonly states: States },
+  { tabs, now, comes, states }: OnShow & { readonly states: States },
 ): void {
   // Review the form gives the keys to the page as T3 Code's preview takes them (Manager.ts). On
   // macOS Electron brings the window forward with them, so a window the person is not in keeps
   // its place. Only tabs that a turn of this application had show its form.
-  handle(window, CHANNELS.reviewForm, ApplicationIdSchema, (application) => {
+  handle(window, CHANNELS.reviewForm, ApplicationIdSchema, async (application) => {
+    if (!(await comes(Number(application)))) return false;
     const tab = tabs.of(Number(application));
     if (tab === undefined || tab !== now() || tab.page.isDestroyed()) return false;
     if (states.get(tab)?.emptied === true) return false;

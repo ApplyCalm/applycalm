@@ -3,6 +3,7 @@
 import { join } from "node:path";
 import { addApplication, recordJob } from "@applycalm/core/applications";
 import { noteLinked } from "@applycalm/core/asked-link";
+import { handOff } from "@applycalm/core/fill";
 import { chooseCv, proposeCv } from "@applycalm/core/fit";
 import { keepSiteAnswer } from "@applycalm/core/portal";
 import { askQuestion } from "@applycalm/core/questions";
@@ -38,6 +39,12 @@ export const TALLBIRD: Job = {
   role: "Bird Keeper",
   form: "https://apply-here.example/form/8841",
 };
+/** No page of the job led there, and its name has no letter an address can show. */
+export const SEAGULL: Job = {
+  company: "شركة النورس",
+  role: "Harbour Guide",
+  form: "https://jobs-here.example/form/8842",
+};
 export const MAPS: Job = {
   company: "Kestrel Maps",
   role: "Map Designer",
@@ -69,12 +76,17 @@ const inWorkspace = <A, E>(folder: string, work: Effect.Effect<A, E, SqlClient.S
 
 const hostOf = (address: string) => new URL(address).hostname;
 
+interface Asking {
+  readonly id: number;
+  readonly run: number;
+}
+
 /** The agent asks about `form`, and keeps whether a page it read led there. */
-const asks = (run: number, form: string, linked: boolean) =>
+const asks = ({ id, run }: Asking, form: string, linked: boolean) =>
   Effect.gen(function* () {
     yield* proposeRoute(run, { kind: "employer_site", url: form, evidence: "Its careers page." });
     yield* askSite(run, hostOf(form));
-    yield* noteLinked(run, linked ? [hostOf(form)] : []);
+    yield* noteLinked({ application: id, run }, linked ? [hostOf(form)] : []);
   });
 
 /** An application whose job is read, with its first run, which asks about the form's address. */
@@ -90,7 +102,7 @@ const asked = (folder: string, { company, role, form }: Job, linked = true) =>
     const description = `${company} looks for a ${role}.`;
     yield* recordJob(join(folder, "workspace"), id, { company, role, description, language: "en" });
     const run = yield* startRun(id, "codex");
-    yield* asks(run, form, linked);
+    yield* asks({ id, run }, form, linked);
     return { id, run };
   });
 
@@ -142,21 +154,23 @@ const stopped = (folder: string) =>
     append(run, [{ kind: "ended", reason: "stopped", at: new Date().toISOString() }]),
   );
 
+const address = (folder: string, job: Job, linked = true) =>
+  asked(folder, job, linked).pipe(
+    Effect.tap(({ run }) => endRun(run, "ended")),
+    Effect.map(({ id }) => id),
+  );
+
 /** Every kind of thing that waits, by the application's id. `local` is a page the test can open. */
 export const seedWaiting = (folder: string, local: Job) =>
   inWorkspace(
     folder,
     Effect.gen(function* () {
-      const address = (job: Job, linked = true) =>
-        asked(folder, job, linked).pipe(
-          Effect.tap(({ run }) => endRun(run, "ended")),
-          Effect.map(({ id }) => id),
-        );
       return {
-        orchard: yield* address(ORCHARD),
-        local: yield* address(local),
-        lumen: yield* address(LUMEN),
-        tallbird: yield* address(TALLBIRD, false),
+        orchard: yield* address(folder, ORCHARD),
+        local: yield* address(folder, local),
+        lumen: yield* address(folder, LUMEN),
+        tallbird: yield* address(folder, TALLBIRD, false),
+        seagull: yield* address(folder, SEAGULL, false),
         maps: yield* withChanges(folder),
         harbour: yield* withQuestion(folder, HARBOUR),
         quarry: yield* withQuestion(folder, QUARRY),
@@ -166,6 +180,43 @@ export const seedWaiting = (folder: string, local: Job) =>
   );
 export type Seeded = Awaited<ReturnType<typeof seedWaiting>>;
 
+/** Enough addresses to scroll through, with `local`, which the test can open, as the last. */
+export const seedAddresses = (folder: string, local: Job) =>
+  inWorkspace(
+    folder,
+    Effect.gen(function* () {
+      const tallbird = yield* address(folder, TALLBIRD, false);
+      for (const job of [ORCHARD, MAPS, HARBOUR, QUARRY, PAPER]) yield* address(folder, job);
+      return {
+        tallbird,
+        lumen: yield* address(folder, LUMEN),
+        local: yield* address(folder, local),
+      };
+    }),
+  );
+
+/** Two questions of two applications, and an address. */
+export const seedQuestions = (folder: string) =>
+  inWorkspace(
+    folder,
+    Effect.gen(function* () {
+      yield* address(folder, TALLBIRD, false);
+      return {
+        harbour: yield* withQuestion(folder, HARBOUR),
+        quarry: yield* withQuestion(folder, QUARRY),
+      };
+    }),
+  );
+
+/** A form that was filled, whose page is open no more. */
+export const seedForm = (folder: string) =>
+  inWorkspace(
+    folder,
+    further(folder, MAPS, ({ run }) =>
+      handOff(run, { reason: "ready_to_submit", message: "Read the form." }),
+    ),
+  );
+
 /** The agent asks about another address of `application`, of which the open page hears nothing. */
 export const asksElsewhere = (folder: string, application: number, form: string) =>
   inWorkspace(
@@ -173,7 +224,7 @@ export const asksElsewhere = (folder: string, application: number, form: string)
     Effect.gen(function* () {
       yield* answers(application, false);
       const run = yield* startRun(application, "codex");
-      yield* asks(run, form, true);
+      yield* asks({ id: application, run }, form, true);
       yield* endRun(run, "ended");
     }),
   );

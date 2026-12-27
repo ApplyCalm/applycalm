@@ -69,9 +69,11 @@ const PLACES: Readonly<Record<Waiting, TurnKind>> = {
   savedStatus: "rest",
 };
 
-/** Where Your turn shows an application. One whose details can't be read has only its status. */
-export const kindOf = ({ waiting, status }: Pick<WaitingJob, "waiting" | "status">): TurnKind =>
-  waiting === "savedStatus" && status === "ready" ? "ready" : PLACES[waiting];
+/**
+ * Where Your turn shows an application. One with its saved status alone has no card to answer, also
+ * as "Ready", so it is among the other steps.
+ */
+export const kindOf = ({ waiting }: Pick<WaitingJob, "waiting">): TurnKind => PLACES[waiting];
 
 export interface TurnSection {
   readonly kind: TurnKind;

@@ -22,9 +22,17 @@ import { untilRead } from "./address-ticks.ts";
 import { AnswerSaid } from "./AnswerSaid.tsx";
 import { NothingWaits } from "./NothingWaits.tsx";
 import { OneByOne } from "./OneByOne.tsx";
+import { OpenedAgain } from "./opened-again.ts";
 import { OtherSteps } from "./OtherSteps.tsx";
 import { TurnTabs } from "./TurnTabs.tsx";
-import { placeShown, type TurnPlace, turnRoute } from "./turn-route.ts";
+import {
+  askOf,
+  placeShown,
+  shownSince,
+  type Since,
+  type TurnPlace,
+  turnRoute,
+} from "./turn-route.ts";
 import { type SiteAnswers, useSiteAnswers } from "./use-site-answers.ts";
 
 function headWords(t: TFunction, kind: TurnKind): { readonly head: string; readonly hint: string } {
@@ -42,14 +50,14 @@ function headWords(t: TFunction, kind: TurnKind): { readonly head: string; reado
  * The place on show. It stays until it is empty, so what comes to wait in an earlier one never
  * takes the page from under the person.
  */
-function usePlace(asked: TurnKind | undefined, waiting: readonly WaitingJob[]) {
-  const [now, setNow] = useState({ asked, shown: asked });
-  const from = now.asked === asked ? now.shown : asked;
+function usePlace(asked: TurnKind | undefined, ask: string, waiting: readonly WaitingJob[]) {
+  const [now, setNow] = useState<Since<TurnKind | undefined>>({ ask, shown: asked });
+  const from = shownSince(now, ask, asked);
   const shown = placeShown(from, waiting);
   // With nothing left it keeps the last place, from where the next kind follows.
   const kept = shown ?? from;
-  if (now.asked !== asked || now.shown !== kept) setNow({ asked, shown: kept });
-  return { shown, pick: (kind: TurnKind) => setNow({ asked, shown: kind }) };
+  if (now.ask !== ask || now.shown !== kept) setNow({ ask, shown: kept });
+  return { shown, pick: (kind: TurnKind) => setNow({ ask, shown: kind }) };
 }
 
 /** A heading that takes the focus when what the person pressed left the page with its answer. */
@@ -95,7 +103,8 @@ interface BodyProps {
 
 function Body({ place, waiting, answers, ticking, open, state }: BodyProps) {
   const { t } = useTranslation();
-  const { shown, pick } = usePlace(place.kind, waiting);
+  const ask = askOf(place, use(OpenedAgain));
+  const { shown, pick } = usePlace(place.kind, ask, waiting);
   const sections = useMemo(() => waitingBySection(waiting), [waiting]);
   const rows = sections.find(({ kind }) => kind === shown)?.rows ?? [];
   const heading = useHeading(`${shown ?? ""} ${rows.map(({ id }) => id).join(" ")}`);
@@ -123,7 +132,7 @@ function Body({ place, waiting, answers, ticking, open, state }: BodyProps) {
       ) : shown === "rest" ? (
         <OtherSteps rows={rows} />
       ) : (
-        <OneByOne key={shown} {...common} kind={shown} asked={place.id} />
+        <OneByOne key={shown} {...common} kind={shown} asked={place.id} ask={ask} />
       )}
     </>
   );
@@ -141,6 +150,26 @@ function useOpenAddress() {
     },
     [address],
   );
+}
+
+/**
+ * Keeps the address whose page opened in sight in the narrower list, and gives the keys back to its
+ * button once the page closed, as the button that closed it is gone by then.
+ */
+function useAtAddress(beside: string | undefined) {
+  const list = useRef<HTMLDivElement>(null);
+  const before = useRef(beside);
+  useEffect(() => {
+    if (before.current === beside) return;
+    const id = beside ?? before.current;
+    before.current = beside;
+    const rows = list.current?.querySelectorAll<HTMLElement>("[data-application]") ?? [];
+    const row = [...rows].find(({ dataset }) => dataset["application"] === id);
+    row?.scrollIntoView({ block: "nearest" });
+    if (beside === undefined && document.activeElement === document.body)
+      row?.querySelector<HTMLElement>("[data-part=open-page]")?.focus({ preventScroll: true });
+  }, [beside]);
+  return list;
 }
 
 /** Closes the page of an address that asks no more, as its application goes on without it. */
@@ -166,14 +195,15 @@ export function TurnScreen({ route, place, state }: TurnScreenProps) {
   const { base, listFailed, readAgain } = useFrameData();
   const address = use(PageAddressContext);
   const listed = useWaitingNow();
-  const answers = useSiteAnswers();
   const ticking = useTicks();
+  const answers = useSiteAnswers(ticking.drop);
   const open = useOpenAddress();
   const { kept } = answers;
   const waiting = useMemo(() => listed && untilRead(listed, kept), [listed, kept]);
   const beside = place.kind === "addresses" ? place.id : undefined;
   useCloseAnswered(beside, waiting);
   const parent = { name: t("frame.applications"), href: `${base}applications` };
+  const list = useAtAddress(beside);
   const page = (
     <>
       <PageHeader title={t("turn.title")} parent={parent}>
@@ -185,7 +215,11 @@ export function TurnScreen({ route, place, state }: TurnScreenProps) {
           />
         )}
       </PageHeader>
-      <div data-part="your-turn" className="relative min-h-0 flex-1 page-scroll overflow-y-auto">
+      <div
+        ref={list}
+        data-part="your-turn"
+        className="relative min-h-0 flex-1 page-scroll overflow-y-auto"
+      >
         <div className={`flex flex-col gap-4 ${beside ? "p-4" : "mx-auto max-w-4xl px-6 py-6"}`}>
           {listFailed === true && readAgain !== undefined ? (
             <ReadFailed words={t("applications.readFailed")} again={readAgain} />
@@ -198,14 +232,9 @@ export function TurnScreen({ route, place, state }: TurnScreenProps) {
   );
   return (
     <AppFrame screen={route} current="applications" state={state}>
-      {beside === undefined ? (
-        <div className="flex min-w-0 flex-1 flex-col">{page}</div>
-      ) : (
-        <>
-          <AgentPane>{page}</AgentPane>
-          <LiveBrowserPane settings={state.settings} />
-        </>
-      )}
+      {/* The one pane for both, so the list keeps its place and the focus as a page opens beside it. */}
+      <AgentPane alone={beside === undefined}>{page}</AgentPane>
+      {beside === undefined ? null : <LiveBrowserPane settings={state.settings} beside={beside} />}
     </AppFrame>
   );
 }

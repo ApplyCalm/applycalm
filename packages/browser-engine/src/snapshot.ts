@@ -25,6 +25,7 @@ import { framesKnown } from "./frames-known.ts";
 import { type FrameWatch, frameWatchOf } from "./frames.ts";
 import { FAILED_PAGE, lookupFailure, onPublicWeb, type Resolve } from "./guard/public.ts";
 import { readLabelled } from "./labelled.ts";
+import { hostOf, hostsRead, type HostsRead } from "./led-hosts.ts";
 import { linksOf } from "./links.ts";
 import { type Found, forgetFound, noneFound } from "./marks.ts";
 import { connectionTo } from "./connection.ts";
@@ -74,6 +75,8 @@ export interface PageReader {
    * the hosts of one application, so a run makes one reader for each application.
    */
   readonly namedHosts: () => readonly string[];
+  /** Those of them a page of another site named, which tells how the agent came to a site. */
+  readonly ledHosts: () => readonly string[];
   /**
    * Runs `use` on the tab with the elements its latest read showed, by ref, the tab's page and the
    * refs the guard found the person's in the document, each with its role and name, once every
@@ -167,10 +170,6 @@ function followDocument(page: WebContents, state: ReaderState) {
   };
   return { wait, stop };
 }
-
-// A host's name, without the dot a fully written name ends with, as the guard reads it.
-export const hostOf = (address: string) =>
-  URL.canParse(address) ? new URL(address).hostname.replace(/\.$/, "") : "";
 
 /** Why the agent may not read the page at `address`, if it may not. */
 export function refusalAt(address: string): "no_page" | undefined {
@@ -420,10 +419,6 @@ export async function readWithin(
   }
 }
 
-function collectHosts(named: Set<string>, links: ReadonlyMap<string, string>): void {
-  for (const address of links.values()) if (hostOf(address) !== "") named.add(hostOf(address));
-}
-
 interface ReaderState extends KeptRead {
   documents: number;
 }
@@ -442,7 +437,7 @@ function leaveDocument(state: ReaderState): void {
 
 async function applyRead(
   state: ReaderState,
-  named: Set<string>,
+  hosts: HostsRead,
   kept: boolean,
   found: Read,
 ): Promise<SnapshotResult> {
@@ -450,7 +445,7 @@ async function applyRead(
   state.links = kept ? found.links : new Map();
   state.seen = kept ? found.seen : undefined;
   state.shown = found.documents ?? new Map();
-  collectHosts(named, state.links);
+  hosts.add(state.links);
   const { result, boxes } = found;
   const told = "read" in result ? boxes?.take() : undefined;
   await letDocumentsGo(shown);
@@ -494,7 +489,7 @@ export function pageReaderFor(
   application?: number,
 ): PageReader {
   const [state, inTurn] = [newState(), takingTurns()];
-  const named = new Set<string>(initialHosts);
+  const hosts = hostsRead(initialHosts, () => page.getURL());
   const frames = frameWatchOf(page);
   // How a load failed is noted before the read the failure wakes goes on.
   const watching = watchingOf(page, frames, () => state.documents);
@@ -519,7 +514,7 @@ export function pageReaderFor(
     if (isOthers(page, application)) return { refused: "no_page" };
     if (aside) return letDocumentsGo(found.documents).then(() => found.result);
     state.commits = frames.commits();
-    return applyRead(state, named, state.documents === reading, found);
+    return applyRead(state, hosts, state.documents === reading, found);
   };
   const last = lastReadOf(state, frames.commits);
   const reads = timedReads(playwright, last, async (aside, drop, stops) => {
@@ -541,7 +536,7 @@ export function pageReaderFor(
     foundPersons: () => state.found.theirs.size > 0,
     boxWaits: held,
     links: () => state.links,
-    namedHosts: () => [...named],
+    ...hosts.found,
     close: async () => {
       closing.abort();
       document.stop();

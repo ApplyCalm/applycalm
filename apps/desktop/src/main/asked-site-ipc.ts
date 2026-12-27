@@ -10,6 +10,7 @@ import { askedAddress } from "./asked-site.ts";
 import { checkStill } from "./asker.ts";
 import { handle } from "./ipc.ts";
 import type { KeptTabs } from "./kept-tabs.ts";
+import type { OpenNow } from "./open-now.ts";
 import type { Workspace } from "./workspace.ts";
 
 interface Tabs {
@@ -18,18 +19,21 @@ interface Tabs {
   readonly states: ReadonlyMap<BrowserTab, TabState>;
   /** The application open in the window. */
   readonly open: () => number | undefined;
+  readonly comes: OpenNow["comes"];
   readonly follow: () => void;
 }
 
 export function serveAskedSite(
   window: BrowserWindow,
   workspace: Workspace,
-  { tabs, states, open, follow }: Tabs,
+  { tabs, states, open, comes, follow }: Tabs,
 ): void {
   /** The page opened for each card. A site may give it another address than the card's. */
   const opened = new Map<string, number>();
   handle(window, CHANNELS.openAskedSite, AskedSiteSchema, async (card, asker) => {
     const application = Number(card.application);
+    // Your turn asks as it goes to the address that opens the application beside its list.
+    if (asker.phone === undefined && !(await comes(application))) return false;
     // Asked for once the card is known to wait, so no other one makes tabs.
     const resolve = async (host: string) =>
       window.isDestroyed() ? [] : resolverOf(tabs.persons(application).page.session)(host);

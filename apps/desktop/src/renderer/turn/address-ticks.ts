@@ -24,6 +24,13 @@ export function toggled(ticks: AskedAt, row: WaitingJob): AskedAt {
   return next;
 }
 
+/** `ticks` without those of `rows`, which the person answered, whichever address they had ticked. */
+export function unticked(ticks: AskedAt, rows: readonly WaitingJob[]): AskedAt {
+  const next = new Map(ticks);
+  for (const { id } of rows) next.delete(id);
+  return next;
+}
+
 /** `rows` without those whose address is answered, which the next read of the list leaves out. */
 export const untilRead = (rows: readonly WaitingJob[], answered: AskedAt): readonly WaitingJob[] =>
   rows.filter((row) => !holds(answered, row));
