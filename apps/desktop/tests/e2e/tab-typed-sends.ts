@@ -1,5 +1,5 @@
 // What tab-host.ts runs for typed-sends.e2e.ts: types in the fields of forms that send something
-// as they hear it.
+// as they hear it. Each run opens the page anew, as all of it in one takes longer than a test may.
 import { writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { ActScope } from "@applycalm/browser-engine/act";
@@ -263,20 +263,29 @@ async function typedIn(tab: Tab) {
     unmarked: await types(tab, "Favourite loaf", "Sourdough"),
     unmarkedLast: await types(tab, "Favourite oven", "Wood fired"),
     works: await works(tab),
-    answers: await leftByAnswer(tab),
-    whole: await leftForWhole(tab),
-    firsts: await leftFirst(tab),
-    steps: await leftForStep(tab),
-    changed: await leftAsChanged(tab),
-    besides: await leftAlone(tab),
-    since: await leftSince(tab),
-    yes: await leftForYes(tab),
-    read: await leftAsRead(tab),
-    // From the pick in a drawn list on, a form may hold a choice that shows in no field.
-    list: await leftForList(tab),
-    drew: await leftIn(tab, "Plain"),
     again: await overAgain(tab),
   };
 }
 
+const leftForOthers = async (tab: Tab) => ({
+  answers: await leftByAnswer(tab),
+  whole: await leftForWhole(tab),
+  firsts: await leftFirst(tab),
+  steps: await leftForStep(tab),
+  changed: await leftAsChanged(tab),
+  // Its press is let go, as the site took an answer at that address in the first step here.
+  read: await leftAsRead(tab),
+});
+
+const leftBeside = async (tab: Tab) => ({
+  besides: await leftAlone(tab),
+  since: await leftSince(tab),
+  yes: await leftForYes(tab),
+  // From the pick in a drawn list on, a form may hold a choice that shows in no field.
+  list: await leftForList(tab),
+  drew: await leftIn(tab, "Plain"),
+});
+
 export const typedSendsOfTab = (run: Run): Promise<void> => pressesOf(run, typedIn);
+export const typedLeavesOfTab = (run: Run): Promise<void> => pressesOf(run, leftForOthers);
+export const typedBesidesOfTab = (run: Run): Promise<void> => pressesOf(run, leftBeside);

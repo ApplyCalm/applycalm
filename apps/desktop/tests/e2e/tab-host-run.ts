@@ -40,6 +40,9 @@ type PhoneRun =
   | "phone-gone"
   | "phone-seat";
 
+/** The parts of the run in forms that send something as they are typed in (tab-typed-sends.ts). */
+type TypedRun = "typed-sends" | "typed-leaves" | "typed-besides";
+
 /** The runs tab-host.ts knows. */
 export type HostRun =
   | "read"
@@ -70,7 +73,7 @@ export type HostRun =
   | "file-sends"
   | "frame-sites"
   | "late-frames"
-  | "typed-sends"
+  | TypedRun
   | "acts"
   | "takes"
   | "picks"
@@ -245,9 +248,9 @@ export const fileCoversInHost = (folder: string, address: string) =>
 export const fileSendsInHost = (folder: string, address: string) =>
   runHost(folder, address, "file-sends");
 
-/** Runs tab-host.ts's answers in forms that send something as they are typed in, on `address`. */
-export const typedSendsInHost = (folder: string, address: string) =>
-  runHost(folder, address, "typed-sends");
+/** Runs a part of tab-host.ts's answers in forms that send something as they are typed in, on `address`. */
+export const typedSendsInHost = (folder: string, address: string, run: TypedRun) =>
+  runHost(folder, address, run);
 
 /** Runs tab-host.ts's answers in fields inside frames of the form's page, on `address`. */
 export const frameSitesInHost = (folder: string, address: string) =>

@@ -55,6 +55,15 @@ async function keptRun(name: "profiles" | "recorded", at: { page: string; result
   return (await import("./tab-recorded.ts")).recordedOfTab(at);
 }
 
+/** The runs in forms that send something as they are typed in, each on a tab of its own. */
+async function typedRun(name: string, at: { page: string; result: string }): Promise<void> {
+  const typed = await import("./tab-typed-sends.ts");
+  if (name === "typed-sends") return typed.typedSendsOfTab(at);
+  if (name === "typed-leaves") return typed.typedLeavesOfTab(at);
+  if (name === "typed-besides") return typed.typedBesidesOfTab(at);
+  throw new Error(`tab-host has no run ${name}`);
+}
+
 /** The runs of what a phone sees of the tab, sends to it and starts beside it. */
 async function phoneRun(name: string, made: { readonly page: string; readonly result: string }) {
   if (name === "phone-tries") return (await import("./tab-phone-tries.ts")).phoneTriesOfTab(made);
@@ -127,8 +136,7 @@ if (userData === undefined || page === undefined || result === undefined) {
         return (await import("./tab-covered.ts")).coveredOfTab({ page, result });
       if (run === "file-sends")
         return (await import("./tab-file-sends.ts")).fileSendsOfTab({ page, result });
-      if (run === "typed-sends")
-        return (await import("./tab-typed-sends.ts")).typedSendsOfTab({ page, result });
+      if (run?.startsWith("typed-")) return typedRun(run, { page, result });
       if (run === "frame-sites")
         return (await import("./tab-frame-sites.ts")).frameSitesOfTab({ page, result });
       if (run === "late-frames")
