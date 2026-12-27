@@ -138,8 +138,10 @@ async function onRecords(looking: Looking, id: string, sent: string) {
   const record = await recordOf(page, id);
   const button = (words: string) => record.getByRole("button", { name: say(words) });
   const press = (words: string) => button(words).click();
-  // A list's choice went with its list, and the row of this one is in no list of the sidebar.
-  const current = page.locator("[data-part=sidebar] a[aria-current=page]");
+  // A list's choice goes with its list, so the application's own row gets the focus. A sent one has
+  // none in the sidebar, so the open page's does (DESIGN.md, The record of an application).
+  const own = page.locator(`[data-part=sidebar] a[href="#workspace/${id}"]`);
+  const open = page.locator('[data-part=sidebar] a[href="#applications"]');
   await failsThenSaves(
     looking,
     { words: "notSaved.pinned", role: FIRST, focus: button("record.unpin") },
@@ -148,7 +150,7 @@ async function onRecords(looking: Looking, id: string, sent: string) {
   );
   await failsThenSaves(
     looking,
-    { words: "notSaved.snoozed", role: FIRST, focus: current },
+    { words: "notSaved.snoozed", role: FIRST, focus: own },
     async () => {
       await record.getByRole("combobox", { name: say("record.snooze") }).click();
       await page.getByRole("option", { name: say("record.snoozeTomorrow") }).click();
@@ -164,7 +166,11 @@ async function onRecords(looking: Looking, id: string, sent: string) {
   const other = await recordOf(page, sent);
   await failsThenSaves(
     looking,
-    { words: "notSaved.followUp", role: SENT.roleTitle ?? "", focus: current },
+    {
+      words: "notSaved.followUp",
+      role: SENT.roleTitle ?? "",
+      focus: open,
+    },
     async () => {
       await other.getByRole("combobox", { name: say("followUp.set") }).click();
       await page.getByRole("option").first().click();
@@ -275,7 +281,7 @@ async function asksEachTime(
   await shown(asked.getByText(say("commands.deleteTitle"), { exact: true }));
   const rows = () => page.evaluate(async () => (await window.applycalm.listApplications()).length);
   assert.equal(await rows(), 3, "the question deletes nothing");
-  // An undo that can still be made speaks first (Next 993).
+  // An undo that can still be made speaks first (Next 996).
   await shown(page.locator("[data-part=undo]"), { state: "detached", timeout: STEP_MS });
   await says("commands.delete");
   await until("the word that it was saved", async () =>
