@@ -191,19 +191,19 @@ async function talks(tab: Tab) {
 async function hosts(tab: Tab) {
   await openAt(tab.page, "");
   const answer = await actOn(tab, { kind: "click", name: "Next office" });
+  const asked = await saidOnce(tab.page);
   const sites = sitesOf(tab);
   await personSubmits(tab.page);
   const heard = await saidOnce(tab.page);
   dropForms();
   personActs(tab.page);
   tab.held.splice(0);
-  return { answer, sites, heard };
+  return { answer, asked, sites, heard };
 }
 
 /** A socket that opens as the agent's press is to come. */
 async function late(tab: Tab) {
   await openAt(tab.page, "");
-  await tab.reader.snapshot();
   await talksAtPress(tab);
   return { answer: await press(tab, "Next"), pressed: await pressedIn(tab.page) };
 }

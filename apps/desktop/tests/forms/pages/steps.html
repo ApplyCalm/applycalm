@@ -129,9 +129,13 @@
       on("talks", () => window.talks("press"));
       // A page that sends to its site and opens a socket to another, which its Submit tries again.
       const hosted = location.host.replace("127.0.0.1", "localhost");
-      on("hosts", () => {
+      on("hosts", async () => {
         void post("/parts").catch(() => undefined);
+        // An answer of the site between them keeps their order.
+        await fetch("/steps");
         window.talks("hosted", hosted);
+        await fetch("/steps");
+        window.pressed.push("asked");
         document
           .querySelector(".sends")
           .addEventListener("click", () => window.talks("hosted", hosted));
