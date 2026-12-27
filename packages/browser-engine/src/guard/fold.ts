@@ -29,6 +29,8 @@ const LETTERS: ReadonlyMap<string, string> = new Map([
   ["ھ", "ه"],
   ["ە", "ه"],
   ["ٱ", "ا"],
+  // A Latin "i" in a Cyrillic word may stand for either (cyrillic-i.ts), and reads as the second.
+  ["и", "і"],
   // Hebrew's letters as a word ends in them, which an ending after them changes.
   ["ך", "כ"],
   ["ם", "מ"],

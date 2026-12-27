@@ -1,6 +1,6 @@
-// A Latin "i" in a Cyrillic word of a field, where some keyboards give it for the "і" that looks the
-// same, as in "Iм'я". The guard reads the word with its own letter, as the owner chose on 2026-12-25
-// (ARCHITECTURE §4.4), and with "и" too. A change is the owner's to read (AGENTS.md, rule 28).
+// A Latin "i" in a Cyrillic word, where some keyboards give it for the "і" that looks the same, as in
+// "Iм'я", or for "и". The guard reads the word with "і", as the owner chose on 2026-12-25, and its
+// lists read "и" as that letter too (fold.ts). A change here is the owner's to read (AGENTS.md, rule 28).
 
 const WORD = /[\p{L}\p{M}]+/gu;
 const LATIN_I = /[iI]/;
@@ -14,27 +14,14 @@ const PLAINLY_CYRILLIC = /[ГҐДЖЗИЙПФЦЧШЩЭЯджзлмцчщэюя]
 // them says enough.
 const NAME = /(?<![\p{L}\p{M}])[iI](?=[мМ]['’][яЯ](?![\p{L}\p{M}]))/gu;
 
-/** The letter a Latin "i" stands for: the one that looks the same, or the "и" of other languages. */
-export type CyrillicI = "і" | "и";
-const CAPITALS = { і: "І", и: "И" } as const;
+const cyrillicOf = (letters: string) => letters.replaceAll("i", "і").replaceAll("I", "І");
 const isCyrillic = (word: string): boolean =>
   LATIN_I.test(word) && ELSE_CYRILLIC.test(word) && PLAINLY_CYRILLIC.test(word);
 
-/**
- * `text` with the Latin "i" of each Cyrillic word as the Cyrillic letter `own`. The guard reads a
- * field's words with each of the two, as "Дата рожденiя" is a birth date with "и" alone.
- */
-export function readWith(text: string, own: CyrillicI = "і"): string {
-  if (!LATIN_I.test(text)) return text;
-  const written = (word: string) => word.replaceAll("i", own).replaceAll("I", CAPITALS[own]);
-  return text
-    .replaceAll(NAME, written)
-    .replaceAll(WORD, (word) => (isCyrillic(word) ? written(word) : word));
-}
-
-/** `text` with the Latin "i" of each Cyrillic word as the letter that looks the same. */
-export const withCyrillicI = (text: string): string => readWith(text);
-
-/** The letters to read `texts` with: both where one holds a Latin "i" in a Cyrillic word. */
-export const lettersFor = (texts: readonly string[]): readonly CyrillicI[] =>
-  texts.some((text) => withCyrillicI(text) !== text) ? ["і", "и"] : ["і"];
+/** `text` with the Latin "i" of each Cyrillic word as the Cyrillic letter. */
+export const withCyrillicI = (text: string): string =>
+  LATIN_I.test(text)
+    ? text
+        .replaceAll(NAME, cyrillicOf)
+        .replaceAll(WORD, (word) => (isCyrillic(word) ? cyrillicOf(word) : word))
+    : text;

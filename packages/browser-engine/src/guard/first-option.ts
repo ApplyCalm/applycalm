@@ -44,7 +44,7 @@ function lessChoose(text: string): string | undefined {
   return after === undefined ? undefined : said(0, after).trim();
 }
 
-const MONTH_WORDS = new Set(MONTHS.flatMap((words) => words.split(" ")));
+const MONTH_WORDS = new Set(MONTHS.flatMap((words) => foldedWords(words).split(" ")));
 // Those that the name of a country also holds, as "Svalbard and Jan Mayen" does.
 const IN_COUNTRIES = new Set("ara de des jaan jan sen yan нов сар сен сент јан იან ጃን".split(" "));
 // A date in Chinese numbers is one all of them, one with a year, or a month and what is beside it,
