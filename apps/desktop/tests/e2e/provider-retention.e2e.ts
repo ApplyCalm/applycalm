@@ -345,7 +345,7 @@ void test("OpenCode keeps Remove under the pointer during a focus refresh", LIMI
       .getByRole("option")
       .filter({ hasText: say("settings.providers.openCode.direct") })
       .click();
-    await shown(page.locator("[data-part=opencode-use]"));
+    await shown(page.locator("[data-part=runs]"));
     const remove = page.getByRole("button", { name: say("settings.providers.unkeep") });
     await remove.focus();
     const before = await remove.boundingBox();

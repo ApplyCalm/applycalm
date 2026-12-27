@@ -11,11 +11,11 @@ import { useFrameData } from "../frame/frame-data.ts";
 import { AgentPane } from "./AgentPane.tsx";
 import { PageAddressContext } from "../frame/page-address.ts";
 import { cliOf } from "../../shared/settings.ts";
+import { defaultAgent } from "../../shared/fallback.ts";
 import {
   linkOnly,
   shownAgentOf,
   type StartsWith,
-  startsWith,
   startsWithAgent,
 } from "../../shared/shown-agent.ts";
 import type { SettingsState } from "../use-settings.ts";
@@ -23,12 +23,14 @@ import { OutsideJobCard } from "./OutsideJobCard.tsx";
 import { NewBrowserPane } from "./BrowserPane.tsx";
 import { Composer } from "./Composer.tsx";
 import { DraftOwnerContext } from "./kept.ts";
+import { usePickedHere } from "./kept-pick.ts";
 import { LiveBrowserPane } from "./LiveBrowser.tsx";
 import { goesToWords } from "./handover-words.ts";
 import { HandoverNote, TrainingNote } from "./TrainingNote.tsx";
 import { cliWords, providerName } from "../settings/providers/provider-words.ts";
 import { isNewWorkspaceHash, linkStarter, type LinkStarter } from "./new-start.ts";
 import { StandInContext, useStandIn } from "./stand-in.ts";
+import { SettingsAgentPicker } from "./SettingsAgentPicker.tsx";
 import { STAND_IN_WORDS, StandInNotice } from "./StandInNotice.tsx";
 
 interface NewWorkspaceProps {
@@ -158,21 +160,35 @@ function useStarter(search: string | null) {
   return starter;
 }
 
+/**
+ * Who starts a new application in `search`: the agent picked on this page, else the fallback one
+ * while it stands in, else the job search's own or Settings'.
+ */
+function useNewAgent(search: string | null, state: SettingsState, live: boolean) {
+  const { searches } = useFrameData();
+  const { standIn, to, ...reading } = useStandIn(search, state.settings, live);
+  const { picked, pick } = usePickedHere(search, state);
+  const own = searches?.find(({ id, ownAgent }) => id === search && ownAgent)?.agent;
+  const usual = own ?? defaultAgent(state.settings);
+  const instead = picked === undefined ? standIn : undefined;
+  const agent = picked ?? instead?.fallback ?? usual;
+  return {
+    ...reading,
+    agent,
+    standIn: instead,
+    to: picked === undefined ? to : { picked },
+    onPick: pick(agent),
+  };
+}
+
 /** The Workspace with no application open, waiting for a job (PRD, Journey B step 1). */
 export function NewWorkspace({ route, state, live = false, ...at }: NewWorkspaceProps) {
   const { t } = useTranslation();
   const search = useKnownSearch()(at.search ?? null);
-  const { searches } = useFrameData();
-  const { standIn, to, reading, now, refuse } = useStandIn(search, state.settings, live);
-  const fallback = standIn?.fallback;
-  const agent = fallback
-    ? startsWithAgent(fallback)
-    : startsWith(
-        state.settings,
-        searches?.find(({ id }) => id === search),
-      );
-  const links = onlyLinks(agent);
-  const note = <AgentNote live={live} settings={agent} inNotice={standIn !== undefined} />;
+  const { agent, onPick, standIn, to, reading, now, refuse } = useNewAgent(search, state, live);
+  const starts = startsWithAgent(agent);
+  const links = onlyLinks(starts);
+  const note = <AgentNote live={live} settings={starts} inNotice={standIn !== undefined} />;
   const starter = useStarter(search);
   return (
     <AppFrame screen={route} current="workspace" state={state}>
@@ -207,7 +223,15 @@ export function NewWorkspace({ route, state, live = false, ...at }: NewWorkspace
                   },
                   // A start that fails gives the words back to the box, with its line.
                   onSend: async (text: string) =>
-                    starter.current?.send(text, to ?? shownAgentOf(agent)),
+                    starter.current?.send(text, to ?? shownAgentOf(starts)),
+                  tools: (
+                    <SettingsAgentPicker
+                      agent={agent}
+                      settings={state.settings}
+                      starts={t("start.agentApplies")}
+                      onPick={onPick}
+                    />
+                  ),
                 }
               : {})}
           />

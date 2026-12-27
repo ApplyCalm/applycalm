@@ -4,15 +4,15 @@ import { createContext, useEffect, useState } from "react";
 import type { NamedAgent } from "../../shared/job.ts";
 import { sameLimit, type StandIn } from "../../shared/limits.ts";
 import type { Settings } from "../../shared/settings.ts";
-import type { ToFallback } from "../../shared/shown-agent.ts";
+import type { ToNamed } from "../../shared/shown-agent.ts";
 import { latestReads } from "../latest.ts";
 import { useNowUntil } from "../use-now-until.ts";
 
 /**
- * The fallback agent the page names, for the button in the browser's bar that starts a job too, or
- * that the page can't tell yet who starts one.
+ * The agent the page names itself, the fallback one or one picked there, for the button in the
+ * browser's bar that starts a job too, or that the page can't tell yet who starts one.
  */
-export const StandInContext = createContext<ToFallback | "reading" | undefined>(undefined);
+export const StandInContext = createContext<ToNamed | "reading" | undefined>(undefined);
 
 /** One search's stand-in, so none shows in another search while that one's is read. */
 interface Read {

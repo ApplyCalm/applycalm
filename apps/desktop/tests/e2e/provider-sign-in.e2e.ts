@@ -108,8 +108,7 @@ void test("a person signs in to a tool and out of it in ar", LIMIT, async () => 
     await shown(account.getByText("ABCD-1234", { exact: true }));
     writeFileSync(join(bin, "let-in"), "");
     await shown(account.getByText(say("settings.providers.tool.signedInDone", { name })));
-    await shown(detail.locator("[data-part=cli-model]"));
-    await shown(detail.getByText(say("settings.providers.cli.chooseModel"), { exact: true }));
+    await shown(detail.locator("[data-part=menu-models]"));
     await attachmentShot(page, join(shots, "ar-signed-in.png"));
     await account.getByRole("button", names.signOut).click();
     const dialog = page.getByRole("alertdialog");
@@ -117,7 +116,7 @@ void test("a person signs in to a tool and out of it in ar", LIMIT, async () => 
     await attachmentShot(page, join(shots, "ar-sign-out.png"));
     await dialog.getByRole("button", names.signOut).click();
     await shown(account.getByText(say("settings.providers.tool.signedOut", { name })));
-    assert.equal(await detail.locator("[data-part=cli-model]").count(), 0);
+    assert.equal(await detail.locator("[data-part=menu-models]").count(), 0);
   } finally {
     await app.close();
   }

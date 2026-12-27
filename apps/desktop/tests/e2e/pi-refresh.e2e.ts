@@ -199,66 +199,29 @@ for (const action of ["reload", "new-menu"]) {
   });
 }
 
-void test("a replacement Pi starts without the removed installation's draft", LIMIT, async () => {
-  const folder = freshFolder("pi-replaced");
+void test("a Pi refresh keeps focus and blocks a change of the menu", LIMIT, async () => {
+  const folder = freshFolder("pi-check-keep-provider");
   const program = plantPi(join(providerRootOf(folder), "bin"));
-  const app = await startApp(folder, settings, cues);
+  const app = await startApp(folder, { ...settings, piModel: model }, cues);
   const { page } = app;
   try {
     await page.goto("applycalm://app/index.html#settings/pi");
     const detail = page.locator("[data-part=provider-detail]");
-    const picker = detail.locator("[data-part=pi-model]");
-    await picker.click();
-    await page.getByRole("option").filter({ hasText: "Scripted" }).click();
-    await shown(detail.locator("[data-part=pi-effort]"));
-    renameSync(program, program + ".away");
-    await returned(page);
-    await shown(detail.getByText(say("settings.providers.state.missing")));
-    renameSync(program + ".away", program);
+    const button = detail.getByRole("button", { name: say("settings.providers.keep") });
+    await shown(button);
+    await button.focus();
     writeFileSync(program + ".ts.stall", "");
     await returned(page);
-    await shown(detail.getByText(say("settings.providers.state.missing")), { state: "hidden" });
     await shown(detail.getByText(say("settings.providers.checking")).first());
-    assert.equal(await picker.count(), 0);
-    renameSync(program + ".ts.stall", program + ".resumed");
-    await returned(page);
-    await shown(picker);
-    assert.equal(await detail.locator("[data-part=pi-effort]").count(), 0);
+    assert.equal(await button.count(), 1);
+    assert.ok(await button.evaluate((item) => item.matches(":focus")));
+    assert.ok(await button.isDisabled());
+    await page.keyboard.press("Enter");
+    assert.ok(!readFileSync(join(folder, "settings.json"), "utf8").includes("piInPicker"));
   } finally {
     await app.close();
   }
 });
-
-for (const part of ["pi-model", "pi-effort", "keep-provider"]) {
-  void test("a Pi refresh keeps focus and blocks changes on " + part, LIMIT, async () => {
-    const folder = freshFolder("pi-check-" + part);
-    const program = plantPi(join(providerRootOf(folder), "bin"));
-    const app = await startApp(folder, { ...settings, piModel: model }, cues);
-    const { page } = app;
-    try {
-      await page.goto("applycalm://app/index.html#settings/pi");
-      const detail = page.locator("[data-part=provider-detail]");
-      const button =
-        part === "keep-provider"
-          ? detail.getByRole("button", { name: say("settings.providers.keep") })
-          : detail.locator("[data-part=" + part + "]");
-      await shown(button);
-      await button.focus();
-      writeFileSync(program + ".ts.stall", "");
-      await returned(page);
-      await shown(detail.getByText(say("settings.providers.checking")).first());
-      assert.equal(await button.count(), 1);
-      assert.ok(await button.evaluate((item) => item.matches(":focus")));
-      assert.ok(await button.isDisabled());
-      await page.keyboard.press("Enter");
-      await page.keyboard.press("s");
-      assert.equal(await page.locator("[data-part=picker]").count(), 0);
-      assert.ok(!readFileSync(join(folder, "settings.json"), "utf8").includes("piInPicker"));
-    } finally {
-      await app.close();
-    }
-  });
-}
 
 void test("hidden Providers waits for its return before running Pi", LIMIT, async () => {
   const folder = freshFolder("pi-hidden");
@@ -267,11 +230,11 @@ void test("hidden Providers waits for its return before running Pi", LIMIT, asyn
   const { page } = app;
   try {
     await page.goto("applycalm://app/index.html#settings/pi");
-    await shown(page.locator("[data-part=pi-model]"));
+    await shown(page.locator("[data-part=menu-models]"));
     await page.evaluate(() => {
       location.hash = "settings/general";
     });
-    await shown(page.locator("[data-part=pi-model]"), { state: "hidden" });
+    await shown(page.locator("[data-part=menu-models]"), { state: "hidden" });
     writeFileSync(program + ".ts.count", "");
     writeFileSync(program + ".ts.versions", "");
     await returned(page);
@@ -286,7 +249,7 @@ void test("hidden Providers waits for its return before running Pi", LIMIT, asyn
         .locator("[data-part=provider-detail]")
         .getByText(say("settings.providers.state.missing")),
     );
-    assert.equal(await page.locator("[data-part=pi-model]").count(), 0);
+    assert.equal(await page.locator("[data-part=menu-models]").count(), 0);
   } finally {
     await app.close();
   }

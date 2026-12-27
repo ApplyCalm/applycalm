@@ -5,8 +5,7 @@ import { useTranslation } from "react-i18next";
 import { Button, Icon } from "@applycalm/ui";
 import { ColourDot } from "../../account-colour.tsx";
 import { useFrameData } from "../../frame/frame-data.ts";
-import { placeOf } from "./other-agent.ts";
-import { type ProviderRow, rowKey } from "./provider-rows.ts";
+import { placeOf, type ProviderRow, rowKey } from "./provider-rows.ts";
 import { type ProviderStatus, providerName, STATUS_MARKS, statusWord } from "./provider-words.ts";
 import { newsAfter, NO_NEWS } from "./row-news.ts";
 
@@ -106,8 +105,8 @@ interface ProvidersPanelProps {
   readonly rows: readonly ProviderRow[];
   /** The keys of the rows that show an old answer and have waited over a second for a new one. */
   readonly slow: ReadonlySet<string>;
-  /** The key of the row whose settings show, if one is open. */
-  readonly selected: string | undefined;
+  /** The key of the row whose settings show. */
+  readonly selected: string;
   /** That a check runs, or how long ago the last one was, or undefined when none answered. */
   readonly checked: string | undefined;
   /** A check of every row runs, so another one waits. */

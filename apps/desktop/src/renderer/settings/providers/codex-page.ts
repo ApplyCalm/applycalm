@@ -8,7 +8,6 @@ import type { CodexBusy, CodexDetailProps } from "./CodexDetail.tsx";
 import type { ProviderNotice } from "./DetailParts.tsx";
 import { addedOf, codexState, readOf } from "./provider-rows.ts";
 import { type CodexView, overviewOf } from "./provider-status.ts";
-import { providerName } from "./provider-words.ts";
 import type { AccountsView, ProvidersActions, ProvidersSectionProps } from "./ProvidersSection.tsx";
 
 /**
@@ -57,14 +56,6 @@ export function modelsInUse({ list, inUse }: Pick<AccountsView, "list" | "inUse"
   return used === key || heldBy({ codexAccounts: list }, used) === key;
 }
 
-function otherName(props: InUse, provider: ProviderId, t: TFunction): string {
-  const setup = setupInUse(props, provider);
-  const name = providerName(t, provider);
-  return setup === undefined
-    ? name
-    : t("settings.providers.accountTitle", { provider: name, name: setup.name });
-}
-
 const INSTALL_NOTICES: ReadonlySet<ProviderNotice | undefined> = new Set<ProviderNotice>([
   "installingHint",
   "installed",
@@ -84,7 +75,6 @@ const actionsOn = (actions: ProvidersActions, ref: string | null) => ({
   onSignInKey: (apiKey: string) => actions.onSignInKey(ref, apiKey),
   onColour: (colour: AccountColour | null) => actions.onColour(ref, colour),
   onShowDetails: (show: boolean) => actions.onShowDetails(ref, show),
-  onUse: () => actions.onUse(ref),
 });
 
 /** The props of the Codex page of the person's own home, or of `account`. */
@@ -123,12 +113,8 @@ export function codexPageProps(
       coloured: accounts.list.length > 0,
       sharing,
       holdsDefault: accounts.holder === undefined ? undefined : accounts.holder === account?.id,
-      anyAccount: accounts.list.length > 0 || provider !== undefined,
       inUse: !provider && (inUse?.id ?? null) === ref,
       modelsInUse: !provider && modelsInUse(accounts, key),
-      inUseName: provider
-        ? otherName(props, provider, t)
-        : (inUse?.name ?? t("settings.providers.ownCodex")),
     },
     actions: {
       ...actions,

@@ -413,3 +413,31 @@ void test("nothing stands in for a search whose account was removed as the perso
     const sent = "https://orchard-lane.example/jobs/1";
     assert.deepEqual(await startShown(services, { ...shown, sent }), { kind: "agentChanged" });
   }));
+
+void test("the agent picked on a new application's page starts it, in place of its search's own", () =>
+  inWorkspace(async (workspace) => {
+    const sent: unknown[] = [];
+    const send = async (_sent: string, _search: number | null, chosen?: unknown) => {
+      sent.push(chosen);
+      return { kind: "started" as const, application: 4 };
+    };
+    const search = String(await workspace(addSearch("Backend roles, remote")));
+    await workspace(changeSearchAgent(Number(search), {}, () => choiceOfFallback(GROK)));
+    const work: Agent = { ...OWN, account: WORK.id };
+    const job = { sent: "https://orchard-lane.example/jobs/1", search };
+    const start = (settings: Settings, picked: Agent) =>
+      startShown(
+        { ...servicesOf(workspace, settings), runs: { send } },
+        { ...job, to: { picked } },
+      );
+    assert.equal((await start(CODEX, CLAUDE)).kind, "started");
+    assert.equal((await start(CODEX, work)).kind, "started");
+    // The person removed the account since, so nobody named who gets the details instead.
+    const removed = { ...CODEX, codexAccounts: [] };
+    assert.equal((await start(removed, work)).kind, "agentChanged");
+    assert.deepEqual(sent, [CLAUDE, work].map(choiceOfFallback));
+    const saved = (settings: Settings) =>
+      chosenFallback(servicesOf(workspace, settings), { search, to: { picked: work } });
+    assert.deepEqual(await saved(CODEX), choiceOfFallback(work));
+    await assert.rejects(saved(removed), /has changed/);
+  }));

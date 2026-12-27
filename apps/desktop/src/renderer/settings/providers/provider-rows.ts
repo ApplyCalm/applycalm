@@ -29,6 +29,10 @@ export interface ProviderRow {
 /** The row's own key: the account's id, or the provider's. */
 export const rowKey = (row: ProviderRow) => row.account?.id ?? row.id;
 
+/** The address after "settings/" of a row's own page. */
+export const placeOf = ({ id, account }: ProviderRow): string =>
+  account === undefined ? id : `${id}/${account.id}`;
+
 /** What the rows are made of. */
 export type Checked = Pick<
   ProvidersSectionProps,

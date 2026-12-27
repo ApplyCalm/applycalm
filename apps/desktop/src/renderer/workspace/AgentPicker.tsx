@@ -185,6 +185,8 @@ interface AgentPickerProps extends ModelProps {
   readonly onPick: PickPart;
   /** What a pick applies to, or nothing for the next turn of an application. */
   readonly applies?: string;
+  /** The same for the message box of a new application, over which it stands as over any other. */
+  readonly starts?: string;
   /** What the button and its open list are called, or nothing for "Agent". */
   readonly name?: string;
   /** The model's name, for a button that names it before its account. */
@@ -260,7 +262,10 @@ function PickerButton(props: ButtonProps) {
   );
 }
 
-type ChoicesProps = Parameters<typeof AgentList>[0] & { readonly applies: string | undefined };
+type ChoicesProps = Parameters<typeof AgentList>[0] & {
+  readonly applies: string | undefined;
+  readonly starts: string | undefined;
+};
 
 interface PopupProps {
   readonly name: AgentPickerProps["name"];
@@ -344,7 +349,7 @@ function PickerPopup({ name, choices, trigger, popupRef, height }: PopupProps) {
  * in the message box as T3 Code's model picker is. A pick applies from the next turn.
  */
 export function AgentPicker(props: AgentPickerProps) {
-  const { agent, readCatalog, onPick } = props;
+  const { agent, readCatalog, onPick, name } = props;
   const popup = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const search = usePickerSearch(popup);
@@ -373,8 +378,7 @@ export function AgentPicker(props: AgentPickerProps) {
       onOpenChangeComplete={keys.onOpenChangeComplete}
     >
       <PickerButton
-        {...{ agent, trigger }}
-        name={props.name}
+        {...{ agent, trigger, name }}
         added={props}
         colour={colourIn(props, keyOf(sourceOf(agent)))}
         catalog={browser.catalog}
@@ -386,13 +390,14 @@ export function AgentPicker(props: AgentPickerProps) {
         onLetter={search.openWith}
       />
       <PickerPopup
-        name={props.name}
+        name={name}
         choices={{
           marks: MARKS,
           agent,
           browser,
           onPick,
           applies: props.applies,
+          starts: props.starts,
           search,
           onModelPicked: levels.picked,
           onClose: () => onOpenChange(false),

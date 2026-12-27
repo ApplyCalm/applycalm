@@ -11,6 +11,7 @@ import type { Fields } from "../profile/form-values.ts";
 import type { SettingsState } from "../use-settings.ts";
 import { Button, PageHeader } from "@applycalm/ui";
 import { ChooseFiles } from "./ChooseFiles.tsx";
+import { ImportAgent } from "./ImportAgent.tsx";
 import type { EntryEditing } from "./FoundRow.tsx";
 import { readSave } from "./live.ts";
 import { ReadingFiles } from "./ReadingFiles.tsx";
@@ -67,7 +68,7 @@ function useReviewFields(review: ImportReview | undefined) {
 
 type ReviewState = ReturnType<typeof useReviewFields>;
 
-interface StepProps {
+interface StepProps extends Pick<ImportPageProps, "state"> {
   readonly cli?: CliProvider | undefined;
   readonly account?: string | undefined;
   readonly piModel?: string | undefined;
@@ -79,7 +80,7 @@ interface StepProps {
 }
 
 function StepBody(props: StepProps) {
-  const { view, actions, editing, fields, openCodeModel, piModel, cli, account } = props;
+  const { view, actions, editing, fields, openCodeModel, piModel, cli, account, state } = props;
   if (view.step === "choose") return <ChooseFiles actions={actions} />;
   if (view.step === "review")
     return (
@@ -103,6 +104,7 @@ function StepBody(props: StepProps) {
       {view.step === "ready" ? null : (
         <RunNotice view={view} actions={actions} cli={cli} account={account} />
       )}
+      {actions === undefined ? null : <ImportAgent state={state} />}
       {piModel || openCodeModel || cli || asking ? null : (
         <TrainingNote
           open={actions === undefined ? undefined : () => window.applycalm.openDataControls()}
@@ -207,6 +209,7 @@ export function ImportPage(props: ImportPageProps) {
     account: defaultAgent(state.settings).account ?? undefined,
     piModel: state.settings.piModel,
     openCodeModel: state.settings.openCode?.model,
+    state,
     view,
     actions,
     editing: { open, toggle: setOpen },

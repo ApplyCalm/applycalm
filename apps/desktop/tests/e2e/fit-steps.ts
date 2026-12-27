@@ -6,6 +6,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Locator, Page } from "playwright-core";
 import { plantOpenCode } from "../../../../packages/harness-bridge/tests/opencode/installation.ts";
+import { pickAgent } from "./agent-menu.ts";
 import {
   providerRootOf,
   fakeHarnessFile,
@@ -194,7 +195,8 @@ export async function toFitCard(page: Page, say: Say, { link, form }: JobPages) 
   return fitCard(page, say);
 }
 
-export async function changeDefault(page: Page, say: Say, folder: string) {
+/** Picks OpenCode for the open application, once it is in the agent menu. */
+export async function changeAgent(page: Page, say: Say, folder: string) {
   const bin = join(providerRootOf(folder), "bin");
   plantOpenCode(bin);
   writeFileSync(join(bin, "connected"), "");
@@ -206,17 +208,15 @@ export async function changeDefault(page: Page, say: Say, folder: string) {
     .getByRole("option")
     .filter({ hasText: say("settings.providers.openCode.direct") })
     .click();
-  await page.locator("[data-part=opencode-model]").click();
-  await page.getByRole("option").filter({ hasText: "OpenAI / Sample" }).click();
-  await page.locator("[data-part=opencode-use] button").click();
+  await shown(page.locator("[data-part=menu-models]"), { timeout: STEP_MS });
+  await page.getByRole("button", { name: say("settings.providers.keep") }).click();
   const settings = page.getByRole("dialog", {
     name: say("frame.settings"),
     exact: true,
     includeHidden: true,
   });
-  await shown(settings.getByText(say("settings.providers.openCode.active")));
+  await shown(settings.getByRole("button", { name: say("settings.providers.unkeep") }));
   await page.keyboard.press("Escape");
-  // Settings and the workspace both show the model until the dialog leaves the page.
   await shown(settings, { state: "detached" });
-  await shown(page.getByText("openai/sample", { exact: true }));
+  await pickAgent(page, "openai/sample");
 }

@@ -2,9 +2,17 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Effect, Result } from "effect";
-import { type AgentChoice, agentChoiceOf, changeAgent, chooseAgent } from "../src/agent-choices.ts";
+import {
+  type AgentChoice,
+  agentChoiceOf,
+  changeAgent,
+  chooseAgent,
+  keepForFollowers,
+} from "../src/agent-choices.ts";
 import { addApplication, ApplicationNotFound, type NewApplication } from "../src/applications.ts";
+import { startRun } from "../src/runs.ts";
 import { storageLayer } from "../src/storage.ts";
+import { joinLine } from "../src/waiting-line.ts";
 import { inFolder, run } from "./folder.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
@@ -95,4 +103,30 @@ void test("a Pi model or a tool's model stays with its application until replace
       await run(layer, chooseAgent(id, pick));
       assert.deepEqual(await run(layer, agentChoiceOf(id)), pick);
     }
+  }));
+
+void test("each application the agent worked on keeps the agent it followed, and no other does", () =>
+  inFolder(async (folder) => {
+    const layer = storageLayer(folder);
+    const own = { account: null, model: null, effort: null, serviceTier: null };
+    const seen = await run(
+      layer,
+      Effect.gen(function* () {
+        const [ran, waits, picked, untouched] = yield* Effect.all([
+          addApplication(job),
+          addApplication(job),
+          addApplication(job),
+          addApplication(job),
+        ]);
+        yield* startRun(ran, "codex");
+        yield* joinLine(waits, {});
+        yield* startRun(picked, "codex");
+        yield* chooseAgent(picked, own);
+        yield* keepForFollowers(WORK);
+        // A second change of the default finds them with an agent of their own.
+        yield* keepForFollowers(own);
+        return yield* Effect.all([ran, waits, picked, untouched].map(agentChoiceOf));
+      }),
+    );
+    assert.deepEqual(seen, [WORK, WORK, own, undefined]);
   }));

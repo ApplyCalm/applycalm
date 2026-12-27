@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { plantOpenCode } from "../../../../packages/harness-bridge/tests/opencode/installation.ts";
 import type { Page } from "playwright-core";
 import { test } from "node:test";
+import { pickAgent, runsRow, toMessageBox } from "./agent-menu.ts";
 import {
   freshFolder,
   openScreen,
@@ -54,9 +55,11 @@ for (const [language, appearance] of [
       await chooseModel(page, say, bin, language + "-" + appearance);
       assert.match(readFileSync(join(folder, "settings.json"), "utf8"), /openai\/sample/);
       await page.goto("applycalm://app/index.html#settings/codex");
-      await detail.locator("[data-part=account-use] button").click();
-      await shown(detail.getByText(say("settings.providers.runsYes")));
-      assert.ok(!readFileSync(join(folder, "settings.json"), "utf8").includes("openCode"));
+      await toMessageBox(page, say);
+      await pickAgent(page, say("composer.ownCodex"));
+      await page.goto("applycalm://app/index.html#settings/codex");
+      await shown(runsRow(page).getByText(say("settings.providers.runsThis")));
+      assert.ok(!readFileSync(join(folder, "settings.json"), "utf8").includes('"openCode"'));
     } finally {
       await app.close();
     }
@@ -94,9 +97,6 @@ void test(`OpenCode names the recipients before a search or import in ar`, LIMIT
     const picker = await retrySearch(page, say, "ar", { model: openCode.model, folder });
     await page.goto("applycalm://app/index.html#settings/opencode");
     await shown(page.getByText(say("settings.providers.state.missing"), { exact: true }));
-    await page.locator('[data-part=providers] a[href$="settings/codex"]').first().click();
-    await page.locator("[data-part=account-use] button").click();
-    await shown(page.getByText(say("settings.providers.runsYes")));
     await page.keyboard.press("Escape");
     await shown(picker.filter({ hasText: openCode.model }), { timeout: 3000 });
   } finally {
@@ -160,7 +160,6 @@ async function chooseModel(page: Page, say: Say, bin: string, shot: string) {
   await page.screenshot({ path: join(shots, shot + "-catalog.png") });
   await option("Hy4 flash Free").click();
   await shown(page.getByText("opencode/hy4-flash-free", { exact: true }));
-  assert.equal(await page.locator("[data-part=opencode-use]").count(), 0);
   await page.screenshot({ path: join(shots, shot + "-free.png") });
   await source.click();
   await option(say("settings.providers.openCode.direct")).click();
@@ -170,25 +169,23 @@ async function chooseModel(page: Page, say: Say, bin: string, shot: string) {
   writeFileSync(join(bin, "connected"), "");
   // Simulate returning from the terminal without taking the owner's keyboard focus.
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
-  await shown(model.filter({ hasText: say("settings.providers.openCode.chooseModel") }));
-  const use = page.locator("[data-part=opencode-use] button");
-  assert.ok(await use.isDisabled());
-  await model.click();
-  await shown(option("OpenAI / Sample"));
-  assert.equal(await page.getByRole("option").count(), 1);
-  await option("OpenAI / Sample").click();
+  const listed = page.locator("[data-part=menu-models]").filter({ hasText: "OpenAI / Sample" });
+  await shown(listed);
+  assert.equal(await model.count(), 0);
   await shown(page.getByText(say("settings.providers.openCode.search")));
   const risk = shot.startsWith("ar") ? "قاعدة بيانات" : "local database";
   assert.ok((await page.locator("[data-part=provider-detail]").innerText()).includes(risk));
   const disclosure = page.getByText(risk, { exact: false });
   const width = await disclosure.evaluate((el) => el.getBoundingClientRect().width);
   assert.ok(width > 400, "The storage warning needs a full row");
-  await use.evaluate((el) => el.scrollIntoView({ block: "center" }));
-  await shown(use);
+  await runsRow(page).evaluate((el) => el.scrollIntoView({ block: "center" }));
+  await shown(runsRow(page).getByText(say("settings.providers.runsPick")));
   await page.screenshot({ path: join(shots, shot + "-direct.png") });
   await page.getByRole("button", { name: say("settings.providers.refresh") }).click();
-  await shown(model);
-  assert.ok((await model.textContent())?.includes("OpenAI / Sample"));
-  await use.click();
-  await shown(page.getByText(say("settings.providers.openCode.active")));
+  await shown(listed);
+  // The press puts OpenCode in the agent menu, where the person picks the model.
+  await toMessageBox(page, say);
+  await pickAgent(page, "openai/sample");
+  await page.goto("applycalm://app/index.html#settings/opencode");
+  await shown(runsRow(page).getByText(say("settings.providers.runsThis")));
 }

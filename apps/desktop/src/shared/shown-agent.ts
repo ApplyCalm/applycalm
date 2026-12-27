@@ -30,16 +30,22 @@ export const ToFallbackSchema = Schema.Struct({
 });
 export type ToFallback = typeof ToFallbackSchema.Type;
 
+/** The agent the person picked on the page, whole, in place of a job search's own. */
+export const ToPickedSchema = Schema.Struct({ picked: FallbackSchema });
+/** An agent the page names itself, where neither the job search nor Settings does. */
+const ToNamedSchema = Schema.Union([ToFallbackSchema, ToPickedSchema]);
+export type ToNamed = typeof ToNamedSchema.Type;
+
 export const StartJobSchema = Schema.Struct({
   sent: SentLinkSchema,
-  to: Schema.Union([ShownAgentSchema, ToFallbackSchema]),
+  to: Schema.Union([ShownAgentSchema, ToFallbackSchema, ToPickedSchema]),
   /** The job search the new application starts in, or null for none. */
   search: Schema.NullOr(SearchIdSchema),
 });
-/** Where Save this job puts the shown page, and the fallback agent if the page names it. */
+/** Where Save this job puts the shown page, and the agent the page names itself, if any. */
 export const SaveTabJobSchema = Schema.Struct({
   search: Schema.NullOr(SearchIdSchema),
-  to: Schema.optional(ToFallbackSchema),
+  to: Schema.optional(ToNamedSchema),
 });
 export type SaveTabJob = typeof SaveTabJobSchema.Type;
 export type StartJob = typeof StartJobSchema.Type;

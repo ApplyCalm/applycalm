@@ -110,8 +110,16 @@ const keptListening = ({ phones, outsideAgents }: Settings) => ({
   ...(outsideAgents === undefined ? {} : { outsideAgents }),
 });
 
-/** The setups the person added and how each one looks, which have calls of their own. */
-const keptSetups = ({ codexAccounts, codexAccount, ownCodex, setups, ownColours }: Settings) => ({
+/** The setups the person added and how each one looks, and the levels of models, with calls of their own. */
+const keptSetups = ({
+  codexAccounts,
+  codexAccount,
+  ownCodex,
+  setups,
+  ownColours,
+  levels,
+}: Settings) => ({
+  ...(levels === undefined ? {} : { levels }),
   ...(codexAccounts === undefined ? {} : { codexAccounts }),
   ...(codexAccount === undefined ? {} : { codexAccount }),
   ...(ownCodex === undefined ? {} : { ownCodex }),

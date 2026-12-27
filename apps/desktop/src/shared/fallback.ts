@@ -35,7 +35,8 @@ export function pickedOn(agent: Agent, change: Partial<Agent>): Agent {
   return { ...(stays ? agent : OWN_CODEX), ...change };
 }
 
-const sameModel = (one: Agent, other: Agent): boolean =>
+/** Whether two agents are the same model on the same account, at any level and speed. */
+export const sameModel = (one: Agent, other: Agent): boolean =>
   one.pi === other.pi &&
   one.openCode === other.openCode &&
   one.cli === other.cli &&

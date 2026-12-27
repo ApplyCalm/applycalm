@@ -4,6 +4,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { plantCli } from "../../../../packages/harness-bridge/tests/cli/tool.ts";
+import { agentPicker, pickAgent, runsRow, toMessageBox } from "./agent-menu.ts";
 import {
   freshFolder,
   LIMIT,
@@ -78,41 +79,61 @@ for (const language of ["en", "ar"] as const) {
       );
       assert.equal(agent.cli, "grok");
       assert.equal(agent.model, "grok/grok-two");
+      // The next application starts with the pick, and its page says who gets the details.
+      await page.goto("applycalm://app/index.html#workspace/new");
+      await shown(trigger.filter({ hasText: "grok-two" }));
+      const grok = { name: "Grok Build", vendor: "xAI" };
+      await shown(page.getByText(say("training.cli", grok)));
+      await attachmentShot(page, join(shots, language + "-next.png"));
     } finally {
       await app.close();
     }
   });
 }
 
-void test("Settings makes a tool's model the default in ar", LIMIT, async () => {
-  const say = messagesOf("ar");
-  const app = await startApp(connected("cli-settings-ar"), {
-    language: "ar",
-    appearance: "light",
-  });
-  const { page } = app;
-  try {
-    await setPageSize(page, { width: 1280, height: 800 });
-    await page.goto("applycalm://app/index.html#settings/antigravity");
-    const detail = page.locator("[data-part=provider-detail]");
-    const picker = detail.locator("[data-part=cli-model]");
-    await shown(picker);
-    await picker.click();
-    await page.getByRole("option", { name: "two", exact: true }).click();
-    await attachmentShot(page, join(shots, "ar-settings.png"));
-    const use = say("settings.providers.useForApplications");
-    await detail.getByRole("button", { name: use }).click();
-    await shown(detail.getByText(say("settings.providers.openCode.active")));
-    const saved = await page.evaluate(
-      async () => (await window.applycalm.getSettings()).settings.cliModel,
-    );
-    assert.equal(saved, "antigravity/two");
-    await page.goto("applycalm://app/index.html#workspace");
-    const words = { name: "Antigravity", vendor: "Google" };
-    await shown(page.getByText(say("training.cli", words)));
-    await shown(page.getByPlaceholder(say("start.askLink")));
-    await attachmentShot(page, join(shots, "ar-link-only.png"));
-  } finally {
-    await app.close();
-  }
-});
+void test(
+  "a provider's page leads to the message box, where a pick starts the application in ar",
+  LIMIT,
+  async () => {
+    const say = messagesOf("ar");
+    const app = await startApp(connected("cli-settings-ar"), {
+      language: "ar",
+      appearance: "light",
+    });
+    const { page } = app;
+    try {
+      await setPageSize(page, { width: 1280, height: 800 });
+      await page.goto("applycalm://app/index.html#settings/antigravity");
+      await shown(runsRow(page).getByText(say("settings.providers.runsPick")));
+      await runsRow(page).scrollIntoViewIfNeeded();
+      await attachmentShot(page, join(shots, "ar-settings.png"));
+      await toMessageBox(page, say);
+      const words = { name: "Antigravity", vendor: "Google" };
+      assert.equal(await page.getByText(say("training.cli", words)).count(), 0);
+      await agentPicker(page).click();
+      await shown(page.getByText(say("start.agentApplies")));
+      await attachmentShot(page, join(shots, "ar-new-menu.png"));
+      await page.keyboard.press("Escape");
+      await pickAgent(page, "two");
+      const saved = await page.evaluate(
+        async () => (await window.applycalm.getSettings()).settings.cliModel,
+      );
+      assert.equal(saved, "antigravity/two");
+      await shown(page.getByText(say("training.cli", words)));
+      await shown(page.getByPlaceholder(say("start.askLink")));
+      await attachmentShot(page, join(shots, "ar-link-only.png"));
+      await page.goto("applycalm://app/index.html#settings/antigravity");
+      await shown(runsRow(page).getByText(say("settings.providers.runsThis")));
+      assert.equal(await runsRow(page).getByRole("link").count(), 0);
+      await page.goto("applycalm://app/index.html#workspace");
+      await send(page, say, link);
+      const { model } = await page.evaluate(
+        async (id) => (await window.applycalm.getJob(id)).agent,
+        shownId(page),
+      );
+      assert.equal(model, "antigravity/two");
+    } finally {
+      await app.close();
+    }
+  },
+);

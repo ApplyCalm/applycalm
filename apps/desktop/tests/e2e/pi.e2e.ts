@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { plantPi } from "../../../../packages/harness-bridge/tests/pi/installation.ts";
+import { agentPicker, pickAgent, runsRow, toMessageBox } from "./agent-menu.ts";
 import {
   fakeHarnessFile,
   freshFolder,
@@ -14,7 +15,7 @@ import {
   watchFront,
 } from "./app.ts";
 import { dropFile } from "./cv-drop.ts";
-import { send } from "./job-steps.ts";
+import { send, shownId } from "./job-steps.ts";
 import { messagesOf } from "./messages.ts";
 
 const neverInFront = watchFront();
@@ -34,30 +35,12 @@ void test("Pi direct models in ar", LIMIT, async () => {
     const detail = page.locator("[data-part=provider-detail]");
     await shown(detail.getByText(say("settings.providers.status.found")).first());
     await detail.evaluate((element) => element.scrollIntoView({ block: "start" }));
-    const picker = detail.locator("[data-part=pi-model]");
-    await shown(picker);
-    assert.equal(await picker.count(), 1);
-    await picker.click();
-    const options = page.getByRole("option");
-    await shown(options.filter({ hasText: "Scripted" }));
-    assert.equal(await options.count(), 1);
-    await options.first().click();
-    await shown(detail.getByText("openai/sample", { exact: true }));
+    await shown(detail.locator("[data-part=menu-models]").filter({ hasText: "Scripted" }));
     await page.screenshot({ path: join(shots, "ar-settings.png") });
-    const effort = detail.locator("[data-part=pi-effort]");
-    await shown(effort);
-    await effort.click();
-    await options.getByText(say("settings.providers.effort.high"), { exact: true }).click();
-    await shown(effort.filter({ hasText: say("settings.providers.effort.high") }));
-    assert.ok(!readFileSync(join(folder, "settings.json"), "utf8").includes("piEffort"));
-    const original = await picker.elementHandle();
-    await detail.locator("[data-part=pi-use] button").click();
-    await shown(detail.getByText(say("settings.providers.pi.active")));
-    assert.equal(await detail.getByText(say("settings.providers.pi.available")).count(), 0);
-    assert.ok(
-      await original.evaluate((element) => element.isConnected),
-      "Activating Pi replaced the loaded model picker",
-    );
+    await toMessageBox(page, say);
+    await pickAgent(page, "openai/sample", { level: say("settings.providers.effort.high") });
+    await page.goto("applycalm://app/index.html#settings/pi");
+    await shown(runsRow(page).getByText(say("settings.providers.runsThis")));
     const saved = readFileSync(join(folder, "settings.json"), "utf8");
     assert.match(saved, /openai\/sample/);
     assert.match(saved, /"piEffort"\s*:\s*"high"/);
@@ -126,13 +109,13 @@ void test("Pi setup in ar, installed true", LIMIT, async () => {
     await shown(detail.getByText(say("settings.providers.pi.signIn")));
     await detail.evaluate((element) => element.scrollIntoView({ block: "start" }));
     await page.screenshot({ path: join(shots, "ar-key.png") });
-    assert.equal(await detail.locator("[data-part=pi-use]").count(), 0);
+    assert.equal(await detail.locator("[data-part=menu-models]").count(), 0);
   } finally {
     await app.close();
   }
 });
 
-void test("Pi identifies an unavailable saved model in ar", LIMIT, async () => {
+void test("a saved model Pi no longer lists gives way to another in ar", LIMIT, async () => {
   const folder = freshFolder("pi-unavailable-ar");
   plantPi(join(providerRootOf(folder), "bin"));
   const piModel = "anthropic/prior";
@@ -144,18 +127,13 @@ void test("Pi identifies an unavailable saved model in ar", LIMIT, async () => {
     await setPageSize(page, { width: 1280, height: 800 });
     await page.goto("applycalm://app/index.html#settings/pi");
     const detail = page.locator("[data-part=provider-detail]");
-    const picker = detail.locator("[data-part=pi-model]");
-    await shown(picker);
-    await detail.evaluate((element) => element.scrollIntoView({ block: "start" }));
-    await page.screenshot({ path: join(shots, "ar-unavailable.png") });
-    const current = say("settings.providers.openCode.current", { model: piModel });
-    assert.equal(await detail.getByText(current).count(), 0);
-    await shown(detail.getByText(say("settings.providers.pi.unavailable", { model: piModel })));
-    assert.ok(await detail.locator("[data-part=pi-use] button").isDisabled());
-    await picker.click();
-    await page.getByRole("option").filter({ hasText: "Scripted" }).click();
-    await detail.locator("[data-part=pi-use] button").click();
-    await shown(detail.getByText(say("settings.providers.pi.active")));
+    const listed = detail.locator("[data-part=menu-models]");
+    await shown(listed.filter({ hasText: "Scripted" }));
+    assert.equal(await listed.getByText(piModel).count(), 0);
+    await page.goto("applycalm://app/index.html#workspace/new");
+    await shown(agentPicker(page).filter({ hasText: piModel }));
+    await pickAgent(page, "openai/sample");
+    await shown(page.getByText(say("training.pi", { model: "openai/sample" })));
   } finally {
     await app.close();
   }
@@ -174,7 +152,11 @@ void test("Pi shows one way forward after two searches in ar", LIMIT, async () =
     await shown(retry);
     await retry.click();
     await shown(retry.nth(1));
-    await page.evaluate(() => window.applycalm.changeSettings({ piModel: "openai/sample" }));
+    await page.evaluate(async (application) => {
+      // The application keeps the agent it started with, so the pick is its own.
+      await window.applycalm.changeSettings({ piModel: "openai/sample" });
+      await window.applycalm.pickJobAgent({ application, pi: true, model: "openai/sample" });
+    }, shownId(page));
     await page.reload();
     await shown(page.locator("[data-part=agent-picker]").filter({ hasText: "openai/sample" }));
     const notice = page.getByText(say("settings.providers.pi.link"));

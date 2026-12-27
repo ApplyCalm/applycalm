@@ -65,36 +65,6 @@ export function HomeRow({ account }: { readonly account: CodexAccount }) {
   return <SettingsRow title={t("settings.providers.homeRow")} description={description} />;
 }
 
-interface UseRowProps {
-  /** The name of the Codex runs use now. */
-  readonly inUseName: string;
-  /** Whether this page's Codex is the one runs use. */
-  readonly inUse: boolean;
-  readonly onUse: () => void;
-  readonly disabled: boolean;
-}
-
-/** Which Codex runs applications, and a way to make it this one. */
-export function UseRow({ inUseName, inUse, onUse, disabled }: UseRowProps) {
-  const { t } = useTranslation();
-  const description = inUse
-    ? t("settings.providers.runsThis")
-    : t("settings.providers.runsOther", { name: inUseName });
-  const control = inUse ? undefined : (
-    <Button size="small" disabled={disabled} className={OFF} onClick={onUse}>
-      {t("settings.providers.useForApplications")}
-    </Button>
-  );
-  return (
-    <SettingsRow
-      title={t("settings.providers.runsRow")}
-      description={description}
-      control={control}
-      part="account-use"
-    />
-  );
-}
-
 interface RemoveRowProps {
   readonly account: CodexAccount;
   /** The default Codex folder is inside this account's folder, so Remove deletes it too. */

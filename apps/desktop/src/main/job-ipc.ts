@@ -1,7 +1,7 @@
 // The IPC handlers of the run a job link or a company and role starts. Each parses what the page sends before it is used
 // (rule 26), and the page names an application only by its id.
 import { archiveUndone, moved, requestOrder } from "./job-request-order.ts";
-import { pickAgent } from "./job-agent.ts";
+import { pickAgent, pickNewAgent } from "./job-agent.ts";
 import { pickStepMode } from "./job-step-mode.ts";
 import type { AgentChoice } from "@applycalm/core/agent-choices";
 import { ApplicationNotFound, sourceUrlOf } from "@applycalm/core/applications";
@@ -30,6 +30,7 @@ import {
   type SiteAnswer,
   SiteAnswerSchema,
 } from "../shared/job.ts";
+import { NewAgentPickSchema } from "../shared/new-agent.ts";
 import { StopJobSchema } from "../shared/stop-job.ts";
 import { QueuedEditSchema, QueuedMessageSchema } from "../shared/job-queued.ts";
 import { SaveTabJobSchema, StartJobSchema } from "../shared/shown-agent.ts";
@@ -84,6 +85,7 @@ import type { RunAgent } from "./run-agent.ts";
 import { saveTabJob } from "./save-tab-job.ts";
 import { chosenFallback, type StandIns } from "./stand-in.ts";
 import { serveSearches } from "./searches-ipc.ts";
+import type { SettingsKeeper } from "./settings-store.ts";
 import { serveMentions } from "./mention-ipc.ts";
 import { serveSideChat } from "./side-chat-ipc.ts";
 import { serveStash } from "./stash-ipc.ts";
@@ -110,6 +112,7 @@ export interface JobServices
   /** The agent a turn of an application runs with: its pick, or Settings' while it has none. */
   readonly agentOf: (picked: AgentChoice | undefined) => RunAgent;
   readonly settings: () => Settings;
+  readonly editSettings: SettingsKeeper["edit"];
   /**
    * Where the tailored CV's files go, and what prints them. `drawing` is the folder of the hidden
    * page that draws a PDF for a phone.
@@ -406,6 +409,7 @@ function serveJobActions(window: BrowserWindow, services: JobServices, ordered: 
   handle(window, CHANNELS.pickJobAgent, AgentPickSchema, (pick) =>
     pickAgent(services, pick).catch(services.actionFailed),
   );
+  handle(window, CHANNELS.pickNewAgent, NewAgentPickSchema, (pick) => pickNewAgent(services, pick));
   handle(window, CHANNELS.pickStepMode, StepModePickSchema, (pick) =>
     pickStepMode(services, pick).catch(services.actionFailed),
   );

@@ -110,7 +110,11 @@ void test(`a run's end on a Pi job with no link offers no Try again, in ar`, LIM
   const { app, say } = await appThatStops("retry-pi-ar", "ar");
   try {
     await stoppedRun(app.page, say, "Sample Shop support");
-    await app.page.evaluate(() => window.applycalm.changeSettings({ piModel: "openai/sample" }));
+    await app.page.evaluate(async (application) => {
+      // The application keeps the agent it started with, so the pick is its own.
+      await window.applycalm.changeSettings({ piModel: "openai/sample" });
+      await window.applycalm.pickJobAgent({ application, pi: true, model: "openai/sample" });
+    }, shownId(app.page));
     await app.page.reload();
     const picker = app.page.locator("[data-part=agent-picker]");
     await shown(picker.filter({ hasText: "openai/sample" }), { timeout: STEP_MS });

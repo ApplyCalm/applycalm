@@ -185,6 +185,7 @@ export const CALLS: Record<keyof Window["applycalm"], true> = {
   dismissFoundJob: true,
   onFollowedChanged: true,
   pickJobAgent: true,
+  pickNewAgent: true,
   pickStepMode: true,
   pickSearchAgent: true,
   pickPoint: true,

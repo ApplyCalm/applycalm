@@ -1,9 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import {
-  failedInRoute,
-  providerInRoute,
-} from "../../../../src/renderer/settings/providers/provider-route.ts";
+import { providerInRoute } from "../../../../src/renderer/settings/providers/provider-route.ts";
 
 void test("an address names the provider after settings, and Codex when it names none", () => {
   assert.deepEqual(providerInRoute("settings"), { id: "codex", rest: [] });
@@ -13,12 +10,4 @@ void test("an address names the provider after settings, and Codex when it names
     rest: ["installing"],
   });
   assert.deepEqual(providerInRoute("preview/first/settings"), { id: "codex", rest: [] });
-});
-
-void test("an address names the agent that failed after settings and others", () => {
-  assert.equal(failedInRoute("settings/others/codex"), "codex");
-  assert.equal(failedInRoute("preview/settings/others/claude"), "claude");
-  assert.equal(failedInRoute("settings/others/not-a-provider"), undefined);
-  assert.equal(failedInRoute("settings/codex"), undefined);
-  assert.equal(failedInRoute("settings"), undefined);
 });

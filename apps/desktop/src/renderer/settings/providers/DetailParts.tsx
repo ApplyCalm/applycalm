@@ -161,17 +161,6 @@ export function LocationRow({ provider, follows = false, children }: LocationRow
   );
 }
 
-/** Codex runs applications with no model to choose first. */
-export function RunsRow() {
-  const { t } = useTranslation();
-  return (
-    <SettingsRow
-      title={t("settings.providers.runsRow")}
-      description={t("settings.providers.runsYes")}
-    />
-  );
-}
-
 /** What the status row says about a provider ApplyCalm only finds. */
 export function foundWords(t: TFunction, provider: ProviderOverview) {
   if (provider.state === "found")

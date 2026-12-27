@@ -268,6 +268,8 @@ export const SettingsSchema = Schema.Struct({
   /** The reasoning level of runs with `cliModel`. Omitted, its tool uses its own. */
   cliEffort: Schema.optionalKey(Effort),
   fallback: Schema.optionalKey(FallbackSchema),
+  /** The level each model had as the person picked another, by its setup and its id. */
+  levels: Schema.optionalKey(Schema.Record(Schema.String, Effort)),
   /** When the person last signed in to or out of each tool or Codex account here (signed-in-since.ts). */
   signedIn: Schema.optionalKey(Schema.Record(Schema.String, Schema.String)),
   /** The step of the set-up the person is at. Left out once they finished or left it. */

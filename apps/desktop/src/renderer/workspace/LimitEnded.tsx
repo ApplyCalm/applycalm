@@ -296,7 +296,7 @@ function Ways({ ran, does, standing, before }: WaysProps) {
           </Act>
         ) : null}
         <Snoozing {...standing} off={off} press={press} />
-        <RunFixes menu reason="usageLimit" off={off} />
+        <RunFixes reason="usageLimit" off={off} />
         {small ? (
           <Act size="small" icon={RotateCcw} off={off} press={() => tryAgain?.()}>
             {t("limits.tryNow", { name: providerName(t, ran) })}
@@ -337,7 +337,7 @@ export function LimitEnded({ item, limit, off, otherAgent }: LimitEndedProps) {
     <div className="flex flex-col items-start gap-3">
       <EndLine at={item.at} icon={CircleAlert} words={words} />
       {item.said === undefined ? null : <Said by={t("run.ended.agentSaid")} said={item.said} />}
-      {off && otherAgent ? <RunFixes menu reason="usageLimit" /> : null}
+      {off && otherAgent ? <RunFixes reason="usageLimit" /> : null}
       {now === undefined || off ? null : (
         <Next
           ran={ran}

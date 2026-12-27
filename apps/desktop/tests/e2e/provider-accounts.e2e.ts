@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { after, test } from "node:test";
 import type { Locator, Page } from "playwright-core";
 import { CLAUDE_WORK } from "../../src/renderer/preview/data/setups.ts";
+import { pickAgent, runsRow, toMessageBox } from "./agent-menu.ts";
 import {
   freshFolder,
   LIMIT,
@@ -68,7 +69,7 @@ async function addResearch(page: Page, home: string) {
 
 /** Types a model Claude Code doesn't list, and calls it Long context. */
 async function addModel(page: Page) {
-  await shown(detailOf(page).locator("[data-part=cli-model]"));
+  await shown(detailOf(page).locator("[data-part=menu-models]"));
   await modelField(page).fill("opus");
   await modelField(page).press("Enter");
   await shown(custom(page).getByText(say("settings.customModels.listed")));
@@ -89,17 +90,16 @@ async function addModel(page: Page) {
   await shown(custom(page).getByRole("button", { name: renamed }).and(focused(page)));
 }
 
-/** Starts new applications with the account's typed model, and sends the job's link to one. */
+/** Picks the account's typed model on the page of a new application, and sends the job's link. */
 async function runOnIt(page: Page, account: string) {
   await page.goto(`applycalm://app/index.html#settings/claude/${account}`);
   await shown(titled(page, "Research"));
-  await detailOf(page).locator("[data-part=cli-model]").click();
-  await page.getByRole("option", { name: "Long context", exact: true }).click();
-  await press(page, say("settings.providers.useForApplications")).click();
-  await shown(detailOf(page).getByText(say("settings.providers.openCode.active")));
+  await toMessageBox(page, say);
+  await pickAgent(page, "Long context", { account: "Research" });
+  await page.goto(`applycalm://app/index.html#settings/claude/${account}`);
+  await shown(runsRow(page).getByText(say("settings.providers.runsThis")));
   await page.goto("applycalm://app/index.html#workspace/new");
   await send(page, say, "https://sample.example/jobs/7");
-  // The agent picker is on an open application alone.
   const picker = page.locator("[data-part=agent-picker]");
   await shown(picker.filter({ hasText: "Long context" }));
   await picker.click();
@@ -190,19 +190,17 @@ void test(
     try {
       await openSettings(page, "providers");
       const detail = await pageOf(page, "claude");
-      const picker = detail.locator("[data-part=cli-model]");
-      await shown(picker);
+      await shown(detail.locator("[data-part=menu-models]"));
       await modelField(page).fill("made-up-model");
       await custom(page)
         .getByRole("button", { name: say("settings.customModels.add") })
         .click();
       await saved(made, "claude/made-up-model");
       const pick = async (name: string) => {
-        await picker.click();
-        await page.getByRole("option", { name, exact: true }).click();
-        const use = say("settings.providers.useForApplications");
-        await detail.getByRole("button", { name: use }).click();
-        await shown(detail.getByText(say("settings.providers.openCode.active")));
+        await page.goto("applycalm://app/index.html#workspace/new");
+        await pickAgent(page, name);
+        await page.goto("applycalm://app/index.html#settings/claude");
+        await shown(runsRow(page).getByText(say("settings.providers.runsThis")));
       };
       await pick("made-up-model");
       const cross = custom(page).getByRole("button", { name: remove });
