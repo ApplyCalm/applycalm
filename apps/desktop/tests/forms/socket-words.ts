@@ -1,0 +1,42 @@
+// What the made-up pages say over a socket, which shows as no request of theirs (steps.e2e.ts).
+import { createHash } from "node:crypto";
+import type { Server } from "node:http";
+import type { Duplex } from "node:stream";
+
+// What a server adds to a page's key to answer it (RFC 6455).
+const ANSWERS_WITH = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
+
+/** The text of `frame`, one short message of a page, which a page masks with four bytes. */
+function wordsOf(frame: Buffer): string {
+  const [, length = 0] = frame;
+  const mask = frame.subarray(2, 6);
+  const words = frame.subarray(6, 6 + (length & 127));
+  return Buffer.from(words.map((byte, at) => byte ^ (mask[at % 4] ?? 0))).toString("utf8");
+}
+
+/** Opens each socket a page asks `server` for at /talks, and gives the first message of each. */
+export function socketWords(server: Server): readonly string[] {
+  const said: string[] = [];
+  const open = new Set<Duplex>();
+  server.on("upgrade", (request, socket) => {
+    const key = request.headers["sec-websocket-key"];
+    if (request.url !== "/talks" || key === undefined) {
+      socket.destroy();
+      return;
+    }
+    open.add(socket);
+    socket.once("close", () => open.delete(socket));
+    const accept = createHash("sha1").update(`${key}${ANSWERS_WITH}`).digest("base64");
+    socket.write(
+      `HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`,
+    );
+    socket.once("data", (frame: Buffer) => said.push(wordsOf(frame)));
+  });
+  // A server that closes counts no socket among its connections.
+  const close = server.close.bind(server);
+  server.close = (done) => {
+    for (const socket of open) socket.destroy();
+    return close(done);
+  };
+  return said;
+}

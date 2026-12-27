@@ -41,6 +41,9 @@ void test("a form Send it let go goes on to the same host and port, or to https 
     ["http://maple.example:80/apply", "https://maple.example:443/apply"],
     ["http://maple.example:443/apply", "https://maple.example/apply"],
     ["http://maple.example:8080/apply", "https://maple.example:8080/apply"],
+    // A page's socket is on the site of the page.
+    ["https://maple.example/apply", "wss://maple.example/live"],
+    ["ws://maple.example/live", "http://maple.example/apply"],
   )) {
     assert.equal(sameSite(from, to), true, `${from} to ${to}`);
   }
@@ -51,6 +54,8 @@ void test("a form Send it let go goes to no other host, no other port, back to h
     ["https://maple.example/apply", "http://maple.example/apply"],
     ["https://maple.example/apply", "https://jobs.maple.example/apply"],
     ["https://maple.example/apply", "https://maple.example:8443/apply"],
+    ["https://maple.example/apply", "wss://jobs.maple.example/live"],
+    ["wss://maple.example/live", "http://maple.example/apply"],
     ["http://maple.example:8080/apply", "https://maple.example/apply"],
     ["https://maple.example/apply", "https://maple.example@orchard.example/apply"],
     ["blob:https://maple.example/one", "blob:https://maple.example/two"],

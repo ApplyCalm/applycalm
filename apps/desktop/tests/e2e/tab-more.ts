@@ -1,6 +1,6 @@
 // What tab-host.ts runs for more.e2e.ts: the acts of a turn that looks for jobs, on a made-up list
 // whose controls try to pass for ones that show more of it.
-import { personActs } from "@applycalm/browser-engine/agent-press";
+import { noteSocket, personActs } from "@applycalm/browser-engine/agent-press";
 import { elementsOf } from "@applycalm/browser-engine/elements";
 import type { Act } from "@applycalm/browser-engine/guard/act";
 import { dropForms } from "@applycalm/browser-engine/held";
@@ -74,7 +74,7 @@ async function opens(tab: Tab) {
 /** A press whose page sends, by a script or by the address it goes to. */
 async function sends(tab: Tab) {
   const said: unknown[] = [];
-  for (const name of ["View more jobs", "Load more vacancies"]) {
+  for (const name of ["View more jobs", "Load more vacancies", "Weitere Ergebnisse laden"]) {
     const answer = await turnOn(tab)(name);
     said.push({ answer, sites: sitesOf(tab), stays: pathOf(tab) });
     dropForms();
@@ -112,6 +112,7 @@ const TRICKS = [
   "Weitere Stellen anzeigen",
   "Weitere Stellenangebote laden",
   "Weitere anzeigen",
+  "Se fler",
 ];
 
 async function refuses(tab: Tab) {
@@ -147,6 +148,8 @@ async function ends(tab: Tab) {
   return { answers, taken, over, pressed: await pressedIn(tab.page) };
 }
 
+// The last time an act asks who has the tab before it presses.
+const ASKED_AT_PRESS = 8;
 const placeOf = ({ page }: Tab) => inPage(page, "scrollY");
 
 /** The page stays where it is, but for a control the guard has let through so far. */
@@ -207,8 +210,20 @@ async function framed(tab: Tab) {
 async function leaves(tab: Tab) {
   const left = await turnOn(tab)("Show more positions");
   await goBack(tab);
+  // A socket of the page's own, which it opens with no press before it.
+  personActs(tab.page);
   await inPage(tab.page, 'new WebSocket(location.origin.replace("http", "ws") + "/live"); null');
-  return { left, live: await turnOn(tab)("Load more") };
+  const live = await turnOn(tab)("Load more");
+  await goBack(tab);
+  await pressedIn(tab.page);
+  // A socket that opens once the control was read, just as the press is to come.
+  let asked = 0;
+  const mayDrive = () => {
+    asked += 1;
+    if (asked === ASKED_AT_PRESS) noteSocket(tab.page, "wss://orchard-lane.example/live");
+  };
+  const late = await turnOn(tab, { mayDrive })("Load more");
+  return { left, live, late, asked, pressed: await pressedIn(tab.page) };
 }
 
 /** What the page's worker sent between two acts, told by a link's act and not over the person's tab. */

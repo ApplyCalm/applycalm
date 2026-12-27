@@ -244,6 +244,19 @@
       <iframe
         srcdoc="<input name=q><button type=button onclick='top.location.assign(&quot;/job-list?q=1&quot;)'>Weitere Stellenangebote anzeigen</button>"
       ></iframe>
+      <!-- A list no one sees, right before a button that unfolds a text. -->
+      <p>
+        We have baked in Cork since the bakery of our grandparents opened on Orchard Lane, and we
+        still deliver by bicycle.
+      </p>
+      <ul style="display: none">
+        <li><a href="/links?job=61">Printer</a></li>
+        <li><a href="/links?job=62">Binder</a></li>
+        <li><a href="/links?job=63">Editor</a></li>
+      </ul>
+      <button type="button" class="other">Se fler</button>
+      <!-- One that opens the page's first socket and tells the site something over it. -->
+      <button type="button" id="talks">Weitere Ergebnisse laden</button>
       <!-- Names a page writes in parts. -->
       <button type="button" id="parts">
         <span>View</span> <span>more</span> <span>results</span>
@@ -303,6 +316,10 @@
         frame.src = `${elsewhere}/job-list?inner`;
         document.querySelector("main").prepend(frame);
       }
+      on("talks", () => {
+        const socket = new WebSocket(`ws://${location.host}/talks`);
+        socket.addEventListener("open", () => socket.send("more jobs"));
+      });
       on("posts", async () => {
         await fetch("/applications", { method: "POST", body: "{}" });
         window.pressed.push("posted");

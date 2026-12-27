@@ -28,6 +28,12 @@ const saidIn = (page: WebContents) =>
     page,
     "new Promise((done) => { let left = 150; const look = () => window.pressed.length > 1 || (left -= 1) < 0 ? done(window.pressed.splice(0)) : setTimeout(look, 20); look(); })",
   );
+/** The first thing the page of a press says, or nothing in three seconds. */
+const saidOnce = (page: WebContents) =>
+  inPage(
+    page,
+    "new Promise((done) => { let left = 150; const look = () => window.pressed.length > 0 || (left -= 1) < 0 ? done(window.pressed.splice(0)) : setTimeout(look, 20); look(); })",
+  );
 /** Presses `name`, and ends the wait after it, as a press of the person's does. */
 async function press(tab: Tab, name: string) {
   const answer = await actOn(tab, { kind: "click", name });
@@ -147,6 +153,24 @@ async function tells(tab: Tab) {
   const live = await actOn(tab, { kind: "click", name: "Next" });
   other.close();
   return { sends, live };
+}
+
+/** A page that sends its form over the first socket it opens, for the agent's press or by itself. */
+async function talks(tab: Tab) {
+  await openAt(tab.page, "");
+  await inPage(tab.page, 'document.getElementById("name").value = "Mira Haddad"; null');
+  const dropped = await pressHeld(tab, "Next message");
+  const stopped = await saidOnce(tab.page);
+  const answer = await actOn(tab, { kind: "click", name: "Next message" });
+  const before = await pressedIn(tab.page);
+  const sent = sendForm(tab.held.at(-1)?.id ?? "");
+  const after = await saidOnce(tab.page);
+  // The page can talk by it from now on, so the agent presses nothing more there.
+  const later = await press(tab, "Next");
+  await openAt(tab.page, "");
+  await inPage(tab.page, 'window.talks("itself"); null');
+  const itself = await saidOnce(tab.page);
+  return { dropped, stopped, answer, sites: sitesOf(tab), before, sent, after, later, itself };
 }
 
 /** A worker of another site, in a tab of its own, sends while this tab's try waits. */
@@ -270,11 +294,12 @@ async function stepsIn(tab: Tab) {
     person: await person(tab),
     typed: await typed(tab),
   };
+  const talked = await talks(tab);
   const live = await nextAt(tab, "live");
   const hosted = await nextAt(tab, "hosted");
   const quiet = await nextAt(tab, "");
   const refusals = { ...seen.refused, live, hosted, quiet };
-  return { ...seen, refused: refusals, goesElsewhere: await goesElsewhere(tab) };
+  return { ...seen, talks: talked, refused: refusals, goesElsewhere: await goesElsewhere(tab) };
 }
 
 /** Opens `page` anew at `hash`, where it may open a socket as it loads. */

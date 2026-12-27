@@ -16,6 +16,19 @@ const SITE = new URL(forms.pageUrl("steps")).host;
 const OTHER = SITE.replace("127.0.0.1", "localhost");
 // What a press makes others send: a tab, a worker, and the site the person let a request go to.
 const BEYOND_THE_PAGE = {
+  // A socket the page opens for the press waits as a request does, and Send it lets it open.
+  talks: {
+    dropped: { answer: POSTED, sites: [SITE] },
+    stopped: ["press stopped"],
+    answer: POSTED,
+    sites: [SITE],
+    before: [],
+    sent: true,
+    after: ["press opened"],
+    later: PERSONS,
+    // One the page opens by itself, with no press of the agent's before it, is its own.
+    itself: ["itself opened"],
+  },
   // A window the page opened before is held with it, as the page's scripts reach it.
   reaches: {
     script: { answer: POSTED, sites: [SITE] },
@@ -101,6 +114,8 @@ void test(
       // The same job's link, opened again, lets nothing go. Another job's starts anew.
       goesElsewhere: { held: true, again: true, anew: false },
     });
+    // What Send it let go, and what the page said by itself. The dropped one never came.
+    assert.deepEqual(forms.said, ["press: Mira Haddad", "itself: "]);
     const sent = forms.requests.filter(({ method }) => method !== "GET");
     const paths = sent
       .map(({ method, path }) => `${method} ${path}`)
@@ -116,10 +131,8 @@ void test(
       "PUT /draft",
       "PUT /draft",
     ]);
-    assert.equal(
-      forms.requests.some(({ path }) => path === "/links"),
-      false,
-    );
+    const asked = forms.requests.map(({ path }) => path);
+    assert.equal(asked.includes("/links"), false);
     // One held and twenty with it. The rest of the thirty were stopped.
     assert.equal(sent.filter(({ path }) => path === "/flood").length, 21);
   },

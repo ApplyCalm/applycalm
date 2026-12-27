@@ -44,8 +44,9 @@ type MoreAnswer =
   | { readonly refused: MoreRefusal | "not_read" | "page_box" | "persons_tab" }
   | Extract<NavigateResult, { readonly refused: unknown }>
   /**
-   * The press is the person's. `pagePosted`: the agent pressed, and what the page then sent waits
-   * for them. `site_not_confirmed`: the tab is, or went, off the sites they asked the agent to read.
+   * The press is the person's. `pagePosted`: the page tried to send something for the agent's press.
+   * It waits on a line for their Send it, or was stopped, and then they press the control themselves.
+   * `site_not_confirmed`: the tab is, or went, off the sites they asked the agent to read.
    */
   | { readonly handoff: "button_needs_human"; readonly pagePosted?: true }
   | { readonly handoff: "site_not_confirmed" }
@@ -84,6 +85,9 @@ interface OnControl {
   readonly posted: number;
 }
 
+/** Whether `page`, or one its scripts reach, has a socket open that could carry anything unseen. */
+const talks = (page: WebContents): boolean => [page, ...reachedFrom(page)].some(talksBySocket);
+
 /** What an act came to within the read, on the tab's page. */
 interface Done {
   readonly page: WebContents;
@@ -112,7 +116,7 @@ async function judged(element: ElementHandle, frame: Frame, on: OnControl) {
     page: await addressOf(frame),
     tab: page.getURL(),
     sites: turn.sites,
-    bySocket: [page, ...reachedFrom(page)].some(talksBySocket),
+    bySocket: talks(page),
     pressed: turn.pressed,
     most: turn.most,
   };
@@ -149,6 +153,8 @@ async function pressMore(
   }
   if (!(await stillNamed(tab, act.ref, seen))) return { refused: "unknown_element" };
   turn.stillAtWork();
+  // One may have opened since the control was read.
+  if (talks(page)) return NEEDS_HUMAN;
   turn.pressed += 1;
   const working = { ended: turn.stops, stillAtWork: turn.stillAtWork };
   const pressed = await pressStep(element, pressedByBrowser(control), page, working);
@@ -215,7 +221,7 @@ async function takeMore(turn: Turn, act: OnControl["act"]): Promise<MoreResult> 
     const answer = lookup.value;
     // The person's tab tells the agent nothing more, and a link waits once its page sent something.
     if ("refused" in answer && answer.refused === "persons_tab") return { page, answer };
-    // What the page sent is held, also when it kept the press from ending well.
+    // What the page sent was held or stopped, also when it kept the press from ending well.
     const sent = workerStopped(page) || postsRefused(page) !== posted;
     return { page, answer: sent ? POSTED : answer };
   });
