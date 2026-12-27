@@ -42,6 +42,18 @@ void test("words that say only how to answer do not end the search for the quest
   assert.equal(wordsOf(nested), "Birth");
 });
 
+void test("a Latin i in the words that say what to choose hides no birth date further out", () => {
+  for (const [how, birth] of [
+    ["Iзберете година", "Дата на раждане"],
+    ["Изаберiте годину", "Датум рођења"],
+    ["Одаберiте годину", "Датум рођења"],
+  ] as const)
+    for (const role of ["radio", "checkbox", "switch"]) {
+      const page = around({ before: [[how]], after: [[RADIO]] }, { before: [[birth]] });
+      assert.equal(wordsOf(page, role, "1990"), `${birth} ${how}`);
+    }
+});
+
 void test("words that start by saying what to choose are a question when nothing else asks", () => {
   const page = around({ after: [[YES_NO]] }, { before: [["Choose an office"]] });
   assert.deepEqual(aroundIn(page, { role: "button", name: "Yes" }), {

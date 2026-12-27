@@ -24,7 +24,10 @@ const [SPACED_NAMES, UNSPACED_NAMES] = [
   phrases(NAMES.join(",")),
   phrases(RUN_NAMES.join(","), true),
 ];
+// The Serbian for a tax number, which folds as the Ukrainian "ПІБ", a full name, does.
+const TAX_NUMBER = /^[\s.]*п[\s.]*и[\s.]*б[\s.]*$/iu;
 const isName = (words: string): boolean => {
+  if (TAX_NUMBER.test(words)) return false;
   const folded = foldedWords(words);
   return SPACED_NAMES.has(folded) || UNSPACED_NAMES.has(squashed(folded));
 };

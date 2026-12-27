@@ -142,6 +142,16 @@ void test("a placeholder, a group, the words beside a field and those its page w
   assert.equal(isPersonsField(box("Notes", { written: "unread" })), true);
 });
 
+void test("a radio button beside a word that may be Latin or Cyrillic is the person's", () => {
+  const year = { name: "1990", role: "radio", tag: "div" };
+  assert.equal(isPersonsField({ ...year, beside: "Выберiте год" }), true);
+});
+
+void test("a Serbian tax number as on an ID is no Ukrainian full name", () => {
+  const theirs = ["ПИБ (as on ID card)", "П И Б (as on ID card)", "П.И.Б. (as on national ID)"];
+  assert.deepEqual(agents([...theirs, "ПІБ (as on ID card)"]), ["ПІБ (as on ID card)"]);
+});
+
 const PAGE = "https://orchard-lane.example/apply";
 const CONTEXT: ActContext = {
   page: PAGE,
