@@ -61,6 +61,16 @@ void test("a heading with a Latin i holds what the same heading holds with its o
     }
 });
 
+void test("a heading whose Latin i stands for the и of another language holds what it holds with its own letter", () => {
+  for (const words of ["Удостоверение личности", "Водительское удостоверение"])
+    for (const drawn of [heading, line]) {
+      const own = formOf(drawn(words), ...row("Номер"), ...row("Город"));
+      assert.deepEqual(theirsIn(own), ["Номер"], words);
+      const mixed = formOf(drawn(words.replaceAll("и", "i")), ...row("Номер"), ...row("Город"));
+      assert.deepEqual(theirsIn(mixed), ["Номер"], words);
+    }
+});
+
 void test("a page asks the person for the same fields in either spelling", () => {
   const heads = ["Паспорт", "Паспортнi данi", "Посвiдчення особи", "Досвiд роботи", "Освiта", ""];
   const names = ["Серiя", "Мiсяць", "Дата видачi", "Ким виданий", "Номер", "Прiзвище", "Iм'я"];

@@ -3,7 +3,7 @@
 import { Option, Schema } from "effect";
 import { isAnyPart, lessEnd, onlyHow } from "./answer-words.ts";
 import { isBirthDate } from "./guard/birth-date.ts";
-import { withCyrillicI } from "./guard/cyrillic-i.ts";
+import { type CyrillicI, lettersFor, readWith, withCyrillicI } from "./guard/cyrillic-i.ts";
 import { type OwnQuestion, questionIn } from "./guard/first-option.ts";
 import { holdsOdd, isPersonsField } from "./guard/odd.ts";
 import { type HeadLine, headsIn, wordsBeforeEach } from "./heads.ts";
@@ -224,6 +224,8 @@ interface Read {
   readonly lines: readonly string[];
   readonly seenAt: ReadonlyMap<number, ElementLine>;
   readonly lists: ListButtons;
+  /** The letter a Latin "i" in a Cyrillic word of a name or a heading is read as, or "і". */
+  readonly own?: CyrillicI;
 }
 
 /** Whether `element` asks for a value, as a field and a button that opens a list do. */
@@ -364,7 +366,7 @@ function drawnOf(read: Read, index: number, holds: boolean): Drawn {
   const element = read.seenAt.get(index);
   const depth = depthOf(text);
   const { role, name: shown } = element?.seen ?? { role: "", name: "" };
-  const name = withCyrillicI(shown);
+  const name = readWith(shown, read.own);
   const words = tellsHow(name) ? "" : name;
   const own = (kind: HeadLine["kind"], said = "") => ({
     line: { depth, kind, words: said },
@@ -383,7 +385,7 @@ function drawnOf(read: Read, index: number, holds: boolean): Drawn {
       closed: false,
     };
   const level = LEVEL.exec(keyPartsOf(partsOf(text)?.key ?? "")?.attributes ?? "")?.[1];
-  const said = withCyrillicI(wordsIn(text));
+  const said = readWith(wordsIn(text), read.own);
   if (level !== undefined)
     return { line: { ...line, words: said, level: Number(level) }, closed: true };
   // A row or a cell is named by what the lines in it show.
@@ -418,7 +420,7 @@ function headLinesOf(read: Read): HeadLine[] {
  * placeholder.
  */
 function namesOf(read: Read, { ref = "", seen }: ElementLine, before: readonly string[]): string[] {
-  const name = withCyrillicI(seen.name);
+  const name = readWith(seen.name, read.own);
   const own = /[\p{L}#№]/u.test(name) && !tellsHow(name);
   if (!own || read.lists.has(ref)) return [name, ...before];
   return [name, ...(shows(before, name) ? [] : before.slice(-1))];
@@ -440,7 +442,7 @@ function withUnder(read: Read, found: readonly ElementLine[]): ElementLine[] {
     const chooses = ANSWERS.has(role) && role !== "option";
     if (!chooses && !asksIn(read, element)) return element;
     const askers = chooses
-      ? around.map(({ index, seen }) => ({ index, names: [withCyrillicI(seen.name)] }))
+      ? around.map(({ index, seen }) => ({ index, names: [readWith(seen.name, read.own)] }))
       : [{ index: element.index, names: namesOf(read, element, before.get(element.index) ?? []) }];
     const parts = askers.flatMap(({ index, names }) =>
       names.flatMap((each) => {
@@ -473,16 +475,14 @@ function withBeside(
     asked.set(element.index, { words, groups });
     return said.beside === undefined ? element : { ...element, seen: { ...element.seen, ...said } };
   });
-  return withUnder(read, shown);
+  return lettersFor(lines).reduce((all, own) => withUnder({ ...read, own }, all), shown);
 }
-
-const NO_LISTS: ListButtons = new Map();
 
 /**
  * Each element of `tree`, with what the read showed of it, in the order of its lines. The buttons
  * of `lists` get the words beside them as fields do.
  */
-export function elementLinesOf(tree: string, lists: ListButtons = NO_LISTS): ElementLine[] {
+export function elementLinesOf(tree: string, lists: ListButtons = new Map()): ElementLine[] {
   const lines = tree.split("\n");
   const found: ElementLine[] = [];
   let open: readonly OpenGroup[] = [];
