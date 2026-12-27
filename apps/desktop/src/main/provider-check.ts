@@ -106,9 +106,11 @@ export async function checkProvider(
     desktopApp: hasDesktopApp(entry, roots),
     installable: installScriptFor(entry, roots.platform) !== null,
   };
-  if (found === null) {
-    return { ...known, state: "missing", version: "", binaryPath: null, foundIn: null };
-  }
+  // It names the file the person set, so the page knows which one is not there.
+  const path = own.path?.trim() || null;
+  const where = { binaryPath: path, foundIn: path === null ? null : ("configured" as const) };
+  const missing = { ...known, state: "missing" as const, version: "", ...where };
+  if (found === null) return missing;
   const pi = entry.id === "pi" ? piInstallation(entry, roots, found) : undefined;
   if (entry.id === "pi" && !pi) {
     return {
@@ -120,9 +122,7 @@ export async function checkProvider(
     };
   }
   const read = await versionOf({ entry, platform: roots.platform, env }, found, pi, own);
-  if (read.kind === "missing") {
-    return { ...known, state: "missing", version: "", binaryPath: null, foundIn: null };
-  }
+  if (read.kind === "missing") return missing;
   return {
     ...known,
     state: read.kind === "ok" ? "found" : "error",

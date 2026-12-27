@@ -6,6 +6,7 @@ import type { ThreadState } from "../../shared/threads.ts";
 import { useFrameData } from "../frame/frame-data.ts";
 import { offerArchive, pin, putInto, settle, snooze } from "../frame/job-saves.ts";
 import { copiesNamed } from "../frame/names.ts";
+import { byLink } from "../frame/line-rows.ts";
 import { searchOf } from "../frame/search-groups.ts";
 import { undos } from "../frame/undo.ts";
 import { whyNoCopy } from "../frame/why-no-copy.ts";
@@ -186,6 +187,16 @@ function useThreadControls(
   };
 }
 
+/** The rows of the list, each with its next step, and those not read yet by their links. */
+function useListed(rows: Rows | undefined, untitled: string): readonly Listed[] | undefined {
+  const { workingOn, line, unread } = useFrameData();
+  return useMemo(() => {
+    if (rows === undefined) return undefined;
+    const listed = copiesNamed(rows.rows, rows.states).map((row) => listedOf(row, untitled));
+    return withSteps(byLink(listed, unread), workingOn, line);
+  }, [rows, untitled, workingOn, line, unread]);
+}
+
 /** The Applications page on the workspace's own applications, with the chosen one's record. */
 export function ApplicationsScreen({
   route,
@@ -201,18 +212,8 @@ export function ApplicationsScreen({
   const loaded = useApplications(selectedId, moves);
   const untitled = t("start.newApplication");
   const rows = loaded !== undefined && "rows" in loaded ? loaded : undefined;
-  const { workingOn, line, now } = useFrameData();
-  const applications = useMemo(() => {
-    const listed = rows && copiesNamed(rows.rows, rows.states);
-    return (
-      listed &&
-      withSteps(
-        listed.map((row) => listedOf(row, untitled)),
-        workingOn,
-        line,
-      )
-    );
-  }, [rows, untitled, workingOn, line]);
+  const { now } = useFrameData();
+  const applications = useListed(rows, untitled);
   const record = rows?.record?.application.id === selectedId ? rows?.record : undefined;
   const selected = applications?.find((application) => application.id === selectedId);
   const controls = useThreadControls(selected, rows, now);

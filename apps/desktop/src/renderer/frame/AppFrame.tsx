@@ -158,13 +158,15 @@ function useNewApplication(base: string) {
 const isToggle = (event: KeyboardEvent): boolean =>
   !heldOrComposing(event) && pressedChord(event, onMac(), SIDEBAR_TOGGLE) && !popupOverApp();
 
-/** The sidebar's buttons' names, each with the shortcut its hover shows. */
-function useSidebarNames(byCard: boolean) {
+/** The sidebar's buttons' names, each with the shortcut its hover shows, where `asks` waits there. */
+function useSidebarNames(byCard: boolean, asks: string | undefined) {
   const { t } = useTranslation();
   const job = useFrameData().outside?.job;
   // On the page with the card there is nothing the sidebar could add.
-  const waits = job === undefined || byCard ? undefined : t("notice.outsideJob");
-  const show = waits === undefined ? t("frame.showSidebar") : t("outsideJob.showSidebar");
+  const outside = job === undefined || byCard ? undefined : t("notice.outsideJob");
+  const both = outside && asks && t("frame.signs.outsideToo", { outside, asks });
+  const waits = both ?? outside ?? asks;
+  const show = waits === undefined ? t("frame.showSidebar") : t("frame.signs.show", { waits });
   const hide = t("frame.hideSidebar");
   return {
     show,
@@ -214,7 +216,7 @@ function useRows(openId: string | undefined) {
         company: application.company,
         menuName: t("commands.jobMenu", { role: application.role }),
         step: application.waiting ? <NextStep application={application} short /> : null,
-        work: agentOn(line, application.id) === "works" ? <AgentStep agent="works" /> : null,
+        work: agentOn(line, application) === "works" ? <AgentStep agent="works" /> : null,
       };
     })
     .toSorted(
@@ -335,7 +337,7 @@ export function AppFrame({ screen, current, openId, state, children }: AppFrameP
   );
   // The page of a new application, where the card of a job from outside stands.
   const onNew = current === "workspace" && openId === undefined;
-  const pages = useSignedPages(destinations(t, base), workingOn.rows, state.settings);
+  const { pages, waits } = useSignedPages(destinations(t, base), workingOn.rows, state.settings);
   const actions = { current: active, pages, close: commands.close, jobs, searches };
   const settled = useSettled();
   const listed = shownOrder(workingOn.rows, workingOn.folders, openId);
@@ -358,7 +360,7 @@ export function AppFrame({ screen, current, openId, state, children }: AppFrameP
     />
   );
   const dock = useDock();
-  const names = useSidebarNames(onNew);
+  const names = useSidebarNames(onNew, waits);
   const [dragging, setDragging] = useState(false);
   // Around the whole frame, since the sidebar's handles stand the tab down as the agent pane's do.
   return (

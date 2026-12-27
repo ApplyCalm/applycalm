@@ -3,7 +3,7 @@
 import type { ListedApplication, Status } from "../../shared/applications.ts";
 import type { KeptRecord } from "../../shared/record.ts";
 import type { ThreadState } from "../../shared/threads.ts";
-import type { LineEntry, WaitingLine } from "../../shared/waiting-line.ts";
+import type { WaitingLine } from "../../shared/waiting-line.ts";
 import { namedCvFile } from "../cv-file.ts";
 import type { AgentNow, Kept, Listed, RecordEvent } from "../preview/model.ts";
 import { forkName, type Kin } from "../workspace/fork-item.ts";
@@ -63,14 +63,28 @@ export function listedOf(row: ListedApplication, untitled: string): Listed {
   };
 }
 
-type Line = Pick<WaitingLine, "running"> & {
-  readonly entries: readonly Pick<LineEntry, "application">[];
-};
+type Line = Pick<WaitingLine, "running" | "entries">;
 
-/** What the agent does with `application` now, by the `line`, or undefined for nothing. */
-export function agentOn(line: Line | undefined, application: string): AgentNow | undefined {
-  if (line?.running === application) return "works";
-  return line?.entries.some((entry) => entry.application === application) ? "waits" : undefined;
+/** What the agent or a helper does with a row now, by the `line`, or undefined for nothing. */
+export function agentOn(
+  line: Line | undefined,
+  { id, helped }: Pick<Listed, "id" | "helped">,
+): AgentNow | undefined {
+  if (line?.running === id || helped) return "works";
+  const entry = line?.entries.find(({ application }) => application === id);
+  return entry && { why: entry.why, room: entry.room };
+}
+
+/**
+ * The application worked on now, the agent's own first, or undefined. One whose agent asked
+ * something stands still until the answer.
+ */
+export function atWorkNow(
+  line: Pick<Line, "running"> | undefined,
+  workingOn: readonly Pick<Listed, "id" | "agentAsks" | "helped">[],
+): string | undefined {
+  const running = workingOn.find(({ id, agentAsks }) => id === line?.running && !agentAsks);
+  return (running ?? workingOn.find(({ helped }) => helped))?.id;
 }
 
 /**
@@ -86,7 +100,7 @@ export function withSteps(
   const known = new Map(workingOn.map((one) => [one.id, one]));
   for (const { application } of line?.entries ?? []) known.delete(application);
   return rows.map((listed) => {
-    const agent = agentOn(line, listed.id);
+    const agent = agentOn(line, known.get(listed.id) ?? listed);
     const row = agent === undefined ? listed : { ...listed, agent };
     const { waiting, status } = known.get(row.id) ?? {};
     if (waiting === undefined || status === undefined || !atWork(row.status)) return row;

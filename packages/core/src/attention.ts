@@ -6,7 +6,7 @@ import { waitingFit } from "./fit.ts";
 import { helpersOf } from "./helpers.ts";
 import { familyOf, holdOf, isShown, noticeOf } from "./fork-hold.ts";
 import { closedBeforeApplying } from "./postings.ts";
-import { limitWaitOf } from "./limit-waits.ts";
+import { goesOnAtReset } from "./limit-waits.ts";
 import { byHand, countedRuns, cvStep, saidByHand, waitingApprovals } from "./page-waits.ts";
 import { waitingQuestions } from "./questions.ts";
 import type { RunEndReason, RunEvent } from "./run-events.ts";
@@ -213,7 +213,7 @@ export const attentionOf = (application: number) =>
     const due = (yield* statusOf(application)) === "in_progress";
     const waits = asked ?? (yield* firstWait(application, { helpers: true, due }));
     // The person said that it goes on by itself once its usage limit resets.
-    const goesOn = waits?.kind === "failed" && (yield* limitWaitOf(application)) !== undefined;
+    const goesOn = waits?.kind === "failed" && (yield* goesOnAtReset(application));
     return goesOn ? undefined : waits;
   }).pipe(
     // One the person deleted meanwhile waits on nothing either.

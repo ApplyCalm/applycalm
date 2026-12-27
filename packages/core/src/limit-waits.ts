@@ -26,28 +26,27 @@ export interface LimitWait {
 
 const isoNow = Effect.map(Clock.currentTimeMillis, (at) => new Date(at).toISOString());
 
-/**
- * Takes out each wait whose application began a run or joined the line since, was settled, left
- * work or closed. It writes only when there is one, as the line's own does (waiting-line.ts).
- */
+/** Each wait whose application began a run or joined the line since, was settled, left work or closed. */
+const isOver = (sql: SqlClient.SqlClient) => sql`
+  application_id NOT IN (
+    SELECT a.id FROM applications a
+    JOIN limit_waits w ON w.application_id = a.id
+    LEFT JOIN thread_state s ON s.application_id = a.id
+    WHERE ${sql.in("a.status", AT_WORK)} AND a.posting_closed_at IS NULL
+      AND s.settled_at IS NULL
+      AND NOT EXISTS (SELECT 1 FROM waiting_line l WHERE l.application_id = a.id)
+      AND NOT EXISTS (
+        SELECT 1 FROM agent_runs r WHERE r.application_id = a.id AND r.parent_run_id IS NULL
+          AND r.id > w.after_run
+      )
+  )
+`;
+
+/** Takes out the waits that are over. It writes only when there is one (waiting-line.ts). */
 const dropOver = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
-  const over = sql`
-    application_id NOT IN (
-      SELECT a.id FROM applications a
-      JOIN limit_waits w ON w.application_id = a.id
-      LEFT JOIN thread_state s ON s.application_id = a.id
-      WHERE ${sql.in("a.status", AT_WORK)} AND a.posting_closed_at IS NULL
-        AND s.settled_at IS NULL
-        AND NOT EXISTS (SELECT 1 FROM waiting_line l WHERE l.application_id = a.id)
-        AND NOT EXISTS (
-          SELECT 1 FROM agent_runs r WHERE r.application_id = a.id AND r.parent_run_id IS NULL
-            AND r.id > w.after_run
-        )
-    )
-  `;
-  const waits = yield* sql`SELECT application_id FROM limit_waits WHERE ${over}`;
-  if (waits.length > 0) yield* sql`DELETE FROM limit_waits WHERE ${over}`;
+  const waits = yield* sql`SELECT application_id FROM limit_waits WHERE ${isOver(sql)}`;
+  if (waits.length > 0) yield* sql`DELETE FROM limit_waits WHERE ${isOver(sql)}`;
 });
 
 /** The applications that wait for a reset, the first to go on first. */
@@ -66,6 +65,20 @@ export const limitWaits = Effect.gen(function* () {
 
 export const limitWaitOf = (application: number) =>
   Effect.map(limitWaits, (waits) => waits.find((one) => one.application === application));
+
+/**
+ * Whether `application` goes on by itself at a reset, which changes nothing, so a read-only
+ * workspace answers it too.
+ */
+export const goesOnAtReset = (application: number) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const waits = yield* sql`
+      SELECT 1 FROM limit_waits
+      WHERE application_id = ${application} AND lapsed = 0 AND NOT (${isOver(sql)})
+    `;
+    return waits.length > 0;
+  });
 
 /** Whether the wait of `application` ended by itself, and nothing was asked of it since. */
 export const limitLapsed = (application: number) =>

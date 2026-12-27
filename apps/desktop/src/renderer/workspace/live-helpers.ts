@@ -3,17 +3,20 @@
 import type { Helper } from "../../shared/helpers.ts";
 import type { FeedEvent, JobRun, JobView } from "../../shared/job.ts";
 import type { HelperRow } from "../preview/helper-row.ts";
-import type { FeedItem } from "../preview/model.ts";
+import type { FeedItem, Listed } from "../preview/model.ts";
 import { wordsOf } from "./live-agent.ts";
 
 /** Whether a helper of `view` works, so the page's clock must run though no turn does. */
 export const helperWorks = ({ helpers }: Pick<JobView, "helpers">): boolean =>
   helpers.some(({ state }) => state === "working");
 
-/** That a helper waits for the person's yes, and since when, for the application's row. */
-export function helperWaits({ helpers }: JobView): { waiting?: "helper"; askedAt?: Date } {
-  const last = helpers.findLast(({ state }) => state === "asking");
-  return last === undefined ? {} : { waiting: "helper", askedAt: new Date(last.startedAt) };
+/** For the application's row: that a helper works, or waits for the person's yes and since when. */
+export function helperSigns(view: JobView): Pick<Listed, "waiting" | "askedAt" | "helped"> {
+  const last = view.helpers.findLast(({ state }) => state === "asking");
+  return {
+    ...(helperWorks(view) ? { helped: true } : {}),
+    ...(last === undefined ? {} : { waiting: "helper", askedAt: new Date(last.startedAt) }),
+  };
 }
 
 /**

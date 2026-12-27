@@ -4,21 +4,25 @@ import { shownAnswerFiles } from "@applycalm/core/answer-files";
 import { ApplicationNotFound, appliedAtOf, listApplications } from "@applycalm/core/applications";
 import { type Attention, attentionOf, isHold } from "@applycalm/core/attention";
 import { shownMessages, takesPictures } from "@applycalm/core/attachments";
+import { listCvs } from "@applycalm/core/cvs";
 import { dueTurn, jobFit } from "@applycalm/core/fit";
 import { helpersOf } from "@applycalm/core/helpers";
 import { canClear, clearsOf } from "@applycalm/core/message-clear";
 import { suggestedAt, suggestedOutside } from "@applycalm/core/message-reads";
 import { leftOver } from "@applycalm/core/resume";
-import { runsOf } from "@applycalm/core/runs";
+import { runsOf, type StoredRun } from "@applycalm/core/runs";
 import { stepModeOf } from "@applycalm/core/step-modes";
 import { Effect } from "effect";
 import { cvsOfJob } from "./job-cvs.ts";
 import { withLookedNames } from "./looked-names.ts";
 
 /** What of `waits` no card of the application may ask, so its row and its header say it (Next 886). */
-function standsFor(waits: Attention | undefined) {
+function standsFor(waits: Attention | undefined, runs: readonly StoredRun[], cvs: number) {
   if (waits === undefined || isHold(waits)) return undefined;
   const { kind } = waits;
+  // Its last run noted that there was no CV, and there is one now.
+  if (kind === "agent" && cvs > 0 && runs.at(-1)?.events.at(-1)?.kind === "noCv")
+    return "again" as const;
   return kind === "failed" || kind === "agent" || kind === "form" ? kind : undefined;
 }
 
@@ -37,7 +41,7 @@ export const storedJob = (id: number) =>
     const mode = yield* stepModeOf(id);
     const suggested = yield* suggestedAt(id);
     const outside = yield* suggestedOutside(id);
-    const needs = standsFor(yield* attentionOf(id));
+    const needs = standsFor(yield* attentionOf(id), kept, (yield* listCvs).length);
     return {
       application: found,
       appliedAt: yield* appliedAtOf(id),

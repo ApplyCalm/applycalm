@@ -25,9 +25,10 @@ export const askFields = {
   approvals: Schema.optionalKey(Schema.Array(WaitingApprovalSchema)),
   /**
    * What it stands still for that no card may ask, by the rule the phones are told by: its agent
-   * failed, it needs a CV or a provider first, or a form waits (core's attention.ts).
+   * failed, it needs a CV or a provider first, or a form waits (core's attention.ts). "again" is one
+   * that waited for a CV the person added since.
    */
-  needs: Schema.optionalKey(Schema.Literals(["failed", "agent", "form"])),
+  needs: Schema.optionalKey(Schema.Literals(["failed", "agent", "form", "again"])),
   /** Whether its agent waits for a yes before each step, where the person picked that here. */
   stepMode: Schema.optionalKey(StepMode),
   /** When the person added it, where an agent suggested it. */

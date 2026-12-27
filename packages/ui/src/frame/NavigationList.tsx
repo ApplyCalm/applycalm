@@ -49,7 +49,7 @@ function Sign({ sign }: { readonly sign: NavigationSign }) {
   return (
     <span data-sign={sign.kind} aria-hidden="true" className="ms-auto flex shrink-0">
       {sign.kind === "count" ? (
-        <span className="grid h-5 min-w-5 place-items-center rounded-chip border border-line bg-raised px-1 text-meta font-medium text-attention tabular-nums">
+        <span className="grid h-5 min-w-5 place-items-center rounded-chip border border-line bg-raised px-1 in-aria-[current=page]:border-line-strong text-meta font-medium text-attention tabular-nums">
           {sign.count}
         </span>
       ) : sign.kind === "works" ? (

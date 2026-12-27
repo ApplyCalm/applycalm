@@ -70,7 +70,7 @@ const nameOf = (say: Say, { company, role }: { readonly company: string; readonl
 /** In a small window the button of the hidden sidebar says that a job waits, and leads to it. */
 async function marksButton(page: Page, say: Say, role: string) {
   await setPageSize(page, NARROW);
-  const marked = button(page, say("outsideJob.showSidebar"));
+  const marked = button(page, say("frame.signs.show", { waits: say("notice.outsideJob") }));
   await shown(marked);
   await shown(page.locator("[data-part=sidebar-waits]"));
   await marked.click();
