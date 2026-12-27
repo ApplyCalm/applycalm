@@ -1,7 +1,10 @@
-// The last few texts of a page are worked out once each, and a remembered answer is the one a fresh
-// search gives, as the guard decides by it (last-few.ts). Made-up forms only (AGENTS.md, rule 8).
+// One read or act of a tab works out the last few texts once each, and a remembered answer is the one
+// a fresh search gives, as the guard decides by it. Nothing is kept once it is over (last-few.ts).
+// Made-up forms only (AGENTS.md, rule 8).
 import assert from "node:assert/strict";
+import { AsyncLocalStorage } from "node:async_hooks";
 import { test } from "node:test";
+import { takingTurns } from "../src/aside.ts";
 import { type ElementLine, elementLinesOf } from "../src/elements.ts";
 import { isPersonsField } from "../src/guard/odd.ts";
 
@@ -30,27 +33,79 @@ const PAGES = [
   { tree: pageOf("Your last job"), theirs: false },
 ] as const;
 
-void test("a text read again is worked out once, until four others came after it", () => {
-  const [first, second, third, fourth, fifth] = PAGES.map(({ tree }) => tree);
-  assert.ok(first !== undefined && fifth !== undefined);
-  const before = elementLinesOf(first);
-  for (const tree of [second, third, fourth]) elementLinesOf(tree ?? "");
-  assert.equal(elementLinesOf(first), before);
-  elementLinesOf(fifth);
-  const anew = elementLinesOf(first);
-  assert.notEqual(anew, before);
-  assert.deepEqual(anew, before);
+/** Runs `step` as one read or act of a tab, with the work of the app between its parts. */
+const inTurn = takingTurns();
+const TYPED = '- textbox "Passport number" [ref=e5]: X1234567';
+const isKept = () => elementLinesOf(TYPED) === elementLinesOf(TYPED);
+
+void test("a text is worked out once in a turn, until four others came after it was last read", () =>
+  inTurn(async () => {
+    const [first = "", second = "", ...others] = PAGES.map(({ tree }) => tree);
+    const before = elementLinesOf(first);
+    await Promise.resolve();
+    // Read again each time, it stays, however many others come between.
+    for (const tree of [second, ...others]) {
+      elementLinesOf(tree);
+      assert.equal(elementLinesOf(first), before);
+    }
+    for (const tree of others) elementLinesOf(tree);
+    const anew = elementLinesOf(first);
+    assert.notEqual(anew, before);
+    assert.deepEqual(anew, before);
+  }));
+
+void test("each page gets the answer a fresh search gives it, whichever pages came before", () =>
+  inTurn(async () => {
+    // Every page after every other, then again while remembered, and past the four that are.
+    for (const one of PAGES)
+      for (const other of PAGES)
+        for (const { tree, theirs } of [one, other, one, other, ...PAGES, one]) {
+          const lines = elementLinesOf(tree);
+          await Promise.resolve();
+          assert.deepEqual(lines, fresh(tree));
+          assert.equal(isTheirs(lines), theirs, tree);
+        }
+  }));
+
+void test("nothing is kept once a turn is over, also when it threw or left work running", async () => {
+  const boom = new Error("The page went");
+  for (const throws of [false, true]) {
+    let during: unknown;
+    let later: (<A>(work: () => A) => A) | undefined;
+    const turn = inTurn(async () => {
+      during = elementLinesOf(TYPED);
+      assert.equal(elementLinesOf(TYPED), during);
+      // Work the turn started, as a read that ran out of time, goes on in its place after it.
+      later = AsyncLocalStorage.snapshot();
+      await Promise.resolve();
+      if (throws) throw boom;
+    });
+    if (throws) await assert.rejects(turn, boom);
+    else await turn;
+    assert.ok(later !== undefined);
+    for (const look of [later, <A>(work: () => A) => work()]) {
+      assert.notEqual(
+        look(() => elementLinesOf(TYPED)),
+        during,
+      );
+      assert.equal(look(isKept), false);
+    }
+    await inTurn(async () => assert.notEqual(elementLinesOf(TYPED), during));
+  }
 });
 
-void test("each page gets the answer a fresh search gives it, whichever pages came before", () => {
-  // Every page after every other, then again while remembered, and past the four that are.
-  for (const one of PAGES)
-    for (const other of PAGES)
-      for (const { tree, theirs } of [one, other, one, other, ...PAGES, one]) {
-        const lines = elementLinesOf(tree);
-        assert.deepEqual(lines, fresh(tree));
-        assert.equal(isTheirs(lines), theirs, tree);
-      }
+void test("two tabs in work at once keep nothing for each other", async () => {
+  const both = Promise.withResolvers<undefined>();
+  const first = takingTurns()(async () => {
+    const lines = elementLinesOf(TYPED);
+    await both.promise;
+    return [lines, elementLinesOf(TYPED)];
+  });
+  const second = await takingTurns()(async () => elementLinesOf(TYPED));
+  both.resolve(undefined);
+  const [before, after] = await first;
+  assert.equal(after, before);
+  assert.notEqual(second, before);
 });
 
 void test("a text read with the buttons that open a list is worked out for those buttons", () => {

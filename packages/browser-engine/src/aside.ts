@@ -3,6 +3,7 @@
 import type { Page } from "playwright-core";
 import type { Seen } from "./elements.ts";
 import { type Documents, refsIn, stillShown } from "./frame-refs.ts";
+import { asOneTurn } from "./last-few.ts";
 import type { Snapshot, SnapshotResult } from "./snapshot.ts";
 
 /** What a read for the person gave, or why the page could not be read. */
@@ -22,7 +23,7 @@ type InTurn = <A>(step: () => Promise<A>) => Promise<A>;
 export function takingTurns(): InTurn {
   let turns: Promise<unknown> = Promise.resolve();
   return (step) => {
-    const turn = turns.then(step);
+    const turn = turns.then(() => asOneTurn(step));
     turns = Promise.allSettled([turn]);
     return turn;
   };

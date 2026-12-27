@@ -9,9 +9,13 @@ const LOOK_MS = 20;
  * and again, as a watch of a folder on macOS may never tell of a file made as the watch starts.
  */
 export async function waitForCue(bin: string, name: string, timeout: number) {
-  const signal = AbortSignal.timeout(timeout);
-  for await (const _ of setInterval(LOOK_MS, undefined, { signal }))
-    if (existsSync(join(bin, name))) return;
+  const file = join(bin, name);
+  const end = performance.now() + timeout;
+  if (existsSync(file)) return;
+  for await (const _ of setInterval(LOOK_MS)) {
+    if (existsSync(file)) return;
+    if (performance.now() > end) throw new Error(`No ${file} within ${timeout} ms`);
+  }
 }
 
 export function plantOpenCode(bin: string) {
