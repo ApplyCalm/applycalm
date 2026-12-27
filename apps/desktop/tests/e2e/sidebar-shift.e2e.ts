@@ -43,7 +43,7 @@ const row = async (page: Page, place: number) =>
 const at = (page: Page) => page.evaluate(() => location.hash);
 
 /** Changes the application of `href` with no press of the person's. */
-const becomes = (page: Page, href: string, status: "ready" | "applied") =>
+const becomes = (page: Page, href: string, status: "ready" | "inProgress" | "applied") =>
   page.evaluate((move) => window.applycalm.moveApplication(move), {
     application: href.slice("#workspace/".length),
     status,
@@ -132,10 +132,26 @@ void test("a scroll moves the rows for the person, who can press one at once", L
       ([left, top]) => document.elementFromPoint(left, top)?.closest("a")?.getAttribute("href"),
       [x, y] as const,
     );
-    // Another application changes in its place, which draws the list again.
+    // Another application changes in its place, and its new sign says that the list was drawn again.
     await becomes(page, await row(page, 0), "ready");
+    await shown(rows(page).first().locator("[data-next]"), { state: "attached" });
     await page.mouse.click(x, y);
     assert.equal(await at(page), under);
+  }),
+);
+
+void test("no row of a hidden sidebar rests, as none moves there", LIMIT, () =>
+  withRows("hidden", async (page) => {
+    await setPageSize(page, { width: 900, height: SIZE.height });
+    await shown(rows(page).first(), { state: "hidden" });
+    const sign = rows(page).first().locator("[data-next]");
+    await becomes(page, await row(page, 0), "ready");
+    await shown(sign, { state: "attached" });
+    // The rows went from their places as the sidebar hid. From here on they stand still.
+    await page.clock.runFor(500);
+    await becomes(page, await row(page, 0), "inProgress");
+    await shown(sign, { state: "detached" });
+    assert.equal(await page.locator("[data-moved]").count(), 0);
   }),
 );
 

@@ -74,6 +74,7 @@ function shiftGuard(list: HTMLElement) {
       const own = tops.size === 0 || performance.now() - lastInput() < OWN_MS;
       for (const [row, top] of next) {
         const before = tops.get(row);
+        if (top === before) continue;
         // After less than half a row the one aimed at is still under the pointer.
         if (before !== undefined && Math.abs(top - before) * 2 < row.clientHeight) continue;
         if (own) wakes(row);

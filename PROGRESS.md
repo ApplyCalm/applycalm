@@ -29,6 +29,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-28 No row of a hidden sidebar rests any more, so one shown again takes a press at once.
 - 2026-12-28 The end-to-end test of the Applications list expects a job nobody read yet by its link, as the list has shown since 2026-12-27.
 - 2026-12-28 The second review of the sidebar's rows and the small repairs: a repeated web search puts its best page first again, and one with nothing to look for never begins. Next 994 is new.
 - 2026-12-28 The made-up AI of the pages test says nothing of an Arabic pay whose posting names no period.
@@ -58,4 +59,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-27 Find jobs takes a "no" to something the person looks for only with the row's own words against it, else it counts as not said.
 - 2026-12-27 Fixed the second review of Find jobs: the turn after a CV that goes as it is keeps the account, the line and the press it was started with, a list stays on show in its browser profile, and a page that goes away offers Try again.
 - 2026-12-27 Find jobs, the council's second round: a search and its applications stay in the browser profile the list was read in, a job site's mark stays in an address that needs it, a number or a Latin word counts only as a whole, and an answer that leaves a job out takes its tick off.
-- 2026-12-27 Find jobs: an address that only holds the word for jobs, such as one with "jobseeker", no longer lets the agent read messages, billing or account pages below it.
