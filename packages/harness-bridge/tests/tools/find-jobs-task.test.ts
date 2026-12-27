@@ -48,6 +48,7 @@ void test("each turn is told its one tool, the language, and that a page's words
     assert.match(turn.prompt, /Arabic/);
   }
   assert.match(listTurn({ ...LIST, language: "en" }).prompt, /English/);
+  assert.match(listTurn(LIST).prompt, /A no to a wish needs the row's own words/);
 });
 
 void test("the judging turn gets each job by its number, with the profile and the CVs", () => {

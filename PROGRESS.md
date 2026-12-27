@@ -30,6 +30,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 ## Log
 
 - 2026-12-27 A socket a page opens for the agent's press waits for Send it, as a request does. A page that had opened one to the same site keeps its live updates, and of a page's tries of one socket only the newest goes. A job list with cards kept back for its button is a list. Its cases fail on the version before each fix. A page that joins while a press is prepared is asked for sockets too.
+- 2026-12-27 Find jobs takes a "no" to something the person looks for only with the row's own words against it, else it counts as not said.
 - 2026-12-27 Fixed the second review of Find jobs: the turn after a CV that goes as it is keeps the account, the line and the press it was started with, a list stays on show in its browser profile, and a page that goes away offers Try again.
 - 2026-12-27 Find jobs, the council's second round: a search and its applications stay in the browser profile the list was read in, a job site's mark stays in an address that needs it, a number or a Latin word counts only as a whole, and an answer that leaves a job out takes its tick off.
 - 2026-12-27 Find jobs: an address that only holds the word for jobs, such as one with "jobseeker", no longer lets the agent read messages, billing or account pages below it.
@@ -58,4 +59,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-27 The commit check finds the tests linked to a change also in a second folder reached by a link, as a temporary folder on macOS is. Its own test failed on such a folder and stopped commits that had nothing to do with it. The test needs no special rights on Windows.
 - 2026-12-27 Two tests of what a read remembers now fail when it keeps two, three or five texts, or ignores the buttons that open a list, as the council's second round on [#535](https://github.com/ApplyCalm/applycalm/pull/535) asked. A second test of OpenCode no longer waits on a folder watch.
 - 2026-12-27 The council on [#535](https://github.com/ApplyCalm/applycalm/pull/535) found that the text of a page, with what the person typed, stayed in the app's memory after the read. It is forgotten as soon as the read or the act is over.
-- 2026-12-27 A read of a page no longer works out the same text up to twelve times, which had made it about 50% slower since 2026-12-24. Three runs of phone-turns failed on this Mac as its jobs ran on the four small cores, and pass on all cores.

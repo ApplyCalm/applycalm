@@ -57,7 +57,8 @@ async function readInto(workspace: Workspace) {
   const search = await workspace(addLook("Map jobs", []));
   const page = { address: "https://jobs.example.com/list", title: "Map jobs", profile: "work" };
   await workspace(beginRead(search, page));
-  await workspace(keepRead(search, { jobs: JOBS, questions: [], total: null, unlinked: 0 }));
+  const read = { jobs: JOBS, questions: [], total: null, unlinked: 0, full: false };
+  await workspace(keepRead(search, read));
   return search;
 }
 

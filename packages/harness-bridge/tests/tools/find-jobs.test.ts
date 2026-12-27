@@ -10,6 +10,7 @@ import { connect } from "../../src/mcp-client.ts";
 import type { JobsListed } from "../../src/tools/find-jobs.ts";
 import { startJudgeTools, startListTools, type ToolServer } from "../../src/tools/server.ts";
 
+const says = (holds: "yes" | "no" | "unknown", quote = "") => ({ holds, quote });
 const REMOTE = "Berlin or remote";
 const PAY = "From €70,000 a year";
 const at = (path: string) => `https://jobs.example.com${path}`;
@@ -40,7 +41,7 @@ const job = (link: number, given: Partial<Listed> = {}): Listed => ({
   company: "Kestrel Maps",
   place: "Berlin",
   pay: "€72,000",
-  wishes: ["yes", "unknown"],
+  wishes: [says("yes"), says("unknown")],
   facts: [],
   ...given,
 });
@@ -126,6 +127,7 @@ void test("a job gets its address from the page and its words from its own row",
       questions: ["German"],
       total: 310,
       unlinked: 2,
+      full: false,
     },
   ]);
 });
@@ -180,18 +182,40 @@ void test("jobs that all came to nothing are refused, and the agent may try agai
 void test("a page with no list is an answer, not a failure", async () => {
   const { kept, answers } = await list(listed([], { unlinked: 3 }));
   assert.equal(answers[0]?.refused, false);
-  assert.deepEqual(kept, [{ jobs: [], questions: [], total: null, unlinked: 3 }]);
+  assert.deepEqual(kept, [{ jobs: [], questions: [], total: null, unlinked: 3, full: false }]);
 });
 
 void test("forty jobs, three questions and one word for each wish are the most it takes", async () => {
   const over = [
     listed(Array.from({ length: 41 }, () => job(1))),
     listed([job(1)], { questions: ["a", "b", "c", "d"] }),
-    listed([job(1, { wishes: ["yes"] })]),
+    listed([job(1, { wishes: [says("yes")] })]),
   ];
   const { kept, answers } = await list(...over);
   assert.deepEqual(kept, []);
   assert.ok(answers.every(({ refused }) => refused));
+});
+
+void test("a page whose forty jobs filled the call may have more", async () => {
+  const { kept } = await list(listed(Array.from({ length: 40 }, () => job(1))));
+  assert.deepEqual(
+    kept.map(({ jobs, full }) => [jobs.length, full]),
+    [[1, true]],
+  );
+});
+
+void test("a wish the row says no to needs the row's words, or it counts as unknown", async () => {
+  const wishes = [says("no", "Kestrel Maps, Berlin"), says("no", "€72,000")];
+  const borrowed = { ...ARABIC, wishes: [says("no", "Berlin"), says("no")] };
+  const { kept, answers } = await list(listed([job(1, { wishes }), borrowed]));
+  assert.deepEqual(
+    kept[0]?.jobs.map((each) => each.wishes),
+    [
+      { [REMOTE]: "no", [PAY]: "no" },
+      { [REMOTE]: "unknown", [PAY]: "unknown" },
+    ],
+  );
+  assert.match(answers[0]?.text ?? "", /"unproven":2/);
 });
 
 void test("an address the agent adds is never the job's", async () => {

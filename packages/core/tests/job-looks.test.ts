@@ -63,6 +63,7 @@ const read = (jobs: readonly ReadJob[], questions: readonly string[] = []) => ({
   questions,
   total: 310,
   unlinked: 2,
+  full: false,
 });
 const JUDGED: JudgedJob = {
   verdict: "good",

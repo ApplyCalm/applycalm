@@ -37,19 +37,19 @@ export const READ: PageRead = {
   title: "Map jobs",
   page: listedPage({ address: LIST, tree: TREE }, LINKS),
 };
-const job = (link: number, title: string, wish: string) => ({
+const job = (link: number, title: string, holds: string, quote = "") => ({
   link,
   title,
   company: "",
   place: "",
   pay: "",
-  wishes: [wish],
+  wishes: [{ holds, quote }],
   facts: [],
 });
 export const LISTED = {
   name: "ac_jobs_listed",
   arguments: {
-    jobs: [job(1, "Map Editor", "yes"), job(2, "Map Tester", "no")],
+    jobs: [job(1, "Map Editor", "yes"), job(2, "Map Tester", "no", "Leeds")],
     questions: [],
     total: 310,
     unlinked: 0,
