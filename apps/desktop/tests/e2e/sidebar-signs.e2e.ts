@@ -182,7 +182,7 @@ async function rowsSay(page: Page, say: Say) {
   assert.equal(await keeper.locator("[data-next]").count(), 0);
   const heading = page.getByRole("heading", { name: say("status.needsYou") });
   const group = list.locator("section").filter({ has: heading });
-  assert.equal(await group.getByRole("link").count(), 2);
+  assert.equal(await group.getByRole("listitem").getByRole("link").count(), 2);
 }
 
 /** The height of each application's row, by its address. */

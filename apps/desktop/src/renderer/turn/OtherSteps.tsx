@@ -20,9 +20,13 @@ export function OtherSteps({ rows }: { readonly rows: readonly WaitingJob[] }) {
         >
           <CompanyInitial company={row.company} />
           <div className="flex min-w-40 flex-1 flex-col gap-0.5 wrap-anywhere">
-            <bdi className="text-body font-medium">{row.role}</bdi>
+            <p className="text-body font-medium">
+              <bdi>{row.role}</bdi>
+            </p>
             {row.company === "" ? null : (
-              <bdi className="text-small text-ink-muted">{row.company}</bdi>
+              <p className="text-small text-ink-muted">
+                <bdi>{row.company}</bdi>
+              </p>
             )}
             <NextStep application={row} />
           </div>

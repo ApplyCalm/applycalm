@@ -10,7 +10,8 @@ const SIZES = {
 } as const;
 
 const KINDS = {
-  main: "bg-action text-on-action hover:bg-action-lit",
+  // Edged in its own colour, so it is as large as the quiet ones beside it.
+  main: "border border-action bg-action text-on-action hover:border-action-lit hover:bg-action-lit",
   quiet: "border border-line-strong bg-raised text-ink hover:bg-lit",
 } as const;
 

@@ -103,7 +103,9 @@ void test(
       };
       await move();
       assert.equal(await activeMs(), 0, "no application was open");
-      await page.locator(`[data-part=sidebar] a[href="#workspace/${id}"]`).click();
+      await page
+        .locator(`[data-part=sidebar] nav[aria-labelledby] a[href="#workspace/${id}"]`)
+        .click();
       await shown(page.getByRole("heading", { name: "Support Engineer" }), { timeout: STEP_MS });
       await move();
       assert.ok((await activeMs()) > 0, "the record has the time not yet written");

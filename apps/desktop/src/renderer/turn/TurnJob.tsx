@@ -96,7 +96,9 @@ function Whose({ row, id }: { readonly row: WaitingJob; readonly id: string }) {
       <h3 id={id} className="min-w-0 text-body font-medium wrap-anywhere">
         <bdi>{row.role}</bdi>
         {row.company === "" ? null : (
-          <bdi className="block text-small font-normal text-ink-muted">{row.company}</bdi>
+          <span className="block text-small font-normal text-ink-muted">
+            <bdi>{row.company}</bdi>
+          </span>
         )}
       </h3>
       <PageLink icon={AppWindow} to={`workspace/${row.id}`} words={t("turn.openApplication")} />

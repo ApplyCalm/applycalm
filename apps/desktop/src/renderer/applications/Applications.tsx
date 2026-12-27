@@ -160,7 +160,7 @@ function SectionGroup(props: SectionGroupProps) {
   const id = useId();
   return (
     <section aria-labelledby={id}>
-      <div className="flex min-h-8 items-center justify-between gap-2 rounded-control bg-sunken ps-3">
+      <div className="flex min-h-8 items-center justify-between gap-2 rounded-control bg-sunken ps-3 has-[a]:py-1 has-[a]:pe-1">
         <h2 id={id} className="flex items-center gap-2 text-small font-medium">
           <Icon icon={props.icon} className={props.tone} />
           <span>{props.heading}</span>

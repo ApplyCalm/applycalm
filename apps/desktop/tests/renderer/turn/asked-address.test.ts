@@ -55,12 +55,12 @@ void test("an answered address is listed no more", () => {
   assert.equal(asked([]), undefined);
 });
 
-const pressed = { domain: HOST, at: at(5) };
-const came = (events: readonly FeedEvent[]) => answerIn(view([run([...events])]), pressed);
+const came = (events: readonly FeedEvent[], confirmed = true) =>
+  answerIn(view([run([...events])]), { domain: HOST, at: at(5), confirmed });
 
 void test("a yes counts only when the application kept it for the address it was given to", () => {
   assert.equal(came([ask, { kind: "siteAnswer", confirmed: true, at: at(6) }]), "yes");
-  assert.equal(came([ask, { kind: "siteAnswer", confirmed: false, at: at(6) }]), "no");
+  assert.equal(came([ask, { kind: "siteAnswer", confirmed: false, at: at(6) }], false), "no");
   assert.equal(came([ask]), "none");
 });
 
@@ -68,6 +68,15 @@ void test("an address that changed before the press is told, and never taken as 
   const newer = { ...ask, domain: "other.example", address: "https://other.example", at: at(7) };
   assert.equal(came([ask, newer]), "changed");
   assert.equal(came([newer]), "changed");
-  const yes: FeedEvent = { kind: "siteAnswer", confirmed: true, at: at(8) };
-  assert.equal(came([ask, newer, yes]), "changed");
+  // Turned down on the phone, after which the agent asked about another one.
+  const no: FeedEvent = { kind: "siteAnswer", confirmed: false, at: at(6) };
+  assert.equal(came([ask, no, newer]), "changed");
+  assert.equal(came([ask, no, newer], false), "no");
+});
+
+void test("an address answered elsewhere says so while no other one waits", () => {
+  const no: FeedEvent = { kind: "siteAnswer", confirmed: false, at: at(6) };
+  const newer = { ...ask, domain: "other.example", address: "https://other.example", at: at(7) };
+  assert.equal(came([ask, no]), "already");
+  assert.equal(came([ask, newer, { ...no, confirmed: true, at: at(8) }]), "already");
 });

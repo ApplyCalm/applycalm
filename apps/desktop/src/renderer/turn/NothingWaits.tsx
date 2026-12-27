@@ -21,8 +21,14 @@ function Works({ id }: { readonly id: string }) {
     <div data-part="works" className={`${CARD} flex flex-wrap items-center gap-x-4 gap-y-2`}>
       <div className="flex min-w-40 flex-1 flex-col gap-0.5 wrap-anywhere">
         <p className="text-small text-ink-muted">{t("turn.empty.works")}</p>
-        <bdi className="text-body font-medium">{unread?.get(id) ?? job.role}</bdi>
-        {job.company === "" ? null : <bdi className="text-small text-ink-muted">{job.company}</bdi>}
+        <p className="text-body font-medium">
+          <bdi>{unread?.get(id) ?? job.role}</bdi>
+        </p>
+        {job.company === "" ? null : (
+          <p className="text-small text-ink-muted">
+            <bdi>{job.company}</bdi>
+          </p>
+        )}
       </div>
       <PageLink icon={AppWindow} to={`workspace/${id}`} words={t("turn.openApplication")} />
     </div>

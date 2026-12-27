@@ -186,7 +186,7 @@ export function TurnScreen({ route, place, state }: TurnScreenProps) {
         )}
       </PageHeader>
       <div data-part="your-turn" className="relative min-h-0 flex-1 page-scroll overflow-y-auto">
-        <div className={`flex flex-col gap-4 ${beside ? "p-4" : "mx-auto max-w-3xl px-6 py-6"}`}>
+        <div className={`flex flex-col gap-4 ${beside ? "p-4" : "mx-auto max-w-4xl px-6 py-6"}`}>
           {listFailed === true && readAgain !== undefined ? (
             <ReadFailed words={t("applications.readFailed")} again={readAgain} />
           ) : waiting === undefined ? null : (

@@ -27,10 +27,10 @@ function Line({ icon, tone, words }: LineProps) {
 function Lines({ said }: { readonly said: NonNullable<SiteAnswers["said"]> }) {
   const { t } = useTranslation();
   const locale = useLocale();
-  const { yes, no, changed, failed } = said;
+  const { yes, no, changed, already, failed } = said;
   const many = yes.length;
   return (
-    <div className="flex min-w-0 flex-1 flex-col gap-1">
+    <div className="flex min-w-0 flex-1 flex-col gap-1 self-center">
       {many === 0 ? null : (
         <Line
           icon={Check}
@@ -52,6 +52,14 @@ function Lines({ said }: { readonly said: NonNullable<SiteAnswers["said"]> }) {
           icon={CircleAlert}
           tone="text-attention"
           words={t("turn.said.changed", { name: nameOf(row) })}
+        />
+      ))}
+      {already.map((row) => (
+        <Line
+          key={row.id}
+          icon={CircleAlert}
+          tone="text-attention"
+          words={t("turn.said.already", { name: nameOf(row) })}
         />
       ))}
       {failed.map((row) => (

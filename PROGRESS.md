@@ -29,6 +29,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-28 Your turn shows each address on one line where it fits, says when an address had an answer from elsewhere already, and has an end-to-end test from the first address to the empty page.
 - 2026-12-28 Your turn shows everything that waits for the person on one page, by kind: several employer addresses take one press after a tick for each, a doubtful one stands apart, and the next thing comes by itself.
 - 2026-12-28 A site card keeps whether the job's page or a page the agent read has a link to the site it asks about, for the page that lists the addresses of several applications.
 - 2026-12-28 The browser pane calls a tab by one word in Arabic.
@@ -58,4 +59,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-28 No row of a hidden sidebar rests any more, so one shown again takes a press at once.
 - 2026-12-28 The end-to-end test of the Applications list expects a job nobody read yet by its link, as the list has shown since 2026-12-27.
 - 2026-12-28 The second review of the sidebar's rows and the small repairs: a repeated web search puts its best page first again, and one with nothing to look for never begins. Next 994 is new.
-- 2026-12-28 The made-up AI of the pages test says nothing of an Arabic pay whose posting names no period.
