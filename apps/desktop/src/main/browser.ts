@@ -14,7 +14,7 @@ import {
   type TabOptions,
   type TabState,
 } from "@applycalm/browser-engine/tab";
-import type { BrowserWindow, Input, WebContents } from "electron";
+import { type BrowserWindow, type Input, type WebContents, webContents } from "electron";
 import { Schema } from "effect";
 import { CHANNELS } from "../shared/bridge.ts";
 import {
@@ -499,7 +499,7 @@ export function serveBrowser(
     kept: keptPages({ ...onShow, states }, options.turned),
     ...forms,
     liveTabs,
-    find: findTabs({ ...options, ...onShow, states }),
+    find: findTabs({ ...options, ...onShow, states, pageOf: (id) => webContents.fromId(id) }),
     currentTab: () => latest,
     openJob: onShow.open,
     lookAll: (chosen) => looksAll(tabs.all(), chosen),

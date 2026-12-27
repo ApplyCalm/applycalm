@@ -148,21 +148,13 @@ async function sentAsIs({ sendsAsIs, changed }: NextTurns, application: number) 
   }
 }
 
-/**
- * Runs the tailoring turn with `run`, and keeps its changes. It leads to no other turn. A CV the
- * person said to send as it is needs none, and the application goes on with what is due after it.
- */
+/** Runs the tailoring turn with `run`, and keeps its changes. It leads to no other turn. */
 async function tailor(
   next: NextTurns,
   application: number,
   link: string,
   run: NextTurns["runTurn"],
 ): Promise<void> {
-  const asIs = await sentAsIs(next, application);
-  if (asIs !== undefined) {
-    if (asIs === "approved") await fitAfter(next, application, link, next.runIfIdle);
-    return;
-  }
   const tailoring = await tailoringTurn(next, application, link);
   await run({ ...tailoring.scope, keepTailoring: tailoring.keep });
 }
@@ -268,6 +260,23 @@ async function tellNoCv(next: NextTurns, application: number): Promise<void> {
 }
 
 /**
+ * What follows the choice of a CV. One the person said to send as it is needs no turn, so the
+ * application goes on with what is due after it, run by `runGiven` as its tailoring would be.
+ */
+async function sendOrTailor(
+  given: NextTurns,
+  application: number,
+  link: string,
+  runGiven: NextTurns["runTurn"],
+): Promise<void> {
+  const asIs = await sentAsIs(given, application);
+  if (asIs === "approved") await fitAfter(given, application, link, runGiven);
+  if (asIs !== undefined) return;
+  const onSite = await given.workspace(takesPictures(application));
+  await tailor(given, application, link, (scope) => runGiven({ ...scope, onSite }));
+}
+
+/**
  * The turn due once the route is settled, run by `given`: the fit turn, or, with no CV, the note
  * that says so, or tailoring, or filling. A fit turn that ends well goes on to tailoring when the
  * person chose a CV while it worked, or to that note when they removed their last one, a fill turn
@@ -290,7 +299,7 @@ async function fitAfter(
   const next = { ...given, runIfIdle };
   const due = await next.workspace(dueTurn(application));
   if (due === "noCv") await tellNoCv(next, application);
-  if (due === "tailor") await tailor(next, application, link, run);
+  if (due === "tailor") await sendOrTailor(given, application, link, runGiven);
   // The person can take a portal by hand while the turn that met its sign-in still ends.
   const byHand =
     due === "fill" &&
@@ -323,7 +332,7 @@ async function fitAfter(
   const after = await next.workspace(dueTurn(application));
   // The other of two models starts anyway, so the first one's work never waits for a Try again.
   if (!ended && !(after === "tailor" && (await next.workspace(failedPress(application))))) return;
-  if (after === "tailor") await tailor(next, application, link, next.runIfIdle);
+  if (after === "tailor") await sendOrTailor(given, application, link, given.runIfIdle);
   if (after === "noCv") await tellNoCv(next, application);
 }
 

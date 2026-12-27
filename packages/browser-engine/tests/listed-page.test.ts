@@ -156,6 +156,30 @@ void test("a job picked alone from cards of plain boxes keeps to its own card", 
   assert.equal(named.wordsOf([1]).get(1), "Job 0 Town 0");
 });
 
+void test("the only job of a page keeps to its own words", () => {
+  const links = new Map([["e3", at("/job/1")]]);
+  const page = (...lines: string[]) =>
+    read(
+      ["- main [ref=e1]:", '  - heading "Work with us" [level=1] [ref=e2]', ...lines].join("\n"),
+      links,
+    )
+      .wordsOf([1])
+      .get(1);
+  const about = ['  - heading "About us" [level=2] [ref=e8]', "  - text: Remote since 2019"];
+  const link = '- link "Map Editor" [ref=e3]';
+  assert.equal(page(`  ${link}`, "  - text: Leeds", ...about), "Map Editor Leeds");
+  const box = ["  - generic [ref=e4]:", `    ${link}`, "    - text: Leeds"];
+  assert.equal(page(...box, ...about), "Map Editor Leeds");
+  const item = [
+    "  - list [ref=e5]:",
+    "    - listitem [ref=e6]:",
+    `      ${link}`,
+    '      - heading "Kestrel Maps" [level=4] [ref=e7]',
+    "      - text: Leeds",
+  ];
+  assert.equal(page(...item, ...about), "Map Editor Kestrel Maps Leeds");
+});
+
 void test("a page's words are said whatever its spaces, marks and letter case", () => {
   const words = "Frontend Engineer  Kestrel Maps · Berlin · Pays €72,000 مُهندس";
   assert.ok(says(words, "frontend engineer"));

@@ -84,7 +84,12 @@ async function listOn() {
   const told: number[] = [];
   const waits: (readonly [number, number])[] = [];
   const changes: Promise<void>[] = [];
-  const now = { goesOn: true, agent: runAgent("", SETTINGS, undefined) };
+  const now = {
+    goesOn: true,
+    agent: runAgent("", SETTINGS, undefined),
+    /** Runs as each application started. */
+    started: (): void => undefined,
+  };
   const options: ChosenOptions = {
     workspace,
     start: async (address: string, { roleTitle = null, search: into = null, ...as }: StartsAs) => {
@@ -99,6 +104,7 @@ async function listOn() {
         status: "in_progress",
       } as const;
       const application = await workspace(addedByYes(as.yes, addedTo(into, addApplication(job))));
+      now.started();
       return { kind: "started", application };
     },
     settings: () => SETTINGS,
@@ -175,8 +181,17 @@ void test("a yes with a CV that is gone starts nothing", async () => {
 void test("a yes for one AI starts nothing with another", async () => {
   const { chosen, ask, sent, now } = await listOn();
   now.agent = runAgent("", { ...SETTINGS, piModel: "anthropic/claude" }, undefined);
-  assert.deepEqual(await chosen.start(ask([0, 1])), { kind: "agentChanged" });
+  assert.deepEqual(await chosen.start(ask([0, 1])), { kind: "agentChanged", count: 0 });
   assert.deepEqual(sent, []);
+});
+
+void test("a yes whose AI changes on the way says how many had started", async () => {
+  const { chosen, ask, sent, now } = await listOn();
+  now.started = () => {
+    now.agent = runAgent("", { ...SETTINGS, piModel: "anthropic/claude" }, undefined);
+  };
+  assert.deepEqual(await chosen.start(ask([0, 1])), { kind: "agentChanged", count: 1 });
+  assert.deepEqual(sent, [at(1)]);
 });
 
 void test("a yes pressed twice starts each job once", async () => {

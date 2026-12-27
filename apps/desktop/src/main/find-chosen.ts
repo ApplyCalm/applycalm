@@ -45,7 +45,7 @@ export function startsChosen(options: ChosenOptions): Chosen {
     )) {
       const cv = cvOf.get(id);
       if (cv === undefined) continue;
-      if (!stillShown(await agentIn(options, search), to)) return { kind: "agentChanged" };
+      if (!stillShown(await agentIn(options, search), to)) return { kind: "agentChanged", count };
       const started = await start(address, {
         roleTitle: title,
         search: Number(search),

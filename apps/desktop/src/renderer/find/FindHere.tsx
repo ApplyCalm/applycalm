@@ -2,7 +2,7 @@
 // before its first read, and why a page was not read (ARCHITECTURE §6.6).
 import { JOBS_MAX } from "@applycalm/core/job-groups";
 import { Button, Dialog, Icon, IconButton } from "@applycalm/ui";
-import { CircleAlert, SearchCheck, X } from "lucide-react";
+import { CircleAlert, RotateCcw, SearchCheck, X } from "lucide-react";
 import { type ReactNode, use, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import type { TabState } from "../../shared/browser.ts";
@@ -130,6 +130,11 @@ function useRefusalWords(refusal: Refusal | undefined): string | undefined {
   return words[refusal.why];
 }
 
+/** Whether the same press on the same page can come to more. */
+const helpsAgain = (refusal: Refusal): boolean =>
+  refusal.kind === "failed" ||
+  (refusal.kind === "refused" && ["agentAtWork", "unreadable"].includes(refusal.why));
+
 /** Under the toolbar: why the page was not read. */
 export function FindHereRow() {
   const { t } = useTranslation();
@@ -152,6 +157,11 @@ export function FindHereRow() {
           }}
         >
           {t("findJobs.here.busyOpen")}
+        </Button>
+      ) : null}
+      {refusal !== undefined && helpsAgain(refusal) ? (
+        <Button size="small" icon={RotateCcw} disabled={here.pressing} onClick={here.press}>
+          {t("findJobs.tryAgain")}
         </Button>
       ) : null}
       <IconButton icon={X} name={t("findJobs.here.dismiss")} onClick={here.dismiss} />

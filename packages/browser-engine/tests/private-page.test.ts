@@ -51,6 +51,16 @@ void test("messages, network and account pages are not read, on any site and in 
   );
 });
 
+void test("a word for the person written onto a private one changes nothing", () => {
+  refused(["/mypreferences", "/mymessages", "/mysettings", "/myinbox", "/myprofile"].map(at));
+  read(["/myjobs", "/jobs/mysql-engineer"].map(at));
+});
+
+void test("a name that ends in the word for jobs is still a person's", () => {
+  refused(["/in/김채용", "/profile/佐藤求人", "/@김채용"].map(at));
+  read(["/company/in/채용공고", "/profile/kestrel/求人一覧", "/채용/security"].map(at));
+});
+
 void test("a person's own page and a search for people are not read", () => {
   refused(
     [

@@ -31,6 +31,7 @@ const JOBS = wordsIn(
 );
 // These are written without a space between words.
 const JOBS_UNSPACED = /职位|求人|채용/u;
+const STARTS_UNSPACED = /^(?:职位|求人|채용)/u;
 // The words sites put around one of the words above, as in "my-messages".
 const AROUND = wordsIn("my your all new center centre overview list view page index home");
 // What a site calls the part of its address that says which of its pages is open. Any other holds
@@ -59,17 +60,20 @@ const partsIn = (path: string): string[] =>
 
 /** Whether `part` is one of `words`, alone or among those that only stand around it. */
 function isOne(part: string, words: ReadonlySet<string>): boolean {
-  if (words.has(part)) return true;
+  // "my" also stands in one word with the next, as in "mysettings".
+  const has = (word: string) => words.has(word) || words.has(word.replace(/^my/, ""));
+  if (has(part)) return true;
   const rest = part.split(/[-_]/).filter((word) => !AROUND.has(word));
-  return rest.length > 0 && rest.every((word) => words.has(word));
+  return rest.length > 0 && rest.every(has);
 }
 
-/** Whether `part` is the word for jobs and nothing else. */
+/** Whether `part` is the word for jobs, or starts with one written on without a space. */
 const isJobs = (part: string | undefined): boolean =>
-  part !== undefined && (JOBS.has(part) || JOBS_UNSPACED.test(part));
+  part !== undefined && (JOBS.has(part) || STARTS_UNSPACED.test(part));
 
 /** Whether `part` names jobs among other words, as in "open-positions". */
-const namesJobs = (part: string): boolean => part.split(/[-_]/).some(isJobs);
+const namesJobs = (part: string): boolean =>
+  part.split(/[-_]/).some(isJobs) || JOBS_UNSPACED.test(part);
 
 /** Whether `part` starts with the word for jobs, as a person's name may end in one. */
 const startsWithJobs = (part: string): boolean => isJobs(part.split(/[-_]/)[0]);

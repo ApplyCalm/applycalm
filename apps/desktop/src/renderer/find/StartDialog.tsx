@@ -59,22 +59,30 @@ function useCvs(jobs: readonly FoundJob[]) {
   };
 }
 
-type Trouble = "failed" | "agentChanged" | "cvGone";
+type Trouble =
+  | { readonly kind: "failed" }
+  | { readonly kind: "cvGone" }
+  /** `made` applications had started before the AI changed. */
+  | { readonly kind: "agentChanged"; readonly made: number };
 
 /** The press that starts the chosen jobs, once at a time. */
 function useStart(chosen: StartChosen, onStarted: StartDialogProps["onStarted"]) {
   const [starting, setStarting] = useState(false);
   const [trouble, setTrouble] = useState<Trouble>();
+  // Those of a press that ended early count with the next one's.
+  const made = trouble?.kind === "agentChanged" ? trouble.made : 0;
   const start = async () => {
     setStarting(true);
     setTrouble(undefined);
     try {
       const result = await window.applycalm.startChosen(chosen);
-      if (result.kind === "started") return onStarted(result.count);
-      setTrouble(result.kind);
+      if (result.kind === "started") return onStarted(made + result.count);
+      setTrouble(
+        result.kind === "cvGone" ? result : { kind: result.kind, made: made + result.count },
+      );
     } catch (error) {
       window.reportError(error);
-      setTrouble("failed");
+      setTrouble({ kind: "failed" });
     }
     setStarting(false);
   };
@@ -106,16 +114,22 @@ function toldWords(t: TFunction, agent: StartsWith, many: number) {
   ].join(" ");
 }
 
-function StartTrouble({ trouble }: { readonly trouble: Trouble | undefined }) {
+function useTroubleWords(trouble: Trouble | undefined) {
   const { t } = useTranslation();
-  const words = {
-    failed: t("findJobs.start.failed"),
-    agentChanged: t("findJobs.start.agentChanged"),
-    cvGone: t("findJobs.start.cvGone"),
-  };
+  const locale = useLocale();
+  if (trouble === undefined) return null;
+  if (trouble.kind === "failed") return t("findJobs.start.failed");
+  if (trouble.kind === "cvGone") return t("findJobs.start.cvGone");
+  const { made } = trouble;
+  return made === 0
+    ? t("findJobs.start.agentChanged")
+    : t("findJobs.start.agentChangedMidway", { count: made, n: count(made, locale) });
+}
+
+function StartTrouble({ trouble }: { readonly trouble: Trouble | undefined }) {
   return (
     <p role="alert" className="text-small text-danger empty:hidden">
-      {trouble === undefined ? null : words[trouble]}
+      {useTroubleWords(trouble)}
     </p>
   );
 }
@@ -196,7 +210,7 @@ export function StartDialog({ search, jobs, agent, onClose, onStarted }: StartDi
   };
   const { starting, trouble, start } = useStart(ask, onStarted);
   useEffect(() => {
-    if (trouble === "cvGone") again();
+    if (trouble?.kind === "cvGone") again();
   }, [trouble, again]);
   const many = jobs.length;
   return (

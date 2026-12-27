@@ -1900,11 +1900,11 @@
       "noPage": "Open a page that lists jobs, then press Find jobs here.",
       "private": "This page’s address says it holds messages, people or account details, so ApplyCalm didn’t read it. Open a page that lists jobs, then press Find jobs here.",
       "signIn": "This page asks for a password, so ApplyCalm didn’t read it. Sign in, open the list of jobs, then press Find jobs here.",
-      "agentAtWork": "The agent is filling a form on this page. Wait until it’s done, or stop it, then press Find jobs here.",
-      "unreadable": "This page could not be read. Wait until it has loaded, then press Find jobs here again.",
+      "agentAtWork": "The agent is filling a form on this page. Wait until it’s done, or stop it, then try again.",
+      "unreadable": "This page could not be read. Wait until it has loaded, then try again.",
       "busy": "ApplyCalm is still reading another list.",
       "busyOpen": "Open that list",
-      "failed": "ApplyCalm could not look for jobs. Press Find jobs here to try again.",
+      "failed": "ApplyCalm could not look for jobs.",
       "dismiss": "Dismiss"
     },
     "site": {
@@ -2040,7 +2040,9 @@
       "cancel": "Cancel",
       "yes": "Start",
       "failed": "Could not start. Try again.",
-      "agentChanged": "The AI these go to has changed. Check it above, then press Start again."
+      "agentChanged": "The AI these go to has changed. Check it above, then press Start again.",
+      "agentChangedMidway_one": "{{n}} application had started when the AI these go to changed. Check the AI above, then press Start again for the rest.",
+      "agentChangedMidway_other": "{{n}} applications had started when the AI these go to changed. Check the AI above, then press Start again for the rest."
     }
   },
   "picker": {

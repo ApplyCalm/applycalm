@@ -217,6 +217,17 @@ function rowsOf(read: Read, shown: readonly Shown[], addresses: readonly string[
   const wordsIn = (parts: readonly TreeLine[]) =>
     shown.flatMap(({ index, words }) => (parts.some((part) => holds(part, index)) ? [words] : []));
 
+  const headed = (within: TreeLine, but?: TreeLine) =>
+    read.lines.some(
+      ({ role, index }) =>
+        role === "heading" && holds(within, index) && !(but && holds(but, index)),
+    );
+  /** Whether the row of a page's only job ends below `parent`, with no other job to bound it. */
+  const ends = (row: TreeLine, parent: TreeLine) =>
+    read.lines.some((each) => ROWS.has(each.role) && holds(each, row.index))
+      ? ROWS.has(row.role)
+      : parent.role === "main" || !parents.has(parent.index) || headed(parent, row);
+
   return (chosen: readonly number[]): ReadonlyMap<number, string> => {
     const picked = links.filter(({ link }) => chosen.includes(link));
     const rowOf = ({ index, address, shape }: (typeof links)[number]): string => {
@@ -231,6 +242,7 @@ function rowsOf(read: Read, shown: readonly Shown[], addresses: readonly string[
       let parent = parents.get(index);
       while (row !== undefined && parent !== undefined && !alien(parent)) {
         const from = row;
+        if (others.length === 0 && ends(from, parent)) break;
         // A row holds other links than its job's, as the company's.
         const next = (each: TreeLine) => alike(each, from) && linked(each);
         if (from.role !== "link" && childrenOf(parent).some(next)) break;
@@ -243,7 +255,9 @@ function rowsOf(read: Read, shown: readonly Shown[], addresses: readonly string[
       if (own.length > 1 || parent === undefined) return own.join(" ").slice(0, WORDS_MAX);
       // The page draws its jobs one after another, so the lines after the title are the job's.
       const after = childrenOf(parent).filter((each) => each.index > at.index);
-      const next = after.findIndex((each) => alike(each, at) || alien(each));
+      const next = after.findIndex(
+        (each) => alike(each, at) || alien(each) || (others.length === 0 && headed(each)),
+      );
       const rest = next === -1 ? after : after.slice(0, next);
       return wordsIn([at, ...rest])
         .join(" ")

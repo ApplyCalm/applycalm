@@ -165,8 +165,8 @@ export type StartChosen = typeof StartChosenSchema.Type;
 const ChosenStartedSchema = Schema.Union([
   /** How many applications the yes made. A job with one of its own by then made none. */
   Schema.Struct({ kind: Schema.Literal("started"), count: Schema.Int }),
-  /** They would go to another AI than the yes named, so no more were started. */
-  Schema.Struct({ kind: Schema.Literal("agentChanged") }),
+  /** They would go to another AI than the yes named, so no more than `count` were started. */
+  Schema.Struct({ kind: Schema.Literal("agentChanged"), count: Schema.Int }),
   /** A CV they chose is gone, so none was started. */
   Schema.Struct({ kind: Schema.Literal("cvGone") }),
 ]);
