@@ -22,11 +22,13 @@ function deferred<A>() {
   };
 }
 
-void test("an answer after the person left opens no workspace", async () => {
+void test("an answer after the person left opens no workspace, and still tells that the job started", async () => {
   const first = deferred<StartJobResult>();
   const opened: string[] = [];
+  let started = 0;
   const starter = linkStarter({
     start: () => first.promise,
+    started: () => (started += 1),
     open: (id) => opened.push(id),
   });
   const pending = starter.send("https://orchard-lane.example/jobs/1", CODEX);
@@ -34,6 +36,7 @@ void test("an answer after the person left opens no workspace", async () => {
   first.resolve({ kind: "started", application: "7" });
   await pending;
   assert.deepEqual(opened, []);
+  assert.equal(started, 1);
 });
 
 void test("an answer after the route already moved opens no workspace even before leave runs", async () => {

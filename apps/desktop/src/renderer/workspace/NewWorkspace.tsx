@@ -148,10 +148,8 @@ function useStarter(search: string | null) {
   useEffect(() => {
     const current = linkStarter({
       start: (sent, to) => window.applycalm.startJob(sent, to, search),
-      open: (application) => {
-        dropPick(search);
-        address.go(`#workspace/${application}`);
-      },
+      started: () => dropPick(search),
+      open: (application) => address.go(`#workspace/${application}`),
       stillHere: () => isNewWorkspaceHash(address.current()),
     });
     starter.current = current;
