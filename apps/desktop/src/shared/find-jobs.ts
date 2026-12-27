@@ -1,5 +1,5 @@
 // Finding jobs on a page the person opened, as the page sees it (ARCHITECTURE §6.6).
-import { Fact, Filter, Holds, Verdict, Wish } from "@applycalm/core/job-groups";
+import { Fact, Filter, Holds, Verdict, Wish, WISHES_MAX } from "@applycalm/core/job-groups";
 import { Line, LookStage } from "@applycalm/core/job-looks";
 import { Schema } from "effect";
 import { RefusedReasonSchema } from "./import.ts";
@@ -10,7 +10,7 @@ import { ShownAgentSchema } from "./shown-agent.ts";
 /** The most jobs one yes starts. */
 export const CHOSEN_MAX = 10;
 export const WISH_MAX = 200;
-export const WISHES_MAX = 12;
+export { WISHES_MAX } from "@applycalm/core/job-groups";
 export const LABEL_MAX = 60;
 
 const RowId = Schema.String.check(Schema.isPattern(/^\d{1,9}$/));
@@ -98,6 +98,8 @@ const LookSchema = Schema.Struct({
   leftOnPage: Schema.Int,
   /** Whether its last step was a web search for pages, so its stage and problem are that search's. */
   searched: Schema.Boolean,
+  /** Whether its pages were found with other words than the person looks for now. */
+  otherWords: Schema.Boolean,
   pages: Schema.Array(ListedPageSchema),
   jobs: Schema.Array(FoundJobSchema),
 });
@@ -136,6 +138,8 @@ export const SearchWebSchema = Schema.Struct({
   search: Schema.NullOr(SearchIdSchema),
   /** What to look for now, or none to leave it as it stands. */
   wishes: Wishes,
+  /** The AI the page named, which gets the words. */
+  to: ShownAgentSchema,
 });
 export type SearchWeb = typeof SearchWebSchema.Type;
 
@@ -159,12 +163,16 @@ export const LookHereSchema = Schema.Struct({
   ),
   /** Whether they asked for the next jobs of the page the search was read from. */
   more: Schema.Boolean,
-});
+}).check(
+  // A listed page is one of a search.
+  Schema.makeFilter(({ search, page }) => page === null || search !== null),
+);
 export type LookHere = typeof LookHereSchema.Type;
 
 /**
  * Why a page is not read, or for `noWords`, why the web is not searched. `otherPage`: it is not the
- * one whose next jobs the person asked for. `away`: they went to another while it opened.
+ * one whose next jobs the person asked for. `away`: they went to another while it opened or was read.
+ * `cancelled`: they stopped that. `agentChanged`: the words would go to another AI than the page named.
  */
 const Refused = Schema.Literals([
   "noPage",
@@ -176,7 +184,9 @@ const Refused = Schema.Literals([
   "noTab",
   "notOpened",
   "away",
+  "cancelled",
   "noWords",
+  "agentChanged",
 ]);
 export type LookRefused = typeof Refused.Type;
 

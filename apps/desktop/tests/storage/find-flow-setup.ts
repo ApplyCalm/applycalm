@@ -9,8 +9,8 @@ import { lookOf } from "@applycalm/core/job-looks";
 import { saveProfile } from "@applycalm/core/profile";
 import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
 import type { ConfirmedProvider } from "../../src/main/cv-import-run.ts";
-import { findFlow } from "../../src/main/find-flow.ts";
-import type { PageOpened } from "../../src/main/find-open.ts";
+import { findFlow, type FindFlowOptions } from "../../src/main/find-flow.ts";
+import type { NotOpened } from "../../src/main/find-open.ts";
 import type { OpenPage, PageRead } from "../../src/main/find-page.ts";
 import { runAgent } from "../../src/main/run-agent.ts";
 import { settingsKeeper } from "../../src/main/settings-store.ts";
@@ -90,8 +90,12 @@ export interface Given {
   readonly read?: PageRead;
   readonly noPage?: boolean;
   readonly staysFails?: boolean;
-  /** What opening a listed page comes to. */
-  readonly opens?: PageOpened;
+  /** Why a listed page does not open. */
+  readonly opens?: NotOpened;
+  /** Holds the opening of a listed page until this ends, or a Stop. */
+  readonly opening?: Promise<unknown>;
+  /** Runs as a page is read, as the person may go elsewhere by then. */
+  readonly atRead?: (seen: Seen) => void;
   readonly offline?: boolean;
   readonly settings?: Settings;
   readonly profile?: boolean;
@@ -109,7 +113,30 @@ const nothingSeen = () => ({
   told: [] as string[],
   /** Where the person went in the browser since. */
   address: undefined as string | undefined,
+  /** The pages held now. */
+  held: 0,
 });
+type Seen = ReturnType<typeof nothingSeen>;
+
+/** Opens a listed page as the browser does: held, until the person goes to another one. */
+const opensIn =
+  (seen: Seen, { opens, opening }: Given): FindFlowOptions["openPage"] =>
+  async (address, _profile, stop) => {
+    seen.opened.push(address);
+    const stopped = new Promise((resolve) =>
+      stop?.addEventListener("abort", resolve, { once: true }),
+    );
+    await Promise.race([opening, ...(opening === undefined ? [] : [stopped])]);
+    if (stop?.aborted) return "cancelled";
+    if (opens !== undefined) return opens;
+    seen.held += 1;
+    return {
+      stands: () => seen.address === undefined,
+      end: () => {
+        seen.held -= 1;
+      },
+    };
+  };
 
 export async function flowOn(given: Given = {}) {
   const folder = mkdtempSync(join(tmpdir(), "applycalm-find-flow-"));
@@ -125,7 +152,9 @@ export async function flowOn(given: Given = {}) {
     agentAtWork: false,
     read: (had) => {
       seen.reads += 1;
-      return Promise.resolve(given.read ?? readWith(had));
+      given.atRead?.(seen);
+      const read = given.read ?? readWith(had);
+      return Promise.resolve(seen.address ? { ...read, address: seen.address } : read);
     },
     stays: () => {
       seen.stays += 1;
@@ -146,10 +175,7 @@ export async function flowOn(given: Given = {}) {
     recipientRevision: settings.recipientRevision,
     workspace,
     page: () => (given.noPage ? undefined : { ...page, address: seen.address ?? page.address }),
-    openPage: async (address) => {
-      seen.opened.push(address);
-      return given.opens ?? "opened";
-    },
+    openPage: opensIn(seen, given),
     online: () => given.offline !== true,
     changed: () => {
       seen.changes += 1;

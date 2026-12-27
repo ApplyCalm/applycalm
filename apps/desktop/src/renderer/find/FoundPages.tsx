@@ -13,6 +13,7 @@ import {
 import { use, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { type ListedPage, type Look, lookWorks, type PageShown } from "../../shared/find-jobs.ts";
+import type { Settings } from "../../shared/settings.ts";
 import { count, isolated } from "../format.ts";
 import { useLocale } from "../i18n.ts";
 import { ChangeWords } from "./ChangeWords.tsx";
@@ -20,6 +21,12 @@ import { FindHereContext } from "./find-here.ts";
 import { SearchAgain } from "./SearchNotice.tsx";
 import { SearchTrouble } from "./SearchTrouble.tsx";
 import { useWebSearch } from "./use-web-search.ts";
+
+interface FoundPagesProps {
+  readonly look: Look;
+  /** Which AI searches. */
+  readonly settings: Settings;
+}
 
 /** What became of a page: read with so many jobs, being read, or not read yet. */
 function PageState({ page, reading }: { readonly page: ListedPage; readonly reading: boolean }) {
@@ -119,9 +126,9 @@ function useOpens(search: string) {
 }
 
 /** Under the pages: the search once more, with the same words or others. */
-function More({ look }: { readonly look: Look }) {
+function More({ look, settings }: FoundPagesProps) {
   const { t } = useTranslation();
-  const web = useWebSearch();
+  const web = useWebSearch(settings);
   const [changes, setChanges] = useState(false);
   if (lookWorks(look)) return null;
   return (
@@ -141,7 +148,7 @@ function More({ look }: { readonly look: Look }) {
   );
 }
 
-function PageRows({ look }: { readonly look: Look }) {
+function PageRows({ look, settings }: FoundPagesProps) {
   const { t } = useTranslation();
   const { open, trouble } = useOpens(look.id);
   const next = look.pages.find(({ jobs }) => jobs === null);
@@ -157,13 +164,13 @@ function PageRows({ look }: { readonly look: Look }) {
           <PageRow key={page.id} page={page} look={look} next={page === next} open={open} />
         ))}
       </ul>
-      <More look={look} />
+      <More look={look} settings={settings} />
     </>
   );
 }
 
 /** The pages under one line that opens them, as the jobs come first once there are some. */
-function Folded({ look }: { readonly look: Look }) {
+function Folded({ look, settings }: FoundPagesProps) {
   const { t } = useTranslation();
   const locale = useLocale();
   const id = useId();
@@ -193,16 +200,16 @@ function Folded({ look }: { readonly look: Look }) {
         </button>
       </h2>
       <div id={id} hidden={!open}>
-        <PageRows look={look} />
+        <PageRows look={look} settings={settings} />
       </div>
     </section>
   );
 }
 
 /** A search whose person opened a site by themselves can still have the web searched. */
-function Instead({ look }: { readonly look: Look }) {
+function Instead({ look, settings }: FoundPagesProps) {
   const { t } = useTranslation();
-  const web = useWebSearch();
+  const web = useWebSearch(settings);
   if (!look.wishes.some(({ on }) => on)) return null;
   return (
     <div className="flex flex-col items-start gap-3 px-4 py-6">
@@ -219,12 +226,12 @@ function Instead({ look }: { readonly look: Look }) {
   );
 }
 
-export function FoundPages({ look }: { readonly look: Look }) {
+export function FoundPages({ look, settings }: FoundPagesProps) {
   const { t } = useTranslation();
   const locale = useLocale();
-  if (look.stage === "new") return <Instead look={look} />;
+  if (look.stage === "new") return <Instead look={look} settings={settings} />;
   if (look.pages.length === 0) return null;
-  if (look.jobs.length > 0) return <Folded look={look} />;
+  if (look.jobs.length > 0) return <Folded look={look} settings={settings} />;
   return (
     <section aria-labelledby="found-pages">
       <h2
@@ -237,7 +244,7 @@ export function FoundPages({ look }: { readonly look: Look }) {
         </span>
       </h2>
       <p className="px-4 pb-1 text-small text-ink-muted">{t("findPages.hint")}</p>
-      <PageRows look={look} />
+      <PageRows look={look} settings={settings} />
     </section>
   );
 }

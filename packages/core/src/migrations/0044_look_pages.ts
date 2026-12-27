@@ -18,7 +18,9 @@ export default Effect.gen(function* () {
       UNIQUE (search_id, address)
     )
   `;
-  // Whether the look's last step was a web search, and which of its pages it read last.
+  // Whether the look's last step was a web search, which of its pages it read last, and the wishes
+  // its last web search was for.
   yield* sql`ALTER TABLE job_looks ADD COLUMN searched INTEGER NOT NULL DEFAULT 0`;
   yield* sql`ALTER TABLE job_looks ADD COLUMN page_id INTEGER`;
+  yield* sql`ALTER TABLE job_looks ADD COLUMN searched_for TEXT`;
 });

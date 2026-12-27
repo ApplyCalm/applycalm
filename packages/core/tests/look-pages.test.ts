@@ -6,12 +6,14 @@ import {
   addLook,
   beginRead,
   endLook,
+  keepJudged,
   keepRead,
   listLooks,
   lookOf,
   type ReadJob,
   setWish,
   stopLeftLooks,
+  toJudge,
 } from "../src/job-looks.ts";
 import { beginSearch, changeWishes, keepPages, PAGES_MAX } from "../src/look-pages.ts";
 import { removeSearch, SearchNotFound } from "../src/searches.ts";
@@ -151,6 +153,63 @@ void test("new words take the place of the old, and what was taken off stays off
     assert.deepEqual((await inStore(folder, lookOf(search))).wishes, [
       { text: "Berlin", on: true },
     ]);
+  }));
+
+/** A search that read a page, whose one job was judged with a CV's id. */
+async function judgedSearch(folder: string) {
+  const search = await searched(folder, ["kestrel", "orchard"]);
+  await inStore(folder, beginRead(search, { ...PROFILE, ...page("kestrel") }));
+  await inStore(folder, keepRead(search, read([JOB])));
+  const [job] = (await inStore(folder, lookOf(search))).jobs;
+  assert.ok(job);
+  const fits = { text: "You draw maps", quote: "Map editor" };
+  const judged = { verdict: "good", fits, gap: null, cv: 1 } as const;
+  await inStore(folder, keepJudged(search, new Map([[job.id, judged]])));
+  await inStore(folder, endLook(search, { stage: "done" }));
+  return search;
+}
+const verdictsOf = async (folder: string, search: number) =>
+  (await inStore(folder, lookOf(search))).jobs.map(({ verdict, fits }) => [verdict, fits?.text]);
+
+void test("new words take back what was said of each job, and the same words do not", () =>
+  inFolder(async (folder) => {
+    const search = await judgedSearch(folder);
+    await inStore(folder, changeWishes(search, ["Maps", "Berlin"]));
+    assert.deepEqual(await verdictsOf(folder, search), [["good", "You draw maps"]]);
+    await inStore(folder, changeWishes(search, ["Maps", "Oslo"]));
+    assert.deepEqual(await verdictsOf(folder, search), [[null, undefined]]);
+    assert.equal((await inStore(folder, toJudge(search))).length, 1);
+  }));
+
+void test("a list holds twelve wishes at most, and those taken off go first", () =>
+  inFolder(async (folder) => {
+    const search = await searched(folder, []);
+    await inStore(folder, setWish(search, "Berlin", false));
+    const words = Array.from({ length: 12 }, (_none, each) => `Wish ${String(each)}`);
+    await inStore(folder, changeWishes(search, words));
+    const all = (await inStore(folder, lookOf(search))).wishes;
+    assert.deepEqual(
+      all,
+      words.map((text) => ({ text, on: true })),
+    );
+    await inStore(folder, setWish(search, "Wish 0", false));
+    await inStore(folder, changeWishes(search, words.slice(1)));
+    assert.equal((await inStore(folder, lookOf(search))).wishes.length, 12);
+  }));
+
+void test("pages found with other words go as a new search begins, and one that was read stays", () =>
+  inFolder(async (folder) => {
+    const titles = async (search: number) =>
+      (await inStore(folder, lookOf(search))).pages.map(({ title }) => title);
+    const search = await judgedSearch(folder);
+    // The same words once more, which find nothing, leave them.
+    await inStore(folder, beginSearch(search));
+    assert.deepEqual(await titles(search), ["Jobs at kestrel", "Jobs at orchard"]);
+    await inStore(folder, setWish(search, "Berlin", false));
+    assert.equal((await inStore(folder, lookOf(search))).otherWords, true);
+    await inStore(folder, beginSearch(search));
+    assert.deepEqual(await titles(search), ["Jobs at kestrel"]);
+    assert.equal((await inStore(folder, lookOf(search))).otherWords, false);
   }));
 
 void test("removing the job search removes its pages", () =>

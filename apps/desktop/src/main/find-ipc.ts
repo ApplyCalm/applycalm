@@ -19,6 +19,7 @@ import {
   JobRowIdSchema,
   LookHereSchema,
   type PageRowId,
+  type PageShown,
   NewLookSchema,
   PageRowIdSchema,
   SearchWebSchema,
@@ -31,6 +32,7 @@ import { SearchIdSchema, searchNameOf } from "../shared/searches.ts";
 import { type ChosenOptions, startsChosen } from "./find-chosen.ts";
 import { type FindFlow, type FindFlowOptions, findFlow } from "./find-flow.ts";
 import { readList } from "./find-page.ts";
+import { opensListed } from "./find-listed.ts";
 import type { ListTabs } from "./find-open.ts";
 import { profileToJudge } from "./find-turns.ts";
 import { listedLook, shownLook } from "./find-view.ts";
@@ -79,18 +81,23 @@ const sinceProfile = (look: Effect.Success<ReturnType<typeof lookOf>>) =>
 const webOf = ({ find, settings }: Pick<FindServices, "find" | "settings">) => ({
   online: () => net.isOnline(),
   // The person may have removed that profile since.
-  openPage: (address: string, profile: string | null) =>
-    find.openPage(address, profileOr(settings(), profile ?? undefined)),
+  openPage: (address: string, profile: string | null, stop?: AbortSignal) =>
+    find.openPage(address, profileOr(settings(), profile ?? undefined), stop),
 });
 
-/** Opens a page the web search listed, or says why it did not. */
+/** Opens a page the web search listed for the person to look at, or says why it did not. */
 const openListed = async (
   services: Pick<FindServices, "workspace" | "find" | "settings">,
-  { search, page }: PageRowId,
-) => {
-  const { pages, profile } = await services.workspace(lookOf(Number(search)));
-  const listed = pages.find(({ id }) => id === Number(page));
-  return listed === undefined ? "notOpened" : webOf(services).openPage(listed.address, profile);
+  page: PageRowId,
+): Promise<PageShown> => {
+  const { workspace } = services;
+  const opened = await opensListed({ workspace, ...webOf(services) }, page);
+  if (typeof opened !== "string") {
+    // Nothing of it is read, so it may lead anywhere.
+    opened.end();
+    return "opened";
+  }
+  return opened === "cancelled" ? "away" : opened;
 };
 
 /** The web search for pages with jobs, and the presses that open a page or a job of a list. */

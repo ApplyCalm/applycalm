@@ -21,12 +21,54 @@ import { searchAddress } from "./job-search.ts";
 /** The most of a title or a line the page shows. */
 const LINE_MAX = 200;
 
-const Answer = Schema.fromJsonString(
-  Schema.Array(Schema.Struct({ address: Schema.String, title: Schema.String, why: Schema.String })),
-);
-const parsed = Schema.decodeUnknownOption(Answer);
+/** The most of an answer that is read. Six pages take far less. */
+const ANSWER_MAX = 20_000;
 
-const oneLine = (words: string): string => words.replaceAll(/\s+/gu, " ").trim().slice(0, LINE_MAX);
+const Entry = Schema.fromJsonString(
+  Schema.Struct({
+    address: Schema.String,
+    title: Schema.optionalKey(Schema.Unknown),
+    why: Schema.optionalKey(Schema.Unknown),
+  }),
+);
+const parsed = Schema.decodeUnknownOption(Entry);
+
+/** Where the object that opens at `start` closes, by its brackets outside of its texts. */
+function endOf(text: string, start: number): number | undefined {
+  let [depth, quoted] = [0, false];
+  for (let at = start; at < text.length; at += 1) {
+    const sign = text[at];
+    if (sign === "\\" && quoted) at += 1;
+    else if (sign === '"') quoted = !quoted;
+    else if (quoted) continue;
+    else if (sign === "{") depth += 1;
+    else if (sign === "}") {
+      depth -= 1;
+      if (depth === 0) return at + 1;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * The entries of the list in `answer`, each read alone. An agent may put words, links or a fence
+ * around its list, or slip in one entry, and the others stand all the same.
+ */
+function entriesIn(answer: string) {
+  const text = answer.slice(0, ANSWER_MAX);
+  const entries: (typeof Entry.Type)[] = [];
+  let at = text.indexOf("{");
+  while (at >= 0) {
+    const end = endOf(text, at);
+    const entry = end === undefined ? Option.none() : parsed(text.slice(at, end));
+    if (Option.isSome(entry)) entries.push(entry.value);
+    at = text.indexOf("{", Option.isSome(entry) && end !== undefined ? end : at + 1);
+  }
+  return entries;
+}
+
+const oneLine = (words: unknown): string =>
+  typeof words === "string" ? words.replaceAll(/\s+/gu, " ").trim().slice(0, LINE_MAX) : "";
 
 /** What a search came to: its pages, or why it has none. */
 export type Searched =
@@ -39,10 +81,8 @@ export type Searched =
  */
 export function answeredPages(answer: string | undefined, listed: readonly string[]): Searched {
   if (listed.length === 0) return { none: "noResults" };
-  // An agent may put a fence or a word around the list it was asked for.
-  const list = answer?.slice(answer.indexOf("["), answer.lastIndexOf("]") + 1) ?? "";
   const pages = new Map<string, FoundPage>();
-  for (const { address, title, why } of Option.getOrElse(parsed(list), () => [])) {
+  for (const { address, title, why } of entriesIn(answer ?? "")) {
     const opens = address.length <= SENT_MAX ? searchAddress(address) : undefined;
     if (opens === undefined || !listed.includes(address) || isPrivatePage(opens.href)) continue;
     if (pages.has(opens.href)) continue;

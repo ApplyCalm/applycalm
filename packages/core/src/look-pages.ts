@@ -3,7 +3,7 @@
 import { Clock, Effect, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 import { plainAddress } from "./job-address.ts";
-import { Wish } from "./job-groups.ts";
+import { soughtIn, Wish, WISHES_MAX } from "./job-groups.ts";
 import { SearchNotFound } from "./searches.ts";
 
 /** The most pages one web search gives. */
@@ -45,23 +45,54 @@ export const pagesOf = (search: number) =>
     return yield* list(search);
   });
 
-/** Counts a web search of `search` as at work. What it read before stays. */
+const Stored = Schema.Struct({
+  wishes: Schema.fromJsonString(Schema.Array(Wish)),
+  searchedFor: Schema.NullOr(Schema.String),
+});
+
+/** What the person looks for, and what the last web search was for. */
+const wordsOf = (search: number) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const find = SqlSchema.findOne({
+      Request: Schema.Int,
+      Result: Stored,
+      execute: (id) => sql`
+        SELECT wishes_json AS wishes, searched_for AS searchedFor FROM job_looks
+        WHERE search_id = ${id}
+      `,
+    });
+    return yield* find(search);
+  });
+
+/**
+ * Counts a web search of `search` as at work. What it read before stays. A page nobody read goes
+ * once the words are others than it was found with, also when this search then finds none.
+ */
 export const beginSearch = (search: number) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
-    const begun = {
-      stage: "searching",
-      searched: 1,
-      page_id: null,
-      problem: null,
-      resets_at: null,
-      ended_at: null,
-      found: 0,
-      compared: null,
-      // The sidebar tells of its end until the person has seen it since then.
-      looked_at: new Date(yield* Clock.currentTimeMillis).toISOString(),
-    };
-    yield* sql`UPDATE job_looks SET ${sql.update(begun)} WHERE search_id = ${search}`;
+    const beginning = Effect.gen(function* () {
+      const { wishes, searchedFor } = yield* wordsOf(search);
+      const sought = soughtIn(wishes);
+      if (sought !== searchedFor)
+        yield* sql`DELETE FROM look_pages WHERE search_id = ${search} AND read_at IS NULL`;
+      const begun = {
+        stage: "searching",
+        searched: 1,
+        searched_for: sought,
+        page_id: null,
+        problem: null,
+        resets_at: null,
+        ended_at: null,
+        found: 0,
+        compared: null,
+        // The list says since when it searches, and the start page puts it first.
+        looked_at: new Date(yield* Clock.currentTimeMillis).toISOString(),
+      };
+      yield* sql`UPDATE job_looks SET ${sql.update(begun)} WHERE search_id = ${search}`;
+    });
+    yield* sql.withTransaction(beginning);
   });
 
 /** Keeps the pages a web search listed, in place of those of an earlier one that nobody read. */
@@ -117,23 +148,29 @@ export const countRead = (search: number, jobs: number) =>
     `;
   });
 
-const Stored = Schema.Struct({ wishes: Schema.fromJsonString(Schema.Array(Wish)) });
+/** Takes back what was said of each job, as it was weighed for other wishes. */
+export const forgetVerdicts = (search: number) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const open = { verdict: null, fits_json: null, gap_json: null, cv_id: null };
+    yield* sql`UPDATE found_jobs SET ${sql.update(open)} WHERE search_id = ${search}`;
+  });
 
 /**
  * Puts `words` in place of what the person looks for. A wish they had taken off before, and did not
- * write again, stays off.
+ * write again, stays off while the list has room for it.
  */
 export const changeWishes = (search: number, words: readonly string[]) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
-    const find = SqlSchema.findOne({
-      Request: Schema.Int,
-      Result: Stored,
-      execute: (id) => sql`SELECT wishes_json AS wishes FROM job_looks WHERE search_id = ${id}`,
+    const changing = Effect.gen(function* () {
+      const { wishes } = yield* wordsOf(search);
+      const now = [...new Set(words)];
+      const off = wishes.filter(({ text, on }) => !on && !now.includes(text));
+      const changed = [...now.map((text) => ({ text, on: true })), ...off].slice(0, WISHES_MAX);
+      const wishes_json = JSON.stringify(changed);
+      yield* sql`UPDATE job_looks SET ${sql.update({ wishes_json })} WHERE search_id = ${search}`;
+      if (soughtIn(changed) !== soughtIn(wishes)) yield* forgetVerdicts(search);
     });
-    const { wishes } = yield* find(search);
-    const now = [...new Set(words)];
-    const off = wishes.filter(({ text, on }) => !on && !now.includes(text));
-    const changed = JSON.stringify([...now.map((text) => ({ text, on: true })), ...off]);
-    yield* sql`UPDATE job_looks SET wishes_json = ${changed} WHERE search_id = ${search}`;
+    yield* sql.withTransaction(changing);
   });

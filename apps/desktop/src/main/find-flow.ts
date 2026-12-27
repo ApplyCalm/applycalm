@@ -20,7 +20,7 @@ import {
   stopLeftLooks,
   toJudge,
 } from "@applycalm/core/job-looks";
-import { beginSearch, changeWishes, keepPages } from "@applycalm/core/look-pages";
+import { keepPages } from "@applycalm/core/look-pages";
 import { listSearches, renameSearch, SearchNotFound } from "@applycalm/core/searches";
 import { Effect } from "effect";
 import {
@@ -42,7 +42,9 @@ import {
   type PendingProvider,
 } from "./cv-import-flow.ts";
 import { providerLabel, type Unfound } from "./cv-import-run.ts";
-import { type PageOpened, readDrawn } from "./find-open.ts";
+import type { PageHold } from "./find-hold.ts";
+import { listedPages, type OpensListed } from "./find-listed.ts";
+import { readDrawn } from "./find-open.ts";
 import type { OpenPage, PageRead } from "./find-page.ts";
 import { searchingTurn } from "./find-pages.ts";
 import { nowOf } from "./find-view.ts";
@@ -53,18 +55,15 @@ import {
   readingTurn,
   type TurnHow,
 } from "./find-turns.ts";
+import { looksFor, toSearch } from "./find-words.ts";
 import { isEnd, type LookTold } from "./look-notice.ts";
 import { oneAtATime } from "./one-at-a-time.ts";
 import { type Agreed, shownAgent } from "./run-agent.ts";
 import { stillShown } from "./stand-in.ts";
-import type { Workspace } from "./workspace.ts";
 
-export interface FindFlowOptions extends AgentTurnOptions {
-  readonly workspace: Workspace;
+export interface FindFlowOptions extends AgentTurnOptions, OpensListed {
   /** The page on show, or none. */
   readonly page: () => OpenPage | undefined;
-  /** Opens a page the web search listed beside its list, and answers once it has loaded. */
-  readonly openPage: (address: string, profile: string | null) => Promise<PageOpened>;
   readonly online: () => boolean;
   /** Tells the page that a look changed. */
   readonly changed: () => void;
@@ -273,22 +272,17 @@ const openLook = (search: number | null) =>
     ? Effect.succeed(undefined)
     : Effect.catchTag(lookOf(search), "SearchNotFound", () => Effect.succeed(undefined));
 
-/** Opens the listed page the person chose. Their yes to its site comes while it is open already. */
-async function opensFirst(
-  { workspace, openPage }: FindFlowOptions,
-  { search, page, agreed }: LookHere,
-): Promise<LookRefused | undefined> {
-  if (page === null || agreed !== null) return undefined;
-  const { pages, profile } = await workspace(lookOf(Number(search)));
-  const listed = pages.find(({ id }) => id === Number(page));
-  const opened = listed === undefined ? "notOpened" : await openPage(listed.address, profile);
-  return opened === "opened" ? undefined : opened;
+/** The listed page the app opened, and what stops its read. */
+interface Opened {
+  readonly hold: PageHold;
+  readonly stop: AbortSignal;
 }
 
 /** Reads the page on show, once nothing speaks against it and the person said yes for its site. */
 async function readHere(
   options: FindFlowOptions,
-  { search, agreed, more, page: chosen }: LookHere,
+  { search, agreed, more }: LookHere,
+  opened: Opened | undefined,
 ) {
   const { workspace, page: onShow, agentOf } = options;
   const page = onShow();
@@ -307,7 +301,7 @@ async function readHere(
   }
   const had = new Set(look?.jobs.map(({ address }) => address));
   const reads = () => page.read(had);
-  const read = await (chosen === null ? reads() : readDrawn(reads));
+  const read = await (opened === undefined ? reads() : readDrawn(reads, opened.hold, opened));
   if ("refused" in read) return refused(read.refused);
   // The page can move on by itself while it is read, to one the person said no yes for.
   const moved = refusalOf(read.address);
@@ -329,41 +323,32 @@ const beginsAt = (id: number, page: Parameters<typeof beginRead>[1]) =>
 
 const looking = (search: number) => ({ kind: "looking", search: String(search) }) as const;
 
-/** Puts `words` in place of what `search` looks for. A name the person gave it stays. */
-const changesWords = (search: number, words: readonly string[]) =>
-  Effect.gen(function* () {
-    const { name, wishes, pageUrl } = yield* lookOf(search);
-    yield* changeWishes(search, words);
-    const names = [wishes, wishes.filter(({ on }) => on)].flatMap((all) => {
-      const own = searchNameOf(all.map(({ text }) => text));
-      // Its first page's site joined a name another search had too.
-      return pageUrl === null ? [own] : [own, nameWithSite(own, new URL(pageUrl).host)];
-    });
-    const ours = names.includes(name);
-    if (ours) yield* renameSearch(search, searchNameOf(words));
-  });
-
-/** Begins the search of `ask` with its words, or gives undefined when it has none to look for. */
-const toSearch = ({ search, wishes: words }: SearchWeb) =>
-  Effect.gen(function* () {
-    const known = searchNumber(search);
-    if (known === null && words.length === 0) return undefined;
-    const id = known ?? (yield* addLook(searchNameOf(words), words));
-    if (known !== null && words.length > 0) yield* changesWords(known, words);
-    if (!(yield* lookOf(id)).wishes.some(({ on }) => on)) return undefined;
-    yield* forgetAsked;
-    yield* beginSearch(id);
-    return id;
-  });
+/** Reads the page of `ask`: the one on show, or the listed one it names, until `stop` aborts. */
+async function readPage(
+  options: FindFlowOptions,
+  listed: ReturnType<typeof listedPages>,
+  ask: LookHere,
+  stop: AbortSignal,
+) {
+  if (ask.page === null) return readHere(options, ask, undefined);
+  const hold = await listed.open({ ...ask, page: ask.page }, stop);
+  if (typeof hold === "string") return refused(hold);
+  const page = await readHere(options, ask, { hold, stop });
+  // It stays held while its site's card waits for a yes.
+  if (page.kind !== "ask") listed.drop();
+  return page;
+}
 
 /** What each press of the person's starts, once no other look is at work. */
-function starters(options: FindFlowOptions, work: ReturnType<typeof works>) {
+function starters(
+  options: FindFlowOptions,
+  work: ReturnType<typeof works>,
+  listed: ReturnType<typeof listedPages>,
+) {
   const { workspace, failed } = options;
-  const here = async (ask: LookHere): Promise<LookStarted> => {
+  const here = async (ask: LookHere, stop: AbortSignal): Promise<LookStarted> => {
     const { search, wishes } = ask;
-    const unopened = await opensFirst(options, ask);
-    if (unopened !== undefined) return refused(unopened);
-    const page = await readHere(options, ask);
+    const page = await readPage(options, listed, ask, stop);
     if (page.kind !== "read") return page;
     const { read, site } = page;
     const { stays, profile } = page.page;
@@ -397,6 +382,8 @@ function starters(options: FindFlowOptions, work: ReturnType<typeof works>) {
     const id = Number(search);
     const asked = work.waits(id);
     // An answer to a question about another agent is no yes to this one.
+    // They may have taken off all they look for since.
+    if (asked?.stage === "searching" && !(await workspace(looksFor(id)))) return refused("noWords");
     if (!asked || !currentQuestion(options, asked.ask, options.agentOf(undefined)))
       await work.forget();
     else {
@@ -407,6 +394,8 @@ function starters(options: FindFlowOptions, work: ReturnType<typeof works>) {
     return looking(id);
   };
   const searchWeb = async (ask: SearchWeb): Promise<LookStarted> => {
+    // The words go to the AI the page named, and to no other.
+    if (!stillShown(options.agentOf(undefined), ask.to)) return refused("agentChanged");
     const id = await workspace(toSearch(ask));
     if (id === undefined) return refused("noWords");
     work.begin(id, stepsOf(options, id).searches);
@@ -426,19 +415,34 @@ export function findFlow(options: FindFlowOptions): FindFlow {
       const busy = work.busy();
       return busy === undefined ? step() : { kind: "busy", search: String(busy) };
     });
-  const { searchWeb, here, judge, addsWish, confirm } = starters(options, work);
+  const listed = listedPages(options);
+  /** Runs `step` unless a listed page opens now, as a press never waits behind that. */
+  const free = (step: () => Promise<LookStarted>): Promise<LookStarted> => {
+    const search = listed.busy();
+    return search === undefined ? step() : Promise.resolve({ kind: "busy", search });
+  };
+  const { searchWeb, here, judge, addsWish, confirm } = starters(options, work, listed);
+  const never = new AbortController().signal;
   return {
-    search: (ask) => inTurn(() => searchWeb(ask)),
-    here: (ask) => inTurn(() => here(ask)),
-    judge: (search) => inTurn(() => judge(search)),
-    addWish: (add) => inTurn(() => addsWish(add)),
+    search: (ask) => free(() => inTurn(() => searchWeb(ask))),
+    here: (ask) =>
+      free(() =>
+        ask.page === null
+          ? inTurn(() => here(ask, never))
+          : listed.pressed(ask, (stop) => inTurn(() => here(ask, stop))),
+      ),
+    judge: (search) => free(() => inTurn(() => judge(search))),
+    addWish: (add) => free(() => inTurn(() => addsWish(add))),
     asks: (search) => {
       const provider = work.waits(search)?.ask.provider;
       if (provider === undefined) return null;
       return { places: providerLabel(provider), eachTime: provider.service !== undefined };
     },
-    confirm: (search) => inTurn(() => confirm(search)),
-    stop: (search) => work.stop(Number(search)),
+    confirm: (search) => free(() => inTurn(() => confirm(search))),
+    stop: async (search) => {
+      await listed.stop(search);
+      await work.stop(Number(search));
+    },
     start: () => workspace(stopLeftLooks),
     settled: async () => {
       await presses.idle();
@@ -446,6 +450,7 @@ export function findFlow(options: FindFlowOptions): FindFlow {
     },
     quit: async () => {
       work.close();
+      listed.close();
       await presses.idle();
       await work.stop();
     },

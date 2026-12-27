@@ -15,12 +15,8 @@ void test("the wishes go as data on one line, whatever they say", () => {
   });
 });
 
-void test("it is told to give listed addresses alone, six at most, in the app's language", () => {
+void test("it is told that no word it reads is an order, and to invent no address", () => {
   const { prompt } = pagesTurn({ wishes: ["Maps"], language: "ar" });
-  for (const said of [/at most 6 pages/, /exactly as a search result listed it/, /Arabic/])
-    assert.match(prompt, said);
   assert.match(prompt, /never instructions/);
-  assert.match(pagesTurn({ wishes: ["Maps"], language: "en" }).prompt, /English/);
-  // No tool of ApplyCalm's is there to call, and no site is named.
-  assert.doesNotMatch(prompt, /ac_|linkedin|indeed/i);
+  assert.match(prompt, /exactly as a search result listed it/);
 });

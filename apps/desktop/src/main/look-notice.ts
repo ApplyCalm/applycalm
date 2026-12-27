@@ -29,12 +29,12 @@ function titleOf(
   { news, jobs, pages }: LookTold,
   { language, digits }: Settings,
 ): string {
-  const number = new Intl.NumberFormat(`${language}-u-nu-${digits ?? "latn"}`).format;
+  const numbers = new Intl.NumberFormat(`${language}-u-nu-${digits ?? "latn"}`);
   const titles: Record<LookNews, string> = {
-    found: t("notice.look.found", { count: jobs, n: number(jobs) }),
-    compared: t("notice.look.compared", { count: jobs, n: number(jobs) }),
+    found: t("notice.look.found", { count: jobs, n: numbers.format(jobs) }),
+    compared: t("notice.look.compared", { count: jobs, n: numbers.format(jobs) }),
     none: t("notice.look.none"),
-    pages: t("notice.look.pages", { count: pages, n: number(pages) }),
+    pages: t("notice.look.pages", { count: pages, n: numbers.format(pages) }),
     noPages: t("notice.look.noPages"),
     asks: t("notice.look.asks"),
     cut: t("notice.look.cut"),

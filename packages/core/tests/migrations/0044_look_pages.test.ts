@@ -43,13 +43,23 @@ void test("a look from before keeps its page and stage, and has searched for non
     const read = Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
       return {
-        looks: plain(yield* sql`SELECT stage, page_url, searched, page_id FROM job_looks`),
+        looks: plain(
+          yield* sql`SELECT stage, page_url, searched, page_id, searched_for FROM job_looks`,
+        ),
         pages: yield* sql`SELECT * FROM look_pages`,
       };
     });
     const after = layerOf(folder, { ...EARLIER, "0044_look_pages": lookPages });
     assert.deepEqual(await run(after, read), {
-      looks: [{ stage: "done", page_url: "https://jobs.example.com/", searched: 0, page_id: null }],
+      looks: [
+        {
+          stage: "done",
+          page_url: "https://jobs.example.com/",
+          searched: 0,
+          page_id: null,
+          searched_for: null,
+        },
+      ],
       pages: [],
     });
   }));

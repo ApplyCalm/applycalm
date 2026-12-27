@@ -86,7 +86,7 @@ export function FindScreen({
   const { t } = useTranslation();
   const sought = useSought();
   const pick = useImportPick(state);
-  const web = useWebSearch();
+  const web = useWebSearch(state.settings);
   const [sending, setSending] = useState(false);
   const [failed, setFailed] = useState(false);
   const save = async (wishes: readonly string[]) => {

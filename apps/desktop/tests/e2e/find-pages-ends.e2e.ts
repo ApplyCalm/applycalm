@@ -6,11 +6,12 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { freshFolder, LIMIT, setPageSize, shown, startApp, STEP_MS, watchFront } from "./app.ts";
-import { scriptTurns, SITE } from "./find-jobs-steps.ts";
-import { button, forms, main, searchTurn } from "./find-pages-steps.ts";
+import { listCard, listedTurn, scriptTurns, SITE } from "./find-jobs-steps.ts";
+import { at, button, forms, main, pageRow, searchTurn } from "./find-pages-steps.ts";
 import { attachmentShot } from "./fit-steps.ts";
 import { toldTasks } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
+import { opens, siteTab } from "./profile-steps.ts";
 
 const neverInFront = watchFront();
 after(() => forms.close());
@@ -77,6 +78,53 @@ void test(
       await picture("cannot");
       // Nothing ran for it.
       assert.equal(toldTasks(userData).length, 3);
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+void test(
+  "a page the person leaves while it opens is not read, and Stop ends one",
+  LIMIT,
+  async () => {
+    const say = messagesOf("en");
+    const userData = freshFolder("find-pages-left");
+    // This page never ends loading, so what the person does meets it on its way.
+    const slow = { address: at("slow"), title: "Slow board", why: "" };
+    scriptTurns(userData, [
+      { calls: [], finds: [[slow.address]], says: `I found one: ${JSON.stringify([slow])}` },
+      listedTurn([], []),
+    ]);
+    const settings = { language: "en", appearance: "light" } as const;
+    const app = await startApp(userData, settings, { siteHere: SITE });
+    const { page } = app;
+    const look = pageRow(page, slow.title).getByRole("button", {
+      name: say("findPages.lookAt", { title: `\u2068${slow.title}\u2069` }),
+    });
+    const unread = async () => {
+      await shown(look.and(page.locator(":enabled")), { timeout: STEP_MS });
+      await shown(pageRow(page, slow.title).getByText(say("findPages.unread")));
+      assert.equal(await listCard(page).count(), 0);
+      assert.equal(toldTasks(userData).length, 1);
+    };
+    try {
+      await setPageSize(page, { width: 1280, height: 760 });
+      await page.goto("applycalm://app/index.html#find");
+      await main(page)
+        .getByRole("textbox", { name: say("findJobs.ask") })
+        .fill("Gardeners");
+      await button(page, say("findJobs.next")).click();
+      await shown(look, { timeout: STEP_MS });
+      await look.click();
+      await siteTab(app, slow.address);
+      // A list the person goes to on the same site is theirs, and no listed page.
+      await opens(page, say, at("jobs-en"));
+      await unread();
+      await look.click();
+      await shown(look.and(page.locator(":disabled")));
+      await page.evaluate(() => window.applycalm.stopLook("1"));
+      await unread();
     } finally {
       await app.close();
     }

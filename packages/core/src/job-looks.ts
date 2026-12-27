@@ -4,8 +4,8 @@
 import { Clock, Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 import { jobAddress, plainAddress, sharedIn } from "./job-address.ts";
-import { Fact, Filter, Holds, Verdict, Wish } from "./job-groups.ts";
-import { countRead, type PageAt, pageRead, pagesOf } from "./look-pages.ts";
+import { Fact, Filter, Holds, soughtIn, Verdict, Wish } from "./job-groups.ts";
+import { countRead, forgetVerdicts, type PageAt, pageRead, pagesOf } from "./look-pages.ts";
 import { addSearch, SearchNotFound } from "./searches.ts";
 
 /**
@@ -157,6 +157,8 @@ const StoredLook = Schema.Struct({
   leftOnPage: Schema.Int,
   /** Whether its last step was a web search for pages, so its end is that search's. */
   searched: Schema.BooleanFromBit,
+  /** The wishes its last web search was for, as `soughtIn` writes them, or null before any. */
+  searchedFor: Schema.NullOr(Schema.String),
 });
 
 /** The look of a job search, without its jobs. */
@@ -170,7 +172,8 @@ const storedLook = (search: number) =>
         SELECT s.id, s.name, l.wishes_json AS wishes, l.filters_json AS filters, l.stage,
           l.problem, l.resets_at AS resetsAt, l.page_url AS pageUrl, l.page_title AS pageTitle,
           l.profile, l.looked_at AS lookedAt, l.ended_at AS endedAt, l.found, l.compared,
-          l.total, l.unlinked, l.on_page AS onPage, l.left_on_page AS leftOnPage, l.searched
+          l.total, l.unlinked, l.on_page AS onPage, l.left_on_page AS leftOnPage, l.searched,
+          l.searched_for AS searchedFor
         FROM job_looks l JOIN saved_searches s ON s.id = l.search_id WHERE s.id = ${id}
       `,
     });
@@ -181,8 +184,10 @@ const storedLook = (search: number) =>
 
 export const lookOf = (search: number) =>
   Effect.gen(function* () {
-    const look = yield* storedLook(search);
-    return { ...look, pages: yield* pagesOf(search), jobs: yield* jobsOf(search) };
+    const { searchedFor, ...look } = yield* storedLook(search);
+    // Its pages were found with other words than the person looks for now.
+    const otherWords = searchedFor !== null && searchedFor !== soughtIn(look.wishes);
+    return { ...look, otherWords, pages: yield* pagesOf(search), jobs: yield* jobsOf(search) };
   });
 
 const Listed = Schema.Struct({
@@ -425,8 +430,7 @@ export const addWish = (search: number, text: string) =>
       }
       const wishes_json = JSON.stringify([...wishes, { text, on: true }]);
       yield* sql`UPDATE job_looks SET ${sql.update({ wishes_json })} WHERE search_id = ${search}`;
-      const open = { verdict: null, fits_json: null, gap_json: null, cv_id: null };
-      yield* sql`UPDATE found_jobs SET ${sql.update(open)} WHERE search_id = ${search}`;
+      yield* forgetVerdicts(search);
     });
     yield* sql.withTransaction(adding);
   });

@@ -3,11 +3,9 @@
 // which starts a fill as Hand back does (job-hand-back.ts).
 import { failedLoadOf } from "@applycalm/browser-engine/failed-load";
 import { LOAD_LIMIT_MS } from "@applycalm/browser-engine/navigate";
-import { partitionOf } from "@applycalm/browser-engine/browser-profiles";
-import { resolverOf } from "@applycalm/browser-engine/resolver";
 import type { BrowserTab } from "@applycalm/browser-engine/tab";
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
-import { type BrowserWindow, session, type WebContents } from "electron";
+import type { BrowserWindow, WebContents } from "electron";
 import { CHANNELS } from "../shared/bridge.ts";
 import { ApplicationIdSchema } from "../shared/job.ts";
 import { serveAskedSite } from "./asked-site-ipc.ts";
@@ -29,7 +27,7 @@ export interface FormPageOptions {
   /** Whether a turn of the application works, or was asked for and waits. */
   readonly goesOn: (application: number) => boolean;
   /** The browser profile the pages of each application open in. */
-  readonly profiles: Pick<ServedProfiles, "of">;
+  readonly profiles: Pick<ServedProfiles, "of" | "resolveIn">;
   /** Tells the application's page to read it again. */
   readonly changed: (application: number) => void;
 }
@@ -96,7 +94,7 @@ function serveForm(
   const opens = async (application: number) => {
     const pressed = await openForm(workspace, application, {
       // By the sign-ins its tab will have, with no tab made before the address is known to be good.
-      resolve: resolverOf(session.fromPartition(partitionOf(profiles.of(application)))),
+      resolve: profiles.resolveIn(profiles.of(application)),
       stands: () => !window.isDestroyed() && open() === application && !goesOn(application),
       shows: (form, sites) => {
         const [tab, has] = [tabs.of(application), tabOf({ tabs }, application)];

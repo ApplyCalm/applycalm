@@ -62,6 +62,34 @@ void test("six pages at most, each once, and words of any length on one line", (
   assert.equal(kept.why.length, 200);
 });
 
+void test("words around the list, with brackets of their own, cost no page", () => {
+  const said = answer(page("orchard"), page("kestrel"));
+  const pages = [page("orchard"), page("kestrel")];
+  const found = listed("kestrel", "orchard");
+  const source = `Sources: - [Jobs](${page("orchard").address})`;
+  for (const words of [
+    `${said}\n\n${source}`,
+    `I searched [twice] and found:\n${said}`,
+    `{"pages": ${said}}`,
+    said.replace("},{", "},\n{") + " ]",
+  ])
+    assert.deepEqual(answeredPages(words, found), { pages }, words);
+});
+
+void test("a broken entry is left out alone, and one with no line shows without it", () => {
+  const { why: _why, ...bare } = page("orchard");
+  const { address: _address, ...lost } = page("saffron");
+  const words = `[${JSON.stringify(bare)}, {"address": oops}, ${JSON.stringify(lost)}, ${JSON.stringify({ ...page("kestrel"), why: null })}, {"address": "https://cut`;
+  assert.deepEqual(answeredPages(words, listed("orchard", "kestrel", "saffron")), {
+    pages: [
+      { ...bare, why: "" },
+      { ...page("kestrel"), why: "" },
+    ],
+  });
+  const titled = { address: page("kestrel").address, title: 'A "quoted" } title', why: "" };
+  assert.deepEqual(answeredPages(answer(titled), listed("kestrel")), { pages: [titled] });
+});
+
 void test("an empty list, words with no list and a broken one name no page", () => {
   for (const said of ["[]", "I found none.", '[{"address": 5}]', "[{", "", undefined])
     assert.deepEqual(answeredPages(said, listed("kestrel")), { none: "noPages" });

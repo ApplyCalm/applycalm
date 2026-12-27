@@ -230,7 +230,7 @@ export function LookPane({ look, state, cover }: LookPaneProps) {
           )}
         </div>
         {look.stage === "reading" && look.jobs.length === 0 ? <WaitingRows /> : null}
-        <FoundPages look={look} />
+        <FoundPages look={look} settings={settings} />
         <Groups look={look} list={list} rows={rows} />
       </div>
       {made === undefined ? null : <Begun made={made} onDismiss={() => setMade(undefined)} />}
