@@ -45,6 +45,8 @@ interface Stand {
   /** How many questions it asked. */
   asked: number;
   presses: number;
+  /** Whether a turn found a job in that page or part, which may be read in more than one. */
+  gave: boolean;
   /** The links that page or part brought. */
   brought: ReadonlySet<string>;
   /** How many pages and parts with nothing but jobs from before the press it passed. */
@@ -64,6 +66,7 @@ const beginsWith = ({ read, later, known }: ToRead): Stand => ({
   fresh: 0,
   asked: 0,
   presses: 0,
+  gave: false,
   brought: new Set(),
   passed: 0,
   ends: undefined,
@@ -105,8 +108,10 @@ async function readsPage(
   const jobs = found.jobs.filter(({ address }) => had.has(address) || taken.has(address));
   const { read: onPage, left } = page.standing(had.union(taken));
   // An agent that gave fewer than it may left the other links out, as they are no jobs.
-  const leftOnPage = full || page.cut ? left : isNew.length - taken.size;
+  const beyond = isNew.length - taken.size;
+  const leftOnPage = full || page.cut ? Math.max(left, beyond) : beyond;
   at.fresh += taken.size;
+  at.gave ||= taken.size > 0;
   const none = jobs.length === 0 && !page.had && at.came === "as it was";
   const readsOn = !none && !HAS_ITS_JOBS(at, { full });
   const met = new Set(look.filters.map(({ label }) => label));
@@ -136,6 +141,7 @@ async function showsMore(
   const next = await ahead.next({ had, most: JOBS_MAX - at.presses, stop });
   at.presses += 1;
   if ("ends" in next) return next;
+  at.gave = false;
   at.came = "more of it";
   at.brought = linksIn(next).difference(linksIn(at.now));
   if (next.address === at.now.address) {
@@ -152,8 +158,8 @@ async function showsMore(
 }
 
 /** Why the reading ends at what a press showed, as it gave no new job, or nothing to go on. */
-function endsThere(at: Stand, { fresh }: Kept): ListGoesOn | undefined {
-  if (at.came === "as it was" || fresh > 0) return undefined;
+function endsThere(at: Stand): ListGoesOn | undefined {
+  if (at.came === "as it was" || at.gave) return undefined;
   if (!at.brought.isDisjointFrom(at.before ?? new Set())) {
     at.passed += 1;
     return at.passed > KNOWN_MAX ? "more" : undefined;
@@ -170,15 +176,15 @@ async function comesNext(
 ): Promise<ListNext> {
   const { ahead, stop } = goesOn;
   if (kept !== undefined) {
-    if (HAS_ITS_JOBS(at, kept))
-      return { ends: kept.left > 0 ? "more" : ((await ahead?.after(stop)) ?? "more") };
-    const ends = endsThere(at, kept);
+    const hasThem = HAS_ITS_JOBS(at, kept);
+    if (hasThem && (kept.left > 0 || ahead === undefined)) return { ends: "more" };
+    const had = addressesOf((await options.workspace(lookOf(search))).jobs);
+    if (hasThem) return { ends: (await ahead?.after({ had, stop })) ?? "more" };
+    const ends = endsThere(at);
     if (ends !== undefined) return { ends };
     // The agent was given the first part of a long page alone.
-    if (at.now.page.cut && kept.left > 0 && kept.fresh > 0) {
-      const had = addressesOf((await options.workspace(lookOf(search))).jobs);
+    if (at.now.page.cut && kept.left > 0 && kept.fresh > 0)
       return ahead === undefined ? { ends: "more" } : ahead.again({ had, stop });
-    }
   }
   return showsMore(options, search, at, goesOn);
 }

@@ -7,6 +7,7 @@ import { lookOf } from "@applycalm/core/job-looks";
 import { addEntry } from "@applycalm/core/profile";
 import { ProviderNotConfirmed } from "@applycalm/harness-bridge/codex/lockdown";
 import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
+import type { Settings } from "../../src/shared/settings.ts";
 import {
   ENTRY,
   flowOn,
@@ -15,8 +16,10 @@ import {
   HERE,
   judged,
   LIST,
+  longPage,
   pageOf,
   PROVIDER,
+  SITE,
   started,
 } from "./find-flow-setup.ts";
 
@@ -308,9 +311,69 @@ const readAgain = async (parts: number) => {
 };
 
 void test("parts of one page whose jobs the list has are passed, five at most", async () => {
-  assert.equal((await readAgain(3)).goesOn, "end");
-  // Six parts with nothing new say nothing of what comes after them.
-  assert.equal((await readAgain(9)).goesOn, "more");
+  assert.equal((await readAgain(5)).goesOn, "end");
+  // The sixth with nothing new is the last, and says nothing of what comes after it.
+  assert.equal((await readAgain(6)).goesOn, "more");
+});
+
+/** A list may have jobs of an employer's own site too, which look like none of the others. */
+const elsewhere = (job: number) =>
+  job > 40 ? `https://careers.example.org/o${String(job)}/apply` : `https://${SITE}/job/${job}`;
+
+void test("jobs a turn gave beyond the forty are left on the page, wherever they are", async () => {
+  const { found } = await reads(upTo(25), {
+    turns: [turn(gives(25)), turn(gives(40)), turn(judged(40))],
+    shows: ({ had }) => pageOf(upTo(65, 26), { address: second, had, at: elsewhere }),
+  });
+  assert.deepEqual([found.jobs.length, found.leftOnPage, found.goesOn], [40, 25, "more"]);
+});
+
+void test("a long page whose second part has no new job is gone on from", async () => {
+  for (const address of [second, LIST]) {
+    const shown: number[] = [];
+    // The part that grew begins with the two jobs from before.
+    const grown = address === LIST ? 3 : 1;
+    const { found } = await reads(upTo(2), {
+      turns: [
+        turn(gives(2)),
+        turn(gives(2, grown)),
+        turn(gives(0)),
+        turn(gives(1)),
+        turn(judged(5)),
+      ],
+      shows: ({ had, most }, times) => {
+        shown.push(most);
+        const first = 4 - grown;
+        if (times === 1) return longPage(upTo(6, first), { address, had });
+        // The rest of that page, which the turn finds nothing in.
+        if (times === 2) return pageOf(upTo(6, first), { address, had });
+        return times === 3 ? pageOf([7], { address: third, had }) : { ends: "end" };
+      },
+    });
+    // An ask with no press to it reads the page again.
+    assert.deepEqual(shown, [40, 0, 39, 38]);
+    assert.deepEqual([found.jobs.length, found.goesOn], [5, "end"]);
+  }
+});
+
+void test("the whole list goes to the AI that was at work at the press", async () => {
+  let settings: Settings = { language: "en", appearance: "system" };
+  const picked: unknown[] = [];
+  const by =
+    (call: Parameters<typeof fakeHarness>[0][number]): NonNullable<Given["turns"]>[number] =>
+    (_confirmed, setup) => {
+      picked.push(setup.model ?? null);
+      return fakeHarness([call]);
+    };
+  await reads(upTo(2), {
+    agent: () => settings,
+    turns: [by(gives(2)), by(gives(2)), by(judged(4))],
+    shows: ({ had }, times) => {
+      settings = { ...settings, codexModel: "another" };
+      return times === 1 ? pageOf(upTo(4, 3), { address: second, had }) : { ends: "end" };
+    },
+  });
+  assert.deepEqual(picked, [null, null, null]);
 });
 
 void test("a list opened again at its first page is read on after the jobs it gave", async () => {
@@ -362,6 +425,22 @@ void test("Stop while more is shown keeps the jobs read, and there may be more",
   });
   assert.deepEqual([found.stage, found.jobs.length, found.goesOn], ["stopped", 2, "more"]);
   assert.deepEqual([seen.turns, seen.follows], [1, 0]);
+});
+
+void test("the hold on the page begins before it is read, and ends when there is no list", async () => {
+  const held: number[] = [];
+  const atRead: Given["atRead"] = ({ watches }) => held.push(watches);
+  const pressed = async (given: Given) => {
+    const { flow, seen } = await flowOn({ ...given, atRead });
+    await flow.here(HERE);
+    await flow.settled();
+    return seen.watches;
+  };
+  assert.equal(await pressed({ read: { refused: "unreadable" } }), 0);
+  assert.equal(await pressed({ read: { refused: "signIn" } }), 0);
+  // The list that is followed has the hold from there on.
+  assert.equal(await pressed({ turns: [turn(gives(2))] }), 1);
+  assert.deepEqual(held, [1, 1, 1]);
 });
 
 void test("a list that does not open beside the search is read on by the person's press", async () => {

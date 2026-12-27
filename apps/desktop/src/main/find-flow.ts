@@ -44,6 +44,7 @@ import { readsList, type ToRead } from "./find-reads.ts";
 import { leadsToSignIn, signIns } from "./find-sign-in.ts";
 import { type Asked, endOf, failedBy, type Rest } from "./find-steps.ts";
 import { cvsToJudge, judgingTurn, profileToJudge, type TurnHow } from "./find-turns.ts";
+import { watched } from "./find-watch.ts";
 import { looksFor, toSearch } from "./find-words.ts";
 import { type LookTold, newsOf } from "./look-notice.ts";
 import { oneAtATime } from "./one-at-a-time.ts";
@@ -209,6 +210,19 @@ const openLook = (search: number | null) =>
     ? Effect.succeed(undefined)
     : Effect.catchTag(lookOf(search), "SearchNotFound", () => Effect.succeed(undefined));
 
+/** Reads `page`, whose site the person said yes for, or says why there is no list of theirs. */
+async function readsFirst(page: OpenPage, had: ReadonlySet<string>, opened: Opened | undefined) {
+  const reads = () => page.read(had);
+  const read = await (opened === undefined ? reads() : readDrawn(reads, opened.hold, opened));
+  if ("refused" in read)
+    return read.refused === "signIn" ? ({ kind: "signIn", page } as const) : refused(read.refused);
+  // The page can move on by itself while it is read, to one the person said no yes for.
+  const moved = refusalOf(read.address);
+  if (moved !== undefined) return refused(moved);
+  if (!onConfirmedSite(read.address, [page.address])) return refused("unreadable");
+  return { kind: "read", read } as const;
+}
+
 /** Reads the page on show, once nothing speaks against it and the person said yes for its site. */
 async function readHere(
   options: FindFlowOptions,
@@ -234,20 +248,21 @@ async function readHere(
     return { kind: "ask", site, title, address } as const;
   }
   const had = new Set(look?.jobs.map(({ address }) => address));
-  const reads = () => page.read(had);
-  const read = await (opened === undefined ? reads() : readDrawn(reads, opened.hold, opened));
-  if ("refused" in read)
-    return read.refused === "signIn" ? ({ kind: "signIn", page } as const) : refused(read.refused);
-  // The page can move on by itself while it is read, to one the person said no yes for.
-  const moved = refusalOf(read.address);
-  if (moved !== undefined) return refused(moved);
-  if (!onConfirmedSite(read.address, [page.address])) return refused("unreadable");
+  // From here on the person's press in the page counts, also while it is read for the first time.
+  const watch = page.watches();
+  const first = await watched(
+    watch,
+    () => readsFirst(page, had, opened),
+    ({ kind }) => kind === "read",
+  );
+  if (first.kind !== "read") return first;
+  const { read } = first;
   // What the page showed is in the list, so the press asks for what comes after it.
   // The person may have shown more there themselves, which a turn reads first.
   const { read: shown, left } = read.page.standing(had);
   const isKnown = look?.pageRead === true && look.pageUrl === read.address;
   const known = more && isKnown && shown > 0 && left === 0;
-  return { kind: "read", read, site, page, later: more, known } as const;
+  return { kind: "read", read, site, page, watch, later: more, known } as const;
 }
 
 /** Begins the first page of `id`, whose site joins a name that another search has too. */
@@ -314,24 +329,29 @@ function starters(
   const here = async (ask: LookHere, stop: AbortSignal): Promise<LookStarted> => {
     const { search, wishes } = ask;
     const known = searchNumber(search);
-    const page = await listed.reads(ask, stop, (opened) => readHere(options, ask, opened));
+    // The whole list goes to the AI at work now, which the site's card named, and to no other.
+    const agent = options.agentOf(undefined);
+    const own = { ...options, agentOf: () => agent };
+    const page = await listed.reads(ask, stop, (opened) => readHere(own, ask, opened));
     if (page.kind === "signIn") {
       await passwords.notes(ask, page.page);
       return refused("signIn");
     }
     if (page.kind !== "read") return page;
-    const { read, site, later, known: shown } = page;
+    const { read, site, later, known: shown, watch } = page;
     const { stays, profile } = page.page;
     const at = { ...read, profile, later, ...passwords.placeOf(ask, page.page) };
     const begins = (id: number) => beginsAt(id, at);
     const adds = Effect.flatMap(addLook(searchNameOf(wishes, read.title, site), wishes), begins);
     // One the person removed meanwhile makes way for a new one.
-    const id = await workspace(
-      known === null ? adds : Effect.catchTag(begins(known), "SearchNotFound", () => adds),
+    const id = await watched(watch, () =>
+      workspace(
+        known === null ? adds : Effect.catchTag(begins(known), "SearchNotFound", () => adds),
+      ),
     );
     // The page is read already, so one that does not open beside its list ends nothing.
-    const follow = followsFrom(options, stays());
-    work.begin(id, stepsOf(options, id).reads({ read, later, known: shown, follow }));
+    const follow = followsFrom(options, stays(watch));
+    work.begin(id, stepsOf(own, id).reads({ read, later, known: shown, follow }));
     return looking(id);
   };
   const judge = async (search: string): Promise<LookStarted> => {

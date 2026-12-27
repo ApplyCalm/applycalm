@@ -20,7 +20,9 @@ import {
   STEP_MS,
   watchFront,
 } from "./app.ts";
+import { tabsAt } from "./fill-steps.ts";
 import {
+  applicationTurn,
   findHere,
   jobRow,
   judgedTurn,
@@ -33,9 +35,9 @@ import {
   SITE,
 } from "./find-jobs-steps.ts";
 import { attachmentShot } from "./fit-steps.ts";
-import { toldTasks } from "./job-steps.ts";
+import { send, siteCard, toldTasks } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
-import { opens } from "./profile-steps.ts";
+import { newWorkspace, opens } from "./profile-steps.ts";
 import { until } from "./until.ts";
 
 const EXACT = { exact: true } as const;
@@ -53,11 +55,15 @@ const WORDS = {
 };
 const titleOf = (language: Language, at: number) => `${WORDS[language].job} ${String(at)}`;
 
+/** What the AI says of each wish of the saved person, which a search with no words of its own has. */
+const WISHED = ["unknown", "unknown", "unknown"] as const;
+
 interface Part {
   readonly from: number;
   readonly to: number;
   /** The number of its first link. A page that grows keeps counting, and a new page starts at 1. */
   readonly link?: number;
+  readonly wishes?: typeof WISHED;
 }
 
 const jobsOf = (language: Language, { from, to }: Part) =>
@@ -70,7 +76,7 @@ const jobsOf = (language: Language, { from, to }: Part) =>
 
 /** The turn that reads the jobs of `part`, held until the file `endsWhen` stands, if it names one. */
 function partTurn(language: Language, part: Part, endsWhen?: string) {
-  const { calls } = listedTurn(jobsOf(language, part), []);
+  const { calls } = listedTurn(jobsOf(language, part), part.wishes ?? []);
   const from = (part.link ?? part.from) - 1;
   const linked = calls.map(({ name, arguments: given }) => {
     const jobs = given.jobs.map((job) => ({ ...job, link: job.link + from }));
@@ -365,6 +371,46 @@ for (const language of ["en", "ar"] as const)
         await reads(way, `way=next&each=3&total=6&empty=2&lang=${language}`);
         await stops(way, "empty", 3);
         assert.equal(await main(way.page).getByText(way.say("findJobs.look.listEnds")).count(), 0);
+      });
+    },
+  );
+
+/** Presses Find jobs here for the page in an application's own tab, and says yes to its site. */
+async function readsFromApplication({ page, say }: Way, address: string): Promise<void> {
+  await opens(page, say, address);
+  await until("the list in the application's tab", () => tabsAt(page, address) === 1 || undefined);
+  const press = page.locator("[data-part=find-here]:not(:disabled)");
+  await shown(press, { state: "attached", timeout: STEP_MS });
+  await page.getByRole("combobox", { name: say("browser.more"), ...EXACT }).click();
+  await page.getByRole("option", { name: say("findJobs.here.press"), ...EXACT }).click();
+  const yes = listCard(page).getByRole("button", { name: say("findJobs.site.yes") });
+  await shown(yes, { timeout: STEP_MS });
+  await yes.click();
+}
+
+for (const hops of ["", "&hops=1"])
+  void test(
+    `a list in an application's tab is read on${hops && ", though it opens in two steps"}`,
+    LIMIT,
+    async () => {
+      const form = forms.pageUrl("greenhouse");
+      const turns = [
+        applicationTurn(form, { title: "Map Editor", company: "Kestrel Maps" }),
+        partTurn("en", { from: 1, to: 3, wishes: WISHED }),
+        partTurn("en", { from: 4, to: 5, link: 1, wishes: WISHED }),
+        judged("en", { from: 1, to: 5 }),
+      ];
+      await inApp(`application${hops && "-hops"}`, { language: "en", turns }, async (way) => {
+        const { page, say } = way;
+        await newWorkspace(page);
+        await send(page, say, forms.pageUrl("employer"));
+        await siteCard(page, say, form);
+        await readsFromApplication(way, `${LIST}?way=next&each=3&total=5${hops}`);
+        await shown(jobRow(page, titleOf("en", 5)), { timeout: STEP_MS });
+        await ended(way);
+        assert.equal(await rows(page), 5);
+        await shown(main(page).getByText(say("findJobs.look.listEnds"), EXACT));
+        await way.picture("end");
       });
     },
   );
