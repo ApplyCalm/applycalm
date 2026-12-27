@@ -28,6 +28,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-27 Open page on the site card stands level with the address in every text size, in English and Arabic.
 - 2026-12-27 The default folder test presses the import's retry button by its own name, as Arabic has two buttons that start alike.
 - 2026-12-27 The agent's last read of a page leaves the app's memory as its turn ends or the page closes (Next 939).
 - 2026-12-27 The read test gives a page that must be read 2.5 s instead of 1 s, and names the page whose read failed.
@@ -57,4 +58,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-27 While its application is in work, what the person typed on the page they opened from the site card is still there when they come back from another application or their profile, and no other application's turn takes its tabs.
 - 2026-12-27 The test of forms that send something as they are typed in runs in three parts. As one it had grown past its limit of 120 seconds with a phone watching, which stopped the release run of 2026-12-26. No form was sent.
 - 2026-12-27 The test of a modern application form, ats-fill, runs in four parts, as one took longer than its 120 seconds on GitHub's Mac.
-- 2026-12-27 The council on [#532](https://github.com/ApplyCalm/applycalm/pull/532) found that a page the person had turned down could still move its application to Applied. It can't now, and a page that was open already or that opens again in another browser profile counts like a new one.
