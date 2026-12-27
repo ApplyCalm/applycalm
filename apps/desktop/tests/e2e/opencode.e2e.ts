@@ -126,7 +126,8 @@ async function retrySearch(
   assert.equal(await notice.count(), 0);
   const saved = popup.getByRole("option").filter({ hasText: model });
   await shown(popup.getByText(say("settings.providers.openCode.failed")));
-  assert.equal(await saved.isDisabled(), true);
+  // Codex is the usual agent now, so nothing keeps the model of a missing tool in the menu.
+  assert.equal(await saved.count(), 0);
   const bin = join(providerRootOf(folder), "bin");
   const program = plantOpenCode(bin);
   writeFileSync(join(bin, "connected"), "");
