@@ -14,6 +14,7 @@ import {
   keepMove,
   statusOf,
 } from "./applications.ts";
+import { attentionOf, leftByRun } from "./attention.ts";
 import { filesHeld, heldCvFile } from "./approved-files.ts";
 import { recordedJob } from "./fit.ts";
 import { followMove, giveBack, reminderOf } from "./follow-ups.ts";
@@ -27,10 +28,19 @@ import { changeApplication, confirmedHosts, runsOf } from "./runs.ts";
 
 const now = Effect.map(Clock.currentTimeMillis, (millis) => new Date(millis).toISOString());
 
+/** Whether `application` shows another status than its own, by what its last run left. */
+const showsAnother = (application: number, own: ApplicationStatus) =>
+  Effect.gen(function* () {
+    const waits = yield* attentionOf(application);
+    if (waits === undefined || !leftByRun(waits)) return false;
+    return own !== (waits.kind === "ready" ? "ready" : "needs_you");
+  });
+
 /**
  * Moves `application` to `status`, as the person chose, and keeps the move for its record. A move
  * to Applied keeps the day too, and starts its follow-up reminder on `followUpOn` when there is
- * one. A move back to work brings it back from Settled. A move to the status it has keeps nothing.
+ * one. A move back to work brings it back from Settled. A move to the status it has keeps
+ * nothing, unless it shows another one, which the person then ends.
  */
 export const moveApplication = (
   application: number,
@@ -42,7 +52,7 @@ export const moveApplication = (
     const at = yield* now;
     const moving = Effect.gen(function* () {
       const from = yield* statusOf(application);
-      if (from === status) return;
+      if (from === status && !(yield* showsAnother(application, status))) return;
       // The person says so that no form they sent until now was the application.
       if (SENT.includes(from) && AT_WORK.includes(status)) yield* noteNotApplication(application);
       yield* keepMove(application, status, at);

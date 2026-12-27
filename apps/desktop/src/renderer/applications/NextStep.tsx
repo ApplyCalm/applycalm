@@ -26,7 +26,7 @@ function ShortStep({ waiting, status }: { readonly waiting: Waiting; readonly st
     form: t("waiting.short.form"),
     ready: t("waiting.short.ready"),
     stopped: t("waiting.short.stopped"),
-    noCv: t("waiting.short.noCv"),
+    noCv: t("waiting.noCv"),
     tryAgain: t("waiting.tryAgain"),
     provider: t("waiting.short.provider"),
   };

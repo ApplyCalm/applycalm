@@ -3,7 +3,7 @@
 import { ApplicationNotFound, appliedAtOf, listApplications } from "@applycalm/core/applications";
 import type { StoredApplication } from "@applycalm/core/applications";
 import type { Attention } from "@applycalm/core/attention";
-import { attentionOf } from "@applycalm/core/attention";
+import { waitsUnanswered } from "@applycalm/core/next-step";
 import { runsOf } from "@applycalm/core/runs";
 import { Effect } from "effect";
 import type { Status } from "../../shared/applications.ts";
@@ -53,7 +53,7 @@ function entryOf(application: StoredApplication, needs: Attention | undefined): 
 export const listEntries = Effect.gen(function* () {
   const all = yield* listApplications;
   return yield* Effect.forEach(all, (each) =>
-    Effect.map(attentionOf(each.id), (needs) => entryOf(each, needs)),
+    Effect.map(waitsUnanswered(each.id), (needs) => entryOf(each, needs)),
   );
 });
 

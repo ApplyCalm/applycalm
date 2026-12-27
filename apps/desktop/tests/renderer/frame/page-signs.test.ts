@@ -39,6 +39,12 @@ void test("those that are ready to submit are told apart, whichever way the page
   assert.deepEqual(needYou(rows, working), { asks: 2, ready: 2 });
 });
 
+void test("one in the waiting line counts only while its helper waits for a yes", () => {
+  // Working on has no row for those in the line.
+  const working = [listed("1", "stopped"), listed("2", "helper"), listed("3", "form")];
+  assert.deepEqual(needYou([row("1", "Stopped")], working), { asks: 2, ready: 0 });
+});
+
 const EARLIER = "2026-12-25T08:00:00.000Z";
 const WORK = "codex-5e2b7c1a-3f4d-4a6b-9c8e-1d2f3a4b5c6d";
 const SIDE = "claude-5e2b7c1a-3f4d-4a6b-9c8e-1d2f3a4b5c6d";

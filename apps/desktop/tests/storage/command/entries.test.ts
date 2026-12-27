@@ -125,6 +125,41 @@ void test("an application that goes on by itself at its limit's reset waits, and
     }),
   ));
 
+void test("a retry that joins the waiting line waits, and did not fail", () =>
+  at(
+    "retry",
+    Effect.gen(function* () {
+      const id = yield* adding("Baker");
+      yield* endRun(yield* startRun(id, "codex"), "failed", { kind: "ended", reason: "stopped" });
+      assert.equal(yield* stage(id), "failed");
+      yield* joinLine(id, {});
+      assert.equal(yield* stage(id), "waits");
+      const [entry] = yield* listEntries;
+      assert.equal(entry?.needs, null);
+    }),
+  ));
+
+void test("a status the person set after the agent stopped is what the wait ends with", () =>
+  at(
+    "chosen",
+    Effect.gen(function* () {
+      const id = yield* adding("Baker");
+      yield* endRun(yield* startRun(id, "codex"), "failed", { kind: "ended", reason: "stopped" });
+      yield* moveApplication(id, "ready");
+      assert.equal(yield* stage(id), "ready");
+      yield* moveApplication(id, "needs_you");
+      assert.equal(yield* stage(id), "needsYou");
+      yield* moveApplication(id, "in_progress");
+      assert.equal(yield* stage(id), "stopped");
+      const other = yield* adding("Cook");
+      const run = yield* startRun(other, "codex");
+      yield* handOff(run, { reason: "ready_to_submit", message: "" });
+      yield* endRun(run, "ended");
+      yield* moveApplication(other, "in_progress");
+      assert.equal(yield* stage(other), "stopped");
+    }),
+  ));
+
 void test("the application a link started is the first with that link since then", () =>
   at(
     "started",

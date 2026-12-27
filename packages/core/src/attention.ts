@@ -1,7 +1,7 @@
 // What an application waits on the person for, or how its agent failed, as a notification names it
 // (T3_FEATURES, "Desktop notifications"). A waiting card comes before how its run ended.
 import { Effect } from "effect";
-import { AT_WORK, statusOf } from "./applications.ts";
+import { AT_WORK, lastMove, statusOf } from "./applications.ts";
 import { waitingFit } from "./fit.ts";
 import { helpersOf } from "./helpers.ts";
 import { familyOf, holdOf, isShown, noticeOf } from "./fork-hold.ts";
@@ -123,6 +123,38 @@ function ofRuns(runs: readonly StoredRun[], due: boolean) {
   return kind === undefined ? undefined : { kind, key: `ended:${String(run.id)}` };
 }
 
+const OF_RUNS = ["ended", "handoff", "corrected", "made"];
+
+/** Whether `waits` is what a run left when it ended, which no card asks. */
+export const leftByRun = ({ key }: Attention): boolean => OF_RUNS.includes(key.split(":")[0] ?? "");
+
+/** When the last run ended, or the person's word on its site after that. */
+function lastSaid(runs: readonly StoredRun[]): string | undefined {
+  const run = countedRuns(runs).at(-1);
+  if (run === undefined || run.endedAt === null) return undefined;
+  const since = runs.slice(runs.indexOf(run)).flatMap(({ events }) => events);
+  const answer = since.findLast((event) => event.kind === "siteAnswer");
+  return answer !== undefined && answer.at > run.endedAt ? answer.at : run.endedAt;
+}
+
+/** What the runs of `application` ask, and whether a status the person set since then ended it. */
+const askOfRuns = (application: number, runs: readonly StoredRun[], due: boolean) =>
+  Effect.gen(function* () {
+    const asks: Attention | undefined = ofRuns(runs, due);
+    const said = lastSaid(runs);
+    if (asks === undefined || !leftByRun(asks) || said === undefined) return { asks, over: false };
+    const move = yield* lastMove(application);
+    const agree = move?.status === "ready" && asks.kind === "ready";
+    return { asks, over: move !== undefined && move.at >= said && !agree };
+  });
+
+/** Whether the status the person set ended what the last run of `application` asked of them. */
+export const statusStands = (application: number) =>
+  Effect.gen(function* () {
+    const runs = yield* runsOf(application);
+    return (yield* askOfRuns(application, runs, false)).over;
+  });
+
 const HOLD = "hold:";
 
 /** Whether `waits` is on the person to say that they go on beside the other copies of the job. */
@@ -171,7 +203,10 @@ const firstWait = (
     const tailoring = yield* waitingTailoring(application);
     if (tailoring !== undefined && !(yield* worksOnComments(application, runs)))
       return attention("cvChanges", tailoring.run);
-    return (yield* heldBack(application, runs)) ?? ofRuns(runs, due);
+    const held = yield* heldBack(application, runs);
+    if (held !== undefined) return held;
+    const { asks, over } = yield* askOfRuns(application, runs, due);
+    return over ? undefined : asks;
   });
 
 /** What holds the agent of `application` up beside its requests. It works on while a helper asks. */

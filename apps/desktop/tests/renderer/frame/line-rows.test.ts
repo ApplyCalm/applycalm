@@ -16,7 +16,7 @@ const jobs = [
   { id: "4", role: "Gardener", company: "Fern & Co" },
   { id: "5", role: "New application", company: "" },
   { id: "6", role: "New application", company: "" },
-  { id: "7", role: "The map shop", company: "" },
+  { id: "7", role: "New application", company: "" },
 ];
 const unread = unreadJobs(
   [
@@ -112,6 +112,17 @@ void test("an application whose job the agent has not read goes by its link", ()
       ["New application", "kelp.example/jobs?id=7"],
       ["kelp.example/jobs?id=7", undefined],
       ["مهندسة خرائط", undefined],
+    ],
+  );
+});
+
+void test("one the person named goes by their name everywhere", () => {
+  const line = { running: "7", entries: [entry("2"), entry("7")] };
+  assert.deepEqual(
+    lineRows(line, known).map(({ role, after }) => [role, after]),
+    [
+      ["مهندسة خرائط", "The map shop"],
+      ["The map shop", undefined],
     ],
   );
 });

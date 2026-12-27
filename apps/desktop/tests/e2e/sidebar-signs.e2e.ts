@@ -31,6 +31,16 @@ import {
 import { send, shownId } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 import { hasTool } from "./setup-steps.ts";
+import {
+  choosesStatus,
+  goTo,
+  listed,
+  pageRow,
+  signIs,
+  signs,
+  waitsOf,
+  working,
+} from "./sign-steps.ts";
 import { until } from "./until.ts";
 
 const neverInFront = watchFront();
@@ -85,33 +95,6 @@ async function seed(folder: string): Promise<void> {
   );
   await inWorkspace(folder, Effect.all([...ended, job("Lumen Works", "Lamp Maker", "ready")]));
 }
-
-const pageRow = (page: Page, say: Say, id: string) =>
-  page
-    .getByRole("navigation", { name: say("frame.navigation"), exact: true })
-    .getByRole("link", { name: say(`frame.${id}`), exact: true });
-
-/** The sign of one page's row, which a pointer names and a screen reader hears after the name. */
-async function signIs(page: Page, say: Say, id: string, words: string) {
-  const row = pageRow(page, say, id);
-  await shown(row.locator("[data-sign]"), { timeout: STEP_MS });
-  assert.equal(await row.getAttribute("title"), words);
-  const described = await row.evaluate(
-    (link) => document.getElementById(link.getAttribute("aria-describedby") ?? "")?.textContent,
-  );
-  assert.equal(described, words);
-}
-
-const signs = (page: Page, say: Say, id: string) =>
-  pageRow(page, say, id).locator("[data-sign]").count();
-
-const goTo = (page: Page, address: string) =>
-  page.evaluate((to) => {
-    location.hash = to;
-  }, address);
-
-const working = (page: Page) => page.locator("[data-part=sidebar] nav[aria-labelledby]");
-const listed = (page: Page, id: string) => page.locator(`main a[href$="workspace/${id}"]`);
 
 /** One look of the app, with where its pictures go. */
 interface Look {
@@ -183,12 +166,12 @@ async function opensList({ page, say, shot }: Look, atWork: string): Promise<str
 /** The rows of the sidebar and of the list say what each application needs, under Needs you. */
 async function rowsSay(page: Page, say: Say) {
   const list = page.locator("main");
-  for (const [role, key, hover] of [
-    ["Garden Planner", "stopped", "stoppedWhy"],
-    ["Map Designer", "noCv", "noCv"],
+  for (const [role, key, short, hover] of [
+    ["Garden Planner", "stopped", "short.stopped", "stoppedWhy"],
+    ["Map Designer", "noCv", "noCv", "noCv"],
   ] as const) {
     const row = working(page).getByRole("link", { name: role });
-    await shown(row.getByText(say(`waiting.short.${key}`), { exact: true }));
+    await shown(row.getByText(say(`waiting.${short}`), { exact: true }));
     assert.equal(await row.locator("[data-next]").getAttribute("title"), say(`waiting.${hover}`));
     const inList = list.getByRole("link", { name: role });
     await shown(inList.getByText(say(`waiting.${key}`), { exact: true }));
@@ -200,13 +183,6 @@ async function rowsSay(page: Page, say: Say) {
   const group = list.locator("section").filter({ has: heading });
   assert.equal(await group.getByRole("link").count(), 2);
 }
-
-/** What waits on the person in words: the two that need them, and the one they only submit. */
-const waitsOf = (say: Say) =>
-  say("frame.signs.both", {
-    asking: say("frame.signs.needYou_other", { applications: "2" }),
-    submits: say("frame.signs.ready_one", { applications: "1" }),
-  });
 
 /** The height of each application's row, by its address. */
 const heights = (page: Page) =>
@@ -340,7 +316,10 @@ void test("the sidebar says what needs the person and what works", LIMIT, async 
   await inWorkspace(folder, aCv);
   const again = await start();
   try {
-    await saysAfterRestart(lookOf(again.page, say, "en-light"), next);
+    const look = lookOf(again.page, say, "en-light");
+    await saysAfterRestart(look, next);
+    await choosesStatus(again.page, say, "Garden Planner");
+    await look.shot("chosen");
     await marksGo(again.page, say, ends);
   } finally {
     await again.close();
