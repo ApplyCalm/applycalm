@@ -1,7 +1,18 @@
-import type { LucideIcon } from "lucide-react";
+import { CircleAlert, LoaderCircle, type LucideIcon } from "lucide-react";
+import { useId } from "react";
 import { FOCUS } from "../Button.tsx";
 import { Icon } from "../Icon.tsx";
 import { type Hue, PAGE_ICON } from "../page-icon.ts";
+
+/** What a page has to say on its row: how much waits there, that work goes on, or a warning. */
+export type NavigationSign = {
+  /** The sign in the person's language, on hover and for a screen reader after the page's name. */
+  readonly words: string;
+} & (
+  | { readonly kind: "count"; readonly count: string }
+  | { readonly kind: "works" }
+  | { readonly kind: "warning" }
+);
 
 /** One destination of the navigation, with its name in the person's language. */
 export interface NavigationItem {
@@ -11,6 +22,8 @@ export interface NavigationItem {
   readonly hue: Hue;
   readonly href: string;
   readonly name: string;
+  /** Left out while the page has nothing to say. */
+  readonly sign?: NavigationSign;
 }
 
 export interface Navigation {
@@ -32,23 +45,68 @@ interface NavigationListProps {
   readonly onPick?: (() => void) | undefined;
 }
 
+function Sign({ sign }: { readonly sign: NavigationSign }) {
+  return (
+    <span data-sign={sign.kind} aria-hidden="true" className="ms-auto flex shrink-0">
+      {sign.kind === "count" ? (
+        <span className="grid h-5 min-w-5 place-items-center rounded-chip border border-line bg-raised px-1 text-meta font-medium text-attention tabular-nums">
+          {sign.count}
+        </span>
+      ) : sign.kind === "works" ? (
+        <Icon icon={LoaderCircle} className="animate-spin text-link motion-reduce:animate-none" />
+      ) : (
+        <Icon icon={CircleAlert} className="text-attention" />
+      )}
+    </span>
+  );
+}
+
+/** One place to go. Its sign describes the link, so the link keeps the page's name as its own. */
+function Item({
+  item,
+  current,
+  onPick,
+}: Pick<NavigationListProps, "onPick"> & {
+  readonly item: NavigationItem;
+  readonly current: boolean;
+}) {
+  const id = useId();
+  const { sign } = item;
+  return (
+    <li>
+      <a
+        href={item.href}
+        onClick={onPick}
+        title={sign?.words}
+        aria-describedby={sign && id}
+        aria-current={current ? "page" : undefined}
+        className={`${ITEM} min-h-8 py-1 text-body text-ink hover:bg-lit/60 aria-[current=page]:bg-lit aria-[current=page]:font-medium`}
+      >
+        <Icon icon={item.icon} className={PAGE_ICON[item.hue]} />
+        {item.name}
+        {sign && <Sign sign={sign} />}
+      </a>
+      {sign && (
+        <span id={id} hidden>
+          {sign.words}
+        </span>
+      )}
+    </li>
+  );
+}
+
 /** A list of places to go, one of them current, as T3 Code's sidebar and its Settings list. */
 export function NavigationList({ navigation, onPick }: NavigationListProps) {
   return (
     <nav aria-label={navigation.name} className="px-2">
       <ul className="flex flex-col gap-0.5">
         {navigation.items.map((item) => (
-          <li key={item.id}>
-            <a
-              href={item.href}
-              onClick={onPick}
-              aria-current={item.id === navigation.current ? "page" : undefined}
-              className={`${ITEM} min-h-8 py-1 text-body text-ink hover:bg-lit/60 aria-[current=page]:bg-lit aria-[current=page]:font-medium`}
-            >
-              <Icon icon={item.icon} className={PAGE_ICON[item.hue]} />
-              {item.name}
-            </a>
-          </li>
+          <Item
+            key={item.id}
+            item={item}
+            current={item.id === navigation.current}
+            onPick={onPick}
+          />
         ))}
       </ul>
     </nav>

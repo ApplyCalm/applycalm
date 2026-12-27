@@ -1,7 +1,7 @@
 // What the last checks said of each provider, which the page shows until its own check answers, as
 // T3 Code keeps its providers' status (providerStatusCache.ts).
 import { Schema } from "effect";
-import { ProviderOverviewSchema, SetupIdSchema } from "./providers.ts";
+import { ProviderIdSchema, ProviderOverviewSchema, SetupIdSchema } from "./providers.ts";
 import {
   CliCatalogSchema,
   CliProviderSchema,
@@ -37,8 +37,28 @@ export const KnownEntrySchema = Schema.Union([
   }),
   Schema.Struct({ kind: Schema.Literal("pi"), ...ofSetup, models: PiModels }),
   Schema.Struct({ kind: Schema.Literal("openCode"), ...ofSetup, models: OpenCodeModels }),
+  /** A run that could not start, which tells of the setup with no check of it. */
+  Schema.Struct({
+    kind: Schema.Literal("refused"),
+    provider: ProviderIdSchema,
+    ...ofSetup,
+    why: Schema.Literals(["missing", "signedOut"]),
+  }),
 ]);
 export type KnownEntry = typeof KnownEntrySchema.Type;
+
+/** Why a setup can't run: its tool is missing, or nobody is signed in to it. */
+export type Trouble = Extract<KnownEntry, { readonly kind: "refused" }>["why"];
+
+export const troubleOf = (state: string | undefined): Trouble | undefined =>
+  state === "missing" || state === "signedOut" ? state : undefined;
+
+/** Why `entry` says that its setup can't run, if it does. */
+export function troubleIn(entry: KnownEntry): Trouble | undefined {
+  if (entry.kind === "refused") return entry.why;
+  if (entry.kind === "cli") return troubleOf(entry.catalog.state);
+  return "overview" in entry ? troubleOf(entry.overview.state) : undefined;
+}
 
 export const KnownProvidersSchema = Schema.Array(KnownEntrySchema);
 export type KnownProviders = typeof KnownProvidersSchema.Type;
