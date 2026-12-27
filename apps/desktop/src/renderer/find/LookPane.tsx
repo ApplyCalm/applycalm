@@ -221,6 +221,22 @@ function Says({ look, list, state, actions, gave, toJobs }: SaysProps) {
 const waits = ({ stage, jobs, pages }: Look): boolean =>
   jobs.length === 0 && (stage === "reading" || (stage === "searching" && pages.length === 0));
 
+/** Brings the jobs into view on a press, and what a web search says of itself as it says it. */
+function useInView({ searched, stage, endedAt }: Look) {
+  const scroller = useRef<HTMLDivElement>(null);
+  const groups = useRef<HTMLDivElement>(null);
+  // Search again stands under the pages, and what comes of it over them.
+  const says = searched ? `${stage} ${endedAt ?? ""}` : undefined;
+  useEffect(() => {
+    if (says !== undefined) scroller.current?.scrollTo({ top: 0 });
+  }, [says]);
+  const toJobs = () => {
+    groups.current?.scrollIntoView({ block: "start" });
+    groups.current?.focus({ preventScroll: true });
+  };
+  return { scroller, groups, toJobs };
+}
+
 interface LookPaneProps {
   readonly look: Look;
   readonly state: SettingsState;
@@ -244,16 +260,13 @@ export function LookPane({ look, state, cover }: LookPaneProps) {
   }, [asks, cover]);
   const gave = look.stage === "reading" ? undefined : gaveJobs(look);
   const rows = { chosen, tick, openJob: actions.openJob, fresh: gave?.jobs };
-  const groups = useRef<HTMLDivElement>(null);
-  const toJobs = () => {
-    groups.current?.scrollIntoView({ block: "start" });
-    groups.current?.focus({ preventScroll: true });
-  };
+  const { scroller, groups, toJobs } = useInView(look);
   return (
     <>
       <LookHead look={look} list={list} actions={actions} />
       <Trouble actions={actions} />
       <div
+        ref={scroller}
         aria-label={t("findJobs.look.list")}
         role="group"
         className="min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]"

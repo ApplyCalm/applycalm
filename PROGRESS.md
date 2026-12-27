@@ -29,6 +29,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-28 What a second search for pages says comes into view, a page that opens has Cancel alone beside its mark, and Search again waits while one opens.
 - 2026-12-28 The pages Find jobs finds, after their first walk and council: new pages stay in view with how many are new, a page that opens says so with Cancel, one that asks to sign in lets the next lead, and no end hides a way on.
 - 2026-12-28 The end-to-end test of a listed page the person leaves while it opens waits for the page's address, as that page never ends loading.
 - 2026-12-28 Look here reads only the page it opened: one the person goes to meanwhile is never read or sent, and Stop ends a page that never loads. New words take back the old verdicts and the unread pages of the old ones.
@@ -58,4 +59,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-27 A test holds that a status the person set after the agent stopped leaves nothing waiting on the phone, whose card still says why it stopped and offers Try again. The pictures of the sidebar's signs are in docs/design/reviews.
 - 2026-12-27 A status the person sets after the agent stopped counts in the header, the rows and the count of the sidebar, a sign-in made during a run outlives that run's failure, and a helper's sign shows in the waiting line too.
 - 2026-12-27 The end-to-end test of the sidebar's signs runs the behaviour in one look, and the three others only take their pictures. What the reviews left open is Next 949 to 952.
-- 2026-12-27 The sidebar's Workspace row opens the application at work, its badge names those ready to submit, a hidden sidebar's button says what waits, an application whose CV was added says "Try again", and a signed-out or missing AI is known from any provider's run, as the reviews of the sidebar's signs asked.
