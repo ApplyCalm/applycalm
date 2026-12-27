@@ -56,6 +56,12 @@ const drawn = [
   gap: null,
 }));
 
+/** A posting that names its pay says something of the wish for one, and it is enough in each. */
+const answered = (language: Language) =>
+  jobsOf(language).map((job) =>
+    job.pay === undefined ? job : { ...job, holds: ["yes", "yes", "yes"] as const },
+  );
+
 interface Way {
   readonly page: Page;
   readonly say: Say;
@@ -193,7 +199,7 @@ for (const { language, appearance } of [
       const jobs = jobsOf(language);
       scriptTurns(userData, [
         searchTurn(language, { endsWhen: end }),
-        listedTurn(jobs, ["yes", "yes", "unknown"]),
+        listedTurn(answered(language), ["yes", "yes", "unknown"]),
         judgedTurn(jobs),
         listedTurn(drawn, ["yes", "unknown", "unknown"]),
         judgedTurn(drawn),
