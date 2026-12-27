@@ -49,11 +49,15 @@ export const knownPi = (all: KnownProviders, key: ToolKey = "pi") =>
 export const knownOpenCode = (all: KnownProviders, key: ToolKey = "opencode") =>
   all.filter(isKind("openCode")).find(isOf(key))?.models;
 
-/** Why the last run with the setup of `key` could not start, until something says otherwise. */
-export const knownRefusal = (all: KnownProviders, key: ToolKey) =>
+/**
+ * Why the last run with the setup of `key` could not start, until something says otherwise. The
+ * missing key of another company than `vendor`, whose model is meant, does not count.
+ */
+export const knownRefusal = (all: KnownProviders, key: ToolKey, vendor?: string) =>
   all
     .filter(isKind("refused"))
     .filter(isOf(key))
+    .filter((entry) => entry.vendor === undefined || entry.vendor === vendor)
     .find((entry) => entry.provider === providerOfKey(key))?.why;
 
 /** The models the setup of `key` listed when it was last asked. */

@@ -173,20 +173,24 @@ export function cliCatalog(now: () => number = Date.now, known?: KnownStore) {
       : joined(services, signal, asked);
   };
 
+  /** The next read of the setup of `key` asks the tool, and no answer still on its way counts. */
+  const forget = (key: ToolKey) => {
+    rounds.set(key, (rounds.get(key) ?? 0) + 1);
+    pending.delete(key);
+    const before = kept.get(key);
+    if (before) kept.set(key, { ...before, at: Number.NEGATIVE_INFINITY });
+  };
+
   return {
     read,
     recheck,
+    forget,
     /** The person set the tool up anew, so the next read asks it, and not one still on its way. */
     setAnew: (changed: ToolKey) => {
       // A setup with no path of its own runs its provider's tool.
       const others = [...kept.keys(), ...pending.keys()];
       const following = others.filter((key) => providerOfKey(key) === changed);
-      for (const key of new Set([changed, ...following])) {
-        rounds.set(key, (rounds.get(key) ?? 0) + 1);
-        pending.delete(key);
-        const before = kept.get(key);
-        if (before) kept.set(key, { ...before, at: Number.NEGATIVE_INFINITY });
-      }
+      for (const key of new Set([changed, ...following])) forget(key);
     },
     found,
     ...lastIn(kept),

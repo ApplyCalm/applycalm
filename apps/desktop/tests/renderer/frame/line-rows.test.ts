@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   lineRows,
+  byLink,
   runningName,
   unreadJobs,
   workingRows,
@@ -113,4 +114,20 @@ void test("an application whose job the agent has not read goes by its link", ()
       ["مهندسة خرائط", undefined],
     ],
   );
+});
+
+void test("jobs the agent has not read go by their links in the list too", () => {
+  assert.deepEqual(
+    byLink(jobs, unread).map(({ role }) => role),
+    [
+      "Baker",
+      "مهندسة خرائط",
+      "Mapmaker",
+      "Gardener",
+      "kelp.example/jobs?id=7",
+      "New application",
+      "The map shop",
+    ],
+  );
+  assert.deepEqual(byLink(jobs, undefined), jobs);
 });

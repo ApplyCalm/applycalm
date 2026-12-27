@@ -2,29 +2,41 @@
 // and whether the AI for new applications can't run, from what the app knows already. Made-up data.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { agentWorks, agentTrouble, needYou } from "../../../src/renderer/frame/page-signs.ts";
+import { agentTrouble, needYou } from "../../../src/renderer/frame/page-signs.ts";
+import type { Status, Waiting } from "../../../src/renderer/preview/model.ts";
 import type { KnownEntry } from "../../../src/shared/known-providers.ts";
 import type { ProviderOverview } from "../../../src/shared/providers.ts";
 import type { Settings } from "../../../src/shared/settings.ts";
 import type { CodexOverview } from "../../../src/shared/settings-info.ts";
 
-const row = (step: string | null, snoozed = false) => ({ step, snoozed });
-
-void test("each application that waits on the person counts, but one put aside until later", () => {
-  assert.equal(needYou([]), 0);
-  assert.equal(needYou([row(null), row(null)]), 0);
-  assert.equal(needYou([row("Review CV"), row(null), row("Agent stopped"), row("Allow", true)]), 2);
+const row = (id: string, step: string | null, snoozed = false) => ({ id, step, snoozed });
+const listed = (id: string, waiting?: Waiting, status: Status = "needsYou") => ({
+  id,
+  status,
+  ...(waiting === undefined ? {} : { waiting }),
 });
 
-const line = (running: string | null) => ({ running, pages: 0, entries: [] });
+void test("each application that waits on the person counts, but one put aside until later", () => {
+  assert.deepEqual(needYou([], []), { asks: 0, ready: 0 });
+  assert.deepEqual(needYou([row("1", null)], [listed("1")]), { asks: 0, ready: 0 });
+  const rows = [
+    row("1", "Review CV"),
+    row("2", null),
+    row("3", "Stopped"),
+    row("4", "Allow", true),
+  ];
+  assert.deepEqual(needYou(rows, [listed("1", "cvChanges")]), { asks: 2, ready: 0 });
+});
 
-void test("the agent works while the line has one at work, until it stands still for an answer", () => {
-  assert.equal(agentWorks(undefined, []), false);
-  assert.equal(agentWorks(line(null), [{ id: "1" }]), false);
-  assert.equal(agentWorks(line("1"), [{ id: "1" }, { id: "2", agentAsks: true }]), true);
-  assert.equal(agentWorks(line("2"), [{ id: "1" }, { id: "2", agentAsks: true }]), false);
-  // One no longer listed is at work all the same.
-  assert.equal(agentWorks(line("9"), []), true);
+void test("those that are ready to submit are told apart, whichever way the page knows it", () => {
+  const rows = ["1", "2", "3", "4"].map((id) => row(id, "Step"));
+  const working = [
+    listed("1", "ready", "ready"),
+    listed("2", "savedStatus", "ready"),
+    listed("3", "savedStatus"),
+    listed("4", "stopped"),
+  ];
+  assert.deepEqual(needYou(rows, working), { asks: 2, ready: 2 });
 });
 
 const EARLIER = "2026-12-25T08:00:00.000Z";
@@ -64,15 +76,19 @@ const claude = (state: "models" | "missing" | "signedOut" | "failed"): KnownEntr
   provider: "claude",
   catalog: { state, models: [] },
 });
-const tool = (id: "claude" | "grok" | "pi", state: ProviderOverview["state"]): KnownEntry => ({
+const tool = (
+  id: "claude" | "grok" | "pi",
+  state: ProviderOverview["state"],
+  path: string | null = null,
+): KnownEntry => ({
   kind: "tool",
   checkedAt: EARLIER,
   overview: {
     id,
     state,
     version: "",
-    binaryPath: null,
-    foundIn: null,
+    binaryPath: path,
+    foundIn: path === null ? null : "configured",
     desktopApp: false,
     installable: true,
   },
@@ -110,8 +126,10 @@ void test("another provider's tool or list of models tells of it too, and no oth
   assert.equal(agentTrouble(pi, [tool("pi", "missing")])?.provider, "pi");
 });
 
-void test("an answer about another file than the one set for the tool says nothing", () => {
+void test("a set file that is not there is warned about, and an answer about another says nothing", () => {
   const moved: Settings = { ...CLAUDE, tools: { claude: { path: "/another/claude" } } };
+  assert.equal(agentTrouble(moved, [tool("claude", "missing", "/another/claude")])?.why, "missing");
+  assert.equal(agentTrouble(moved, [tool("claude", "missing", "/made/up/claude")]), undefined);
   assert.equal(agentTrouble(moved, [tool("claude", "missing")]), undefined);
   assert.equal(agentTrouble({ ...CODEX, codexPath: "/another" }, [codex("missing")]), undefined);
 });
@@ -121,4 +139,17 @@ void test("a run the tool refused is warned about, for the setup it ran with alo
   assert.equal(agentTrouble(CLAUDE, [refused])?.why, "signedOut");
   assert.equal(agentTrouble(CLAUDE, [{ ...refused, account: KEYED }]), undefined);
   assert.equal(agentTrouble(CODEX, [refused]), undefined);
+});
+
+const refused = (vendor: string): KnownEntry => ({
+  kind: "refused",
+  provider: "pi",
+  vendor,
+  why: "signedOut",
+});
+
+void test("a missing key marks the default only where its model needs that company's key", () => {
+  const pi: Settings = { ...CODEX, piModel: "mistral/plain" };
+  assert.equal(agentTrouble(pi, [refused("openai")]), undefined);
+  assert.equal(agentTrouble(pi, [refused("openai"), refused("mistral")])?.why, "signedOut");
 });

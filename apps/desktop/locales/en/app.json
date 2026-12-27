@@ -951,6 +951,11 @@
     "signs": {
       "needYou_one": "{{applications}} application needs you",
       "needYou_other": "{{applications}} applications need you",
+      "ready_one": "{{applications}} application ready to submit",
+      "ready_other": "{{applications}} applications ready to submit",
+      "both": "{{asking}}, {{submits}}",
+      "outsideToo": "{{outside}}. {{asks}}",
+      "show": "Show the sidebar. {{waits}}",
       "agentWorks": "The agent is working",
       "missing": "ApplyCalm can’t find {{name}}, which new applications use",
       "signedOut": "{{name}}, which new applications use, is signed out"
@@ -2236,6 +2241,8 @@
     "form": "Form needs you",
     "goAhead": "Needs your OK",
     "stopped": "Agent stopped",
+    "stoppedWhy": "Agent stopped. Open it to see why.",
+    "tryAgain": "Try again",
     "noCv": "CV needed",
     "provider": "Provider to confirm",
     "readySince": "Ready since {{time}}",
@@ -2717,7 +2724,6 @@
   "outsideJob": {
     "title": "Suggested job",
     "from": "From an outside agent",
-    "showSidebar": "Show the sidebar. An agent outside ApplyCalm suggests a job",
     "asks": "An agent outside ApplyCalm suggests this job",
     "adds": "If added, it joins your list. ApplyCalm checks the link to see if the job is open. Your agent in ApplyCalm starts only when you open the application and press Continue.",
     "addsNoLink": "If added, it joins your list. Your agent in ApplyCalm looks for the job’s page only when you open the application and press Continue.",

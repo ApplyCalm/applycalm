@@ -114,6 +114,17 @@ void test("a tool set up anew is asked again, and no old answer takes the new on
   assert.notEqual(await read(), anew);
 });
 
+void test("a list a run refused is asked for again, and its models can still be picked", async () => {
+  const { services } = computer("list-refused", "grok");
+  const catalogs = cliCatalog();
+  const read = () => catalogs.read(services, signal, { provider: "grok" });
+  const old = await read();
+  assert.equal(await read(), old);
+  catalogs.forget("grok");
+  assert.equal(catalogs.listed("grok/grok-two"), true);
+  assert.notEqual(await read(), old);
+});
+
 void test("a list whose saved value can't be read has failed, and starts nothing", async () => {
   const { services, seen, type } = computer("list-gone", "grok");
   type({ variables: GONE });

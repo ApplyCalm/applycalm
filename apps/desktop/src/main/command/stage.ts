@@ -6,6 +6,7 @@ import {
   statusOf,
 } from "@applycalm/core/applications";
 import { type Attention, attentionOf } from "@applycalm/core/attention";
+import { goesOnAtReset } from "@applycalm/core/limit-waits";
 import { closedBeforeApplying } from "@applycalm/core/postings";
 import { anyAtWork, cutOff, goesOn } from "@applycalm/core/resume";
 import { runsOf } from "@applycalm/core/runs";
@@ -15,8 +16,8 @@ import { Effect } from "effect";
 /** Where the wait ends. Each has an exit code of its own (run.ts). */
 export type EndStage = "ready" | "failed" | "needsYou" | "stopped";
 /**
- * `goingOn` while a turn of it works. `waits` while it waits its turn, in the line or behind the one
- * the app took up first after a quit. `cutOff` while the app is to take its turn up after a quit,
+ * `goingOn` while a turn of it works. `waits` while it waits its turn, in the line, behind the one
+ * the app took up first after a quit, or for the reset of a usage limit the person said yes to. `cutOff` while the app is to take its turn up after a quit,
  * and `idle` while nothing says whose move it is: the app then starts a turn soon, or never.
  */
 export type Stage = EndStage | "goingOn" | "waits" | "cutOff" | "idle";
@@ -38,7 +39,7 @@ const quietStage = (application: number, status: ApplicationStatus) =>
   Effect.gen(function* () {
     const last = (yield* runsOf(application)).at(-1);
     if (last?.state === "working") return "goingOn";
-    if (yield* waitsInLine(application)) return "waits";
+    if ((yield* waitsInLine(application)) || (yield* goesOnAtReset(application))) return "waits";
     // The app takes most of these up when it opens, one after another, and leaves the others to
     // Continue.
     if (cutOff(last) !== undefined) {

@@ -27,7 +27,7 @@ async function ask(key: ToolKey, fresh = false): Promise<CliCatalog> {
  */
 export function lastFound(known: KnownProviders): readonly CliProvider[] {
   const checked = new Set(
-    knownTools(known).flatMap(({ overview }) => (overview.binaryPath === null ? [] : overview.id)),
+    knownTools(known).flatMap(({ overview }) => (overview.state === "missing" ? [] : overview.id)),
   );
   return cliProviders.filter((id) => {
     const models = knownCli(known, id);

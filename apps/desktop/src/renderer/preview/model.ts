@@ -5,6 +5,7 @@ import { type Language, SOURCE_LANGUAGE } from "../../shared/languages.ts";
 import type { HelperRow } from "./helper-row.ts";
 import type { CardFile } from "../../shared/job.ts";
 import type { ShownFields, ShownFiles, ShownMentions } from "../../shared/job-message.ts";
+import type { LineEntry } from "../../shared/waiting-line.ts";
 import type { Money } from "../format.ts";
 import type { ApprovalItem } from "../workspace/approval-item.ts";
 import type { SuggestedItem } from "../workspace/suggested-item.ts";
@@ -59,6 +60,8 @@ export type Waiting =
   /** The agent stopped before it finished. */
   | "stopped"
   | "noCv"
+  /** It waited for a CV, and the person added one since. */
+  | "tryAgain"
   | "provider"
   | "savedStatus";
 
@@ -435,10 +438,10 @@ export interface Tab {
   readonly path: string;
 }
 
-/** What a row of the Applications list shows. Every application in progress is one too. */
-/** The agent works on an application now, or has it in the waiting line. */
-export type AgentNow = "works" | "waits";
+/** The agent works on an application now, or what one in the waiting line waits for. */
+export type AgentNow = "works" | Pick<LineEntry, "why" | "room">;
 
+/** What a row of the Applications list shows. Every application in progress is one too. */
 export interface Listed extends Kin {
   readonly id: string;
   readonly role: string;
@@ -451,9 +454,11 @@ export interface Listed extends Kin {
   readonly changed: Date;
   readonly waiting?: Waiting;
   readonly agent?: AgentNow;
+  /** A helper works on it, which it can do with no turn of the agent. */
+  readonly helped?: true;
   /** The agent asked something before it goes on, so it stands still until the answer. */
   readonly agentAsks?: true;
-  /** When the last helper that waits for a yes came to wait. The agent may work on meanwhile. */
+  /** When it came to wait, where nothing else of it changed then: its run ended, or a helper asked. */
   readonly askedAt?: Date;
   /** When ApplyCalm found the job's posting closed (ARCHITECTURE §6.3). */
   readonly postingClosed?: Date;
@@ -504,8 +509,10 @@ export interface Application extends Kin, Relatives {
   readonly changed: Date;
   readonly waiting?: Waiting;
   readonly agentAsks?: true;
-  /** When the last helper that waits for a yes came to wait. The agent may work on meanwhile. */
+  /** When it came to wait, where nothing else of it changed then: its run ended, or a helper asked. */
   readonly askedAt?: Date;
+  /** A helper works on it, which it can do with no turn of the agent. */
+  readonly helped?: true;
   readonly deadline?: Date;
   readonly salary?: Money;
   /** Left out until the agent reads where the job is. */

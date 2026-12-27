@@ -62,19 +62,25 @@ export function runningName(
   return unread.has(running) ? unread.get(running) : job.role;
 }
 
+/** `jobs`, with the link of each the agent has not read yet as its name, which tells two apart. */
+export const byLink = <A extends Pick<Listed, "id" | "role">>(
+  jobs: readonly A[],
+  unread: LineJobs["unread"] = new Map(),
+): A[] => jobs.map((one) => ({ ...one, role: unread.get(one.id) ?? one.role }));
+
 /**
- * The applications Working on lists: all but those in the line, which has a row for each. Until the
- * agent reads a job, its link tells it from the others.
+ * The applications Working on lists: all but those in the line, which has a row for each.
  */
 export function workingRows<A extends Pick<Listed, "id" | "role">>(
   workingOn: readonly A[],
   line: Pick<Line, "entries"> | undefined,
-  unread: LineJobs["unread"] = new Map(),
+  unread?: LineJobs["unread"],
 ): A[] {
   const waits = new Set(line?.entries.map(({ application }) => application));
-  return workingOn
-    .filter(({ id }) => !waits.has(id))
-    .map((one) => ({ ...one, role: unread.get(one.id) ?? one.role }));
+  return byLink(
+    workingOn.filter(({ id }) => !waits.has(id)),
+    unread,
+  );
 }
 
 export function lineRows(line: Line, known: LineJobs): LineRow[] {

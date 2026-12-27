@@ -1,7 +1,7 @@
 // What the sidebar's rows of pages say beside their names, as the owner asked on 2026-12-27: how
 // many applications need the person, that the agent works, and that the AI for new applications
 // can't run. Each comes from what the app knows already, so no tool starts for a sign.
-import type { NavigationItem, NavigationSign } from "@applycalm/ui";
+import type { NavigationItem } from "@applycalm/ui";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { defaultAgent } from "../../shared/fallback.ts";
@@ -15,7 +15,7 @@ import {
 } from "../../shared/providers.ts";
 import type { Settings } from "../../shared/settings.ts";
 import { settingsSetup, setupNamed } from "../../shared/setups.ts";
-import type { WaitingLine } from "../../shared/waiting-line.ts";
+import { atWorkNow } from "../applications/live-record.ts";
 import { count, type Locale } from "../format.ts";
 import { useLocale } from "../i18n.ts";
 import { knownCli, knownRefusal, useKnownProviders } from "../known-providers.ts";
@@ -26,22 +26,30 @@ import { providerName } from "../settings/providers/provider-words.ts";
 import { useFrameData } from "./frame-data.ts";
 
 interface Row {
+  readonly id: string;
   readonly snoozed: boolean;
   /** What the person has to do there, or null when nothing waits on them. */
   readonly step: unknown;
 }
 
-/** How many of the rows wait on the person. One put aside until later does not count. */
-export const needYou = (rows: readonly Row[]): number =>
-  rows.filter(({ step, snoozed }) => step !== null && !snoozed).length;
+/** The rows that wait on the person, and which of them they only have to submit. */
+export interface Waits {
+  readonly asks: number;
+  readonly ready: number;
+}
 
-/** Whether the agent works now. One that asked something first stands still until the answer. */
-export function agentWorks(
-  line: Pick<WaitingLine, "running"> | undefined,
-  workingOn: readonly Pick<Listed, "id" | "agentAsks">[],
-): boolean {
-  if (line === undefined || line.running === null) return false;
-  return workingOn.find(({ id }) => id === line.running)?.agentAsks !== true;
+const isReady = ({ waiting, status }: Pick<Listed, "waiting" | "status">): boolean =>
+  waiting === "ready" || (waiting === "savedStatus" && status === "ready");
+
+/** How many of the rows wait on the person. One put aside until later does not count. */
+export function needYou(
+  rows: readonly Row[],
+  workingOn: readonly Pick<Listed, "id" | "waiting" | "status">[],
+): Waits {
+  const waiting = rows.filter(({ step, snoozed }) => step !== null && !snoozed);
+  const submits = new Set(workingOn.filter(isReady).map(({ id }) => id));
+  const ready = waiting.filter(({ id }) => submits.has(id)).length;
+  return { asks: waiting.length - ready, ready };
 }
 
 /** Why the setup of `key` can't run, as the last check of it told. Codex's own finds its tool too. */
@@ -66,7 +74,10 @@ interface AgentTrouble {
 export function agentTrouble(settings: Settings, known: KnownProviders): AgentTrouble | undefined {
   const provider = providerOf(defaultAgent(settings));
   const key = settingsSetup(settings, provider) ?? provider;
-  const why = knownRefusal(known, key) ?? toldBy(settings, known, key);
+  const { pi, openCode, model } = defaultAgent(settings);
+  // Pi and OpenCode take a key for each company whose models they run.
+  const vendor = pi || openCode ? model?.split("/")[0] : undefined;
+  const why = knownRefusal(known, key, vendor) ?? toldBy(settings, known, key);
   return why && { provider, name: setupNamed(settings, key)?.name, why };
 }
 
@@ -81,37 +92,47 @@ function troubleWords(t: TFunction, { provider, name: setup, why }: AgentTrouble
     : t("frame.signs.signedOut", { name });
 }
 
-const countSign = (t: TFunction, waiting: number, locale: Locale): NavigationSign => {
-  const applications = count(waiting, locale);
-  const words = t("frame.signs.needYou", { count: waiting, applications });
-  return { kind: "count", count: applications, words };
-};
+/** What waits on the person in words, such as "2 applications need you, 1 application ready to submit". */
+function waitWords(t: TFunction, { asks, ready }: Waits, locale: Locale): string | undefined {
+  const asking = t("frame.signs.needYou", { count: asks, applications: count(asks, locale) });
+  if (ready === 0) return asks === 0 ? undefined : asking;
+  const submits = t("frame.signs.ready", { count: ready, applications: count(ready, locale) });
+  return asks === 0 ? submits : t("frame.signs.both", { asking, submits });
+}
+
+interface Signed {
+  /** The pages, with the sign of each that has something to say. */
+  readonly pages: readonly NavigationItem[];
+  /** What waits on the person, for the button that shows the sidebar while it is hidden. */
+  readonly waits: string | undefined;
+}
 
 /**
- * `pages` with the sign of each that has something to say, where `rows` are Working on's. A preview
- * page, which has no line, shows none.
+ * The signs of `pages`, where `rows` are Working on's. A preview page, which reads no workspace,
+ * shows none. While the agent works, Workspace opens the application it works on.
  */
 export function useSignedPages(
   pages: readonly NavigationItem[],
   rows: readonly Row[],
   settings: Settings,
-): readonly NavigationItem[] {
+): Signed {
   const { t } = useTranslation();
   const locale = useLocale();
-  const { line, workingOn } = useFrameData();
+  const { base, line, threads, workingOn } = useFrameData();
   const known = useKnownProviders();
-  if (line === undefined) return pages;
-  const waiting = needYou(rows);
+  if (threads === undefined) return { pages, waits: undefined };
+  const waiting = needYou(rows, workingOn);
+  const words = waitWords(t, waiting, locale);
   const trouble = agentTrouble(settings, known);
-  const signs: Readonly<Record<string, NavigationSign | undefined>> = {
-    applications: waiting === 0 ? undefined : countSign(t, waiting, locale),
-    workspace: agentWorks(line, workingOn)
-      ? { kind: "works", words: t("frame.signs.agentWorks") }
-      : undefined,
-    settings: trouble && { kind: "warning", words: troubleWords(t, trouble) },
+  const at = atWorkNow(line, workingOn);
+  const total = count(waiting.asks + waiting.ready, locale);
+  const works = { kind: "works", words: t("frame.signs.agentWorks") } as const;
+  const signs: Readonly<Record<string, Pick<NavigationItem, "sign"> & { href?: string }>> = {
+    ...(words === undefined
+      ? {}
+      : { applications: { sign: { kind: "count", count: total, words } } }),
+    ...(at === undefined ? {} : { workspace: { sign: works, href: `${base}workspace/${at}` } }),
+    ...(trouble && { settings: { sign: { kind: "warning", words: troubleWords(t, trouble) } } }),
   };
-  return pages.map((page) => {
-    const sign = signs[page.id];
-    return sign === undefined ? page : { ...page, sign };
-  });
+  return { pages: pages.map((page) => ({ ...page, ...signs[page.id] })), waits: words };
 }

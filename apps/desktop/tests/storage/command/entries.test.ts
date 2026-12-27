@@ -7,6 +7,7 @@ import { test } from "node:test";
 import { addApplication, ApplicationNotFound } from "@applycalm/core/applications";
 import { askApproval } from "@applycalm/core/approvals";
 import { handOff } from "@applycalm/core/fill";
+import { waitForReset } from "@applycalm/core/limit-waits";
 import { keepPostingAnswer } from "@applycalm/core/postings";
 import { answerQuestion, askQuestion } from "@applycalm/core/questions";
 import type { RunEndReason } from "@applycalm/core/run-events";
@@ -107,6 +108,20 @@ void test("a turn the app closed on goes on by itself, or waits for the person's
       // The app takes them up one after another, so this one waits for the one at work.
       yield* startRun(yield* adding("Cook"), "codex");
       assert.equal(yield* ending("failed", cut), "waits");
+    }),
+  ));
+
+void test("an application that goes on by itself at its limit's reset waits, and did not stop", () =>
+  at(
+    "reset",
+    Effect.gen(function* () {
+      const id = yield* adding("Baker");
+      const run = yield* startRun(id, "codex");
+      const resetsAt = "2999-01-01T00:00:00.000Z";
+      yield* endRun(run, "failed", { kind: "ended", reason: "usageLimit", resetsAt });
+      assert.equal(yield* stage(id), "failed");
+      assert.equal(yield* waitForReset(id, run), true);
+      assert.equal(yield* stage(id), "waits");
     }),
   ));
 

@@ -7,7 +7,10 @@ import { test } from "node:test";
 import { inspect } from "node:util";
 import { Effect, ManagedRuntime } from "effect";
 import { addApplication, listApplications } from "../src/applications.ts";
+import { attentionOf } from "../src/attention.ts";
+import { goesOnAtReset, limitWaits } from "../src/limit-waits.ts";
 import { readWorkspace } from "../src/read-only.ts";
+import { endRun, startRun } from "../src/runs.ts";
 import { DATABASE_FILE, storageLayer } from "../src/storage.ts";
 import { inFolder, run } from "./folder.ts";
 
@@ -102,4 +105,31 @@ void test("a workspace of an older or a newer build is refused, and stays at its
     } finally {
       seen.close();
     }
+  }));
+
+void test("an application whose wait for a reset is over is read, and the app clears the wait", () =>
+  inFolder(async (folder) => {
+    const id = await run(
+      storageLayer(folder),
+      Effect.gen(function* () {
+        const application = yield* addApplication({ ...JOB, status: "needs_you" });
+        const first = yield* startRun(application, "codex");
+        yield* endRun(first, "failed", { kind: "ended", reason: "stopped" });
+        yield* endRun(yield* startRun(application, "codex"), "failed", {
+          kind: "ended",
+          reason: "stopped",
+        });
+        return application;
+      }),
+    );
+    // It waited after its first run, and a second one began since.
+    change(
+      folder,
+      `INSERT INTO limit_waits VALUES (${String(id)}, 1, '2999-01-01T00:00:00.000Z', 0)`,
+    );
+    const reading = Effect.all([attentionOf(id), goesOnAtReset(id)]);
+    const [needs, goesOn] = await Effect.runPromise(readWorkspace(folder, reading));
+    assert.equal(needs?.kind, "failed");
+    assert.equal(goesOn, false);
+    assert.deepEqual(await run(storageLayer(folder), limitWaits), []);
   }));
