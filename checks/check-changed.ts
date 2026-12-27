@@ -16,12 +16,15 @@ const GUARD = "packages/browser-engine/tests/guard/";
 /** A file a test names in its text, less the steps up to it, which it reads or starts by its path. */
 const NAMED = /["'`/](?:\.{1,2}\/)*((?:[\w@.-]+\/)*[\w@-][\w@.-]*\.\w+)["'`]/g;
 const FROM_HERE = /new URL\([^;]{0,200}?import\.meta\.url,?\s*\)/g;
-const NAMES = /^checks\/|\/(scripts|tests)\//;
+const NAMES = /^(?:checks|.*\/(?:scripts|tests))\//;
 const SOURCES = /^(apps|packages)\/[^/]+\/src\//;
 /** The tests, and what tests use, that read any file of a folder, with the files they read. */
 export const READERS: ReadonlyMap<string, RegExp> = new Map([
+  ["apps/desktop/tests/forms/server.test.ts", /^apps\/desktop\/tests\/forms\/pages\//],
   ["apps/desktop/tests/main/electron-security.test.ts", SOURCES],
+  ["apps/desktop/tests/scripts/beside-main.test.ts", /^apps\/desktop\/packaging\/tray\//],
   ["apps/desktop/tests/scripts/guard-suite.test.ts", /^apps\/desktop\/tests\/e2e\//],
+  ["apps/desktop/tests/scripts/pack-config.test.ts", /^apps\/desktop\/packaging\/icons\//],
   ["apps/desktop/tests/scripts/playbooks.test.ts", /^playbooks\//],
   ["packages/browser-engine/tests/browser-profiles.test.ts", SOURCES],
   ["packages/browser-engine/tests/pictures.test.ts", SOURCES],
