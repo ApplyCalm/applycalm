@@ -399,6 +399,8 @@ for (const [language, appearance] of [
         });
         const goOn = page.getByRole("button", { name: say("run.continue"), exact: true });
         await shown(goOn);
+        const header = page.locator("[data-part=agent] header");
+        await shown(header.getByText(say("status.needsYou"), { exact: true }));
         await page.screenshot({ path: join(shots, `${name}-asked-nothing.png`) });
         await goOn.click();
         await siteCard(page, say, FORM);

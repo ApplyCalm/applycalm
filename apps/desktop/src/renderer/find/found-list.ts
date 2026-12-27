@@ -73,6 +73,19 @@ export function foundList({ jobs, wishes, filters, stage }: Look): FoundList {
   };
 }
 
+/** An answer to the question about a fact, with how many jobs it leaves out. */
+interface Answer {
+  readonly keep: "plus" | "out" | "show";
+  readonly out: number;
+}
+
+/** The answers to `asked`, the first of which keeps the jobs that only welcome it. */
+export const answersTo = ({ count, must, plus }: CountedFact): readonly Answer[] => [
+  ...(must > 0 && plus > 0 ? [{ keep: "plus" as const, out: must }] : []),
+  { keep: "out", out: count },
+  { keep: "show", out: 0 },
+];
+
 /** Why a job is left out: its own row `requires` a thing, only `mentions` it, or is `silent`. */
 export interface Why {
   readonly kind: "unfit" | "against" | "requires" | "mentions" | "silent";

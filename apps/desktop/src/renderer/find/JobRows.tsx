@@ -3,10 +3,10 @@
 import { CheckboxField, FOCUS, Icon, IconButton } from "@applycalm/ui";
 import type { TFunction } from "i18next";
 import {
+  BriefcaseBusiness,
   Check,
   ChevronDown,
   ChevronRight,
-  CircleCheck,
   CircleHelp,
   ExternalLink,
   type LucideIcon,
@@ -21,6 +21,7 @@ import { useFrameData } from "../frame/frame-data.ts";
 import { useLanguage, useLocale } from "../i18n.ts";
 import { statusMark, statusWord } from "../workspace/words.ts";
 import { type ListRow, namesPay, whyOf, whysOf } from "./found-list.ts";
+import { startedRow } from "./started-row.ts";
 
 type Counted = ReturnType<typeof whysOf>[number];
 
@@ -120,8 +121,7 @@ function Facts({ row }: { readonly row: ListRow }) {
 /** How far a job's application came, as the row of Applications says it. */
 function Started({ id }: { readonly id: string }) {
   const { t } = useTranslation();
-  const { workingOn, settled = [] } = useFrameData();
-  const application = [...workingOn, ...settled].find((each) => each.id === id);
+  const application = startedRow(id, useFrameData());
   if (application === undefined) return null;
   if (application.waiting !== undefined || application.agent)
     return <NextStep application={application} />;
@@ -152,7 +152,7 @@ function Tick({ job, actions }: { readonly job: FoundJob; readonly actions: RowA
   return (
     <div className="flex flex-col items-start gap-0.5">
       <span className="flex items-center gap-2">
-        <Icon icon={CircleCheck} className="text-success" />
+        <Icon icon={BriefcaseBusiness} className="text-ink-muted" />
         {title}
       </span>
       <span className="ms-6 flex flex-wrap items-center gap-x-3 gap-y-0.5">

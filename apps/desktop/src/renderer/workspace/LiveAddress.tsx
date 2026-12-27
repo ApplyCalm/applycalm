@@ -79,6 +79,7 @@ export function LiveAddress({ field }: { readonly field: AddressField }) {
       }}
     >
       <input
+        data-part="address"
         type="text"
         dir={text === "" ? undefined : "ltr"}
         inputMode="url"

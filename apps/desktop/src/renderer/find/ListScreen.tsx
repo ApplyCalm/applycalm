@@ -65,7 +65,7 @@ function NewLook() {
     <>
       <ListHeader title={t("findJobs.title")} />
       <div className="px-4 pt-4">
-        <NewSteps />
+        <NewSteps list={NEW_LOOK} />
       </div>
     </>
   );
@@ -73,16 +73,18 @@ function NewLook() {
 
 interface BesideProps {
   readonly settings: Settings;
+  /** The search beside it, or that it is a new one. */
+  readonly search: string;
   /** Whether the list's own dialog is open. */
   readonly asks: boolean;
 }
 
 /** The browser, which hides under a menu or a dialog of the frame and under the list's own. */
-function Beside({ settings, asks }: BesideProps) {
+function Beside({ settings, search, asks }: BesideProps) {
   const covered = use(CoveredContext);
   return (
     <CoveredContext value={covered || asks}>
-      <LiveBrowserPane settings={settings} undriven />
+      <LiveBrowserPane settings={settings} list={search} />
     </CoveredContext>
   );
 }
@@ -106,7 +108,7 @@ export function ListScreen({ route, state }: ListScreenProps) {
           <SavedLook key={search} search={search} state={state} cover={setAsks} />
         )}
       </AgentPane>
-      <Beside settings={state.settings} asks={asks} />
+      <Beside settings={state.settings} search={search} asks={asks} />
     </AppFrame>
   );
 }

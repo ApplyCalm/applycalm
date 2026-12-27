@@ -6,6 +6,7 @@ import { type FeedEvent, type JobView, knownEnd } from "../../shared/job.ts";
 import type { FeedItem } from "../preview/model.ts";
 import type { RunEnd } from "../preview/run-end.ts";
 import { limitEndOf } from "./limit-end.ts";
+import { stoppedShort } from "./live-stands.ts";
 
 /** The ends whose button goes on with the work and tries nothing again, as nothing failed there. */
 export const CONTINUES: readonly RunEnd[] = ["cutOff", "notStarted", "askedNothing"];
@@ -90,7 +91,7 @@ export function withLeftOver(view: JobView, feed: FeedItem[]): FeedItem[] {
   const last = feed.at(-1);
   if (view.working || last === undefined) return feed;
   if (view.leftOver) return [...feed, { kind: "ended", at: last.at, reason: "notStarted" }];
-  // A turn that is due and does not start by itself, as one asked for or in the line does.
-  const stopped = view.askedNothing && view.turnDue && !view.goingOn && !view.waitsInLine;
-  return stopped ? [...feed, { kind: "ended", at: last.at, reason: "askedNothing" }] : feed;
+  return stoppedShort(view)
+    ? [...feed, { kind: "ended", at: last.at, reason: "askedNothing" }]
+    : feed;
 }

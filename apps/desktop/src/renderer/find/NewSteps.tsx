@@ -4,6 +4,9 @@ import { Button } from "@applycalm/ui";
 import { Globe } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useTabState } from "../workspace/LiveBrowser.tsx";
+import { tabWithPage } from "../workspace/tab-with-page.ts";
+import { FindHereStep } from "./FindHere.tsx";
 import { type KnownSite, knownSites } from "./known-sites.ts";
 
 /** The sites to offer, and none until they are read. */
@@ -64,8 +67,14 @@ function Sites() {
   );
 }
 
-export function NewSteps() {
+/** The steps to the list of the search `list`, with the cursor in the browser's address field. */
+export function NewSteps({ list }: { readonly list: string }) {
   const { t } = useTranslation();
+  // The browser says itself when it does not answer.
+  const state = tabWithPage(useTabState(window.reportError));
+  useEffect(() => {
+    document.querySelector<HTMLElement>("[data-part=browser] [data-part=address]")?.focus();
+  }, []);
   return (
     <section aria-labelledby="find-steps" className="flex flex-col gap-4">
       <h2 id="find-steps" className="text-heading font-medium">
@@ -77,7 +86,10 @@ export function NewSteps() {
           <Sites />
         </li>
         <li className="ps-1">{t("findJobs.state.newList")}</li>
-        <li className="ps-1">{t("findJobs.state.newPress")}</li>
+        <li className="ps-1">
+          <p>{t("findJobs.state.newPress")}</p>
+          <FindHereStep state={state} list={list} />
+        </li>
       </ol>
     </section>
   );

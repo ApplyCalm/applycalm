@@ -37,6 +37,26 @@ void test("a stopped agent, a missing CV and a provider to confirm each need the
   assert.deepEqual(shown(job("form", stopped)), ["form", "needsYou"]);
 });
 
+void test("an agent whose turn asked for nothing stopped too, unless the next one starts by itself", () => {
+  const said: FeedEvent = { kind: "agent", text: "I opened the posting.", at: at(8) };
+  const quiet = (more: Partial<JobView> = {}) => {
+    const still = view([run([said])], { fillDue: false, askedNothing: true });
+    return shown({ ...still, ...more });
+  };
+  assert.deepEqual(quiet(), ["stopped", "needsYou"]);
+  assert.deepEqual(quiet({ turnDue: false }), [undefined, "inProgress"]);
+  assert.deepEqual(quiet({ goingOn: true }), [undefined, "inProgress"]);
+  assert.deepEqual(quiet({ waitsInLine: true }), [undefined, "inProgress"]);
+  // The person went on by hand, or its posting closed.
+  const { application } = view([]);
+  assert.deepEqual(quiet({ application: { ...application, status: "applied" } }), [
+    undefined,
+    "applied",
+  ]);
+  const closed = { ...application, postingClosedAt: at(9) };
+  assert.deepEqual(quiet({ application: closed }), [undefined, "inProgress"]);
+});
+
 void test("a form whose page closed asks to be filled again, or for its site first, by core's word", () => {
   const gone: Partial<JobView> = { formGone: true };
   const filled = handed("ready_to_submit");

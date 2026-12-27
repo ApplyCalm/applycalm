@@ -6,10 +6,11 @@ import { type ReactNode, use, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import type { TabState } from "../../shared/browser.ts";
 import type { StartsWith } from "../../shared/shown-agent.ts";
+import { useFrameData } from "../frame/frame-data.ts";
 import { PageLink } from "../workspace/PageLink.tsx";
 import { ROW } from "../workspace/PointBar.tsx";
 import { canSavePage } from "../workspace/save-page.ts";
-import { FindHereContext, type Refusal, useFindHere } from "./find-here.ts";
+import { FindHereContext, pressNow, type Refusal, useFindHere } from "./find-here.ts";
 import { lookHash } from "./find-route.ts";
 
 /** Gives every browser of the app the one press, and the pane beside it the card of a site. */
@@ -29,32 +30,57 @@ export function FindHereProvider({
   return <FindHereContext value={value}>{children}</FindHereContext>;
 }
 
-interface ButtonProps {
+interface PressProps {
   readonly state: TabState | undefined;
-  /** Whether the toolbar also says who drives and gives control, which take more of its width. */
-  readonly crowded: boolean;
+  /** The search whose list the page stands beside, if any. */
+  readonly list: string | undefined;
+}
+
+/** What the press does now, and its words: the button of the toolbar and of the steps share them. */
+function usePress({ state, list }: PressProps) {
+  const { t } = useTranslation();
+  const here = use(FindHereContext);
+  const { searches } = useFrameData();
+  if (here === undefined) return undefined;
+  const now = pressNow({
+    page: canSavePage(state),
+    pressing: here.pressing,
+    now: searches?.find(({ id }) => id === list)?.look?.now,
+  });
+  const words = {
+    ready: t("findJobs.here.press"),
+    noPage: t("findJobs.here.press"),
+    reading: t("findJobs.here.reading"),
+    comparing: t("findJobs.here.comparing"),
+  };
+  const title = now === "noPage" ? t("findJobs.here.needsPage") : words[now];
+  return { name: words[now], title, disabled: now !== "ready", onClick: here.press };
 }
 
 /** The browser's Find jobs here. A toolbar with no room for its words shows its icon alone. */
-export function FindHereButton({ state, crowded }: ButtonProps) {
-  const { t } = useTranslation();
-  const here = use(FindHereContext);
-  if (here === undefined) return null;
-  const open = canSavePage(state);
-  const name = here.pressing ? t("findJobs.here.reading") : t("findJobs.here.press");
+export function FindHereButton({ state, list }: PressProps) {
+  const press = usePress({ state, list });
+  if (press === undefined) return null;
+  const { name, ...rest } = press;
+  // On an application's page the toolbar also says who drives and gives control.
+  const crowded = list === undefined;
   return (
-    <Button
-      size="small"
-      icon={SearchCheck}
-      aria-label={name}
-      title={open ? name : t("findJobs.here.needsPage")}
-      data-part="find-here"
-      disabled={!open || here.pressing}
-      onClick={here.press}
-    >
+    <Button size="small" icon={SearchCheck} aria-label={name} data-part="find-here" {...rest}>
       <span className={crowded ? "@max-[64em]/toolbar:hidden" : "@max-[44em]/toolbar:hidden"}>
         {name}
       </span>
+    </Button>
+  );
+}
+
+/** The same button in the steps that lead to it. */
+export function FindHereStep(props: PressProps) {
+  const press = usePress(props);
+  if (press === undefined) return null;
+  const { name, ...rest } = press;
+  return (
+    <Button size="small" icon={SearchCheck} className="mt-2" {...rest}>
+      {name}
     </Button>
   );
 }

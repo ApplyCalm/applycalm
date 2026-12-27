@@ -84,6 +84,12 @@ async function begins({ page, say, language, picture }: Way) {
   await shown(main(page).getByRole("heading", { name: say("findJobs.state.newTitle") }));
   assert.match(new URL(page.url()).hash, /^#find\/\d+$/);
   assert.ok(await findHere(page, say).isDisabled());
+  // The last step has the same button, and the first one's field has the cursor.
+  assert.ok(await button(page, say("findJobs.here.press")).isDisabled());
+  const field = page.getByRole("textbox", { name: say("browser.address") });
+  await until("the cursor in the address field", async () =>
+    (await field.evaluate((input) => input === document.activeElement)) ? true : undefined,
+  );
   await picture("steps");
 }
 
@@ -112,6 +118,12 @@ async function leavesIt({ page, say, language, picture }: Way, userData: string)
     timeout: STEP_MS,
   });
   await signIs(page, say, "find", say("findJobs.atWork"));
+  const press = page.locator("[data-part=find-here]");
+  assert.ok(await press.isDisabled());
+  assert.equal(await press.getAttribute("aria-label"), say("findJobs.here.reading"));
+  // The search's folder leads to its list too.
+  const folder = page.locator("[data-part=folder]");
+  await shown(folder.getByRole("link", { name: say("findJobs.atWork"), exact: true }));
   await picture("reading");
   await goTo(page, "#answers");
   await signIs(page, say, "find", say("findJobs.atWork"));
@@ -165,10 +177,9 @@ async function answers({ page, say, language, picture }: Way, userData: string) 
   const first = german[0]?.title ?? "";
   await shown(groupOf(page, say("findJobs.look.worth")).getByText(first, { exact: true }));
   await picture("list");
-  const answer = main(page).getByRole("button", {
-    name: say("findJobs.look.onlyPlus"),
-    exact: true,
-  });
+  const form = new Intl.PluralRules(language).select(german.length);
+  const n = new Intl.NumberFormat(language).format(german.length);
+  const answer = button(page, say(`findJobs.look.leaveOutMust_${form}`, { n }));
   await answer.click();
   await shown(answer, { state: "detached" });
   const left = main(page).getByRole("button", {
@@ -237,6 +248,11 @@ async function startsTwo({ page, say, language, picture }: Way, userData: string
   // One made this way shows in the sidebar that the agent works on it, as any other does.
   const row = page.locator("[data-part=sidebar] li").filter({ hasText: chosen[0]?.title ?? "" });
   await shown(row.locator("[data-agent=works]").first(), { timeout: STEP_MS });
+  // The rows say it as the sidebar does, and what the yes made stands in view under them.
+  const [one = "", two = ""] = chosen.map(({ title }) => title);
+  await shown(jobRow(page, one).locator("[data-agent=works]"), { timeout: STEP_MS });
+  await shown(jobRow(page, two).locator("[data-agent=waits]"), { timeout: STEP_MS });
+  await picture("begun");
   writeFileSync(join(userData, ASKED), "");
   for (const { title } of chosen) {
     await shown(jobRow(page, title).getByRole("link"), { timeout: STEP_MS });

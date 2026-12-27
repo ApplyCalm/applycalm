@@ -1,6 +1,7 @@
 // The pane of one search: its head, what it has to say, the one question, the list and its foot.
 import { JOBS_MAX } from "@applycalm/core/job-groups";
 import { Button, FOCUS } from "@applycalm/ui";
+import type { TFunction } from "i18next";
 import { ListPlus } from "lucide-react";
 import { use, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -14,13 +15,25 @@ import { useLocale } from "../i18n.ts";
 import type { SettingsState } from "../use-settings.ts";
 import { FindHereContext } from "./find-here.ts";
 import { lookHash } from "./find-route.ts";
-import { foundList, type FoundList } from "./found-list.ts";
+import { answersTo, foundList, type FoundList } from "./found-list.ts";
 import { JobGroup, LeftOut, type RowActions } from "./JobRows.tsx";
 import { type LookActions, useLookActions } from "./look-actions.ts";
 import { LookHead } from "./LookHead.tsx";
 import { Begun, LookNotice } from "./LookNotice.tsx";
 import { StartDialog } from "./StartDialog.tsx";
 import { useChosen } from "./use-chosen.ts";
+
+/** What an answer leaves out, in words with its number. */
+function answerWords(
+  t: TFunction,
+  keep: "plus" | "out",
+  { count: many, n }: { readonly count: number; readonly n: string },
+): string {
+  if (keep === "plus") return t("findJobs.look.leaveOutMust", { count: many, n });
+  return many === 2
+    ? t("findJobs.look.leaveOutBoth")
+    : t("findJobs.look.leaveOut", { count: many, n });
+}
 
 /** One question about jobs the person may not want, whose answer becomes a chip. */
 function Question({
@@ -52,17 +65,13 @@ function Question({
         </p>
       ) : null}
       <div className="flex flex-wrap gap-2">
-        <Button size="small" onClick={() => answer(label, "out")}>
-          {t("findJobs.look.leaveOut", { count: many })}
-        </Button>
-        <Button size="small" onClick={() => answer(label, "show")}>
-          {t("findJobs.look.show", { count: many })}
-        </Button>
-        {must > 0 && plus > 0 ? (
-          <Button size="small" onClick={() => answer(label, "plus")}>
-            {t("findJobs.look.onlyPlus")}
+        {answersTo(fact).map(({ keep, out }) => (
+          <Button key={keep} size="small" onClick={() => answer(label, keep)}>
+            {keep === "show"
+              ? t("findJobs.look.show", { count: many })
+              : answerWords(t, keep, { count: out, n: count(out, locale) })}
           </Button>
-        ) : null}
+        ))}
       </div>
     </section>
   );
@@ -194,7 +203,6 @@ export function LookPane({ look, state, cover }: LookPaneProps) {
         className="min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]"
       >
         <div className="flex flex-col gap-3 px-4 pt-4 empty:hidden">
-          {made === undefined ? null : <Begun made={made} onDismiss={() => setMade(undefined)} />}
           <LookNotice look={look} list={list} state={state} actions={actions} />
           {question === undefined ? null : (
             <Question key={question.label} fact={question} answer={actions.answer} />
@@ -202,6 +210,7 @@ export function LookPane({ look, state, cover }: LookPaneProps) {
         </div>
         <Groups look={look} list={list} rows={rows} />
       </div>
+      {made === undefined ? null : <Begun made={made} onDismiss={() => setMade(undefined)} />}
       {look.jobs.length === 0 ? null : (
         <Foot chosen={chosen.length} onStart={() => setAsks(jobs)} />
       )}

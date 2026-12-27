@@ -25,6 +25,7 @@ import type { FoundList } from "./found-list.ts";
 import { LookAgent } from "./LookAgent.tsx";
 import type { LookActions } from "./look-actions.ts";
 import { NewSteps } from "./NewSteps.tsx";
+import { SaveJobHere } from "./SaveJobHere.tsx";
 
 interface NoticeProps {
   readonly look: Look;
@@ -63,7 +64,10 @@ function OwnProblem({ look, problem, actions, list }: NoticeProps & { readonly p
         <p className="text-small text-ink-muted">
           {t("findJobs.state.noLinks", { count: unlinked, n: count(unlinked, locale) })}
         </p>
-        <PageLink to="workspace/new" words={t("findJobs.here.one")} />
+        <div className="mt-2 flex flex-wrap items-center gap-2 *:mt-0">
+          <SaveJobHere />
+          <PageLink to="workspace/new" words={t("findJobs.here.one")} />
+        </div>
       </Notice>
     );
   if (problem === "noList")
@@ -137,7 +141,7 @@ export function LookNotice(props: NoticeProps) {
         confirm={actions.confirm}
       />
     );
-  if (stage === "new") return <NewSteps />;
+  if (stage === "new") return <NewSteps list={look.id} />;
   if (stage === "failed" && problem !== null)
     return isOwn(problem) ? <OwnProblem {...props} problem={problem} /> : <Refused {...props} />;
   const left = t("findJobs.state.unjudged", { count: unjudged, n: count(unjudged, locale) });
@@ -182,7 +186,7 @@ export function Begun({ made, onDismiss }: { readonly made: number; onDismiss: (
     <div
       role="status"
       data-part="begun"
-      className="flex items-start gap-3 rounded-card border border-line bg-raised p-4"
+      className="flex shrink-0 items-start gap-3 border-t border-line bg-raised px-4 py-3"
     >
       <Icon icon={ListChecks} className="mt-0.5 text-ink-muted" />
       <div className="flex min-w-0 flex-1 flex-col gap-2">

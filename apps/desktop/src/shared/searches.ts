@@ -16,9 +16,8 @@ const SavedSearchSchema = Schema.Struct({
   /** Its look for jobs, or null for one that only holds applications. */
   look: Schema.NullOr(
     Schema.Struct({
-      works: Schema.Boolean,
-      /** Whether it ended before its end. */
-      cut: Schema.Boolean,
+      /** Whether a page is read or its jobs are compared now, or how it ended: `cut` early. */
+      now: Schema.Literals(["reading", "comparing", "cut", "ended"]),
       jobs: Schema.Int,
       lookedAt: Schema.NullOr(Schema.String),
     }),
