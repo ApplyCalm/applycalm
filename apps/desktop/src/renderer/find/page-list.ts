@@ -14,8 +14,8 @@ export const searchEnded = ({ searched, stage }: Pick<Look, "searched" | "stage"
   searched && stage !== "done" && stage !== "searching";
 
 /** Whether a row of the pages opens what the list was read from, so nothing else has to. */
-export const rowsHavePage = ({ pages, searched }: Pick<Look, "pages" | "searched">): boolean =>
-  pages.length > 0 && (searched || pages.some(({ last }) => last));
+export const rowsHavePage = (pages: readonly ListedPage[]): boolean =>
+  pages.some(({ last }) => last);
 
 interface Gave {
   readonly title: string;

@@ -116,6 +116,24 @@ void test("a page led to a host that is not on the public web is let go", async 
   assert.equal(typeof (await opensPage({ ...other, resolve }, LIST)), "object");
 });
 
+void test("a page that moves on while the host it led to is looked up is not the one that opened", async () => {
+  const tab = led("https://careers.example.org/list");
+  let stays = true;
+  const opener = {
+    ...tab,
+    // The hold ends at any move once the load has ended, and not before.
+    holds: () => ({ ...tab.holds(), stands: () => stays }),
+    resolve: (host: string) => {
+      if (host === "careers.example.org") {
+        assert.ok(tab.did.includes("loaded"));
+        stays = false;
+      }
+      return onWeb();
+    },
+  };
+  assert.equal(await opensPage(opener, LIST), "away");
+});
+
 void test("a page whose site changed its address is shown in its tab, while it stands there", () => {
   let [at, stands] = [LIST, true];
   const places = standsAt(() => at);

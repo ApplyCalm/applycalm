@@ -68,8 +68,9 @@ const wordsOf = (search: number) =>
   });
 
 /**
- * Counts a web search of `search` as at work. What it read before stays. A page nobody read goes
- * once the words are others than it was found with, also when this search then finds none.
+ * Counts a web search of `search` as at work, and answers what it looks for. What it read before
+ * stays. A page nobody read goes once the words are others than it was found with, also when this
+ * search then finds none.
  */
 export const beginSearch = (search: number) =>
   Effect.gen(function* () {
@@ -83,7 +84,6 @@ export const beginSearch = (search: number) =>
         stage: "searching",
         searched: 1,
         searched_for: sought,
-        page_id: null,
         problem: null,
         resets_at: null,
         ended_at: null,
@@ -92,8 +92,9 @@ export const beginSearch = (search: number) =>
         searched_at: new Date(yield* Clock.currentTimeMillis).toISOString(),
       };
       yield* sql`UPDATE job_looks SET ${sql.update(begun)} WHERE search_id = ${search}`;
+      return wishes.filter(({ on }) => on).map(({ text }) => text);
     });
-    yield* sql.withTransaction(beginning);
+    return yield* sql.withTransaction(beginning);
   });
 
 /**
@@ -111,11 +112,19 @@ export const keepPages = (search: number, pages: readonly FoundPage[]) =>
       const listed = pages.slice(0, PAGES_MAX);
       const found = listed.filter(({ address }) => !had.has(address)).length;
       if (found === 0) return found;
-      yield* sql`DELETE FROM look_pages WHERE search_id = ${search} AND read_at IS NULL`;
+      const stay = sql.in(
+        "address",
+        listed.map(({ address }) => address),
+      );
+      yield* sql`
+        DELETE FROM look_pages WHERE search_id = ${search} AND read_at IS NULL AND NOT ${stay}
+      `;
       for (const { address, title, why } of listed) {
         const row = { search_id: search, address, title, why };
+        // One that was read keeps the title it has itself.
         yield* sql`
-          INSERT INTO look_pages ${sql.insert(row)} ON CONFLICT (search_id, address) DO NOTHING
+          INSERT INTO look_pages ${sql.insert(row)} ON CONFLICT (search_id, address)
+          DO UPDATE SET title = excluded.title, why = excluded.why WHERE read_at IS NULL
         `;
       }
       yield* sql`UPDATE job_looks SET found = ${found} WHERE search_id = ${search}`;

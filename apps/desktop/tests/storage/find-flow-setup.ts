@@ -95,6 +95,8 @@ export interface Given {
   readonly opens?: NotOpened;
   /** Holds the opening of a listed page until this ends, or a Stop. */
   readonly opening?: Promise<unknown>;
+  /** Runs as the browser begins to open a listed page. */
+  readonly atOpen?: () => void;
   /** Runs as a page is read, as the person may go elsewhere by then. */
   readonly atRead?: (seen: Seen) => void;
   readonly offline?: boolean;
@@ -127,9 +129,10 @@ type Seen = ReturnType<typeof nothingSeen>;
 
 /** Opens a listed page as the browser does: held, until the person goes to another one. */
 const opensIn =
-  (seen: Seen, { opens, opening }: Given): FindFlowOptions["openPage"] =>
+  (seen: Seen, { opens, opening, atOpen }: Given): FindFlowOptions["openPage"] =>
   async (address, _profile, stop) => {
     seen.opened.push(address);
+    atOpen?.();
     const stopped = new Promise((resolve) =>
       stop?.addEventListener("abort", resolve, { once: true }),
     );

@@ -1,8 +1,11 @@
 // The desktop notification of a look for jobs that ended, or that waits for the person's yes, while
 // they are elsewhere (ARCHITECTURE §6.6).
+import { ASKS, lookOf } from "@applycalm/core/job-looks";
+import { Effect } from "effect";
 import type { TFunction } from "i18next";
 import type { LookNow } from "../shared/searches.ts";
 import type { Settings } from "../shared/settings.ts";
+import { nowOf } from "./find-view.ts";
 import type { Banner } from "./notices.ts";
 import { oneBanner, type OneBannerOptions } from "./one-banner.ts";
 
@@ -10,7 +13,7 @@ import { oneBanner, type OneBannerOptions } from "./one-banner.ts";
 export type LookNews = Exclude<LookNow, "searching" | "reading" | "comparing" | "ended">;
 
 /** Whether `now` is an end the person hears of, and no work or an end with nothing to tell. */
-export const isEnd = (now: LookNow): now is LookNews =>
+const isEnd = (now: LookNow): now is LookNews =>
   now !== "searching" && now !== "reading" && now !== "comparing" && now !== "ended";
 
 export interface LookTold {
@@ -23,6 +26,16 @@ export interface LookTold {
   /** How many new pages a web search listed. */
   readonly pages: number;
 }
+
+/** What the person hears of a look that ended, and nothing of one they stopped. */
+export const newsOf = (search: number) =>
+  Effect.map(lookOf(search), (look): LookTold | undefined => {
+    const { name, stage, problem, found, compared } = look;
+    const now = nowOf(look);
+    if (!isEnd(now)) return undefined;
+    if (stage === "stopped" && problem !== ASKS) return undefined;
+    return { search, name, news: now, jobs: compared ?? found, pages: found };
+  });
 
 function titleOf(
   t: TFunction,

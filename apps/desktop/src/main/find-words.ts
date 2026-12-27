@@ -25,7 +25,10 @@ const changesWords = (search: number, words: readonly string[]) =>
 export const looksFor = (search: number) =>
   Effect.map(lookOf(search), ({ wishes }) => wishes.some(({ on }) => on));
 
-/** Begins the search of `ask` with its words, or gives undefined when it has none to look for. */
+/**
+ * Begins the search of `ask` with its words, and gives what it looks for, or undefined when that is
+ * nothing.
+ */
 export const toSearch = ({ search, wishes: words }: SearchWeb) =>
   Effect.gen(function* () {
     const known = searchNumber(search);
@@ -34,6 +37,5 @@ export const toSearch = ({ search, wishes: words }: SearchWeb) =>
     if (known !== null && words.length > 0) yield* changesWords(known, words);
     if (!(yield* looksFor(id))) return undefined;
     yield* forgetAsked;
-    yield* beginSearch(id);
-    return id;
+    return { id, sought: yield* beginSearch(id) };
   });

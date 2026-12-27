@@ -169,7 +169,7 @@ ApplyCalm keeps no list of sites the agent stays off. The owner removed the list
   - Only after a card, shown once for each site, that says what is read, who gets it and that the site may limit the account.
   - At most 40 jobs at a time.
   - Never a page of messages, of the user's network or of their account.
-- **Pages with such jobs.** The user need not know a site. From what they look for, in their own words, the agent searches the web and gives at most six pages that list such jobs, of employers and boards alike, in any country and language. It opens and reads none of them by itself. The owner asked for this on 2026-12-27.
+- **Pages with such jobs.** The user need not know a site. From what they look for, in their own words, the agent searches the web and gives at most six pages that list such jobs, of employers and boards alike, in any country and language. ApplyCalm's browser opens and reads none of them by itself. The AI's own search may open a site it chose, and that site can then see the words of the search ([ARCHITECTURE §3.3](./ARCHITECTURE.md)). The owner asked for this on 2026-12-27.
 - The user presses the button that opens a board's form and the button that sends it.
 - A government job portal is no job board here: the user fills it by hand (Journey C1).
 - Otherwise the job gets a tailored CV and drafted answers, and the user applies by hand.

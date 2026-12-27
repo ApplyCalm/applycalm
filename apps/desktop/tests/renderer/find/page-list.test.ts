@@ -48,10 +48,10 @@ void test("with every job new none is marked, as no other stands beside them", (
 });
 
 void test("the pane's head leaves the page of the list to its own row", () => {
-  assert.ok(rowsHavePage({ pages: [page("1", { last: true })], searched: false }));
-  assert.ok(rowsHavePage({ pages: [page("1")], searched: true }));
-  assert.ok(!rowsHavePage({ pages: [page("1")], searched: false }));
-  assert.ok(!rowsHavePage({ pages: [], searched: true }));
+  assert.ok(rowsHavePage([page("2"), page("1", { last: true })]));
+  // The person opened it by themselves, so no row leads back to it.
+  assert.ok(!rowsHavePage([page("1")]));
+  assert.ok(!rowsHavePage([]));
 });
 
 void test("a search that ended with no new page has something to say, and one at work has not", () => {

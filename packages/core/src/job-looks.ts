@@ -342,13 +342,14 @@ export const keepRead = (
 /** Begins to compare the jobs nobody judged yet, with no page read. */
 export const beginJudge = (search: number) =>
   Effect.gen(function* () {
-    yield* storedLook(search);
+    const { searched, found } = yield* storedLook(search);
     yield* forgetAsked;
     const sql = yield* SqlClient.SqlClient;
     const begun = {
       stage: "judging",
-      // It is no part of a web search before it, whose end was told already.
+      // It is no part of a web search before it, whose end was told already and counts pages.
       searched: 0,
+      found: searched ? 0 : found,
       problem: null,
       resets_at: null,
       ended_at: null,
