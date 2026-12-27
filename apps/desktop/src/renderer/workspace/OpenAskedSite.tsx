@@ -22,6 +22,7 @@ export function OpenAskedSite({ domain, at }: OpenAskedSiteProps) {
   if (domain === undefined) return null;
   const press = async () => {
     const latest = presses.begin();
+    setFailed(false);
     try {
       const opened = await open?.({ domain, asked: at.toISOString() });
       if (latest()) setFailed(opened === false);

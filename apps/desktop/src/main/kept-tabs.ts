@@ -68,6 +68,8 @@ export interface TabSets<T extends Tabs> {
   readonly profileOf: (application: number | undefined) => string;
   /** Whether `tabs` hold their first page alone, with no other opened beside it. */
   readonly alone: (tabs: T) => boolean;
+  /** Whether the person looks at a page they opened there, as from the site card. */
+  readonly looked: (tabs: T) => boolean;
 }
 
 export interface KeptTabs<T extends Tabs> extends Omit<KeptPages, "showsAgents" | "given"> {
@@ -139,7 +141,7 @@ function shelf<T extends Tabs>(sets: TabSets<T>, holds: Holds, opened: Opened<T>
     const owner = tabOwners.ownerOf(page.id);
     return owner === undefined || !holds(owner);
   };
-  const free = ({ page }: T) => isFree(page);
+  const free = (one: T) => isFree(one.page) && !sets.looked(one);
   /** Whether no page there waits for the person, nor one opened from it. */
   const spent = (one: T) => free(one) && opened(one.page).every(isFree);
   const drop = (one: T) => {

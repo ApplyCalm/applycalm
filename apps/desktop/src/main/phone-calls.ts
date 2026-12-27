@@ -8,6 +8,7 @@
 // reads there. None of them deletes an application, searches for a job, picks an agent, or changes
 // the profile, the providers or any other setting. A change here is the owner's to read line by line
 // (AGENTS.md, rule 28).
+import { tabOwners } from "@applycalm/browser-engine/tab-owners";
 import { listKin } from "@applycalm/core/forks";
 import { ListAsked } from "@applycalm/core/phone-link/applications";
 import { ApproveCv } from "@applycalm/core/phone-link/job";
@@ -57,8 +58,9 @@ interface Listed {
   readonly channel?: string;
   /** What a phone may ask of it, when that is less than the page may. */
   readonly only?: Schema.ConstraintDecoder<unknown>;
-  /** What the phone's seat at the tab says of it first. It fails while the phone may not. */
-  readonly seated?: (input: unknown, caller: Caller) => Promise<Given> | Given;
+  /** What the phone's seat at the tab says of it first, or nothing when that is all of the call. It
+   * fails while the phone may not. */
+  readonly seated?: (input: unknown, caller: Caller) => Promise<Given> | Given | undefined;
   /** The page's call takes no input. What the phone says is for `told` alone. */
   readonly bare?: true;
   /** What the phone is told, when that is not what the page is told. */
@@ -106,11 +108,16 @@ async function takesTab(input: unknown, { asker, seat }: Caller): Promise<Given>
   return { input: undefined, asker };
 }
 
-/** The phone holds nothing from before the turn that Hand back starts. */
-function handsBack(input: unknown, { asker, seat }: Caller): Given {
+/**
+ * The phone holds nothing from before the turn that Hand back starts. A page it opened to look at
+ * is no agent's, so letting go of it is all, and no call goes on.
+ */
+function handsBack(input: unknown, { asker, seat }: Caller): Given | undefined {
   const { tab, application } = onTabOfJob(input);
   needs(seat.holds(tab, Number(application)));
   seat.givesBack();
+  if (tabOwners.ownerOf(tab) === undefined && tabOwners.sourceOf(tab) !== undefined)
+    return undefined;
   return { input: application, asker };
 }
 
@@ -233,6 +240,7 @@ export class PhoneCalls {
     const checked = listed.only ? Schema.decodeUnknownSync(listed.only)(input) : input;
     const given = { input: listed.bare ? undefined : checked, asker: caller.asker };
     const seated = listed.seated ? await listed.seated(checked, caller) : given;
+    if (seated === undefined) return undefined;
     const answer = await run?.(seated.input, seated.asker);
     const locked = caller.seat.ownSetup;
     const tab = (application: number) => ({ ...this.#tab(application), locked });

@@ -87,4 +87,40 @@ for (const [language, appearance] of [
     },
   );
 
+void test(
+  "after a restart, a second press shows the opened page and no blank tab",
+  LIMIT,
+  async () => {
+    const folder = freshFolder("next-steps-restart");
+    writeFileSync(fakeHarnessFile(folder), `${JSON.stringify(firstTurnCalls(FORM))}\n`);
+    const say = messagesOf("en");
+    const settings = { language: "en", appearance: "light" } as const;
+    const before = await startApp(folder, settings);
+    let at: string;
+    try {
+      await send(before.page, say, LINK);
+      await siteCard(before.page, say, FORM);
+      at = new URL(before.page.url()).hash;
+    } finally {
+      await before.close();
+    }
+    const { page, close } = await startApp(folder, settings);
+    try {
+      await page.goto(`applycalm://app/index.html${at}`);
+      const card = await siteCard(page, say, FORM);
+      const open = card.getByRole("button", { name: say("site.open"), exact: true });
+      const onShow = tabs(page, say).locator("[aria-current]");
+      await open.click();
+      await shown(onShow.getByText("Job Application"), { timeout: STEP_MS });
+      const first = tabs(page, say).nth(0);
+      await first.getByRole("button").first().click();
+      await shown(first.locator("[aria-current]"), { timeout: STEP_MS });
+      await open.click();
+      await shown(onShow.getByText("Job Application"), { timeout: STEP_MS });
+    } finally {
+      await close();
+    }
+  },
+);
+
 void test("the app never came to the front while the tests ran", neverInFront);

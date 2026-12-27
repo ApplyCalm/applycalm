@@ -28,6 +28,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-27 The council's second round on [#530](https://github.com/ApplyCalm/applycalm/pull/530): a page the person looks at keeps its tabs from another application's turn, does not open once they answered, is found again after a restart, and Hand back on the phone lets go of it alone.
 - 2026-12-27 The button that opens the page stands beside the address on the site card, as its own row pushed the answer out of sight under a very long address. GitHub's macOS run found it.
 - 2026-12-27 The council on [#530](https://github.com/ApplyCalm/applycalm/pull/530) found that the page opened from the site card hid the form being filled, closed under a phone's hand and could be on the person's own network, and that a failed Save of an import lost what the person changed. All are fixed, and a phone says when there is no CV.
 - 2026-12-27 The site card opens the page it asks about, on the computer and from the phone, and three more messages have the button for the step they name. A page opened that way, or from another one, shows on the phone also while the computer is on another screen.
@@ -57,4 +58,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-26 The end-to-end test of a Codex sign-in names the custom model's field among the six controls that can't change meanwhile.
 - 2026-12-26 The last step of Add provider no longer says that a variable is saved when the person leaves its field, as nothing is saved before the account is added.
 - 2026-12-26 The agent menu and its button call a model the person named by that name, for every provider and before the tool's own list is there.
-- 2026-12-26 The page of a Codex account says so when nothing runs at the path set for Codex.

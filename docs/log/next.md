@@ -832,6 +832,10 @@ The numbers from 648 to 684 and from 687 to 694 are left for other branches.
 904. Say on the site card that many employers use an outside service for their forms, and what each answer leads to, on both apps. The owner approves the words.
 905. Answer the site card's question on the phone's live page too, with Next 900. The way back is an arrow with no word now.
 906. Leave no blank first tab beside a page opened in an application that had no tab yet (`asked-site-ipc.ts`, `openSearchLink`).
-907. Keep a page opened from a site card on the phone when another application's turn takes its set of tabs (`kept-tabs.ts`).
-908. Keep "Needs you" after Hand back on the phone while the site card still waits (`handBack` in `fill.ts`).
+907. Keep a page opened from a site card on a phone that only looks at it, when the person at the computer goes to another application. It stays only while the phone holds it now (`closeOtherSources` in `child-tabs.ts`).
+908. Keep "Needs you" after Hand back of the agent's own tab on the phone while the site card still waits (`handBack` in `fill.ts`).
 909. Say after Mark as applied, and on the phone, where a sent application is and what comes next, as the line of one that moved by itself does (`SentForm.tsx`).
+910. Notice a form the person sends from the page they opened to look at the employer's site. The application stays where it is now, and a later yes fills the same form again. Its tab counts as a search result, which nothing watches (`bindSource`, `job-readers.ts`).
+911. Name the field that is too long or has too many lines when Save of a CV import refuses it. The notice says to press Save again, which can't work then (`import-review.ts`, `ImportScreen.tsx`).
+912. Check where a page from the site card or the search ends up when its address redirects, as the agent's own moves do. The first address alone is checked now (`openSource` in `tab.ts`).
+913. Show the pages of an application that got the set of tabs of another one once more than five sets are open (`onShow` in `kept-tabs.ts`).

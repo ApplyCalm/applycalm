@@ -20,6 +20,8 @@ function browser(first: number) {
   /** The browser profile of each application that is not in the first one. */
   const profiles = new Map<number | undefined, string>();
   const closed: number[] = [];
+  /** The first pages beside which the person looks at another one. */
+  const looked = new Set<number>();
   let made = 0;
   const tabs = keptTabs(
     {
@@ -30,6 +32,7 @@ function browser(first: number) {
       },
       profileOf: (application) => profiles.get(application) ?? "1",
       alone: ({ page }) => !popups.has(page.id),
+      looked: ({ page }) => looked.has(page.id),
     },
     (application) => waiting.has(application),
     ({ id }) => (popups.get(id) ?? []).map(pageOf),
@@ -45,7 +48,7 @@ function browser(first: number) {
   const end = () => {
     for (const { page } of tabs.all()) tabOwners.forget(page.id);
   };
-  return { tabs, waiting, popups, shows, profiles, closed, turn, end };
+  return { tabs, waiting, popups, looked, shows, profiles, closed, turn, end };
 }
 
 void test("the next application works in the same tab until a page waits for the person there", () => {
@@ -61,6 +64,22 @@ void test("the next application works in the same tab until a page waits for the
     waiting.add(4);
     tabOwners.leaveOwner(2);
     assert.equal(turn(5), 9100);
+  } finally {
+    end();
+  }
+});
+
+void test("a page the person looks at keeps its tabs from another application's turn", () => {
+  const { tabs, looked, turn, end } = browser(9900);
+  try {
+    assert.equal(turn(1), 9900);
+    looked.add(9900);
+    assert.equal(turn(2), 9901);
+    assert.equal(tabs.of(1)?.page.id, 9900);
+    assert.equal(turn(1), 9900, "its own turn works there all the same");
+    looked.delete(9900);
+    assert.equal(turn(2), 9901);
+    assert.equal(turn(3), 9901);
   } finally {
     end();
   }

@@ -323,6 +323,17 @@ function madeTab(
   return tab;
 }
 
+/** Whether the page on show in `tab` is one the person opened to look at. */
+function looksAt(states: States, tab: BrowserTab): boolean {
+  const { tabs = [], shown = 0 } = states.get(tab) ?? {};
+  const page = tabs[shown];
+  return page !== undefined && tabOwners.sourceOf(page.id) !== undefined;
+}
+
+/** Whether they still look there: its application's next turn, or its leaving work, ends that. */
+const looksIn = (states: States) => (tab: BrowserTab) =>
+  tabOwners.ownerOf(tab.page.id) !== undefined && looksAt(states, tab);
+
 /** The tabs of the window, one set on show at a time, whose state goes to `send`. */
 function tabsOnShow(
   window: BrowserWindow,
@@ -344,7 +355,7 @@ function tabsOnShow(
     send(on);
   });
   const alone = (tab: BrowserTab) => (states.get(tab)?.tabs.length ?? 0) <= 1;
-  const sets = { open: make, close, profileOf: profiles.of, alone };
+  const sets = { open: make, close, profileOf: profiles.of, alone, looked: looksIn(states) };
   const tabs = keptTabs(sets, holdsPage, (page) => childPagesOf(page), pageUser);
   /** Shows the tabs the open application has now. Those that `stay` were on show for it already. */
   const follow = (stay = shown) => {
@@ -415,9 +426,7 @@ const keptPages = (
     follow();
     // A page the person opened to look at, as from the site card, would hide the one filled.
     const tab = tabs.of(application);
-    const { tabs: pages = [], shown = 0 } = (tab && states.get(tab)) ?? {};
-    const page = pages[shown];
-    if (page !== undefined && tabOwners.sourceOf(page.id) !== undefined) tab?.show(0);
+    if (tab !== undefined && looksAt(states, tab)) tab.show(0);
     turned();
   },
   given: (id) => tabs.given(id, id === open() ? now() : undefined),

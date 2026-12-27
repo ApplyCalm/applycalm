@@ -10,21 +10,31 @@ import type { Workspace } from "./workspace.ts";
 /** How long the lookup of the site's host may take. */
 const LOOKUP_MS = 10_000;
 
-/**
- * The address of `card`, or undefined once it waits no more or when no tab may open it. The agent
- * wrote it, so it opens on the public web alone, as the agent's own moves do (ARCHITECTURE §4.4).
- */
-export async function askedAddress(
+/** The address of `card` while it waits, when a tab may open it. */
+async function waitingAddress(
   workspace: Workspace,
   { application, domain, asked }: AskedSite,
-  resolve: Resolve,
 ): Promise<URL | undefined> {
   const waiting = await workspace(waitingAsk(Number(application)));
   if (waiting === undefined || !(await workspace(canWait(Number(application))))) return undefined;
   const { ask } = waiting;
   // The host alone cannot tell two asks apart, as in runs.ts.
   if (ask.domain !== domain.toLowerCase() || ask.at !== asked) return undefined;
-  const address = searchAddress(ask.address);
+  return searchAddress(ask.address);
+}
+
+/**
+ * The address of `card`, or undefined once it waits no more or when no tab may open it. The agent
+ * wrote it, so it has to be on the public web, as for the agent's own moves (ARCHITECTURE §4.4).
+ */
+export async function askedAddress(
+  workspace: Workspace,
+  card: AskedSite,
+  resolve: Resolve,
+): Promise<URL | undefined> {
+  const address = await waitingAddress(workspace, card);
   if (address === undefined) return undefined;
-  return (await publicOrFailed(address.href, resolve, LOOKUP_MS)) === true ? address : undefined;
+  if ((await publicOrFailed(address.href, resolve, LOOKUP_MS)) !== true) return undefined;
+  // The person may have answered during the lookup, and the page would come over the agent's.
+  return waitingAddress(workspace, card);
 }
