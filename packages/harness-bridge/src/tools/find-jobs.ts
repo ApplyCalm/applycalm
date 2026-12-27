@@ -164,6 +164,10 @@ const JobsJudgedParameters = Schema.Struct({
         description:
           "What the person lacks, or null when nothing. A job that is out needs it, as its reason.",
       }),
+      cv: Schema.NullOr(Schema.Int).annotate({
+        description:
+          "The id of the CV in the task that fits the job best, or null with no CV there.",
+      }),
     }),
     JOBS_MAX,
   ).check(Schema.isMinLength(1)),
@@ -182,18 +186,20 @@ const JobsJudgedTool = Tool.make("ac_jobs_judged", {
 
 export const JudgeToolkit = Toolkit.make(JobsJudgedTool);
 
-/** The jobs to judge, the first of them number 1 to the agent, and where the verdicts go. */
+/** The jobs to judge, the first of them number 1 to the agent, the CVs to pick from, and where the verdicts go. */
 export interface JudgeRun {
   readonly jobs: readonly { readonly id: number; readonly words: string }[];
+  /** The ids of the person's CVs. Any other the agent names counts as none. */
+  readonly cvs: readonly number[];
   readonly keep: (judged: ReadonlyMap<number, JudgedJob>) => void;
 }
 
-export function judgeHandlers({ jobs, keep }: JudgeRun) {
+export function judgeHandlers({ jobs, cvs, keep }: JudgeRun) {
   return JudgeToolkit.toLayer({
     ac_jobs_judged: (given) => {
       const judged = new Map<number, JudgedJob>();
       let unproven = 0;
-      for (const { job, verdict, fits, gap } of given.jobs) {
+      for (const { job, verdict, fits, gap, cv } of given.jobs) {
         const known = jobs[job - 1];
         if (known === undefined) continue;
         const said = provenIn(known.words);
@@ -206,6 +212,7 @@ export function judgeHandlers({ jobs, keep }: JudgeRun) {
           verdict: stands ? verdict : "look",
           fits: fit ?? null,
           gap: lack ?? null,
+          cv: cv !== null && cvs.includes(cv) ? cv : null,
         });
         unproven += said.unproven();
       }

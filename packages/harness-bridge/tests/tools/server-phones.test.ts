@@ -39,7 +39,7 @@ const servers = (folder: string): (() => Promise<ToolServer>)[] => {
   return [
     () => startImportTools({ files: [], propose: nothing }),
     () => startListTools({ page: listedPage(EMPTY, new Map()), wishes: [], keep: nothing }),
-    () => startJudgeTools({ jobs: [], keep: nothing }),
+    () => startJudgeTools({ jobs: [], cvs: [], keep: nothing }),
     () => startTailorTools({ cv: CV, citable: new Set(), propose: nothing }),
     () => startFitTools(scope, nothing, HELPERS),
     () => startRunTools(scope, BROWSER, { answered: nothing, handedOver: nothing, site: nothing }),

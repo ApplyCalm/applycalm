@@ -180,13 +180,25 @@ const FIT_COMPACT_PROMPT =
   "Summarise the job, the CVs read and the CV proposed, with each one's id, for the next turn." +
   KEEP_BOTH;
 
+const PICKED = [
+  "The person already chose the CV for this job, from its row in a list. That row named what they lack, which is gap under picked in the data, or null when it named nothing.",
+  "The posting here is the full one. When it demands something the profile lacks that the row did not name, give it as newGap in ac_resume_propose, in one short line in the person's language, and ApplyCalm asks them again. Otherwise leave newGap out.",
+];
+
+/** What the fit turn is told. `picked` is there once the person chose the CV from a list of jobs. */
+export interface ToldForFit extends ToldAfterSite {
+  /** The gap the job's row in that list named, or null when it named none. */
+  readonly picked?: { readonly gap: string | null };
+}
+
 /**
  * The turn after the person confirmed the site, or after a route with no site to confirm: the
  * agent proposes one of the person's CVs for the job `job` the first turn recorded (ARCHITECTURE
  * §7, step 2). Each turn is a new thread, so the job goes with it.
  */
-export function fitTurn(job: JobRecord, { pictures, ...told }: ToldAfterSite) {
-  const turn = askedWith({ job, ...told }, pictures, ["Propose the CV for this job."]);
+export function fitTurn(job: JobRecord, { pictures, ...told }: ToldForFit) {
+  const ask = ["Propose the CV for this job.", ...(told.picked === undefined ? [] : PICKED)];
+  const turn = askedWith({ job, ...told }, pictures, ask);
   return { prompt: FIT_PROMPT, compactPrompt: FIT_COMPACT_PROMPT, ...turn };
 }
 
