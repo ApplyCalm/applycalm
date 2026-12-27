@@ -948,6 +948,17 @@
     "cv": "السير الذاتية",
     "answers": "الإجابات المحفوظة",
     "settings": "الإعدادات",
+    "signs": {
+      "needYou_zero": "لا طلبات بانتظارك",
+      "needYou_one": "طلب واحد بانتظارك",
+      "needYou_two": "طلبان بانتظارك",
+      "needYou_few": "{{applications}} طلبات بانتظارك",
+      "needYou_many": "{{applications}} طلبًا بانتظارك",
+      "needYou_other": "{{applications}} طلب بانتظارك",
+      "agentWorks": "الوكيل يعمل الآن",
+      "missing": "لم يجد ApplyCalm برنامج {{name}} الذي تستخدمه الطلبات الجديدة",
+      "signedOut": "لم تسجّل الدخول إلى {{name}} الذي تستخدمه الطلبات الجديدة"
+    },
     "workingOn": "قيد العمل",
     "settled": "انتهت متابعتها",
     "unread": "غير مقروء",

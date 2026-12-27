@@ -948,6 +948,13 @@
     "cv": "CVs",
     "answers": "Saved answers",
     "settings": "Settings",
+    "signs": {
+      "needYou_one": "{{applications}} application needs you",
+      "needYou_other": "{{applications}} applications need you",
+      "agentWorks": "The agent is working",
+      "missing": "ApplyCalm can’t find {{name}}, which new applications use",
+      "signedOut": "{{name}}, which new applications use, is signed out"
+    },
     "workingOn": "Working on",
     "settled": "Settled",
     "unread": "Unread",

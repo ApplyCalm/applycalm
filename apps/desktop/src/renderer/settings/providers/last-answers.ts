@@ -72,6 +72,10 @@ export function detailsKept(
   return same ? last : next;
 }
 
+/** The path the person set for the tool of `key`. A setup with none runs its provider's tool. */
+export const savedPath = (settings: Settings, key: ToolKey): string =>
+  toolSetupOf(settings, key).path ?? toolSetupOf(settings, providerOfKey(key) ?? key).path ?? "";
+
 /** `views` are the checks of this visit, by the row's key. */
 export function useLastAnswers(
   settings: Settings,
@@ -81,9 +85,7 @@ export function useLastAnswers(
   const [details, keep] = useState<Details>({});
   const kept = detailsKept(details, views, (key) => showsDetails(settings, accountOfKey(key)));
   if (kept !== details) keep(kept);
-  // A setup with no path of its own runs its provider's tool.
-  const pathOf = (key: ToolKey) =>
-    toolSetupOf(settings, key).path ?? toolSetupOf(settings, providerOfKey(key) ?? key).path ?? "";
+  const pathOf = (key: ToolKey) => savedPath(settings, key);
   return {
     toolOf: (key) => lastTool(known, key, pathOf(key)),
     codexOf: (key) => {
