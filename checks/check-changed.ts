@@ -15,9 +15,10 @@ const TEST = /\.test\.tsx?$/;
 const GUARD = "packages/browser-engine/tests/guard/";
 /** A file a test names in its text, less the steps up to it, which it reads or starts by its path. */
 const NAMED = /["'`/](?:\.{1,2}\/)*((?:[\w@.-]+\/)*[\w@-][\w@.-]*\.\w+)["'`]/g;
+const FROM_HERE = /new URL\([^;]{0,200}?import\.meta\.url,?\s*\)/g;
 const NAMES = /^checks\/|\/(scripts|tests)\//;
 const SOURCES = /^(apps|packages)\/[^/]+\/src\//;
-/** The tests that read whole folders, with the files they read. */
+/** The tests, and what tests use, that read any file of a folder, with the files they read. */
 export const READERS: ReadonlyMap<string, RegExp> = new Map([
   ["apps/desktop/tests/main/electron-security.test.ts", SOURCES],
   ["apps/desktop/tests/scripts/guard-suite.test.ts", /^apps\/desktop\/tests\/e2e\//],
@@ -26,6 +27,10 @@ export const READERS: ReadonlyMap<string, RegExp> = new Map([
   ["packages/browser-engine/tests/pictures.test.ts", SOURCES],
   ["packages/browser-engine/tests/remote-press.test.ts", SOURCES],
   ["packages/core/tests/phone-link/shared-files.test.ts", /^packages\/core\/src\/phone-link\//],
+  [
+    "packages/harness-bridge/tests/codex/replay.ts",
+    /^packages\/harness-bridge\/tests\/fixtures\/codex\//,
+  ],
 ]);
 
 export type Imports = ReadonlyMap<string, readonly string[]>;
@@ -63,10 +68,9 @@ export function importsOf(
     const own = imports
       .filter(({ path }) => /^(\.|@applycalm\/)/.test(path))
       .map(({ path }) => relative(real, Bun.resolveSync(path, join(root, file, ".."))));
-    return [
-      ...own.map((path) => path.split(sep).join("/")),
-      ...(NAMES.test(file) ? named(text) : []),
-    ];
+    // The app's own code names many files, and uses those it finds from its own place.
+    const others = named(NAMES.test(file) ? text : (text.match(FROM_HERE) ?? []).join("\n"));
+    return [...own.map((path) => path.split(sep).join("/")), ...others];
   };
   return new Map(sources.map((file) => [file, pathsIn(file)]));
 }
