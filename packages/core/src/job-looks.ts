@@ -57,6 +57,8 @@ export interface ReadPage {
   readonly total: number | null;
   /** How many jobs of the page have no link of their own. */
   readonly unlinked: number;
+  /** Whether the agent gave as many as it may, so the page can have more. */
+  readonly full: boolean;
 }
 
 const StoredJob = Schema.Struct({

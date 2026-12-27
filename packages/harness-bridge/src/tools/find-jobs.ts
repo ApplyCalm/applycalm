@@ -31,15 +31,22 @@ const ListedFact = Schema.Struct({
   quote: named(300).annotate({ description: "The job's own words for it, copied from its row." }),
 });
 
+const WishAnswer = Schema.Struct({
+  holds: Holds,
+  quote: text(300).annotate({
+    description: "For a no, the row's own words against the wish, copied. Else empty.",
+  }),
+});
+
 const ListedJob = Schema.Struct({
   link: Schema.Int.annotate({ description: "The number in brackets of the job's own link." }),
   title: named(300),
   company: text(200),
   place: text(200),
   pay: text(200),
-  wishes: atMost(Holds, 12).annotate({
+  wishes: atMost(WishAnswer, 12).annotate({
     description:
-      "One answer for each of the person's wishes, in their order: yes or no only when the row says so, else unknown.",
+      "One answer for each of the person's wishes, in their order: yes or no only when the row says so, else unknown. ApplyCalm takes a no whose words the row does not hold as unknown.",
   }),
   facts: atMost(ListedFact, 8),
 });
@@ -85,12 +92,14 @@ export interface ListRun {
 /** Keeps the parts a row says, and counts the ones it does not. */
 function provenIn(words: string) {
   let unproven = 0;
-  const proven = (part: string) => {
-    if (part === "" || says(words, part)) return true;
+  /** Whether the row holds `quote`, which an empty one never proves. */
+  const quoted = (quote: string) => {
+    if (says(words, quote)) return true;
     unproven += 1;
     return false;
   };
-  return { proven, unproven: () => unproven };
+  const proven = (part: string) => part === "" || quoted(part);
+  return { proven, quoted, unproven: () => unproven };
 }
 
 /** The jobs of `listed` that stand on the page, each with what its own row says of it. */
@@ -111,7 +120,12 @@ function provenJobs({ page, wishes }: ListRun, listed: JobsListed) {
       place: shown(place),
       pay: shown(pay),
       words: row,
-      wishes: Object.fromEntries(wishes.map((wish, at) => [wish, answers[at] ?? "unknown"])),
+      wishes: Object.fromEntries(
+        wishes.map((wish, at) => {
+          const { holds = "unknown", quote = "" } = answers[at] ?? {};
+          return [wish, holds === "no" && !said.quoted(quote) ? "unknown" : holds];
+        }),
+      ),
       facts: facts.filter(({ quote }) => said.proven(quote)),
     });
     unproven += said.unproven();
@@ -138,7 +152,8 @@ export function listHandlers(run: ListRun) {
       taken = true;
       const known = new Set(jobs.flatMap(({ facts }) => facts.map(({ label }) => label)));
       const questions = listed.questions.filter((label) => known.has(label));
-      run.keep({ jobs, questions, total: listed.total, unlinked: listed.unlinked });
+      const { total, unlinked } = listed;
+      run.keep({ jobs, questions, total, unlinked, full: listed.jobs.length >= JOBS_MAX });
       return Effect.succeed({ kept: jobs.length, unproven });
     },
   });

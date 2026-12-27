@@ -160,7 +160,7 @@ const LISTS: Record<Language, readonly Listed[]> = {
 };
 export const jobsOf = (language: Language) => LISTS[language];
 
-/** The turn that reads the list, with the same answer for each of the `wishes`. */
+/** The turn that reads the list, with the same answer for each of the `wishes`, a no by its place. */
 export const listedTurn = (
   jobs: readonly Pick<Listed, "title" | "company" | "place" | "pay" | "facts">[],
   wishes: readonly Holds[],
@@ -172,7 +172,8 @@ export const listedTurn = (
       name: "ac_jobs_listed",
       arguments: {
         jobs: jobs.map(({ title, company, place, pay = "", facts = [] }, at) => {
-          const row = { link: at + 1, title, company, place, pay, wishes, facts };
+          const answers = wishes.map((holds) => ({ holds, quote: holds === "no" ? place : "" }));
+          const row = { link: at + 1, title, company, place, pay, wishes: answers, facts };
           return row;
         }),
         questions,
