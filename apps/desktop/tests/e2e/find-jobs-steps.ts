@@ -223,10 +223,13 @@ export async function openList(page: Page, say: Say, address: string): Promise<v
   await shown(page.locator("[data-part=find-here]:not(:disabled)"), { timeout: STEP_MS });
 }
 
+/** The card a site gets before its first list is read, in the pane beside the page. */
+export const listCard = (page: Page) => page.locator("[data-part=site-card]");
+
 /** Presses Find jobs here for the first time on the site, and says yes to its card. */
 export async function pressAndAgree(page: Page, say: Say): Promise<void> {
   await findHere(page, say).click();
-  const yes = page.getByRole("dialog").getByRole("button", { name: say("findJobs.site.yes") });
+  const yes = listCard(page).getByRole("button", { name: say("findJobs.site.yes") });
   await shown(yes, { timeout: STEP_MS });
   await yes.click();
 }

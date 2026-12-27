@@ -8,7 +8,7 @@ import { WISH_MAX } from "../../shared/find-jobs.ts";
 import { count } from "../format.ts";
 import { useLocale } from "../i18n.ts";
 import { BOX, BOX_AT_REST, FIELD, FOOT } from "../workspace/composer-look.ts";
-import { ADD_CHIP, ADD_ITEM, Chip, Chips } from "./Chips.tsx";
+import { ADD_CHIP, ADD_ITEM, Chip, ChipOff, Chips } from "./Chips.tsx";
 import type { Sought } from "./use-sought.ts";
 
 // Named once, so a word that does not fit takes the focus back at no other press on the page.
@@ -103,17 +103,14 @@ function Trouble({ why }: { readonly why: Sought["trouble"] }) {
 
 export function StartBox({ sought, onSend, sending }: StartBoxProps) {
   const { t } = useTranslation();
-  const { wishes, fromProfile, setWishes, text, trouble, join } = sought;
-  const ready = !sending && (text.trim() !== "" || wishes.length > 0);
+  const { chips, press, add, text, trouble, all } = sought;
+  const ready = !sending && (text.trim() !== "" || chips.some(({ on }) => on));
   const send = () => {
-    const all = ready ? join(text) : undefined;
-    if (all !== undefined && all.length > 0) onSend(all);
+    const wishes = ready ? all() : undefined;
+    if (wishes !== undefined && wishes.length > 0) onSend(wishes);
   };
-  const add = (more: string) => {
-    const all = join(more);
-    if (all !== undefined) setWishes(all);
-    return all !== undefined;
-  };
+  const off = chips.some(({ on }) => !on);
+  const untouched = chips.length > 0 && chips.every(({ kind, on }) => kind !== "own" && on);
   return (
     <section aria-labelledby="find-ask" className="flex flex-col gap-3">
       <h2 id="find-ask" className="text-heading font-medium">
@@ -140,16 +137,16 @@ export function StartBox({ sought, onSend, sending }: StartBoxProps) {
       </form>
       <Trouble why={trouble} />
       <p className="text-small text-ink-muted">
-        {fromProfile ? t("findJobs.fromProfile") : t("findJobs.yours")}
+        {untouched ? t("findJobs.fromProfile") : off ? t("findJobs.someOff") : t("findJobs.yours")}
       </p>
       <Chips label={t("findJobs.yours")}>
-        {wishes.map((wish) => (
-          <Chip
-            key={wish}
-            name={wish}
-            onRemove={() => setWishes(wishes.filter((each) => each !== wish))}
-          />
-        ))}
+        {chips.map((chip) =>
+          chip.on ? (
+            <Chip key={chip.text} name={chip.text} onRemove={() => press(chip)} />
+          ) : (
+            <ChipOff key={chip.text} name={chip.text} onAdd={() => press(chip)} />
+          ),
+        )}
         <AddChip onAdd={add} />
       </Chips>
     </section>

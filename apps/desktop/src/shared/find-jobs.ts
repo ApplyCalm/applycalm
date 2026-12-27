@@ -136,7 +136,13 @@ export type LookRefused = typeof Refused.Type;
 const LookStartedSchema = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("looking"), search: SearchIdSchema }),
   /** The person has not said yes to lists on this site yet. */
-  Schema.Struct({ kind: Schema.Literal("ask"), site: Schema.String }),
+  Schema.Struct({
+    kind: Schema.Literal("ask"),
+    site: Schema.String,
+    /** The page on show, in its own words. */
+    title: Schema.String,
+    address: Schema.String,
+  }),
   Schema.Struct({ kind: Schema.Literal("refused"), why: Refused }),
   /** Another list is still being read. */
   Schema.Struct({ kind: Schema.Literal("busy"), search: SearchIdSchema }),
@@ -150,6 +156,10 @@ export const SetWishSchema = Schema.Struct({
   on: Schema.Boolean,
 });
 export type SetWish = typeof SetWishSchema.Type;
+
+/** One more thing the person looks for in a list read before. */
+export const AddWishSchema = Schema.Struct({ search: SearchIdSchema, text: WishText });
+export type AddWish = typeof AddWishSchema.Type;
 
 export const SetFilterSchema = Schema.Struct({
   search: SearchIdSchema,
@@ -194,6 +204,7 @@ export const FIND_CHANNELS = {
   confirm: "find:confirm",
   stop: "find:stop",
   setWish: "find:wish",
+  addWish: "find:add-wish",
   setFilter: "find:filter",
   open: "find:open",
   start: "find:start",
@@ -216,6 +227,8 @@ export interface FindBridge {
   readonly confirmLook: (search: string) => Promise<LookStarted>;
   readonly stopLook: (search: string) => Promise<void>;
   readonly setLookWish: (set: SetWish) => Promise<void>;
+  /** Adds something to look for, and compares every job of the list again. */
+  readonly addLookWish: (add: AddWish) => Promise<LookStarted>;
   readonly setLookFilter: (set: SetFilter) => Promise<void>;
   /** Opens a job's own page or the list's in the browser, or gives false when it did not open. */
   readonly openLookJob: (job: JobRowId) => Promise<boolean>;

@@ -14,6 +14,7 @@ export type PageRead =
 /** The page on show as the person presses Find jobs here. */
 export interface OpenPage {
   readonly address: string;
+  readonly title: string;
   /** The browser profile it is open in. */
   readonly profile: string;
   /** Whether a turn of an application's agent works in it now. */
@@ -26,8 +27,8 @@ export interface OpenPage {
 
 /**
  * What the page shows now, without the rows of the jobs the search `had`. Pressing Next page or
- * Load more would come here, between one read and the next. A page or a frame that goes while it is read fails the read, which the person can press
- * for again, and `failed` hears of it.
+ * Load more would come here, between one read and the next. A page or a frame that goes meanwhile
+ * fails the read, which the person can press for again, and `failed` hears of it.
  */
 export async function readList(
   reader: Pick<PageReader, "aside">,

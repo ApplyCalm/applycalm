@@ -82,7 +82,7 @@ export function FindScreen({
   };
   /** What the person wrote goes along, and with nothing written the browser opens by itself. */
   const openSite = () => {
-    const wishes = sought.join(sought.text);
+    const wishes = sought.all();
     if (wishes?.length === 0) location.hash = lookHash(NEW_LOOK);
     else if (wishes !== undefined) void save(wishes);
   };

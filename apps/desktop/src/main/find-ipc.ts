@@ -14,6 +14,7 @@ import { Effect, Schema } from "effect";
 import { CHANNELS } from "../shared/bridge.ts";
 import { profileOr } from "../shared/browser-profiles.ts";
 import {
+  AddWishSchema,
   FIND_CHANNELS,
   JobRowIdSchema,
   LookHereSchema,
@@ -125,6 +126,7 @@ export function serveFinds(window: BrowserWindow, services: FindServices): Serve
     return answer;
   });
   handle(window, FIND_CHANNELS.judge, SearchIdSchema, flow.judge);
+  handle(window, FIND_CHANNELS.addWish, AddWishSchema, flow.addWish);
   handle(window, FIND_CHANNELS.confirm, SearchIdSchema, flow.confirm);
   handle(window, FIND_CHANNELS.stop, SearchIdSchema, flow.stop);
   serveChoices(window, workspace, changed);

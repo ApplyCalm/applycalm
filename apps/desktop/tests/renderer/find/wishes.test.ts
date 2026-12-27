@@ -5,7 +5,7 @@ import { createInstance } from "i18next";
 import ar from "../../../locales/ar/app.json" with { type: "json" };
 import en from "../../../locales/en/app.json" with { type: "json" };
 import { WISH_MAX, WISHES_MAX } from "../../../src/shared/find-jobs.ts";
-import { partsOf, wishesOf, withWishes } from "../../../src/renderer/find/wishes.ts";
+import { chipsOf, partsOf, wishesOf, withWishes } from "../../../src/renderer/find/wishes.ts";
 
 const i18n = createInstance();
 await i18n.init({
@@ -35,6 +35,30 @@ void test("the job preferences give one wish for the role, one for the place and
   ]);
   assert.deepEqual(wishesOf({ roles: [], places: [], remote: false }, tongue("en")), []);
   assert.deepEqual(wishesOf(undefined, tongue("en")), []);
+});
+
+void test("written words switch the profile's role and place off, and one press puts each back", () => {
+  const salary = { low: 70_000, currency: "EUR", per: "year" as const };
+  const given = { roles: ["Office manager"], places: ["Vienna"], remote: false, salary };
+  const on = (said: Partial<Parameters<typeof chipsOf>[2]>) =>
+    chipsOf(given, tongue("en"), { own: [], writes: false, switched: new Map(), ...said })
+      .filter((chip) => chip.on)
+      .map(({ text }) => text);
+  const [role = "", place = "", pay = ""] = wishesOf(given, tongue("en"));
+  assert.deepEqual(on({}), [role, place, pay]);
+  assert.deepEqual(on({ writes: true, own: ["no agencies"] }), [pay, "no agencies"]);
+  assert.deepEqual(on({ writes: true, switched: new Map([[place, true]]) }), [place, pay]);
+  assert.deepEqual(on({ switched: new Map([[pay, false]]) }), [role, place]);
+  // Each stays in view, and one written once more stands once.
+  const all = chipsOf(given, tongue("en"), { own: [role], writes: true, switched: new Map() });
+  assert.deepEqual(
+    all.map(({ text, kind }) => [text, kind]),
+    [
+      [role, "role"],
+      [place, "place"],
+      [pay, "pay"],
+    ],
+  );
 });
 
 void test("a comma inside a number of any script parts nothing", () => {

@@ -3,6 +3,7 @@
 // the pane, since the browser's page beside it is a native view that covers what the app draws.
 import { type ReactNode, use, useCallback, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { BesidePage } from "../find/SiteCard.tsx";
 import { PaneDragContext } from "../frame/pane-drag.ts";
 import { useAgentLayout } from "../frame/pane-store.ts";
 import { AGENT, agentMax } from "../frame/pane-widths.ts";
@@ -92,7 +93,7 @@ export function AgentPane({ children }: { readonly children: ReactNode }) {
       className="relative flex shrink-0 flex-col border-e border-line"
       style={{ width }}
     >
-      {children}
+      <BesidePage>{children}</BesidePage>
       <div
         data-part="agent-edge"
         role="separator"

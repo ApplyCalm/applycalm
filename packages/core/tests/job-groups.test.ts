@@ -29,11 +29,12 @@ void test("a job that has every wish and was judged a fit is a good fit", () => 
 void test("a fact the posting does not state makes a job worth a look, and names what is missing", () => {
   const silent = job({ wishes: { [REMOTE]: "yes", [PAY]: "unknown" } });
   assert.deepEqual(groupOf(silent, WISHES, []), { group: "look", missing: [PAY] });
-  // A wish the reading never answered is as unknown as one it could not.
-  assert.deepEqual(groupOf(job({ wishes: {} }), WISHES, []), {
-    group: "look",
-    missing: [REMOTE, PAY],
-  });
+});
+
+void test("the verdict alone decides on a wish added after the page was read", () => {
+  const added = [...WISHES, { text: "Four days a week", on: true }];
+  assert.deepEqual(groupOf(job(), added, []), { group: "good" });
+  assert.deepEqual(groupOf(job({ verdict: "look" }), added, []), { group: "look", missing: [] });
 });
 
 void test("a job nobody judged yet is worth a look, with nothing missing", () => {

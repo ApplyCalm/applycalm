@@ -66,7 +66,8 @@ export function groupOf(
   const filter = filters.find((each) => leavesOut(each, job));
   if (filter !== undefined) return { group: "out", because: filter };
   if (job.verdict === "out") return { group: "out", because: "judged" };
-  const missing = sought.filter((text) => job.wishes[text] !== "yes");
+  // One the person added after the page was read has no answer here. The verdict weighs it.
+  const missing = sought.filter((text) => job.wishes[text] === "unknown");
   return job.verdict === "good" && missing.length === 0
     ? { group: "good" }
     : { group: "look", missing };

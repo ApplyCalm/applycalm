@@ -23,6 +23,8 @@ export const findBridge: FindBridge = {
     parseLookStarted(await ipcRenderer.invoke(FIND_CHANNELS.confirm, search)),
   stopLook: (search) => done(FIND_CHANNELS.stop, search),
   setLookWish: (set) => done(FIND_CHANNELS.setWish, set),
+  addLookWish: async (add) =>
+    parseLookStarted(await ipcRenderer.invoke(FIND_CHANNELS.addWish, add)),
   setLookFilter: (set) => done(FIND_CHANNELS.setFilter, set),
   openLookJob: (job) => answeredTrue(FIND_CHANNELS.open, job),
   startChosen: async (chosen) =>

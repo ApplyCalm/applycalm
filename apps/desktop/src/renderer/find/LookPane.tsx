@@ -1,6 +1,6 @@
 // The pane of one search: its head, what it has to say, the one question, the list and its foot.
 import { JOBS_MAX } from "@applycalm/core/job-groups";
-import { Button } from "@applycalm/ui";
+import { Button, FOCUS } from "@applycalm/ui";
 import { ListPlus } from "lucide-react";
 import { use, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -12,6 +12,7 @@ import { useFrameData } from "../frame/frame-data.ts";
 import { SaveNotice } from "../frame/SaveNotice.tsx";
 import { useLocale } from "../i18n.ts";
 import { FindHereContext } from "./find-here.ts";
+import { lookHash } from "./find-route.ts";
 import { foundList, type FoundList } from "./found-list.ts";
 import { JobGroup, LeftOut, type RowActions } from "./JobRows.tsx";
 import { type LookActions, useLookActions } from "./look-actions.ts";
@@ -70,11 +71,16 @@ function Trouble({ actions }: { readonly actions: LookActions }) {
   const { t } = useTranslation();
   const { trouble, dismiss } = actions;
   if (trouble === undefined) return null;
-  const words = {
-    save: t("findJobs.look.saveFailed"),
-    open: t("findJobs.look.openFailed"),
-    busy: t("findJobs.here.busy"),
-  };
+  if (typeof trouble === "object")
+    return (
+      <SaveNotice onDismiss={dismiss}>
+        <span className="me-1">{t("findJobs.here.busy")}</span>
+        <a href={lookHash(trouble.busy)} className={`rounded-chip text-link underline ${FOCUS}`}>
+          {t("findJobs.here.busyOpen")}
+        </a>
+      </SaveNotice>
+    );
+  const words = { save: t("findJobs.look.saveFailed"), open: t("findJobs.look.openFailed") };
   return <SaveNotice onDismiss={dismiss}>{words[trouble]}</SaveNotice>;
 }
 
@@ -82,12 +88,14 @@ function Foot({ chosen, onStart }: { readonly chosen: number; readonly onStart: 
   const { t } = useTranslation();
   const locale = useLocale();
   const n = count(chosen, locale);
+  const picked =
+    chosen === CHOSEN_MAX
+      ? t("findJobs.look.chosenMost", { n })
+      : t("findJobs.look.chosen", { count: chosen, n });
   return (
     <footer className="flex shrink-0 items-center justify-between gap-3 border-t border-line px-4 py-3">
       <p role="status" className="text-small">
-        {chosen === 0
-          ? t("findJobs.look.choose", { max: count(CHOSEN_MAX, locale) })
-          : t("findJobs.look.chosen", { count: chosen, n })}
+        {chosen === 0 ? t("findJobs.look.choose", { max: count(CHOSEN_MAX, locale) }) : picked}
       </p>
       <Button kind="main" disabled={chosen === 0} aria-haspopup="dialog" onClick={onStart}>
         {chosen === 0
@@ -140,7 +148,8 @@ function Groups({ look, list, rows }: GroupsProps) {
     <>
       <JobGroup name={t("findJobs.look.good")} rows={list.good} actions={rows} />
       <JobGroup name={t("findJobs.look.worth")} rows={list.look} actions={rows} />
-      <LeftOut rows={list.out} actions={rows} />
+      <JobGroup name={t("findJobs.look.open")} rows={list.open} actions={rows} />
+      <LeftOut rows={list.out} actions={rows} alone={list.out.length === jobs.length} />
       <MoreJobs look={look} />
       {unlinked === 0 || jobs.length === 0 ? null : (
         <p className="px-4 py-3 text-small text-ink-muted">
@@ -179,7 +188,7 @@ export function LookPane({ look, settings, cover }: LookPaneProps) {
       <div
         aria-label={t("findJobs.look.list")}
         role="group"
-        className="min-h-0 flex-1 overflow-y-auto"
+        className="min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]"
       >
         <div className="flex flex-col gap-3 px-4 pt-4 empty:hidden">
           {made === undefined ? null : <Begun made={made} onDismiss={() => setMade(undefined)} />}

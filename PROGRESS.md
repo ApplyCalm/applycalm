@@ -30,6 +30,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 ## Log
 
 - 2026-12-27 A socket a page opens for the agent's press waits for Send it, as a request does. A page that had opened one to the same site keeps its live updates, and of a page's tries of one socket only the newest goes. A job list with cards kept back for its button is a list. Its cases fail on the version before each fix. A page that joins while a press is prepared is asked for sockets too.
+- 2026-12-27 Find jobs for a first use: numbered steps with the sites used before, the site's card beside its page, reasons on what is left out, jobs not compared yet under a heading of their own, and a wish of the person's own as a filter.
 - 2026-12-27 Find jobs reads a long list on: "Read 40 more" takes the next jobs of the same page, with how many of its jobs were read, and a page read to its end points to the site's next page.
 - 2026-12-27 Find jobs takes a "no" to something the person looks for only with the row's own words against it, else it counts as not said.
 - 2026-12-27 Fixed the second review of Find jobs: the turn after a CV that goes as it is keeps the account, the line and the press it was started with, a list stays on show in its browser profile, and a page that goes away offers Try again.
@@ -58,4 +59,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-27 The phone's card of a stopped run says what to do next: a button for the sheet that takes a job link, when a usage limit resets, or where on the computer to sign in.
 - 2026-12-27 The phone has the person's CVs: a tab with each one and its first page, its pages, a form that changes it, the choice of the file employers get, and its removal after a question. Nothing goes over a change made on the computer that the phone has not shown, and the form keeps what the person typed beside it.
 - 2026-12-27 The commit check finds the tests linked to a change also in a second folder reached by a link, as a temporary folder on macOS is. Its own test failed on such a folder and stopped commits that had nothing to do with it. The test needs no special rights on Windows.
-- 2026-12-27 Two tests of what a read remembers now fail when it keeps two, three or five texts, or ignores the buttons that open a list, as the council's second round on [#535](https://github.com/ApplyCalm/applycalm/pull/535) asked. A second test of OpenCode no longer waits on a folder watch.

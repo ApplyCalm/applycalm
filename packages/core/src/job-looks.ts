@@ -348,6 +348,24 @@ export const setWish = (search: number, text: string, on: boolean) =>
     `;
   });
 
+/** Adds a wish to a list read before. Every job is judged again, as nobody weighed it yet. */
+export const addWish = (search: number, text: string) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const adding = Effect.gen(function* () {
+      const { wishes } = yield* storedLook(search);
+      if (wishes.some((wish) => wish.text === text)) {
+        yield* setWish(search, text, true);
+        return;
+      }
+      const wishes_json = JSON.stringify([...wishes, { text, on: true }]);
+      yield* sql`UPDATE job_looks SET ${sql.update({ wishes_json })} WHERE search_id = ${search}`;
+      const open = { verdict: null, fits_json: null, gap_json: null, cv_id: null };
+      yield* sql`UPDATE found_jobs SET ${sql.update(open)} WHERE search_id = ${search}`;
+    });
+    yield* sql.withTransaction(adding);
+  });
+
 /** Sets what the person says about jobs with a fact, in place of what they said before. */
 export const setFilter = (search: number, filter: Filter) =>
   Effect.gen(function* () {

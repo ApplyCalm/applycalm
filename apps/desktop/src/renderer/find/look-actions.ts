@@ -4,7 +4,8 @@ import type { Look, LookStarted, SetFilter } from "../../shared/find-jobs.ts";
 import { FindHereContext } from "./find-here.ts";
 import type { Chip, Offer } from "./found-list.ts";
 
-type Trouble = "save" | "open" | "busy";
+/** `busy` is the search whose list is still being read. */
+type Trouble = "save" | "open" | { readonly busy: string };
 
 export interface LookActions {
   readonly trouble: Trouble | undefined;
@@ -16,6 +17,8 @@ export interface LookActions {
   readonly confirm: () => void;
   readonly takeOff: (chip: Chip) => void;
   readonly offer: (offer: Offer) => void;
+  /** Adds something to look for, which compares every job again. */
+  readonly addWish: (text: string) => void;
   /** Answers the question about the jobs with `label`. */
   readonly answer: (label: string, keep: SetFilter["keep"]) => void;
   readonly openPage: () => void;
@@ -35,7 +38,10 @@ export function useLookActions({ id: search }: Look, unjudged: number): LookActi
   }, []);
   const save = (change: Promise<void>) => run("save", () => change.then(() => undefined));
   const goOn = (start: Promise<LookStarted>) =>
-    run("save", async () => ((await start).kind === "busy" ? "busy" : undefined));
+    run("save", async () => {
+      const result = await start;
+      return result.kind === "busy" ? { busy: result.search } : undefined;
+    });
   const open = (job: string | null) =>
     run("open", async () =>
       (await window.applycalm.openLookJob({ search, job })) ? undefined : "open",
@@ -59,6 +65,7 @@ export function useLookActions({ id: search }: Look, unjudged: number): LookActi
     confirm: () => goOn(window.applycalm.confirmLook(search)),
     takeOff: (chip) => ("wish" in chip ? wish(chip.wish, false) : filter(chip.label, "show")),
     offer: (offer) => ("wish" in offer ? wish(offer.wish, true) : filter(offer.label, offer.keep)),
+    addWish: (text) => goOn(window.applycalm.addLookWish({ search, text })),
     answer: filter,
     openPage: () => open(null),
     openJob: open,

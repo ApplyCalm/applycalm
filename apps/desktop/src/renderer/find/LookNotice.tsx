@@ -5,11 +5,9 @@ import {
   CircleAlert,
   CircleStop,
   FileSearch,
-  Globe,
   ListChecks,
   RotateCcw,
   Scale,
-  SearchCheck,
   UserRound,
   X,
 } from "lucide-react";
@@ -22,31 +20,7 @@ import { useLocale } from "../i18n.ts";
 import { PageLink } from "../workspace/PageLink.tsx";
 import type { FoundList } from "./found-list.ts";
 import type { LookActions } from "./look-actions.ts";
-
-/** The way to a list, before any page is read. */
-export function NewSteps() {
-  const { t } = useTranslation();
-  const steps = [
-    { icon: Globe, text: t("findJobs.state.newSite") },
-    { icon: ListChecks, text: t("findJobs.state.newList") },
-    { icon: SearchCheck, text: t("findJobs.state.newPress") },
-  ];
-  return (
-    <section aria-labelledby="find-steps" className="flex flex-col gap-4">
-      <h2 id="find-steps" className="text-heading font-medium">
-        {t("findJobs.state.newTitle")}
-      </h2>
-      <ol className="flex flex-col gap-3 text-body">
-        {steps.map(({ icon, text }) => (
-          <li key={text} className="flex items-start gap-3">
-            <Icon icon={icon} className="mt-0.5 text-ink-muted" />
-            <span className="min-w-0 flex-1">{text}</span>
-          </li>
-        ))}
-      </ol>
-    </section>
-  );
-}
+import { NewSteps } from "./NewSteps.tsx";
 
 interface NoticeProps {
   readonly look: Look;
@@ -85,6 +59,7 @@ function OwnProblem({ look, problem, actions, list }: NoticeProps & { readonly p
         <p className="text-small text-ink-muted">
           {t("findJobs.state.noLinks", { count: unlinked, n: count(unlinked, locale) })}
         </p>
+        <PageLink to="workspace/new" words={t("findJobs.here.one")} />
       </Notice>
     );
   if (problem === "noList")
@@ -144,7 +119,7 @@ export function LookNotice(props: NoticeProps) {
   const { t } = useTranslation();
   const locale = useLocale();
   const { stage, problem, provider } = look;
-  const { unjudged, good, look: worth, out } = list;
+  const { unjudged, out } = list;
   if (provider !== null)
     return (
       <ProviderQuestion
@@ -184,7 +159,7 @@ export function LookNotice(props: NoticeProps) {
         <p className="text-small text-ink-muted">{t("findJobs.state.nothingNew")}</p>
       </Notice>
     );
-  return good.length + worth.length === 0 && out.length > 0 ? (
+  return out.length > 0 && out.length === look.jobs.length ? (
     <Notice icon={FileSearch} iconClass="text-ink-muted" title={t("findJobs.state.allOutTitle")}>
       <p className="text-small text-ink-muted">{t("findJobs.state.allOut")}</p>
     </Notice>
@@ -201,7 +176,7 @@ export function Begun({ made, onDismiss }: { readonly made: number; onDismiss: (
       data-part="begun"
       className="flex items-start gap-3 rounded-card border border-line bg-raised p-4"
     >
-      <Icon icon={ListChecks} className="mt-0.5 text-success" />
+      <Icon icon={ListChecks} className="mt-0.5 text-ink-muted" />
       <div className="flex min-w-0 flex-1 flex-col gap-2">
         <p className="text-body">
           {made === 0

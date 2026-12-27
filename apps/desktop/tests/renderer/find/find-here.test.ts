@@ -4,7 +4,12 @@ import { test } from "node:test";
 import { shownHere } from "../../../src/renderer/find/find-here.ts";
 
 const why = (reason: "unreadable" | "private") => ({ kind: "refused", why: reason }) as const;
-const ASK = { kind: "ask", site: "jobs.example.com" } as const;
+const ASK = {
+  kind: "ask",
+  site: "jobs.example.com",
+  title: "Openings",
+  address: "https://jobs.example.com/jobs",
+} as const;
 
 void test("an answer for a page the person left shows nothing on the next one", () => {
   for (const result of [why("private"), ASK, { kind: "busy", search: "2" } as const]) {

@@ -1,10 +1,10 @@
 // The top of a search's pane: its name, what is being read, and the chips that sort its list.
-import { Button, FOCUS, Icon, IconButton, SearchPicker, SidebarButton } from "@applycalm/ui";
+import { Button, FOCUS, Icon, SearchPicker, SidebarButton } from "@applycalm/ui";
 import type { TFunction } from "i18next";
 import { ArrowLeft, ExternalLink, LoaderCircle, Plus, Square } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import type { Look } from "../../shared/find-jobs.ts";
+import { type Look, WISH_MAX, WISHES_MAX } from "../../shared/find-jobs.ts";
 import { count, isolated, type Locale } from "../format.ts";
 import { useLocale } from "../i18n.ts";
 import { pickerWords } from "../picker-words.ts";
@@ -69,9 +69,12 @@ function chipName(t: TFunction, chip: Used): string {
 function FilterPicker({
   offers,
   onPick,
+  onAdd,
 }: {
   readonly offers: readonly Offer[];
   readonly onPick: (offer: Offer) => void;
+  /** Adds what nothing on offer names, while the list can take more. */
+  readonly onAdd: ((text: string) => void) | undefined;
 }) {
   const { t } = useTranslation();
   const locale = useLocale();
@@ -103,6 +106,13 @@ function FilterPicker({
         </>
       }
       groups={groups}
+      adds={
+        onAdd && {
+          label: (typed) => t("findJobs.look.addFilter", { what: isolated(typed) }),
+          description: t("findJobs.look.addFilterWhy"),
+          onAdd: (typed) => onAdd(typed.slice(0, WISH_MAX)),
+        }
+      }
       words={pickerWords(t)}
       side="bottom"
       align="start"
@@ -123,6 +133,11 @@ export function LookHead({ look, list, actions }: LookHeadProps) {
   const working = isWorking(look);
   const status = statusWords(t, look, list.unjudged, locale);
   const { chips, offers } = list;
+  const add =
+    working || look.jobs.length === 0 || look.wishes.length >= WISHES_MAX
+      ? undefined
+      : actions.addWish;
+  const filters = offers.length > 0 || add !== undefined;
   const stop = (
     <Button size="small" icon={Square} disabled={actions.stopping} onClick={actions.stop}>
       {t("findJobs.look.stop")}
@@ -138,27 +153,26 @@ export function LookHead({ look, list, actions }: LookHeadProps) {
         {status === undefined ? null : (
           <span className="min-w-0 text-ink-muted wrap-anywhere">{status}</span>
         )}
-        {look.site === null || working ? null : (
-          <IconButton
-            icon={ExternalLink}
-            name={t("findJobs.look.page")}
-            className="-my-1.5"
-            onClick={actions.openPage}
-          />
-        )}
       </div>
-      {chips.length === 0 && offers.length === 0 ? null : (
+      {look.site === null || working ? null : (
+        <div className="px-4">
+          <Button size="small" icon={ExternalLink} onClick={actions.openPage}>
+            {t("findJobs.look.page")}
+          </Button>
+        </div>
+      )}
+      {chips.length === 0 && !filters ? null : (
         <div className="px-4">
           <Chips label={t("findJobs.look.filterName")}>
             {chips.map((chip) => {
               const name = chipName(t, chip);
               return <Chip key={name} name={name} onRemove={() => actions.takeOff(chip)} />;
             })}
-            {offers.length === 0 ? null : (
+            {filters ? (
               <li className={ADD_ITEM}>
-                <FilterPicker offers={offers} onPick={actions.offer} />
+                <FilterPicker offers={offers} onPick={actions.offer} onAdd={add} />
               </li>
-            )}
+            ) : null}
           </Chips>
         </div>
       )}

@@ -28,6 +28,8 @@ export type Offer =
 export interface FoundList {
   readonly good: readonly ListRow[];
   readonly look: readonly ListRow[];
+  /** Those nobody compared with the profile yet, and nothing leaves out. */
+  readonly open: readonly ListRow[];
   readonly out: readonly ListRow[];
   readonly chips: readonly Chip[];
   readonly offers: readonly Offer[];
@@ -53,7 +55,10 @@ export function foundList({ jobs, wishes, filters, stage }: Look): FoundList {
   return {
     good: rows.flatMap(({ job, at }) => (at.group === "good" ? [{ job, missing: [] }] : [])),
     look: rows.flatMap(({ job, at }) =>
-      at.group === "look" ? [{ job, missing: at.missing }] : [],
+      at.group === "look" && job.verdict !== null ? [{ job, missing: at.missing }] : [],
+    ),
+    open: rows.flatMap(({ job, at }) =>
+      at.group === "look" && job.verdict === null ? [{ job, missing: at.missing }] : [],
     ),
     out: rows.flatMap(({ job, at }) =>
       at.group === "out" ? [{ job, missing: [], because: at.because }] : [],
@@ -67,6 +72,39 @@ export function foundList({ jobs, wishes, filters, stage }: Look): FoundList {
     unjudged: jobs.filter(({ verdict }) => verdict === null).length,
   };
 }
+
+/** Why a job is left out: its own row `requires` a thing, only `mentions` it, or is `silent`. */
+export interface Why {
+  readonly kind: "unfit" | "against" | "requires" | "mentions" | "silent";
+  /** The wish or the thing, in the words of the list, and empty for one that doesn't fit. */
+  readonly what: string;
+}
+
+export function whyOf({ job, because }: ListRow): Why | undefined {
+  if (because === undefined) return undefined;
+  if (because === "judged") return { kind: "unfit", what: "" };
+  if ("wish" in because) return { kind: "against", what: because.wish };
+  const { label, keep } = because;
+  if (keep === "only") return { kind: "silent", what: label };
+  const demands = job.facts.some((fact) => fact.label === label && fact.kind === "must");
+  return { kind: demands ? "requires" : "mentions", what: label };
+}
+
+/** Each reason of `rows` once, with how many it holds for, the most common first. */
+export function whysOf(rows: readonly ListRow[]): readonly (Why & { readonly count: number })[] {
+  const whys = rows.flatMap((row) => whyOf(row) ?? []);
+  const same = (one: Why, other: Why) => one.kind === other.kind && one.what === other.what;
+  return whys
+    .filter((why, at) => whys.findIndex((each) => same(each, why)) === at)
+    .map((why) => ({ ...why, count: whys.filter((each) => same(each, why)).length }))
+    .toSorted((a, b) => b.count - a.count);
+}
+
+/** Whether one of `wishes` names a pay, which is the one wish with a number that long. */
+export const namesPay = (wishes: readonly string[]): boolean =>
+  wishes.some((wish) =>
+    /\p{N}{3}/u.test(wish.replaceAll(/(?<=\p{N})[.,'’٬ \u00a0](?=\p{N})/gu, "")),
+  );
 
 /** A tick of the person's, and whether its job stood in Left out as they ticked it. */
 export interface Ticked {

@@ -183,6 +183,7 @@ export const CALLS: Record<keyof Window["applycalm"], true> = {
   confirmLook: true,
   stopLook: true,
   setLookWish: true,
+  addLookWish: true,
   setLookFilter: true,
   openLookJob: true,
   startChosen: true,

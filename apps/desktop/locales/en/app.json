@@ -1906,19 +1906,23 @@
       "busyOpen": "Open that list",
       "failed": "ApplyCalm could not look for jobs.",
       "dismiss": "Dismiss",
-      "otherPage": "The next jobs are on the page this list was read from. Press Open the list’s page beside the list, then read more."
+      "otherPage": "The next jobs are on the page this list was read from. Open it, then read more.",
+      "one": "Add one job instead"
     },
     "site": {
       "title": "Read the jobs on {{site}}?",
-      "reads": "ApplyCalm reads the page you have open, at most {{max}} jobs at a time, and only when you press Find jobs here. It refuses a page whose address says it holds messages, people or your account. An address can’t always tell, so look at the page before you press.",
+      "reads": "The AI reads the jobs on this page, at most {{max}} at a time.",
       "vendor": "The list goes to {{vendor}}, through {{name}}.",
-      "codex": "The list goes to the AI provider of your {{name}} account, such as OpenAI.",
+      "codex": "The list goes to the AI provider your {{name}} account uses, such as OpenAI.",
       "settings": "The list goes to the AI provider you set in {{name}}.",
-      "compared": "There the jobs are compared with your work history, skills, headline, languages, place, right to work, notice period, job preferences and CVs. Your name and contact details don’t go along.",
+      "compared": "The jobs are compared with your work history, skills, headline, languages, place, right to work, notice period, job preferences and CVs.",
       "limits": "Some job sites don’t allow automated tools and may limit your account.",
-      "once": "ApplyCalm asks this once for each site.",
+      "once": "ApplyCalm asks this once for each site. To take your yes back, remove the site in Settings, under Confirmed sites.",
       "no": "Not now",
-      "yes": "Read this page"
+      "yes": "Read this page",
+      "profile": "Your profile goes there too, without your name and contact details, to compare the jobs with it.",
+      "more": "More about this",
+      "refuses": "ApplyCalm reads a page only when you press Find jobs here. It refuses one whose address says it holds messages, people or your account. An address can’t always tell, so look at the page before you press."
     },
     "look": {
       "list": "The jobs found",
@@ -1935,7 +1939,7 @@
       "readOf_other": "{{n}} jobs read of about {{total}} on {{site}}",
       "readLast_one": "{{n}} job, the last read on {{site}}",
       "readLast_other": "{{n}} jobs, the last read on {{site}}",
-      "page": "Open the list’s page",
+      "page": "Open the page to look again",
       "saveFailed": "Could not save the change. Try again.",
       "openFailed": "The page did not open. Close a tab in the browser and try again.",
       "filter": "Filter",
@@ -1975,14 +1979,18 @@
       "prepare_one": "Prepare {{n}} application",
       "prepare_other": "Prepare {{n}} applications",
       "prepareNone": "Prepare applications",
-      "inLine_one": "{{n}} application is on its way. ApplyCalm calls you when it needs you.",
-      "inLine_other": "{{n}} applications are on their way, one after another. ApplyCalm calls you when one needs you.",
+      "inLine_one": "{{n}} application is being prepared. Nothing is sent. You get a notification when it needs you.",
+      "inLine_other": "{{n}} applications are being prepared, one after another. Nothing is sent. You get a notification when one needs you.",
       "inLineNone": "Each of these jobs has an application already.",
       "openLine": "Open Applications",
       "readMore_one": "Read {{n}} more",
       "readMore_other": "Read {{n}} more",
       "readSoFar": "{{n}} of {{all}} read",
-      "nextPage": "For more, open the site’s next page and press Find jobs here."
+      "nextPage": "For more, open the site’s next page and press Find jobs here.",
+      "open": "Not compared yet",
+      "chosenMost": "{{n}} chosen, the most at once",
+      "addFilter": "Add “{{what}}”",
+      "addFilterWhy": "The AI compares every job in this list again."
     },
     "state": {
       "newTitle": "Open the list of jobs",
@@ -2005,13 +2013,14 @@
       "unjudged_other": "{{n}} jobs aren’t compared with your profile yet.",
       "compare": "Compare with my profile",
       "allOutTitle": "Every job is left out",
-      "allOut": "Open Left out to see why, or take off something you look for.",
+      "allOut": "Each one below says why. Take off something you look for to bring jobs back.",
       "provider": "Send the list and your work history to the AI service in your Codex settings?",
       "limit": "Your AI account has reached its usage limit. The jobs found so far are kept. Wait until the limit resets, or open another agent in Settings and press Use for applications. Then press Try again.",
       "limitAt": "Your AI account reached its usage limit. It resets {{when}}. The jobs found so far are kept. Try again then, or choose another agent in Settings.",
       "cut": "The agent stopped before it finished. The jobs found so far are kept. Press Try again.",
       "nothingNewTitle": "No new jobs on this page",
-      "nothingNew": "The list has every job this page shows."
+      "nothingNew": "The list has every job this page shows.",
+      "sites": "Sites you used before"
     },
     "start": {
       "title_one": "Prepare {{n}} application",
@@ -2042,7 +2051,7 @@
       "submit_other": "Nothing reaches an employer until you press Submit on each form.",
       "goOn": "If my AI’s limit runs out, go on by itself after it resets",
       "vendor": "Your profile and these postings go to {{vendor}}, through {{name}}.",
-      "codex": "Your profile and these postings go to the AI provider of your {{name}} account, such as OpenAI.",
+      "codex": "Your profile and these postings go to the AI provider your {{name}} account uses, such as OpenAI.",
       "settings": "Your profile and these postings go to the AI provider you set in {{name}}.",
       "cancel": "Cancel",
       "yes": "Start",
@@ -2050,7 +2059,25 @@
       "agentChanged": "The AI these go to has changed. Check it above, then press Start again.",
       "agentChangedMidway_one": "{{n}} application had started when the AI these go to changed. Check the AI above, then press Start again for the rest.",
       "agentChangedMidway_other": "{{n}} applications had started when the AI these go to changed. Check the AI above, then press Start again for the rest."
-    }
+    },
+    "out": {
+      "isRequired": "Requires {{what}}",
+      "isMentioned": "Mentions {{what}}",
+      "isSilent": "Doesn’t mention {{what}}",
+      "unfit_one": "{{n}} doesn’t fit",
+      "unfit_other": "{{n}} don’t fit",
+      "against_one": "{{n}} doesn’t match {{what}}",
+      "against_other": "{{n}} don’t match {{what}}",
+      "requires_one": "{{n}} requires {{what}}",
+      "requires_other": "{{n}} require {{what}}",
+      "mentions_one": "{{n}} mentions {{what}}",
+      "mentions_other": "{{n}} mention {{what}}",
+      "silent_one": "{{n}} doesn’t mention {{what}}",
+      "silent_other": "{{n}} don’t mention {{what}}"
+    },
+    "pageOf": "Open the page of “{{name}}” to look again",
+    "someOff": "What you look for. Press one that is crossed out to put it back.",
+    "putBack": "Put {{name}} back"
   },
   "picker": {
     "search": "Search",
@@ -2403,7 +2430,8 @@
     "profileHeld": "A form waits for you to press Send it. Send it or drop it, then change the profile.",
     "profileSending": "A form you sent is still on its way. Wait for the site to answer, then change the profile.",
     "profileFailed": "The profile could not be changed. Try again.",
-    "profileDismiss": "Dismiss"
+    "profileDismiss": "Dismiss",
+    "notAnAddress": "Type a site’s address, such as company.com"
   },
   "point": {
     "start": "Point at a field",
