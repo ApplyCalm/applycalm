@@ -150,6 +150,7 @@ export const CHANNELS = {
   goForward: "browser:forward",
   reload: "browser:reload",
   showTab: "browser:show-tab",
+  newTab: "browser:new-tab",
   setTabLook: "browser:set-look",
   pictureTab: "browser:picture",
   reviewForm: "browser:review-form",
@@ -281,6 +282,8 @@ export interface ApplyCalmBridge
   readonly reload: () => Promise<void>;
   /** Shows the tab at this place in the strip. */
   readonly showTab: (index: number) => Promise<void>;
+  /** Opens an empty tab beside the others and shows it. False with too many open. */
+  readonly newTab: () => Promise<boolean>;
   /** Sets the look of the tab on show: the app's own appearance, Light or Dark. */
   readonly setTabLook: (look: Look) => Promise<void>;
   /**

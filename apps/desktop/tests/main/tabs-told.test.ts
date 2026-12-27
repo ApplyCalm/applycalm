@@ -130,3 +130,15 @@ void test("a phone hears of no first tab whose page the person closed", () => {
   const alone = withPages({ ...state([AGENTS]), emptied: true });
   assert.deepEqual([alone.tabs, alone.tabs[alone.shown]], [[], undefined]);
 });
+
+void test("a phone hears of no tab the person opened until it has a page", () => {
+  const now = state([AGENTS, OPENED, 8903], 2);
+  const tabs = now.tabs.map((one) => (one.id === OPENED ? { ...one, address: "" } : one));
+  const seen = withPages({ ...now, tabs });
+  assert.deepEqual(
+    [seen.tabs.map(({ id }) => id), seen.tabs[seen.shown]?.id],
+    [[AGENTS, 8903], 8903],
+  );
+  const empty = withPages({ ...now, tabs, shown: 1 });
+  assert.equal(empty.tabs[empty.shown], undefined, "the one on show is the empty one");
+});

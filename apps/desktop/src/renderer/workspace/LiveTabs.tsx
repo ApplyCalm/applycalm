@@ -3,10 +3,9 @@ import { ConfirmDialog } from "@applycalm/ui";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import type { TabState } from "../../shared/browser.ts";
-import type { PageKept } from "../../shared/page-close.ts";
 import type { Control } from "./browser-control.ts";
 import { Tabs } from "./BrowserPane.tsx";
-import { firstHasPage, type PageClosing } from "./page-closing.ts";
+import { firstHasPage, type PageClosing, type Trouble } from "./page-closing.ts";
 import { PaneNotice } from "./PaneNotice.tsx";
 
 interface ClosingProps {
@@ -15,14 +14,16 @@ interface ClosingProps {
   readonly control: Control | undefined;
 }
 
-/** Why a page stays, and what ends that. */
-function whyOf(t: TFunction, why: PageKept | "failed", control: Control | undefined): string {
+/** Why a page stays or no tab opens, and what ends that. */
+function whyOf(t: TFunction, why: Trouble, control: Control | undefined): string {
   const fills = control !== undefined && "turnId" in control;
   return {
     working: fills ? t("browser.closeFilling") : t("browser.closeWorking"),
     held: t("browser.closeHeld"),
     sending: t("browser.closeSending"),
     failed: t("browser.closeFailed"),
+    full: t("browser.tabsFull"),
+    noTab: t("browser.newTabFailed"),
   }[why];
 }
 
@@ -51,13 +52,14 @@ export function LiveTabs({ state, onTrouble, closing, control }: LiveTabsProps) 
         path: "",
       }))}
       shown={on}
-      off
       canClose={(index) => index + skipped > 0 || firstHasPage(state)}
       whyOpen={(index) => {
         const why = closing.keptBy(tabs[index]?.id ?? 0);
         return why && whyOf(t, why, control);
       }}
       onShow={show}
+      whyNoNew={state?.full ? t("browser.tabsFull") : undefined}
+      onNew={closing.open}
       onClose={(index) => {
         const tab = tabs[index];
         if (tab !== undefined) closing.close(tab);
@@ -95,7 +97,7 @@ export function ClosingRow({
     <PaneNotice
       part="close-trouble"
       words={whyOf(t, trouble, control)}
-      again={trouble === "failed" ? again : undefined}
+      again={trouble === "failed" || trouble === "noTab" ? again : undefined}
       onDismiss={dismiss}
     />
   );

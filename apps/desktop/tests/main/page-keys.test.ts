@@ -29,6 +29,7 @@ void test("the app takes its own shortcuts from the page", () => {
     ["n", "KeyN"],
     ["b", "KeyB"],
     ["l", "KeyL"],
+    ["t", "KeyT"],
     [",", "Comma"],
     ["u", "KeyU"],
     ["1", "Digit1"],

@@ -55,7 +55,7 @@ import { besideOf, type ClosableTabs, closePage, isEmptied } from "./tab-close.t
 import { lookCalls, type TabLooks } from "./tab-looks.ts";
 import { tabOwners } from "./tab-owners.ts";
 import type { PhoneSize } from "./tab-size.ts";
-import { arrange, closeAll, pageOf, sizeFor, startsAsFirst } from "./tab-views.ts";
+import { arrange, closeAll, isFull, pageOf, sizeFor, startsAsFirst } from "./tab-views.ts";
 
 /** One of the application's tabs, as the tab strip names it. */
 export interface TabName {
@@ -86,6 +86,8 @@ export interface TabState {
   readonly look: Look;
   /** Set while the first tab waits empty for its next page, as the person closed the one it had. */
   readonly emptied?: true;
+  /** Set while no more tabs fit. */
+  readonly full?: true;
 }
 
 /** Where the view sits in the window, in the window's own pixels. */
@@ -102,6 +104,8 @@ export interface BrowserTab extends KeyTab, TabLooks {
   readonly open: (address: URL) => Promise<void>;
   /** Opens `address` beside the first tab, as for the page `asked` of an application's site card. */
   readonly openSource: (address: URL, application?: number, asked?: string) => Promise<boolean>;
+  /** Opens an empty tab of the person's own and shows it, or gives false with too many open. */
+  readonly openNew: () => boolean;
   readonly closeOtherSources: (application: number | undefined) => void;
   readonly back: () => void;
   readonly forward: () => void;
@@ -213,9 +217,6 @@ export function sessionOf(profile: string): Session {
 
 const opens = (url: string): boolean => /^https?:/i.test(url) || url === "about:blank";
 
-// A page that opens window after window gets no more tabs than this, as each costs memory (§4.1).
-const MOST_TABS = 10;
-
 /** The application's tabs: the agent's first, then those its pages opened. */
 interface Tabs extends ClosableTabs {
   readonly window: BrowserWindow;
@@ -250,6 +251,7 @@ function stateOf(tabs: Tabs, page: WebContents): TabState {
     shown: tabs.shown,
     look: lookOf(page),
     ...(isEmptied(tabs) ? { emptied: true } : {}),
+    ...(isFull(tabs) ? { full: true } : {}),
   };
 }
 
@@ -308,11 +310,12 @@ function drop(tabs: Tabs, view: WebContentsView): void {
 /**
  * Makes the page Chromium opened for a popup a tab after the others, on the same session, so
  * `window.opener` still reaches the page that opened it. It shows at once only to the person. It
- * `carries` the press that opened it, unless the guard refused the form it posts, which it holds.
+ * `carries` the press that opened it, unless the guard refused the form it posts, which it holds. One
+ * the person opened `beside` the first page has no opener to take anything from.
  */
 function adopt(
   tabs: Tabs,
-  opener: WebContents | number,
+  from: WebContents | number | { readonly beside: WebContents },
   view: WebContentsView,
   carries: boolean,
 ): WebContents {
@@ -321,6 +324,7 @@ function adopt(
   startsAsFirst(tabs, view);
   tabs.views.push(view);
   const page = view.webContents;
+  const opener = typeof from === "object" && "beside" in from ? from.beside : from;
   if (typeof opener === "number") tabOwners.bindSource(page.id, opener);
   else tabOwners.inheritChild(opener.id, page.id);
   const first = tabs.views[0]?.webContents;
@@ -330,12 +334,12 @@ function adopt(
   const parent = typeof opener === "number" ? first : opener;
   if (parent && lookOf(parent) !== "system") void setLook(page, lookOf(parent));
   lockPage(tabs, page);
-  if (typeof opener !== "number") {
+  if (typeof opener !== "number") inheritPage(opener, page);
+  if (typeof opener !== "number" && opener === from) {
     // The form the person sent to a new window is posted by the new page, on their press.
     carrySend(opener, page, carries);
     pressCarried(opener, page);
     inheritHands(opener, page);
-    inheritPage(opener, page);
   }
   page.once("destroyed", () => {
     unregisterChild?.();
@@ -346,6 +350,21 @@ function adopt(
   arrange(tabs);
   report(tabs);
   return page;
+}
+
+/**
+ * Makes `view` a tab the person opened by themselves. It is the first tab's child as one a page
+ * opened is, so it has its application, its profile and its locks. No page opened it, so it takes
+ * over no press, no form and no site card.
+ */
+function openNew(tabs: Tabs, view: WebContentsView): boolean {
+  const first = tabs.views[0]?.webContents;
+  if (isFull(tabs) || first === undefined) return false;
+  const page = adopt(tabs, { beside: first }, view, false);
+  tabOwners.movesOn(page.id);
+  byPerson(page);
+  viewCalls(tabs).show(tabs.views.length - 1);
+  return true;
 }
 
 /** The tabs' calls for where the one on show lies, which one that is, and the size of a phone's. */
@@ -377,7 +396,7 @@ function opened(tabs: Tabs, page: WebContents, details: HandlerDetails): WindowO
   if (refused) refusePost(page);
   // A form no line can show held opens nothing.
   if (refused && watchedBy(page) === undefined) return { action: "deny" };
-  if (tabs.views.length >= MOST_TABS) return { action: "deny" };
+  if (isFull(tabs)) return { action: "deny" };
   // A tab stays when the page that opened it moves to another site, as in a browser.
   return {
     action: "allow",
@@ -488,11 +507,12 @@ export function openTab(window: BrowserWindow, options: TabOptions): BrowserTab 
     discard: () => closeAll(window, tabs.views),
     open: (address) => openIn(tabs, shownPage(tabs) ?? page, address),
     openSource: async (address, application, asked) => {
-      if (tabs.views.length >= MOST_TABS) return false;
+      if (isFull(tabs)) return false;
       const child = adopt(tabs, application ?? page, isolatedView(options, own), false);
       if (application && asked) tabOwners.markAsked(child.id, { application, address: asked });
       return openIn(tabs, child, address).then(() => true);
     },
+    openNew: () => openNew(tabs, isolatedView(options, own)),
     closeOtherSources: (application) => leaveSources(tabs, application, () => report(tabs)),
     back: () => onShown((shown) => goesBy(shown, -1)),
     forward: () => onShown((shown) => goesBy(shown, 1)),

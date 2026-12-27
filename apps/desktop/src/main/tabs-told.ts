@@ -87,10 +87,18 @@ export const looksIn =
   };
 
 /**
- * `state` without a first tab whose page the person closed, which has nothing to look at. None is
- * on show then, unless the person looks at another tab.
+ * `state` without the tabs that have nothing to look at, as a first one whose page the person closed,
+ * or one they opened that has no page yet. None is on show while the person is at such a tab.
  */
 export function withPages(state: TabState): TabState {
-  if (state.emptied !== true) return state;
-  return { ...state, tabs: state.tabs.slice(1), shown: state.shown - 1 };
+  const { shown: on, loading, failed, crashed } = state;
+  // A first page on its way, or one that failed, has no address yet.
+  const comes = loading || failed !== undefined || crashed === true;
+  const tabs = state.tabs.filter(
+    ({ address }, at) =>
+      !(at === 0 && state.emptied === true) && (address !== "" || (at === on && comes)),
+  );
+  if (tabs.length === state.tabs.length) return state;
+  const shown = state.tabs[on];
+  return { ...state, tabs, shown: shown === undefined ? -1 : tabs.indexOf(shown) };
 }

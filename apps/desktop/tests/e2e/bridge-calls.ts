@@ -66,6 +66,7 @@ export const CALLS: Record<keyof Window["applycalm"], true> = {
   chooseCvSent: true,
   chooseCvTemplate: true,
   closePage: true,
+  newTab: true,
   getPagesKept: true,
   onPageAnswered: true,
   colourCodexAccount: true,

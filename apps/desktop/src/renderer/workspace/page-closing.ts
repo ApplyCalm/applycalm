@@ -1,5 +1,5 @@
-// The X of each tab (shared/page-close.ts): what keeps its page open, the question before a started
-// form goes, and what the pane says when the page stays.
+// The X of each tab (shared/page-close.ts) and the plus after them: what keeps a page open, the
+// question before a started form goes, and what the pane says when a page stays or no tab opens.
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import type { TabState } from "../../shared/browser.ts";
 import type { KeptTab, PageKept } from "../../shared/page-close.ts";
@@ -8,19 +8,25 @@ import { tabWithPage } from "./tab-with-page.ts";
 
 type Tab = TabState["tabs"][number];
 
-/** What a press on an X came to: a question about a page, why it stays, or that it failed. */
+/**
+ * What a press came to: on an X, a question about a page, why it stays, or that it failed, and on the
+ * plus, that no more tabs fit or that none opened.
+ */
 interface Said {
   readonly tab: number;
   readonly visit: number;
-  readonly what: "asks" | "stays" | "failed";
+  readonly what: "asks" | "stays" | "failed" | "full" | "noTab";
 }
+
+export type Trouble = PageKept | "failed" | "full" | "noTab";
 
 export interface PageClosing {
   readonly keptBy: (tab: number) => PageKept | undefined;
   /** Whether the pane asks before a started form goes. */
   readonly asks: boolean;
-  /** Why the page the person pressed at is still there. */
-  readonly trouble: PageKept | "failed" | undefined;
+  /** Why the page the person pressed at is still there, or no tab opened. */
+  readonly trouble: Trouble | undefined;
+  readonly open: () => void;
   readonly close: (tab: Tab) => void;
   readonly answer: (yes: boolean) => void;
   readonly again: () => void;
@@ -33,10 +39,11 @@ export interface PageClosing {
  */
 export function troubleOf(
   said: Said | undefined,
-  state: Pick<TabState, "tabs" | "shown"> | undefined,
+  state: Pick<TabState, "tabs" | "shown" | "full"> | undefined,
   keptBy: (tab: number) => PageKept | undefined,
-): PageKept | "failed" | undefined {
-  if (said?.what === "failed") return "failed";
+): Trouble | undefined {
+  if (said?.what === "failed" || said?.what === "noTab") return said.what;
+  if (said?.what === "full") return state?.full && "full";
   const onShow = said?.what === "stays" && state?.tabs[state.shown]?.id === said.tab;
   return onShow ? keptBy(said.tab) : undefined;
 }
@@ -78,14 +85,38 @@ function useKept(tabs: readonly Tab[], heard: (kept: readonly KeptTab[]) => void
  * the tabs does.
  */
 export const stands = (said: Said, tabs: readonly Tab[]): boolean =>
+  said.what === "noTab" ||
+  said.what === "full" ||
   tabs.some(({ id, visit }) => id === said.tab && (said.what === "stays" || visit <= said.visit));
 
-/** Gives the keys to the browser's address, unless the person is somewhere else by now. */
-function toAddress() {
-  const pane = document.querySelector("[data-part=browser]");
-  const { activeElement } = document;
-  if (activeElement === document.body || pane?.contains(activeElement) === true)
-    pane?.querySelector("input")?.focus();
+const browserPane = () => document.querySelector("[data-part=browser]");
+const toAddress = () => browserPane()?.querySelector("input")?.focus();
+
+/** Whether the person is still in the browser, or nowhere since their button went. */
+const stillThere = (): boolean =>
+  document.activeElement === document.body ||
+  browserPane()?.contains(document.activeElement) === true;
+
+/** Opens an empty tab, or gives why none opened. */
+async function opensTab(): Promise<"full" | "noTab" | undefined> {
+  try {
+    return (await window.applycalm.newTab()) ? undefined : "full";
+  } catch (error) {
+    console.error(error);
+    return "noTab";
+  }
+}
+
+/** Runs one press at a time, and none that comes while one is on its way. */
+function useOnce() {
+  const busy = useRef(false);
+  return async (run: () => Promise<void>) => {
+    if (busy.current) return;
+    busy.current = true;
+    await run().finally(() => {
+      busy.current = false;
+    });
+  };
 }
 
 /** The close of the pages in the tabs of `state`. */
@@ -100,33 +131,37 @@ export function usePageClosing(state: TabState | undefined): PageClosing {
   useEffect(() => {
     now.current = state;
   });
-  const busy = useRef(false);
-  const press = async ({ id: tab, visit }: Tab, yesTo: number | null) => {
-    if (busy.current) return;
-    busy.current = true;
-    setSaid(undefined);
-    const among = now.current?.tabs[0]?.id;
-    try {
-      const closed = await window.applycalm.closePage({ tab, yesTo });
-      if (closed === "moved") return;
-      if (closed === "closed") {
-        // The X that had the focus goes with the page, and the next step is another address.
-        if (now.current?.tabs[0]?.id === among) toAddress();
-        return;
+  const once = useOnce();
+  const press = ({ id: tab, visit }: Tab, yesTo: number | null) =>
+    once(async () => {
+      setSaid(undefined);
+      const among = now.current?.tabs[0]?.id;
+      try {
+        const closed = await window.applycalm.closePage({ tab, yesTo });
+        if (closed === "moved") return;
+        if (closed === "closed") {
+          // The X that had the focus goes with the page, and the next step is another address.
+          if (now.current?.tabs[0]?.id === among && stillThere()) toAddress();
+          return;
+        }
+        // What the pane says then, and its Reload, are about the tab on show.
+        const at = now.current?.tabs.findIndex(({ id }) => id === tab) ?? -1;
+        if (at >= 0 && at !== now.current?.shown) await window.applycalm.showTab(at);
+        if (typeof closed === "object") return setSaid({ tab, visit: closed.asks, what: "asks" });
+        setSaid({ tab, visit, what: "stays" });
+        await read();
+      } catch (error) {
+        console.error(error);
+        setSaid({ tab, visit, what: "failed" });
       }
-      // What the pane says then, and its Reload, are about the tab on show.
-      const at = now.current?.tabs.findIndex(({ id }) => id === tab) ?? -1;
-      if (at >= 0 && at !== now.current?.shown) await window.applycalm.showTab(at);
-      if (typeof closed === "object") return setSaid({ tab, visit: closed.asks, what: "asks" });
-      setSaid({ tab, visit, what: "stays" });
-      await read();
-    } catch (error) {
-      console.error(error);
-      setSaid({ tab, visit, what: "failed" });
-    } finally {
-      busy.current = false;
-    }
-  };
+    });
+  const open = () =>
+    once(async () => {
+      setSaid(undefined);
+      const what = await opensTab();
+      if (what === undefined) toAddress();
+      else setSaid({ tab: 0, visit: 0, what });
+    });
   const keptBy = (tab: number) => kept.find((one) => one.tab === tab)?.why;
   const about = tabs.find(({ id }) => id === said?.tab);
   return {
@@ -138,8 +173,10 @@ export function usePageClosing(state: TabState | undefined): PageClosing {
       setSaid(undefined);
       if (yes && about !== undefined && said !== undefined) void press(about, said.visit);
     },
+    open: () => void open(),
     again: () => {
-      if (about !== undefined) void press(about, null);
+      if (said?.what === "noTab") void open();
+      else if (about !== undefined) void press(about, null);
     },
     dismiss: () => setSaid(undefined),
   };
