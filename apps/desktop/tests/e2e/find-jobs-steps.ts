@@ -250,7 +250,10 @@ export const judgedTurn = (
 });
 
 /** The first turn of an application, which ends as it asks about the site of `form`. */
-export const applicationTurn = (form: string, { title, company }: Listed) => ({
+export const applicationTurn = (
+  form: string,
+  { title, company }: Pick<Listed, "title" | "company">,
+) => ({
   calls: firstTurnCalls(form).map((call) =>
     call.name === "ac_job_record" ? { ...call, arguments: { ...JOB, company, role: title } } : call,
   ),

@@ -8,6 +8,7 @@ import type { PageReader } from "@applycalm/browser-engine/snapshot";
 import { jobAddresses } from "@applycalm/core/job-address";
 import type { LookRefused } from "../shared/find-jobs.ts";
 import type { ListAhead } from "./find-more.ts";
+import type { Watch } from "./find-watch.ts";
 
 /** Whether the page asks for a password. One that can't be read says so once it is to be read. */
 export async function asksToSignIn(
@@ -54,8 +55,13 @@ export interface OpenPage {
   readonly asksSignIn: () => Promise<boolean>;
   /** Reads it without the rows of the jobs the search `had`, by their addresses. */
   readonly read: (had: ReadonlySet<string>) => Promise<PageRead>;
-  /** Keeps the page beside the list, so no application's turn takes its tab, unless it is gone. */
-  readonly stays: () => Promise<Held | undefined>;
+  /** Watches for the person's presses in it from now on, until that hold ends. */
+  readonly watches: () => Watch;
+  /**
+   * Keeps the page beside the list, so no application's turn takes its tab, unless it is gone. The
+   * hold of `watches` goes with it.
+   */
+  readonly stays: (watch: Watch) => Promise<Held | undefined>;
 }
 
 /**

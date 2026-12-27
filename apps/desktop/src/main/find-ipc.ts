@@ -30,6 +30,7 @@ import { opensListed } from "./find-listed.ts";
 import type { ListTabs } from "./find-open.ts";
 import { profileToJudge } from "./find-turns.ts";
 import { listedLook, shownLook } from "./find-view.ts";
+import { listTellsOf, watched, watchOf } from "./find-watch.ts";
 import { handle } from "./ipc.ts";
 import type { TabUsers } from "./job-readers.ts";
 
@@ -146,11 +147,14 @@ const pageOf = ({ find, jobs, workspace, failed }: FindServices): FindFlowOption
       tab: shown.page,
       asksSignIn: () => readOnce(shown.page, (reader) => asksToSignIn(reader, failed)),
       read: (had) => readOnce(shown.page, (reader) => readList(reader, had, failed)),
-      stays: async () => {
-        const page = await shown.stays();
+      watches: () => watchOf(listTellsOf(shown.page), shown.address),
+      stays: async (watch) => {
+        const page = await watched(watch, shown.stays, (stays) => stays === shown.page);
         if (page === undefined) return undefined;
         const tab = listTabOf(page, { readOnce, agreed, failed });
-        return { follow: (address) => followsList(tab, { address }) };
+        const opened = page !== shown.page;
+        const follows = opened ? watchOf(tab.tells, shown.address) : watch;
+        return { follow: (address) => followsList(tab, { address, watch: follows, opened }) };
       },
     };
   };

@@ -42,11 +42,24 @@ export const readWith = (had: ReadonlySet<string>) => ({
 });
 export const READ: PageRead = readWith(new Set());
 
+/** The address of the job of that number. */
 const jobAt = (job: number) => `https://${SITE}/job/${String(job)}`;
 /** A page at `address` with those jobs, by their numbers, as a search that `had` some reads it. */
 export const pageOf = (
   jobs: readonly number[],
-  { address = LIST, had = new Set() }: { address?: string; had?: ReadonlySet<string> } = {},
+  {
+    address = LIST,
+    had = new Set(),
+    after = [],
+    at = jobAt,
+  }: {
+    address?: string;
+    had?: ReadonlySet<string>;
+    /** The lines that stand after the list. */
+    after?: readonly string[];
+    /** Where the job of a number is. */
+    at?: (job: number) => string;
+  } = {},
 ) => {
   const tree = [
     "- list [ref=e1]:",
@@ -54,10 +67,20 @@ export const pageOf = (
       `  - listitem [ref=e${String(job)}0]:`,
       `    - link "Editor ${String(job)}" [ref=e${String(job)}1]`,
     ]),
+    ...after,
   ].join("\n");
-  const links = new Map(jobs.map((job) => [`e${String(job)}1`, jobAt(job)]));
+  const links = new Map(jobs.map((job) => [`e${String(job)}1`, at(job)]));
   return { address, title: "Map jobs", page: listedPage({ address, tree }, links, had) };
 };
+/** The same page with more words than one turn is given, so a turn reads its first part alone. */
+export const longPage: typeof pageOf = (jobs, more) =>
+  pageOf(jobs, {
+    ...more,
+    after: Array.from(
+      { length: 700 },
+      (_none, at) => `- text: ${String(at)} ${"word ".repeat(20)}`,
+    ),
+  });
 /** An agent's answer with `count` jobs of a page of `pageOf`, from its link `first` on. */
 export const gives = (count: number, first = 1) => ({
   name: "ac_jobs_listed",
@@ -147,6 +170,8 @@ const nothingSeen = () => ({
   turns: 0,
   reads: 0,
   stays: 0,
+  /** How many holds on the person's page nobody let go of. The list it follows keeps one. */
+  watches: 0,
   /** How often the app asked for more of the list, and how many lists it follows now. */
   shown: 0,
   follows: 0,
@@ -207,6 +232,19 @@ const pageFor = (seen: Seen, given: Given): OpenPage => ({
   agentAtWork: false,
   tab: {},
   asksSignIn: () => Promise.resolve(false),
+  watches: () => {
+    seen.watches += 1;
+    return {
+      why: () => undefined,
+      signal: new AbortController().signal,
+      onLeft: () => undefined,
+      expects: () => undefined,
+      loaded: () => undefined,
+      end: () => {
+        seen.watches -= 1;
+      },
+    };
+  },
   read: (had) => {
     seen.reads += 1;
     given.atRead?.(seen);

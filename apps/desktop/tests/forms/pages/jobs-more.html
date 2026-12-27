@@ -3,7 +3,8 @@
      ("load" for a button, "next" for a link, "script" for a link only a script follows), "each" and
      "total" how many jobs a page and the whole list have, "page" which page this is, "gate" the
      page that asks for a password, "empty" the one that never shows its jobs, and "waits" the one
-     whose jobs come once the test sends the page a "rows" event. -->
+     whose jobs come once the test sends the page a "rows" event. With "hops" the first page a tab
+     opens goes to itself once more, as a site does that sets a cookie first. -->
 <html lang="en">
   <head>
     <meta charset="utf-8" />
@@ -153,7 +154,10 @@
         document.getElementById("gate").hidden = page !== Number(asked.get("gate"));
         way.replaceChildren(...(page * each < total ? [ways[asked.get("way")]()] : []));
       };
-      if (page === Number(asked.get("empty"))) way.textContent = words.loading;
+      if (asked.has("hops") && sessionStorage.getItem("hopped") === null) {
+        sessionStorage.setItem("hopped", "yes");
+        location.replace(location.href);
+      } else if (page === Number(asked.get("empty"))) way.textContent = words.loading;
       else {
         list.append(...rows());
         goesOn();
