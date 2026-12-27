@@ -5,6 +5,7 @@ import { tabOwners } from "@applycalm/browser-engine/tab-owners";
 import { type BrowserWindow, webContents } from "electron";
 import type { KeptTabs } from "./kept-tabs.ts";
 import type { LiveApp } from "./phone-live.ts";
+import { withPages } from "./tabs-told.ts";
 
 /** What a phone's live tab asks of the browser. */
 export type LiveTabs = Pick<LiveApp, "tabs" | "pageOf" | "show" | "move" | "sizeFor" | "points">;
@@ -45,7 +46,8 @@ export function tabsForPhone(browser: Browser): LiveTabs {
         : [...states].flatMap(([tab, state]) => {
             const application = tab.page.isDestroyed() ? undefined : tabOwners.ownerOf(tab.page.id);
             if (application === undefined || tabs.onShow(application) !== tab) return [];
-            return [{ application, state }];
+            const seen = withPages(state);
+            return seen.tabs.length === 0 ? [] : [{ application, state: seen }];
           }),
     pageOf: (id) => {
       const page = webContents.fromId(id);

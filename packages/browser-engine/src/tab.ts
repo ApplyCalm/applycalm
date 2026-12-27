@@ -23,9 +23,9 @@ import { presentAsChrome, sendHints } from "./chrome-agent.ts";
 import { leaveSources, registerChildTab } from "./child-tabs.ts";
 import { crashedAddress, crashMark, followCrash } from "./crashed.ts";
 import { place, type PlaceDownload, placing } from "./downloads.ts";
-import { type Look, lookOf, pictureOf, setLook } from "./look.ts";
+import { type Look, lookOf, setLook } from "./look.ts";
 import { failedLoadOf } from "./failed-load.ts";
-import { openAddress, pageName, preparing } from "./first-page.ts";
+import { emptyPage, openAddress, pageName, preparing } from "./first-page.ts";
 import { LOAD_LIMIT_MS } from "./navigate.ts";
 import { frameWatchOf } from "./frames.ts";
 import { onceATurn } from "./once-a-turn.ts";
@@ -50,6 +50,7 @@ import { carrySend, type SendWatch } from "./send-watch.ts";
 import { sendersOf, unhashed } from "./senders.ts";
 import { holdsOnFailure, letFormGo, refuse, watchedBy, watchSent, weighOther } from "./sent.ts";
 import { isolatedView, openedBy, type SiteTabOptions } from "./site-tab.ts";
+import { lookCalls, type TabLooks } from "./tab-looks.ts";
 import { tabOwners } from "./tab-owners.ts";
 import type { PhoneSize } from "./tab-size.ts";
 import { arrange, closeAll, pageOf, sizeFor, startsAsFirst, type TabViews } from "./tab-views.ts";
@@ -79,12 +80,14 @@ export interface TabState {
   readonly shown: number;
   /** The look of the tab on show: the app's own appearance, or Light or Dark for this tab. */
   readonly look: Look;
+  /** Set while the first tab waits empty for its next page, as the person closed the one it had. */
+  readonly emptied?: true;
 }
 
 /** Where the view sits in the window, in the window's own pixels. */
 export type Bounds = Readonly<Rectangle>;
 
-export interface BrowserTab extends KeyTab {
+export interface BrowserTab extends KeyTab, TabLooks {
   /** The first tab's page, which the agent reads through the relay (snapshot.ts). */
   readonly page: WebContents;
   /** The browser profile whose sign-ins every one of these tabs has. */
@@ -107,12 +110,8 @@ export interface BrowserTab extends KeyTab {
   readonly sizeFor: (id: number, phone: PhoneSize | undefined) => void;
   /** Closes the tab of the page `id`, one a page opened. The first tab stays. */
   readonly close: (id: number) => void;
-  /** Sets the look of the tab on show, and ends once its page is told (look.ts). */
-  readonly look: (look: Look) => Promise<void>;
-  /** Sets the look of every tab, as a change of the look Settings gives them does. */
-  readonly lookAll: (look: Look) => Promise<void>;
-  /** A picture of the page on show, a PNG in base64, or none when it has no page to draw. */
-  readonly picture: () => Promise<string | undefined>;
+  /** Closes the first tab's page and shows the tab beside it. The tab stays, empty, for the agent. */
+  readonly empty: () => Promise<void>;
 }
 
 export interface TabOptions extends KeyOptions, SiteTabOptions {
@@ -225,6 +224,8 @@ interface Tabs extends TabViews {
   /** Only a failure before navigation needs a retry address. Otherwise Chromium knows it. */
   readonly failed: WeakMap<WebContents, { reason: string; retry?: URL }>;
   shown: number;
+  /** Whether the person closed the first tab's page, and no other was asked for there since. */
+  closed: boolean;
   bounds: Bounds | undefined;
   /** Reports the tabs' state once a turn, for the titles their pages set. */
   readonly titled: () => void;
@@ -245,10 +246,15 @@ function stateOf(tabs: Tabs, page: WebContents): TabState {
     tabs: tabs.views.map((view) => ({ id: view.webContents.id, ...pageName(view.webContents) })),
     shown: tabs.shown,
     look: lookOf(page),
+    ...(isEmptied(tabs) ? { emptied: true } : {}),
   };
 }
 
-const pagesOf = (tabs: Tabs) => tabs.views.flatMap((view) => pageOf(view) ?? []);
+/** Whether the first tab has no page since the person closed the one it had. */
+function isEmptied({ closed, views: [first] }: Tabs): boolean {
+  const page = first && pageOf(first);
+  return closed && page !== undefined && pageName(page).address === "";
+}
 
 function report(tabs: Tabs): void {
   // A view that lost its page is no tab any more. It is dropped, and the drop reports the rest.
@@ -266,7 +272,9 @@ function report(tabs: Tabs): void {
 function follow(tabs: Tabs, page: WebContents): void {
   const changed = () => report(tabs);
   page.on("did-start-navigation", (details) => {
-    if (details.isMainFrame && !details.isSameDocument) tabs.failed.delete(page);
+    if (!details.isMainFrame || details.isSameDocument) return;
+    tabs.failed.delete(page);
+    if (page === tabs.views[0]?.webContents && details.url !== "about:blank") tabs.closed = false;
   });
   page.on("did-fail-load", (...failure) => {
     const [, code, description, , isMainFrame] = failure;
@@ -286,13 +294,29 @@ function follow(tabs: Tabs, page: WebContents): void {
   followPages(page);
 }
 
-/** Drops a tab whose page closed, as one a page closes itself, and shows the first if it showed. */
+/** The tab to show in place of the one that stood at `index`: the first, unless it is empty. */
+const besideOf = (tabs: Tabs, index: number): number =>
+  isEmptied(tabs) ? Math.min(index, tabs.views.length - 1) : 0;
+
+/** Closes the page of the first tab, as a browser closes a tab, and shows the one beside it. */
+async function emptyFirst(tabs: Tabs): Promise<void> {
+  const page = tabs.views[0]?.webContents;
+  if (page === undefined || page.isDestroyed()) return;
+  // Set first, as the person can ask for another address before the page is gone.
+  tabs.closed = true;
+  await emptyPage(page);
+  if (tabs.shown === 0) tabs.shown = besideOf(tabs, 1);
+  arrange(tabs);
+  report(tabs);
+}
+
+/** Drops a tab whose page closed, as one a page closes itself, and shows another if it showed. */
 function drop(tabs: Tabs, view: WebContentsView): void {
   const index = tabs.views.indexOf(view);
   if (index < 1) return;
   tabs.views.splice(index, 1);
   if (!tabs.window.isDestroyed()) tabs.window.contentView.removeChildView(view);
-  if (tabs.shown === index) tabs.shown = 0;
+  if (tabs.shown === index) tabs.shown = besideOf(tabs, index);
   else if (tabs.shown > index) tabs.shown -= 1;
   arrange(tabs);
   report(tabs);
@@ -339,33 +363,6 @@ function adopt(
   arrange(tabs);
   report(tabs);
   return page;
-}
-
-/**
- * The tabs' calls for a look and for a picture. Each look reports the choice at once, as its
- * telling may wait for a renderer or fail.
- */
-function lookCalls(tabs: Tabs): Pick<BrowserTab, "look" | "lookAll" | "picture"> {
-  return {
-    look: async (look) => {
-      // A closing tab on show has no page to tell, and its look goes to no other tab.
-      const shown = shownPage(tabs);
-      const told = shown === undefined ? undefined : setLook(shown, look);
-      report(tabs);
-      await told;
-    },
-    lookAll: async (look) => {
-      // A closing tab's view has no page to tell, and the report drops it.
-      const told = pagesOf(tabs).map((one) => setLook(one, look));
-      report(tabs);
-      await Promise.all(told);
-    },
-    picture: async () => {
-      // A closing tab on show has no page to draw, and no other tab's picture stands for it.
-      const shown = shownPage(tabs);
-      return shown === undefined ? undefined : pictureOf(shown);
-    },
-  };
 }
 
 /** The tabs' calls for where the one on show lies, which one that is, and the size of a phone's. */
@@ -483,6 +480,7 @@ export function openTab(window: BrowserWindow, options: TabOptions): BrowserTab 
     views: [first],
     failed: new WeakMap(),
     shown: 0,
+    closed: false,
     bounds: undefined,
     sized: undefined,
     // One for every tab, so titles that several pages set in one turn send one state. The window
@@ -524,7 +522,8 @@ export function openTab(window: BrowserWindow, options: TabOptions): BrowserTab 
       const children = tabs.views.slice(1).flatMap((view) => pageOf(view) ?? []);
       children.find((child) => child.id === id)?.close();
     },
+    empty: () => emptyFirst(tabs),
     ...viewCalls(tabs),
-    ...lookCalls(tabs),
+    ...lookCalls(tabs, () => report(tabs)),
   };
 }

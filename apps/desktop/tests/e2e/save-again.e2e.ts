@@ -101,7 +101,7 @@ async function onRecords(looking: Looking, id: string, sent: string) {
     looking,
     { role, name: "record-snooze" },
     async () => {
-      await press("record.snooze");
+      await record.getByRole("combobox", { name: say("record.snooze") }).click();
       await page.getByRole("option", { name: say("record.snoozeTomorrow") }).click();
     },
     async () => typeof (await stateOf(page, id))?.snoozedUntil === "string",
@@ -117,8 +117,8 @@ async function onRecords(looking: Looking, id: string, sent: string) {
     looking,
     { role: SENT.roleTitle ?? "", name: "record-follow-up" },
     async () => {
-      await other.getByRole("button", { name: say("followUp.set") }).click();
-      await page.locator("[data-part=follow-up-day]").getByRole("option").first().click();
+      await other.getByRole("combobox", { name: say("followUp.set") }).click();
+      await page.getByRole("option").first().click();
     },
     () =>
       page.evaluate(

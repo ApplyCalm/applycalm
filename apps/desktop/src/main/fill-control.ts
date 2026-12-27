@@ -88,6 +88,11 @@ function pageWaits({ quitting }: Pick<Runs, "quitting">, application: number): v
   waits.set(quitting, of.add(application));
 }
 
+/** The person closed the page of `application`, so nothing there waits for them. */
+export function pageLetGo({ quitting }: Pick<Runs, "quitting">, application: number): void {
+  waits.get(quitting)?.delete(application);
+}
+
 /**
  * Whether no other application's turn may use the tab of `application`: a fill worked on its page,
  * the person has it, or it holds a form.

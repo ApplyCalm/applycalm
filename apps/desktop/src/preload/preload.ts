@@ -75,6 +75,7 @@ import { cvChoiceCalls } from "./cv-choice.ts";
 import { importCalls } from "./cv-import.ts";
 import { formCalls } from "./form-calls.ts";
 import { findBridge } from "./find-jobs.ts";
+import { pageCloseCalls } from "./page-close.ts";
 import { lineBridge } from "./line.ts";
 import { linkCalls } from "./link-calls.ts";
 import { profilesBridge } from "./browser-profiles.ts";
@@ -103,6 +104,7 @@ const bridge: ApplyCalmBridge & FollowUpBridge & ScoutBridge = {
   reload: () => done(CHANNELS.reload),
   showTab: (index) => done(CHANNELS.showTab, index),
   closeTab: (id) => done(CHANNELS.closeTab, id),
+  ...pageCloseCalls,
   setTabLook: (look) => done(CHANNELS.setTabLook, look),
   pictureTab: async () => parsePicture(await ipcRenderer.invoke(CHANNELS.pictureTab)) ?? undefined,
   ...formCalls,

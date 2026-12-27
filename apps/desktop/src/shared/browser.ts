@@ -46,6 +46,8 @@ export const TabStateSchema = Schema.Struct({
   shown: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
   /** The look of the tab on show. */
   look: LookSchema,
+  /** Set while the first tab is empty since the person closed its page (page-close.ts). */
+  emptied: Schema.optionalKey(Schema.Literal(true)),
 });
 
 /**

@@ -1,16 +1,16 @@
 // The browser profile of the pane's pages (DESIGN.md, the browser pane): its name in the toolbar and
 // the choice of another in the More menu, both only once the person has more than one.
-import { CircleUserRound, X } from "lucide-react";
+import { CircleUserRound } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ConfirmDialog, type PickerGroup, Icon, IconButton } from "@applycalm/ui";
+import { ConfirmDialog, type PickerGroup, Icon } from "@applycalm/ui";
 import { type BrowserProfile, profilesOf } from "../../shared/browser-profiles.ts";
 import type { ProfileCloses, ProfileGiven } from "../../shared/profile-calls.ts";
 import type { Settings } from "../../shared/settings.ts";
 import { isolated } from "../format.ts";
 import { latestReads } from "../latest.ts";
 import { useProfileName } from "../profile-name.ts";
-import { ROW } from "./PointBar.tsx";
+import { PaneNotice } from "./PaneNotice.tsx";
 
 type Trouble = Exclude<ProfileGiven, "given"> | "failed";
 
@@ -176,12 +176,5 @@ export function ProfileRow({ asked, closes, trouble, answer, dismiss }: PaneProf
     sending: t("browser.profileSending"),
     failed: t("browser.profileFailed"),
   };
-  return (
-    <div data-part="profile-trouble" className={ROW}>
-      <p role="alert" className="min-w-0 flex-1">
-        {why[trouble]}
-      </p>
-      <IconButton icon={X} name={t("browser.profileDismiss")} onClick={dismiss} />
-    </div>
-  );
+  return <PaneNotice part="profile-trouble" words={why[trouble]} onDismiss={dismiss} />;
 }

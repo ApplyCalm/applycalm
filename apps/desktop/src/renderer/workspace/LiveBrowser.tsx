@@ -9,11 +9,13 @@ import { FindHereButton, FindHereRow } from "../find/FindHere.tsx";
 import { useFrameData } from "../frame/frame-data.ts";
 import { PaneDragContext } from "../frame/pane-drag.ts";
 import type { Control } from "./browser-control.ts";
-import { DrivingMark, NoPage, Tabs, TOOLBAR } from "./BrowserPane.tsx";
+import { DrivingMark, NoPage, TOOLBAR } from "./BrowserPane.tsx";
 import { HistoryButtons } from "./HistoryButtons.tsx";
 import { useDragStill } from "./drag-still.ts";
 import { AddressRefused, LiveAddress, useAddressField } from "./LiveAddress.tsx";
 import { type More, MoreMenu, useMore } from "./LiveMore.tsx";
+import { ClosingRow, LiveTabs } from "./LiveTabs.tsx";
+import { usePageClosing } from "./page-closing.ts";
 import { ProfileMark, ProfileRow, usePaneProfile, useProfileGroup } from "./PaneProfile.tsx";
 import { PageFindBar, usePageFind } from "./PageFindBar.tsx";
 import { PointButton, PointRow } from "./PointBar.tsx";
@@ -93,8 +95,9 @@ function useWaits(application: string | undefined): boolean {
 }
 
 /** What the pane says while the open application has no page. */
-function Empty({ waits }: { readonly waits: boolean }) {
+function Empty({ application }: Pick<PageAreaProps, "application">) {
   const { t } = useTranslation();
+  const waits = useWaits(application);
   if (!waits) return <NoPage />;
   return (
     <NoPage text={t("browser.noPage")}>
@@ -108,15 +111,14 @@ interface PageAreaProps extends PlacedProps {
   readonly trouble: boolean;
   /** Whether the Hand back on show has the agent fill the page again. */
   readonly refills: boolean;
-  /** Whether the application waits in the line. */
-  readonly waits: boolean;
+  readonly application: string | undefined;
 }
 
 /** The page area: the native view's place once a page is open, or what the app says instead. */
-function PageArea({ state, trouble, refills, waits, ...placed }: PageAreaProps) {
+function PageArea({ state, trouble, refills, application, ...placed }: PageAreaProps) {
   const { t } = useTranslation();
   if (trouble) return <NoPage text={t("browser.trouble")} />;
-  if (state === undefined) return <Empty waits={waits} />;
+  if (state === undefined) return <Empty application={application} />;
   if (state.failed !== undefined) return <NoPage text={t("browser.notOpened")} />;
   // The agent fills on the first tab alone.
   if (state.crashed === true)
@@ -233,37 +235,6 @@ function ControlButton({ control }: { readonly control: Control }) {
   );
 }
 
-interface LiveTabsProps {
-  readonly state: TabState | undefined;
-  readonly onTrouble: () => void;
-}
-
-/** The tabs: the agent's first, then those its pages opened, which can close (ARCHITECTURE §4.5). */
-function LiveTabs({ state, onTrouble }: LiveTabsProps) {
-  const { t } = useTranslation();
-  const tabs = (state?.tabs ?? [{ title: "", address: "" }]).map(({ title, address }) => ({
-    name: title === "" ? t("browser.newTab") : title,
-    host: address,
-    path: "",
-  }));
-  return (
-    <Tabs
-      tabs={tabs}
-      shown={state?.shown ?? 0}
-      off
-      canClose={(index) => index > 0}
-      onShow={(index) => {
-        void window.applycalm.showTab(index).catch(onTrouble);
-      }}
-      onClose={(index) => {
-        // A tab that closes by itself meanwhile moves the ones after it, so its page names it.
-        const id = state?.tabs[index]?.id;
-        if (id !== undefined) void window.applycalm.closeTab(id).catch(onTrouble);
-      }}
-    />
-  );
-}
-
 interface PaneProps {
   readonly settings: Settings;
   /** The open application, whose message can name fields of the page. */
@@ -328,19 +299,21 @@ export function LiveBrowserPane(props: PaneProps) {
   const more = useMore(placed, tab, onTrouble);
   const find = usePageFind(placed);
   const pointing = usePointing(application, placed, onTrouble);
-  const waits = useWaits(application);
   const profile = usePaneProfile(application, settings);
   const profiles = useProfileGroup(profile);
   const covered = use(CoveredContext);
-  const area = { more, tab, onTrouble, waits, refills: refills && offersBack(control) };
+  const pane = useRef<HTMLElement>(null);
+  const closing = usePageClosing(tabs, pane);
+  const area = { more, tab, onTrouble, application, refills: refills && offersBack(control) };
   return (
     <section
+      ref={pane}
       data-part="browser"
       aria-label={t("browser.label")}
       className="flex min-w-0 flex-1 flex-col"
       onKeyDown={find.onKeyDown}
     >
-      <LiveTabs state={tabs} onTrouble={onTrouble} />
+      <LiveTabs state={tabs} onTrouble={onTrouble} closing={closing} control={control} />
       <div className={TOOLBAR}>
         <HistoryButtons state={state} onTrouble={onTrouble} />
         <ProfileMark current={profile.current} crowded={agent === true} />
@@ -365,7 +338,8 @@ export function LiveBrowserPane(props: PaneProps) {
       <FindHereRow />
       <PointRow pointing={pointing} />
       <ProfileRow {...profile} />
-      <CoveredContext value={covered || profile.asked !== undefined}>
+      <ClosingRow closing={closing} control={control} application={application} />
+      <CoveredContext value={covered || profile.asked !== undefined || closing.asks}>
         <PageArea state={state} trouble={trouble} {...area} />
       </CoveredContext>
     </section>

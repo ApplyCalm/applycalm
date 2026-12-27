@@ -26,7 +26,6 @@ import {
   PlaceSchema,
   TabIdSchema,
   TabIndexSchema,
-  toWindowPixels,
 } from "../shared/browser.ts";
 import { ApplicationIdSchema, SearchLinkSchema } from "../shared/job.ts";
 import { runsOf } from "@applycalm/core/runs";
@@ -43,6 +42,9 @@ import { serveFind } from "./page-find.ts";
 import { agentHas } from "./tab-driver.ts";
 import type { Workspace } from "./workspace.ts";
 import { handle } from "./ipc.ts";
+import type { PageClosing } from "./job-page-close.ts";
+import { type ClosesPages, servePageClose } from "./page-close-ipc.ts";
+import { panePlace } from "./pane-place.ts";
 import { leavesPage, takenByApp } from "./page-keys.ts";
 import { type PersonReads, type ServedPointing, servePointing } from "./page-point.ts";
 import { watchUses } from "./page-uses.ts";
@@ -51,11 +53,12 @@ import { looksAt, looksIn, type States, tabTells, type Tells } from "./tabs-told
 function serveNavigation(
   window: BrowserWindow,
   workspace: Workspace,
-  onShow: OnShow & FormPageOptions & { readonly states: States },
+  onShow: OnShow & FormPageOptions & ClosesPages & { readonly states: States },
   byPerson: ByPerson,
 ) {
   const { persons } = onShow;
   serveKeysTo(window, onShow);
+  servePageClose(window, onShow);
   const forms = serveJobPages(window, workspace, onShow, (tab, to) =>
     byPerson(() => tab.open(to), { tab }),
   );
@@ -154,7 +157,7 @@ function serveKeys(window: BrowserWindow, reads: PersonReads, turned: () => void
   };
 }
 
-export interface BrowserOptions extends FormPageOptions {
+export interface BrowserOptions extends FormPageOptions, PageClosing {
   /** Where each file a page of the tabs downloads is saved. */
   readonly downloads: PlaceDownload;
   /** Whether no turn of the agent's is at work, or the person took the tab, so a form may post. */
@@ -279,26 +282,6 @@ function startsTab(tab: BrowserTab, { look, place, moved, changed }: Start) {
   return tab;
 }
 
-/** Where the pane is in the window's own pixels, and where it was last. */
-function panePlace(window: BrowserWindow) {
-  let bounds: Bounds | undefined;
-  // The pane gives no place while the person is on another screen.
-  let last: Bounds | undefined;
-  // The page sends its own pixels. The window's zoom is read each time, as the person may change it.
-  const inPixels = (at: Bounds | undefined) =>
-    at === undefined ? undefined : toWindowPixels(at, window.webContents.getZoomFactor());
-  return {
-    now: () => inPixels(bounds),
-    last: () => inPixels(last),
-    /** Takes the pane's new place, and gives it as `now` does. */
-    move: (place: Bounds | undefined) => {
-      bounds = place;
-      last = place ?? last;
-      return inPixels(bounds);
-    },
-  };
-}
-
 type ShowOptions = Omit<BrowserOptions, "personReads"> &
   Omit<ServedPointing, "shows" | "points"> & { readonly states: States };
 
@@ -398,13 +381,17 @@ function tabsOnShow(
 }
 
 /** Gives the keys to the page on show, as Review the form and the app's shortcut do. */
-function serveKeysTo(window: BrowserWindow, { tabs, now }: OnShow): void {
+function serveKeysTo(
+  window: BrowserWindow,
+  { tabs, now, states }: OnShow & { readonly states: States },
+): void {
   // Review the form gives the keys to the page as T3 Code's preview takes them (Manager.ts). On
   // macOS Electron brings the window forward with them, so a window the person is not in keeps
   // its place. Only tabs that a turn of this application had show its form.
   handle(window, CHANNELS.reviewForm, ApplicationIdSchema, (application) => {
     const tab = tabs.of(Number(application));
     if (tab === undefined || tab !== now() || tab.page.isDestroyed()) return false;
+    if (states.get(tab)?.emptied === true) return false;
     if (tabOwners.turnOf(tab.page.id) === undefined) return false;
     tab.show(0);
     if (window.isFocused() && !tab.page.isFocused()) tab.page.focus();
@@ -429,7 +416,12 @@ const keptPages = (
     if (tab !== undefined && looksAt(states, tab)) tab.show(0);
     turned();
   },
-  given: (id) => tabs.given(id, id === open() ? now() : undefined),
+  given: (id) => {
+    const shows = id === open() ? now() : undefined;
+    // A tab whose page the person closed gives no page, so the turn opens its own.
+    const own = tabs.onShow(id, shows);
+    return own !== undefined && states.get(own)?.emptied ? undefined : tabs.given(id, shows);
+  },
   agentTabs: tabs.agentTabs,
   showsAgents: () => now() !== undefined && now() === tabs.made(),
 });
