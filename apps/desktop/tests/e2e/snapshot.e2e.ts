@@ -20,8 +20,16 @@ const text = Schema.decodeUnknownSync(Schema.String);
 const ACTED = { acted: true };
 const firstNameInFrame = /textbox "First name \*" \[required\] \[ref=f\d+e\d+\]/;
 const Page = Schema.Struct({ address: Schema.String, title: Schema.String, tree: Schema.String });
-const treeOf = (read: unknown) =>
-  Schema.decodeUnknownSync(Schema.Struct({ read: Page }))(read).read.tree;
+const ReadOrRefused = Schema.Union([
+  Schema.Struct({ read: Page }),
+  Schema.Struct({ refused: Schema.String }),
+]);
+/** What the read `name` gave, or a failure that says why it gave nothing, as "late: read_timed_out". */
+function treeOf(name: string, given: unknown): string {
+  const result = Schema.decodeUnknownSync(ReadOrRefused)(given);
+  if ("refused" in result) assert.fail(`${name}: ${result.refused}`);
+  return result.read.tree;
+}
 const Failure = Schema.fromJsonString(Schema.Struct({ message: Schema.String }));
 // LinkedIn's host, which tab-host.ts maps to the local form server, and its made-up page.
 const linkedIn = () => {
@@ -285,17 +293,19 @@ void test(
       noBody: { refused: "read_timed_out" },
       neverAnswers: { refused: "read_timed_out" },
     });
-    assert.match(treeOf(lateForms.late), firstNameInFrame);
+    assert.match(treeOf("late", lateForms.late), firstNameInFrame);
     assert.deepEqual(lateForms.never, { refused: "read_timed_out" });
-    assert.match(treeOf(lateForms.madeDuringLoad), firstNameInFrame);
+    assert.match(treeOf("made during load", lateForms.madeDuringLoad), firstNameInFrame);
     // A wait on a frame leaves Playwright detached when its reader closes, and throws nothing when
     // the renderer crashes (council on #110).
     assert.deepEqual([lateForms.attachedAfterClose, crashed], [false, { ended: true, thrown: [] }]);
     // Nor when it crashes while its page waits on a navigation, as the owner saw on 2026-12-04.
     assert.deepEqual(crashedLoading, { thrown: [] });
     // Empty frames on a page that never ends loading hold no read.
-    assert.match(treeOf(lateForms.blankFrames.madeBefore), /textbox "First name" \[ref=e\d+\]/);
-    assert.match(treeOf(lateForms.blankFrames.madeDuring), /textbox "First name" \[ref=e\d+\]/);
+    const { madeBefore, madeDuring } = lateForms.blankFrames;
+    const firstName = /textbox "First name" \[ref=e\d+\]/;
+    assert.match(treeOf("blank frames, made before", madeBefore), firstName);
+    assert.match(treeOf("blank frames, made during", madeDuring), firstName);
   },
 );
 
