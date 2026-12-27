@@ -63,7 +63,8 @@ for (const flow of ["job", "import"] as const) {
         }
         rmSync(account, { recursive: true, force: true });
         await yes.click();
-        await shown(page.getByText(say(NOTICE[flow])), { timeout: STEP_MS });
+        const again = { again: say("import.findAgain") };
+        await shown(page.getByText(say(NOTICE[flow], again)), { timeout: STEP_MS });
         assert.equal(await yes.count(), 0);
       } finally {
         await app.close();

@@ -146,7 +146,8 @@ for (const kind of ["managed", "named"] as const)
           const refused = named
             ? "import.refused.accountFolderChanged"
             : "import.refused.homeChanged";
-          await shown(page.getByText(say(refused)), { timeout: STEP_MS });
+          const again = { again: say("import.findAgain") };
+          await shown(page.getByText(say(refused, again)), { timeout: STEP_MS });
           assert.equal(existsSync(fakeTasksFile(data)), false);
           const view = await page.evaluate((id) => window.applycalm.getCodexOverview(id), ID);
           assert.equal(view.state, "homeChanged");
@@ -192,7 +193,8 @@ void test("Settings refuses a redirected account with Codex installed", LIMIT, a
     await page.goto("applycalm://app/index.html#cv/import");
     await dropFile(page, "lina.pdf");
     await page.getByRole("button", { name: say("import.find") }).click();
-    await shown(page.getByText(say("import.refused.homeChanged")), { timeout: STEP_MS });
+    const again = { again: say("import.findAgain") };
+    await shown(page.getByText(say("import.refused.homeChanged", again)), { timeout: STEP_MS });
     assert.equal(existsSync(fakeTasksFile(data)), false);
   } finally {
     await app.close();

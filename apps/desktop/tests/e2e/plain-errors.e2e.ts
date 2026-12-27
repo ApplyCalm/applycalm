@@ -106,7 +106,10 @@ void test(
       await page.goto("applycalm://app/index.html#cv/import");
       await dropFile(page, "lina.pdf");
       await page.getByRole("button", { name: say("import.find") }).click();
-      await shown(page.getByText(say("import.refused.folderUnusable")), { timeout: STEP_MS });
+      const again = { again: say("import.findAgain") };
+      await shown(page.getByText(say("import.refused.folderUnusable", again)), {
+        timeout: STEP_MS,
+      });
       await attachmentShot(page, join(shots, "ar-dark-import.png"));
       const other = { name: say("run.fix.agent"), exact: true };
       await fixes(page).getByRole("button", other).click();
@@ -145,9 +148,10 @@ for (const [language, appearance] of [
         await page.goto("applycalm://app/index.html#cv/import");
         await dropFile(page, "lina.pdf");
         await page.getByRole("button", { name: say("import.find") }).click();
-        await shown(page.getByText(say("import.refused.codexMissing")), { timeout: STEP_MS });
+        const again = { again: say("import.findAgain") };
+        const refused = page.getByText(say("import.refused.codexMissing", again));
+        await shown(refused, { timeout: STEP_MS });
         // The card has the way to try again itself: it goes as the files are read anew.
-        const refused = page.getByText(say("import.refused.codexMissing"));
         await refused.evaluate((words) => {
           words.setAttribute("data-old", "");
         });
