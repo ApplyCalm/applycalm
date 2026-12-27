@@ -1,5 +1,5 @@
 // What a run's feed tells of the CV for a job: the one the agent proposed and the person's choice.
-import { CvAsksAgain } from "@applycalm/core/run-events";
+import { CvAsksAgain } from "@applycalm/core/cv-asks-again";
 import { Schema } from "effect";
 
 const at = { at: Schema.String };

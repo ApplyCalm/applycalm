@@ -4,6 +4,7 @@
 import { readFile } from "node:fs/promises";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { join } from "node:path";
+import { STEPS_WORKER, WHO_ASKS_WORKER } from "./page-workers.ts";
 import { answerSent } from "./sent-answers.ts";
 import { socketWords } from "./socket-words.ts";
 import { type TypedWords, typedWords } from "./typed-words.ts";
@@ -169,17 +170,6 @@ const xmlPaths: ReadonlySet<string> = new Set(
 const PARSING = `<!doctype html><title>Still parsing</title>
 <script>addEventListener("DOMContentLoaded", () => navigator.sendBeacon("/parsed"))</script><p>`;
 const AFTER_PARSING = "<!doctype html><title>After parsing</title><p>The next page</p>";
-// The shared worker of the who-asks page says what it says it is, then tells its page that it
-// has. A shared worker takes the app-wide user agent, where a page takes its session's.
-const WHO_ASKS_WORKER = `onconnect = ({ ports }) =>
-  fetch("/said/worker/" + encodeURIComponent(navigator.userAgent))
-    .then(() => ports[0].postMessage("asked"));`;
-// The service worker of the steps page sends what the page asks it to, as an app that works offline
-// does, so the request is of no page.
-const STEPS_WORKER = `addEventListener("activate", (event) => event.waitUntil(clients.claim()));
-addEventListener("fetch", (event) => {
-  if (event.request.url.endsWith("?by=worker")) event.respondWith(fetch(event.request));
-});`;
 const RECEIVED = "<!doctype html><title>Application received</title><p>Application received</p>";
 
 async function readPages(): Promise<ReadonlyMap<string, string>> {

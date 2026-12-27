@@ -1,6 +1,7 @@
 // What an application's runs keep for the Workspace's feed: the agent's steps and words, the cards
 // that wait on the person and their answers, and why a run ended early (ARCHITECTURE §6.2).
 import { Schema } from "effect";
+import { CvAsksAgain } from "./cv-asks-again.ts";
 import { CallCame, CallDid } from "./run-calls.ts";
 
 /** A step of the agent's that the feed names. A search turn's is the posting it found (§5). */
@@ -278,14 +279,6 @@ export const ApprovalAnswer = Schema.Literals(["allowed", "refused", "unanswered
 export type ApprovalAnswer = typeof ApprovalAnswer.Type;
 
 const at = { at: Schema.String };
-
-/** Why the CV card asks though the person chose a CV from a list of jobs (job-yes.ts). */
-export const CvAsksAgain = Schema.Union([
-  Schema.Struct({ why: Schema.Literals(["gone", "changed"]) }),
-  /** The full posting demands what the list did not name. */
-  Schema.Struct({ why: Schema.Literal("gap"), gap: Schema.String }),
-]);
-export type CvAsksAgain = typeof CvAsksAgain.Type;
 /** A status of an application at work, which it moved to Applied from by itself. */
 export const WorkStatus = Schema.Literals(["in_progress", "needs_you", "ready"]);
 

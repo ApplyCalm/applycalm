@@ -25,8 +25,8 @@ type ImportCalls = ImportBridge &
   >;
 
 export const importCalls: ImportCalls = {
-  openCvImport: async (application) =>
-    parseImportState(await ipcRenderer.invoke(IMPORT_CHANNELS.open, application)),
+  openCvImport: async (from) =>
+    parseImportState(await ipcRenderer.invoke(IMPORT_CHANNELS.open, from)),
   keepCvImportField: async (field) => {
     await ipcRenderer.invoke(IMPORT_CHANNELS.keep, field);
   },

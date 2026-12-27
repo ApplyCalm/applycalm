@@ -278,6 +278,29 @@ void test(
 );
 
 void test(
+  "a Save leads back to the search the CV was added from, also by another door",
+  LIMIT,
+  async () => {
+    for (const [opens, back] of [
+      [[{ find: 12 }], { find: 12 }],
+      [[{ find: 12 }, null], { find: 12 }],
+      [[{ find: null }], { find: null }],
+      // The person asked for the CV from the application last.
+      [[{ find: 12 }, 7], { application: 7 }],
+      [[7, { find: 12 }], { find: 12 }],
+    ] as const) {
+      const made = importOn(finds);
+      await made.kept.open(opens[0]);
+      await made.add();
+      for (const from of opens) await made.kept.open(from);
+      await made.kept.find();
+      const saved = await made.kept.save(SAVE);
+      assert.deepEqual(saved, { kind: "saved", cvs: [1], leftOut: [], ...back });
+    }
+  },
+);
+
+void test(
   "an import opened for itself, with nothing under way, forgets the application",
   LIMIT,
   async () => {

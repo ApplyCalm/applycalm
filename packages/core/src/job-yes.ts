@@ -7,7 +7,7 @@ import { cvMark } from "./cv-fingerprint.ts";
 import { originalOf } from "./cv-originals.ts";
 import { listCvs } from "./cvs.ts";
 import { limitEnd } from "./limit-waits.ts";
-import type { CvAsksAgain } from "./run-events.ts";
+import type { CvAsksAgain } from "./cv-asks-again.ts";
 import { runsOf } from "./runs.ts";
 
 export interface JobYes {

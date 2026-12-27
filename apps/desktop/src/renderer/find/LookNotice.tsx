@@ -124,6 +124,7 @@ function Refused({ look, state, actions }: NoticeProps) {
         usageLimit: t("findJobs.state.limit"),
         usageLimitAt: (when) => t("findJobs.state.limitAt", { when }),
         stopped: t("findJobs.state.cut"),
+        kept: t("findJobs.state.kept"),
       }}
     />
   );

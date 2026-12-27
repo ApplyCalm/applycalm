@@ -32,7 +32,7 @@ import {
   scriptTurns,
   SITE,
 } from "./find-jobs-steps.ts";
-import { attachmentShot, importCvs, importTurn } from "./fit-steps.ts";
+import { addCvFiles, attachmentShot, importCvs, importTurn } from "./fit-steps.ts";
 import { toldTasks } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 import { goTo } from "./sign-steps.ts";
@@ -61,8 +61,20 @@ async function needsCv(page: Page, say: Say) {
   await dialog.getByRole("link", { name: say("findJobs.state.addCv") }).click();
   // Adding it from the list leads back to the list, with the tick still there.
   await shownAt(page, new RegExp(`#cv/import/${list.slice(1)}$`, "u"));
-  await page.goto(`applycalm://app/index.html${list}`);
+  await addsCv(page, say);
+  await shownAt(page, new RegExp(`${list}$`, "u"));
   await shown(jobRow(page, "Map Tiles Engineer").getByRole("checkbox", { checked: true }));
+}
+
+/** The import goes on while the person looks at their CVs, and is saved once they came back. */
+async function addsCv(page: Page, say: Say) {
+  await addCvFiles(page);
+  await goTo(page, "#cv");
+  await main(page)
+    .getByRole("link", { name: say("import.elsewhereOpen"), exact: true })
+    .click();
+  await shownAt(page, /#cv\/import$/u);
+  await button(page, say("import.save")).click();
 }
 
 /** The list's own menu is the one of its folder. Removing says that its jobs go too. */
@@ -102,7 +114,7 @@ void test(
   async () => {
     const say = messagesOf("en");
     const userData = freshFolder("find-jobs-drawn");
-    scriptTurns(userData, [listedTurn(DRAWN, []), judgedTurn(DRAWN)]);
+    scriptTurns(userData, [listedTurn(DRAWN, []), judgedTurn(DRAWN), importTurn("en")]);
     const settings = { language: "en", appearance: "dark" } as const;
     const app = await startApp(userData, settings, { siteHere: SITE });
     try {
@@ -141,7 +153,7 @@ void test(
       assert.equal(await address.inputValue(), listAt("jobs-drawn"));
       // The page is on show now, so nothing offers to open it.
       await shown(button(page, say("findJobs.look.page")), { state: "detached" });
-      assert.equal(toldTasks(userData).length, 2);
+      assert.equal(toldTasks(userData).length, 3);
       await asksOnceMore(page, say);
       await listCard(page)
         .getByRole("button", { name: say("findJobs.site.no") })

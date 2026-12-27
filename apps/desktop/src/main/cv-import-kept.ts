@@ -12,7 +12,13 @@ import type {
   Saved,
   SaveResult,
 } from "../shared/import-review.ts";
-import type { ImportField, ImportState, ImportStatus, StartFrom } from "../shared/import-state.ts";
+import type {
+  ImportField,
+  ImportFor,
+  ImportState,
+  ImportStatus,
+  StartFrom,
+} from "../shared/import-state.ts";
 import type { Agent } from "../shared/job.ts";
 import { type CvImport, openCvImport, type ReadCvFile } from "./cv-files.ts";
 import type { ImportFlow } from "./cv-import-flow.ts";
@@ -43,8 +49,8 @@ type Rows = readonly CvFileRow[];
 type Edit = (files: CvImport) => Promise<Rows> | Rows;
 
 export interface KeptImport {
-  /** The import as it stands, opened from an application that waits for a CV, or for itself. */
-  readonly open: (application: number | null) => Promise<ImportState>;
+  /** The import as it stands, opened from what a CV is for, or for itself. */
+  readonly open: (from: ImportFor) => Promise<ImportState>;
   readonly status: () => ImportStatus;
   /** Hears that Settings changed. What the page says of an AI goes once they name another. */
   readonly settingsSaved: () => void;
@@ -216,15 +222,21 @@ function readsOf(hand: InHand, { flow, changed }: Pick<KeptOptions, "flow" | "ch
 
 type Reads = ReturnType<typeof readsOf>;
 
-/** Save, and the application it leads back to. */
+/** Save, and the application or the search it leads back to. */
 function savesOf(hand: InHand, reads: Reads, { flow, atWork, changed }: KeptOptions) {
-  let application: number | undefined;
+  let cameFrom: ImportFor = null;
   let saving: Promise<SaveResult> | undefined;
   let last: { readonly review: number; readonly result: Saved } | undefined;
 
+  /** Where a Save leads back to. A search that is gone says so on its own page. */
+  const backTo = async (from: ImportFor): Promise<Pick<Saved, "application" | "find">> => {
+    if (typeof from !== "number") return from ?? {};
+    return (await atWork(from)) ? { application: from } : {};
+  };
+
   const saveOnce = async (input: ImportSave): Promise<SaveResult> => {
     const mine = hand.phase();
-    const waiting = application;
+    const from = cameFrom;
     const given = new Set(
       hand
         .files()
@@ -237,17 +249,16 @@ function savesOf(hand: InHand, reads: Reads, { flow, atWork, changed }: KeptOpti
       mine.saveFailed = true;
     };
     try {
-      const leadsBack = waiting !== undefined && (await atWork(waiting));
+      const back = await backTo(from);
       const result = await flow.save(input);
       if (result.kind !== "saved") {
         refuse();
         return result;
       }
-      const kept: Saved = { ...result, leftOut: [...given] };
-      const saved = leadsBack ? { ...kept, application: waiting } : kept;
+      const saved: Saved = { ...result, leftOut: [...given], ...back };
       if (mine.kind === "review") last = { review: mine.id, result: saved };
       if (hand.phase() === mine) {
-        application = undefined;
+        cameFrom = null;
         hand.startOver();
       }
       return saved;
@@ -260,12 +271,11 @@ function savesOf(hand: InHand, reads: Reads, { flow, atWork, changed }: KeptOpti
   return {
     last: () => last,
     settled: () => saving && Promise.allSettled([saving]).then(() => undefined),
-    /** An import opened for itself, with nothing under way, has no application waiting. */
-    openedFrom: (from: number | null) => {
+    /** An import opened for itself, with nothing under way, leads back to nothing. */
+    openedFrom: (from: ImportFor) => {
       const held = reads.opening() || hand.files().list().length > 0;
       const underWay = held || hand.phase().kind !== "files";
-      if (from !== null) application = from;
-      else if (!underWay) application = undefined;
+      if (from !== null || !underWay) cameFrom = from;
     },
     save: (input: ImportSave) => {
       // A second press, as after coming back while the first one saves, joins it.
