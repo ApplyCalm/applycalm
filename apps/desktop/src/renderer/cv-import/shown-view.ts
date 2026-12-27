@@ -45,6 +45,11 @@ function viewWith(state: ImportState, { adding, finding, stopped }: UnderWay): I
   return stopped && view.step === "ready" ? { ...view, stopped: true } : view;
 }
 
+/** The Save that `state` tells of, when the page was open as it ended: it had `seen` its review. */
+export function savedHere({ saved }: ImportState, seen: number | undefined) {
+  return saved !== null && (saved.during || saved.review === seen) ? saved : undefined;
+}
+
 /** What the page shows, or undefined until the import is read. */
 export function shownView(read: Read | undefined, underWay: UnderWay): ImportView | undefined {
   const { failed } = underWay;

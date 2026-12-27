@@ -2470,6 +2470,7 @@
     "stop": "Stop",
     "found": "The AI found these in your files. Untick an entry to leave it out, and edit one that is wrong.",
     "leftOut": "Entries already in My profile are left out.",
+    "late": "Not added, as the import had already moved on: {{files}}. Add again what you still want in it.",
     "noCvFrom": "No CV was made from {{files}}.",
     "cvs": "CVs to keep",
     "cvsKeepFile": "Each CV keeps the file it came from, and employers get that file. If you change its title or entries here, or choose a contact detail it doesn’t have, they get ApplyCalm’s PDF instead. You can choose the file on the CV’s page.",

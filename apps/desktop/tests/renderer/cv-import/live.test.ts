@@ -64,13 +64,14 @@ void test("while the agent runs, each file read is being sorted, and the others 
 });
 
 /** The import on the first of ROWS, at `phase`. */
+const REST = { id: 1, opening: false, stopping: false, late: [], saved: null } as const;
 const at = (phase: ImportState["phase"], opening = false) =>
-  viewOf({ files: ROWS.slice(0, 1), phase, opening });
+  viewOf({ ...REST, files: ROWS.slice(0, 1), phase, opening });
 const FILES = filesOf(ROWS.slice(0, 1), false);
 
 void test("an import with no file chooses, and one with files waits, reads or failed", () => {
-  const none = { files: [], phase: { kind: "files" } } as const;
-  assert.deepEqual(viewOf({ ...none, opening: false }), { step: "choose" });
+  const none = { ...REST, files: [], phase: { kind: "files" } } as const;
+  assert.deepEqual(viewOf(none), { step: "choose" });
   assert.deepEqual(viewOf({ ...none, opening: true }), { step: "choose", opening: true });
   assert.deepEqual(at({ kind: "files" }), { step: "ready", files: FILES });
   assert.deepEqual(at({ kind: "files" }, true), { step: "ready", files: FILES, opening: true });
@@ -104,7 +105,7 @@ void test("a review comes back with what the person changed, and says that a Sav
   assert.deepEqual(at({ ...review, saveFailed: true }), { ...shown, saveFailed: true });
   assert.deepEqual(at({ ...review, saving: true }), { ...shown, saving: true });
   // Each file with no CV shows before Save, by name and once.
-  const all = viewOf({ files: ROWS, phase: review, opening: false });
+  const all = viewOf({ ...REST, files: ROWS, phase: review });
   assert.deepEqual(all.step === "review" && all.leftOut, ["notes.pages"]);
 });
 
@@ -311,4 +312,18 @@ void test("each text longer than Save takes is flagged with its limit, and what 
   // An entry left out is not saved, so nothing in it holds Save up.
   const unticked = { [FIELD.fullName]: "Rana Example", [FIELD.keep("help")]: "", [text]: lines };
   assert.deepEqual(problemsOf(unticked), {});
+});
+
+void test("an entry the person did not touch never holds Save up, whatever its skills hold", () => {
+  const [group] = REVIEW.groups;
+  assert.ok(group);
+  const skills = Array.from({ length: 30 }, (_, nth) => `Maps ${nth}, charts, plans`);
+  const entry = { id: "help", type: "project", title: "Help pages", files: [] } as const;
+  const review = { ...REVIEW, groups: [{ ...group, entries: [{ ...entry, text: "", skills }] }] };
+  const read = readSave(review, startedWith(review, {}));
+  assert.ok("input" in read);
+  assert.deepEqual([read.input.keep, read.input.edits], [["help"], undefined]);
+  // Once a part of it is changed, all of it is sent.
+  const changed = readSave(review, startedWith(review, { [FIELD.entryText("help")]: "Wrote." }));
+  assert.ok("problems" in changed && changed.problems[FIELD.entrySkills("help")]);
 });

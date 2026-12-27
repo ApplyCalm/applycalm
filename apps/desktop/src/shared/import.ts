@@ -30,6 +30,8 @@ export const DroppedFilesSchema = Schema.Array(DroppedFileSchema).check(
   Schema.isMinLength(1),
   Schema.isMaxLength(50),
 );
+/** Dropped files, and the import they were dropped on, as it can move on while the page reads them. */
+export const AddCvFilesSchema = Schema.Struct({ to: Schema.Int, files: DroppedFilesSchema });
 export type DroppedFile = typeof DroppedFileSchema.Type;
 
 /**

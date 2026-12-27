@@ -1,5 +1,5 @@
-import { useContext, useEffect, useRef } from "react";
-import type { SaveResult } from "../../shared/import-review.ts";
+import { useContext } from "react";
+import type { Saved } from "../../shared/import-review.ts";
 import { keepAdded } from "../cvs/last-added.ts";
 import { PageAddressContext } from "../frame/page-address.ts";
 import { ImportPage, type ImportPageProps } from "./ImportPage.tsx";
@@ -11,29 +11,16 @@ interface ImportScreenProps extends Pick<ImportPageProps, "route" | "state" | "a
   readonly onSaved?: () => void;
 }
 
-/** Whether the page is still open, for a step that ends after the person left it. */
-function useOpen(): { readonly current: boolean } {
-  const open = useRef(true);
-  useEffect(() => {
-    open.current = true;
-    return () => {
-      open.current = false;
-    };
-  }, []);
-  return open;
-}
-
 /** CV import on the main process's files, run and save (ARCHITECTURE §7, step 1). */
 export function ImportScreen({ route, state, around, onSaved }: ImportScreenProps) {
   const address = useContext(PageAddressContext);
-  const open = useOpen();
-  const saved = (result: Extract<SaveResult, { kind: "saved" }>) => {
+  const saved = (result: Saved) => {
     keepAdded(result);
     // A Save that ends after the person left the page takes them nowhere.
-    if (!open.current || address.current() !== `#${route}`) return;
+    if (address.current() !== `#${route}`) return;
     if (onSaved === undefined) address.go(savedTo(result));
     else onSaved();
   };
-  const { view, actions } = useImport({ application: waitingIn(route), state, saved });
-  return <ImportPage {...{ route, view, actions, state, around }} />;
+  const { view, late, actions } = useImport({ application: waitingIn(route), state, saved });
+  return <ImportPage {...{ route, view, late, actions, state, around }} />;
 }

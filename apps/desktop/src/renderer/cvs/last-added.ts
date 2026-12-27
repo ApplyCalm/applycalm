@@ -22,12 +22,16 @@ export function keepAdded({ cvs, leftOut }: SavedImport): void {
   last = { cvs, leftOut };
 }
 
-/** What the note over `open` names. After the page loads anew it knows of that CV alone. */
+/**
+ * What the note over the CV `open` names, or undefined once that CV is gone. After the page loads
+ * anew it knows of that CV alone.
+ */
 export function addedOn(
   cvs: readonly Pick<CvItem, "id" | "name">[],
   open: string,
   saved: SavedImport | undefined,
-): Added {
+): Added | undefined {
+  if (!cvs.some(({ id }) => id === open)) return undefined;
   const known = saved?.cvs.some((id) => String(id) === open) ? saved : undefined;
   const ids = known?.cvs.map(String) ?? [open];
   const names = ids.flatMap((id) => cvs.filter((cv) => cv.id === id).map((cv) => cv.name));

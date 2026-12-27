@@ -147,8 +147,10 @@ export async function assertFromStart(card: Locator) {
 export async function importCvs(page: Page, support = SUPPORT): Promise<void> {
   const saved = await page.evaluate(
     async ({ maps, support: file, bytes, to }) => {
-      await window.applycalm.startCvImport();
+      await window.applycalm.startCvImport("files");
+      const { id } = await window.applycalm.openCvImport(null);
       await window.applycalm.addCvFiles(
+        id,
         [maps, file].map((name) => ({ name, bytes: new Uint8Array(bytes) })),
       );
       await window.applycalm.findCvEntries(to);
@@ -163,7 +165,7 @@ export async function importCvs(page: Page, support = SUPPORT): Promise<void> {
     },
     { maps: MAPS, support, bytes: CV_PDF, to: await usualAgent(page) },
   );
-  assert.deepEqual(saved, { kind: "saved", cvs: [1, 2] });
+  assert.deepEqual(saved, { kind: "saved", cvs: [1, 2], leftOut: [] });
   // The turns' scripts name Support, and the job both show, by the ids the workspace gives them.
   const cvs = await page.evaluate(() => window.applycalm.listCvs());
   assert.deepEqual(

@@ -174,7 +174,8 @@ function notSent(
   // Files can still be read after the press, and the person can pick another AI meanwhile.
   const now = options.agentOf(undefined);
   const named = to === undefined || sameFallback(shownAgent(agent), to);
-  if (named && isDeepStrictEqual(agent, now)) return undefined;
+  // Another name for the same account is no other AI.
+  if (named && isDeepStrictEqual({ ...agent, name: now.name }, now)) return undefined;
   return { kind: "agentChanged", now: shownAgent(now) };
 }
 

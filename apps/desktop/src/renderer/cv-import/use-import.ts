@@ -2,22 +2,23 @@
 // on, with what the buttons do to it (ARCHITECTURE §7, step 1).
 import { useCallback, useEffect, useRef, useState } from "react";
 import { defaultAgent } from "../../shared/fallback.ts";
-import type { ImportSave, SaveResult } from "../../shared/import-review.ts";
+import type { ImportSave, Saved } from "../../shared/import-review.ts";
+import type { ImportState } from "../../shared/import-state.ts";
 import type { Agent } from "../../shared/job.ts";
 import { latestReads } from "../latest.ts";
 import type { SettingsState } from "../use-settings.ts";
 import { droppedFile } from "./live.ts";
-import { type Failed, type Read, shownView } from "./shown-view.ts";
+import { type Failed, type Read, savedHere, shownView } from "./shown-view.ts";
 import type { ImportActions, ImportView } from "./view.ts";
 
 // The IPC call takes at most this many dropped files at once (DroppedFilesSchema).
 const DROP_BATCH = 50;
 
 /** Each batch of dropped files in turn, read in the page and sent to the main process. */
-async function addDropped(files: readonly File[]): Promise<void> {
+async function addDropped(to: number, files: readonly File[]): Promise<void> {
   for (let at = 0; at < files.length; at += DROP_BATCH) {
     const batch = await Promise.all(files.slice(at, at + DROP_BATCH).map(droppedFile));
-    await window.applycalm.addCvFiles(batch);
+    await window.applycalm.addCvFiles(to, batch);
   }
 }
 
@@ -79,12 +80,23 @@ async function during(at: (under: boolean) => void, work: () => Promise<unknown>
   }
 }
 
-type Saved = Extract<SaveResult, { kind: "saved" }>;
+/** Hands the page that is open as a Save ends to `saved`, once, whichever page pressed Save. */
+function useSaved(state: ImportState | undefined, saved: (result: Saved) => void): void {
+  const seen = useRef<number>(undefined);
+  const told = useRef<number>(undefined);
+  useEffect(() => {
+    if (state === undefined) return;
+    if (state.phase.kind === "review") seen.current = state.phase.id;
+    const ended = savedHere(state, seen.current);
+    if (ended === undefined || ended.review === told.current) return;
+    told.current = ended.review;
+    saved(ended.result);
+  }, [state, saved]);
+}
 
-async function saveReview(input: ImportSave, saved: (result: Saved) => void): Promise<void> {
+async function saveReview(input: ImportSave): Promise<void> {
   const result = await window.applycalm.saveCvImport(input);
   if (result.kind !== "saved") throw new Error(`The import's Save was ${result.kind}`);
-  saved(result);
 }
 
 /** Reads the CVs with `to`. A page that named another agent than the usual one shows that one. */
@@ -145,25 +157,27 @@ interface ImportOf {
   /** The application that waits for a CV, or null. */
   readonly application: number | null;
   readonly state: SettingsState;
-  /** Hears where a Save led. */
+  /** Hears where a Save led that ended with the page open. */
   readonly saved: (result: Saved) => void;
 }
 
 /** What the page shows of the import, and what its buttons do. */
 export function useImport({ application, state: settings, saved }: ImportOf): {
   readonly view: ImportView | undefined;
+  readonly late: readonly string[] | undefined;
   readonly actions: ImportActions;
 } {
   const steps = useSteps();
   const { begin, tell } = steps;
   const [kept, readAgain] = useKept(application);
   const state = kept !== undefined && "state" in kept ? kept.state : undefined;
+  useSaved(state, saved);
   const review = state?.phase.kind === "review" ? state.phase.id : undefined;
 
   const actions: ImportActions = {
     choose: () => steps.choose(() => window.applycalm.chooseCvFiles()),
     drop: (files) => {
-      if (files.length > 0) steps.drop(() => addDropped(files));
+      if (state !== undefined && files.length > 0) steps.drop(() => addDropped(state.id, files));
     },
     remove: (id) => {
       begin();
@@ -175,15 +189,19 @@ export function useImport({ application, state: settings, saved }: ImportOf): {
       steps.stop();
       tell(window.applycalm.stopCvImport());
     },
-    save: (input) => steps.save(() => saveReview(input, saved), review),
+    save: (input) => steps.save(() => saveReview(input), review),
     change: (field, value) => {
       if (review !== undefined) tell(window.applycalm.keepCvImportField({ review, field, value }));
     },
     startOver: () => {
       begin();
-      tell(window.applycalm.startCvImport());
+      tell(window.applycalm.startCvImport("review"));
+    },
+    removeAll: () => {
+      begin();
+      tell(window.applycalm.startCvImport("files"));
     },
     readAgain,
   };
-  return { view: shownView(kept, steps.underWay), actions };
+  return { view: shownView(kept, steps.underWay), late: state?.late, actions };
 }

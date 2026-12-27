@@ -76,8 +76,9 @@ const IMPORT_TURN = {
 async function importCv(page: Page): Promise<void> {
   const saved = await page.evaluate(
     async ({ file, bytes, to }) => {
-      await window.applycalm.startCvImport();
-      await window.applycalm.addCvFiles([{ name: file, bytes: new Uint8Array(bytes) }]);
+      await window.applycalm.startCvImport("files");
+      const { id } = await window.applycalm.openCvImport(null);
+      await window.applycalm.addCvFiles(id, [{ name: file, bytes: new Uint8Array(bytes) }]);
       await window.applycalm.findCvEntries(to);
       return window.applycalm.saveCvImport({
         cvs: [{ file, name: "Maps", title: "Frontend engineer" }],
@@ -87,7 +88,7 @@ async function importCv(page: Page): Promise<void> {
     },
     { file: FILE, bytes: CV_PDF, to: await usualAgent(page) },
   );
-  assert.deepEqual(saved, { kind: "saved", cvs: [1] });
+  assert.deepEqual(saved, { kind: "saved", cvs: [1], leftOut: [] });
 }
 
 /** The entry as the workspace holds it. */

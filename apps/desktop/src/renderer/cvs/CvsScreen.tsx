@@ -117,7 +117,6 @@ export function CvsScreen({
     const rows = rowsOf(loaded);
     return rows === undefined ? undefined : viewOf(rows, id);
   }, [loaded, id]);
-  const open = view?.open;
   return (
     <Cvs
       route={route}
@@ -126,7 +125,7 @@ export function CvsScreen({
       now={now}
       state={state}
       choose={choose}
-      added={open && part === "added" ? addedOn(view.cvs, open.id, lastAdded()) : undefined}
+      added={view && id && part === "added" ? addedOn(view.cvs, id, lastAdded()) : undefined}
       ownFile={ownFile}
     />
   );

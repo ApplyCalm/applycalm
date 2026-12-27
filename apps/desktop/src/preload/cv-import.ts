@@ -37,10 +37,10 @@ export const importCalls: ImportCalls = {
     ipcRenderer.on(IMPORT_CHANNELS.changed, receive);
     return () => ipcRenderer.off(IMPORT_CHANNELS.changed, receive);
   },
-  startCvImport: () => done(CHANNELS.startCvImport),
+  startCvImport: (from) => done(CHANNELS.startCvImport, from),
   chooseCvFiles: async () => parseCvFileRows(await ipcRenderer.invoke(CHANNELS.chooseCvFiles)),
-  addCvFiles: async (files) =>
-    parseCvFileRows(await ipcRenderer.invoke(CHANNELS.addCvFiles, files)),
+  addCvFiles: async (to, files) =>
+    parseCvFileRows(await ipcRenderer.invoke(CHANNELS.addCvFiles, { to, files })),
   removeCvFile: async (id) => parseCvFileRows(await ipcRenderer.invoke(CHANNELS.removeCvFile, id)),
   findCvEntries: async (to) =>
     parseFindResult(await ipcRenderer.invoke(CHANNELS.findCvEntries, to)),

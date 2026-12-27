@@ -140,17 +140,21 @@ export const FindResultSchema = Schema.Union([
 export type FindResult = typeof FindResultSchema.Type;
 export const parseFindResult = Schema.decodeUnknownSync(FindResultSchema);
 
+/** What a Save kept, and what comes next. */
+export const SavedSchema = Schema.Struct({
+  kind: Schema.Literal("saved"),
+  /** The new CVs, in the files' order. */
+  cvs: Schema.Array(Schema.Int),
+  /** The names of the import's files that no CV was made from. */
+  leftOut: Schema.Array(Schema.String),
+  /** The application that waited for a CV, while it is still at work. */
+  application: Schema.optionalKey(Schema.Int),
+});
+export type Saved = typeof SavedSchema.Type;
+
 /** What Save came to: saved, with what comes next, refused (nothing to save, or a choice the review did not offer). */
 export const SaveResultSchema = Schema.Union([
-  Schema.Struct({
-    kind: Schema.Literal("saved"),
-    /** The new CVs, in the files' order. */
-    cvs: Schema.Array(Schema.Int),
-    /** The names of the import's files that no CV was made from. */
-    leftOut: Schema.Array(Schema.String),
-    /** The application that waited for a CV, while it is still at work. */
-    application: Schema.optionalKey(Schema.Int),
-  }),
+  SavedSchema,
   Schema.Struct({ kind: Schema.Literal("refused") }),
   /** No file and no profile gives the person's name, which every CV starts with. */
   Schema.Struct({ kind: Schema.Literal("noName") }),

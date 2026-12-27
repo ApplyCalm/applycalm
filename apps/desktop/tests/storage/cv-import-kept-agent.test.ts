@@ -156,3 +156,42 @@ void test(
     assert.equal((await kept.find(named)).kind, "found");
   },
 );
+
+void test(
+  "a failure of an AI the person left during its run stays until they pick another",
+  LIMIT,
+  async () => {
+    const ends = Promise.withResolvers<void>();
+    const slowly = () => fakeHarness([], { ended: "failed", starts: () => ends.promise });
+    const { kept, add, use } = importOn(slowly, ACCOUNTS);
+    await add();
+    const finding = kept.find();
+    await new Promise((resolve) => setImmediate(resolve));
+    await use((now) => ({ ...now, codexAccount: idOf("codex", 1) }));
+    ends.resolve();
+    assert.equal((await finding).kind, "refused");
+    await use((now) => ({ ...now, appearance: "dark" }));
+    assert.equal(kept.status(), "waits");
+    // Another name for the account in use is no other agent.
+    const renamed = two("codex").map((one) => ({ ...one, name: `${one.name} two` }));
+    await use((now) => ({ ...now, codexAccounts: renamed }));
+    assert.equal(kept.status(), "waits");
+    await use((now) => ({ ...now, codexAccount: idOf("codex", 2) }));
+    assert.equal(kept.status(), null);
+  },
+);
+
+void test("an account renamed while a file is being opened still reads it", LIMIT, async () => {
+  const { kept, use } = importOn(finds, ACCOUNTS);
+  const held = Promise.withResolvers<void>();
+  const adding = kept.change(async (files) => {
+    await held.promise;
+    return files.add([{ name: FILE, bytes: BYTES }]);
+  });
+  const finding = kept.find(defaultAgent(ACCOUNTS));
+  const renamed = two("codex").map((one) => ({ ...one, name: `${one.name} two` }));
+  await use((now) => ({ ...now, codexAccounts: renamed }));
+  held.resolve();
+  await adding;
+  assert.equal((await finding).kind, "found");
+});
