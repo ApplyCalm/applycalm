@@ -42,7 +42,7 @@ import { siteCard, toldTasks, untilKind } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 import { opens } from "./profile-steps.ts";
 import { told, untilTold } from "./notice-steps.ts";
-import { goTo, pageRow, signIs } from "./sign-steps.ts";
+import { goTo, pageRow, signIs, working } from "./sign-steps.ts";
 import { until } from "./until.ts";
 
 const neverInFront = watchFront();
@@ -297,17 +297,14 @@ async function inTheLine({ page, say, language, picture }: Way) {
     .locator('[data-part=found-job] a[href^="#workspace/"]')
     .evaluateAll((links) => links.map((link) => link.getAttribute("href") ?? ""));
   assert.equal(new Set(ids).size, 2);
-  for (const id of ids)
-    await shown(page.locator(`[data-part=sidebar] a[href$="${id.slice(1)}"]`).first(), {
-      timeout: STEP_MS,
-    });
+  // The sidebar's Workspace row leads to the application at work, which changes meanwhile.
+  const row = (id: string) => working(page).locator(`a[href$="${id.slice(1)}"]`);
+  for (const id of ids) await shown(row(id), { timeout: STEP_MS });
   await picture("in-line");
   // Each still asks about its employer's address before anything is typed.
   for (const [at, id] of ids.entries()) {
-    await page
-      .locator(`[data-part=sidebar] a[href$="${id.slice(1)}"]`)
-      .first()
-      .click();
+    // The keys open the row in hand, also right after the other one took its place.
+    await row(id).press("Enter");
     await shown(page.locator("article").filter({ hasText: say("site.question") }), {
       timeout: STEP_MS,
     });
