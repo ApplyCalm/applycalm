@@ -4,7 +4,15 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { listedLook, nowOf, searchLook } from "../../src/main/find-view.ts";
 
-const READ = { stage: "done", problem: null, found: 6, compared: null } as const;
+const READ = {
+  stage: "done",
+  problem: null,
+  found: 6,
+  compared: null,
+  searched: false,
+  pages: 0,
+} as const;
+const SEARCHED = { ...READ, found: 0, searched: true } as const;
 
 void test("each end of a look has a word of its own", () => {
   const cases = [
@@ -19,6 +27,12 @@ void test("each end of a look has a word of its own", () => {
     ["found", { ...READ, stage: "failed", problem: "noProfile" }],
     ["asks", { ...READ, stage: "stopped", problem: "asks" }],
     ["cut", { ...READ, stage: "stopped" }],
+    ["searching", { ...SEARCHED, stage: "searching" }],
+    ["pages", SEARCHED],
+    ["noPages", { ...SEARCHED, stage: "failed", problem: "noPages" }],
+    ["noPages", { ...SEARCHED, stage: "failed", problem: "noResults" }],
+    ["cut", { ...SEARCHED, stage: "failed", problem: "offline" }],
+    ["asks", { ...SEARCHED, stage: "stopped", problem: "asks" }],
     ["cut", { ...READ, stage: "failed", problem: "usageLimit", compared: 3 }],
   ] as const;
   for (const [now, look] of cases) assert.equal(nowOf(look), now, JSON.stringify(look));
@@ -36,6 +50,7 @@ void test("the sidebar and the start page hear how it ended and how many jobs th
     endedAt: AT,
   });
   assert.equal(searchLook({ ...look, compared: 3 })?.about, 3);
+  assert.equal(searchLook({ ...look, ...SEARCHED, pages: 4 })?.about, 4);
   assert.equal(searchLook(undefined), null);
   const { now, site } = listedLook({ ...look, stage: "stopped", problem: "asks" });
   assert.deepEqual([now, site], ["asks", "jobs.example.com"]);

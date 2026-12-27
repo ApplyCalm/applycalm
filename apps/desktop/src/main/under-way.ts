@@ -93,6 +93,7 @@ const KEEPS: ReadonlySet<string> = new Set([
   FOLLOW_UP_CHANNELS.set,
   CHANNELS.renameApplication,
   FIND_CHANNELS.add,
+  FIND_CHANNELS.search,
   FIND_CHANNELS.confirm,
   FIND_CHANNELS.setWish,
   FIND_CHANNELS.addWish,

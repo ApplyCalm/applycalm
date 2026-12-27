@@ -64,9 +64,9 @@ export const markUnread = (id: string): void => keep(withUnread(visitsNow(), id)
 
 const lookKey = (search: string): string => `look-${search}`;
 
-/** Whether a page is read for a list now, or its jobs are compared. */
+/** Whether pages are searched for a list now, one is read, or its jobs are compared. */
 export const looksNow = ({ now }: { readonly now: LookNow }): boolean =>
-  now === "reading" || now === "comparing";
+  now === "searching" || now === "reading" || now === "comparing";
 
 /** Whether a look of this search ended, and the person has not opened its list since. */
 export function lookUnseen(

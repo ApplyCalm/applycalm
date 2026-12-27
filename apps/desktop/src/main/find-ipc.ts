@@ -9,7 +9,7 @@ import {
   setFilter,
   setWish,
 } from "@applycalm/core/job-looks";
-import type { BrowserWindow } from "electron";
+import { type BrowserWindow, net } from "electron";
 import { Effect, Schema } from "effect";
 import { CHANNELS } from "../shared/bridge.ts";
 import { profileOr } from "../shared/browser-profiles.ts";
@@ -18,7 +18,10 @@ import {
   FIND_CHANNELS,
   JobRowIdSchema,
   LookHereSchema,
+  type PageRowId,
   NewLookSchema,
+  PageRowIdSchema,
+  SearchWebSchema,
   SetFilterSchema,
   SetWishSchema,
   SiteHostSchema,
@@ -26,9 +29,9 @@ import {
 } from "../shared/find-jobs.ts";
 import { SearchIdSchema, searchNameOf } from "../shared/searches.ts";
 import { type ChosenOptions, startsChosen } from "./find-chosen.ts";
-import { type FindFlowOptions, findFlow } from "./find-flow.ts";
+import { type FindFlow, type FindFlowOptions, findFlow } from "./find-flow.ts";
 import { readList } from "./find-page.ts";
-import type { FindTabs } from "./find-tabs.ts";
+import type { ListTabs } from "./find-open.ts";
 import { profileToJudge } from "./find-turns.ts";
 import { listedLook, shownLook } from "./find-view.ts";
 import { handle } from "./ipc.ts";
@@ -36,9 +39,9 @@ import type { TabUsers } from "./job-readers.ts";
 
 interface FindServices
   extends
-    Omit<FindFlowOptions, "page" | "changed" | "told" | "agentOf">,
+    Omit<FindFlowOptions, "page" | "openPage" | "online" | "changed" | "told" | "agentOf">,
     Pick<ChosenOptions, "goOnAt" | "agentOf"> {
-  readonly find: FindTabs;
+  readonly find: ListTabs;
   /** The applications at work, whose start and page reads this uses. */
   readonly jobs: Pick<ChosenOptions, "start"> & Pick<TabUsers, "readOnce">;
   /** Tells the person how a look ended. */
@@ -71,6 +74,41 @@ const sinceProfile = (look: Effect.Success<ReturnType<typeof lookOf>>) =>
     if (look.problem !== "noProfile" || (yield* profileToJudge) === undefined) return look;
     return { ...look, stage: "done", problem: null } as const;
   });
+
+/** What a web search needs: whether there is internet, and the way to a page it listed. */
+const webOf = ({ find, settings }: Pick<FindServices, "find" | "settings">) => ({
+  online: () => net.isOnline(),
+  // The person may have removed that profile since.
+  openPage: (address: string, profile: string | null) =>
+    find.openPage(address, profileOr(settings(), profile ?? undefined)),
+});
+
+/** Opens a page the web search listed, or says why it did not. */
+const openListed = async (
+  services: Pick<FindServices, "workspace" | "find" | "settings">,
+  { search, page }: PageRowId,
+) => {
+  const { pages, profile } = await services.workspace(lookOf(Number(search)));
+  const listed = pages.find(({ id }) => id === Number(page));
+  return listed === undefined ? "notOpened" : webOf(services).openPage(listed.address, profile);
+};
+
+/** The web search for pages with jobs, and the presses that open a page or a job of a list. */
+function servePages(
+  window: BrowserWindow,
+  services: FindServices,
+  { search }: Pick<FindFlow, "search">,
+  named: () => void,
+) {
+  handle(window, FIND_CHANNELS.search, SearchWebSchema, async (ask) => {
+    const answer = await search(ask);
+    // It is new, or named after its new words.
+    if (answer.kind === "looking" && ask.wishes.length > 0) named();
+    return answer;
+  });
+  handle(window, FIND_CHANNELS.openPage, PageRowIdSchema, (page) => openListed(services, page));
+  handle(window, FIND_CHANNELS.open, JobRowIdSchema, (row) => openRow(services, row));
+}
 
 /** What the person turns on and off in a list. */
 function serveChoices(
@@ -116,6 +154,7 @@ export function serveFinds(window: BrowserWindow, services: FindServices): Serve
   const flow = findFlow({
     ...services,
     changed,
+    ...webOf(services),
     told,
     page: pageOf(services),
   });
@@ -135,6 +174,7 @@ export function serveFinds(window: BrowserWindow, services: FindServices): Serve
     tell(CHANNELS.searchesChanged);
     return String(id);
   });
+  servePages(window, services, flow, () => tell(CHANNELS.searchesChanged));
   handle(window, FIND_CHANNELS.here, LookHereSchema, async (ask) => {
     const answer = await flow.here(ask);
     // A press on a page with no search open made one, which the sidebar names at once.
@@ -147,7 +187,6 @@ export function serveFinds(window: BrowserWindow, services: FindServices): Serve
   handle(window, FIND_CHANNELS.stop, SearchIdSchema, flow.stop);
   serveChoices(window, workspace, changed);
   serveSites(window, workspace);
-  handle(window, FIND_CHANNELS.open, JobRowIdSchema, (row) => openRow(services, row));
   handle(window, FIND_CHANNELS.start, StartChosenSchema, async (ask) => {
     const result = await chosen.start(ask);
     changed();

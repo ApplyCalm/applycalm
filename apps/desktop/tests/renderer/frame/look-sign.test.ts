@@ -47,6 +47,19 @@ void test("a comparison that ended while the person was away has a sign of its o
   });
 });
 
+void test("a web search says how many pages it found, and jobs count before pages", async () => {
+  const pages = one("1", { now: "pages", jobs: 0, about: 3 });
+  assert.deepEqual(await signs([pages]), {
+    sign: { kind: "count", count: "3", words: "3 pages with jobs found" },
+    search: "1",
+  });
+  assert.deepEqual(await signs([pages, one("2")]), {
+    sign: { kind: "count", count: "12", words: "12 jobs found" },
+    search: "2",
+  });
+  assert.equal(await signs([pages], { "look-1": AT }), undefined);
+});
+
 void test("a question comes before one that stopped early, and each says what it is", async () => {
   const cut = one("1", { now: "cut", about: 0 });
   const early = { kind: "warning", words: "Looking for jobs stopped early" };
@@ -57,8 +70,9 @@ void test("a question comes before one that stopped early, and each says what it
 
 void test("a look with nothing new, one with no page and a search with none say nothing", async () => {
   const none = one("1", { now: "none", about: 0 });
+  const noPages = one("4", { now: "noPages", about: 0 });
   const unread = one("2", { now: "ended", lookedAt: null, endedAt: null });
-  assert.equal(await signs([none, unread, { id: "3", look: null }]), undefined);
+  assert.equal(await signs([none, noPages, unread, { id: "3", look: null }]), undefined);
 });
 
 void test("a folder with no application says what its list holds, and one with no list nothing", async () => {
@@ -68,6 +82,9 @@ void test("a folder with no application says what its list holds, and one with n
     listLine(i18n.t, "en", one("1", look).look);
   assert.equal(line({ now: "reading", jobs: 0 }), "Looking now");
   assert.equal(line({ now: "comparing" }), "Looking now");
+  assert.equal(line({ now: "searching", jobs: 0 }), "Looking now");
+  assert.equal(line({ now: "pages", jobs: 0, about: 3 }), "3 pages with jobs found");
+  assert.equal(line({ now: "noPages", jobs: 0 }), "No page with such jobs found");
   assert.equal(line({ now: "asks" }), "Find jobs needs your yes");
   assert.equal(line({ jobs: 6 }), "6 jobs found");
   assert.equal(line({ now: "cut", jobs: 6 }), "6 jobs found");

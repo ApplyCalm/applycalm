@@ -22,10 +22,10 @@ export function FindHereProvider({
   readonly children: ReactNode;
 }) {
   const here = useFindHere();
-  const { asks, press, more, openList, pressing, refusal, dismiss } = here;
+  const { asks, press, more, openList, lookAt, pressing, opening, refusal, dismiss } = here;
   const value = useMemo(
-    () => ({ press, more, openList, pressing, refusal, dismiss, asks, agent }),
-    [press, more, openList, pressing, refusal, dismiss, asks, agent],
+    () => ({ press, more, openList, lookAt, pressing, opening, refusal, dismiss, asks, agent }),
+    [press, more, openList, lookAt, pressing, opening, refusal, dismiss, asks, agent],
   );
   return <FindHereContext value={value}>{children}</FindHereContext>;
 }
@@ -120,6 +120,10 @@ function useRefusalWords(refusal: Refusal | undefined): string | undefined {
     signIn: t("findJobs.here.signIn"),
     agentAtWork: t("findJobs.here.agentAtWork"),
     unreadable: t("findJobs.here.unreadable"),
+    noTab: t("findPages.noTab"),
+    notOpened: t("findPages.notOpened"),
+    away: t("findPages.away"),
+    noWords: t("findPages.noWords"),
   };
   return words[refusal.why];
 }

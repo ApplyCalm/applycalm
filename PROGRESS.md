@@ -29,6 +29,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-28 Find jobs searches the web: the person's own words give up to six pages with such jobs, and Look here opens one and reads its jobs into the list. No address is needed.
 - 2026-12-27 The turn that searches the web can be told to find pages with jobs, from what the person looks for alone.
 - 2026-12-27 A search for jobs can keep the pages a web search listed for it, and how many jobs each gave once it was read.
 - 2026-12-28 Find jobs names the CV of each job as a CV in the one yes, and its Filter menu says which jobs a pick hides
@@ -58,4 +59,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-27 The row of the application the agent works on says "Working" with a turning mark, in the sidebar and the Applications list, and one in the waiting line says "Waits its turn" in the list.
 - 2026-12-27 The sidebar's own rows say how many applications need the person, that the agent works, and that the AI for new applications is missing or signed out, from what the app knows already (Next 881).
 - 2026-12-27 An application whose agent stopped, or that waits for a CV or a provider, says so in the sidebar, the Applications list and its header, by the rule the phones are told by (Next 886 and 902).
-- 2026-12-27 A press that shows more jobs no longer waits for ever on a page held for the person, answers that the tab is theirs once they take it, and reads a list whose cards end in a footer of links.

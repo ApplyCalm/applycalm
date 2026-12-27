@@ -1,6 +1,6 @@
 // What the sidebar says of the looks for jobs, on Find jobs and on each search's folder: one is at
-// work, one asks something or stopped early, or how many jobs one found or compared, until the
-// person opens its list.
+// work, one asks something or stopped early, or how many jobs or pages one found or how many jobs it
+// compared, until the person opens its list.
 import type { NavigationItem } from "@applycalm/ui";
 import type { TFunction } from "i18next";
 import type { SavedSearch } from "../../shared/searches.ts";
@@ -17,7 +17,7 @@ interface LookSign {
 }
 
 /** The ends the sidebar tells of, the one that needs the person most first. */
-const TOLD = ["asks", "cut", "found", "compared"] as const;
+const TOLD = ["asks", "cut", "found", "compared", "pages"] as const;
 
 /** The sign of `searches`: one at work first, then what the person has not seen yet. */
 export function lookSign(
@@ -38,13 +38,14 @@ export function lookSign(
     const words = told === "asks" ? t("notice.look.asks") : t("notice.look.cut");
     return { sign: { kind: "warning", words }, search };
   }
-  const jobs = ended.reduce((sum, { look }) => sum + (look?.about ?? 0), 0);
-  const n = count(jobs, locale);
-  const words =
-    told === "found"
-      ? t("notice.look.found", { count: jobs, n })
-      : t("notice.look.compared", { count: jobs, n });
-  return { sign: { kind: "count", count: n, words }, search };
+  const about = ended.reduce((sum, { look }) => sum + (look?.about ?? 0), 0);
+  const n = count(about, locale);
+  const words = {
+    found: t("notice.look.found", { count: about, n }),
+    compared: t("notice.look.compared", { count: about, n }),
+    pages: t("notice.look.pages", { count: about, n }),
+  };
+  return { sign: { kind: "count", count: n, words: words[told] }, search };
 }
 
 /** What the list of a search holds, in place of its applications, or undefined before a page was read. */
@@ -54,9 +55,11 @@ export function listLine(
   look: SavedSearch["look"],
 ): string | undefined {
   if (look === null || look.lookedAt === null) return undefined;
-  const { now, jobs } = look;
+  const { now, jobs, about } = look;
   if (looksNow(look)) return t("findJobs.atWork");
   if (now === "asks") return t("notice.look.asks");
   if (jobs > 0) return t("notice.look.found", { count: jobs, n: count(jobs, locale) });
+  if (now === "pages") return t("notice.look.pages", { count: about, n: count(about, locale) });
+  if (now === "noPages") return t("notice.look.noPages");
   return now === "cut" ? t("notice.look.cut") : t("notice.look.none");
 }

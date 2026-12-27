@@ -91,7 +91,7 @@ async function begins({ page, say, language, picture }: Way) {
   await picture("start");
   // One wish the person doesn't want today goes.
   await chips.getByRole("button").nth(2).click();
-  await button(page, say("findJobs.next")).click();
+  await button(page, say("findJobs.siteOpen")).click();
   await shown(main(page).getByRole("heading", { name: say("findJobs.state.newTitle") }));
   assert.match(new URL(page.url()).hash, /^#find\/\d+$/);
   assert.ok(await findHere(page, say).isDisabled());

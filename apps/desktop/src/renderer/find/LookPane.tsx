@@ -16,10 +16,12 @@ import type { SettingsState } from "../use-settings.ts";
 import { FindHereContext } from "./find-here.ts";
 import { lookHash } from "./find-route.ts";
 import { answersTo, foundList, type FoundList } from "./found-list.ts";
+import { FoundPages } from "./FoundPages.tsx";
 import { JobGroup, LeftOut, type RowActions } from "./JobRows.tsx";
 import { type LookActions, useLookActions } from "./look-actions.ts";
 import { LookHead } from "./LookHead.tsx";
 import { Begun, LookNotice } from "./LookNotice.tsx";
+import { SearchNotice } from "./SearchNotice.tsx";
 import { StartDialog } from "./StartDialog.tsx";
 import { useChosen } from "./use-chosen.ts";
 import { WaitingRows } from "./WaitingRows.tsx";
@@ -218,12 +220,17 @@ export function LookPane({ look, state, cover }: LookPaneProps) {
         className="min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]"
       >
         <div className="flex flex-col gap-3 px-4 pt-4 empty:hidden">
-          <LookNotice look={look} list={list} state={state} actions={actions} />
+          {look.searched && look.stage !== "done" ? (
+            <SearchNotice look={look} state={state} confirm={actions.confirm} />
+          ) : (
+            <LookNotice look={look} list={list} state={state} actions={actions} />
+          )}
           {question === undefined ? null : (
             <Question key={question.label} fact={question} answer={actions.answer} />
           )}
         </div>
         {look.stage === "reading" && look.jobs.length === 0 ? <WaitingRows /> : null}
+        <FoundPages look={look} />
         <Groups look={look} list={list} rows={rows} />
       </div>
       {made === undefined ? null : <Begun made={made} onDismiss={() => setMade(undefined)} />}

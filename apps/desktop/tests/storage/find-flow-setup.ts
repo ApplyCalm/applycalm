@@ -10,6 +10,7 @@ import { saveProfile } from "@applycalm/core/profile";
 import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
 import type { ConfirmedProvider } from "../../src/main/cv-import-run.ts";
 import { findFlow } from "../../src/main/find-flow.ts";
+import type { PageOpened } from "../../src/main/find-open.ts";
 import type { OpenPage, PageRead } from "../../src/main/find-page.ts";
 import { runAgent } from "../../src/main/run-agent.ts";
 import { settingsKeeper } from "../../src/main/settings-store.ts";
@@ -74,6 +75,7 @@ export const PROVIDER = { name: null, address: "https://llm.example.com/v1" };
 export const CODEX = { provider: "codex", model: null } as const;
 export const HERE = {
   search: null,
+  page: null,
   wishes: WISHES,
   agreed: { site: SITE, to: CODEX },
   more: false,
@@ -88,26 +90,34 @@ export interface Given {
   readonly read?: PageRead;
   readonly noPage?: boolean;
   readonly staysFails?: boolean;
+  /** What opening a listed page comes to. */
+  readonly opens?: PageOpened;
+  readonly offline?: boolean;
+  readonly settings?: Settings;
   readonly profile?: boolean;
 }
+
+/** What a test sees of a flow. */
+const nothingSeen = () => ({
+  turns: 0,
+  reads: 0,
+  stays: 0,
+  changes: 0,
+  opened: [] as string[],
+  failures: [] as unknown[],
+  /** What the person heard of each look that ended. */
+  told: [] as string[],
+  /** Where the person went in the browser since. */
+  address: undefined as string | undefined,
+});
 
 export async function flowOn(given: Given = {}) {
   const folder = mkdtempSync(join(tmpdir(), "applycalm-find-flow-"));
   const workspace = openWorkspace(join(folder, "workspace"));
   if (given.profile !== false) await workspace(addsProfile);
-  const settings = settingsKeeper(join(folder, "settings.json"), SETTINGS);
+  const settings = settingsKeeper(join(folder, "settings.json"), given.settings ?? SETTINGS);
   const { turns = [] } = given;
-  const seen = {
-    turns: 0,
-    reads: 0,
-    stays: 0,
-    changes: 0,
-    failures: [] as unknown[],
-    /** What the person heard of each look that ended. */
-    told: [] as string[],
-    /** Where the person went in the browser since. */
-    address: undefined as string | undefined,
-  };
+  const seen = nothingSeen();
   const page: OpenPage = {
     address: LIST,
     title: "Frontend jobs",
@@ -136,10 +146,16 @@ export async function flowOn(given: Given = {}) {
     recipientRevision: settings.recipientRevision,
     workspace,
     page: () => (given.noPage ? undefined : { ...page, address: seen.address ?? page.address }),
+    openPage: async (address) => {
+      seen.opened.push(address);
+      return given.opens ?? "opened";
+    },
+    online: () => given.offline !== true,
     changed: () => {
       seen.changes += 1;
     },
-    told: ({ search, news, jobs }) => seen.told.push(`${search} ${news} ${jobs}`),
+    told: ({ search, news, jobs, pages }) =>
+      seen.told.push(`${search} ${news} ${news === "pages" ? pages : jobs}`),
     failed: (error) => seen.failures.push(error),
   });
   const look = async (search: number) => {

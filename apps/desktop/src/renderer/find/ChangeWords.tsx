@@ -1,0 +1,73 @@
+// The words of a search in a field, to change them and search the web again.
+import { Button, FOCUS, inputDirection } from "@applycalm/ui";
+import { Search } from "lucide-react";
+import { useId, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { type Look, WISH_MAX } from "../../shared/find-jobs.ts";
+import { count } from "../format.ts";
+import { useLocale } from "../i18n.ts";
+import { linesOf, wishesIn } from "./changed-words.ts";
+import type { WebSearch } from "./use-web-search.ts";
+
+const focused = (field: HTMLTextAreaElement | null) => field?.focus();
+
+interface ChangeWordsProps {
+  readonly look: Look;
+  readonly web: WebSearch;
+  readonly onClose: () => void;
+}
+
+export function ChangeWords({ look, web, onClose }: ChangeWordsProps) {
+  const { t } = useTranslation();
+  const locale = useLocale();
+  const id = useId();
+  const [draft, setDraft] = useState(linesOf(look.wishes));
+  const wishes = wishesIn(draft, look.wishes);
+  const trouble =
+    wishes === "most"
+      ? t("findJobs.most")
+      : wishes === "tooLong"
+        ? t("findJobs.tooLong", { max: count(WISH_MAX, locale) })
+        : undefined;
+  const ready = typeof wishes !== "string" && wishes.length > 0 && !web.asking;
+  return (
+    <form
+      className="flex flex-col gap-2"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (typeof wishes === "string" || !ready) return;
+        // The words stay to be sent once more when the search did not start.
+        void web.ask({ search: look.id, wishes }).then((began) => began && onClose());
+      }}
+    >
+      <label htmlFor={id} className="text-body font-medium">
+        {t("findJobs.ask")}
+      </label>
+      <textarea
+        id={id}
+        // The person pressed Change the words to write here.
+        ref={focused}
+        dir={inputDirection(draft)}
+        rows={4}
+        aria-describedby={`${id}-hint`}
+        value={draft}
+        onChange={(event) => setDraft(event.target.value)}
+        className={`w-full rounded-control border border-line-strong bg-surface px-3 py-2 text-body text-ink ${FOCUS}`}
+      />
+      <p id={`${id}-hint`} className="text-small text-ink-muted">
+        {t("findPages.changeHint")}
+      </p>
+      <p role="alert" className="text-small text-danger empty:hidden">
+        {trouble}
+      </p>
+      <div className="flex flex-wrap gap-2">
+        <Button type="submit" kind="main" size="small" icon={Search} disabled={!ready}>
+          {t("findPages.again")}
+        </Button>
+        <Button size="small" onClick={onClose}>
+          {t("findJobs.start.cancel")}
+        </Button>
+      </div>
+    </form>
+  );
+}

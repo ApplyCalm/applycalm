@@ -10,6 +10,7 @@ const look = (id: string, site: string | null) => ({
   site,
   lookedAt: null,
   jobs: 1,
+  pages: 0,
 });
 
 void test("each site stands once, by the page read last, and one only agreed to comes after", () => {

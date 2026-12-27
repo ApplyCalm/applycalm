@@ -7,7 +7,11 @@ import type { Banner } from "./notices.ts";
 import { oneBanner, type OneBannerOptions } from "./one-banner.ts";
 
 /** An end the person hears of. */
-export type LookNews = Exclude<LookNow, "reading" | "comparing" | "ended">;
+export type LookNews = Exclude<LookNow, "searching" | "reading" | "comparing" | "ended">;
+
+/** Whether `now` is an end the person hears of, and no work or an end with nothing to tell. */
+export const isEnd = (now: LookNow): now is LookNews =>
+  now !== "searching" && now !== "reading" && now !== "comparing" && now !== "ended";
 
 export interface LookTold {
   readonly search: number;
@@ -16,14 +20,22 @@ export interface LookTold {
   readonly news: LookNews;
   /** How many jobs it found or compared. */
   readonly jobs: number;
+  /** How many pages a web search listed for it. */
+  readonly pages: number;
 }
 
-function titleOf(t: TFunction, { news, jobs }: LookTold, { language, digits }: Settings): string {
-  const n = new Intl.NumberFormat(`${language}-u-nu-${digits ?? "latn"}`).format(jobs);
+function titleOf(
+  t: TFunction,
+  { news, jobs, pages }: LookTold,
+  { language, digits }: Settings,
+): string {
+  const number = new Intl.NumberFormat(`${language}-u-nu-${digits ?? "latn"}`).format;
   const titles: Record<LookNews, string> = {
-    found: t("notice.look.found", { count: jobs, n }),
-    compared: t("notice.look.compared", { count: jobs, n }),
+    found: t("notice.look.found", { count: jobs, n: number(jobs) }),
+    compared: t("notice.look.compared", { count: jobs, n: number(jobs) }),
     none: t("notice.look.none"),
+    pages: t("notice.look.pages", { count: pages, n: number(pages) }),
+    noPages: t("notice.look.noPages"),
     asks: t("notice.look.asks"),
     cut: t("notice.look.cut"),
   };
