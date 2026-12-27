@@ -11,7 +11,7 @@ import { at, button, forms, main, pageRow, searchTurn } from "./find-pages-steps
 import { attachmentShot } from "./fit-steps.ts";
 import { toldTasks } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
-import { opens, siteTab } from "./profile-steps.ts";
+import { opens } from "./profile-steps.ts";
 
 const neverInFront = watchFront();
 after(() => forms.close());
@@ -117,7 +117,10 @@ void test(
       await button(page, say("findJobs.next")).click();
       await shown(look, { timeout: STEP_MS });
       await look.click();
-      await siteTab(app, slow.address);
+      // Its address stands in the bar once it opens, long before it could end loading.
+      await shown(page.locator(`[data-part=browser] input[value="${slow.address}"]`), {
+        timeout: STEP_MS,
+      });
       // A list the person goes to on the same site is theirs, and no listed page.
       await opens(page, say, at("jobs-en"));
       await unread();

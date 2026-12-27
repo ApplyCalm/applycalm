@@ -29,6 +29,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-28 The end-to-end test of a listed page the person leaves while it opens waits for the page's address, as that page never ends loading.
 - 2026-12-28 Look here reads only the page it opened: one the person goes to meanwhile is never read or sent, and Stop ends a page that never loads. New words take back the old verdicts and the unread pages of the old ones.
 - 2026-12-28 Find jobs searches the web: the person's own words give up to six pages with such jobs, and Look here opens one and reads its jobs into the list. No address is needed.
 - 2026-12-27 The turn that searches the web can be told to find pages with jobs, from what the person looks for alone.
@@ -58,4 +59,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-27 The end-to-end test of the sidebar's signs runs the behaviour in one look, and the three others only take their pictures. What the reviews left open is Next 949 to 952.
 - 2026-12-27 The sidebar's Workspace row opens the application at work, its badge names those ready to submit, a hidden sidebar's button says what waits, an application whose CV was added says "Try again", and a signed-out or missing AI is known from any provider's run, as the reviews of the sidebar's signs asked.
 - 2026-12-27 The row of the application the agent works on says "Working" with a turning mark, in the sidebar and the Applications list, and one in the waiting line says "Waits its turn" in the list.
-- 2026-12-27 The sidebar's own rows say how many applications need the person, that the agent works, and that the AI for new applications is missing or signed out, from what the app knows already (Next 881).
