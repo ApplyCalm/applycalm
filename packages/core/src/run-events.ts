@@ -278,6 +278,14 @@ export const ApprovalAnswer = Schema.Literals(["allowed", "refused", "unanswered
 export type ApprovalAnswer = typeof ApprovalAnswer.Type;
 
 const at = { at: Schema.String };
+
+/** Why the CV card asks though the person chose a CV from a list of jobs (job-yes.ts). */
+export const CvAsksAgain = Schema.Union([
+  Schema.Struct({ why: Schema.Literals(["gone", "changed"]) }),
+  /** The full posting demands what the list did not name. */
+  Schema.Struct({ why: Schema.Literal("gap"), gap: Schema.String }),
+]);
+export type CvAsksAgain = typeof CvAsksAgain.Type;
 /** A status of an application at work, which it moved to Applied from by itself. */
 export const WorkStatus = Schema.Literals(["in_progress", "needs_you", "ready"]);
 
@@ -311,17 +319,22 @@ export const NewRunEvent = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("siteAnswer"), confirmed: Schema.Boolean, ...at }),
   /** The application began as a fork of another, whose job, CV and answers it holds (forks.ts). */
   Schema.Struct({ kind: Schema.Literal("forked"), ...at }),
-  /** The CV the agent proposes for the job, and why, which the fit card shows (fit.ts). */
+  /**
+   * The CV the agent proposes for the job, and why, which the fit card shows (fit.ts). `again` says
+   * why it asks though the person chose a CV from a list of jobs (job-yes.ts).
+   */
   Schema.Struct({
     kind: Schema.Literal("fit"),
     cv: Schema.Int,
     reasons: Schema.Array(Schema.String),
+    again: Schema.optionalKey(CvAsksAgain),
     ...at,
   }),
   /**
    * The CV the person chose on the fit card. `two` says that one press gave it to two models: the
    * application of the other one, and on the first of the two whose version its person kept
-   * (compare-cvs.ts). An older build reads a plain choice.
+   * (compare-cvs.ts). `ahead` says that they chose it from a list of jobs, for the agent to adjust
+   * or to go as it is. An older build reads a plain choice.
    */
   Schema.Struct({
     kind: Schema.Literal("cvChoice"),
@@ -329,6 +342,7 @@ export const NewRunEvent = Schema.Union([
     two: Schema.optionalKey(
       Schema.Struct({ with: Schema.Int, kept: Schema.optionalKey(Schema.Int) }),
     ),
+    ahead: Schema.optionalKey(Schema.Literals(["adjust", "asIs"])),
     ...at,
   }),
   /** The person gave up the CV that this run's turn worked on, which came from a copy (bring-back.ts). */

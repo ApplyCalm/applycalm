@@ -278,6 +278,7 @@ void test("a copy of an earlier build's workspace opens with this build's migrat
      DROP TABLE found_jobs;
      DROP TABLE job_looks;
      DROP TABLE list_sites;
+     DROP TABLE chosen_jobs;
      DROP TABLE forks;
      DROP TABLE usage_counts;
      DROP TABLE usage_prices;

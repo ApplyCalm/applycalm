@@ -24,6 +24,7 @@ The folder holds:
 - when an application goes on by itself after a usage limit, if you asked for that, whether that ended early, and what your AI tool said as it reached the limit
 - the day of each follow-up reminder. Its notification names no company or role
 - what you look for in each search on **Find jobs**, the jobs it found with their words, addresses and how each fits, and the sites whose lists you let the AI read. Deleting the job search deletes its jobs
+- the CV you chose for each job you started from that list, and whether the agent may adjust it. Deleting the application deletes it
 - the employers you follow, the words you limit them by, and the title and place of each job on their public lists, with which ones you started or dismissed
 - the steps the agent took on each application, by name, without what it typed
 - when Codex runs with your own setup, that it asked for your permission, what kind of request it was, the name of your own tool that asked and how it ended. ApplyCalm writes the command, the file names, the text it wants to change and your answers to no file. A question that Codex marks as secret, such as one for a password, is refused and never shown

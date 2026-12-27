@@ -23,7 +23,7 @@ import {
   tailoredNotes,
   withUnanswered,
 } from "./live-cv.ts";
-import { fitCard } from "./live-fit.ts";
+import { cvChosen, type FitAnswer, fitCard } from "./live-fit.ts";
 import { runAside, wordAside } from "./live-asides.ts";
 import { forkName } from "./fork-item.ts";
 import { forkedLine, isForkStart, withCopies } from "./live-forks.ts";
@@ -169,11 +169,6 @@ function noteOf(event: FeedEvent, feeding: Feeding): FeedItem[] {
   return [];
 }
 
-type FitAnswer =
-  | { readonly cv: string; readonly chosen: true; readonly two?: true }
-  | { readonly skipped: true }
-  | { readonly reopened: true };
-
 /**
  * Whether the person's Skip leaves its card waiting: Skip archives the application, so an
  * application at work after it, or a card answered after it, was moved back by the person. A
@@ -213,10 +208,7 @@ function withEvent(items: FeedItem[], event: FeedEvent, feeding: Feeding) {
     }
   }
   if (event.kind === "siteAnswer") return answered(items, event.confirmed);
-  if (event.kind === "cvChoice") {
-    const two = event.two === undefined ? {} : { two: true as const };
-    return settled(items, { cv: String(event.cv), chosen: true, ...two });
-  }
+  if (event.kind === "cvChoice") return settled(items, cvChosen(event));
   if (event.kind === "skip")
     return settled(items, reopens(event, feeding) ? { reopened: true } : { skipped: true });
   if (event.kind === "tailorApproved")

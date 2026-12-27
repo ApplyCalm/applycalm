@@ -25,7 +25,7 @@ const layerOf = (folder: string, migrations: Parameters<typeof SqliteMigrator.fr
     Layer.provideMerge(SqliteClient.layer({ filename: join(folder, DATABASE_FILE) })),
   );
 
-void test("a job search from before stays as it was, with no list and no site agreed to", () =>
+void test("a job search from before stays as it was, with no list, site or job chosen", () =>
   inFolder(async (folder) => {
     await run(
       layerOf(folder, EARLIER),
@@ -41,6 +41,7 @@ void test("a job search from before stays as it was, with no list and no site ag
         looks: yield* sql`SELECT * FROM job_looks`,
         jobs: yield* sql`SELECT * FROM found_jobs`,
         sites: yield* sql`SELECT * FROM list_sites`,
+        chosen: yield* sql`SELECT * FROM chosen_jobs`,
       };
     });
     const after = layerOf(folder, { ...EARLIER, "0043_job_looks": jobLooks });
@@ -49,5 +50,6 @@ void test("a job search from before stays as it was, with no list and no site ag
       looks: [],
       jobs: [],
       sites: [],
+      chosen: [],
     });
   }));

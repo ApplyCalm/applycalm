@@ -87,9 +87,16 @@ function Foot({ chosen, onStart }: { readonly chosen: number; readonly onStart: 
   );
 }
 
+// Kept by search, so the ticks are there still when the person comes back from adding a CV.
+const keptTicks = new Map<string, readonly string[]>();
+
 /** The jobs the person ticked, and how many applications their last yes made. */
 function useChosen(look: Look) {
-  const [ticks, setTicks] = useState<readonly string[]>([]);
+  const [ticks, showTicks] = useState(keptTicks.get(look.id) ?? []);
+  const setTicks = (next: readonly string[]) => {
+    keptTicks.set(look.id, next);
+    showTicks(next);
+  };
   const [made, setMade] = useState<number>();
   // A job whose application started elsewhere meanwhile is no longer chosen.
   const jobs = look.jobs.filter(

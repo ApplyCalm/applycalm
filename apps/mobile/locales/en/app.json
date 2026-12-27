@@ -161,7 +161,7 @@
     "kept": "Kept",
     "dropped": "Dropped",
     "from": "From {{entry}}",
-    "unchanged": "The agent found nothing to change in this CV for this job.",
+    "unchanged": "This CV has no changes for this job.",
     "comment": "Comment on this change",
     "commentLabel": "Comment for the agent",
     "commentHint": "For example: shorter, or name the city.",

@@ -4,6 +4,7 @@
 import { addressToOpen } from "@applycalm/browser-engine/address";
 import { addedWith, type AgentChoice } from "@applycalm/core/agent-choices";
 import { addApplication } from "@applycalm/core/applications";
+import { addedByYes, type JobYes } from "@applycalm/core/job-yes";
 import { startFromWords } from "@applycalm/core/messages";
 import { addedTo } from "@applycalm/core/searches";
 import type { Effect } from "effect";
@@ -47,6 +48,8 @@ export interface StartsAs {
   readonly search?: number | null;
   /** The agent the person sent it to in place of its search's or Settings', which it keeps. */
   readonly chosen?: AgentChoice | undefined;
+  /** What the person's yes to its row in a list of jobs chose. */
+  readonly yes?: JobYes | undefined;
   /** The application whose page it was saved from, whose browser profile it starts in. */
   readonly from?: number | undefined;
   /** The phone that sent the link, whose turns start only while the person allows it. */
@@ -54,15 +57,19 @@ export interface StartsAs {
 }
 
 /**
- * Adds a new application, with the agent `chosen` for it if there is one. A phone's opens in the
+ * Adds a new application, with the agent and the CV chosen for it if there are. A phone's opens in the
  * default browser profile, as a pick at the computer is for the next there.
  */
 function addsOf(
   { adds, workspace }: NextTurns,
-  { chosen, by }: Pick<StartsAs, "chosen" | "by">,
+  { chosen, yes, by }: Pick<StartsAs, "chosen" | "yes" | "by">,
 ): AddsApplication {
   const add = (by === undefined ? adds : undefined) ?? ((adding) => workspace(adding));
-  return chosen === undefined ? add : (adding, from) => add(addedWith(chosen, adding), from);
+  return (adding, from) => {
+    const withAgent = chosen === undefined ? adding : addedWith(chosen, adding);
+    if (yes === undefined) return add(withAgent, from);
+    return add(addedByYes(yes, withAgent), from);
+  };
 }
 
 /** `adding`, which keeps the agent of its moment for the application, where `next` names one. */

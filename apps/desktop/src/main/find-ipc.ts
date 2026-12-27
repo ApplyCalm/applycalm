@@ -129,7 +129,7 @@ export function serveFinds(window: BrowserWindow, services: FindServices): Serve
     changed();
     return result;
   });
-  void flow.start().catch(failed);
+  void Promise.all([flow.start(), chosen.resume()]).catch(failed);
   return {
     jobChanged: (application) => {
       void chosen.jobChanged(application).catch(failed);

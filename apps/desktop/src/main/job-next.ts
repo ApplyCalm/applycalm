@@ -8,6 +8,7 @@ import type { AgentChoice } from "@applycalm/core/agent-choices";
 import { pressOf } from "@applycalm/core/compare-cvs";
 import { refusedSite, waitsForHandBack } from "@applycalm/core/fill";
 import { dueByAnswers, dueTurn, noteNoCv, recordedJob } from "@applycalm/core/fit";
+import { yesOf } from "@applycalm/core/job-yes";
 import { searchWords } from "@applycalm/core/message-reads";
 import { sinceCard } from "@applycalm/core/page-waits";
 import { queuedMessages, takeSearchWords, toldMessages, whole } from "@applycalm/core/messages";
@@ -30,6 +31,7 @@ import { messagesTo, toldAfterSiteTo } from "./job-told.ts";
 import type { Language } from "../shared/settings.ts";
 import { type UnderWay, untilOver } from "./under-way.ts";
 import type { AddsApplication } from "./browser-profiles.ts";
+import type { SendsAsIs } from "./cv-as-is.ts";
 import type { Workspace } from "./workspace.ts";
 
 /** What a request says of its place in the line, and what it goes on with once its turn comes. */
@@ -80,6 +82,8 @@ export interface NextTurns {
   readonly asks?: Asks;
   /** Adds a new application in its browser profile. Without it, one is added in the default. */
   readonly adds?: AddsApplication | undefined;
+  /** Sends the CV as it is where the person said so. Without it, the agent tailors each. */
+  readonly sendsAsIs?: SendsAsIs | undefined;
 }
 
 /** Runs `turns` once `application`'s turn in the line comes. A quit waits until they are over. */
@@ -134,13 +138,22 @@ export const jobTurnOf =
       : lookAgainTurn(link, refused, told, handedBack);
   };
 
-/** Runs the tailoring turn with `run`, and keeps its changes. It leads to no other turn. */
+/**
+ * Runs the tailoring turn with `run`, and keeps its changes. It leads to no other turn. A CV the
+ * person said to send as it is needs none, and the application goes on with what is due after it.
+ */
 async function tailor(
   next: NextTurns,
   application: number,
   link: string,
   run: NextTurns["runTurn"],
 ): Promise<void> {
+  const asIs = await next.sendsAsIs?.(application);
+  if (asIs !== undefined) {
+    next.changed(application);
+    if (asIs === "approved") await fitAfter(next, application, link, next.runIfIdle);
+    return;
+  }
   const tailoring = await tailoringTurn(next, application, link);
   await run({ ...tailoring.scope, keepTailoring: tailoring.keep });
 }
@@ -286,9 +299,11 @@ async function fitAfter(
     });
   if (due !== "fit") return;
   const job = await next.workspace(recordedJob(next.folder, application));
+  const yes = await next.workspace(yesOf(application));
+  const picked = yes && { picked: { gap: yes.gap } };
   // The fit turn comes after the site is confirmed, so it reads the person's pictures too, at work.
   const turn = async (stops: AbortSignal) =>
-    fitTurn(job, await toldAfterSiteTo(next, application, stops));
+    fitTurn(job, { ...(await toldAfterSiteTo(next, application, stops)), ...picked });
   const tools = (made: TurnTools) =>
     startFitTools(
       { folder: next.folder, run: made.run, threads: made.threads },

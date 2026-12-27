@@ -1,5 +1,6 @@
 // The jobs an agent found on the pages a person asked it to read, in the job search they belong
-// to, and the sites the person let it read lists on (ARCHITECTURE §6.6).
+// to, the sites the person let it read lists on, and what their yes to a job chose (ARCHITECTURE
+// §6.6).
 import { Effect } from "effect";
 import { SqlClient } from "effect/sql";
 
@@ -37,6 +38,7 @@ export default Effect.gen(function* () {
       verdict TEXT,
       fits_json TEXT,
       gap_json TEXT,
+      cv_id INTEGER,
       UNIQUE (search_id, address)
     )
   `;
@@ -44,6 +46,18 @@ export default Effect.gen(function* () {
     CREATE TABLE list_sites (
       host TEXT PRIMARY KEY,
       agreed_at TEXT NOT NULL
+    )
+  `;
+  // The CV is named by its id alone, as the person may remove it while the application is young.
+  yield* sql`
+    CREATE TABLE chosen_jobs (
+      application_id INTEGER PRIMARY KEY REFERENCES applications (id) ON DELETE CASCADE,
+      cv_id INTEGER NOT NULL,
+      cv_mark TEXT NOT NULL,
+      adjust INTEGER NOT NULL,
+      gap TEXT,
+      go_on INTEGER NOT NULL,
+      waited_for INTEGER
     )
   `;
 });

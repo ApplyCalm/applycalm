@@ -1,14 +1,19 @@
-// The one yes to every chosen job (screen 3 of the approved design). Each application still asks
-// about its employer's address and its CV before anything is typed.
+// The one yes to every chosen job (screen 3 of the approved design): which CV goes with each,
+// whether the agent adjusts it, and who gets what. Each application still asks about its
+// employer's address before anything is typed.
 import { Button, CheckboxField, Dialog } from "@applycalm/ui";
-import { Play } from "lucide-react";
-import { useRef, useState } from "react";
+import type { TFunction } from "i18next";
+import { Play, RotateCcw } from "lucide-react";
+import { type RefObject, useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { FoundJob, StartChosen } from "../../shared/find-jobs.ts";
 import { shownAgentOf, type StartsWith } from "../../shared/shown-agent.ts";
-import { count, isolated } from "../format.ts";
-import { useLocale } from "../i18n.ts";
+import { count, isolated, listed } from "../format.ts";
+import { useLanguage, useLocale } from "../i18n.ts";
+import { latestReads } from "../latest.ts";
 import { recipientOf } from "./recipient.ts";
+import { type JobCv, jobCvs, type OfferedCv, type Picks } from "./start-cvs.ts";
+import { AdjustChoice, NoCvYet, StartCvs } from "./StartCvs.tsx";
 
 interface StartDialogProps {
   readonly search: string;
@@ -20,10 +25,46 @@ interface StartDialogProps {
   readonly onStarted: (made: number) => void;
 }
 
+type CvsRead = { readonly cvs: readonly OfferedCv[] } | { readonly failed: true };
+
+async function readCvs(): Promise<CvsRead> {
+  try {
+    return { cvs: await window.applycalm.listCvs() };
+  } catch (error) {
+    window.reportError(error);
+    return { failed: true };
+  }
+}
+
+/** The person's CVs, and their pick for each job where they made one. */
+function useCvs(jobs: readonly FoundJob[]) {
+  const [read, setRead] = useState<CvsRead>();
+  const [picks, setPicks] = useState<Picks>(new Map());
+  const reads = useRef(latestReads<CvsRead>(setRead));
+  const again = useCallback(() => void reads.current.read(readCvs), []);
+  useEffect(() => {
+    const latest = latestReads<CvsRead>(setRead);
+    reads.current = latest;
+    again();
+    return () => latest.stop();
+  }, [again]);
+  const cvs = read && "cvs" in read ? read.cvs : undefined;
+  return {
+    cvs,
+    failed: read !== undefined && "failed" in read,
+    again,
+    chosen: jobCvs(jobs, cvs ?? [], picks),
+    pick: (rows: readonly JobCv[], cv: string) =>
+      setPicks(new Map([...picks, ...rows.map(({ job }) => [job.id, cv] as const)])),
+  };
+}
+
+type Trouble = "failed" | "agentChanged" | "cvGone";
+
 /** The press that starts the chosen jobs, once at a time. */
 function useStart(chosen: StartChosen, onStarted: StartDialogProps["onStarted"]) {
   const [starting, setStarting] = useState(false);
-  const [trouble, setTrouble] = useState<"failed" | "agentChanged">();
+  const [trouble, setTrouble] = useState<Trouble>();
   const start = async () => {
     setStarting(true);
     setTrouble(undefined);
@@ -40,17 +81,124 @@ function useStart(chosen: StartChosen, onStarted: StartDialogProps["onStarted"])
   return { starting, trouble, start };
 }
 
-export function StartDialog({ search, jobs, agent, onClose, onStarted }: StartDialogProps) {
+/** The jobs by role and company, as one sentence. */
+function useNames(jobs: readonly FoundJob[]) {
   const { t } = useTranslation();
-  const locale = useLocale();
-  const cancel = useRef<HTMLButtonElement>(null);
-  const [goOn, setGoOn] = useState(false);
+  const language = useLanguage();
+  const names = jobs.map(({ title, company }) =>
+    company === ""
+      ? isolated(title)
+      : t("findJobs.start.one", { title: isolated(title), company: isolated(company) }),
+  );
+  return t("findJobs.start.jobs", { count: jobs.length, jobs: listed(names, language) });
+}
+
+/** Who gets what, and what still waits for the person. */
+function toldWords(t: TFunction, agent: StartsWith, many: number) {
   const { name, vendor, byAccount } = recipientOf(t, agent);
   const unnamed = byAccount
     ? t("findJobs.start.codex", { name })
     : t("findJobs.start.settings", { name });
-  const chosen = { search, jobs: jobs.map(({ id }) => id), goOn, to: shownAgentOf(agent) };
-  const { starting, trouble, start } = useStart(chosen, onStarted);
+  return [
+    vendor === undefined ? unnamed : t("findJobs.start.vendor", { vendor, name }),
+    t("findJobs.start.each", { count: many }),
+    t("findJobs.start.submit", { count: many }),
+  ].join(" ");
+}
+
+function StartTrouble({ trouble }: { readonly trouble: Trouble | undefined }) {
+  const { t } = useTranslation();
+  const words = {
+    failed: t("findJobs.start.failed"),
+    agentChanged: t("findJobs.start.agentChanged"),
+    cvGone: t("findJobs.start.cvGone"),
+  };
+  return (
+    <p role="alert" className="text-small text-danger empty:hidden">
+      {trouble === undefined ? null : words[trouble]}
+    </p>
+  );
+}
+
+/** The CVs could not be read, so none can be shown to say yes to. */
+function CvsUnread({ again }: { readonly again: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <div role="alert" className="flex flex-col items-start gap-2">
+      <p className="text-small text-danger">{t("findJobs.start.cvsFailed")}</p>
+      <Button size="small" icon={RotateCcw} onClick={again}>
+        {t("findJobs.tryAgain")}
+      </Button>
+    </div>
+  );
+}
+
+interface CvPartProps {
+  readonly read: ReturnType<typeof useCvs>;
+  readonly many: number;
+  readonly adjust: boolean;
+  readonly disabled: boolean;
+  readonly onAdjust: (adjust: boolean) => void;
+}
+
+/** The CV of each job, or what to do without one. */
+function CvPart({ read, many, adjust, disabled, onAdjust }: CvPartProps) {
+  const { cvs, failed, again, chosen, pick } = read;
+  if (failed) return <CvsUnread again={again} />;
+  if (cvs === undefined) return null;
+  if (cvs.length === 0) return <NoCvYet />;
+  return (
+    <>
+      <StartCvs chosen={chosen} cvs={cvs} disabled={disabled} onPick={pick} />
+      <AdjustChoice many={many} adjust={adjust} disabled={disabled} onChange={onAdjust} />
+    </>
+  );
+}
+
+interface AnswersProps {
+  readonly cancel: RefObject<HTMLButtonElement | null>;
+  readonly starting: boolean;
+  /** Whether each job has a CV to go with. */
+  readonly ready: boolean;
+  readonly onClose: () => void;
+  readonly onStart: () => void;
+}
+
+function Answers({ cancel, starting, ready, onClose, onStart }: AnswersProps) {
+  const { t } = useTranslation();
+  return (
+    <>
+      <Button ref={cancel} disabled={starting} onClick={onClose}>
+        {t("findJobs.start.cancel")}
+      </Button>
+      <Button kind="main" icon={Play} pointing disabled={starting || !ready} onClick={onStart}>
+        {t("findJobs.start.yes")}
+      </Button>
+    </>
+  );
+}
+
+export function StartDialog({ search, jobs, agent, onClose, onStarted }: StartDialogProps) {
+  const { t } = useTranslation();
+  const locale = useLocale();
+  const cancel = useRef<HTMLButtonElement>(null);
+  const [adjust, setAdjust] = useState(true);
+  const [goOn, setGoOn] = useState(true);
+  const read = useCvs(jobs);
+  const { again } = read;
+  const { rows } = read.chosen;
+  const ask = {
+    search,
+    jobs: rows.map(({ job, cv }) => ({ job: job.id, cv: cv.id })),
+    adjust,
+    goOn,
+    to: shownAgentOf(agent),
+  };
+  const { starting, trouble, start } = useStart(ask, onStarted);
+  useEffect(() => {
+    if (trouble === "cvGone") again();
+  }, [trouble, again]);
+  const many = jobs.length;
   return (
     <Dialog
       open
@@ -59,42 +207,31 @@ export function StartDialog({ search, jobs, agent, onClose, onStarted }: StartDi
         if (!starting) onClose();
       }}
       focusFirst={cancel}
-      title={t("findJobs.start.title", { count: jobs.length, n: count(jobs.length, locale) })}
+      title={t("findJobs.start.title", { count: many, n: count(many, locale) })}
+      description={useNames(jobs)}
       footer={
-        <>
-          <Button ref={cancel} disabled={starting} onClick={onClose}>
-            {t("findJobs.start.cancel")}
-          </Button>
-          <Button kind="main" icon={Play} pointing disabled={starting} onClick={() => void start()}>
-            {t("findJobs.start.yes")}
-          </Button>
-        </>
+        <Answers
+          cancel={cancel}
+          starting={starting}
+          ready={rows.length > 0}
+          onClose={onClose}
+          onStart={() => void start()}
+        />
       }
     >
-      <ul className="flex list-disc flex-col gap-1 ps-5 text-body">
-        {jobs.map(({ id, title, company }) => (
-          <li key={id} className="wrap-anywhere">
-            {company === ""
-              ? isolated(title)
-              : t("findJobs.start.one", { title: isolated(title), company: isolated(company) })}
-          </li>
-        ))}
-      </ul>
-      <p className="text-body">{t("findJobs.start.each")}</p>
-      <CheckboxField
-        label={t("findJobs.start.goOn")}
-        checked={goOn}
-        disabled={starting}
-        onCheckedChange={setGoOn}
-      />
-      <p className="text-small text-ink-muted">
-        {vendor === undefined ? unnamed : t("findJobs.start.vendor", { vendor, name })}
-      </p>
-      <p className="text-small text-ink-muted">{t("findJobs.start.submit")}</p>
-      <p role="alert" className="text-small text-danger empty:hidden">
-        {trouble === "failed" ? t("findJobs.start.failed") : null}
-        {trouble === "agentChanged" ? t("findJobs.start.agentChanged") : null}
-      </p>
+      <CvPart read={read} many={many} adjust={adjust} disabled={starting} onAdjust={setAdjust} />
+      {read.cvs?.length === 0 ? null : (
+        <>
+          <CheckboxField
+            label={t("findJobs.start.goOn")}
+            checked={goOn}
+            disabled={starting}
+            onCheckedChange={setGoOn}
+          />
+          <p className="text-small text-ink-muted">{toldWords(t, agent, many)}</p>
+        </>
+      )}
+      <StartTrouble trouble={trouble} />
     </Dialog>
   );
 }

@@ -54,6 +54,7 @@ const deleteRows = (id: number) =>
     yield* sql`DELETE FROM waiting_line WHERE application_id = ${id}`;
     yield* sql`DELETE FROM application_profiles WHERE application_id = ${id}`;
     yield* sql`DELETE FROM limit_waits WHERE application_id = ${id}`;
+    yield* sql`DELETE FROM chosen_jobs WHERE application_id = ${id}`;
     // What its turns used still counts, in the totals alone, for as long as the person keeps counts.
     yield* sql`UPDATE usage_counts SET application_id = NULL WHERE application_id = ${id}`;
     yield* sql`DELETE FROM applications WHERE id = ${id}`;

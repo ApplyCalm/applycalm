@@ -408,7 +408,7 @@ export function LiveBrowserPane(props: PaneProps) {
         {outage ? <ActivityNotice /> : null}
         <LiveMark agent={undriven ? null : agent} reads={reads} waits={asks} />
         {control === undefined ? null : <ControlButton control={control} />}
-        <FindHereButton state={state} />
+        <FindHereButton state={state} crowded={!undriven} />
         <SaveJobButton state={state} busy={busy} onTrouble={onTrouble} />
         {application === undefined ? null : <PointButton pointing={pointing} placed={placed} />}
         <MoreMenu

@@ -7,9 +7,18 @@ import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import type { Page } from "playwright-core";
+import type { Locator, Page } from "playwright-core";
 import { startedSites, startFormServer } from "../forms/server.ts";
-import { freshFolder, LIMIT, setPageSize, shown, startApp, STEP_MS, watchFront } from "./app.ts";
+import {
+  freshFolder,
+  LIMIT,
+  setPageSize,
+  shown,
+  shownAt,
+  startApp,
+  STEP_MS,
+  watchFront,
+} from "./app.ts";
 import {
   applicationTurn,
   findHere,
@@ -25,8 +34,9 @@ import {
   scriptTurns,
   SITE,
 } from "./find-jobs-steps.ts";
-import { attachmentShot } from "./fit-steps.ts";
-import { toldTasks } from "./job-steps.ts";
+import { TAILOR_TURN } from "./fill-steps.ts";
+import { attachmentShot, FIT_TURN, importCvs, importTurn } from "./fit-steps.ts";
+import { siteCard, toldTasks, untilKind } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 
 const neverInFront = watchFront();
@@ -82,12 +92,15 @@ async function agrees({ page, say, picture }: Way, userData: string, address: st
   await shown(main(page).getByRole("heading", { name: say("findJobs.state.newTitle") }));
   await pressAndAgree(page, say);
   await shown(groupOf(page, say("findJobs.look.good")), { timeout: STEP_MS });
-  assert.equal(toldTasks(userData).length, 2);
+  assert.equal(toldFor(userData).length, 2);
 }
+
+/** What the turns after the import of the CVs were told. */
+const toldFor = (userData: string) => toldTasks(userData).slice(1);
 
 /** What each turn was told: the first nothing of the person's work, the second no address. */
 function toldApart(userData: string, language: Language) {
-  const [reading = "", judging = ""] = toldTasks(userData);
+  const [reading = "", judging = ""] = toldFor(userData);
   const { did, name } = personOf(language);
   assert.ok(reading.includes(jobsOf(language)[0]?.title ?? "?"));
   for (const kept of [did, name, "rana@example.com", "employer?", "Omar"])
@@ -117,7 +130,39 @@ async function answers({ page, say, language, picture }: Way, userData: string) 
   await picture("left-out");
   await left.click();
   // No turn ran for it.
-  assert.equal(toldTasks(userData).length, 2);
+  assert.equal(toldFor(userData).length, 2);
+}
+
+/** One CV stands for both jobs in English, to adjust. In Arabic each has its own, to go as it is. */
+async function choosesCv(dialog: Locator, { page, say, language, picture }: Way) {
+  const changes = dialog.locator("[data-part=start-cv]");
+  assert.ok(await dialog.getByRole("checkbox").isChecked());
+  if (language === "en") {
+    await shown(dialog.getByText("Maps", { exact: true }));
+    await shown(dialog.getByText(say("findJobs.start.bestBoth"), { exact: true }));
+    assert.equal(await changes.count(), 1);
+    await picture("yes");
+    return;
+  }
+  assert.equal(await changes.count(), 2);
+  await picture("yes");
+  await changes.nth(1).click();
+  await page.getByRole("option", { name: "Maps" }).click();
+  await shown(page.getByRole("listbox"), { state: "detached" });
+  await dialog.getByRole("radio", { name: say("findJobs.start.asIs") }).click();
+  await picture("yes-as-it-is");
+}
+
+/** The CV chosen in the list is not asked for again once the person confirms the address. */
+async function goesOn({ page, say, language, picture }: Way) {
+  const site = await siteCard(page, say, FORM);
+  await site.getByRole("button", { name: say("site.confirm") }).click();
+  const adjusted = language === "en";
+  const answer = adjusted ? say("fit.chosenAhead") : say("fit.chosenAsIs");
+  await shown(page.locator("article").getByText(answer, { exact: true }), { timeout: STEP_MS });
+  assert.equal(await page.getByRole("button", { name: say("fit.tailor") }).count(), 0);
+  await untilKind(page, adjusted ? "tailor" : "tailorApproved");
+  await picture("cv");
 }
 
 /** Nothing is ticked beforehand. Two ticks and one yes make two applications of this search. */
@@ -131,7 +176,7 @@ async function startsTwo({ page, say, language, picture }: Way) {
   await main(page).locator("footer").getByRole("button").click();
   const dialog = page.getByRole("dialog");
   await shown(dialog.getByText(chosen[1]?.company ?? ""));
-  await picture("yes");
+  await choosesCv(dialog, { page, say, language, picture });
   await dialog.getByRole("button", { name: say("findJobs.start.yes"), exact: true }).click();
   await shown(page.locator("[data-part=begun]"), { timeout: STEP_MS });
   for (const { title } of chosen) {
@@ -206,10 +251,14 @@ for (const { language, list, appearance } of [
       assert.ok(first && second);
       const total = language === "en" ? 310 : 120;
       scriptTurns(userData, [
+        importTurn(language),
         listedTurn(jobs, ["yes", "yes"], [asks], total),
-        judgedTurn(jobs),
+        judgedTurn(jobs, language === "en" ? [1, 1] : [1, 2]),
         applicationTurn(FORM, first),
         applicationTurn(FORM, second),
+        FIT_TURN,
+        // The CV that goes as it is needs no turn, so the fill comes next.
+        language === "en" ? TAILOR_TURN : { calls: [] },
         // A new search starts with the profile's three wishes.
         listedTurn(drawn, ["yes", "unknown", "unknown"]),
         judgedTurn(drawn),
@@ -221,6 +270,7 @@ for (const { language, list, appearance } of [
       const way: Way = { page, say: messagesOf(language), language, picture };
       try {
         await setPageSize(page, { width: 1280, height: 760 });
+        await importCvs(page);
         await savePerson(page, language);
         await begins(way);
         await agrees(way, userData, listAt(list));
@@ -228,12 +278,28 @@ for (const { language, list, appearance } of [
         await answers(way, userData);
         await startsTwo(way);
         await inTheLine(way);
+        await goesOn(way);
         await readsInItsTab(way, listAt("jobs-drawn"));
       } finally {
         await app.close();
       }
     },
   );
+}
+
+/** With no CV nothing starts, and the ticks are there still when the person comes back. */
+async function needsCv(page: Page, say: Say) {
+  const list = new URL(page.url()).hash;
+  await jobRow(page, "Office Manager").getByRole("checkbox").click();
+  await main(page).locator("footer").getByRole("button").click();
+  const dialog = page.getByRole("dialog");
+  await shown(dialog.getByText(say("findJobs.start.noCv")));
+  assert.ok(await dialog.getByRole("button", { name: say("findJobs.start.yes") }).isDisabled());
+  await attachmentShot(page, join(shots, "en-dark-no-cv.png"));
+  await dialog.getByRole("link", { name: say("findJobs.state.addCv") }).click();
+  await shownAt(page, /#cv\/import$/);
+  await page.goto(`applycalm://app/index.html${list}`);
+  await shown(jobRow(page, "Office Manager").getByRole("checkbox", { checked: true }));
 }
 
 /** Settings takes the yes to a site back, and the next press asks for it again. */
@@ -276,6 +342,7 @@ void test(
         timeout: STEP_MS,
       });
       await attachmentShot(page, join(shots, "en-dark-drawn.png"));
+      await needsCv(page, say);
     } finally {
       await app.close();
     }

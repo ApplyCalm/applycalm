@@ -85,8 +85,14 @@ export function FindHereProvider({
   );
 }
 
-/** The browser's Find jobs here. A narrow toolbar shows its icon alone. */
-export function FindHereButton({ state }: { readonly state: TabState | undefined }) {
+interface ButtonProps {
+  readonly state: TabState | undefined;
+  /** Whether the toolbar also says who drives and gives control, which take more of its width. */
+  readonly crowded: boolean;
+}
+
+/** The browser's Find jobs here. A toolbar with no room for its words shows its icon alone. */
+export function FindHereButton({ state, crowded }: ButtonProps) {
   const { t } = useTranslation();
   const here = use(FindHereContext);
   if (here === undefined) return null;
@@ -102,7 +108,9 @@ export function FindHereButton({ state }: { readonly state: TabState | undefined
       disabled={!open || here.pressing}
       onClick={here.press}
     >
-      <span className="@max-[44em]/toolbar:hidden">{name}</span>
+      <span className={crowded ? "@max-[64em]/toolbar:hidden" : "@max-[44em]/toolbar:hidden"}>
+        {name}
+      </span>
     </Button>
   );
 }
