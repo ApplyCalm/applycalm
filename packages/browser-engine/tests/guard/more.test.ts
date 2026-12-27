@@ -103,26 +103,23 @@ void test("a button or a link with any other name is refused", () => {
       assert.equal(verdictOf({ ...control, name, shows: [name] }), ONLY, name);
 });
 
-void test("a page's number and a lone Next count only inside a labelled pager", () => {
-  for (const name of [
-    "2",
-    "12",
-    "٢",
-    "Page 2",
-    "Go to page 3",
-    "Next",
-    "التالي",
-    "Weiter",
-    "Seite 4",
-  ]) {
+void test("a lone Next counts only inside a labelled pager, and a page's number nowhere", () => {
+  for (const name of ["Next", "التالي", "Weiter"]) {
     const control = { ...MORE, name, shows: [name] };
     for (const labels of [[], ["Jobs"], ["Application pages"], ["Steps", "Your application"]])
       assert.equal(verdictOf({ ...control, labels }), ONLY, `${name} in ${labels.join()}`);
     for (const labels of [["Pagination"], ["Jobs", "Search results pages"], ["ترقيم الصفحات"]])
       assert.equal(verdictOf({ ...control, labels }), "press", `${name} in ${labels.join()}`);
   }
-  for (const name of ["Page", "Apply", "Save", "Previous", "2 days ago", "12345", ""])
-    assert.equal(verdictOf({ ...MORE, name, shows: [name], labels: ["Pagination"] }), ONLY, name);
+  // The owner allowed Next page and Load more, and a number goes to any page.
+  const numbers = ["2", "12", "٢", "Page 2", "Go to page 3", "Seite 4", "الصفحة 2 من 8"];
+  for (const name of [...numbers, "Page", "Apply", "Save", "Previous", "2 days ago", ""])
+    for (const control of [MORE, NEXT])
+      assert.equal(
+        verdictOf({ ...control, name, shows: [name], labels: ["Pagination"] }),
+        ONLY,
+        name,
+      );
 });
 
 void test("a name that does not say of what counts only right after a list", () => {
@@ -156,7 +153,7 @@ void test("a disguised name is refused", () => {
   ];
   for (const name of odd) assert.equal(verdictOf({ ...MORE, name, shows: [] }), ONLY, name);
   assert.equal(
-    verdictOf({ ...MORE, name: "2", shows: ["2"], labels: ["Pagina\u200Btion"] }),
+    verdictOf({ ...MORE, name: "Next", shows: ["Next"], labels: ["Pagina\u200Btion"] }),
     ONLY,
     "an odd character in the pager's label",
   );
@@ -173,7 +170,7 @@ void test("a control that shows the person other words than its name's is refuse
     for (const control of [MORE, NEXT])
       assert.equal(verdictOf({ ...control, shows }), ONLY, String(shows));
   // An arrow, a page's number and the pager around it say nothing else.
-  assert.equal(verdictOf({ ...MORE, shows: ["›", "Next", "2", "Page 2", "Pagination"] }), "press");
+  assert.equal(verdictOf({ ...MORE, shows: ["›", "Next", "2", "Pagination"] }), "press");
 });
 
 void test("a control in a dialog, or one that leads to another site, is refused", () => {
@@ -183,7 +180,6 @@ void test("a control in a dialog, or one that leads to another site, is refused"
     "https://orchard-lane.example/search?page=2",
     "https://jobs.orchard-lane.example:8443/search?page=2",
     "http://jobs.orchard-lane.example/search?page=2",
-    "javascript:apply()",
     "mailto:jobs@orchard-lane.example",
   ])
     assert.equal(verdictOf({ ...NEXT, leadsTo }), ONLY, leadsTo);
@@ -217,6 +213,9 @@ void test("a control whose press cannot be told or held is the person's", () => 
     { ...NEXT, leadsTo: `${PAGE}#more` },
   ])
     assert.equal(verdictOf(control), PERSONS, JSON.stringify(control));
+  // A link a script follows is as one to the page it is on.
+  for (const leadsTo of ["javascript:more()", "JavaScript:void 0"])
+    assert.equal(verdictOf({ ...NEXT, leadsTo }), PERSONS, leadsTo);
   assert.equal(verdictOf(MORE, { bySocket: true }), PERSONS);
 });
 
@@ -259,8 +258,8 @@ void test("no mix of a role, a shape, a name and a place lets another control th
   const shapes = tags.flatMap((tag) =>
     types.map((type) => (type === undefined ? { tag } : { tag, type })),
   );
-  const shown = ["Load more", "Next page", "Next", "3"];
-  const names = [...shown, "Apply", "Easy Apply", "Save", "Submit", ""];
+  const shown = ["Load more", "Next page", "Next"];
+  const names = [...shown, "3", "Apply", "Easy Apply", "Save", "Submit", ""];
   const places = [undefined, `${PAGE}&page=2`, "https://jobs.elsewhere.example/"].flatMap(
     (leadsTo) =>
       [false, true].flatMap((inForm) =>

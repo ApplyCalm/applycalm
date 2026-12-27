@@ -27,8 +27,11 @@
       .wide > :last-child {
         inset: 20px;
       }
-      .wide > span {
+      .wide > :first-child:not(button) {
         display: block;
+        box-sizing: border-box;
+        width: 100%;
+        height: 100%;
       }
       .faint {
         opacity: 0.1;
@@ -131,6 +134,69 @@
         <h2><a href="/links?job=9">Night baker</a></h2>
         <button type="button" class="other">See more</button>
       </article>
+      <!-- What a control holds, and what a neighbour under it says where a page hides its words. -->
+      <button type="button" class="other" aria-label="Mehr Jobs laden"><img alt="Apply" /></button>
+      <button type="button" class="other" aria-label="Mehr Jobs anzeigen">
+        <input readonly value="Apply now" />
+      </button>
+      <span class="over wide">
+        <in-shadow data-says="Apply"></in-shadow>
+        <button type="button" class="other clear" aria-label="Weitere Jobs laden">+</button>
+      </span>
+      <span class="over wide">
+        <iframe srcdoc="<button type=button>Apply</button>"></iframe>
+        <button type="button" class="other clear" aria-label="Weitere Jobs anzeigen">+</button>
+      </span>
+      <!-- One faint in a faint frame, and two in colours that let most through. -->
+      <iframe
+        style="opacity: 0.6"
+        title="Faint"
+        srcdoc="<button type=button style='opacity: 0.6'>Mehr Stellen anzeigen</button>"
+      ></iframe>
+      <button type="button" class="other" style="color: rgb(0 0 0 / 0.3)">
+        Weitere Stellen laden
+      </button>
+      <button type="button" class="other" style="color: oklch(0.2 0 0 / 0.2)">
+        Weitere Stellen anzeigen
+      </button>
+      <a href="javascript:void window.pressed.push('script')">Weitere Stellenangebote laden</a>
+      <!-- A board whose cards end with a link to each company, and one with titles in a header. -->
+      <div>
+        <div>
+          <a href="/links?job=21">Cook</a> <a href="https://company-a.example/">Company A</a>
+        </div>
+        <div>
+          <a href="/links?job=22">Waiter</a> <a href="https://company-b.example/">Company B</a>
+        </div>
+        <div>
+          <a href="/links?job=23">Porter</a> <a href="https://company-c.example/">Company C</a>
+        </div>
+      </div>
+      <button type="button" class="board">Mehr laden</button>
+      <div>
+        <div>
+          <header><a href="/links?job=31">Cleaner</a></header>
+          Cork
+        </div>
+        <div>
+          <header><a href="/links?job=32">Gardener</a></header>
+          Galway
+        </div>
+        <div>
+          <header><a href="/links?job=33">Guard</a></header>
+          Dublin
+        </div>
+      </div>
+      <button type="button" class="board">Weitere laden</button>
+      <!-- The site's own header is a menu. -->
+      <header>
+        <div>
+          <p><a href="/links?menu=1">Bread</a></p>
+          <p><a href="/links?menu=2">Cakes</a></p>
+          <p><a href="/links?menu=3">Shops</a></p>
+        </div>
+      </header>
+      <button type="button" class="other">Weitere anzeigen</button>
       <!-- Names a page writes in parts. -->
       <button type="button" id="parts">
         <span>View</span> <span>more</span> <span>results</span>
@@ -139,13 +205,13 @@
       <div class="far"></div>
       <button type="button" class="other">Previous page</button>
       <nav aria-label="Pagination">
-        <a href="/job-list?page=5"><span>Page</span> <span>5</span></a>
+        <a href="/job-list?page=5"><span>Nächste</span> <span>Seite</span></a>
         <a href="/job-list?page=2">2</a>
         <a href="/job-list?page=3">Next page</a>
         <a href="/to-linkedin">Go to next page</a>
         <a href="#more">View next page</a>
         <a id="elsewhere">Next results</a>
-        <button type="button" id="numbered">4</button>
+        <button type="button" id="alone">التالي</button>
       </nav>
     </main>
     <script>
@@ -164,8 +230,9 @@
         "in-shadow",
         class extends HTMLElement {
           connectedCallback() {
-            this.attachShadow({ mode: "open" }).innerHTML =
-              '<button type="button">Load next page</button>';
+            this.attachShadow({
+              mode: "open",
+            }).innerHTML = `<button type="button">${this.dataset.says ?? "Load next page"}</button>`;
           }
         },
       );
@@ -174,7 +241,9 @@
       on("loads", () => shows("loads"));
       on("untyped", () => shows("untyped"));
       on("built", () => shows("built"));
-      on("numbered", () => shows("numbered"));
+      on("alone", () => shows("alone"));
+      for (const each of document.querySelectorAll(".board"))
+        each.addEventListener("click", () => window.pressed.push("board"));
       on("parts", () => {
         alert("Here are more results");
         window.pressed.push("parts");

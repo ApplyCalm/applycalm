@@ -12,10 +12,9 @@ import { namesSending } from "../../src/guard/sends.ts";
 import { isRefused } from "../../src/guard/step-words.ts";
 
 const NOWHERE = { inPager: false, afterList: false };
-const PAGER = { inPager: true, afterList: false };
 const LIST = { inPager: false, afterList: true };
 
-// A name that says of what, one that doesn't, one with a page's number, a pager's label, and Apply.
+// A name that says of what, one that doesn't, a page's number, a pager's label, and Apply.
 const SHOWN: Record<string, readonly [string, string, string, string, string]> = {
   English: ["Show 20 more jobs", "LOAD MORE…", "Page 2 of 8", "Pagination", "Apply now"],
   Arabic: ["عرض المزيد من الوظائف", "عرض المزيد", "الصفحة 2 من 8", "ترقيم الصفحات", "تقديم الآن"],
@@ -88,6 +87,34 @@ const SHOWN: Record<string, readonly [string, string, string, string, string]> =
   Vietnamese: ["Xem thêm việc làm", "Xem thêm", "Trang 2", "Phân trang", "Ứng tuyển ngay"],
 };
 
+// The verbs of the names that don't say of what, each with jobs or offers after it.
+const VERBS = [
+  "إظهار المزيد من الوظائف | أظهر المزيد من الوظائف | مشاهدة المزيد من الوظائف | مشاهدة المزيد من النتائج",
+  "আরো চাকরি দেখুন | আরও চাকরি লোড করুন | Зареди още обяви | Виж още обяви | 显示更多职位 | 顯示更多職位",
+  "Učitaj više oglasa | Vidi više oglasa | Načíst další nabídky | Zobrazit více nabídek | Indlæs flere job",
+  "Hent flere job | Meer vacatures weergeven | Bekijk meer vacatures | Meer vacatures bekijken",
+  "Laadi rohkem tööpakkumisi | Näita veel tööpakkumisi | Εμφάνιση περισσότερων θέσεων",
+  "Φόρτωση περισσότερων θέσεων | Δείτε περισσότερες θέσεις | טעינת עוד משרות | הצגת עוד משרות",
+  "और नौकरियां दिखाएं | और नौकरियां लोड करें | További állások megjelenítése | Több állás betöltése",
+  "Muat lebih banyak lowongan | Tampilkan lebih banyak lowongan | Lihat lebih banyak lowongan",
+  "求人をさらに表示 | 求人をもっと読み込む | 채용공고 더 불러오기 | Ielādēt vairāk vakanču | Rādīt vairāk vakanču",
+  "Skatīt vairāk vakanču | Įkelti daugiau skelbimų | Žiūrėti daugiau skelbimų | Muat lebih banyak kerja",
+  "Papar lebih banyak kerja | Lihat lebih banyak kerja | Last flere stillinger | Last inn flere stillinger",
+  "نمایش آگهی های بیشتر | مشاهده آگهی های بیشتر | بارگذاری آگهی های بیشتر | Wczytaj więcej ofert",
+  "Încarcă mai multe joburi | Afișează mai multe joburi | Arată mai multe joburi | Загрузить ещё вакансии",
+  "Смотреть ещё вакансии | Учитај још огласа | Прикажи више огласа | Učitaj još oglasa | Prikaži još oglasa",
+  "Načítať ďalšie ponuky | Zobraziť viac ponúk | Hämta fler jobb | โหลดงานเพิ่มเติม | แสดงงานเพิ่มเติม",
+  "Daha fazla ilan gör | Daha fazla iş ilanı göster | Завантажити ще вакансії | Дивитися ще вакансії",
+  "مزید نوکریاں دیکھیں | مزید نوکریاں دکھائیں | مزید نوکریاں لوڈ کریں | Hiển thị thêm việc làm",
+].flatMap((line) => line.split(" | "));
+
+void test("each verb that shows more counts anywhere once it says of jobs", () => {
+  assert.deepEqual(
+    VERBS.filter((name) => !showsMore(name, NOWHERE)),
+    [],
+  );
+});
+
 void test("English, Arabic and every language of the guard's lists but one has its words", () => {
   const listed = LANGUAGES.map(({ language }) => language);
   // The guard takes its "ə" for a phonetic letter, which it refuses on every button.
@@ -103,8 +130,7 @@ void test("a page's own labels are read in each language", () => {
     assert.equal(showsMore(clear, NOWHERE), true, told(clear));
     assert.equal(showsMore(unclear, NOWHERE), false, told(unclear));
     assert.equal(showsMore(unclear, LIST), true, told(unclear));
-    assert.equal(showsMore(page, LIST), false, told(page));
-    assert.equal(showsMore(page, PAGER), true, told(page));
+    assert.equal(showsMore(page, { inPager: true, afterList: true }), false, told(page));
     assert.equal(isPager(pager), true, told(pager));
     for (const name of [apply, `${clear} ${apply}`, `${apply} ${clear}`])
       assert.equal(showsMore(name, { inPager: true, afterList: true }), false, told(name));
@@ -116,8 +142,8 @@ const PERSONS = "apply submit send save follow connect message تقديم ارس
 
 void test("no listed name holds a word that sends, agrees, pays, saves or names a file", () => {
   const holds = (name: string) => PERSONS.split(" ").some((word) => name.split(" ").includes(word));
-  const wrong = MORE_WORDS.flatMap(({ language, more, some, next, page }) =>
-    [more, some, next, page]
+  const wrong = MORE_WORDS.flatMap(({ language, more, some, next, pager }) =>
+    [more, some, next, pager]
       .flatMap(phrasesOf)
       .filter((name) => isRefused(name) || holds(name) || oddOnAButton(name))
       .map((name) => `${language}: ${name}`),
@@ -130,6 +156,7 @@ void test("no listed name holds a word that sends, agrees, pays, saves or names 
   );
 });
 
-void test("a long name is read at once", () => {
-  assert.equal(showsMore("load more ".repeat(20_000), LIST), false);
+void test("a name longer than any listed one is not read, whatever fills it", () => {
+  assert.equal(showsMore(`Load more jobs${"!".repeat(150)}`, NOWHERE), true);
+  assert.equal(showsMore(`Load more jobs${"!".repeat(250)}`, NOWHERE), false);
 });

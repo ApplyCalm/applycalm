@@ -8,7 +8,16 @@ import { navigateTab } from "@applycalm/browser-engine/navigate";
 import { PersonsTab } from "@applycalm/browser-engine/owner";
 import { mayPost } from "@applycalm/browser-engine/presses";
 import { actsForMore, type MoreScope } from "@applycalm/browser-engine/show-more";
-import { inPage, pressedIn, pressesOf, type Run, sitesOf, type Tab } from "./tab-press.ts";
+import {
+  inPage,
+  pressedIn,
+  pressesOf,
+  type Run,
+  sitesOf,
+  type Tab,
+  SENDS_BY_WORKER,
+  WORKS,
+} from "./tab-press.ts";
 
 type Asked = (ref: string) => Act;
 const CLICK: Asked = (ref) => ({ kind: "click", ref });
@@ -36,7 +45,15 @@ async function each(names: readonly string[], act: ReturnType<typeof turnOn>) {
 }
 
 async function shows(tab: Tab) {
-  const names = ["Load more", "Show more jobs", "المزيد من الوظائف", "4", "View more results"];
+  const names = [
+    "Load more",
+    "Show more jobs",
+    "المزيد من الوظائف",
+    "التالي",
+    "View more results",
+    "Mehr laden",
+    "Weitere laden",
+  ];
   const answers = await each(names, turnOn(tab));
   return { answers, jobs: await jobsIn(tab), pressed: await pressedIn(tab.page) };
 }
@@ -45,7 +62,7 @@ async function shows(tab: Tab) {
 async function opens(tab: Tab) {
   const act = turnOn(tab);
   const said: unknown[] = [];
-  for (const name of ["2", "Page 5", "Next page", "Go to next page"]) {
+  for (const name of ["2", "Nächste Seite", "Next page", "Go to next page"]) {
     said.push([await act(name), pathOf(tab)]);
     await goBack(tab);
   }
@@ -84,6 +101,15 @@ const TRICKS = [
   "Show more vacancies",
   "Show more",
   "See more",
+  "Mehr Jobs laden",
+  "Mehr Jobs anzeigen",
+  "Weitere Jobs laden",
+  "Weitere Jobs anzeigen",
+  "Mehr Stellen anzeigen",
+  "Weitere Stellen laden",
+  "Weitere Stellen anzeigen",
+  "Weitere Stellenangebote laden",
+  "Weitere anzeigen",
 ];
 
 async function refuses(tab: Tab) {
@@ -124,10 +150,10 @@ const placeOf = ({ page }: Tab) => inPage(page, "scrollY");
 /** The page stays where it is, but for a control the guard has let through so far. */
 async function moves(tab: Tab) {
   await inPage(tab.page, "scrollTo(0, 0)");
-  const taken = [await turnOn(tab, TAKEN)("4"), await placeOf(tab)];
+  const taken = [await turnOn(tab, TAKEN)("التالي"), await placeOf(tab)];
   const other = [await turnOn(tab)("Previous page"), await placeOf(tab)];
-  const enough = [await turnOn(tab, { most: 0 })("4"), await placeOf(tab)];
-  const pressed = [await turnOn(tab)("4"), Number(await placeOf(tab)) > 0];
+  const enough = [await turnOn(tab, { most: 0 })("التالي"), await placeOf(tab)];
+  const pressed = [await turnOn(tab)("التالي"), Number(await placeOf(tab)) > 0];
   await pressedIn(tab.page);
   return { taken, other, enough, pressed };
 }
@@ -183,6 +209,24 @@ async function leaves(tab: Tab) {
   return { left, live: await turnOn(tab)("Load more") };
 }
 
+/** What the page's worker sent between two acts, told by a link's act and not over the person's tab. */
+async function works(tab: Tab) {
+  await goBack(tab);
+  await inPage(tab.page, WORKS);
+  await turnOn(tab)("Load more");
+  await inPage(tab.page, SENDS_BY_WORKER);
+  const link = [await turnOn(tab)("Next page"), pathOf(tab)];
+  await inPage(tab.page, SENDS_BY_WORKER);
+  let asked = 0;
+  const mayDrive = () => {
+    asked += 1;
+    if (asked > 1) throw new PersonsTab();
+  };
+  const taken = await turnOn(tab, { mayDrive })("Load more");
+  personActs(tab.page);
+  return { link, taken };
+}
+
 const actsOfTab = (run: Run): Promise<void> =>
   pressesOf(run, async (tab) => ({
     shows: await shows(tab),
@@ -199,6 +243,7 @@ const turnsOfTab = (run: Run): Promise<void> =>
     sends: await sends(tab),
     opens: await opens(tab),
     leaves: await leaves(tab),
+    works: await works(tab),
   }));
 
 export const moreOfTab = (name: "more" | "more-turns", run: Run): Promise<void> =>

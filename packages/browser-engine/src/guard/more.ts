@@ -80,7 +80,8 @@ export function decideMore(
 ): MoreDecision {
   if (act.kind !== "click") return refuse("only_shows_more");
   if (control === undefined) return refuse("unknown_element");
-  const { leadsTo } = control;
+  // A script's address opens no page, so such a link is as one that leads nowhere.
+  const leadsTo = /^javascript:/i.test(control.leadsTo ?? "") ? undefined : control.leadsTo;
   if (!isMore(control) || !control.visible || control.inDialog) return refuse("only_shows_more");
   if (leadsTo !== undefined && !onConfirmedSite(leadsTo, [page])) return refuse("only_shows_more");
   // A listed list in a page that is not listed is no list the person asked the agent to read.
