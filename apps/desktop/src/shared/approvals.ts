@@ -19,10 +19,15 @@ export const ApprovalRequest = {
 export const WaitingApprovalSchema = Schema.Struct({ ...ApprovalRequest, ask: HarnessAsk });
 export type WaitingApproval = typeof WaitingApprovalSchema.Type;
 
-/** What an application's page is told of its agent's asks. */
+/** What an application's page is told of its agent's asks, and of what it stands still for. */
 export const askFields = {
   /** What the agent asks the person now before it acts. */
   approvals: Schema.optionalKey(Schema.Array(WaitingApprovalSchema)),
+  /**
+   * What it stands still for that no card may ask, by the rule the phones are told by: its agent
+   * failed, it needs a CV or a provider first, or a form waits (core's attention.ts).
+   */
+  needs: Schema.optionalKey(Schema.Literals(["failed", "agent", "form"])),
   /** Whether its agent waits for a yes before each step, where the person picked that here. */
   stepMode: Schema.optionalKey(StepMode),
   /** When the person added it, where an agent suggested it. */

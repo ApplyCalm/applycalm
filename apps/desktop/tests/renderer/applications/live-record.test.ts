@@ -7,6 +7,7 @@ import {
   keptOf,
   listedOf,
   settled,
+  withSteps,
 } from "../../../src/renderer/applications/live-record.ts";
 import type { ListedApplication } from "../../../src/shared/applications.ts";
 import type { KeptRecord } from "../../../src/shared/record.ts";
@@ -203,4 +204,24 @@ void test("the record of a copy goes by the copy's own name", () => {
   const kept = (fork: boolean) =>
     keptOf({ ...RECORD, family: { members: [copy], fork } }, "New application").role;
   assert.deepEqual([kept(true), kept(false)], [copy.name, ROW.role]);
+});
+
+void test("a row the agent works on says the step and the status the sidebar has read of it", () => {
+  const statuses = ["inProgress", "inProgress", "applied"] as const;
+  const rows = statuses.map((status, index) =>
+    listedOf({ ...ROW, id: String(index + 1), status }, "New application"),
+  );
+  const stopped = { waiting: "stopped", status: "needsYou" } as const;
+  const workingOn = rows.map((row) => ({ ...row, ...stopped }));
+  const steps = (entries: readonly { readonly application: string }[]) =>
+    withSteps(rows, workingOn, { entries }).map(({ waiting, status }) => [waiting, status]);
+  assert.deepEqual(steps([]), [
+    ["stopped", "needsYou"],
+    ["stopped", "needsYou"],
+    // One that was sent since says its own.
+    [undefined, "applied"],
+  ]);
+  // One in the waiting line waits for the agent, whatever its last turn left.
+  assert.deepEqual(steps([{ application: "2" }])[1], [undefined, "inProgress"]);
+  assert.deepEqual(withSteps(rows, [], undefined), rows);
 });

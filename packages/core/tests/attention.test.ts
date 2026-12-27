@@ -10,6 +10,8 @@ import { forkHold } from "../src/fork-hold.ts";
 import { goOnPast } from "../src/forks.ts";
 import { startHelperRun } from "../src/helpers.ts";
 import { noteHeld, noteHeldEnded } from "../src/held-forms.ts";
+import { waitForReset } from "../src/limit-waits.ts";
+import { endYes } from "../src/limit-yes.ts";
 import { keepEmailDraft, preparePack } from "../src/pack.ts";
 import { keepPostingAnswer } from "../src/postings.ts";
 import { answerQuestion, askQuestion } from "../src/questions.ts";
@@ -184,6 +186,22 @@ for (const [name, note, kind] of ENDS)
       await inStore(folder, endRun(run, note === undefined ? "ended" : "failed", note));
       assert.equal((await waits(folder, application))?.kind, kind);
     }));
+
+void test("one that goes on by itself at the reset of a usage limit waits on nobody until then", () =>
+  inFolder(async (folder) => {
+    const application = await approved(folder);
+    const resetsAt = new Date(NOW + 60 * 60_000).toISOString();
+    const reached: RunEndNote = { kind: "ended", reason: "usageLimit", resetsAt };
+    const run = await atTime(folder, NOW, startRun(application, "codex"));
+    await atTime(folder, NOW, endRun(run, "failed", reached));
+    const failed = { kind: "failed", key: `ended:${run}` };
+    assert.deepEqual(await waits(folder, application), failed);
+    assert.equal(await atTime(folder, NOW, waitForReset(application, run)), true);
+    assert.equal(await waits(folder, application), undefined);
+    // Called off, or no longer kept, it needs the person again.
+    await inStore(folder, endYes(application));
+    assert.deepEqual(await waits(folder, application), failed);
+  }));
 
 void test("an application whose posting closed before the person applied waits on nothing", () =>
   inFolder(async (folder) => {

@@ -5,6 +5,10 @@ import type { Listed, Status, Waiting } from "../preview/model.ts";
 import { Icon } from "@applycalm/ui";
 import { statusMark, statusWord } from "../workspace/words.ts";
 
+// The person acts on these whatever the status: the agent can work on while its helper waits for a
+// yes, and it can stop beside a form that is ready.
+const NEEDS_YOU: ReadonlySet<Waiting> = new Set(["helper", "stopped", "noCv", "provider"]);
+
 /** What the person does next, in few words, so the company beside it in the sidebar has room. */
 function ShortStep({ waiting, status }: { readonly waiting: Waiting; readonly status: Status }) {
   const { t } = useTranslation();
@@ -23,6 +27,9 @@ function ShortStep({ waiting, status }: { readonly waiting: Waiting; readonly st
     page: t("waiting.short.page"),
     form: t("waiting.short.form"),
     ready: t("waiting.short.ready"),
+    stopped: t("waiting.short.stopped"),
+    noCv: t("waiting.short.noCv"),
+    provider: t("waiting.short.provider"),
   };
   return words[waiting];
 }
@@ -42,8 +49,7 @@ export function NextStep({
   const { t } = useTranslation();
   const locale = useLocale();
   if (application.waiting === undefined) return null;
-  // The agent can work on while its helper waits for the person's yes.
-  const mark = statusMark(application.waiting === "helper" ? "needsYou" : application.status);
+  const mark = statusMark(NEEDS_YOU.has(application.waiting) ? "needsYou" : application.status);
   const words: Record<Waiting, string> = {
     goAhead: t("waiting.goAhead"),
     savedStatus: statusWord(t, application.status),
@@ -58,6 +64,9 @@ export function NextStep({
     helper: t("waiting.helper"),
     page: t("waiting.page"),
     form: t("waiting.form"),
+    stopped: t("waiting.stopped"),
+    noCv: t("waiting.noCv"),
+    provider: t("waiting.provider"),
     ready: t("waiting.readySince", { time: clock(application.changed, locale) }),
   };
   return (

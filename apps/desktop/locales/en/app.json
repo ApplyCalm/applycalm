@@ -2227,6 +2227,9 @@
     "page": "Site needs you",
     "form": "Form needs you",
     "goAhead": "Needs your OK",
+    "stopped": "Agent stopped",
+    "noCv": "CV needed",
+    "provider": "Provider to confirm",
     "readySince": "Ready since {{time}}",
     "short": {
       "site": "Confirm site",
@@ -2241,6 +2244,9 @@
       "page": "Open page",
       "form": "Open form",
       "goAhead": "Give your OK",
+      "stopped": "Agent stopped",
+      "noCv": "Add a CV",
+      "provider": "Confirm provider",
       "ready": "Ready"
     }
   },

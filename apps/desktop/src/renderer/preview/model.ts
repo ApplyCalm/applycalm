@@ -56,6 +56,10 @@ export type Waiting =
   | "ready"
   /** Another application for its job was sent, or its form waits for the person to ask for it. */
   | "goAhead"
+  /** The agent stopped before it finished. */
+  | "stopped"
+  | "noCv"
+  | "provider"
   | "savedStatus";
 
 export type Step =
@@ -443,6 +447,8 @@ export interface Listed extends Kin {
   readonly status: Status;
   readonly changed: Date;
   readonly waiting?: Waiting;
+  /** The agent asked something before it goes on, so it stands still until the answer. */
+  readonly agentAsks?: true;
   /** When the last helper that waits for a yes came to wait. The agent may work on meanwhile. */
   readonly askedAt?: Date;
   /** When ApplyCalm found the job's posting closed (ARCHITECTURE §6.3). */
@@ -493,6 +499,7 @@ export interface Application extends Kin, Relatives {
   readonly status: Status;
   readonly changed: Date;
   readonly waiting?: Waiting;
+  readonly agentAsks?: true;
   /** When the last helper that waits for a yes came to wait. The agent may work on meanwhile. */
   readonly askedAt?: Date;
   readonly deadline?: Date;
