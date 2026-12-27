@@ -14,6 +14,7 @@ import {
   startApp,
   watchFront,
 } from "./app.ts";
+import { runsRow } from "./agent-menu.ts";
 import { attachmentShot } from "./fit-steps.ts";
 import { send, shownId } from "./job-steps.ts";
 import { messagesOf } from "./messages.ts";
@@ -52,7 +53,9 @@ void test("a provider taken out of the menu leaves it in ar", LIMIT, async () =>
     for (const provider of ["codex", "claude", "grok"]) {
       await page.goto(`applycalm://app/index.html#settings/${provider}`);
       await row.getByRole("button", remove).click();
-      await shown(row.getByRole("button", add));
+      // The row on applications puts it back, for the usual agent too.
+      await shown(row, { state: "hidden" });
+      await shown(runsRow(page).getByRole("button", add));
     }
     await attachmentShot(page, join(shots, "ar-removed.png"));
     // A Codex model the person starred before they took Codex off the menu.
@@ -76,7 +79,7 @@ void test("a provider taken out of the menu leaves it in ar", LIMIT, async () =>
     assert.equal(await popup.getByText(say("composer.missingFavorites")).count(), 0);
     await page.keyboard.press("Escape");
     await page.goto("applycalm://app/index.html#settings/grok");
-    await row.getByRole("button", add).click();
+    await runsRow(page).getByRole("button", add).click();
     await shown(row.getByRole("button", remove));
     await page.goto(`applycalm://app/index.html#workspace/${id}`);
     await trigger.click();

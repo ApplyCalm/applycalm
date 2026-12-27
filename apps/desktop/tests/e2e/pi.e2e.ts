@@ -38,7 +38,7 @@ void test("Pi direct models in ar", LIMIT, async () => {
     await shown(detail.locator("[data-part=menu-models]").filter({ hasText: "Scripted" }));
     await page.screenshot({ path: join(shots, "ar-settings.png") });
     await addToMenu(page, say);
-    await toMessageBox(page, say);
+    await toMessageBox(page, say, "Pi");
     await pickAgent(page, "openai/sample", { level: say("settings.providers.effort.high") });
     await page.goto("applycalm://app/index.html#settings/pi");
     await shown(runsRow(page).getByText(say("settings.providers.runsThis")));

@@ -27,6 +27,8 @@ export const ToFallbackSchema = Schema.Struct({
   fallback: FallbackSchema,
   /** The one at its limit, which would start the application otherwise. */
   instead: AgentSchema,
+  /** The one at its limit where the person picked it on the page, in place of a search's own. */
+  picked: Schema.optionalKey(FallbackSchema),
 });
 export type ToFallback = typeof ToFallbackSchema.Type;
 

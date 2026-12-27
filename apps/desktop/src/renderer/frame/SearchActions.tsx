@@ -21,6 +21,7 @@ import { CommandDismissed } from "./covered.ts";
 import { useFrameData } from "./frame-data.ts";
 import { returnToRow } from "./JobActions.tsx";
 import { SaveNotice } from "./SaveNotice.tsx";
+import { dropPick } from "../workspace/picked-here.ts";
 import { SearchAgentDialog } from "./SearchAgentDialog.tsx";
 import { movedBefore } from "./search-groups.ts";
 
@@ -139,6 +140,8 @@ function RemoveDialog({
       }}
       onConfirm={(event) => {
         onClose(event);
+        // An id can come back with another search, so a pick goes with its own.
+        dropPick(search.id);
         void save(search.name, window.applycalm.removeSearch(search.id));
       }}
     >

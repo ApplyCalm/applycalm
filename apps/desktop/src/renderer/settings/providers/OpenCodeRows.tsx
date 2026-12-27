@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { type RefObject, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@applycalm/ui";
 import type { ModelSource, OpenCodeModels } from "../../../shared/settings.ts";
@@ -23,6 +23,8 @@ type ModelProps = OpenCodeProps & {
   readonly source: ModelSource;
   readonly selected: string | undefined;
   readonly select: (id: string) => void;
+  /** Goes from the free models to those of an API key. */
+  readonly onDirect: () => void;
 };
 
 /** What a person knows before they pick a direct model, and which of them the menu lists. */
@@ -85,15 +87,14 @@ function Models(props: ModelProps) {
           }
         />
       )}
-      <PickerRow
-        pickerState={props.pickerState}
-        provider="opencode"
-        available={available}
-        checking={checking}
-      />
+      <PickerRow pickerState={props.pickerState} provider="opencode" available={available} />
       {source === "free"
-        ? props.runs(false, "opencode-source")
-        : props.runs(available || (checking ? undefined : false), "no-models")}
+        ? props.runs(false, {
+            words: t("settings.providers.openCode.freeWaits"),
+            lead: t("settings.providers.openCode.useKey"),
+            onLead: props.onDirect,
+          })
+        : props.runs(available || (checking ? undefined : false), "no-models", checking)}
     </>
   );
 }
@@ -141,6 +142,53 @@ function FreeModels({
   );
 }
 
+interface SourceRowProps {
+  readonly source: ModelSource | undefined;
+  readonly onSource: (source: ModelSource) => void;
+  readonly disabled: boolean;
+  /** Where the row's picker stands, which the keyboard goes to once another control leaves. */
+  readonly place: RefObject<HTMLSpanElement | null>;
+}
+
+/** Whose models OpenCode runs, with what that costs and who gets the details. */
+function SourceRow({ source, onSource, disabled, place }: SourceRowProps) {
+  const { t } = useTranslation();
+  const title = t("settings.providers.openCode.source");
+  const description =
+    source === undefined
+      ? t("settings.providers.openCode.intro")
+      : source === "free"
+        ? t("settings.providers.openCode.hold")
+        : t("settings.providers.openCode.cost");
+  return (
+    <SettingsRow
+      title={title}
+      description={description}
+      control={
+        <span ref={place} className="contents">
+          <ChoicePicker
+            part="opencode-source"
+            label={title}
+            choices={[
+              { value: "free", label: t("settings.providers.openCode.free") },
+              { value: "direct", label: t("settings.providers.openCode.direct") },
+            ]}
+            disabled={disabled}
+            keepFocus
+            selected={source ?? null}
+            {...(source
+              ? {}
+              : { shown: { value: "", label: t("settings.providers.openCode.choose") } })}
+            onPick={(value) => {
+              if ((value === "free" || value === "direct") && value !== source) onSource(value);
+            }}
+          />
+        </span>
+      }
+    />
+  );
+}
+
 export function OpenCodeRows(
   props: OpenCodeProps & {
     /** The setup of OpenCode the page is of. */
@@ -149,47 +197,28 @@ export function OpenCodeRows(
     readonly refreshing: boolean;
   },
 ) {
-  const { t } = useTranslation();
   const [source, setSource] = useState<ModelSource | undefined>(
     props.direct ? "direct" : undefined,
   );
   const [selected, select] = useState<string>();
+  const place = useRef<HTMLSpanElement>(null);
+  const onSource = (next: ModelSource) => {
+    setSource(next);
+    select(undefined);
+  };
+  const onDirect = () => {
+    onSource("direct");
+    place.current?.querySelector("button")?.focus();
+  };
   const remove = (
     <PickerRow pickerState={props.pickerState} provider="opencode" available={false} />
   );
   if (!props.available) return remove;
-  const title = t("settings.providers.openCode.source");
-  const description =
-    source === undefined
-      ? t("settings.providers.openCode.intro")
-      : source === "free"
-        ? t("settings.providers.openCode.hold")
-        : t("settings.providers.openCode.cost");
-  const control = (
-    <ChoicePicker
-      part="opencode-source"
-      label={title}
-      choices={[
-        { value: "free", label: t("settings.providers.openCode.free") },
-        { value: "direct", label: t("settings.providers.openCode.direct") },
-      ]}
-      disabled={props.refreshing}
-      keepFocus
-      selected={source ?? null}
-      {...(source ? {} : { shown: { value: "", label: t("settings.providers.openCode.choose") } })}
-      onPick={(value) => {
-        if ((value === "free" || value === "direct") && value !== source) {
-          setSource(value);
-          select(undefined);
-        }
-      }}
-    />
-  );
   return (
     <>
-      <SettingsRow title={title} description={description} control={control} />
+      <SourceRow {...{ source, onSource, place }} disabled={props.refreshing} />
       {source ? (
-        <Models key={source} {...props} source={source} selected={selected} select={select} />
+        <Models key={source} {...props} {...{ source, selected, select, onDirect }} />
       ) : (
         <>
           {remove}

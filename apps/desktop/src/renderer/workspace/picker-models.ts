@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { sameModel } from "../../shared/fallback.ts";
 import type { Agent } from "../../shared/job.ts";
 import { type AccountColour } from "../../shared/account-look.ts";
 import type { ProviderId } from "../../shared/providers.ts";
@@ -59,6 +60,8 @@ export interface ModelProps extends Coloured {
   readonly piModel?: string | undefined;
   readonly directModel?: string | undefined;
   readonly cliModel?: string | undefined;
+  /** The agent new applications start with, where a pick here changes it. */
+  readonly usual?: Agent | undefined;
   /** The setup new applications start on. Omitted, its provider's own. */
   readonly agentSetup?: string | undefined;
 }
@@ -127,12 +130,14 @@ export function changeFor(
 }
 
 /** Until storage answers, a second pick can undo the first even if it still looks checked. */
-function usePending({ agent, none, gone }: ModelProps) {
+function usePending({ agent, none, gone, usual }: ModelProps) {
   const unset = !!(none ?? gone);
+  // The model in use, picked again, becomes the one new applications start with.
+  const other = usual !== undefined && !sameModel(usual, agent);
   const [pending] = useState(pendingPicks);
   useEffect(() => pending.shown(agent), [agent, pending]);
   const change = async (item: Item, pick: PickPart) => {
-    const changed = changeFor(agent, item, pending.latest(), unset);
+    const changed = changeFor(agent, item, pending.latest(), unset || other);
     return changed ? pending.save(changed, pick) : true;
   };
   return { unset, change };
@@ -163,6 +168,7 @@ function viewStatus(
     folderUnusable: account.folderUnusable,
     changedAccount: account.changedAccount,
     codexFailed: account.failed,
+    codexMissing: account.missing,
     retry:
       account.retry || direct.retry || cliFailed
         ? () => {

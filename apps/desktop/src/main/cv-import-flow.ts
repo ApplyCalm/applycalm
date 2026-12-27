@@ -221,7 +221,7 @@ export function importFlow(options: ImportFlowOptions): ImportFlow {
     find: async (files, to) => {
       const stop = begin();
       const agent = shownAgent(options.agentOf(undefined));
-      if (to !== undefined && !sameFallback(agent, to)) return { kind: "agentChanged" };
+      if (to !== undefined && !sameFallback(agent, to)) return { kind: "agentChanged", now: agent };
       return runs.track(look(files, stop));
     },
     confirmProvider,

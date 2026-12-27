@@ -333,7 +333,7 @@ void test("a return during OpenCode discovery updates settings in en", LIMIT, as
     await shown(old.or(model));
     await attachmentShot(page, join(shots, "settings-en.png"));
     assert.equal(await old.count(), 0, "OpenCode still asks for sign-in");
-    await model.getByRole("button", { name: say("settings.menuModels.choose") }).click();
+    // Only Mistral is connected, so its one model stands in the row and there is no list to open.
     await shown(model.getByText("Mistral / Harbour"));
     const calls = readFileSync(join(bin, "calls"), "utf8").trim().split("\n");
     assert.equal(calls.filter((call) => call === "auth").length, 2);

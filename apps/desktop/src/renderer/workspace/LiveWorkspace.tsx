@@ -210,6 +210,7 @@ function LiveTools({ id, view, state }: LiveToolsProps) {
           <SettingsAgentPicker
             agent={view.agent}
             settings={state.settings}
+            sticky
             onPick={(change) =>
               keptPick(state, () => window.applycalm.pickJobAgent({ application: id, ...change }))
             }

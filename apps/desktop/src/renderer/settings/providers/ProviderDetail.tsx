@@ -113,12 +113,11 @@ function ModelRows(props: ProviderDetailProps & { readonly openCodeKey: string |
   // Whether the menu lists a provider is chosen on the provider's own page, for all its setups.
   const pickerState = account === undefined ? props.pickerState : undefined;
   const inUse = props.starts !== undefined;
-  const runs: RunsOf = (ready, missing) => (
+  const runs: RunsOf = (ready, missing, checking) => (
     <RunsRow
       provider={provider.id}
-      added={account !== undefined}
       pickerState={props.pickerState}
-      {...{ inUse, ready, missing }}
+      {...{ account, inUse, ready, missing, checking }}
     />
   );
   return provider.id === "pi" ? (

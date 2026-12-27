@@ -1,11 +1,12 @@
 import { type AgentChange, type AgentChoice, changeAgent } from "@applycalm/core/agent-choices";
-import { changeSearchAgent } from "@applycalm/core/search-agents";
+import { changeSearchAgent, searchAgents } from "@applycalm/core/search-agents";
 import type { HelperAsk, HelperAsked } from "../shared/helper-calls.ts";
 import type { Agent, AgentPick } from "../shared/job.ts";
-import { sameFallback } from "../shared/fallback.ts";
+import { sameFallback, sameModel } from "../shared/fallback.ts";
 import { rememberedTraits } from "../shared/model-levels.ts";
 import type { NewAgentPick } from "../shared/new-agent.ts";
 import type { SearchAgentPick } from "../shared/searches.ts";
+import type { ToNamed } from "../shared/shown-agent.ts";
 import { type ProviderId, providerOfKey } from "../shared/providers.ts";
 import { cliOf, type Settings } from "../shared/settings.ts";
 import { settingsSetup, setupNamed } from "../shared/setups.ts";
@@ -14,7 +15,8 @@ import { type DefaultServices, rememberedLevel, startNewWith } from "./default-a
 import { recipientOf } from "./helper-targets.ts";
 import { oneAtATime } from "./one-at-a-time.ts";
 import type { JobServices } from "./job-ipc.ts";
-import { choiceOfShown, harnessOf, type RunAgent, shownAgent } from "./run-agent.ts";
+import { choiceOf, choiceOfShown, harnessOf, type RunAgent, shownAgent } from "./run-agent.ts";
+import { type StandIns, stillNamed } from "./stand-in.ts";
 import { storedJob } from "./stored-job.ts";
 
 const OWN_CODEX: AgentChoice = { account: null, model: null, effort: null, serviceTier: null };
@@ -71,7 +73,10 @@ function piSelection(services: PickServices, pick: Picked, stored: AgentChoice |
     return { ...onTool(account), piModel: model, effort };
   }
   const own = model === settings.piModel && account === settingsSetup(settings, "pi");
-  const saved = own ? settings.piEffort : rememberedLevel(settings, account ?? "pi", model);
+  // The model in use picked again keeps its level, as in T3 Code.
+  const kept = current?.piModel === model ? current.effort : undefined;
+  const saved =
+    kept ?? (own ? settings.piEffort : rememberedLevel(settings, account ?? "pi", model));
   if (saved && !catalog) throw new StalePick();
   const offered = levels ?? isTypedModel(services, { provider: "pi", account, model });
   if (!own && (!offered || (!settings.piInPicker && !settings.piModel && !now.piModel)))
@@ -96,7 +101,9 @@ function cliSelection(services: PickServices, pick: Picked, stored: AgentChoice 
   const offered = [own, current].includes(model) || cliListed(model, account);
   if (!offered && !isTypedModel(services, { provider: cli, account, model }))
     throw new GonePick("Unknown provider model.");
-  const saved = model === own ? cliEffort : rememberedLevel(settings(), account ?? cli, model);
+  const kept = current === model ? now.effort : undefined;
+  const saved =
+    kept ?? (model === own ? cliEffort : rememberedLevel(settings(), account ?? cli, model));
   const levels = cliLevels(model, account);
   const level = levelOf({ model, effort, current, saved, levels });
   return { ...onTool(account), cliModel: model, effort: level };
@@ -116,10 +123,9 @@ function openCodeSelection(services: PickServices, pick: Picked, stored: AgentCh
     throw new GonePick("Unknown OpenCode direct model.");
   const levels = ids?.get(model);
   const own = account === settingsSetup(services.settings(), "opencode") ? configured : undefined;
-  const saved =
-    model === own?.model
-      ? own.effort
-      : rememberedLevel(services.settings(), account ?? "opencode", model);
+  const kept = current === model ? now.effort : undefined;
+  const left = rememberedLevel(services.settings(), account ?? "opencode", model);
+  const saved = kept ?? (model === own?.model ? own.effort : left);
   const level = levelOf({ model, effort, current, saved, levels });
   return { ...onTool(account), openCodeModel: model, effort: level };
 }
@@ -174,26 +180,41 @@ function levelsFor(services: PickServices, choice: AgentChoice): readonly string
   return cliModel === undefined ? undefined : services.cliLevels(cliModel, account);
 }
 
+/** The agents the app itself saved, which a page shows also while the menu lists them no more. */
+async function savedAgents({ workspace, settings, agentOf }: PickServices): Promise<AgentChoice[]> {
+  const { fallback } = settings();
+  const own = [...(await workspace(searchAgents)).values()];
+  return [
+    choiceOf(agentOf(undefined)),
+    ...own,
+    ...(fallback === undefined ? [] : [choiceOfShown(fallback)]),
+  ];
+}
+
 /**
- * Whether the person can pick `choice` now, whole: the agent new applications start with, or one
- * whose model and level pass as a pick in the agent menu does. A page may name any other.
+ * Whether the person can pick `choice` now, whole: one the app saved for new applications, for a job
+ * search or for a limit, or one whose model and level pass as a pick in the agent menu does. A page
+ * may name any other.
  */
 async function offersChoice(services: PickServices, choice: AgentChoice): Promise<boolean> {
   const agent = services.agentOf(choice);
   if (agent.removed) return false;
-  const { account, model, effort, pi, openCode, cli } = shownAgent(agent);
-  if (sameFallback(shownAgent(services.agentOf(undefined)), shownAgent(agent))) return true;
+  const shown = shownAgent(agent);
+  const { account, model, effort, pi, openCode, cli } = shown;
+  const saved = await savedAgents(services);
+  const like = (same: typeof sameModel) =>
+    saved.find((one) => same(shownAgent(services.agentOf(one)), shown));
+  if (like(sameFallback)) return true;
   const tool = {
     ...(pi ? { pi } : {}),
     ...(openCode ? { openCode } : {}),
     ...(cli ? { cli } : {}),
   };
   try {
-    await savePick(
-      services,
-      { ...tool, account, model },
-      async (_change, base) => void base(undefined),
-    );
+    // A level of a saved agent's model builds on that agent, as a press on its page does.
+    await savePick(services, { ...tool, account, model }, async (_change, base) => {
+      base(like(sameModel));
+    });
   } catch (error) {
     if (error instanceof GonePick || error instanceof StalePick) return false;
     throw error;
@@ -202,16 +223,22 @@ async function offersChoice(services: PickServices, choice: AgentChoice): Promis
   return !levelled || levelsFor(services, choice)?.includes(effort) === true;
 }
 
-/** `services` for a start that a page names the agent of, which is checked as a pick is. */
-export const withOffers = <S extends PickServices>(services: S) => ({
-  ...services,
-  offers: (choice: AgentChoice) => offersChoice(services, choice),
-});
+/** `services` for a start whose agent a page names, which is checked as a pick is. */
+export function withOffers<S extends PickServices & StandIns>(services: S) {
+  const offering = {
+    ...services,
+    offers: (choice: AgentChoice) => offersChoice(services, choice),
+  };
+  return {
+    ...offering,
+    namedStands: (to: ToNamed, search: string | null) => stillNamed(offering, to, search),
+  };
+}
 
 /**
  * Keeps the agent the person picked where no application is open yet, for new applications and CV
  * imports. It builds on the one the page showed while that one is on offer, and else on the usual
- * one. Answers it whole, or null for a page out of date.
+ * one. Answers the agent as it was kept, or null when it was not.
  */
 async function pickNewAgent(
   services: StickyServices,
@@ -220,11 +247,14 @@ async function pickNewAgent(
   if (Object.keys(change).length === 0) return null;
   const from = choiceOfShown(shown);
   const stored = (await offersChoice(services, from)) ? from : undefined;
+  const usual = sameModel(shown, shownAgent(services.agentOf(undefined)));
   let picked: Agent | null = null;
   await takesPick(services, change, async (next, base) => {
     const choice = { ...base(stored), ...next };
-    await startNewWith(services, choice, change);
-    picked = shownAgent(services.agentOf(choice));
+    const kept = await startNewWith(services, choice, change);
+    if (kept === "usual") picked = shownAgent(services.agentOf(undefined));
+    // A level of the usual agent that is another by now is no pick of this page.
+    else if (kept === "here" && !usual) picked = shownAgent(services.agentOf(choice));
   });
   return picked;
 }

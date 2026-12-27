@@ -61,7 +61,12 @@ const StandInSchema = Schema.Struct({
 });
 export type StandIn = typeof StandInSchema.Type;
 export const parseStandIn = Schema.decodeUnknownSync(Schema.NullOr(StandInSchema));
-export const StandInAskSchema = Schema.NullOr(SearchIdSchema);
+/** The job search of a new application, or null for none, and the agent picked on its page. */
+export const StandInAskSchema = Schema.Struct({
+  search: Schema.NullOr(SearchIdSchema),
+  picked: Schema.optionalKey(FallbackSchema),
+});
+export type StandInAsk = typeof StandInAskSchema.Type;
 
 /** The person's press that gives an application to the fallback agent their page named. */
 export const GoOnWithSchema = Schema.Struct({ ...LimitAskSchema.fields, fallback: FallbackSchema });
@@ -77,7 +82,7 @@ export interface LimitBridge {
   readonly waitForReset: (ask: LimitAsk) => Promise<boolean>;
   readonly callOffWait: (application: string) => Promise<void>;
   /** Who starts a new application in `search` in place of its agent, or null while none has to. */
-  readonly standIn: (search: string | null) => Promise<StandIn | null>;
+  readonly standIn: (ask: StandInAsk) => Promise<StandIn | null>;
   /** Makes the fallback agent the application's own. False when Settings names another by now. */
   readonly goOnWith: (ask: GoOnWith) => Promise<boolean>;
   /** Whether the fallback agent stops at the same limit as the agent of Settings. */

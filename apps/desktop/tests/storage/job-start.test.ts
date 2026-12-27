@@ -189,7 +189,7 @@ void test("a job sent to an AI Settings no longer names starts nothing, and says
       settings: () => settings,
       agentOf: (picked: AgentChoice | undefined) => runAgent(folder, settings, picked),
       runs: { send },
-      offers: () => assert.fail("the page names the agent of Settings"),
+      namedStands: () => assert.fail("the page names the agent of Settings"),
     });
     const job = {
       sent: LINKS[0] ?? "",
@@ -246,7 +246,7 @@ void test("a job starts with the account the page showed, and not once Settings 
       settings: () => settings,
       agentOf: (picked: AgentChoice | undefined) => runAgent(folder, settings, picked),
       runs: { send: async () => ({ kind: "started" as const, application: 4 }) },
-      offers: () => assert.fail("the page names the agent of Settings"),
+      namedStands: () => assert.fail("the page names the agent of Settings"),
     });
     const job = { sent: LINKS[0] ?? "", search: null };
     for (const settings of WITH_SETUPS) {

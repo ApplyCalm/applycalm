@@ -50,8 +50,15 @@ void test("a refusal goes with the agent it was of, once the person picks anothe
 
 void test("an agent that changed under the page says so, and Read my CVs stays", async () => {
   const { viewOf } = await import("../../../src/renderer/cv-import/live.ts");
-  const { BEFORE_RUN } = await import("../../../src/renderer/cv-import/view.ts");
-  const view = viewOf({ kind: "agentChanged" }, []);
+  const { afterPick, BEFORE_RUN } = await import("../../../src/renderer/cv-import/view.ts");
+  const codex = { account: null, model: null, effort: null, serviceTier: null };
+  const view = viewOf({ kind: "agentChanged", now: codex }, []);
   assert.deepEqual(view, { step: "agentChanged", files: [] });
   assert.ok(BEFORE_RUN.has(view.step));
+  // The notice stays while the menu shows the agent it named, and goes with a new pick.
+  assert.equal(afterPick(view, codex, codex), view);
+  assert.deepEqual(afterPick(view, codex, { ...codex, model: "gpt-other" }), {
+    step: "ready",
+    files: [],
+  });
 });

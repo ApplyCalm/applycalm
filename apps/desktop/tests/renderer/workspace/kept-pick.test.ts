@@ -2,7 +2,7 @@
 // of Settings. Made-up data only (AGENTS.md, rule 8).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { pickNewAgent, standing } from "../../../src/renderer/workspace/kept-pick.ts";
+import { pickNewAgent } from "../../../src/renderer/workspace/kept-pick.ts";
 import { defaultAgent } from "../../../src/shared/fallback.ts";
 import type { Agent } from "../../../src/shared/job.ts";
 import type { NewAgentPick } from "../../../src/shared/new-agent.ts";
@@ -62,16 +62,4 @@ void test("a refused pick fails in its menu alone, and the next one goes on", as
   await assert.rejects(pick({ model: "gone" }), /Unknown model/);
   assert.equal(failedSaves(), 0);
   assert.deepEqual(await pick({ model: "gpt-other" }), { ...OWN, model: "gpt-other" });
-});
-
-void test("a pick on the page lasts until the agent under it changes, or its account goes", () => {
-  const id = "codex-1d8f2a6e-5b1c-4f7a-9e3d-2c4b6a8f1e07";
-  const settings: Settings = { ...FIRST, codexAccounts: [{ id, name: "Work" }] };
-  const agent = { ...OWN, account: id };
-  const last = { search: "3", agent, over: OWN };
-  assert.equal(standing(last, "3", settings, OWN), agent);
-  assert.equal(standing(last, null, settings, OWN), undefined);
-  assert.equal(standing(last, "3", FIRST, OWN), undefined);
-  // The usual agent, or the search's own from the sidebar, is another by now.
-  assert.equal(standing(last, "3", settings, { ...OWN, model: "gpt-other" }), undefined);
 });

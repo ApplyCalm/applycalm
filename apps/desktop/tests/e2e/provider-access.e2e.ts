@@ -14,6 +14,7 @@ import {
   startApp,
   watchFront,
 } from "./app.ts";
+import { addToMenu, runsRow } from "./agent-menu.ts";
 import { attachmentShot } from "./fit-steps.ts";
 import { send, shownId } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
@@ -48,20 +49,15 @@ async function enable(page: Page, say: Say, id: "pi" | "opencode", shot: string)
       .click();
   }
   await shown(detail.locator("[data-part=runs]"));
-  await page
-    .locator("[data-part=keep-provider]")
-    .evaluate((el) => el.scrollIntoView({ block: "end" }));
+  await runsRow(page).evaluate((el) => el.scrollIntoView({ block: "end" }));
   await attachmentShot(page, join(shots, shot + "-setup.png"));
+  await addToMenu(page, say);
+  // The way on stands where the button was, in view.
+  const link = await runsRow(page).getByRole("link").boundingBox();
+  const { height } = page.viewportSize() ?? { height: 0 };
+  assert.ok(link !== null && link.y > 0 && link.y + link.height <= height);
   const row = detail.locator("[data-part=keep-provider]");
-  assert.equal(await row.count(), 1);
-  const height = () => row.evaluate((element) => element.getBoundingClientRect().height);
-  const before = await height();
-  await row.getByRole("button", { name: say("settings.providers.keep") }).click();
   await shown(row.getByRole("button", { name: say("settings.providers.unkeep") }));
-  assert.ok(
-    (await height()) <= before,
-    "Keeping a provider pushed its description below the visible row",
-  );
   await attachmentShot(page, join(shots, shot + "-kept.png"));
 }
 
@@ -90,6 +86,13 @@ async function pickBoth(page: Page, say: Say, shot: string) {
   );
   assert.equal(direct.openCode, true);
   assert.equal(direct.model, other);
+  // The agent picked last starts new applications, so Settings hold it after each pick.
+  const saved = () =>
+    page.evaluate(async () => {
+      const { piModel, openCode } = (await window.applycalm.getSettings()).settings;
+      return { piModel, openCode: openCode?.model };
+    });
+  assert.deepEqual(await saved(), { piModel: undefined, openCode: other });
   await options.filter({ hasText: model }).click();
   await shown(picker.filter({ hasText: model }));
   const agent = await page.evaluate(
@@ -98,9 +101,7 @@ async function pickBoth(page: Page, say: Say, shot: string) {
   );
   assert.equal(agent.pi, true);
   assert.equal(agent.model, model);
-  const settings = await page.evaluate(async () => (await window.applycalm.getSettings()).settings);
-  assert.equal(settings.piModel, undefined);
-  assert.equal(settings.openCode, undefined);
+  assert.deepEqual(await saved(), { piModel: model, openCode: undefined });
 }
 
 for (const [language, appearance] of [

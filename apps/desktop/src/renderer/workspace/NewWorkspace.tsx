@@ -1,4 +1,4 @@
-import { BookmarkPlus, Building2, Link } from "lucide-react";
+import { BookmarkPlus, Building2, Link, LoaderCircle } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { type ReactNode, use, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
@@ -21,8 +21,10 @@ import type { SettingsState } from "../use-settings.ts";
 import { OutsideJobCard } from "./OutsideJobCard.tsx";
 import { NewBrowserPane } from "./BrowserPane.tsx";
 import { Composer } from "./Composer.tsx";
-import { DraftOwnerContext } from "./kept.ts";
-import { usePickedHere } from "./kept-pick.ts";
+import { DraftOwnerContext, useKept } from "./kept.ts";
+import { ASKED, menuAsked } from "./menu-ask.ts";
+import { dropPick, usePickedHere } from "./picked-here.ts";
+import { SearchAgentLine } from "./SearchAgentLine.tsx";
 import { LiveBrowserPane } from "./LiveBrowser.tsx";
 import { goesToWords } from "./handover-words.ts";
 import { HandoverNote, TrainingNote } from "./TrainingNote.tsx";
@@ -147,6 +149,7 @@ function useStarter(search: string | null) {
     const current = linkStarter({
       start: (sent, to) => window.applycalm.startJob(sent, to, search),
       open: (application) => {
+        dropPick(search);
         address.go(`#workspace/${application}`);
       },
       stillHere: () => isNewWorkspaceHash(address.current()),
@@ -160,23 +163,70 @@ function useStarter(search: string | null) {
 }
 
 /**
- * Who starts a new application in `search`: the agent picked on this page, else the fallback one
- * while it stands in, else the job search's own or Settings'.
+ * Who starts a new application in `search`: the agent picked for it, else the job search's own or the
+ * usual one, and the fallback one while it stands in for any of them.
  */
 function useNewAgent(search: string | null, state: SettingsState, live: boolean) {
-  const { searches } = useFrameData();
-  const { standIn, to, ...reading } = useStandIn(search, state.settings, live);
-  const own = searches?.find(({ id, ownAgent }) => id === search && ownAgent)?.agent;
-  const over = { own, standIn: standIn?.fallback };
-  const { picked, named, onPick } = usePickedHere(search, state, over);
-  const instead = picked === undefined ? standIn : undefined;
-  const agent = picked ?? standIn?.fallback ?? named;
+  const known = useFrameData().searches?.find(({ id }) => id === search);
+  const inSearch = known?.ownAgent === true ? known : undefined;
+  const { named, picked, saving, onPickOver } = usePickedHere(search, state, inSearch?.agent);
+  const { standIn, reading, ...at } = useStandIn(search, state.settings, { live, picked });
+  const over = picked === undefined ? {} : { picked };
   return {
-    ...reading,
-    agent,
-    standIn: instead,
-    to: picked === undefined ? to : { picked },
-    onPick,
+    ...at,
+    standIn,
+    inSearch,
+    picked,
+    saving,
+    // What is sent before an answer would go to an agent the page names no more.
+    waits: reading || saving,
+    agent: standIn?.fallback ?? picked ?? named,
+    to: standIn
+      ? { fallback: standIn.fallback, instead: standIn.agent, ...over }
+      : picked && { picked },
+    onPick: onPickOver(standIn?.fallback),
+  };
+}
+
+type NewAgent = ReturnType<typeof useNewAgent>;
+
+/** The agent menu of the box, and a sign while a pick is saved, which Send waits for. */
+function NewTools({ of, state }: { readonly of: NewAgent; readonly state: SettingsState }) {
+  const { t } = useTranslation();
+  const [asked, ask] = useKept(menuAsked, ASKED);
+  return (
+    <span className="flex min-w-0 flex-1 items-center justify-end gap-1 rtl:justify-start">
+      <span role="status">
+        {of.saving ? (
+          <span className="flex items-center text-ink-muted" title={t("start.agentSaving")}>
+            <Icon icon={LoaderCircle} className="animate-spin motion-reduce:animate-none" />
+            <span className="sr-only">{t("start.agentSaving")}</span>
+          </span>
+        ) : null}
+      </span>
+      <SettingsAgentPicker
+        agent={of.agent}
+        settings={state.settings}
+        starts={t("start.agentApplies")}
+        sticky
+        opensAt={asked}
+        onOpened={() => ask(() => undefined)}
+        onPick={of.onPick}
+      />
+    </span>
+  );
+}
+
+/** Sends the box's words to the agent the page names. One that is another by now lets go of the pick. */
+function useSendTo(search: string | null, state: SettingsState, { agent, to, again }: NewAgent) {
+  const starter = useStarter(search);
+  return async (text: string) => {
+    const refused = await starter.current?.send(text, to ?? shownAgentOf(startsWithAgent(agent)));
+    if (refused === undefined) return undefined;
+    dropPick(search);
+    await state.saveWith(async () => (await window.applycalm.getSettings()).settings);
+    again();
+    return refused;
   };
 }
 
@@ -184,11 +234,12 @@ function useNewAgent(search: string | null, state: SettingsState, live: boolean)
 export function NewWorkspace({ route, state, live = false, ...at }: NewWorkspaceProps) {
   const { t } = useTranslation();
   const search = useKnownSearch()(at.search ?? null);
-  const { agent, onPick, standIn, to, reading, now, refuse } = useNewAgent(search, state, live);
+  const of = useNewAgent(search, state, live);
+  const { agent, standIn, to, waits, now, refuse, inSearch, picked } = of;
   const starts = startsWithAgent(agent);
   const links = onlyLinks(starts);
   const note = <AgentNote live={live} settings={starts} inNotice={standIn !== undefined} />;
-  const starter = useStarter(search);
+  const onSend = useSendTo(search, state, of);
   return (
     <AppFrame screen={route} current="workspace" state={state}>
       <AgentPane>
@@ -205,6 +256,13 @@ export function NewWorkspace({ route, state, live = false, ...at }: NewWorkspace
             {note}
           </StandInNotice>
         ) : null}
+        {standIn || inSearch === undefined ? null : (
+          <SearchAgentLine
+            search={inSearch}
+            picked={picked !== undefined}
+            settings={state.settings}
+          />
+        )}
         {/* A link written and not sent is there when the person comes back (kept.ts). */}
         <DraftOwnerContext value={live ? "new" : undefined}>
           <Composer
@@ -216,27 +274,19 @@ export function NewWorkspace({ route, state, live = false, ...at }: NewWorkspace
               ? {
                   // The box sends its words trimmed, so the spaces around them count for nothing.
                   canSend: (text: string) => {
-                    if (reading) return false;
+                    if (waits) return false;
                     const job = sentJob(text.trim());
                     return links ? job.kind === "link" : job.kind !== "none";
                   },
                   // A start that fails gives the words back to the box, with its line.
-                  onSend: async (text: string) =>
-                    starter.current?.send(text, to ?? shownAgentOf(starts)),
-                  tools: (
-                    <SettingsAgentPicker
-                      agent={agent}
-                      settings={state.settings}
-                      starts={t("start.agentApplies")}
-                      onPick={onPick}
-                    />
-                  ),
+                  onSend,
+                  tools: <NewTools of={of} state={state} />,
                 }
               : {})}
           />
         </DraftOwnerContext>
       </AgentPane>
-      <StandInContext value={reading ? "reading" : to}>
+      <StandInContext value={waits ? "reading" : to}>
         {live ? <LiveBrowserPane settings={state.settings} /> : <NewBrowserPane />}
       </StandInContext>
     </AppFrame>

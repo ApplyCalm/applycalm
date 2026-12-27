@@ -312,7 +312,7 @@ function PlaceRows({ props }: { readonly props: CodexDetailProps }) {
   const runs = (
     <RunsRow
       provider="codex"
-      added={account !== undefined}
+      account={account?.id}
       inUse={inUse}
       ready={status === "checking" ? undefined : status === "ready"}
       missing="status"

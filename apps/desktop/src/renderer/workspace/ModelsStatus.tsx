@@ -51,7 +51,8 @@ function FixInSettings({
 }: Pick<StatusProps, "close"> & { readonly direct: ModelBrowser["directStatus"] }) {
   const { t } = useTranslation();
   const { cli, homeChanged, accountFolderChanged, folderUnusable, changedAccount } = direct;
-  const missing = cli?.state === "missing" ? cli.provider : undefined;
+  const noCodex = direct.codexMissing ? "codex" : undefined;
+  const missing = cli?.state === "missing" ? cli.provider : noCodex;
   const changed = homeChanged || accountFolderChanged;
   if (!changed && !folderUnusable && missing === undefined) return null;
   const name = providerName(t, missing ?? "codex");
@@ -92,6 +93,7 @@ export function ModelsStatus({ browser, searching, groups, searchRef, close }: S
         {direct.accountFolderChanged ? <p>{words.accountFolderChanged}</p> : null}
         {direct.folderUnusable ? <p>{words.folderUnusable}</p> : null}
         {direct.codexFailed ? <p>{words.failed}</p> : null}
+        {direct.codexMissing ? <p>{t("composer.codexMissing")}</p> : null}
         {direct.pi ? <p>{t("settings.providers.pi.failed")}</p> : null}
         {direct.piSignIn && showPiHelp ? (
           <p className="wrap-anywhere">{t("settings.providers.pi.signIn")}</p>

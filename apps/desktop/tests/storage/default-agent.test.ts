@@ -7,10 +7,17 @@ import { test } from "node:test";
 import { type AgentChoice, agentChoiceOf, chooseAgent } from "@applycalm/core/agent-choices";
 import { addApplication } from "@applycalm/core/applications";
 import { startRun } from "@applycalm/core/runs";
+import { changeSearchAgent } from "@applycalm/core/search-agents";
+import { addSearch } from "@applycalm/core/searches";
 import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
+import { keepingFollowers } from "../../src/main/default-agent.ts";
 import { agentPicks, type StickyServices } from "../../src/main/job-agent.ts";
 import { runAgent } from "../../src/main/run-agent.ts";
-import { settingsKeeper } from "../../src/main/settings-store.ts";
+import {
+  mergeSettings,
+  type SettingsKeeper,
+  settingsKeeper,
+} from "../../src/main/settings-store.ts";
 import type { Workspace } from "../../src/main/workspace.ts";
 import { defaultAgent } from "../../src/shared/fallback.ts";
 import type { Agent } from "../../src/shared/job.ts";
@@ -33,6 +40,7 @@ const OPUS = { cli: "claude", model: "claude/opus" } as const;
 interface Desk {
   readonly picks: ReturnType<typeof agentPicks>;
   readonly now: () => Settings;
+  readonly edit: SettingsKeeper["edit"];
   /** Whether the settings were saved since the start. */
   readonly saved: () => boolean;
   readonly workspace: Workspace;
@@ -73,7 +81,7 @@ const desk = (
     const pick = (change: object) =>
       picks.inApplication({ application: String(application), ...change });
     const saved = () => existsSync(file);
-    await work({ picks, now: current, saved, workspace, application, pick });
+    await work({ picks, now: current, edit, saved, workspace, application, pick });
   });
 
 void test("a pick in an application starts new applications and imports from then on", () =>
@@ -258,4 +266,91 @@ void test("a page's agent is no stored pick: what no list offers is not saved wi
     assert.equal(await picks.forNew({ shown }), null);
     assert.equal(saved(), false);
     assert.deepEqual(defaultAgent(now()), { ...OWN, model: "gpt-made-up" });
+  }));
+
+void test("the model in use picked again keeps its level, and starts new applications", () =>
+  desk(CODEX, async ({ workspace, application, picks, now, pick }) => {
+    const mine = { account: null, model: null, effort: "high", serviceTier: null } as const;
+    await workspace(chooseAgent(application, { ...mine, cliModel: "claude/opus" }));
+    await pick(OPUS);
+    assert.deepEqual(defaultAgent(now()), { ...OWN, ...OPUS, effort: "high" });
+    const second = String(await workspace(addApplication(SECOND)));
+    await workspace(chooseAgent(Number(second), { ...mine, piModel: "openai/sample" }));
+    await picks.inApplication({ application: second, pi: true, model: "openai/sample" });
+    const pi = { ...OWN, pi: true, model: "openai/sample", effort: "high" };
+    assert.deepEqual(defaultAgent(now()), pi);
+  }));
+
+void test("a provider taken out of the menu while it was the usual agent stays out", async () => {
+  const look = { language: "en", appearance: "light" } as const;
+  const pi = { ...look, piModel: "openai/sample", piInPicker: false };
+  await desk(pi, async ({ now, pick }) => {
+    await pick(OPUS);
+    assert.deepEqual([now().piModel, now().piInPicker], [undefined, false]);
+  });
+  const openCode = { source: "direct", model: "mistral/sample" } as const;
+  await desk({ ...look, openCode, directInPicker: false }, async ({ now, pick }) => {
+    await pick(OPUS);
+    assert.deepEqual([now().openCode, now().directInPicker], [undefined, false]);
+  });
+});
+
+void test("a pick that nothing kept answers so, and pins no application to an agent", async () => {
+  await desk(
+    CODEX,
+    async ({ workspace, application, now, picks }) => {
+      await workspace(startRun(application, "codex"));
+      const shown = defaultAgent(now());
+      const gone = { shown, account: WORK.id, model: "gpt-other" };
+      assert.equal(await picks.forNew(gone), null);
+      assert.deepEqual(defaultAgent(now()), shown);
+      assert.equal(await workspace(agentChoiceOf(application)), undefined);
+    },
+    (settings) => ({ ...settings, codexAccounts: [] }),
+  );
+  // Another pick became the usual agent before this level was kept, so the page is answered so.
+  await desk(
+    CODEX,
+    async ({ workspace, application, now, picks }) => {
+      await workspace(startRun(application, "codex"));
+      const shown = defaultAgent(now());
+      assert.equal(await picks.forNew({ shown, effort: "high" }), null);
+      assert.deepEqual(defaultAgent(now()), { ...OWN, ...OPUS });
+      assert.equal(await workspace(agentChoiceOf(application)), undefined);
+    },
+    (settings) => ({ ...settings, cliModel: "claude/opus" }),
+  );
+});
+
+void test("a job search's own agent off the menu still takes a level it has, and refuses one it lost", () =>
+  desk(CODEX, async ({ workspace, picks, now }) => {
+    const search = await workspace(addSearch("Backend roles, remote"));
+    const own = { account: null, model: null, effort: null, serviceTier: null } as const;
+    await workspace(changeSearchAgent(search, {}, () => ({ ...own, cliModel: "claude/retired" })));
+    const pi = await workspace(addSearch("Design roles"));
+    await workspace(changeSearchAgent(pi, {}, () => ({ ...own, piModel: "openai/sample" })));
+    const level = { cli: "claude", model: "claude/retired", effort: "high" } as const;
+    const shown = { ...OWN, cli: "claude", model: "claude/retired" } as const;
+    assert.deepEqual(await picks.forNew({ shown, ...level }), { ...shown, effort: "high" });
+    await assert.rejects(picks.forNew({ shown, ...level, effort: "max" }), /Unknown reasoning/);
+    // Pi is off the menu here.
+    const { directInPicker: _direct, ...settings } = now();
+    assert.equal(settings.piInPicker, undefined);
+    const onPi = { ...OWN, pi: true, model: "openai/sample" } as const;
+    const pressed = { pi: true, model: "openai/sample", effort: "low" } as const;
+    assert.deepEqual(await picks.forNew({ shown: onPi, ...pressed }), { ...onPi, effort: "low" });
+    assert.deepEqual(defaultAgent(now()), { ...OWN, model: "gpt-made-up" });
+  }));
+
+const setUp = (settings: Settings) => mergeSettings(settings, { cliModel: "claude/opus" });
+
+void test("a choice made in Settings leaves the applications at work with the agent they had", () =>
+  desk(CODEX, async ({ workspace, application, edit, now }) => {
+    await workspace(startRun(application, "codex"));
+    // One that names no other agent pins nothing.
+    await edit(keepingFollowers(workspace, (settings) => ({ ...settings, appearance: "dark" })));
+    assert.equal(await workspace(agentChoiceOf(application)), undefined);
+    await edit(keepingFollowers(workspace, setUp));
+    assert.deepEqual(defaultAgent(now()), { ...OWN, ...OPUS });
+    assert.deepEqual(await workspace(agentChoiceOf(application)), { ...OWN, model: "gpt-made-up" });
   }));

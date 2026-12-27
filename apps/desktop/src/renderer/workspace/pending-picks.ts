@@ -10,16 +10,19 @@ export const sourceOf = (agent: Agent): string =>
 export const isCodexSource = (id: string) => id === "codex" || id.startsWith("codex-");
 
 export function usePickResult(pick: PickPart) {
-  const [failed, setFailed] = useState(false);
+  /** Why the last pick changed nothing: it was not saved, or the menu offers it no more. */
+  const [failed, setFailed] = useState<"unsaved" | "gone">();
   const latest = useRef(0);
   const onPick: PickPart = async (change) => {
     const attempt = ++latest.current;
-    setFailed(false);
+    setFailed(undefined);
     try {
-      return (await pick(change)) !== false;
+      const kept = (await pick(change)) !== false;
+      if (!kept && latest.current === attempt) setFailed("gone");
+      return kept;
     } catch {
       // An IPC rejection happens before the main process can display its usual notice.
-      if (latest.current === attempt) setFailed(true);
+      if (latest.current === attempt) setFailed("unsaved");
       return false;
     }
   };
