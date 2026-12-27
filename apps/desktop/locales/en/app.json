@@ -2222,6 +2222,7 @@
     "why": "The agent stopped. The activity says why"
   },
   "waiting": {
+    "working": "Working",
     "site": "Site to confirm",
     "portal": "Portal to check",
     "frameSite": "Second site to check",

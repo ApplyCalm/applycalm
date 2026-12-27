@@ -28,6 +28,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-27 The row of the application the agent works on says "Working" with a turning mark, in the sidebar and the Applications list, and one in the waiting line says "Waits its turn" in the list.
 - 2026-12-27 The sidebar's own rows say how many applications need the person, that the agent works, and that the AI for new applications is missing or signed out, from what the app knows already (Next 881).
 - 2026-12-27 An application whose agent stopped, or that waits for a CV or a provider, says so in the sidebar, the Applications list and its header, by the rule the phones are told by (Next 886 and 902).
 - 2026-12-27 A press that shows more jobs no longer waits for ever on a page held for the person, answers that the tab is theirs once they take it, and reads a list whose cards end in a footer of links.
@@ -57,4 +58,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-27 The button that opens the page stands beside the address on the site card, as its own row pushed the answer out of sight under a very long address. GitHub's macOS run found it.
 - 2026-12-27 The council on [#530](https://github.com/ApplyCalm/applycalm/pull/530) found that the page opened from the site card hid the form being filled, closed under a phone's hand and could be on the person's own network, and that a failed Save of an import lost what the person changed. All are fixed, and a phone says when there is no CV.
 - 2026-12-27 The site card opens the page it asks about, on the computer and from the phone, and three more messages have the button for the step they name. A page opened that way, or from another one, shows on the phone also while the computer is on another screen.
-- 2026-12-27 The tax number "ПИБ" as on an ID stays the person's with any mark in or after it too, as in "ПИБ:" and "П-И-Б" ([#529](https://github.com/ApplyCalm/applycalm/pull/529)).
