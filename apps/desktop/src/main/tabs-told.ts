@@ -30,6 +30,34 @@ interface Hearing {
   readonly pageClosed: (left?: number) => void;
 }
 
+/** Whether `one` is a tab the person opened that has no page yet. */
+const isBlank = ({ id, address }: TabState["tabs"][number]): boolean =>
+  address === "" && tabOwners.isOwn(id);
+
+/** Whether `tab` holds pages, besides its first one and empty tabs the person opened. */
+export const holdsMore = <T extends Told>(states: States<T>, tab: T): boolean =>
+  (states.get(tab)?.tabs ?? []).filter((one) => !isBlank(one)).length > 1;
+
+/**
+ * Whether the person has a page in a tab they opened in `tab`, one on its way too. That of an
+ * application that left work waits for nobody.
+ */
+export function ownPages<T extends Told>(states: States<T>, tab: T): boolean {
+  const { id } = tab.page;
+  if (tabOwners.ownerOf(id) === undefined && tabOwners.lastOwnerOf(id) !== undefined) return false;
+  const { tabs = [], shown, loading } = states.get(tab) ?? {};
+  return tabs.some(
+    (one, at) => tabOwners.isOwn(one.id) && (!isBlank(one) || (at === shown && loading)),
+  );
+}
+
+/** Whether the tab on show in `tab` is one the person opened, where the agent never works. */
+export function ownOnShow<T extends Told>(states: States<T>, tab: T): boolean {
+  const { tabs = [], shown = 0 } = states.get(tab) ?? {};
+  const one = tabs[shown];
+  return one !== undefined && tabOwners.isOwn(one.id);
+}
+
 /**
  * The application of `tab` once the person closed its page there and no other tab holds one of its
  * pages, in which they may have typed.
@@ -38,7 +66,9 @@ export function leftEmpty<T extends Told>(states: States<T>, tab: T): number | u
   const { id } = tab.page;
   const application = states.get(tab)?.emptied ? tabOwners.ownerOf(id) : undefined;
   const all = [...states.values()].flatMap(({ tabs }) => tabs);
-  const others = all.some((one) => one.id !== id && tabOwners.ownerOf(one.id) === application);
+  const others = all.some(
+    (one) => one.id !== id && tabOwners.ownerOf(one.id) === application && !isBlank(one),
+  );
   return others ? undefined : application;
 }
 

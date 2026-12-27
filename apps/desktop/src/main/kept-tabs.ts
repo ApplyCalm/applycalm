@@ -69,9 +69,9 @@ export interface TabSets<T extends Tabs> {
   readonly close: (tabs: T) => void;
   /** The profile the pages of `application` open in, or, with none, those of a new one. */
   readonly profileOf: (application: number | undefined) => string;
-  /** Whether `tabs` hold their first page alone, with no other opened beside it. */
+  /** Whether `tabs` hold their first page alone, with no other page beside it. */
   readonly alone: (tabs: T) => boolean;
-  /** Whether the person looks at a page they opened there, as from the site card. */
+  /** Whether the person has a page they opened there, as from the site card or with the plus. */
   readonly looked: (tabs: T) => boolean;
   /** Hears that `application` has `tabs` from now on, whose pages of another one close. */
   readonly given: (tabs: T, application: number | undefined) => void;
@@ -213,8 +213,9 @@ export function keptTabs<T extends Tabs>(
     }
     const { agents } = now;
     const others = (one: T) => one !== agents;
+    // Tabs of another application would show nothing where there is none yet to bind them to.
     const spare =
-      tabs.length <= MOST_KEPT
+      tabs.length <= MOST_KEPT || application === undefined
         ? undefined
         : tabs.find((one) => others(one) && free(one) && fits(one, application));
     const made = spare ?? add(application, others);

@@ -918,7 +918,8 @@ The numbers from 972 to 979 are left for other branches.
 997. Keep the first browser tab empty when an address typed there turns out a download. It counts as a tab with a page from then on (`tab.ts`).
 998. Close an error page and a crashed page with no question. The form they stand in for is gone (`page-started.ts`).
 999. Say so over the page when a status moved on the record can't be saved, as the other changes there do (`onMove` in `ApplicationsScreen.tsx`).
-1000. Keep a form typed in the browser of a new application from the turn of another one. Its tabs belong to no application yet, so a turn that needs tabs may take them and load over that form in the first tab (`isFree` in `kept-tabs.ts`).
+The numbers from 1000 to 1009 are left for other branches.
+1010. Done. A form begun in the browser of a new application keeps its tabs from another application's turn while it shows (`isFree` in `kept-tabs.ts`).
 1000. Let the readers of other applications go on while a press for a list waits for its page. They wait up to six seconds now (`find-more.ts`, `job-readers.ts`).
 1001. Count only the list's own “Show more” as a way on. One in a column of filters counts too now (`more-controls.ts`).
 1002. Let “Read 40 more” go on after a Stop between opening the next page and noting it. It is refused now until the person presses “Open the page” (`find-reads.ts`).

@@ -33,8 +33,9 @@ export function useAddressField({ tabs, shown, onTrouble, onAnswer }: FieldOptio
   const [refused, setRefused] = useState(false);
   const [lastShown, setLastShown] = useState(shown);
   const [lastTab, setLastTab] = useState(tab);
-  // The first tab can come while the person types its address.
-  const another = tab !== lastTab && tab !== undefined && lastTab !== undefined;
+  // The first tab can come while the person types its address. The plus can bring the second with it.
+  const came = lastTab === undefined && tabs?.shown === 0;
+  const another = tab !== lastTab && tab !== undefined && !came;
   if (tab !== lastTab) setLastTab(tab);
   if (shown !== lastShown) setLastShown(shown);
   if (another) {

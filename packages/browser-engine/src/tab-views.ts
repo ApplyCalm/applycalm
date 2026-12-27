@@ -75,6 +75,26 @@ export function sizeFor(tabs: TabViews, id: number, phone: PhoneSize | undefined
   arrange(tabs);
 }
 
+/** The tabs' calls for where the one on show lies, which one that is, and the size of a phone's. */
+export function viewCalls(
+  tabs: TabViews & { shown: number; bounds: Rectangle | undefined },
+  report: () => void,
+) {
+  return {
+    place: (bounds: Rectangle | undefined) => {
+      tabs.bounds = bounds;
+      arrange(tabs);
+    },
+    show: (index: number) => {
+      if (index < 0 || index >= tabs.views.length) return;
+      tabs.shown = index;
+      arrange(tabs);
+      report();
+    },
+    sizeFor: (id: number, phone: PhoneSize | undefined) => sizeFor(tabs, id, phone),
+  };
+}
+
 /** Takes each of `views` out of `window` and closes its page, whatever that page asks. */
 export function closeAll(window: BrowserWindow, views: WebContentsView[]): void {
   for (const view of views.splice(0)) {

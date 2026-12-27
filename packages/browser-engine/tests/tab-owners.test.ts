@@ -216,3 +216,19 @@ void test("child tabs inherit their opener's application and keep it after the p
   assert.equal(owners.ownerOf(10), 2);
   assert.equal(owners.ownerOf(13), 2);
 });
+
+void test("a tab the person opened, and each a page there opens, has their application and is their own", () => {
+  const owners = createTabOwners();
+  owners.bindPrimary(1, 7);
+  owners.inheritChild(1, 2);
+  owners.inheritChild(1, 3);
+  owners.markOwn(3);
+  owners.inheritChild(3, 4);
+  assert.deepEqual(
+    [1, 2, 3, 4].map((id) => owners.isOwn(id)),
+    [false, false, true, true],
+  );
+  assert.deepEqual([owners.ownerOf(3), owners.ownerOf(4), owners.isChild(4)], [7, 7, true]);
+  owners.forget(3);
+  assert.equal(owners.isOwn(3), false);
+});

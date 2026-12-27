@@ -67,6 +67,12 @@ export const untilOf =
     }
   };
 
+/** Picks a tab of `application`, its one at `address` where that is given. */
+const isAt =
+  (application: string, address?: string) =>
+  (one: { readonly application: string; readonly address: string }) =>
+    one.application === application && (address === undefined || one.address === address);
+
 /** The person on `phone`, who can use the live tab of an application too. */
 export function handOn(phone: ScriptedPhone) {
   const last: Heard = {};
@@ -74,11 +80,14 @@ export function handOn(phone: ScriptedPhone) {
   const person: Person = personOn(phone, keepsIn(phone, last, became));
   const until = untilOf(person);
   let inputs = 0;
-  const tabOf = (application: string) =>
-    until(() => last.tabs?.tabs.find((one) => one.application === application)?.id);
-  /** Watches the tab of `application` until its first picture is there, and gives its number. */
-  const watches = async (application: string): Promise<number> => {
-    const tab = await tabOf(application);
+  const tabOf = (application: string, address?: string) =>
+    until(() => last.tabs?.tabs.find(isAt(application, address))?.id);
+  /**
+   * Watches the first tab of `application`, or its one at `address`, until its first picture is there,
+   * and gives its number.
+   */
+  const watches = async (application: string, address?: string): Promise<number> => {
+    const tab = await tabOf(application, address);
     delete last.picture;
     await phone.send({ type: "watch", tab, ...SCREEN });
     await until(() => (last.picture?.tab === tab ? true : undefined));

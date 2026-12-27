@@ -37,10 +37,39 @@ export function leaveSources(
   application: number | undefined,
   moved: () => void,
 ): void {
+  leave(tabs, (pages) => closeOtherSources(pages, application, tabs.sized?.page), moved);
+}
+
+/** Closes the tabs the person opened by themselves in another application than `application`. */
+export function closeOwn(
+  pages: readonly Pick<WebContents, "id" | "close">[],
+  application: number | undefined,
+): number[] {
+  const leaves = pages.filter(
+    ({ id }) => tabOwners.isOwn(id) && tabOwners.lastOwnerOf(id) !== application,
+  );
+  for (const page of leaves) page.close();
+  return leaves.map(({ id }) => id);
+}
+
+/** Closes those as the tabs pass to `application`, and shows the first one in place of one of them. */
+export function leaveOwn(
+  tabs: TabViews & { shown: number },
+  application: number | undefined,
+  moved: () => void,
+): void {
+  leave(tabs, (pages) => closeOwn(pages, application), moved);
+}
+
+/** Has `closes` close some of the pages, and shows the first tab where the one on show goes. */
+function leave(
+  tabs: TabViews & { shown: number },
+  closes: (pages: readonly WebContents[]) => readonly number[],
+  moved: () => void,
+): void {
   const view = tabs.views[tabs.shown];
   const shown = view && pageOf(view)?.id;
-  const pages = tabs.views.flatMap((one) => pageOf(one) ?? []);
-  const closed = closeOtherSources(pages, application, tabs.sized?.page);
+  const closed = closes(tabs.views.flatMap((one) => pageOf(one) ?? []));
   if (shown === undefined || !closed.includes(shown)) return;
   tabs.shown = 0;
   arrange(tabs);

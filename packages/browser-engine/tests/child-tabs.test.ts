@@ -1,7 +1,7 @@
 // Which pages the person opened to look at close as they leave their application (ARCHITECTURE §5).
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
-import { closeOtherSources } from "../src/child-tabs.ts";
+import { closeOtherSources, closeOwn } from "../src/child-tabs.ts";
 import { tabOwners } from "../src/tab-owners.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
@@ -50,4 +50,29 @@ void test("a page opened from the site card closes once its application left wor
   assert.deepEqual(closes(undefined), [RESULT, OPENED, POPUP]);
   tabOwners.bindPrimary(AGENTS, 2);
   assert.deepEqual(closes(2), [RESULT, OPENED, POPUP]);
+});
+
+/** The tabs that close as the set passes to the application `to`. */
+function passes(to: number | undefined) {
+  const closed: number[] = [];
+  const pages = all.map((id) => ({ id, close: () => void closed.push(id) }));
+  assert.deepEqual(closeOwn(pages, to), closed, "it tells which it closed");
+  return closed;
+}
+
+void test("the tabs the person opened close as their set passes to another application, and no popup does", () => {
+  tabOwners.bindPrimary(AGENTS, 1);
+  tabOwners.inheritChild(AGENTS, POPUP);
+  tabOwners.inheritChild(AGENTS, OPENED);
+  tabOwners.markOwn(OPENED);
+  tabOwners.inheritChild(OPENED, RESULT);
+  assert.deepEqual(passes(1), []);
+  assert.deepEqual(passes(2), [RESULT, OPENED], "with those opened from them");
+  // One opened once the application left work is of that application still.
+  tabOwners.forget(OPENED);
+  tabOwners.leaveOwner(1);
+  tabOwners.inheritChild(AGENTS, OPENED);
+  tabOwners.markOwn(OPENED);
+  assert.deepEqual([tabOwners.ownerOf(OPENED), passes(1)], [undefined, []]);
+  assert.deepEqual(passes(undefined), [RESULT, OPENED]);
 });

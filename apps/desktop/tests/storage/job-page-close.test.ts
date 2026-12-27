@@ -17,7 +17,14 @@ import { inWorkspace, setup } from "./job-run-setup.ts";
 const APPLICATION = 1;
 const FORM = { application: APPLICATION, address: "https://jobs.example/apply" };
 /** Tabs of no other test's. */
-const [TAB, POPUP] = [9400, 9401];
+const [TAB, POPUP, OWN] = [9400, 9401, 9402];
+
+/** The first tab, one its page opened, and one the person opened. */
+function opens() {
+  tabOwners.bindPrimary(TAB, APPLICATION);
+  for (const id of [POPUP, OWN]) tabOwners.inheritChild(TAB, id);
+  tabOwners.markOwn(OWN);
+}
 
 const withRuns = (
   body: (made: {
@@ -76,12 +83,11 @@ const withRuns = (
       );
       return { said, closed };
     };
-    tabOwners.bindPrimary(TAB, APPLICATION);
-    tabOwners.inheritChild(TAB, POPUP);
+    opens();
     try {
       await body({ runs, held, page, starting, closing, press });
     } finally {
-      for (const id of [TAB, POPUP]) tabOwners.forget(id);
+      for (const id of [TAB, POPUP, OWN]) tabOwners.forget(id);
     }
   });
 
@@ -122,14 +128,20 @@ void test("any tab's page stays while the agent works, its form is held or is on
     const fiber = Effect.runFork(Effect.never);
     runs.working.set(APPLICATION, fiber);
     await stays("working", TAB, POPUP);
+    // The person opened this one, where the agent never works.
+    assert.equal(keeps(OWN), null);
+    page.started = true;
+    assert.deepEqual(await press(null, OWN), { said: { asks: page.visit }, closed: false });
+    page.started = false;
+    assert.deepEqual(await press(null, OWN), CLOSED);
     runs.working.delete(APPLICATION);
     await Effect.runPromise(Fiber.interrupt(fiber));
-    held.set(POPUP, "a form");
-    await stays("held", POPUP);
+    held.set(POPUP, "a form").set(OWN, "another");
+    await stays("held", POPUP, OWN);
     assert.equal(keeps(TAB), null, "that form keeps its own tab alone");
     held.clear();
     page.sends = true;
-    await stays("sending", TAB, POPUP);
+    await stays("sending", TAB, POPUP, OWN);
     page.sends = false;
     assert.equal(keeps(TAB), null);
   }));

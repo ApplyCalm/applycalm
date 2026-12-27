@@ -1,6 +1,6 @@
 // The person's presses in the pages of the browser's tabs. One in a page of an application that
 // waits in the line with its page given back takes the page back, and one in the page of a site card
-// keeps that page, as they may have typed in it.
+// keeps that page, as they may have typed in it. One in a tab they opened takes nothing back.
 import { markStarted } from "@applycalm/browser-engine/page-started";
 import { agentPresses, type Heard, pressesIn, type Seen } from "@applycalm/browser-engine/presses";
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
@@ -18,7 +18,7 @@ export function watchUses(used: (application: number) => void): void {
         tabOwners.personUsed(id);
         if (!page.isDestroyed()) markStarted(page);
         const owner = tabOwners.ownerOf(id);
-        if (owner !== undefined) used(owner);
+        if (owner !== undefined && !tabOwners.isOwn(id)) used(owner);
       });
     };
     page.on("before-mouse-event", input);

@@ -30,6 +30,7 @@ import { ApplicationIdSchema, SearchLinkSchema } from "../shared/job.ts";
 import { runsOf } from "@applycalm/core/runs";
 import { searchAddress } from "./job-search.ts";
 import type { ServedProfiles } from "./browser-profiles-ipc.ts";
+import { keptPages } from "./kept-pages.ts";
 import { type KeptPages, type KeptTabs, keptTabs } from "./kept-tabs.ts";
 import { profilePages } from "./profile-pages.ts";
 import { serveFloating } from "./floating-tab.ts";
@@ -44,37 +45,42 @@ import { handle } from "./ipc.ts";
 import type { PageClosing } from "./job-page-close.ts";
 import { type ClosesPages, servePageClose } from "./page-close-ipc.ts";
 import { panePlace } from "./pane-place.ts";
+import { serveJobPage } from "./job-page-ipc.ts";
+import { type NewTabOptions, serveNewTab } from "./new-tab-ipc.ts";
 import { leavesPage, takenByApp } from "./page-keys.ts";
 import { type PersonReads, type ServedPointing, servePointing } from "./page-point.ts";
 import { watchUses } from "./page-uses.ts";
-import { looksAt, looksIn, type States, tabTells, type Tells } from "./tabs-told.ts";
+import {
+  holdsMore,
+  looksIn,
+  ownOnShow,
+  ownPages,
+  type States,
+  tabTells,
+  type Tells,
+} from "./tabs-told.ts";
 
 function serveNavigation(
   window: BrowserWindow,
   workspace: Workspace,
-  onShow: OnShow & FormPageOptions & ClosesPages & { readonly states: States },
+  onShow: OnShow & FormPageOptions & NewTabOptions & ClosesPages & { readonly states: States },
   byPerson: ByPerson,
 ) {
   const { persons } = onShow;
   serveKeysTo(window, onShow);
   servePageClose(window, onShow);
-  const forms = serveJobPages(window, workspace, onShow, (tab, to) =>
-    byPerson(() => tab.open(to), { tab }),
-  );
+  serveNewTab(window, onShow);
+  const moves = (tab: BrowserTab, to: URL) => byPerson(() => tab.open(to), { tab });
+  serveJobPage(window, workspace, onShow, moves);
+  const forms = serveJobPages(window, workspace, onShow, moves);
   handle(window, CHANNELS.openPage, AddressTextSchema, async (typed) => {
     const address = addressToOpen(typed);
     if (address === undefined) return false;
     const tab = persons();
     // Nothing they did on the page there is left.
     if (onShow.onFirst(tab)) tabOwners.movesOn(tab.page.id);
-    await byPerson(() => tab.open(address), { tab });
+    await moves(tab, address);
     return true;
-  });
-  handle(window, CHANNELS.newTab, Schema.Undefined, () => {
-    const tab = persons();
-    // Its first page is another application's until a turn that starts there opens its own.
-    if (tab !== onShow.now()) throw new Error("The pane does not show the application's tabs yet.");
-    return tab.openNew();
   });
   handle(window, CHANNELS.openSearchLink, SearchLinkSchema, async ({ application, link }) => {
     const address = searchAddress(link);
@@ -161,7 +167,7 @@ function serveKeys(window: BrowserWindow, reads: PersonReads, turned: () => void
   };
 }
 
-export interface BrowserOptions extends FormPageOptions, PageClosing {
+export interface BrowserOptions extends FormPageOptions, NewTabOptions, PageClosing {
   /** Where each file a page of the tabs downloads is saved. */
   readonly downloads: PlaceDownload;
   /** Whether no turn of the agent's is at work, or the person took the tab, so a form may post. */
@@ -313,11 +319,17 @@ function madeTab(
   return tab;
 }
 
-/** A list of jobs stays as a page looked at does, while the applications made from it work. */
+/**
+ * A list of jobs stays as a page looked at does, while the applications made from it work, and so
+ * does a page in a tab the person opened.
+ */
 const looksOrLists = (states: States) => (tab: BrowserTab) =>
-  showsList(states, tab) || looksIn(states)(tab);
+  showsList(states, tab) || looksIn(states)(tab) || ownPages(states, tab);
 
-const given = (tab: BrowserTab, to?: number) => tab.closeOtherSources(to);
+function given(tab: BrowserTab, to?: number) {
+  tab.closeOtherSources(to);
+  tab.closeOtherOwn(to);
+}
 
 /** The tabs of the window, one set on show at a time, whose state goes to `send`. */
 function tabsOnShow(
@@ -339,7 +351,7 @@ function tabsOnShow(
     if (on === undefined) shown = undefined;
     send(on);
   });
-  const alone = (tab: BrowserTab) => (states.get(tab)?.tabs.length ?? 0) <= 1;
+  const alone = (tab: BrowserTab) => !holdsMore(states, tab);
   const looked = looksOrLists(states);
   const sets = { open: make, close, profileOf: profiles.of, alone, looked, given };
   const tabs = keptTabs(sets, holdsPage, (page) => childPagesOf(page), pageUser);
@@ -404,36 +416,6 @@ function serveKeysTo(
   handle(window, CHANNELS.focusPage, Schema.Undefined, () => now()?.focus() === true);
 }
 
-/** What the runs ask of the tabs. `turned` hears that the agent has others to work in. */
-const keptPages = (
-  { tabs, now, open, follow, onFirst, states }: OnShow & { readonly states: States },
-  turned: () => void,
-): KeptPages => ({
-  room: tabs.room,
-  waiting: tabs.waiting,
-  holders: tabs.holders,
-  take: (application) => {
-    tabs.take(application);
-    follow();
-    // A page the person opened to look at, as from the site card, would hide the one filled.
-    const tab = tabs.of(application);
-    // So would one left on show as the person closed the first.
-    if (tab !== undefined && (looksAt(states, tab) || states.get(tab)?.emptied === true))
-      tab.show(0);
-    turned();
-  },
-  given: (id) => {
-    const shows = id === open() ? now() : undefined;
-    const own = tabs.onShow(id, shows);
-    // The agent works in the first tab alone, so the person sees it take over there.
-    if (own !== undefined && own === shows && !onFirst(own)) own.show(0);
-    // A tab whose page the person closed gives no page, so the turn opens its own.
-    return own !== undefined && states.get(own)?.emptied ? undefined : tabs.given(id, shows);
-  },
-  agentTabs: tabs.agentTabs,
-  showsAgents: () => now() !== undefined && now() === tabs.made(),
-});
-
 /** Nothing waits for the tellings: a tab whose renderer crashed is told when its next one comes. */
 function looksAll(tabs: readonly BrowserTab[], chosen: Look) {
   for (const one of tabs) void one.lookAll(chosen);
@@ -474,7 +456,8 @@ export function serveBrowser(
     const first = onShow.onFirst(tab);
     const agents = first && tab === tabs.made();
     const owner = tabOwners.ownerOf(tab.page.id);
-    if (owner !== undefined) options.personUses(owner);
+    // A page of their own beside the agent's says nothing of the one they gave back.
+    if (owner !== undefined && !ownOnShow(states, tab)) options.personUses(owner);
     // A fill about to start would take this tab too.
     if (first && !agents && owner !== undefined) options.keptTabMoved(owner);
     await Promise.all([agents ? options.personMoves(named) : undefined, move()]);

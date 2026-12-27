@@ -1,5 +1,6 @@
 // The person's close of a browser tab. The first one is the agent's, so only its page goes and the tab
 // stays, empty, for the next one (ARCHITECTURE §4.5).
+import type { WebContents, WebContentsView } from "electron";
 import { emptyPage, pageName } from "./first-page.ts";
 import { arrange, pageOf, type TabViews } from "./tab-views.ts";
 
@@ -18,6 +19,22 @@ export function isEmptied({ closed, views: [first] }: ClosableTabs): boolean {
 /** The tab to show in place of the one that stood at `index`: the next one, or else the last. */
 export const besideOf = ({ views }: TabViews, index: number): number =>
   Math.min(index, views.length - 1);
+
+/** The page that opened each tab, where one did. A closing tab's view has lost its own page. */
+const openers = new WeakMap<WebContentsView, WebContents>();
+
+export const openedFrom = (view: WebContentsView, opener: WebContents): void =>
+  void openers.set(view, opener);
+
+/**
+ * The tab to show once that of `view`, which stood at `index`, is gone: the one whose page opened it,
+ * as a sign-in window closes by itself, or else the one beside it.
+ */
+export function afterClosed(tabs: ClosableTabs, view: WebContentsView, index: number): number {
+  const opener = openers.get(view);
+  const at = opener === undefined ? -1 : tabs.views.findIndex((one) => pageOf(one) === opener);
+  return at < 0 || (at === 0 && isEmptied(tabs)) ? besideOf(tabs, index) : at;
+}
 
 /** Closes the page of the first tab, as a browser closes a tab, and shows the one beside it. */
 async function emptyFirst(

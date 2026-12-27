@@ -28,16 +28,17 @@ void test("a close that failed can be tried again from any tab, as it names no b
 
 void test("a question about a page the pane has not heard of yet waits for it, and ends with that page", () => {
   const asks = { tab: 1, visit: 2, what: "asks" } as const;
-  assert.equal(stands(asks, showing(1)), true, "the answer came before the tab's state");
-  assert.equal(stands(asks, showing(2)), true);
-  assert.equal(stands(asks, showing(3)), false);
-  assert.equal(stands(asks, []), false);
+  assert.equal(stands(asks, { tabs: showing(1) }), true, "the answer came before the tab's state");
+  assert.equal(stands(asks, { tabs: showing(2) }), true);
+  assert.equal(stands(asks, { tabs: showing(3) }), false);
+  assert.equal(stands(asks, { tabs: [] }), false);
 });
 
-void test("no room for another tab is said while there is none", () => {
-  const full = { tab: 1, visit: 1, what: "full" } as const;
+void test("no room for another tab is said while there is none, and not once more after one closed", () => {
+  const full = { tab: 0, visit: 0, what: "full" } as const;
   const at = { tabs: TABS, shown: 1 };
   assert.equal(troubleOf(full, { ...at, full: true }, held), "full");
   assert.equal(troubleOf(full, at, held), undefined, "one closed meanwhile");
-  assert.equal(troubleOf({ ...full, what: "noTab" }, at, held), "noTab");
+  assert.equal(stands(full, { tabs: TABS, full: true }), true);
+  assert.equal(stands(full, { tabs: TABS }), false);
 });

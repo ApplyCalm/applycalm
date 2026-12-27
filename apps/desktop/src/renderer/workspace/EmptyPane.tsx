@@ -4,6 +4,7 @@ import { Button } from "@applycalm/ui";
 import { AppWindow } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import type { JobPagePress } from "../../shared/sent-form.ts";
 import { useFrameData } from "../frame/frame-data.ts";
 import { NoPage } from "./BrowserPane.tsx";
 import { type JobPages, nextPage } from "./next-page.ts";
@@ -18,24 +19,29 @@ function useWaits(application: string | undefined): boolean {
   return line?.entries.some((one) => one.application === application) ?? false;
 }
 
+interface HandBackProps {
+  readonly application: string;
+  readonly onTrouble: () => void;
+}
+
 /** The button the pane's words name, which has the agent work on in the first tab. */
-export function HandBack({ application }: { readonly application: string }) {
+export function HandBack({ application, onTrouble }: HandBackProps) {
   const { t } = useTranslation();
   return (
-    <Button onClick={() => void window.applycalm.handBack(application)}>
+    <Button onClick={() => void window.applycalm.handBack(application).catch(onTrouble)}>
       {t("browser.handBack")}
     </Button>
   );
 }
 
-/** Opens the job's page in the tab on show, as an address the person types there does. */
-function OpenJobPage({ job }: { readonly job: string }) {
+/** Opens the job's page in the tab on show. */
+function OpenJobPage({ application }: { readonly application: string }) {
   const { t } = useTranslation();
-  const [state, setState] = useState<"opening" | "failed">();
+  const [state, setState] = useState<"opening" | JobPagePress>();
   const press = async () => {
     setState("opening");
     try {
-      setState((await window.applycalm.openPage(job)) ? undefined : "failed");
+      setState(await window.applycalm.openJobPage(application));
     } catch (error) {
       // The words under the button say so. The cause goes to the developer console.
       console.error(error);
@@ -53,9 +59,12 @@ function OpenJobPage({ job }: { readonly job: string }) {
       >
         {t("browser.openJob")}
       </Button>
-      {state === "failed" ? (
-        <p role="alert" className="basis-full text-center text-small text-danger">
-          {t("ready.openFailed")}
+      {state === "failed" || state === "notPublic" ? (
+        <p
+          role="alert"
+          className="max-w-80 basis-full text-center text-small text-balance text-danger"
+        >
+          {state === "failed" ? t("ready.openFailed") : t("browser.jobNotPublic")}
         </p>
       ) : null}
     </>
@@ -70,10 +79,11 @@ export interface EmptyPaneProps {
   readonly fills: string | undefined;
   /** Whether the tab on show is the agent's. */
   readonly first: boolean;
+  readonly onTrouble: () => void;
 }
 
 /** What the pane says while its tab has no page. */
-export function EmptyPane({ application, opens, fills, first }: EmptyPaneProps) {
+export function EmptyPane({ application, opens, fills, first, onTrouble }: EmptyPaneProps) {
   const { t } = useTranslation();
   // The agent opens nothing in a tab of the person's own.
   const waits = useWaits(application) && first;
@@ -83,11 +93,15 @@ export function EmptyPane({ application, opens, fills, first }: EmptyPaneProps) 
     <NoPage text={t("browser.noPage")}>
       {waits ? <p className={LINE}>{t("browser.opensOnTurn")}</p> : null}
       {fills === undefined ? null : <p className={LINE}>{t("browser.closedRefill")}</p>}
-      <div className="mt-2 flex flex-wrap justify-center gap-2 px-4">
-        {fills === undefined ? null : <HandBack application={fills} />}
-        {next === "form" ? <OpenFormPage /> : null}
-        {typeof next === "object" ? <OpenJobPage job={next.job} /> : null}
-      </div>
+      {fills === undefined && next === undefined ? null : (
+        <div className="mt-2 flex flex-wrap justify-center gap-2 px-4">
+          {fills === undefined ? null : <HandBack application={fills} onTrouble={onTrouble} />}
+          {next === "form" ? <OpenFormPage /> : null}
+          {next === "job" && application !== undefined ? (
+            <OpenJobPage application={application} />
+          ) : null}
+        </div>
+      )}
     </NoPage>
   );
 }

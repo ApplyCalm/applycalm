@@ -3,107 +3,36 @@
 // stand-in and the pages come from the local server.
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts new-tab
 import assert from "node:assert/strict";
-import { mkdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
 import { after, test } from "node:test";
-import type { Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
-import {
-  fakeHarnessFile,
-  freshFolder,
-  LIMIT,
-  type RunningApp,
-  shown,
-  startApp,
-  STEP_MS,
-  watchFront,
-} from "./app.ts";
-import {
-  browserBar,
-  findTab,
-  read,
-  tabPage,
-  toFill,
-  turnsIn,
-  type,
-  untilEnded,
-} from "./fill-steps.ts";
-import { cards, filling, LOOKS, toForm } from "./gone-steps.ts";
+import { LIMIT, shown, STEP_MS, watchFront } from "./app.ts";
+import { browserBar, findTab, tabPage, toFill, turnsIn, untilEnded } from "./fill-steps.ts";
+import { cards, filling, LOOKS } from "./gone-steps.ts";
 import { firstTurnCalls, send, shownId, siteCard } from "./job-steps.ts";
-import { messagesOf, type Say } from "./messages.ts";
+import {
+  address,
+  appWith,
+  atNewTab,
+  type Looking,
+  NAME,
+  nameOn,
+  opensOwn,
+  plus,
+  strip,
+  types,
+  untilTabs,
+  WORKS,
+} from "./new-tab-steps.ts";
 import { until } from "./until.ts";
 
 const neverInFront = watchFront();
 const forms = await startFormServer();
 after(() => forms.close());
-const shots = join(import.meta.dirname, "../../dist/e2e/new-tab");
-mkdirSync(shots, { recursive: true });
 
 const FORM = forms.pageUrl("greenhouse");
 const ACCOUNT = forms.pageUrl("account");
-// Made-up data only (AGENTS.md, rule 8).
-const NAME = "First name";
-const WORKS = { calls: [toForm, read, type(`${NAME} *`, "Rana")], waits: true };
 const FILL = filling(`${NAME} *`, "Rana", true);
-
 const submits = () => forms.requests.filter((request) => request.submit).length;
-const strip = (page: Page, say: Say) =>
-  page.getByRole("list", { name: say("browser.tabs") }).getByRole("listitem");
-const plus = (page: Page, say: Say) =>
-  browserBar(page)
-    .getByRole("button", { name: say("browser.newTab"), exact: true })
-    .last();
-const address = (page: Page, say: Say) =>
-  page.getByRole("textbox", { name: say("browser.address") });
-const nameOn = (app: RunningApp) => tabPage(app, FORM).getByLabel(NAME).first().inputValue();
-
-/** Waits until the strip has `count` tabs with the one at `on` on show. */
-const untilTabs = (page: Page, count: number, on: number) =>
-  until(`${count} tabs, the one at ${on} on show`, async () => {
-    const state = await page.evaluate(() => window.applycalm.getTabState());
-    return state?.tabs.length === count && state.shown === on ? true : undefined;
-  });
-
-/** The tab on show is an empty one, with the keys in its address. */
-async function atNewTab(page: Page, say: Say) {
-  await shown(browserBar(page).getByText(say("browser.noPage"), { exact: true }), {
-    timeout: STEP_MS,
-  });
-  const field = address(page, say);
-  assert.equal(await field.inputValue(), "");
-  await until("the keys in the address", async () =>
-    (await field.evaluate((one) => one === document.activeElement)) ? true : undefined,
-  );
-}
-
-/** The person opens a tab with the plus, which makes `count` with the new one at `on`. */
-async function opensOwn(page: Page, say: Say, count: number, on: number) {
-  await plus(page, say).click();
-  await untilTabs(page, count, on);
-  await atNewTab(page, say);
-}
-
-/** The person types `to` in the address of the tab on show, which then opens it. */
-async function types(page: Page, say: Say, to: string, title: string) {
-  await address(page, say).fill(to);
-  await address(page, say).press("Enter");
-  await shown(strip(page, say).getByText(title).last(), { timeout: STEP_MS });
-}
-
-/** An app in `look` on a made-up AI that does `turns`, with what its tests share. */
-async function appWith(
-  name: string,
-  [language, appearance]: (typeof LOOKS)[number],
-  turns: object[],
-) {
-  const userData = freshFolder(`${name}-${language}`);
-  writeFileSync(fakeHarnessFile(userData), JSON.stringify({ turns }));
-  const app = await startApp(userData, { language, appearance });
-  const picture = (shot: string) =>
-    app.page.screenshot({ path: join(shots, `${language}-${appearance}-${shot}.png`) });
-  return { app, page: app.page, say: messagesOf(language), picture };
-}
-type Looking = Awaited<ReturnType<typeof appWith>>;
 
 /** A tab of the person's own beside the form the agent fills, which works on there alone. */
 async function besideTheAgent({ app, page, say, picture }: Looking) {
@@ -118,8 +47,7 @@ async function besideTheAgent({ app, page, say, picture }: Looking) {
   );
   await picture("beside-agent");
   await types(page, say, ACCOUNT, "Orchard Lane account");
-  assert.equal(tabPage(app, ACCOUNT).url(), ACCOUNT);
-  assert.equal(await nameOn(app), "Rana", "the agent's form is as it was");
+  assert.equal(await nameOn(app, FORM), "Rana", "the agent's form is as it was");
   await shown(browserBar(page).getByText(say("browser.agentDriving")));
   // Pointing is for the form's own tab, and the row says so.
   await browserBar(page)
@@ -161,8 +89,8 @@ async function handsBack({ app, page, say, picture }: Looking) {
     timeout: STEP_MS,
   });
   await untilTabs(page, 2, 0);
-  assert.equal(await nameOn(app), "Rana");
-  assert.equal(tabPage(app, ACCOUNT).url(), ACCOUNT, "the person's own page is where it was");
+  assert.equal(await nameOn(app, FORM), "Rana");
+  await shown(strip(page, say).nth(1).getByText("Orchard Lane account"));
 }
 
 for (const look of LOOKS)
@@ -177,15 +105,24 @@ for (const look of LOOKS)
         await toFill(page, say, FORM);
         await besideTheAgent(made);
         await handsBack(made);
-        // From an empty tab the form's button leads to the form, which is open.
+        // An empty tab of their own opens the job, and never the form over the one filled in.
         await untilEnded(page, "ended");
         await opensOwn(page, say, 3, 2);
+        const offers = browserBar(page).getByRole("button", { name: say("browser.openJob") });
+        await shown(offers);
+        assert.equal(
+          await browserBar(page)
+            .getByRole("button", { name: say("ready.openPage") })
+            .count(),
+          0,
+        );
         await picture("own-tab");
-        await browserBar(page)
-          .getByRole("button", { name: say("ready.openPage") })
-          .click();
+        await offers.click();
+        await shown(strip(page, say).nth(2).getByText("Orchard Lane"), { timeout: STEP_MS });
+        await untilTabs(page, 3, 2);
+        await strip(page, say).first().getByText("Orchard Lane").click();
         await untilTabs(page, 3, 0);
-        assert.equal(await nameOn(app), "Rana", "no second load took what was filled in");
+        assert.equal(await nameOn(app, FORM), "Rana", "no second load took what was filled in");
         assert.equal(submits(), before);
       } finally {
         await app.close();
@@ -211,7 +148,6 @@ for (const look of LOOKS)
         await picture("job-page");
         await offers.click();
         await shown(strip(page, say).getByText("Careers at Orchard Lane"), { timeout: STEP_MS });
-        assert.equal(tabPage(app, link).url(), link);
         await untilTabs(page, 1, 0);
       } finally {
         await app.close();
@@ -323,7 +259,7 @@ void test(
 );
 
 void test(
-  "the browser beside a list of jobs opens a tab, whose page the list can be read from",
+  "the browser beside a list of jobs opens a tab, whose page turns Find jobs here on",
   LIMIT,
   async () => {
     const { app, page, say } = await appWith("new-tab-find", LOOKS[0], [{ calls: [] }]);
