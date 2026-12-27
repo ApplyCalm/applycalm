@@ -3,81 +3,89 @@
 // person can take the place of the one they are about to press.
 import { type RefObject, useEffect, useLayoutEffect, useRef } from "react";
 
-/** How long a moved row takes no press. One on its way as the row moved lands within it. */
+/** How long a moved row takes no pointer. A press on its way as the row moved lands within it. */
 const MOVED_MS = 500;
 /** A move this soon after the person's own press or key is theirs, as after Settle. */
 const OWN_MS = 500;
-const ROWS = "li:not(:has(ul)), [data-part=folder-heading]";
-const FOLLOW_UPS = ["pointerup", "click", "auxclick", "dblclick", "contextmenu"] as const;
+const ROWS = "li:not([data-part=folder], :has(ul)), [data-part=folder] > :not(ul)";
+const ALONE = new Set(["Shift", "Control", "Alt", "Meta"]);
 
-/** Where each row stands on the screen, as if the list were scrolled to its top. */
+/** Where each row stands on the screen, which is where the pointer meets it. */
 const topsOf = (list: HTMLElement) =>
   new Map(
-    [...list.querySelectorAll<HTMLElement>(ROWS)].map((row) => [
-      row,
-      row.getBoundingClientRect().top + list.scrollTop,
-    ]),
+    [...list.querySelectorAll(ROWS)].map((row) => [row, row.getBoundingClientRect().top] as const),
   );
 
-/** Letters typed in a field move no row. Enter and a shortcut can. */
-function writes({ target, key, ctrlKey, metaKey, altKey }: KeyboardEvent): boolean {
+/** Whether a key can move a row. A letter typed in a field can't, nor can Shift alone. */
+function acts({ target, key, ctrlKey, metaKey, altKey }: KeyboardEvent): boolean {
+  if (ALONE.has(key)) return false;
   const field = target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement;
-  return field && key !== "Enter" && !ctrlKey && !metaKey && !altKey;
+  return !field || key === "Enter" || ctrlKey || metaKey || altKey;
 }
 
-function drops(event: Event): void {
-  event.preventDefault();
-  event.stopPropagation();
-}
-
-/** Hears the person's presses before anything else does, and drops one on a row that just moved. */
-function hearPresses(list: HTMLElement, movedAt: WeakMap<Element, number>) {
-  let [lastInput, dropped] = [Number.NEGATIVE_INFINITY, false];
-  const rowOf = ({ target }: Event) =>
-    target instanceof Element && list.contains(target) ? target.closest(ROWS) : null;
-  const press = (event: PointerEvent) => {
-    const row = rowOf(event);
-    const moved = row === null ? undefined : movedAt.get(row);
-    dropped = moved !== undefined && performance.now() - moved < MOVED_MS;
-    if (dropped) drops(event);
-    else lastInput = performance.now();
+/** When the person last pressed something, but for a press the resting rows let through. */
+function ownInput(list: HTMLElement, signal: AbortSignal) {
+  let [last, pressed] = [Number.NEGATIVE_INFINITY, false];
+  const now = () => {
+    last = performance.now();
   };
-  const follow = (event: MouseEvent) => {
-    // A click by the keys has no count, and goes to the row in hand wherever that stands.
-    if (event.type === "click" && event.detail === 0) return;
-    if (dropped && rowOf(event) !== null) drops(event);
-    else if (event.type === "pointerup") lastInput = performance.now();
+  const heard = { capture: true, signal };
+  const down = ({ target }: PointerEvent) => {
+    const missed = target instanceof Element && list.contains(target) && !target.closest(ROWS);
+    pressed = !missed;
+    if (pressed) now();
+  };
+  addEventListener("pointerdown", down, heard);
+  const up = () => {
+    if (pressed) now();
   };
   const key = (event: KeyboardEvent) => {
-    dropped = false;
-    if (!writes(event)) lastInput = performance.now();
+    if (acts(event)) now();
   };
-  const heard = new AbortController();
-  const first = { capture: true, signal: heard.signal };
-  addEventListener("pointerdown", press, first);
-  for (const type of FOLLOW_UPS) addEventListener(type, follow, first);
-  addEventListener("keydown", key, first);
-  return { lastInput: () => lastInput, end: () => heard.abort() };
+  addEventListener("pointerup", up, heard);
+  addEventListener("keydown", key, heard);
+  return () => last;
 }
 
 function shiftGuard(list: HTMLElement) {
   let tops = topsOf(list);
-  const movedAt = new WeakMap<Element, number>();
-  const { lastInput, end } = hearPresses(list, movedAt);
-  const update = () => {
-    const [now, next] = [performance.now(), topsOf(list)];
-    // A list that fills from empty moved nothing under the pointer.
-    const own = tops.size === 0 || now - lastInput() < OWN_MS;
-    for (const [row, top] of next) {
-      const before = tops.get(row);
-      // After less than half a row the one aimed at is still under the pointer.
-      if (before !== undefined && Math.abs(top - before) * 2 < row.offsetHeight) continue;
-      if (own) movedAt.delete(row);
-      else movedAt.set(row, now);
-    }
-    tops = next;
+  const resting = new Map<Element, ReturnType<typeof setTimeout>>();
+  const wakes = (row: Element) => {
+    clearTimeout(resting.get(row));
+    resting.delete(row);
+    row.removeAttribute("data-moved");
   };
-  return { update, end };
+  const rests = (row: Element) => {
+    wakes(row);
+    // The style lets the pointer through it, so no part of a press reaches the row.
+    row.setAttribute("data-moved", "");
+    resting.set(row, setTimeout(wakes, MOVED_MS, row));
+  };
+  const heard = new AbortController();
+  const lastInput = ownInput(list, heard.signal);
+  // The person's own scroll moves the rows for them. One the browser made is measured by then.
+  const scrolled = () => (tops = topsOf(list));
+  list.addEventListener("scroll", scrolled, { signal: heard.signal });
+  return {
+    /** Runs after each draw that can move the rows. */
+    update: () => {
+      const next = topsOf(list);
+      // A list that fills from empty moved nothing under the pointer.
+      const own = tops.size === 0 || performance.now() - lastInput() < OWN_MS;
+      for (const [row, top] of next) {
+        const before = tops.get(row);
+        // After less than half a row the one aimed at is still under the pointer.
+        if (before !== undefined && Math.abs(top - before) * 2 < row.clientHeight) continue;
+        if (own) wakes(row);
+        else rests(row);
+      }
+      tops = next;
+    },
+    end: () => {
+      heard.abort();
+      for (const row of resting.keys()) wakes(row);
+    },
+  };
 }
 
 /** Guards the rows of `list`, which its component draws. */

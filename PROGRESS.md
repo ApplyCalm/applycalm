@@ -29,6 +29,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-28 A row of the sidebar that just moved lets the pointer through for half a second, also at the end of a scrolled list, in place of taking each part of a press away.
 - 2026-12-28 Eight small things in the web search for pages: a page found again keeps its sign-in mark, a removed search takes its question along, and the privacy page says that the AI's own search may open a site. Next 993 is new.
 - 2026-12-28 The end-to-end test of Find jobs opens each application by its own row, where it took the Workspace row, and the made-up AI answers the pay a posting shows.
 - 2026-12-28 A press meant for one application in the sidebar no longer opens another that came under the pointer a moment before, as in T3 Code. Next 992 is new.
@@ -58,4 +59,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-27 Every end of a run has the button for the step it names. A filled form whose page closed with the app can be opened or filled again, wherever its address leads. Its row, header, count and the phone ask for that by one rule, and a status the person chose stands. One that may have been sent warns first, and a yes given again to a site starts nothing by itself. A page that could not be read has Try again.
 - 2026-12-27 What the reader knew of the person's fields leaves memory as their page is destroyed. Next 963 is new.
 - 2026-12-27 Open page on the site card stands level with the address in every text size, in English and Arabic.
-- 2026-12-27 The default folder test presses the import's retry button by its own name, as Arabic has two buttons that start alike.

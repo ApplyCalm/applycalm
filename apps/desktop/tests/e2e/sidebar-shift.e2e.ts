@@ -16,12 +16,13 @@ import { until } from "./until.ts";
 
 const neverInFront = watchFront();
 
-// Made-up data only (AGENTS.md, rule 8).
-const ROLES = ["Garden Planner", "Map Designer", "Bird Keeper"];
+// Made-up data only (AGENTS.md, rule 8). More than the list has room for at the height below.
+const JOBS = Array.from({ length: 12 }, (_none, at) => `Garden Planner ${String(at + 1)}`);
+const SIZE = { width: 1280, height: 700 };
 
 async function seed(folder: string): Promise<void> {
   mkdirSync(join(folder, "workspace"));
-  const jobs = ROLES.map((roleTitle) =>
+  const jobs = JOBS.map((roleTitle) =>
     addApplication({
       company: "Orchard Lane",
       roleTitle,
@@ -35,44 +36,62 @@ async function seed(folder: string): Promise<void> {
 }
 
 const rows = (page: Page) => working(page).locator('a[href*="#workspace/"]');
-const first = (page: Page) => rows(page).first().getAttribute("href");
+/** The address of one row, by its place from the top or, below zero, from the foot. */
+const row = async (page: Page, place: number) =>
+  (await rows(page).nth(place).getAttribute("href")) ?? "";
 /** Where the page itself says it is. Playwright hears of a move a moment later. */
 const at = (page: Page) => page.evaluate(() => location.hash);
 
-/** Changes the application at the foot of the list, with no press, and waits until it leads. */
+/** Changes the application of `href` with no press of the person's. */
+const becomes = (page: Page, href: string, status: "ready" | "applied") =>
+  page.evaluate((move) => window.applycalm.moveApplication(move), {
+    application: href.slice("#workspace/".length),
+    status,
+  });
+
+/** The application at the foot of the list comes to its top. */
 async function lastComesFirst(page: Page): Promise<string> {
-  const href = (await rows(page).last().getAttribute("href")) ?? "";
-  const application = href.slice("#workspace/".length);
-  await page.evaluate(
-    (id) => window.applycalm.moveApplication({ application: id, status: "ready" }),
-    application,
-  );
-  await until("the row at the top", async () => ((await first(page)) === href ? true : undefined));
+  const href = await row(page, -1);
+  await becomes(page, href, "ready");
+  await until("the row at the top", async () => (await row(page, 0)) === href || undefined);
   return href;
 }
 
-void test("a press on a row that just came under the pointer opens nothing", LIMIT, async () => {
-  const userData = freshFolder("sidebar-shift");
+/** The middle of a row, for a pointer that stays there while the rows move. */
+async function middle(page: Page, place: number) {
+  const box = await rows(page).nth(place).boundingBox();
+  assert.ok(box);
+  return [box.x + box.width / 2, box.y + box.height / 2] as const;
+}
+
+/** Runs `check` on the applications beside their list, with a clock only the test moves. */
+async function withRows(name: string, check: (page: Page) => Promise<void>) {
+  const userData = freshFolder(`sidebar-shift-${name}`);
   await seed(userData);
   const app = await startApp(userData, { language: "en", appearance: "light" });
   const { page } = app;
   try {
-    await setPageSize(page, { width: 1280, height: 800 });
+    await setPageSize(page, SIZE);
     await goTo(page, "#applications");
-    await shown(rows(page).nth(ROLES.length - 1), { timeout: STEP_MS });
-    const place = await rows(page).first().boundingBox();
-    assert.ok(place);
-    const press = () => page.mouse.click(place.x + place.width / 2, place.y + place.height / 2);
-    // The clock stands still, and moves only as this test says.
+    await shown(rows(page).nth(JOBS.length - 1), { state: "attached", timeout: STEP_MS });
     const now = Date.now();
     await page.clock.install({ time: now });
     await page.clock.pauseAt(now + 1000);
+    await check(page);
+  } finally {
+    await app.close();
+  }
+}
+
+void test("a press on a row that just came under the pointer opens nothing", LIMIT, () =>
+  withRows("top", async (page) => {
+    const [x, y] = await middle(page, 0);
     const led = await lastComesFirst(page);
-    await press();
+    await page.mouse.click(x, y);
     assert.equal(await at(page), "#applications");
     // Half a second later the person has seen the row that stands there.
     await page.clock.runFor(500);
-    await press();
+    await page.mouse.click(x, y);
     assert.equal(await at(page), led);
     // The keys go to the row in hand wherever it moved, so they open it at once.
     await page.clock.runFor(500);
@@ -80,10 +99,68 @@ void test("a press on a row that just came under the pointer opens nothing", LIM
     const next = await lastComesFirst(page);
     await rows(page).first().press("Enter");
     assert.equal(await at(page), next);
-  } finally {
-    await app.close();
-  }
-});
+  }),
+);
+
+void test("a list scrolled to its end that gets shorter moves its rows too", LIMIT, () =>
+  withRows("end", async (page) => {
+    await rows(page).last().scrollIntoViewIfNeeded();
+    const [x, y] = await middle(page, JOBS.length - 1);
+    const [last, before] = [await row(page, -1), await row(page, -2)];
+    // The last one was sent, so the one over it slides down to the end of the list.
+    await becomes(page, last, "applied");
+    await until("the shorter list", async () => (await row(page, -1)) === before || undefined);
+    await page.mouse.click(x, y);
+    assert.equal(await at(page), "#applications");
+    await page.clock.runFor(500);
+    await page.mouse.click(x, y);
+    assert.equal(await at(page), before);
+  }),
+);
+
+void test("a scroll moves the rows for the person, who can press one at once", LIMIT, () =>
+  withRows("scroll", async (page) => {
+    const [x, y] = await middle(page, 0);
+    await page.mouse.move(x, y);
+    await page.mouse.wheel(0, 100);
+    const list = working(page).locator(".working-list");
+    await until(
+      "the scroll",
+      async () => (await list.evaluate((one) => one.scrollTop)) > 0 || undefined,
+    );
+    const under = await page.evaluate(
+      ([left, top]) => document.elementFromPoint(left, top)?.closest("a")?.getAttribute("href"),
+      [x, y] as const,
+    );
+    // Another application changes in its place, which draws the list again.
+    await becomes(page, await row(page, 0), "ready");
+    await page.mouse.click(x, y);
+    assert.equal(await at(page), under);
+  }),
+);
+
+void test(
+  "neither a press that opened nothing nor a lone Shift makes the next move the person's",
+  LIMIT,
+  () =>
+    withRows("input", async (page) => {
+      const [x, y] = await middle(page, 0);
+      await lastComesFirst(page);
+      // They let go of it over the page.
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(SIZE.width / 2, SIZE.height / 2);
+      await page.mouse.up();
+      await lastComesFirst(page);
+      await page.mouse.click(x, y);
+      assert.equal(await at(page), "#applications");
+      await page.clock.runFor(1000);
+      await page.keyboard.press("Shift");
+      await lastComesFirst(page);
+      await page.mouse.click(x, y);
+      assert.equal(await at(page), "#applications");
+    }),
+);
 
 after(() => {
   neverInFront();

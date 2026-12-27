@@ -405,6 +405,12 @@ svg.text-attention {
   mask-composite: intersect;
 }
 
+/* A row that moved under the pointer a moment before (frame/shift-guard.ts). The keys still reach it. */
+[data-moved],
+[data-moved] * {
+  pointer-events: none !important;
+}
+
 :lang(ar) {
   letter-spacing: 0;
   line-height: 1.6;
