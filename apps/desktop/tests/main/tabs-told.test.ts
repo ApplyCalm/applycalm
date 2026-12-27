@@ -102,6 +102,26 @@ void test("an application has no page left once its last tab beside the empty on
   assert.equal(leftEmpty(states, tab), undefined, "a page is open there again");
 });
 
+void test("a page that moved on may leave room, and one that only changed does not", () => {
+  const states: States<Tab> = new Map();
+  let heard = 0;
+  const { told } = tabTells<Tab, null>(
+    states,
+    { turned: () => undefined, pageClosed: () => (heard += 1) },
+    () => undefined,
+  );
+  const shows = (visit: number, title = "") => {
+    const now = state([AGENTS]);
+    const tabs = now.tabs.map((one) => ({ ...one, visit, title }));
+    told(tab, { state: { ...now, tabs }, page: null });
+  };
+  shows(1);
+  shows(1, "Apply");
+  assert.equal(heard, 0);
+  shows(2);
+  assert.equal(heard, 1);
+});
+
 void test("a phone hears of no first tab whose page the person closed", () => {
   const both = state([AGENTS, OPENED], 1);
   assert.equal(withPages(both), both);

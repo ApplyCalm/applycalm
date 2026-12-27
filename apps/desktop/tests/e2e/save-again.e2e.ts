@@ -6,13 +6,13 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
+import { setImmediate } from "node:timers/promises";
 import { DATABASE_FILE } from "@applycalm/core/storage";
 import type { Locator, Page } from "playwright-core";
 import { freshFolder, LIMIT, setPageSize, shown, startApp, STEP_MS, watchFront } from "./app.ts";
 import { keepSent, PLANNER, SENT } from "./follow-ups-steps.ts";
 import { isolated } from "../../src/renderer/format.ts";
 import { messagesOf, type Say } from "./messages.ts";
-import { until } from "./until.ts";
 
 const neverInFront = watchFront();
 const shots = join(import.meta.dirname, "../../dist/e2e/save-again");
@@ -73,7 +73,11 @@ async function fails(looking: Looking, words: string, role: string, press: () =>
 /** The same, and Try again fails once more and then saves it, with the focus given back. */
 async function failsThenSaves(
   looking: Looking,
-  { words, role }: { readonly words: string; readonly role: string },
+  {
+    words,
+    role,
+    focus,
+  }: { readonly words: string; readonly role: string; readonly focus: Locator },
   press: () => Promise<unknown>,
   saved: () => Promise<boolean>,
 ) {
@@ -89,14 +93,24 @@ async function failsThenSaves(
   await again.click();
   await shown(notice, { state: "detached", timeout: STEP_MS });
   assert.equal(await saved(), true, `${words} was not saved`);
-  await focusStays(page);
+  await focusOn(page, focus);
 }
 
-/** The focus went with no button into nowhere. */
-const focusStays = (page: Page) =>
-  until("something with the focus", () =>
-    page.evaluate(() => (document.activeElement === document.body ? undefined : true)),
-  );
+/** Waits until `control` has the focus, which went with no button into nowhere. */
+async function focusOn(page: Page, control: Locator) {
+  const deadline = Date.now() + STEP_MS;
+  const has = async (): Promise<void> => {
+    if ((await control.count()) > 0) {
+      const focused = await control.evaluate((one) => one === document.activeElement);
+      if (focused) return;
+    }
+    const now = await page.evaluate(() => document.activeElement?.outerHTML.slice(0, 200));
+    if (Date.now() > deadline) throw new Error(`The focus was on ${now}`);
+    await setImmediate();
+    await has();
+  };
+  await has();
+}
 
 const stateOf = (page: Page, id: string) =>
   page.evaluate(
@@ -121,16 +135,19 @@ const SECOND = "Billing Analyst";
 async function onRecords(looking: Looking, id: string, sent: string) {
   const { page, say } = looking;
   const record = await recordOf(page, id);
-  const press = (words: string) => record.getByRole("button", { name: say(words) }).click();
+  const button = (words: string) => record.getByRole("button", { name: say(words) });
+  const press = (words: string) => button(words).click();
+  // A list's choice went with its list, and the row of this one is in no list of the sidebar.
+  const current = page.locator("[data-part=sidebar] a[aria-current=page]");
   await failsThenSaves(
     looking,
-    { words: "notSaved.pinned", role: FIRST },
+    { words: "notSaved.pinned", role: FIRST, focus: button("record.unpin") },
     () => press("record.pin"),
     async () => (await stateOf(page, id))?.pinned === true,
   );
   await failsThenSaves(
     looking,
-    { words: "notSaved.snoozed", role: FIRST },
+    { words: "notSaved.snoozed", role: FIRST, focus: current },
     async () => {
       await record.getByRole("combobox", { name: say("record.snooze") }).click();
       await page.getByRole("option", { name: say("record.snoozeTomorrow") }).click();
@@ -139,14 +156,14 @@ async function onRecords(looking: Looking, id: string, sent: string) {
   );
   await failsThenSaves(
     looking,
-    { words: "notSaved.settled", role: FIRST },
+    { words: "notSaved.settled", role: FIRST, focus: button("record.unsettle") },
     () => press("record.settle"),
     async () => typeof (await stateOf(page, id))?.settledAt === "string",
   );
   const other = await recordOf(page, sent);
   await failsThenSaves(
     looking,
-    { words: "notSaved.followUp", role: SENT.roleTitle ?? "" },
+    { words: "notSaved.followUp", role: SENT.roleTitle ?? "", focus: current },
     async () => {
       await other.getByRole("combobox", { name: say("followUp.set") }).click();
       await page.getByRole("option").first().click();
@@ -178,7 +195,7 @@ async function inRowMenu(looking: Looking, id: string, search: string) {
     notice.getByRole("button", { name: say("errors.dismiss") }).click();
   await failsThenSaves(
     looking,
-    { words: "notSaved.moved", role: SECOND },
+    { words: "notSaved.moved", role: SECOND, focus: row },
     async () => {
       await pick("searches.move");
       await page.getByRole("option", { name: search }).click();
@@ -200,14 +217,15 @@ async function inRowMenu(looking: Looking, id: string, search: string) {
   await dismiss(newer);
   await shown(older);
   await dismiss(older);
-  await focusStays(page);
+  await focusOn(page, row);
   takesAgain(userData);
-  await asksEachTime(looking, pick, dismiss);
+  await asksEachTime(looking, id, pick, dismiss);
 }
 
 /** Archive and Delete ask before each try, also the one after a failure. */
 async function asksEachTime(
   looking: Looking,
+  id: string,
   pick: (words: string) => Promise<void>,
   dismiss: (notice: Locator) => Promise<void>,
 ) {
@@ -218,8 +236,18 @@ async function asksEachTime(
     await pick("commands.archive");
     await says("commands.archive");
   });
-  await dismiss(archived);
   takesAgain(userData);
+  await archived.getByRole("button", { name: say("run.tryAgain") }).click();
+  await shown(asked.getByText(say("commands.archiveTitle"), { exact: true }));
+  const status = () =>
+    page.evaluate(
+      async (key) =>
+        (await window.applycalm.listApplications()).find((one) => one.id === key)?.status,
+      id,
+    );
+  await says("commands.cancel");
+  assert.equal(await status(), "inProgress", "the question archives nothing");
+  await dismiss(archived);
   const deleted = await fails(looking, "notSaved.deleted", SECOND, async () => {
     await pick("commands.deleteAsk");
     await says("commands.delete");

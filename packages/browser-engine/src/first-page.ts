@@ -2,6 +2,7 @@ import type { BrowserWindow, WebContents } from "electron";
 import { lookOf, setLook } from "./look.ts";
 import { ownLoad } from "./own-load.ts";
 import { opensPage, pageEmptied } from "./page-owners.ts";
+import { forgetStarted } from "./page-started.ts";
 
 type Failure = { readonly failed: "ERR_FAILED" | "ERR_TIMED_OUT" };
 const starting = new WeakMap<WebContents, Promise<void | Failure>>();
@@ -81,9 +82,10 @@ const leave = (event: Electron.Event) => event.preventDefault();
 
 /**
  * Puts `page` back as it was before its first page, with no history to go back to, as its
- * application was deleted. A page that asks to stay has no say in that.
+ * application was deleted. A page that asks to stay has no say in that. Once `over` aborts it stays as
+ * it is, and this fails.
  */
-export async function emptyPage(page: WebContents): Promise<void> {
+export async function emptyPage(page: WebContents, over?: AbortSignal): Promise<void> {
   // Marked as it commits: the tab reports while it loads, and a page still there is not blank.
   const commit = (_event: unknown, url: string) => {
     // The site's own page can still come before the empty one.
@@ -91,12 +93,20 @@ export async function emptyPage(page: WebContents): Promise<void> {
     blank.add(page);
     page.navigationHistory.clear();
     pageEmptied(page);
+    forgetStarted(page);
   };
   page.on("will-prevent-unload", leave);
   page.prependListener("did-navigate", commit);
+  const { promise: late, reject } = Promise.withResolvers<never>();
+  const stop = () => {
+    if (!page.isDestroyed()) page.stop();
+    reject(over?.reason);
+  };
+  over?.addEventListener("abort", stop, { once: true });
   try {
-    await ownLoad(page, EMPTY);
+    await Promise.race([ownLoad(page, EMPTY), late]);
   } finally {
+    over?.removeEventListener("abort", stop);
     page.off("will-prevent-unload", leave);
     page.off("did-navigate", commit);
   }

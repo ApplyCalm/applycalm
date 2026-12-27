@@ -4,6 +4,7 @@
 // is the owner's to read line by line (rule 28). Tested on real tabs in
 // apps/desktop/tests/e2e/phone-press.e2e.ts, phone-forms.e2e.ts and phone-windows.e2e.ts.
 import type { WebContents } from "electron";
+import { markStarted } from "./page-started.ts";
 import { agentDrivesTab, countsOnceHeard, textEndsPresses, turnsOf } from "./presses.ts";
 import {
   type Command,
@@ -279,8 +280,11 @@ function strokeOf(character: string): Stroke {
 }
 
 /** Puts `text` in the field with the focus, with no key. */
-const inserts = (page: WebContents, { session }: Frame, text: string) =>
-  goes(page, { method: "Input.insertText", params: { text }, session });
+function inserts(page: WebContents, { session }: Frame, text: string) {
+  // No key tells the app that they typed here.
+  markStarted(page);
+  return goes(page, { method: "Input.insertText", params: { text }, session });
+}
 
 /** The field with the focus, and what stands before its caret, or all of it where the field does not
  * say where that is, as one for an email address. */

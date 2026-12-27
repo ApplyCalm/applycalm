@@ -14,8 +14,29 @@ export interface OpenPage {
   readonly started: () => boolean;
   /** Whether a form the person sent from it has no answer yet, which closing it drops. */
   readonly sending: () => boolean;
-  /** Closes it, and gives whether its tab stays with no page. */
-  readonly close: () => Promise<boolean>;
+  /** The person used it, which takes the page they gave back from the waiting line. */
+  readonly used: () => void;
+  /** Closes it, and gives whether its tab stays with no page. It fails once `over` aborts. */
+  readonly close: (over: AbortSignal) => Promise<boolean>;
+}
+
+/** How long a page may take to close. No turn starts meanwhile, and one that hangs never ends. */
+export const CLOSE_LIMIT_MS = 5000;
+
+/** Closes `page` within the limit, also when nothing hears that it is over. */
+async function closed(page: OpenPage): Promise<boolean> {
+  const over = new AbortController();
+  const { promise: late, reject } = Promise.withResolvers<never>();
+  const timer = setTimeout(() => {
+    const reason = new Error("The page did not close in time");
+    over.abort(reason);
+    reject(reason);
+  }, CLOSE_LIMIT_MS);
+  try {
+    return await Promise.race([page.close(over.signal), late]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export interface PageClosing {
@@ -53,8 +74,11 @@ export function pageClosing(runs: Turns, starting: OneAtATime): PageClosing {
         if (yesTo !== null && yesTo !== visit) return "moved";
         const application = tabOwners.ownerOf(tab);
         // A fill works in the first tab, so one asked for before this press takes no tab after it.
-        if (application !== undefined && !tabOwners.isChild(tab)) barMoved(runs, application);
-        if (await page.close()) tabOwners.emptied(tab);
+        if (application !== undefined && !tabOwners.isChild(tab)) {
+          barMoved(runs, application);
+          page.used();
+        }
+        if (await closed(page)) tabOwners.emptied(tab);
         if (application !== undefined) changed(application);
         return "closed";
       }),

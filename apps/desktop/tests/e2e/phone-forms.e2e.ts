@@ -31,6 +31,7 @@ void test("the phone's text fills search boxes and every kind of code field", LI
       city: { words: ["Hill, Testland"], holds: "Hill, Testland" },
       school: { words: ["Orchard Lane College"], holds: "Orchard Lane College" },
     },
+    marks: true,
   });
 });
 

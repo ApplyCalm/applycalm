@@ -330,6 +330,42 @@ for (const [language, appearance] of LOOKS)
   );
 
 void test(
+  "the question about a page that still loads stays until it is answered",
+  LIMIT,
+  async () => {
+    const app = await startApp(freshFolder("close-slow"), { language: "en", appearance: "light" });
+    const { page } = app;
+    const say = messagesOf("en");
+    const address = forms.pageUrl("popups");
+    const slow = new URL("/slow-form", address).href;
+    try {
+      await goesTo(page, say, address);
+      await shown(strip(page, say).getByText(LINKS), { timeout: STEP_MS });
+      const tab = tabPage(app, address);
+      await tab.route("**/never", () => Promise.withResolvers<void>().promise);
+      await tab.route("**/slow-form", (route) =>
+        route.fulfill({
+          contentType: "text/html",
+          body: '<title>Slow form</title><label>Name <input /></label><img src="/never" alt="" />',
+        }),
+      );
+      await goesTo(page, say, slow);
+      await shown(strip(page, say).getByText("Slow form"), { timeout: STEP_MS });
+      await tab.getByLabel("Name").click();
+      await tab.getByLabel("Name").fill("Rana");
+      await closeOf(page, say).click();
+      await shown(asks(page), { timeout: STEP_MS });
+      await untilShows(page, 0);
+      assert.equal(await asks(page).count(), 1);
+      await saysYes(page, say);
+      await untilEmpty(page, say);
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+void test(
   "a page the person only opened closes at once, and one it opened takes its place",
   LIMIT,
   async () => {

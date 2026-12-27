@@ -1,4 +1,6 @@
 import type { TabOwner } from "@applycalm/browser-engine/owner";
+import { startedIn } from "@applycalm/browser-engine/page-started";
+import { tabOwners } from "@applycalm/browser-engine/tab-owners";
 import { pauseQuestions } from "@applycalm/core/questions";
 import { tabWithPerson } from "@applycalm/core/resume";
 import { Effect } from "effect";
@@ -95,7 +97,7 @@ export function pageLetGo({ quitting }: Pick<Runs, "quitting">, application: num
 
 /**
  * Whether no other application's turn may use the tab of `application`: a fill worked on its page,
- * the person has it, or it holds a form.
+ * the person has it, it holds a form, or someone began one there.
  */
 export const holdsPage = (
   runs: Pick<Runs, "quitting" | "driven" | "options">,
@@ -103,7 +105,8 @@ export const holdsPage = (
 ): boolean =>
   waits.get(runs.quitting)?.has(application) === true ||
   runs.driven.has(application) ||
-  runs.options.heldForms(application).size > 0;
+  runs.options.heldForms(application).size > 0 ||
+  [...tabOwners.tabsOfOwner(application)].some(startedIn);
 
 export interface FillOwner extends TabOwner {
   readonly refused: (reason: "button" | "post") => Promise<void>;

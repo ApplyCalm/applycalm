@@ -23,7 +23,10 @@ export type Tells<T extends Told = BrowserTab, P = WebContents> = (tab: T, on: O
 interface Hearing {
   /** Hears each change of any tabs. */
   readonly turned: () => void;
-  /** Hears that a page closed, and of the application it left with no page, if it did. */
+  /**
+   * Hears that a page closed or made way for another, so a form there holds its tab no more, and of
+   * the application a close left with no page, if it did.
+   */
   readonly pageClosed: (left?: number) => void;
 }
 
@@ -50,8 +53,9 @@ export function tabTells<T extends Told, P = WebContents>(
     states.set(tab, on.state);
     passes(tab, on);
     turned();
-    const fewer = on.state.tabs.length < tabs.length;
-    if (fewer || (on.state.emptied && !emptied)) pageClosed(leftEmpty(states, tab));
+    const now = new Map(on.state.tabs.map(({ id, visit }) => [id, visit]));
+    const gone = tabs.some(({ id, visit }) => now.get(id) !== visit);
+    if (gone || (on.state.emptied && !emptied)) pageClosed(leftEmpty(states, tab));
   };
   const close = (tab: T) => {
     states.delete(tab);

@@ -20,23 +20,37 @@ export const besideOf = (tabs: ClosableTabs, index: number): number =>
   isEmptied(tabs) ? Math.min(index, tabs.views.length - 1) : 0;
 
 /** Closes the page of the first tab, as a browser closes a tab, and shows the one beside it. */
-async function emptyFirst(tabs: ClosableTabs, report: () => void): Promise<void> {
+async function emptyFirst(
+  tabs: ClosableTabs,
+  report: () => void,
+  over?: AbortSignal,
+): Promise<void> {
   const page = tabs.views[0] && pageOf(tabs.views[0]);
   if (page === undefined || page.isDestroyed()) return;
   // Set first, as the person can ask for another address before the page is gone.
   tabs.closed = true;
-  await emptyPage(page).catch((cause: unknown) => {
-    // That address takes the empty page's place, and the old page is gone all the same.
-    if (tabs.closed) throw cause;
+  await emptyPage(page, over).catch((cause: unknown) => {
+    // An address asked for meanwhile takes the empty page's place.
+    if (!tabs.closed) return;
+    tabs.closed = false;
+    throw cause;
   });
   if (tabs.shown === 0) tabs.shown = besideOf(tabs, 1);
   arrange(tabs);
   report();
 }
 
-/** Closes the page `id`, with its tab when a page opened that. */
-export async function closePage(tabs: ClosableTabs, id: number, report: () => void): Promise<void> {
+/**
+ * Closes the page `id`, with its tab when a page opened that. A first page not gone once `over`
+ * aborts stays, and this fails.
+ */
+export async function closePage(
+  tabs: ClosableTabs,
+  id: number,
+  report: () => void,
+  over?: AbortSignal,
+): Promise<void> {
   const [first, ...others] = tabs.views.map(pageOf);
-  if (first?.id === id) await emptyFirst(tabs, report);
+  if (first?.id === id) await emptyFirst(tabs, report, over);
   else others.find((page) => page?.id === id)?.close();
 }

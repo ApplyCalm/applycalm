@@ -2,6 +2,7 @@
 // at a time, in the search boxes and code fields of the form copies. The agent's reader stays on
 // the tab, so a window that never shows takes the text as phone-windows.e2e.ts says.
 import { navigateTab } from "@applycalm/browser-engine/navigate";
+import { startedOn } from "@applycalm/browser-engine/page-started";
 import type { WebContents } from "electron";
 import { debuggerKeys, DRAWN, middleOf, phones, scrollsTo, types } from "./tab-phone.ts";
 import { inPage, pressesOf, type Run, type Tab } from "./tab-press.ts";
@@ -113,6 +114,15 @@ async function codesBy({ page, reader, run }: Tab, sends: Sends) {
   return inPage(page, HELD);
 }
 
+/** Whether text with a space, which goes in with no key, counts as a form the person began. */
+async function marks({ page, reader, run }: Tab): Promise<boolean> {
+  await navigateTab(page, reader, `${run.page}?by=marks`, { kind: "job-link" });
+  await inPage(page, `${one("#whole")}.focus(); null`);
+  if (startedOn(page)) throw new Error("The form was started before any text");
+  await phones(page, { kind: "text", text: " " });
+  return startedOn(page);
+}
+
 async function textIn(tab: Tab) {
   return {
     atOnce: await codesBy(tab, atOnce),
@@ -120,6 +130,7 @@ async function textIn(tab: Tab) {
     asKeys: await codesBy(tab, asKeys),
     byPhone: await codesBy(tab, byPhone),
     searches: await searchesOf(tab),
+    marks: await marks(tab),
   };
 }
 
