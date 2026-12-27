@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import { startFormServer } from "../forms/server.ts";
 import { freshFolder, LIMIT } from "./app.ts";
-import { moreInHost } from "./tab-host-run.ts";
+import { moreInHost, moreTurnsInHost } from "./tab-host-run.ts";
 
 const forms = await startFormServer();
 after(() => forms.close());
@@ -18,6 +18,9 @@ const ENOUGH = { refused: "enough_shown" };
 
 const all = (names: readonly string[], answer: unknown) =>
   Object.fromEntries(names.map((name) => [name, answer]));
+
+/** What the site got that was more than a question. */
+const written = () => forms.requests.filter(({ method }) => method !== "GET");
 
 const REFUSED = {
   others: all(
@@ -53,9 +56,18 @@ const REFUSED = {
     "Load more openings": { refused: "nothing_more" },
     "View next page": PERSONS,
     "Next results": ONLY,
+    // In a group its page switched off.
+    "Load more positions": { refused: "nothing_more" },
+    // One a person can hardly see over Apply, one over a long card, and one in an unseen frame.
+    "Show more job results": ONLY,
+    "Load more job results": ONLY,
+    "Show more vacancies": ONLY,
+    // One that unfolds a text, and one that unfolds a card.
+    "Show more": ONLY,
+    "See more": ONLY,
   },
   // Something with no words lies over it, so no press would reach it.
-  covered: true,
+  covered: { failed: "Timeout 5000ms exceeded." },
   acts: [ONLY, ONLY, ONLY, ONLY, { refused: "unknown_element" }],
   elsewhere: OFF_SITE,
 };
@@ -68,18 +80,44 @@ void test(
     const seen = await moreInHost(freshFolder("more"), page);
     assert.deepEqual(seen, {
       shows: {
-        answers: all(["Load more", "Show more jobs", "المزيد من الوظائف", "4"], ACTED),
-        jobs: 5,
-        pressed: ["loads", "untyped", "built", "numbered"],
+        answers: {
+          ...all(["Load more", "Show more jobs", "المزيد من الوظائف", "4"], ACTED),
+          // Its page opened a box, which ApplyCalm closed.
+          "View more results": { ...ACTED, openedBox: true },
+        },
+        jobs: 7,
+        pressed: ["loads", "untyped", "built", "numbered", "parts"],
       },
       refuses: REFUSED,
       refusedPressed: [],
+    });
+    assert.deepEqual(written(), []);
+  },
+);
+
+void test(
+  "a turn that looks for jobs ends at its limit, moves no page of the person's and sends nothing",
+  LIMIT,
+  async () => {
+    const page = forms.pageUrl("job-list");
+    const seen = await moreTurnsInHost(freshFolder("more-turns"), page);
+    assert.deepEqual(seen, {
       ends: {
         answers: [ACTED, ACTED, ENOUGH],
         taken: { refused: "persons_tab" },
         over: "The turn has ended.",
         pressed: ["loads", "loads"],
       },
+      moves: {
+        taken: [{ refused: "persons_tab" }, 0],
+        other: [ONLY, 0],
+        enough: [ENOUGH, 0],
+        // One it lets through is shown first.
+        pressed: [ACTED, true],
+      },
+      keeps: { before: true, answer: { refused: "persons_tab" }, after: true },
+      // Both the page and the frame have to be on a site the person asked the agent to read.
+      framed: [OFF_SITE, OFF_SITE, ACTED],
       sends: {
         said: [
           { answer: POSTED, sites: [new URL(page).host], stays: "/job-list" },
@@ -89,12 +127,12 @@ void test(
       },
       opens: [
         [ACTED, "/job-list?page=2"],
+        [ACTED, "/job-list?page=5"],
         [ACTED, "/job-list?page=3"],
         [OFF_SITE, "/account"],
       ],
       leaves: { left: OFF_SITE, live: PERSONS },
     });
-    const sent = forms.requests.filter(({ method }) => method !== "GET");
-    assert.deepEqual(sent, []);
+    assert.deepEqual(written(), []);
   },
 );

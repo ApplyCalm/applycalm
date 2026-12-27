@@ -3,18 +3,21 @@
 // (AGENTS.md, rule 28).
 import { Schema } from "effect";
 import type { ElementHandle } from "playwright-core";
-import { drawnAtFile } from "./drawn-file.ts";
 import type { MoreControl } from "./guard/more.ts";
+import { isAfterList } from "./more-list.ts";
 import { type Css, cssOnPage, type Kit, kitOnPage } from "./written.ts";
 
 const DIALOG =
   'dialog, [popover], [role~="dialog" i], [role~="alertdialog" i], [aria-modal="true" i]';
+// Under half of its strength a control reads as switched off, or as the thing under it.
+const FAINTEST = 0.5;
 const OFF = ':disabled, [aria-disabled="true" i]';
 
 const Around = Schema.Struct({
   inForm: Schema.Boolean,
   inDialog: Schema.Boolean,
   off: Schema.Boolean,
+  visible: Schema.Boolean,
   labels: Schema.Array(Schema.String),
   /** The words on the control itself, or null when the page kept some part from being read. */
   own: Schema.NullOr(Schema.Array(Schema.String)),
@@ -27,10 +30,11 @@ interface Asked {
   readonly css: Css;
   readonly dialog: string;
   readonly off: string;
+  readonly faintest: number;
 }
 
 /** What stands around `node`, through slots and out of shadow roots, and the words on it. */
-function aroundOnPage(node: unknown, { kit, css, dialog, off }: Asked): unknown {
+function aroundOnPage(node: unknown, { kit, css, dialog, off, faintest }: Asked): unknown {
   const { call, listOf, labelledBy, state } = kit;
   const is = (element: unknown, selector: string) =>
     call("Element", "matches", element, selector) === true;
@@ -39,6 +43,13 @@ function aroundOnPage(node: unknown, { kit, css, dialog, off }: Asked): unknown 
     const host = call("Node", "nodeType", root) === 11 ? call("ShadowRoot", "host", root) : null;
     const slot = call("Element", "assignedSlot", element);
     return slot ?? call("Node", "parentElement", element) ?? host;
+  };
+  const styleOf = (element: unknown, name: string): string => {
+    const computed: unknown = Reflect.get(globalThis, "getComputedStyle");
+    const styles: unknown =
+      typeof computed === "function" ? Reflect.apply(computed, globalThis, [element]) : undefined;
+    state.unread ||= typeof styles !== "object" || styles === null;
+    return String(call("CSSStyleDeclaration", "getPropertyValue", styles, name));
   };
   const around: unknown[] = [];
   for (let at = outOf(node); at !== null && at !== undefined && !state.unread; at = outOf(at)) {
@@ -57,10 +68,25 @@ function aroundOnPage(node: unknown, { kit, css, dialog, off }: Asked): unknown 
     is(node, "input") ? call("HTMLInputElement", "value", node) : "",
     ...all.flatMap((each) => ["::before", "::after"].map((one) => css(each, one).words)),
   ];
+  const line = [node, ...around];
+  const strength = line.reduce((so: number, one) => so * Number(styleOf(one, "opacity")), 1);
+  const cut = (one: unknown) =>
+    styleOf(one, "clip-path") !== "none" ||
+    styleOf(one, "clip") !== "auto" ||
+    styleOf(one, "mask-image") !== "none" ||
+    styleOf(one, "filter").includes("opacity");
+  const drawn = { opacityProperty: true, visibilityProperty: true };
   return {
+    // Words of a colour that lets all through show nothing either.
+    visible:
+      call("Element", "checkVisibility", node, drawn) === true &&
+      strength >= faintest &&
+      !line.some(cut) &&
+      !/^rgba\(.*, 0\)$/.test(styleOf(node, "color")),
     inForm: around.some((each) => is(each, "form")),
-    inDialog: [node, ...around].some((each) => is(each, dialog)),
-    off: is(node, off),
+    inDialog: line.some((one) => is(one, dialog)),
+    // What a group is switched off for, its buttons are too.
+    off: line.some((one) => is(one, off)),
     labels: labels.filter((each) => typeof each === "string"),
     own: state.unread ? null : own.filter((each) => typeof each === "string"),
   };
@@ -72,7 +98,13 @@ async function aroundOf(element: ElementHandle): Promise<typeof Around.Type> {
     const css = await element.evaluateHandle(cssOnPage, kit);
     try {
       return readAround(
-        await element.evaluate(aroundOnPage, { kit, css, dialog: DIALOG, off: OFF }),
+        await element.evaluate(aroundOnPage, {
+          kit,
+          css,
+          dialog: DIALOG,
+          off: OFF,
+          faintest: FAINTEST,
+        }),
       );
     } finally {
       await css.dispose();
@@ -100,19 +132,25 @@ async function aroundFrames(element: ElementHandle): Promise<(typeof Around.Type
   return found;
 }
 
-/** What the guard reads of `element` for a turn that looks for jobs, past what every act reads. */
+/**
+ * What the guard reads of `element` for a turn that looks for jobs, past what every act reads. It
+ * moves nothing on the page, so `shows` holds the words on the control itself alone (drawnAtFile).
+ */
 export async function moreOnPage(
   element: ElementHandle,
-): Promise<Pick<MoreControl, "inForm" | "inDialog" | "off" | "labels" | "shows">> {
+): Promise<
+  Pick<MoreControl, "inForm" | "inDialog" | "off" | "visible" | "afterList" | "labels" | "shows">
+> {
   const stands = await aroundOf(element);
   const all = [stands, ...(await aroundFrames(element))];
   const unread = all.some(({ own }) => own === null);
-  const drawn = await drawnAtFile(element);
   return {
-    off: stands.off,
     labels: stands.labels,
+    afterList: await isAfterList(element),
+    off: all.some(({ off }) => off),
+    visible: all.every(({ visible }) => visible),
     inForm: all.some(({ inForm }) => inForm),
     inDialog: all.some(({ inDialog }) => inDialog),
-    shows: unread || drawn === "unread" ? "unread" : [...(stands.own ?? []), ...drawn],
+    shows: unread ? "unread" : (stands.own ?? []),
   };
 }

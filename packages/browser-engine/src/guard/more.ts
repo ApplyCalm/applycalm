@@ -11,6 +11,10 @@ export interface MoreControl extends Element {
   readonly inDialog: boolean;
   /** Whether the page switched it off, as it does Next on its last page. */
   readonly off: boolean;
+  /** Whether a person can see it: nothing fades, clips or hides it, its frame or what holds them. */
+  readonly visible: boolean;
+  /** Whether it stands right after a list of links, as a list's own button does. */
+  readonly afterList: boolean;
   /** The labels of what stands around it, a pager's among them. */
   readonly labels: readonly string[];
   /** The words a person sees on it and in its place, or `unread` when the page kept them back. */
@@ -20,8 +24,10 @@ export interface MoreControl extends Element {
 }
 
 export interface MoreContext {
-  /** The address of the page the tab shows, or of the frame that holds the control. */
+  /** The address of the page or the frame that holds the control. */
   readonly page: string;
+  /** The address of the page the tab shows, which may hold that frame. */
+  readonly tab: string;
   /** The addresses of the sites the person asked the agent to read. */
   readonly sites: readonly string[];
   /** Whether the page tells its site things over a socket, which no hold of layer 3 can stop. */
@@ -51,8 +57,9 @@ const refuse = (reason: MoreRefusal): MoreDecision => ({ verdict: "refuse", reas
 const NEEDS_HUMAN: MoreDecision = { verdict: "handoff", reason: "button_needs_human" };
 
 /** Whether `control` shows more of the list by its whole name, and shows the person no other words. */
-function isMore({ name, labels, shows }: MoreControl): boolean {
-  return showsMore(name, labels.some(isPager)) && shows !== "unread" && shows.every(saysNoMore);
+function isMore({ name, labels, afterList, shows }: MoreControl): boolean {
+  const inPager = labels.some(isPager);
+  return showsMore(name, { inPager, afterList }) && shows !== "unread" && shows.every(saysNoMore);
 }
 
 /** Whether a press on `control` is a plain click, which sends no form by itself. */
@@ -69,14 +76,16 @@ const unhashed = (address: string): string => address.split("#", 1)[0] ?? addres
 export function decideMore(
   act: Act,
   control: MoreControl | undefined,
-  { page, sites, bySocket, pressed, most }: MoreContext,
+  { page, tab, sites, bySocket, pressed, most }: MoreContext,
 ): MoreDecision {
   if (act.kind !== "click") return refuse("only_shows_more");
   if (control === undefined) return refuse("unknown_element");
   const { leadsTo } = control;
-  if (!isMore(control) || control.inDialog) return refuse("only_shows_more");
+  if (!isMore(control) || !control.visible || control.inDialog) return refuse("only_shows_more");
   if (leadsTo !== undefined && !onConfirmedSite(leadsTo, [page])) return refuse("only_shows_more");
-  if (!onConfirmedSite(page, sites)) return { verdict: "handoff", reason: "site_not_confirmed" };
+  // A listed list in a page that is not listed is no list the person asked the agent to read.
+  if (![page, tab].every((one) => onConfirmedSite(one, sites)))
+    return { verdict: "handoff", reason: "site_not_confirmed" };
   if (control.off) return refuse("nothing_more");
   // Asked this way round, so a limit that is no number allows none.
   if (!(pressed < Math.min(most, MOST_PRESSES))) return refuse("enough_shown");

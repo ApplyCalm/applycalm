@@ -80,12 +80,14 @@ interface Drawn {
   readonly isHidden: (element: unknown) => boolean;
   readonly valued: string;
   readonly most: number;
+  /** Whether a longer text there leaves the words unread, or counts for nothing. */
+  readonly strict: boolean;
 }
 
 /** The words of what the page draws at `field`, or null when it kept them from being read. */
 function wordsOnPage(
   field: unknown,
-  { kit, place, css, isHidden, valued, most }: Drawn,
+  { kit, place, css, isHidden, valued, most, strict }: Drawn,
 ): unknown[] | null {
   const { call, listOf, state } = kit;
   const seen = { opacityProperty: true, visibilityProperty: true };
@@ -105,16 +107,18 @@ function wordsOnPage(
       ...["::before", "::after"].map((one) => css(element, one).words),
     ];
     // What a large element holds just here is judged by itself.
-    return place.around.has(element)
-      ? words
-      : words.filter((one) => typeof one === "string" && one.split(/\s+/).length <= most);
+    if (place.around.has(element)) return words;
+    const short = words.filter((one) => typeof one === "string" && one.split(/\s+/).length <= most);
+    state.unread ||= strict && words.some((one) => typeof one === "string" && !short.includes(one));
+    return short;
   };
   const words = place.roots
     .flatMap((root) => {
       const kind = call("Node", "nodeType", root) === 11 ? "DocumentFragment" : "Document";
       return listOf(call(kind, "querySelectorAll", root, "*"));
     })
-    .filter((each) => each !== field && place.isThere(each))
+    // What stands inside a control is its own, and is read as a whole. A file field holds nothing.
+    .filter((each) => call("Node", "contains", field, each) !== true && place.isThere(each))
     .filter((each) => call("Element", "checkVisibility", each, seen) === true && !isHidden(each))
     .flatMap(wordsOf);
   return state.unread ? null : words.filter((each) => typeof each === "string");
@@ -123,9 +127,13 @@ function wordsOnPage(
 /**
  * The words of what the page draws under, over and around `field`, a file field a person can see or
  * could, no further than the field reaches, and nothing behind the ground it lies on. `unread` when
- * the page kept them from the guard.
+ * the page kept them from the guard. A text too long for a button's counts for nothing there, or
+ * leaves them `unread` when `strict`.
  */
-export async function drawnAtFile(field: ElementHandle): Promise<readonly string[] | "unread"> {
+export async function drawnAtFile(
+  field: ElementHandle,
+  strict = false,
+): Promise<readonly string[] | "unread"> {
   const kit = await field.evaluateHandle(kitOnPage);
   const held: { dispose(): Promise<void> }[] = [kit];
   try {
@@ -139,7 +147,7 @@ export async function drawnAtFile(field: ElementHandle): Promise<readonly string
     held.push(isHidden);
     const css = await field.evaluateHandle(cssOnPage, kit);
     held.push(css);
-    const asked = { kit, place, css, isHidden, valued: VALUED, most: MOST_WORDS };
+    const asked = { kit, place, css, isHidden, valued: VALUED, most: MOST_WORDS, strict };
     return readWords(await field.evaluate(wordsOnPage, asked)) ?? "unread";
   } finally {
     await Promise.all(held.map((handle) => handle.dispose()));

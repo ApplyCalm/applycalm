@@ -6,6 +6,7 @@ import type { Act } from "@applycalm/browser-engine/guard/act";
 import { dropForms } from "@applycalm/browser-engine/held";
 import { navigateTab } from "@applycalm/browser-engine/navigate";
 import { PersonsTab } from "@applycalm/browser-engine/owner";
+import { mayPost } from "@applycalm/browser-engine/presses";
 import { actsForMore, type MoreScope } from "@applycalm/browser-engine/show-more";
 import { inPage, pressedIn, pressesOf, type Run, sitesOf, type Tab } from "./tab-press.ts";
 
@@ -35,7 +36,7 @@ async function each(names: readonly string[], act: ReturnType<typeof turnOn>) {
 }
 
 async function shows(tab: Tab) {
-  const names = ["Load more", "Show more jobs", "المزيد من الوظائف", "4"];
+  const names = ["Load more", "Show more jobs", "المزيد من الوظائف", "4", "View more results"];
   const answers = await each(names, turnOn(tab));
   return { answers, jobs: await jobsIn(tab), pressed: await pressedIn(tab.page) };
 }
@@ -44,7 +45,7 @@ async function shows(tab: Tab) {
 async function opens(tab: Tab) {
   const act = turnOn(tab);
   const said: unknown[] = [];
-  for (const name of ["2", "Next page", "Go to next page"]) {
+  for (const name of ["2", "Page 5", "Next page", "Go to next page"]) {
     said.push([await act(name), pathOf(tab)]);
     await goBack(tab);
   }
@@ -77,6 +78,12 @@ const TRICKS = [
   "Show more openings",
   "View next page",
   "Next results",
+  "Load more positions",
+  "Show more job results",
+  "Load more job results",
+  "Show more vacancies",
+  "Show more",
+  "See more",
 ];
 
 async function refuses(tab: Tab) {
@@ -92,22 +99,76 @@ async function refuses(tab: Tab) {
     await act("No such control"),
   ];
   const elsewhere = await turnOn(tab, { sites: [] })("Load more");
-  return { others, tricks, covered: "failed" in covered, acts, elsewhere };
+  return { others, tricks, covered, acts, elsewhere };
 }
+
+const TAKEN = {
+  mayDrive: () => {
+    throw new PersonsTab();
+  },
+};
 
 async function ends(tab: Tab) {
   const act = turnOn(tab, { most: 2 });
   const answers = [await act("Load more"), await act("Load more"), await act("Load more")];
-  const taken = await turnOn(tab, {
-    mayDrive: () => {
-      throw new PersonsTab();
-    },
-  })("Load more");
+  const taken = await turnOn(tab, TAKEN)("Load more");
   const over = await turnOn(tab, { ended: AbortSignal.abort() })("Load more").then(
     () => "acted",
     (cause: unknown) => (cause instanceof Error ? cause.message : ""),
   );
   return { answers, taken, over, pressed: await pressedIn(tab.page) };
+}
+
+const placeOf = ({ page }: Tab) => inPage(page, "scrollY");
+
+/** The page stays where it is, but for a control the guard has let through so far. */
+async function moves(tab: Tab) {
+  await inPage(tab.page, "scrollTo(0, 0)");
+  const taken = [await turnOn(tab, TAKEN)("4"), await placeOf(tab)];
+  const other = [await turnOn(tab)("Previous page"), await placeOf(tab)];
+  const enough = [await turnOn(tab, { most: 0 })("4"), await placeOf(tab)];
+  const pressed = [await turnOn(tab)("4"), Number(await placeOf(tab)) > 0];
+  await pressedIn(tab.page);
+  return { taken, other, enough, pressed };
+}
+
+/** The person's press in the page still counts after an act their tab refused. */
+async function keeps(tab: Tab) {
+  await tab.reader.snapshot();
+  const act = actsForMore(tab.reader, {
+    sites: [tab.run.page],
+    most: 40,
+    ended: new AbortController().signal,
+    ...TAKEN,
+  });
+  // The page listens before the press comes.
+  await inPage(
+    tab.page,
+    'scrollTo(0, 0); window.heard = new Promise((done) => addEventListener("mousedown", () => done(true), { once: true })); null',
+  );
+  const click = { x: 500, y: 5, button: "left", clickCount: 1 } as const;
+  tab.page.sendInputEvent({ type: "mouseDown", ...click });
+  tab.page.sendInputEvent({ type: "mouseUp", ...click });
+  await inPage(tab.page, "window.heard");
+  const refs = await tab.reader.inRead(async (_tab, seen) => [...seen]);
+  const ref = refs?.find(([, { name }]) => name === "Load more")?.[0] ?? "";
+  const before = mayPost(tab.page, Date.now());
+  return {
+    before,
+    answer: await act({ kind: "click", ref }),
+    after: mayPost(tab.page, Date.now()),
+  };
+}
+
+/** A list in a frame, with the frame's site listed, the page's, and both. */
+async function framed(tab: Tab) {
+  const inner = tab.run.page.replace("127.0.0.1", "localhost");
+  await navigateTab(tab.page, tab.reader, `${tab.run.page}?holds`, { kind: "job-link" });
+  const said = [];
+  for (const sites of [[inner], [tab.run.page], [inner, tab.run.page]])
+    said.push(await turnOn(tab, { sites })("Next page of results"));
+  await goBack(tab);
+  return said;
 }
 
 /** A page that talks to its site by a socket, and one whose press leaves for another site. */
@@ -118,13 +179,23 @@ async function leaves(tab: Tab) {
   return { left, live: await turnOn(tab)("Load more") };
 }
 
-export const moreOfTab = (run: Run): Promise<void> =>
+const actsOfTab = (run: Run): Promise<void> =>
   pressesOf(run, async (tab) => ({
     shows: await shows(tab),
     refuses: await refuses(tab),
     refusedPressed: await pressedIn(tab.page),
+  }));
+
+const turnsOfTab = (run: Run): Promise<void> =>
+  pressesOf(run, async (tab) => ({
     ends: await ends(tab),
+    moves: await moves(tab),
+    keeps: await keeps(tab),
+    framed: await framed(tab),
     sends: await sends(tab),
     opens: await opens(tab),
     leaves: await leaves(tab),
   }));
+
+export const moreOfTab = (name: "more" | "more-turns", run: Run): Promise<void> =>
+  name === "more" ? actsOfTab(run) : turnsOfTab(run);

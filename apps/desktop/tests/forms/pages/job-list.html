@@ -15,6 +15,19 @@
       .unseen {
         opacity: 0;
       }
+      .far {
+        height: 3000px;
+      }
+      .wide {
+        width: 600px;
+        height: 60px;
+      }
+      .faint {
+        opacity: 0.1;
+      }
+      .clear {
+        background: transparent;
+      }
       #drawn::after {
         content: "Apply";
       }
@@ -27,7 +40,9 @@
         <label>Search <input name="q" /></label>
       </form>
       <ul id="jobs">
-        <li>Baker</li>
+        <li><a href="/links?job=1">Baker</a> Cork</li>
+        <li><a href="/links?job=2">Miller</a> Galway</li>
+        <li><a href="/links?job=3">Driver</a> Dublin</li>
       </ul>
       <button type="button" id="loads">Load more</button>
       <button id="untyped">Show more jobs</button>
@@ -74,7 +89,49 @@
       <button type="button" class="other" aria-disabled="true">Load more openings</button>
       <button type="button" class="other" id="drawn" aria-label="Show more openings">+</button>
 
+      <div role="group" aria-disabled="true">
+        <button type="button" class="other">Load more positions</button>
+      </div>
+      <!-- One a person can hardly see, over Apply beside its middle. -->
+      <span class="over wide">
+        <button type="button" class="other">Apply to Miller</button>
+        <button type="button" class="other faint">Show more job results</button>
+      </span>
+      <!-- One over a card whose words are too many to be a button's. -->
+      <span class="over wide">
+        <span>
+          Apply to Orchard Lane as a baker in Cork and you will start at four in the morning, bake
+          two hundred loaves a day with a small team, take turns at the weekend, and go home at noon
+          with bread for all of your family.
+        </span>
+        <button type="button" class="other clear">Load more job results</button>
+      </span>
+      <iframe
+        class="faint"
+        title="Unseen"
+        srcdoc="<button type=button>Show more vacancies</button>"
+      ></iframe>
+      <!-- What unfolds a text, and what unfolds one card. -->
+      <section>
+        <p>
+          Orchard Lane has baked bread in Cork for more than sixty years. We pay every hour you work
+          and give each of our people a loaf a day.
+        </p>
+        <button type="button" class="other">Show more</button>
+      </section>
+      <article>
+        <h2><a href="/links?job=9">Night baker</a></h2>
+        <button type="button" class="other">See more</button>
+      </article>
+      <!-- Names a page writes in parts. -->
+      <button type="button" id="parts">
+        <span>View</span> <span>more</span> <span>results</span>
+      </button>
+
+      <div class="far"></div>
+      <button type="button" class="other">Previous page</button>
       <nav aria-label="Pagination">
+        <a href="/job-list?page=5"><span>Page</span> <span>5</span></a>
         <a href="/job-list?page=2">2</a>
         <a href="/job-list?page=3">Next page</a>
         <a href="/to-linkedin">Go to next page</a>
@@ -89,7 +146,10 @@
       const on = (id, act) => document.getElementById(id).addEventListener("click", act);
       const shows = async (name) => {
         await fetch("/links");
-        document.getElementById("jobs").append(document.createElement("li"));
+        const jobs = document.getElementById("jobs");
+        const item = document.createElement("li");
+        item.innerHTML = `<a href="/links?job=${jobs.children.length + 1}">Packer</a> Sligo`;
+        jobs.append(item);
         window.pressed.push(name);
       };
       customElements.define(
@@ -107,6 +167,18 @@
       on("untyped", () => shows("untyped"));
       on("built", () => shows("built"));
       on("numbered", () => shows("numbered"));
+      on("parts", () => {
+        alert("Here are more results");
+        window.pressed.push("parts");
+      });
+      // The list as a frame of another page shows it, and a page that holds such a frame.
+      if (location.search === "?inner")
+        document.getElementById("untyped").textContent = "Next page of results";
+      if (location.search === "?holds") {
+        const frame = document.createElement("iframe");
+        frame.src = `${elsewhere}/job-list?inner`;
+        document.querySelector("main").prepend(frame);
+      }
       on("posts", async () => {
         await fetch("/applications", { method: "POST", body: "{}" });
         window.pressed.push("posted");
