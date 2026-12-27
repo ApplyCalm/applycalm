@@ -28,6 +28,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-27 The council on [#535](https://github.com/ApplyCalm/applycalm/pull/535) found that the text of a page, with what the person typed, stayed in the app's memory after the read. It is forgotten as soon as the read or the act is over.
 - 2026-12-27 A read of a page no longer works out the same text up to twelve times, which had made it about 50% slower since 2026-12-24. Three runs of phone-turns failed on this Mac as its jobs ran on the four small cores, and pass on all cores.
 - 2026-12-27 The tests that wait for a file made by a stand-in program look for it again and again. A watch of a folder may miss it on a Mac, which stopped commits in opencode.test.ts.
 - 2026-12-27 A page opened from the site card closes with a deleted application, but not an address typed over it nor a copy's page with the same form, never shows in a new one, and the full line says that closing such a page makes room.
@@ -57,4 +58,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-27 Noted two smaller findings of the council on #526 under Next: the wrapped controls of the Codex sign-in, and a clip on a scaled part.
 - 2026-12-27 The tests of the button Tailor and fill bring it into view as the keyboard does again, and allow half a pixel for the rounding of a scroll.
 - 2026-12-27 The check of the words on a screen counts them only as far as a part's clip lets them show, as the feed clips itself under Scroll to end. It used to report words that nobody sees.
-- 2026-12-27 Four end-to-end files pass on main again. A wide choice in Settings wraps before it takes its words' room, which also mends two rows on the list of `pseudo-known.ts`. The test of a message that was not sent no longer waits 30 seconds for a lock.
