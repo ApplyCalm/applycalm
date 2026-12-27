@@ -1,0 +1,73 @@
+// The address Your turn lists for an application, and what came of the person's yes to it. Made-up
+// jobs and sites.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { answerIn, askedAddress } from "../../../src/renderer/turn/asked-address.ts";
+import type { FeedEvent, JobView } from "../../../src/shared/job.ts";
+import { at, run, view } from "../workspace/fill-view.ts";
+
+const HOST = "jobs.kestrel.example";
+const ask = {
+  kind: "site",
+  address: `https://${HOST}/apply/7`,
+  domain: HOST,
+  linked: true,
+  at: at(5),
+} as const;
+const JOB = { company: "Kestrel", sourceUrl: "https://kestrel.example/jobs/7" };
+const asked = (events: readonly FeedEvent[], more: Partial<JobView> = {}) => {
+  const one = view([run([...events])]);
+  return askedAddress({ ...one, application: { ...one.application, ...JOB }, ...more });
+};
+
+void test("an address the chosen job led to is listed with what the yes names", () => {
+  assert.deepEqual(asked([ask]), {
+    kind: "site",
+    domain: HOST,
+    address: `https://${HOST}/apply/7`,
+    at: at(5),
+    doubts: [],
+  });
+});
+
+void test("a job the agent found or suggested is none the person chose", () => {
+  const found: FeedEvent = { kind: "step", step: "foundJob", at: at(1) };
+  assert.deepEqual(asked([found, ask])?.doubts, ["found"]);
+  assert.deepEqual(asked([ask], { suggestedAt: at(0) })?.doubts, ["found"]);
+});
+
+void test("a site whose yes was taken back, and an older card, say so", () => {
+  assert.deepEqual(asked([{ ...ask, again: true }])?.doubts, ["takenBack"]);
+  const { linked: _unknown, ...older } = ask;
+  assert.deepEqual(asked([older])?.doubts, ["notKnown"]);
+});
+
+void test("a job board, a portal and a frame each keep a card of their own", () => {
+  assert.equal(asked([{ ...ask, board: true }])?.kind, "board");
+  assert.equal(asked([{ ...ask, portal: true }])?.kind, "portal");
+  const yes: FeedEvent = { kind: "siteAnswer", confirmed: true, at: at(6) };
+  const frame: FeedEvent = { ...ask, domain: "forms.example", framed: true, at: at(8) };
+  assert.equal(asked([ask, yes, frame])?.kind, "frame");
+});
+
+void test("an answered address is listed no more", () => {
+  assert.equal(asked([ask, { kind: "siteAnswer", confirmed: true, at: at(6) }]), undefined);
+  assert.equal(asked([]), undefined);
+});
+
+const pressed = { domain: HOST, at: at(5) };
+const came = (events: readonly FeedEvent[]) => answerIn(view([run([...events])]), pressed);
+
+void test("a yes counts only when the application kept it for the address it was given to", () => {
+  assert.equal(came([ask, { kind: "siteAnswer", confirmed: true, at: at(6) }]), "yes");
+  assert.equal(came([ask, { kind: "siteAnswer", confirmed: false, at: at(6) }]), "no");
+  assert.equal(came([ask]), "none");
+});
+
+void test("an address that changed before the press is told, and never taken as confirmed", () => {
+  const newer = { ...ask, domain: "other.example", address: "https://other.example", at: at(7) };
+  assert.equal(came([ask, newer]), "changed");
+  assert.equal(came([newer]), "changed");
+  const yes: FeedEvent = { kind: "siteAnswer", confirmed: true, at: at(8) };
+  assert.equal(came([ask, newer, yes]), "changed");
+});

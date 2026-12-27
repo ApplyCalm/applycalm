@@ -6,6 +6,7 @@ import type { ThreadState } from "../../shared/threads.ts";
 import { kinOf, listedOf, settledIn } from "../applications/live-record.ts";
 import { latestMoves } from "../latest.ts";
 import type { Listed } from "../preview/model.ts";
+import { askedAddress } from "../turn/asked-address.ts";
 import { jobSummary } from "../workspace/live-job.ts";
 import type { FrameData } from "./frame-data.ts";
 import { unreadJobs } from "./line-rows.ts";
@@ -45,6 +46,11 @@ function fallback(row: ListedApplication, untitled: string): Listed {
   return saved.status === "needsYou" || saved.status === "ready"
     ? { ...saved, waiting: "savedStatus" }
     : saved;
+}
+
+function askedIn(view: JobView): Pick<Listed, "asked"> {
+  const asked = askedAddress(view);
+  return asked === undefined ? {} : { asked };
 }
 
 // An archived or deleted copy can change which next step the others have.
@@ -95,7 +101,7 @@ async function readWorking(
         console.error(error);
         return fallback(row, untitled);
       }
-      const shown = { ...jobSummary(view, untitled), ...kinOf(row) };
+      const shown = { ...jobSummary(view, untitled), ...askedIn(view), ...kinOf(row) };
       if (line !== undefined) summaries.set(id, { key, family: family?.key, shown });
       return shown;
     }),

@@ -27,6 +27,7 @@ import { useOutsideJob } from "./frame/use-outside-job.ts";
 import { usePerson } from "./frame/use-person.ts";
 import { useSidebarSearch } from "./frame/use-sidebar-search.ts";
 import { useWorkingOn } from "./frame/use-working-on.ts";
+import { type WaitingJob, waitingNow } from "./frame/waiting-now.ts";
 import { DigitsContext } from "./i18n.ts";
 import { Preview } from "./preview/Preview.tsx";
 import { ProfileScreen } from "./profile/ProfileScreen.tsx";
@@ -52,6 +53,8 @@ import { SettingsWindow } from "./settings/SettingsWindow.tsx";
 import { SetupScreen } from "./setup/SetupScreen.tsx";
 import { isSetup } from "./setup/steps.ts";
 import { useSetupLeft } from "./setup/use-setup-left.ts";
+import { TurnScreen } from "./turn/TurnScreen.tsx";
+import { placeOf, turnInRoute } from "./turn/turn-route.ts";
 import { type SettingsState, useSettings } from "./use-settings.ts";
 import { LiveWorkspace } from "./workspace/LiveWorkspace.tsx";
 import { NewWorkspace } from "./workspace/NewWorkspace.tsx";
@@ -76,8 +79,8 @@ const hashOf = (route: string): string => (route === "" ? "" : `#${route}`);
 /** The application a Workspace address opens, such as "12" in "workspace/12". */
 const openedIn = (route: string): string | undefined => /^workspace\/(\d{1,9})$/.exec(route)?.[1];
 
-/** The pages the small view of the agent's tab may lie over. The Workspace has a tab of its own. */
-const FLOATS_OVER = /^((applications|cv|answers|profile)(\/|$)|find$)/;
+/** The pages the small view of the agent's tab may lie over. One beside a page has a tab of its own. */
+const FLOATS_OVER = /^((applications(?!\/turn\/addresses\/\d)|cv|answers|profile)(\/|$)|find$)/;
 
 interface PageProps {
   readonly route: string;
@@ -144,6 +147,8 @@ function AppPage({ route, state }: Omit<PageProps, "setAside">) {
   if (route === "find") return <FindScreen route={route} state={state} />;
   if (route.startsWith("find/")) return <ListScreen key={route} route={route} state={state} />;
   if (route === EMPLOYERS_ROUTE) return <EmployersScreen route={route} state={state} />;
+  const turn = turnInRoute(route);
+  if (turn !== undefined) return <TurnScreen route={route} place={turn} state={state} />;
   if (route === "applications" || route.startsWith("applications/"))
     return <ApplicationsScreen route={route} state={state} />;
   const [page, id, part] = route.split("/");
@@ -161,12 +166,19 @@ function AppPage({ route, state }: Omit<PageProps, "setAside">) {
   return <NewWorkspace route="workspace" state={state} live search={searchOfNew(route)} />;
 }
 
-/** Opens the application whose notification the person pressed, over whatever page shows. */
-function useOpenedFromOutside(): void {
+/**
+ * Opens the application whose notification the person pressed, over whatever page shows, or its
+ * place on Your turn while others wait too.
+ */
+function useOpenedFromOutside(waiting: readonly WaitingJob[] | undefined): void {
+  const waits = useRef(waiting);
+  useEffect(() => {
+    waits.current = waiting;
+  }, [waiting]);
   useEffect(
     () =>
       window.applycalm.onOpenApplication((application) => {
-        location.hash = `#workspace/${application}`;
+        location.hash = `#${placeOf(waits.current ?? [], application)}`;
       }),
     [],
   );
@@ -199,9 +211,10 @@ interface LiveFrameProps {
  * sidebar's search, the errors nothing caught in the main process, and a job's link that waits.
  */
 function LiveFrame({ page, covered, children }: LiveFrameProps) {
-  useOpenedFromOutside();
   const person = usePerson();
   const workingOn = useWorkingOn();
+  const { threads } = workingOn;
+  useOpenedFromOutside(threads && waitingNow(workingOn));
   const errors = useErrors();
   const search = useSidebarSearch();
   const jobLink = useJobLink(page, covered);

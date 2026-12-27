@@ -5,6 +5,7 @@ import type { KeptRecord } from "../../shared/record.ts";
 import type { ThreadState } from "../../shared/threads.ts";
 import type { WaitingLine } from "../../shared/waiting-line.ts";
 import { namedCvFile } from "../cv-file.ts";
+import { waitsForAgent } from "../frame/waiting-now.ts";
 import type { AgentNow, Kept, Listed, RecordEvent } from "../preview/model.ts";
 import { forkName, type Kin } from "../workspace/fork-item.ts";
 import { wordsOf } from "../workspace/live-agent.ts";
@@ -100,7 +101,7 @@ export function withSteps(
   const known = new Map(workingOn.map((one) => [one.id, one]));
   for (const { application } of line?.entries ?? []) {
     const one = known.get(application);
-    if (one === undefined || one.waiting === "helper") continue;
+    if (one === undefined || !waitsForAgent(one, line)) continue;
     const { waiting: _answered, ...rest } = one;
     known.set(application, rest);
   }

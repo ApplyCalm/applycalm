@@ -16,6 +16,7 @@ import type { LimitEnd } from "../workspace/limit-end.ts";
 import type { NamedCvFile, SentCv, UsedCv } from "./cv-model.ts";
 import type { ReadyItem } from "./ready-item.ts";
 import type { RunEnd } from "./run-end.ts";
+import type { AskedAddress } from "../turn/address-doubts.ts";
 import type { CopyMadeItem, ForkCv, ForkedItem, Kin, Relatives } from "../workspace/fork-item.ts";
 
 /** Text the agent wrote, in the person's language. */
@@ -464,6 +465,8 @@ export interface Listed extends Kin {
   readonly status: Status;
   readonly changed: Date;
   readonly waiting?: Waiting;
+  /** The address it waits on, while it waits on one. */
+  readonly asked?: AskedAddress;
   readonly agent?: AgentNow;
   /** A helper works on it, which it can do with no turn of the agent. */
   readonly helped?: true;

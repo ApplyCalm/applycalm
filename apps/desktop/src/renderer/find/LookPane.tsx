@@ -10,6 +10,7 @@ import { useFrameData } from "../frame/frame-data.ts";
 import { SaveNotice } from "../frame/SaveNotice.tsx";
 import { useSeesLook } from "../frame/visits.ts";
 import { useLocale } from "../i18n.ts";
+import { SearchWaits } from "../turn/WaitingLinks.tsx";
 import type { SettingsState } from "../use-settings.ts";
 import { lookHash } from "./find-route.ts";
 import { answersTo, foundList, type FoundList } from "./found-list.ts";
@@ -242,6 +243,7 @@ export function LookPane({ look, state, cover }: LookPaneProps) {
     <>
       <LookHead look={look} list={list} actions={actions} />
       <Trouble actions={actions} />
+      <SearchWaits search={look.id} />
       <div
         ref={scroller}
         aria-label={t("findJobs.look.list")}

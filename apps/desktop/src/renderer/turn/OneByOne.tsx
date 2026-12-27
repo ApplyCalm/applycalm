@@ -1,0 +1,80 @@
+// The CV changes, the questions and the forms, one application at a time. The one in hand stays
+// until it waits no more, and then the one behind it takes its place.
+import { Button } from "@applycalm/ui";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+import { count } from "../format.ts";
+import type { TurnKind, WaitingJob } from "../frame/waiting-now.ts";
+import { useLocale } from "../i18n.ts";
+import type { SettingsState } from "../use-settings.ts";
+import { TurnJob } from "./TurnJob.tsx";
+import { type InHand, rowShown } from "./turn-route.ts";
+
+interface PlaceProps {
+  readonly at: number;
+  readonly total: number;
+  readonly onMove: (to: number) => void;
+}
+
+/** Which of how many it is, with the way to the one before and after it. */
+function Place({ at, total, onMove }: PlaceProps) {
+  const { t } = useTranslation();
+  const locale = useLocale();
+  const [first, last] = [at === 0, at === total - 1];
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <p className="me-auto text-small text-ink-muted tabular-nums">
+        {t("turn.place", { at: count(at + 1, locale), total: count(total, locale) })}
+      </p>
+      <Button
+        size="small"
+        icon={ChevronLeft}
+        pointing
+        disabled={first}
+        onClick={() => onMove(at - 1)}
+      >
+        {t("turn.previous")}
+      </Button>
+      <Button
+        size="small"
+        icon={ChevronRight}
+        pointing
+        disabled={last}
+        onClick={() => onMove(at + 1)}
+      >
+        {t("turn.next")}
+      </Button>
+    </div>
+  );
+}
+
+interface OneByOneProps {
+  readonly rows: readonly WaitingJob[];
+  readonly kind: Exclude<TurnKind, "rest" | "addresses">;
+  /** The application the page was opened for, if any. */
+  readonly asked: string | undefined;
+  readonly open: (row: WaitingJob) => Promise<boolean>;
+  readonly state: SettingsState;
+}
+
+export function OneByOne({ rows, kind, asked, open, state }: OneByOneProps) {
+  const [last, setLast] = useState<InHand | undefined>(
+    asked === undefined ? undefined : { id: asked, at: 0 },
+  );
+  const shown = rowShown(rows, last);
+  // Kept as it is drawn, so the next one comes from the place the last one had.
+  if (shown !== undefined && (shown.id !== last?.id || shown.at !== last.at)) setLast(shown);
+  const row = rows.find(({ id }) => id === shown?.id);
+  if (shown === undefined || row === undefined) return null;
+  const move = (to: number) => {
+    const next = rows[to];
+    if (next !== undefined) setLast({ id: next.id, at: to });
+  };
+  return (
+    <>
+      {rows.length === 1 ? null : <Place at={shown.at} total={rows.length} onMove={move} />}
+      <TurnJob key={row.id} row={row} kind={kind} open={open} state={state} />
+    </>
+  );
+}

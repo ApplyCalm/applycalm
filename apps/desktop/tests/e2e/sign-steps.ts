@@ -11,10 +11,17 @@ export const pageRow = (page: Page, say: Say, id: string) =>
     .getByRole("navigation", { name: say("frame.navigation"), exact: true })
     .getByRole("link", { name: say(`frame.${id}`), exact: true });
 
+/** The sign of one page's row. A count that leads somewhere is a link of its own beside the row. */
+export const signOf = (page: Page, say: Say, id: string) =>
+  page
+    .locator("[data-part=sidebar] li")
+    .filter({ has: pageRow(page, say, id) })
+    .locator("[data-sign]");
+
 /** The sign of one page's row, which a pointer names and a screen reader hears after the name. */
 export async function signIs(page: Page, say: Say, id: string, words: string) {
   const row = pageRow(page, say, id);
-  await shown(row.locator("[data-sign]"), { timeout: STEP_MS });
+  await shown(signOf(page, say, id), { timeout: STEP_MS });
   assert.equal(await row.getAttribute("title"), words);
   const described = await row.evaluate(
     (link) => document.getElementById(link.getAttribute("aria-describedby") ?? "")?.textContent,
@@ -22,8 +29,7 @@ export async function signIs(page: Page, say: Say, id: string, words: string) {
   assert.equal(described, words);
 }
 
-export const signs = (page: Page, say: Say, id: string) =>
-  pageRow(page, say, id).locator("[data-sign]").count();
+export const signs = (page: Page, say: Say, id: string) => signOf(page, say, id).count();
 
 export const goTo = (page: Page, address: string) =>
   page.evaluate((to) => {

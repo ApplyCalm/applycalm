@@ -20,44 +20,25 @@ import { atWorkNow } from "../applications/live-record.ts";
 import { count, type Locale } from "../format.ts";
 import { useLocale } from "../i18n.ts";
 import { knownCli, knownRefusal, useKnownProviders } from "../known-providers.ts";
-import type { Listed } from "../preview/model.ts";
 import { lastCodex, lastTool, savedPath } from "../settings/providers/last-answers.ts";
 import { codexStatus } from "../settings/providers/provider-status.ts";
 import { providerName } from "../settings/providers/provider-words.ts";
 import { useFrameData } from "./frame-data.ts";
+import { waitingRoute } from "../turn/turn-route.ts";
 import { lookSign } from "./look-sign.ts";
 import { useSeen } from "./visits.ts";
+import { kindOf, type WaitingJob, waitingNow } from "./waiting-now.ts";
 
-interface Row {
-  readonly id: string;
-  readonly snoozed: boolean;
-  /** What the person has to do there, or null when nothing waits on them. */
-  readonly step: unknown;
-}
-
-/** The rows that wait on the person, and which of them they only have to submit. */
+/** The applications that wait on the person, and which of them they only have to submit. */
 export interface Waits {
   readonly asks: number;
   readonly ready: number;
 }
 
-const isReady = ({ waiting, status }: Pick<Listed, "waiting" | "status">): boolean =>
-  waiting === "ready" || (waiting === "savedStatus" && status === "ready");
-
-/**
- * How many of the rows wait on the person. One put aside until later does not count. One in the
- * waiting line has no row here, and counts while its helper waits for a yes.
- */
-export function needYou(
-  rows: readonly Row[],
-  workingOn: readonly Pick<Listed, "id" | "waiting" | "status">[],
-): Waits {
-  const waiting = rows.filter(({ step, snoozed }) => step !== null && !snoozed);
-  const submits = new Set(workingOn.filter(isReady).map(({ id }) => id));
-  const ready = waiting.filter(({ id }) => submits.has(id)).length;
-  const listed = new Set(rows.map(({ id }) => id));
-  const helpers = workingOn.filter((one) => one.waiting === "helper" && !listed.has(one.id));
-  return { asks: waiting.length - ready + helpers.length, ready };
+/** How many of those that wait only have to be submitted, and how many ask for something else. */
+export function needYou(waiting: readonly Pick<WaitingJob, "waiting" | "status">[]): Waits {
+  const ready = waiting.filter((one) => kindOf(one) === "ready").length;
+  return { asks: waiting.length - ready, ready };
 }
 
 /** Why the setup of `key` can't run, as the last check of it told. Codex's own finds its tool too. */
@@ -152,23 +133,20 @@ export function withSigns<Page extends object & { readonly id: string }>(
 }
 
 /**
- * The signs of `pages`, where `rows` are Working on's. A preview page, which reads no workspace,
- * shows none. While the agent works, Workspace opens the application it works on, and Find jobs the
+ * The signs of `pages`. A preview page, which reads no workspace, shows none. While the agent works, Workspace opens the application it works on, and Find jobs the
  * list that is being read or that the person has not seen.
  */
-export function useSignedPages(
-  pages: readonly NavigationItem[],
-  rows: readonly Row[],
-  settings: Settings,
-): Signed {
+export function useSignedPages(pages: readonly NavigationItem[], settings: Settings): Signed {
   const { t } = useTranslation();
   const locale = useLocale();
-  const { base, cvImport, line, threads, workingOn, searches = [] } = useFrameData();
+  const { base, cvImport, line, now, threads, workingOn, searches = [] } = useFrameData();
   const seen = useSeen();
   const known = useKnownProviders();
   const cv = importSign(t, cvImport, locale);
   if (threads === undefined) return withSigns(t, pages, { cv, jobs: undefined });
-  const waiting = needYou(rows, workingOn);
+  const waits = waitingNow({ workingOn, line, threads, now });
+  const waiting = needYou(waits);
+  const toWaits = waitingRoute(waits);
   const words = waitWords(t, waiting, locale);
   const trouble = agentTrouble(settings, known);
   const at = atWorkNow(line, workingOn);
@@ -179,7 +157,16 @@ export function useSignedPages(
   const signs: Signs = {
     ...(words === undefined
       ? {}
-      : { applications: { sign: { kind: "count", count: total, words } } }),
+      : {
+          applications: {
+            sign: {
+              kind: "count",
+              count: total,
+              words,
+              ...(toWaits === undefined ? {} : { href: `${base}${toWaits}` }),
+            },
+          },
+        }),
     ...(look && { find: { sign: look.sign, ...list } }),
     ...(at === undefined ? {} : { workspace: { sign: works, href: `${base}workspace/${at}` } }),
     ...(trouble && { settings: { sign: { kind: "warning", words: troubleWords(t, trouble) } } }),

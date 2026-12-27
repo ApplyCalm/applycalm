@@ -11,6 +11,7 @@ import { useLocale } from "../i18n.ts";
 import type { Kept, RecordEvent, Status } from "../preview/model.ts";
 import { Button, ContentText, Dot, Icon, PAGE_ICON } from "@applycalm/ui";
 import { StatusMenu } from "../workspace/AgentHeader.tsx";
+import { NextWaiting } from "../turn/WaitingLinks.tsx";
 import { cvVersion, Facts } from "../workspace/Facts.tsx";
 import { PageLink } from "../workspace/PageLink.tsx";
 import { statusWord } from "../workspace/words.ts";
@@ -340,7 +341,10 @@ function JustApplied({ kept: { id, status } }: { readonly kept: Kept }) {
       <p role="status" className="max-w-2xl text-small text-pretty text-ink-muted">
         {t("record.appliedNext")}
       </p>
-      <PageLink icon={SquarePen} to="workspace/new" words={t("feed.another")} />
+      <div className="flex flex-wrap items-center gap-2">
+        <NextWaiting after={id} />
+        <PageLink icon={SquarePen} to="workspace/new" words={t("feed.another")} />
+      </div>
     </div>
   );
 }

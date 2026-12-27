@@ -9,7 +9,12 @@ export type NavigationSign = {
   /** The sign in the person's language, on hover and for a screen reader after the page's name. */
   readonly words: string;
 } & (
-  | { readonly kind: "count"; readonly count: string }
+  | {
+      readonly kind: "count";
+      readonly count: string;
+      /** Where a press on the count itself leads, when it is not the row's own page. */
+      readonly href?: string;
+    }
   | { readonly kind: "works" }
   | { readonly kind: "warning" }
 );
@@ -45,11 +50,14 @@ interface NavigationListProps {
   readonly onPick?: (() => void) | undefined;
 }
 
+const COUNT =
+  "grid h-5 min-w-5 place-items-center rounded-chip border bg-raised px-1 text-meta font-medium text-attention tabular-nums";
+
 function Sign({ sign }: { readonly sign: NavigationSign }) {
   return (
     <span data-sign={sign.kind} aria-hidden="true" className="ms-auto flex shrink-0">
       {sign.kind === "count" ? (
-        <span className="grid h-5 min-w-5 place-items-center rounded-chip border border-line bg-raised px-1 in-aria-[current=page]:border-line-strong text-meta font-medium text-attention tabular-nums">
+        <span className={`${COUNT} border-line in-aria-[current=page]:border-line-strong`}>
           {sign.count}
         </span>
       ) : sign.kind === "works" ? (
@@ -58,6 +66,31 @@ function Sign({ sign }: { readonly sign: NavigationSign }) {
         <Icon icon={CircleAlert} className="text-attention" />
       )}
     </span>
+  );
+}
+
+interface CountLinkProps {
+  readonly sign: Extract<NavigationSign, { readonly kind: "count" }>;
+  readonly href: string;
+  readonly current: boolean;
+  readonly onPick: NavigationListProps["onPick"];
+}
+
+/** The count as a link of its own over the row's end, since one link can't stand in another. */
+function CountLink({ sign, href, current, onPick }: CountLinkProps) {
+  return (
+    <a
+      href={href}
+      onClick={onPick}
+      title={sign.words}
+      aria-label={sign.words}
+      data-sign={sign.kind}
+      className={`absolute inset-y-0 end-0 flex min-w-9 items-center justify-end rounded-control pe-2 ps-1 ${FOCUS} hover:[&>span]:border-attention`}
+    >
+      <span className={`${COUNT} ${current ? "border-line-strong" : "border-line"}`}>
+        {sign.count}
+      </span>
+    </a>
   );
 }
 
@@ -72,20 +105,24 @@ function Item({
 }) {
   const id = useId();
   const { sign } = item;
+  const leads = sign?.kind === "count" ? sign.href : undefined;
   return (
-    <li>
+    <li className="relative">
       <a
         href={item.href}
         onClick={onPick}
         title={sign?.words}
         aria-describedby={sign && id}
         aria-current={current ? "page" : undefined}
-        className={`${ITEM} min-h-8 py-1 text-body text-ink hover:bg-lit/60 aria-[current=page]:bg-lit aria-[current=page]:font-medium`}
+        className={`${ITEM} min-h-8 py-1 text-body text-ink hover:bg-lit/60 aria-[current=page]:bg-lit aria-[current=page]:font-medium ${leads === undefined ? "" : "pe-11"}`}
       >
         <Icon icon={item.icon} className={PAGE_ICON[item.hue]} />
         {item.name}
-        {sign && <Sign sign={sign} />}
+        {sign && leads === undefined ? <Sign sign={sign} /> : null}
       </a>
+      {sign?.kind === "count" && leads !== undefined ? (
+        <CountLink sign={sign} href={leads} current={current} onPick={onPick} />
+      ) : null}
       {sign && (
         <span id={id} hidden>
           {sign.words}

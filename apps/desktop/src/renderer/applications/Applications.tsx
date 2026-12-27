@@ -22,6 +22,7 @@ import { SearchFilter, type SearchFilterState } from "./SearchFilter.tsx";
 import { newInSearch } from "./search-route.ts";
 import type { ThreadActions } from "./Organize.tsx";
 import { ReadFailed } from "../ReadFailed.tsx";
+import { SeeWaiting } from "../turn/WaitingLinks.tsx";
 import { ApplicationRecord, type SavedCv } from "./Record.tsx";
 import type { RecordingCalls } from "./Recording.tsx";
 
@@ -131,6 +132,8 @@ function Row({ application, href, now, selected, narrow }: RowProps) {
 }
 
 interface GroupProps {
+  /** The way to Your turn, on the first group that needs the person. */
+  readonly beside: ReactNode;
   readonly status: Status;
   readonly rows: readonly Listed[];
   readonly selectedId: string | undefined;
@@ -140,6 +143,8 @@ interface GroupProps {
 }
 
 interface SectionGroupProps {
+  /** What stands at the end of the heading's line. */
+  readonly beside?: ReactNode;
   readonly icon: LucideIcon;
   readonly tone: string;
   readonly heading: string;
@@ -155,14 +160,14 @@ function SectionGroup(props: SectionGroupProps) {
   const id = useId();
   return (
     <section aria-labelledby={id}>
-      <h2
-        id={id}
-        className="flex h-8 items-center gap-2 rounded-control bg-sunken px-3 text-small font-medium"
-      >
-        <Icon icon={props.icon} className={props.tone} />
-        <span>{props.heading}</span>
-        <span className="text-ink-muted tabular-nums">{count(props.rows.length, locale)}</span>
-      </h2>
+      <div className="flex min-h-8 items-center justify-between gap-2 rounded-control bg-sunken ps-3">
+        <h2 id={id} className="flex items-center gap-2 text-small font-medium">
+          <Icon icon={props.icon} className={props.tone} />
+          <span>{props.heading}</span>
+          <span className="text-ink-muted tabular-nums">{count(props.rows.length, locale)}</span>
+        </h2>
+        {props.beside}
+      </div>
       <ul className="mt-1 flex flex-col gap-0.5">
         {props.rows.map((application) => (
           <li key={application.id}>
@@ -181,11 +186,12 @@ function SectionGroup(props: SectionGroupProps) {
 }
 
 /** One status's applications, newest first, under the status word and their count. */
-function Group({ status, rows, selectedId, narrow, now, hrefOf }: GroupProps) {
+function Group({ status, rows, selectedId, narrow, now, hrefOf, beside }: GroupProps) {
   const { t } = useTranslation();
   const mark = statusMark(status);
   return (
     <SectionGroup
+      beside={beside}
       icon={mark.icon}
       tone={mark.tone}
       heading={statusWord(t, status)}
@@ -325,6 +331,7 @@ function GroupedList({
   const { controls, kept, selectedId, now, hrefOf } = props;
   const { pinned, groups, snoozed, settled } = partitionRows(visible, controls);
   const list = { selectedId, narrow: kept !== undefined, now, hrefOf };
+  const first = groups.find(({ status }) => status === "needsYou" || status === "ready");
   const shelf = (rows: readonly Listed[], icon: LucideIcon, heading: string, tone: string) =>
     rows.length === 0 ? null : (
       <SectionGroup icon={icon} tone={tone} heading={heading} rows={rows} {...list} />
@@ -333,7 +340,13 @@ function GroupedList({
     <>
       {shelf(pinned, Pin, t("applications.pinned"), "text-link")}
       {groups.map((group) => (
-        <Group key={group.status} status={group.status} rows={group.rows} {...list} />
+        <Group
+          key={group.status}
+          status={group.status}
+          rows={group.rows}
+          beside={group === first ? <SeeWaiting /> : null}
+          {...list}
+        />
       ))}
       {shelf(snoozed, Clock, t("applications.snoozed"), "text-ink-muted")}
       {shelf(settled, CircleCheck, t("applications.settled"), "text-ink-muted")}

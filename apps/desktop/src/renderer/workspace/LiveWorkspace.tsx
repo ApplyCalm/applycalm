@@ -77,7 +77,7 @@ interface LastRead {
  * Application `id` and its runs, read again each time the main process says its feed changed. As it
  * opens, the main process asks whether its posting is still open (ARCHITECTURE §6.3).
  */
-function useJob(id: string, settings: SettingsState["settings"]) {
+export function useJob(id: string, settings: SettingsState["settings"]) {
   const [current, setCurrent] = useState<LastRead>();
   useEffect(() => {
     void window.applycalm.checkPosting(id);
@@ -235,7 +235,7 @@ const offeredBy = (view: JobView | undefined): number[] =>
   ) ?? [];
 
 /** What the person reads on the CV changes card of `view`. */
-const reviewOf = (view: JobView | undefined) => ({
+export const reviewOf = (view: JobView | undefined) => ({
   offered: offeredBy(view),
   revision: view?.tailored?.revision,
   proposal: proposalOf(view?.runs.flatMap((run) => run.events) ?? []),
@@ -244,7 +244,7 @@ const reviewOf = (view: JobView | undefined) => ({
   ownGoes: view?.tailored?.original?.goes,
 });
 
-function useLiveApplication(
+export function useLiveApplication(
   { view, activity, readAt }: ReturnType<typeof useJob>,
   settings: SettingsState["settings"],
 ) {

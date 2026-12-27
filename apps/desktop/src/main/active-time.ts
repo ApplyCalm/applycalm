@@ -1,16 +1,17 @@
 // Counts how long the person is active in the application the Workspace shows (ROADMAP, Phase 1
 // exit test). It sees only that an input came and when, never which key or where, and keeps one
 // length of time for each application.
+import { openApplication } from "../shared/open-application.ts";
+
 // A longer pause between two inputs is time away, and none of it counts.
 const PAUSE_MS = 60_000;
 // So a crash loses little, and the file is not written at each move of the pointer.
 const KEEP_EVERY_MS = 30_000;
 
-/** The application whose Workspace the app's page at `address` shows. */
+/** The application the app's page at `address` has open. */
 export function applicationAt(address: string): number | undefined {
   // A window that has loaded nothing has no address.
-  const id = /^#workspace\/(\d{1,9})$/.exec(URL.parse(address)?.hash ?? "")?.[1];
-  return id === undefined ? undefined : Number(id);
+  return openApplication(URL.parse(address)?.hash ?? "");
 }
 
 export interface ActiveOptions {
