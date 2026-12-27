@@ -29,6 +29,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-27 A search for jobs can keep the pages a web search listed for it, and how many jobs each gave once it was read.
 - 2026-12-28 Find jobs names the CV of each job as a CV in the one yes, and its Filter menu says which jobs a pick hides
 - 2026-12-28 A CV added from Find jobs leads back to its search through the import that stays, also when the person opened that import again from another page.
 - 2026-12-28 Find jobs after its first walk: a line for each job in the one yes, rows while the first page is read, true words for each end of a look, Remove beside each search, and Find jobs here in the browser's menu beside an application. Next 971 is new.
@@ -58,4 +59,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-27 An application whose agent stopped, or that waits for a CV or a provider, says so in the sidebar, the Applications list and its header, by the rule the phones are told by (Next 886 and 902).
 - 2026-12-27 A press that shows more jobs no longer waits for ever on a page held for the person, answers that the tab is theirs once they take it, and reads a list whose cards end in a footer of links.
 - 2026-12-27 A turn that looks for jobs no longer goes by a page's number, reads every word inside a control and refuses one over a frame or a shadow root, and knows a board's list whose cards end with a link to each company.
-- 2026-12-27 A turn that looks for jobs presses Load more only right after a list, leaves the page where it is until the guard lets a control through, and refuses one the person can't see. The tab and the frame both have to be on a site they asked for. Its made-up list holds a trap for each of these that the engine before pressed.

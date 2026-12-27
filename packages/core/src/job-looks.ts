@@ -5,14 +5,16 @@ import { Clock, Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 import { jobAddress, plainAddress, sharedIn } from "./job-address.ts";
 import { Fact, Filter, Holds, Verdict, Wish } from "./job-groups.ts";
+import { countRead, type PageAt, pageRead, pagesOf } from "./look-pages.ts";
 import { addSearch, SearchNotFound } from "./searches.ts";
 
 /**
- * How far a look came. `new` is one whose person has opened no page yet, and `stopped` one the
- * person ended, or the app when it closed.
+ * How far a look came. `new` is one whose person has opened no page yet, `searching` one whose web
+ * search is at work, and `stopped` one the person ended, or the app when it closed.
  */
 export const LookStage = Schema.Literals([
   "new",
+  "searching",
   "reading",
   "judging",
   "done",
@@ -153,6 +155,8 @@ const StoredLook = Schema.Struct({
   /** How many jobs of the page last read this look has, and how many it has not. */
   onPage: Schema.Int,
   leftOnPage: Schema.Int,
+  /** Whether its last step was a web search for pages, so its end is that search's. */
+  searched: Schema.BooleanFromBit,
 });
 
 /** The look of a job search, without its jobs. */
@@ -166,7 +170,7 @@ const storedLook = (search: number) =>
         SELECT s.id, s.name, l.wishes_json AS wishes, l.filters_json AS filters, l.stage,
           l.problem, l.resets_at AS resetsAt, l.page_url AS pageUrl, l.page_title AS pageTitle,
           l.profile, l.looked_at AS lookedAt, l.ended_at AS endedAt, l.found, l.compared,
-          l.total, l.unlinked, l.on_page AS onPage, l.left_on_page AS leftOnPage
+          l.total, l.unlinked, l.on_page AS onPage, l.left_on_page AS leftOnPage, l.searched
         FROM job_looks l JOIN saved_searches s ON s.id = l.search_id WHERE s.id = ${id}
       `,
     });
@@ -177,7 +181,8 @@ const storedLook = (search: number) =>
 
 export const lookOf = (search: number) =>
   Effect.gen(function* () {
-    return { ...(yield* storedLook(search)), jobs: yield* jobsOf(search) };
+    const look = yield* storedLook(search);
+    return { ...look, pages: yield* pagesOf(search), jobs: yield* jobsOf(search) };
   });
 
 const Listed = Schema.Struct({
@@ -191,6 +196,8 @@ const Listed = Schema.Struct({
   found: Schema.Int,
   compared: Schema.NullOr(Schema.Int),
   jobs: Schema.Int,
+  /** How many pages a web search listed for it. */
+  pages: Schema.Int,
 });
 
 /** Every look with how many jobs it holds, the one whose page was read last first. */
@@ -202,7 +209,8 @@ export const listLooks = Effect.gen(function* () {
     execute: () => sql`
       SELECT s.id, s.name, l.stage, l.problem, l.page_url AS pageUrl, l.looked_at AS lookedAt,
         l.ended_at AS endedAt, l.found, l.compared,
-        (SELECT COUNT(*) FROM found_jobs j WHERE j.search_id = s.id) AS jobs
+        (SELECT COUNT(*) FROM found_jobs j WHERE j.search_id = s.id) AS jobs,
+        (SELECT COUNT(*) FROM look_pages p WHERE p.search_id = s.id) AS pages
       FROM job_looks l JOIN saved_searches s ON s.id = l.search_id
       ORDER BY l.looked_at DESC NULLS LAST, s.id DESC
     `,
@@ -240,16 +248,15 @@ export const forgetAsked = Effect.gen(function* () {
 const momentNow = Effect.map(Clock.currentTimeMillis, (now) => new Date(now).toISOString());
 
 /** Counts the page as looked at now, by its address, its title and its browser profile. */
-export const beginRead = (
-  search: number,
-  page: { readonly address: string; readonly title: string; readonly profile: string },
-) =>
+export const beginRead = (search: number, page: PageAt & { readonly profile: string }) =>
   Effect.gen(function* () {
     yield* storedLook(search);
     yield* forgetAsked;
     const sql = yield* SqlClient.SqlClient;
     const begun = {
       stage: "reading",
+      searched: 0,
+      page_id: yield* pageRead(search, page),
       problem: null,
       resets_at: null,
       page_url: page.address,
@@ -302,6 +309,7 @@ export const keepRead = (
       const { filters } = yield* storedLook(search);
       const had = new Set((yield* jobsOf(search)).map(({ address }) => address));
       for (const job of jobs) yield* keepJob(search, job);
+      yield* countRead(search, onPage);
       const met = new Set(filters.map(({ label }) => label));
       const asked = [...new Set(questions)].filter((label) => !met.has(label));
       const kept = {
@@ -361,7 +369,7 @@ export const keepJudged = (search: number, judged: ReadonlyMap<number, JudgedJob
 
 /** How a look or a part of it ended. */
 export interface LookEnd {
-  readonly stage: "reading" | "judging" | "done" | "stopped" | "failed";
+  readonly stage: "searching" | "reading" | "judging" | "done" | "stopped" | "failed";
   readonly problem?: string;
   readonly resetsAt?: string;
 }
@@ -369,12 +377,14 @@ export interface LookEnd {
 export const endLook = (search: number, { stage, problem, resetsAt }: LookEnd) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
-    const goesOn = stage === "reading" || stage === "judging";
+    // A look that goes on names what with, and one that ended keeps what it was at.
+    const goesOn = stage === "searching" || stage === "reading" || stage === "judging";
     const ended = {
       stage,
       problem: problem ?? null,
       resets_at: resetsAt ?? null,
       ended_at: goesOn ? null : yield* momentNow,
+      ...(goesOn ? { searched: stage === "searching" ? 1 : 0 } : {}),
     };
     yield* sql`UPDATE job_looks SET ${sql.update(ended)} WHERE search_id = ${search}`;
   });
@@ -384,7 +394,10 @@ export const stopLeftLooks = Effect.gen(function* () {
   yield* forgetAsked;
   const sql = yield* SqlClient.SqlClient;
   const stopped = { stage: "stopped", ended_at: yield* momentNow };
-  yield* sql`UPDATE job_looks SET ${sql.update(stopped)} WHERE stage IN ('reading', 'judging')`;
+  yield* sql`
+    UPDATE job_looks SET ${sql.update(stopped)}
+    WHERE stage IN ('searching', 'reading', 'judging')
+  `;
 });
 
 /** Turns a wish on or off. */

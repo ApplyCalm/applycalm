@@ -1,0 +1,164 @@
+// The pages a web search listed for a look, and what became of each (ARCHITECTURE §6.6). Made-up
+// data only (AGENTS.md, rule 8).
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import {
+  addLook,
+  beginRead,
+  endLook,
+  keepRead,
+  listLooks,
+  lookOf,
+  type ReadJob,
+  setWish,
+  stopLeftLooks,
+} from "../src/job-looks.ts";
+import { beginSearch, changeWishes, keepPages, PAGES_MAX } from "../src/look-pages.ts";
+import { removeSearch, SearchNotFound } from "../src/searches.ts";
+import { atTime, failure, inStore, NOW } from "./filling.ts";
+import { inFolder } from "./folder.ts";
+
+const PROFILE = { profile: "work" };
+const page = (name: string) => ({
+  address: `https://${name}.example.com/jobs`,
+  title: `Jobs at ${name}`,
+  why: `${name} hires in Berlin`,
+});
+const JOB: ReadJob = {
+  address: "https://kestrel.example.com/jobs/1",
+  title: "Map editor",
+  company: "",
+  place: "",
+  pay: "",
+  words: "Map editor",
+  wishes: {},
+  facts: [],
+};
+const read = (jobs: readonly ReadJob[]) => ({
+  jobs,
+  questions: [],
+  total: null,
+  unlinked: 0,
+  onPage: jobs.length,
+  leftOnPage: 0,
+});
+const at = new Date(NOW).toISOString();
+
+async function searched(folder: string, names: readonly string[]) {
+  const search = await inStore(folder, addLook("Maps", ["Maps", "Berlin"]));
+  await inStore(folder, beginSearch(search));
+  await inStore(folder, keepPages(search, names.map(page)));
+  await inStore(folder, endLook(search, { stage: "done" }));
+  return search;
+}
+const pagesNow = async (folder: string, search: number) =>
+  (await inStore(folder, lookOf(search))).pages.map(({ id: _id, ...rest }) => rest);
+const unread = { readAt: null, jobs: null, last: false };
+
+void test("a search keeps its pages in their order, six at most, and none is read yet", () =>
+  inFolder(async (folder) => {
+    const names = ["a", "b", "c", "d", "e", "f", "g"];
+    const search = await searched(folder, names);
+    const look = await inStore(folder, lookOf(search));
+    assert.deepEqual([look.stage, look.searched], ["done", true]);
+    assert.equal(PAGES_MAX, 6);
+    assert.deepEqual(
+      await pagesNow(folder, search),
+      names.slice(0, 6).map((name) => ({ ...page(name), ...unread })),
+    );
+    assert.equal((await inStore(folder, listLooks))[0]?.pages, 6);
+  }));
+
+void test("a page read says how many jobs it gave, under its own title, wherever it led", () =>
+  inFolder(async (folder) => {
+    const search = await searched(folder, ["kestrel", "orchard"]);
+    const [first] = (await inStore(folder, lookOf(search))).pages;
+    assert.ok(first);
+    // The site led to an address of its own.
+    const moved = {
+      ...PROFILE,
+      address: "https://jobs.kestrel.example.com/all",
+      title: "Openings",
+    };
+    await atTime(folder, NOW, beginRead(search, { ...moved, row: first.id }));
+    assert.equal((await inStore(folder, lookOf(search))).searched, false);
+    await atTime(folder, NOW, keepRead(search, read([JOB])));
+    assert.deepEqual(await pagesNow(folder, search), [
+      { ...page("kestrel"), title: "Openings", readAt: at, jobs: 1, last: true },
+      { ...page("orchard"), ...unread },
+    ]);
+    // The person opened the other one by themselves, with the marks of a link they followed.
+    const own = { ...PROFILE, address: `${page("orchard").address}?utm_source=search`, title: " " };
+    await atTime(folder, NOW, beginRead(search, own));
+    await atTime(folder, NOW, keepRead(search, read([])));
+    const second = (await pagesNow(folder, search))[1];
+    assert.deepEqual(second, { ...page("orchard"), readAt: at, jobs: 0, last: true });
+  }));
+
+void test("a page that is on no list changes none of them", () =>
+  inFolder(async (folder) => {
+    const search = await searched(folder, ["kestrel"]);
+    const other = {
+      ...PROFILE,
+      address: "https://elsewhere.example.com/",
+      title: "Elsewhere",
+      row: 999,
+    };
+    await inStore(folder, beginRead(search, other));
+    await inStore(folder, keepRead(search, read([JOB])));
+    assert.deepEqual(await pagesNow(folder, search), [{ ...page("kestrel"), ...unread }]);
+  }));
+
+void test("a new search puts its pages in place of those nobody read", () =>
+  inFolder(async (folder) => {
+    const search = await searched(folder, ["kestrel", "orchard"]);
+    await inStore(folder, beginRead(search, { ...PROFILE, ...page("kestrel") }));
+    await inStore(folder, keepRead(search, read([JOB])));
+    await inStore(folder, beginSearch(search));
+    await inStore(folder, keepPages(search, [page("saffron"), page("kestrel")]));
+    assert.deepEqual(
+      (await pagesNow(folder, search)).map(({ title, jobs, last }) => [title, jobs, last]),
+      [
+        ["Jobs at kestrel", 1, false],
+        ["Jobs at saffron", null, false],
+      ],
+    );
+  }));
+
+void test("a search that failed or that the app's end cut short is known as a search", () =>
+  inFolder(async (folder) => {
+    const search = await searched(folder, []);
+    await inStore(folder, endLook(search, { stage: "searching" }));
+    await inStore(folder, stopLeftLooks);
+    const cut = await inStore(folder, lookOf(search));
+    assert.deepEqual([cut.stage, cut.searched], ["stopped", true]);
+    await inStore(folder, endLook(search, { stage: "judging" }));
+    await inStore(folder, endLook(search, { stage: "failed", problem: "usageLimit" }));
+    assert.equal((await inStore(folder, lookOf(search))).searched, false);
+  }));
+
+void test("new words take the place of the old, and what was taken off stays off", () =>
+  inFolder(async (folder) => {
+    const search = await searched(folder, []);
+    await inStore(folder, setWish(search, "Berlin", false));
+    await inStore(folder, changeWishes(search, ["خرائط", "خرائط", "Remote"]));
+    assert.deepEqual((await inStore(folder, lookOf(search))).wishes, [
+      { text: "خرائط", on: true },
+      { text: "Remote", on: true },
+      { text: "Berlin", on: false },
+    ]);
+    await inStore(folder, changeWishes(search, ["Berlin"]));
+    assert.deepEqual((await inStore(folder, lookOf(search))).wishes, [
+      { text: "Berlin", on: true },
+    ]);
+  }));
+
+void test("removing the job search removes its pages", () =>
+  inFolder(async (folder) => {
+    const search = await searched(folder, ["kestrel"]);
+    await inStore(folder, removeSearch(search));
+    assert.deepEqual(await inStore(folder, listLooks), []);
+    // A web search that ends after that keeps nothing.
+    const late = await failure(folder, keepPages(search, [page("orchard")]));
+    assert.ok(late instanceof SearchNotFound);
+  }));
