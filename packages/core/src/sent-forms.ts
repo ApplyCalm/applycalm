@@ -90,8 +90,9 @@ export const noteMaybeSent = (application: number, site: string) =>
 
 /**
  * What the person's last word on the card of the page `address` makes of a form they send there
- * themselves. Until they answer it is the application's, and so it stays on a job board they said
- * they apply on by hand. A yes leaves it to the sites they still hold, and any other no refuses it.
+ * themselves. Until they answer it is the application's, and so it stays on a job board or in a
+ * frame they said they fill by hand. A yes leaves it to the sites they still hold, and any other no
+ * refuses it.
  */
 export function wordOnPage(
   runs: readonly StoredRun[],
@@ -107,5 +108,5 @@ export function wordOnPage(
   const answer = events.slice(at).find((event) => event.kind === "siteAnswer");
   if (answer?.kind !== "siteAnswer") return "theirs";
   if (answer.confirmed) return "asConfirmed";
-  return card.board === true && card.framed !== true ? "theirs" : "refused";
+  return card.board === true || card.framed === true ? "theirs" : "refused";
 }

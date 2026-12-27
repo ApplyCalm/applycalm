@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
 import { addApplication, statusOf } from "@applycalm/core/applications";
+import { askFrame } from "@applycalm/core/frame-ask";
 import {
   answerSite,
   askSite,
@@ -147,6 +148,32 @@ void test("a page the person said is not the employer's moves no application, wh
     await workspace(askSite(run, SITE));
     await says(workspace, application, true);
     assert.equal((await sends(workspace, application, ARRIVED)).status, "in_progress");
+  }));
+
+void test("a form with no word of an application is not worth a line on a page they turned down", () =>
+  withPhones(async ({ workspace }) => {
+    const { application, run } = await onCard(workspace);
+    opens(application);
+    await says(workspace, application, false);
+    const url = OTHER;
+    await workspace(proposeRoute(run, { kind: "employer_site", url, evidence: EVIDENCE }));
+    await workspace(askSite(run, SITE));
+    await says(workspace, application, true);
+    const sent = { ...ARRIVED, outcome: "unclear" } as const;
+    assert.deepEqual((await sends(workspace, application, sent)).lines, []);
+  }));
+
+void test("a frame the person said they fill themselves takes their form", () =>
+  withPhones(async ({ workspace }) => {
+    const { application, run } = await onCard(workspace);
+    await says(workspace, application, true);
+    const frame = "https://forms.elm.example/apply";
+    await workspace(askFrame(run, frame));
+    tabOwners.bindSource(LOOKED_AT, application);
+    tabOwners.markAsked(LOOKED_AT, { application, address: frame });
+    await says(workspace, application, false);
+    const sent = { ...ARRIVED, from: frame };
+    assert.deepEqual(await sends(workspace, application, sent), APPLIED);
   }));
 
 void test("a job board the person said they apply on themselves takes their form", () =>

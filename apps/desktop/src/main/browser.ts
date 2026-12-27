@@ -330,9 +330,16 @@ function looksAt(states: States, tab: BrowserTab): boolean {
   return page !== undefined && tabOwners.sourceOf(page.id) !== undefined;
 }
 
-/** Whether they still look there: its application's next turn, or its leaving work, ends that. */
-const looksIn = (states: States) => (tab: BrowserTab) =>
-  tabOwners.ownerOf(tab.page.id) !== undefined && looksAt(states, tab);
+/**
+ * Whether they still look there, or `tab` holds the page of its application's site card, on show or
+ * not, as they may have typed in it. The application's leaving work ends both.
+ */
+const looksIn = (states: States) => (tab: BrowserTab) => {
+  const owner = tabOwners.ownerOf(tab.page.id);
+  const pages = states.get(tab)?.tabs ?? [];
+  const asks = ({ id }: { readonly id: number }) => tabOwners.askedOn(id)?.application === owner;
+  return owner !== undefined && (looksAt(states, tab) || pages.some(asks));
+};
 
 /** The tabs of the window, one set on show at a time, whose state goes to `send`. */
 function tabsOnShow(

@@ -849,3 +849,7 @@ The numbers from 648 to 684 and from 687 to 694 are left for other branches.
 921. Show a form that the opened page tries to send with no press of the person's. It is cancelled with no line now, as no application holds it (`heldFor` in `held-tabs.ts`).
 922. Bring `ats-fill.e2e.ts` under its limit of 120 seconds. It needs 156 on the Mac used here and 102 to 121 on GitHub's, so it failed in 3 of 8 runs there. Find first whether the guard's reads got slower, as a person would wait for that too, or split the test.
 923. Close the unanswered site card of an application whose posting closed. Its buttons still show, though Open page can do nothing (`feedOf` in `live-job.ts`, `canWait` in `attention.ts`).
+924. Keep the mark of the site card's page on the agent's own tab through Archive and Undo, or a move back to work. A form sent there then asks with Mark as applied where the move could happen by itself (`returns` in `job-readers.ts`).
+925. Have Open page pass over a tab of another application that shows the same address, such as its popup or a page a phone holds (`serveAskedSite` in `asked-site-ipc.ts`).
+926. Let a "Not this site" pressed between the site's receipt and the kept move stop the move to Applied (`moves` in `sent-forms.ts`).
+927. Show a form that an opened page sends more than five seconds after the press. It is cancelled with no line now, as with no press at all (Next 921, `heldFor` in `held-tabs.ts`).

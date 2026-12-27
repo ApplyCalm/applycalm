@@ -19,7 +19,7 @@ import {
   watchFront,
 } from "./app.ts";
 import { tabPage, tabsAt } from "./fill-steps.ts";
-import { firstTurnCalls, send, siteCard } from "./job-steps.ts";
+import { firstTurnCalls, send, shownId, siteCard } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 
 const neverInFront = watchFront();
@@ -159,5 +159,48 @@ for (const [what, name, linked, nth] of [
       }
     },
   );
+
+void test(
+  "what the person typed on the opened page is there when they come back",
+  LIMIT,
+  async () => {
+    const form = `${forms.pageUrl("person-sends")}#script=/sent/json`;
+    const folder = freshFolder("next-steps-comes-back");
+    writeFileSync(fakeHarnessFile(folder), `${JSON.stringify(firstTurnCalls(form))}\n`);
+    const app = await startApp(folder, { language: "en", appearance: "light" });
+    const { page } = app;
+    const say = messagesOf("en");
+    const goes = (hash: string) =>
+      page.evaluate((to) => {
+        location.hash = to;
+      }, hash);
+    const named = () => tabPage(app, form).getByRole("textbox", { name: "Full name" });
+    try {
+      await send(page, say, LINK);
+      const card = await siteCard(page, say, form);
+      const first = `#workspace/${shownId(page)}`;
+      await card.getByRole("button", { name: say("site.open"), exact: true }).click();
+      await shown(tabs(page, say).nth(1).getByText("Field engineer"), { timeout: STEP_MS });
+      await named().fill("Rana Example");
+      await goes("#profile");
+      await shown(page.locator("[aria-current=page]").getByText(say("frame.profile")));
+      // Another application's turn works meanwhile, in tabs of its own.
+      await goes("#workspace");
+      await send(page, say, FORM);
+      await siteCard(page, say, form);
+      assert.notEqual(`#workspace/${shownId(page)}`, first);
+      assert.equal(await tabs(page, say).getByText("Field engineer").count(), 0);
+      await goes(first);
+      await shown(tabs(page, say).nth(1).locator("[aria-current]"), { timeout: STEP_MS });
+      assert.equal(await named().inputValue(), "Rana Example");
+      await tabPage(app, form).getByRole("button", { name: "Submit application" }).click();
+      const line = page.locator('[data-part="sent-form"]');
+      const site = new URL(form).host;
+      await shown(line.getByText(say("feed.applied", { site })), { timeout: STEP_MS });
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 void test("the app never came to the front while the tests ran", neverInFront);
