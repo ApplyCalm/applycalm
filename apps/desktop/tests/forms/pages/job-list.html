@@ -268,6 +268,11 @@
         <a href="/links?job=73" style="display: none"><b>Glazier</b></a>
       </div>
       <button type="button" class="other">Ladda mer</button>
+      <!-- Cards under a link no one sees, and cards inside a link that has no box of its own. -->
+      <ul class="laid"></ul>
+      <button type="button" class="board">Vis flere</button>
+      <ul class="wrapped"></ul>
+      <button type="button" class="board">Vis mere</button>
       <!-- One that opens the page's first socket and tells the site something over it. -->
       <button type="button" id="talks">Weitere Ergebnisse laden</button>
       <!-- Names a page writes in parts. -->
@@ -309,6 +314,15 @@
           }
         },
       );
+      for (const job of [201, 202, 203]) {
+        const laid = document.createElement("li");
+        laid.style.position = "relative";
+        laid.innerHTML = `<b>Carter</b> <a href="/links?job=${job}" style="position: absolute; inset: 0; opacity: 0"></a>`;
+        document.querySelector(".laid").append(laid);
+        const wrapped = document.createElement("li");
+        wrapped.innerHTML = `<a href="/links?job=${job}0" style="display: contents"><div>Thatcher</div></a>`;
+        document.querySelector(".wrapped").append(wrapped);
+      }
       for (let job = 100; job < 125; job += 1) {
         const item = document.createElement("li");
         item.style.display = job < 105 ? "contents" : job < 110 ? "list-item" : "none";

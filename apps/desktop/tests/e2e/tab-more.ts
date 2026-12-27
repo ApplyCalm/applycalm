@@ -16,7 +16,6 @@ import {
   sitesOf,
   type Tab,
   SENDS_BY_WORKER,
-  talksAtPress,
   WORKS,
 } from "./tab-press.ts";
 
@@ -57,6 +56,8 @@ async function shows(tab: Tab) {
     "Visa fler",
     "Visa mer",
     "Ladda fler",
+    "Vis flere",
+    "Vis mere",
   ];
   const answers = await each(names, turnOn(tab));
   return { answers, jobs: await jobsIn(tab), pressed: await pressedIn(tab.page) };
@@ -215,11 +216,7 @@ async function leaves(tab: Tab) {
   personActs(tab.page);
   await inPage(tab.page, 'new WebSocket(location.origin.replace("http", "ws") + "/live"); null');
   const live = await turnOn(tab)("Load more");
-  await goBack(tab);
-  await pressedIn(tab.page);
-  await talksAtPress(tab);
-  const late = await turnOn(tab)("Load more");
-  return { left, live, late, pressed: await pressedIn(tab.page) };
+  return { left, live };
 }
 
 /** What the page's worker sent between two acts, told by a link's act and not over the person's tab. */

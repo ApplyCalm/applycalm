@@ -14,13 +14,13 @@ function wordsOf(frame: Buffer): string {
   return Buffer.from(words.map((byte, at) => byte ^ (mask[at % 4] ?? 0))).toString("utf8");
 }
 
-/** Opens each socket a page asks `server` for at /talks, and gives the first message of each. */
+/** Opens each socket a page asks `server` for at /talks or under it, and gives the first message of each. */
 export function socketWords(server: Server): readonly string[] {
   const said: string[] = [];
   const open = new Set<Duplex>();
   server.on("upgrade", (request, socket) => {
     const key = request.headers["sec-websocket-key"];
-    if (request.url !== "/talks" || key === undefined) {
+    if (!/^\/talks\b/.test(request.url ?? "") || key === undefined) {
       socket.destroy();
       return;
     }

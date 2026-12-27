@@ -13,44 +13,72 @@ const FEWEST_ITEMS = 3;
 // How many letters may stand between, as in "Showing 1-20 of 120 jobs for baker in Cork".
 const MOST_BETWEEN = 60;
 
+/** What a person sees of the page's elements. */
+interface Looks {
+  readonly isSeen: (one: unknown) => boolean;
+  /** Whether a list's item shows them anything. */
+  readonly isCard: (item: unknown) => boolean;
+  /** Whether they can press a link, however it looks. */
+  readonly isLink: (link: unknown) => boolean;
+}
+
 interface Asked {
   readonly kit: Kit;
+  readonly looks: Looks;
   readonly menu: string;
   readonly ends: string;
   readonly fewest: number;
   readonly most: number;
 }
 
+function looksOnPage(_: unknown, { call, listOf }: Kit): Looks {
+  const seen = { opacityProperty: true, visibilityProperty: true };
+  const isSeen = (one: unknown) => call("Element", "checkVisibility", one, seen) === true;
+  const partsOf = (one: unknown) => [one, ...listOf(call("Element", "querySelectorAll", one, "*"))];
+  // A card shows a picture or a text of its own, whatever its link looks like.
+  const draws = (one: unknown) =>
+    call("Element", "matches", one, "img, svg, picture, video, canvas") === true ||
+    listOf(call("Node", "childNodes", one)).some(
+      (each) =>
+        call("Node", "nodeType", each) === 3 &&
+        String(call("Node", "textContent", each)).trim() !== "",
+    );
+  const isCard = (item: unknown) => partsOf(item).some((one) => isSeen(one) && draws(one));
+  // A link laid over its card may be seen through, and one around it may have no box of its own.
+  const isLink = (one: unknown) =>
+    call("Element", "checkVisibility", one, { visibilityProperty: true }) === true ||
+    partsOf(one).some(isSeen);
+  return { isSeen, isCard, isLink };
+}
+
 /**
  * Whether the last link before `node` stands in an item of a list that ends right before it: a
  * parent with at least `fewest` children that each hold a link of one site to a page of its own.
  */
-function afterListOnPage(node: unknown, { kit, menu, ends, fewest, most }: Asked): unknown {
+function afterListOnPage(node: unknown, { kit, looks, menu, ends, fewest, most }: Asked): unknown {
   const { call, listOf, state } = kit;
+  const { isSeen, isCard, isLink } = looks;
   const holds = (outer: unknown, inner: unknown) => call("Node", "contains", outer, inner) === true;
   const isBefore = (one: unknown) =>
     (Number(call("Node", "compareDocumentPosition", one, node)) & 4) !== 0 && !holds(one, node);
   const root = call("Node", "getRootNode", node);
   const kind = call("Node", "nodeType", root) === 11 ? "DocumentFragment" : "Document";
-  // What no one sees is no list to them.
-  const seen = { opacityProperty: true, visibilityProperty: true };
-  const isSeen = (one: unknown) => call("Element", "checkVisibility", one, seen) === true;
   const last = listOf(call(kind, "querySelectorAll", root, "a[href]"))
     .filter((one) => (call("Element", "closest", one, menu) ?? null) === null)
-    .findLast((one) => isBefore(one) && isSeen(one));
+    .findLast((one) => isBefore(one) && isLink(one));
   if (last === undefined) return false;
   const siteOf = (link: unknown) => String(call("HTMLAnchorElement", "origin", link));
   // Links side by side with nothing around them are a row of links. One around a card is an item.
   const linksIn = (item: unknown): unknown[] => {
     if (call("Element", "matches", item, "a[href]") !== true)
-      return listOf(call("Element", "querySelectorAll", item, "a[href]")).filter(isSeen);
-    return Number(call("Element", "childElementCount", item)) > 0 && isSeen(item) ? [item] : [];
+      return listOf(call("Element", "querySelectorAll", item, "a[href]")).filter(isLink);
+    return Number(call("Element", "childElementCount", item)) > 0 ? [item] : [];
   };
   const isList = (of: unknown): boolean => {
     const items = listOf(call("Element", "children", of))
       .filter((one) => !holds(one, node))
-      // One kept back for the button counts for nothing. One with no box of its own may show links.
-      .filter((one) => isSeen(one) || linksIn(one).length > 0)
+      // One kept back for the button counts for nothing.
+      .filter(isCard)
       .map(linksIn);
     // A card may end with a link to its company, so any of its links can be the one that counts.
     return [...new Set(items.flat().map(siteOf))].some((site) => {
@@ -94,8 +122,20 @@ function afterListOnPage(node: unknown, { kit, menu, ends, fewest, most }: Asked
 export async function isAfterList(element: ElementHandle): Promise<boolean> {
   const kit = await element.evaluateHandle(kitOnPage);
   try {
-    const asked = { kit, menu: MENU, ends: ENDS, fewest: FEWEST_ITEMS, most: MOST_BETWEEN };
-    return (await element.evaluate(afterListOnPage, asked)) === true;
+    const looks = await element.evaluateHandle(looksOnPage, kit);
+    try {
+      const asked = {
+        kit,
+        looks,
+        menu: MENU,
+        ends: ENDS,
+        fewest: FEWEST_ITEMS,
+        most: MOST_BETWEEN,
+      };
+      return (await element.evaluate(afterListOnPage, asked)) === true;
+    } finally {
+      await looks.dispose();
+    }
   } finally {
     await kit.dispose();
   }

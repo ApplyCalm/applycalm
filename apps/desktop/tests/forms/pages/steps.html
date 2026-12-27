@@ -32,6 +32,7 @@
       <button type="button" id="tells">Next unit</button>
       <button type="button" id="talks">Next message</button>
       <button type="button" id="hosts">Next office</button>
+      <button type="button" id="tries">Next answer</button>
       <form action="/applications" method="post" target="inner" id="drafts">
         <input type="hidden" name="step" value="1" />
         <button type="button" id="drafted">Save and proceed</button>
@@ -117,8 +118,8 @@
         post("/applications?by=worker").catch(() => window.pressed.push("stopped")),
       );
       // A page that opens its first socket for the press, and sends its form over it.
-      window.talks = (word, host = location.host) => {
-        const socket = new WebSocket(`ws://${host}/talks`);
+      window.talks = (word, host = location.host, path = "talks") => {
+        const socket = new WebSocket(`ws://${host}/${path}`);
         const tell = (how) => () => window.pressed.push(`${word} ${how}`);
         socket.addEventListener("open", () =>
           socket.send(`${word}: ${document.getElementById("name").value}`),
@@ -127,6 +128,13 @@
         socket.addEventListener("error", tell("stopped"));
       };
       on("talks", () => window.talks("press"));
+      // A page that connects again while its first try waits, and has a second talk elsewhere.
+      on("tries", async () => {
+        for (const one of [1, 2, 3]) window.talks(`try ${one}`, location.host, `talks?try=${one}`);
+        window.talks("notes", location.host, "talks/notes");
+        await fetch("/steps");
+        window.pressed.push("asked");
+      });
       // A page that sends to its site and opens a socket to another, which its Submit tries again.
       const hosted = location.host.replace("127.0.0.1", "localhost");
       on("hosts", async () => {

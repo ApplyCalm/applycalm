@@ -201,6 +201,21 @@ async function hosts(tab: Tab) {
   return { answer, asked, sites, heard };
 }
 
+/** Three tries of one socket and another one, held for one press, which one Send it lets go. */
+async function tries(tab: Tab) {
+  await openAt(tab.page, "");
+  const answer = await actOn(tab, { kind: "click", name: "Next answer" });
+  const asked = await saidOnce(tab.page);
+  sendForm(tab.held.at(-1)?.id ?? "");
+  const heard = await saidIn(tab.page);
+  return {
+    answer,
+    asked,
+    sites: sitesOf(tab),
+    heard: Array.isArray(heard) ? heard.map(String).toSorted() : heard,
+  };
+}
+
 /** A socket that opens as the agent's press is to come. */
 async function late(tab: Tab) {
   await openAt(tab.page, "");
@@ -329,7 +344,12 @@ async function stepsIn(tab: Tab) {
     person: await person(tab),
     typed: await typed(tab),
   };
-  const talked = { ...(await talks(tab)), hosts: await hosts(tab), late: await late(tab) };
+  const talked = {
+    ...(await talks(tab)),
+    hosts: await hosts(tab),
+    tries: await tries(tab),
+    late: await late(tab),
+  };
   const live = await nextAt(tab, "live");
   const hosted = await nextAt(tab, "hosted");
   const quiet = await nextAt(tab, "");

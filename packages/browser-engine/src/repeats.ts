@@ -10,24 +10,25 @@ interface Asked {
   readonly uploadData?: Body;
 }
 
+/** Whether `url` is a socket's. */
+export const isSocket = (url: string): boolean => /^wss?:/i.test(url);
+
 /**
  * What the request of `details` asks of its site: the same as another when it may only send that one
  * again. A form asks the same whichever way it is written. Electron tells nothing of what a file
- * holds, so two files of one name in one field are taken for one.
+ * holds, so two files of one name in one field are taken for one. A page that hears nothing over a
+ * socket connects again, often with a new id in the query, so a socket goes by its path alone.
  */
 export function askOf({ method, url, uploadData = [] }: Asked): string {
   const words = uploadData.map(({ bytes }) => bytes?.toString("latin1") ?? null);
-  return JSON.stringify([method, url, formIn(uploadData) ?? words]);
+  const asked = isSocket(url) ? url.split("?", 1)[0] : url;
+  return JSON.stringify([method, asked, formIn(uploadData) ?? words]);
 }
-
-/** Whether `url` is a socket's. */
-export const isSocket = (url: string): boolean => /^wss?:/i.test(url);
 
 /** A request held for the person, with what it asks. */
 interface Held {
   readonly request: number;
   readonly ask: string;
-  readonly url: string;
   /** Whether a script of the page sent it. A load the browser waits on would else never end. */
   readonly script: boolean;
 }
@@ -36,16 +37,15 @@ interface Held {
  * `all` in the order their page sent them, each once, however often it was sent: one press sends one
  * application. The newest try goes, whose answer the page still waits for, or the browser's own form
  * in place of a script's. The others get no answer, since a page told that one failed would send it
- * again. Two sockets to one address are two talks, and no try of the same.
+ * again.
  */
 export function onceEach<A extends Held>(all: readonly A[]): A[] {
   const going = new Map<string, A>();
   for (const one of all.toSorted((a, b) => a.request - b.request)) {
-    const ask = isSocket(one.url) ? String(one.request) : one.ask;
-    if (one.script && going.get(ask)?.script === false) continue;
+    if (one.script && going.get(one.ask)?.script === false) continue;
     // Taken out first, so it stands where its newest try does.
-    going.delete(ask);
-    going.set(ask, one);
+    going.delete(one.ask);
+    going.set(one.ask, one);
   }
   return [...going.values()];
 }

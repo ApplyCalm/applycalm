@@ -63,7 +63,7 @@ void test("a form with a file asks the same as another whose file has that name"
 
 const sentAs =
   (ask: string, script = true) =>
-  (request: number) => ({ request, ask, script, url });
+  (request: number) => ({ request, ask, script });
 const [draft, form, own] = [sentAs("draft"), sentAs("form"), sentAs("form", false)];
 const idsOf = (all: Parameters<typeof onceEach>[0]) => onceEach(all).map(({ request }) => request);
 
@@ -74,13 +74,19 @@ void test("only the newest try of each request goes, whatever came between", () 
   assert.deepEqual(idsOf([form(1), form(2)]), [2]);
 });
 
-const talk = (request: number) => ({
-  ...sentAs("live")(request),
-  url: "wss://jobs.example/live",
-});
+const live = (more: string) => askOf({ method: "GET", url: `wss://jobs.example/${more}` });
 
-void test("two sockets to one address are two talks, and both go", () => {
-  assert.deepEqual(idsOf([talk(1), form(2), talk(3)]), [1, 2, 3]);
+void test("a socket to one path is a try of the one before, whatever its query says", () => {
+  // A page that hears no answer connects again, often with the time or a new id in its query.
+  const tries = ["live?t=1", "live?t=2", "notes?t=1", "live"].map(live);
+  const all = tries.map((ask, at) => ({ request: at + 1, ask, script: true }));
+  assert.deepEqual(idsOf(all), [3, 4]);
+  assert.notEqual(live("live"), askOf({ method: "GET", url: "wss://other.example/live" }));
+  // A page's own address still says by its query what it asks.
+  assert.notEqual(
+    askOf({ method: "GET", url: `${url}?a=1` }),
+    askOf({ method: "GET", url: `${url}?a=2` }),
+  );
 });
 
 void test("the browser's own form goes in place of every script's try of it", () => {

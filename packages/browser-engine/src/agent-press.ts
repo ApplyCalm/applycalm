@@ -316,7 +316,7 @@ export function pageGone(page: object): void {
   if (countOf.has(page) || owed.has(page)) gone.add(page);
 }
 
-// Where each page has sockets open, whose words show as no request.
+// Where each page has opened sockets, whose words show as no request.
 const talking = new WeakMap<object, Set<string>>();
 
 /** `page` shows another document, which saved nothing yet and opened no socket. */
@@ -356,7 +356,7 @@ export const opensTalk = ({ type, url }: Sent): boolean => type === "webSocket" 
 
 /**
  * Whether `sent` opens the first such socket of `page` to its site, which no hold can stop once it is
- * open. A page that has one open there could say it by that, so another adds nothing.
+ * open. A page that has opened one there could say it by that, so another adds nothing.
  */
 const startsTalk = (page: object, sent: Sent): boolean =>
   opensTalk(sent) && ![...(talking.get(page) ?? [])].some((one) => sameSite(one, sent.url));
