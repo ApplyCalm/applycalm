@@ -24,10 +24,14 @@ const BEYOND_THE_PAGE = {
     sites: [SITE],
     before: [],
     sent: true,
-    after: ["press opened"],
+    counts: true,
+    after: ["press heard"],
     later: PERSONS,
     // One the page opens by itself, with no press of the agent's before it, is its own.
-    itself: ["itself opened"],
+    itself: ["itself heard"],
+    // The line named the page's site alone, so the person's own press opens no other's.
+    hosts: { answer: POSTED, sites: [SITE], heard: [] },
+    late: { answer: PERSONS, pressed: [] },
   },
   // A window the page opened before is held with it, as the page's scripts reach it.
   reaches: {
@@ -122,6 +126,7 @@ void test(
       .filter((one) => !/\/(?:saves|parts|flood|silent)$/.test(one));
     // Those of Send it, the other site's worker's and the person's own. None came to /moved-off.
     assert.deepEqual(paths.toSorted(), [
+      "POST /applications",
       "POST /applications",
       "POST /applications",
       "POST /applications",

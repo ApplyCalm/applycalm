@@ -10,6 +10,7 @@ import {
   type PressKind,
   QUIET_MS,
   type Sent,
+  waitsStill,
   weighSent,
 } from "../src/agent-press.ts";
 
@@ -42,13 +43,15 @@ void test("a socket outside a hold opens, and so does one the person's press ope
   assert.equal(weighSent(page, socket(), QUIET_MS + 1), "pass");
   const theirs = pressed();
   personActs(theirs);
-  assert.equal(weighSent(theirs, { ...socket(), pressed: true }, 10), "pass");
+  assert.equal(weighSent(theirs, socket(), 10), "pass");
 });
 
-void test("a page that had a socket open before the press may open another, as it could talk by that", () => {
+void test("a page may open another socket to a site it has one open to, and to no other", () => {
   const page = {};
   noteSocket(page, SITE);
-  assert.equal(weighSent(pressed({ answers: true }, page), socket(), 10), "pass");
+  pressed({ answers: true }, page);
+  assert.equal(weighSent(page, socket(`${SITE}?again=1`), 10), "pass");
+  assert.equal(weighSent(page, socket("wss://forms.hosted.example/socket"), 10), "hold");
 });
 
 void test("a held socket waits again until the person acts, and then opens", () => {
@@ -59,7 +62,7 @@ void test("a held socket waits again until the person acts, and then opens", () 
   assert.equal(weighSent(page, socket(), HOUR), "pass");
 });
 
-void test("the page a held page goes on to may not open that socket by itself", () => {
+void test("a tab the press reached stays held at a socket it was stopped from, though the person acts in the other", () => {
   const [page, opened] = [{}, {}];
   agentPressed(page, 0, {}, [opened]);
   assert.equal(weighSent(opened, socket(), 10), "hold");
@@ -68,8 +71,37 @@ void test("the page a held page goes on to may not open that socket by itself", 
   assert.equal(weighSent(opened, socket(), HOUR), "hold");
 });
 
-void test("a socket a page opens as the agent types or gives a file is not weighed", () => {
-  const answers = { names: ["name"], values: ["Mira Haddad"] };
-  for (const kind of [{ file: answers }, { file: answers, typed: true }])
+const ANSWERS = { names: ["name"], values: ["Mira Haddad"] };
+
+void test("a socket a page opens as the agent types in a form it read, or gives it a file, opens", () => {
+  for (const kind of [{ file: ANSWERS }, { file: ANSWERS, typed: true }])
     assert.equal(weighSent(pressed(kind), socket(), 10), "pass", JSON.stringify(kind));
+});
+
+void test("a socket waits where every send does, as nothing was read or a field is left", () => {
+  for (const kind of [
+    { file: null },
+    { file: null, typed: true },
+    { file: ANSWERS, leaves: "Mira" },
+  ])
+    assert.equal(weighSent(pressed(kind), socket(), 10), "hold", JSON.stringify(kind));
+  // Only the page that got the file was read, and not another its scripts reach.
+  const [page, other] = [{}, {}];
+  agentPressed(page, 0, { file: ANSWERS }, [other]);
+  assert.equal(weighSent(other, socket(), 10), "hold");
+});
+
+/** What happens to a socket to `to` once the person let the page send to `from`. */
+const goesOn = (from: string, to: string) => {
+  const page = {};
+  waitsStill(page, 0, from);
+  return weighSent(page, socket(to), 10);
+};
+
+void test("a socket goes on where the person just let the page send, by the rule of its site", () => {
+  assert.equal(goesOn("https://orchard-lane.example/apply", SITE), "pass");
+  assert.equal(
+    goesOn("https://orchard-lane.example/apply", "wss://forms.hosted.example/live"),
+    "hold",
+  );
 });

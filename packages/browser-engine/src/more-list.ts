@@ -44,11 +44,13 @@ function afterListOnPage(node: unknown, { kit, menu, ends, fewest, most }: Asked
   const linksIn = (item: unknown): unknown[] => {
     if (call("Element", "matches", item, "a[href]") !== true)
       return listOf(call("Element", "querySelectorAll", item, "a[href]")).filter(isSeen);
-    return Number(call("Element", "childElementCount", item)) > 0 ? [item] : [];
+    return Number(call("Element", "childElementCount", item)) > 0 && isSeen(item) ? [item] : [];
   };
   const isList = (of: unknown): boolean => {
     const items = listOf(call("Element", "children", of))
       .filter((one) => !holds(one, node))
+      // One kept back for the button counts for nothing. One with no box of its own may show links.
+      .filter((one) => isSeen(one) || linksIn(one).length > 0)
       .map(linksIn);
     // A card may end with a link to its company, so any of its links can be the one that counts.
     return [...new Set(items.flat().map(siteOf))].some((site) => {

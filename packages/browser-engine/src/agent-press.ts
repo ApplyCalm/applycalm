@@ -4,6 +4,7 @@
 
 import type { Body } from "./fields.ts";
 import { carries, givesAlone, longOf, mentions, shapeOf } from "./given.ts";
+import { siteOf as webSiteOf } from "./guard/site.ts";
 import { opensIt, showsPersons } from "./opening.ts";
 import type { FormAnswers } from "./pressed-form.ts";
 
@@ -315,8 +316,8 @@ export function pageGone(page: object): void {
   if (countOf.has(page) || owed.has(page)) gone.add(page);
 }
 
-// The pages that talk over a socket, whose words show as no request.
-const talking = new WeakSet<object>();
+// Where each page has sockets open, whose words show as no request.
+const talking = new WeakMap<object, Set<string>>();
 
 /** `page` shows another document, which saved nothing yet and opened no socket. */
 export function pageLeft(page: object): void {
@@ -332,15 +333,33 @@ const mayTell = (url: string): boolean => !isOf(HELP_DESKS, url) && !counts(url)
 
 /** `page` opens a socket to `url`. */
 export function noteSocket(page: object, url: string): void {
-  if (mayTell(url)) talking.add(page);
+  if (mayTell(url)) talking.set(page, noted(url, talking.get(page)));
 }
 
+/** A socket's address as a page's of the same site is written. */
+const asPage = (url: string): string => url.replace(/^ws(?=s?:)/i, "http");
+
 /**
- * Whether `sent` opens the first socket `page` could tell a site something over, which no hold can
- * stop once it is open. A page that has one open could say it there, so another adds nothing.
+ * Whether `to` is on the site of `from`, its host and port by the same scheme, as a site card
+ * reads a site, or that site moved to https as Chromium moves it: the port kept, or 80 made 443.
  */
-const startsTalk = (page: object, { type, url }: Sent): boolean =>
-  type === "webSocket" && mayTell(url) && !talking.has(page);
+export function sameSite(from: string, to: string): boolean {
+  const site = webSiteOf(asPage(to));
+  const before = URL.parse(asPage(from));
+  if (site === undefined || before === null) return false;
+  if (site === webSiteOf(before.href)) return true;
+  return before.protocol === "http:" && site === webSiteOf(`https:${before.href.slice(5)}`);
+}
+
+/** Whether `sent` opens a socket over which a page could tell a site something. */
+export const opensTalk = ({ type, url }: Sent): boolean => type === "webSocket" && mayTell(url);
+
+/**
+ * Whether `sent` opens the first such socket of `page` to its site, which no hold can stop once it is
+ * open. A page that has one open there could say it by that, so another adds nothing.
+ */
+const startsTalk = (page: object, sent: Sent): boolean =>
+  opensTalk(sent) && ![...(talking.get(page) ?? [])].some((one) => sameSite(one, sent.url));
 
 /** Whether what `page` sends may show as no request, so that nothing can hold it. */
 export const talksBySocket = (page: object): boolean => talking.has(page);
@@ -483,9 +502,7 @@ export function noteWorkerSaved(pages: readonly object[], sent: Sent, at: number
 
 /** Whether `sent` goes on with what the person let go at the start of `press`. */
 const goesOnWith = ({ goesOn, from }: Press, { url }: Sent, at: number): boolean =>
-  goesOn !== undefined &&
-  at - from <= QUIET_MS &&
-  URL.parse(goesOn)?.origin === URL.parse(url)?.origin;
+  goesOn !== undefined && at - from <= QUIET_MS && sameSite(goesOn, url);
 
 /**
  * Whether the request `sent` of `page` goes on, is stopped without a word, or waits for the person.
@@ -501,8 +518,8 @@ export function weighSent(page: object, sent: Sent, at: number): "pass" | "drop"
   const file = unread ? null : readIn(press, page);
   if (sends(sent) && reports(sent)) return "drop";
   const goes = opens || saving(press, page, sent) || goesOnWith(press, sent, at);
-  // A page may send a file on, and save as the agent types, so its sockets open then as they did.
-  const asks = press.file === undefined || count.tried || count.lasts;
+  // Where only what carries the form waits, a socket opens, as a site may tell by it that it read a CV.
+  const asks = !file || press.leaves !== undefined || count.tried || count.lasts;
   if (goes || !(waits(sent, count, file) || (asks && startsTalk(page, sent)))) {
     if (!goes) noteSaved(page, sent, at);
     waitFor(sent.id, at, [press]);

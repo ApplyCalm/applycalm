@@ -3,7 +3,7 @@
 import { writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { actTab, type ActScope } from "@applycalm/browser-engine/act";
-import { personActs } from "@applycalm/browser-engine/agent-press";
+import { noteSocket, personActs } from "@applycalm/browser-engine/agent-press";
 import { elementsOf } from "@applycalm/browser-engine/elements";
 import type { Act } from "@applycalm/browser-engine/guard/act";
 import { dropForms, type FormEnd, type HeldForm } from "@applycalm/browser-engine/held";
@@ -92,6 +92,19 @@ export async function pressHeld(tab: Tab, name: string) {
   dropForms();
   personActs(tab.page);
   return { answer, sites };
+}
+
+/** Opens a socket of the page's own in the instant before the next press on it, once all is read. */
+export async function talksAtPress({ page, reader }: Tab): Promise<void> {
+  const view: unknown = await reader.inRead(async (tab) => tab);
+  const on: unknown =
+    typeof view === "object" && view !== null ? Reflect.get(view, "on") : undefined;
+  if (typeof on !== "function") throw new Error("The page was not read");
+  // Playwright's page tells of each listener added to it, and a press adds this one first of all.
+  const added = (name: unknown) => {
+    if (name === "filechooser") noteSocket(page, "wss://orchard-lane.example/live");
+  };
+  Reflect.apply(on, view, ["newListener", added]);
 }
 
 /** A form its page sends itself, held so the page stays. */

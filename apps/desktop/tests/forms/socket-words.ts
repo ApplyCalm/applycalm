@@ -30,7 +30,12 @@ export function socketWords(server: Server): readonly string[] {
     socket.write(
       `HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`,
     );
-    socket.once("data", (frame: Buffer) => said.push(wordsOf(frame)));
+    socket.once("data", (frame: Buffer) => {
+      said.push(wordsOf(frame));
+      // Told, so that a page can wait until its words came.
+      const answer = Buffer.from("heard");
+      socket.write(Buffer.from([0x81, answer.length, ...answer]));
+    });
   });
   // A server that closes counts no socket among its connections.
   const close = server.close.bind(server);

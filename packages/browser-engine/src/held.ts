@@ -3,11 +3,10 @@
 // change here is the owner's to read line by line (rule 28).
 import { randomUUID } from "node:crypto";
 import type { OnBeforeRequestListenerDetails, Session, WebContents } from "electron";
-import { noteSocket, personLetsGo, requestOver, waitsStill } from "./agent-press.ts";
+import { noteSocket, personLetsGo, requestOver, sameSite, waitsStill } from "./agent-press.ts";
 import { framesOf } from "./frames.ts";
-import { siteOf as webSiteOf } from "./guard/site.ts";
 import { pressedAfter } from "./presses.ts";
-import { askOf, onceEach } from "./repeats.ts";
+import { askOf, isSocket, onceEach } from "./repeats.ts";
 import {
   type Failed,
   heldLeft,
@@ -137,21 +136,6 @@ const lapsed = new WeakMap<WebContents, string>();
 function siteOf(url: string): string {
   const host = URL.parse(url)?.host;
   return host === undefined || host === "" ? url : host;
-}
-
-/** A socket's address as a page's of the same site is written. */
-const asPage = (url: string): string => url.replace(/^ws(?=s?:)/i, "http");
-
-/**
- * Whether `to` is on the site of `from`, its host and port by the same scheme, as a site card
- * reads a site, or that site moved to https as Chromium moves it: the port kept, or 80 made 443.
- */
-export function sameSite(from: string, to: string): boolean {
-  const site = webSiteOf(asPage(to));
-  const before = URL.parse(asPage(from));
-  if (site === undefined || before === null) return false;
-  if (site === webSiteOf(before.href)) return true;
-  return before.protocol === "http:" && site === webSiteOf(`https:${before.href.slice(5)}`);
 }
 
 /**
@@ -357,6 +341,8 @@ export function sendForm(id: string): boolean {
   }
   // What the page sends next goes on the person's press too, as after their press of its button.
   personLetsGo(holding.page, Date.now());
+  // Nothing said over a socket can be held from here on, also while it still connects.
+  for (const { url } of going) if (isSocket(url)) noteSocket(holding.page, url);
   const lefts = going.map((one) => ({ ...one, id: one.request }));
   heldLeft(holding.page, lefts, { form: id, named: holding.request, loads: !holding.script });
   for (const { answer } of going) answer({ cancel: false });
@@ -479,9 +465,6 @@ export function followForms(tabs: Session): void {
     }
   });
   tabs.webRequest.onResponseStarted((details) => {
-    // One Send it let go is open from here on, and nothing said over it can be held.
-    const { resourceType, webContents: page, url } = details;
-    if (resourceType === "webSocket" && page !== undefined) noteSocket(page, url);
     reached(details.id);
     sendAnswered(details.id, details.statusCode);
   });

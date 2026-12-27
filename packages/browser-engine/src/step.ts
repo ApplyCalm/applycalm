@@ -3,7 +3,7 @@
 import { setTimeout } from "node:timers/promises";
 import type { WebContents } from "electron";
 import type { ElementHandle } from "playwright-core";
-import { agentPressed, answerOver, pressSettled } from "./agent-press.ts";
+import { agentPressed, answerOver, pressSettled, talksBySocket } from "./agent-press.ts";
 import { agentUses } from "./box-owner.ts";
 import { clickSubmitter, dispatchClick } from "./click.ts";
 import { waitNodeSlice, type WaitState } from "./combobox-probe.ts";
@@ -76,7 +76,8 @@ export async function pressEnded<A>(
 
 /**
  * Presses `element` and waits for its page. A button that is not of the type "button" sends the
- * form it is in, so its press is the `browsers` own, as it hears no other.
+ * form it is in, so its press is the `browsers` own, as it hears no other. False when nothing was
+ * pressed, as on a page that could say anything over a socket.
  */
 export async function pressStep(
   element: ElementHandle,
@@ -86,9 +87,12 @@ export async function pressStep(
 ): Promise<boolean> {
   return withNoDialog(element, async () => {
     state.stillAtWork();
+    // Nothing is waited for between this and the hold, so no socket can open unseen in between.
+    const reached = reachedFrom(page);
+    if ([page, ...reached].some(talksBySocket)) return false;
     agentUses(page);
     // Reading the form runs in the page, which can send as it is read, so the hold starts before.
-    agentPressed(page, Date.now(), { form: null }, reachedFrom(page));
+    agentPressed(page, Date.now(), { form: null }, reached);
     const form = await formOf(element, browsers);
     state.stillAtWork();
     agentPressed(page, Date.now(), { form }, reachedFrom(page));

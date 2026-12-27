@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { neverLeft, sameSite } from "../src/held.ts";
+import { sameSite } from "../src/agent-press.ts";
+import { neverLeft } from "../src/held.ts";
 
 void test("pre-connection and certificate errors are classified as never leaving this computer", () => {
   for (const error of [
