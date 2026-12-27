@@ -177,7 +177,7 @@ Once the person has a job search, a picker beside the search field shows every a
 
 The selected row has a fill one step darker than the list, and a row under the pointer has a fill half a step darker.
 
-In the Workspace's sidebar a row is 52 px, with 2 px above and below it and a `line` hairline between rows, so each row reads as its own, as the owner asked on 2026-12-02: the role on line 1 and the company on line 2. Line 1 ends with when the job last changed, as in T3 Code. At the end of line 2 a row that waits on the person shows its next step in short, with its icon, and the row the agent works on shows "Working" with its turning mark. Line 2 keeps its place while it is empty, so no row moves when a mark comes or goes.
+In the Workspace's sidebar a row is 52 px, with 2 px above and below it and a `line` hairline between rows, so each row reads as its own, as the owner asked on 2026-12-02: the role on line 1 and the company on line 2. Line 1 ends with when the job last changed, as in T3 Code. At the end of line 2 a row that waits on the person shows its next step in short, with its icon, and the row the agent works on shows "Working" with its turning mark. A row that something other than the person just moved takes no press of the pointer for half a second, as in T3 Code, so an application that comes to the top can't take the press meant for the one that stood there. The keys open it at once. Line 2 keeps its place while it is empty, so no row moves when a mark comes or goes.
 
 ### An open application
 

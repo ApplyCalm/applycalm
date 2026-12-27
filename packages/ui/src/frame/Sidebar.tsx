@@ -17,6 +17,7 @@ import { JobRow, type RowMenu } from "./JobRow.tsx";
 import { type Navigation, NavigationList } from "./NavigationList.tsx";
 import { RowName } from "./RowName.tsx";
 import { type Settled, SettledGroup } from "./SettledGroup.tsx";
+import { useShiftGuard } from "./shift-guard.ts";
 import {
   SidebarSearchField,
   SearchResults,
@@ -271,6 +272,7 @@ function WorkingOn({ workingOn, newApplication, onPick }: WorkingOnProps) {
     rows.filter((row) => !hidden.has(row.id)),
     folders?.length ?? 0,
   );
+  useShiftGuard(list);
   const draw = rowOf(workingOn, onPick);
   return (
     <nav aria-labelledby={labelId} className="mt-5 flex min-h-0 flex-1 flex-col px-2">
