@@ -117,7 +117,11 @@ void test(
       },
       keeps: { before: true, answer: { refused: "persons_tab" }, after: true },
       // Both the page and the frame have to be on a site the person asked the agent to read.
-      framed: [OFF_SITE, OFF_SITE, ACTED],
+      framed: [
+        [OFF_SITE, []],
+        [OFF_SITE, []],
+        [ACTED, ["untyped"]],
+      ],
       sends: {
         said: [
           { answer: POSTED, sites: [new URL(page).host], stays: "/job-list" },
