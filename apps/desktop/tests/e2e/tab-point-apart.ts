@@ -177,7 +177,13 @@ function hostOn(window: BrowserWindow): Host {
     return tab;
   };
   const tabs: KeptTabs<BrowserTab> = keptTabs(
-    { open, close: (tab) => tab.discard(), profileOf: () => FIRST_PROFILE, alone: () => true },
+    {
+      open,
+      close: (tab) => tab.discard(),
+      profileOf: () => FIRST_PROFILE,
+      alone: () => true,
+      looked: () => false,
+    },
     (application) => application === FILLED,
     () => [],
     () => undefined,

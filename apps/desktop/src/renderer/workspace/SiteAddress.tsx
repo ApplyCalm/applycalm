@@ -20,13 +20,13 @@ export function SiteAddress({ host, address, open }: SiteAddressProps) {
         <bdi>{host}</bdi>
       </p>
       {/* A long address scrolls inside, so the buttons stay close under the host. */}
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-start gap-2">
         <div
           role="region"
           aria-label={t("site.address")}
           tabIndex={0}
           dir="ltr"
-          className={`max-h-20 min-w-0 flex-1 overflow-y-auto rounded-control bg-sunken px-3 py-2 text-small break-all ${FOCUS}`}
+          className={`max-h-20 min-w-0 flex-1 overflow-y-auto rounded-control bg-sunken px-3 py-1.5 text-small break-all ${FOCUS}`}
         >
           {address}
         </div>

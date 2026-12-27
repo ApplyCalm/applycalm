@@ -6,6 +6,7 @@ import type { BrowserWindow } from "electron";
 import { CHANNELS } from "../shared/bridge.ts";
 import { AskedSiteSchema } from "../shared/asked-site.ts";
 import { askedAddress } from "./asked-site.ts";
+import { checkStill } from "./asker.ts";
 import { handle } from "./ipc.ts";
 import type { KeptTabs } from "./kept-tabs.ts";
 import type { Workspace } from "./workspace.ts";
@@ -26,14 +27,16 @@ export function serveAskedSite(
 ): void {
   /** The page opened for each card. A site may give it another address than the card's. */
   const opened = new Map<string, number>();
-  handle(window, CHANNELS.openAskedSite, AskedSiteSchema, async (card, { phone }) => {
+  handle(window, CHANNELS.openAskedSite, AskedSiteSchema, async (card, asker) => {
     const application = Number(card.application);
     // Asked for once the card is known to wait, so no other one makes tabs.
-    const resolve = (host: string) => resolverOf(tabs.persons(application).page.session)(host);
+    const resolve = async (host: string) =>
+      window.isDestroyed() ? [] : resolverOf(tabs.persons(application).page.session)(host);
     const address = await askedAddress(workspace, card, resolve);
+    checkStill(asker);
     // The person may have left this application or quit meanwhile. A phone shows it by itself.
     if (address === undefined || window.isDestroyed()) return false;
-    if (phone === undefined && open() !== application) return false;
+    if (asker.phone === undefined && open() !== application) return false;
     const tab = tabs.persons(application);
     follow();
     const key = `${card.application} ${card.asked}`;
@@ -47,7 +50,8 @@ export function serveAskedSite(
     }
     const before = new Set(pages().map(({ id }) => id));
     const opening = tab.openSource(address, application);
-    const page = pages().find(({ id }) => !before.has(id));
+    // The last one, as tabs that opened no page yet told of none and have a blank first one.
+    const page = pages().findLast(({ id }) => !before.has(id));
     // Known at once, so a second press while the page loads shows this one.
     if (page !== undefined) opened.set(key, page.id);
     return opening;

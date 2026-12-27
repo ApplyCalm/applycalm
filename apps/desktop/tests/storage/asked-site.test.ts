@@ -42,7 +42,12 @@ void test("a site card opens the page it asks about, until it is answered", () =
     const older = { ...card, asked: "2026-12-01T08:00:00.000Z" };
     assert.equal(await askedAddress(workspace, older, onWeb), undefined);
     assert.equal(await askedAddress(workspace, { ...card, application: "999" }, onWeb), undefined);
+    // The person answers while the host is looked up, so the page would open too late.
     const { domain, asked } = card;
-    await workspace(answerSite(application, { domain, asked, confirmed: true }));
+    const answered = async () => {
+      await workspace(answerSite(application, { domain, asked, confirmed: true }));
+      return onWeb();
+    };
+    assert.equal(await askedAddress(workspace, card, answered), undefined);
     assert.equal(await askedAddress(workspace, card, onWeb), undefined);
   }));
