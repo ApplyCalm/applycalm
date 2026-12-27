@@ -10,6 +10,7 @@ import { AppFrame } from "../frame/AppFrame.tsx";
 import { SaveNotice } from "../frame/SaveNotice.tsx";
 import type { SettingsState } from "../use-settings.ts";
 import { PageLink } from "../workspace/PageLink.tsx";
+import { searchesWeb } from "./can-search.ts";
 import { addCvFrom, lookHash, NEW_LOOK } from "./find-route.ts";
 import { LookAgent } from "./LookAgent.tsx";
 import { SavedLooks } from "./SavedLooks.tsx";
@@ -87,6 +88,7 @@ export function FindScreen({
   const sought = useSought();
   const pick = useImportPick(state);
   const web = useWebSearch(state.settings);
+  const can = searchesWeb(state.settings);
   const [sending, setSending] = useState(false);
   const [failed, setFailed] = useState(false);
   const save = async (wishes: readonly string[]) => {
@@ -123,8 +125,9 @@ export function FindScreen({
                 sending={sending || web.asking || pick.saving}
                 onSend={(wishes) => void web.ask({ search: null, wishes })}
                 agent={<LookAgent state={state} onPick={pick.onPick} />}
+                cannot={can ? undefined : <SearchNote settings={state.settings} />}
               />
-              <SearchNote settings={state.settings} />
+              {can ? <SearchNote settings={state.settings} /> : null}
               <SearchTrouble web={web} />
             </div>
             <Ways sending={sending} openSite={openSite} />

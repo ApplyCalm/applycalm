@@ -1,4 +1,4 @@
-// The hold on a page Look here opened (ARCHITECTURE §6.6), so what is read is that page and never
+// The hold on a page Read its jobs opened (ARCHITECTURE §6.6), so what is read is that page and never
 // one the person went to meanwhile. It is bound to the tab and to the document it shows.
 import {
   agentPresses,

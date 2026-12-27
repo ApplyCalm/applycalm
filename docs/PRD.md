@@ -165,7 +165,7 @@ ApplyCalm keeps no list of sites the agent stays off. The owner removed the list
 - The agent fills a board's own form only when it found no page of the employer and the user said yes to that board for this application (Journey C1, §6.4). The card they answer says that a board may limit the account of someone who uses automated tools.
 - The user signs in to a board themselves, in ApplyCalm's tab. The agent is told to read only the posting and the form there, and no page of the user's account, messages or network. What it reads of a page goes to the user's AI provider, and a signed-in page can show the user's name.
 - **A list of jobs.** The agent may read the list of results on a site where the user is signed in, as the owner chose on 2026-12-27. Four limits hold ([ARCHITECTURE §6.6](./ARCHITECTURE.md)):
-  - Only when the user presses **Find jobs here**, or **Look here** on a page of the search below, and only that page.
+  - Only when the user presses **Find jobs here**, or **Read its jobs** on a page of the search below, and only that page.
   - Only after a card, shown once for each site, that says what is read, who gets it and that the site may limit the account.
   - At most 40 jobs at a time.
   - Never a page of messages, of the user's network or of their account.

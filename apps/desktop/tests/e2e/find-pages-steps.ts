@@ -29,6 +29,17 @@ export const WORDS = {
 export const OPENINGS = "Openings at Kestrel Maps";
 export const SIGN_IN = "Members' job board";
 
+/** The one page a second search finds beside those of the first. */
+export const MORE = "Saffron Studio vacancies";
+
+/** The same search once more, which gives the first list again and one page that is new. */
+export const moreTurn = (language: Language) => {
+  const list = at(language === "en" ? "jobs-en" : "jobs-ar");
+  const more = { address: at("slow"), title: MORE, why: "" };
+  const pages = [{ address: list, title: WORDS[language].board, why: "" }, more];
+  return { calls: [], finds: [[list, more.address]], says: JSON.stringify(pages) };
+};
+
 /** The turn that searches the web and names three of the pages its search listed. */
 export const searchTurn = (language: Language, given: object = {}) => {
   const { board, why } = WORDS[language];

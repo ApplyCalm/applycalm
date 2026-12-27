@@ -63,6 +63,8 @@ interface StartBoxProps {
   readonly sending: boolean;
   /** The menu of the agent that reads the list. */
   readonly agent: ReactNode;
+  /** Why the chosen agent can't search the web, where it can't. */
+  readonly cannot: ReactNode | undefined;
 }
 
 function WishField({ sought, onSend }: { readonly sought: Sought; readonly onSend: () => void }) {
@@ -103,10 +105,11 @@ function Trouble({ why }: { readonly why: Sought["trouble"] }) {
   );
 }
 
-export function StartBox({ sought, onSend, sending, agent }: StartBoxProps) {
+export function StartBox({ sought, onSend, sending, agent, cannot }: StartBoxProps) {
   const { t } = useTranslation();
   const { chips, press, add, text, trouble, all } = sought;
-  const ready = !sending && (text.trim() !== "" || chips.some(({ on }) => on));
+  const ready =
+    !sending && cannot === undefined && (text.trim() !== "" || chips.some(({ on }) => on));
   const send = () => {
     const wishes = ready ? all() : undefined;
     if (wishes !== undefined && wishes.length > 0) onSend(wishes);
@@ -138,6 +141,7 @@ export function StartBox({ sought, onSend, sending, agent }: StartBoxProps) {
           />
         </div>
       </form>
+      {cannot}
       <Trouble why={trouble} />
       <p className="text-small text-ink-muted">
         {untouched ? t("findJobs.fromProfile") : off ? t("findJobs.someOff") : t("findJobs.yours")}

@@ -42,11 +42,11 @@ import {
   type PendingProvider,
 } from "./cv-import-flow.ts";
 import { providerLabel, type Unfound } from "./cv-import-run.ts";
-import type { PageHold } from "./find-hold.ts";
-import { listedPages, type OpensListed } from "./find-listed.ts";
+import { listedPages, type Opened, type OpensListed } from "./find-listed.ts";
 import { readDrawn } from "./find-open.ts";
 import type { OpenPage, PageRead } from "./find-page.ts";
 import { searchingTurn } from "./find-pages.ts";
+import { signIns } from "./find-sign-in.ts";
 import { nowOf } from "./find-view.ts";
 import {
   cvsToJudge,
@@ -75,7 +75,7 @@ export interface FindFlowOptions extends AgentTurnOptions, OpensListed {
 export interface FindFlow {
   /** The person has the web searched for pages with what they look for. */
   readonly search: (ask: SearchWeb) => Promise<LookStarted>;
-  /** The person pressed Find jobs here, or Look here on a listed page. */
+  /** The person pressed Find jobs here, or Read its jobs on a listed page. */
   readonly here: (ask: LookHere) => Promise<LookStarted>;
   /** Judges the jobs of a look that nobody judged yet. */
   readonly judge: (search: string) => Promise<LookStarted>;
@@ -175,8 +175,8 @@ function stepsOf(options: FindFlowOptions, search: number) {
       return failedBy("offline");
     if (turned.kind !== "found") return endOf(turned, { rest: searches, stage: "searching" });
     if ("none" in turned.found) return failedBy(turned.found.none);
-    await workspace(keepPages(search, turned.found.pages));
-    return { stage: "done" };
+    const fresh = await workspace(keepPages(search, turned.found.pages));
+    return fresh === 0 ? failedBy("noPages") : { stage: "done" };
   };
   return { searches, reads, judges: judges(new Set()) };
 }
@@ -184,11 +184,11 @@ function stepsOf(options: FindFlowOptions, search: number) {
 /** What the person hears of a look that ended, and nothing of one they stopped. */
 const newsOf = (search: number) =>
   Effect.map(lookOf(search), (look): LookTold | undefined => {
-    const { name, stage, problem, found, compared, pages } = look;
+    const { name, stage, problem, found, compared } = look;
     const now = nowOf(look);
     if (!isEnd(now)) return undefined;
     if (stage === "stopped" && problem !== ASKS) return undefined;
-    return { search, name, news: now, jobs: compared ?? found, pages: pages.length };
+    return { search, name, news: now, jobs: compared ?? found, pages: found };
   });
 
 interface Work {
@@ -272,12 +272,6 @@ const openLook = (search: number | null) =>
     ? Effect.succeed(undefined)
     : Effect.catchTag(lookOf(search), "SearchNotFound", () => Effect.succeed(undefined));
 
-/** The listed page the app opened, and what stops its read. */
-interface Opened {
-  readonly hold: PageHold;
-  readonly stop: AbortSignal;
-}
-
 /** Reads the page on show, once nothing speaks against it and the person said yes for its site. */
 async function readHere(
   options: FindFlowOptions,
@@ -296,6 +290,7 @@ async function readHere(
   const says = agreed?.site === site && stillShown(agentOf(undefined), agreed.to);
   if (says) await workspace(agreeToSite(site));
   else if (!(await workspace(siteAgreed(site)))) {
+    if (await page.asksSignIn()) return refused("signIn");
     const { title, address } = page;
     return { kind: "ask", site, title, address } as const;
   }
@@ -323,22 +318,6 @@ const beginsAt = (id: number, page: Parameters<typeof beginRead>[1]) =>
 
 const looking = (search: number) => ({ kind: "looking", search: String(search) }) as const;
 
-/** Reads the page of `ask`: the one on show, or the listed one it names, until `stop` aborts. */
-async function readPage(
-  options: FindFlowOptions,
-  listed: ReturnType<typeof listedPages>,
-  ask: LookHere,
-  stop: AbortSignal,
-) {
-  if (ask.page === null) return readHere(options, ask, undefined);
-  const hold = await listed.open({ ...ask, page: ask.page }, stop);
-  if (typeof hold === "string") return refused(hold);
-  const page = await readHere(options, ask, { hold, stop });
-  // It stays held while its site's card waits for a yes.
-  if (page.kind !== "ask") listed.drop();
-  return page;
-}
-
 /** What each press of the person's starts, once no other look is at work. */
 function starters(
   options: FindFlowOptions,
@@ -346,16 +325,18 @@ function starters(
   listed: ReturnType<typeof listedPages>,
 ) {
   const { workspace, failed } = options;
+  const passwords = signIns(options);
   const here = async (ask: LookHere, stop: AbortSignal): Promise<LookStarted> => {
     const { search, wishes } = ask;
-    const page = await readPage(options, listed, ask, stop);
+    const known = searchNumber(search);
+    const page = await listed.reads(ask, stop, (opened) => readHere(options, ask, opened));
+    if (page.kind === "refused" && page.why === "signIn") await passwords.notes(ask);
     if (page.kind !== "read") return page;
     const { read, site } = page;
     const { stays, profile } = page.page;
-    const at = { ...read, profile, row: ask.page === null ? undefined : Number(ask.page) };
+    const at = { ...read, profile, row: passwords.rowOf(ask, page.page) };
     const begins = (id: number) => beginsAt(id, at);
     const adds = Effect.flatMap(addLook(searchNameOf(wishes, read.title, site), wishes), begins);
-    const known = searchNumber(search);
     // One the person removed meanwhile makes way for a new one.
     const id = await workspace(
       known === null ? adds : Effect.catchTag(begins(known), "SearchNotFound", () => adds),

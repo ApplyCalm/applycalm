@@ -20,7 +20,7 @@ export interface LookTold {
   readonly news: LookNews;
   /** How many jobs it found or compared. */
   readonly jobs: number;
-  /** How many pages a web search listed for it. */
+  /** How many new pages a web search listed. */
   readonly pages: number;
 }
 

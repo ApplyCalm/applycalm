@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { pressNow, shownHere } from "../../../src/renderer/find/find-here.ts";
 
-const why = (reason: "unreadable" | "private") => ({ kind: "refused", why: reason }) as const;
+const why = (reason: "unreadable" | "private" | "signIn") =>
+  ({ kind: "refused", why: reason }) as const;
 const ASK = {
   kind: "ask",
   site: "jobs.example.com",
@@ -22,6 +23,16 @@ void test("an answer for a page the person left shows nothing on the next one", 
 void test("a page that moved on by itself still says that it could not be read", () => {
   assert.ok(shownHere(why("unreadable"), { route: true, page: false }));
   assert.ok(!shownHere(why("unreadable"), { route: false, page: false }));
+});
+
+void test("after the yes to a site, a page that moved on by itself says that it asks to sign in", () => {
+  const moved = { route: true, page: false };
+  for (const reason of ["signIn", "private"] as const) {
+    assert.ok(shownHere(why(reason), { ...moved, agreed: true }), reason);
+    assert.ok(!shownHere(why(reason), moved), reason);
+    assert.ok(!shownHere(why(reason), { route: false, page: false, agreed: true }), reason);
+  }
+  assert.ok(!shownHere(ASK, { ...moved, agreed: true }));
 });
 
 const list = (now: "reading" | "comparing" | "ended") => ({ page: true, pressing: false, now });

@@ -3,7 +3,7 @@ import { JOBS_MAX } from "@applycalm/core/job-groups";
 import { Button, FOCUS } from "@applycalm/ui";
 import type { TFunction } from "i18next";
 import { ListPlus } from "lucide-react";
-import { use, useEffect, useState } from "react";
+import { use, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { CHOSEN_MAX, type FoundJob, type Look } from "../../shared/find-jobs.ts";
 import { startsWith } from "../../shared/shown-agent.ts";
@@ -20,7 +20,9 @@ import { FoundPages } from "./FoundPages.tsx";
 import { JobGroup, LeftOut, type RowActions } from "./JobRows.tsx";
 import { type LookActions, useLookActions } from "./look-actions.ts";
 import { LookHead } from "./LookHead.tsx";
-import { Begun, LookNotice } from "./LookNotice.tsx";
+import { Begun, LookNotice, Unjudged } from "./LookNotice.tsx";
+import { NewJobs } from "./NewJobs.tsx";
+import { gaveJobs, searchEnded } from "./page-list.ts";
 import { SearchNotice } from "./SearchNotice.tsx";
 import { StartDialog } from "./StartDialog.tsx";
 import { useChosen } from "./use-chosen.ts";
@@ -187,6 +189,38 @@ function Groups({ look, list, rows }: GroupsProps) {
   );
 }
 
+interface SaysProps extends Pick<GroupsProps, "look" | "list"> {
+  readonly state: SettingsState;
+  readonly actions: LookActions;
+  /** The new jobs of the listed page read last, if any. */
+  readonly gave: ReturnType<typeof gaveJobs>;
+  readonly toJobs: () => void;
+}
+
+/** What the search has to say over its pages and jobs, and the one question. */
+function Says({ look, list, state, actions, gave, toJobs }: SaysProps) {
+  const ended = searchEnded(look);
+  const { question, unjudged } = list;
+  return (
+    <div className="flex flex-col gap-3 px-4 pt-4 empty:hidden">
+      {ended ? (
+        <SearchNotice key={look.endedAt} look={look} state={state} confirm={actions.confirm} />
+      ) : (
+        <LookNotice look={look} list={list} state={state} actions={actions} />
+      )}
+      {ended && unjudged > 0 ? <Unjudged list={list} actions={actions} /> : null}
+      {gave === undefined ? null : <NewJobs {...gave} onSee={toJobs} />}
+      {question === undefined ? null : (
+        <Question key={question.label} fact={question} answer={actions.answer} />
+      )}
+    </div>
+  );
+}
+
+/** Whether rows in the shape of the list stand for one to come. Pages from before stand there too. */
+const waits = ({ stage, jobs, pages }: Look): boolean =>
+  jobs.length === 0 && (stage === "reading" || (stage === "searching" && pages.length === 0));
+
 interface LookPaneProps {
   readonly look: Look;
   readonly state: SettingsState;
@@ -208,8 +242,13 @@ export function LookPane({ look, state, cover }: LookPaneProps) {
     cover(asks !== undefined);
     return () => cover(false);
   }, [asks, cover]);
-  const rows = { chosen, tick, openJob: actions.openJob };
-  const { question } = list;
+  const gave = look.stage === "reading" ? undefined : gaveJobs(look);
+  const rows = { chosen, tick, openJob: actions.openJob, fresh: gave?.jobs };
+  const groups = useRef<HTMLDivElement>(null);
+  const toJobs = () => {
+    groups.current?.scrollIntoView({ block: "start" });
+    groups.current?.focus({ preventScroll: true });
+  };
   return (
     <>
       <LookHead look={look} list={list} actions={actions} />
@@ -219,19 +258,12 @@ export function LookPane({ look, state, cover }: LookPaneProps) {
         role="group"
         className="min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]"
       >
-        <div className="flex flex-col gap-3 px-4 pt-4 empty:hidden">
-          {look.searched && look.stage !== "done" ? (
-            <SearchNotice look={look} state={state} confirm={actions.confirm} />
-          ) : (
-            <LookNotice look={look} list={list} state={state} actions={actions} />
-          )}
-          {question === undefined ? null : (
-            <Question key={question.label} fact={question} answer={actions.answer} />
-          )}
+        <Says {...{ look, list, state, actions, gave, toJobs }} />
+        <FoundPages look={look} state={state} />
+        {waits(look) ? <WaitingRows /> : null}
+        <div ref={groups} tabIndex={-1} className="outline-none">
+          <Groups look={look} list={list} rows={rows} />
         </div>
-        {look.stage === "reading" && look.jobs.length === 0 ? <WaitingRows /> : null}
-        <FoundPages look={look} settings={settings} />
-        <Groups look={look} list={list} rows={rows} />
       </div>
       {made === undefined ? null : <Begun made={made} onDismiss={() => setMade(undefined)} />}
       {look.jobs.length === 0 ? null : (

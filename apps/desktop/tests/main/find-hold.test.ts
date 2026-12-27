@@ -1,4 +1,4 @@
-// The hold on a page Look here opened: what counts as that page still, and what ends it
+// The hold on a page Read its jobs opened: what counts as that page still, and what ends it
 // (ARCHITECTURE §6.6). Made-up data only (AGENTS.md, rule 8).
 import assert from "node:assert/strict";
 import { test } from "node:test";

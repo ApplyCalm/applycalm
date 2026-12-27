@@ -113,6 +113,8 @@ const nothingSeen = () => ({
   told: [] as string[],
   /** Where the person went in the browser since. */
   address: undefined as string | undefined,
+  /** Another tab they went to. */
+  tab: undefined as object | undefined,
   /** The pages held now. */
   held: 0,
 });
@@ -150,6 +152,8 @@ export async function flowOn(given: Given = {}) {
     title: "Frontend jobs",
     profile: "work",
     agentAtWork: false,
+    tab: {},
+    asksSignIn: () => Promise.resolve(false),
     read: (had) => {
       seen.reads += 1;
       given.atRead?.(seen);
@@ -174,7 +178,10 @@ export async function flowOn(given: Given = {}) {
     settings: settings.current,
     recipientRevision: settings.recipientRevision,
     workspace,
-    page: () => (given.noPage ? undefined : { ...page, address: seen.address ?? page.address }),
+    page: () =>
+      given.noPage
+        ? undefined
+        : { ...page, address: seen.address ?? page.address, tab: seen.tab ?? page.tab },
     openPage: opensIn(seen, given),
     online: () => given.offline !== true,
     changed: () => {

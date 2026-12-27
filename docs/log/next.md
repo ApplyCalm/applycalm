@@ -895,7 +895,6 @@ The numbers from 958 to 962 are left for other branches.
 969. Keep the line of a held request when the page gives up a socket that was held with it. The line ends with the socket now (`held.ts`).
 970. Count no list whose cards stand in a box of no height that cuts off what is in it, before a button that shows more jobs (`more-list.ts`).
 971. Let a look for jobs go on by itself once its usage limit resets, as an application does. It says when the limit resets and waits for "Try again" (`find-flow.ts`, `LookNotice.tsx`).
-968. Let a web search for pages, and a look at a list, go on by themselves once a usage limit resets. Both wait for the person's press now, and the notice says so. An application has such a wait (`goOnAt` in `find-chosen.ts`), and a look has none (`find-flow.ts`).
 
 The numbers from 972 to 979 are left for other branches.
 
@@ -906,4 +905,8 @@ The numbers from 972 to 979 are left for other branches.
 984. Open the review of a CV import at its top after a long wait, whatever the page had scrolled to.
 985. Say in the set-up that Skip leaves a CV import at work, and where the person finds it again.
 986. Let a close of the window in the seconds while the app already quits do nothing. It hides the window or asks once more now (`window-close.ts`, `quit-ask.ts`).
-969. Stop a public page from sending the tab on to an address in the person's own network, for every page the person or the agent opens. Today such a page may be asked for, though ApplyCalm never reads it or sends it to the AI (`will-redirect` in `tab.ts`).
+
+The numbers from 987 to 989 are left for other branches.
+
+990. Let a web search for pages, and a look at a list, go on by themselves once a usage limit resets. Both wait for the person's press now, and the notice says so. An application has such a wait (`goOnAt` in `find-chosen.ts`), and a look has none (`find-flow.ts`).
+991. Stop a public page from sending the tab on to an address in the person's own network, for every page the person or the agent opens. Today such a page may be asked for, though ApplyCalm never reads it or sends it to the AI (`will-redirect` in `tab.ts`).

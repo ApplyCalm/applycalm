@@ -201,7 +201,7 @@ const Listed = Schema.Struct({
   found: Schema.Int,
   compared: Schema.NullOr(Schema.Int),
   jobs: Schema.Int,
-  /** How many pages a web search listed for it. */
+  /** How many pages a web search listed for it that nobody read yet. */
   pages: Schema.Int,
   /** Whether its last step was that search. */
   searched: Schema.BooleanFromBit,
@@ -217,7 +217,7 @@ export const listLooks = Effect.gen(function* () {
       SELECT s.id, s.name, l.stage, l.problem, l.page_url AS pageUrl, l.looked_at AS lookedAt,
         l.ended_at AS endedAt, l.found, l.compared, l.searched,
         (SELECT COUNT(*) FROM found_jobs j WHERE j.search_id = s.id) AS jobs,
-        (SELECT COUNT(*) FROM look_pages p WHERE p.search_id = s.id) AS pages
+        (SELECT COUNT(*) FROM look_pages p WHERE p.search_id = s.id AND p.read_at IS NULL) AS pages
       FROM job_looks l JOIN saved_searches s ON s.id = l.search_id
       ORDER BY l.looked_at DESC NULLS LAST, s.id DESC
     `,

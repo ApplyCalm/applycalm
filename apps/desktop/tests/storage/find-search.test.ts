@@ -63,14 +63,9 @@ void test("the person's words give a list of pages, and nothing of their profile
 
 const LOOK = { page: "1", wishes: [], agreed: null, more: false };
 
-void test("Look here opens the page, asks for its site once, reads it and counts its jobs", async () => {
-  const list = { ...LISTED.arguments, jobs: LISTED.arguments.jobs.map(twoWishes) };
+void test("Read its jobs opens the page, asks for its site once, reads it and counts its jobs", async () => {
   const { flow, look, workspace, seen } = await flowOn({
-    turns: [
-      finds(),
-      () => fakeHarness([{ ...LISTED, arguments: list }]),
-      () => fakeHarness([judged(2)]),
-    ],
+    turns: [finds(), lists, () => fakeHarness([judged(2)])],
   });
   await workspace(addEntry(ENTRY));
   const search = started(await flow.search(ASK));
@@ -86,16 +81,18 @@ void test("Look here opens the page, asks for its site once, reads it and counts
   assert.deepEqual(
     read.pages.map(({ jobs, last }) => [jobs, last]),
     [
-      [2, true],
       [null, false],
+      [2, true],
     ],
   );
 });
 
-const twoWishes = <J extends object>(job: J) => ({
-  ...job,
-  wishes: ["yes", "unknown"].map((holds) => ({ holds, quote: "" })),
-});
+/** The turn that reads a list, with an answer to each of the two wishes. */
+function lists() {
+  const wishes = ["yes", "unknown"].map((holds) => ({ holds, quote: "" }));
+  const jobs = LISTED.arguments.jobs.map((job) => ({ ...job, wishes }));
+  return fakeHarness([{ ...LISTED, arguments: { ...LISTED.arguments, jobs } }]);
+}
 
 void test("a page that does not open or asks for a password says so, and stays not read", async () => {
   for (const [given, why] of [
@@ -323,6 +320,54 @@ void test("a listed page of no search, of one that is gone or not listed does no
   await workspace(removeSearch(search));
   assert.deepEqual(await flow.here(ask), notOpened);
   assert.deepEqual([seen.opened, seen.failures], [[], []]);
+});
+
+void test("a page that asks to sign in says so before any card, and counts once it is read there", async () => {
+  const BOARD = "https://board.example.com/jobs";
+  for (const [address, tab, counts] of [
+    [`https://${SITE}/jobs/all`, undefined, true],
+    // The site they signed in at may lead to a list of its own.
+    [`https://${SITE}/jobs/all`, {}, false],
+    [BOARD, undefined, false],
+  ] as const) {
+    let locked = true;
+    const { flow, look, seen, workspace } = await flowOn({
+      turns: [finds(), lists],
+      profile: false,
+      page: { asksSignIn: () => Promise.resolve(locked) },
+    });
+    const search = started(await flow.search(ASK));
+    await look(search);
+    const ask = { ...LOOK, search: String(search) };
+    assert.deepEqual(await flow.here(ask), { kind: "refused", why: "signIn" });
+    const signIns = (await look(search)).pages.map(({ signIn }) => signIn);
+    assert.deepEqual([signIns, seen.reads, seen.turns], [[true, false], 0, 1]);
+    // They sign in, and press Find jobs here on the list the site leads to.
+    locked = false;
+    seen.address = address;
+    seen.tab = tab;
+    await workspace(agreeToSite(new URL(address).host));
+    started(await flow.here({ ...ask, page: null }));
+    const row = (await look(search)).pages.find((page) => page.address === LIST);
+    assert.deepEqual([row?.last, row?.signIn], [counts, !counts]);
+  }
+});
+
+void test("a second search tells of its new pages alone, and says when it has none", async () => {
+  const third = { address: "https://saffron.example.com/jobs", title: "Saffron", why: "" };
+  const more = { finds: [[LIST], [third.address]], says: JSON.stringify([PAGE, third]) };
+  const { flow, look, seen } = await flowOn({
+    turns: [finds(), () => fakeHarness([], more)],
+  });
+  const search = started(await flow.search(ASK));
+  await look(search);
+  const again = { ...ASK, search: String(search), wishes: [] };
+  await flow.search(again);
+  assert.equal((await look(search)).stage, "done");
+  await flow.search(again);
+  const { stage, problem, pages } = await look(search);
+  assert.deepEqual([stage, problem, pages.length], ["failed", "noPages", 2]);
+  assert.deepEqual(seen.told, ["1 pages 2", "1 pages 1", "1 noPages 0"]);
 });
 
 void test("the words go to no other AI than the page named", async () => {

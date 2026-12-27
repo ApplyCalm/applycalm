@@ -83,7 +83,7 @@ void test("a folder with no application says what its list holds, and one with n
   assert.equal(line({ now: "reading", jobs: 0 }), "Looking now");
   assert.equal(line({ now: "comparing" }), "Looking now");
   assert.equal(line({ now: "searching", jobs: 0 }), "Looking now");
-  assert.equal(line({ now: "pages", jobs: 0, about: 3 }), "3 pages with jobs found");
+  assert.equal(line({ now: "pages", jobs: 0, about: 3 }), "3 pages to look at");
   assert.equal(line({ now: "noPages", jobs: 0 }), "No page with such jobs found");
   assert.equal(line({ now: "asks" }), "Find jobs needs your yes");
   assert.equal(line({ jobs: 6 }), "6 jobs found");

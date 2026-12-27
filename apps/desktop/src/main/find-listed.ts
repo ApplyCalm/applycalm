@@ -1,4 +1,4 @@
-// The listed page a press on Look here opens (ARCHITECTURE §6.6). It stays held while its site's
+// The listed page a press on Read its jobs opens (ARCHITECTURE §6.6). It stays held while its site's
 // card waits for a yes, so the yes reads that page alone. Stop and a quit end the opening too.
 import { lookOf } from "@applycalm/core/job-looks";
 import { Effect } from "effect";
@@ -33,7 +33,7 @@ export async function opensListed(
   return openPage(listed.address, look.profile, stop);
 }
 
-/** A press on Look here at work: which search it is for, and how it ends. */
+/** A press on Read its jobs at work: which search it is for, and how it ends. */
 interface Pressed {
   readonly search: string;
   readonly stop: AbortController;
@@ -42,7 +42,19 @@ interface Pressed {
 
 type Held = Pick<LookHere, "search" | "page"> & { readonly hold: PageHold };
 
-/** The page Look here opened last, and the press that opens or reads one now. */
+/** The listed page the app opened, and what stops its read. */
+export interface Opened {
+  readonly hold: PageHold;
+  readonly stop: AbortSignal;
+}
+
+/** The page a yes to a site's card is for, while it still stands. */
+function stillHeld(held: Held | undefined, { search, page }: Omit<Held, "hold">): PageOpened {
+  const same = held?.search === search && held.page === page;
+  return same && held.hold.stands() ? held.hold : "away";
+}
+
+/** The page Read its jobs opened last, and the press that opens or reads one now. */
 export function listedPages(options: OpensListed) {
   let held: Held | undefined;
   let now: Pressed | undefined;
@@ -50,6 +62,17 @@ export function listedPages(options: OpensListed) {
   const drop = () => {
     held?.hold.end();
     held = undefined;
+  };
+  /** Opens the page of `ask`. Their yes to its site finds it open, and never another. */
+  const open = async (
+    { search, page, agreed }: LookHere & { readonly page: string },
+    stop: AbortSignal,
+  ): Promise<PageOpened> => {
+    if (agreed !== null) return stillHeld(held, { search, page });
+    drop();
+    const opened = await opensListed(options, { search, page }, stop);
+    if (typeof opened !== "string") held = { search, page, hold: opened };
+    return opened;
   };
   return {
     /** The search whose page opens or is read now, before its look is at work. */
@@ -70,21 +93,20 @@ export function listedPages(options: OpensListed) {
         if (now === mine) now = undefined;
       }
     },
-    /** Opens the page of `ask`. Their yes to its site finds it open, and never another. */
-    open: async (
-      { search, page, agreed }: LookHere & { readonly page: string },
+    /** Has `reads` read the page of `ask`: the one on show, or the listed one it names. */
+    reads: async <R extends { readonly kind: string }>(
+      ask: LookHere,
       stop: AbortSignal,
-    ): Promise<PageOpened> => {
-      if (agreed !== null) {
-        const same = held?.search === search && held.page === page;
-        return same && held?.hold.stands() === true ? held.hold : "away";
-      }
-      drop();
-      const opened = await opensListed(options, { search, page }, stop);
-      if (typeof opened !== "string") held = { search, page, hold: opened };
-      return opened;
+      reads: (opened: Opened | undefined) => Promise<R>,
+    ) => {
+      if (ask.page === null) return reads(undefined);
+      const hold = await open({ ...ask, page: ask.page }, stop);
+      if (typeof hold === "string") return { kind: "refused", why: hold } as const;
+      const page = await reads({ hold, stop });
+      // It stays held while its site's card waits for a yes.
+      if (page.kind !== "ask") drop();
+      return page;
     },
-    drop,
     /** Ends the press for `search`, or any, and answers once it has ended. */
     stop: async (search?: string) => {
       if (now === undefined || (search !== undefined && now.search !== search)) return;
