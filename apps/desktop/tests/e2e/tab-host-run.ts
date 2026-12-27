@@ -55,6 +55,7 @@ export type HostRun =
   | "look-all"
   | "public"
   | "turn"
+  | "forget-read"
   | "phone-tries"
   | AtsRun
   | "slow-lists"
@@ -152,6 +153,10 @@ export const publicInHost = (folder: string, address: string) => runHost(folder,
 
 /** Runs tab-host.ts's turns that a refusal off the web meets as the tab goes to the person. */
 export const turnInHost = (folder: string) => runHost(folder, "http://127.0.0.1:9/", "turn");
+
+/** Runs tab-host.ts's turns and tabs that end, and gives whether what they read was forgotten. */
+export const forgetReadInHost = (folder: string) =>
+  runHost(folder, "http://127.0.0.1:9/", "forget-read");
 
 /** Runs tab-host.ts's tries of a phone beside a turn at work, and gives what came of each. */
 export const phoneTriesInHost = (folder: string) =>
