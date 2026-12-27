@@ -19,8 +19,9 @@ void test("a row names the email or the pack that is ready on the computer", () 
 });
 
 void test("a form whose page closed with the app is to be filled again, on the computer", () => {
-  const gone = { ...ROW, kind: "form", refill: true, onComputer: true } as const;
-  assert.deepEqual(needLines(gone), ["refill", "onComputer"]);
+  const closed = { ...ROW, kind: "form", onComputer: true } as const;
+  assert.deepEqual(needLines({ ...closed, gone: "refill" }), ["refill", "onComputer"]);
+  assert.deepEqual(needLines({ ...closed, gone: "site" }), ["siteAgain", "onComputer"]);
 });
 
 void test("a job board's site or a frame's is not called the employer's", () => {

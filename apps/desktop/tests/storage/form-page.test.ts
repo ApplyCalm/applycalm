@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Resolve } from "@applycalm/browser-engine/guard/public";
 import { addApplication, statusOf } from "@applycalm/core/applications";
+import { noteClosedPages } from "@applycalm/core/closed-pages";
 import { handOff } from "@applycalm/core/fill";
 import {
   answerSite,
@@ -17,15 +18,18 @@ import {
   waitingAsk,
 } from "@applycalm/core/runs";
 import { askSiteAgain } from "@applycalm/core/site-again";
+import { moveApplication } from "@applycalm/core/tracking";
 import type { FeedEvent } from "../../src/shared/job.ts";
 import {
   formGone,
   formOpen,
   formShown,
+  needsShown,
   type FormTab,
   openForm,
   sameForm,
 } from "../../src/main/form-page.ts";
+import { storedJob } from "../../src/main/stored-job.ts";
 import type { Workspace } from "../../src/main/workspace.ts";
 import { withPhones } from "./phone-desk.ts";
 
@@ -143,6 +147,26 @@ void test("the card is told that the site was taken back, and nothing of a page 
     assert.deepEqual(await shown(), { formGone: true, siteTaken: true });
     const held = { ...tab, held: true };
     assert.deepEqual(await formShown(workspace, application, runs, held), { siteTaken: true });
+  }));
+
+void test("a ready form whose page was lost while the app ran asks to be filled again too", () =>
+  withPhones(async ({ workspace }) => {
+    const { application, run, confirm } = await onForm(workspace);
+    await confirm();
+    await workspace(handOff(run, { reason: "ready_to_submit", message: "Read it." }));
+    await workspace(endRun(run, "ended"));
+    const stored = await workspace(storedJob(application));
+    assert.equal(stored.needs, undefined);
+    assert.deepEqual(needsShown(stored, {}), {});
+    assert.deepEqual(needsShown(stored, { formGone: true }), { needs: "refill" });
+    const taken = { formGone: true, siteTaken: true } as const;
+    assert.deepEqual(needsShown(stored, taken), { needs: "siteAgain" });
+    // Once the app closed, core says it, and a status the person chose since then stands.
+    await workspace(noteClosedPages);
+    assert.equal((await workspace(storedJob(application))).needs, "refill");
+    await workspace(moveApplication(application, "in_progress"));
+    const chosen = await workspace(storedJob(application));
+    assert.deepEqual(needsShown(chosen, { formGone: true }), {});
   }));
 
 void test("a slow address moves no tab once the agent has the application", () =>

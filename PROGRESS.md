@@ -28,6 +28,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-27 Every end of a run has the button for the step it names. A filled form whose page closed with the app can be opened or filled again, wherever its address leads. Its row, header, count and the phone ask for that by one rule, and a status the person chose stands. One that may have been sent warns first, and a yes given again to a site starts nothing by itself. A page that could not be read has Try again.
 - 2026-12-27 What the reader knew of the person's fields leaves memory as their page is destroyed. Next 963 is new.
 - 2026-12-27 Open page on the site card stands level with the address in every text size, in English and Arabic.
 - 2026-12-27 The default folder test presses the import's retry button by its own name, as Arabic has two buttons that start alike.
@@ -54,7 +55,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-27 The council on [#535](https://github.com/ApplyCalm/applycalm/pull/535) found that the text of a page, with what the person typed, stayed in the app's memory after the read. It is forgotten as soon as the read or the act is over.
 - 2026-12-27 A read of a page no longer works out the same text up to twelve times, which had made it about 50% slower since 2026-12-24. Three runs of phone-turns failed on this Mac as its jobs ran on the four small cores, and pass on all cores.
 - 2026-12-27 The tests that wait for a file made by a stand-in program look for it again and again. A watch of a folder may miss it on a Mac, which stopped commits in opencode.test.ts.
-- 2026-12-27 Every end of a run has the button for the step it names. A filled form whose page closed with the app can be opened or filled again, a turn that asked for nothing offers Continue, and Mark as applied leads once a form may have been sent. A page that could not be read has Try again, and the waiting line links to the applications that hold a page.
-- 2026-12-27 The commit check finds the tests linked to a change also in a second folder reached by a link, as a temporary folder on macOS is. Its own test failed on such a folder and stopped commits that had nothing to do with it.
-- 2026-12-27 Every end of a run has the button for the step it names. A filled form whose page closed with the app can be opened or filled again, wherever its address leads, and nothing calls it ready until it is handed over anew. One that may have been sent warns first, and a site taken back is confirmed again with nothing started by the yes alone. A turn that asked for nothing offers Continue, and Mark as applied leads once a form may have been sent. A page that could not be read has Try again, and the waiting line links to the applications that hold a page.
 - 2026-12-27 A page opened from the site card closes with a deleted application, but not an address typed over it nor a copy's page with the same form, never shows in a new one, and the full line says that closing such a page makes room.

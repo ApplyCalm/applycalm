@@ -2883,6 +2883,7 @@
     "helper": "A helper needs your OK",
     "form": "The form needs you",
     "refill": "Fill the form again",
+    "siteAgain": "Confirm the form’s site again",
     "ready": "Ready for you to review and submit",
     "agent": "The agent needs you to continue",
     "failed": "The agent stopped before it finished",

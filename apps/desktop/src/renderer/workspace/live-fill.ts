@@ -5,7 +5,6 @@ import { filesHeld, heldCvFile } from "@applycalm/core/approved-files";
 import {
   byHand,
   formOver,
-  maybeSentIn,
   onThisForm,
   pageWaitsAfter,
   readyStands,
@@ -114,19 +113,6 @@ export function handoffNotes(event: Handoff, view: JobView): FeedItem[] {
   return [words, ready];
 }
 
-/**
- * What a form that stands as ready waits on: the person's Submit, or, once its page is gone, to be
- * filled again. A site they took back they confirm first, and a form they may have sent they look
- * into first.
- */
-function readyWaits(view: JobView): Pick<Application, "waiting"> {
-  if (view.formGone !== true) return { waiting: "ready" };
-  if (view.siteTaken === true) return { waiting: "site" };
-  const events = eventsOf(view);
-  const at = events.findLastIndex((event) => event.kind === "handoff");
-  return maybeSentIn(events.slice(at)) ? { waiting: "form" } : { waiting: "refill" };
-}
-
 type Driving = Pick<Application, "agentDriving" | "agentReads" | "handBack" | "waiting">;
 
 /** Whether a job link's turn that is due waits for the person's Hand back, as at a sign-in. */
@@ -147,6 +133,8 @@ export function drivingOf(view: JobView): Driving {
     !byHand(view.runs) &&
     // Asked about its site again, the form waits on that card first.
     siteOf(view).waiting !== "site" &&
+    // One whose page closed asks for that by core's rule (live-stands.ts).
+    view.formGone !== true &&
     readyStands(view.runs);
   const reading = !view.fillDue && pageWaits(view);
   // One that waits in the line has its Hand back, or needs none until its turn is over.
@@ -155,7 +143,7 @@ export function drivingOf(view: JobView): Driving {
     agentDriving: view.working && handed === undefined && !view.personsTab,
     ...(view.working && !view.drives ? { agentReads: true } : {}),
     ...(idle ? { handBack: true } : {}),
-    ...(formReady ? readyWaits(view) : {}),
+    ...(formReady ? { waiting: "ready" as const } : {}),
     ...(idle && reading ? { waiting: "page" as const } : {}),
     ...(idle && view.fillDue && handed !== undefined ? { waiting: "form" as const } : {}),
   };

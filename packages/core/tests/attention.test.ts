@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Effect } from "effect";
 import { attentionOf, canWait } from "../src/attention.ts";
-import { fillAgain, handBack, handOff, noteClosedPages } from "../src/fill.ts";
+import { fillAgain, handBack, handOff } from "../src/fill.ts";
 import { chooseCv, proposeCv } from "../src/fit.ts";
 import { declineHelper } from "../src/helper-asks.ts";
 import { forkHold } from "../src/fork-hold.ts";
@@ -126,20 +126,13 @@ void test("a form handed over needs the person, or is ready, until the next turn
     assert.equal(await inStore(folder, canWait(application)), false);
   }));
 
-void test("a form whose page is gone asks to be filled again, and is never ready while it is, nor on a refused site", () =>
+void test("a form on its way to be filled again asks nothing, and one on a refused site is never ready", () =>
   inFolder(async (folder) => {
     const application = await approved(folder);
     const fill = await atTime(folder, NOW, startRun(application, "codex"));
     await atTime(folder, NOW, handOff(fill, { reason: "ready_to_submit", message: "Read it." }));
     await atTime(folder, NOW, endRun(fill, "ended"));
-    const ready = await waits(folder, application);
-    assert.equal(ready?.kind, "ready");
-    await inStore(folder, noteClosedPages);
-    assert.deepEqual(await waits(folder, application), {
-      kind: "form",
-      key: ready?.key,
-      refill: true,
-    });
+    assert.equal((await waits(folder, application))?.kind, "ready");
     assert.equal(await atTime(folder, NOW, fillAgain(application)), true);
     assert.equal(await waits(folder, application), undefined, "its fill is on its way");
     const other = await approved(folder);

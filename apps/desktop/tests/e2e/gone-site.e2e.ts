@@ -1,6 +1,6 @@
 // A filled form whose page closed with the app, where more has to be settled before it is filled
 // again: the person took back their yes to its site, says that the site is not the one, or may have
-// sent the form already (Next 888, 939). The AI is the scripted stand-in and the pages come from
+// sent the form already (Next 888, 953). The AI is the scripted stand-in and the pages come from
 // the local server.
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts gone-site
 import assert from "node:assert/strict";

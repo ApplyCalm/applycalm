@@ -1,6 +1,6 @@
 // The last ready card of the live Workspace: whether the form waits on it, or its page is gone, and
 // whether a press then has the agent fill it again.
-import { byHand } from "@applycalm/core/page-waits";
+import { byHand, readyStands } from "@applycalm/core/page-waits";
 import type { JobView } from "../../shared/job.ts";
 import { closedBeforeApplying } from "../applications/closed-posting.ts";
 import { atWork } from "../applications/live-record.ts";
@@ -16,7 +16,6 @@ const LEADS: ReadonlySet<Gone> = new Set<Gone>(["fills", "opened", "siteTaken"])
 
 /** What comes of a form whose page is gone, as its card says. */
 function goneOf(application: Application, view: JobView, { sent }: ReadyItem): Gone {
-  const waits = application.waiting === "refill" && sent === undefined;
   // In the line, opening the page would take the fill out of it.
   if (view.waitsInLine === true) return "queued";
   if (view.working || view.goingOn) return "filling";
@@ -24,7 +23,7 @@ function goneOf(application: Application, view: JobView, { sent }: ReadyItem): G
   if (view.siteTaken === true) return "siteTaken";
   if (application.waiting === "site") return "stays";
   if (sent === "maybe") return "maySent";
-  if (!waits && !fillsAgain(application)) return "opens";
+  if (!readyStands(view.runs) && !fillsAgain(application)) return "opens";
   return view.formOpen === true ? "opened" : "fills";
 }
 

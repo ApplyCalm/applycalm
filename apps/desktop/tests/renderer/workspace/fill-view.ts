@@ -33,6 +33,7 @@ interface Shape {
   readonly formGone?: true | undefined;
   readonly formOpen?: true;
   readonly siteTaken?: true;
+  readonly needs?: JobView["needs"];
   readonly askedNothing?: true;
   readonly waitsInLine?: true;
   readonly leftOver?: boolean;
@@ -64,6 +65,7 @@ export const view = (runs: readonly JobRun[], shape: Shape = {}): JobView => ({
   ...(shape.formGone === undefined ? {} : { formGone: shape.formGone }),
   ...(shape.formOpen === undefined ? {} : { formOpen: shape.formOpen }),
   ...(shape.siteTaken === undefined ? {} : { siteTaken: shape.siteTaken }),
+  ...(shape.needs === undefined ? {} : { needs: shape.needs }),
   ...(shape.waitsInLine === undefined ? {} : { waitsInLine: shape.waitsInLine }),
   leftOver: shape.leftOver ?? false,
   messages: (shape.wrote ?? []).map((message) => ({ ...message, pictures: [] })),

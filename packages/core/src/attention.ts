@@ -18,7 +18,7 @@ import {
 } from "./page-waits.ts";
 import { waitingQuestions } from "./questions.ts";
 import type { RunEndReason, RunEvent } from "./run-events.ts";
-import { runsOf, type StoredRun, waitingAsk } from "./runs.ts";
+import { confirmedHosts, runsOf, type StoredRun, waitingAsk } from "./runs.ts";
 import { waitingTailoring } from "./tailor.ts";
 import { askedTailoring } from "./tailor-ask.ts";
 
@@ -53,8 +53,11 @@ export interface Attention {
   readonly made?: "email" | "pack";
   /** The request is about a new application the agent suggested, so its words ask for no permission. */
   readonly suggestion?: true;
-  /** The page of the filled form is gone, so the next step is to have it filled again. */
-  readonly refill?: true;
+  /**
+   * The page of the filled form closed with the app, so the next step is to have it filled again, or
+   * first to confirm its site again, whose yes the person took back.
+   */
+  readonly gone?: "refill" | "site";
   /** The page to go on in is the person's already. One they took themselves is no news to them. */
   readonly page?: PagesHand;
 }
@@ -111,7 +114,7 @@ function ofHandoff(
   if (reason !== "ready_to_submit") return { kind: "form", key };
   if (formOver(since)) return undefined;
   if (!since.some(({ kind }) => kind === "pageClosed")) return { kind: "ready", key };
-  return { kind: "form", key, ...(maybeSentIn(since) ? {} : { refill: true as const }) };
+  return { kind: "form", key, ...(maybeSentIn(since) ? {} : { gone: "refill" as const }) };
 }
 
 /**
@@ -161,15 +164,33 @@ function lastSaid(runs: readonly StoredRun[]): string | undefined {
   return answer !== undefined && answer.at > run.endedAt ? answer.at : run.endedAt;
 }
 
+/** The status the person moved `application` to since the last of its `runs` ended, if they did. */
+export const movedSince = (application: number, runs: readonly StoredRun[]) =>
+  Effect.gen(function* () {
+    const said = lastSaid(runs);
+    const move = said === undefined ? undefined : yield* lastMove(application);
+    return said !== undefined && move !== undefined && move.at >= said ? move.status : undefined;
+  });
+
+/** `asks` of a closed form, which asks for a yes to its site first where they took that back. */
+const onItsSite = (application: number, runs: readonly StoredRun[], asks: Attention | undefined) =>
+  Effect.gen(function* () {
+    if (asks?.gone === undefined) return asks;
+    const events = runs.flatMap((run) => run.events);
+    const card = events.findLast((event) => event.kind === "site" && event.framed !== true);
+    if (card?.kind !== "site") return asks;
+    const stands = (yield* confirmedHosts(application)).includes(card.domain);
+    return stands ? asks : { ...asks, gone: "site" as const };
+  });
+
 /** What the runs of `application` ask, and whether a status the person set since then ended it. */
 const askOfRuns = (application: number, runs: readonly StoredRun[], due: boolean) =>
   Effect.gen(function* () {
-    const asks: Attention | undefined = ofRuns(runs, due);
-    const said = lastSaid(runs);
-    if (asks === undefined || !leftByRun(asks) || said === undefined) return { asks, over: false };
-    const move = yield* lastMove(application);
-    const agree = move?.status === "ready" && asks.kind === "ready";
-    return { asks, over: move !== undefined && move.at >= said && !agree };
+    const asks: Attention | undefined = yield* onItsSite(application, runs, ofRuns(runs, due));
+    if (asks === undefined || !leftByRun(asks)) return { asks, over: false };
+    const moved = yield* movedSince(application, runs);
+    const agree = moved === "ready" && asks.kind === "ready";
+    return { asks, over: moved !== undefined && !agree };
   });
 
 /** Whether the status the person set ended what the last run of `application` asked of them. */
@@ -227,7 +248,7 @@ const firstWait = (
     const tailoring = yield* waitingTailoring(application);
     if (tailoring !== undefined && !(yield* worksOnComments(application, runs)))
       return attention("cvChanges", tailoring.run);
-    const held = yield* heldBack(application, runs);
+    const held: Attention | undefined = yield* heldBack(application, runs);
     if (held !== undefined) return held;
     const { asks, over } = yield* askOfRuns(application, runs, due);
     return over ? undefined : asks;

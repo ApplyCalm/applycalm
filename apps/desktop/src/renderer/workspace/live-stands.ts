@@ -1,6 +1,6 @@
 // What an application that stands still needs of the person: an answer to its agent's request, or
 // what no card asks, by core's rule, which the phones are told by too (attention.ts): its agent
-// stopped, or it waits for a CV or a provider.
+// stopped, it waits for a CV or a provider, or the page of its filled form closed.
 import type { JobView } from "../../shared/job.ts";
 import type { Application, Waiting } from "../preview/model.ts";
 
@@ -16,7 +16,8 @@ export function approvalWaits({
 
 function standsFor(view: JobView): Waiting | undefined {
   if (view.working || view.goingOn || view.waitsInLine === true) return undefined;
-  if (view.needs === "form") return "form";
+  if (view.needs === "form" || view.needs === "refill") return view.needs;
+  if (view.needs === "siteAgain") return "site";
   if (view.needs === "failed") return "stopped";
   if (view.needs === "again") return "tryAgain";
   if (view.needs === "agent")

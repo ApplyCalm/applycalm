@@ -26,6 +26,7 @@ import {
   toForm,
   writes,
 } from "./gone-steps.ts";
+import { goTo, listed, signIs, signs, working } from "./sign-steps.ts";
 import { until } from "./until.ts";
 
 const neverInFront = watchFront();
@@ -151,6 +152,22 @@ for (const look of LOOKS)
     },
   );
 
+/** The list, the count and the row ask for the closed form by one rule, and a status chosen since ends it. */
+async function onePlace(page: Page, say: Say, id: string) {
+  await goTo(page, "#applications");
+  await shown(listed(page, id).getByText(say("waiting.refill"), { exact: true }), {
+    timeout: STEP_MS,
+  });
+  await signIs(page, say, "applications", say("frame.signs.needYou_one", { applications: "1" }));
+  await goTo(page, `#workspace/${id}`);
+  await page.locator("[data-part=agent] header [data-part=status]").click();
+  await page.getByRole("option", { name: say("status.inProgress"), exact: true }).click();
+  await until("no step on the row", async () =>
+    (await working(page).locator("[data-next]").count()) === 0 ? true : undefined,
+  );
+  assert.equal(await signs(page, say, "applications"), 0);
+}
+
 void test("a job started meanwhile takes no tab the person writes the form in", LIMIT, async () => {
   const look = LOOKS[0];
   const { userData, id, say } = await filledThenClosed("gone-form-kept", look, {
@@ -161,6 +178,8 @@ void test("a job started meanwhile takes no tab the person writes the form in", 
   const app = await startsAgain(userData, look, id, [{ calls: firstTurnCalls(other) }]);
   const { page } = app;
   try {
+    await onePlace(page, say, id);
+    // The card keeps its ways on under any status.
     const open = cards(page, say).getByRole("button", { name: say("ready.openPage") });
     await open.click({ timeout: STEP_MS });
     await shown(onShow(page, TITLE), { timeout: STEP_MS });

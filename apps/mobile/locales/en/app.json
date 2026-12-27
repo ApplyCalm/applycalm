@@ -90,6 +90,7 @@
     "helper": "A helper needs your OK",
     "form": "The form needs you",
     "refill": "Fill the form again",
+    "siteAgain": "Confirm the form’s site again",
     "approval": "The agent needs your yes or no to go on",
     "ready": "Ready to submit",
     "agent": "The agent needs you to continue",

@@ -221,29 +221,6 @@ export const noteFormGone = (application: number) =>
     yield* append(last.id, [{ kind: "formGone", at: yield* now }]);
   });
 
-/**
- * Notes, as the app starts, each form that waited as ready when it closed: the page went with it, so
- * the form waits on the person to have it filled or opened again. An application keeps its place in
- * the list, as nothing about it is news.
- */
-export const noteClosedPages = Effect.gen(function* () {
-  const sql = yield* SqlClient.SqlClient;
-  const noting = Effect.gen(function* () {
-    const rows = yield* sql<{ id: number }>`
-      SELECT id FROM applications WHERE ${sql.in("status", AT_WORK)}
-    `;
-    for (const { id } of rows) {
-      const runs = yield* runsOf(id);
-      if (byHand(runs) || readyAs(runs) !== "ready") continue;
-      const handed = runs.findLast(({ events }) => events.some(({ kind }) => kind === "handoff"));
-      if (handed === undefined) continue;
-      yield* append(handed.id, [{ kind: "pageClosed", at: yield* now }]);
-      yield* sql`UPDATE applications SET status = 'needs_you' WHERE id = ${id} AND status = 'ready'`;
-    }
-  });
-  yield* sql.withTransaction(noting);
-});
-
 /** Whether the fill of `application` may start over: its form was ready, and none of it was sent. */
 const startsOver = (application: number, runs: readonly StoredRun[]) =>
   Effect.gen(function* () {

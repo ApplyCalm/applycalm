@@ -38,7 +38,9 @@ void test("a helper that waits for a yes is told of in words of its own", async 
 void test("a form whose page closed with the app is to be filled again", async () => {
   const named = { role: "Tool Library Coordinator", company: "Lantern Repairs" };
   const { t } = await startMainI18n("en");
-  assert.equal(noticeWords(t, { kind: "form", refill: true }, named).title, "Fill the form again");
+  const words = (gone: "refill" | "site") => noticeWords(t, { kind: "form", gone }, named).title;
+  assert.equal(words("refill"), "Fill the form again");
+  assert.equal(words("site"), "Confirm the form’s site again");
   assert.equal(noticeWords(t, { kind: "form" }, named).title, "The form needs you");
 });
 
