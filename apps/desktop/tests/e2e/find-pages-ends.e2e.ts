@@ -212,6 +212,44 @@ void test(
   },
 );
 
+void test(
+  "an AI's question makes way for the words once nothing is looked for",
+  LIMIT,
+  async () => {
+    const say = messagesOf("en");
+    const userData = freshFolder("find-pages-asks");
+    scriptTurns(userData, [
+      { calls: [], unconfirmedProvider: "https://llm.example.com/v1" },
+      searchTurn("en"),
+    ]);
+    const settings = { language: "en", appearance: "light" } as const;
+    const app = await startApp(userData, settings, { siteHere: SITE });
+    const { page } = app;
+    try {
+      await setPageSize(page, { width: 1280, height: 760 });
+      await page.goto("applycalm://app/index.html#find");
+      await main(page)
+        .getByRole("textbox", { name: say("findJobs.ask") })
+        .fill("Gardeners");
+      await button(page, say("findJobs.next")).click();
+      const question = main(page).getByText(say("findPages.end.provider"));
+      await shown(question, { timeout: STEP_MS });
+      await button(page, say("findJobs.remove", { name: "Gardeners" })).click();
+      await shown(main(page).getByText(say("findPages.allOff")), { timeout: STEP_MS });
+      assert.equal(await question.count(), 0);
+      await attachmentShot(page, join(shots, "en-light-asks-nothing.png"));
+      await button(page, say("findPages.change")).click();
+      await main(page)
+        .getByRole("textbox", { name: say("findJobs.ask") })
+        .fill("Gardeners in Leeds");
+      await button(page, say("findPages.again")).click();
+      await shown(main(page).locator("[data-part=found-page]").first(), { timeout: STEP_MS });
+    } finally {
+      await app.close();
+    }
+  },
+);
+
 after(() => {
   neverInFront();
 });
