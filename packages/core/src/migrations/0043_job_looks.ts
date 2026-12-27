@@ -1,0 +1,49 @@
+// The jobs an agent found on the pages a person asked it to read, in the job search they belong
+// to, and the sites the person let it read lists on (ARCHITECTURE §6.6).
+import { Effect } from "effect";
+import { SqlClient } from "effect/sql";
+
+export default Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  // `stage` tells of the last page read, and the filters hold the questions still open.
+  yield* sql`
+    CREATE TABLE job_looks (
+      search_id INTEGER PRIMARY KEY REFERENCES saved_searches (id),
+      wishes_json TEXT NOT NULL,
+      filters_json TEXT NOT NULL,
+      stage TEXT NOT NULL,
+      problem TEXT,
+      resets_at TEXT,
+      page_url TEXT,
+      page_title TEXT,
+      looked_at TEXT,
+      total INTEGER,
+      unlinked INTEGER NOT NULL DEFAULT 0
+    )
+  `;
+  // The words are the posting's own, as its page showed them, so each quote can be checked.
+  yield* sql`
+    CREATE TABLE found_jobs (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      search_id INTEGER NOT NULL REFERENCES job_looks (search_id),
+      address TEXT NOT NULL,
+      title TEXT NOT NULL,
+      company TEXT NOT NULL,
+      place TEXT NOT NULL,
+      pay TEXT NOT NULL,
+      words TEXT NOT NULL,
+      wishes_json TEXT NOT NULL,
+      facts_json TEXT NOT NULL,
+      verdict TEXT,
+      fits_json TEXT,
+      gap_json TEXT,
+      UNIQUE (search_id, address)
+    )
+  `;
+  yield* sql`
+    CREATE TABLE list_sites (
+      host TEXT PRIMARY KEY,
+      agreed_at TEXT NOT NULL
+    )
+  `;
+});

@@ -1,0 +1,185 @@
+// Finding jobs on a page the person opened, as the page sees it (ARCHITECTURE §6.6).
+import { Fact, Filter, Holds, Verdict, Wish } from "@applycalm/core/job-groups";
+import { Line, LookStage } from "@applycalm/core/job-looks";
+import { Schema } from "effect";
+import { RefusedReasonSchema } from "./import.ts";
+import { ApplicationIdSchema } from "./job.ts";
+import { SearchIdSchema } from "./searches.ts";
+
+/** The most jobs one yes starts. */
+export const CHOSEN_MAX = 10;
+export const WISH_MAX = 200;
+export const WISHES_MAX = 12;
+export const LABEL_MAX = 60;
+
+const RowId = Schema.String.check(Schema.isPattern(/^\d{1,9}$/));
+/** A job of a list, or null for the page the list was read from. */
+export const JobRowIdSchema = Schema.Struct({ search: SearchIdSchema, job: Schema.NullOr(RowId) });
+export type JobRowId = typeof JobRowIdSchema.Type;
+
+const FoundJobSchema = Schema.Struct({
+  id: Schema.String,
+  title: Schema.String,
+  company: Schema.String,
+  place: Schema.String,
+  pay: Schema.String,
+  wishes: Schema.Record(Schema.String, Holds),
+  facts: Schema.Array(Fact),
+  verdict: Schema.NullOr(Verdict),
+  fits: Schema.NullOr(Line),
+  gap: Schema.NullOr(Line),
+  /** The application that stands on this job already. */
+  application: Schema.NullOr(ApplicationIdSchema),
+});
+export type FoundJob = typeof FoundJobSchema.Type;
+
+/**
+ * Why a look gave less than the person asked for: the page had no list, the AI gave no answer, the
+ * profile is empty, or why the AI would not run.
+ */
+export const LookProblemSchema = Schema.Union([
+  Schema.Literals(["noList", "noAnswer", "noProfile"]),
+  RefusedReasonSchema,
+]);
+export type LookProblem = typeof LookProblemSchema.Type;
+
+const LookSchema = Schema.Struct({
+  id: SearchIdSchema,
+  name: Schema.String,
+  wishes: Schema.Array(Wish),
+  filters: Schema.Array(Filter),
+  stage: LookStage,
+  problem: Schema.NullOr(LookProblemSchema),
+  /** When the usage limit it ended at resets, where the tool said. */
+  resetsAt: Schema.NullOr(Schema.String),
+  /** The provider the person has to say yes to before the look goes on. */
+  provider: Schema.NullOr(
+    Schema.Struct({
+      /** Its address as they read it, or each it could be on a line of its own. */
+      places: Schema.String,
+      /** Whether its exact address is unknown, so the question comes every time. */
+      eachTime: Schema.Boolean,
+    }),
+  ),
+  /** The site of the page read last. */
+  site: Schema.NullOr(Schema.String),
+  lookedAt: Schema.NullOr(Schema.String),
+  total: Schema.NullOr(Schema.Int),
+  unlinked: Schema.Int,
+  jobs: Schema.Array(FoundJobSchema),
+});
+export type Look = typeof LookSchema.Type;
+/** A look, or null for a job search that has none or is gone. */
+export const parseLook = Schema.decodeUnknownSync(Schema.NullOr(LookSchema));
+
+const ListedLookSchema = Schema.Struct({
+  id: SearchIdSchema,
+  name: Schema.String,
+  stage: LookStage,
+  site: Schema.NullOr(Schema.String),
+  lookedAt: Schema.NullOr(Schema.String),
+  jobs: Schema.Int,
+});
+export type ListedLook = typeof ListedLookSchema.Type;
+export const parseLooks = Schema.decodeUnknownSync(Schema.Array(ListedLookSchema));
+
+const WishText = Schema.Trim.check(
+  Schema.isMinLength(1),
+  Schema.isMaxLength(WISH_MAX),
+  Schema.isPattern(/^[^\r\n]*$/),
+);
+const Wishes = Schema.Array(WishText).check(Schema.isMaxLength(WISHES_MAX));
+
+export const NewLookSchema = Schema.Struct({ wishes: Wishes.check(Schema.isMinLength(1)) });
+export type NewLook = typeof NewLookSchema.Type;
+
+/** The person pressed Find jobs here. */
+export const LookHereSchema = Schema.Struct({
+  /** The search whose list the page shows, or null for a new one. */
+  search: Schema.NullOr(SearchIdSchema),
+  /** What a new search starts with. */
+  wishes: Wishes,
+  /** The site whose card the person said yes to just now. */
+  agreed: Schema.NullOr(Schema.String.check(Schema.isPattern(/^[^\s/]{1,255}$/))),
+});
+export type LookHere = typeof LookHereSchema.Type;
+
+/** Why a page is not read. */
+const Refused = Schema.Literals(["noPage", "private", "signIn", "agentAtWork", "unreadable"]);
+export type LookRefused = typeof Refused.Type;
+
+const LookStartedSchema = Schema.Union([
+  Schema.Struct({ kind: Schema.Literal("looking"), search: SearchIdSchema }),
+  /** The person has not said yes to lists on this site yet. */
+  Schema.Struct({ kind: Schema.Literal("ask"), site: Schema.String }),
+  Schema.Struct({ kind: Schema.Literal("refused"), why: Refused }),
+  /** Another list is still being read. */
+  Schema.Struct({ kind: Schema.Literal("busy"), search: SearchIdSchema }),
+]);
+export type LookStarted = typeof LookStartedSchema.Type;
+export const parseLookStarted = Schema.decodeUnknownSync(LookStartedSchema);
+
+export const SetWishSchema = Schema.Struct({
+  search: SearchIdSchema,
+  text: Schema.String.check(Schema.isMaxLength(WISH_MAX)),
+  on: Schema.Boolean,
+});
+export type SetWish = typeof SetWishSchema.Type;
+
+export const SetFilterSchema = Schema.Struct({
+  search: SearchIdSchema,
+  label: Schema.String.check(Schema.isMaxLength(LABEL_MAX)),
+  keep: Schema.Literals(["out", "plus", "only", "show"]),
+});
+export type SetFilter = typeof SetFilterSchema.Type;
+
+export const StartChosenSchema = Schema.Struct({
+  search: SearchIdSchema,
+  jobs: Schema.Array(RowId).check(
+    Schema.isMinLength(1),
+    Schema.isMaxLength(CHOSEN_MAX),
+    Schema.isUnique(),
+  ),
+  /** Whether each goes on by itself once a usage limit it ended at resets. */
+  goOn: Schema.Boolean,
+});
+export type StartChosen = typeof StartChosenSchema.Type;
+/** How many applications the yes made. A job with an application of its own by then made none. */
+export const parseStartedCount = Schema.decodeUnknownSync(Schema.Int);
+
+export const FIND_CHANNELS = {
+  list: "find:list",
+  get: "find:get",
+  add: "find:add",
+  here: "find:here",
+  judge: "find:judge",
+  confirm: "find:confirm",
+  stop: "find:stop",
+  setWish: "find:wish",
+  setFilter: "find:filter",
+  open: "find:open",
+  start: "find:start",
+  changed: "find:changed",
+} as const;
+
+/** The part of what the preload script gives the page that finds jobs. */
+export interface FindBridge {
+  readonly listLooks: () => Promise<readonly ListedLook[]>;
+  readonly getLook: (search: string) => Promise<Look | null>;
+  /** Saves a search with what the person looks for, before any page is read, and gives its id. */
+  readonly addLook: (look: NewLook) => Promise<string>;
+  /** Reads the page the person has open, once they said yes for its site. */
+  readonly lookHere: (ask: LookHere) => Promise<LookStarted>;
+  /** Compares the jobs nobody judged yet with the profile. */
+  readonly judgeLook: (search: string) => Promise<LookStarted>;
+  /** The person says yes to the provider a look asked about, and it goes on. */
+  readonly confirmLook: (search: string) => Promise<LookStarted>;
+  readonly stopLook: (search: string) => Promise<void>;
+  readonly setLookWish: (set: SetWish) => Promise<void>;
+  readonly setLookFilter: (set: SetFilter) => Promise<void>;
+  /** Opens a job's own page or the list's in the browser, or gives false when it did not open. */
+  readonly openLookJob: (job: JobRowId) => Promise<boolean>;
+  readonly startChosen: (chosen: StartChosen) => Promise<number>;
+  /** Calls `listener` when a look or its jobs change. */
+  readonly onLooksChanged: (listener: () => void) => () => void;
+}

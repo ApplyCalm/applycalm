@@ -1,0 +1,111 @@
+// How the jobs read from a page fall into groups (ARCHITECTURE §6.6). It works on saved facts
+// alone, so a filter the person changes sorts the list again without the AI.
+import { Schema } from "effect";
+
+/** The most jobs read from one page, as the owner chose on 2026-12-27. */
+export const JOBS_MAX = 40;
+
+/** What a posting says of a wish: that it has it, that it does not, or nothing. */
+export const Holds = Schema.Literals(["yes", "no", "unknown"]);
+
+/** Whether a posting demands a thing, welcomes it, or is described by it, as an agency's is. */
+export const FactKind = Schema.Literals(["must", "plus", "is"]);
+
+export const Fact = Schema.Struct({
+  label: Schema.String,
+  kind: FactKind,
+  /** The posting's own words for it. */
+  quote: Schema.String,
+});
+
+/** What the judging turn made of a job. */
+export const Verdict = Schema.Literals(["good", "look", "out"]);
+
+/** One thing the person looks for, in their words. */
+export const Wish = Schema.Struct({ text: Schema.String, on: Schema.Boolean });
+export type Wish = typeof Wish.Type;
+
+/**
+ * What the person said about jobs with a fact: leave them `out`, leave out only those that demand
+ * it (`plus`), show `only` them, or `show` them all. `ask` is a question still open.
+ */
+export const Keep = Schema.Literals(["ask", "out", "plus", "only", "show"]);
+export type Keep = typeof Keep.Type;
+export const Filter = Schema.Struct({ label: Schema.String, keep: Keep });
+export type Filter = typeof Filter.Type;
+
+export interface SortedJob {
+  readonly wishes: Readonly<Record<string, typeof Holds.Type>>;
+  readonly facts: readonly (typeof Fact.Type)[];
+  /** Null until the judging turn came to it. */
+  readonly verdict: typeof Verdict.Type | null;
+}
+
+type Because = { readonly wish: string } | Filter | "judged";
+export type Grouped =
+  | { readonly group: "good" }
+  | { readonly group: "look"; readonly missing: readonly string[] }
+  | { readonly group: "out"; readonly because: Because };
+
+function leavesOut({ label, keep }: Filter, { facts }: SortedJob): boolean {
+  const own = facts.filter((fact) => fact.label === label);
+  if (keep === "out") return own.length > 0;
+  if (keep === "plus") return own.some(({ kind }) => kind === "must");
+  return keep === "only" && own.length === 0;
+}
+
+/** The group of `job`, with why it is left out, or the wishes its posting says nothing about. */
+export function groupOf(
+  job: SortedJob,
+  wishes: readonly Wish[],
+  filters: readonly Filter[],
+): Grouped {
+  const sought = wishes.filter(({ on }) => on).map(({ text }) => text);
+  const against = sought.find((text) => job.wishes[text] === "no");
+  if (against !== undefined) return { group: "out", because: { wish: against } };
+  const filter = filters.find((each) => leavesOut(each, job));
+  if (filter !== undefined) return { group: "out", because: filter };
+  if (job.verdict === "out") return { group: "out", because: "judged" };
+  const missing = sought.filter((text) => job.wishes[text] !== "yes");
+  return job.verdict === "good" && missing.length === 0
+    ? { group: "good" }
+    : { group: "look", missing };
+}
+
+export interface CountedFact {
+  readonly label: string;
+  readonly count: number;
+  readonly must: number;
+  readonly plus: number;
+}
+
+/** Every fact of `jobs` with how many have it, the most common first. */
+export function factsOf(jobs: readonly SortedJob[]): readonly CountedFact[] {
+  const labels = new Set(jobs.flatMap(({ facts }) => facts.map(({ label }) => label)));
+  const having = (label: string, kind?: typeof FactKind.Type) =>
+    jobs.filter(({ facts }) =>
+      facts.some((fact) => fact.label === label && (kind === undefined || fact.kind === kind)),
+    ).length;
+  return [...labels]
+    .map((label) => ({
+      label,
+      count: having(label),
+      must: having(label, "must"),
+      plus: having(label, "plus"),
+    }))
+    .toSorted((a, b) => b.count - a.count);
+}
+
+/** The one question to ask now: the first open one that some jobs of the list have and some lack. */
+export function questionOf(
+  jobs: readonly SortedJob[],
+  wishes: readonly Wish[],
+  filters: readonly Filter[],
+): CountedFact | undefined {
+  const listed = jobs.filter((job) => groupOf(job, wishes, filters).group !== "out");
+  const facts = factsOf(listed);
+  return filters
+    .filter(({ keep }) => keep === "ask")
+    .map(({ label }) => facts.find((fact) => fact.label === label))
+    .find((fact) => fact !== undefined && fact.count < listed.length);
+}

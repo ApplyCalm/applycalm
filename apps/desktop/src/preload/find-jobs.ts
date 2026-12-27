@@ -1,0 +1,34 @@
+// The page's calls for finding jobs (ARCHITECTURE §6.6), which preload.ts gives it with the rest.
+import { ipcRenderer } from "electron";
+import {
+  FIND_CHANNELS,
+  type FindBridge,
+  parseLook,
+  parseLooks,
+  parseLookStarted,
+  parseStartedCount,
+} from "../shared/find-jobs.ts";
+import { parseSearchId } from "../shared/searches.ts";
+import { answeredTrue, done } from "./send.ts";
+
+export const findBridge: FindBridge = {
+  listLooks: async () => parseLooks(await ipcRenderer.invoke(FIND_CHANNELS.list)),
+  getLook: async (search) => parseLook(await ipcRenderer.invoke(FIND_CHANNELS.get, search)),
+  addLook: async (look) => parseSearchId(await ipcRenderer.invoke(FIND_CHANNELS.add, look)),
+  lookHere: async (ask) => parseLookStarted(await ipcRenderer.invoke(FIND_CHANNELS.here, ask)),
+  judgeLook: async (search) =>
+    parseLookStarted(await ipcRenderer.invoke(FIND_CHANNELS.judge, search)),
+  confirmLook: async (search) =>
+    parseLookStarted(await ipcRenderer.invoke(FIND_CHANNELS.confirm, search)),
+  stopLook: (search) => done(FIND_CHANNELS.stop, search),
+  setLookWish: (set) => done(FIND_CHANNELS.setWish, set),
+  setLookFilter: (set) => done(FIND_CHANNELS.setFilter, set),
+  openLookJob: (job) => answeredTrue(FIND_CHANNELS.open, job),
+  startChosen: async (chosen) =>
+    parseStartedCount(await ipcRenderer.invoke(FIND_CHANNELS.start, chosen)),
+  onLooksChanged: (listener) => {
+    const receive = () => listener();
+    ipcRenderer.on(FIND_CHANNELS.changed, receive);
+    return () => ipcRenderer.off(FIND_CHANNELS.changed, receive);
+  },
+};
