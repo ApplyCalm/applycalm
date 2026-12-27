@@ -1,10 +1,17 @@
 // What tab-host.ts runs for steps.e2e.ts: presses the buttons that go to a form's next step on an
 // employer's own form, which no playbook knows, and tries the ones that are the person's.
-import { personActs, pressOn, talksBySocket } from "@applycalm/browser-engine/agent-press";
+import {
+  noteSocket,
+  personActs,
+  pressOn,
+  talksBySocket,
+} from "@applycalm/browser-engine/agent-press";
 import { dropForms, sendForm } from "@applycalm/browser-engine/held";
 import { navigateTab } from "@applycalm/browser-engine/navigate";
 import { personHandsBack } from "@applycalm/browser-engine/presses";
-import type { WebContents } from "electron";
+import { watchReach } from "@applycalm/browser-engine/reach";
+import { stillSending } from "@applycalm/browser-engine/send-watch";
+import { BrowserWindow, type WebContents } from "electron";
 import {
   actOn,
   HOUR_MS,
@@ -164,10 +171,12 @@ async function talks(tab: Tab) {
   const stopped = await saidOnce(tab.page);
   const answer = await actOn(tab, { kind: "click", name: "Next message" });
   const before = await pressedIn(tab.page);
+  tab.ends.splice(0);
   const sent = sendForm(tab.held.at(-1)?.id ?? "");
   // It may still connect, and the page talks by it all the same.
   const counts = talksBySocket(tab.page);
   const after = await saidOnce(tab.page);
+  const line = lineOf(tab);
   // The page can talk by it from now on, so the agent presses nothing more there.
   const later = await press(tab, "Next");
   await openAt(tab.page, "");
@@ -182,6 +191,7 @@ async function talks(tab: Tab) {
     sent,
     counts,
     after,
+    line,
     later,
     itself,
   };
@@ -199,6 +209,57 @@ async function hosts(tab: Tab) {
   personActs(tab.page);
   tab.held.splice(0);
   return { answer, asked, sites, heard };
+}
+
+/** How the line of what Send it let go ended, and whether it still counts as on its way. */
+const lineOf = ({ ends, page }: Tab) => ({
+  ends: ends.splice(0),
+  sending: stillSending([page.id]),
+});
+
+/** A socket its site refuses, once Send it let it go. */
+async function unknown(tab: Tab) {
+  await openAt(tab.page, "");
+  const answer = await actOn(tab, { kind: "click", name: "Next reply" });
+  tab.ends.splice(0);
+  sendForm(tab.held.at(-1)?.id ?? "");
+  const heard = await saidOnce(tab.page);
+  const { ends, sending } = lineOf(tab);
+  tab.held.splice(0);
+  return { answer, heard, ended: ends.length, sending };
+}
+
+/** An answer whose page opens one more socket where it talks already, and the act after it. */
+async function keepsOn(tab: Tab) {
+  await openAt(tab.page, "");
+  await inPage(tab.page, 'window.talks("itself"); null');
+  await saidOnce(tab.page);
+  const answer = await actOn(tab, { kind: "check", name: "Often" });
+  const heard = await saidOnce(tab.page);
+  const started = Date.now();
+  const next = await actOn(tab, { kind: "type", name: "Full name" });
+  // The socket stays open, and an act waits up to 15 seconds for what its page still asks.
+  return { answer, heard, next, soon: Date.now() - started < 7000, held: tab.held.length };
+}
+
+/** A page of the same site that shows up while the form of a press is read, and talks by a socket. */
+async function joins(tab: Tab) {
+  await openAt(tab.page, "");
+  const window = new BrowserWindow({ show: false });
+  await window.loadURL(`${tab.run.page}#joins`);
+  let joined = false;
+  const mayDrive = () => {
+    // The first hold of the press counts by now, so this is the look after the form was read.
+    if (joined || !pressOn(tab.page, Date.now())) return;
+    joined = true;
+    watchReach(window.webContents);
+    noteSocket(window.webContents, "wss://orchard-lane.example/live");
+  };
+  const answer = await actOn(tab, { kind: "click", name: "Next" }, { mayDrive });
+  const pressed = await pressedIn(tab.page);
+  personActs(tab.page);
+  window.destroy();
+  return { answer, joined, pressed };
 }
 
 /** Three tries of one socket and another one, held for one press, which one Send it lets go. */
@@ -348,6 +409,9 @@ async function stepsIn(tab: Tab) {
     ...(await talks(tab)),
     hosts: await hosts(tab),
     tries: await tries(tab),
+    unknown: await unknown(tab),
+    keepsOn: await keepsOn(tab),
+    joins: await joins(tab),
     late: await late(tab),
   };
   const live = await nextAt(tab, "live");

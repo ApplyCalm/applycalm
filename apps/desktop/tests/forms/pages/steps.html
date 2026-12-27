@@ -33,6 +33,12 @@
       <button type="button" id="talks">Next message</button>
       <button type="button" id="hosts">Next office</button>
       <button type="button" id="tries">Next answer</button>
+      <button type="button" id="unknown">Next reply</button>
+      <fieldset>
+        <legend>Do you bake at night?</legend>
+        <button type="button" aria-pressed="false" class="talks">Often</button>
+        <button type="button" aria-pressed="false" class="talks">Rarely</button>
+      </fieldset>
       <form action="/applications" method="post" target="inner" id="drafts">
         <input type="hidden" name="step" value="1" />
         <button type="button" id="drafted">Save and proceed</button>
@@ -128,6 +134,12 @@
         socket.addEventListener("error", tell("stopped"));
       };
       on("talks", () => window.talks("press"));
+      on("unknown", () => window.talks("unknown", location.host, "no-talks"));
+      for (const answer of document.querySelectorAll(".talks"))
+        answer.addEventListener("click", () => {
+          answer.setAttribute("aria-pressed", "true");
+          window.talks("answer");
+        });
       // A page that connects again while its first try waits, and has a second talk elsewhere.
       on("tries", async () => {
         for (const one of [1, 2, 3]) window.talks(`try ${one}`, location.host, `talks?try=${one}`);

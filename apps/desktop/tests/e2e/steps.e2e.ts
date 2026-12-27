@@ -26,6 +26,7 @@ const BEYOND_THE_PAGE = {
     sent: true,
     counts: true,
     after: ["press heard"],
+    line: { ends: ["sent"], sending: false },
     later: PERSONS,
     // One the page opens by itself, with no press of the agent's before it, is its own.
     itself: ["itself heard"],
@@ -38,6 +39,9 @@ const BEYOND_THE_PAGE = {
       sites: [SITE],
       heard: ["notes heard", "try 3 heard"],
     },
+    unknown: { answer: POSTED, heard: ["unknown stopped"], ended: 1, sending: false },
+    keepsOn: { answer: ACTED, heard: ["answer heard"], next: ACTED, soon: true, held: 0 },
+    joins: { answer: PERSONS, joined: true, pressed: [] },
     late: { answer: PERSONS, pressed: [] },
   },
   // A window the page opened before is held with it, as the page's scripts reach it.
@@ -60,7 +64,7 @@ const BEYOND_THE_PAGE = {
   spreads: { answer: POSTED, sites: [SITE, OTHER] },
 };
 // What Send it let go over a socket, and what the page said by itself. The dropped one never came.
-const SAID = ["itself: ", "notes: ", "press: Mira Haddad", "try 3: "];
+const SAID = ["answer: ", "itself: ", "itself: ", "notes: ", "press: Mira Haddad", "try 3: "];
 const REFUSED = {
   submit: PERSONS,
   google: PERSONS,
