@@ -30,11 +30,12 @@ export function closeOtherSources(
 /**
  * Closes the pages opened to look at for another application than `application`. The first tab
  * shows at once in place of one of them, so what the person opens next never loads in a page on its
- * way out.
+ * way out. It is then `moved`.
  */
 export function leaveSources(
   tabs: TabViews & { shown: number },
   application: number | undefined,
+  moved: () => void,
 ): void {
   const view = tabs.views[tabs.shown];
   const shown = view && pageOf(view)?.id;
@@ -43,6 +44,7 @@ export function leaveSources(
   if (shown === undefined || !closed.includes(shown)) return;
   tabs.shown = 0;
   arrange(tabs);
+  moved();
 }
 
 interface ChildRecord {

@@ -19,7 +19,7 @@ import {
   STEP_MS,
   watchFront,
 } from "./app.ts";
-import { tabPage, tabsAt } from "./fill-steps.ts";
+import { browserBar, tabPage, tabsAt } from "./fill-steps.ts";
 import { firstTurnCalls, send, shownId, siteCard } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 
@@ -259,6 +259,50 @@ void test("an opened page is never left among another application's tabs", LIMIT
     await app.close();
   }
 });
+
+void test(
+  "an address typed on New application never opens in a page that closes",
+  LIMIT,
+  async () => {
+    const form = `${forms.pageUrl("person-sends")}#script=/sent/json`;
+    const folder = freshFolder("next-steps-archived");
+    writeFileSync(fakeHarnessFile(folder), `${JSON.stringify(firstTurnCalls(form))}\n`);
+    const say = messagesOf("en");
+    const settings = { language: "en", appearance: "light" } as const;
+    const before = await startApp(folder, settings);
+    let application: string;
+    try {
+      await send(before.page, say, LINK);
+      await siteCard(before.page, say, form);
+      application = shownId(before.page);
+    } finally {
+      await before.close();
+    }
+    // After the restart the first tab is empty, so its tabs are nobody's once it left work.
+    const app = await startApp(folder, settings);
+    const { page } = app;
+    try {
+      await page.goto(`applycalm://app/index.html#workspace/${application}`);
+      const card = await siteCard(page, say, form);
+      await card.getByRole("button", { name: say("site.open"), exact: true }).click();
+      await shown(tabs(page, say).nth(1).getByText("Field engineer"), { timeout: STEP_MS });
+      await types(app, form);
+      await goesIn(page)("#workspace");
+      await page.evaluate(
+        (id) => window.applycalm.moveApplication({ application: id, status: "archived" }),
+        application,
+      );
+      const address = browserBar(page).getByRole("textbox", { name: say("browser.address") });
+      await address.fill(FORM);
+      await address.press("Enter");
+      const onShow = tabs(page, say).locator("[aria-current]");
+      await shown(onShow.getByText("Job Application"), { timeout: STEP_MS });
+      assert.deepEqual([tabsAt(page, FORM), tabsAt(page, form)], [1, 0]);
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 void test("deleting an application closes the page opened from its card", LIMIT, async () => {
   const form = `${forms.pageUrl("person-sends")}#script=/sent/json`;
