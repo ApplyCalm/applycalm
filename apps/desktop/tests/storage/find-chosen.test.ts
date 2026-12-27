@@ -1,0 +1,112 @@
+// The one yes that starts the jobs a person chose (ARCHITECTURE §6.6). Made-up data only
+// (AGENTS.md, rule 8).
+import assert from "node:assert/strict";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { addApplication } from "@applycalm/core/applications";
+import { addLook, keepRead, lookOf } from "@applycalm/core/job-looks";
+import { endRun, startRun } from "@applycalm/core/runs";
+import { addedTo } from "@applycalm/core/searches";
+import { startsChosen } from "../../src/main/find-chosen.ts";
+import type { StartsAs } from "../../src/main/job-start.ts";
+import { openWorkspace } from "../../src/main/workspace.ts";
+
+const at = (job: number) => `https://jobs.example.com/job/${job}`;
+const JOBS = [1, 2, 3].map((job) => ({
+  address: at(job),
+  title: `Map Editor ${job}`,
+  company: "Kestrel Maps",
+  place: "",
+  pay: "",
+  words: "Map Editor",
+  wishes: {},
+  facts: [],
+}));
+const RESET = "2099-01-01T00:00:00.000Z";
+
+async function listOn() {
+  const workspace = openWorkspace(join(mkdtempSync(join(tmpdir(), "applycalm-chosen-")), "data"));
+  const search = await workspace(addLook("Map jobs", []));
+  await workspace(keepRead(search, { jobs: JOBS, questions: [], total: null, unlinked: 0 }));
+  const { jobs } = await workspace(lookOf(search));
+  const sent: string[] = [];
+  const told: number[] = [];
+  const waits: (readonly [number, number])[] = [];
+  const now = { goesOn: true };
+  const chosen = startsChosen({
+    workspace,
+    start: async (address: string, { roleTitle = null, search: into = null }: StartsAs) => {
+      sent.push(address);
+      const job = {
+        company: null,
+        roleTitle,
+        location: null,
+        sourceUrl: address,
+        status: "in_progress",
+      } as const;
+      const application = await workspace(addedTo(into, addApplication(job)));
+      return { kind: "started", application };
+    },
+    goOnAt: async (application, run) => {
+      waits.push([application, run]);
+      return now.goesOn;
+    },
+    changed: (application) => told.push(application),
+  });
+  const ask = (rows: readonly number[], goOn = false) => ({
+    search: String(search),
+    jobs: rows.map((row) => String(jobs[row]?.id)),
+    goOn,
+  });
+  return { workspace, search, chosen, ask, sent, told, waits, now };
+}
+
+void test("one yes starts each chosen job, in the list's order, in its search", async () => {
+  const { workspace, search, chosen, ask, sent, told } = await listOn();
+  assert.equal(await chosen.start(ask([2, 0])), 2);
+  assert.deepEqual(sent, [at(1), at(3)]);
+  assert.equal(told.length, 2);
+  const { jobs } = await workspace(lookOf(search));
+  assert.deepEqual(
+    jobs.map(({ application }) => application !== null),
+    [true, false, true],
+  );
+});
+
+void test("a yes pressed twice starts each job once", async () => {
+  const { chosen, ask, sent } = await listOn();
+  const counts = await Promise.all([chosen.start(ask([0, 1])), chosen.start(ask([0, 1]))]);
+  assert.deepEqual(counts, [2, 0]);
+  assert.deepEqual(sent, [at(1), at(2)]);
+});
+
+void test("a job goes on after a limit only by that yes, and once for each run", async () => {
+  const { workspace, chosen, ask, told, waits, now } = await listOn();
+  await chosen.start(ask([0], true));
+  await chosen.start(ask([1]));
+  const [goes = 0, stays = 0] = told;
+  const limited = async (application: number) => {
+    const run = await workspace(startRun(application, "codex"));
+    await chosen.jobChanged(application);
+    await workspace(
+      endRun(run, "failed", { kind: "ended", reason: "usageLimit", resetsAt: RESET }),
+    );
+    return run;
+  };
+  const run = await limited(goes);
+  await limited(stays);
+  // Its turn may still hold the tab as the first change comes, so a wait refused is asked for again.
+  now.goesOn = false;
+  await chosen.jobChanged(goes);
+  now.goesOn = true;
+  await chosen.jobChanged(goes);
+  await chosen.jobChanged(goes);
+  await chosen.jobChanged(stays);
+  await chosen.jobChanged();
+  assert.deepEqual(waits, [
+    [goes, run],
+    [goes, run],
+  ]);
+});

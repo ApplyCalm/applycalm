@@ -1,0 +1,36 @@
+// The chips of Find jobs: one thing the person looks for, or one filter of a list, and the dashed
+// button that adds another.
+import { FOCUS, IconButton } from "@applycalm/ui";
+import { X } from "lucide-react";
+import type { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
+
+/** The look of the button that adds a chip. */
+export const ADD_CHIP = `inline-flex h-8 shrink-0 items-center gap-1.5 rounded-control border border-dashed border-line-strong px-2 text-small text-ink-muted hover:bg-lit hover:text-ink ${FOCUS}`;
+
+export function Chips({
+  label,
+  children,
+}: {
+  readonly label: string;
+  readonly children: ReactNode;
+}) {
+  return (
+    <ul aria-label={label} className="flex flex-wrap items-center gap-2">
+      {children}
+    </ul>
+  );
+}
+
+/** A chip with the button that takes it off. */
+export function Chip({ name, onRemove }: { readonly name: string; readonly onRemove: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <li className="flex min-h-8 max-w-full items-center rounded-control border border-line bg-raised ps-3 text-small">
+      <span dir="auto" className="min-w-0 wrap-anywhere">
+        {name}
+      </span>
+      <IconButton icon={X} name={t("findJobs.remove", { name })} onClick={onRemove} />
+    </li>
+  );
+}

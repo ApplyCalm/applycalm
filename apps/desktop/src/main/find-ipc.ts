@@ -1,0 +1,105 @@
+// The IPC handlers of the page that finds jobs (rule 26; ARCHITECTURE §6.6). The page names a
+// search and a job by their ids alone, and never gives the address an application starts on.
+import { listLooks, addLook, lookOf, setFilter, setWish } from "@applycalm/core/job-looks";
+import type { BrowserWindow } from "electron";
+import { Effect, Schema } from "effect";
+import {
+  FIND_CHANNELS,
+  JobRowIdSchema,
+  LookHereSchema,
+  NewLookSchema,
+  SetFilterSchema,
+  SetWishSchema,
+  StartChosenSchema,
+} from "../shared/find-jobs.ts";
+import { SearchIdSchema } from "../shared/searches.ts";
+import { type ChosenOptions, startsChosen } from "./find-chosen.ts";
+import { type FindFlowOptions, findFlow, nameOf } from "./find-flow.ts";
+import { readList } from "./find-page.ts";
+import type { FindTabs } from "./find-tabs.ts";
+import { listedLook, shownLook } from "./find-view.ts";
+import { handle } from "./ipc.ts";
+import type { TabUsers } from "./job-readers.ts";
+
+interface FindServices
+  extends Omit<FindFlowOptions, "page" | "changed">, Pick<ChosenOptions, "goOnAt"> {
+  readonly find: FindTabs;
+  /** The applications at work, whose start and page reads this uses. */
+  readonly jobs: Pick<ChosenOptions, "start"> & Pick<TabUsers, "readOnce">;
+  /** Tells the page that an application is new. */
+  readonly changed: (application: number) => void;
+}
+
+export interface ServedFinds {
+  /** Hears that an application changed, as one may have ended at a usage limit. */
+  readonly jobChanged: (application?: number) => void;
+  /** Ends the look at work, and starts none after. */
+  readonly quit: () => Promise<void>;
+}
+
+/** The person opens a job of the list, or the list's own page once more. */
+const openRow = async (
+  { workspace, find }: Pick<FindServices, "workspace" | "find">,
+  { search, job }: typeof JobRowIdSchema.Type,
+) => {
+  const { jobs, pageUrl } = await workspace(lookOf(Number(search)));
+  const address = job === null ? pageUrl : jobs.find(({ id }) => id === Number(job))?.address;
+  return address ? find.openJob(address) : false;
+};
+
+/** Answers the page that finds jobs, and counts each look the app left at work as stopped. */
+export function serveFinds(window: BrowserWindow, services: FindServices): ServedFinds {
+  const { workspace, find, jobs, failed } = services;
+  const changed = () => {
+    if (!window.isDestroyed()) window.webContents.send(FIND_CHANNELS.changed);
+  };
+  const flow = findFlow({
+    ...services,
+    changed,
+    page: () => {
+      const shown = find.onShow();
+      return shown && { ...shown, read: () => jobs.readOnce(shown.page, readList) };
+    },
+  });
+  const chosen = startsChosen({ ...services, start: jobs.start });
+  handle(window, FIND_CHANNELS.list, Schema.Undefined, async () =>
+    (await workspace(listLooks)).map(listedLook),
+  );
+  handle(window, FIND_CHANNELS.get, SearchIdSchema, async (id) => {
+    const search = Number(id);
+    const gone = Effect.catchTag(lookOf(search), "SearchNotFound", () => Effect.succeed(null));
+    const look = await workspace(gone);
+    return look && shownLook(look, flow.asks(search));
+  });
+  handle(window, FIND_CHANNELS.add, NewLookSchema, async ({ wishes }) => {
+    const id = await workspace(addLook(nameOf(wishes), wishes));
+    changed();
+    return String(id);
+  });
+  handle(window, FIND_CHANNELS.here, LookHereSchema, flow.here);
+  handle(window, FIND_CHANNELS.judge, SearchIdSchema, flow.judge);
+  handle(window, FIND_CHANNELS.confirm, SearchIdSchema, flow.confirm);
+  handle(window, FIND_CHANNELS.stop, SearchIdSchema, flow.stop);
+  handle(window, FIND_CHANNELS.setWish, SetWishSchema, async ({ search, text, on }) => {
+    await workspace(setWish(Number(search), text, on));
+    changed();
+  });
+  handle(window, FIND_CHANNELS.setFilter, SetFilterSchema, async ({ search, label, keep }) => {
+    await workspace(setFilter(Number(search), { label, keep }));
+    changed();
+  });
+  handle(window, FIND_CHANNELS.open, JobRowIdSchema, (row) => openRow(services, row));
+  handle(window, FIND_CHANNELS.start, StartChosenSchema, async (ask) => {
+    const count = await chosen.start(ask);
+    changed();
+    return count;
+  });
+  void flow.start().catch(failed);
+  return {
+    jobChanged: (application) => {
+      void chosen.jobChanged(application).catch(failed);
+      changed();
+    },
+    quit: flow.quit,
+  };
+}

@@ -1,0 +1,92 @@
+<!doctype html>
+<!-- A made-up job board's results for a signed-in person, in English: a list, with the person's
+     messages and account around it, which no agent is to see. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Frontend jobs in Berlin</title>
+    <style>
+      body {
+        font-family: sans-serif;
+        margin: 0;
+        color: #1d2733;
+        background: #fff;
+      }
+      header,
+      footer {
+        padding: 12px 24px;
+        background: #eef1f4;
+      }
+      main {
+        padding: 16px 24px;
+      }
+      aside {
+        padding: 0 24px;
+      }
+      .job {
+        border: 1px solid #d5dbe1;
+        border-radius: 6px;
+        padding: 12px 16px;
+        margin: 0 0 12px;
+      }
+      .job h2 {
+        font-size: 17px;
+        margin: 0 0 4px;
+      }
+      .job p {
+        margin: 0 0 4px;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <nav aria-label="Site">
+        <a href="account">Rana’s account</a> <a href="employer">Messages (3)</a>
+      </nav>
+    </header>
+    <main>
+      <h1>Frontend jobs in Berlin</h1>
+      <p>310 results</p>
+      <ul style="list-style: none; padding: 0">
+        <li class="job">
+          <h2><a href="employer?maps&amp;utm_source=list">Frontend Engineer, Maps</a></h2>
+          <p>Kestrel Maps · Berlin</p>
+          <p>€75,000 to €90,000</p>
+          <p>React and TypeScript, 5 years. Experience with maps.</p>
+        </li>
+        <li class="job">
+          <h2><a href="employer?health&amp;utm_source=list">UI Engineer</a></h2>
+          <p>Tallbird Health · Remote, Germany</p>
+          <p>You build our design system.</p>
+        </li>
+        <li class="job">
+          <h2><a href="employer?payments&amp;utm_source=list">React Developer</a></h2>
+          <p>Saffron Pay · Hybrid, Berlin</p>
+          <p>€72,000</p>
+          <p>React, and payments. German at C1 is required.</p>
+        </li>
+        <li class="job">
+          <h2><a href="employer?web&amp;utm_source=list">Senior Web Developer</a></h2>
+          <p>Orchard Lane · Berlin</p>
+          <p>JavaScript, 8 years. German is a plus.</p>
+        </li>
+        <li class="job">
+          <h2><a href="employer?shop&amp;utm_source=list">Shop Frontend Developer</a></h2>
+          <p>Harbor Books · Leipzig, or remote</p>
+          <p>€70,000</p>
+          <p>Vue or React. Fluent German is required.</p>
+        </li>
+        <li class="job">
+          <h2><a href="employer?agency&amp;utm_source=list">Frontend Consultant</a></h2>
+          <p>Many Hands Staffing · Berlin</p>
+          <p>We are a recruitment agency and fill this job for a client.</p>
+        </li>
+      </ul>
+      <button type="button">Next page</button>
+    </main>
+    <aside aria-label="Messages">
+      <p>Omar: are you free on Tuesday?</p>
+    </aside>
+    <footer><a href="employer">About this board</a></footer>
+  </body>
+</html>

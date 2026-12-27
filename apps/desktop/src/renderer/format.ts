@@ -231,6 +231,11 @@ export function kilobytes(value: number, locale: Locale): string {
   return new Intl.NumberFormat(locale, { style: "unit", unit: "kilobyte" }).format(value);
 }
 
+/** Names of which any will do, such as "Berlin, Leipzig or remote work". */
+export function either(names: readonly string[], language: Language): string {
+  return new Intl.ListFormat(language, { type: "disjunction" }).format(names);
+}
+
 /** Names joined as the language joins a list, such as "A, B and C". */
 export function listed(names: readonly string[], language: Language): string {
   return new Intl.ListFormat(language, { type: "conjunction" }).format(names);

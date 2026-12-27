@@ -32,7 +32,7 @@ interface NoticeProps {
 }
 
 /** What became of the agent's run, above the files it was given. */
-function Notice({ icon, iconClass, title, children }: NoticeProps) {
+export function Notice({ icon, iconClass, title, children }: NoticeProps) {
   return (
     <div
       role="alert"
@@ -48,12 +48,14 @@ function Notice({ icon, iconClass, title, children }: NoticeProps) {
 }
 
 interface ProviderQuestionProps {
+  /** What is to be sent, as a question. */
+  readonly title: string;
   readonly provider: string;
   /** ApplyCalm cannot tell the provider's address, so it asks before every run. */
-  readonly eachTime: true | undefined;
+  readonly eachTime: boolean | undefined;
   readonly confirm: (() => void) | undefined;
   /** Off while another agent is saved in this one's place. */
-  readonly off: boolean;
+  readonly off?: boolean | undefined;
 }
 
 /**
@@ -61,10 +63,11 @@ interface ProviderQuestionProps {
  * once before the first run, and again when the setting changes, or before every run when it cannot
  * tell the address (ARCHITECTURE §3.3).
  */
-export function ProviderQuestion({ provider, eachTime, confirm, off }: ProviderQuestionProps) {
+export function ProviderQuestion(props: ProviderQuestionProps) {
+  const { title, provider, eachTime, confirm, off = false } = props;
   const { t } = useTranslation();
   return (
-    <Notice icon={Globe} iconClass="text-attention" title={t("import.providerTitle")}>
+    <Notice icon={Globe} iconClass="text-attention" title={title}>
       <ProviderPlaces provider={provider} />
       <p className="text-small text-ink-muted">{t("import.providerWaits")}</p>
       <p className="text-small text-ink-muted">
@@ -84,21 +87,34 @@ export function ProviderQuestion({ provider, eachTime, confirm, off }: ProviderQ
 export interface AgainProps {
   readonly again: (() => void) | undefined;
   /** Off while a pick of another agent is saved. */
-  readonly off: boolean;
+  readonly off?: boolean | undefined;
 }
 
-function Again({ again, off }: AgainProps) {
+function Again({ again, off = false, name }: AgainProps & { readonly name?: string | undefined }) {
   const { t } = useTranslation();
   if (again === undefined) return null;
   return (
     <Button size="small" icon={RotateCcw} disabled={off} onClick={again}>
-      {t("import.findAgain")}
+      {name ?? t("import.findAgain")}
     </Button>
   );
 }
 
+/** What a run other than the CV import says in its own words. */
+interface RefusedWords {
+  /** The button that runs it again. */
+  readonly again: string;
+  readonly usageLimit: string;
+  readonly usageLimitAt: (when: string) => string;
+  readonly stopped: string;
+}
+
 interface RunRefusedProps extends AgainProps {
-  readonly refused: Extract<ImportView, { step: "refused" }>;
+  readonly refused: Pick<
+    Extract<ImportView, { step: "refused" }>,
+    "reason" | "resetsAt" | "stoppedAt"
+  >;
+  readonly words?: RefusedWords;
   /** The provider with its own command line tool that ran, if one did. */
   readonly cli?: CliProvider | undefined;
   /** The account the person added that ran, if one did. */
@@ -106,12 +122,14 @@ interface RunRefusedProps extends AgainProps {
 }
 
 /** What to do about a usage limit: wait for its time where that is known and still ahead. */
-function useLimitWords(resetsAt: Date | undefined): string {
+function useLimitWords(resetsAt: Date | undefined, own: RefusedWords | undefined): string {
   const { t } = useTranslation();
   const locale = useLocale();
   const now = useNowUntil(resetsAt);
-  if (resetsAt === undefined || resetsAt <= now) return t("import.refused.usageLimit");
-  return t("import.refused.usageLimitAt", { when: whenWords(t, resetsAt, now, locale).when });
+  if (resetsAt === undefined || resetsAt <= now)
+    return own?.usageLimit ?? t("import.refused.usageLimit");
+  const { when } = whenWords(t, resetsAt, now, locale);
+  return own?.usageLimitAt(when) ?? t("import.refused.usageLimitAt", { when });
 }
 
 /** The title of a refusal, which its first sentence does not say again. */
@@ -125,31 +143,33 @@ function useRefusedTitle(reason: RefusedReason, tool: string): string {
   return t("import.refusedTitle");
 }
 
-/** The agent would not run, why, and what the person can do before pressing Read my CVs again. */
-export function RunRefused({ refused, cli, account, again, off }: RunRefusedProps) {
+/** The agent would not run, why, and what the person can do before running it again. */
+export function RunRefused(props: RunRefusedProps) {
+  const { refused, cli, account, again, off, words: own } = props;
   const { t } = useTranslation();
   const { reason, resetsAt, stoppedAt } = refused;
-  const limit = useLimitWords(resetsAt);
-  const tool = cliWords(t, cli ?? "claude");
+  const limit = useLimitWords(resetsAt, own);
+  const button = own?.again ?? t("import.findAgain");
+  const tool = { ...cliWords(t, cli ?? "claude"), again: button };
   // Each reason's words by its whole key, so every message is found where it is used.
   const words: Record<Exclude<RefusedReason, "provider">, string> = {
     cliFailed: t("import.refused.cliFailed", tool),
     cliMissing: t("import.refused.cliMissing", tool),
     cliSignedOut: t("import.refused.cliSignedOut", tool),
-    piEffort: t("import.refused.effort", { name: providerName(t, "pi") }),
-    openCodeEffort: t("import.refused.effort", { name: providerName(t, "opencode") }),
+    piEffort: t("import.refused.effort", { ...tool, name: providerName(t, "pi") }),
+    openCodeEffort: t("import.refused.effort", { ...tool, name: providerName(t, "opencode") }),
     cliEffort: t("import.refused.effort", tool),
-    piFailed: t("import.refused.piFailed"),
+    piFailed: t("import.refused.piFailed", tool),
     openCodeCleanup: t("errors.openCodeCleanup"),
-    openCodeFailed: t("import.refused.openCodeFailed"),
-    codexMissing: t("import.refused.codexMissing"),
-    signedOut: t("import.refused.signedOut"),
-    signInLocked: t("import.refused.signInLocked"),
-    serverName: t("import.refused.serverName"),
-    homeChanged: t("import.refused.homeChanged"),
-    folderUnusable: t("import.refused.folderUnusable"),
-    accountFolderChanged: t("import.refused.accountFolderChanged"),
-    stopped: t("import.refused.stopped"),
+    openCodeFailed: t("import.refused.openCodeFailed", tool),
+    codexMissing: t("import.refused.codexMissing", tool),
+    signedOut: t("import.refused.signedOut", tool),
+    signInLocked: t("import.refused.signInLocked", tool),
+    serverName: t("import.refused.serverName", tool),
+    homeChanged: t("import.refused.homeChanged", tool),
+    folderUnusable: t("import.refused.folderUnusable", tool),
+    accountFolderChanged: t("import.refused.accountFolderChanged", tool),
+    stopped: own?.stopped ?? t("import.refused.stopped"),
     usageLimit: limit,
   };
   const title = useRefusedTitle(reason, tool.name);
@@ -172,7 +192,7 @@ export function RunRefused({ refused, cli, account, again, off }: RunRefusedProp
         </div>
       ) : null}
       <div className="mt-2 flex flex-wrap items-center gap-2 empty:hidden">
-        <Again again={again} off={off} />
+        <Again again={again} off={off} name={own?.again} />
         <RunFixes reason={reason} cli={cli} account={account} />
       </div>
     </Notice>

@@ -1,0 +1,35 @@
+// What the page sees of a look for jobs (ARCHITECTURE §6.6). A job's address stays here: the page
+// names a job by its id alone.
+import type { listLooks, lookOf } from "@applycalm/core/job-looks";
+import type { Effect } from "effect";
+import { type ListedLook, type Look, parseLook } from "../shared/find-jobs.ts";
+
+type Stored = Effect.Success<ReturnType<typeof lookOf>>;
+type Listed = Effect.Success<typeof listLooks>[number];
+
+const siteOf = (address: string | null) => (address === null ? null : new URL(address).host);
+
+export const listedLook = ({ id, name, stage, pageUrl, lookedAt, jobs }: Listed): ListedLook => ({
+  id: String(id),
+  name,
+  stage,
+  site: siteOf(pageUrl),
+  lookedAt,
+  jobs,
+});
+
+/** The look as the page draws it, with the provider it `asks` a yes for, if any. */
+export const shownLook = (look: Stored, asks: Look["provider"]): Look | null => {
+  const { pageUrl, id, jobs, ...rest } = look;
+  return parseLook({
+    ...rest,
+    id: String(id),
+    provider: asks,
+    site: siteOf(pageUrl),
+    jobs: jobs.map(({ application, ...job }) => ({
+      ...job,
+      id: String(job.id),
+      application: application === null ? null : String(application),
+    })),
+  });
+};

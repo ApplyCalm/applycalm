@@ -59,6 +59,7 @@ import { serveJobs } from "./job-ipc.ts";
 import { type JobRuns, jobRuns } from "./job-run.ts";
 import { watchPostings } from "./background.ts";
 import { serveScout } from "./scout-ipc.ts";
+import { type ServedFinds, serveFinds } from "./find-ipc.ts";
 import { keepSignIns } from "./kept-sign-ins.ts";
 import { keepPrivate } from "./private-folder.ts";
 import { needSandbox } from "./sandbox.ts";
@@ -139,6 +140,7 @@ let finishForms: HeldLines["quit"] | undefined;
 let phones: PhonesAway | undefined;
 let limits: ServedLimits | undefined;
 let postings: ReturnType<typeof watchPostings> | undefined;
+let finds: ServedFinds | undefined;
 const forTabs = { pressReader, turned: () => phones?.tabsChanged() };
 const faces = facesIn(join(here, "fonts"));
 // The language of the system's box, should the start fail: the person's, once it is read.
@@ -319,6 +321,9 @@ function serveJobRuns(
     takes(fill).catch(caught.takeFailed),
   );
   serveScout(window, { workspace, start: runs.start, changed: setup.changed });
+  const looks = { ...setup, workspace, jobs: runs, goOnAt: limits.wait };
+  finds = serveFinds(window, { ...looks, failed: caught.actionFailed });
+  stops.push(finds.quit);
   return runs;
 }
 
@@ -335,6 +340,7 @@ const tellingIn = (
     also: (application) => {
       phones?.jobChanged(application);
       void limits?.look();
+      finds?.jobChanged(application);
       // A choice in Settings may end what the check of the postings waited for.
       if (application === undefined) void postings?.sweep();
     },

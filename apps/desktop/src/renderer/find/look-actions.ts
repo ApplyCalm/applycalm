@@ -1,0 +1,66 @@
+// What the buttons of a search's pane do, and what went wrong with the last one.
+import { use, useCallback, useState } from "react";
+import type { Look, LookStarted, SetFilter } from "../../shared/find-jobs.ts";
+import { FindHereContext } from "./find-here.ts";
+import type { Chip, Offer } from "./found-list.ts";
+
+type Trouble = "save" | "open" | "busy";
+
+export interface LookActions {
+  readonly trouble: Trouble | undefined;
+  readonly dismiss: () => void;
+  readonly stop: () => void;
+  readonly stopping: boolean;
+  /** Goes on with the look: compares what is not compared yet, or reads the page on show. */
+  readonly again: () => void;
+  readonly confirm: () => void;
+  readonly takeOff: (chip: Chip) => void;
+  readonly offer: (offer: Offer) => void;
+  /** Answers the question about the jobs with `label`. */
+  readonly answer: (label: string, keep: SetFilter["keep"]) => void;
+  readonly openPage: () => void;
+  readonly openJob: (job: string) => void;
+}
+
+export function useLookActions({ id: search }: Look, unjudged: number): LookActions {
+  const here = use(FindHereContext);
+  const [trouble, setTrouble] = useState<Trouble>();
+  const [stopping, setStopping] = useState(false);
+  const run = useCallback((kind: Trouble, act: () => Promise<Trouble | undefined>) => {
+    setTrouble(undefined);
+    act().then(setTrouble, (error: unknown) => {
+      window.reportError(error);
+      setTrouble(kind);
+    });
+  }, []);
+  const save = (change: Promise<void>) => run("save", () => change.then(() => undefined));
+  const goOn = (start: Promise<LookStarted>) =>
+    run("save", async () => ((await start).kind === "busy" ? "busy" : undefined));
+  const open = (job: string | null) =>
+    run("open", async () =>
+      (await window.applycalm.openLookJob({ search, job })) ? undefined : "open",
+    );
+  const filter = (label: string, keep: SetFilter["keep"]) =>
+    save(window.applycalm.setLookFilter({ search, label, keep }));
+  const wish = (text: string, on: boolean) =>
+    save(window.applycalm.setLookWish({ search, text, on }));
+  return {
+    trouble,
+    dismiss: () => setTrouble(undefined),
+    stopping,
+    stop: () => {
+      setStopping(true);
+      save(window.applycalm.stopLook(search).finally(() => setStopping(false)));
+    },
+    again: () => {
+      if (unjudged > 0) goOn(window.applycalm.judgeLook(search));
+      else here?.press();
+    },
+    confirm: () => goOn(window.applycalm.confirmLook(search)),
+    takeOff: (chip) => ("wish" in chip ? wish(chip.wish, false) : filter(chip.label, "show")),
+    offer: (offer) => ("wish" in offer ? wish(offer.wish, true) : filter(offer.label, offer.keep)),
+    answer: filter,
+    openPage: () => open(null),
+    openJob: open,
+  };
+}

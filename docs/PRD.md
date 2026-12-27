@@ -140,6 +140,7 @@ ApplyCalm can take an ordinary site for a portal. The card's second button, **No
 
 | Screen            | Purpose                           | Key elements                                                                                                                                                                                                                                                                                                                                                        |
 | :---------------- | :-------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Find jobs**     | Where a search begins             | What the person looks for, with their job preferences as chips. **Find jobs here** in the browser reads the list on the page in front of them. The jobs in three groups, each with what fits and what is missing, ticks, and one yes for up to ten                                                                                                                  |
 | **Applications**  | Overview of the search            | List first, board view later. Statuses: Inbox, In progress, Needs you, Ready to submit, Applied, Interview, Offer, Archived                                                                                                                                                                                                                                         |
 | **Workspace**     | Where an application is prepared  | Left: activity feed, fit card, CV diff, question cards. Right: built-in browser with address bar, tabs and the driving indicator                                                                                                                                                                                                                                    |
 | **My profile**    | The verified source of truth      | Contact, links, work authorization, experience entries, education, certifications, skills. Each can be edited and removed                                                                                                                                                                                                                                           |
@@ -163,6 +164,11 @@ ApplyCalm keeps no list of sites the agent stays off. The owner removed the list
 - A link on LinkedIn or Indeed is as a link on any job board. The agent opens and reads the posting, then looks for the employer's own page. No code names a board: the agent says which kind of page it found.
 - The agent fills a board's own form only when it found no page of the employer and the user said yes to that board for this application (Journey C1, §6.4). The card they answer says that a board may limit the account of someone who uses automated tools.
 - The user signs in to a board themselves, in ApplyCalm's tab. The agent is told to read only the posting and the form there, and no page of the user's account, messages or network. What it reads of a page goes to the user's AI provider, and a signed-in page can show the user's name.
+- **A list of jobs.** The agent may read the list of results on a site where the user is signed in, as the owner chose on 2026-12-27. Four limits hold ([ARCHITECTURE §6.6](./ARCHITECTURE.md)):
+  - Only when the user presses **Find jobs here**, and only the page in front of them.
+  - Only after a card, shown once for each site, that says what is read, who gets it and that the site may limit the account.
+  - At most 40 jobs at a time.
+  - Never a page of messages, of the user's network or of their account.
 - The user presses the button that opens a board's form and the button that sends it.
 - A government job portal is no job board here: the user fills it by hand (Journey C1).
 - Otherwise the job gets a tailored CV and drafted answers, and the user applies by hand.
@@ -171,7 +177,7 @@ ApplyCalm keeps no list of sites the agent stays off. The owner removed the list
 
 - No CAPTCHA solving, no stealth plugins, no fingerprint spoofing.
 - The built-in browser gives Chrome's user agent, as T3 Code's does (owner, 2026-12-07).
-- One application at a time. No background crawling.
+- One application at a time. No background crawling. A list of jobs is read only when the user presses for it (§6.2).
 - For an employer the user follows, ApplyCalm asks for its public job list on Greenhouse, Lever or Ashby about once a day while the app runs, and reads no page ([ARCHITECTURE §6.4](./ARCHITECTURE.md)). The user starts each application.
 - When a site shows an anti-bot challenge, the agent stops and hands over.
 
