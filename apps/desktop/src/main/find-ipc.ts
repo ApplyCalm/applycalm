@@ -29,17 +29,21 @@ import { type ChosenOptions, startsChosen } from "./find-chosen.ts";
 import { type FindFlowOptions, findFlow } from "./find-flow.ts";
 import { readList } from "./find-page.ts";
 import type { FindTabs } from "./find-tabs.ts";
+import { profileToJudge } from "./find-turns.ts";
 import { listedLook, shownLook } from "./find-view.ts";
 import { handle } from "./ipc.ts";
 import type { TabUsers } from "./job-readers.ts";
+import type { LookTold } from "./look-notice.ts";
 
 interface FindServices
   extends
-    Omit<FindFlowOptions, "page" | "changed" | "agentOf">,
+    Omit<FindFlowOptions, "page" | "changed" | "told" | "agentOf">,
     Pick<ChosenOptions, "goOnAt" | "agentOf"> {
   readonly find: FindTabs;
   /** The applications at work, whose start and page reads this uses. */
   readonly jobs: Pick<ChosenOptions, "start"> & Pick<TabUsers, "readOnce">;
+  /** Tells the person how a look ended. */
+  readonly look: (told: LookTold) => void;
   /** Tells the page that an application is new. */
   readonly changed: (application: number) => void;
 }
@@ -61,6 +65,13 @@ const openRow = async (
   // The person may have removed that profile since.
   return address ? find.openJob(address, profileOr(settings(), profile ?? undefined)) : false;
 };
+
+/** A look that ended for want of a profile is one to compare, once the person added their work. */
+const sinceProfile = (look: Effect.Success<ReturnType<typeof lookOf>>) =>
+  Effect.gen(function* () {
+    if (look.problem !== "noProfile" || (yield* profileToJudge) === undefined) return look;
+    return { ...look, stage: "done", problem: null } as const;
+  });
 
 /** What the person turns on and off in a list. */
 function serveChoices(
@@ -84,9 +95,30 @@ function serveSites(window: BrowserWindow, workspace: FindServices["workspace"])
   handle(window, FIND_CHANNELS.forgetSite, SiteHostSchema, (site) => workspace(forgetSite(site)));
 }
 
+/** Tells the person how a look ended, by its search's name. */
+const tellsOf =
+  ({ workspace, look, failed }: FindServices): FindFlowOptions["told"] =>
+  (search, news) => {
+    workspace(lookOf(search))
+      .then(({ name, jobs }) => look({ search, name, news, jobs: jobs.length }))
+      .catch(failed);
+  };
+
+/** The page on show, with the one read of its list. */
+const pageOf =
+  ({ find, jobs, failed }: FindServices): FindFlowOptions["page"] =>
+  () => {
+    const shown = find.onShow();
+    if (shown === undefined) return undefined;
+    return {
+      ...shown,
+      read: (had) => jobs.readOnce(shown.page, (reader) => readList(reader, had, failed)),
+    };
+  };
+
 /** Answers the page that finds jobs, and counts each look the app left at work as stopped. */
 export function serveFinds(window: BrowserWindow, services: FindServices): ServedFinds {
-  const { workspace, find, jobs, failed } = services;
+  const { workspace, jobs, failed } = services;
   const tell = (channel: string) => {
     if (!window.isDestroyed()) window.webContents.send(channel);
   };
@@ -94,14 +126,8 @@ export function serveFinds(window: BrowserWindow, services: FindServices): Serve
   const flow = findFlow({
     ...services,
     changed,
-    page: () => {
-      const shown = find.onShow();
-      if (shown === undefined) return undefined;
-      return {
-        ...shown,
-        read: (had) => jobs.readOnce(shown.page, (reader) => readList(reader, had, failed)),
-      };
-    },
+    told: tellsOf(services),
+    page: pageOf(services),
   });
   const chosen = startsChosen({ ...services, start: jobs.start });
   handle(window, FIND_CHANNELS.list, Schema.Undefined, async () =>
@@ -111,7 +137,7 @@ export function serveFinds(window: BrowserWindow, services: FindServices): Serve
     const search = Number(id);
     const gone = Effect.catchTag(lookOf(search), "SearchNotFound", () => Effect.succeed(null));
     const look = await workspace(gone);
-    return look && shownLook(look, flow.asks(search));
+    return look && shownLook(await workspace(sinceProfile(look)), flow.asks(search));
   });
   handle(window, FIND_CHANNELS.add, NewLookSchema, async ({ wishes }) => {
     const id = await workspace(addLook(searchNameOf(wishes), wishes));

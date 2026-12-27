@@ -17,7 +17,7 @@ import {
   Settings,
   UserRound,
 } from "lucide-react";
-import { type ReactNode, use, useCallback, useEffect, useState } from "react";
+import { type ContextType, type ReactNode, use, useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AppearanceSchema, LanguageSchema } from "../../shared/settings.ts";
 import { agentOn, hrefOf } from "../applications/live-record.ts";
@@ -58,6 +58,7 @@ import { OutsideRow } from "./OutsideRow.tsx";
 import { useSidebarSearchWords } from "./sidebar-search.tsx";
 import { useRowDrop } from "./use-row-drop.ts";
 import { useUndo } from "./use-undo.ts";
+import { RowMenuContext } from "./row-menu.ts";
 import { useSearchActions } from "./SearchActions.tsx";
 import { shownOrder } from "./search-groups.ts";
 import { useSignedPages } from "./page-signs.ts";
@@ -319,6 +320,30 @@ function FrameNotices({ saves }: { readonly saves: ReactNode }) {
   );
 }
 
+interface FramedProps {
+  readonly waiting: ContextType<typeof NextWaitingContext>;
+  readonly commands: ReturnType<typeof useCommands>;
+  /** Whether a window or a dialog is over the page. An open menu is too. */
+  readonly covered: boolean;
+  readonly children: ReactNode;
+}
+
+/** The page, with what the frame gives it: the next one that waits, and the sidebar's menus. */
+function Framed({ covered, waiting, commands, children }: FramedProps) {
+  const { menu, onRow } = commands;
+  const openMenu = useCallback(
+    (id: string, anchor: HTMLElement) => onRow(id, anchor, undefined),
+    [onRow],
+  );
+  return (
+    <CoveredContext value={covered || menu !== undefined}>
+      <RowMenuContext value={openMenu}>
+        <NextWaitingContext value={waiting}>{children}</NextWaitingContext>
+      </RowMenuContext>
+    </CoveredContext>
+  );
+}
+
 interface AppFrameProps {
   /** The preview route, so a test can wait for the page it opened. */
   readonly screen: string;
@@ -384,9 +409,9 @@ export function AppFrame({ screen, current, openId, state, children }: AppFrameP
           isToggle={isToggle}
           notice={covered ? undefined : <FrameNotices saves={notices} />}
         >
-          <CoveredContext value={covered || reporting || commands.menu !== undefined || !!dialog}>
-            <NextWaitingContext value={waiting}>{children}</NextWaitingContext>
-          </CoveredContext>
+          <Framed covered={covered || reporting || !!dialog} waiting={waiting} commands={commands}>
+            {children}
+          </Framed>
           {dialog}
           {commands.menu === undefined ? null : <Commands menu={commands.menu} {...actions} />}
         </Frame>

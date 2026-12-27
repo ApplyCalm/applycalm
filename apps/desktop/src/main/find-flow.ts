@@ -16,7 +16,7 @@ import {
   stopLeftLooks,
   toJudge,
 } from "@applycalm/core/job-looks";
-import { SearchNotFound } from "@applycalm/core/searches";
+import { listSearches, renameSearch, SearchNotFound } from "@applycalm/core/searches";
 import { Effect } from "effect";
 import {
   type AddWish,
@@ -27,7 +27,7 @@ import {
   type LookStarted,
   WISHES_MAX,
 } from "../shared/find-jobs.ts";
-import { searchNameOf, searchNumber } from "../shared/searches.ts";
+import { nameWithSite, searchNameOf, searchNumber } from "../shared/searches.ts";
 import {
   type AgentTurnOptions,
   currentQuestion,
@@ -43,6 +43,7 @@ import {
   readingTurn,
   type TurnHow,
 } from "./find-turns.ts";
+import type { LookNews } from "./look-notice.ts";
 import { oneAtATime } from "./one-at-a-time.ts";
 import type { Agreed } from "./run-agent.ts";
 import { stillShown } from "./stand-in.ts";
@@ -54,6 +55,8 @@ export interface FindFlowOptions extends AgentTurnOptions {
   readonly page: () => OpenPage | undefined;
   /** Tells the page that a look changed. */
   readonly changed: () => void;
+  /** Tells the person how the look of `search` ended, unless they stopped it. */
+  readonly told: (search: number, news: LookNews) => void;
   readonly failed: (error: unknown) => void;
 }
 
@@ -151,6 +154,15 @@ function stepsOf(options: FindFlowOptions, search: number) {
   return { reads, judges: judges(new Set()) };
 }
 
+/** What the person hears of an end, and nothing of one of their own. */
+function newsOf(ended: LookEnd | Asked): LookNews | undefined {
+  if ("ask" in ended) return "asks";
+  const { stage, problem } = ended;
+  if (stage === "stopped") return undefined;
+  if (problem === "noList" || problem === "nothingNew") return "none";
+  return stage === "done" ? "found" : "cut";
+}
+
 interface Work {
   readonly search: number;
   readonly stop: AbortController;
@@ -158,7 +170,7 @@ interface Work {
 }
 
 /** The look at work, and the one that waits for a yes to its provider. */
-function works({ workspace, changed, failed }: FindFlowOptions) {
+function works({ workspace, changed, told, failed }: FindFlowOptions) {
   let now: Work | undefined;
   let waits: (Asked & { readonly search: number }) | undefined;
   let closed = false;
@@ -167,10 +179,13 @@ function works({ workspace, changed, failed }: FindFlowOptions) {
       const ended = await rest(how);
       if ("ask" in ended) waits = { ...ended, search };
       await workspace(endLook(search, "ask" in ended ? { stage: "stopped" } : ended));
+      const news = newsOf(ended);
+      if (news !== undefined) told(search, news);
     } catch (error) {
       // The person removed the search while its page was read.
       if (error instanceof SearchNotFound) return;
       await workspace(endLook(search, failedBy("stopped")));
+      told(search, "cut");
       failed(error);
     }
   };
@@ -252,6 +267,17 @@ async function readHere(options: FindFlowOptions, { search, agreed, more }: Look
   return { kind: "read", read, site, page } as const;
 }
 
+/** Begins the first page of `id`, whose site joins a name that another search has too. */
+const beginsAt = (id: number, page: Parameters<typeof beginRead>[1]) =>
+  Effect.gen(function* () {
+    const { name, pageUrl } = yield* lookOf(id);
+    yield* beginRead(id, page);
+    if (pageUrl !== null) return id;
+    const twin = (yield* listSearches).some((other) => other.id !== id && other.name === name);
+    if (twin) yield* renameSearch(id, nameWithSite(name, new URL(page.address).host));
+    return id;
+  });
+
 const looking = (search: number) => ({ kind: "looking", search: String(search) }) as const;
 
 /** What each press of the person's starts, once no other look is at work. */
@@ -263,7 +289,7 @@ function starters(options: FindFlowOptions, work: ReturnType<typeof works>) {
     if (page.kind !== "read") return page;
     const { read, site } = page;
     const { stays, profile } = page.page;
-    const begins = (id: number) => Effect.as(beginRead(id, { ...read, profile }), id);
+    const begins = (id: number) => beginsAt(id, { ...read, profile });
     const adds = Effect.flatMap(addLook(searchNameOf(wishes, read.title, site), wishes), begins);
     const known = searchNumber(search);
     // One the person removed meanwhile makes way for a new one.

@@ -3,6 +3,7 @@
 import type { listLooks, lookOf } from "@applycalm/core/job-looks";
 import type { Effect } from "effect";
 import { type ListedLook, type Look, parseLook } from "../shared/find-jobs.ts";
+import type { SavedSearch } from "../shared/searches.ts";
 
 type Stored = Effect.Success<ReturnType<typeof lookOf>>;
 type Listed = Effect.Success<typeof listLooks>[number];
@@ -17,6 +18,14 @@ export const listedLook = ({ id, name, stage, pageUrl, lookedAt, jobs }: Listed)
   lookedAt,
   jobs,
 });
+
+/** What the sidebar says of a search's look, or null for a search with none. */
+export function searchLook(look: Listed | undefined): SavedSearch["look"] {
+  if (look === undefined) return null;
+  const { stage, jobs, lookedAt } = look;
+  const works = stage === "reading" || stage === "judging";
+  return { works, cut: stage === "failed" || stage === "stopped", jobs, lookedAt };
+}
 
 /** The look as the page draws it, with the provider it `asks` a yes for, if any. */
 export const shownLook = (look: Stored, asks: Look["provider"]): Look | null => {

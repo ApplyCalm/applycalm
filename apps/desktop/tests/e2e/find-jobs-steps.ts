@@ -160,6 +160,30 @@ const LISTS: Record<Language, readonly Listed[]> = {
 };
 export const jobsOf = (language: Language) => LISTS[language];
 
+/** The jobs of the page a script draws, as the stand-in hands them back. */
+export const DRAWN = [
+  ["Frontend Engineer, Maps", "Berlin", "React and TypeScript, 5 years."],
+  ["Map Tiles Engineer", "Remote", "Rust, and map tiles."],
+  ["Office Manager", "Vienna", "You run our office in Vienna."],
+].map(([title = "", place = "", quote = ""]) => ({
+  title,
+  place,
+  company: "Kestrel Maps",
+  verdict: "look" as const,
+  fits: { text: quote, quote },
+  gap: null,
+}));
+
+/** The twelve jobs of a longer list. */
+export const MANY = Array.from({ length: 12 }, (_, at) => ({
+  title: `Map Editor ${String(at + 1)}`,
+  place: "Vienna",
+  company: "Kestrel Maps",
+  verdict: "look" as const,
+  fits: { text: "Edits maps", quote: "You edit our maps." },
+  gap: null,
+}));
+
 /** The turn that reads the list, with the same answer for each of the `wishes`, a no by its place. */
 export const listedTurn = (
   jobs: readonly Pick<Listed, "title" | "company" | "place" | "pay" | "facts">[],

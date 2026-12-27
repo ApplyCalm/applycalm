@@ -4,13 +4,15 @@ import { AT_WORK, listApplications } from "@applycalm/core/applications";
 import { type BrowserWindow, Notification, powerMonitor, powerSaveBlocker, shell } from "electron";
 import type { i18n } from "i18next";
 import { CHANNELS } from "../shared/bridge.ts";
+import { FIND_CHANNELS } from "../shared/find-jobs.ts";
 import { FOLLOW_UP_CHANNELS } from "../shared/follow-ups.ts";
 import { OUTSIDE_CHANNELS, type OutsideJob } from "../shared/outside-agents.ts";
 import { keepsAwake, noticesOf, type Settings } from "../shared/settings.ts";
 import { familyTold } from "./family-told.ts";
 import { followUpWatch } from "./follow-up-watch.ts";
 import { keepAwake } from "./keep-awake.ts";
-import { type Again, type Banner, type NoticeOptions, notices } from "./notices.ts";
+import { lookNotice, type LookTold } from "./look-notice.ts";
+import { type Again, type Banner, type NoticeOptions, type Notices, notices } from "./notices.ts";
 import type { JobRuns } from "./job-run.ts";
 import { followUpWords, noticeWords } from "./notice-words.ts";
 import { outsideNotice } from "./outside-notice.ts";
@@ -84,6 +86,8 @@ export interface Telling {
   readonly settingsChanged: () => void;
   /** Tells the page and the person of the job an outside agent suggests now, or that none waits. */
   readonly outsideJob: (job: OutsideJob | undefined) => void;
+  /** Tells the person how a look for jobs ended. */
+  readonly look: (told: LookTold) => void;
   /** Keeps the computer awake for the phones from now on, or no more. */
   readonly phonesTurned: () => void;
 }
@@ -181,13 +185,34 @@ function outsideIn({ send }: Page, draw: DrawBanner, options: TellingOptions, wa
   };
 }
 
+/** Tells the person how a look for jobs ended. A press opens its list. */
+const looksIn = ({ send }: Page, draw: DrawBanner, options: TellingOptions, ways: Ways) =>
+  lookNotice({
+    ...ways,
+    draw,
+    t: options.text.t,
+    settings: options.settings,
+    open: (search) => {
+      options.toFront();
+      send(FIND_CHANNELS.show, String(search));
+    },
+  });
+
+/** Counts what waits as the app starts as told. */
+async function primes(workspace: Workspace, told: Notices): Promise<void> {
+  const applications = await workspace(listApplications);
+  const atWork = applications.filter(({ status }) => AT_WORK.includes(status));
+  await told.prime(atWork.map(({ id }) => id));
+}
+
 /** Tells the page in `window`, and the person when it is not in front, what changed. */
 export function telling(window: BrowserWindow, options: TellingOptions): Telling {
   const { workspace, settings, draw = systemBanner } = options;
   const gone = () => window.isDestroyed();
   const send: Page["send"] = (channel, about) => {
-    if (!window.isDestroyed()) window.webContents.send(channel, about);
+    if (!gone()) window.webContents.send(channel, about);
   };
+  const page = { send, gone };
   const awake = awakeFor(options);
   const waits = waitsIn(options, gone, (application) => changed(application));
   const ways = waysIn(window, settings);
@@ -204,7 +229,7 @@ export function telling(window: BrowserWindow, options: TellingOptions): Telling
     },
     woke: (application) => send(CHANNELS.jobChanged, String(application)),
   });
-  const followUps = followUpsIn({ send, gone }, draw, options);
+  const followUps = followUpsIn(page, draw, options);
   const tell = (application: number) => {
     send(CHANNELS.jobChanged, String(application));
     options.also(application);
@@ -224,17 +249,14 @@ export function telling(window: BrowserWindow, options: TellingOptions): Telling
       options.also(application);
     },
     waits,
-    seen: async () => {
-      const applications = await workspace(listApplications);
-      const atWork = applications.filter(({ status }) => AT_WORK.includes(status));
-      await told.prime(atWork.map(({ id }) => id));
-    },
+    seen: () => primes(workspace, told),
     started: () => {
       // A timer stands still while the computer sleeps, and the day may have come by then.
       powerMonitor.on("resume", () => void followUps.look());
       return followUps.start();
     },
-    outsideJob: outsideIn({ send, gone }, draw, options, ways),
+    outsideJob: outsideIn(page, draw, options, ways),
+    look: looksIn(page, draw, options, ways),
     phonesTurned: awake,
     settingsChanged: () => {
       options.also();

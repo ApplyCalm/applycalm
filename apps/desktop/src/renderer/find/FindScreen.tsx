@@ -1,14 +1,17 @@
 // The start of Find jobs (screen 1 of the design the owner approved on 2026-12-27): what the
 // person looks for, the ways to a job, and the searches they made.
 import { Button, Icon, PAGE_ICON, PageHeader } from "@applycalm/ui";
-import { Globe, Link, type LucideIcon } from "lucide-react";
+import { Globe, Link, type LucideIcon, UserRound } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useImportPick } from "../cv-import/ImportAgent.tsx";
+import { Notice } from "../cv-import/RunNotice.tsx";
 import { AppFrame } from "../frame/AppFrame.tsx";
 import { SaveNotice } from "../frame/SaveNotice.tsx";
 import type { SettingsState } from "../use-settings.ts";
 import { PageLink } from "../workspace/PageLink.tsx";
-import { lookHash, NEW_LOOK } from "./find-route.ts";
+import { addCvFrom, lookHash, NEW_LOOK } from "./find-route.ts";
+import { LookAgent } from "./LookAgent.tsx";
 import { SavedLooks } from "./SavedLooks.tsx";
 import { StartBox } from "./StartBox.tsx";
 import { useSought } from "./use-sought.ts";
@@ -57,6 +60,19 @@ function Ways({ sending, openSite }: WaysProps) {
   );
 }
 
+/** Without work in the profile there is nothing to compare a job with, so it says so first. */
+function NoWork() {
+  const { t } = useTranslation();
+  return (
+    <Notice icon={UserRound} iconClass="text-attention" title={t("findJobs.state.noProfileTitle")}>
+      <p className="text-small text-ink-muted">{t("findJobs.noWork")}</p>
+      <div className="mt-2">
+        <PageLink to={addCvFrom()} words={t("findJobs.state.addCv")} />
+      </div>
+    </Notice>
+  );
+}
+
 export function FindScreen({
   route,
   state,
@@ -66,6 +82,7 @@ export function FindScreen({
 }) {
   const { t } = useTranslation();
   const sought = useSought();
+  const pick = useImportPick(state);
   const [sending, setSending] = useState(false);
   const [failed, setFailed] = useState(false);
   const save = async (wishes: readonly string[]) => {
@@ -95,7 +112,13 @@ export function FindScreen({
         ) : null}
         <div className="min-h-0 flex-1 page-scroll overflow-y-auto">
           <div className="mx-auto flex max-w-3xl flex-col gap-8 px-6 py-6">
-            <StartBox sought={sought} sending={sending} onSend={(wishes) => void save(wishes)} />
+            {sought.noWork ? <NoWork /> : null}
+            <StartBox
+              sought={sought}
+              sending={sending || pick.saving}
+              onSend={(wishes) => void save(wishes)}
+              agent={<LookAgent state={state} onPick={pick.onPick} />}
+            />
             <Ways sending={sending} openSite={openSite} />
             <SavedLooks />
           </div>

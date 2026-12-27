@@ -7,6 +7,7 @@ import {
   Bot,
   BriefcaseBusiness,
   PenLine,
+  SearchCheck,
   SquarePen,
   Trash2,
 } from "lucide-react";
@@ -15,7 +16,9 @@ import { useTranslation } from "react-i18next";
 import { SEARCH_NAME_MAX, type SavedSearch } from "../../shared/searches.ts";
 import type { Settings } from "../../shared/settings.ts";
 import { newInSearch, searchHref } from "../applications/search-route.ts";
-import { isolated } from "../format.ts";
+import { lookHash } from "../find/find-route.ts";
+import { count, isolated } from "../format.ts";
+import { useLocale } from "../i18n.ts";
 import type { Command } from "./Commands.tsx";
 import { CommandDismissed } from "./covered.ts";
 import { useFrameData } from "./frame-data.ts";
@@ -128,6 +131,8 @@ function RemoveDialog({
   const { t } = useTranslation();
   const save = useSaveSearch();
   const { search, anchor } = asked;
+  const locale = useLocale();
+  const jobs = search.look?.jobs ?? 0;
   return (
     <ConfirmDialog
       open
@@ -149,6 +154,9 @@ function RemoveDialog({
         <bdi>{search.name}</bdi>
       </p>
       <p>{t("searches.removeReason")}</p>
+      {jobs === 0 ? null : (
+        <p>{t("searches.removeJobs", { count: jobs, n: count(jobs, locale) })}</p>
+      )}
     </ConfirmDialog>
   );
 }
@@ -216,8 +224,9 @@ export function useSearchGroup(
   if (!row?.id.startsWith(MENU)) return undefined;
   const search = searches.find(({ id }) => row.id === searchMenuId(id));
   if (search === undefined) return { label: t("searches.label"), items: [] };
-  const { id, name } = search;
+  const { id, name, look } = search;
   const { anchor } = row;
+  const list = { label: t("searches.list"), icon: SearchCheck, run: visit(lookHash(id)) };
   const step = (way: "up" | "down"): Command[] => {
     const to = movedBefore(searches, id, way);
     if (to === undefined) return [];
@@ -233,6 +242,7 @@ export function useSearchGroup(
   return {
     label: name,
     items: [
+      ...(look === null ? [] : [list]),
       { label: t("start.newApplication"), icon: SquarePen, run: visit(newInSearch(id)) },
       { label: t("searches.show"), icon: BriefcaseBusiness, run: visit(searchHref(id)) },
       {

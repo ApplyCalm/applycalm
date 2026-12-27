@@ -1047,7 +1047,10 @@
     "none": "No job search",
     "label": "Job search",
     "all": "All applications",
-    "empty": "No applications in this job search yet."
+    "empty": "No applications in this job search yet.",
+    "list": "Show the jobs found",
+    "removeJobs_one": "The job found in it is deleted.",
+    "removeJobs_other": "The {{n}} jobs found in it are deleted."
   },
   "employers": {
     "title": "Employers you follow",
@@ -1990,7 +1993,8 @@
       "open": "Not compared yet",
       "chosenMost": "{{n}} chosen, the most at once",
       "addFilter": "Add “{{what}}”",
-      "addFilterWhy": "The AI compares every job in this list again."
+      "addFilterWhy": "The AI compares every job in this list again.",
+      "goesOn": "You can leave this page. ApplyCalm goes on by itself and tells you when it ends."
     },
     "state": {
       "newTitle": "Open the list of jobs",
@@ -2015,8 +2019,8 @@
       "allOutTitle": "Every job is left out",
       "allOut": "Each one below says why. Take off something you look for to bring jobs back.",
       "provider": "Send the list and your work history to the AI service in your Codex settings?",
-      "limit": "Your AI account has reached its usage limit. The jobs found so far are kept. Wait until the limit resets, or open another agent in Settings and press Use for applications. Then press Try again.",
-      "limitAt": "Your AI account reached its usage limit. It resets {{when}}. The jobs found so far are kept. Try again then, or choose another agent in Settings.",
+      "limit": "Your AI account has reached its usage limit. The jobs found so far are kept. Wait until the limit resets, or pick another agent here. Then press Try again.",
+      "limitAt": "Your AI account reached its usage limit. It resets {{when}}. The jobs found so far are kept. Try again then, or pick another agent here and press Try again.",
       "cut": "The agent stopped before it finished. The jobs found so far are kept. Press Try again.",
       "nothingNewTitle": "No new jobs on this page",
       "nothingNew": "The list has every job this page shows.",
@@ -2077,7 +2081,10 @@
     },
     "pageOf": "Open the page of “{{name}}” to look again",
     "someOff": "What you look for. Press one that is crossed out to put it back.",
-    "putBack": "Put {{name}} back"
+    "putBack": "Put {{name}} back",
+    "noWork": "Add your CV first, so ApplyCalm can compare each job with your work.",
+    "agent": "Agent that reads the jobs",
+    "agentApplies": "A model you pick reads the lists and compares the jobs with your profile, so both go to its company. New applications start with it too."
   },
   "picker": {
     "search": "Search",
@@ -3172,7 +3179,14 @@
     "about": "{{role}}, {{company}}",
     "followUp": "Time to follow up",
     "followUpOne": "One application you sent is due for a follow-up.",
-    "followUpsMany": "Applications due for a follow-up: {{number}}"
+    "followUpsMany": "Applications due for a follow-up: {{number}}",
+    "look": {
+      "found_one": "{{n}} job found",
+      "found_other": "{{n}} jobs found",
+      "none": "No new jobs found",
+      "asks": "Find jobs needs your yes",
+      "cut": "Looking for jobs stopped early"
+    }
   },
   "sentFile": {
     "own": "Your file",

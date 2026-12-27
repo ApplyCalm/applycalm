@@ -13,19 +13,23 @@ import {
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { Look, LookProblem } from "../../shared/find-jobs.ts";
-import { cliOf, type Settings } from "../../shared/settings.ts";
+import { cliOf } from "../../shared/settings.ts";
 import { Notice, ProviderQuestion, RunRefused } from "../cv-import/RunNotice.tsx";
+import { useImportPick } from "../cv-import/ImportAgent.tsx";
 import { count } from "../format.ts";
 import { useLocale } from "../i18n.ts";
+import type { SettingsState } from "../use-settings.ts";
 import { PageLink } from "../workspace/PageLink.tsx";
+import { addCvFrom } from "./find-route.ts";
 import type { FoundList } from "./found-list.ts";
+import { LookAgent } from "./LookAgent.tsx";
 import type { LookActions } from "./look-actions.ts";
 import { NewSteps } from "./NewSteps.tsx";
 
 interface NoticeProps {
   readonly look: Look;
   readonly list: FoundList;
-  readonly settings: Settings;
+  readonly state: SettingsState;
   readonly actions: LookActions;
 }
 
@@ -84,7 +88,7 @@ function OwnProblem({ look, problem, actions, list }: NoticeProps & { readonly p
     <Notice icon={UserRound} iconClass="text-attention" title={t("findJobs.state.noProfileTitle")}>
       <p className="text-small text-ink-muted">{t("findJobs.state.noProfile")}</p>
       <div className="mt-2 flex flex-wrap items-center gap-2 *:mt-0">
-        <PageLink to="cv/import" words={t("findJobs.state.addCv")} />
+        <PageLink to={addCvFrom(look.id)} words={t("findJobs.state.addCv")} />
         {again}
       </div>
     </Notice>
@@ -92,8 +96,10 @@ function OwnProblem({ look, problem, actions, list }: NoticeProps & { readonly p
 }
 
 /** The agent would not run, with what the person can do, as the CV import says it. */
-function Refused({ look, settings, actions }: NoticeProps) {
+function Refused({ look, state, actions }: NoticeProps) {
   const { t } = useTranslation();
+  const { settings } = state;
+  const pick = useImportPick(state);
   const { problem, resetsAt } = look;
   if (problem === null || problem === "provider" || problem === "nothingNew" || isOwn(problem))
     return null;
@@ -103,6 +109,8 @@ function Refused({ look, settings, actions }: NoticeProps) {
       cli={cliOf(settings.cliModel)}
       account={settings.agentSetup}
       again={actions.again}
+      off={pick.saving}
+      picker={<LookAgent state={state} onPick={pick.onPick} />}
       words={{
         again: t("findJobs.tryAgain"),
         usageLimit: t("findJobs.state.limit"),

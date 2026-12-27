@@ -2,6 +2,7 @@
 import type { BrowserWindow } from "electron";
 import { Schema } from "effect";
 import { followSettings, searchAgents } from "@applycalm/core/search-agents";
+import { listLooks } from "@applycalm/core/job-looks";
 import {
   addSearch,
   listSearches,
@@ -22,17 +23,20 @@ import {
 } from "../shared/searches.ts";
 import { handle } from "./ipc.ts";
 import { pickSearchAgent } from "./job-agent.ts";
+import { searchLook } from "./find-view.ts";
 import type { JobServices } from "./job-ipc.ts";
 import { pickedAgent } from "./run-agent.ts";
 
 /** Every job search as the page shows it, with the agent its new applications start with. */
 async function shownSearches({ workspace, agentOf }: JobServices) {
   const own = await workspace(searchAgents);
+  const looks = new Map((await workspace(listLooks)).map((look) => [look.id, look]));
   return (await workspace(listSearches)).map(({ id, name }) => ({
     id: String(id),
     name,
     agent: pickedAgent(agentOf(own.get(id))),
     ownAgent: own.has(id),
+    look: searchLook(looks.get(id)),
   }));
 }
 

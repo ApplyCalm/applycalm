@@ -1,4 +1,4 @@
-import { CircleCheck, Clock, type LucideIcon, Pin, Plus } from "lucide-react";
+import { CircleCheck, Clock, type LucideIcon, Pin, Plus, SearchCheck } from "lucide-react";
 import { Fragment, type ReactNode, useEffect, useId, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { SEARCH_QUERY_MAX } from "../../shared/threads.ts";
@@ -10,6 +10,8 @@ import type { Kept, Listed, Status } from "../preview/model.ts";
 import { Button, CutText, Dot, FOCUS, Icon, PageHeader, SearchField } from "@applycalm/ui";
 import type { SettingsState } from "../use-settings.ts";
 import { EmployersButton } from "../employers/EmployerLinks.tsx";
+import { FIND_ROUTE } from "../find/find-route.ts";
+import { PageLink } from "../workspace/PageLink.tsx";
 import { ROUTES, routeWord, STATUSES, statusMark, statusWord } from "../workspace/words.ts";
 import { CompanyInitial } from "./CompanyInitial.tsx";
 import { NextStep } from "./NextStep.tsx";
@@ -204,6 +206,9 @@ function NoApplications() {
       <div className="mx-auto flex max-w-2xl flex-col gap-2 px-6 py-6">
         <p className="text-body text-ink-muted">{t("applications.intro")}</p>
         <p className="text-body text-ink-muted">{t("applications.none")}</p>
+        <div className="mt-2">
+          <PageLink icon={SearchCheck} to={FIND_ROUTE} words={t("findJobs.title")} />
+        </div>
       </div>
     </div>
   );

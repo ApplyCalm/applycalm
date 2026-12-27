@@ -37,7 +37,7 @@ async function readCvs(): Promise<CvsRead> {
 }
 
 /** The person's CVs, and their pick for each job where they made one. */
-function useCvs(jobs: readonly FoundJob[]) {
+function useCvs(search: string, jobs: readonly FoundJob[]) {
   const [read, setRead] = useState<CvsRead>();
   const [picks, setPicks] = useState<Picks>(new Map());
   const reads = useRef(latestReads<CvsRead>(setRead));
@@ -50,6 +50,7 @@ function useCvs(jobs: readonly FoundJob[]) {
   }, [again]);
   const cvs = read && "cvs" in read ? read.cvs : undefined;
   return {
+    search,
     cvs,
     failed: read !== undefined && "failed" in read,
     again,
@@ -157,10 +158,10 @@ interface CvPartProps {
 
 /** The CV of each job, or what to do without one. */
 function CvPart({ read, many, adjust, disabled, onAdjust }: CvPartProps) {
-  const { cvs, failed, again, chosen, pick } = read;
+  const { search, cvs, failed, again, chosen, pick } = read;
   if (failed) return <CvsUnread again={again} />;
   if (cvs === undefined) return null;
-  if (cvs.length === 0) return <NoCvYet />;
+  if (cvs.length === 0) return <NoCvYet search={search} />;
   return (
     <>
       <StartCvs chosen={chosen} cvs={cvs} disabled={disabled} onPick={pick} />
@@ -198,7 +199,7 @@ export function StartDialog({ search, jobs, agent, onClose, onStarted }: StartDi
   const cancel = useRef<HTMLButtonElement>(null);
   const [adjust, setAdjust] = useState(true);
   const [goOn, setGoOn] = useState(true);
-  const read = useCvs(jobs);
+  const read = useCvs(search, jobs);
   const { again } = read;
   const { rows } = read.chosen;
   const ask = {

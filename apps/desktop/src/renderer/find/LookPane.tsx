@@ -5,12 +5,13 @@ import { ListPlus } from "lucide-react";
 import { use, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { CHOSEN_MAX, type FoundJob, type Look } from "../../shared/find-jobs.ts";
-import type { Settings } from "../../shared/settings.ts";
 import { startsWith } from "../../shared/shown-agent.ts";
 import { count, isolated } from "../format.ts";
 import { useFrameData } from "../frame/frame-data.ts";
 import { SaveNotice } from "../frame/SaveNotice.tsx";
+import { useSeesLook } from "../frame/visits.ts";
 import { useLocale } from "../i18n.ts";
+import type { SettingsState } from "../use-settings.ts";
 import { FindHereContext } from "./find-here.ts";
 import { lookHash } from "./find-route.ts";
 import { foundList, type FoundList } from "./found-list.ts";
@@ -162,15 +163,17 @@ function Groups({ look, list, rows }: GroupsProps) {
 
 interface LookPaneProps {
   readonly look: Look;
-  readonly settings: Settings;
+  readonly state: SettingsState;
   /** Hides the browser's page while the dialog of the yes is open. */
   readonly cover: (covered: boolean) => void;
 }
 
-export function LookPane({ look, settings, cover }: LookPaneProps) {
+export function LookPane({ look, state, cover }: LookPaneProps) {
+  const { settings } = state;
   const { t } = useTranslation();
   const { searches } = useFrameData();
   const list = foundList(look);
+  useSeesLook(look);
   const actions = useLookActions(look, list.unjudged);
   const { jobs, chosen, tick, made, setMade, began } = useChosen(look, list);
   // The jobs as the person pressed, so one that gets its application meanwhile stays in the question.
@@ -192,7 +195,7 @@ export function LookPane({ look, settings, cover }: LookPaneProps) {
       >
         <div className="flex flex-col gap-3 px-4 pt-4 empty:hidden">
           {made === undefined ? null : <Begun made={made} onDismiss={() => setMade(undefined)} />}
-          <LookNotice look={look} list={list} settings={settings} actions={actions} />
+          <LookNotice look={look} list={list} state={state} actions={actions} />
           {question === undefined ? null : (
             <Question key={question.label} fact={question} answer={actions.answer} />
           )}

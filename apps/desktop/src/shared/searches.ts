@@ -13,6 +13,16 @@ const SavedSearchSchema = Schema.Struct({
   agent: PickedAgentSchema,
   /** Whether the person picked that agent for it. Without a pick it is Settings' agent. */
   ownAgent: Schema.Boolean,
+  /** Its look for jobs, or null for one that only holds applications. */
+  look: Schema.NullOr(
+    Schema.Struct({
+      works: Schema.Boolean,
+      /** Whether it ended before its end. */
+      cut: Schema.Boolean,
+      jobs: Schema.Int,
+      lookedAt: Schema.NullOr(Schema.String),
+    }),
+  ),
 });
 export type SavedSearch = typeof SavedSearchSchema.Type;
 /** Every search, in the person's order. */
@@ -48,6 +58,12 @@ export const PutInSearchSchema = Schema.Struct({
   search: Schema.NullOr(SearchIdSchema),
 });
 export type PutInSearch = typeof PutInSearchSchema.Type;
+
+/** The name with the site its list is from, which tells two searches of one name apart. */
+export const nameWithSite = (name: string, site: string): string =>
+  `${name.slice(0, Math.max(0, SEARCH_NAME_MAX - site.length - 3)).trim()} · ${site}`
+    .slice(0, SEARCH_NAME_MAX)
+    .trim();
 
 /** What a search is called: the person's wishes, or its first page's title or site. */
 export function searchNameOf(wishes: readonly string[], title = "", site = ""): string {

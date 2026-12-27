@@ -5,6 +5,7 @@ import { RotateCcw } from "lucide-react";
 import { use, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Look } from "../../shared/find-jobs.ts";
+import type { Settings } from "../../shared/settings.ts";
 import { AppFrame } from "../frame/AppFrame.tsx";
 import { CoveredContext } from "../frame/covered.ts";
 import { PageAddressContext } from "../frame/page-address.ts";
@@ -55,7 +56,7 @@ function SavedLook({ search, state, cover }: SavedProps) {
   }, [look, address]);
   if (now === undefined) return null;
   if (!look) return <Unread gone={look === null} again={again} />;
-  return <LookPane look={look} settings={state.settings} cover={cover} />;
+  return <LookPane look={look} state={state} cover={cover} />;
 }
 
 function NewLook() {
@@ -70,6 +71,22 @@ function NewLook() {
   );
 }
 
+interface BesideProps {
+  readonly settings: Settings;
+  /** Whether the list's own dialog is open. */
+  readonly asks: boolean;
+}
+
+/** The browser, which hides under a menu or a dialog of the frame and under the list's own. */
+function Beside({ settings, asks }: BesideProps) {
+  const covered = use(CoveredContext);
+  return (
+    <CoveredContext value={covered || asks}>
+      <LiveBrowserPane settings={settings} undriven />
+    </CoveredContext>
+  );
+}
+
 interface ListScreenProps {
   readonly route: string;
   readonly state: SettingsState;
@@ -78,7 +95,6 @@ interface ListScreenProps {
 /** The search `route` names. An address that names none is one no list was read for yet. */
 export function ListScreen({ route, state }: ListScreenProps) {
   const search = lookInRoute(route) ?? NEW_LOOK;
-  const covered = use(CoveredContext);
   // The browser's native view would paint over the list's own dialog.
   const [asks, setAsks] = useState(false);
   return (
@@ -90,9 +106,7 @@ export function ListScreen({ route, state }: ListScreenProps) {
           <SavedLook key={search} search={search} state={state} cover={setAsks} />
         )}
       </AgentPane>
-      <CoveredContext value={covered || asks}>
-        <LiveBrowserPane settings={state.settings} undriven />
-      </CoveredContext>
+      <Beside settings={state.settings} asks={asks} />
     </AppFrame>
   );
 }
