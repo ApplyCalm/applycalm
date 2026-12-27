@@ -68,7 +68,7 @@ void test("the imports in each folder reached by a link are those of the folder"
       writeFileSync(join(src, "base.ts"), "export const base = 1;");
       writeFileSync(join(src, "use.ts"), 'import { base } from "./base.ts";\nvoid base;');
       const link = join(real, `${name}-link`);
-      symlinkSync(join(real, name), link);
+      symlinkSync(join(real, name), link, "junction");
       return importsOf(link, ["packages/a/src/base.ts", "packages/a/src/use.ts"]).get(
         "packages/a/src/use.ts",
       );
