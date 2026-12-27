@@ -29,6 +29,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-28 An end-to-end test takes off all the person looks for while an AI's question stands, and goes on with new words.
 - 2026-12-28 The second review of the pages Find jobs finds: a page behind a sign-in says so and is never read, removing a search ends its AI, a site's card stays while its page does, and a comparison is told as one.
 - 2026-12-28 With no new page found and one still unread, only that page's button is the main one.
 - 2026-12-28 What a second search for pages says comes into view, a page that opens has Cancel alone beside its mark, and Search again waits while one opens.
@@ -58,4 +59,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-27 The agent's last read of a page leaves the app's memory as its turn ends or the page closes (Next 939).
 - 2026-12-27 The read test gives a page that must be read 2.5 s instead of 1 s, and names the page whose read failed.
 - 2026-12-27 Four end-to-end tests name an application by its own row in the sidebar, as Workspace leads to the one at work too. GitHub's Mac found it.
-- 2026-12-27 A test holds that a status the person set after the agent stopped leaves nothing waiting on the phone, whose card still says why it stopped and offers Try again. The pictures of the sidebar's signs are in docs/design/reviews.
