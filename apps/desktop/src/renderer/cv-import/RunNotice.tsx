@@ -1,5 +1,5 @@
 import type { CliProvider } from "@applycalm/harness-bridge/cli/provider";
-import { CircleAlert, FileSearch, Globe, type LucideIcon, Send } from "lucide-react";
+import { CircleAlert, FileSearch, Globe, type LucideIcon, RotateCcw, Send } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { RefusedReason } from "../../shared/import.ts";
@@ -65,7 +65,22 @@ export function ProviderQuestion({ provider, eachTime, confirm }: ProviderQuesti
   );
 }
 
-interface RunRefusedProps {
+/** Reads the files again, where the person reads that it failed. */
+export interface AgainProps {
+  readonly again: (() => void) | undefined;
+}
+
+function Again({ again }: AgainProps) {
+  const { t } = useTranslation();
+  if (again === undefined) return null;
+  return (
+    <Button size="small" icon={RotateCcw} onClick={again}>
+      {t("run.tryAgain")}
+    </Button>
+  );
+}
+
+interface RunRefusedProps extends AgainProps {
   readonly refused: Extract<ImportView, { step: "refused" }>;
   /** The provider with its own command line tool that Settings names, if it names one. */
   readonly cli: CliProvider | undefined;
@@ -83,7 +98,7 @@ function useLimitWords(resetsAt: Date | undefined): string {
 }
 
 /** The agent would not run, why, and what the person can do before pressing Read my CVs again. */
-export function RunRefused({ refused, cli, account }: RunRefusedProps) {
+export function RunRefused({ refused, cli, account, again }: RunRefusedProps) {
   const { t } = useTranslation();
   const { reason, resetsAt } = refused;
   const limit = useLimitWords(resetsAt);
@@ -132,7 +147,8 @@ export function RunRefused({ refused, cli, account }: RunRefusedProps) {
           <CodexSignInLink account={account} />
         </div>
       ) : null}
-      <div className="mt-2 empty:hidden">
+      <div className="mt-2 flex flex-wrap items-center gap-2 empty:hidden">
+        <Again again={again} />
         <RunFixes menu={false} reason={reason} cli={cli} account={account} />
       </div>
     </Notice>
@@ -157,11 +173,14 @@ export function NothingFound() {
 }
 
 /** A step failed in the app itself: nothing was saved, and Read my CVs starts again. */
-export function StepFailed() {
+export function StepFailed({ again }: AgainProps) {
   const { t } = useTranslation();
   return (
     <Notice icon={CircleAlert} iconClass="text-danger" title={t("import.failedTitle")}>
       <p className="text-small text-ink-muted">{t("import.failedHelp")}</p>
+      <div className="mt-2 empty:hidden">
+        <Again again={again} />
+      </div>
     </Notice>
   );
 }

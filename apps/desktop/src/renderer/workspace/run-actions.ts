@@ -1,6 +1,7 @@
 // What the live run's buttons do. The preview's drawings give none, so their buttons do nothing.
 import { createContext, useContext } from "react";
 import type { ApprovalGiven } from "../../shared/approval-answer.ts";
+import type { AskedSite } from "../../shared/asked-site.ts";
 import type { JobView, NamedAgent, OpenEmailResult, SiteAnswer } from "../../shared/job.ts";
 import type { QueuedMessage } from "../../shared/job-queued.ts";
 import { linkOnly } from "../../shared/shown-agent.ts";
@@ -15,6 +16,8 @@ import type { RewindOff } from "./use-rewind.ts";
 export interface RunActions {
   /** The person's answer on the site card, about the host and the ask it showed. */
   readonly answerSite: (answer: Omit<SiteAnswer, "application">) => void;
+  /** Opens the page the site card asks about in a tab of its own. False when it did not open. */
+  readonly openAskedSite?: (card: Omit<AskedSite, "application">) => Promise<boolean>;
   /** Try again would start no turn, so a run's end neither offers it nor tells the person to press it. */
   readonly retryOff?: boolean;
   /** Hand back is not offered, so a run the person took over does not tell them to press it. */

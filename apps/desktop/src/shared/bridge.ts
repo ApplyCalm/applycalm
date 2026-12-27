@@ -32,6 +32,7 @@ import type {
   SiteAnswer,
   StartJobResult,
 } from "./job.ts";
+import type { AskedSite } from "./asked-site.ts";
 import { JOB_STOP_CHANNELS } from "./job-channels.ts";
 import type { MessageCalls } from "./job-queued.ts";
 import type { StartJob, ToFallback } from "./shown-agent.ts";
@@ -145,6 +146,7 @@ export const CHANNELS = {
   restoreBackup: "settings:restore-backup",
   openPage: "browser:open",
   openSearchLink: "browser:open-search-link",
+  openAskedSite: "browser:open-asked-site",
   placeBrowser: "browser:place",
   goBack: "browser:back",
   goForward: "browser:forward",
@@ -266,6 +268,8 @@ export interface ApplyCalmBridge
   /** Opens what the person typed in the tab, or answers false when it is not an address. */
   readonly openPage: (typed: string) => Promise<boolean>;
   readonly openSearchLink: (ask: SearchLink) => Promise<boolean>;
+  /** Opens the page a site card asks about in a tab of its own, or answers false. */
+  readonly openAskedSite: (card: AskedSite) => Promise<boolean>;
   /** Shows the tab at the browser pane's bounds, or hides it at null. */
   readonly placeBrowser: (bounds: Bounds | null) => Promise<void>;
   readonly goBack: () => Promise<void>;

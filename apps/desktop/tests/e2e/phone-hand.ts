@@ -57,7 +57,7 @@ async function middleOf(target: Locator, picture: Of<"picture"> | undefined) {
 }
 
 /** Waits until `read` gives something of what the phone heard. */
-const untilOf =
+export const untilOf =
   ({ hear }: Person) =>
   async <T>(read: () => T | undefined): Promise<T> => {
     for (;;) {

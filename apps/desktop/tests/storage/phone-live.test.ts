@@ -8,7 +8,7 @@ import type { TabsOf } from "../../src/main/phone-live.ts";
 import { scriptedPhone } from "../scripted-phone.ts";
 import { asking, type Desk, isRefused, newInvite, paired, withPhones } from "./phone-desk.ts";
 
-const [FORM, MAIL, PASSED, OTHER] = [41, 42, 43, 44];
+const [FORM, MAIL, PASSED, OTHER, ASKED] = [41, 42, 43, 44, 45];
 const [APPLICATION, NEXT] = [7, 8];
 const form = { id: FORM, title: "Apply", address: "https://orchard-lane.example/apply" };
 const mail = { id: MAIL, title: "Mail", address: "https://mail.example/" };
@@ -69,6 +69,31 @@ void test("a phone hears of every application's own tabs alone, and once for eac
       await phone.send({ type: "watch", tab, width: 390, height: 700 });
       assert.deepEqual(await phone.next(), { type: "unwatched", tab });
     }
+  }));
+
+void test("a phone hears of a page opened for its application beside the agent's, and of no other's", () =>
+  withPhones(async (desk) => {
+    const { phone } = await paired(desk, "Rana’s phone");
+    opensTabs(desk);
+    tabOwners.bindSource(ASKED, APPLICATION);
+    const asked = { id: ASKED, title: "Careers", address: "https://careers.example/apply" };
+    const { state } = tabsOf(APPLICATION, [form, mail, asked]);
+    desk.live.tabs = [{ application: APPLICATION, state: { ...state, shown: 2 } }];
+    desk.access.tabsChanged();
+    const tabs = [form, asked].map((tab) => ({ ...tab, application: String(APPLICATION) }));
+    assert.deepEqual(await phone.next(), {
+      type: "browserState",
+      tabs,
+      shown: [{ tab: ASKED, ...moves }],
+    });
+    // The same tab beside another application's is not that one's.
+    desk.live.tabs = [tabsOf(NEXT, [other, asked])];
+    desk.access.tabsChanged();
+    assert.deepEqual(await phone.next(), {
+      type: "browserState",
+      tabs: [{ ...other, application: String(NEXT) }],
+      shown: [{ tab: OTHER, ...moves }],
+    });
   }));
 
 void test("a phone the person did not allow yet hears of no tab and watches none", () =>

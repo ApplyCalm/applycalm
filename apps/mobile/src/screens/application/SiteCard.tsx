@@ -8,10 +8,16 @@ import { Words } from "../../parts/Words.tsx";
 import { SPACE } from "../../theme/tokens.ts";
 import { needMark } from "../need-words.ts";
 import type { CardOf } from "./card.ts";
+import { OpenAskedSite } from "./OpenAskedSite.tsx";
 import { type Site, siteAbout, siteWords } from "./site-words.ts";
 
+interface SiteCardProps extends CardOf {
+  readonly site: Site;
+  readonly onOpen: () => void;
+}
+
 /** Whether the site is the employer's. The site and its whole address show, with no part cut off. */
-export function SiteCard({ job, open, off, site }: CardOf & { readonly site: Site }) {
+export function SiteCard({ job, open, off, site, onOpen }: SiteCardProps) {
   const { t } = useTranslation();
   const { domain, asked, address } = site;
   const words = siteWords(t, site);
@@ -32,6 +38,10 @@ export function SiteCard({ job, open, off, site }: CardOf & { readonly site: Sit
           {words.question}
         </Words>
         <Quoted title={t("site.address")} site={domain} text={address} />
+        <OpenAskedSite
+          {...{ off, onOpen }}
+          card={{ application: job.application, domain, asked }}
+        />
         {siteAbout(t, site).map((about) => (
           <Words key={about}>{about}</Words>
         ))}

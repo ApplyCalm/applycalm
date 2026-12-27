@@ -52,7 +52,7 @@ import { holdsOnFailure, letFormGo, refuse, watchedBy, watchSent, weighOther } f
 import { isolatedView, openedBy, type SiteTabOptions } from "./site-tab.ts";
 import { tabOwners } from "./tab-owners.ts";
 import type { PhoneSize } from "./tab-size.ts";
-import { arrange, closeAll, pageOf, sizeFor, type TabViews } from "./tab-views.ts";
+import { arrange, closeAll, pageOf, sizeFor, startsAsFirst, type TabViews } from "./tab-views.ts";
 
 /** One of the application's tabs, as the tab strip names it. */
 export interface TabName {
@@ -310,6 +310,7 @@ function adopt(
 ): WebContents {
   view.setVisible(false);
   tabs.window.contentView.addChildView(view);
+  startsAsFirst(tabs, view);
   tabs.views.push(view);
   const page = view.webContents;
   if (typeof opener === "number") tabOwners.bindSource(page.id, opener);

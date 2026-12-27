@@ -62,6 +62,7 @@ const ALLOWED = [
   "listApplications",
   "moveApplication",
   "moveInLine",
+  "openAskedSite",
   "renamePhone",
   "savedCvPdf",
   "skipJob",

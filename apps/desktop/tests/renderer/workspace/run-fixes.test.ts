@@ -16,6 +16,10 @@ void test("a missing tool offers its own install, then another agent", () => {
   ]);
 });
 
+void test("a run that found no CV offers the page that adds one", () => {
+  assert.deepEqual(fixesOf("noCv", run), [{ kind: "addCv" }]);
+});
+
 void test("a tool that failed opens its own page in Settings", () => {
   assert.deepEqual(fixesOf("cliFailed", { ...imported, cli: "claude" }), [
     { kind: "open", provider: "claude" },

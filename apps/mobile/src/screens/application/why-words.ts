@@ -47,6 +47,7 @@ const others = (t: TFunction): Words => [
   ["byPerson", t("job.why.byPerson")],
   ["tookControl", t("run.endedWhy.tookControl")],
   ["otherApplication", t("job.why.otherApplication")],
+  ["noCv", t("job.why.noCv")],
   ["excludedCv", t("run.endedWhy.excludedCv")],
   ["picturesUnsupported", t("run.endedWhy.picturesUnsupported")],
   ["postingClosed", t("feed.postingClosed")],

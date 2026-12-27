@@ -7,9 +7,10 @@ import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import { startFormServer } from "../forms/server.ts";
 import { LIMIT, shown, STEP_MS, watchFront } from "./app.ts";
-import { browserBar, choose, handoff, read, tabPage, turnsIn, type } from "./fill-steps.ts";
+import { browserBar, choose, handoff, read, tabPage, tabsAt, turnsIn, type } from "./fill-steps.ts";
 import { firstTurnCalls, JOB, runsShown, send, siteCard, untilStatus } from "./job-steps.ts";
-import { choosesCv, confirmsSite, type Person, withPhone } from "./phone-person.ts";
+import { SCREEN, untilOf } from "./phone-hand.ts";
+import { choosesCv, confirmsSite, type Person, personOn, withPhone } from "./phone-person.ts";
 import {
   AFTER_HELD_TURN,
   ANSWERED_TURN,
@@ -18,6 +19,7 @@ import {
   HELD,
   WHY,
 } from "./question-steps.ts";
+import { until } from "./until.ts";
 
 const neverInFront = watchFront();
 const forms = await startFormServer();
@@ -272,13 +274,44 @@ void test(
   LIMIT,
   async () => {
     const turns = turnsIn("ar", FORM, []).toSpliced(1, 0, { calls: firstTurnCalls(ON_ASHBY) });
-    const { app, say, person } = await withPhone("phone-ashby", "ar", turns);
+    const { app, say, phone } = await withPhone("phone-ashby", "ar", turns);
+    let onShow: { readonly id: number; readonly address: string } | undefined;
+    let pictured: number | undefined;
+    const person = personOn(phone, (heard) => {
+      if (heard.type === "picture") pictured = heard.tab;
+      if (heard.type === "browserState")
+        onShow = heard.tabs.find(({ id }) => id === heard.shown[0]?.tab);
+    });
     try {
       await send(app.page, say, EMPLOYER);
       const ashby = { form: ON_ASHBY, warned: { ashby: true }, confirmed: false };
       const application = await answersSite(person, ashby);
       await siteCard(app.page, say, FORM);
       await person.untilNothing();
+      // The person looks at that page from the phone while the computer shows another one.
+      await app.page.evaluate(() => {
+        location.hash = "#applications";
+      });
+      await person.waitsFor("site");
+      const { site } = await person.job(application);
+      assert.ok(site !== null);
+      const card = { application, domain: site.domain, asked: site.asked };
+      const old = await person.call("openAskedSite", {
+        ...card,
+        asked: "2026-12-01T08:00:00.000Z",
+      });
+      assert.deepEqual(old.done && old.value, false);
+      assert.equal(tabsAt(app.page, FORM), 0);
+      const opened = await person.call("openAskedSite", card);
+      assert.deepEqual(opened.done && opened.value, true);
+      await until(
+        "tab of the page the phone asked for",
+        () => tabsAt(app.page, FORM) === 1 || undefined,
+      );
+      const heard = untilOf(person);
+      const tab = await heard(() => (onShow?.address === FORM ? onShow.id : undefined));
+      await phone.send({ type: "watch", tab, ...SCREEN });
+      await heard(() => pictured === tab || undefined);
       assert.equal(await confirmsSite(person, FORM), application);
     } finally {
       await app.close();

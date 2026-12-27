@@ -123,8 +123,10 @@ function RunNotice({ view, actions, cli, account }: NoticeProps) {
         confirm={actions?.confirmProvider}
       />
     );
-  if (view.step === "refused") return <RunRefused refused={view} cli={cli} account={account} />;
-  if (view.step === "failed") return <StepFailed />;
+  const again = canFind(view) ? () => actions?.find() : undefined;
+  if (view.step === "refused")
+    return <RunRefused refused={view} cli={cli} account={account} again={again} />;
+  if (view.step === "failed") return <StepFailed again={again} />;
   return <NothingFound />;
 }
 

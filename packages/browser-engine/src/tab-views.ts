@@ -30,6 +30,17 @@ function lay(view: WebContentsView, bounds: Rectangle): void {
   view.setBounds(bounds);
 }
 
+/**
+ * Gives the new `view` the size of the first tab. One that opens while the app shows another screen
+ * has none until the browser is back, so it would draw no picture for a phone.
+ */
+export function startsAsFirst({ views, sized }: TabViews, view: WebContentsView): void {
+  const [first] = views;
+  if (first === undefined) return;
+  const held = sized !== undefined && sized.page === pageOf(first)?.id;
+  lay(view, held ? sized.before : first.getBounds());
+}
+
 /** Shows the tab on show at the bounds, or at the size of the phone that holds it, and no other. */
 export function arrange({ views, shown, bounds, sized }: TabViews): void {
   views.forEach((view, index) => {

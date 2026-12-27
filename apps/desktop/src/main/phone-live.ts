@@ -57,6 +57,10 @@ interface Holder extends WatchedTab {
   readonly turns: number;
 }
 
+/** Whether `tab` is `application`'s: the agent's, or a page that opened for the person to look at. */
+const isOf = (tab: number, application: number) =>
+  (tabOwners.ownerOf(tab) ?? tabOwners.sourceOf(tab)) === application;
+
 export class PhoneLive {
   readonly #app: LiveApp;
   readonly #seats = new Set<PhoneSeat>();
@@ -81,7 +85,7 @@ export class PhoneLive {
   /** The open tab `tab` with its application, or nothing for a tab no phone may watch. */
   find(tab: number): WatchedTab | undefined {
     const application = this.#tabsWith(tab)?.application;
-    if (application === undefined || tabOwners.ownerOf(tab) !== application) return undefined;
+    if (application === undefined || !isOf(tab, application)) return undefined;
     const page = this.#app.pageOf(tab);
     return page && { tab, application, page };
   }
@@ -166,7 +170,7 @@ export class PhoneLive {
   /** The tabs of applications, as a phone hears of them. */
   browserState(): BrowserState {
     const sets = this.#app.tabs().map(({ application, state }) => {
-      const tabs = state.tabs.filter(({ id }) => tabOwners.ownerOf(id) === application);
+      const tabs = state.tabs.filter(({ id }) => isOf(id, application));
       const shown = state.tabs[state.shown];
       return { application: String(application), state, tabs, shown };
     });

@@ -57,6 +57,7 @@ const actionsFor = (
   reviewForm: () => window.applycalm.reviewForm(application),
   stopHelper: (helper) => window.applycalm.stopHelper(application, helper),
   answerHelper: (helper, allow) => window.applycalm.answerHelper({ application, helper, allow }),
+  openAskedSite: (card) => window.applycalm.openAskedSite({ application, ...card }),
   openSearchLink: (link) => window.applycalm.openSearchLink({ application, link }),
   sendHeldForm: (form) => {
     void window.applycalm.sendHeldForm({ application, form });

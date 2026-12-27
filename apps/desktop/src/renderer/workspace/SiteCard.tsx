@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { Button, Icon } from "@applycalm/ui";
 import type { FeedItem } from "../preview/model.ts";
 import { CARD, HEADING } from "./Cards.tsx";
+import { OpenAskedSite } from "./OpenAskedSite.tsx";
 import { useRunActions } from "./run-actions.ts";
 import { BoardRisk, SiteAddress } from "./SiteAddress.tsx";
 import { When } from "./When.tsx";
@@ -150,6 +151,7 @@ export function SiteCard({ item }: SiteProps) {
       <div className="mt-3">
         <SiteAddress host={item.domain} address={item.address} />
       </div>
+      <OpenAskedSite domain={item.domain} at={item.at} />
       {item.portal ? <p className="mt-3 text-body text-pretty">{t("site.portal")}</p> : null}
       {item.board && !item.portal ? <BoardWords /> : null}
       {item.framed ? <p className="mt-3 text-body text-pretty">{t("site.framed")}</p> : null}
