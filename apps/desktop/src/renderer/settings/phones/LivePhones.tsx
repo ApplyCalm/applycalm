@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { PhonesView } from "../../../shared/phones.ts";
 import { latestReads } from "../../latest.ts";
+import { ReadFailed } from "../../ReadFailed.tsx";
 import { SettingsSection } from "../SettingsSection.tsx";
 import { Phones } from "./Phones.tsx";
 
@@ -31,11 +32,14 @@ function useEnded(until: number | undefined): boolean {
 export function LivePhones({ visible }: { readonly visible: boolean }) {
   const { t } = useTranslation();
   const [view, setView] = useState<PhonesView | "failed" | undefined>(undefined);
+  const again = useRef<() => Promise<void>>(undefined);
   const pairing = view === undefined || view === "failed" ? null : view.pairing;
   const ended = useEnded(pairing?.state === "code" ? pairing.until : undefined);
   useEffect(() => {
     const reader = latestReads(setView);
-    const load = () => void reader.read(readPhones);
+    const read = () => reader.read(readPhones);
+    const load = () => void read();
+    again.current = read;
     load();
     const stop = window.applycalm.onPhonesChanged(load);
     window.addEventListener("focus", load);
@@ -54,9 +58,12 @@ export function LivePhones({ visible }: { readonly visible: boolean }) {
         title={t("settings.phones.section")}
         description={t("settings.phones.sectionDescription")}
       >
-        <p role="alert" className="px-4 py-3 text-small text-danger">
-          {t("settings.phones.loadFailed")}
-        </p>
+        <ReadFailed
+          small
+          words={t("settings.phones.loadFailed")}
+          again={async () => again.current?.()}
+          className="px-4 py-3"
+        />
       </SettingsSection>
     );
   return <Phones view={view} codeEnded={ended} actions={window.applycalm} />;

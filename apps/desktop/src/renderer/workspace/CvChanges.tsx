@@ -8,6 +8,7 @@ import { asksToCompare, CompareRow } from "./CompareRow.tsx";
 import { ApprovedFile, CvFile } from "./CvFile.tsx";
 import { type CvKeep, useCvKeep } from "./cv-keep.ts";
 import { CvSheet } from "./CvSheet.tsx";
+import { ProfileLink } from "./RunFixes.tsx";
 import { BringBackRow, BroughtRow, ChooseAnother } from "./ForkCvRow.tsx";
 import { Button, FOCUS } from "@applycalm/ui";
 
@@ -57,9 +58,12 @@ function CvApproval({ item, unchanged, second }: ApprovalProps) {
         <CvFile original={item.original} unchanged={unchanged} live={live} />
       )}
       {item.saveFailed || live?.failure ? (
-        <p role="alert" className="text-small text-danger">
-          {failureWords(live?.failure ?? null, t)}
-        </p>
+        <div className="flex flex-col items-start gap-2">
+          <p role="alert" className="text-small text-danger">
+            {failureWords(live?.failure ?? null, t)}
+          </p>
+          {live?.failure === "changed" ? <ProfileLink part="/contact" /> : null}
+        </div>
       ) : null}
       {/* Once the person wrote a comment, sending it is the step's one main action. */}
       <div className="flex flex-wrap justify-end gap-2">

@@ -94,7 +94,7 @@ function PreviewAnswers({ route, path: whole, state }: MadeUpProps) {
   const path = whole.slice(1);
   const [id] = path;
   if (id === "failed")
-    return <SavedAnswers route={route} state={state} answers={undefined} readFailed />;
+    return <SavedAnswers route={route} state={state} answers={undefined} readAgain={reads} />;
   const query = (id === undefined ? undefined : SEARCHES[id]) ?? "";
   return (
     <AnswersPages
@@ -186,6 +186,9 @@ function PreviewApplications({ route, path, state }: MadeUpProps) {
 }
 
 const keep = (): void => undefined;
+/** A made-up page reads nothing again. */
+const reads = (): Promise<void> => Promise.resolve();
+const SITE_CALLS = { onRevoke: keep, onReadAgain: reads, revokeFailed: false };
 
 /** Your data's buttons in the preview: the export is cancelled and nothing is copied. */
 const MADE_UP_DATA: DataActions = {
@@ -228,7 +231,7 @@ function PreviewSettings({ route, state, first }: PreviewProps & { readonly firs
   const section = sectionInRoute(route);
   const phonesState = /^settings\/phones\/(.+)$/.exec(route)?.[1];
   const outsideState = /^settings\/outside\/(.+)$/.exec(route)?.[1];
-  const sites = <Sites view={{ sites: first ? [] : SITES }} onRevoke={keep} revokeFailed={false} />;
+  const sites = <Sites view={{ sites: first ? [] : SITES }} {...SITE_CALLS} />;
   return (
     <>
       <CoveredContext value>

@@ -134,6 +134,9 @@ void test("there is room for a turn until every kept tab holds a page that waits
     // While one of them works, one page less waits for the person.
     assert.deepEqual([tabs.waiting(undefined), tabs.waiting(1)], [MOST_KEPT + 1, MOST_KEPT]);
     assert.equal(tabs.room(1), true, "an application with tabs of its own has them");
+    // The line names them, so the person knows which one to finish.
+    assert.deepEqual(tabs.holders(undefined), all);
+    assert.deepEqual(tabs.holders(1), all.slice(1));
     waiting.delete(3);
     assert.equal(tabs.room(99), true);
     assert.equal(tabs.waiting(undefined), MOST_KEPT);

@@ -201,6 +201,8 @@ export const CALLS: Record<keyof Window["applycalm"], true> = {
   renameCodexAccount: true,
   renameSearch: true,
   reviewForm: true,
+  openForm: true,
+  fillAgain: true,
   revokeConfirmedSite: true,
   saveCertification: true,
   saveContact: true,

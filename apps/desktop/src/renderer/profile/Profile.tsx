@@ -7,6 +7,7 @@ import { useFrameData } from "../frame/frame-data.ts";
 import { useLocale } from "../i18n.ts";
 import type { Contact, Job, Profile as ProfileData } from "../../shared/profile.ts";
 import { Button, Dot, PageHeader } from "@applycalm/ui";
+import { ReadFailed } from "../ReadFailed.tsx";
 import type { SettingsState } from "../use-settings.ts";
 import { ActionLink, Fact, FactLines, Rows, Section, someYears } from "./parts.tsx";
 import { PreferencesSection } from "./PreferencesSection.tsx";
@@ -143,8 +144,8 @@ interface ProfileProps {
   readonly state: SettingsState;
   /** Undefined while the profile is read, when the page shows its header only. */
   readonly profile: ProfileData | undefined;
-  /** The profile could not be read. */
-  readonly readFailed?: boolean;
+  /** Reads once more, once it could not be read. */
+  readonly readAgain?: (() => Promise<void>) | undefined;
 }
 
 function Body({ profile }: { readonly profile: ProfileData }) {
@@ -177,7 +178,7 @@ function Body({ profile }: { readonly profile: ProfileData }) {
  * My profile: the person's verified facts. Every line of a tailored CV points to one of its
  * entries (README, Principles). A job comes first, and its entries are added under it.
  */
-export function Profile({ route, state, profile, readFailed = false }: ProfileProps) {
+export function Profile({ route, state, profile, readAgain }: ProfileProps) {
   const { t } = useTranslation();
   const { base } = useFrameData();
   return (
@@ -196,11 +197,9 @@ export function Profile({ route, state, profile, readFailed = false }: ProfilePr
         </PageHeader>
         <div className="min-h-0 flex-1 page-scroll overflow-y-auto">
           <div className="mx-auto flex max-w-3xl flex-col gap-8 px-6 py-6">
-            {readFailed ? (
-              <p role="alert" className="text-body text-danger">
-                {t("profile.readFailed")}
-              </p>
-            ) : null}
+            {readAgain === undefined ? null : (
+              <ReadFailed words={t("profile.readFailed")} again={readAgain} />
+            )}
             {profile === undefined ? null : <Body profile={profile} />}
           </div>
         </div>

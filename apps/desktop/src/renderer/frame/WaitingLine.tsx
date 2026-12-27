@@ -16,6 +16,7 @@ import { count } from "../format.ts";
 import { useLocale } from "../i18n.ts";
 import { useFrameData } from "./frame-data.ts";
 import { type LineRow, lineRows } from "./line-rows.ts";
+import { RoomHolders } from "./RoomHolders.tsx";
 import { useLineJobs, useLineWords } from "./line-words.ts";
 import { useFade } from "./use-fade.ts";
 
@@ -184,7 +185,12 @@ function AfterRestart() {
 /** Says what makes room for one that has none, while every tab holds a page for the person. */
 function NoRoom() {
   const { noRoom } = useLineWords();
-  return <p className="px-2 pb-2 text-small text-pretty text-ink-muted">{noRoom}</p>;
+  return (
+    <div className="flex flex-col gap-1 px-2 pb-2">
+      <p className="text-small text-pretty text-ink-muted">{noRoom}</p>
+      <RoomHolders />
+    </div>
+  );
 }
 
 interface WaitingLineProps {

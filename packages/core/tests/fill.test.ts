@@ -3,12 +3,14 @@
 // handoff gives the tab to the person. Claude chose these while the owner was away (Questions 14).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { handBack, handedOver, handOff, keepAttached, keepFilled } from "../src/fill.ts";
+import { fillAgain, handBack, handedOver, handOff, keepAttached, keepFilled } from "../src/fill.ts";
 import { dueByAnswers, dueTurn } from "../src/fit.ts";
+import { noteHeld, noteLetGo } from "../src/held-forms.ts";
 import { loadProfile, saveProfile } from "../src/profile.ts";
 import { keepMessage, startsOnMessage, takeMessages, toldMessages } from "../src/messages.ts";
 import { answerQuestion, askQuestion } from "../src/questions.ts";
 import { endRun, RunEnded, startRun } from "../src/runs.ts";
+import { noteMaybeSent } from "../src/sent-forms.ts";
 import { moveApplication } from "../src/tracking.ts";
 import {
   approved,
@@ -215,6 +217,64 @@ void test("a handoff ready to submit makes the application ready, and no turn is
     ]);
     assert.deepEqual(await status(folder), [{ status: "ready" }]);
     assert.equal(await inStore(folder, dueTurn(application)), "none");
+  }));
+
+const READY = { reason: "ready_to_submit" as const, message: "Read it, then submit." };
+
+/** An application whose form was handed over as ready, by a run that ended. */
+const handedReady = async (folder: string) => {
+  const application = await approved(folder);
+  const fill = await atTime(folder, NOW, startRun(application, "codex"));
+  await atTime(folder, NOW + MINUTE, handOff(fill, READY));
+  return { application, fill };
+};
+
+void test("a filled form whose page is gone is filled again on the person's word, and then waits as ready", () =>
+  inFolder(async (folder) => {
+    const { application, fill } = await handedReady(folder);
+    const again = fillAgain(application);
+    // The turn that fills it still ends, so there is nothing to fill again yet.
+    assert.equal(await atTime(folder, NOW + MINUTE, again), false);
+    await atTime(folder, NOW + MINUTE, endRun(fill, "ended"));
+    assert.equal(await inStore(folder, dueTurn(application)), "none");
+    assert.equal(await atTime(folder, NOW + 2 * MINUTE, again), true);
+    const noted = [{ kind: "formGone", at: iso(NOW + 2 * MINUTE) }];
+    assert.deepEqual(await lastEvents(folder, application, 1), noted);
+    assert.equal(await inStore(folder, dueTurn(application)), "fill");
+    assert.deepEqual(await status(folder), [{ status: "in_progress" }]);
+    // A second press finds the fill due already.
+    assert.equal(await atTime(folder, NOW + 3 * MINUTE, again), true);
+    assert.deepEqual(await lastEvents(folder, application, 1), noted);
+    const next = await atTime(folder, NOW + 4 * MINUTE, startRun(application, "codex"));
+    await atTime(folder, NOW + 5 * MINUTE, handOff(next, READY));
+    assert.equal(await inStore(folder, dueTurn(application)), "none");
+    assert.deepEqual(await status(folder), [{ status: "ready" }]);
+  }));
+
+void test("a form that may have been sent, or whose application left work, is not filled again", () =>
+  inFolder(async (folder) => {
+    const { application, fill } = await handedReady(folder);
+    await atTime(folder, NOW + MINUTE, endRun(fill, "ended"));
+    await atTime(folder, NOW + 2 * MINUTE, moveApplication(application, "archived"));
+    assert.equal(await atTime(folder, NOW + 2 * MINUTE, fillAgain(application)), false);
+    await atTime(folder, NOW + 3 * MINUTE, moveApplication(application, "ready"));
+    await atTime(folder, NOW + 4 * MINUTE, noteMaybeSent(application, "apply.kestrel.example"));
+    assert.equal(await atTime(folder, NOW + 5 * MINUTE, fillAgain(application)), false);
+    assert.equal(await inStore(folder, dueTurn(application)), "none");
+  }));
+
+void test("a form Send it let go since it was ready is not filled again, whatever its site answered", () =>
+  inFolder(async (folder) => {
+    const { application, fill } = await handedReady(folder);
+    await atTime(folder, NOW + MINUTE, endRun(fill, "ended"));
+    const form = "4f0c";
+    await atTime(
+      folder,
+      NOW + 2 * MINUTE,
+      noteHeld(application, { form, site: "kestrel.example" }),
+    );
+    await atTime(folder, NOW + 3 * MINUTE, noteLetGo(application, form));
+    assert.equal(await atTime(folder, NOW + 4 * MINUTE, fillAgain(application)), false);
   }));
 
 // Gap review of 2026-12-13, finding 1: a message after a form ready to submit was never read.

@@ -1,6 +1,6 @@
 // The buttons that settle the end of a run or a refused import. Each opens a place the app already
-// has: a provider's page in Settings, or the agent menu by the message box.
-import { Bot, Download, FilePlus, Settings } from "lucide-react";
+// has: a page of Settings, My profile, a new application, or the agent menu by the message box.
+import { Bot, Download, FilePlus, Settings, SquarePen, UserRound } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@applycalm/ui";
 import type { ProviderId } from "../../shared/providers.ts";
@@ -22,6 +22,12 @@ export const SettingsLink = ({ page, ...link }: SettingsLinkProps) => (
   <PageLink {...link} to={`settings${page}`} />
 );
 
+/** My profile, or a part of it such as `/contact`. */
+export function ProfileLink({ part = "" }: { readonly part?: string }) {
+  const { t } = useTranslation();
+  return <PageLink icon={UserRound} to={`profile${part}`} words={t("import.openProfile")} />;
+}
+
 interface FixButtonProps {
   readonly fix: Fix;
   readonly menu: boolean;
@@ -37,6 +43,9 @@ function FixButton({ fix, menu, failed, off }: FixButtonProps) {
     return (
       <PageLink kind="main" size="usual" icon={FilePlus} to="cv/import" words={t("cvs.add")} />
     );
+  if (fix.kind === "profile") return <ProfileLink />;
+  if (fix.kind === "newJob")
+    return <PageLink icon={SquarePen} to="workspace/new" words={t("run.fix.newJob")} />;
   if (fix.kind === "install" || fix.kind === "open") {
     const name = providerName(t, fix.provider);
     const account = fix.kind === "open" && fix.account !== undefined ? `/${fix.account}` : "";

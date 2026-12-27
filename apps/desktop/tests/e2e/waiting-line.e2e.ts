@@ -358,6 +358,9 @@ for (const [language, appearance] of looks)
         const six = noRoom(language, say, 6);
         await shown(notice(page).getByText(six));
         assert.equal(await lineOf(page).getByText(six).count(), 0);
+        // Each application that holds a page is named there, with a link to it.
+        const holders = notice(page).locator("[data-part=room-holders]").getByRole("link");
+        assert.deepEqual((await holders.allTextContents()).toSorted(), TABS.map(shortOf));
         const start = notice(page).getByRole("button", { name: say("line.start") });
         assert.equal(await start.isDisabled(), true);
         assert.equal(toldTasks(app.userData).length, TABS.length);
@@ -373,6 +376,8 @@ for (const [language, appearance] of looks)
         const seventh = shownId(page);
         await openFrom(page, first);
         await shown(lineOf(page).getByText(noRoom(language, say, 5)));
+        const others = lineOf(page).locator("[data-part=room-holders]").getByRole("link");
+        assert.deepEqual((await others.allTextContents()).toSorted(), TABS.slice(1).map(shortOf));
         await attachmentShot(page, join(shots, `room-other-${language}-${appearance}.png`));
         await openFrom(page, seventh);
         // A deleted one's page is emptied before the next takes its tab.

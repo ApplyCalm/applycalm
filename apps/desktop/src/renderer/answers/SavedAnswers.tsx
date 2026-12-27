@@ -10,6 +10,7 @@ import { useFrameData } from "../frame/frame-data.ts";
 import { dayMonth } from "../format.ts";
 import { useLocale } from "../i18n.ts";
 import { ActionLink, Rows } from "../profile/parts.tsx";
+import { ReadFailed } from "../ReadFailed.tsx";
 import type { SettingsState } from "../use-settings.ts";
 import { ContentText, PageHeader, SearchField } from "@applycalm/ui";
 import { searchAnswers } from "./search.ts";
@@ -83,19 +84,13 @@ interface SavedAnswersProps {
   readonly state: SettingsState;
   /** Undefined while the answers are read, when the page shows its header only. */
   readonly answers: readonly SavedAnswer[] | undefined;
-  /** The answers could not be read. */
-  readonly readFailed?: boolean;
+  /** Reads once more, once they could not be read. */
+  readonly readAgain?: (() => Promise<void>) | undefined;
   /** The search the page opens with, as a preview page draws it. */
   readonly query?: string;
 }
 
-export function SavedAnswers({
-  route,
-  state,
-  answers,
-  readFailed = false,
-  query = "",
-}: SavedAnswersProps) {
+export function SavedAnswers({ route, state, answers, readAgain, query = "" }: SavedAnswersProps) {
   const { t } = useTranslation();
   return (
     <AppFrame screen={route} current="answers" state={state}>
@@ -103,11 +98,9 @@ export function SavedAnswers({
         <PageHeader title={t("frame.answers")} />
         <div className="min-h-0 flex-1 page-scroll overflow-y-auto">
           <div className="mx-auto flex max-w-3xl flex-col gap-5 px-6 py-6">
-            {readFailed ? (
-              <p role="alert" className="text-body text-danger">
-                {t("answers.readFailed")}
-              </p>
-            ) : null}
+            {readAgain === undefined ? null : (
+              <ReadFailed words={t("answers.readFailed")} again={readAgain} />
+            )}
             {answers === undefined ? null : answers.length === 0 ? (
               <NoAnswers />
             ) : (

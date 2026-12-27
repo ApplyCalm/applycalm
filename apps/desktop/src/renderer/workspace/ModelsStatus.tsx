@@ -2,10 +2,12 @@ import { Combobox } from "@base-ui/react/combobox";
 import { Button } from "@applycalm/ui";
 import type { RefObject } from "react";
 import { useTranslation } from "react-i18next";
-import { cliWords } from "../settings/providers/provider-words.ts";
+import { Download, Settings } from "lucide-react";
+import { cliWords, providerName } from "../settings/providers/provider-words.ts";
 import { asksSignIn, useProviderSignIn } from "../settings/providers/provider-sign-in.ts";
 import { ToolSignIn } from "../settings/providers/ToolSignIn.tsx";
 import type { ItemGroup, ModelBrowser } from "./picker-models.ts";
+import { SettingsLink } from "./RunFixes.tsx";
 import { entrySource } from "./sources.ts";
 
 interface StatusProps {
@@ -13,6 +15,8 @@ interface StatusProps {
   readonly searching: boolean;
   readonly groups: readonly ItemGroup[];
   readonly searchRef: RefObject<HTMLInputElement | null>;
+  /** Closes the menu, as a page of Settings opens over it. */
+  readonly close: () => void;
 }
 
 /** Why a provider's own tab has no models to pick, with the sign-in of its tool. */
@@ -40,7 +44,31 @@ export function CliStatusLine({
   return empty ? <p>{t("settings.providers.cli.empty", words)}</p> : null;
 }
 
-export function ModelsStatus({ browser, searching, groups, searchRef }: StatusProps) {
+/** The provider's page in Settings that the words above name, once one of them does. */
+function FixInSettings({
+  direct,
+  close,
+}: Pick<StatusProps, "close"> & { readonly direct: ModelBrowser["directStatus"] }) {
+  const { t } = useTranslation();
+  const { cli, homeChanged, accountFolderChanged, folderUnusable, changedAccount } = direct;
+  const missing = cli?.state === "missing" ? cli.provider : undefined;
+  const changed = homeChanged || accountFolderChanged;
+  if (!changed && !folderUnusable && missing === undefined) return null;
+  const name = providerName(t, missing ?? "codex");
+  const account = changed && changedAccount !== null ? `/${changedAccount}` : "";
+  return (
+    <div className="mx-2 not-last:mb-1">
+      <SettingsLink
+        onPress={close}
+        icon={missing === undefined ? Settings : Download}
+        page={missing === undefined ? `/codex${account}` : `/${missing}`}
+        words={missing === undefined ? t("run.fix.open", { name }) : t("run.fix.install", { name })}
+      />
+    </div>
+  );
+}
+
+export function ModelsStatus({ browser, searching, groups, searchRef, close }: StatusProps) {
   const { t } = useTranslation();
   const direct = searching ? browser.searchDirect : browser.directStatus;
   const catalog = searching ? browser.searchStatus : browser.status;
@@ -83,6 +111,7 @@ export function ModelsStatus({ browser, searching, groups, searchRef }: StatusPr
           <p>{t("settings.providers.openCode.unavailable")}</p>
         ) : null}
       </Combobox.Status>
+      <FixInSettings direct={direct} close={close} />
       {direct.retry ? (
         <Button
           size="small"

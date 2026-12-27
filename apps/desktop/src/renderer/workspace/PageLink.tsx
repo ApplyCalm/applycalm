@@ -20,13 +20,23 @@ export interface PageLinkProps {
   /** The page, such as `applications`. */
   readonly to: string;
   readonly words: string;
+  /** Runs as the link is pressed, as a menu that holds it closes. */
+  readonly onPress?: () => void;
 }
 
-export function PageLink({ icon, kind = "quiet", size = "small", to, words }: PageLinkProps) {
+export function PageLink({
+  icon,
+  kind = "quiet",
+  size = "small",
+  to,
+  words,
+  onPress,
+}: PageLinkProps) {
   const { base } = useFrameData();
   return (
     <a
       href={`${base}${to}`}
+      onClick={onPress}
       className={`inline-flex w-fit items-center rounded-control ${KINDS[kind]} ${SIZES[size]} ${FOCUS}`}
     >
       {icon === undefined ? null : <Icon icon={icon} />}

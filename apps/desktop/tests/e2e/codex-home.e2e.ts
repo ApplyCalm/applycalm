@@ -80,8 +80,10 @@ void test(
       const models = page.locator("[data-part=agent-popup] [data-part=agent-models]");
       await shown(models.getByText(say("composer.homeChanged")), { timeout: STEP_MS });
       await page.screenshot({ path: join(shots, `ar-picker.png`) });
-      await page.keyboard.press("Escape");
-      await page.goto(`applycalm://app/index.html#settings/codex/${ID}`);
+      // The words name this account in Settings, and the button under them opens it.
+      const opens = say("run.fix.open", { name: "Codex" });
+      await models.getByRole("link", { name: opens }).click();
+      await shown(models, { state: "detached" });
       const detail = page.locator("[data-part=provider-detail]");
       await shown(detail.getByText(say("settings.providers.state.codexHomeChanged")), {
         timeout: STEP_MS,

@@ -1,5 +1,5 @@
 // Reads the counts and the limits for the Usage page, again as an agent works and as time passes.
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { AccountLimits, LimitBridge } from "../../../shared/limits.ts";
 import type { Usage, UsageBridge } from "../../../shared/usage.ts";
 import { latestReads } from "../../latest.ts";
@@ -97,11 +97,22 @@ export function watchUsage(
 }
 
 /** The counts of the last `days`. The ones before stay until the new ones are read. */
-export function useUsage(actions: UsageActions, days: Period, visible: boolean): UsageState {
+export function useUsage(actions: UsageActions, days: Period, visible: boolean) {
   const [state, setState] = useState<UsageState>("reading");
-  useEffect(
-    () => (visible ? watchUsage(actions, days, setState) : undefined),
-    [actions, days, visible],
-  );
-  return state;
+  const stop = useRef<() => void>(undefined);
+  const watch = useCallback(() => {
+    stop.current?.();
+    stop.current = watchUsage(actions, days, setState);
+  }, [actions, days]);
+  useEffect(() => {
+    if (!visible) return undefined;
+    watch();
+    return () => stop.current?.();
+  }, [visible, watch]);
+  /** Watches anew after a failure, which reads both parts again. */
+  const again = useCallback(async () => {
+    setState("reading");
+    watch();
+  }, [watch]);
+  return { state, again };
 }

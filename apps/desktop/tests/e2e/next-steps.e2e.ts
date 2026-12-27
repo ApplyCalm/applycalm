@@ -376,5 +376,41 @@ void test("closing an opened page lets the next application start", LIMIT, async
     await app.close();
   }
 });
+for (const [language, appearance] of [
+  ["en", "light"],
+  ["en", "dark"],
+  ["ar", "light"],
+  ["ar", "dark"],
+] as const)
+  void test(
+    `in ${language} and ${appearance}, a turn that ends with words alone says so, and Continue goes on`,
+    LIMIT,
+    async () => {
+      const name = `${language}-${appearance}`;
+      const folder = freshFolder(`next-steps-quiet-${name}`);
+      const [open, ...rest] = firstTurnCalls(FORM);
+      const turns = [{ calls: [open] }, { calls: rest }];
+      writeFileSync(fakeHarnessFile(folder), JSON.stringify({ turns }));
+      const app = await startApp(folder, { language, appearance });
+      const { page } = app;
+      const say = messagesOf(language);
+      try {
+        await send(page, say, LINK);
+        await shown(page.getByText(say("run.ended.askedNothing"), { exact: true }), {
+          timeout: STEP_MS,
+        });
+        const goOn = page.getByRole("button", { name: say("run.continue"), exact: true });
+        await shown(goOn);
+        await page.screenshot({ path: join(shots, `${name}-asked-nothing.png`) });
+        await goOn.click();
+        await siteCard(page, say, FORM);
+        // The card is what waits now, so the line under the first turn is gone.
+        assert.equal(await page.getByText(say("run.ended.askedNothing")).count(), 0);
+        assert.equal(await goOn.count(), 0);
+      } finally {
+        await app.close();
+      }
+    },
+  );
 
 void test("the app never came to the front while the tests ran", neverInFront);

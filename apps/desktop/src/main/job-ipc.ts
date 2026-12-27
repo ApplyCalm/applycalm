@@ -5,7 +5,7 @@ import { pickAgent } from "./job-agent.ts";
 import { pickStepMode } from "./job-step-mode.ts";
 import type { AgentChoice } from "@applycalm/core/agent-choices";
 import { ApplicationNotFound, sourceUrlOf } from "@applycalm/core/applications";
-import { handBack, waitsForHandBack } from "@applycalm/core/fill";
+import { waitsForHandBack } from "@applycalm/core/fill";
 import { dueByAnswers, NoFitProposed } from "@applycalm/core/fit";
 import { lastQueued } from "@applycalm/core/message-steer";
 import { keepMessageStarts, startsOnMessage } from "@applycalm/core/messages";
@@ -56,6 +56,7 @@ import { sentIt } from "./held-send.ts";
 import { serveForks } from "./fork-ipc.ts";
 import { serveHelpers } from "./helper-ipc.ts";
 import { handle, handlePhone } from "./ipc.ts";
+import { filledAgain, handedBack } from "./job-hand-back.ts";
 import { serveLine } from "./line-ipc.ts";
 import { reported } from "./job-line.ts";
 import { keepAnswer, type Reply } from "./job-answer.ts";
@@ -118,6 +119,8 @@ export interface JobServices
   readonly tab: () => WebContents;
   /** The shown tab's latest state, for Save this job (PRD, Journey B step 1). */
   readonly currentTab: () => TabState | null;
+  /** Whether a tab holds the form that a turn of the application worked on. */
+  readonly holdsForm: (application: number) => boolean;
   /** The application whose Workspace is open, which that tab's page is of. */
   readonly openJob: () => number | undefined;
   /** The lines of the forms the guard held, with Send it (ARCHITECTURE §4.4). */
@@ -168,21 +171,6 @@ function againUnlessAtWork(services: JobServices, id: number, current: Current):
 }
 
 export type Ordered = ReturnType<typeof requestOrder>["ordered"];
-
-/** The person's Hand back. It counts at once, and only the next fill waits for earlier messages. */
-function handedBack(services: JobServices, application: string, ordered: Ordered, asker: Asker) {
-  const id = Number(application);
-  return services.runs.handBack(id, () => {
-    const saved = services.workspace(handBack(id)).then(() => services.changed(id));
-    const next = async (current: Current) => {
-      await saved;
-      if (!current()) return undefined;
-      return { link: await services.workspace(sourceUrlOf(id)), current };
-    };
-    const ready = ordered(application, next, asker);
-    return Promise.all([saved, ready]).then(([, request]) => request);
-  });
-}
 
 /**
  * What follows a message the person wrote to the agent, once it is kept. While no turn works, the
@@ -392,6 +380,9 @@ function serveJobActions(window: BrowserWindow, services: JobServices, ordered: 
   );
   handle(window, CHANNELS.handBack, ApplicationIdSchema, (id, asker) =>
     handedBack(services, id, ordered, asker).catch(asker.failed(services.actionFailed)),
+  );
+  handle(window, CHANNELS.fillAgain, ApplicationIdSchema, (id, asker) =>
+    filledAgain(services, id, ordered, asker),
   );
   handle(window, CHANNELS.sendHeldForm, HeldSendSchema, (send, asker) =>
     sentIt(services, send, asker).catch(asker.failed(services.actionFailed)),

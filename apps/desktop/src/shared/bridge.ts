@@ -156,6 +156,8 @@ export const CHANNELS = {
   setTabLook: "browser:set-look",
   pictureTab: "browser:picture",
   reviewForm: "browser:review-form",
+  openForm: "browser:open-form",
+  fillAgain: "job:fill-again",
   findOnPage: "browser:find",
   stopFind: "browser:stop-find",
   pageFind: "browser:find-event",
@@ -292,6 +294,16 @@ export interface ApplyCalmBridge
    * page. Gives false, and shows nothing, when that tab holds no page of `application` now.
    */
   readonly reviewForm: (application: string) => Promise<boolean>;
+  /**
+   * Opens the page of `application`'s form again once the browser holds it no more, with nothing
+   * filled in. Gives false when it did not open.
+   */
+  readonly openForm: (application: string) => Promise<boolean>;
+  /**
+   * Has the agent open and fill again a form whose page is gone, as Hand back does. Gives false when
+   * no fill is due, as once a form may have been sent.
+   */
+  readonly fillAgain: (application: string) => Promise<boolean>;
   /** Looks for words on the page on show, or takes the marks off it when it is given none. */
   readonly findOnPage: (ask: PageAsk) => Promise<void>;
   /**

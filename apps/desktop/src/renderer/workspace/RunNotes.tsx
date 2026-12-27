@@ -37,6 +37,9 @@ const NO_RETRY: readonly RunEnd[] = [
   "wentOn",
 ];
 
+// Their words name a page of the app whatever Try again could start, so its button always shows.
+const NAMES_A_PAGE: readonly RunEnd[] = ["excludedCv", "excludedCvCard", "savedCvGone"];
+
 // The agent picked now can't search for a job, which needs another agent or a link.
 const NEEDS_LINK: readonly RunEnd[] = ["cliLink", "piLink"];
 
@@ -72,6 +75,7 @@ export function RunEnded({ item }: { readonly item: Item<"ended"> }) {
     (item.retryOff === true && !retryOff);
   // The person's own end takes a quiet mark, and so does the app's closing.
   const quiet = BY_PERSON.includes(item.reason) || QUIET.includes(item.reason);
+  const fixes = canRetry || otherAgent || NAMES_A_PAGE.includes(item.reason);
   const mark = markOf(item.reason);
   // A newer build may have ended any agent's run, not only Codex's.
   const saidBy = item.reason === "laterBuild" ? t("run.ended.agentSaid") : t("run.ended.codexSaid");
@@ -89,7 +93,7 @@ export function RunEnded({ item }: { readonly item: Item<"ended"> }) {
       {item.said === undefined ? null : <Said by={saidBy} said={item.said} />}
       {canRetry ? <SignInHere item={item} /> : null}
       <div className={item.reason === "noCv" ? "flex flex-wrap items-center gap-2" : "contents"}>
-        {canRetry || otherAgent ? (
+        {fixes ? (
           <RunFixes menu reason={item.reason} cli={item.cli} account={item.account} />
         ) : null}
         {canRetry ? <Retry goesOn={CONTINUES.includes(item.reason)} /> : null}
@@ -153,6 +157,7 @@ function useEndWords({ cli, limit }: Item<"ended">): Record<RunEnd, string> {
     cutOff: t("run.ended.cutOff"),
     wentOn: t("run.ended.wentOn"),
     notStarted: t("run.ended.notStarted"),
+    askedNothing: t("run.ended.askedNothing"),
     codexError: t("run.ended.codexError"),
     byPerson: t("run.ended.byPerson"),
     forced: t("run.ended.forced"),
@@ -214,6 +219,7 @@ function useWhyWords(
     stopped: t("run.endedWhy.stopped"),
     cutOff: t("run.endedWhy.cutOff"),
     notStarted: t("run.endedWhy.notStarted"),
+    askedNothing: t("run.endedWhy.askedNothing"),
     codexError: t("run.endedWhy.codexError"),
     laterBuild: t("run.endedWhy.laterBuild"),
     byPerson: t("run.endedWhy.byPerson"),

@@ -13,7 +13,8 @@
  * "piPictures": a model Pi ran could not read the pictures. "sentForm": the person's Send it on a
  * held form stopped a job link's turn. "forced": the agent did not answer Stop, so ApplyCalm ended
  * its program. "excludedCvLeftWork": a CV kept an excluded entry, and the
- * application has left work, so nothing waits on its fix.
+ * application has left work, so nothing waits on its fix. "askedNothing": the agent ended its turn
+ * with no card, no page and no word on what the person does next.
  */
 export type RunEnd =
   | "usageLimit"
@@ -53,6 +54,7 @@ export type RunEnd =
   | "cutOff"
   | "wentOn"
   | "notStarted"
+  | "askedNothing"
   | "codexError"
   | "byPerson"
   | "noCv"

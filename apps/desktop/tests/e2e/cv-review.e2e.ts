@@ -126,6 +126,8 @@ void test("in ar, an edit while the CV card stays open needs a fresh approval", 
     const alert = page.locator("section").filter({ has: approve }).last().getByRole("alert");
     await shown(alert);
     assert.equal(await alert.innerText(), say("cv.changed"));
+    const profile = page.getByRole("link", { name: say("import.openProfile"), exact: true });
+    assert.equal(await profile.getAttribute("href"), "#profile/contact");
     assert.deepEqual(await messages.evaluate((read) => read()), {
       alerts: [say("cv.changed")],
       retryOnOldCard: false,

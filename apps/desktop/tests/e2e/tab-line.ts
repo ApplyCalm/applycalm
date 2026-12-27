@@ -44,6 +44,7 @@ async function lined(
     },
     room: () => true,
     waiting: () => 0,
+    holders: () => [],
     given: () => (taken ? page : undefined),
     agentTabs: () => [page.id],
     showsAgents: () => true,

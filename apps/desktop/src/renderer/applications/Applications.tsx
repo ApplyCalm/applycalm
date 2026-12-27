@@ -19,6 +19,7 @@ import { rowMarks } from "./RowMarks.tsx";
 import { SearchFilter, type SearchFilterState } from "./SearchFilter.tsx";
 import { newInSearch } from "./search-route.ts";
 import type { ThreadActions } from "./Organize.tsx";
+import { ReadFailed } from "../ReadFailed.tsx";
 import { ApplicationRecord, type SavedCv } from "./Record.tsx";
 import type { RecordingCalls } from "./Recording.tsx";
 
@@ -227,8 +228,8 @@ interface ApplicationsProps {
   readonly route: string;
   /** Undefined while the applications are read, when the page shows its header only. */
   readonly applications: readonly Listed[] | undefined;
-  /** The applications could not be read. */
-  readonly readFailed?: boolean;
+  /** Reads once more, once they could not be read. */
+  readonly readAgain?: (() => Promise<void>) | undefined;
   /** The time each row's last change counts from. */
   readonly now: Date;
   readonly selectedId?: string | undefined;
@@ -360,13 +361,15 @@ function Find({ controls }: { readonly controls: ApplicationsControls }) {
 /** The groups beside a chosen record, or what the page says with none, or while it reads them. */
 function ApplicationsBody(props: ApplicationsProps) {
   const { t } = useTranslation();
-  const { applications, readFailed = false, kept, controls } = props;
+  const { applications, readAgain, kept, controls } = props;
   if (applications === undefined)
-    return readFailed ? (
-      <p role="alert" className="mx-auto max-w-2xl px-6 py-6 text-body text-danger">
-        {t("applications.readFailed")}
-      </p>
-    ) : null;
+    return readAgain === undefined ? null : (
+      <ReadFailed
+        words={t("applications.readFailed")}
+        again={readAgain}
+        className="mx-auto w-full max-w-2xl px-6 py-6"
+      />
+    );
   if (applications.length === 0) return <NoApplications />;
   const width =
     kept === undefined ? "flex-1" : "w-list-narrow shrink-0 border-e border-line wide:w-list";

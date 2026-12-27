@@ -15,3 +15,14 @@ export const RunEndSchema = Schema.Struct({
   resetsAt: Schema.optionalKey(Schema.String),
   at: Schema.String,
 });
+
+/** What is left to go on with after the last turn, which the feed offers Continue for. */
+export const leftFields = {
+  /**
+   * Whether the due turn never started before the app last closed or the application left the line,
+   * so the feed offers Continue.
+   */
+  leftOver: Schema.Boolean,
+  /** Whether the last turn ended by itself with nothing for the person to answer (page-waits.ts). */
+  askedNothing: Schema.optionalKey(Schema.Literal(true)),
+};

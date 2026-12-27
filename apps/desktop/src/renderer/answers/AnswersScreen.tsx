@@ -2,11 +2,22 @@ import { useContext, useEffect, useState } from "react";
 import type { SavedAnswer } from "../../shared/answers.ts";
 import type { ApplyCalmBridge } from "../../shared/bridge.ts";
 import { type PageAddress, PageAddressContext } from "../frame/page-address.ts";
+import { useRead } from "../use-read.ts";
 import type { SettingsState } from "../use-settings.ts";
 import { type AnswerSaves, AnswersPages } from "./AnswersPages.tsx";
 import { SavedAnswers } from "./SavedAnswers.tsx";
 
-type Loaded = { readonly answers: readonly SavedAnswer[] } | { readonly failed: true } | undefined;
+type Loaded = { readonly answers: readonly SavedAnswer[] } | { readonly failed: true };
+
+async function readAnswers(): Promise<Loaded> {
+  try {
+    return { answers: await window.applycalm.listSavedAnswers() };
+  } catch (error) {
+    // The page says the answers were not read. The cause goes to the developer console.
+    console.error(error);
+    return { failed: true };
+  }
+}
 
 type Bridge = Pick<ApplyCalmBridge, "editSavedAnswer" | "removeSavedAnswer">;
 
@@ -48,35 +59,18 @@ export function AnswersScreen({
   readonly route: string;
   readonly state: SettingsState;
 }) {
-  const [loaded, setLoaded] = useState<Loaded>(undefined);
   const address = useContext(PageAddressContext);
   const [saving] = useState(() => answerSaves(window.applycalm, route, address));
   useEffect(() => saving.shown(), [saving]);
   // Root gives each address its own screen, so the answers are read again after each save.
-  useEffect(() => {
-    let current = true;
-    async function load(): Promise<void> {
-      try {
-        const answers = await window.applycalm.listSavedAnswers();
-        if (current) setLoaded({ answers });
-      } catch (error) {
-        // The page says the answers were not read. The cause goes to the developer console.
-        console.error(error);
-        if (current) setLoaded({ failed: true });
-      }
-    }
-    void load();
-    return () => {
-      current = false;
-    };
-  }, []);
+  const { loaded, again } = useRead(readAnswers);
   if (loaded === undefined || "failed" in loaded)
     return (
       <SavedAnswers
         route={route}
         state={state}
         answers={undefined}
-        readFailed={loaded !== undefined}
+        readAgain={loaded === undefined ? undefined : again}
       />
     );
   return (

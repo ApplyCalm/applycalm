@@ -6,6 +6,7 @@ import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AppFrame } from "../frame/AppFrame.tsx";
 import { SaveNotice } from "../frame/SaveNotice.tsx";
+import { ReadFailed } from "../ReadFailed.tsx";
 import type { SettingsState } from "../use-settings.ts";
 import { FollowDialog } from "./EmployerDialogs.tsx";
 import { EmployerJobs, type JobActions } from "./EmployerJobs.tsx";
@@ -55,18 +56,15 @@ function useJobActions(onStopped: () => void): JobActions & {
 
 function Employers({
   followed,
+  again,
   actions,
 }: {
   readonly followed: Followed;
+  readonly again: () => Promise<void>;
   readonly actions: JobActions;
 }) {
   const { t } = useTranslation();
-  if ("failed" in followed)
-    return (
-      <p role="alert" className="text-body text-danger">
-        {t("employers.readFailed")}
-      </p>
-    );
+  if ("failed" in followed) return <ReadFailed words={t("employers.readFailed")} again={again} />;
   const { employers } = followed;
   if (employers.length === 0)
     return (
@@ -94,7 +92,7 @@ export function EmployersScreen({
   readonly state: SettingsState;
 }) {
   const { t } = useTranslation();
-  const followed = useFollowed();
+  const { followed, again } = useFollowed();
   const follow = useRef<HTMLButtonElement>(null);
   // The button that was pressed goes with its employer, so the keyboard gets the page's own.
   const actions = useJobActions(() => follow.current?.focus());
@@ -126,7 +124,7 @@ export function EmployersScreen({
         )}
         <div ref={page} className="min-h-0 flex-1 page-scroll overflow-y-auto">
           <div className="mx-auto flex max-w-3xl flex-col gap-6 px-6 py-6">
-            {followed === undefined ? null : <Employers followed={followed} actions={actions} />}
+            {followed === undefined ? null : <Employers {...{ followed, again, actions }} />}
           </div>
         </div>
       </div>

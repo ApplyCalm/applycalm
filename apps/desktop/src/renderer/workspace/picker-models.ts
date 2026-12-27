@@ -160,6 +160,7 @@ function viewStatus(
     homeChanged: account.homeChanged,
     accountFolderChanged: account.accountFolderChanged,
     folderUnusable: account.folderUnusable,
+    changedAccount: account.changedAccount,
     codexFailed: account.failed,
     retry:
       account.retry || direct.retry || cliFailed

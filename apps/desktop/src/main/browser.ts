@@ -36,7 +36,8 @@ import { type KeptPages, type KeptTabs, keptTabs } from "./kept-tabs.ts";
 import { profilePages } from "./profile-pages.ts";
 import { serveFloating } from "./floating-tab.ts";
 import { type LiveTabs, tabsForPhone } from "./live-tabs.ts";
-import { serveAskedSite } from "./asked-site-ipc.ts";
+import { isForm } from "./form-page.ts";
+import { serveJobPages } from "./form-page-ipc.ts";
 import { serveFind } from "./page-find.ts";
 import { agentHas } from "./tab-driver.ts";
 import type { Workspace } from "./workspace.ts";
@@ -53,7 +54,8 @@ function serveNavigation(
   byPerson: ByPerson,
 ) {
   const { persons } = onShow;
-  serveAskedSite(window, workspace, onShow);
+  serveKeysTo(window, onShow);
+  serveJobPages(window, workspace, onShow, (tab, to) => byPerson(() => tab.open(to), { tab }));
   handle(window, CHANNELS.openPage, AddressTextSchema, async (typed) => {
     const address = addressToOpen(typed);
     if (address === undefined) return false;
@@ -191,6 +193,8 @@ export interface ServedBrowser {
   /** The first page of each set of tabs. */
   readonly pages: () => readonly WebContents[];
   readonly kept: KeptPages;
+  /** Whether a tab holds the form that a turn of the application worked on. */
+  readonly holdsForm: (application: number) => boolean;
   readonly liveTabs: LiveTabs;
   /** The shown tab's latest state, or null while the open application has no page. */
   readonly currentTab: () => TabState | null;
@@ -391,6 +395,7 @@ const keptPages = (
 ): KeptPages => ({
   room: tabs.room,
   waiting: tabs.waiting,
+  holders: tabs.holders,
   take: (application) => {
     tabs.take(application);
     follow();
@@ -455,7 +460,6 @@ export function serveBrowser(
     const picture = await now()?.picture();
     return picture === undefined || moves !== before ? null : picture;
   });
-  serveKeysTo(window, onShow);
   options.profiles.serve(profilePages({ ...onShow, states, byPerson }));
   const liveTabs = tabsForPhone({ window, tabs, states, points, byPerson, turned });
   looksSmall = serveFloating(window, liveTabs);
@@ -464,6 +468,7 @@ export function serveBrowser(
     tab: () => tabs.agents().page,
     pages: () => tabs.all().map((one) => one.page),
     kept: keptPages({ ...onShow, states }, options.turned),
+    holdsForm: (application) => isForm(tabs.of(application)?.page),
     liveTabs,
     currentTab: () => latest,
     openJob: onShow.open,

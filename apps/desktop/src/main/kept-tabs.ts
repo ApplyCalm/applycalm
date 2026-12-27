@@ -14,6 +14,8 @@ export interface KeptPages {
   readonly room: (application: number) => boolean;
   /** How many tabs hold a page that waits for the person, besides that of the one `running`. */
   readonly waiting: (running: number | undefined) => number;
+  /** The applications whose page those tabs hold, by their ids. */
+  readonly holders: (running: number | undefined) => readonly number[];
   /**
    * The page the person gives back with Hand back of `application`: the first one of the tabs the
    * pane shows with it open, which its turn then works in. None while the pane shows no tab.
@@ -191,6 +193,8 @@ export function keptTabs<T extends Tabs>(
 ): KeptTabs<T> {
   const { tabs, now, free, spent, add, leave } = shelf(sets, holds, opened);
   const { fits, of, nobodys, onShow } = tabsOf(tabs, whose, sets.profileOf);
+  const heldBeside = (running: number | undefined) =>
+    tabs.filter((one) => !free(one) && ownerOf(one) !== running);
   const next = (application: number) => {
     const suits = (one: T | undefined) => one !== undefined && free(one) && fits(one, application);
     return of(application) ?? (suits(now.agents) ? now.agents : tabs.find(suits));
@@ -232,10 +236,8 @@ export function keptTabs<T extends Tabs>(
     agentTabs: () => idsIn(now.agents, opened),
     room: (application) =>
       tabs.length <= MOST_KEPT || next(application) !== undefined || tabs.some(spent),
-    waiting: (running) => {
-      const held = tabs.filter((one) => !free(one));
-      return held.filter((one) => ownerOf(one) !== running).length;
-    },
+    waiting: (running) => heldBeside(running).length,
+    holders: (running) => [...new Set(heldBeside(running).flatMap((one) => ownerOf(one) ?? []))],
     // One more than the app keeps is better than a form lost, for the person's page as here.
     take: (application) => {
       const taken = next(application) ?? add(application);

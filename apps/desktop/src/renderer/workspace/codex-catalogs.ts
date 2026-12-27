@@ -17,6 +17,8 @@ export interface AccountStatus {
   readonly homeChanged: boolean;
   readonly accountFolderChanged: boolean;
   readonly folderUnusable: boolean;
+  /** The account the person added whose folder changed, or null when none of those did. */
+  readonly changedAccount: string | null;
   /** Whether a check failed for a reason Codex's own folder doesn't explain. */
   readonly failed: boolean;
   readonly retry: (() => void) | undefined;
@@ -42,6 +44,20 @@ function useViews(catalogs: Catalogs, sources: readonly Source[]) {
     return view === undefined ? [] : [[id, view] as const];
   });
   return { viewOf, shown: { ...catalogs, ...Object.fromEntries(shown) } };
+}
+
+/** What is wrong with the folders of `accounts`, and which added one has the change. */
+function foldersOf(accounts: readonly Source[], viewOf: (id: string) => CodexView | undefined) {
+  const at = (status: ReturnType<typeof modelsStatus>) =>
+    accounts.find(({ id }) => modelsStatus(viewOf(id) ?? "loading") === status);
+  const [home, folder] = [at("homeChanged"), at("accountFolderChanged")];
+  const changed = home ?? folder;
+  return {
+    homeChanged: home !== undefined,
+    accountFolderChanged: folder !== undefined,
+    folderUnusable: at("folderUnusable") !== undefined,
+    changedAccount: changed === undefined ? null : setupOf(changed.id),
+  };
 }
 
 /** Read only accounts the person uses, browses or has starred. Retry empty checks on reopening. */
@@ -98,9 +114,7 @@ export function useCatalogs(
       codex,
       firstRead: accounts.some(({ id }) => viewOf(id) === undefined),
       checking: accounts.some(({ id }) => (catalogs[id] ?? "loading") === "loading"),
-      homeChanged: readings.some((view) => modelsStatus(view) === "homeChanged"),
-      accountFolderChanged: readings.some((view) => modelsStatus(view) === "accountFolderChanged"),
-      folderUnusable: readings.some((view) => modelsStatus(view) === "folderUnusable"),
+      ...foldersOf(accounts, viewOf),
       failed: readings.some((view) => modelsStatus(view) === "failed"),
       retry: failed.length ? retry : undefined,
     };

@@ -74,6 +74,7 @@ import { parsePhones, PHONE_CHANNELS } from "../shared/phones.ts";
 import { parseMatchedIds, parseThreadStates } from "../shared/threads.ts";
 import { parseBackupChoice } from "../shared/backup.ts";
 import { cvChoiceCalls } from "./cv-choice.ts";
+import { formCalls } from "./form-calls.ts";
 import { lineBridge } from "./line.ts";
 import { profilesBridge } from "./browser-profiles.ts";
 import { providerCalls } from "./provider-calls.ts";
@@ -100,7 +101,7 @@ const bridge: ApplyCalmBridge & FollowUpBridge & ScoutBridge = {
   closeTab: (id) => done(CHANNELS.closeTab, id),
   setTabLook: (look) => done(CHANNELS.setTabLook, look),
   pictureTab: async () => parsePicture(await ipcRenderer.invoke(CHANNELS.pictureTab)) ?? undefined,
-  reviewForm: (application) => answeredTrue(CHANNELS.reviewForm, application),
+  ...formCalls,
   findOnPage: (ask) => done(CHANNELS.findOnPage, ask),
   stopFind: (toPage) => answeredTrue(CHANNELS.stopFind, toPage),
   onPageFind: (listener) => {
@@ -259,8 +260,6 @@ const bridge: ApplyCalmBridge & FollowUpBridge & ScoutBridge = {
     parseDocumentText(await ipcRenderer.invoke(CHANNELS.jobDocument, ask)),
   jobPicture: async (ask) =>
     parsePictureAddress(await ipcRenderer.invoke(CHANNELS.jobPicture, ask)),
-  formPicture: async (ask) =>
-    parsePictureAddress(await ipcRenderer.invoke(CHANNELS.formPicture, ask)),
   moveApplication: (move) => answeredTrue(CHANNELS.moveApplication, move),
   undoArchive: (application) => answeredTrue(CHANNELS.undoArchive, application),
   renameApplication: (input) => done(CHANNELS.renameApplication, input),

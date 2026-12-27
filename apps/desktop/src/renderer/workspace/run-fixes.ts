@@ -13,7 +13,11 @@ export type Fix =
   | { readonly kind: "agent" }
   | { readonly kind: "menu" }
   /** The page that adds a CV. */
-  | { readonly kind: "addCv" };
+  | { readonly kind: "addCv" }
+  /** My profile, where an entry's use in CVs is turned off. */
+  | { readonly kind: "profile" }
+  /** A new application, which takes the job's link. */
+  | { readonly kind: "newJob" };
 
 interface Ended {
   /** Whether the agent menu is on the page. An import runs with the agent Settings names. */
@@ -27,6 +31,12 @@ type FixesOf = (ended: Ended) => readonly Fix[];
 const AGENT: Fix = { kind: "agent" };
 const onlyAgent: FixesOf = () => [AGENT];
 const onlyMenu: FixesOf = () => [{ kind: "menu" }];
+const NEW_JOB: Fix = { kind: "newJob" };
+const newJob: FixesOf = () => [NEW_JOB];
+const agentOrNewJob: FixesOf = () => [AGENT, NEW_JOB];
+/** A link settles it at once, and another agent can search. */
+const newJobOrAgent: FixesOf = () => [NEW_JOB, AGENT];
+const profile: FixesOf = () => [{ kind: "profile" }];
 /** The person's own Codex, whose page has Add account: a new account starts with a clean folder. */
 const ownCodex: FixesOf = () => [{ kind: "open", provider: "codex" }, AGENT];
 /** The page of the account that ran, which says what became of it. */
@@ -72,12 +82,18 @@ const FIXES: Partial<Record<RunEnd | RefusedReason, FixesOf>> = {
   modelNotListed: onlyMenu,
   piPictures: onlyMenu,
   picturesUnsupported: onlyMenu,
-  // These agents can't search for this job, and another one can.
-  cliLink: onlyAgent,
-  piLink: onlyAgent,
-  tinyfishKey: onlyAgent,
-  openCodeSearch: onlyAgent,
-  noResults: onlyAgent,
+  codexError: onlyAgent,
+  excludedCv: profile,
+  excludedCvCard: profile,
+  savedCvGone: newJob,
+  noPage: newJob,
+  notPublic: newJob,
+  // These agents can't search for this job. Another one can, and a link needs no search.
+  cliLink: newJobOrAgent,
+  piLink: newJobOrAgent,
+  tinyfishKey: agentOrNewJob,
+  openCodeSearch: agentOrNewJob,
+  noResults: agentOrNewJob,
 };
 
 export function fixesOf(reason: RunEnd | RefusedReason, ended: Ended): readonly Fix[] {

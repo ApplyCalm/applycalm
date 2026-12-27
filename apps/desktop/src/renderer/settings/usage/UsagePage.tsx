@@ -33,6 +33,7 @@ import { UsagePrices } from "./UsagePrices.tsx";
 import { UsageProviders } from "./UsageProviders.tsx";
 import { UsageSummary } from "./UsageSummary.tsx";
 import type { Named, Speak } from "./usage-words.ts";
+import { ReadFailed } from "../../ReadFailed.tsx";
 import { type ReadUsage, type UsageActions, useUsage } from "./use-usage.ts";
 import { type UsageView, useUsageView } from "./view.ts";
 
@@ -176,7 +177,7 @@ export function UsagePage({ visible, settings, actions }: UsagePageProps) {
   const { t } = useTranslation();
   const speak = { t, locale: useLocale(), language: settings.language };
   const { view, change } = useUsageView();
-  const read = useUsage(actions, view.days, visible);
+  const { state: read, again } = useUsage(actions, view.days, visible);
   const [model, setModel] = useState<ModelOf | null>(null);
   const accounts = [...(settings.codexAccounts ?? []), ...(settings.setups ?? [])];
   const section = (content: ReactNode) => (
@@ -187,9 +188,7 @@ export function UsagePage({ visible, settings, actions }: UsagePageProps) {
   if (read === "reading") return section(null);
   if (read === "failed")
     return section(
-      <p role="alert" className="px-4 py-3 text-small text-danger">
-        {t("usage.readFailed")}
-      </p>,
+      <ReadFailed small words={t("usage.readFailed")} again={again} className="px-4 py-3" />,
     );
   const shown =
     view.measure === "limits"

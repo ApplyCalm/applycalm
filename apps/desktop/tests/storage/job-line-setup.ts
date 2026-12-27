@@ -46,6 +46,7 @@ export function lineOf(workspace: Workspace, change: Partial<LineOptions> = {}) 
     kept: {
       room: (application) => !full.has(application),
       waiting: (running) => (running === undefined ? 6 : 5),
+      holders: () => [41, 42],
     },
     changed: () => undefined,
     failed: (error) => failures.push(error),

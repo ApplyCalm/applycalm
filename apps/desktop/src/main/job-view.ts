@@ -3,11 +3,12 @@ import { languageGoingOut } from "@applycalm/core/fit";
 import { keptFormPictures } from "@applycalm/core/form-pictures";
 import { limitEnd, limitLapsed } from "@applycalm/core/limit-waits";
 import { limitYesOf } from "@applycalm/core/limit-yes";
-import { sinceCard } from "@applycalm/core/page-waits";
+import { askedNothing, sinceCard } from "@applycalm/core/page-waits";
 import type { JobView } from "../shared/job.ts";
 import { linkOnly } from "../shared/shown-agent.ts";
 import { listedOf } from "./applications-view.ts";
 import { withAshbyMarked } from "./ashby-form.ts";
+import { formGone } from "./form-page.ts";
 import { tailoredView } from "./cv-approve.ts";
 import { familyView } from "./family-view.ts";
 import type { JobServices } from "./job-ipc.ts";
@@ -88,6 +89,7 @@ export async function jobView(services: JobServices, id: number): Promise<JobVie
     ...(twoModels === undefined ? {} : { twoModels }),
     ...runs.activity(id),
     ...dueShown(stored, runs.touched(id), place),
+    ...(askedNothing(stored.runs) ? { askedNothing: true as const } : {}),
     goingOn: runs.goingOn(id),
     ...(stored.needs === undefined ? {} : { needs: stored.needs }),
     ...(await limitShown(services, stored)),
@@ -97,6 +99,7 @@ export async function jobView(services: JobServices, id: number): Promise<JobVie
     canClear: stored.canClear,
     ...(stored.answerFiles.length === 0 ? {} : { answerFiles: stored.answerFiles }),
     takesPictures: stored.takesPictures,
+    ...formGone(stored.runs, () => services.holdsForm(id)),
     formPictures: await keptFormPictures(files.folder, id),
     heldOpen,
     heldWaiting,

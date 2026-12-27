@@ -11,8 +11,8 @@ import { HelperSchema } from "./helpers.ts";
 import { ApprovalEventSchema, askFields } from "./approvals.ts";
 import { DownloadEventSchema } from "./download-event.ts";
 import { BroughtSchema, FamilySchema, TwoModelsOfferSchema } from "./forks.ts";
-import { FormEventSchema } from "./sent-form.ts";
-import { RunEndSchema } from "./run-end.ts";
+import { FormEventSchema, readyFormFields } from "./sent-form.ts";
+import { leftFields, RunEndSchema } from "./run-end.ts";
 import { clearFields, MessageNames, ShownFilesSchema, ShownMessageSchema } from "./job-message.ts";
 import { LookedAtSchema } from "./looked-at.ts";
 import { SENT_MAX } from "./sent-job.ts";
@@ -486,11 +486,7 @@ export const JobViewSchema = Schema.Struct({
   fillDue: Schema.Boolean,
   /** Whether any turn is due, which Try again starts while no turn works. */
   turnDue: Schema.Boolean,
-  /**
-   * Whether the due turn never started before the app last closed or the application left the line,
-   * so the feed offers Continue.
-   */
-  leftOver: Schema.Boolean,
+  ...leftFields,
   /** Whether the application waits in the line for its turn (shared/waiting-line.ts). */
   waitsInLine: Schema.optionalKey(Schema.Literal(true)),
   /** When the application goes on by itself, as its usage limit has reset by then (shared/limits.ts). */
@@ -513,11 +509,7 @@ export const JobViewSchema = Schema.Struct({
   ),
   /** Whether a message or an answer may hold a file now: the job, route and site are ready. */
   takesPictures: Schema.Boolean,
-  /**
-   * Where each picture the app kept of a form handed over as ready is: its run, and how many
-   * handoffs came before it in the run.
-   */
-  formPictures: Schema.Array(Schema.Struct({ run: Schema.Int, handoff: Schema.Int })),
+  ...readyFormFields,
   /** The ids of the forms its tabs hold, or Send it let go and that have not reached their site. */
   heldOpen: Schema.Array(Schema.String),
   /**

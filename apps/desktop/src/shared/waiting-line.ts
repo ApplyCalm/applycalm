@@ -19,6 +19,8 @@ const WaitingLineSchema = Schema.Struct({
   running: Schema.NullOr(ApplicationIdSchema),
   /** How many open pages wait for the person, which is why one more may have no room. */
   pages: Schema.Number,
+  /** The applications whose pages those are, once one that waits has no room. */
+  holders: Schema.optionalKey(Schema.Array(ApplicationIdSchema)),
   /** Those that wait, the next to start first. */
   entries: Schema.Array(LineEntrySchema),
 });

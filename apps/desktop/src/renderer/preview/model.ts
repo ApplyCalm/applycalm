@@ -288,6 +288,10 @@ export type FeedItem =
       readonly picture?: { readonly run: number; readonly handoff: number };
       /** The form waits on this card, so its Review the form is the main action. */
       readonly waits?: true;
+      /** Its form was sent, or may have been, so the card only keeps what was filled. */
+      readonly sent?: "yes" | "maybe";
+      /** Its page is gone with all that was filled. `fills`: a press has the agent fill it again. */
+      readonly gone?: "fills" | "stays";
     }
   /** The site a job link's turn asks the person to sign in to, as ApplyCalm's tab names it. */
   | { readonly kind: "signIn"; readonly at: Date; readonly site: string }
