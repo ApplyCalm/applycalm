@@ -22,6 +22,8 @@ interface FieldProps extends Pick<
   readonly wrong?: boolean;
   /** What the keyboard's own button does, for a text of one line. */
   readonly onSubmit?: () => void;
+  /** What that button says: that it sends the text, unless it only puts the keyboard away. */
+  readonly enter?: "go" | "done";
   /** A code or an address, which is read from left to right in every language. */
   readonly code?: boolean;
   /** For a name, which takes one line. */
@@ -32,7 +34,7 @@ interface FieldProps extends Pick<
 
 /** A field for a text of any length, which grows with it. */
 export function Field(props: FieldProps) {
-  const { label, onChange, wrong = false, onSubmit, ...rest } = props;
+  const { label, onChange, wrong = false, onSubmit, enter = "go", ...rest } = props;
   const { code = false, short = false, onPage = false, ...input } = rest;
   const colours = useColours();
   const direction = useDirection();
@@ -41,7 +43,7 @@ export function Field(props: FieldProps) {
       {...input}
       {...(onSubmit === undefined
         ? {}
-        : { submitBehavior: "blurAndSubmit", returnKeyType: "go", onSubmitEditing: onSubmit })}
+        : { submitBehavior: "blurAndSubmit", returnKeyType: enter, onSubmitEditing: onSubmit })}
       accessibilityLabel={label}
       multiline
       // An iPhone moves the page to the caret only for a field that does not scroll by itself.

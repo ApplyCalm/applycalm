@@ -144,7 +144,8 @@ export const CvPageAsked = Schema.Struct({
 });
 export type CvPageAsked = typeof CvPageAsked.Type;
 
-const PagePicture = Schema.Struct({
+/** A page of a PDF as a picture. */
+export const PagePicture = Schema.Struct({
   /** How many pages the PDF has, which can be more than a phone sees. */
   pages: Schema.Int,
   /** The picture's size in its own pixels. */
@@ -254,7 +255,12 @@ export const PhoneJob = Schema.Struct({
   maybeSent: Schema.optionalKey(Schema.Struct({ site: Schema.String })),
   /** Why the agent's last turn ended, once it did, and what the agent or its provider said. */
   ended: Schema.NullOr(
-    Schema.Struct({ reason: Schema.String, said: Schema.optionalKey(Schema.String) }),
+    Schema.Struct({
+      reason: Schema.String,
+      said: Schema.optionalKey(Schema.String),
+      /** When the usage limit it ended at resets, where the agent said it. */
+      resetsAt: Schema.optionalKey(Schema.String),
+    }),
   ),
   /** Whether the approved CV's PDF can be asked for, which is always ApplyCalm's. */
   cvSaved: Schema.Boolean,

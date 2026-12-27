@@ -1,7 +1,7 @@
 // The tabs of the phone's own bar, in their order from the start. A new tab is one more name here,
 // with its icon, its title and its screens in PhoneTabs.tsx.
 
-export const TABS = ["needsYouTab", "applicationsTab", "settingsTab"] as const;
+export const TABS = ["needsYouTab", "applicationsTab", "cvsTab", "settingsTab"] as const;
 export type Tab = (typeof TABS)[number];
 
 /** The tab of `name`, which the phone's own bar reports as text. */

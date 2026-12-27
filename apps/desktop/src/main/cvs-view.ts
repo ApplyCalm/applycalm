@@ -7,10 +7,27 @@ import {
   type StoredEntry,
   type StoredProfile,
 } from "@applycalm/core/profile";
+import type { FontFile } from "@applycalm/resume-engine/print";
 import { Effect } from "effect";
 import type { i18n } from "i18next";
 import type { CvRow } from "../shared/cvs.ts";
 import { cvWords, printableCv } from "./cv-printable.ts";
+import type { Workspace } from "./workspace.ts";
+
+/** What the CVs page reads its CVs from, and draws each sheet with. */
+export interface CvsSources {
+  readonly workspace: Workspace;
+  /** The workspace's folder, which holds each CV's own file. */
+  readonly folder: string;
+  /** The main process's messages, which hold each CV language's words. */
+  readonly messages: i18n;
+  /** The CV faces from the folder the build put them in. */
+  readonly faces: () => Promise<FontFile[]>;
+  /** Reports a file that stayed behind once its CV is gone. */
+  readonly failed: (error: unknown) => void;
+  /** The folder of the hidden page that draws a PDF for a phone. */
+  readonly drawing: string;
+}
 
 interface Sources {
   readonly profile: StoredProfile | undefined;

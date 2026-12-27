@@ -1,0 +1,90 @@
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+import { Keyboard, View } from "react-native";
+import { Button } from "../../parts/Button.tsx";
+import { Field } from "../../parts/Field.tsx";
+import { Outside } from "../../parts/Outside.tsx";
+import { Quoted } from "../../parts/Quoted.tsx";
+import { Said } from "../../parts/Said.tsx";
+import { useEndOfTyping, useOverKeyboard } from "../../parts/use-over-keyboard.ts";
+import { Words } from "../../parts/Words.tsx";
+import { SPACE } from "../../theme/tokens.ts";
+
+interface TextPartProps {
+  readonly label: string;
+  readonly hint?: string;
+  readonly value: string;
+  /** One line, whose keyboard ends the typing. */
+  readonly short?: boolean;
+  readonly maxLength?: number;
+  readonly editable: boolean;
+  /** Why it cannot be saved like this. */
+  readonly problem?: string | undefined;
+  /** What the computer has now, where the person changed it too. */
+  readonly theirs?: string | undefined;
+  readonly onChange: (text: string) => void;
+}
+
+/** A pasted text can bring line breaks into a part that prints on one line. */
+const onOneLine = (text: string) => text.replaceAll(/\s*[\r\n]+\s*/g, " ");
+
+/** One text of the CV under its name, which the page keeps over the keyboard while it is typed. */
+export function TextPart(props: TextPartProps) {
+  const { label, hint, value, short = false, maxLength, editable, problem, theirs } = props;
+  const { onChange } = props;
+  const { t } = useTranslation();
+  const { part, onLayout, typing } = useOverKeyboard();
+  const [typed, setTyped] = useState(false);
+  useEndOfTyping(typing);
+  const turn = (on: boolean) => {
+    setTyped(on);
+    (on ? typing.onFocus : typing.onBlur)();
+  };
+  return (
+    <View ref={part} collapsable={false} onLayout={onLayout} style={{ gap: SPACE.s }}>
+      <Outside>
+        <Words size="small" weight="strong" tone="inkMuted">
+          {label}
+        </Words>
+      </Outside>
+      <Field
+        label={label}
+        {...(hint === undefined ? {} : { accessibilityHint: hint })}
+        {...(maxLength === undefined ? {} : { maxLength })}
+        {...(short ? { onSubmit: () => Keyboard.dismiss(), enter: "done" as const } : {})}
+        onPage
+        short={short}
+        editable={editable}
+        value={value}
+        wrong={problem !== undefined}
+        onFocus={() => turn(true)}
+        onBlur={() => turn(false)}
+        onChange={(text) => onChange(short ? onOneLine(text) : text)}
+      />
+      {problem === undefined ? null : (
+        <Outside>
+          <Said size="small" tone="danger">
+            {problem}
+          </Said>
+        </Outside>
+      )}
+      {hint === undefined ? null : (
+        <Outside>
+          <Words size="meta" tone="inkMuted">
+            {hint}
+          </Words>
+        </Outside>
+      )}
+      {typed && !short ? (
+        <Button label={t("job.cv.typed")} onPress={() => Keyboard.dismiss()} />
+      ) : null}
+      {theirs === undefined ? null : <Theirs text={theirs} />}
+    </View>
+  );
+}
+
+/** What the computer has of a part that the person changed here too. */
+export function Theirs({ text }: { readonly text: string }) {
+  const { t } = useTranslation();
+  return <Quoted onPage title={t("cvs.theirs")} text={text === "" ? t("cvs.theirsEmpty") : text} />;
+}

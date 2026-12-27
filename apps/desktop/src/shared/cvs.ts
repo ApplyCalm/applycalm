@@ -1,4 +1,5 @@
 // The person's CVs as the main process lists them for the CVs page (PRD, Screens).
+import { CV_NAME_MAX, CV_SUMMARY_MAX, CV_TITLE_MAX } from "@applycalm/core/phone-link/cvs";
 import { CV_TEMPLATES } from "@applycalm/resume-engine/templates";
 import { Schema } from "effect";
 import { PrintableCvSchema } from "./cv-sheet.ts";
@@ -31,10 +32,6 @@ const CvRowSchema = Schema.Struct({
 });
 export type CvRow = typeof CvRowSchema.Type;
 
-/** What a CV says of itself, bounded as a CV import bounds it, so any saved CV fits. */
-export const CV_NAME_MAX = 100;
-export const CV_TITLE_MAX = 200;
-export const CV_SUMMARY_MAX = 2000;
 const Text = (max: number) => Schema.String.check(Schema.isMaxLength(max));
 const Id = Text(20).check(Schema.isPattern(/^\d+$/));
 

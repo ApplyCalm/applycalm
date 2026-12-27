@@ -1,5 +1,8 @@
 // The one connection and the one set of choices of this app, on the phone's own safe.
 import { ApplicationList } from "./jobs/application-list.ts";
+import { CvCovers } from "./jobs/cv-covers.ts";
+import { CvDesk } from "./jobs/cv-desk.ts";
+import { CvList } from "./jobs/cv-list.ts";
 import { JobDesk } from "./jobs/desk.ts";
 import { LinePresses } from "./jobs/line-presses.ts";
 import type { Clock } from "./link/clock.ts";
@@ -23,6 +26,9 @@ export const link = new PhoneLink({ crypto: phoneCrypto, clock }, safeBox("compu
 export const landing = new Landing(clock);
 export const desk = new JobDesk(link);
 export const applicationList = new ApplicationList(link, clock);
+export const cvList = new CvList(link);
+export const cvDesk = new CvDesk(link);
+export const cvCovers = new CvCovers(link.ask);
 export const linePresses = new LinePresses(link);
 export const liveTabs = new LiveTabs(link, clock);
 const cut = new Set<number>();

@@ -1,0 +1,178 @@
+// One CV of the person's on the phone: read, changed, and never saved over a change on the computer
+// that the phone has not shown. The test plays the computer.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { FIRST_CALLS } from "@applycalm/core/phone-link/messages";
+import { typing } from "../../src/jobs/cv-draft.ts";
+import { OpenCv } from "../../src/jobs/open-cv.ts";
+import { here, LIMIT } from "../link/phone-here.ts";
+import { until } from "../link/test-computer.ts";
+import { allowed, answers, comesBack, FILE, MAPS, openedCv } from "./cv-here.ts";
+import { callsOf, callTo, refuse } from "./open-here.ts";
+
+const NEXT = { ...MAPS, mark: "b".repeat(64) };
+const types = (cv: OpenCv, title: string) => {
+  cv.edit();
+  const { draft } = cv.shown();
+  assert.ok(draft !== undefined);
+  cv.write(typing(draft, { title }));
+};
+
+void test("a save sends the form and its mark, and then shows the CV as it is now", LIMIT, () =>
+  openedCv(async ({ guest, cv, shown }) => {
+    types(cv, "Teacher");
+    void cv.save();
+    assert.equal(cv.shown().sending, "save");
+    // A second press while the first is under way sends nothing.
+    void cv.save();
+    const { choices: _choices, usedBy: _used, ...form } = MAPS;
+    assert.deepEqual(await answers(guest, ["saveCv", 1], "done"), { ...form, title: "Teacher" });
+    await answers(guest, ["cvToEdit", 2], { ...NEXT, title: "Teacher" });
+    const now = await shown(({ sending }) => sending === undefined);
+    assert.deepEqual([now.told, now.draft, now.cv?.title], ["saved", undefined, "Teacher"]);
+    assert.equal(callsOf(guest, "saveCv").length, 1);
+  }),
+);
+
+void test("a CV that changed on the computer is not saved over, and the typing stays", LIMIT, () =>
+  openedCv(async ({ guest, cv, shown }) => {
+    types(cv, "Teacher");
+    void cv.save();
+    await answers(guest, ["saveCv", 1], "changedSince");
+    await answers(guest, ["cvToEdit", 2], { ...NEXT, title: "Map maker", summary: "New." });
+    const now = await shown(({ sending }) => sending === undefined);
+    assert.equal(now.told, "changedSince");
+    assert.deepEqual([now.draft?.form.title, now.draft?.form.summary], ["Teacher", "New."]);
+    assert.deepEqual(now.draft?.theirs, { title: "Map maker" });
+    void cv.save();
+    const again = (await callTo(guest, "saveCv", 2)).input;
+    assert.deepEqual(again, {
+      id: "4",
+      name: "Maps",
+      language: "en",
+      title: "Teacher",
+      summary: "New.",
+      entries: ["1"],
+      skillOrder: [],
+      template: "modern",
+      mark: NEXT.mark,
+    });
+  }),
+);
+
+void test(
+  "a CV read again under an open form leaves the form and its mark as they were",
+  LIMIT,
+  () =>
+    openedCv(async ({ at, cv, shown }) => {
+      types(cv, "Teacher");
+      const guest = await comesBack(at);
+      await answers(guest, ["cvToEdit", 1], { ...NEXT, title: "Map maker" });
+      await shown((now) => now.cv?.mark === NEXT.mark);
+      void cv.save();
+      const { input } = await callTo(guest, "saveCv");
+      assert.ok(JSON.stringify(input).includes(MAPS.mark));
+    }),
+);
+
+void test(
+  "a save whose answer was lost is told from the CV once it is read again",
+  LIMIT,
+  async () => {
+    const ends = [
+      ["saved", { ...NEXT, title: "Teacher" }],
+      ["notArrived", MAPS],
+      ["changedSince", { ...NEXT, title: "Map maker" }],
+    ] as const;
+    for (const [told, now] of ends)
+      await openedCv(async ({ at, guest, cv, shown }) => {
+        types(cv, "Teacher ");
+        void cv.save();
+        await callTo(guest, "saveCv");
+        const back = comesBack(at);
+        await shown((one) => one.told === "lost" && one.old && one.sending === "save");
+        await answers(await back, ["cvToEdit", 1], now);
+        const end = await shown(({ sending }) => sending === undefined);
+        assert.equal(end.told, told);
+        assert.equal(end.draft === undefined, told === "saved");
+      });
+  },
+);
+
+void test("the file employers get is chosen by the mark of the CV on show", LIMIT, () =>
+  openedCv(async ({ guest, cv, shown }) => {
+    void cv.send(false);
+    assert.deepEqual(await answers(guest, ["chooseCvSent", 1], "done"), {
+      id: "4",
+      own: false,
+      mark: MAPS.mark,
+    });
+    await answers(guest, ["cvToEdit", 2], { ...NEXT, file: { ...FILE, goes: false } });
+    const now = await shown(({ sending }) => sending === undefined);
+    assert.deepEqual([now.told, now.cv?.file?.goes], [undefined, false]);
+    void cv.send(true);
+    await answers(guest, ["chooseCvSent", 2], "changedSince");
+    await answers(guest, ["cvToEdit", 3], MAPS);
+    await shown(({ told }) => told === "changedSince");
+  }),
+);
+
+void test("a CV the person removes is gone, and one they did not remove stays", LIMIT, () =>
+  openedCv(async ({ guest, cv, shown }) => {
+    void cv.remove();
+    await refuse(guest, await callTo(guest, "removeCv"));
+    await answers(guest, ["cvToEdit", 2], MAPS);
+    assert.equal((await shown(({ sending }) => sending === undefined)).told, "notTaken");
+    types(cv, "Teacher");
+    void cv.remove();
+    assert.deepEqual(await answers(guest, ["removeCv", 2], "done"), { id: "4", mark: MAPS.mark });
+    await answers(guest, ["cvToEdit", 3], null);
+    const now = await shown(({ sending }) => sending === undefined);
+    assert.deepEqual([now.end, now.cv, now.draft], ["removed", undefined, undefined]);
+  }),
+);
+
+void test("a CV removed on the computer meanwhile says so", LIMIT, () =>
+  openedCv(async ({ guest, cv, shown }) => {
+    void cv.send(false);
+    await answers(guest, ["chooseCvSent", 1], "gone");
+    await answers(guest, ["cvToEdit", 2], null);
+    assert.equal((await shown(({ sending }) => sending === undefined)).end, "gone");
+  }),
+);
+
+void test("a form nobody changed sends nothing, and one the person drops is gone", LIMIT, () =>
+  openedCv(async ({ guest, cv }) => {
+    cv.edit();
+    void cv.save();
+    assert.equal(cv.shown().draft, undefined);
+    types(cv, "Teacher");
+    cv.drop();
+    assert.equal(cv.shown().draft, undefined);
+    assert.equal(callsOf(guest, "saveCv").length, 0);
+  }),
+);
+
+void test("the person hears why a CV did not open, and can ask again", LIMIT, () =>
+  here(async (at) => {
+    const guest = await allowed(at);
+    const cv = new OpenCv("4", at.link);
+    at.link.listen(cv.follow);
+    cv.listen(() => undefined);
+    await refuse(guest, await callTo(guest, "cvToEdit"));
+    await until(() => cv.shown().trouble === "failed");
+    cv.look();
+    await answers(guest, ["cvToEdit", 2], MAPS);
+    await until(() => cv.shown().cv?.name === "Maps");
+    assert.equal(cv.shown().trouble, undefined);
+  }),
+);
+
+void test("a computer from before the CVs on a phone says so", LIMIT, () =>
+  here(async (at) => {
+    await allowed(at, FIRST_CALLS);
+    const cv = new OpenCv("4", at.link);
+    cv.listen(() => undefined);
+    await until(() => cv.shown().trouble === "updateComputer");
+  }),
+);

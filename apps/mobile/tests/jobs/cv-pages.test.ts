@@ -142,3 +142,21 @@ void test("a phone shows twenty pages and says that there are more", LIMIT, asyn
   await until(() => pages.shown().pictures.get(1));
   assert.deepEqual([pages.shown().count, pages.shown().more], [20, true]);
 });
+
+void test(
+  "the pages of a CV as it is saved are asked for by the CV and its file",
+  LIMIT,
+  async () => {
+    const heard: unknown[] = [];
+    const pages = new CvPages(
+      (name, input) => {
+        heard.push([name, input]);
+        return Promise.resolve({ state: "done", value: "gone" });
+      },
+      { id: "4", own: true },
+    );
+    pages.want([1]);
+    await until(() => pages.shown().none === "gone");
+    assert.deepEqual(heard, [["cvPicture", { id: "4", own: true, page: 1 }]]);
+  },
+);

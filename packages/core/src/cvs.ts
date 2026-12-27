@@ -149,6 +149,14 @@ const readCvs = (which: "saved" | "every") =>
 /** The person's CVs: the last used first, then those never used, the last changed first. */
 export const listCvs = readCvs("saved");
 
+/** The ids of the applications that name CV `id`. */
+export const usersOfCv = (id: number) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const rows = yield* sql<{ id: number }>`SELECT id FROM applications WHERE cv_id = ${id}`;
+    return new Set(rows.map((row) => row.id));
+  });
+
 /**
  * The person's CVs and those they removed that an application still names (remove-cv.ts). Only what
  * reads the CV of one application takes these.

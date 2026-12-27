@@ -1,8 +1,9 @@
 // The one list of what a phone the person allowed may ask of this computer (ARCHITECTURE §8). Each
-// call runs what the app's own page runs, with the same schema on its input, but for four:
-// `cvPage` draws a page of the PDF, `listApplications` says after which row its part begins,
-// `startJob` takes a link alone, so the person's own agent for new applications works on it, and
-// `renamePhone` changes the name that Settings shows for the phone that asks, and for no other.
+// call runs what the app's own page runs, with the same schema on its input, but for these:
+// `cvPage` and `cvPicture` draw a page of a PDF, `listApplications` says after which row its part
+// begins, `startJob` takes a link alone, so the person's own agent for new applications works on it,
+// `renamePhone` changes the name that Settings shows for the phone that asks, and for no other, and
+// `saveCv`, `chooseCvSent` and `removeCv` name what the phone showed of the CV, or change nothing.
 //
 // Those on a tab need a phone that holds it (phone-live.ts), and Send it sends a form the person
 // reads there. None of them deletes an application, searches for a job, picks an agent, or changes
@@ -19,6 +20,7 @@ import { parseListedApplications } from "../shared/applications.ts";
 import { CHANNELS } from "../shared/bridge.ts";
 import { parseSavedPdf } from "../shared/cv-sheet.ts";
 import { CvSwitchesSchema } from "../shared/cv-ask.ts";
+import { parseCvRows } from "../shared/cvs.ts";
 import {
   ApplicationIdSchema,
   CvRevision,
@@ -29,7 +31,7 @@ import {
 import { LINE_CHANNELS } from "../shared/waiting-line.ts";
 import { type Asker, Refused } from "./asker.ts";
 import { type JobRead, phoneJob, type TabsNow } from "./phone-job.ts";
-import { phoneList } from "./phone-list.ts";
+import { phoneCvList, phoneList } from "./phone-list.ts";
 import type { PhoneSeat } from "./phone-seat.ts";
 
 /** What the phone's view is read from, besides the page's answer. */
@@ -75,6 +77,14 @@ interface Listed {
 export const CV_PAGE = "phone:cvPage";
 export const START_LINK = "phone:startJob";
 export const RENAME_PHONE = "phone:rename";
+/** Those on the person's own CVs, which phone-cvs.ts carries out. */
+export const PHONE_CVS = {
+  open: "phone:cvToEdit",
+  picture: "phone:cvPicture",
+  save: "phone:saveCv",
+  send: "phone:chooseCvSent",
+  remove: "phone:removeCv",
+} satisfies Record<string, string>;
 
 /** The phone's Mark as applied. It moves an application nowhere else, so it archives none. */
 const MarkApplied = Schema.Struct({
@@ -160,6 +170,15 @@ const LISTED: ReadonlyMap<CallName, Listed> = new Map<CallName, Listed>([
   ],
   ["startJob", { channel: START_LINK }],
   ["renamePhone", { channel: RENAME_PHONE }],
+  [
+    "listCvs",
+    { channel: CHANNELS.listCvs, bare: true, told: (answer) => phoneCvList(parseCvRows(answer)) },
+  ],
+  ["cvToEdit", { channel: PHONE_CVS.open }],
+  ["cvPicture", { channel: PHONE_CVS.picture }],
+  ["saveCv", { channel: PHONE_CVS.save }],
+  ["chooseCvSent", { channel: PHONE_CVS.send }],
+  ["removeCv", { channel: PHONE_CVS.remove }],
   ["answerQuestion", { channel: CHANNELS.answerQuestion }],
   ["answerSite", { channel: CHANNELS.answerSite, only: FirstSiteAnswer }],
   ["openAskedSite", { channel: CHANNELS.openAskedSite }],

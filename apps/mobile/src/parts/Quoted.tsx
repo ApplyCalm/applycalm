@@ -9,10 +9,12 @@ interface QuotedProps {
   readonly text: string;
   /** The site whose address the text is, over it in large letters. */
   readonly site?: string;
+  /** It stands on the page itself, and the others on a card. */
+  readonly onPage?: boolean;
 }
 
 /** Another one's text, whole, on a ground of its own. */
-export function Quoted({ title, text, site }: QuotedProps) {
+export function Quoted({ title, text, site, onPage = false }: QuotedProps) {
   const colours = useColours();
   const own = directionOf(text, useDirection());
   const address = site !== undefined;
@@ -26,7 +28,7 @@ export function Quoted({ title, text, site }: QuotedProps) {
           gap: SPACE.xs,
           padding: SPACE.m,
           borderRadius: CORNER.control,
-          backgroundColor: colours.sunken,
+          backgroundColor: onPage ? colours.raised : colours.sunken,
           // The lines start at the side of their own language, and of an address at the left.
           direction: address ? "ltr" : own,
         }}

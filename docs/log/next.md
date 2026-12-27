@@ -814,7 +814,7 @@ The numbers from 648 to 684 and from 687 to 694 are left for other branches.
 886. Mark the row of an application whose agent stopped, as the phone does. It looks the same as one at work now (`NextStep.tsx`, `preview/model.ts`).
 887. Give every reason a run ends with its own button: My profile for an entry kept out of CVs, a new application where the text asks for one (`run-fixes.ts`). Give Settings and My profile a link wherever a text names them, as in `RunNotice.tsx`, `ModelsStatus.tsx` and `CvChanges.tsx`.
 888. Lead on from a filled form whose page closed with the app. "Review the form" answers that the page is no longer open, and nothing opens it again (`Cards.tsx`).
-889. Give the phone's card of a stopped run its next step: the sheet for a link, the time a usage limit resets, and where on the computer to sign in (`StoppedCard.tsx`).
+889. Done. The phone's card of a stopped run has its next step: a button that opens the sheet for a job link, the time a usage limit resets, or where on the computer to sign in.
 890. Make the "+" beside the browser's tabs open a tab, and give "No page open" a button for the job's page (`BrowserPane.tsx`, `LiveBrowser.tsx`).
 891. Put Try again where a page says "Restart ApplyCalm to try again". Eleven places do.
 892. Say when the agent ended its turn with nothing to do next, with Continue beside it. The application says "In progress" now.

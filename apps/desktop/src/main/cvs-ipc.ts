@@ -1,9 +1,7 @@
 // The IPC handlers of the CVs page. Each parses what the page sends before it is used (rule 26).
 import { type BrowserWindow, dialog, shell } from "electron";
 import { Schema } from "effect";
-import type { i18n } from "i18next";
 import { sendOriginal } from "@applycalm/core/cv-originals";
-import type { FontFile } from "@applycalm/resume-engine/print";
 import { CHANNELS } from "../shared/bridge.ts";
 import { SheetInputSchema } from "../shared/cv-sheet.ts";
 import {
@@ -14,23 +12,12 @@ import {
 } from "../shared/cvs.ts";
 import { cvToEdit, saveCvEdit, saveCvTemplate } from "./cv-edit.ts";
 import { attachOwnFile, removeCvAndFile, showOwnFile } from "./cv-own-file.ts";
-import { listCvRows } from "./cvs-view.ts";
-import { handle } from "./ipc.ts";
-import { sheetPicture } from "./print-cv.ts";
-import type { Workspace } from "./workspace.ts";
-
-/** What the CVs page reads its CVs from, and draws each sheet with. */
-export interface CvsSources {
-  readonly workspace: Workspace;
-  /** The workspace's folder, which holds each CV's own file. */
-  readonly folder: string;
-  /** The main process's messages, which hold each CV language's words. */
-  readonly messages: i18n;
-  /** The CV faces from the folder the build put them in. */
-  readonly faces: () => Promise<FontFile[]>;
-  /** Reports a file that stayed behind once its CV is gone. */
-  readonly failed: (error: unknown) => void;
-}
+import { type CvsSources, listCvRows } from "./cvs-view.ts";
+import { handle, handlePhone } from "./ipc.ts";
+import { pdfPage } from "./pdf-page.ts";
+import { PHONE_CVS } from "./phone-calls.ts";
+import { phoneCvs, PhoneCvInputs } from "./phone-cvs.ts";
+import { printCv, sheetPicture } from "./print-cv.ts";
 
 /** Serves the person's own file of a CV. The main process owns the box that chooses one. */
 function serveOwnFiles(window: BrowserWindow, { workspace, folder, messages }: CvsSources): void {
@@ -53,10 +40,21 @@ function serveOwnFiles(window: BrowserWindow, { workspace, folder, messages }: C
   );
 }
 
+/** Serves what a phone does with the person's CVs. */
+function servePhoneCvs(sources: CvsSources): void {
+  const calls = phoneCvs(sources, { print: printCv, draw: pdfPage });
+  handlePhone(PHONE_CVS.open, PhoneCvInputs.open, calls.open);
+  handlePhone(PHONE_CVS.picture, PhoneCvInputs.picture, calls.picture);
+  handlePhone(PHONE_CVS.save, PhoneCvInputs.save, calls.save);
+  handlePhone(PHONE_CVS.send, PhoneCvInputs.send, calls.send);
+  handlePhone(PHONE_CVS.remove, PhoneCvInputs.remove, calls.remove);
+}
+
 /** Serves the CVs page from the workspace's file (ARCHITECTURE §6). */
 export function serveCvs(window: BrowserWindow, sources: CvsSources): void {
   const { workspace, folder, messages, faces, failed } = sources;
   serveOwnFiles(window, sources);
+  servePhoneCvs(sources);
   handle(window, CHANNELS.listCvs, Schema.Undefined, () => workspace(listCvRows(messages, folder)));
   handle(window, CHANNELS.cvToEdit, CvEditInputSchema.fields.id, (id) =>
     workspace(cvToEdit(id, messages)),

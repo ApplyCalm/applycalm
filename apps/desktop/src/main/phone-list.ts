@@ -1,10 +1,13 @@
-// The Applications page's list as a phone gets it: short rows, in parts (ARCHITECTURE §8).
+// The lists of the Applications page and the CVs page as a phone gets them: short rows, and the
+// applications in parts (ARCHITECTURE §8).
 import {
   type ListAsked,
   LISTED_AT_ONCE,
   type PhoneApplications,
 } from "@applycalm/core/phone-link/applications";
+import type { PhoneCvs } from "@applycalm/core/phone-link/cvs";
 import type { ListedApplication, Status } from "../shared/applications.ts";
+import type { CvRow } from "../shared/cvs.ts";
 
 /** Once the person applied, a closed posting stops nothing. */
 const BEFORE_APPLYING: ReadonlySet<Status> = new Set(["inbox", "inProgress", "needsYou", "ready"]);
@@ -42,3 +45,15 @@ export function phoneList(
     more: left.length > LISTED_AT_ONCE,
   };
 }
+
+/** Every CV by its name alone. The page's rows hold all that each one prints. */
+export const phoneCvList = (rows: readonly CvRow[]): PhoneCvs => ({
+  cvs: rows.map(({ id, name, language, title, lastUsedAt, original }) => ({
+    id,
+    name,
+    language,
+    title,
+    lastUsedAt,
+    ...(original?.goes ? { sendsOwn: true } : {}),
+  })),
+});

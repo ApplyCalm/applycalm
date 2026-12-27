@@ -15,7 +15,8 @@ export const ListAsked = Schema.Struct({
 });
 export type ListAsked = typeof ListAsked.Type;
 
-const Listed = Schema.Struct({
+/** One row of the list. */
+export const Listed = Schema.Struct({
   ...Row,
   /** Null until the agent reads the job. */
   company: Schema.NullOr(Schema.String),

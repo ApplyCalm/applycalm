@@ -1,18 +1,12 @@
 // The form of a saved CV: what it says of itself, the profile entries it shows and the order of
 // its skills (PRD, Screens; DESIGN.md, The CVs page).
 import { cvSkills } from "@applycalm/core/cv-skills";
+import { CV_NAME_MAX, CV_SUMMARY_MAX, CV_TITLE_MAX } from "@applycalm/core/phone-link/cvs";
 import { Plus } from "lucide-react";
 import { type ReactNode, useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { FOCUS, Icon, SearchPicker, TextField } from "@applycalm/ui";
-import {
-  CV_NAME_MAX,
-  CV_SUMMARY_MAX,
-  CV_TITLE_MAX,
-  type CvEditInput,
-  type CvEntryChoice,
-  type CvToEdit,
-} from "../../shared/cvs.ts";
+import { type CvEditInput, type CvEntryChoice, type CvToEdit } from "../../shared/cvs.ts";
 import { isolated } from "../format.ts";
 import { LanguageSelect } from "../LanguageSelect.tsx";
 import { pickerWords } from "../picker-words.ts";
