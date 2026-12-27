@@ -110,6 +110,19 @@ void test("one saved from the page of another begins in its profile, and leaves 
   assert.deepEqual([profiles.of(other), profiles.of(undefined)], ["1", WORK]);
 });
 
+void test("one from a list begins in the list's profile, and leaves the pick to the list's page", async () => {
+  const { profiles } = await started(work);
+  await profiles.give(undefined, WORK);
+  const starts = async (role: string) =>
+    profiles.of(await profiles.adds(addApplication(job(role)), { profile: WORK }));
+  assert.deepEqual([await starts("Editor"), await starts("Painter")], [WORK, WORK]);
+  assert.equal(profiles.of(undefined), WORK);
+  const plain = await profiles.adds(addApplication(job("Writer")), { profile: "1" });
+  assert.deepEqual([profiles.of(plain), profiles.of(undefined)], ["1", WORK]);
+  const gone = await profiles.adds(addApplication(job("Potter")), { profile: LOST });
+  assert.equal(profiles.of(gone), "1", "a profile removed since gives way to the default");
+});
+
 /** An application whose CV is approved, in an app started with `work`, and the press that copies it. */
 async function copied() {
   const app = await started(work);

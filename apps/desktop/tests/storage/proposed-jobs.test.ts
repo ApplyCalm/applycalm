@@ -171,7 +171,7 @@ async function realTurn(workspace: Workspace, folder: string) {
   const running: JobRunOptions = {
     ...options,
     // As the app adds one, in the browser profile of the application it comes from.
-    adds: (adding, from) => workspace(addedIn(`profile of ${from}`, adding)),
+    adds: (adding, from) => workspace(addedIn(`profile of ${JSON.stringify(from)}`, adding)),
     takeFailed: (error: unknown) => failed.push(error),
     changed: (id: number) => {
       changed.push(id);

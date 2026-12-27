@@ -131,6 +131,8 @@ const StoredLook = Schema.Struct({
   resetsAt: Schema.NullOr(Schema.String),
   pageUrl: Schema.NullOr(Schema.String),
   pageTitle: Schema.NullOr(Schema.String),
+  /** The browser profile the page was open in. */
+  profile: Schema.NullOr(Schema.String),
   lookedAt: Schema.NullOr(Schema.String),
   total: Schema.NullOr(Schema.Int),
   unlinked: Schema.Int,
@@ -145,8 +147,8 @@ const storedLook = (search: number) =>
       Result: StoredLook,
       execute: (id) => sql`
         SELECT s.id, s.name, l.wishes_json AS wishes, l.filters_json AS filters, l.stage,
-          l.problem, l.resets_at AS resetsAt, l.page_url AS pageUrl, l.page_title AS pageTitle, l.looked_at AS lookedAt,
-          l.total, l.unlinked
+          l.problem, l.resets_at AS resetsAt, l.page_url AS pageUrl, l.page_title AS pageTitle,
+          l.profile, l.looked_at AS lookedAt, l.total, l.unlinked
         FROM job_looks l JOIN saved_searches s ON s.id = l.search_id WHERE s.id = ${id}
       `,
     });
@@ -203,10 +205,10 @@ export const addLook = (name: string, wishes: readonly string[]) =>
     return yield* sql.withTransaction(adding);
   });
 
-/** Counts the page as looked at now, by its address and title. */
+/** Counts the page as looked at now, by its address, its title and its browser profile. */
 export const beginRead = (
   search: number,
-  page: { readonly address: string; readonly title: string },
+  page: { readonly address: string; readonly title: string; readonly profile: string },
 ) =>
   Effect.gen(function* () {
     yield* storedLook(search);
@@ -217,6 +219,7 @@ export const beginRead = (
       resets_at: null,
       page_url: page.address,
       page_title: page.title,
+      profile: page.profile,
       looked_at: new Date(yield* Clock.currentTimeMillis).toISOString(),
     };
     yield* sql`UPDATE job_looks SET ${sql.update(begun)} WHERE search_id = ${search}`;

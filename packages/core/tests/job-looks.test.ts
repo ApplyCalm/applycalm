@@ -33,7 +33,11 @@ import { atTime, failure, inStore, KESTREL, NOW } from "./filling.ts";
 import { inFolder } from "./folder.ts";
 
 const REMOTE = "Berlin or remote";
-const PAGE = { address: "https://jobs.example.com/list?q=maps", title: "Map jobs" };
+const PAGE = {
+  address: "https://jobs.example.com/list?q=maps",
+  title: "Map jobs",
+  profile: "work",
+};
 const MAPS: ReadJob = {
   address: "https://jobs.example.com/maps-1",
   title: "Frontend Engineer, Maps",
@@ -101,6 +105,7 @@ void test("a new look is a job search of the app, with its wishes and nothing re
       resetsAt: null,
       pageUrl: null,
       pageTitle: null,
+      profile: null,
       lookedAt: null,
       total: null,
       unlinked: 0,
@@ -115,8 +120,8 @@ void test("a page read keeps its jobs in their order, its count and the question
     const look = await inStore(folder, lookOf(search));
     assert.equal(look.stage, "judging");
     assert.deepEqual(
-      [look.pageUrl, look.pageTitle, look.lookedAt, look.total, look.unlinked],
-      [PAGE.address, PAGE.title, new Date(NOW).toISOString(), 310, 2],
+      [look.pageUrl, look.pageTitle, look.profile, look.lookedAt, look.total, look.unlinked],
+      [PAGE.address, PAGE.title, "work", new Date(NOW).toISOString(), 310, 2],
     );
     assert.deepEqual(look.filters, [{ label: "German", keep: "ask" }]);
     assert.deepEqual(

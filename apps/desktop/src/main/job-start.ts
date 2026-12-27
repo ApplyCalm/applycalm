@@ -52,6 +52,8 @@ export interface StartsAs {
   readonly yes?: JobYes | undefined;
   /** The application whose page it was saved from, whose browser profile it starts in. */
   readonly from?: number | undefined;
+  /** The browser profile of the list of jobs it was chosen in, which it starts in. */
+  readonly profile?: string | undefined;
   /** The phone that sent the link, whose turns start only while the person allows it. */
   readonly by?: Pick<Asked, "phone" | "allowed"> | undefined;
 }
@@ -92,7 +94,7 @@ export async function startJob(
   sent: string,
   as: StartsAs = {},
 ): Promise<StartResult> {
-  const { roleTitle = null, search = null, from, by } = as;
+  const { roleTitle = null, search = null, from, profile, by } = as;
   const checked = linkToRun(sent);
   if (!("link" in checked)) return checked;
   const { link } = checked;
@@ -110,7 +112,7 @@ export async function startJob(
         }),
       ),
     ),
-    from,
+    profile === undefined ? from : { profile },
   );
   // A message the person sends before the turn is at work is in it.
   const turn = jobTurnOf(next, application, link);

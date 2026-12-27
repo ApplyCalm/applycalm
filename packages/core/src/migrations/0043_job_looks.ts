@@ -6,7 +6,8 @@ import { SqlClient } from "effect/sql";
 
 export default Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
-  // `stage` tells of the last page read, and the filters hold the questions still open.
+  // `stage` and `profile`, the browser profile, are of the last page read, and the filters hold
+  // the questions still open.
   yield* sql`
     CREATE TABLE job_looks (
       search_id INTEGER PRIMARY KEY REFERENCES saved_searches (id),
@@ -17,6 +18,7 @@ export default Effect.gen(function* () {
       resets_at TEXT,
       page_url TEXT,
       page_title TEXT,
+      profile TEXT,
       looked_at TEXT,
       total INTEGER,
       unlinked INTEGER NOT NULL DEFAULT 0

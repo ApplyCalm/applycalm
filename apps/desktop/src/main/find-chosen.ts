@@ -1,7 +1,7 @@
 // The jobs the person chose, each started as an application of its search by one yes
 // (ARCHITECTURE §6.6), and those that go on by themselves once a usage limit resets.
 import { listCvs } from "@applycalm/core/cvs";
-import { toStart } from "@applycalm/core/job-looks";
+import { lookOf, toStart } from "@applycalm/core/job-looks";
 import { goingOn, takeGoOn } from "@applycalm/core/job-yes";
 import type { ChosenStarted, StartChosen } from "../shared/find-jobs.ts";
 import type { StartResult, StartsAs } from "./job-start.ts";
@@ -38,8 +38,8 @@ export function startsChosen(options: ChosenOptions): Chosen {
     const cvOf = new Map(jobs.map(({ job, cv }) => [Number(job), Number(cv)]));
     const cvs = (await workspace(listCvs)).map(({ id }) => id);
     if ([...cvOf.values()].some((cv) => !cvs.includes(cv))) return { kind: "cvGone" };
+    const { profile } = await workspace(lookOf(Number(search)));
     let count = 0;
-    let first: number | undefined;
     for (const { id, address, title, gap } of await workspace(
       toStart(Number(search), [...cvOf.keys()]),
     )) {
@@ -49,13 +49,11 @@ export function startsChosen(options: ChosenOptions): Chosen {
       const started = await start(address, {
         roleTitle: title,
         search: Number(search),
-        // The first takes the browser profile the list stands in, and the others follow it.
-        from: first,
+        profile: profile ?? undefined,
         yes: { cv, adjust, gap: gap?.text ?? null, goOn },
       });
       if (started.kind !== "started") continue;
       changed(started.application);
-      first ??= started.application;
       count += 1;
     }
     return { kind: "started", count };

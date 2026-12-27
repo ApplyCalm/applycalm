@@ -68,6 +68,18 @@ export function foundList({ jobs, wishes, filters, stage }: Look): FoundList {
   };
 }
 
+/** A tick of the person's, and whether its job stood in Left out as they ticked it. */
+export interface Ticked {
+  readonly id: string;
+  readonly leftOut: boolean;
+}
+
+/** The ticks that stand. An answer or a filter that leaves a job out takes its tick off. */
+export function stillTicked(ticks: readonly Ticked[], { out }: FoundList): readonly Ticked[] {
+  const gone = new Set(out.map(({ job }) => job.id));
+  return ticks.filter(({ id, leftOut }) => leftOut || !gone.has(id));
+}
+
 /** The ids chosen once the person pressed the tick of `id`. */
 export function ticked(
   chosen: readonly string[],

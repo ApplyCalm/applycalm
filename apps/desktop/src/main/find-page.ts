@@ -14,6 +14,8 @@ export type PageRead =
 /** The page on show as the person presses Find jobs here. */
 export interface OpenPage {
   readonly address: string;
+  /** The browser profile it is open in. */
+  readonly profile: string;
   /** Whether a turn of an application's agent works in it now. */
   readonly agentAtWork: boolean;
   readonly read: () => Promise<PageRead>;

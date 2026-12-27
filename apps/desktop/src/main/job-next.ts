@@ -138,6 +138,16 @@ export const jobTurnOf =
       : lookAgainTurn(link, refused, told, handedBack);
   };
 
+/** Sends the CV as it is where the person said so. One that did not print waits on its card. */
+async function sentAsIs({ sendsAsIs, changed }: NextTurns, application: number) {
+  if (sendsAsIs === undefined) return undefined;
+  try {
+    return await sendsAsIs(application);
+  } finally {
+    changed(application);
+  }
+}
+
 /**
  * Runs the tailoring turn with `run`, and keeps its changes. It leads to no other turn. A CV the
  * person said to send as it is needs none, and the application goes on with what is due after it.
@@ -148,9 +158,8 @@ async function tailor(
   link: string,
   run: NextTurns["runTurn"],
 ): Promise<void> {
-  const asIs = await next.sendsAsIs?.(application);
+  const asIs = await sentAsIs(next, application);
   if (asIs !== undefined) {
-    next.changed(application);
     if (asIs === "approved") await fitAfter(next, application, link, next.runIfIdle);
     return;
   }

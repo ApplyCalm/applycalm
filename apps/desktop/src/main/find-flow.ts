@@ -213,7 +213,7 @@ async function readHere(options: FindFlowOptions, agreed: LookHere["agreed"]) {
   const moved = refusalOf(read.address);
   if (moved !== undefined) return refused(moved);
   if (new URL(read.address).host !== site) return refused("unreadable");
-  return { kind: "read", read, site, stays: page.stays } as const;
+  return { kind: "read", read, site, page } as const;
 }
 
 const looking = (search: number) => ({ kind: "looking", search: String(search) }) as const;
@@ -224,8 +224,9 @@ function starters(options: FindFlowOptions, work: ReturnType<typeof works>) {
   const here = async ({ search, wishes, agreed }: LookHere): Promise<LookStarted> => {
     const page = await readHere(options, agreed);
     if (page.kind !== "read") return page;
-    const { read, site, stays } = page;
-    const begins = (id: number) => Effect.as(beginRead(id, read), id);
+    const { read, site } = page;
+    const { stays, profile } = page.page;
+    const begins = (id: number) => Effect.as(beginRead(id, { ...read, profile }), id);
     const adds = Effect.flatMap(addLook(searchNameOf(wishes, read.title, site), wishes), begins);
     const known = searchNumber(search);
     // One the person removed meanwhile makes way for a new one.

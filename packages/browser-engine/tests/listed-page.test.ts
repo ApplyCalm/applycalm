@@ -172,6 +172,18 @@ void test("a page's words are said whatever its spaces, marks and letter case", 
   assert.ok(!says(words, "…"));
 });
 
+void test("a number or a Latin word is said only where it starts and ends", () => {
+  const words = "Senior JavaScript Developer · €182,000 · ¥1,282,000 · 72,000EUR · C1 · React18";
+  for (const part of ["82,000", "Java", "Script", "282,000", "2,000", "C", "Develop"])
+    assert.ok(!says(words, part), part);
+  for (const part of ["182,000", "1,282,000", "JavaScript", "72,000", "C1", "React", "72.000 EUR"])
+    assert.ok(says(words, part), part);
+  // An Arabic "and" is written with the word after it.
+  assert.ok(says("خبرة في React وTypeScript وUI", "TypeScript"));
+  assert.ok(says("خبرة في React وTypeScript وUI", "UI"));
+  assert.ok(!says("خبرة في React وTypeScript وUI", "Type"));
+});
+
 void test("a very long page is cut at a line, and says so", () => {
   const tree = Array.from({ length: 9000 }, (_, each) => `- text: Line number ${each}`).join("\n");
   const page = read(tree, new Map());

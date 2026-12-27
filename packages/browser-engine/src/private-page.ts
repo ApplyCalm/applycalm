@@ -1,6 +1,6 @@
 // The pages whose list no agent reads, whoever's site they are on (ARCHITECTURE §6.6): messages, the
 // person's network and their account, and other people's own pages. They are told by the words sites
-// use in an address, so no site is named here, and no address can tell every one.
+// use in an address and the names of three chats, and no address can tell every one.
 
 const wordsIn = (...lines: readonly string[]) => new Set(lines.join(" ").split(" "));
 
@@ -36,7 +36,9 @@ const AROUND = wordsIn("my your all new center centre overview list view page in
 // What a site calls the part of its address that says which of its pages is open. Any other holds
 // what the person searched for, and a search for "security" is no account page.
 const PAGES = wordsIn("page view tab section screen module route path action area menu");
-const MAIL = wordsIn("mail webmail inbox messages login signin auth sso");
+const MAIL = wordsIn("mail webmail mailbox inbox messages messenger chat login signin auth sso");
+// Sites that are a mailbox or a chat as a whole. One may keep its own jobs beside that.
+const CHATS = wordsIn("messenger whatsapp telegram");
 const ACCOUNTS = wordsIn("account accounts myaccount profile profiles");
 
 /** The parts of a path in small letters, without the ending of a file. */
@@ -83,10 +85,11 @@ const isPersons = (parts: readonly string[]): boolean =>
     return !parts.slice(at + 1).some(startsWithJobs);
   });
 
-function isPrivatePath(parts: readonly string[]): boolean {
+/** Whether `parts` lead to a private page. On a host `ofJobs` they stand below the word for jobs. */
+function isPrivatePath(parts: readonly string[], ofJobs = false): boolean {
   // Below the list itself comes a page of its own, such as "/jobs/billing/invoices".
   const isField = (part: string, at: number) =>
-    FIELDS.has(part) && isJobs(parts[at - 1]) && at === parts.length - 1;
+    FIELDS.has(part) && (at === 0 ? ofJobs : isJobs(parts[at - 1])) && at === parts.length - 1;
   const account = parts.some(
     (part, at) =>
       isOne(part, ACCOUNT) && !isField(part, at) && !parts.slice(at + 1).some(namesJobs),
@@ -107,7 +110,10 @@ export function isPrivatePage(address: string): boolean {
   const hosts = hostname.split(".").slice(0, -2);
   if (hosts.some((host) => MAIL.has(host))) return true;
   const parts = partsIn(pathname);
+  const ofJobs = hosts.some(isJobs);
+  const chat = hostname.split(".").some((host) => CHATS.has(host));
+  if (chat && !ofJobs && !parts.some(namesJobs)) return true;
   if (hosts.some((host) => ACCOUNTS.has(host)) && !parts.some(namesJobs)) return true;
   const named = [...searchParams].filter(([name]) => PAGES.has(name.toLowerCase()));
-  return isPrivatePath(parts) || named.some(([, value]) => isPrivatePath(partsIn(value)));
+  return isPrivatePath(parts, ofJobs) || named.some(([, value]) => isPrivatePath(partsIn(value)));
 }

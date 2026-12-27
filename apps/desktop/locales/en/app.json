@@ -1948,6 +1948,8 @@
       "asksFor_other": "{{n}} of these ask for {{label}}. Show them?",
       "says_one": "{{n}} of these mentions {{label}}. Show it?",
       "says_other": "{{n}} of these mention {{label}}. Show them?",
+      "plusToo_one": "{{n}} more counts {{label}} as a plus.",
+      "plusToo_other": "{{n}} more count {{label}} as a plus.",
       "leaveOut_one": "Leave it out",
       "leaveOut_other": "Leave them out",
       "show_one": "Show it",

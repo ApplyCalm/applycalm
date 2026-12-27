@@ -45,8 +45,8 @@ void test("a press reads the page in one turn and judges its jobs in another", a
   const found = await look(search);
   assert.equal(found.name, "Berlin or remote");
   assert.deepEqual(
-    [found.stage, found.problem, found.total, found.pageUrl],
-    ["done", null, 310, LIST],
+    [found.stage, found.problem, found.total, found.pageUrl, found.profile],
+    ["done", null, 310, LIST, "work"],
   );
   assert.deepEqual(
     found.jobs.map(({ address, title, verdict }) => [address, title, verdict]),

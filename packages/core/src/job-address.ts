@@ -17,9 +17,18 @@ function without(address: string, extra: (name: string) => boolean): string {
 export const plainAddress = (address: string): string =>
   without(address, (name) => FOLLOWS.test(name));
 
-/** The shortest address of a job, with a job site's own marks off too. */
+const adds = (name: string) => FOLLOWS.test(name) || MARKS.test(name);
+
+/** Whether an address tells its job without a mark: by a number in its path, or another parameter. */
+function tellsJob(address: string): boolean {
+  if (!URL.canParse(address)) return false;
+  const { pathname, hash, searchParams } = new URL(address);
+  return /\d/.test(pathname + hash) || [...searchParams.keys()].some((name) => !adds(name));
+}
+
+/** The shortest address of a job, with a job site's own marks off too where it needs none. */
 export const jobAddress = (address: string): string =>
-  without(address, (name) => FOLLOWS.test(name) || MARKS.test(name));
+  tellsJob(address) ? without(address, adds) : plainAddress(address);
 
 /** The short addresses of `addresses` that more than one plain address has. */
 export function sharedIn(addresses: Iterable<string>): ReadonlySet<string> {

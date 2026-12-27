@@ -27,30 +27,53 @@ const PLAIN = new Set(["", "generic", "text", "paragraph", "img"]);
 const UNSPACED =
   /[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Thai}\p{sc=Lao}\p{sc=Khmer}\p{sc=Myanmar}]/u;
 
-const wordsOf = (text: string): readonly string[] =>
-  text
+// The later digits of one number, as the "000" of "72,000" and the "82,000" of "1,82,000".
+const GOES_ON = /(?<=\p{N}[.,'’٬٫])(?:\p{N}{2}[.,'’٬٫])*\p{N}{3}(?!\p{N})/uy;
+
+/** The words of `text` in one run, and where in it a word starts. */
+function runOf(text: string) {
+  const plain = text
     .normalize("NFKC")
     .toLowerCase()
-    .replaceAll(/\p{M}|ـ/gu, "")
-    .match(/[\p{L}\p{N}]+/gu) ?? [];
-
-/** Whether `words`, from one of them on, start with exactly `sought`. */
-function whole(words: readonly string[], sought: string): boolean {
+    .replaceAll(/\p{M}|ـ/gu, "");
+  const starts = new Set<number>();
+  const inNumber = new Set<number>();
   let run = "";
-  for (const word of words) {
+  for (const { 0: word, index } of plain.matchAll(/[\p{L}\p{N}]+/gu)) {
+    starts.add(run.length);
+    GOES_ON.lastIndex = index;
+    if (GOES_ON.test(plain)) inNumber.add(run.length);
     run += word;
-    if (run.length >= sought.length) break;
   }
-  return run === sought;
+  return { run, starts, inNumber };
 }
+
+/** Digits, Latin letters, or any other. The first two end where another kind begins. */
+const kindOf = (letter: string) =>
+  /\p{N}/u.test(letter) ? "digit" : /\p{sc=Latin}/u.test(letter) ? "latin" : "other";
 
 /** Whether `words` say `part`, whatever stands between its words. */
 export function says(words: string, part: string): boolean {
-  const [sought, all] = [wordsOf(part).join(""), wordsOf(words)];
-  if (sought === "" || !all.join("").includes(sought)) return false;
+  const [{ run: sought }, { run, starts, inNumber }] = [runOf(part), runOf(words)];
+  if (sought === "") return false;
   // A few letters stand inside other words of any text, so they prove something only as a word.
-  if (sought.length >= (UNSPACED.test(sought) ? 2 : 4)) return true;
-  return all.some((_word, at) => whole(all.slice(at), sought));
+  const few = sought.length < (UNSPACED.test(sought) ? 2 : 4);
+  /** Whether a word ends or starts at `at`, the place next to the `edge` letter of what is sought. */
+  const parts = (at: number, edge: string) => {
+    if (at === run.length || starts.has(at)) return true;
+    const [before, next] = [kindOf(run.charAt(at - 1)), kindOf(run.charAt(at))];
+    if (kindOf(edge) === "other") return !few;
+    // "C1" is no "C", but "72,000EUR" is "72,000", and an Arabic "and" stands before any word.
+    return before !== next && (!few || before === "other" || next === "other");
+  };
+  for (let at = run.indexOf(sought); at >= 0; at = run.indexOf(sought, at + 1))
+    if (
+      !inNumber.has(at) &&
+      parts(at, sought.charAt(0)) &&
+      parts(at + sought.length, sought.charAt(sought.length - 1))
+    )
+      return true;
+  return false;
 }
 
 /** A line of the page the agent sees. */

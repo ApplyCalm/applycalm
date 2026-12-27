@@ -9,12 +9,15 @@ import { addedByYes, type JobYes } from "@applycalm/core/job-yes";
 import { endRun, proposeRoute, runsOf, startRun } from "@applycalm/core/runs";
 import { sendsAsIs } from "../../src/main/cv-as-is.ts";
 import { goOn, type NextTurns } from "../../src/main/job-next.ts";
+import { tailoredView } from "../../src/main/cv-approve.ts";
 import { waiting } from "./approval-setup.ts";
 
 const LINK = "https://jobs.example.com/maps-2";
 const PDF = new TextEncoder().encode("%PDF-1.7 a made-up print");
 const OWN = new TextEncoder().encode("%PDF-1.7 a made-up CV");
 const FIT = { strengths: [], gaps: [] };
+
+const noTurn = () => assert.fail("No turn is due");
 
 /** A person with one CV, and an application their yes to a job of a list started. */
 async function chosen(given: Partial<JobYes> = {}) {
@@ -46,7 +49,7 @@ async function chosen(given: Partial<JobYes> = {}) {
   const kindsOf = async (application: number) =>
     (await workspace(runsOf(application))).flatMap((run) => run.events.map(({ kind }) => kind));
   const dueNow = (application: number) => workspace(dueTurn(application));
-  return { folder, workspace, cv, exclude, start, proposes, sends, kindsOf, dueNow };
+  return { folder, workspace, files, cv, exclude, start, proposes, sends, kindsOf, dueNow };
 }
 
 void test("a CV to go as it is is approved with no change and no turn", async () => {
@@ -83,6 +86,30 @@ void test("a CV that changed since the yes waits for the person on its card", as
   await exclude(workspace);
   assert.equal(await sends(application), "waits");
   assert.equal((await kindsOf(application)).at(-1), "tailor");
+  assert.equal(await dueNow(application), "none");
+});
+
+void test("a CV that did not print waits on its card, and the page hears of it", async () => {
+  const { folder, workspace, files, start, proposes, dueNow } = await chosen();
+  const application = await start();
+  await proposes(application);
+  let changes = 0;
+  const next: NextTurns = {
+    workspace,
+    folder,
+    changed: () => (changes += 1),
+    playbooks: [],
+    appLanguage: () => "en",
+    runTurn: noTurn,
+    runIfIdle: noTurn,
+    sendsAsIs: sendsAsIs(files, () => Promise.reject(new Error("No printer page"))),
+  };
+  await assert.rejects(goOn(next, application, LINK), /No printer page/);
+  assert.equal(changes, 1);
+  // Its card is there to approve, which prints it once more.
+  const events = (await workspace(runsOf(application))).flatMap((run) => run.events);
+  const card = await tailoredView(files, application, events);
+  assert.ok(card !== null && "revision" in card);
   assert.equal(await dueNow(application), "none");
 });
 
