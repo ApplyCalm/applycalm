@@ -25,10 +25,10 @@ import {
   STEP_MS,
   watchFront,
 } from "./app.ts";
-import { until } from "./held-tools.ts";
 import { send, shownId } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 import { hasTool } from "./setup-steps.ts";
+import { until } from "./until.ts";
 
 const neverInFront = watchFront();
 const forms = await startFormServer();
@@ -131,15 +131,43 @@ async function rowsSay(page: Page, say: Say) {
   assert.equal(await group.getByRole("link").count(), 2);
 }
 
-/** Workspace's mark turns while the agent works, and stands still under reduced motion. */
-async function markTurns(page: Page, say: Say, picture: string) {
+const rowsOf = (page: Page) => page.locator("[data-part=sidebar] nav[aria-labelledby] li a");
+const heights = (page: Page) =>
+  rowsOf(page).evaluateAll((rows) => rows.map((row) => row.getBoundingClientRect().height));
+
+/** Workspace's mark and the row at work turn, and stand still under reduced motion. */
+async function marksTurn(page: Page, say: Say, picture: string) {
   await signIs(page, say, "workspace", say("frame.signs.agentWorks"));
-  const mark = pageRow(page, say, "workspace").locator("[data-sign] svg");
-  const moves = () => mark.evaluate((icon) => getComputedStyle(icon).animationName);
-  assert.equal(await moves(), "spin");
+  // The one row the agent works on says so, and no other does.
+  const row = rowsOf(page).and(page.locator(`[href$="workspace/${shownId(page)}"]`));
+  await shown(row.getByText(say("waiting.working"), { exact: true }));
+  assert.equal(await page.locator("[data-part=sidebar] [data-agent]").count(), 1);
+  const marks = page.locator("[data-part=sidebar] :is([data-sign=works], [data-agent=works]) svg");
+  const moves = () =>
+    marks.evaluateAll((icons) => icons.map((icon) => getComputedStyle(icon).animationName));
+  assert.deepEqual(await moves(), ["spin", "spin"]);
   await page.screenshot({ path: picture });
   await page.emulateMedia({ reducedMotion: "reduce" });
-  assert.equal(await moves(), "none");
+  assert.deepEqual(await moves(), ["none", "none"]);
+}
+
+/** Sends a second application, which waits its turn, and reads both rows of the list. */
+async function listSays(page: Page, say: Say, picture: string): Promise<string> {
+  const atWork = shownId(page);
+  await goTo(page, "#workspace/new");
+  await send(page, say, `${LINK}?next`);
+  const next = await until("the second application", () => {
+    const id = shownId(page);
+    return id === "" || id === atWork ? undefined : id;
+  });
+  await goTo(page, "#applications");
+  const listed = (id: string) => page.locator(`main a[href$="workspace/${id}"]`);
+  await shown(listed(atWork).getByText(say("waiting.working"), { exact: true }));
+  await shown(listed(next).getByText(say("line.waits"), { exact: true }));
+  // The two that wait on the person keep what they ask.
+  assert.equal(await page.locator("main [data-next]").count(), 2);
+  await page.screenshot({ path: picture });
+  return next;
 }
 
 for (const [language, appearance] of LOOKS) {
@@ -150,7 +178,8 @@ for (const [language, appearance] of LOOKS) {
     await seed(folder);
     hasTool(folder, "claude", false);
     const ends = join(folder, "turn-ends");
-    const turns = [{ calls: [], endsWhen: ends, says: "I opened the posting." }];
+    const turn = { calls: [], endsWhen: ends, says: "I opened the posting." };
+    const turns = [turn, turn];
     writeFileSync(fakeHarnessFile(folder), `${JSON.stringify({ turns })}\n`);
     const app = await startApp(folder, { language, appearance, ...ON_CLAUDE });
     const { page } = app;
@@ -181,10 +210,22 @@ for (const [language, appearance] of LOOKS) {
       await signIs(page, say, "settings", say("frame.signs.signedOut", { name: claude }));
 
       await send(page, say, LINK);
-      await markTurns(page, say, join(shots, `${name}-works.png`));
-      assert.notEqual(shownId(page), "");
+      await until("the new application", () => shownId(page) || undefined);
+      await marksTurn(page, say, join(shots, `${name}-works.png`));
+      const before = await heights(page);
+      const next = await listSays(page, say, join(shots, `${name}-works-list.png`));
       writeFileSync(ends, "");
-      await until("the working mark goes", async () => (await signs(page, say, "workspace")) === 0);
+      const ended = (id: string) =>
+        page.evaluate(async (job) => {
+          const { runs } = await window.applycalm.getJob(job);
+          return runs.at(-1)?.state === "ended" || undefined;
+        }, id);
+      await until("the second application's end", () => ended(next));
+      const marked = async () =>
+        (await signs(page, say, "workspace")) + (await page.locator("[data-agent]").count());
+      await until("rows with no mark", async () => (await marked()) === 0 || undefined);
+      // The mark left with no row growing or shrinking, also the new ones, which have no company.
+      assert.deepEqual(new Set(await heights(page)), new Set(before));
       for (const id of PLAIN) assert.equal(await signs(page, say, id), 0, id);
     } finally {
       await app.close();

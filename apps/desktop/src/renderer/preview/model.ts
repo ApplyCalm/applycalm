@@ -436,6 +436,9 @@ export interface Tab {
 }
 
 /** What a row of the Applications list shows. Every application in progress is one too. */
+/** The agent works on an application now, or has it in the waiting line. */
+export type AgentNow = "works" | "waits";
+
 export interface Listed extends Kin {
   readonly id: string;
   readonly role: string;
@@ -447,6 +450,7 @@ export interface Listed extends Kin {
   readonly status: Status;
   readonly changed: Date;
   readonly waiting?: Waiting;
+  readonly agent?: AgentNow;
   /** The agent asked something before it goes on, so it stands still until the answer. */
   readonly agentAsks?: true;
   /** When the last helper that waits for a yes came to wait. The agent may work on meanwhile. */
