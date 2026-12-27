@@ -33,6 +33,18 @@ async function askOf(route: string, tongue: Tongue): Promise<LookHere> {
   return { search: null, wishes: wishesOf(preferences, tongue), agreed: null };
 }
 
+/**
+ * Whether the person sees what came of a press, on the `route` of the app and the `page` of the
+ * browser they pressed on. A page that moved on by itself still says that it could not be read.
+ */
+export function shownHere(
+  result: Refusal | Extract<LookStarted, { readonly kind: "ask" }>,
+  stays: { readonly route: boolean; readonly page: boolean },
+): boolean {
+  const moved = result.kind === "refused" && result.why === "unreadable";
+  return stays.route && (stays.page || moved);
+}
+
 /** Calls `left` once the person goes to another page, of the app or in the browser. */
 function useLeaves(left: () => void) {
   useEffect(() => {
@@ -53,62 +65,77 @@ function useLeaves(left: () => void) {
 type Asked = { readonly ask: LookHere; readonly site: string; readonly from: string };
 
 /** The one press at work, the site it asks a yes for, and why it read nothing. */
-export function useFindHere() {
-  const { t } = useTranslation();
-  const language = useLanguage();
-  const locale = useLocale();
+function usePressing() {
   const address = use(PageAddressContext);
   const [pressing, setPressing] = useState(false);
   const [asked, setAsked] = useState<Asked>();
   const [refusal, setRefusal] = useState<Refusal>();
   const inFlight = useRef(false);
-  const dismiss = useCallback(() => setRefusal(undefined), []);
+  /** How often the person left a page. */
+  const lefts = useRef(0);
+  const clear = useCallback(() => {
+    setRefusal(undefined);
+    setAsked(undefined);
+  }, []);
   useLeaves(
     useCallback(() => {
-      setRefusal(undefined);
-      setAsked(undefined);
-    }, []),
+      lefts.current += 1;
+      clear();
+    }, [clear]),
   );
-
   const run = useCallback(
-    (from: string, asks: () => Promise<LookHere>) => {
+    async (from: string, asks: () => Promise<LookHere>) => {
       if (inFlight.current) return;
       inFlight.current = true;
       setPressing(true);
-      setAsked(undefined);
-      setRefusal(undefined);
-      const answer = (ask: LookHere, result: LookStarted) => {
-        // The person may have gone to another page while this one was read.
-        const here = address.current() === from;
-        if (result.kind === "ask") {
-          if (here) setAsked({ ask, site: result.site, from });
-        } else if (result.kind !== "looking") setRefusal(result);
-        else if (here) address.go(lookHash(result.search));
+      clear();
+      const before = lefts.current;
+      // The person may have gone to another page while this one was read.
+      const stays = () => ({
+        route: address.current() === from,
+        page: lefts.current === before,
+      });
+      const refuses = (why: Refusal) => {
+        if (shownHere(why, stays())) setRefusal(why);
       };
-      void (async () => {
-        try {
-          const ask = await asks();
-          answer(ask, await window.applycalm.lookHere(ask));
-        } catch (error) {
-          window.reportError(error);
-          setRefusal({ kind: "failed" });
-        } finally {
-          inFlight.current = false;
-          setPressing(false);
-        }
-      })();
+      try {
+        const ask = await asks();
+        const result = await window.applycalm.lookHere(ask);
+        if (result.kind === "looking") {
+          if (stays().route) address.go(lookHash(result.search));
+        } else if (result.kind !== "ask") refuses(result);
+        else if (shownHere(result, stays())) setAsked({ ask, site: result.site, from });
+      } catch (error) {
+        window.reportError(error);
+        refuses({ kind: "failed" });
+      } finally {
+        inFlight.current = false;
+        setPressing(false);
+      }
     },
-    [address],
+    [address, clear],
   );
+  return { pressing, asked, refusal, clear, run };
+}
+
+/** The press on Find jobs here, with the card of a site it asks a yes for. */
+export function useFindHere() {
+  const { t } = useTranslation();
+  const language = useLanguage();
+  const locale = useLocale();
+  const address = use(PageAddressContext);
+  const { pressing, asked, refusal, clear, run } = usePressing();
   const press = useCallback(() => {
     const from = address.current();
-    run(from, () => askOf(from, { t, language, locale }));
+    void run(from, () => askOf(from, { t, language, locale }));
   }, [address, run, t, language, locale]);
   const asks = asked && {
     site: asked.site,
     onYes: (to: ShownAgent) =>
-      run(asked.from, () => Promise.resolve({ ...asked.ask, agreed: { site: asked.site, to } })),
-    onNo: () => setAsked(undefined),
+      void run(asked.from, () =>
+        Promise.resolve({ ...asked.ask, agreed: { site: asked.site, to } }),
+      ),
+    onNo: clear,
   };
-  return { press, pressing, refusal, dismiss, asks };
+  return { press, pressing, refusal, dismiss: clear, asks };
 }

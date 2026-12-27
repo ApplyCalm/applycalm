@@ -25,14 +25,23 @@ export interface OpenPage {
 
 /**
  * What the page shows now. Pressing Next page or Load more would come here, between one read and
- * the next.
+ * the next. A page or a frame that goes while it is read fails the read, which the person can press
+ * for again, and `failed` hears of it.
  */
-export async function readList(reader: PageReader): Promise<PageRead> {
-  const read = await reader.aside(async (tab, { address, title, tree }) => {
-    if (await asksPassword(tab)) return { refused: "signIn" } as const;
-    const links = await linksOf(tab, tree);
-    if (links === undefined) return { refused: "unreadable" } as const;
-    return { address, title, page: listedPage({ address, tree }, jobAddresses(links)) };
-  });
-  return "value" in read ? read.value : { refused: "unreadable" };
+export async function readList(
+  reader: Pick<PageReader, "aside">,
+  failed: (error: unknown) => void,
+): Promise<PageRead> {
+  try {
+    const read = await reader.aside(async (tab, { address, title, tree }) => {
+      if (await asksPassword(tab)) return { refused: "signIn" } as const;
+      const links = await linksOf(tab, tree);
+      if (links === undefined) return { refused: "unreadable" } as const;
+      return { address, title, page: listedPage({ address, tree }, jobAddresses(links)) };
+    });
+    return "value" in read ? read.value : { refused: "unreadable" };
+  } catch (error) {
+    failed(error);
+    return { refused: "unreadable" };
+  }
 }

@@ -9,7 +9,9 @@ import { addedByYes, type JobYes } from "@applycalm/core/job-yes";
 import { endRun, proposeRoute, runsOf, startRun } from "@applycalm/core/runs";
 import { sendsAsIs } from "../../src/main/cv-as-is.ts";
 import { goOn, type NextTurns } from "../../src/main/job-next.ts";
+import type { AnyScope } from "../../src/main/job-run.ts";
 import { tailoredView } from "../../src/main/cv-approve.ts";
+import type { Workspace } from "../../src/main/workspace.ts";
 import { waiting } from "./approval-setup.ts";
 
 const LINK = "https://jobs.example.com/maps-2";
@@ -18,6 +20,18 @@ const OWN = new TextEncoder().encode("%PDF-1.7 a made-up CV");
 const FIT = { strengths: [], gaps: [] };
 
 const noTurn = () => assert.fail("No turn is due");
+
+/** What the turns need, where none is due but those `given`. */
+const turnsWith = (
+  given: { readonly workspace: Workspace; readonly folder: string } & Partial<NextTurns>,
+): NextTurns => ({
+  changed: () => undefined,
+  playbooks: [],
+  appLanguage: () => "en",
+  runTurn: noTurn,
+  runIfIdle: noTurn,
+  ...given,
+});
 
 /** A person with one CV, and an application their yes to a job of a list started. */
 async function chosen(given: Partial<JobYes> = {}) {
@@ -94,16 +108,12 @@ void test("a CV that did not print waits on its card, and the page hears of it",
   const application = await start();
   await proposes(application);
   let changes = 0;
-  const next: NextTurns = {
+  const next = turnsWith({
     workspace,
     folder,
     changed: () => (changes += 1),
-    playbooks: [],
-    appLanguage: () => "en",
-    runTurn: noTurn,
-    runIfIdle: noTurn,
     sendsAsIs: sendsAsIs(files, () => Promise.reject(new Error("No printer page"))),
-  };
+  });
   await assert.rejects(goOn(next, application, LINK), /No printer page/);
   assert.equal(changes, 1);
   // Its card is there to approve, which prints it once more.
@@ -124,28 +134,55 @@ void test("a CV the agent is to adjust goes to its turn", async () => {
 void test("the fit turn hears of the gap the list named, and the pack follows the CV by itself", async () => {
   const { folder, workspace, start, proposes, sends } = await chosen();
   const application = await start();
-  const told: string[] = [];
-  const runTurn: NextTurns["runTurn"] = async (scope) => {
-    if ("search" in scope) return assert.fail("No search is due");
+  const told: [string, string][] = [];
+  const hears = async (how: string, scope: AnyScope) => {
+    assert.ok("turn" in scope, "No search is due");
     const { turn } = scope;
     const { task } = typeof turn === "function" ? await turn(new AbortController().signal) : turn;
-    told.push(task);
-    if (told.length > 1) return false;
-    await proposes(application);
-    return true;
+    told.push([how, task]);
   };
-  const next: NextTurns = {
+  const next = turnsWith({
     workspace,
     folder,
-    changed: () => undefined,
-    playbooks: [],
-    appLanguage: () => "en",
-    runTurn,
-    runIfIdle: runTurn,
+    runTurn: async (scope) => {
+      await hears("pressed", scope);
+      await proposes(application);
+      return true;
+    },
+    runIfIdle: async (scope) => {
+      await hears("by itself", scope);
+      return false;
+    },
     sendsAsIs: sends,
-  };
+  });
   await goOn(next, application, LINK);
-  assert.equal(told.length, 2);
-  assert.match(told[0] ?? "", /"picked":\{"gap":"No Rust"\}/);
-  assert.doesNotMatch(told[1] ?? "", /"picked"/);
+  assert.deepEqual(
+    told.map(([how]) => how),
+    ["pressed", "by itself"],
+  );
+  assert.match(told[0]?.[1] ?? "", /"picked":\{"gap":"No Rust"\}/);
+  assert.doesNotMatch(told[1]?.[1] ?? "", /"picked"/);
+});
+
+void test("the turn after a CV that goes as it is starts the way the person's press did", async () => {
+  const { folder, workspace, start, proposes, sends } = await chosen();
+  const application = await start();
+  await proposes(application);
+  const ran: number[] = [];
+  const runTurn: NextTurns["runTurn"] = async (scope) => {
+    if ("application" in scope) ran.push(scope.application);
+    return false;
+  };
+  await goOn(turnsWith({ workspace, folder, runTurn, sendsAsIs: sends }), application, LINK);
+  assert.deepEqual(ran, [application]);
+});
+
+void test("two starts at once send the CV once, and the later one leaves it to the first", async () => {
+  const { start, proposes, sends, kindsOf } = await chosen();
+  const application = await start();
+  await proposes(application);
+  const sent = await Promise.all([sends(application), sends(application)]);
+  assert.deepEqual(sent, ["approved", "waits"]);
+  const approved = (await kindsOf(application)).filter((kind) => kind === "tailorApproved");
+  assert.equal(approved.length, 1);
 });

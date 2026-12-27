@@ -12,7 +12,10 @@ import type { i18n } from "i18next";
 import { waitingCard } from "./cv-approval.ts";
 import { approveCv, type TailoredFiles } from "./cv-approve.ts";
 
-/** Sends the CV of an application as it is where the person said so. */
+/**
+ * Sends the CV of an application as it is where the person said so. It `waits` where the person
+ * is to read its card, and where another start of the application's is sending it.
+ */
 export type SendsAsIs = (application: number) => Promise<"approved" | "waits" | undefined>;
 
 /** The CV card as the person's yes answers it, or nothing where the agent is to work on the CV. */
@@ -33,7 +36,10 @@ const cardAhead = (application: number, messages: i18n) =>
       const stands = yes !== undefined && "cv" in yes && card !== null;
       return { revision: stands ? card.revision : undefined, own };
     });
-    return yield* sql.withTransaction(reading);
+    // Of two starts at once the first keeps the card, as it does the changes of a turn.
+    return yield* Effect.catchTag(sql.withTransaction(reading), "TailoringKept", () =>
+      Effect.succeed({ revision: undefined, own: false }),
+    );
   });
 
 export const sendsAsIs =

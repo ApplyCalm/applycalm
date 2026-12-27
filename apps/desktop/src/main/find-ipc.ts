@@ -95,7 +95,11 @@ export function serveFinds(window: BrowserWindow, services: FindServices): Serve
     changed,
     page: () => {
       const shown = find.onShow();
-      return shown && { ...shown, read: () => jobs.readOnce(shown.page, readList) };
+      if (shown === undefined) return undefined;
+      return {
+        ...shown,
+        read: () => jobs.readOnce(shown.page, (reader) => readList(reader, failed)),
+      };
     },
   });
   const chosen = startsChosen({ ...services, start: jobs.start });
