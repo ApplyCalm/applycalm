@@ -66,6 +66,11 @@ async function typesBeside(app: RunningApp) {
   return { beside, name };
 }
 
+/** Waits until `window` is closed, which comes a moment after the app let go of it. */
+async function closes(window: Page): Promise<void> {
+  if (!window.isClosed()) await window.waitForEvent("close", { timeout: STEP_MS });
+}
+
 const marksApplied = (application: string) =>
   window.applycalm.moveApplication({ application, status: "applied" });
 
@@ -93,8 +98,9 @@ void test(
       await changes(page, say, ["profileReloads", "profileOthers"]);
       await shown(mark(page, WORK));
       await untilTabs(page, [BESIDE]);
+      // The window of the first profile goes, and the page alone opens in the other one.
+      await closes(beside);
       await siteTab(app, BESIDE);
-      assert.equal(beside.isClosed(), true, "the window of the first profile is gone");
       assert.notEqual(await profileOf(page, typedFor), "1");
       assert.equal(await profileOf(page, last), "1", "the others stay in theirs");
       assert.equal(tabsAt(page, LINK), 1);
@@ -114,10 +120,11 @@ void test(
     try {
       await addsProfile(page, say, WORK);
       const first = await begins(app, say, [LINK]);
-      await typesBeside(app);
+      const { beside, name } = await typesBeside(app);
       assert.equal(await page.evaluate(marksApplied, first), true);
-      // It left work, so the next application takes its tabs, and only the window in use stays.
+      // It left work, so the next application takes its tabs. The window in use stays for a minute.
       await begins(app, say, [LINK, BESIDE]);
+      assert.equal(await name.inputValue(), "Rana Haddad");
       await page.goto(`applycalm://app/index.html#workspace/${first}`);
       await shown(mark(page, say("settings.profiles.first")), { timeout: STEP_MS });
       await picks(page, say, WORK);
@@ -126,6 +133,7 @@ void test(
       await attachmentShot(page, join(shots, "beside-en-light.png"));
       await changes(page, say, ["profileTabs"]);
       await shown(mark(page, WORK));
+      await closes(beside);
       assert.deepEqual([tabsAt(page, BESIDE), tabsAt(page, LINK)], [0, 1]);
       assert.notEqual(await profileOf(page, first), "1");
     } finally {
