@@ -126,14 +126,17 @@ async function opensNext(
   { next, stop }: { readonly next: PageAgain; readonly stop: AbortSignal },
 ): Promise<Next> {
   const { workspace, openBehind, failed } = options;
-  // With no yes for it, a site does not see the person come, with their sign-in there.
-  const site = siteOf(next.ledTo ?? next.address);
+  // With no yes for it, a site does not see the person come, with their sign-in there. A listed
+  // address may lead to another site, which the yes was for, so that one opens and no other.
+  const led = next.ledTo ?? next.address;
+  const to = siteOf(led) === siteOf(next.address) ? next.address : led;
+  const site = siteOf(to);
   if (!(await workspace(siteAgreed(site)))) {
     const { title, address } = next;
     return { came: { kind: "ask", site, title, address } };
   }
   const profile = next.profile ?? (await workspace(lookOf(search))).profile;
-  const opened = await openBehind(next.address, profile, { stop, after: last?.tab });
+  const opened = await openBehind(to, profile, { stop, after: last?.tab });
   if (typeof opened === "string")
     return stop.aborted ? "stopped" : { came: { kind: "refused", why: opened } };
   if (!("hold" in opened)) return { took: opened.left };
