@@ -125,8 +125,10 @@ void test("the computer says why a yes started nothing or not all", LIMIT, () =>
       await answers(guest, ["startChosen", at + 1], value);
       await starts;
       assert.deepEqual(open.shown().told, value);
-      await answers(guest, ["getLook", at + 2], TWO);
-      await shown(({ told }) => told !== undefined);
+      // It stays once the search is read again.
+      await answers(guest, ["getLook", at + 2], { ...TWO, found: at + 1 });
+      const now = await shown(({ look: read }) => read?.found === at + 1);
+      assert.deepEqual(now.told, value);
     }
     const starts = open.press(START);
     await refuse(guest, await callTo(guest, "startChosen", 3));
@@ -241,36 +243,60 @@ void test(
 );
 
 void test("a list the computer did not hear was seen is told of once more", LIMIT, () =>
-  openedLook(TWO, async ({ at, guest, open }) => {
+  openedLook(TWO, async ({ at, guest, open, shown }) => {
     open.inView(true);
     await callTo(guest, "seeLook");
     const again = await comesBack(at);
     await answers(again, ["getLook", 1], TWO);
     assert.deepEqual(await answers(again, ["seeLook", 1]), { search: "2", ended: TWO.endedAt });
-    await answers(again, ["getLook", 1], TWO);
+    // The computer heard it now, so the next read tells of it no more.
+    await again.end.send(changed(1));
+    await answers(again, ["getLook", 2], { ...TWO, found: 4 });
+    await shown(({ look: now }) => now?.found === 4);
     await carriedOut(at, again);
     assert.equal(callsOf(again, "seeLook").length, 1);
   }),
 );
 
 void test("a lost Look again that read nothing is known by when it ended", LIMIT, () =>
-  openedLook(look([job("1")], { refused: "signIn" }), async ({ at, guest, open, shown }) => {
-    const before = { refused: "signIn" } as const;
+  openedLook(look([job("1")], { refused: "needsYes" }), async ({ at, guest, open, shown }) => {
     const presses = open.press({ kind: "again" });
     await callTo(guest, "lookAgain");
     const second = await comesBack(at);
     await presses;
     // It says what it said before the press, so the press did not come.
-    await answers(second, ["getLook", 1], look([job("1")], before));
+    await answers(second, ["getLook", 1], look([job("1")], { refused: "needsYes" }));
     await shown(({ told }) => told?.kind === "notArrived");
+    // The site has their yes by now, and asks for a password: nothing was read, and the look ended.
+    const page = { id: "4", title: "Jobs", site: "jobs.example.com", why: "signIn" } as const;
+    const endedOn = (day: number) =>
+      look([job("1")], { missed: [page], endedAt: `2026-12-${String(day)}T09:00:00.000Z` });
     const next = open.press({ kind: "again" });
     await callTo(second, "lookAgain");
     const third = await comesBack(at, 3);
     await next;
-    // Every page asked for a sign-in: nothing was read, and the look ended.
-    const ended = { ...before, endedAt: "2026-12-28T09:00:00.000Z" };
-    await answers(third, ["getLook", 1], look([job("1")], ended));
+    await answers(third, ["getLook", 1], endedOn(28));
     assert.equal((await shown(({ old }) => !old)).told, undefined);
+    // The time alone tells of one that came to the same as the one before it.
+    const last = open.press({ kind: "again" });
+    await callTo(third, "lookAgain");
+    const fourth = await comesBack(at, 4);
+    await last;
+    await answers(fourth, ["getLook", 1], endedOn(29));
+    assert.equal((await shown(({ old }) => !old)).told, undefined);
+  }),
+);
+
+void test("a search asked for again after a failure is on its way at once", LIMIT, () =>
+  openedLook(TWO, async ({ guest, open, shown }) => {
+    open.look();
+    await refuse(guest, await callTo(guest, "getLook", 2));
+    await shown(({ trouble }) => trouble === "failed");
+    open.again();
+    // The computer can take a while to answer, and the person sees that it is asked.
+    assert.equal(open.shown().trouble, undefined);
+    await answers(guest, ["getLook", 3], { ...TWO, found: 5 });
+    assert.equal((await shown(({ look: now }) => now?.found === 5)).trouble, undefined);
   }),
 );
 

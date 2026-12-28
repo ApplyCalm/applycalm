@@ -1,6 +1,7 @@
 import CircleAlert from "lucide-react-native/icons/circle-alert";
 import CircleCheck from "lucide-react-native/icons/circle-check";
 import CircleSlash from "lucide-react-native/icons/circle-slash";
+import MonitorUp from "lucide-react-native/icons/monitor-up";
 import { useTranslation } from "react-i18next";
 import type { LookShown, OpenLook } from "../../finds/open-look.ts";
 import type { LookTold } from "../../finds/told.ts";
@@ -10,6 +11,7 @@ import { Banner } from "../../parts/Banner.tsx";
 import { Button } from "../../parts/Button.tsx";
 import { QUIET_MS, useHeld } from "../../use.ts";
 import { OldBanner } from "../Unreached.tsx";
+import { notAnewWords } from "./look-words.ts";
 
 interface ToldProps {
   readonly told: LookTold;
@@ -80,10 +82,12 @@ export function MayBeOld({ connection, shown: { told, trouble }, open }: OldProp
         text={told?.kind === "lost" ? t("finds.lost") : t("job.old")}
       />
     );
-  if (trouble !== "failed") return null;
+  const why = notAnewWords(t, trouble);
+  if (why === undefined) return null;
+  if (!why.again) return <Banner icon={MonitorUp} tone="attention" text={why.text} />;
   return (
-    <Banner icon={CircleAlert} tone="attention" text={t("finds.notGiven")}>
-      <Button label={t("action.again")} onPress={open.look} />
+    <Banner icon={CircleAlert} tone="attention" text={why.text}>
+      <Button label={t("action.again")} onPress={open.again} />
     </Banner>
   );
 }

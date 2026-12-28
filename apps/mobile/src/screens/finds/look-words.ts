@@ -4,6 +4,7 @@ import type { LookNow, PhoneLook } from "@applycalm/core/phone-link/find-jobs";
 import type { TFunction } from "i18next";
 import { dayNumber } from "../../ago.ts";
 import type { ListedLook } from "../../finds/look-list.ts";
+import type { LookShown } from "../../finds/open-look.ts";
 import { isAtWork } from "../../finds/told.ts";
 import { isolated, joined } from "../../isolated.ts";
 import type { Language } from "../../languages.ts";
@@ -115,11 +116,8 @@ const thereUnless = (next: Next) => (next === "again" ? {} : { there: true as co
 function refusedWords(t: TFunction, refused: string): Ended {
   const title = t("finds.notLooked");
   if (refused === "needsYes") return { title, help: t("finds.needsYes"), there: true };
-  if (refused === "signIn") return { title, help: t("finds.signIn"), there: true };
   if (refused === "busy") return { title, help: t("finds.busyThere") };
-  if (refused === "away") return { title, help: t("finds.away") };
-  if (refused === "noTab") return { title, help: t("finds.trouble.noTab"), there: true };
-  if (refused === "notOpened") return { title, help: t("finds.trouble.notOpened") };
+  if (refused === "away") return { title, help: [t("finds.away"), goWords(t, "again")].join(" ") };
   return { title, help: t("finds.failed") };
 }
 
@@ -247,12 +245,16 @@ function problemWords(t: TFunction, look: PhoneLook, now: Now): Ended | undefine
 }
 
 /** Why the reading of the last list ended before its end, for no press of the person's here. */
-function earlyWords(t: TFunction, goesOn: string | null): Ended | undefined {
-  if (goesOn === "signIn")
-    return { title: t("findJobs.state.signInTitle"), help: t("finds.signIn"), there: true };
-  if (goesOn === "taken" || goesOn === "away")
-    return { title: t("finds.taken"), help: t("finds.away") };
-  return undefined;
+function earlyWords(t: TFunction, look: PhoneLook): Ended | undefined {
+  const { goesOn } = look;
+  const next = nextOf(look);
+  if (goesOn === "signIn") {
+    const help = [t("finds.signIn"), thenWords(t, next)].join(" ");
+    return { title: t("findJobs.state.signInTitle"), help, there: true };
+  }
+  if (goesOn !== "taken" && goesOn !== "away") return undefined;
+  const help = [t("finds.away"), goWords(t, next)].join(" ");
+  return { title: t("finds.taken"), help, ...thereUnless(next) };
 }
 
 /** What stands after the jobs where the list may go on, which only the computer can read. */
@@ -264,10 +266,22 @@ export function endWords(t: TFunction, { goesOn }: Pick<PhoneLook, "goesOn">): s
 /** What the person has to know of how the last work ended, or nothing where the list says it all. */
 export function endedWords(t: TFunction, look: PhoneLook, now: Now): Ended | undefined {
   if (isAtWork(look)) return undefined;
+  // With no page left to look at again, what the last press on that came to is over.
+  if (look.refused === undefined || !look.again)
+    return problemWords(t, look, now) ?? earlyWords(t, look);
   // The page with no yes says so itself, with what the person does about it.
-  if (look.refused === "needsYes" && look.missed.length > 0) return undefined;
-  if (look.refused !== undefined) return refusedWords(t, look.refused);
-  return problemWords(t, look, now) ?? earlyWords(t, look.goesOn);
+  const saysItself = look.missed.some(({ why }) => why === "needsYes");
+  return look.refused === "needsYes" && saysItself ? undefined : refusedWords(t, look.refused);
+}
+
+/** Why the search on show did not come anew, and whether it helps to ask for it again. */
+export function notAnewWords(
+  t: TFunction,
+  trouble: LookShown["trouble"],
+): { readonly text: string; readonly again: boolean } | undefined {
+  if (trouble === "failed") return { text: t("finds.notGiven"), again: true };
+  if (trouble !== "updateComputer") return undefined;
+  return { text: [t("settings.updateComputer"), t("finds.tooOld")].join(". "), again: false };
 }
 
 /** What the last look again found, in a line, or nothing where it was none. */
