@@ -298,14 +298,18 @@ void test("a check holds up the reads of that CV by that phone, and of no other"
   const waiting = checks.settled(sent).then(() => over.push("same"));
   await checks.settled({ ...sent, id: "2" });
   await checks.settled({ ...sent, phone: 2 });
-  assert.deepEqual(over, []);
+  assert.equal(over.length, 0);
   second.reject(new Error("The reader broke"));
   await assert.rejects(running[1] ?? assert.fail());
-  assert.deepEqual(over, []);
+  assert.equal(over.length, 0);
+  // The first one still runs, also for a read that comes only now.
+  const later = checks.settled(sent).then(() => over.push("later"));
+  await checks.settled({ ...sent, id: "2" });
+  assert.equal(over.length, 0);
   first.resolve("done");
-  await waiting;
+  await Promise.all([waiting, later]);
+  assert.deepEqual(new Set(over), new Set(["later", "same"]));
   assert.equal(await running[0], "done");
-  // Nothing is left of either.
   await checks.settled(sent);
 });
 
