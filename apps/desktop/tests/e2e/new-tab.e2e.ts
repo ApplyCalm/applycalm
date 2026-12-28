@@ -291,20 +291,26 @@ void test(
     const { app, page, say } = await appWith("new-tab-keys", LOOKS[0], [{ calls: [] }]);
     try {
       const box = page.getByRole("textbox", { name: say("composer.label") });
+      const first = strip(page, say).first().getByRole("button").first();
       const pressed = await plus(page, say).elementHandle();
       assert.ok(pressed);
-      const stayed = await box.evaluate(async (to, from) => {
-        if (!(from instanceof HTMLElement)) throw new Error("The plus is no button");
-        from.focus();
-        from.click();
-        to.focus();
-        // The app answers in order, so the new tab's answer came before the second of these.
-        await window.applycalm.getTabState();
-        await window.applycalm.getTabState();
-        return document.activeElement === to;
-      }, pressed);
+      const staysAt = (went: Locator) =>
+        went.evaluate(async (to, from) => {
+          if (!(from instanceof HTMLElement)) throw new Error("The plus is no button");
+          from.focus();
+          from.click();
+          to.focus();
+          if (document.activeElement !== to) throw new Error("It takes no focus");
+          // The app answers in order, so the new tab's answer came before the second of these.
+          await window.applycalm.getTabState();
+          await window.applycalm.getTabState();
+          return document.activeElement === to;
+        }, pressed);
+      assert.equal(await staysAt(box), true);
       await untilTabs(page, 2, 1);
-      assert.equal(stayed, true);
+      assert.equal(await staysAt(first), true, "the button of another tab");
+      await untilTabs(page, 3, 2);
+      await box.focus();
       await page.keyboard.type("Hello");
       assert.equal(await box.inputValue(), "Hello");
       assert.equal(await address(page, say).inputValue(), "");

@@ -932,6 +932,7 @@ The numbers from 1006 to 1009 are left for other branches.
 1012. Mark the agent's tab in the strip, so the person sees which one it works in without reading the driving mark (`Tabs` in `BrowserPane.tsx`).
 1013. Show that a full strip of tabs goes on past its edge, with a fade or arrows (`Tabs` in `BrowserPane.tsx`).
 1014. Keep room for the message under a button of an empty browser tab, so the button stays where it is as the message comes (`EmptyPane.tsx`).
+
 The numbers from 1015 to 1039 are left for other branches.
 
 1040. Let an untouched page close with no question after the agent pressed a link that led there. The mark of a started form can land on that page (`job-fill.ts`).
@@ -944,10 +945,13 @@ The numbers from 1015 to 1039 are left for other branches.
 1047. Done. A test's folder in the computer's temp folder goes as the test ends (`tempFolder` in `apps/desktop/tests/temp-folder.ts`), and `checks/temp-folders.ts` refuses a test file that removes none.
 1048. Done. A tab of the person's own whose first page did not open counts as a page, so another application's turn no longer closes it (`isBlank` in `tabs-told.ts`).
 1049. Done. Hand back is in the toolbar when the agent's page crashed and then did not open again. It stood nowhere before (`hand-back-place.ts`).
-1050. Done. A late answer about an address changes nothing in the tab the person went to since. It could take that tab's red line or typed text away before (`answered` in `address-draft.ts`).
+1050. Done. A late answer about an address changes nothing in the tab the person went to since. It could take that tab's red line or typed text away before (`whileAt` in `address-draft.ts`).
 1051. Done. A tab that opens by the plus or its key leaves the focus where the person went meanwhile (`open` in `page-closing.ts`).
 1052. Offer Send it for a form that opens a new window while ten tabs are open. The person's own tabs count toward the ten, and the engine keeps nothing of a form it had no tab for (`opened` in `tab.ts`).
-The numbers from 1015 to 1059 are left for other branches.
+1053. Take the answer of the address sent last when a person sends two in one tab before the first is answered (`send` in `LiveAddress.tsx`).
+1054. Count a tab of the person's own that crashed before its first page showed as a page, so another application's turn doesn't close it (`isBlank` in `tabs-told.ts`).
+
+The numbers from 1055 to 1059 are left for other branches.
 
 1060. Follow a job board's redirect link to the employer when the page asks whether the job led there. Real boards link to a page of their own that sends on, so an employer's address stands among the doubtful ones now (`asked-link.ts`, `led-hosts.ts`). First of the lines up to 1066.
 1061. Say how many pages away from the job's own link still counts as a page of the job. Any page the agent read counts now (`asked-link.ts`).

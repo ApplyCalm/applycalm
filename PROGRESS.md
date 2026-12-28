@@ -2,17 +2,19 @@
 
 ## Now
 
-`main` holds Find jobs (#545 and #546), the X on every browser tab (#548), long lists of jobs read past their first page (#549) and the plus that opens a tab of the person's own (#550).
+`main` holds Find jobs (#545 and #546), the X on every browser tab (#548), long lists of jobs read past their first page (#549), the plus that opens a tab of the person's own (#550) and Your turn, one page for everything that waits for the person (#551).
 
 In work, each on a branch of its own:
 
-- Your turn, one page for everything that waits for the person (`feat/your-turn`).
 - Look again, for a saved search of jobs (`feat/look-again`).
 - My profile on the phone (`feat/phone-profile`).
 - A CV built with the agent, Next 883 (`feat/cv-agent`).
-- Small repairs: clock tests, the tests' temp folders and Next 1040 to 1052 (`fix/small-repairs`).
+- Small repairs: clock tests, the tests' temp folders and Next 1040 to 1054 (`fix/small-repairs`).
+
 After them come one answer for the same question in several forms, Find jobs on the phone, followed employers in the same list, a CV file from the phone, and then the release run.
+
 Only the owner can do these: ten real applications, the signing certificates, five testers, and the phone app on a real phone.
+
 Finish the [roadmap](./docs/ROADMAP.md). Until the app is built, the agent merges every pull request, including those under rule 31.
 
 The [score](./docs/ENGINEERING.md) on twenty forms without a playbook is 257 of 263, as [ENGINEERING §2.4](./docs/ENGINEERING.md) says why.
@@ -35,6 +37,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-28 The first review of the small repairs: a new tab takes the focus only from where it was pressed, a late answer or failure of an address reaches no other tab, and a change of the browser profile starts the address field anew (Next 1050 and 1051).
 - 2026-12-28 The part Now names what main holds, what is in work, what comes after and what only the owner can do.
 - 2026-12-28 The test of many marks inside a hint compares the read of 32,000 with that of 16,000, so a count of the lines run no longer fails it.
 - 2026-12-28 Four small repairs in the browser pane: a tab whose first page did not open stays, a crashed page that won't open again keeps Hand back, a late answer about an address stays out of the next tab, and the plus leaves the focus where the person went (Next 1048 to 1051).
@@ -64,4 +67,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-28 A job list read in an application's own browser tab is read on past its first page. A press in the page counts from the first read on, a next page that asks to sign in says so, no link that signs the person out is pressed, and the whole list goes to the AI at work at the press.
 - 2026-12-28 A notice that says why the reading of a job list stopped has the only button for the next step, and the end-to-end tests cover a site that still loads, a list opened again and a next page with no job.
 - 2026-12-28 Showing more of a job list, after its first review and first walk: one tab is read and pressed to the end, a site that still loads is waited for, a page counts as read only once the AI read it, and the list says how it ended with one button for the next step.
-- 2026-12-28 The end-to-end test of failed saves names the control that gets the focus back after each of them.

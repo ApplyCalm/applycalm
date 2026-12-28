@@ -2,10 +2,18 @@
 import { FOCUS, Icon } from "@applycalm/ui";
 import { Schema } from "effect";
 import { CircleAlert } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AddressTextSchema, type TabState } from "../../shared/browser.ts";
-import { answered, atAnotherTab, NEW_FIELD, tabMoved, typed } from "./address-draft.ts";
+import {
+  answered,
+  atAnotherTab,
+  isAnotherTab,
+  NEW_FIELD,
+  tabMoved,
+  typed,
+  whileAt,
+} from "./address-draft.ts";
 import { ROW } from "./PointBar.tsx";
 
 interface FieldOptions {
@@ -36,42 +44,41 @@ export function useAddressField(options: FieldOptions): AddressField {
   const [lastShown, setLastShown] = useState(shown);
   const [lastTab, setLastTab] = useState(tab);
   const [lastBeside, setLastBeside] = useState(beside);
-  // The first tab can come while the person types its address. The plus can bring the second with it.
-  const came = lastTab === undefined && tabs?.shown === 0;
-  const another = tab !== lastTab && tab !== undefined && !came;
+  const another = isAnotherTab(lastTab, tabs) || beside !== lastBeside;
   if (tab !== lastTab) setLastTab(tab);
   if (beside !== lastBeside) setLastBeside(beside);
   if (shown !== lastShown) setLastShown(shown);
-  if (another || beside !== lastBeside) setField(atAnotherTab(field));
+  if (another) setField(atAnotherTab(field));
   else if (shown !== lastShown) setField({ ...field, draft: tabMoved(field.draft) });
   const text = field.draft.typed ?? shown;
-  // The address the tab shows now, which a send compares once it answers.
-  const nowShown = useRef(shown);
-  useEffect(() => {
-    nowShown.current = shown;
-  }, [shown]);
-  const submit = async () => {
-    const sent = { stay: field.stay, address: text };
-    const before = shown;
+  // The tab and the address it shows now, which a send compares once it answers. They are of the
+  // screen the person sees, so an answer finds no older ones.
+  const now = useRef({ stay: field.stay, shown });
+  useLayoutEffect(() => {
+    now.current = { stay: field.stay, shown };
+  }, [field.stay, shown]);
+  const send = () => {
     // The bridge refuses an address it cannot take, which is the person's mistake, not a trouble.
-    if (!Schema.is(AddressTextSchema)(sent.address)) {
-      setField((now) => ({ ...now, refused: true }));
+    if (!Schema.is(AddressTextSchema)(text)) {
+      setField((held) => ({ ...held, refused: true }));
       return;
     }
-    const opens = await window.applycalm.openPage(sent.address);
-    const moved = nowShown.current !== before;
-    setField((now) => answered(now, { ...sent, opens, moved }));
-    onAnswer();
+    void whileAt(() => now.current.stay, window.applycalm.openPage(text), {
+      answered: (opens) => {
+        const moved = now.current.shown !== shown;
+        setField((held) => answered(held, { address: text, opens, moved }));
+        onAnswer();
+      },
+      failed: onTrouble,
+    });
   };
   return {
     text,
     refused: field.refused,
     edit: (next) => {
-      setField((now) => ({ ...now, draft: typed(now.draft, next), refused: false }));
+      setField((held) => ({ ...held, draft: typed(held.draft, next), refused: false }));
     },
-    send: () => {
-      submit().catch(onTrouble);
-    },
+    send,
   };
 }
 
