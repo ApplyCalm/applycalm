@@ -18,6 +18,7 @@ import { FOLLOW_UP_CHANNELS, type FollowUpBridge } from "../shared/follow-ups.ts
 import {
   parseFollowed,
   parseFollowState,
+  parseJustFollowed,
   parseStartFound,
   SCOUT_CHANNELS,
   type ScoutBridge,
@@ -192,6 +193,8 @@ const bridge: ApplyCalmBridge & FollowUpBridge & ScoutBridge = {
   followState: async (application) =>
     parseFollowState(await ipcRenderer.invoke(SCOUT_CHANNELS.followState, application)),
   followFrom: (application) => done(SCOUT_CHANNELS.followFrom, application),
+  followJob: async (job) =>
+    parseJustFollowed(await ipcRenderer.invoke(SCOUT_CHANNELS.followJob, job)),
   changeFollowedWords: (change) => done(SCOUT_CHANNELS.changeWords, change),
   stopFollowing: (employer) => done(SCOUT_CHANNELS.stop, employer),
   startFoundJob: async (job) =>

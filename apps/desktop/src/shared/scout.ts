@@ -6,6 +6,8 @@ import { ApplicationIdSchema } from "./job.ts";
 
 export const WORDS_MAX = 120;
 export const ADDRESS_MAX = 2000;
+/** More employers than anyone follows. */
+export const EMPLOYERS_MAX = 1000;
 
 const RowId = Schema.String.check(Schema.isPattern(/^\d{1,9}$/));
 export const EmployerIdSchema = RowId;
@@ -33,6 +35,8 @@ const FollowedEmployerSchema = Schema.Struct({
   jobs: Schema.Array(FoundJobSchema),
   /** How many new jobs the words leave out. */
   left: Schema.Int,
+  /** How many of its new jobs the list of Find jobs has not. */
+  waiting: Schema.Int,
 });
 export type FollowedEmployer = typeof FollowedEmployerSchema.Type;
 export const parseFollowed = Schema.decodeUnknownSync(Schema.Array(FollowedEmployerSchema));
@@ -50,9 +54,15 @@ export const ChangeWordsSchema = Schema.Struct({ employer: EmployerIdSchema, wor
 export type ChangeWords = typeof ChangeWordsSchema.Type;
 
 /** Whether an application's employer is on no system the scout reads, can be followed, or is. */
-const FollowStateSchema = Schema.Literals(["none", "open", "followed"]);
+export const FollowStateSchema = Schema.Literals(["none", "open", "followed"]);
 export type FollowState = typeof FollowStateSchema.Type;
 export const parseFollowState = Schema.decodeUnknownSync(FollowStateSchema);
+
+/** A job of a list whose employer the person follows with one press. */
+export const FollowJobSchema = Schema.Struct({ search: RowId, job: RowId });
+export type FollowJob = typeof FollowJobSchema.Type;
+/** The employer followed just now, or null for one that was followed already. */
+export const parseJustFollowed = Schema.decodeUnknownSync(Schema.NullOr(EmployerIdSchema));
 
 /** What Start did: an application, or nothing for a job that left the list in the meantime. */
 const StartFoundResultSchema = Schema.Union([
@@ -67,6 +77,7 @@ export const SCOUT_CHANNELS = {
   follow: "scout:follow",
   followState: "scout:follow-state",
   followFrom: "scout:follow-from",
+  followJob: "scout:follow-job",
   changeWords: "scout:words",
   stop: "scout:stop",
   start: "scout:start",
@@ -82,6 +93,8 @@ export interface ScoutBridge {
   readonly followState: (application: string) => Promise<FollowState>;
   /** Follows the employer of an application. */
   readonly followFrom: (application: string) => Promise<void>;
+  /** Follows the employer of a job of a list, and gives its id, or null if they did before. */
+  readonly followJob: (job: FollowJob) => Promise<string | null>;
   readonly changeFollowedWords: (change: ChangeWords) => Promise<void>;
   readonly stopFollowing: (employer: string) => Promise<void>;
   /** Starts an application on a job the scout found. */

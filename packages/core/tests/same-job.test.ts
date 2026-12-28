@@ -50,6 +50,14 @@ void test("a letter with a mark over it is that letter, as some sites leave the 
   assert.ok(sameJob({ ...other, company: "Café Kestrel" }, { ...other, company: "Cafe Kestrel" }));
 });
 
+void test("a company whose name one list writes as one word is the same company", () => {
+  // The address of an employer's public list has it so.
+  assert.ok(sameJob(JOB, { ...JOB, company: "Kestrelmaps" }));
+  assert.ok(sameJob({ ...JOB, company: "kestrel-maps GmbH" }, { ...JOB, company: "KestrelMaps" }));
+  assert.ok(!sameJob(JOB, { ...JOB, company: "Kestrelmap" }));
+  assert.ok(!sameJob({ ...JOB, title: "Front End" }, { ...JOB, title: "Frontend" }));
+});
+
 void test("a job that differs in its title, company or place is another one", () => {
   for (const other of [
     { ...JOB, title: "Senior Frontend Engineer" },

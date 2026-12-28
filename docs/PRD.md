@@ -180,7 +180,7 @@ ApplyCalm keeps no list of sites the agent stays off. The owner removed the list
 - No CAPTCHA solving, no stealth plugins, no fingerprint spoofing.
 - The built-in browser gives Chrome's user agent, as T3 Code's does (owner, 2026-12-07).
 - One application at a time. No background crawling. A list of jobs is read only when the user presses for it (§6.2).
-- For an employer the user follows, ApplyCalm asks for its public job list on Greenhouse, Lever or Ashby about once a day while the app runs, and reads no page ([ARCHITECTURE §6.4](./ARCHITECTURE.md)). The user starts each application.
+- For an employer the user follows, ApplyCalm asks for its public job list on Greenhouse, Lever or Ashby about once a day while the app runs, and reads no page ([ARCHITECTURE §6.4](./ARCHITECTURE.md)). When the user presses **Compare** and says whose, the AI compares the new jobs with their profile in a list on **Find jobs**, from what those public lists say ([ARCHITECTURE §6.6](./ARCHITECTURE.md)). The user starts each application.
 - When a site shows an anti-bot challenge, the agent stops and hands over.
 
 ### 6.4 Personal data

@@ -14,6 +14,7 @@ import { AgentPane } from "../workspace/AgentPane.tsx";
 import { LiveBrowserPane } from "../workspace/LiveBrowser.tsx";
 import { PageLink } from "../workspace/PageLink.tsx";
 import { FIND_ROUTE, lookInRoute, NEW_LOOK } from "./find-route.ts";
+import { FollowedAsk } from "./FollowedAsk.tsx";
 import { ListHeader } from "./LookHead.tsx";
 import { LookPane } from "./LookPane.tsx";
 import { NewSteps } from "./NewSteps.tsx";
@@ -56,7 +57,11 @@ function SavedLook({ search, state, cover }: SavedProps) {
   }, [look, address]);
   if (now === undefined) return null;
   if (!look) return <Unread gone={look === null} again={again} />;
-  return <LookPane look={look} state={state} cover={cover} />;
+  return (
+    <FollowedAsk look={look} agent={state.settings} cover={cover}>
+      <LookPane look={look} state={state} cover={cover} />
+    </FollowedAsk>
+  );
 }
 
 function NewLook() {

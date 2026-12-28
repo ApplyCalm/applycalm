@@ -99,6 +99,8 @@ const StoredLook = Schema.Struct({
   againOf: Schema.NullOr(Schema.Int),
   /** When the person pressed for it. */
   againFrom: Schema.NullOr(Schema.String),
+  /** Whether it takes the new jobs of the employers the person follows. */
+  follows: Schema.BooleanFromBit,
 });
 
 /** The look of a job search, without its jobs. */
@@ -115,7 +117,7 @@ const storedLook = (search: number) =>
           l.pages_read AS pagesRead, l.goes_on AS goesOn, l.total, l.unlinked,
           l.on_page AS onPage, l.left_on_page AS leftOnPage, l.page_read AS pageRead, l.searched,
           l.searched_for AS searchedFor, l.searched_at AS searchedAt, l.again_at AS againAt,
-          l.again_of AS againOf, l.again_from AS againFrom
+          l.again_of AS againOf, l.again_from AS againFrom, l.follows
         FROM job_looks l JOIN saved_searches s ON s.id = l.search_id WHERE s.id = ${id}
       `,
     });
@@ -155,6 +157,8 @@ const Listed = Schema.Struct({
   pages: Schema.Int,
   /** Whether its last step was that search. */
   searched: Schema.BooleanFromBit,
+  /** Whether it takes the new jobs of the employers the person follows. */
+  follows: Schema.BooleanFromBit,
 });
 
 /** Every look with how many jobs it holds, the one that read a page or searched last first. */
@@ -166,7 +170,7 @@ export const listLooks = Effect.gen(function* () {
     execute: () => sql`
       SELECT s.id, s.name, l.stage, l.problem, l.page_url AS pageUrl, l.looked_at AS lookedAt,
         l.searched_at AS searchedAt, l.ended_at AS endedAt, l.found, l.compared, l.searched,
-        l.goes_on AS goesOn,
+        l.goes_on AS goesOn, l.follows,
         (SELECT COUNT(*) FROM found_jobs j WHERE j.search_id = s.id) AS jobs,
         (SELECT COUNT(*) FROM found_jobs j WHERE j.search_id = s.id AND j.said_no_at IS NULL
           AND j.found_at > COALESCE(l.seen_at, '')) AS fresh,

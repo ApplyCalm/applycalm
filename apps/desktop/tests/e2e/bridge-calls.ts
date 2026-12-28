@@ -205,6 +205,7 @@ export const CALLS: Record<keyof Window["applycalm"], true> = {
   followEmployer: true,
   followState: true,
   followFrom: true,
+  followJob: true,
   changeFollowedWords: true,
   stopFollowing: true,
   startFoundJob: true,

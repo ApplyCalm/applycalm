@@ -38,8 +38,11 @@ export interface FindHere {
   readonly openList: () => void;
   /** Opens a page the web search listed for `search`, and reads it into that search. */
   readonly lookAt: (search: string, page: string) => void;
-  /** Looks again at every page `search` was read from, beside its list. */
-  readonly lookAgain: (search: string) => void;
+  /**
+   * Looks again at every page `search` was read from, beside its list, and compares the new jobs of
+   * the `followed` employers with theirs.
+   */
+  readonly lookAgain: (search: string, followed?: LookHere["followed"]) => void;
   readonly pressing: boolean;
   /** The listed page that opens now. */
   readonly opening?: string | undefined;
@@ -315,10 +318,10 @@ export function useFindHere() {
     [address, run],
   );
   const lookAgain = useCallback(
-    (search: string) => {
+    (search: string, followed?: LookHere["followed"]) => {
       // From the start page its list opens first.
       if (address.current() !== lookHash(search)) address.go(lookHash(search));
-      const ask = { ...NOTHING_YET, search, again: true };
+      const ask = { ...NOTHING_YET, search, again: true, ...(followed && { followed }) };
       void run(address.current(), () => Promise.resolve(ask), { again: search });
     },
     [address, run],

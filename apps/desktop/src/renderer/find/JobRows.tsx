@@ -12,6 +12,7 @@ import {
   ExternalLink,
   type LucideIcon,
   Minus,
+  Rss,
   Undo2,
 } from "lucide-react";
 import { type ReactNode, useId, useState } from "react";
@@ -32,6 +33,8 @@ export interface RowActions {
   readonly tick: (job: string) => void;
   readonly openJob: (job: string, place?: string | null) => void;
   readonly sayNo: (job: string, no: boolean) => void;
+  /** Follows the employer of a job. */
+  readonly follow: (job: string) => void;
   /** Whether a new job is marked, as others stand beside it. */
   readonly marked: boolean;
 }
@@ -237,7 +240,7 @@ function SaidNo({ job, actions }: JobPartProps) {
   );
 }
 
-/** The quiet buttons at the end of a row: the posting, and a no to it. */
+/** The quiet buttons at the end of a row: the posting, a no to it, and a follow of its employer. */
 function RowEnd({ job, actions }: JobPartProps) {
   const { t } = useTranslation();
   const title = isolated(job.title);
@@ -253,6 +256,17 @@ function RowEnd({ job, actions }: JobPartProps) {
           icon={CircleSlash}
           name={t("findAgain.no", { title })}
           onClick={() => actions.sayNo(job.id, true)}
+        />
+      )}
+      {job.employer !== "open" ? null : (
+        <IconButton
+          icon={Rss}
+          name={
+            job.company === ""
+              ? t("employers.followThis")
+              : t("findFollowed.follow", { name: isolated(job.company) })
+          }
+          onClick={() => actions.follow(job.id)}
         />
       )}
     </div>

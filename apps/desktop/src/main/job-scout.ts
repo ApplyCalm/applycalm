@@ -24,6 +24,7 @@ import { type Board, boardAt, feedOf, jobPage, jobsIn, nameOf } from "./job-syst
 import type { StartResult, StartsAs } from "./job-start.ts";
 import { oneAtATime } from "./one-at-a-time.ts";
 import { pageAt } from "./posting-request.ts";
+import { standsAt } from "./system-stand-in.ts";
 import type { Workspace } from "./workspace.ts";
 
 // The most of a feed that is read, and the most jobs one may hold. Lever's and Ashby's feeds carry
@@ -52,22 +53,20 @@ export interface JobScout {
   /** Whether the employer of `application` can be followed, or is. */
   readonly followState: (application: number) => Promise<FollowState>;
   readonly followFrom: (application: number) => Promise<void>;
+  /**
+   * Follows the employer of a job of a list, by its `addresses`, and answers with its id. Answers
+   * undefined where it is followed already, so an undo never ends an older follow.
+   */
+  readonly followJob: (
+    addresses: readonly string[],
+    company: string,
+  ) => Promise<number | undefined>;
   readonly stop: (employer: number) => Promise<void>;
   readonly start: (job: number) => Promise<StartFoundResult>;
 }
 
 /** One employer's list, however its address writes the letters. */
 const listKey = (board: Board) => feedOf(board).toLowerCase();
-
-/** Where a test build's own server answers for a system: at the system's host, as a folder. */
-const standsAt = (standIn: string | undefined) => ({
-  to: (address: string) =>
-    standIn === undefined ? address : address.replace(/^https:\/\//, `${standIn}/`),
-  from: (address: string) =>
-    standIn !== undefined && address.startsWith(`${standIn}/`)
-      ? address.slice(standIn.length + 1)
-      : address,
-});
 
 type Read = { readonly jobs: readonly FoundJob[] } | { readonly problem: ListProblem };
 
@@ -120,20 +119,46 @@ async function readDue(
     await read(employer);
 }
 
-/** The employer an application is with, by its job link or its form, and whether it is followed. */
+/** The employer whose list, job or form is at one of the addresses, and whether it is followed. */
 const employerIn =
-  (workspace: Workspace, stands: ReturnType<typeof standsAt>) => async (application: number) => {
-    const addresses = await workspace(ownAddresses(application));
+  (workspace: Workspace, stands: ReturnType<typeof standsAt>) =>
+  async (addresses: readonly string[]) => {
     const board = addresses.map((each) => boardAt(stands.from(each))).find((each) => each);
     if (board === undefined) return undefined;
     const all = await workspace(listEmployers);
     return { board, followed: all.some((each) => listKey(each) === listKey(board)) };
   };
 
+const stateOf = (employer: { readonly followed: boolean } | undefined): FollowState => {
+  if (employer === undefined) return "none";
+  return employer.followed ? "followed" : "open";
+};
+
+/** Starts an application on a new job, once however often it is pressed. */
+const startsFound =
+  ({ workspace, start, changed }: JobScoutOptions, stands: ReturnType<typeof standsAt>) =>
+  async (id: number): Promise<StartFoundResult> => {
+    const job = await workspace(takeJob(id));
+    if (job === undefined) return { kind: "gone" };
+    try {
+      const started = await start(stands.to(jobPage(job, job.job)), { roleTitle: job.title });
+      if (started.kind !== "started") throw new Error("A found job's address is no link");
+      return { kind: "started", application: String(started.application) };
+    } catch (error) {
+      await workspace(putJobBack(id));
+      throw error;
+    } finally {
+      changed();
+    }
+  };
+
 export function jobScout(options: JobScoutOptions): JobScout {
   const { workspace, changed } = options;
   const stands = standsAt(options.standIn);
-  const employerOf = employerIn(workspace, stands);
+  const employerAt = employerIn(workspace, stands);
+  /** The employer an application is with, by its job link or its form. */
+  const employerOf = async (application: number) =>
+    employerAt(await workspace(ownAddresses(application)));
   const rounds = oneAtATime();
   const at = (board: Board) => stands.to(feedOf(board));
   // When each list of an employer no longer followed may be asked for again, so following it once
@@ -141,9 +166,10 @@ export function jobScout(options: JobScoutOptions): JobScout {
   const notBefore = new Map<string, number>();
   const sweep = () => rounds.inTurn(() => readDue(options, at));
   const follow = async (employer: Employer) => {
-    await workspace(followEmployer(employer, notBefore.get(listKey(employer))));
+    const id = await workspace(followEmployer(employer, notBefore.get(listKey(employer))));
     changed();
     void sweep();
+    return id;
   };
   return {
     sweep,
@@ -153,11 +179,7 @@ export function jobScout(options: JobScoutOptions): JobScout {
       await follow({ ...board, name: nameOf(board), words });
       return true;
     },
-    followState: async (application) => {
-      const employer = await employerOf(application);
-      if (employer === undefined) return "none";
-      return employer.followed ? "followed" : "open";
-    },
+    followState: async (application) => stateOf(await employerOf(application)),
     followFrom: async (application) => {
       const employer = await employerOf(application);
       if (employer === undefined) return;
@@ -165,28 +187,19 @@ export function jobScout(options: JobScoutOptions): JobScout {
       const row = (await workspace(listApplications)).find(({ id }) => id === application);
       await follow({ ...board, name: row?.company?.trim() || nameOf(board), words: "" });
     },
+    followJob: async (addresses, company) => {
+      const employer = await employerAt(addresses);
+      if (employer === undefined || employer.followed) return undefined;
+      const { board } = employer;
+      return follow({ ...board, name: company.trim() || nameOf(board), words: "" });
+    },
     stop: async (id) => {
       const employer = (await workspace(listEmployers)).find((each) => each.id === id);
       await workspace(stopFollowing(id));
       if (employer !== undefined) notBefore.set(listKey(employer), Date.parse(employer.dueAt));
       changed();
     },
-    start: async (id) => {
-      const job = await workspace(takeJob(id));
-      if (job === undefined) return { kind: "gone" };
-      try {
-        const started = await options.start(stands.to(jobPage(job, job.job)), {
-          roleTitle: job.title,
-        });
-        if (started.kind !== "started") throw new Error("A found job's address is no link");
-        return { kind: "started", application: String(started.application) };
-      } catch (error) {
-        await workspace(putJobBack(id));
-        throw error;
-      } finally {
-        changed();
-      }
-    },
+    start: startsFound(options, stands),
   };
 }
 

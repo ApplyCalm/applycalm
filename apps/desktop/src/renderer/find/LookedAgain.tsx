@@ -10,6 +10,7 @@ import { count } from "../format.ts";
 import { useLocale } from "../i18n.ts";
 import type { SettingsState } from "../use-settings.ts";
 import { FindHereContext } from "./find-here.ts";
+import { FollowedAskContext } from "./followed-ask.ts";
 import { type FoundList, newIn, newLeftOut } from "./found-list.ts";
 import { PageList } from "./FoundPages.tsx";
 import { lookedAgain, nothingNew, roundOf } from "./page-list.ts";
@@ -23,6 +24,8 @@ interface AgainProps {
 export function AgainButton({ look, className = "" }: AgainProps) {
   const { t } = useTranslation();
   const here = use(FindHereContext);
+  // The list of followed employers' jobs first asks whose to compare.
+  const ask = use(FollowedAskContext);
   if (here === undefined) return null;
   return (
     <Button
@@ -30,7 +33,8 @@ export function AgainButton({ look, className = "" }: AgainProps) {
       icon={RefreshCw}
       className={className}
       disabled={here.pressing || lookWorks(look)}
-      onClick={() => here.lookAgain(look.id)}
+      aria-haspopup={ask && "dialog"}
+      onClick={() => (ask === undefined ? here.lookAgain(look.id) : ask())}
     >
       {t("findAgain.press")}
     </Button>

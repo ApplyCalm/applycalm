@@ -3,8 +3,9 @@
 // it stood on 2026-12-23. A feed is untrusted: each job is parsed on its own, and its address is
 // built here from the employer's name on the system and the job's id.
 import { addressToOpen } from "@applycalm/browser-engine/address";
-import type { FoundJob, JobSystem } from "@applycalm/core/followed-employers";
+import type { FoundJob, JobAt, JobSystem } from "@applycalm/core/followed-employers";
 import { Option, Schema } from "effect";
+import { ashbyWords, leverWords } from "./listed-words.ts";
 
 /** An employer's place on a system, as its job list's address names it. */
 export interface Board {
@@ -18,6 +19,8 @@ interface Told {
   readonly title: string;
   readonly place: string | null | undefined;
   readonly address: string;
+  /** What the list says of the job beside those, where it says more. */
+  readonly words?: string;
   /** The system also shows the job on the employer's own site, so its address may be there. */
   readonly elsewhere?: boolean;
 }
@@ -78,7 +81,7 @@ const leverAt = (host: string, api: string): System => ({
     const told = Option.getOrUndefined(Schema.decodeUnknownOption(LeverJob)(job));
     if (told === undefined) return undefined;
     const { id, text: title, categories, hostedUrl: address } = told;
-    return { job: id, title, place: categories?.location, address };
+    return { job: id, title, place: categories?.location, address, words: leverWords(job) };
   },
   before: [],
 });
@@ -98,7 +101,8 @@ const ASHBY: System = {
     const told = Option.getOrUndefined(Schema.decodeUnknownOption(AshbyJob)(job));
     if (told === undefined) return undefined;
     if (told.isListed === false) return "hidden";
-    return { title: told.title, place: told.location, address: told.jobUrl };
+    const { title, location: place, jobUrl: address } = told;
+    return { title, place, address, words: ashbyWords(job) };
   },
   before: [],
 };
@@ -148,6 +152,13 @@ function placeAt(address: string): (Board & { readonly job: string | undefined }
   return { system, board, job: embedded || !leads ? undefined : parts[before.length + 1] };
 }
 
+/** The job whose page or form `address` is, on a system with a public feed. */
+export function jobAt(address: string): JobAt | undefined {
+  const { system, board, job } = placeAt(address) ?? {};
+  if (system === undefined || board === undefined || job === undefined) return undefined;
+  return JOB_ID.test(job) ? { system, board, job } : undefined;
+}
+
 /** The employer whose job list, job or form `address` is, on a system with a public feed. */
 export function boardAt(address: string): Board | undefined {
   const place = placeAt(address);
@@ -164,11 +175,13 @@ export function jobPage({ system, board }: Board, job: string): string {
 }
 
 const LONGEST_WORDS = 200;
+/** The most kept of what a list says of a job. Forty of them take three turns to read. */
+const LONGEST_POSTING = 3000;
 
 /** Words a feed gives, on one line, without marks that turn round or hide what stands beside. */
-const plainWords = (text: string): string =>
+const plainWords = (text: string, longest = LONGEST_WORDS): string =>
   Array.from(text.replace(/[\p{Cc}\p{Bidi_Control}\s]+/gu, " ").trim())
-    .slice(0, LONGEST_WORDS)
+    .slice(0, longest)
     .join("");
 
 /** The job a feed told of, or undefined for one that is not on the employer's part of the system. */
@@ -180,7 +193,8 @@ function foundJob({ system, board }: Board, told: Told): FoundJob | undefined {
   const title = plainWords(told.title);
   if (job === undefined || !JOB_ID.test(job) || title === "") return undefined;
   if (own && at.job !== job) return undefined;
-  return { job, title, place: plainWords(told.place ?? "") };
+  const words = plainWords(told.words ?? "", LONGEST_POSTING);
+  return { job, title, place: plainWords(told.place ?? ""), ...(words === "" ? {} : { words }) };
 }
 
 function parsed(text: string): unknown {

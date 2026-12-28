@@ -68,6 +68,7 @@ const TROUBLE = {
   notOpened: "notOpened",
   noWords: "unreadable",
   agentChanged: "unreadable",
+  nothingNew: undefined,
   signIn: undefined,
   away: undefined,
   cancelled: undefined,

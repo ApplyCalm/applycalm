@@ -33,6 +33,7 @@ import { linkOnly } from "../shared/shown-agent.ts";
 import { type AgentTurnOptions, currentQuestion, keepYes } from "./cv-import-flow.ts";
 import { providerLabel } from "./cv-import-run.ts";
 import { beginsAgain, missedPage } from "./find-again.ts";
+import { beginsFollowed, joinsFollowed } from "./find-followed.ts";
 import { followsFrom, openLook, readHere, refused } from "./find-here.ts";
 import { listedPages, type OpensListed } from "./find-listed.ts";
 import type { OpenPage } from "./find-page.ts";
@@ -52,6 +53,8 @@ export interface FindFlowOptions extends AgentTurnOptions, OpensListed {
   /** The page on show, or none. */
   readonly page: () => OpenPage | undefined;
   readonly online: () => boolean;
+  /** In a test build, the server that answers for the systems with public job lists. */
+  readonly standIn?: string | undefined;
   /** Tells the page that a look changed. */
   readonly changed: () => void;
   /** Tells the person how a look ended, unless they stopped it. */
@@ -264,6 +267,20 @@ function changers(
   return { searchWeb, addsWish };
 }
 
+/** Compares the new jobs of the employers the person chose, with the AI at work now. */
+async function comparesFollowed(
+  options: FindFlowOptions,
+  work: ReturnType<typeof works>,
+  ask: Parameters<typeof beginsFollowed>[1],
+): Promise<LookStarted> {
+  const agent = options.agentOf(undefined);
+  const own = { ...options, agentOf: () => agent };
+  const begun = await beginsFollowed(own, ask, (id) => stepsOf(own, id).judges);
+  if (begun.kind !== "begins") return begun;
+  work.begin(begun.search, begun.rest);
+  return looking(begun.search);
+}
+
 /** What each press of the person's starts, once no other look is at work. */
 function starters(
   options: FindFlowOptions,
@@ -273,7 +290,9 @@ function starters(
   const { workspace } = options;
   const passwords = signIns(options);
   const here = async (ask: LookHere, stop: AbortSignal): Promise<LookStarted> => {
-    const { search, wishes } = ask;
+    const { search, wishes, followed } = ask;
+    if (followed !== undefined && !ask.again)
+      return comparesFollowed(options, work, { wishes, followed });
     const known = searchNumber(search);
     const look = await workspace(openLook(known));
     // The person removed the search, and there is nothing to tell of it.
@@ -311,7 +330,9 @@ function starters(
     const search = Number(ask.search);
     const agent = options.agentOf(undefined);
     const own = { ...options, agentOf: () => agent };
-    const { judges } = stepsOf(own, search);
+    const joined = await joinsFollowed(own, ask, stepsOf(own, search).judges);
+    if ("kind" in joined) return joined;
+    const { judges } = joined;
     const begun = await beginsAgain({ options: own, listed, passwords, judges }, ask, stop);
     if (begun.kind !== "begins") return begun;
     work.begin(search, begun.rest);
