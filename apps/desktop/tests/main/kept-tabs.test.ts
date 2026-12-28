@@ -274,6 +274,10 @@ void test("an application that left work keeps its page on show until another ha
     assert.equal(tabs.onShow(1, tabs.all()[0])?.page.id, 9500);
     turn(2);
     assert.equal(tabs.onShow(1, tabs.all()[0]), undefined);
+    // The other one opened no page of its own there, and left what the person opened beside it.
+    shows.set(9500, 1);
+    tabOwners.leaveOwner(2);
+    assert.equal(shown(1), undefined, "a page of the other one would show too");
   } finally {
     end();
   }

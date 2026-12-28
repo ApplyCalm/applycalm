@@ -116,15 +116,15 @@ function tabsOf<T extends Tabs>(
     application === undefined
       ? undefined
       : tabs.find((one) => ownerOf(one) === application && fits(one, application));
-  // Those an application left can hold what was typed for it, so a new one gets none of them.
-  const neverHad = ({ page }: T) => tabOwners.lastOwnerOf(page.id) === undefined;
+  // Those an application left can hold what was typed for it, so only that one shows them again.
+  const leftBy = ({ page }: T) => tabOwners.lastOwnerOf(page.id);
   /** The tabs of no application, which show `application`'s page still, or a page of nobody's. */
   const nobodys = (application: number | undefined) =>
     tabs.find(
       (one) =>
         ownerOf(one) === undefined &&
         whose(one.page) === application &&
-        (application !== undefined || neverHad(one)) &&
+        [undefined, application].includes(leftBy(one)) &&
         fits(one, application),
     );
   const onShow: KeptTabs<T>["onShow"] = (application, shows) => {
