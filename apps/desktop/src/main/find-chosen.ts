@@ -7,6 +7,7 @@ import type { ChosenStarted, StartChosen } from "../shared/find-jobs.ts";
 import { type Asker, checkStill, queueOf, THE_PAGE } from "./asker.ts";
 import type { StartResult, StartsAs } from "./job-start.ts";
 import { oneAtATime } from "./one-at-a-time.ts";
+import { choiceOf } from "./run-agent.ts";
 import { agentIn, type StandIns, stillShown } from "./stand-in.ts";
 
 export interface ChosenOptions extends Pick<StandIns, "workspace" | "settings" | "agentOf"> {
@@ -58,10 +59,13 @@ export function startsChosen(options: ChosenOptions): Chosen {
       if (cv === undefined) continue;
       // Two rows can be of one job, and one started on the employers' page meanwhile is started.
       if ((await workspace(toStart(Number(search), [id]))).length === 0) continue;
-      if (!stillShown(await agentIn(options, search), to)) return { kind: "agentChanged", count };
+      const agent = await agentIn(options, search);
+      if (!stillShown(agent, to)) return { kind: "agentChanged", count };
       checkStill(asker);
       const started = await start(address, {
         ...by,
+        // The search can get another one before the application is there.
+        chosen: choiceOf(agent),
         roleTitle: title,
         search: Number(search),
         profile: profile ?? undefined,

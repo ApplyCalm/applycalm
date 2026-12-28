@@ -186,6 +186,16 @@ void test("removing the phone ends the waits of its yes, and leaves one pressed 
     assert.deepEqual(state.failures, []);
   }));
 
+void test("a phone's yes that comes after a press at the computer leaves the wait the computer's", () =>
+  desk(async ({ run, state, watch, limited, first }) => {
+    const turn = await limited(first);
+    assert.equal(await watch.wait(first, turn), true);
+    assert.equal(await watch.wait(first, turn, () => state.allowed), true);
+    state.allowed = false;
+    await watch.phonesChanged();
+    assert.notEqual(await run(limitYesOf(first)), undefined);
+  }));
+
 void test("one that waits in the line by the yes of a removed phone leaves it", () =>
   desk(async ({ run, state, watch, limited, first }) => {
     const turn = await limited(first);

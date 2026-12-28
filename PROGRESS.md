@@ -34,6 +34,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-28 A job chosen in a list keeps the AI its yes was for, also when the search gets another one as it starts. Removing a phone stops no look of the computer and ends no wait asked for there, whichever came first (CodeRabbit's review of Find jobs on the phone).
 - 2026-12-28 The phone shows the list of followed employers' jobs too, says when it was looked at, and hears when one of them is dismissed or an employer is followed at the computer.
 - 2026-12-28 Find jobs on the phone after its second review: a phone that was removed starts nothing at the reset of a usage limit, not from the line, not straight away and not after a restart of the app. A page that led to a site with no yes, or that asked for a password, says so by the right name. The phone names only buttons that are there. It hears when a search gets another AI.
 - 2026-12-28 A phone with a search open hears that it got another name or was removed at the computer.
@@ -63,4 +64,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-28 The branch of the shared question holds the migration of the look again as main does.
 - 2026-12-28 ApplyCalm tells the same question of several forms by its words, its kind of field, its choices and its language, in 40 languages, and never joins one about the job, the employer, a place, a date or who the person is.
 - 2026-12-28 The phone knows a CV file that arrived by its checksum too, and one that breaks on the way ends with a message in place of a Stop that does nothing.
-- 2026-12-28 A file picked on Android is copied into the app first, so one that comes as a stream from a cloud or a mail app arrives too, and Stop works while it comes.

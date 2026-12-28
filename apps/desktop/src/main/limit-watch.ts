@@ -165,6 +165,9 @@ function waitActs(options: LimitWatchOptions, asks: Asks, again: () => Promise<v
   };
 }
 
+/** Stands for a yes the person gave at the computer, which no phone takes along. */
+const AT_COMPUTER = () => true;
+
 /** How the person gives a yes, and what ends the yeses of a phone or an account. */
 function yesActs(
   { workspace, yesPhones }: Pick<LimitWatchOptions, "workspace" | "yesPhones">,
@@ -172,9 +175,8 @@ function yesActs(
 ) {
   return {
     wait: async (application: number, run: number, still?: () => boolean) => {
-      // The person's own press at the computer takes the place of a phone's.
-      if (still === undefined) yesPhones.delete(run);
-      else yesPhones.set(run, still);
+      // The person's own press at the computer takes the place of a phone's, whichever came first.
+      if (yesPhones.get(run) !== AT_COMPUTER) yesPhones.set(run, still ?? AT_COMPUTER);
       return (
         (await holds({ application, afterRun: run })) && workspace(waitForReset(application, run))
       );
