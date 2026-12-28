@@ -3,6 +3,7 @@
 import { lookOf } from "@applycalm/core/job-looks";
 import { Effect } from "effect";
 import type { LookHere, LookStarted } from "../shared/find-jobs.ts";
+import { opensAt } from "./find-again.ts";
 import type { ListBehind, NotBehind, OpenedPage, OpenHow, PageOpened } from "./find-open.ts";
 import type { OpenPage } from "./find-page.ts";
 import type { Workspace } from "./workspace.ts";
@@ -39,7 +40,9 @@ export async function opensListed(
   const listed = look?.pages.find(({ id }) => id === Number(page));
   if (how.stop?.aborted) return "cancelled";
   if (look === undefined || listed === undefined) return "notOpened";
-  return openPage(listed.address, listed.profile ?? look.profile, how);
+  // A look again knows where the address leads, and opens the site that has the person's yes.
+  const address = how.anew ? opensAt(listed).to : listed.address;
+  return openPage(address, listed.profile ?? look.profile, how);
 }
 
 /** A press on Read its jobs at work: which search it is for, and how it ends. */
