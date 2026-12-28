@@ -12,6 +12,7 @@ import {
   freshFolder,
   LIMIT,
   shown,
+  shownWhen,
   startApp,
   STEP_MS,
   watchFront,
@@ -92,6 +93,12 @@ async function during<T>(
     const id = await during(userData, "ar", async (page) => {
       await send(page, say, LINK);
       await shown(page.getByRole("heading", { name: JOB.role }), { timeout: STEP_MS });
+      await shownWhen(
+        page,
+        ({ stop }) => document.querySelector(`button[aria-label="${String(stop)}"]`) === null,
+        { stop: say("composer.stop") },
+        { timeout: STEP_MS },
+      );
       // While the app stays open, the end of the turn says that the agent asked for nothing.
       await shown(page.getByText(say("run.ended.askedNothing"), { exact: true }), {
         timeout: STEP_MS,
