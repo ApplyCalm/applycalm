@@ -18,6 +18,7 @@ import {
   HARBOUR,
   type Job,
   jobShown,
+  MORE,
   ORCHARD,
   said as answerSaid,
   SAME,
@@ -155,6 +156,41 @@ void test("a row that comes down as the end of the list goes takes no press", LI
     assert.ok(box && at[1] > box.y && at[1] < box.y + box.height, JSON.stringify({ at, box }));
     await page.mouse.click(...at);
     await refuses(page, say, lumen);
+  } finally {
+    await app.close();
+  }
+});
+
+void test("a row that comes down as one in the middle goes takes no press", LIMIT, async () => {
+  const app = await appWith("your-turn-middle", "en", TURNS);
+  const { page, userData } = app;
+  const say = messagesOf("en");
+  const no = (id: number) =>
+    addressOf(page, id).getByRole("button", { name: say("site.reject"), exact: true });
+  try {
+    await seedAddresses(userData, LOCAL, MORE);
+    await setPageSize(page, { width: 1280, height: 520 });
+    await goTo(page, "#applications/turn");
+    const rows = turnPage(page).locator("[data-part=address]");
+    await shown(rows.nth(2), { timeout: STEP_MS });
+    const [above = 0, gone = 0] = await rows.evaluateAll((all) =>
+      all.slice(1, 3).map((row) => Number(row.getAttribute("data-application"))),
+    );
+    // The top of the list cuts the row that goes, so the browser keeps the one under it in place.
+    await turnPage(page).evaluate((list) => {
+      const row = list.querySelectorAll("[data-part=address]")[2];
+      const over = list.getBoundingClientRect().top - (row?.getBoundingClientRect().top ?? 0);
+      list.scrollBy(0, 6 - over);
+    });
+    const at = await middle(no(gone));
+    await stands(page);
+    await stopClock(page);
+    await refusedElsewhere(page, gone);
+    await shown(addressOf(page, gone), { state: "detached", timeout: STEP_MS });
+    const box = await no(above).boundingBox();
+    assert.ok(box && at[1] > box.y && at[1] < box.y + box.height, JSON.stringify({ at, box }));
+    await page.mouse.click(...at);
+    await refuses(page, say, above);
   } finally {
     await app.close();
   }

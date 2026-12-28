@@ -42,7 +42,12 @@ void test("a card has moved where the browser scrolled back, as its list got sho
   assert.equal(hasMoved(atEnd, { ...atEnd, y: 270, scrolled: 830, room: 830 }), true);
   // The person scrolled up in a list that is as long as it was.
   assert.equal(hasMoved(atEnd, { ...atEnd, y: 270, scrolled: 830 }), false);
-  // They were further up, so a shorter list scrolled nothing back.
-  const further = { ...atEnd, scrolled: 400 };
-  assert.equal(hasMoved(further, { ...further, y: 300, scrolled: 300, room: 830 }), false);
+});
+
+void test("a card has moved where the browser kept another in place, as one between them went", () => {
+  const further = { x: 10, y: 20, width: 600, asks: "", scrolled: 400, room: 900 };
+  assert.equal(hasMoved(further, { ...further, y: 140, scrolled: 280, room: 780 }), true);
+  // The list grew under it, so nobody can tell whose scroll it was.
+  assert.equal(hasMoved(further, { ...further, y: 140, scrolled: 280, room: 960 }), true);
+  assert.equal(hasMoved(further, { ...further, scrolled: 520, room: 1020 }), false, "it stands");
 });

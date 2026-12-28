@@ -191,13 +191,20 @@ export const seedWaiting = (folder: string, local: Job) =>
   );
 export type Seeded = Awaited<ReturnType<typeof seedWaiting>>;
 
+/** Two more, for a list that still scrolls once one of its rows went. */
+export const MORE: readonly Job[] = [
+  { company: "Copper Lane", role: "Kettle Maker", form: "https://copperlane.example/apply" },
+  { company: "Willow Mill", role: "Paper Maker", form: "https://willowmill.example/apply" },
+];
+
 /** Enough addresses to scroll through, with `local`, which the test can open, as the last. */
-export const seedAddresses = (folder: string, local: Job) =>
+export const seedAddresses = (folder: string, local: Job, more: readonly Job[] = []) =>
   inWorkspace(
     folder,
     Effect.gen(function* () {
       const tallbird = yield* address(folder, TALLBIRD, false);
-      for (const job of [ORCHARD, MAPS, HARBOUR, QUARRY, PAPER]) yield* address(folder, job);
+      for (const job of [ORCHARD, MAPS, HARBOUR, QUARRY, PAPER, ...more])
+        yield* address(folder, job);
       return {
         tallbird,
         lumen: yield* address(folder, LUMEN),
