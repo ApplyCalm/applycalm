@@ -224,6 +224,16 @@ export const CallName = Schema.Literals([
   "saveCv",
   "chooseCvSent",
   "removeCv",
+  "getProfile",
+  "profileRow",
+  "saveContact",
+  "savePreferences",
+  "saveJob",
+  "saveJobWork",
+  "saveEntry",
+  "saveStudy",
+  "saveCertification",
+  "removeFromProfile",
 ]);
 export type CallName = typeof CallName.Type;
 

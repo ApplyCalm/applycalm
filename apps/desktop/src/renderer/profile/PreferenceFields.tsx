@@ -9,8 +9,8 @@ import { count } from "../format.ts";
 import { useLanguage, useLocale } from "../i18n.ts";
 import { pickerWords } from "../picker-words.ts";
 import { currencyChoices, currencyName } from "./currencies.ts";
-import type { Problem } from "./form-values.ts";
-import type { PreferenceField } from "./preference-values.ts";
+import type { Problem } from "@applycalm/core/profile-forms";
+import type { PreferenceField } from "@applycalm/core/preference-form";
 import { useProblemText } from "./use-submit.tsx";
 
 interface FieldsProps {

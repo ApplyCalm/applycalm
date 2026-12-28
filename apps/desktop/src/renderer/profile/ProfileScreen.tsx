@@ -32,6 +32,14 @@ export function ProfileScreen({
   useEffect(() => form.shown(), [form]);
   // Root gives each address its own screen, so the profile is read again after each save.
   const { loaded, again } = useRead(readProfile);
+  // The person's phone can change the profile meanwhile. A form keeps what the person typed.
+  const listed = route === "profile";
+  useEffect(() => {
+    if (!listed) return undefined;
+    const returned = () => void again();
+    window.addEventListener("focus", returned);
+    return () => window.removeEventListener("focus", returned);
+  }, [listed, again]);
   if (loaded === undefined || "failed" in loaded)
     return (
       <Profile

@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { currencyChoices, currencyName } from "../../../src/renderer/profile/currencies.ts";
-import { readPreferences } from "../../../src/renderer/profile/preference-values.ts";
+import { readPreferences } from "../src/preference-form.ts";
 
 const form = (fields: Record<string, string>) => (name: string) => fields[name] ?? "";
 
@@ -78,13 +77,4 @@ void test("a role or place too long to keep, or too many of them, is named", () 
   assert.deepEqual(readPreferences(form({ roles: `Editor\n${long}`, places: many })), {
     problems: { roles: "lines", places: "lines" },
   });
-});
-
-void test("a currency is found by its name or its code, once each", () => {
-  assert.equal(currencyName("EGP", "en"), "Egyptian Pound (EGP)");
-  for (const language of ["en", "ar"] as const) {
-    const choices = currencyChoices(language);
-    assert.equal(new Set(choices.map(({ label }) => label)).size, choices.length);
-    for (const { value, label } of choices) assert.ok(label.includes(value));
-  }
 });

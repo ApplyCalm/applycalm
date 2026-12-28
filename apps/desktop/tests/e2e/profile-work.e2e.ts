@@ -8,7 +8,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import type { Locator, Page } from "playwright-core";
 import { count, isolated } from "../../src/renderer/format.ts";
-import { WORK_TEXT_MAX } from "../../src/shared/profile.ts";
+import { WORK_TEXT_MAX } from "@applycalm/core/profile-inputs";
 import type { Language } from "../../src/shared/settings.ts";
 import {
   fakeHarnessFile,

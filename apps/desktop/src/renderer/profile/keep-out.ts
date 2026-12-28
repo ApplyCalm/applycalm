@@ -1,5 +1,6 @@
-import type { CvUse, Entry, EntryInput } from "../../shared/profile.ts";
-import { type EntryPlace, readEntry, skillsText } from "./form-values.ts";
+import type { CvUse, Entry } from "../../shared/profile.ts";
+import type { EntryInput } from "@applycalm/core/profile-inputs";
+import { type EntryPlace, readEntry, skillsText } from "@applycalm/core/profile-forms";
 
 /**
  * The CVs that stop showing the entry when the form's save keeps it out of CVs. None when it

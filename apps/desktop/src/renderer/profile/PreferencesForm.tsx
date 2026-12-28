@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import type { SettingsState } from "../use-settings.ts";
 import { FormPage } from "./FormPage.tsx";
 import { PreferenceFields } from "./PreferenceFields.tsx";
-import { readPreferences } from "./preference-values.ts";
+import { readPreferences } from "@applycalm/core/preference-form";
 import { type Save, SaveRow, useSubmit } from "./use-submit.tsx";
 
 interface PreferencesFormProps {

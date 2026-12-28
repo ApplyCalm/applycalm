@@ -1,7 +1,7 @@
 // Reads a CV's form into what the main process takes, and names what is missing.
 import { CV_SUMMARY_MAX } from "@applycalm/core/phone-link/cvs";
 import type { CvEditInput } from "../../shared/cvs.ts";
-import type { Fields, Problem, Read } from "../profile/form-values.ts";
+import type { Fields, Problem, Read } from "@applycalm/core/profile-forms";
 
 /** What the form holds beside its text fields. */
 export type CvPicks = Omit<CvEditInput, "name" | "title" | "summary">;

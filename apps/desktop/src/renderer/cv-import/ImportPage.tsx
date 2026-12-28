@@ -7,7 +7,7 @@ import type { ImportReview } from "../../shared/import-review.ts";
 import { cliOf } from "../../shared/settings.ts";
 import { AppFrame } from "../frame/AppFrame.tsx";
 import { useFrameData } from "../frame/frame-data.ts";
-import type { Fields } from "../profile/form-values.ts";
+import type { Fields } from "@applycalm/core/profile-forms";
 import type { SettingsState } from "../use-settings.ts";
 import { Button, PageHeader } from "@applycalm/ui";
 import { CameLate } from "./CameLate.tsx";

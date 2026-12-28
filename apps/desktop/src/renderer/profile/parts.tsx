@@ -4,7 +4,7 @@ import type { LucideIcon } from "lucide-react";
 import { type ReactNode, useId } from "react";
 import { type Locale, year } from "../format.ts";
 import { ContentText, FOCUS, Icon } from "@applycalm/ui";
-import { linesOf } from "./form-values.ts";
+import { linesOf } from "@applycalm/core/profile-forms";
 
 /** When a job ran, such as "2019 to 2022", or "2022 to now" for the job the person holds. */
 export function years(t: TFunction, locale: Locale, from: number, to?: number): string {

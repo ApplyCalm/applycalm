@@ -1,11 +1,12 @@
 import { useTranslation } from "react-i18next";
 import { isolated } from "../format.ts";
 import { useLocale } from "../i18n.ts";
-import type { Entry, EntryInput, Job } from "../../shared/profile.ts";
+import type { Entry, Job } from "../../shared/profile.ts";
+import type { EntryInput } from "@applycalm/core/profile-inputs";
 import { askedAbout } from "./keep-out.ts";
 import { CheckboxField, Dot, TextField } from "@applycalm/ui";
 import type { SettingsState } from "../use-settings.ts";
-import { type EntryPlace, type Fields, readEntry, skillsText } from "./form-values.ts";
+import { type EntryPlace, type Fields, readEntry, skillsText } from "@applycalm/core/profile-forms";
 import { FormPage } from "./FormPage.tsx";
 import { KeepOut, useKeepOut } from "./KeepOut.tsx";
 import { someYears } from "./parts.tsx";

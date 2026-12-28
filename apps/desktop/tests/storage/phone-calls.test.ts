@@ -15,6 +15,7 @@ import { oneAtATime } from "../../src/main/one-at-a-time.ts";
 import {
   CV_PAGE,
   PHONE_CVS,
+  PHONE_PROFILE,
   PhoneCalls,
   RENAME_PHONE,
   START_LINK,
@@ -32,6 +33,7 @@ import { StopJobSchema } from "../../src/shared/stop-job.ts";
 import { MoveSchema } from "../../src/shared/record.ts";
 import { inTime, scriptedPhone, type ScriptedPhone } from "../scripted-phone.ts";
 import { approvedFill, ORCHARD } from "./approved-fill.ts";
+import { PROFILE_CALLS } from "./phone-profile-setup.ts";
 import { type Desk, isAllowed, isRefused, liveWith, paired, withPhones } from "./phone-desk.ts";
 import { readOf, viewOf } from "./phone-view.ts";
 
@@ -54,9 +56,10 @@ const readJob = Schema.decodeUnknownSync(PhoneJob);
 
 /** The calls on a tab, which only a phone that holds it may make (phone-seat.e2e.ts). */
 const ON_TAB = ["takeControl", "handBack", "sendHeldForm", "goBack", "goForward", "reload"];
-/** Every other call of plan part 4, with the channel each reaches. The page's own save, choice of the
- * file and removal of a CV name no mark a phone showed, so no phone may reach those. */
+/** Every other call of plan part 4, with the channel each reaches. The page's own changes of a CV and of
+ * the profile need name no mark a phone showed, so no phone may reach those. */
 const ALLOWED: Readonly<Record<string, string>> = {
+  ...PROFILE_CALLS,
   answerQuestion: CHANNELS.answerQuestion,
   answerSite: CHANNELS.answerSite,
   approveCv: CHANNELS.approveCv,
@@ -110,7 +113,13 @@ void test("a phone that holds no tab reaches the other calls of the list alone",
     const reached = new Set<string>();
     const failed = await failedFill(workspace, data);
     const seen = await viewOf(workspace, failed);
-    const phones = [...Object.values(PHONE_CVS), CV_PAGE, START_LINK, RENAME_PHONE];
+    const phones = [
+      ...Object.values(PHONE_CVS),
+      ...Object.values(PHONE_PROFILE),
+      CV_PAGE,
+      START_LINK,
+      RENAME_PHONE,
+    ];
     for (const channel of [...Object.values(CHANNELS), ...Object.values(LINE_CHANNELS), ...phones])
       calls.serve(channel, async () => {
         reached.add(channel);

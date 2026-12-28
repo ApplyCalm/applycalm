@@ -7,7 +7,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import type { Page } from "playwright-core";
 import { count } from "../../src/renderer/format.ts";
-import { ENTRY_TEXT_MAX } from "../../src/shared/profile.ts";
+import { ENTRY_TEXT_MAX } from "@applycalm/core/profile-inputs";
 import { LIMIT, setPageSize, shown, STEP_MS, watchFront } from "./app.ts";
 import { appWith } from "./fit-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";

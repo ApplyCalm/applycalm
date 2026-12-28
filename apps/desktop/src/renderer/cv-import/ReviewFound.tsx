@@ -6,7 +6,7 @@ import { useLanguage, useLocale } from "../i18n.ts";
 import { nameOfLanguage } from "../language-names.ts";
 import { someYears } from "../profile/parts.tsx";
 import { ChoiceGroup, Dot, Icon, PAGE_ICON, TextField } from "@applycalm/ui";
-import type { Fields } from "../profile/form-values.ts";
+import type { Fields } from "@applycalm/core/profile-forms";
 import { type EntryEditing, FoundRow } from "./FoundRow.tsx";
 import { FIELD } from "../../shared/import-fields.ts";
 import type { ProblemsByField } from "./live.ts";

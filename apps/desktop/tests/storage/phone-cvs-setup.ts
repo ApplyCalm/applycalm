@@ -115,7 +115,7 @@ async function withCv({ workspace, data }: Desk) {
 }
 
 /** Makes calls as `phone`, and answers with what the computer said. */
-function asks(phone: ScriptedPhone) {
+export function asks(phone: ScriptedPhone) {
   let id = 0;
   const call = async (name: CallName, input?: Schema.Json) => {
     id += 1;

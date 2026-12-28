@@ -6,7 +6,7 @@ import sheets from "../../locales/cv-sheet.json" with { type: "json" };
 import { cvWords, type CvWords, printableCv } from "../../src/main/cv-printable.ts";
 import { startMainI18n } from "../../src/main/main-i18n.ts";
 import { parsePrintableCv } from "../../src/shared/cv-sheet.ts";
-import { ENTRY_TEXT_MAX } from "../../src/shared/profile.ts";
+import { ENTRY_TEXT_MAX } from "@applycalm/core/profile-inputs";
 
 // Made-up data only (AGENTS.md, rule 8): Maya's profile and one of her CVs.
 const PROFILE: StoredProfile = {

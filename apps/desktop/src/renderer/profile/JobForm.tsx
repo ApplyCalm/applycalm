@@ -1,9 +1,10 @@
 import { useTranslation } from "react-i18next";
 import { isolated } from "../format.ts";
-import type { Job, JobInput } from "../../shared/profile.ts";
+import type { Job } from "../../shared/profile.ts";
+import type { JobInput } from "@applycalm/core/profile-inputs";
 import { CheckboxField, TextField } from "@applycalm/ui";
 import type { SettingsState } from "../use-settings.ts";
-import { readJob } from "./form-values.ts";
+import { readJob } from "@applycalm/core/profile-forms";
 import { FormPage, YearFields } from "./FormPage.tsx";
 import { Removal, type Removing } from "./Removal.tsx";
 import { type Save, SaveRow, useProblemText, useSubmit } from "./use-submit.tsx";

@@ -7,9 +7,9 @@ import {
   EntryInputSchema,
   JobInputSchema,
   JobWorkInputSchema,
-  RemoveInputSchema,
+  RowIdSchema,
   StudyInputSchema,
-} from "../../src/shared/profile.ts";
+} from "@applycalm/core/profile-inputs";
 
 // Made-up data only (AGENTS.md, rule 8).
 const CONTACT = {
@@ -58,7 +58,7 @@ void test("a job, a study and a certification are sent new or with the id of the
   assert.equal(takes(StudyInputSchema, { ...STUDY, studyId: "5", from: "2016" }), true);
   assert.equal(takes(CertificationInputSchema, CERTIFICATION), true);
   assert.equal(takes(CertificationInputSchema, { ...CERTIFICATION, year: "2021" }), true);
-  assert.equal(takes(RemoveInputSchema, "12"), true);
+  assert.equal(takes(RowIdSchema, "12"), true);
 });
 
 void test("a job already saved may keep an unknown start year, and a new one may not", () => {
@@ -98,7 +98,7 @@ void test("an id that is not a row's number is refused", () => {
   for (const jobId of ["", "-1", "1.5", "lumen-atlas"]) {
     assert.equal(takes(EntryInputSchema, { ...ENTRY, jobId }), false, jobId);
     assert.equal(takes(JobInputSchema, { ...JOB, jobId }), false, jobId);
-    assert.equal(takes(RemoveInputSchema, jobId), false, jobId);
+    assert.equal(takes(RowIdSchema, jobId), false, jobId);
   }
 });
 
