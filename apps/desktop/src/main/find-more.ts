@@ -8,6 +8,7 @@ import { actsForMore, type MoreResult, type MoreScope } from "@applycalm/browser
 import type { PageReader } from "@applycalm/browser-engine/snapshot";
 import type { ListGoesOn } from "@applycalm/core/look-more";
 import type { WebContents } from "electron";
+import { tellsOf } from "./find-hold.ts";
 import { readDrawn } from "./find-open.ts";
 import {
   asksToSignIn,
@@ -16,6 +17,7 @@ import {
   type PageRead,
   readList,
   refusalOf,
+  unlessMoved,
 } from "./find-page.ts";
 import { leadsToSignIn } from "./find-sign-in.ts";
 import { type ListTells, listTellsOf, type Watch } from "./find-watch.ts";
@@ -125,8 +127,14 @@ export const listTabOf = (
   address: () => (page.isDestroyed() ? "" : page.getURL()),
   tells: listTellsOf(page),
   agreed,
-  asksSignIn: () => readOnce(page, (reader) => asksToSignIn(reader, failed)),
-  read: (had) => readOnce(page, (reader) => readList(reader, had, failed)),
+  asksSignIn: () =>
+    readOnce(page, (reader) =>
+      unlessMoved(tellsOf(page), failed, (hears) => asksToSignIn(reader, hears)),
+    ),
+  read: (had) =>
+    readOnce(page, (reader) =>
+      unlessMoved(tellsOf(page), failed, (hears) => readList(reader, had, hears)),
+    ),
   press: (scope, expects) => {
     const { ended, taken } = scope;
     const stop = AbortSignal.any([ended, ...(taken === undefined ? [] : [taken])]);

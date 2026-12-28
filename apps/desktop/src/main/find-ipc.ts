@@ -30,8 +30,9 @@ import { SearchIdSchema, searchNameOf } from "../shared/searches.ts";
 import { type ChosenOptions, startsChosen } from "./find-chosen.ts";
 import { type FindFlow, type FindFlowOptions, findFlow } from "./find-flow.ts";
 import { followsList, listTabOf } from "./find-more.ts";
-import { asksToSignIn, type OpenPage, readList } from "./find-page.ts";
+import { asksToSignIn, type OpenPage, readList, unlessMoved } from "./find-page.ts";
 import { opensListed } from "./find-listed.ts";
+import { tellsOf } from "./find-hold.ts";
 import type { ListTabs, OpenHow } from "./find-open.ts";
 import type { Shown } from "./find-tabs.ts";
 import { profileToJudge } from "./find-turns.ts";
@@ -162,12 +163,19 @@ const pageOf = ({ jobs, workspace, failed }: FindServices) => {
   const { readOnce } = jobs;
   const agreed = (site: string) => workspace(siteAgreed(site));
   return (shown: Shown<WebContents>): OpenPage => {
+    const tells = tellsOf(shown.page);
     return {
       ...shown,
       tab: shown.page,
       tabId: shown.page.id,
-      asksSignIn: () => readOnce(shown.page, (reader) => asksToSignIn(reader, failed)),
-      read: (had) => readOnce(shown.page, (reader) => readList(reader, had, failed)),
+      asksSignIn: () =>
+        readOnce(shown.page, (reader) =>
+          unlessMoved(tells, failed, (hears) => asksToSignIn(reader, hears)),
+        ),
+      read: (had) =>
+        readOnce(shown.page, (reader) =>
+          unlessMoved(tells, failed, (hears) => readList(reader, had, hears)),
+        ),
       watches: () => watchOf(listTellsOf(shown.page), shown.address),
       stays: async (watch) => {
         const page = await watched(watch, shown.stays, (stays) => stays === shown.page);

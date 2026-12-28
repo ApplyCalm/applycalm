@@ -7,8 +7,33 @@ import { isPrivatePage } from "@applycalm/browser-engine/private-page";
 import type { PageReader } from "@applycalm/browser-engine/snapshot";
 import { jobAddresses } from "@applycalm/core/job-address";
 import type { LookRefused } from "../shared/find-jobs.ts";
+import type { Tells } from "./find-hold.ts";
 import type { ListAhead } from "./find-more.ts";
 import type { Watch } from "./find-watch.ts";
+
+/**
+ * Runs `read`, whose errors `failed` hears of unless the page began to move to another document, or
+ * closed, meanwhile. The page did that, as a list does whose sign-in ran out. A move that led nowhere,
+ * as a download, keeps an error quiet too.
+ */
+export async function unlessMoved<T>(
+  { moves, gone }: Pick<Tells, "moves" | "gone">,
+  failed: (error: unknown) => void,
+  read: (hears: (error: unknown) => void) => Promise<T>,
+): Promise<T> {
+  let moved = false;
+  const ends = moves(({ sameDocument }) => {
+    moved ||= !sameDocument;
+  });
+  try {
+    return await read((error) => {
+      if (!moved && !gone()) failed(error);
+    });
+  } finally {
+    // A tab that closed takes its listeners along, and throws on a call.
+    if (!gone()) ends();
+  }
+}
 
 /** Whether the page asks for a password. One that can't be read says so once it is to be read. */
 export async function asksToSignIn(
