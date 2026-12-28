@@ -12,9 +12,22 @@ import { type Tongue, wishesOf } from "./wishes.ts";
 type Asks = Extract<LookStarted, { readonly kind: "ask" }>;
 
 export type Refusal =
-  | { readonly kind: "refused"; readonly why: LookRefused; readonly again?: boolean }
+  | {
+      readonly kind: "refused";
+      readonly why: LookRefused;
+      readonly again?: boolean;
+      /** Whether the press named followed employers. */
+      readonly followed?: boolean;
+    }
   | { readonly kind: "busy"; readonly search: string }
   | { readonly kind: "failed" };
+
+/**
+ * Whether the new jobs of followed employers would go to another AI than their question named. That
+ * question then comes again, with the AI they go to now.
+ */
+export const asksAnew = (refusal: Refusal | undefined): boolean =>
+  refusal?.kind === "refused" && refusal.why === "agentChanged" && refusal.followed === true;
 
 /** The site a press asks a yes for, with the page on show, and what answers it. */
 export interface AsksSite extends Omit<Asks, "kind"> {
@@ -200,9 +213,11 @@ interface Press extends Opens {
   readonly asks?: () => Promise<LookHere>;
 }
 
-/** Why a press read nothing, with whether it was one on Look again. */
-const refusedBy = (why: Refusal, { again }: Opens): Refusal =>
-  why.kind === "refused" ? { ...why, again: again !== undefined } : why;
+/** Why a press read nothing, with whether it was one on Look again, and what it asked for. */
+const refusedBy = (why: Refusal, { again }: Opens, { followed }: LookHere): Refusal =>
+  why.kind === "refused"
+    ? { ...why, again: again !== undefined, followed: followed !== undefined }
+    : why;
 
 /** The one press at work, the site it asks a yes for, and why it read nothing. */
 function usePressing() {
@@ -253,7 +268,7 @@ function usePressing() {
         const result = await window.applycalm.lookHere(ask);
         if (result.kind === "looking") {
           if (stays().route) address.go(lookHash(result.search));
-        } else if (result.kind !== "ask") refuses(refusedBy(result, opens));
+        } else if (result.kind !== "ask") refuses(refusedBy(result, opens, ask));
         else if (opens.again !== undefined || shownHere(result, stays()))
           setCard({ ask: { ...ask, page: result.page }, about: result, from });
       } catch (error) {

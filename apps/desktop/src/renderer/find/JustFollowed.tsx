@@ -4,7 +4,9 @@ import { Rss, Undo2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Look } from "../../shared/find-jobs.ts";
+import { EMPLOYERS_ROUTE } from "../employers/use-followed.ts";
 import { isolated } from "../format.ts";
+import { PageLink } from "../workspace/PageLink.tsx";
 
 interface Followed {
   readonly employer: string;
@@ -20,26 +22,26 @@ interface Followed {
  */
 export function useFollow({ id: search, jobs }: Look, toList: (job?: string) => void) {
   const [last, setLast] = useState<Followed>();
-  const [failed, setFailed] = useState(false);
-  const run = (act: () => Promise<Followed | undefined>) => {
-    setFailed(false);
-    act().then(setLast, (error: unknown) => {
+  const [failed, setFailed] = useState<"follow" | "undo">();
+  const run = (what: "follow" | "undo", act: () => Promise<void>) => {
+    setFailed(undefined);
+    act().catch((error: unknown) => {
       window.reportError(error);
-      setFailed(true);
+      setFailed(what);
     });
   };
   const follow = (job: string) =>
-    run(async () => {
+    run("follow", async () => {
       const employer = await window.applycalm.followJob({ search, job });
-      // One they followed before keeps that, so there is nothing to take back.
-      if (employer === null) return undefined;
-      return { employer, job, company: jobs.find(({ id }) => id === job)?.company ?? "" };
+      // They followed it before, or with the press right before this one, whose undo stays.
+      if (employer === null) return;
+      setLast({ employer, job, company: jobs.find(({ id }) => id === job)?.company ?? "" });
     });
   const undo = ({ employer, job }: Followed) =>
-    run(async () => {
+    run("undo", async () => {
       await window.applycalm.stopFollowing(employer);
+      setLast(undefined);
       toList(job);
-      return undefined;
     });
   const says =
     last === undefined ? null : (
@@ -53,7 +55,7 @@ export function useFollow({ id: search, jobs }: Look, toList: (job?: string) => 
         }}
       />
     );
-  return { follow, says, failed, dismiss: () => setFailed(false) };
+  return { follow, says, failed, dismiss: () => setFailed(undefined) };
 }
 
 interface JustFollowedProps extends Pick<Followed, "company"> {
@@ -74,15 +76,20 @@ function JustFollowed({ company, onUndo, onDismiss }: JustFollowedProps) {
       className="flex shrink-0 items-start gap-3 border-t border-line bg-raised px-4 py-2"
     >
       <Icon icon={Rss} className="mt-2 text-ink-muted" />
-      <p className="min-w-0 flex-1 py-1.5 text-small wrap-anywhere">
-        {company === "" ? t("findFollowed.followedOne") : t("findFollowed.followed", { name })}
-      </p>
+      <div className="flex min-w-0 flex-1 flex-col gap-2 py-1.5">
+        <p className="text-small wrap-anywhere">
+          {company === "" ? t("findFollowed.followedOne") : t("findFollowed.followed", { name })}
+        </p>
+        <PageLink to={EMPLOYERS_ROUTE} words={t("employers.title")} />
+      </div>
       <div ref={undo} className="flex shrink-0 items-center gap-1">
         <Button
           size="small"
           icon={Undo2}
           pointing
-          aria-label={t("findFollowed.undoNamed", { name })}
+          aria-label={
+            company === "" ? t("findFollowed.undoOne") : t("findFollowed.undoNamed", { name })
+          }
           onClick={onUndo}
         >
           {t("findAgain.undo")}

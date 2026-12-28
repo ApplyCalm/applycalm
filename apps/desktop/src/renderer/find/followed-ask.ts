@@ -3,17 +3,28 @@
 import { createContext } from "react";
 import type { Look } from "../../shared/find-jobs.ts";
 import type { Followed } from "../employers/use-followed.ts";
-import { canLookAgain } from "./page-list.ts";
 
-/** Opens the question. Undefined where Look again goes to the pages of the list at once. */
-export const FollowedAskContext = createContext<(() => void) | undefined>(undefined);
+/** The list of followed employers' jobs, and whether the person read a page into it too. */
+export interface TheirList extends Pick<Look, "id"> {
+  readonly pages: boolean;
+}
+
+/** The question about followed employers, for the parts of their list. */
+export interface FollowedQuestion extends Pick<TheirList, "pages"> {
+  readonly open: () => void;
+}
+
+/** Undefined where Look again goes to the pages of the list at once. */
+export const FollowedAskContext = createContext<FollowedQuestion | undefined>(undefined);
 
 /**
- * Whether Look again on `look` asks whose new jobs to compare. With `waiting` none, it goes to the
- * pages the person read into the list, and says that nothing is new where there is no page either.
+ * Whether the press to look for more on a list asks whose new jobs to compare. With `waiting` none, it
+ * goes to the pages the person read into the list, and says that nothing is new where there is none.
  */
-export const asksWhose = (look: Pick<Look, "follows" | "pages">, waiting: number): boolean =>
-  look.follows && (waiting > 0 || !canLookAgain(look));
+export const asksWhose = (
+  { follows, pages }: Pick<Look, "follows"> & Pick<TheirList, "pages">,
+  waiting: number,
+): boolean => follows && (waiting > 0 || !pages);
 
 /** How many new jobs of followed employers their list has not. */
 export const waitingJobs = (followed: Followed | undefined): number =>

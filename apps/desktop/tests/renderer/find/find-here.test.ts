@@ -1,7 +1,7 @@
 // What came of a press on Find jobs here, once the person may have gone on (ARCHITECTURE §6.6).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { coversList, pressNow, shownHere } from "../../../src/renderer/find/find-here.ts";
+import { asksAnew, coversList, pressNow, shownHere } from "../../../src/renderer/find/find-here.ts";
 
 const why = (reason: "unreadable" | "private" | "signIn") =>
   ({ kind: "refused", why: reason }) as const;
@@ -57,4 +57,13 @@ void test("Find jobs here is off while the list that is open is read or compared
   assert.equal(pressNow({ page: true, pressing: false, now: undefined }), "ready");
   assert.equal(pressNow({ page: true, pressing: true, now: undefined }), "reading");
   assert.equal(pressNow({ page: false, pressing: false, now: "ended" }), "noPage");
+});
+
+void test("the question about employers comes again where their jobs would go to another AI", () => {
+  const changed = { kind: "refused", why: "agentChanged" } as const;
+  assert.ok(asksAnew({ ...changed, followed: true }));
+  assert.ok(!asksAnew({ ...changed, followed: false }));
+  assert.ok(!asksAnew(changed));
+  assert.ok(!asksAnew({ kind: "refused", why: "away", followed: true }));
+  assert.ok(!asksAnew(undefined));
 });

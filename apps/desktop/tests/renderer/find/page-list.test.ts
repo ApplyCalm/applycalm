@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   canLookAgain,
+  comparedTheirs,
   gaveJobs,
   lookedAgain,
   nextPage,
@@ -40,7 +41,14 @@ void test("the page to read next is the first unread one that asks for no passwo
 });
 
 void test("the new jobs of a listed page are told by its title", () => {
-  const read = { found: 2, searched: false, stage: "done", againOf: null } as const;
+  const read = {
+    found: 2,
+    searched: false,
+    stage: "done",
+    againOf: null,
+    follows: false,
+    goesOn: "end",
+  } as const;
   const pages = [page("1"), page("2", { jobs: 3, last: true })];
   assert.deepEqual(gaveJobs({ ...read, pages }), { title: "Openings 2", count: 2 });
   // The only page, which the person opened by themselves, is no row. A new search counts pages, and
@@ -50,6 +58,25 @@ void test("the new jobs of a listed page are told by its title", () => {
   assert.equal(gaveJobs({ ...read, pages, againOf: 2 }), undefined);
   assert.equal(gaveJobs({ ...read, pages, searched: true }), undefined);
   assert.equal(gaveJobs({ ...read, pages, found: 0 }), undefined);
+  // Those of followed employers came after it, and from no page.
+  assert.equal(gaveJobs({ ...read, pages, follows: true, goesOn: null }), undefined);
+  assert.ok(gaveJobs({ ...read, pages, follows: true }));
+});
+
+void test("a comparison of employers' jobs says what it found, and a page or a search what they did", () => {
+  const theirs = {
+    follows: true,
+    stage: "done",
+    againOf: null,
+    goesOn: null,
+    searched: false,
+  } as const;
+  assert.ok(comparedTheirs(theirs));
+  assert.ok(!comparedTheirs({ ...theirs, follows: false }));
+  assert.ok(!comparedTheirs({ ...theirs, stage: "judging" }));
+  assert.ok(!comparedTheirs({ ...theirs, againOf: 1 }));
+  assert.ok(!comparedTheirs({ ...theirs, goesOn: "end" }));
+  assert.ok(!comparedTheirs({ ...theirs, searched: true }));
 });
 
 const shows = (...pages: ListedPage[]) => ({ stage: "done", againOf: null, pages }) as const;

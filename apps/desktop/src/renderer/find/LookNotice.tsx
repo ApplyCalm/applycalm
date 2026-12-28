@@ -24,6 +24,7 @@ import { addCvFrom } from "./find-route.ts";
 import type { FoundList } from "./found-list.ts";
 import { LookAgent } from "./LookAgent.tsx";
 import { AgainButton, PagesLeft } from "./LookedAgain.tsx";
+import { comparedTheirs } from "./page-list.ts";
 import type { LookActions } from "./look-actions.ts";
 import { NewSteps } from "./NewSteps.tsx";
 import { SaveJobHere } from "./SaveJobHere.tsx";
@@ -194,9 +195,7 @@ export function LookNotice(props: NoticeProps) {
         title={t("findJobs.state.nothingNewTitle")}
       >
         <p className="text-small text-ink-muted">
-          {look.follows && look.page === null
-            ? t("findFollowed.allThere")
-            : t("findJobs.state.nothingNew")}
+          {comparedTheirs(look) ? t("findFollowed.allThere") : t("findJobs.state.nothingNew")}
         </p>
       </Notice>
     );

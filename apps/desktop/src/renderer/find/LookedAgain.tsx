@@ -1,7 +1,7 @@
 // The press that looks again at every page of a search, and what came of it (ARCHITECTURE §6.6).
 import { JOBS_MAX } from "@applycalm/core/job-groups";
 import { Button, Icon } from "@applycalm/ui";
-import { CircleAlert, FileSearch, ListChecks, RefreshCw } from "lucide-react";
+import { CircleAlert, FileSearch, ListChecks, RefreshCw, Scale } from "lucide-react";
 import { use, useId } from "react";
 import { useTranslation } from "react-i18next";
 import { type Look, lookWorks } from "../../shared/find-jobs.ts";
@@ -13,7 +13,7 @@ import { FindHereContext } from "./find-here.ts";
 import { FollowedAskContext } from "./followed-ask.ts";
 import { type FoundList, newIn, newLeftOut } from "./found-list.ts";
 import { PageList } from "./FoundPages.tsx";
-import { lookedAgain, nothingNew, roundOf } from "./page-list.ts";
+import { comparedTheirs, lookedAgain, nothingNew, roundOf } from "./page-list.ts";
 import { SearchWays } from "./SearchWays.tsx";
 
 interface AgainProps {
@@ -25,18 +25,19 @@ export function AgainButton({ look, className = "" }: AgainProps) {
   const { t } = useTranslation();
   const here = use(FindHereContext);
   // The list of followed employers' jobs first asks whose to compare.
-  const ask = use(FollowedAskContext);
+  const question = use(FollowedAskContext);
   if (here === undefined) return null;
+  const comparesAlone = question?.pages === false;
   return (
     <Button
       size="small"
-      icon={RefreshCw}
+      icon={comparesAlone ? Scale : RefreshCw}
       className={className}
       disabled={here.pressing || lookWorks(look)}
-      aria-haspopup={ask && "dialog"}
-      onClick={() => (ask === undefined ? here.lookAgain(look.id) : ask())}
+      aria-haspopup={question && "dialog"}
+      onClick={() => (question === undefined ? here.lookAgain(look.id) : question.open())}
     >
-      {t("findAgain.press")}
+      {comparesAlone ? t("findFollowed.pressNew") : t("findAgain.press")}
     </Button>
   );
 }
@@ -110,18 +111,21 @@ function News({ look, list, onSee }: Omit<LookedAgainProps, "state">) {
   const { t } = useTranslation();
   const locale = useLocale();
   // Those of an earlier look that the person did not see yet are new to them too.
-  const { count: fresh } = newIn(look);
+  const { count: fresh, marked } = newIn(look);
   const out = newLeftOut(list);
   const { found } = look;
-  const { whole } = roundOf(look);
+  const theirs = comparedTheirs(look);
+  const whole = theirs || roundOf(look).whole;
   const isMost = found >= JOBS_MAX && !whole;
   const n = count(fresh, locale);
   const says =
     fresh === 0
       ? t("findAgain.noneSoFar")
-      : whole
-        ? t("findAgain.new", { count: fresh, n })
-        : t("findAgain.newSoFar", { count: fresh, n });
+      : theirs && !marked
+        ? t("findFollowed.found", { count: fresh, n })
+        : whole
+          ? t("findAgain.new", { count: fresh, n })
+          : t("findAgain.newSoFar", { count: fresh, n });
   return (
     <div data-part="looked-again" className="flex items-center justify-between gap-3">
       <div role="status" className="flex min-w-0 flex-col gap-1 text-body">
@@ -149,14 +153,20 @@ function News({ look, list, onSee }: Omit<LookedAgainProps, "state">) {
   );
 }
 
-/** What came of a look again. Why a reading stopped early has a notice of its own. */
+/**
+ * What came of a look again, or of new jobs of followed employers. Why a reading stopped early has a
+ * notice of its own.
+ */
 export function LookedAgain(props: LookedAgainProps) {
   const { look, state } = props;
+  if (comparedTheirs(look)) return newIn(look).count === 0 ? null : <News {...props} />;
   if (!lookedAgain(look)) return null;
+  // With no page read, the new jobs are those of employers.
+  const hasNews = roundOf(look).read > 0 || look.found > 0;
   return (
     <>
       {nothingNew(look) ? <NothingNew look={look} state={state} /> : null}
-      {nothingNew(look) || roundOf(look).read === 0 ? null : <News {...props} />}
+      {nothingNew(look) || !hasNews ? null : <News {...props} />}
       <Missed look={look} />
     </>
   );

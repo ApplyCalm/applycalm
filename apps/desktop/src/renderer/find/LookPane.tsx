@@ -299,9 +299,14 @@ function useRows(
         {following.says}
       </>
     ),
-    trouble: following.failed ? (
-      <SaveNotice onDismiss={following.dismiss}>{t("employers.followFailed")}</SaveNotice>
-    ) : null,
+    trouble:
+      following.failed === undefined ? null : (
+        <SaveNotice onDismiss={following.dismiss}>
+          {following.failed === "follow"
+            ? t("employers.followFailed")
+            : t("findJobs.look.saveFailed")}
+        </SaveNotice>
+      ),
   };
 }
 

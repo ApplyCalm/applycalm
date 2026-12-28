@@ -10,7 +10,7 @@ import { useFrameData } from "../frame/frame-data.ts";
 import { PageLink } from "../workspace/PageLink.tsx";
 import { ROW } from "../workspace/PointBar.tsx";
 import { canSavePage } from "../workspace/save-page.ts";
-import { FindHereContext, pressNow, type Refusal, useFindHere } from "./find-here.ts";
+import { asksAnew, FindHereContext, pressNow, type Refusal, useFindHere } from "./find-here.ts";
 import { lookHash } from "./find-route.ts";
 
 /** Gives every browser of the app the one press, and the pane beside it the card of a site. */
@@ -129,8 +129,8 @@ function useRefusalWords(refusal: Refusal | undefined): string | undefined {
   if (refusal === undefined) return undefined;
   if (refusal.kind === "busy") return t("findJobs.here.busy");
   if (refusal.kind === "failed") return t("findJobs.here.failed");
-  // They stopped it themselves.
-  if (refusal.why === "cancelled") return undefined;
+  // They stopped it themselves, or its question comes again and says so.
+  if (refusal.why === "cancelled" || asksAnew(refusal)) return undefined;
   const words = {
     noPage: t("findJobs.here.noPage"),
     otherPage: t("findJobs.here.otherPage"),

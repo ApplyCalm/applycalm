@@ -17,9 +17,10 @@ const DAY = 24 * 60 * 60 * 1000;
 export const WORDS = {
   en: {
     editor: { title: "Map Editor", place: "Berlin" },
-    office: { title: "Office Manager", place: "Vienna" },
+    office: { title: "Office Manager", place: "Berlin" },
     planner: { title: "Garden Planner", place: "Remote" },
-    painter: { title: "Map Painter", place: "Leeds" },
+    keeper: { title: "Orchard Keeper", place: "Remote" },
+    painter: { title: "Map Painter", place: "Berlin" },
     kestrel: "Kestrel Maps",
     orchard: "Orchard Lane",
     millpond: "Millpond",
@@ -29,9 +30,10 @@ export const WORDS = {
   },
   ar: {
     editor: { title: "محرّرة خرائط", place: "القاهرة" },
-    office: { title: "مديرة مكتب", place: "الجيزة" },
+    office: { title: "مديرة مكتب", place: "القاهرة" },
     planner: { title: "مخططة حدائق", place: "عن بُعد" },
-    painter: { title: "رسّامة خرائط", place: "طنطا" },
+    keeper: { title: "حارسة بستان", place: "عن بُعد" },
+    painter: { title: "رسّامة خرائط", place: "القاهرة" },
     kestrel: "خرائط العاصفة",
     orchard: "بستان الحي",
     millpond: "طاحونة النيل",
@@ -55,7 +57,14 @@ const leverJob = (
 
 /** Each public list by its path on the stand-in, where a system's host is the first folder. */
 function feedsOf(language: Language): Readonly<Record<string, unknown>> {
-  const { editor, office, planner, asks, needs, german } = WORDS[language];
+  const { editor, office, planner, keeper, asks, needs, german } = WORDS[language];
+  const garden = (id: number, { title, place }: typeof planner | typeof keeper) => ({
+    id,
+    internal_job_id: id + 5000,
+    title,
+    location: { name: place },
+    absolute_url: `https://boards.greenhouse.io/orchardlane/jobs/${String(id)}`,
+  });
   const lists = [{ text: asks, content: `<li>${needs}</li><li>${german.quote}</li>` }];
   return {
     "/api.lever.co/v0/postings/kestrel-maps?mode=json": [
@@ -63,15 +72,7 @@ function feedsOf(language: Language): Readonly<Record<string, unknown>> {
       leverJob("k-2", office),
     ],
     "/boards-api.greenhouse.io/v1/boards/orchardlane/jobs": {
-      jobs: [
-        {
-          id: 4001,
-          internal_job_id: 9001,
-          title: planner.title,
-          location: { name: planner.place },
-          absolute_url: "https://boards.greenhouse.io/orchardlane/jobs/4001",
-        },
-      ],
+      jobs: [garden(4001, planner), garden(4002, keeper)],
     },
   };
 }
@@ -128,16 +129,19 @@ export async function standIn(language: Language) {
   };
 }
 
-/** Follows both employers two days ago, before they had a job, and adds a CV. */
+/**
+ * Follows both employers two days ago, before they had a job, and adds a CV. The words of the second
+ * one leave its other job out until a test takes them off.
+ */
 export async function followedBefore(userData: string, language: Language): Promise<void> {
-  const { kestrel, orchard } = WORDS[language];
+  const { kestrel, orchard, planner } = WORDS[language];
   const workspace = join(userData, "workspace");
   mkdirSync(workspace);
   const seeding = Effect.gen(function* () {
     yield* TestClock.setTime(Date.now() - 2 * DAY);
     for (const employer of [
       { system: "lever", board: "kestrel-maps", name: kestrel, words: "" },
-      { system: "greenhouse", board: "orchardlane", name: orchard, words: "" },
+      { system: "greenhouse", board: "orchardlane", name: orchard, words: planner.title },
     ] as const)
       yield* keepJobs(yield* followEmployer(employer), []);
     const blank = { language, title: "", summary: "", entryIds: [] };
