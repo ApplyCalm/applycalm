@@ -277,6 +277,8 @@ export function keptTabs<T extends Tabs>(
     take: (application) => {
       const taken = next(application) ?? add(application);
       now.agents = taken;
+      // Tabs that were its own pass to no one, so no page there closes.
+      if (ownerOf(taken) === application) return;
       // Its own at once, so nothing the person does on a page of nobody's reaches the turn.
       if (ownerOf(taken) === undefined) tabOwners.bindPrimary(taken.page.id, application);
       sets.given(taken, application);

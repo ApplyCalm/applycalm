@@ -58,10 +58,10 @@ export interface TabOwners {
   /** The same as `ownerOf`, or undefined while the person alone used the tab: what they open is not read there. */
   readonly turnOf: (tabId: number) => number | undefined;
   /**
-   * Whether `tabId` is a tab beside the first one, opened by a page there or by the person, whose
-   * application left work. None that shows a page to look at is.
+   * Whether `tabId` is a tab of an application beside its first one, opened by a page there or by
+   * the person. None that shows a page to look at is.
    */
-  readonly leftWindow: (tabId: number) => boolean;
+  readonly isBeside: (tabId: number) => boolean;
   /** Whether `tabId` is a child (popup) tab rather than the primary tab. */
   readonly isChild: (tabId: number) => boolean;
   /** The applications bound to a child tab. */
@@ -75,13 +75,14 @@ export interface TabOwners {
   /** Removes those of an application that left work, until `returnOwner` brings them back. */
   readonly leaveOwner: (application: number) => void;
   /**
-   * Calls `hear` after each such leave that left tabs, with its number as `leaveOf` gives it, until
-   * what it gives back is run.
+   * Calls `hear` after each such leave that left tabs, and after each tab `opened` for an
+   * application that had left, with its number as `leaveOf` gives it, until what it gives is run.
    */
-  readonly onLeave: (hear: (leave: number) => void) => () => void;
+  readonly onLeave: (hear: LeaveHeard) => () => void;
   /**
-   * Which leave `tabId` was left in, by how many there were. None once its application is back at
-   * work or gone for good, or another one has the tab.
+   * Which leave `tabId` was left in, by how many there were. One opened after its application left
+   * has a leave of its own, from its opening. None once the application is back at work or gone for
+   * good, or another one has the tab.
    */
   readonly leaveOf: (tabId: number) => number | undefined;
   /**
@@ -90,6 +91,8 @@ export interface TabOwners {
    */
   readonly returnOwner: (application: number) => boolean;
 }
+
+type LeaveHeard = (leave: number, opened: boolean) => void;
 
 /** Moves each tab of `application` from one list to the other, and gives those moved. */
 function handOver(application: number, from: Map<number, number>, to: Map<number, number>) {
@@ -226,6 +229,16 @@ function ownersOf() {
     owners,
     last,
     own,
+    calls: {
+      ownerOf: (tabId: number) => owners.get(tabId),
+      lastOwnerOf: (tabId: number) => last.get(tabId),
+      tabsOfOwner: (application: number) =>
+        new Set([...owners].flatMap(([tabId, owner]) => (owner === application ? [tabId] : []))),
+    },
+    forget: (tabId: number) => {
+      owners.delete(tabId);
+      last.delete(tabId);
+    },
     /** A tab opened after its application left work is of that one still. */
     passesOn: (openerTabId: number, childTabId: number) => {
       const [owner, before] = [owners.get(openerTabId), last.get(openerTabId)];
@@ -236,30 +249,48 @@ function ownersOf() {
 }
 
 /** The tabs each application left with as it left work, until it is back or another one has them. */
-function leaves(owners: Map<number, number>) {
+function leaves({ owners, last }: Pick<ReturnType<typeof ownersOf>, "owners" | "last">) {
   const left = new Map<number, number>();
   const numbers = new Map<number, number>();
-  const hearers = new Set<(leave: number) => void>();
+  const hearers = new Set<LeaveHeard>();
   let count = 0;
+  const leave = (tabs: readonly number[], opened: boolean) => {
+    count += 1;
+    for (const tabId of tabs) numbers.set(tabId, count);
+    for (const hear of hearers) hear(count, opened);
+  };
+  const forget = (tabId: number) => {
+    left.delete(tabId);
+    numbers.delete(tabId);
+  };
   return {
     left,
     calls: {
       leaveOwner: (application: number) => {
         const tabs = handOver(application, owners, left);
-        if (tabs.length === 0) return;
-        count += 1;
-        for (const tabId of tabs) numbers.set(tabId, count);
-        for (const hear of hearers) hear(count);
+        if (tabs.length > 0) leave(tabs, false);
       },
-      onLeave: (hear: (leave: number) => void) => {
+      onLeave: (hear: LeaveHeard) => {
         hearers.add(hear);
         return () => void hearers.delete(hear);
       },
-      leaveOf: (tabId: number) => (left.has(tabId) ? numbers.get(tabId) : undefined),
+      leaveOf: (tabId: number) => (owners.has(tabId) ? undefined : numbers.get(tabId)),
     },
-    forget: (tabId: number) => {
-      left.delete(tabId);
-      numbers.delete(tabId);
+    forget,
+    /** Those of one gone for good, which come back no more. */
+    forgetOwner: (application: number) => {
+      for (const [tabId, owner] of left) if (owner === application) forget(tabId);
+    },
+    /** A tab opened beside one whose application left comes back with that one. */
+    passesOn: (openerTabId: number, childTabId: number) => {
+      if (owners.has(openerTabId) || !last.has(openerTabId)) return;
+      const owner = left.get(openerTabId);
+      if (owner !== undefined) left.set(childTabId, owner);
+      leave([childTabId], true);
+    },
+    /** A page to look at is bound to no application, so none brings it back. */
+    looksAt: (tabId: number, application: number) => {
+      if ([...left.values()].includes(application)) leave([tabId], true);
     },
   };
 }
@@ -280,11 +311,13 @@ function formsLeft(looked: ReturnType<typeof lookedAt>, filled: ReturnType<typeo
 
 /** Creates an isolated tab-ownership registry. */
 export function createTabOwners(): TabOwners {
-  const { owners, last, own, passesOn } = ownersOf();
+  const owned = ownersOf();
+  const { owners, last, own, passesOn } = owned;
   const children = new Set<number>();
   const looked = lookedAt(children);
   const filled = filledIn();
-  const { left, calls, forget: forgetLeave } = leaves(owners);
+  const gone = leaves(owned);
+  const { left, calls } = gone;
   const theirs = ownTabs();
   const { persons, ...binds } = bindings((tabId, application) => {
     children.delete(tabId);
@@ -295,45 +328,43 @@ export function createTabOwners(): TabOwners {
   });
   return {
     ...binds,
+    ...owned.calls,
     ...looked.calls,
     ...filled.calls,
     ...theirs.calls,
     ...calls,
     ...formsLeft(looked, filled),
+    bindSource: (tabId, application) => {
+      looked.calls.bindSource(tabId, application);
+      gone.looksAt(tabId, application);
+    },
     inheritChild: (openerTabId, childTabId) => {
       children.add(childTabId);
       if (persons.has(openerTabId)) persons.add(childTabId);
       looked.passesOn(openerTabId, childTabId);
       theirs.passesOn(openerTabId, childTabId);
       passesOn(openerTabId, childTabId);
+      gone.passesOn(openerTabId, childTabId);
     },
-    ownerOf: (tabId) => owners.get(tabId),
-    lastOwnerOf: (tabId) => last.get(tabId),
     turnOf: (tabId) => (persons.has(tabId) ? undefined : owners.get(tabId)),
-    leftWindow: (tabId) =>
-      children.has(tabId) &&
-      looked.calls.sourceOf(tabId) === undefined &&
-      last.has(tabId) &&
-      !owners.has(tabId),
+    isBeside: (tabId) =>
+      children.has(tabId) && last.has(tabId) && looked.calls.sourceOf(tabId) === undefined,
     isChild: (tabId) => children.has(tabId),
     childOwners: () =>
       new Set([...owners].flatMap(([tabId, owner]) => (children.has(tabId) ? [owner] : []))),
-    tabsOfOwner: (application) =>
-      new Set([...owners].flatMap(([tabId, owner]) => (owner === application ? [tabId] : []))),
     forget: (tabId) => {
-      owners.delete(tabId);
-      last.delete(tabId);
+      owned.forget(tabId);
       looked.forget(tabId);
       filled.forget(tabId);
       children.delete(tabId);
-      forgetLeave(tabId);
+      gone.forget(tabId);
       persons.delete(tabId);
       theirs.forget(tabId);
     },
     forgetOwner: (application) => {
       handOver(application, owners, left);
       looked.forgetOwner(application);
-      for (const [tabId, owner] of left) if (owner === application) left.delete(tabId);
+      gone.forgetOwner(application);
     },
     returnOwner: (application) =>
       handOver(application, left, owners).some((tabId) => !children.has(tabId)),

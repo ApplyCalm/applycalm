@@ -33,7 +33,12 @@ export function onTheirWay() {
   const tabs = new Map<number, number>();
   // When something last left each tab on a press of the person's.
   const began = new Map<number, number>();
+  // The tab of each press whose watch goes on, by what the watch knows it by.
+  const followed = new Map<object, number>();
   const hearers = new Set<() => void>();
+  const tell = () => {
+    for (const hear of hearers) hear();
+  };
   return {
     left: ({ id, tab, pressed, at }: Leaves): void => {
       if (pressed) began.set(tab, at);
@@ -41,9 +46,20 @@ export function onTheirWay() {
     },
     /** Its site answered, or it failed. */
     over: (id: number): void => {
-      if (tabs.delete(id)) for (const hear of hearers) hear();
+      if (tabs.delete(id)) tell();
     },
-    /** Calls `hear` after each of them, until what it gives back is run. */
+    /**
+     * What `press` sent is followed in `tab` from now on. A form can go as its file first, so
+     * nothing may be on its way for a moment before the form itself is.
+     */
+    follow: (press: object, tab: number): void => void followed.set(press, tab),
+    /** The watch of `press` is over. */
+    ended: (press: object): void => {
+      if (followed.delete(press)) tell();
+    },
+    /** Whether a press in `tab` is still followed. */
+    follows: (tab: number): boolean => [...followed.values()].includes(tab),
+    /** Calls `hear` after each answer and each end of a watch, until what it gives back is run. */
     onOver: (hear: () => void) => {
       hearers.add(hear);
       return () => void hearers.delete(hear);
@@ -55,3 +71,6 @@ export function onTheirWay() {
     },
   };
 }
+
+/** What is on its way in every tab. */
+export const way = onTheirWay();

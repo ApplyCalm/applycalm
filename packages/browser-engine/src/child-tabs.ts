@@ -2,7 +2,8 @@
 // (ARCHITECTURE §4.5, Next 14). Imports Electron as types only so snapshot.ts stays pure for Bun tests.
 import type { WebContents } from "electron";
 import { type RelayChildren, type RelayTab, relayTabOf } from "./relay.ts";
-import { stillSending } from "./send-watch.ts";
+import { way } from "./on-their-way.ts";
+import { startedIn } from "./page-started.ts";
 import { tabOwners } from "./tab-owners.ts";
 import { arrange, pageOf, type TabViews } from "./tab-views.ts";
 
@@ -13,12 +14,12 @@ const none: Stays = () => false;
 
 /**
  * The page a phone holds, as the person may be typing in it there, and one whose form is on its way
- * to an employer, which a close would drop.
+ * to an employer or may follow its file, which a close would drop.
  */
-const heldIn =
-  ({ sized }: TabViews): Stays =>
+export const heldIn =
+  ({ sized }: Pick<TabViews, "sized">): Stays =>
   (id) =>
-    id === sized?.page || stillSending([id]);
+    id === sized?.page || way.anyOf([id]) || way.follows(id);
 
 /**
  * The result and any popups it opened leave together, even after the job settled. One that `stays`
@@ -54,35 +55,58 @@ export function leaveSources(
   leave(tabs, (pages) => closeOtherSources(pages, application, heldIn(tabs)), moved);
 }
 
-/**
- * Closes the tabs the person opened by themselves in another application than `application`. The
- * windows its pages opened go too, once it left work. One that `stays` is left there.
- */
-export function closeOwn(
-  pages: readonly Pick<WebContents, "id" | "close">[],
-  application: number | undefined,
-  stays: Stays = none,
-): number[] {
-  const leaves = pages.filter(({ id }) => {
-    const goes = tabOwners.isOwn(id) || tabOwners.leftWindow(id);
-    return goes && tabOwners.lastOwnerOf(id) !== application && !stays(id);
-  });
+type Pages = readonly Pick<WebContents, "id" | "close">[];
+
+/** Closes those of `pages` that `goes`, and gives their ids. */
+function closeThose(pages: Pages, goes: (id: number) => boolean): number[] {
+  const leaves = pages.filter(({ id }) => goes(id));
   for (const page of leaves) page.close();
   return leaves.map(({ id }) => id);
 }
 
 /**
- * Closes those as the tabs pass to `application`, or as their time is over, and shows the first in
- * place of one of them, which is then `moved`.
+ * Closes the tabs the person opened by themselves in another application than `application`, and the
+ * windows its pages opened, but for one with something typed in it. One that `stays` is left there.
  */
+export const closeOwn = (
+  pages: Pages,
+  application: number | undefined,
+  stays: Stays = none,
+): number[] =>
+  closeThose(pages, (id) => {
+    const goes = tabOwners.isOwn(id) || (tabOwners.isBeside(id) && !startedIn(id));
+    return goes && tabOwners.lastOwnerOf(id) !== application && !stays(id);
+  });
+
+/** Closes both kinds of the applications that left work, but `application`, unless one `stays`. */
+export const closeOver = (pages: Pages, application: number | undefined, stays: Stays): number[] =>
+  closeThose(
+    pages,
+    (id) =>
+      tabOwners.isBeside(id) &&
+      tabOwners.ownerOf(id) === undefined &&
+      tabOwners.lastOwnerOf(id) !== application &&
+      !stays(id),
+  );
+
+/** `closeOwn` as the tabs pass to `application`. The first shows in place of one that goes. */
 export function leaveOwn(
   tabs: TabViews & { shown: number },
   application: number | undefined,
   moved: () => void,
-  stays: Stays = none,
+): void {
+  leave(tabs, (pages) => closeOwn(pages, application, heldIn(tabs)), moved);
+}
+
+/** `closeOver` in the same way, but for those whose minute still `runs`. */
+export function leaveOver(
+  tabs: TabViews & { shown: number },
+  application: number | undefined,
+  runs: Stays,
+  moved: () => void,
 ): void {
   const held = heldIn(tabs);
-  leave(tabs, (pages) => closeOwn(pages, application, (id) => held(id) || stays(id)), moved);
+  leave(tabs, (pages) => closeOver(pages, application, (id) => held(id) || runs(id)), moved);
 }
 
 /** Has `closes` close some of the pages, and shows the first tab where the one on show goes. */
