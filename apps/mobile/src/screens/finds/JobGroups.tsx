@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 import type { LookShown, OpenLook } from "../../finds/open-look.ts";
+import { isFree } from "../../finds/ticks.ts";
 import { joined } from "../../isolated.ts";
 import { Button } from "../../parts/Button.tsx";
 import { Marked } from "../../parts/Marked.tsx";
@@ -64,7 +65,8 @@ function Rows({ look, ticks, open, off, group, onOpen, onMore }: GroupProps) {
 
 function Group({ name, ...props }: GroupProps & { readonly name: string }) {
   const count = props.look.counts[props.group];
-  if (count === 0) return null;
+  // The new jobs of a long list can leave a group with none to show.
+  if (!props.look.jobs.some(({ group }) => group === props.group)) return null;
   const title = `${name}  ${count}`;
   return (
     <View style={{ gap: SPACE.s }}>
@@ -80,7 +82,7 @@ function LeftOut(props: GroupProps) {
   const language = useLanguage();
   const { good, look: worth, open, out } = props.look.counts;
   const [unfolds, setUnfolds] = useState<boolean>();
-  if (out === 0) return null;
+  if (!props.look.jobs.some(({ group }) => group === "out")) return null;
   const isAlone = good + worth + open === 0;
   const shows = unfolds ?? isAlone;
   const whys = leftOutWords(
@@ -117,6 +119,13 @@ export function JobGroups(props: GroupsProps) {
   const end = endWords(t, look);
   return (
     <>
+      {look.jobs.some(isFree) ? (
+        <Outside>
+          <Words size="small" tone="inkMuted">
+            {t("finds.how")}
+          </Words>
+        </Outside>
+      ) : null}
       <Group {...each} group="good" name={t("findJobs.look.good")} />
       <Group {...each} group="look" name={t("findJobs.look.worth")} />
       <Group {...each} group="open" name={t("findJobs.look.open")} />

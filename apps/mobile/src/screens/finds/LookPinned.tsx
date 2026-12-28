@@ -64,6 +64,44 @@ function Told({ told, open, off, onNeeds, onSearch }: ToldProps) {
   );
 }
 
+interface OldProps {
+  readonly connection: Connection;
+  readonly shown: Pick<LookShown, "told" | "trouble">;
+  readonly open: OpenLook;
+}
+
+/** Why the search on show may be old, with the way to have it anew. */
+export function MayBeOld({ connection, shown: { told, trouble }, open }: OldProps) {
+  const { t } = useTranslation();
+  if (useHeld(connection !== "open", QUIET_MS))
+    return (
+      <OldBanner
+        away={connection === "away"}
+        text={told?.kind === "lost" ? t("finds.lost") : t("job.old")}
+      />
+    );
+  if (trouble !== "failed") return null;
+  return (
+    <Banner icon={CircleAlert} tone="attention" text={t("finds.notGiven")}>
+      <Button label={t("action.again")} onPress={open.look} />
+    </Banner>
+  );
+}
+
+/** How many of the ticked jobs were left out meanwhile. */
+export function TicksGone({ count, open }: { readonly count: number; readonly open: OpenLook }) {
+  const { t } = useTranslation();
+  if (count === 0) return null;
+  return (
+    <Banner
+      icon={CircleAlert}
+      tone="attention"
+      text={t("findJobs.look.tickGone", { count, n: String(count) })}
+      onClose={open.heard}
+    />
+  );
+}
+
 interface PinnedProps extends Omit<ToldProps, "told"> {
   readonly connection: Connection;
   readonly shown: LookShown;
@@ -72,30 +110,17 @@ interface PinnedProps extends Omit<ToldProps, "told"> {
 /** What stays over a search: that it may be old, that a press is on its way, or what came of one. */
 export function LookPinned({ connection, shown, ...rest }: PinnedProps) {
   const { t } = useTranslation();
-  const { look, trouble, sending, told, tickGone } = shown;
+  const { look, sending, told, tickGone } = shown;
   const closed = useHeld(connection !== "open", QUIET_MS);
   const slow = useHeld(sending !== undefined, QUIET_MS);
   const lost = told?.kind === "lost";
   if (look === undefined) return null;
   return (
     <>
-      {closed ? (
-        <OldBanner away={connection === "away"} text={lost ? t("finds.lost") : t("job.old")} />
-      ) : trouble === "failed" ? (
-        <Banner icon={CircleAlert} tone="attention" text={t("finds.notGiven")}>
-          <Button label={t("action.again")} onPress={rest.open.look} />
-        </Banner>
-      ) : null}
+      <MayBeOld {...{ connection, shown }} open={rest.open} />
       {slow ? <Banner text={t("job.sending")} /> : null}
       {told === undefined || (closed && lost) ? null : <Told {...rest} told={told} />}
-      {tickGone === 0 ? null : (
-        <Banner
-          icon={CircleAlert}
-          tone="attention"
-          text={t("findJobs.look.tickGone", { count: tickGone, n: String(tickGone) })}
-          onClose={rest.open.heard}
-        />
-      )}
+      <TicksGone count={tickGone} open={rest.open} />
     </>
   );
 }

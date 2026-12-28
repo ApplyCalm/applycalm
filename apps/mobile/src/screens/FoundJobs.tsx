@@ -13,11 +13,13 @@ import { Notice } from "../parts/Notice.tsx";
 import { Page } from "../parts/Page.tsx";
 import { Words } from "../parts/Words.tsx";
 import type { Screens } from "../screens.ts";
+import { useLanguage } from "../theme/look.tsx";
 import { SPACE } from "../theme/tokens.ts";
-import { type LookNow, useLink, useLook } from "../use.ts";
+import { type LookNow, useDayNow, useLink, useLook } from "../use.ts";
 import { JobGroups } from "./finds/JobGroups.tsx";
 import { LookPinned } from "./finds/LookPinned.tsx";
 import { Filters, LookTop } from "./finds/LookTop.tsx";
+import { endedWords } from "./finds/look-words.ts";
 import { LoadingRows } from "./LoadingRows.tsx";
 import { SearchesTooOld } from "./Searches.tsx";
 import { Away, isOutdated, OutdatedNotice } from "./Unreached.tsx";
@@ -101,6 +103,10 @@ interface ShownProps extends Pick<SearchProps, "navigation"> {
 function Shown({ search, now, look, connection, navigation }: ShownProps) {
   const { t } = useTranslation();
   const { ticks, open } = now;
+  const day = { now: useDayNow(), language: useLanguage() };
+  // A search that says how its last work ended has said what to do next.
+  const saysNoMore =
+    !isAtWork(look) && look.missed.length === 0 && endedWords(t, look, day) === undefined;
   const off = !canPress(now) || connection !== "open";
   const pinned = (
     <LookPinned
@@ -122,9 +128,9 @@ function Shown({ search, now, look, connection, navigation }: ShownProps) {
   ) : undefined;
   return (
     <Page {...{ pinned, footer }} pinnedScrolls>
-      <LookTop {...{ look, open, off }} />
+      <LookTop {...{ look, open, off }} onProfile={() => navigation.navigate("profile")} />
       <Filters filters={look.filters} />
-      {look.jobs.length === 0 && !isAtWork(look) ? (
+      {look.jobs.length === 0 && saysNoMore ? (
         <Notice
           icon={SearchCheck}
           tone="link"

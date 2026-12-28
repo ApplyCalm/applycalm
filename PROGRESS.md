@@ -34,6 +34,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-28 2026-12-28 The phone says why a search ended in words of its own for each cause, and names Look again only where that button does the work over (Next 1184 is new).
 - 2026-12-28 2026-12-28 The phone tells rightly whether a lost press on a search came, and tells the computer again of a list the person saw.
 - 2026-12-28 2026-12-28 A phone gets the new jobs of a long search before its old ones, and a page that waits for a yes names the site it opens at.
 - 2026-12-28 2026-12-28 Look again on the phone no longer gets stuck after a failure, its Stop counts from the first moment, and it leaves the computer's own look alone.
@@ -63,4 +64,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-28 A phone that reads a CV waits for every file of its own still being checked for it, also when a later one was done first.
 - 2026-12-28 The page of a CV on the phone keeps the room of its first page while the computer is away, so why a file was not added stays in view.
 - 2026-12-28 A CV file from a phone that the computer gave up on is not read later, so no phone can fill the line of documents.
-- 2026-12-28 A CV file picked on the phone stays with the computer it was picked for, one goes at a time, and the phone knows its own file by its checksum. The card says when the phone reads the file, when nothing can be stopped any more and what a first file does.

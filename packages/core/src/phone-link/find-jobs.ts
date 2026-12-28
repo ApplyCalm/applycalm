@@ -119,6 +119,8 @@ export const PhoneLook = Schema.NullOr(
     ...head,
     /** The computer opens the first page to look at again now. */
     opening: Schema.optionalKey(Schema.Literal(true)),
+    /** Its last work was a web search for pages, which Look again does not do over. */
+    searched: Schema.optionalKey(Schema.Literal(true)),
     /** When its last work ended, or null while it is at work. Having the list in view names it. */
     endedAt: Schema.NullOr(Schema.String),
     /** Which page of how many the last look again came to. */
@@ -148,6 +150,7 @@ export const PhoneLook = Schema.NullOr(
     /** The pages that wait for the person, each with why. */
     missed: Schema.Array(
       Schema.Struct({
+        id: RowId,
         title: Schema.String,
         site: Schema.String,
         why: Schema.Literals([

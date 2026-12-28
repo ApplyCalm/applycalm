@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 import type { OpenLook } from "../../finds/open-look.ts";
 import { isAtWork } from "../../finds/told.ts";
+import { joined } from "../../isolated.ts";
 import { directionOf } from "../../languages.ts";
 import { Button } from "../../parts/Button.tsx";
 import { Card } from "../../parts/Card.tsx";
@@ -14,8 +15,8 @@ import { Said } from "../../parts/Said.tsx";
 import { SectionTitle } from "../../parts/SectionTitle.tsx";
 import { Spinner } from "../../parts/Spinner.tsx";
 import { Words } from "../../parts/Words.tsx";
-import { useBeside, useColours, useDirection, useLanguage } from "../../theme/look.tsx";
-import { SPACE, TOUCH } from "../../theme/tokens.ts";
+import { useBeside, useDirection, useLanguage } from "../../theme/look.tsx";
+import { SPACE } from "../../theme/tokens.ts";
 import { useDayNow } from "../../use.ts";
 import { filterWords } from "./job-words.ts";
 import {
@@ -23,7 +24,9 @@ import {
   endedWords,
   lookedWords,
   missedWords,
+  newsOutWords,
   newsWords,
+  startedWords,
   worksWords,
 } from "./look-words.ts";
 
@@ -33,11 +36,17 @@ interface TopProps {
   readonly off: boolean;
 }
 
+interface OnProfile {
+  /** Opens My profile, where the person adds what the jobs are compared with. */
+  readonly onProfile: () => void;
+}
+
 /** What the computer does for the search now, with the way to stop it. */
 function Working({ look, open, off }: TopProps) {
   const { t } = useTranslation();
   const beside = useBeside();
   const reads = look.now === "reading" && look.opening !== true;
+  const started = startedWords(t, look, useLanguage());
   return (
     <Card>
       <View style={{ gap: SPACE.l, padding: SPACE.l }}>
@@ -50,6 +59,7 @@ function Working({ look, open, off }: TopProps) {
             {reads ? (
               <Words size="small">{t("finds.soFar", { n: String(look.found) })}</Words>
             ) : null}
+            {started === undefined ? null : <Words size="small">{started}</Words>}
             <Words size="small" tone="inkMuted">
               {[t("finds.goesOn"), ...(reads ? [t("finds.pageThere")] : [])].join(" ")}
             </Words>
@@ -66,7 +76,8 @@ function Working({ look, open, off }: TopProps) {
 }
 
 /** How the last work ended, where the person has to know, and whether they go on at the computer. */
-function Outcome({ title, help, there }: Ended) {
+function Outcome({ title, help, there, profile, onProfile }: Ended & OnProfile) {
+  const { t } = useTranslation();
   return (
     <Card>
       <View style={{ gap: SPACE.s, padding: SPACE.l }}>
@@ -76,6 +87,7 @@ function Outcome({ title, help, there }: Ended) {
         ) : (
           <Words>{help}</Words>
         )}
+        {profile === true ? <Button label={t("cvs.openProfile")} onPress={onProfile} /> : null}
       </View>
     </Card>
   );
@@ -88,8 +100,8 @@ function Missed({ missed }: Pick<PhoneLook, "missed">) {
   if (missed.length === 0) return null;
   return (
     <Card title={t("findAgain.unread", { count: missed.length, n: String(missed.length) })}>
-      {missed.map(({ title, site, why }) => (
-        <View key={`${site} ${title}`} style={{ gap: SPACE.xs, padding: SPACE.l }}>
+      {missed.map(({ id, title, site, why }) => (
+        <View key={id} style={{ gap: SPACE.xs, padding: SPACE.l }}>
           <View style={{ direction: directionOf(title, own) }}>
             <Words weight="strong">{title === "" ? site : title}</Words>
           </View>
@@ -106,32 +118,14 @@ function Missed({ missed }: Pick<PhoneLook, "missed">) {
 /** What the list is sorted by, which the person changes on the computer. */
 export function Filters({ filters }: Pick<PhoneLook, "filters">) {
   const { t } = useTranslation();
-  const colours = useColours();
+  const language = useLanguage();
   if (filters.length === 0) return null;
+  const words = filters.map((filter) => filterWords(t, filter));
   return (
     <View style={{ gap: SPACE.s }}>
       <SectionTitle>{t("finds.filters")}</SectionTitle>
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: SPACE.s }}>
-        {filters.map((filter) => {
-          const words = filterWords(t, filter);
-          return (
-            <View
-              key={words}
-              style={{
-                paddingHorizontal: SPACE.m,
-                paddingVertical: SPACE.s,
-                borderRadius: TOUCH,
-                backgroundColor: colours.lit,
-              }}
-            >
-              <Words size="small" weight="medium">
-                {words}
-              </Words>
-            </View>
-          );
-        })}
-      </View>
       <Outside>
+        <Words size="small">{joined(words, language)}</Words>
         <Words size="meta" tone="inkMuted">
           {t("finds.filtersThere")}
         </Words>
@@ -141,12 +135,12 @@ export function Filters({ filters }: Pick<PhoneLook, "filters">) {
 }
 
 /** The name of the search, when it was looked at, what it does or how that ended, and Look again. */
-export function LookTop({ look, open, off }: TopProps) {
+export function LookTop({ look, open, off, onProfile }: TopProps & OnProfile) {
   const { t } = useTranslation();
   const now = { now: useDayNow(), language: useLanguage() };
   const working = isAtWork(look);
   const ended = endedWords(t, look, now);
-  const news = newsWords(t, look);
+  const [news, out] = [newsWords(t, look), newsOutWords(t, look)];
   const remaining = working ? 0 : (look.round?.remaining ?? 0);
   return (
     <>
@@ -162,6 +156,11 @@ export function LookTop({ look, open, off }: TopProps) {
           </Words>
         )}
         {news === undefined ? null : <Said weight="strong">{news}</Said>}
+        {out === undefined ? null : (
+          <Words size="small" tone="inkMuted">
+            {out}
+          </Words>
+        )}
         {remaining === 0 || (look.of ?? 0) < 2 ? null : (
           <Words size="small" tone="inkMuted">
             {t("findAgain.remaining", { count: remaining, n: String(remaining) })}
@@ -169,7 +168,7 @@ export function LookTop({ look, open, off }: TopProps) {
         )}
       </Outside>
       {working ? <Working {...{ look, open, off }} /> : null}
-      {ended === undefined ? null : <Outcome {...ended} />}
+      {ended === undefined ? null : <Outcome {...{ ...ended, onProfile }} />}
       {working || !look.again ? null : (
         <Button
           label={t("findAgain.press")}

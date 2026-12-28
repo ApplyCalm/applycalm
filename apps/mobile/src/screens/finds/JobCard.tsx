@@ -17,7 +17,7 @@ import { Marked } from "../../parts/Marked.tsx";
 import { Tick } from "../../parts/Tick.tsx";
 import { Words } from "../../parts/Words.tsx";
 import { useBeside, useColours, useDirection, useLanguage } from "../../theme/look.tsx";
-import { type Colours, CORNER, OFF, SPACE, SWITCH, TOUCH } from "../../theme/tokens.ts";
+import { type Colours, CORNER, EDGE, OFF, SPACE, SWITCH, TOUCH } from "../../theme/tokens.ts";
 import { STATUS_MARKS, statusWords } from "../applications/status-words.ts";
 import { aboutWords, reasonWords } from "./job-words.ts";
 
@@ -134,11 +134,12 @@ const markOf = (job: PhoneFound): LucideIcon =>
  * edge. */
 function Mark({ job, ticked, off }: Pick<JobCardProps, "job" | "ticked" | "off">) {
   const free = isFree(job);
+  const beside = useBeside() === "row";
   return (
     <View
       style={{
         minWidth: SWITCH.circle,
-        alignItems: "center",
+        alignItems: beside ? "center" : "flex-start",
         paddingTop: SPACE.xs / 2,
         opacity: free && off && !ticked ? OFF : 1,
       }}
@@ -148,11 +149,32 @@ function Mark({ job, ticked, off }: Pick<JobCardProps, "job" | "ticked" | "off">
   );
 }
 
+/** The way to what else can be done with the job. Under huge text it lies over the title. */
+function More({ title, onMore }: Pick<JobCardProps, "onMore"> & { readonly title: string }) {
+  const { t } = useTranslation();
+  const over = useBeside() === "column";
+  return (
+    <View
+      style={{
+        paddingTop: SPACE.xs,
+        paddingEnd: SPACE.xs,
+        ...(over ? { position: "absolute", top: 0, end: 0 } : {}),
+      }}
+    >
+      <IconButton icon={Ellipsis} label={t("finds.options", { title })} onPress={onMore} />
+    </View>
+  );
+}
+
+const FILLS = { flexGrow: 1, flexShrink: 1 } as const;
+
 /** One found job. A press ticks it, or opens the application it has. */
 export function JobCard(props: JobCardProps) {
   const { job, ticked, marked, off, onTick, onOpen, onMore } = props;
   const { t } = useTranslation();
   const colours = useColours();
+  // Huge text takes the whole width, under the box and the button.
+  const beside = useBeside();
   const free = isFree(job);
   const { application } = job;
   const title = isolated(job.title);
@@ -164,7 +186,9 @@ export function JobCard(props: JobCardProps) {
         alignItems: "flex-start",
         overflow: "hidden",
         borderRadius: CORNER.card,
-        backgroundColor: ticked ? colours.lit : colours.raised,
+        borderWidth: EDGE,
+        borderColor: ticked ? colours.action : colours.raised,
+        backgroundColor: colours.raised,
       }}
     >
       <Pressable
@@ -180,26 +204,24 @@ export function JobCard(props: JobCardProps) {
         disabled={free ? off : still}
         onPress={() => (application === null ? onTick() : onOpen(application))}
         style={({ pressed }) => ({
-          flexDirection: "row",
+          flexDirection: beside,
           flexGrow: 1,
           flexShrink: 1,
           gap: SPACE.m,
           minHeight: TOUCH,
           padding: SPACE.l,
-          paddingEnd: 0,
+          ...(beside === "row" ? { paddingEnd: 0 } : {}),
           backgroundColor: pressed ? colours.lit : undefined,
         })}
       >
         <Mark {...{ job, ticked, off }} />
-        <View style={{ flexGrow: 1, flexShrink: 1, gap: SPACE.s }}>
+        <View style={{ ...(beside === "row" ? FILLS : {}), gap: SPACE.s }}>
           <About {...{ job, marked }} />
           <Came job={job} />
           <Facts job={job} />
         </View>
       </Pressable>
-      <View style={{ paddingTop: SPACE.xs, paddingEnd: SPACE.xs }}>
-        <IconButton icon={Ellipsis} label={t("finds.options", { title })} onPress={onMore} />
-      </View>
+      <More {...{ title, onMore }} />
     </View>
   );
 }

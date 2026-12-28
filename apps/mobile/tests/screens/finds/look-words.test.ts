@@ -7,9 +7,11 @@ import {
   endedWords,
   endWords,
   lookedWords,
+  newsOutWords,
   newsWords,
   rowLooked,
   rowStands,
+  startedWords,
   worksWords,
 } from "../../../src/screens/finds/look-words.ts";
 import { wordsIn } from "../../../src/words.ts";
@@ -65,7 +67,7 @@ void test("a look at work says which page of how many", () => {
 void test("a look that ended says why, and whether the person goes on at the computer", () => {
   assert.equal(ends({}), undefined);
   assert.equal(ends({ refused: "needsYes" })?.there, true);
-  const page = { title: "Jobs", site: "jobs.example.com", why: "needsYes" } as const;
+  const page = { id: "4", title: "Jobs", site: "jobs.example.com", why: "needsYes" } as const;
   assert.equal(ends({ refused: "needsYes", missed: [page] }), undefined);
   assert.equal(ends({ refused: "ofLater" })?.title, "The pages were not looked at");
   assert.equal(ends({ now: "asks" })?.there, true);
@@ -77,6 +79,69 @@ void test("a look that ended says why, and whether the person goes on at the com
   assert.equal(ends({ now: "found", goesOn: "byHand" }), undefined);
   assert.match(endWords(t, { goesOn: "byHand" }) ?? "", /On your computer/);
   assert.equal(endWords(t, { goesOn: "seen" }), undefined);
+});
+
+/** What a look that was cut short says: its title, its help and where the person goes on. */
+const cut = (problem: string | null, more: More = {}) => {
+  const { title, help, there, profile } = ends({ now: "cut", problem, ...more }) ?? {};
+  return { title, help, on: profile ? "profile" : there ? "computer" : "here" };
+};
+
+void test("each cause an AI has for stopping has its own words and its own way on", () => {
+  const titles = ["cliSignedOut", "codexMissing", "serverName", "piFailed", "noAnswer", "stopped"];
+  assert.equal(new Set(titles.map((problem) => cut(problem).title)).size, titles.length);
+  assert.match(cut("signedOut").help ?? "", /press Sign in\. After that, press Look again\.$/);
+  assert.equal(cut("signedOut").on, "computer");
+  assert.deepEqual(cut("aWordOfLater"), cut("stopped"));
+  assert.equal(cut("stopped").help, "What was found so far is kept. Press Look again to go on.");
+  assert.equal(cut("stopped").on, "here");
+});
+
+void test("a search with no page read, or that searched the web, never names Look again", () => {
+  const own = ["signedOut", "cliMissing", "folderUnusable", "cliFailed", "noAnswer", "stopped"];
+  for (const problem of [...own, "usageLimit", null])
+    for (const more of [{ again: false }, { searched: true }] as const) {
+      const said = cut(problem, more);
+      assert.doesNotMatch(said.help ?? "", /Look again/, String(problem));
+      assert.equal(said.on, "computer", String(problem));
+    }
+  const web = { searched: true, again: true } as const;
+  assert.equal(cut("offline", web).title, "Your computer had no internet connection");
+  assert.match(cut("noSearch", web).help ?? "", /OpenCode\. After that, search again there\.$/);
+  assert.equal(cut("searchKey", web).title, "The search was stopped");
+  assert.equal(ends({ now: "noPages", problem: "noResults", ...web })?.there, true);
+});
+
+void test("a profile with no work leads to My profile on this phone", () => {
+  const said = ends({ now: "found", problem: "noProfile" });
+  assert.deepEqual([said?.profile, said?.there], [true, undefined]);
+});
+
+const limit = (resetsAt: string | null) => plain(cut("usageLimit", { resetsAt }).help) ?? "";
+void test("a limit says when it resets as an application does", () => {
+  assert.match(limit(at(28)), /^It resets today at 8:00\sPM\. .* press Look again\.$/);
+  assert.match(limit(at(29)), /^It resets on December 29 at 8:00\sPM\./);
+  assert.match(limit(at(27)), /^The limit has reset\. Press Look again/);
+  assert.match(limit(null), /^Wait until the limit resets\./);
+});
+
+void test("a web search says when it began", () => {
+  const search = look([], { now: "searching", lookedAt: at(28), searched: true });
+  assert.match(startedWords(t, search, "en") ?? "", /^Started at 8:00\sPM$/);
+  assert.equal(startedWords(t, look([], { now: "reading" }), "en"), undefined);
+});
+
+void test("the news says how many of the new jobs are in Left out", () => {
+  const round = { read: 1, remaining: 0, whole: true };
+  const jobs = [
+    job("1", { fresh: true }),
+    job("2", { fresh: true, group: "out" }),
+    job("3", { fresh: true, group: "out", no: true }),
+    job("4"),
+  ];
+  assert.equal(newsOutWords(t, look(jobs, { round })), "1 of the new jobs is in “Left out”.");
+  assert.equal(newsOutWords(t, look(jobs)), undefined);
+  assert.equal(newsOutWords(t, look([job("1", { fresh: true })], { round })), undefined);
 });
 
 void test("the news of a look counts what is new and not refused", () => {
