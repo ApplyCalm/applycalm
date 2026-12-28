@@ -3,7 +3,8 @@
 // with a viewer on every tab and without, and compares what it saw and what reached the site.
 import assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
-import { type FormRequest, type PageName, startFormServer } from "../forms/server.ts";
+import type { PageName } from "../forms/page-names.ts";
+import { type FormRequest, startFormServer } from "../forms/server.ts";
 import { freshFolder, LIMIT } from "./app.ts";
 import { type HostRun, unwatchedInHost, watchedInHost } from "./tab-host-run.ts";
 
