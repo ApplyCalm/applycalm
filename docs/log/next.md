@@ -934,6 +934,8 @@ The numbers from 1006 to 1009 are left for other branches.
 1014. Keep room for the message under a button of an empty browser tab, so the button stays where it is as the message comes (`EmptyPane.tsx`).
 
 1100. Done. Look again at a search: one press opens every page it was read from, reads each until it shows jobs from before, and says how many are new. A no is remembered, a job on two sites is one row, and a job with an application says so by any of its links (step 3 of Next 884).
+1101. Give a job that joined a refused one of its own site a row of its own once the person takes the no back. It stays a second address of that row now (`twinOf` in `found-jobs.ts`).
+1102. Say of a list on an address in the person's own network that Look again opens public sites only. It says to check the internet connection now (`offWeb` in `find-open.ts`).
 The numbers from 1015 to 1039 are left for other branches.
 
 1040. Let an untouched page close with no question after the agent pressed a link that led there. The mark of a started form can land on that page (`job-fill.ts`).

@@ -1,26 +1,33 @@
 // Looking again at every list a search was read from, one after another, on one press of the person's
 // (ARCHITECTURE §6.6). Each page opens anew, is read until it shows jobs from before, and makes way
 // for the next one. The new jobs are compared once, at the end.
-import { allAddresses } from "@applycalm/core/found-jobs";
+import { addressesBy } from "@applycalm/core/found-jobs";
 import { JOBS_MAX } from "@applycalm/core/job-groups";
 import { beginRead, endLook, lookOf } from "@applycalm/core/job-looks";
-import { nextAgain, noteTrouble, pagesAgain } from "@applycalm/core/look-again";
+import {
+  beforeOn,
+  leavesAgain,
+  nextAgain,
+  noneRead,
+  noteTrouble,
+  pagesAgain,
+} from "@applycalm/core/look-again";
 import { asksSignIn, type PageTrouble } from "@applycalm/core/look-pages";
+import { siteAgreed } from "@applycalm/core/look-sites";
+import type { Effect } from "effect";
 import type { LookHere, LookStarted } from "../shared/find-jobs.ts";
 import type { FindFlowOptions } from "./find-flow.ts";
 import { followsFrom, type HereRead, type PageHere, readHere, refused } from "./find-here.ts";
 import type { listedPages } from "./find-listed.ts";
-import type { ListBehind, NotOpened } from "./find-open.ts";
+import type { Left, ListBehind, NotOpened } from "./find-open.ts";
 import { readsList } from "./find-reads.ts";
 import type { signIns } from "./find-sign-in.ts";
 import type { Rest } from "./find-steps.ts";
 import { watched } from "./find-watch.ts";
 
+type Look = Effect.Success<ReturnType<typeof lookOf>>;
 /** A page to look at again. */
-interface PageAgain {
-  readonly id: number;
-  readonly address: string;
-}
+type PageAgain = Look["pages"][number];
 
 /** The pages of one press. */
 interface Round {
@@ -28,26 +35,18 @@ interface Round {
   /** Which of them comes next, from 1 on, and how many there are. */
   readonly at: number;
   readonly of: number;
+  /** When the person pressed. */
+  readonly from: string;
   /** Whether it is the first one read, whose new jobs count from none. */
   readonly begins: boolean;
+  /** How many new jobs the look had before this press, as one page of it is read alone. */
+  readonly counted: number;
   /** Those left after it. */
   readonly rest: readonly PageAgain[];
   /** The tab opened for the page before it, which goes as the next one opens. */
   readonly last?: Pick<ListBehind, "tab" | "closes"> | undefined;
   /** Every address the jobs of the search were met at before the press. */
-  readonly before: ReadonlySet<string>;
-}
-
-/** The pages a press looks at: the one whose card it answers first, and none it said no to. */
-async function toLookAt(
-  { workspace }: Pick<FindFlowOptions, "workspace">,
-  { search, page, skip }: LookHere,
-): Promise<readonly PageAgain[]> {
-  const id = Number(search);
-  for (const no of skip) await workspace(noteTrouble(id, Number(no), "needsYes"));
-  const pages = (await workspace(pagesAgain(id))).filter((each) => !skip.includes(String(each.id)));
-  const first = pages.filter((each) => String(each.id) === page);
-  return [...first, ...pages.filter((each) => !first.includes(each))];
+  readonly had: ReadonlySet<string>;
 }
 
 /** What to note of a page that was not read, or nothing where the press itself ended. */
@@ -84,45 +83,75 @@ async function notesUnread(
   changed();
 }
 
+type Workspace = Pick<FindFlowOptions, "workspace">;
+
 /** Whether the pages left are not looked at: the person has the browser, or the press its jobs. */
-const isOver = async ({ workspace }: Pick<FindFlowOptions, "workspace">, search: number) => {
+async function isOver({ workspace }: Workspace, { search, counted }: Round): Promise<boolean> {
   const { found, goesOn } = await workspace(lookOf(search));
-  return found >= JOBS_MAX || goesOn === "taken" || goesOn === "away";
-};
+  return found - counted >= JOBS_MAX || goesOn === "taken" || goesOn === "away";
+}
+
+/** Whether the look read a page, and each it read down to jobs from before or to its end. */
+function isWhole({ pages, againOf }: Look): boolean {
+  const met = pages.filter(({ inLook }) => inLook);
+  const read = met.filter(({ signIn, trouble }) => !signIn && trouble === null);
+  const whole = read.every(({ goesOn }) => goesOn === "seen" || goesOn === "end");
+  return whole && read.length > 0 && met.length >= (againOf ?? 0);
+}
 
 /** Compares the new jobs, and says when no page had one. */
 const finishes =
-  ({ workspace }: Pick<FindFlowOptions, "workspace">, search: number, judges: Rest): Rest =>
+  ({ workspace }: Workspace, search: number, judges: Rest): Rest =>
   async (how) => {
     await workspace(endLook(search, { stage: "judging" }));
     const ended = await judges(how);
     if (ended.stage !== "done") return ended;
-    const { found, goesOn } = await workspace(lookOf(search));
-    const isWhole = goesOn === null || goesOn === "seen" || goesOn === "end";
-    return found === 0 && isWhole ? { stage: "done", problem: "nothingNew" } : ended;
+    const look = await workspace(lookOf(search));
+    return look.found === 0 && isWhole(look) ? { stage: "done", problem: "nothingNew" } : ended;
   };
+
+const siteOf = (address: string): string => URL.parse(address)?.host ?? "";
+
+/** What came of the next page: its list in the tab it opened in, or why there is none. */
+type Next =
+  | { readonly read: HereRead; readonly opened: ListBehind }
+  | { readonly came: Unread; readonly opened?: ListBehind }
+  | { readonly took: Left }
+  | "stopped";
 
 /** Opens the page `next` in a tab of its own, in place of the last one's, and reads what it shows. */
 async function opensNext(
   options: FindFlowOptions,
   { search, last }: Pick<Round, "search" | "last">,
   { next, stop }: { readonly next: PageAgain; readonly stop: AbortSignal },
-): Promise<{ readonly came: HereRead | Unread | "stopped"; readonly opened?: ListBehind }> {
+): Promise<Next> {
   const { workspace, openBehind, failed } = options;
-  const { profile } = await workspace(lookOf(search));
+  // With no yes for it, a site does not see the person come, with their sign-in there.
+  const site = siteOf(next.ledTo ?? next.address);
+  if (!(await workspace(siteAgreed(site)))) {
+    const { title, address } = next;
+    return { came: { kind: "ask", site, title, address } };
+  }
+  const profile = next.profile ?? (await workspace(lookOf(search))).profile;
   const opened = await openBehind(next.address, profile, { stop, after: last?.tab });
-  last?.closes().catch(failed);
   if (typeof opened === "string")
-    return { came: stop.aborted ? "stopped" : { kind: "refused", why: opened } };
+    return stop.aborted ? "stopped" : { came: { kind: "refused", why: opened } };
+  if (!("hold" in opened)) return { took: opened.left };
+  last?.closes().catch(failed);
   const { hold, page } = opened;
+  const row = { search: String(search), page: String(next.id) };
+  const ask = { ...row, wishes: [], agreed: null, more: false, again: true, skip: [] };
   try {
-    if (stop.aborted) return { came: "stopped" };
-    const row = { search: String(search), page: String(next.id) };
-    const ask = { ...row, wishes: [], agreed: null, more: false, again: true, skip: [] };
     const came = await readHere({ ...options, page: () => page }, ask, { hold, stop });
-    if (!stop.aborted) return { came, opened };
+    const left = opened.left();
+    if (came.kind === "read" && !stop.aborted && left === undefined) return { read: came, opened };
     if (came.kind === "read") came.watch.end();
-    return { came: "stopped" };
+    if (stop.aborted) {
+      await opened.closes();
+      return "stopped";
+    }
+    if (left !== undefined || came.kind === "read") return { took: left ?? "away" };
+    return came.kind === "refused" && came.why === "away" ? { took: "away" } : { came, opened };
   } finally {
     hold.end();
   }
@@ -133,16 +162,17 @@ function looksAgain(options: FindFlowOptions, judges: Rest) {
   const { workspace, changed } = options;
   /** Reads the list of the page `id`, and goes on with the next one. */
   const reads = async (round: Round, id: number, { page, read, watch }: HereRead) => {
-    const { search, at, of, begins, before } = round;
+    const { search, at, of, from, begins, had, counted } = round;
+    const before = await workspace(beforeOn(search, id));
     const { address, title } = read;
-    const again = { at, of, begins };
+    const again = { at, of, from, begins };
     await workspace(beginRead(search, { address, title, profile: page.profile, row: id, again }));
     changed();
     const { found } = await workspace(lookOf(search));
     const noList = () => workspace(noteTrouble(search, id, "noList"));
     const follow = followsFrom(options, page.stays(watch));
     const list = { read, later: false, known: false, follow };
-    const known = { before, fresh: found, noList };
+    const known = { before, had, fresh: found - counted, noList };
     const next = goesOn({ ...round, at: at + 1, begins: false });
     return readsList(options, search, { ...list, again: known }, next);
   };
@@ -150,18 +180,60 @@ function looksAgain(options: FindFlowOptions, judges: Rest) {
     ({ rest: [next, ...rest], ...round }: Round): Rest =>
     async (how) => {
       const { search, at, last } = round;
-      if (next === undefined || (await isOver(options, search)))
-        return finishes(options, search, judges)(how);
+      const end = finishes(options, search, judges);
+      if (next === undefined || (await isOver(options, { ...round, rest }))) return end(how);
       await workspace(nextAgain(search, at));
       changed();
-      const { came, opened } = await opensNext(options, { search, last }, { next, stop: how.stop });
+      const came = await opensNext(options, { search, last }, { next, stop: how.stop });
       if (came === "stopped") return { stage: "stopped" };
-      const now = { ...round, rest, last: opened };
-      if (came.kind === "read") return (await reads(now, next.id, came))(how);
-      await notesUnread(options, search, { id: next.id, came });
+      if ("took" in came) {
+        await workspace(leavesAgain(search, came.took));
+        changed();
+        return end(how);
+      }
+      const now = { ...round, rest, last: came.opened ?? last };
+      if ("read" in came) return (await reads(now, next.id, came.read))(how);
+      await notesUnread(options, search, { id: next.id, came: came.came });
       return goesOn({ ...now, at: at + 1 })(how);
     };
   return reads;
+}
+
+/**
+ * The page `ask` names, where the search's last look again could not read it. Its reading goes on
+ * with that look.
+ */
+export const missedPage = ({ pages, againFrom }: Look, { page, more }: LookHere) =>
+  againFrom === null || more
+    ? undefined
+    : pages.find(
+        ({ id, inLook, signIn, trouble }) =>
+          String(id) === page && inLook && (signIn || trouble !== null),
+      );
+
+/** The pages a press looks at, and how they are counted. */
+interface ToLookAt extends Pick<Round, "of" | "from" | "begins" | "counted"> {
+  readonly pages: readonly PageAgain[];
+  /** Which one the first of them is. */
+  readonly first: number;
+}
+
+/** Every page of the search: the one whose card `ask` answers first, and none it said no to. */
+async function toLookAt({ workspace }: Workspace, look: Look, ask: LookHere): Promise<ToLookAt> {
+  const { againAt, againOf, againFrom, found, id } = look;
+  const alone = ask.again ? undefined : missedPage(look, ask);
+  if (alone !== undefined && againFrom !== null) {
+    const count = { of: againOf ?? 1, first: againAt ?? 1, from: againFrom, counted: found };
+    return { pages: [alone], begins: false, ...count };
+  }
+  const from = new Date().toISOString();
+  for (const no of ask.skip) await workspace(noteTrouble(id, Number(no), "needsYes"));
+  const all = await workspace(pagesAgain(id));
+  const left = all.filter((each) => !ask.skip.includes(String(each.id)));
+  const named = left.filter((each) => String(each.id) === ask.page);
+  const pages = [...named, ...left.filter((each) => !named.includes(each))];
+  const first = all.length - left.length + 1;
+  return { pages, of: all.length, first, from, begins: true, counted: 0 };
 }
 
 interface AgainOptions {
@@ -180,22 +252,23 @@ export async function beginsAgain(
   ask: LookHere,
   stop: AbortSignal,
 ): Promise<LookStarted | { readonly kind: "begins"; readonly rest: Rest }> {
-  const { workspace } = options;
+  const { workspace, changed } = options;
   const search = Number(ask.search);
-  const before = allAddresses((await workspace(lookOf(search))).jobs);
-  const pages = await toLookAt(options, ask);
+  const had = await workspace(addressesBy(search, null));
+  const { pages, first, ...round } = await toLookAt(options, await workspace(lookOf(search)), ask);
   let unread: LookStarted = refused("cancelled");
   for (const [at, { id }] of pages.entries()) {
-    const one = { ...ask, page: String(id) };
+    // Their yes is for the page of its card, and says nothing of the next one.
+    const agreed = ask.page === String(id) ? ask.agreed : null;
+    const one = { ...ask, page: String(id), again: true, agreed };
     const page = await listed.reads(one, stop, (opened) => readHere(options, one, opened));
     if (page.kind === "ask") return { ...page, page: one.page };
     if (page.kind === "read") {
       // Its tab stays, and the next list comes on show in its place.
       const last = { tab: page.page.tabId, closes: () => Promise.resolve() };
-      const round = { search, at: at + 1, of: pages.length, begins: true, before, last };
-      const reads = looksAgain(options, judges);
       const rest = pages.slice(at + 1);
-      const begins = () => reads({ ...round, rest }, id, page);
+      const reads = looksAgain(options, judges);
+      const begins = () => reads({ ...round, search, at: first + at, had, last, rest }, id, page);
       return { kind: "begins", rest: await watched(page.watch, begins) };
     }
     unread = refused(page.kind === "signIn" ? "signIn" : page.why);
@@ -203,5 +276,9 @@ export async function beginsAgain(
     else if (page.why === "away" || page.why === "cancelled") return unread;
     else await notesUnread(options, search, { id, came: page });
   }
-  return unread;
+  if (pages.length === 0 || !round.begins) return unread;
+  // The list says why of each, with what the person can do.
+  await workspace(noneRead(search, round));
+  changed();
+  return { kind: "looking", search: String(search) };
 }

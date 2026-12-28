@@ -16,12 +16,14 @@ function searchedNow({ stage, problem }: Pick<Listed, "stage" | "problem">): Loo
   return stage === "done" ? "pages" : "cut";
 }
 
-type LookEnds = Pick<Listed, "stage" | "problem" | "found" | "compared" | "searched">;
+type LookEnds = Pick<Listed, "stage" | "problem" | "found" | "compared" | "searched" | "goesOn">;
 
 /** What a look does now, or how its last work ended. */
 export function nowOf(look: LookEnds): LookNow {
   const { stage, problem, found, compared } = look;
   if (stage === "new") return "ended";
+  // Once the list was left, the AI only sorts what was read before.
+  if (stage === "reading" && look.goesOn !== null && look.goesOn !== "more") return "comparing";
   if (stage === "searching" || stage === "reading") return stage;
   if (stage === "judging") return "comparing";
   if (problem === ASKS) return "asks";
@@ -45,10 +47,11 @@ export const endedEarly = ({
   (goesOn === "byHand" || goesOn === "away" || goesOn === "signIn" || goesOn === "empty");
 
 export const listedLook = (look: Listed): ListedLook => {
-  const { id, name, pageUrl, lookedAt, jobs, fresh, pages } = look;
+  const { id, name, pageUrl, lookedAt, jobs, fresh, pages, read, missed } = look;
   const site = siteOf(pageUrl);
-  const again = look.read > 0;
-  return { id: String(id), name, now: nowOf(look), site, lookedAt, jobs, fresh, again, pages };
+  const counts = { jobs, fresh, pages, read, missed };
+  const early = endedEarly(look) || (look.stage === "done" && look.goesOn === "taken");
+  return { id: String(id), name, now: nowOf(look), early, site, lookedAt, ...counts };
 };
 
 /** What the sidebar says of a search's look, or null for a search with none. */
@@ -84,10 +87,18 @@ export const shownLook = (look: Stored, asks: Look["provider"]): Look | null => 
     page: pageUrl,
     site,
     elsewhere: jobs.some(({ address }) => siteOf(address) !== site),
-    pages: pages.map(({ address, id: page, readAt: _readAt, ...listed }) => ({
-      ...listed,
+    pages: pages.map(({ address, id: page, ...listed }) => ({
       id: String(page),
       site: siteOf(address),
+      title: listed.title,
+      why: listed.why,
+      jobs: listed.jobs,
+      last: listed.last,
+      signIn: listed.signIn,
+      own: listed.own,
+      trouble: listed.trouble,
+      goesOn: listed.goesOn,
+      inLook: listed.inLook,
     })),
     jobs: jobs.map(({ application, cv, places, ...job }) => ({
       ...job,

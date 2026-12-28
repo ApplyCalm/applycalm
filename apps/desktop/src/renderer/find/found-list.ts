@@ -48,11 +48,18 @@ function offersOf({ label, count, must, plus }: CountedFact): readonly Offer[] {
   ];
 }
 
-/** How many jobs are new to the person, and whether others stand beside them, so a mark says it. */
-export function newIn({ jobs }: Pick<Look, "jobs">) {
-  const { length } = jobs.filter(({ fresh }) => fresh);
-  return { count: length, marked: length < jobs.length };
-}
+/**
+ * How many jobs are new to the person, but for those they said no to, and whether others stand
+ * beside the new ones, so a mark says it.
+ */
+export const newIn = ({ jobs }: Pick<Look, "jobs">) => ({
+  count: jobs.filter(({ fresh, no }) => fresh && !no).length,
+  marked: jobs.some(({ fresh }) => !fresh),
+});
+
+/** How many of the new jobs stand in Left out, for another reason than a no. */
+export const newLeftOut = ({ out }: FoundList): number =>
+  out.filter(({ job: { fresh, no } }) => fresh && !no).length;
 
 /** The new jobs first, and each kind in the order its pages showed them. */
 const newestFirst = (jobs: readonly FoundJob[]) =>

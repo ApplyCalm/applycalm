@@ -4,6 +4,7 @@ import { Clock, Effect, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 import { goesOnFrom, plainAddress } from "./job-address.ts";
 import { soughtIn, Wish, WISHES_MAX } from "./job-groups.ts";
+import { ListGoesOn } from "./look-more.ts";
 import { SearchNotFound } from "./searches.ts";
 
 /** The most pages one web search gives. */
@@ -45,6 +46,13 @@ const StoredPage = Schema.Struct({
   /** Whether the person opened it by themselves, and no web search listed it. */
   own: Schema.BooleanFromBit,
   trouble: Schema.NullOr(PageTrouble),
+  /** The browser profile it was read in, and the address its site led to then. */
+  profile: Schema.NullOr(Schema.String),
+  ledTo: Schema.NullOr(Schema.String),
+  /** How its last reading ended, or null where that did not come to an end. */
+  goesOn: Schema.NullOr(ListGoesOn),
+  /** Whether the search's last look again came to it. */
+  inLook: Schema.BooleanFromBit,
 });
 
 const everyPage = (search: number) =>
@@ -55,7 +63,9 @@ const everyPage = (search: number) =>
       Result: StoredPage,
       execute: (id) => sql`
         SELECT p.id, p.address, p.title, p.why, p.read_at AS readAt, p.jobs,
-          p.id IS l.page_id AS last, p.sign_in AS signIn, p.own, p.trouble
+          p.id IS l.page_id AS last, p.sign_in AS signIn, p.own, p.trouble,
+          p.profile, p.led_to AS ledTo, p.goes_on AS goesOn,
+          COALESCE(p.noted_at >= l.again_from, 0) AS inLook
         FROM look_pages p JOIN job_looks l ON l.search_id = p.search_id
         WHERE p.search_id = ${id} ORDER BY p.read_at IS NOT NULL, p.id
       `,
@@ -113,6 +123,7 @@ export const beginSearch = (search: number) =>
         searched: 1,
         again_at: null,
         again_of: null,
+        again_from: null,
         searched_for: sought,
         problem: null,
         resets_at: null,
@@ -237,7 +248,11 @@ export const pageRead = (search: number, { address, title, row, after }: PageAt)
 export const asksSignIn = (search: number, row: number) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
-    yield* sql`UPDATE look_pages SET sign_in = 1 WHERE id = ${row} AND search_id = ${search}`;
+    const noted_at = new Date(yield* Clock.currentTimeMillis).toISOString();
+    const asks = { sign_in: 1, trouble: null, noted_at };
+    yield* sql`
+      UPDATE look_pages SET ${sql.update(asks)} WHERE id = ${row} AND search_id = ${search}
+    `;
     return (yield* pagesOf(search)).find(({ id }) => id === row)?.address;
   });
 
@@ -262,6 +277,14 @@ export const countRead = (
       UPDATE look_pages SET ${sql.update(read)}, jobs = ${count}
       WHERE id = (SELECT page_id FROM job_looks WHERE search_id = ${search})
     `;
+  });
+
+/** Takes a page off the search. The jobs it gave stay. */
+export const dropPage = (search: number, row: number) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    yield* sql`UPDATE job_looks SET page_id = NULL WHERE search_id = ${search} AND page_id = ${row}`;
+    yield* sql`DELETE FROM look_pages WHERE id = ${row} AND search_id = ${search}`;
   });
 
 /** Takes back what was said of each job, as it was weighed for other wishes. */

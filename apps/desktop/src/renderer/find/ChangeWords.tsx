@@ -68,7 +68,7 @@ export function ChangeWords({ look, web, settings, onClose }: ChangeWordsProps) 
       </p>
       <div className="flex flex-wrap gap-2">
         <Button type="submit" kind="main" size="small" icon={Search} disabled={!ready}>
-          {t("findPages.again")}
+          {look.wishes.length === 0 ? t("findAgain.web") : t("findPages.again")}
         </Button>
         <Button size="small" onClick={onClose}>
           {t("findJobs.start.cancel")}

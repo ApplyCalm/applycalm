@@ -12,7 +12,6 @@ import {
   ExternalLink,
   type LucideIcon,
   Minus,
-  ThumbsDown,
   Undo2,
 } from "lucide-react";
 import { type ReactNode, useId, useState } from "react";
@@ -196,20 +195,23 @@ function Sites({ job, actions }: JobPartProps) {
   if (job.sites.length < 2) return null;
   const title = isolated(job.title);
   return (
-    <p className="flex flex-wrap items-center gap-x-2 text-small text-ink-muted">
-      {t("findAgain.listedOn")}
-      {job.sites.map(({ place, site }) => (
-        <button
-          key={site}
-          type="button"
-          aria-label={t("findAgain.openOn", { title, site: isolated(site) })}
-          onClick={() => actions.openJob(job.id, place)}
-          className={`rounded-chip text-link underline wrap-anywhere ${FOCUS}`}
-        >
-          <bdi>{site}</bdi>
-        </button>
-      ))}
-    </p>
+    <div className="flex items-start gap-2 text-small text-ink-muted">
+      <span className="shrink-0">{t("findAgain.listedOn")}</span>
+      <ul className="flex min-w-0 flex-col items-start gap-1">
+        {job.sites.map(({ place, site }) => (
+          <li key={site}>
+            <button
+              type="button"
+              aria-label={t("findAgain.openOn", { title, site: isolated(site) })}
+              onClick={() => actions.openJob(job.id, place)}
+              className={`rounded-chip text-start text-link underline wrap-anywhere ${FOCUS}`}
+            >
+              <bdi>{site}</bdi>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 
@@ -245,7 +247,7 @@ function RowEnd({ job, actions }: JobPartProps) {
       />
       {job.application !== null || job.no ? null : (
         <IconButton
-          icon={ThumbsDown}
+          icon={CircleSlash}
           name={t("findAgain.no", { title })}
           onClick={() => actions.sayNo(job.id, true)}
         />
@@ -340,7 +342,7 @@ export function LeftOut({ rows, actions, alone }: LeftOutProps) {
           onClick={() => setFolds(!open)}
           className={`flex w-full items-start gap-2 px-4 py-3 text-start text-body font-medium hover:bg-lit ${FOCUS}`}
         >
-          <Icon icon={open ? ChevronDown : ChevronRight} pointing={!open} />
+          <Icon icon={open ? ChevronDown : ChevronRight} pointing={!open} className="mt-1" />
           {t("findJobs.look.leftOut")}
           <span className="min-w-0 flex-1 text-small font-normal text-ink-muted wrap-anywhere">
             {[count(rows.length, locale), listed(why, language)].join(" · ")}

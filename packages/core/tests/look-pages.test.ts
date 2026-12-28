@@ -63,6 +63,16 @@ const unread = {
   signIn: false,
   own: false,
   trouble: null,
+  profile: null,
+  ledTo: null,
+  goesOn: null,
+  inLook: false,
+};
+
+/** The page as it stands once it was read, wherever its site led. */
+const readNow = (of: ReturnType<typeof page>, jobs: number, ledTo: string) => {
+  const stands = { ...of, ...unread, readAt: at, jobs, last: true };
+  return { ...stands, profile: "work", ledTo };
 };
 
 void test("a search keeps its pages in their order, six at most, and none is read yet", () =>
@@ -97,7 +107,7 @@ void test("a page read says how many jobs it gave, under its own title, wherever
     await atTime(folder, NOW, keepRead(search, read([JOB])));
     assert.deepEqual(await pagesNow(folder, search), [
       { ...page("orchard"), ...unread },
-      { ...page("kestrel"), title: "Openings", ...unread, readAt: at, jobs: 1, last: true },
+      { ...readNow(page("kestrel"), 1, moved.address), title: "Openings" },
     ]);
     // The pages to look at come first, and they alone count as waiting.
     assert.equal((await inStore(folder, listLooks))[0]?.pages, 1);
@@ -106,7 +116,7 @@ void test("a page read says how many jobs it gave, under its own title, wherever
     await atTime(folder, NOW, beginRead(search, own));
     await atTime(folder, NOW, keepRead(search, read([])));
     const second = (await pagesNow(folder, search))[1];
-    assert.deepEqual(second, { ...page("orchard"), ...unread, readAt: at, jobs: 0, last: true });
+    assert.deepEqual(second, readNow(page("orchard"), 0, own.address));
   }));
 
 void test("a page that is on no list changes none of them, and is kept as the person's own", () =>
@@ -123,7 +133,7 @@ void test("a page that is on no list changes none of them, and is kept as the pe
     const { address, title } = other;
     assert.deepEqual(await pagesNow(folder, search), [
       { ...page("kestrel"), ...unread },
-      { address, title, why: "", ...unread, readAt: at, jobs: 1, last: true, own: true },
+      { ...readNow({ address, title, why: "" }, 1, address), own: true },
     ]);
   }));
 

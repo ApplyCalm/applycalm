@@ -1,8 +1,8 @@
 // The press that looks again at every page of a search, and what came of it (ARCHITECTURE §6.6).
 import { JOBS_MAX } from "@applycalm/core/job-groups";
-import { Button } from "@applycalm/ui";
-import { FileSearch, ListChecks, RefreshCw } from "lucide-react";
-import { use } from "react";
+import { Button, Icon } from "@applycalm/ui";
+import { CircleAlert, FileSearch, ListChecks, RefreshCw } from "lucide-react";
+import { use, useId } from "react";
 import { useTranslation } from "react-i18next";
 import { type Look, lookWorks } from "../../shared/find-jobs.ts";
 import { Notice } from "../cv-import/RunNotice.tsx";
@@ -10,8 +10,9 @@ import { count } from "../format.ts";
 import { useLocale } from "../i18n.ts";
 import type { SettingsState } from "../use-settings.ts";
 import { FindHereContext } from "./find-here.ts";
-import { newIn } from "./found-list.ts";
-import { lookedAgain, missedIn, nothingNew } from "./page-list.ts";
+import { type FoundList, newIn, newLeftOut } from "./found-list.ts";
+import { PageList } from "./FoundPages.tsx";
+import { lookedAgain, nothingNew, roundOf } from "./page-list.ts";
 import { SearchWays } from "./SearchWays.tsx";
 
 interface AgainProps {
@@ -36,41 +37,54 @@ export function AgainButton({ look, className = "" }: AgainProps) {
   );
 }
 
-/** How many pages a look again did not come to, as the person took the browser or it had its jobs. */
+/** How many pages of several are left, as the look stopped before them or in the middle of one. */
 export function PagesLeft({ look }: { readonly look: Look }) {
   const { t } = useTranslation();
   const locale = useLocale();
-  const { againAt, againOf } = look;
-  const after = (againOf ?? 0) - (againAt ?? 0);
-  if (after <= 0) return null;
+  const { remaining } = roundOf(look);
+  if (remaining === 0 || (look.againOf ?? 0) < 2) return null;
   return (
     <p className="text-small text-ink-muted">
-      {t("findAgain.remaining", { count: after, n: count(after, locale) })}
+      {t("findAgain.remaining", { count: remaining, n: count(remaining, locale) })}
     </p>
   );
 }
 
-/** How many pages could not be read. The row of each says why. */
+/** The pages that could not be read, each with why and what the person can do about it. */
 function Missed({ look }: { readonly look: Look }) {
   const { t } = useTranslation();
   const locale = useLocale();
-  const missed = missedIn(look.pages);
-  if (missed === 0) return null;
+  const id = useId();
+  const { missed } = roundOf(look);
+  if (missed.length === 0) return null;
   return (
-    <p className="text-small text-ink-muted">
-      {t("findAgain.unread", { count: missed, n: count(missed, locale) })}
-    </p>
+    <section
+      aria-labelledby={id}
+      data-part="missed-pages"
+      className="overflow-hidden rounded-card border border-line bg-raised"
+    >
+      <h2 id={id} className="flex items-start gap-3 px-4 pt-4 text-body font-medium">
+        <Icon icon={CircleAlert} className="mt-0.5 text-attention" />
+        {t("findAgain.unread", { count: missed.length, n: count(missed.length, locale) })}
+      </h2>
+      <PageList look={look} pages={missed} />
+    </section>
   );
 }
 
+interface LookedAgainProps {
+  readonly look: Look;
+  readonly list: FoundList;
+  readonly state: SettingsState;
+  /** Brings the jobs into view. */
+  readonly onSee: () => void;
+}
+
 /** Nothing is new, with the ways on. */
-function NothingNew({ look, state }: { readonly look: Look; readonly state: SettingsState }) {
+function NothingNew({ look, state }: Pick<LookedAgainProps, "look" | "state">) {
   const { t } = useTranslation();
   const locale = useLocale();
-  const { pages, againOf } = look;
-  const missed = missedIn(pages);
-  const read = Math.max(1, (againOf ?? 1) - missed);
-  const n = count(read, locale);
+  const { read } = roundOf(look);
   return (
     <Notice
       icon={FileSearch}
@@ -78,11 +92,8 @@ function NothingNew({ look, state }: { readonly look: Look; readonly state: Sett
       title={t("findJobs.state.nothingNewTitle")}
     >
       <p className="text-small text-ink-muted">
-        {missed > 0
-          ? t("findAgain.noneRead", { count: read, n })
-          : t("findAgain.none", { count: read, n })}
+        {t("findAgain.none", { count: read, n: count(read, locale) })}
       </p>
-      <Missed look={look} />
       <div className="mt-2">
         <SearchWays look={look} state={state} />
       </div>
@@ -90,41 +101,54 @@ function NothingNew({ look, state }: { readonly look: Look; readonly state: Sett
   );
 }
 
-interface LookedAgainProps {
-  readonly look: Look;
-  readonly state: SettingsState;
-  /** Brings the jobs into view. */
-  readonly onSee: () => void;
-}
-
-/** What is new since the person looked last. Why a reading stopped early has a notice of its own. */
-export function LookedAgain({ look, state, onSee }: LookedAgainProps) {
+/** How many jobs are new, in a line with the way to them, or that none is so far. */
+function News({ look, list, onSee }: Omit<LookedAgainProps, "state">) {
   const { t } = useTranslation();
   const locale = useLocale();
-  if (!lookedAgain(look)) return null;
-  const { found, goesOn } = look;
   // Those of an earlier look that the person did not see yet are new to them too.
   const { count: fresh } = newIn(look);
-  if (nothingNew(look)) return <NothingNew look={look} state={state} />;
-  if (fresh === 0) return null;
+  const out = newLeftOut(list);
+  const { found } = look;
+  const { whole } = roundOf(look);
+  const isMost = found >= JOBS_MAX;
   const n = count(fresh, locale);
-  const isWhole = goesOn === null || goesOn === "seen" || goesOn === "end";
+  const says =
+    fresh === 0
+      ? t("findAgain.noneSoFar")
+      : isMost
+        ? t("findAgain.newMost", { n: count(found, locale) })
+        : whole
+          ? t("findAgain.new", { count: fresh, n })
+          : t("findAgain.newSoFar", { count: fresh, n });
   return (
-    <div data-part="looked-again" className="flex items-start justify-between gap-3">
+    <div data-part="looked-again" className="flex items-center justify-between gap-3">
       <div role="status" className="flex min-w-0 flex-col gap-1 text-body">
-        <p>
-          {found >= JOBS_MAX
-            ? t("findAgain.newMost", { n })
-            : isWhole
-              ? t("findAgain.new", { count: fresh, n })
-              : t("findAgain.newSoFar", { count: fresh, n })}
-        </p>
-        {goesOn === "more" ? <PagesLeft look={look} /> : null}
-        <Missed look={look} />
+        <p>{says}</p>
+        {out === 0 ? null : (
+          <p className="text-small text-ink-muted">
+            {t("findAgain.newLeftOut", { count: out, n: count(out, locale) })}
+          </p>
+        )}
+        {isMost ? <PagesLeft look={look} /> : null}
       </div>
-      <Button size="small" icon={ListChecks} onClick={onSee}>
-        {t("findPages.seeJobs")}
-      </Button>
+      {fresh === 0 ? null : (
+        <Button size="small" icon={ListChecks} onClick={onSee}>
+          {fresh === 1 ? t("findAgain.seeJob") : t("findPages.seeJobs")}
+        </Button>
+      )}
     </div>
+  );
+}
+
+/** What came of a look again. Why a reading stopped early has a notice of its own. */
+export function LookedAgain(props: LookedAgainProps) {
+  const { look, state } = props;
+  if (!lookedAgain(look)) return null;
+  return (
+    <>
+      {nothingNew(look) ? <NothingNew look={look} state={state} /> : null}
+      {nothingNew(look) || roundOf(look).read === 0 ? null : <News {...props} />}
+      <Missed look={look} />
+    </>
   );
 }

@@ -1,8 +1,8 @@
 // One page a web search listed: what became of it, and the press that has its jobs read into the
 // list (ARCHITECTURE §6.6).
-import { Button } from "@applycalm/ui";
-import { ExternalLink, SearchCheck, X } from "lucide-react";
-import { use } from "react";
+import { Button, IconButton } from "@applycalm/ui";
+import { ExternalLink, SearchCheck, Trash2, X } from "lucide-react";
+import { use, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { type ListedPage, type Look, lookWorks } from "../../shared/find-jobs.ts";
 import { count, isolated } from "../format.ts";
@@ -43,6 +43,35 @@ function Trouble({ why }: { readonly why: NonNullable<ListedPage["trouble"]> }) 
 
 function stopsOpening(search: string): void {
   window.applycalm.stopLook(search).catch((error: unknown) => window.reportError(error));
+}
+
+/** Takes the page off the search. It comes back with Find jobs here, so nothing asks before. */
+function DropButton({ page, look }: Pick<PageRowProps, "page" | "look">) {
+  const { t } = useTranslation();
+  const pressing = use(FindHereContext)?.pressing === true;
+  const [failed, setFailed] = useState(false);
+  const drop = () => {
+    setFailed(false);
+    window.applycalm.dropLookPage({ search: look.id, page: page.id }).catch((error: unknown) => {
+      window.reportError(error);
+      setFailed(true);
+    });
+  };
+  return (
+    <span className="ms-auto flex items-center gap-2">
+      {failed ? (
+        <span role="alert" className="text-small text-danger">
+          {t("findJobs.look.saveFailed")}
+        </span>
+      ) : null}
+      <IconButton
+        icon={Trash2}
+        name={t("findAgain.dropPage", { title: isolated(page.title) })}
+        disabled={pressing || lookWorks(look)}
+        onClick={drop}
+      />
+    </span>
+  );
 }
 
 interface PageRowProps {
@@ -87,7 +116,10 @@ export function PageRow({ page, look, next, open, opens }: PageRowProps) {
     opening || opens ? t("findPages.opening") : reading ? t("findPages.reading") : undefined;
   const site = `${isolated(page.site)} · `;
   return (
-    <li data-part="found-page" className="flex flex-col gap-1 border-b border-line px-4 py-3">
+    <li
+      data-part="found-page"
+      className="flex flex-col gap-1 border-b border-line px-4 py-3 last:border-b-0"
+    >
       <p className="text-body font-medium wrap-anywhere">
         <bdi>{page.title}</bdi>
       </p>
@@ -126,6 +158,7 @@ export function PageRow({ page, look, next, open, opens }: PageRowProps) {
             {t("findPages.open")}
           </Button>
         )}
+        {opening || opens ? null : <DropButton page={page} look={look} />}
       </div>
     </li>
   );

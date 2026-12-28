@@ -4,7 +4,7 @@ import { lookOf } from "@applycalm/core/job-looks";
 import { Effect } from "effect";
 import type { LookHere, LookStarted } from "../shared/find-jobs.ts";
 import type { PageHold } from "./find-hold.ts";
-import type { NotOpened, OpenHow, PageOpened, ListBehind } from "./find-open.ts";
+import type { ListBehind, NotBehind, OpenHow, PageOpened } from "./find-open.ts";
 import type { OpenPage } from "./find-page.ts";
 import type { Workspace } from "./workspace.ts";
 
@@ -24,7 +24,7 @@ export interface OpensListed {
     address: string,
     profile: string | null,
     how: { readonly stop: AbortSignal; readonly after: number | undefined },
-  ) => Promise<(ListBehind & { readonly page: OpenPage }) | NotOpened>;
+  ) => Promise<(ListBehind & { readonly page: OpenPage }) | NotBehind>;
 }
 
 /** Opens the page `page` of `search`, or says why it did not. One that is gone opens nothing. */
@@ -40,7 +40,7 @@ export async function opensListed(
   const listed = look?.pages.find(({ id }) => id === Number(page));
   if (how.stop?.aborted) return "cancelled";
   if (look === undefined || listed === undefined) return "notOpened";
-  return openPage(listed.address, look.profile, how);
+  return openPage(listed.address, listed.profile ?? look.profile, how);
 }
 
 /** A press on Read its jobs at work: which search it is for, and how it ends. */

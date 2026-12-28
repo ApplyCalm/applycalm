@@ -44,7 +44,8 @@ function browser(first: number) {
     follow: () => (shown = persons()),
     states,
     personDrives: () => true,
-    pageOf: (id) => ({ id, getURL: () => LIST, reload: () => undefined }),
+    pageOf: (id) => ({ id, getURL: () => LIST }),
+    uses: () => ({ why: () => undefined, end: () => undefined }),
     profiles: {
       of: (application) => (application === undefined ? picked : "own"),
       give: async (_application, profile) => {
@@ -70,6 +71,8 @@ void test("a list read in an application's tab goes on beside its jobs, in that 
   }
 });
 
+const NEXT = "https://orchard.example.com/jobs";
+
 /** The tabs of no application, which open a page in a tab after the others as the engine does. */
 function strip(addresses: readonly string[], onShow: number, opens = true) {
   const states = new Map<ListTab, TabState>();
@@ -77,27 +80,47 @@ function strip(addresses: readonly string[], onShow: number, opens = true) {
   const shows = (now: typeof names, shown: number) =>
     states.set(tab, { ...OFF, address: "", look: "system", shown, tabs: now });
   const now = () => states.get(tab)?.tabs ?? [];
+  const onShowNow = () => states.get(tab)?.shown ?? 0;
+  let last = 49;
+  /** The addresses loaded in tabs that were there, by the id of each. */
+  const loads: [number | undefined, string][] = [];
   const tab: ListTab = {
     profile: "work",
     page: { id: 1 },
-    open: async (url) => void shows([{ id: 1, address: url.href, title: "", visit: 2 }], 0),
+    open: async (url) => {
+      const { id } = now()[onShowNow()] ?? {};
+      loads.push([id, url.href]);
+      // Its site leads on to an address of its own.
+      const moved = `${url.href}?all`;
+      shows(
+        now().map((one) => (one.id === id ? { ...one, address: moved } : one)),
+        onShowNow(),
+      );
+    },
     openSource: async (url) => {
       if (opens) {
-        const made = { id: 50, address: url.href, title: "Openings", visit: 1 };
+        last += 1;
+        const made = { id: last, address: `${url.href}?all`, title: "Openings", visit: 1 };
         shows([...now(), made], now().length);
       }
       return opens;
     },
     show: (at) => void shows([...now()], at),
     close: async (id) => {
+      const seen = now()[onShowNow()]?.id;
+      const left = now().filter((one) => one.id !== id);
       shows(
-        now().filter((one) => one.id !== id),
-        0,
+        left,
+        Math.max(
+          0,
+          left.findIndex((one) => one.id === seen),
+        ),
       );
     },
   };
   shows(names, onShow);
-  const reloads: number[] = [];
+  /** The tabs the person used. */
+  const used = new Set<number>();
   const tabs = findTabs({
     tabs: { made: () => undefined, persons: () => tab },
     now: () => undefined,
@@ -105,24 +128,20 @@ function strip(addresses: readonly string[], onShow: number, opens = true) {
     follow: () => undefined,
     states,
     personDrives: () => true,
-    pageOf: (id) => ({
-      id,
-      getURL: () => now().find((one) => one.id === id)?.address ?? "",
-      reload: () => void reloads.push(id),
-    }),
+    pageOf: (id) => ({ id, getURL: () => now().find((one) => one.id === id)?.address ?? "" }),
     profiles: { of: () => "work", give: async () => async () => undefined },
+    uses: ({ id }) => ({ why: () => (used.has(id) ? "taken" : undefined), end: () => undefined }),
   });
-  const shown = () => now()[states.get(tab)?.shown ?? 0]?.id;
-  return { tabs, shown, reloads, ids: () => now().map(({ id }) => id) };
+  const shown = () => now()[onShowNow()]?.id;
+  return { tabs, shown, used, loads, show: tab.show, ids: () => now().map(({ id }) => id) };
 }
-const NEXT = "https://orchard.example.com/jobs";
 
 void test("the next list of a look again takes the place of the one before it, and closes again", async () => {
   const { tabs, shown, ids } = strip([LIST, "https://board.example.com/jobs"], 1);
-  const opened = await tabs.openBehind(NEXT, "work", 2);
+  const opened = await tabs.openList(NEXT, "work", { after: 2 });
   assert.deepEqual([opened?.page.id, shown(), ids()], [50, 50, [1, 2, 50]]);
   const now = opened?.now();
-  assert.deepEqual([now?.address, now?.title, now?.profile], [NEXT, "Openings", "work"]);
+  assert.deepEqual([now?.title, now?.profile], ["Openings", "work"]);
   await opened?.closes();
   assert.deepEqual(ids(), [1, 2]);
   assert.equal(opened?.now(), undefined);
@@ -130,27 +149,43 @@ void test("the next list of a look again takes the place of the one before it, a
 
 void test("a posting the person looks at stays on show while the next list opens behind it", async () => {
   const { tabs, shown, ids } = strip([LIST, "https://jobs.example.com/job/4"], 1);
-  const opened = await tabs.openBehind(NEXT, "work", 1);
+  const opened = await tabs.openList(NEXT, "work", { after: 1 });
   assert.deepEqual([opened?.page.id, shown(), ids()], [50, 2, [1, 2, 50]]);
 });
 
-void test("a list that is open already loads anew in its tab, so no look adds one more", async () => {
-  const { tabs, shown, ids, reloads } = strip([LIST, NEXT], 0);
-  const opened = await tabs.openBehind(NEXT, "work", 1);
-  assert.deepEqual([opened?.page.id, shown(), ids(), reloads], [2, 2, [1, 2], [2]]);
-  // It was there before the look, so it stays.
+void test("a tab the person used stays, with what they typed there", async () => {
+  const { tabs, ids, used } = strip([LIST], 0);
+  const opened = await tabs.openList(NEXT, "work", { after: 1 });
+  used.add(50);
+  assert.equal(opened?.left(), "taken");
   await opened?.closes();
-  assert.deepEqual(ids(), [1, 2]);
-  // The person looks at another tab than the list read before.
-  const other = strip([LIST, NEXT, "https://jobs.example.com/job/4"], 2);
-  await other.tabs.openBehind(NEXT, "work", 1);
-  assert.deepEqual([other.shown(), other.reloads], [3, [2]]);
+  assert.deepEqual(ids(), [1, 50]);
+  // Nor does the list load there again.
+  await tabs.openList(NEXT, "work", { after: undefined });
+  assert.deepEqual(ids(), [1, 50, 51]);
+});
+
+void test("a list the person opened by themselves never loads anew in their tab", async () => {
+  const { tabs, ids, loads } = strip([LIST, NEXT], 1);
+  await tabs.openList(NEXT, "work", "on show");
+  assert.deepEqual([ids(), loads], [[1, 2, 50], []]);
+});
+
+void test("look after look, a list takes no more tabs, though its site leads to another address", async () => {
+  const { tabs, ids, loads, shown, show } = strip([LIST], 0);
+  await tabs.openList(NEXT, "work", "on show");
+  // On show it makes way for a new one. Behind another tab it loads anew.
+  await tabs.openList(NEXT, "work", "on show");
+  assert.deepEqual([ids(), shown(), loads], [[1, 51], 51, []]);
+  show(0);
+  const behind = await tabs.openList(NEXT, "work", { after: undefined });
+  assert.deepEqual([behind?.page.id, ids(), shown(), loads], [51, [1, 51], 1, [[51, NEXT]]]);
 });
 
 void test("a list that opened in the empty first tab leaves it, and one with no room opens nothing", async () => {
   const { tabs, ids } = strip([""], 0);
-  const opened = await tabs.openBehind(NEXT, "work", undefined);
+  const opened = await tabs.openList(NEXT, "work", { after: undefined });
   await opened?.closes();
   assert.deepEqual([opened?.page.id, ids()], [1, [1]]);
-  assert.equal(await strip([LIST], 0, false).tabs.openBehind(NEXT, "work", 1), undefined);
+  assert.equal(await strip([LIST], 0, false).tabs.openList(NEXT, "work", { after: 1 }), undefined);
 });

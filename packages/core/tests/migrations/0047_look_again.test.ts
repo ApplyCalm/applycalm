@@ -38,6 +38,7 @@ void test("a list from before can be looked at again where its first page is kno
       filters_json: "[]",
       stage: "done",
       page_title: "",
+      profile: "work",
       looked_at: "2026-12-27T09:00:00.000Z",
       on_page: 1,
     };
@@ -67,7 +68,8 @@ void test("a list from before can be looked at again where its first page is kno
     );
     const read = Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
-      const pages = yield* sql`SELECT search_id, address, title, jobs, own FROM look_pages`;
+      const pages =
+        yield* sql`SELECT search_id, address, title, jobs, own, profile FROM look_pages`;
       const looks = yield* sql`SELECT search_id, page_id, seen_at, again_of FROM job_looks`;
       const jobs = yield* sql`SELECT found_at, said_no_at FROM found_jobs`;
       return { pages: plain(pages), looks: plain(looks), jobs: plain(jobs) };
@@ -75,7 +77,7 @@ void test("a list from before can be looked at again where its first page is kno
     const after = layerOf(folder, { ...EARLIER, "0047_look_again": lookAgain });
     const none = { page_id: null, seen_at: null, again_of: null };
     assert.deepEqual(await run(after, read), {
-      pages: [{ search_id: 1, address: list, title: list, jobs: 1, own: 1 }],
+      pages: [{ search_id: 1, address: list, title: list, jobs: 1, own: 1, profile: "work" }],
       looks: [
         { ...none, search_id: 1, page_id: 1 },
         { ...none, search_id: 2 },

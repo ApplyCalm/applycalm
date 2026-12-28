@@ -5,6 +5,7 @@ import type { BrowserTab, TabState } from "@applycalm/browser-engine/tab";
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
 import type { WebContents } from "electron";
 import type { BrowserProfiles } from "./browser-profiles.ts";
+import type { Watch } from "./find-watch.ts";
 import { listTabs } from "./list-tabs.ts";
 
 /** The tabs of the browser as a list needs them. */
@@ -22,7 +23,7 @@ const pagesIn = (states: States, tab: ListTab) =>
 export const showsList = (states: States, tab: ListTab): boolean =>
   lists.shows(tab, pagesIn(states, tab));
 
-type Page = Pick<WebContents, "getURL" | "reload">;
+type Page = Pick<WebContents, "getURL" | "id">;
 
 export interface Shown<P extends Page> {
   readonly page: P;
@@ -46,22 +47,31 @@ export interface FindTabs<P extends Page = WebContents> {
    */
   readonly openJob: (address: string, profile: string) => Promise<boolean>;
   /**
-   * Opens a list in a tab of its own, and keeps the tab on show that the person looks at, unless
-   * that is `after`, the one read before it. Nothing with too many tabs open.
+   * Opens a list anew, and never in a tab the person looks at or used. One tab a look opened for it
+   * before serves again. Nothing with too many tabs open.
    */
-  readonly openBehind: (
+  readonly openList: (
     address: string,
     profile: string,
-    after: number | undefined,
-  ) => Promise<Behind<P> | undefined>;
+    how: ListHow,
+  ) => Promise<Made<P> | undefined>;
 }
 
-interface Behind<P extends Page> {
+/** Whether the list comes on show, or only in place of the tab `after`, the one read before it. */
+export type ListHow = "on show" | { readonly after: number | undefined };
+
+/** Hears of the person's use of a tab from the moment it opened a list. */
+type Uses = Pick<Watch, "why" | "end">;
+
+/** The tab a list opened in. */
+interface Made<P extends Page> {
   readonly page: P;
   readonly loads: () => boolean;
   /** What the tab shows by now, or nothing once it is gone. */
   readonly now: () => Shown<P> | undefined;
-  /** Closes the tab, unless it stood there empty before. */
+  /** How the person took it since, if they did. */
+  readonly left: () => ReturnType<Uses["why"]>;
+  /** Closes the tab, unless it stood there before or the person used it. */
   readonly closes: () => Promise<void>;
 }
 
@@ -79,6 +89,8 @@ interface Tabs<T extends ListTab, P extends Page> {
   /** Whether no turn of the agent's is at work, or the person took the tab. */
   readonly personDrives: () => boolean;
   readonly profiles: Pick<BrowserProfiles, "of" | "give">;
+  /** Watches the page that opened `address` for the person's use of it. */
+  readonly uses: (page: P, address: string) => Uses;
 }
 
 /** Opens `url` in a tab of its own, and in the first one only while that has no page. */
@@ -99,76 +111,79 @@ const shownBy =
     return page && { page, title: name.title };
   };
 
-interface BehindWays<T extends ListTab, P extends Page> {
+interface ListWays<T extends ListTab, P extends Page> {
   readonly standsIn: (profile: string) => Promise<void>;
   readonly shownOn: (tab: T, on: Pick<Shown<P>, "page" | "title">) => Shown<P>;
 }
 
-/**
- * Opens `url` in `tab`, and at once brings back the tab the person looks at, unless it is `after`. A
- * page that is open there loads anew, as it may show its list as it was yesterday.
- */
-async function opensUnder<P extends Page>(
-  { states, pageOf }: Pick<Tabs<ListTab, P>, "states" | "pageOf">,
-  tab: ListTab,
-  { url, after }: { readonly url: URL; readonly after: number | undefined },
-): Promise<boolean> {
-  const { tabs: before = [], shown = 0 } = states.get(tab) ?? {};
-  const seen = before[shown];
-  const open = before.findIndex(({ address }) => address === url.href);
-  const name = before[open];
-  const there = name && pageOf(name.id);
-  if (there !== undefined) {
-    if (seen === undefined || seen.id === after) tab.show(open);
-    there.reload();
-    return true;
-  }
-  const opened = opensIn(states, tab, url);
-  // The new tab is there at once, and comes on show.
-  if (seen !== undefined && seen.id !== after && seen.address !== "") {
-    const at = states.get(tab)?.tabs.findIndex(({ id }) => id === seen.id) ?? -1;
-    if (at >= 0) tab.show(at);
-  }
-  return opened;
+/** The tabs looks opened, each for the address of its list, until the person uses one. */
+function openedTabs() {
+  const opened = new Map<number, { readonly address: string; readonly uses: Uses }>();
+  return {
+    notes: (id: number, address: string, uses: Uses) => {
+      opened.get(id)?.uses.end();
+      opened.set(id, { address, uses });
+    },
+    /** The tab among `ids` that opened `address`, and that nobody used since. */
+    unused: (address: string, ids: readonly number[]): number | undefined =>
+      ids.find((id) => {
+        const tab = opened.get(id);
+        return tab?.address === address && tab.uses.why() === undefined;
+      }),
+  };
 }
 
-const behindWith =
-  <T extends ListTab, P extends Page>(
-    { tabs, follow, states, pageOf }: Tabs<T, P>,
-    { standsIn, shownOn }: BehindWays<T, P>,
-  ): FindTabs<P>["openBehind"] =>
-  async (address, profile, after) => {
+const opensLists = <T extends ListTab, P extends Page>(
+  { tabs, follow, states, pageOf, uses }: Tabs<T, P>,
+  { standsIn, shownOn }: ListWays<T, P>,
+): FindTabs<P>["openList"] => {
+  const opened = openedTabs();
+  return async (address, profile, how) => {
     const url = addressToOpen(address);
     if (url === undefined) return undefined;
     await standsIn(profile);
     const tab = tabs.persons(undefined);
     follow();
     const names = () => states.get(tab)?.tabs ?? [];
-    const before = names();
-    let opened = false;
+    const at = (id: number | undefined) => names().findIndex((name) => name.id === id);
+    const before = names().map(({ id }) => id);
+    const seen = names()[states.get(tab)?.shown ?? 0];
+    const old = opened.unused(url.href, before);
+    // One they look at stays as it is, also when nobody used it yet.
+    const again = old === seen?.id ? undefined : old;
+    const staysOn = how !== "on show" && seen?.address !== "" && seen?.id !== how.after;
+    let opens = false;
     await lists.holds(tab, address, async () => {
-      opened = await opensUnder({ states, pageOf }, tab, { url, after });
+      if (again !== undefined) tab.show(at(again));
+      const opening =
+        again === undefined ? opensIn(states, tab, url) : tab.open(url).then(() => true);
+      // The new page is on show at once, so theirs comes back before anything is drawn.
+      if (staysOn && at(seen?.id) >= 0) tab.show(at(seen?.id));
+      opens = await opening;
     });
-    const isNew = names().length > before.length;
-    const own = isNew
-      ? names().find(({ id }) => !before.some((one) => one.id === id))
-      : (names().find((one) => one.address === url.href) ??
-        names().find(({ id }) => id === tab.page.id));
-    const page = own && pageOf(own.id);
-    if (!opened || own === undefined || !page) return undefined;
-    const nameNow = () => names().find(({ id }) => id === own.id);
+    const isNew = (id: number) => !before.includes(id);
+    const own = again ?? names().find(({ id }) => isNew(id))?.id ?? tab.page.id;
+    const page = at(own) < 0 ? undefined : pageOf(own);
+    if (!opens || page === undefined) return undefined;
+    const used = uses(page, url.href);
+    opened.notes(own, url.href, used);
+    // The look opened it, nobody used it, and the new one took its place on show.
+    if (old !== undefined && again === undefined && !staysOn && old !== tab.page.id)
+      await tab.close(old);
     return {
       page,
-      loads: () => nameNow()?.loading === true,
+      loads: () => names()[at(own)]?.loading === true,
+      left: used.why,
       now: () => {
-        const name = nameNow();
+        const name = names()[at(own)];
         return name && shownOn(tab, { page, title: name.title });
       },
       closes: async () => {
-        if (isNew && nameNow() !== undefined) await tab.close(own.id);
+        if (isNew(own) && used.why() === undefined && at(own) >= 0) await tab.close(own);
       },
     };
   };
+};
 
 export function findTabs<T extends ListTab, P extends Page>(options: Tabs<T, P>): FindTabs<P> {
   const { tabs, now, onFirst, follow, states, personDrives, profiles } = options;
@@ -212,7 +227,7 @@ export function findTabs<T extends ListTab, P extends Page>(options: Tabs<T, P>)
       const on = tab && shownIn(tab);
       return tab && on ? shownOn(tab, on) : undefined;
     },
-    openBehind: behindWith(options, { standsIn, shownOn }),
+    openList: opensLists(options, { standsIn, shownOn }),
     openJob: async (address, profile) => {
       const url = addressToOpen(address);
       if (url === undefined) return false;

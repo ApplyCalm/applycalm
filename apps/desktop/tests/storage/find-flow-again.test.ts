@@ -1,90 +1,12 @@
-// A look again at the lists of a search, on one press (ARCHITECTURE §6.6). Real SQLite and the
-// scripted harness. Made-up data only (AGENTS.md, rule 8).
+// A look again at the lists of a search, on one press
+// (ARCHITECTURE §6.6). Real SQLite and the scripted harness. Made-up data only (AGENTS.md, rule 8).
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { listLooks } from "@applycalm/core/job-looks";
-import { agreeToSite, forgetSite } from "@applycalm/core/look-sites";
-import { addEntry } from "@applycalm/core/profile";
+import { forgetSite } from "@applycalm/core/look-sites";
 import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
-import type { LookHere } from "../../src/shared/find-jobs.ts";
-import {
-  CODEX,
-  ENTRY,
-  flowOn,
-  type Given,
-  gives,
-  HERE,
-  judged,
-  LIST,
-  pageOf,
-  SITE,
-  started,
-} from "./find-flow-setup.ts";
-
-const ORCHARD = "https://orchard.example.com/jobs";
-const SAFFRON = "https://saffron.example.com/jobs";
-const turn = (call: Parameters<typeof fakeHarness>[0][number]) => () => fakeHarness([call]);
-const NOTHING = turn(gives(0));
-
-/** The jobs each list shows now, by their numbers. Each site has its own. */
-type Shows = Record<string, readonly number[]>;
-const jobOn = (address: string) => (job: number) => `${new URL(address).origin}/job/${String(job)}`;
-
-const lists = (shows: Shows): NonNullable<Given["behind"]> =>
-  Object.fromEntries(
-    Object.entries(shows).map(([address, jobs]) => [
-      address,
-      {
-        address,
-        read: (had: ReadonlySet<string>) =>
-          Promise.resolve(pageOf(jobs, { address, had, at: jobOn(address) })),
-      },
-    ]),
-  );
-
-/** A search whose lists were read once, each with the jobs of `first`, and then show `shows`. */
-async function searched(first: Shows, given: Given = {}) {
-  const shows: Record<string, readonly number[]> = { ...first };
-  const addresses = Object.keys(first);
-  let on = 0;
-  const made = await flowOn({
-    ...given,
-    turns: [
-      ...Object.values(first).flatMap(({ length }) => [turn(gives(length)), turn(judged(length))]),
-      ...(given.turns ?? []),
-    ],
-    page: {
-      read: (had) => {
-        const address = addresses[on] ?? LIST;
-        return Promise.resolve(pageOf(shows[address] ?? [], { address, had, at: jobOn(address) }));
-      },
-      ...given.page,
-    },
-  });
-  const { flow, look, workspace, seen } = made;
-  await workspace(addEntry(ENTRY));
-  for (const address of addresses) await workspace(agreeToSite(new URL(address).host));
-  let search = 0;
-  for (const at of addresses.keys()) {
-    on = at;
-    seen.address = addresses[at];
-    const ask = { ...HERE, agreed: null, search: search === 0 ? null : String(search) };
-    search = started(await flow.here(ask));
-    await look(search);
-  }
-  on = 0;
-  seen.address = undefined;
-  seen.shown = 0;
-  seen.told.length = 0;
-  const again: LookHere = {
-    ...HERE,
-    search: String(search),
-    wishes: [],
-    agreed: null,
-    again: true,
-  };
-  return { ...made, search, shows, again };
-}
+import { lists, NOTHING, ORCHARD, SAFFRON, searched, turn } from "./find-again-setup.ts";
+import { CODEX, gives, judged, LIST, pageOf, SITE, started } from "./find-flow-setup.ts";
 
 void test("a look again stops at the jobs from before, and says how many are new", async () => {
   const { flow, look, workspace, seen, shows, again, search } = await searched(
@@ -170,7 +92,7 @@ void test("the tab of a list closes as the next one opens", async () => {
   assert.deepEqual(seen.after, [7, 2]);
 });
 
-void test("a site with no yes shows its card, and a no leaves the other lists to look at", async () => {
+void test("a site with no yes shows its card, and a yes reads its list and then the others", async () => {
   const { flow, look, workspace, again, seen, search } = await searched(
     { [LIST]: [1], [ORCHARD]: [1] },
     { behind: lists({ [ORCHARD]: [1] }), turns: [NOTHING, NOTHING] },
@@ -187,6 +109,40 @@ void test("a site with no yes shows its card, and a no leaves the other lists to
   assert.deepEqual(seen.opened, [LIST, ORCHARD]);
 });
 
+void test("a no to the card of the first list leaves the others to look at", async () => {
+  const { flow, look, workspace, again, seen, search } = await searched(
+    { [LIST]: [1], [ORCHARD]: [1] },
+    { turns: [NOTHING] },
+  );
+  await workspace(forgetSite(SITE));
+  await flow.here({ ...again, skip: ["1"] });
+  const found = await look(search);
+  assert.deepEqual(seen.opened, [ORCHARD]);
+  assert.deepEqual([found.againAt, found.againOf, found.problem], [2, 2, "nothingNew"]);
+  assert.deepEqual(
+    found.pages.map(({ trouble, inLook }) => [trouble, inLook]),
+    [
+      ["needsYes", true],
+      [null, true],
+    ],
+  );
+});
+
+void test("a yes counts for the page of its card alone, and the next list still opens", async () => {
+  const { flow, look, workspace, again, other, seen, search } = await searched(
+    { [LIST]: [1], [ORCHARD]: [1] },
+    { turns: [NOTHING] },
+  );
+  await workspace(forgetSite(SITE));
+  const asked = await flow.here(again);
+  assert.ok(asked.kind === "ask");
+  // The first page can't be read once it is agreed to. The second one then opens as any other does.
+  other.read = () => ({ refused: "unreadable" });
+  await flow.here({ ...again, page: asked.page, agreed: { site: SITE, to: CODEX } });
+  assert.deepEqual(seen.opened, [LIST, ORCHARD]);
+  assert.equal((await look(search)).pages[0]?.trouble, "unreadable");
+});
+
 void test("a no to the card of the only list reads nothing and says nothing more", async () => {
   const { flow, look, workspace, again, seen, search } = await searched({ [LIST]: [1] });
   await workspace(forgetSite(SITE));
@@ -201,7 +157,7 @@ void test("a no to the card of the only list reads nothing and says nothing more
 });
 
 void test("a later list with no yes, a password or no jobs is left, with why on its row", async () => {
-  const { flow, look, workspace, again, search } = await searched(
+  const { flow, look, workspace, again, seen, search } = await searched(
     { [LIST]: [1], [ORCHARD]: [1], [SAFFRON]: [1] },
     {
       behind: {
@@ -211,10 +167,12 @@ void test("a later list with no yes, a password or no jobs is left, with why on 
       turns: [NOTHING],
     },
   );
+  // With no yes it is not even opened, as its site would see the person come.
   await workspace(forgetSite(new URL(ORCHARD).host));
   await flow.here(again);
   const found = await look(search);
   assert.deepEqual([found.stage, found.problem], ["done", "nothingNew"]);
+  assert.deepEqual(seen.opened, [LIST, SAFFRON]);
   assert.deepEqual(
     found.pages.map(({ trouble, signIn }) => [trouble, signIn]),
     [
@@ -225,7 +183,13 @@ void test("a later list with no yes, a password or no jobs is left, with why on 
   );
 });
 
-void test("a list that shows no jobs any more ends nothing", async () => {
+void test("the only list that shows no jobs any more says so, and one of two ends nothing", async () => {
+  const only = await searched({ [LIST]: [1] }, { turns: [NOTHING] });
+  only.shows[LIST] = [];
+  await only.flow.here(only.again);
+  const alone = await only.look(only.search);
+  assert.deepEqual([alone.stage, alone.problem], ["done", null]);
+  assert.equal(alone.pages[0]?.trouble, "noList");
   const { flow, look, again, shows, search } = await searched(
     { [LIST]: [1], [ORCHARD]: [1] },
     { behind: lists({ [ORCHARD]: [2, 1] }), turns: [NOTHING, turn(gives(1)), turn(judged(1))] },

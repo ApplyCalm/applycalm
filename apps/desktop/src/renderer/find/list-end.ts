@@ -3,7 +3,7 @@ import { JOBS_MAX } from "@applycalm/core/job-groups";
 import type { Look } from "../../shared/find-jobs.ts";
 
 type Ends = Pick<Look, "stage" | "goesOn" | "searched">;
-type Stands = Ends & Pick<Look, "total" | "leftOnPage" | "againOf"> & { readonly jobs: number };
+type Stands = Ends & Pick<Look, "total" | "leftOnPage"> & { readonly jobs: number };
 
 /**
  * `rest`: so many more jobs of the page. `more`: there may be more. `seen`: the same after jobs from
@@ -15,10 +15,8 @@ export type WayOn =
 
 /** The way on under the jobs of a list. One the reading stopped early on has it in its notice. */
 export function wayOn(list: Stands): WayOn | undefined {
-  const { stage, jobs, goesOn, total, leftOnPage, againOf } = list;
+  const { stage, jobs, goesOn, total, leftOnPage } = list;
   if (stage !== "done" || jobs === 0 || stoppedEarly(list) !== undefined) return undefined;
-  // After a look at several pages, it would be the way on from the last of them alone.
-  if (againOf !== null && againOf > 1) return undefined;
   if (goesOn === "more" || goesOn === "end" || goesOn === "seen") return { kind: goesOn };
   if (leftOnPage > 0) return { kind: "rest", next: Math.min(leftOnPage, JOBS_MAX) };
   // A list read before ApplyCalm showed more of one says nothing of what comes after it.

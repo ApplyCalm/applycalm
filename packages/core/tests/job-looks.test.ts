@@ -123,6 +123,7 @@ void test("a new look is a job search of the app, with its wishes and nothing re
       searchedAt: null,
       againAt: null,
       againOf: null,
+      againFrom: null,
       otherWords: false,
       pages: [],
       jobs: [],

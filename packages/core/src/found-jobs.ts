@@ -217,7 +217,8 @@ export const keepJobs = (search: number, jobs: readonly ReadJob[]) =>
       if (!isRow && allAddresses(had).has(address)) continue;
       const twin = isRow ? undefined : twinOf(job, had);
       if (twin !== undefined) {
-        const row = { job_id: twin.id, search_id: search, address };
+        const found_at = new Date(yield* Clock.currentTimeMillis).toISOString();
+        const row = { job_id: twin.id, search_id: search, address, found_at };
         yield* sql`INSERT INTO job_places ${sql.insert(row)}`;
         had[had.indexOf(twin)] = { ...twin, places: [...twin.places, { address }] };
         continue;
@@ -228,6 +229,18 @@ export const keepJobs = (search: number, jobs: readonly ReadJob[]) =>
       fresh += 1;
     }
     return fresh;
+  });
+
+/** The addresses of the jobs `search` had by `until`, or of all of them. */
+export const addressesBy = (search: number, until: string | null) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const by = until === null ? sql`1` : sql`found_at <= ${until}`;
+    const rows = yield* sql<{ readonly address: string }>`
+      SELECT address FROM found_jobs WHERE search_id = ${search} AND ${by}
+      UNION SELECT address FROM job_places WHERE search_id = ${search} AND ${by}
+    `;
+    return new Set(rows.map(({ address }) => address));
   });
 
 /** The person says no to a job of the list, or takes that back. */

@@ -3,6 +3,7 @@
 import { sayNo } from "@applycalm/core/found-jobs";
 import { addLook, listLooks, lookOf, setFilter, setWish } from "@applycalm/core/job-looks";
 import { seeList } from "@applycalm/core/look-again";
+import { dropPage } from "@applycalm/core/look-pages";
 import { forgetSite, listSites, siteAgreed } from "@applycalm/core/look-sites";
 import { type BrowserWindow, net, type WebContents } from "electron";
 import { Effect, Schema } from "effect";
@@ -136,6 +137,10 @@ function serveChoices(
     await workspace(sayNo(Number(search), Number(job), no));
     changed();
   });
+  handle(window, FIND_CHANNELS.dropPage, PageRowIdSchema, async ({ search, page }) => {
+    await workspace(dropPage(Number(search), Number(page)));
+    changed();
+  });
   handle(window, FIND_CHANNELS.seen, SearchIdSchema, async (search) => {
     if (await workspace(seeList(Number(search)))) changed();
   });
@@ -191,7 +196,8 @@ function pagesOf(services: FindServices): Pick<FindFlowOptions, "page" | "openBe
         profileOr(settings(), profile ?? undefined),
         how,
       );
-      return typeof opened === "string" ? opened : { ...opened, page: pageAt(opened.shown) };
+      if (typeof opened === "string" || !("shown" in opened)) return opened;
+      return { ...opened, page: pageAt(opened.shown) };
     },
   };
 }

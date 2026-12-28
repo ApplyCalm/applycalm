@@ -30,20 +30,25 @@ function tellsJob(address: string): boolean {
 export const jobAddress = (address: string): string =>
   tellsJob(address) ? without(address, adds) : plainAddress(address);
 
-const PAGE_NUMBER = /^\d{1,4}$/;
+// What sites call the page of a list, or how many of its jobs stand before that page.
+const PAGE_NAME =
+  /^(?:p|pg|page|start|offset|from|skip)$|(?:^|[_-])page$|^page[_-]?(?:no|num|number|index)$/i;
 
 /**
- * Whether `address` is the list at `from` on another page: the same but for small numbers in its
- * query. A longer number may name a place or a company.
+ * Whether `address` is the list at `from` on another page: the same but for a number that sites give
+ * a page by. Any other number may name a place, a company or a kind of job.
  */
 export function goesOnFrom(from: string, address: string): boolean {
   const [one, other] = [URL.parse(from), URL.parse(address)];
   if (one === null || other === null) return false;
   if (one.origin !== other.origin || one.pathname !== other.pathname) return false;
+  // Some sites keep the whole search there.
+  if (one.hash !== other.hash) return false;
   const names = new Set([...one.searchParams.keys(), ...other.searchParams.keys()]);
   return [...names].every((name) => {
     const [was, now] = [one, other].map((url) => url.searchParams.getAll(name).join(" "));
-    return was === now || [was, now].every((value) => !value || PAGE_NUMBER.test(value));
+    const isPage = PAGE_NAME.test(name) && [was, now].every((value) => /^\d*$/.test(value ?? ""));
+    return was === now || isPage;
   });
 }
 

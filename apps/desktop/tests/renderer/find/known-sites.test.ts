@@ -11,7 +11,9 @@ const look = (id: string, site: string | null) => ({
   lookedAt: null,
   jobs: 1,
   fresh: 0,
-  again: true,
+  early: false,
+  read: 1,
+  missed: 0,
   pages: 0,
 });
 

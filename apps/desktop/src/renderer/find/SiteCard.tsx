@@ -8,7 +8,9 @@ import { useTranslation } from "react-i18next";
 import { shownAgentOf, type StartsWith } from "../../shared/shown-agent.ts";
 import { count, isolated } from "../format.ts";
 import { useLocale } from "../i18n.ts";
+import { PageAddressContext } from "../frame/page-address.ts";
 import { type AsksSite, FindHereContext } from "./find-here.ts";
+import { lookInRoute } from "./find-route.ts";
 import { recipientOf } from "./recipient.ts";
 
 /** What else the person may want to know, folded under the two lines that say who gets what. */
@@ -130,7 +132,10 @@ function SiteCard({ asks, agent }: SiteCardProps) {
 /** What the pane beside a page holds, or the card in its place while a site asks for a yes. */
 export function BesidePage({ children }: { readonly children: ReactNode }) {
   const here = use(FindHereContext);
-  const asks = here?.asks;
+  const route = use(PageAddressContext).current();
+  const card = here?.asks;
+  const isHere = card?.search === undefined || card.search === lookInRoute(route);
+  const asks = isHere ? card : undefined;
   return (
     <>
       {/* Kept as it stood, with what the person wrote there. */}

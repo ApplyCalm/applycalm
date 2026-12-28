@@ -22,9 +22,7 @@ export const looksFor = ({ wishes }: Look): boolean => wishes.some(({ on }) => o
 function WordsNow({ look }: { readonly look: Look }) {
   const { t } = useTranslation();
   const says = !looksFor(look)
-    ? look.wishes.length === 0
-      ? t("findAgain.noWords")
-      : t("findPages.allOff")
+    ? t("findPages.allOff")
     : look.otherWords && look.pages.length > 0
       ? t("findPages.otherWords")
       : undefined;
@@ -40,6 +38,17 @@ interface SearchWaysProps {
   readonly menu?: boolean;
   /** Shows the steps to a site, where that is a way on. */
   readonly onSite?: (() => void) | undefined;
+}
+
+function WriteFirst({ onWrite }: { readonly onWrite: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <div>
+      <Button size="small" icon={PencilLine} onClick={onWrite}>
+        {t("findAgain.write")}
+      </Button>
+    </div>
+  );
 }
 
 export function SearchWays({ look, state, wordsFirst, menu, onSite }: SearchWaysProps) {
@@ -58,6 +67,8 @@ export function SearchWays({ look, state, wordsFirst, menu, onSite }: SearchWays
         <ChangeWords look={look} web={web} settings={settings} onClose={() => setChanges(false)} />
       </div>
     );
+  // Nothing was ever written, so to write it is the one way on.
+  if (look.wishes.length === 0) return <WriteFirst onWrite={() => setChanges(true)} />;
   const again = (
     <Button
       size="small"

@@ -50,7 +50,15 @@ void test("a list goes on at an address that differs in small numbers alone", ()
     // A longer number may name a place.
     `${list}&place=101282230`,
     `${list}&sort=new`,
+    // Nor is every small number one of a page.
+    `${list}&category=15`,
     "not an address",
   ])
     assert.ok(!goesOnFrom(list, other), other);
+});
+
+void test("a search kept after the # is another list when it differs", () => {
+  const list = "https://jobs.example.com/#/search?q=maps";
+  assert.ok(goesOnFrom(list, list));
+  assert.ok(!goesOnFrom(list, "https://jobs.example.com/#/search?q=atlas"));
 });

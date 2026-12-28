@@ -16,14 +16,14 @@ import { use } from "react";
 import { useTranslation } from "react-i18next";
 import { type Look, lookWorks } from "../../shared/find-jobs.ts";
 import { Notice } from "../cv-import/RunNotice.tsx";
-import { count } from "../format.ts";
+import { count, isolated } from "../format.ts";
 import { useLocale } from "../i18n.ts";
 import { useTabState } from "../workspace/LiveBrowser.tsx";
 import { tabWithPage } from "../workspace/tab-with-page.ts";
 import { FindHereContext } from "./find-here.ts";
 import { FindHereStep } from "./FindHere.tsx";
 import { AgainButton, PagesLeft } from "./LookedAgain.tsx";
-import { type StoppedEarly, stoppedEarly, wayOn } from "./list-end.ts";
+import { type StoppedEarly, stoppedEarly, type WayOn, wayOn } from "./list-end.ts";
 import { leadsBack } from "./list-page.ts";
 
 /** That no way on was found, and what the person can do on a site that has another. */
@@ -49,11 +49,23 @@ function AtTheEnd({ look }: { readonly look: Look }) {
   );
 }
 
+/** That there may be more jobs, and in which list where the search has several. */
+function useMayGoOn({ pages }: Look): (kind: WayOn["kind"]) => string {
+  const { t } = useTranslation();
+  const last = pages.length > 1 ? pages.find((page) => page.last) : undefined;
+  const page = last && isolated(last.title);
+  if (page !== undefined)
+    return (kind) =>
+      kind === "seen" ? t("findAgain.stoppedOn", { page }) : t("findAgain.moreOn", { page });
+  return (kind) => (kind === "seen" ? t("findAgain.stoppedAtSeen") : t("findJobs.look.mayGoOn"));
+}
+
 /** Under the jobs: whether there may be more, with the press that reads them. */
 export function MoreJobs({ look }: { readonly look: Look }) {
   const { t } = useTranslation();
   const locale = useLocale();
   const here = use(FindHereContext);
+  const mayGoOn = useMayGoOn(look);
   const { jobs, onPage, leftOnPage } = look;
   const way = wayOn({ ...look, jobs: jobs.length });
   if (way === undefined) return null;
@@ -65,9 +77,7 @@ export function MoreJobs({ look }: { readonly look: Look }) {
       : t("findJobs.look.readMore", { count: left, n: count(left, locale) });
   const says =
     left === undefined
-      ? way.kind === "seen"
-        ? t("findAgain.stoppedAtSeen")
-        : t("findJobs.look.mayGoOn")
+      ? mayGoOn(way.kind)
       : t("findJobs.look.readSoFar", {
           n: count(onPage, locale),
           all: count(onPage + leftOnPage, locale),

@@ -4,20 +4,12 @@ import { Button, FOCUS, Icon } from "@applycalm/ui";
 import { ChevronDown, ChevronRight, Search } from "lucide-react";
 import { useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { type Look, lookWorks, type PageShown } from "../../shared/find-jobs.ts";
+import { type ListedPage, type Look, lookWorks, type PageShown } from "../../shared/find-jobs.ts";
 import { count } from "../format.ts";
 import { useLocale } from "../i18n.ts";
 import type { SettingsState } from "../use-settings.ts";
 import { searchesWeb } from "./can-search.ts";
-import {
-  lookedAgain,
-  missedIn,
-  nextPage,
-  nothingNew,
-  pagesShown,
-  searchEnded,
-  unreadIn,
-} from "./page-list.ts";
+import { nextPage, nothingNew, searchEnded, showsPages, unreadIn, waitingIn } from "./page-list.ts";
 import { PageRow } from "./PageRow.tsx";
 import { SearchNote } from "./SearchNote.tsx";
 import { SearchTrouble } from "./SearchTrouble.tsx";
@@ -68,23 +60,25 @@ function NewPages({ look }: { readonly look: Look }) {
   );
 }
 
-function PageRows({ look, state }: FoundPagesProps) {
+interface PageListProps {
+  readonly look: Look;
+  readonly pages: readonly ListedPage[];
+}
+
+/** A row for each of `pages`, and why the last one the person pressed Open on did not open. */
+export function PageList({ look, pages }: PageListProps) {
   const { t } = useTranslation();
   const { open, opening, trouble } = useOpens(look.id);
   const next = nextPage(look.pages);
   return (
     <>
-      <NewPages look={look} />
-      {unreadIn(look.pages) === 0 ? null : (
-        <p className="px-4 pb-1 text-small text-ink-muted">{t("findPages.hint")}</p>
-      )}
       {trouble === undefined ? null : (
         <p role="alert" className="px-4 py-2 text-small text-danger">
           {trouble === "noTab" ? t("findPages.noTab") : t("findPages.notOpened")}
         </p>
       )}
       <ul>
-        {look.pages.map((page) => (
+        {pages.map((page) => (
           <PageRow
             key={page.id}
             page={page}
@@ -95,6 +89,19 @@ function PageRows({ look, state }: FoundPagesProps) {
           />
         ))}
       </ul>
+    </>
+  );
+}
+
+function PageRows({ look, state }: FoundPagesProps) {
+  const { t } = useTranslation();
+  return (
+    <>
+      <NewPages look={look} />
+      {unreadIn(look.pages) === 0 ? null : (
+        <p className="px-4 pb-1 text-small text-ink-muted">{t("findPages.hint")}</p>
+      )}
+      <PageList look={look} pages={look.pages} />
       {/* One that ended with none, or with nothing new, has these ways in its notice over the pages. */}
       {lookWorks(look) || searchEnded(look) || nothingNew(look) ? null : (
         <div className="px-4 py-3">
@@ -111,7 +118,7 @@ function Folded({ look, state }: FoundPagesProps) {
   const locale = useLocale();
   const id = useId();
   const unread = unreadIn(look.pages);
-  const missed = lookedAgain(look) ? missedIn(look.pages) : 0;
+  const missed = waitingIn(look);
   const [picked, setPicked] = useState<boolean>();
   // What the person picked holds until the pages have changed.
   const working = lookWorks(look);
@@ -176,7 +183,7 @@ export function FoundPages({ look, state }: FoundPagesProps) {
   const { t } = useTranslation();
   const locale = useLocale();
   if (look.stage === "new") return <Instead look={look} state={state} />;
-  if (pagesShown(look.pages).length === 0) return null;
+  if (!showsPages(look)) return null;
   if (look.jobs.length > 0) return <Folded look={look} state={state} />;
   return (
     <section aria-labelledby="found-pages" data-part="found-pages">

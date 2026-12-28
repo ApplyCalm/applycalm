@@ -6,15 +6,16 @@ import {
   canLookAgain,
   gaveJobs,
   lookedAgain,
-  missedIn,
   nextPage,
   nothingNew,
-  pagesShown,
+  roundOf,
   rowsHavePage,
   searchEnded,
+  showsPages,
   unreadIn,
+  waitingIn,
 } from "../../../src/renderer/find/page-list.ts";
-import type { ListedPage } from "../../../src/shared/find-jobs.ts";
+import type { FoundJob, ListedPage } from "../../../src/shared/find-jobs.ts";
 
 const page = (id: string, given: Partial<ListedPage> = {}): ListedPage => ({
   id,
@@ -26,6 +27,8 @@ const page = (id: string, given: Partial<ListedPage> = {}): ListedPage => ({
   signIn: false,
   own: false,
   trouble: null,
+  goesOn: null,
+  inLook: false,
   ...given,
 });
 
@@ -37,7 +40,7 @@ void test("the page to read next is the first unread one that asks for no passwo
 });
 
 void test("the new jobs of a listed page are told by its title", () => {
-  const read = { found: 2, searched: false, againOf: null };
+  const read = { found: 2, searched: false, stage: "done", againOf: null } as const;
   const pages = [page("1"), page("2", { jobs: 3, last: true })];
   assert.deepEqual(gaveJobs({ ...read, pages }), { title: "Openings 2", count: 2 });
   // The only page, which the person opened by themselves, is no row. A new search counts pages, and
@@ -49,12 +52,22 @@ void test("the new jobs of a listed page are told by its title", () => {
   assert.equal(gaveJobs({ ...read, pages, found: 0 }), undefined);
 });
 
+const shows = (...pages: ListedPage[]) => ({ stage: "done", againOf: null, pages }) as const;
+
 void test("a page the person opened by themselves stands with the others, and alone in the head", () => {
   const own = page("1", { jobs: 2, last: true, own: true });
-  assert.deepEqual(pagesShown([own]), []);
-  assert.ok(!rowsHavePage([own]));
-  assert.equal(pagesShown([own, page("2")]).length, 2);
-  assert.equal(pagesShown([page("2")]).length, 1);
+  assert.ok(!showsPages(shows(own)));
+  assert.ok(!rowsHavePage(shows(own)));
+  assert.ok(showsPages(shows(own, page("2"))));
+  assert.ok(showsPages(shows(page("2"))));
+});
+
+void test("the only page of a search stands there too once it waits for the person", () => {
+  const own = page("1", { jobs: 2, last: true, own: true, trouble: "needsYes" });
+  assert.ok(showsPages(shows(own)));
+  assert.equal(waitingIn(shows(own)), 1);
+  // What came of a look again says it in a card of its own.
+  assert.equal(waitingIn({ ...shows(own), againOf: 1 }), 0);
 });
 
 void test("a search can be looked at again once a page of it was read", () => {
@@ -62,33 +75,70 @@ void test("a search can be looked at again once a page of it was read", () => {
   assert.ok(canLookAgain({ pages: [page("1"), page("2", { jobs: 0 })] }));
 });
 
-void test("a look again says how it ended until the next step, with the pages it could not read", () => {
-  const done = { stage: "done", againOf: 2 } as const;
-  assert.ok(lookedAgain(done));
-  assert.ok(!lookedAgain({ ...done, againOf: null }));
-  assert.ok(!lookedAgain({ ...done, stage: "reading" }));
-  const pages = [
-    page("1", { jobs: 2, trouble: "notOpened" }),
-    page("2", { jobs: 2, signIn: true }),
-    page("3", { jobs: 2 }),
-    // Nobody looked at it before, so its own row says all.
-    page("4", { signIn: true }),
-  ];
-  assert.equal(missedIn(pages), 2);
+void test("a look again says how it ended until the next step", () => {
+  assert.ok(lookedAgain({ stage: "done", againOf: 2 }));
+  assert.ok(!lookedAgain({ stage: "done", againOf: null }));
+  assert.ok(!lookedAgain({ stage: "reading", againOf: 2 }));
 });
 
+void test("what came of a look counts its own pages alone", () => {
+  const seen = page("1", { jobs: 2, inLook: true, goesOn: "seen" });
+  const pages = [
+    seen,
+    page("2", { jobs: 2, inLook: true, trouble: "notOpened" }),
+    page("3", { jobs: 2, inLook: true, signIn: true }),
+    // This trouble is of an earlier look, and this one did not come to it.
+    page("4", { jobs: 2, trouble: "notOpened" }),
+  ];
+  const { missed, ...round } = roundOf({ pages, againOf: 4 });
+  assert.deepEqual(
+    missed.map(({ id }) => id),
+    ["2", "3"],
+  );
+  assert.deepEqual(round, { read: 1, remaining: 1, whole: false });
+  assert.ok(roundOf({ pages: [seen], againOf: 1 }).whole);
+  // The person used it, or a password stood before its end.
+  const taken = roundOf({ pages: [{ ...seen, goesOn: "taken" }], againOf: 1 });
+  assert.deepEqual([taken.remaining, taken.whole], [1, false]);
+  const cut = roundOf({ pages: [{ ...seen, goesOn: "signIn" }, seen], againOf: 2 });
+  assert.deepEqual([cut.remaining, cut.whole], [0, false]);
+});
+
+const job: FoundJob = {
+  id: "1",
+  title: "Map Editor",
+  company: "",
+  place: "",
+  pay: "",
+  wishes: {},
+  facts: [],
+  verdict: null,
+  fits: null,
+  gap: null,
+  cv: null,
+  application: null,
+  no: false,
+  fresh: false,
+  sites: [],
+};
+
 void test("nothing is new only once the person has seen what an earlier look found too", () => {
-  const ended = { stage: "done", againOf: 1, problem: "nothingNew", jobs: [] } as const;
+  const pages = [page("1", { jobs: 1, inLook: true, goesOn: "seen" })];
+  const ended = { stage: "done", againOf: 1, pages, jobs: [job] } as const;
   assert.ok(nothingNew(ended));
-  assert.ok(!nothingNew({ ...ended, problem: null }));
+  assert.ok(!nothingNew({ ...ended, jobs: [{ ...job, fresh: true }] }));
+  assert.ok(nothingNew({ ...ended, jobs: [{ ...job, fresh: true, no: true }] }));
   assert.ok(!nothingNew({ ...ended, againOf: null }));
+  // None of its pages could be read, or one has more that was not.
+  assert.ok(!nothingNew({ ...ended, pages: [page("1", { inLook: true, trouble: "noList" })] }));
+  assert.ok(!nothingNew({ ...ended, pages: [page("1", { inLook: true, goesOn: "more" })] }));
 });
 
 void test("the pane's head leaves the page of the list to its own row", () => {
-  assert.ok(rowsHavePage([page("2"), page("1", { last: true })]));
+  assert.ok(rowsHavePage(shows(page("2"), page("1", { last: true }))));
   // The person opened it by themselves, so no row leads back to it.
-  assert.ok(!rowsHavePage([page("1")]));
-  assert.ok(!rowsHavePage([]));
+  assert.ok(!rowsHavePage(shows(page("1"))));
+  assert.ok(!rowsHavePage(shows()));
 });
 
 void test("a search that ended with no new page has something to say, and one at work has not", () => {

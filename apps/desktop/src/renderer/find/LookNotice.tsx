@@ -23,6 +23,7 @@ import { PageLink } from "../workspace/PageLink.tsx";
 import { addCvFrom } from "./find-route.ts";
 import type { FoundList } from "./found-list.ts";
 import { LookAgent } from "./LookAgent.tsx";
+import { AgainButton, PagesLeft } from "./LookedAgain.tsx";
 import type { LookActions } from "./look-actions.ts";
 import { NewSteps } from "./NewSteps.tsx";
 import { SaveJobHere } from "./SaveJobHere.tsx";
@@ -173,7 +174,13 @@ export function LookNotice(props: NoticeProps) {
         <p className="text-small text-ink-muted">
           {unjudged > 0 ? left : t("findJobs.state.stopped")}
         </p>
-        <TryAgain actions={actions} unjudged={unjudged} />
+        <PagesLeft look={look} />
+        <div className="mt-2 flex flex-wrap gap-2 *:mt-0">
+          {unjudged > 0 || look.againOf === null ? (
+            <TryAgain actions={actions} unjudged={unjudged} />
+          ) : null}
+          {look.againOf === null ? null : <AgainButton look={look} />}
+        </div>
       </Notice>
     );
   if (stage !== "done") return null;

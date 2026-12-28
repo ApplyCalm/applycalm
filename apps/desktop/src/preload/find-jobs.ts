@@ -22,6 +22,7 @@ export const findBridge: FindBridge = {
     parsePageShown(await ipcRenderer.invoke(FIND_CHANNELS.openPage, page)),
   holdsLookPage: (page) => answeredTrue(FIND_CHANNELS.holdsPage, page),
   sayNo: (no) => ipcRenderer.invoke(FIND_CHANNELS.sayNo, no),
+  dropLookPage: (page) => ipcRenderer.invoke(FIND_CHANNELS.dropPage, page),
   seeLook: (search) => ipcRenderer.invoke(FIND_CHANNELS.seen, search),
   lookHere: async (ask) => parseLookStarted(await ipcRenderer.invoke(FIND_CHANNELS.here, ask)),
   judgeLook: async (search) =>
