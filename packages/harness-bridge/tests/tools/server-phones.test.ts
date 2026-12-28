@@ -11,6 +11,7 @@ import { Schema } from "effect";
 import { connect } from "../../src/mcp-client.ts";
 import { type HelperRunner, startHelperSessionTools } from "../../src/tools/helpers.ts";
 import {
+  startCvAskTools,
   startEmailTools,
   startFillTools,
   startFitTools,
@@ -38,6 +39,7 @@ const servers = (folder: string): (() => Promise<ToolServer>)[] => {
   const scope = { folder, application: 1, run: 1 };
   return [
     () => startImportTools({ files: [], propose: nothing }),
+    () => startCvAskTools({ keep: nothing }),
     () => startListTools({ page: listedPage(EMPTY, new Map()), wishes: [], keep: nothing }),
     () => startJudgeTools({ jobs: [], cvs: [], keep: nothing }),
     () => startTailorTools({ cv: CV, citable: new Set(), propose: nothing }),
@@ -71,6 +73,7 @@ void test("no turn's tools reach the phones the person allowed", async () => {
       "ac_browser_act",
       "ac_browser_navigate",
       "ac_browser_snapshot",
+      "ac_cv_ask",
       "ac_delegate",
       "ac_email_draft",
       "ac_experience_search",

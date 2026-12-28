@@ -32,6 +32,8 @@
     "./turn-programs": "./src/turn-programs.ts",
     "./token-usage": "./src/token-usage.ts",
     "./usage-limits": "./src/usage-limits.ts",
+    "./tools/cv-ask": "./src/tools/cv-ask.ts",
+    "./tools/cv-build-task": "./src/tools/cv-build-task.ts",
     "./tools/find-jobs": "./src/tools/find-jobs.ts",
     "./tools/find-jobs-task": "./src/tools/find-jobs-task.ts",
     "./tools/find-pages-task": "./src/tools/find-pages-task.ts",
