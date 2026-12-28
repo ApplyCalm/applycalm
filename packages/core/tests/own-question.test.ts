@@ -8,7 +8,8 @@ import { OWN_SUBJECTS } from "../src/own-question-subjects.ts";
 import { OWN_WORDS } from "../src/own-question-words.ts";
 import { isOwnQuestion } from "../src/own-question.ts";
 
-const own = (question: string) => isOwnQuestion(question, []);
+const own = (question: string, ...jobs: Parameters<typeof isOwnQuestion>[1]) =>
+  isOwnQuestion(question, jobs);
 const alone = (question: string, language: string) =>
   assert.ok(own(question), `${language}: ${question}`);
 
@@ -63,6 +64,57 @@ void test("in every language, a question of these subjects goes to no other form
     for (const question of questions.split(" | ")) alone(question, language);
 });
 
+// In each language: man or woman, a question about being of age, an age by its number, and what the
+// person needs to be made for them.
+const WHO: Readonly<Record<string, string>> = {
+  en: "Are you male or female? | Are you an adult? | Are you 18 or older? | Do you need any accommodations? | Are you Hispanic or Latino? | Are you a U.S. person? | Current age? | What is your exact age? | Are you over 18? | Are you at least 18 years of age?",
+  ar: "هل أنت ذكر أم أنثى؟ | هل أنت بالغ؟ | هل عمرك فوق 18؟ | هل تحتاج إلى تسهيلات؟",
+  az: "Kişi yoxsa qadın? | Yetkinsiniz? | 18-dən böyüksünüz? | Uyğunlaşdırma lazımdır?",
+  bn: "আপনি পুরুষ না মহিলা? | আপনি কি প্রাপ্তবয়স্ক? | আপনি কি ১৮ পেরিয়েছেন? | আপনার কি সমন্বয় দরকার?",
+  bg: "Мъж или жена? | Пълнолетни ли сте? | Имате ли 18 години? | Нужни ли са Ви приспособления?",
+  zh: "您是男性还是女性？ | 您成年了吗？ | 您满18了吗？ | 您需要特殊安排吗？",
+  hr: "Jeste li muškarac ili žena? | Jeste li punoljetni? | Imate li 18 godina? | Trebate li prilagodbe?",
+  cs: "Jste muž, nebo žena? | Jste plnoletý? | Je vám 18? | Potřebujete přizpůsobení?",
+  da: "Er du mand eller kvinde? | Er du myndig? | Er du fyldt 18? | Har du brug for tilpasninger?",
+  nl: "Bent u man of vrouw? | Bent u meerderjarig? | Bent u 18? | Heeft u aanpassingen nodig?",
+  et: "Kas olete mees või naine? | Kas olete täisealine? | Kas olete 18? | Kas vajate kohandusi?",
+  fi: "Oletko mies vai nainen? | Oletko täysi-ikäinen? | Oletko täyttänyt 18? | Tarvitsetko mukautuksia?",
+  fr: "Êtes-vous un homme ou une femme ? | Êtes-vous majeur ? | Avez-vous plus de 18 ans ? | Avez-vous besoin d'aménagements ?",
+  de: "Sind Sie männlich oder weiblich? | Sind Sie volljährig? | Sind Sie über 18? | Brauchen Sie besondere Vorkehrungen?",
+  el: "Άνδρας ή γυναίκα; | Είστε ενήλικος; | Είστε άνω των 18; | Χρειάζεστε προσαρμογές;",
+  he: "האם אתה זכר או נקבה? | האם אתה בגיר? | האם אתה מעל 18? | האם נדרשות התאמות?",
+  hi: "आप पुरुष हैं या महिला? | क्या आप वयस्क हैं? | क्या आप 18 से ऊपर हैं? | क्या आपको समायोजन चाहिए?",
+  hu: "Férfi vagy nő? | Nagykorú? | Elmúlt 18? | Szüksége van akadálymentesítésre?",
+  id: "Pria atau wanita? | Apakah Anda sudah dewasa? | Apakah Anda di atas 18? | Apakah Anda perlu penyesuaian?",
+  it: "È uomo o donna? | È maggiorenne? | Ha più di 18 anni? | Ha bisogno di accomodamenti?",
+  ja: "男性ですか、女性ですか？ | 成人ですか？ | 18以上ですか？ | 配慮は必要ですか？",
+  ko: "남성입니까, 여성입니까? | 성인입니까? | 18 넘으셨습니까? | 편의 제공이 필요하십니까?",
+  lv: "Vai esat vīrietis vai sieviete? | Vai esat pilngadīgs? | Vai jums ir 18? | Vai vajag pielāgojumus?",
+  lt: "Vyras ar moteris? | Ar esate pilnametis? | Ar jums yra 18? | Ar reikia pritaikymų?",
+  ms: "Lelaki atau perempuan? | Adakah anda dewasa? | Adakah anda melebihi 18? | Adakah anda perlu penyesuaian?",
+  no: "Er du mann eller kvinne? | Er du myndig? | Er du over 18? | Trenger du tilrettelegging?",
+  fa: "مرد هستید یا زن؟ | آیا بالغ هستید؟ | آیا بالای ۱۸ هستید؟ | آیا به تسهیلات نیاز دارید؟",
+  pl: "Mężczyzna czy kobieta? | Czy jest Pan pełnoletni? | Czy ma Pan 18? | Czy potrzebuje Pani dostosowań?",
+  pt: "É homem ou mulher? | É maior de idade? | Tem mais de 18? | Precisa de adaptações?",
+  ro: "Bărbat sau femeie? | Sunteți major? | Aveți peste 18? | Aveți nevoie de adaptări?",
+  ru: "Мужчина или женщина? | Вы совершеннолетний? | Вам есть 18? | Нужны ли вам приспособления?",
+  sr: "Мушкарац или жена? | Да ли сте пунолетни? | Да ли имате 18? | Да ли су потребна прилагођавања? | Muško ili žensko? | Da li ste punoletni?",
+  sk: "Ste muž alebo žena? | Ste plnoletý? | Máte 18? | Potrebujete prispôsobenie?",
+  es: "¿Es hombre o mujer? | ¿Es mayor de edad? | ¿Tiene más de 18? | ¿Necesita ajustes razonables? | ¿Es usted hispano o latino?",
+  sv: "Är du man eller kvinna? | Är du myndig? | Är du över 18? | Behöver du anpassningar?",
+  th: "คุณเป็นผู้ชายหรือผู้หญิง | คุณบรรลุนิติภาวะแล้วหรือไม่ | คุณเกิน 18 หรือไม่ | คุณต้องการสิ่งอำนวยความสะดวกหรือไม่",
+  tr: "Erkek misiniz, kadın mısınız? | Reşit misiniz? | 18'den büyük müsünüz? | Düzenlemeye ihtiyacınız var mı?",
+  uk: "Ви чоловік чи жінка? | Ви повнолітні? | Вам є 18? | Чи потрібні вам пристосування?",
+  ur: "آپ مرد ہیں یا عورت؟ | کیا آپ بالغ ہیں؟ | کیا آپ 18 سے اوپر ہیں؟ | کیا آپ کو سہولت چاہیے؟",
+  vi: "Bạn là nam hay nữ? | Bạn đã trưởng thành chưa? | Bạn trên 18 chưa? | Bạn có cần điều chỉnh gì không?",
+};
+
+void test("so does one of sex, origin or age, or of what they need made for them", () => {
+  assert.deepEqual(Object.keys(WHO).toSorted(), Object.keys(OWN_WORDS).toSorted());
+  for (const [language, questions] of Object.entries(WHO))
+    for (const question of questions.split(" | ")) alone(question, language);
+});
+
 void test("every table of words holds every language", () => {
   const all = Object.keys(OWN_WORDS).toSorted();
   for (const table of [OWN_SUBJECTS, OWN_SECRETS])
@@ -82,6 +134,10 @@ void test("a month or a day is a date too as its sentence bends it, and so is ne
   for (const [language, question] of [
     ["en", "Can you start on wednesday?"],
     ["en", "Can you start next week?"],
+    ["en", "Can you start in may?"],
+    ["en", "Available on 03/04?"],
+    ["de", "Verfügbar ab 3.4.?"],
+    ["az", "May ayında başlaya bilərsiniz?"],
     ["ar", "هل يمكنك البدء يوم الأربعاء؟"],
     ["ar", "هل يمكنك البدء الأسبوع القادم؟"],
     ["de", "Können Sie nächste Woche anfangen?"],
@@ -106,8 +162,7 @@ void test("a country or a city stands alone by its name, where no other word tel
     ["de", "Kennen Sie norwegen gut?"],
     ["de", "Kennen Sie die Kunden aus Oslo gut?"],
     ["ar", "هل تعرف النرويج جيدًا؟"],
-    // The system names no city in Arabic, so what the person does there tells it.
-    ["ar", "هل يمكنك العمل في أوسلو؟"],
+    ["en", "Oslo start date?"],
   ] as const)
     alone(question, language);
 });
@@ -129,4 +184,34 @@ void test("a name in brackets, after a mark or on a line of its own is a name", 
     "Notice period (in weeks)",
   ])
     assert.equal(own(question), false, question);
+});
+
+void test("in Arabic, what the person does in a city tells it, as the system names none there", () => {
+  for (const question of [
+    "هل يمكنك العمل في أوسلو؟",
+    "هل أنت مستعد للسفر إلى الرياض؟",
+    "ما الذي يمكنك تقديمه للشركة؟",
+  ])
+    alone(question, "ar");
+  assert.equal(own("هل أنت مستعد للسفر؟"), false);
+});
+
+const at = (company: string) => ({ company, role: null, location: null });
+
+void test("an ordinary word of an employer's name names no employer, and its own words do", () => {
+  const [group, what] = [at("The Fernbrook Group"), at("What If Ltd")];
+  for (const question of [
+    "What is the earliest date you can start?",
+    "What is your notice period?",
+    "How large was the biggest group you led?",
+  ])
+    assert.equal(own(question, group, what), false, question);
+  for (const question of [
+    "What do you know of Fernbrook?",
+    "What does the fernbrook group mean to you?",
+    "What draws you to what if ltd?",
+  ])
+    assert.ok(own(question, group, what), question);
+  // Scripts without capitals can't tell the two apart.
+  assert.ok(own("ماذا تعرف عن النورس؟", at("شركة النورس")));
 });

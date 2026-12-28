@@ -56,9 +56,10 @@ void test("other words, signs that count, fields, choices and languages are othe
   joins("Is a car required?", "is a car  required");
   assert.notEqual(key("Is a car required?"), key("Is a car?"));
   joins("Do you have 1.5 years of it?", "Do you have 1.5 years of it? *");
-  const years = ["1.5", "1-5", "1/5", "15", "1 5"].map((of) =>
+  const years = ["1.5", "1-5", "1,5", "15", "1 5"].map((of) =>
     key(`Do you have ${of} years of it?`),
   );
+  assert.ok(years.every((of) => of !== undefined));
   assert.equal(new Set(years).size, years.length);
   assert.notEqual(
     key("¿Cuántos años tiene de estudios?", { language: "es" }),
@@ -77,7 +78,28 @@ void test("other words, signs that count, fields, choices and languages are othe
 
 void test("a question of a form that says so, or that only a yes or a no answers, stands alone", () => {
   assert.equal(key("What is your notice period?", { saveable: false }), undefined);
-  assert.equal(key("Do you have a passport?", { yesNo: true }), undefined);
+  assert.equal(key("What is your notice period?", { yesNo: true }), undefined);
+});
+
+void test("a question stands alone by one of its choices, whatever its words are", () => {
+  for (const [question, ...options] of [
+    ["Status?", "Citizen", "Requires sponsorship"],
+    ["Please select", "Male", "Female", "Other"],
+    ["Pick one", "Oslo", "Other"],
+    ["Pick one", "Norway", "Other"],
+    ["Pick one", "Kestrel Maps", "Other"],
+    ["اختر", "ذكر", "أنثى"],
+    ["Bitte wählen", "männlich", "weiblich"],
+  ] as const) {
+    assert.ok(key(question) !== undefined, question);
+    assert.equal(key(question, { options }), undefined, options.join());
+  }
+  for (const options of [
+    ["Yes", "No"],
+    ["Less than 1 Year", "1-3 Years"],
+    ["Full-time", "Part-time"],
+  ])
+    assert.ok(key("Pick one", { options }) !== undefined, options.join());
 });
 
 void test("a language ApplyCalm has no words for joins nothing", () => {
@@ -111,8 +133,6 @@ const TOGETHER: Readonly<Record<string, readonly string[]>> = {
     "What languages do you speak?",
     "Do you have experience managing people?",
     "Preferred name",
-    "Are you over 18?",
-    "Are you at least 18 years of age?",
     "Can you work full time?",
     "Are you willing to travel?",
     "Can you work nights and weekends?",

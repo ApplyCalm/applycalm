@@ -47,6 +47,8 @@ const UNSPACED = /[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Thai}\p{sc=Hang
 const ARABIC_OR_HEBREW = /^[\p{sc=Arabic}\p{sc=Hebrew}]/u;
 // "and", "in", "to" and "the" are written on the word they stand before.
 const JOINED = "(?:[وفبلکהובלמש]{0,2}(?:ال)?)?";
+/** An Arabic word with "the", which "to" before it writes as "لل". */
+const WITH_THE = /^ال(?=\p{L}{3})/u;
 
 const parts = (words: string): string[] => words.split(", ").filter((word) => word !== "");
 
@@ -57,14 +59,12 @@ function finderOf(word: string, alone: boolean): string {
   const before = ARABIC_OR_HEBREW.test(text) ? `(?<= )${JOINED}` : "(?<= )";
   // A short Arabic word begins many others, so it counts alone.
   const whole = alone || (ARABIC_OR_HEBREW.test(text) && text.length <= 3);
-  return `${before}${text}${whole ? "(?= )" : ""}`;
+  return `${before}${text.replace(WITH_THE, "(?:ال|لل)")}${whole ? "(?= )" : ""}`;
 }
 
 /** What finds `word` as the tables of words write it (own-question-words.ts). */
-function written(word: string): string {
-  if (word.startsWith("^")) return `^ ${plain(word)}(?= )`;
-  return word.startsWith("=") ? finderOf(word.slice(1), true) : finderOf(word, false);
-}
+const written = (word: string): string =>
+  word.startsWith("=") ? finderOf(word.slice(1), true) : finderOf(word, false);
 
 const oneOf = (words: readonly string[]): RegExp => new RegExp(words.map(written).join("|"), "u");
 
@@ -120,7 +120,11 @@ const languageNames = once(() => {
   return new Set(LANGUAGES.map((language) => named.of(language)));
 });
 
-const YEAR_OR_DAY = /(?<!\p{Nd})(?:19|20)\d\d(?!\p{Nd})|\d{1,4}[./-]\d{1,2}[./-]\d{1,4}/u;
+// "03/04" and "3.4." are days. "1.5" and "1-5" are numbers.
+const YEAR_OR_DAY =
+  /(?<!\d)(?:19|20)\d\d(?!\d)|\d{1,4}[./-]\d{1,2}[./-]\d{1,4}|(?<!\d)\d{1,2}(?:\/\d{1,2}|\.\d{1,2}\.)(?!\d)/u;
+/** The ages from which a law lets a person work, drive or drink, which only a question on age names. */
+const OF_AGE = /(?<![\d.,])(?:16|18|21)(?![\d.,]\d|\d)/u;
 /** Digits of any script as those of English, which a date is looked for in. */
 const digits = (text: string): string =>
   text.replaceAll(/\p{Nd}/gu, (digit) => {
@@ -145,8 +149,12 @@ const CAPITAL = /^\p{Lu}/u;
 const wordsIn = (line: string): string[] =>
   line.split(/[^\p{L}\p{M}\p{N}'’]+/u).filter((word) => word !== "");
 
+/** Small words that a sentence has and a heading does not, in English, which has such headings. */
+const SENTENCE = /^(?:you|your|are|is|do|does|did|have|has|can|will|would|were|was|any|an?)$/u;
+
 /** Whether the capitals of `words` say nothing, as in a heading or in a line of capitals alone. */
 function headed(words: readonly string[]): boolean {
+  if (words.some((word) => SENTENCE.test(word))) return false;
   const long = words.slice(1).filter((word) => word.length > 3);
   return long.length > 0 && long.every((word) => CAPITAL.test(word));
 }
@@ -160,7 +168,9 @@ const isNamed = (word: string): boolean =>
   !currencies().has(word) &&
   !languageNames().has(word);
 
-const isCity = (word: string): boolean => cities().has(plain(word));
+// Names of time zones that begin a question as ordinary words, as "Nome completo" does.
+const NO_CITY = new Set(["nome", "oral", "center"]);
+const isCity = (word: string): boolean => cities().has(plain(word)) && !NO_CITY.has(plain(word));
 
 /** What stands before a part of a question: a bracket or a quote, or any other mark. */
 const ASIDE = /[\p{Ps}\p{Pi}"]/u;
@@ -168,12 +178,12 @@ const MARKS = /([\n.!?:;*\p{Ps}\p{Pe}\p{Pi}\p{Pf}"¿¡]+)/u;
 
 /**
  * Whether a later part of a question opens with a name, as "(Oslo)" does. A capital alone tells it
- * in a bracket. After another mark a sentence can begin, so there it has to stand alone or be a city.
+ * in a bracket. After another mark a sentence can begin, so there it has to stand alone.
  */
 function opensNamed(line: string, mark: string): boolean {
   const [first, ...rest] = wordsIn(line);
   if (first === undefined || !isNamed(first)) return false;
-  return ASIDE.test(mark) || rest.length === 0 || isCity(first);
+  return ASIDE.test(mark) || rest.length === 0;
 }
 
 /** Whether a part of `question` after its first words opens with a name. */
@@ -185,12 +195,12 @@ function namesLater(question: string): boolean {
   );
 }
 
-/** Whether a word of `line` after its first is written as a name is. */
+/** Whether a word of `line` is written as a name is. The first has a capital anyway, so it is a city. */
 function namesSome(line: string): boolean {
   const words = wordsIn(line);
   const loose = headed(words) || GERMAN.test(` ${plain(line)} `);
   return words.some((word, at) => {
-    if (at === 0) return false;
+    if (at === 0) return isNamed(word) && isCity(word);
     const where = WHERE.test(words[at - 1] ?? "");
     // A person can write a city in small letters too.
     if (!isNamed(word)) return where && isCity(word);
@@ -202,24 +212,55 @@ const NAME_LETTERS = 3;
 const holds = (text: string, words: string): boolean =>
   words !== "" && (UNSPACED.test(words) ? text.includes(words) : text.includes(` ${words} `));
 
-/** Whether `text` has a word of the employer's name or the job's place, or the whole of its title. */
-const namesJob = (text: string, { company, role, location }: AskingJob): boolean =>
-  holds(text, plain(role ?? "")) ||
+/** The words of `question` with a capital that does not come from their place at its start. */
+const capitals = (question: string): string => {
+  const [, ...after] = wordsIn(question);
+  return ` ${after
+    .filter((word) => CAPITAL.test(word))
+    .map(plain)
+    .join(" ")} `;
+};
+const hasCase = (word: string): boolean => word.toUpperCase() !== word;
+
+/**
+ * Whether `question`, or `text` as its plain form, names the employer, the job's place or its title
+ * as a whole, or has one word of the first two. Such a word can be an ordinary one, as "The" in "The
+ * Fernbrook Group", so it needs its capital in a script that has them.
+ */
+const namesJob = (
+  { text, named }: { readonly text: string; readonly named: string },
+  { company, role, location }: AskingJob,
+): boolean =>
+  [company, role, location].some((name) => holds(text, plain(name ?? ""))) ||
   [company, location].some((name) =>
     plain(name ?? "")
       .split(" ")
-      .some((word) => (word.length >= NAME_LETTERS || UNSPACED.test(word)) && holds(text, word)),
+      .filter((word) => word.length >= NAME_LETTERS || UNSPACED.test(word))
+      .some((word) => holds(hasCase(word) ? named : text, word)),
   );
+
+/** Whether `words`, a question or one of its choices, speak of what one form alone may ask. */
+function speaksOwn(words: string, jobs: readonly AskingJob[]): boolean {
+  const text = ` ${plain(words)} `;
+  const read = { text, named: capitals(words) };
+  return (
+    YEAR_OR_DAY.test(digits(words)) ||
+    OF_AGE.test(digits(words)) ||
+    jobs.some((job) => namesJob(read, job)) ||
+    [ownWords, dates, countries].some((own) => own().test(text))
+  );
+}
+
+/** Whether a choice of a form tells that its question is one, as "Citizen" and "Oslo" do. */
+export const isOwnChoice = (option: string, jobs: readonly AskingJob[]): boolean =>
+  speaksOwn(option, jobs) || wordsIn(option).some((word) => isNamed(word) && isCity(word));
 
 /** Whether `question` is about one job or about who the person is. `jobs` are all that wait. */
 export function isOwnQuestion(question: string, jobs: readonly AskingJob[]): boolean {
   const asks = question.normalize("NFKC").replaceAll(/\p{Cf}/gu, "");
-  const text = ` ${plain(question)} `;
   return (
     ADDRESS.test(asks) ||
-    YEAR_OR_DAY.test(digits(asks)) ||
-    jobs.some((job) => namesJob(text, job)) ||
-    [ownWords, dates, countries].some((words) => words().test(text)) ||
+    speaksOwn(asks, jobs) ||
     asks.split(MARKS).some(namesSome) ||
     namesLater(asks)
   );

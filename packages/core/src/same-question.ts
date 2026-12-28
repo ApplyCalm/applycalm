@@ -3,7 +3,7 @@
 // same language. The agent gives no choices for a field that takes several, so it counts as one for
 // free text (docs/log/next.md, 1154).
 import { OWN_WORDS } from "./own-question-words.ts";
-import { type AskingJob, isOwnQuestion, knowsLanguage } from "./own-question.ts";
+import { type AskingJob, isOwnChoice, isOwnQuestion, knowsLanguage } from "./own-question.ts";
 
 export interface FormQuestion {
   readonly question: string;
@@ -59,8 +59,7 @@ export const plainChoice = (option: string): string =>
 /**
  * What every form that asks this question shares, or undefined for one that stands alone: about its
  * own job, about who the person is, about what only they fill in, or in a language whose words
- * ApplyCalm does not know. `jobs` are
- * all whose forms ask something, as a question can name any of them.
+ * ApplyCalm does not know. `jobs` are all whose forms ask something, as a question can name any.
  */
 export function questionKey(asked: FormQuestion, jobs: readonly AskingJob[]): string | undefined {
   const { question, options = [], yesNo, saveable, language } = asked;
@@ -69,6 +68,8 @@ export function questionKey(asked: FormQuestion, jobs: readonly AskingJob[]): st
   const asks = withoutNote(question);
   const words = wordsOf(asks);
   if (words === "" || isOwnQuestion(asks, jobs)) return undefined;
+  // "Status?" says nothing of its subject, and "Citizen" under it does.
+  if (options.some((option) => isOwnChoice(option, jobs))) return undefined;
   const choices = [...new Set(options.map(plainChoice))].toSorted();
   return JSON.stringify([new Intl.Locale(language).language, words, choices]);
 }
