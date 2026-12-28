@@ -18,8 +18,9 @@ export interface Stand {
   readonly y: number;
   readonly width: number;
   readonly asks: string;
-  /** How far its list was scrolled down then. */
+  /** How far its list was scrolled down then, and how far it could be. */
   readonly scrolled: number;
+  readonly room: number;
 }
 
 const far = (by: number): boolean => Math.abs(by) > SLACK;
@@ -29,20 +30,21 @@ export function hasMoved(before: Stand | undefined, now: Stand): boolean {
   if (before === undefined || before.asks !== now.asks) return true;
   const down = now.y - before.y;
   // The person's own scroll can carry a card before the browser tells of it, in time for a press.
-  const besideScroll = down + now.scrolled - before.scrolled;
+  // Where the list got shorter than it was scrolled, the browser scrolled it back, and not they.
+  const own = before.scrolled > now.room + 1 ? 0 : now.scrolled - before.scrolled;
+  const besideScroll = down + own;
   return far(now.x - before.x) || far(now.width - before.width) || (far(down) && far(besideScroll));
 }
 
-const standsIn = (list: HTMLElement) =>
-  new Map(
+const standsIn = (list: HTMLElement) => {
+  const scroll = { scrolled: list.scrollTop, room: list.scrollHeight - list.clientHeight };
+  return new Map(
     [...list.querySelectorAll(CARDS)].map((card) => {
       const { x, y, width } = card.getBoundingClientRect();
-      return [
-        card,
-        { x, y, width, asks: card.getAttribute(KEPT) ?? "", scrolled: list.scrollTop },
-      ] as const;
+      return [card, { x, y, width, asks: card.getAttribute(KEPT) ?? "", ...scroll }] as const;
     }),
   );
+};
 
 /** Watches the cards of `list` until what this gives is called. */
 function keeps(list: HTMLElement): () => void {
