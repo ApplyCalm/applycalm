@@ -67,8 +67,8 @@ export function useAddressField(options: FieldOptions): AddressField {
       answered: (opens) => {
         const moved = now.current.shown !== shown;
         setField((held) => answered(held, { address: text, opens, moved }));
-        onAnswer();
       },
+      came: onAnswer,
       failed: onTrouble,
     });
   };
