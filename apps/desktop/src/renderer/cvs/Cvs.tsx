@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import type { CvTemplate } from "@applycalm/resume-engine/templates";
 import { AppFrame } from "../frame/AppFrame.tsx";
 import { BuildLink } from "../cv-build/BuildLink.tsx";
+import { PageLink } from "../workspace/PageLink.tsx";
 import { ImportUnderWay } from "../cv-import/ImportUnderWay.tsx";
 import { useFrameData } from "../frame/frame-data.ts";
 import { count, dayMonth, isolated, sinceShort } from "../format.ts";
@@ -230,7 +231,10 @@ function NoCvs() {
           <>
             <p className="text-body text-ink-muted">{t("cvs.none")}</p>
             <p className="text-body">{t("cvBuild.offerCv")}</p>
-            <BuildLink kind="main" />
+            <div className="flex flex-wrap gap-2">
+              <BuildLink kind="main" />
+              <PageLink size="usual" icon={Plus} to="cv/import" words={t("cvs.add")} />
+            </div>
           </>
         )}
       </div>

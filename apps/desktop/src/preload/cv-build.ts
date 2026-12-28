@@ -3,17 +3,18 @@ import { ipcRenderer } from "electron";
 import {
   BUILD_CHANNELS,
   type BuildBridge,
+  parseBuildSent,
   parseBuildState,
   parsePartRead,
 } from "../shared/cv-build.ts";
 import { answeredTrue, done } from "./send.ts";
 
 export const buildCalls: BuildBridge = {
-  getCvBuild: async () => parseBuildState(await ipcRenderer.invoke(BUILD_CHANNELS.get)),
+  getCvBuild: async (from) => parseBuildState(await ipcRenderer.invoke(BUILD_CHANNELS.get, from)),
   startCvBuild: (start) => answeredTrue(BUILD_CHANNELS.start, start),
   readCvPage: async (read) => parsePartRead(await ipcRenderer.invoke(BUILD_CHANNELS.read, read)),
   dropCvPage: (id) => done(BUILD_CHANNELS.drop, id),
-  sendCvBuild: (to) => answeredTrue(BUILD_CHANNELS.send, to),
+  sendCvBuild: async (to) => parseBuildSent(await ipcRenderer.invoke(BUILD_CHANNELS.send, to)),
   askCvBuild: (to) => done(BUILD_CHANNELS.ask, to),
   confirmCvBuild: () => done(BUILD_CHANNELS.confirm),
   stopCvBuild: () => done(BUILD_CHANNELS.stop),

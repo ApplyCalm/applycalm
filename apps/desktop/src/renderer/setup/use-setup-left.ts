@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { isBuild } from "../cv-build/build-route.ts";
 import type { SettingsState } from "../use-settings.ts";
 import { isSetup } from "./steps.ts";
 
@@ -10,6 +11,9 @@ export function useSetupLeft(page: string, { settings, choose }: SettingsState):
   const last = useRef(page);
   const { setup } = settings;
   useEffect(() => {
+    // Building a CV from the set-up is a part of it, whose end leads back.
+    const builds = isBuild(page) || page === "cv/import/build";
+    if (isSetup(last.current) && builds) return;
     const left = isSetup(last.current) && !isSetup(page);
     last.current = page;
     if (left && setup !== undefined) choose({ setup: "done" });

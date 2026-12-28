@@ -71,8 +71,8 @@ export async function serveCvImport(
     flow: importFlow(options),
     atWork: (id) => options.workspace(atWork(id)),
     changed: tell,
-    draft: drafts.keep,
-    built: (cvs) => build?.saved(cvs),
+    draft: drafts,
+    built: (cvs, unsaid) => build?.saved(cvs, unsaid),
   });
   const before = await drafts.load();
   if (before !== undefined) await kept.restore(before);
@@ -90,7 +90,7 @@ export async function serveCvImport(
       await kept.quit();
       await drafts.settled();
     },
-    loses: kept.loses,
+    loses: () => kept.loses() ?? (build?.loses() ? "review" : undefined),
     settled: kept.settled,
   };
 }

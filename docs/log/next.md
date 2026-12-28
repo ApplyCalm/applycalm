@@ -976,3 +976,4 @@ The numbers from 1126 to 1129 are left for other branches.
 1131. Close the windows that pages of an archived application's first tab opened as another application gets the tabs. They stand in its strip now (`child-tabs.ts`).
 1132. Close the pages in the tabs an archived application's person opened with the plus after a while. They stay until another application gets the tabs (`undo-pages.ts`).
 1133. Have the room of the line count only the tabs that can make way. It counts free ones with another page beside the first, which never do, so a seventh set can open and stay (`kept-tabs.ts`).
+1067. Let the person correct the full name, the email and the summary in the review of a CV built with the agent. Its Save takes only the offered choices for a contact detail and the summary as the text says it (`cv-import-save.ts`), so they correct it on My profile and on the CV afterwards.

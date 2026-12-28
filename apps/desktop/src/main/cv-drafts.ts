@@ -15,7 +15,9 @@ export interface Drafts<T> {
   readonly keep: (draft: T | undefined) => void;
   /** The draft of before a restart. One this version can't read is dropped, and `failed` hears. */
   readonly load: () => Promise<T | undefined>;
-  /** Ends once the last draft is on the disk. */
+  /** Whether the newest draft is on the disk, or on its way there. */
+  readonly safe: () => boolean;
+  /** Ends once the last draft is on the disk, or could not be written. */
   readonly settled: () => Promise<void>;
 }
 
@@ -24,6 +26,7 @@ export function draftsOf<T>({ workspace, part, schema, failed }: DraftOptions<T>
   const [write, read] = [Schema.encodeSync(asText), Schema.decodeUnknownOption(asText)];
   let next: { readonly draft: T | undefined } | undefined;
   let writing: Promise<void> | undefined;
+  let written = true;
   /** Writes the newest draft until there is none newer, so typing fast writes no line twice. */
   const writes = async () => {
     while (next !== undefined) {
@@ -31,7 +34,10 @@ export function draftsOf<T>({ workspace, part, schema, failed }: DraftOptions<T>
       next = undefined;
       try {
         await workspace(keepDraft(part, draft === undefined ? undefined : write(draft)));
+        written = true;
       } catch (error) {
+        // The next change writes again, and a quit warns until one is good.
+        written = false;
         failed(error);
       }
     }
@@ -51,6 +57,7 @@ export function draftsOf<T>({ workspace, part, schema, failed }: DraftOptions<T>
       await workspace(keepDraft(part, undefined));
       return undefined;
     },
+    safe: () => written,
     settled: async () => {
       await writing;
     },

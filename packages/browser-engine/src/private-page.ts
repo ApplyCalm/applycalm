@@ -20,8 +20,10 @@ const ALWAYS = wordsIn(
 const ACCOUNT = wordsIn("account accounts myaccount profile me feed user users dashboard people");
 // Of those, and beside them, what is no page about the person who reads it (ownPageRefused).
 const NOT_ABOUT = wordsIn(
-  "account accounts myaccount feed dashboard search activity posts comments",
+  "account accounts myaccount feed dashboard search activity posts comments recent-activity authwall",
 );
+// What stands where a person's name would, and names a kind of page.
+const NO_NAME = wordsIn("view show edit details index public page id home about overview search");
 // Work an employer hires for, so right below a part that means jobs each is the name of a list.
 const FIELDS = wordsIn("security billing payment payments checkout wallet network accounts people");
 // The part after one of these is a person's name.
@@ -93,14 +95,21 @@ const isPersons = (parts: readonly string[]): boolean =>
     return !parts.slice(at + 1).some(startsWithJobs);
   });
 
-/** The part of `address` that names the person its page is about, or undefined when none does. */
+/**
+ * The part of `address` that names the person its page is about, or undefined when none does, or when
+ * more than that part tells one page from another.
+ */
 export function personIn(address: string): string | undefined {
-  const parts = partsIn(new URL(address).pathname);
+  const { pathname, search, hash } = new URL(address);
+  if (search !== "" || hash !== "") return undefined;
+  const parts = partsIn(pathname);
   const at = parts.findIndex((part) => part.startsWith("@") || NAMED.has(part));
   const [kind, name] = [parts[at], parts[at + 1]];
   if (kind === undefined) return undefined;
   if (kind.startsWith("@")) return kind;
-  return name === undefined ? undefined : `${kind}/${name}`;
+  // "in" is India to some sites, whose next part is a language.
+  if (name === undefined || /^\p{L}{1,2}$/u.test(name) || NO_NAME.has(name)) return undefined;
+  return `${kind}/${name}`;
 }
 
 const isOff = (part: string) => isOne(part, ALWAYS) || isOne(part, NOT_ABOUT);

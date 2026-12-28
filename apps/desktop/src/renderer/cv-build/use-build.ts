@@ -1,13 +1,13 @@
 // The CV built with the agent as the main process keeps it, on its page, and what its buttons do.
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { BuildState } from "../../shared/cv-build.ts";
+import type { BuildFor, BuildState } from "../../shared/cv-build.ts";
 import { latestReads } from "../latest.ts";
 
 export type BuildRead = { readonly state: BuildState } | { readonly unread: true };
 
-async function readBuild(): Promise<BuildRead> {
+async function readBuild(from: BuildFor): Promise<BuildRead> {
   try {
-    return { state: await window.applycalm.getCvBuild() };
+    return { state: await window.applycalm.getCvBuild(from) };
   } catch (error) {
     window.reportError(error);
     return { unread: true };
@@ -46,7 +46,8 @@ function useSteps(): BuildSteps {
   return { run, busy, failed };
 }
 
-export function useBuild(): {
+/** `from` is what the page was opened for, the same object as long as it is for the same. */
+export function useBuild(from: BuildFor): {
   readonly read: BuildRead | undefined;
   readonly again: () => void;
   readonly steps: BuildSteps;
@@ -55,7 +56,7 @@ export function useBuild(): {
   const reload = useRef<() => void>(() => undefined);
   useEffect(() => {
     const reads = latestReads(setRead);
-    reload.current = () => void reads.read(readBuild);
+    reload.current = () => void reads.read(() => readBuild(from));
     reload.current();
     const stop = window.applycalm.onCvBuildChanged(() => reload.current());
     // The import takes what the agent sorts and gives it back.
@@ -65,6 +66,6 @@ export function useBuild(): {
       stop();
       stopImport();
     };
-  }, []);
+  }, [from]);
   return { read, again: useCallback(() => reload.current(), []), steps: useSteps() };
 }

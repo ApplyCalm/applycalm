@@ -2,7 +2,22 @@ import { Button, ConfirmDialog } from "@applycalm/ui";
 import { RotateCcw } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { dropUnsent } from "./unsent.ts";
+import { dropAllUnsent } from "./unsent.ts";
+
+const ends = () => {
+  dropAllUnsent();
+  window.applycalm.endCvBuild().catch((error: unknown) => window.reportError(error));
+};
+
+/** Leads back to the ways to start, while there is nothing to lose yet. */
+export function AnotherWay() {
+  const { t } = useTranslation();
+  return (
+    <Button kind="plain" size="small" icon={RotateCcw} onClick={ends}>
+      {t("cvBuild.anotherWay")}
+    </Button>
+  );
+}
 
 /** Forgets the pages read and the answers, and asks first. A saved CV stays. */
 export function StartOver({ onAsks }: { readonly onAsks?: (asks: boolean) => void }) {
@@ -25,8 +40,7 @@ export function StartOver({ onAsks }: { readonly onAsks?: (asks: boolean) => voi
         cancel={t("cvBuild.startOverKeep")}
         onConfirm={() => {
           setAsking(false);
-          dropUnsent();
-          window.applycalm.endCvBuild().catch((error: unknown) => window.reportError(error));
+          ends();
         }}
       >
         <p className="text-body">{t("cvBuild.startOverBody")}</p>

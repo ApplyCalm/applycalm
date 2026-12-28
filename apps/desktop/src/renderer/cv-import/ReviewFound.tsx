@@ -1,6 +1,11 @@
 import { type ReactNode, useId } from "react";
 import { useTranslation } from "react-i18next";
-import type { ContactChoice, ImportReview, ReviewGroup } from "../../shared/import-review.ts";
+import type {
+  ContactChoice,
+  ImportReview,
+  ReviewEntry,
+  ReviewGroup,
+} from "../../shared/import-review.ts";
 import { useLanguage, useLocale } from "../i18n.ts";
 import { nameOfLanguage } from "../language-names.ts";
 import { someYears } from "../profile/parts.tsx";
@@ -9,7 +14,7 @@ import type { Fields } from "@applycalm/core/profile-forms";
 import { type EntryEditing, FoundRow } from "./FoundRow.tsx";
 import { FIELD } from "../../shared/import-fields.ts";
 import type { ProblemsByField } from "./live.ts";
-import { isolated, listed } from "../format.ts";
+import { isolated, listed, monthYear } from "../format.ts";
 import { NoCvFrom } from "./NoCvFrom.tsx";
 import { useProblemWords } from "./problem-words.ts";
 import { SourceIcon } from "./ReadingFiles.tsx";
@@ -61,6 +66,7 @@ function CvToKeep({ cv, at, given, fields, change, problems }: CvToKeepProps) {
         <TextField
           label={t("import.cvName")}
           detail={detail}
+          {...(given ? { description: t("import.given.nameHint") } : {})}
           defaultValue={fields(name)}
           onChange={(value) => change(name, value)}
           error={wordsOf(problems[name])}
@@ -68,6 +74,7 @@ function CvToKeep({ cv, at, given, fields, change, problems }: CvToKeepProps) {
         <TextField
           label={t("import.cvTitle")}
           detail={detail}
+          {...(given ? { description: t("import.given.titleHint") } : {})}
           defaultValue={fields(title)}
           onChange={(value) => change(title, value)}
           error={wordsOf(problems[title])}
@@ -103,21 +110,48 @@ function JobYears({ group }: { readonly group: ReviewGroup }) {
   );
 }
 
+interface HeadingProps {
+  readonly group: ReviewGroup;
+  readonly given: GivenKind | undefined;
+}
+
 interface FoundJobProps extends FieldsProps {
   readonly given: GivenKind | undefined;
   readonly group: ReviewGroup;
   readonly editing: EntryEditing;
 }
 
+/** When a job ran, with the months that are saved, which a CV built with the agent shows. */
+function JobMonths({ group: { from, to } }: { readonly group: ReviewGroup }) {
+  const { t } = useTranslation();
+  const locale = useLocale();
+  const [start, end] = [from, to].map((date) =>
+    date === null ? undefined : monthYear(date, locale),
+  );
+  if (start === undefined && end === undefined) return null;
+  const shown =
+    start === undefined
+      ? end
+      : end === undefined
+        ? t("profile.toNow", { from: start })
+        : t("profile.years", { from: start, to: end });
+  return (
+    <>
+      <Dot />
+      <span className="font-normal text-ink-muted">{shown}</span>
+    </>
+  );
+}
+
 /** A job's heading: where, the role, its years, and whether My profile holds it. */
-function JobHeading({ group }: { readonly group: ReviewGroup }) {
+function JobHeading({ group, given }: HeadingProps) {
   const { t } = useTranslation();
   return (
     <h3 className="flex flex-wrap items-center gap-x-2 text-body font-medium">
       <bdi>{group.org}</bdi>
       <Dot />
       <bdi className="font-normal text-ink-muted">{group.role}</bdi>
-      <JobYears group={group} />
+      {given ? <JobMonths group={group} /> : <JobYears group={group} />}
       <span className="ms-auto rounded-chip border border-line px-1.5 text-meta font-normal text-ink-muted">
         {group.known ? t("import.knownJob") : t("import.newJob")}
       </span>
@@ -126,8 +160,8 @@ function JobHeading({ group }: { readonly group: ReviewGroup }) {
 }
 
 // An entry under no job has its organisation as its heading, or none when the files name none.
-function GroupHeading({ group }: { readonly group: ReviewGroup }) {
-  if (group.role !== "") return <JobHeading group={group} />;
+function GroupHeading({ group, given }: HeadingProps) {
+  if (group.role !== "") return <JobHeading group={group} given={given} />;
   if (group.org === "") return null;
   return (
     <h3 className="text-body font-medium">
@@ -136,11 +170,19 @@ function GroupHeading({ group }: { readonly group: ReviewGroup }) {
   );
 }
 
-function FoundJobEntries({ group, ...rest }: FoundJobProps) {
+/** Whether the person left out a job of their CV and kept something under it. */
+const isJobOnly = ({ group: { entries, known }, given, fields }: FoundJobProps): boolean => {
+  const isKept = ({ id }: ReviewEntry) => fields(FIELD.keep(id)) === "on";
+  const own = entries.find(({ type }) => type === "role");
+  return Boolean(given) && !known && own !== undefined && !isKept(own) && entries.some(isKept);
+};
+
+function FoundJobEntries(props: FoundJobProps) {
+  const { group, ...rest } = props;
   const { t } = useTranslation();
   return (
     <div className="flex flex-col gap-2">
-      <GroupHeading group={group} />
+      <GroupHeading group={group} given={rest.given} />
       <ul className="flex flex-col divide-y divide-line rounded-card border border-line bg-raised">
         {group.entries.map((entry) => (
           <FoundRow
@@ -155,6 +197,11 @@ function FoundJobEntries({ group, ...rest }: FoundJobProps) {
           />
         ))}
       </ul>
+      {isJobOnly(props) ? (
+        <p role="status" className="text-small text-ink-muted">
+          {t("import.given.jobOnly")}
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -257,7 +304,9 @@ function FoundIntro({ review, startOver, saving, given }: IntroProps) {
         {given ? t("import.given.found") : t("import.found")}
         {given && cvs.length === 0 ? ` ${t("import.given.joins")}` : null}
       </p>
-      <p className="text-small text-ink-muted">{t("import.leftOut")}</p>
+      <p className="text-small text-ink-muted">
+        {given ? t("import.given.held") : t("import.leftOut")}
+      </p>
       {unsaid.length === 0 ? null : (
         <p data-part="unsaid" className="text-small text-pretty wrap-anywhere">
           {t("import.given.unsaid", {
@@ -354,7 +403,7 @@ export function ReviewFound(props: ReviewFoundProps) {
         {...state}
       />
       <Groups
-        title={t("import.otherEntries")}
+        title={given ? t("import.given.others") : t("import.otherEntries")}
         groups={review.groups.filter((group) => group.role === "")}
         editing={editing}
         given={given}

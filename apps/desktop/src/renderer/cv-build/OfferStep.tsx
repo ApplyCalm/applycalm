@@ -9,16 +9,15 @@ import {
   MessageCircleQuestion,
   Square,
 } from "lucide-react";
-import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { BuildStep } from "../../shared/cv-build.ts";
 import { defaultAgent } from "../../shared/fallback.ts";
-import { ImportAgent, useImportPick } from "../cv-import/ImportAgent.tsx";
+import { useImportPick } from "../cv-import/ImportAgent.tsx";
 import { Notice, ProviderQuestion, RunRefused } from "../cv-import/RunNotice.tsx";
-import { useLocale } from "../i18n.ts";
 import type { SettingsState } from "../use-settings.ts";
-import { whenWords } from "../when-words.ts";
 import type { BuildSteps } from "./use-build.ts";
+import { useRunning } from "./use-running.ts";
+import { WhoGets } from "./WhoGets.tsx";
 
 type Offer = Extract<BuildStep, { readonly kind: "offer" }>;
 
@@ -88,6 +87,10 @@ function Ended({ step: { ended, ran }, again, off }: EndedProps) {
   );
 }
 
+/** Whether what is said of the last look has the button that looks again. */
+const hasOwnPress = ({ ended }: Offer): boolean =>
+  ended?.kind === "provider" || ended?.kind === "refused";
+
 export function OfferStep({ state, step, steps }: OfferStepProps) {
   const { t } = useTranslation();
   const pick = useImportPick(state);
@@ -105,16 +108,13 @@ export function OfferStep({ state, step, steps }: OfferStepProps) {
         <p className="text-body text-pretty">{t("cvBuild.offer.text")}</p>
       </div>
       <Ended {...{ step, off }} again={ask} />
-      <ImportAgent
-        state={state}
-        onPick={pick.onPick}
-        name={t("cvBuild.agent")}
-        applies={t("cvBuild.agentApplies")}
-      />
+      <WhoGets {...{ state, pick }} failed={step.ended !== undefined} />
       <div className="flex flex-wrap gap-2">
-        <Button kind="main" icon={MessageCircleQuestion} disabled={off} onClick={ask}>
-          {step.ended === undefined ? t("cvBuild.offer.ask") : t("cvBuild.offer.again")}
-        </Button>
+        {hasOwnPress(step) ? null : (
+          <Button kind="main" icon={MessageCircleQuestion} disabled={off} onClick={ask}>
+            {step.ended === undefined ? t("cvBuild.offer.ask") : t("cvBuild.offer.again")}
+          </Button>
+        )}
         <Button disabled={off} onClick={() => void run(() => window.applycalm.finishCvBuild())}>
           {t("cvBuild.offer.finish")}
         </Button>
@@ -126,20 +126,19 @@ export function OfferStep({ state, step, steps }: OfferStepProps) {
 /** The agent reads the saved CV for what is missing. */
 export function AskingStep({ since }: { readonly since: Date }) {
   const { t } = useTranslation();
-  const locale = useLocale();
-  const [now] = useState(() => new Date());
+  const time = useRunning(since);
   return (
     <section aria-labelledby="build-asking" className="flex items-start gap-3">
       <Icon
         icon={LoaderCircle}
         className="mt-1 animate-spin text-link motion-reduce:animate-none"
       />
-      <div role="status" className="flex min-w-0 flex-1 flex-col gap-1">
-        <h2 id="build-asking" className="text-heading font-medium">
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <h2 id="build-asking" role="status" className="text-heading font-medium">
           {t("cvBuild.asking.title")}
         </h2>
-        <p className="text-small text-ink-muted">
-          {t("cvBuild.asking.since", { when: whenWords(t, since, now, locale).when })}
+        <p className="text-small text-ink-muted tabular-nums">
+          {t("cvBuild.asking.since", { time })}
         </p>
       </div>
       <Button icon={Square} onClick={stop}>

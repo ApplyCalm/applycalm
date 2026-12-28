@@ -2,12 +2,13 @@
 // their answers. The page shows the step the main process is at, so it opens where they left it.
 import { Button, Icon, PageHeader } from "@applycalm/ui";
 import { CircleAlert, RotateCcw } from "lucide-react";
-import type { ReactNode } from "react";
+import { type ReactNode, use, useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import type { BuildState } from "../../shared/cv-build.ts";
 import { ImportUnderWay } from "../cv-import/ImportUnderWay.tsx";
 import { AppFrame } from "../frame/AppFrame.tsx";
 import { useFrameData } from "../frame/frame-data.ts";
+import { PageAddressContext } from "../frame/page-address.ts";
 import type { SettingsState } from "../use-settings.ts";
 import { AnswersStep } from "./AnswersStep.tsx";
 import { builtFor } from "./build-route.ts";
@@ -31,6 +32,13 @@ function Failed({ steps }: { readonly steps: BuildSteps }) {
   );
 }
 
+/** What the CV is made from is in the import, whose page shows it at once. */
+function ToImport() {
+  const address = use(PageAddressContext);
+  useEffect(() => address.go("#cv/import/build"), [address]);
+  return null;
+}
+
 interface StepProps {
   readonly route: string;
   readonly state: SettingsState;
@@ -42,14 +50,14 @@ function Step({ route, state, build, steps }: StepProps) {
   const { t } = useTranslation();
   const { cvImport } = useFrameData();
   const { step, from, cv } = build;
-  if (step.kind === "import")
-    return <ImportUnderWay status={cvImport === "reading" ? "reading" : "waits"} />;
+  if (step.kind === "import") return <ToImport />;
   if (step.kind === "offer") return <OfferStep {...{ state, step, steps }} />;
   if (step.kind === "asking") return <AskingStep since={new Date(step.since)} />;
   if (step.kind === "question")
     return <QuestionStep key={step.at} {...{ cv, steps }} at={step.at} asks={step.asks} />;
-  if (step.kind === "answers") return <AnswersStep {...{ state, steps }} asks={step.asks} />;
-  if (step.kind === "done") return <DoneStep {...{ from, cv }} />;
+  if (step.kind === "answers")
+    return <AnswersStep {...{ state, steps }} asks={step.asks} adds={cv !== null} />;
+  if (step.kind === "done") return <DoneStep {...{ step, from, cv }} />;
   // One of the person's own files is in the import, which a new start would push aside.
   const held = cvImport === "reading" || cvImport === "waits";
   return (
@@ -58,7 +66,7 @@ function Step({ route, state, build, steps }: StepProps) {
       {held ? (
         <ImportUnderWay status={cvImport} />
       ) : (
-        <StartChoices from={builtFor(route) ?? from} steps={steps} />
+        <StartChoices from={from ?? builtFor(route)} steps={steps} />
       )}
     </>
   );
@@ -77,7 +85,7 @@ function Unread({ again }: { readonly again: () => void }) {
 }
 
 /** The steps the person can still leave for a new start. */
-const RESTARTS: ReadonlySet<string> = new Set(["import", "offer", "question", "answers"]);
+const RESTARTS: ReadonlySet<string> = new Set(["offer", "question", "answers"]);
 
 function Page({ children, end }: { readonly children: ReactNode; readonly end: ReactNode }) {
   const { t } = useTranslation();
@@ -100,7 +108,8 @@ interface BuildScreenProps {
 }
 
 export function BuildScreen({ route, state }: BuildScreenProps) {
-  const { read, again, steps } = useBuild();
+  const from = useMemo(() => builtFor(route), [route]);
+  const { read, again, steps } = useBuild(from);
   const build = read !== undefined && "state" in read ? read.state : undefined;
   const failed = <Failed steps={steps} />;
   const restarts = build !== undefined && RESTARTS.has(build.step.kind);

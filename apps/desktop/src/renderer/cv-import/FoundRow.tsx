@@ -2,13 +2,21 @@ import { Check, Files, FileText, Pencil } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import type { ReviewEntry } from "../../shared/import-review.ts";
-import { type Fields, skillsOf } from "@applycalm/core/profile-forms";
-import { Button, CheckboxField, ContentText, Icon, PAGE_ICON, TextField } from "@applycalm/ui";
+import { type Fields, linesOf, skillsOf } from "@applycalm/core/profile-forms";
+import {
+  Button,
+  CheckboxField,
+  ChoiceGroup,
+  ContentText,
+  Icon,
+  PAGE_ICON,
+  TextField,
+} from "@applycalm/ui";
 import { FIELD } from "../../shared/import-fields.ts";
 import type { ProblemsByField } from "./live.ts";
 import { useProblemWords } from "./problem-words.ts";
-import { listed } from "../format.ts";
-import { useLanguage } from "../i18n.ts";
+import { listed, monthYear } from "../format.ts";
+import { useLanguage, useLocale } from "../i18n.ts";
 import { SourceIcon } from "./ReadingFiles.tsx";
 import { type GivenKind, sourceOf } from "./view.ts";
 
@@ -51,13 +59,28 @@ function Source({ files, given }: SourceProps) {
   );
 }
 
+interface EntryFactsProps {
+  readonly entry: ReviewEntry;
+  readonly fields: Fields;
+  readonly given: GivenKind | undefined;
+}
+
 /** The entry's lines and skills, as the person left them. */
-function EntryFacts({ entry, fields }: { readonly entry: ReviewEntry; readonly fields: Fields }) {
+function EntryFacts({ entry, fields, given }: EntryFactsProps) {
+  const text = fields(FIELD.entryText(entry.id));
+  // The name of what the agent adds to a job is its first line, which stands over these already.
+  const own = linesOf(text).filter((line) => line !== fields(FIELD.entryName(entry.id)).trim());
   return (
     <>
-      <ContentText className="text-small text-ink-muted">
-        {fields(FIELD.entryText(entry.id))}
-      </ContentText>
+      {given ? (
+        own.map((line, at) => (
+          <ContentText key={`${at} ${line}`} className="text-small text-ink-muted">
+            {line}
+          </ContentText>
+        ))
+      ) : (
+        <ContentText className="text-small text-ink-muted">{text}</ContentText>
+      )}
       <ul className="flex flex-wrap gap-1">
         {skillsOf(fields(FIELD.entrySkills(entry.id))).map((skill, at) => (
           // A person may write one skill twice, so its place keeps each key apart.
@@ -70,6 +93,35 @@ function EntryFacts({ entry, fields }: { readonly entry: ReviewEntry; readonly f
         ))}
       </ul>
     </>
+  );
+}
+
+type EndAskedProps = Pick<FoundRowProps, "entry" | "problems" | "fields" | "change">;
+
+/** Asks when an entry ended whose end the page or the answers don't write, so it is no work of now. */
+function EndAsked({ entry: { id, askedEnd }, problems, fields, change }: EndAskedProps) {
+  const { t } = useTranslation();
+  const locale = useLocale();
+  if (askedEnd === undefined) return null;
+  const name = FIELD.entryEnd(id);
+  const date = monthYear(askedEnd, locale);
+  return (
+    <div data-part="end-asked" className="flex flex-col items-start gap-2 py-1">
+      <ChoiceGroup
+        label={t("import.given.endAsk")}
+        value={fields(name) === "" ? null : fields(name)}
+        onChange={(value) => change(name, value)}
+        choices={[
+          { value: "ended", label: t("import.given.endGiven", { date }) },
+          { value: "now", label: t("import.given.endNow") },
+        ]}
+      />
+      {problems[name] === undefined || fields(name) !== "" ? null : (
+        <p role="alert" className="text-small text-danger">
+          {t("import.given.endNeeded")}
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -153,6 +205,7 @@ export function FoundRow(props: FoundRowProps) {
           />
         </span>
         <div className="flex flex-col gap-1 ps-6">
+          <EndAsked {...{ entry, problems, fields, change }} />
           {/* Open, the row says where the entry came from first, so Done ends it. */}
           {open ? (
             <>
@@ -168,7 +221,7 @@ export function FoundRow(props: FoundRowProps) {
             </>
           ) : (
             <>
-              <EntryFacts entry={entry} fields={fields} />
+              <EntryFacts entry={entry} fields={fields} given={given} />
               <Source files={entry.files} given={given} />
             </>
           )}

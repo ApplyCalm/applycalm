@@ -14,12 +14,14 @@ export const FIELD = {
   entryName: (id: string) => `entry-${id}-name`,
   entryText: (id: string) => `entry-${id}-text`,
   entrySkills: (id: string) => `entry-${id}-skills`,
+  /** Whether an entry whose end nobody wrote "ended" as the agent said, or goes on "now". */
+  entryEnd: (id: string) => `entry-${id}-end`,
 } as const;
 
 /** A name FIELD gives, with an agent's id for an entry as long as Save takes one. */
 export const FieldNameSchema = Schema.String.check(
   Schema.isPattern(
-    /^(cv-\d{1,3}-(name|title)|contact-[a-zA-Z]{1,20}|full-name|keep-.{1,64}|entry-.{1,64}-(name|text|skills))$/su,
+    /^(cv-\d{1,3}-(name|title)|contact-[a-zA-Z]{1,20}|full-name|keep-.{1,64}|entry-.{1,64}-(name|text|skills|end))$/su,
   ),
 );
 
@@ -38,6 +40,7 @@ export function startingFields(review: ImportReview): Readonly<Record<string, st
         [FIELD.entryText(entry.id), entry.text],
         // The person edits this text, so it takes the commas the skills hint asks for.
         [FIELD.entrySkills(entry.id), entry.skills.join(", ")],
+        ...(entry.askedEnd === undefined ? [] : [[FIELD.entryEnd(entry.id), ""]]),
       ]),
     ),
   ]);

@@ -57,17 +57,18 @@ function Asked({ at, all, question, why }: AskedProps) {
 
 interface PressesProps {
   readonly at: number;
+  readonly question: string;
   readonly written: string;
   /** Every other question was reached. */
   readonly last: boolean;
   readonly steps: BuildSteps;
 }
 
-function Presses({ at, written, last, steps: { run, busy } }: PressesProps) {
+function Presses({ at, question, written, last, steps: { run, busy } }: PressesProps) {
   const { t } = useTranslation();
   const goes = async (answer: string | null) => {
     // One that failed on its way is still what the person wrote.
-    if (await run(() => window.applycalm.answerCvBuild({ at, answer }))) dropUnsent();
+    if (await run(() => window.applycalm.answerCvBuild({ at, answer }))) dropUnsent(question);
   };
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -107,7 +108,7 @@ export function QuestionStep({ at, asks, cv, steps }: QuestionStepProps) {
   if (ask === undefined) return null;
   const last = asks.every((one, place) => place === at || one.answer !== undefined);
   // The import copies the words as they are, so an answer in another language would stay in it.
-  const other = cv !== null && cv.language.split("-")[0] !== language;
+  const other = cv !== null && cv.language.toLowerCase().split("-")[0] !== language;
   return (
     <section
       aria-labelledby="build-question"
@@ -131,7 +132,7 @@ export function QuestionStep({ at, asks, cv, steps }: QuestionStepProps) {
           setAnswer(text);
         }}
       />
-      <Presses {...{ at, steps, last }} written={answer.trim()} />
+      <Presses {...{ at, question, steps, last }} written={answer.trim()} />
     </section>
   );
 }

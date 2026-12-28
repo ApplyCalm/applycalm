@@ -180,6 +180,7 @@ void test("a page about the person may be read for their CV, and nothing around 
     "/feed/",
     "/search/results/people/",
     "/in/rana-example/recent-activity/comments",
+    "/in/rana-example/recent-activity/all/",
     "/settings/profile",
     "/account",
     "/login",
@@ -201,6 +202,10 @@ void test("one person's page is told from another's by its address, on any site"
     "/@rana/work": "@rana",
     "/profile/12": "profile/12",
     "/profile": undefined,
+    // These name a kind of page, or a language, and no person.
+    "/profile/view": undefined,
+    "/in/en/rana": undefined,
+    "/rana": undefined,
     "/about": undefined,
   };
   for (const [path, person] of Object.entries(people)) assert.equal(personIn(at(path)), person);

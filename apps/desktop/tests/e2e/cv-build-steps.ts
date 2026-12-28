@@ -60,8 +60,20 @@ const proposes = (cv: object, entries: readonly object[]) => ({
   calls: [{ name: "ac_profile_import_propose", arguments: { cvs: [cv], entries } }],
 });
 
+/** What the scripted agent gives of the page beside what stands there plainly. */
+interface Gives {
+  /** An end of the first job, which the page does not write. */
+  readonly endDate?: string;
+  /** The phone number, so the CV has every way to reach the person. */
+  readonly phone?: boolean;
+}
+
 /** The turn that sorts the page of `site`, with one line the page does not say. */
-export function pageTurnOf(language: Language, site: string) {
+export function pageTurnOf(
+  language: Language,
+  site: string,
+  { endDate, phone = false }: Gives = {},
+) {
   const person = PEOPLE[language];
   const { name, job, org, did, job2, org2, did2, degree, school, summary, madeUp } = person;
   const from = { skills: [], files: [site] };
@@ -72,7 +84,12 @@ export function pageTurnOf(language: Language, site: string) {
       name: person.cv,
       title: job,
       summary,
-      contact: { ...NO_CONTACT, fullName: name, email: "rana@example.com" },
+      contact: {
+        ...NO_CONTACT,
+        fullName: name,
+        email: "rana@example.com",
+        phone: phone ? "+44 20 7946 0000" : null,
+      },
       entryIds: ["now", "before", "study"],
     },
     [
@@ -83,7 +100,7 @@ export function pageTurnOf(language: Language, site: string) {
         org,
         title: job,
         startDate: "2021-03",
-        endDate: null,
+        endDate: endDate ?? null,
         bullets: [did, madeUp],
       },
       {
@@ -118,8 +135,7 @@ export const askTurnOf = (language: Language) => {
 
 /** The turn that sorts the answers to it, named as the app's `file` of answers. */
 export function answersTurnOf(language: Language, file: string) {
-  const { org, lines, cv } = PEOPLE[language];
-  const [title = "", more = ""] = lines;
+  const { org, job, lines, cv } = PEOPLE[language];
   const phone = "+44 20 7946 0000";
   return proposes(
     {
@@ -134,12 +150,12 @@ export function answersTurnOf(language: Language, file: string) {
     [
       {
         id: "help",
-        type: "achievement",
+        type: "role",
         org,
-        title,
-        startDate: null,
+        title: job,
+        startDate: "2021-03",
         endDate: null,
-        bullets: [title, more],
+        bullets: lines,
         skills: [],
         files: [file],
       },

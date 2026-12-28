@@ -30,8 +30,10 @@ import { When } from "./When.tsx";
 
 type Item<K extends FeedItem["kind"]> = Extract<FeedItem, { kind: K }>;
 
-// A pending proposal returns after the person corrects the CV. Only a failed start needs a retry.
+// A pending proposal returns after the person corrects the CV. Only a failed start needs a retry, and
+// one with no CV has none to try with before there is one (cvHere).
 const NO_RETRY: readonly RunEnd[] = [
+  "noCv",
   "tookControl",
   "notPublicQuestion",
   "notPublicSaved",
@@ -41,7 +43,7 @@ const NO_RETRY: readonly RunEnd[] = [
 ];
 
 // Their words name a page of the app whatever Try again could start, so its button always shows.
-const NAMES_A_PAGE: readonly RunEnd[] = ["excludedCv", "excludedCvCard", "savedCvGone"];
+const NAMES_A_PAGE: readonly RunEnd[] = ["noCv", "excludedCv", "excludedCvCard", "savedCvGone"];
 
 // The agent picked now can't search for a job, which needs another agent or a link.
 const NEEDS_LINK: readonly RunEnd[] = ["cliLink", "piLink"];

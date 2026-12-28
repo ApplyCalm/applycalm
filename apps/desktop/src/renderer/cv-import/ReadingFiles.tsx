@@ -19,6 +19,7 @@ import { count, kilobytes, megabytes } from "../format.ts";
 import { useLocale } from "../i18n.ts";
 import { cliWords } from "../settings/providers/provider-words.ts";
 import { Button, CutText, Dot, Icon, IconButton, PAGE_ICON } from "@applycalm/ui";
+import { useRunning } from "../cv-build/use-running.ts";
 import { Opening } from "./Opening.tsx";
 import type { GivenKind, ImportActions, ImportFile, ReadState } from "./view.ts";
 import { whenWords } from "../when-words.ts";
@@ -124,7 +125,12 @@ function FileRow({ file, ready, remove }: FileRowProps) {
           <CutText text={file.name} className="text-body font-medium" />
           <FileFacts file={file} />
         </span>
-        <FileState state={file.state} word={words[file.state]} />
+        <FileState
+          state={file.state}
+          word={
+            file.given && file.state === "sorting" ? t("import.given.reading") : words[file.state]
+          }
+        />
         {ready && failed === undefined && file.given === undefined ? (
           <IconButton
             icon={X}
@@ -162,14 +168,18 @@ function Sorting({ files, actions, since, stopping }: SortingProps) {
   const [now] = useState(() => new Date());
   const sorted = files.filter((file) => file.state === "sorting").length;
   const given = files.some((file) => file.given !== undefined);
+  const time = useRunning(since);
   const at = given ? t("import.given.sortingNote") : t("import.sortingNote");
   return (
     <div className="flex items-start gap-3">
-      <div role="status" className="flex flex-1 flex-col gap-1 text-small text-ink-muted">
+      <div
+        role={given ? undefined : "status"}
+        className="flex flex-1 flex-col gap-1 text-small text-ink-muted"
+      >
         {since === undefined || stopping ? null : (
           <p className="tabular-nums">
             {given
-              ? t("import.given.startedAt", { when: whenWords(t, since, now, locale).when })
+              ? t("import.given.workingFor", { time })
               : t("import.sortingSince", {
                   count: sorted,
                   files: count(sorted, locale),
@@ -177,7 +187,7 @@ function Sorting({ files, actions, since, stopping }: SortingProps) {
                 })}
           </p>
         )}
-        <p>{stopping ? t("import.stopping") : at}</p>
+        <p role={given ? "status" : undefined}>{stopping ? t("import.stopping") : at}</p>
       </div>
       <Button kind="quiet" icon={Square} disabled={stopping} onClick={actions?.stop}>
         {t("import.stop")}

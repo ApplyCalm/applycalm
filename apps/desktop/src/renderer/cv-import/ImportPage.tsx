@@ -106,19 +106,22 @@ interface ReviewProps extends Pick<StepProps, "actions" | "editing" | "fields"> 
   readonly view: ReviewView;
 }
 
+/** What Save cannot take as it stands: a field, or the choices of an end that has none yet. */
+const UNREADY = '[aria-invalid="true"], [data-part=end-asked]:has([role=alert]) [role=radio]';
+
 /** The review. Save goes to the first field it cannot take, and nothing changes while it saves. */
 function Review({ view, actions, editing, fields }: ReviewProps) {
   const { problems } = fields;
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (problems === NO_PROBLEMS) return;
-    const field = box.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
+    const field = box.current?.querySelector<HTMLElement>(UNREADY);
     field?.focus({ preventScroll: true });
     field?.scrollIntoView({ block: "center" });
   }, [problems]);
   return (
     <div ref={box} inert={view.saving === true} className="flex flex-col gap-6">
-      {view.saveFailed && !view.saving ? <SaveFailed /> : null}
+      {view.saveFailed && !view.saving ? <SaveFailed given={view.given !== undefined} /> : null}
       <ReviewFound
         review={view.review}
         leftOut={view.leftOut}
@@ -241,13 +244,17 @@ const canFind = (view: ImportView): boolean =>
 function entryToMend(review: ImportReview, problems: ProblemsByField) {
   const entries = review.groups.flatMap((group) => group.entries);
   return entries.find(({ id }) =>
+    // An end to give stands in the row itself, which has no need to open.
     [FIELD.entryName(id), FIELD.entryText(id), FIELD.entrySkills(id)].some(
       (field) => problems[field] !== undefined,
     ),
   )?.id;
 }
 
-const canAct = (view: ImportView): boolean => view.step === "review" || canFind(view);
+/** On a CV built with the agent, a notice of a run that failed has the one button for another. */
+const canAct = (view: ImportView): boolean =>
+  view.step === "review" ||
+  (canFind(view) && (givenIn(view) === undefined || view.step === "ready"));
 
 function MainAction({ view, actions, editing, fields, pick }: StepProps) {
   const { t } = useTranslation();
@@ -267,7 +274,7 @@ function MainAction({ view, actions, editing, fields, pick }: StepProps) {
         className="aria-disabled:bg-sunken aria-disabled:text-ink-muted aria-disabled:hover:bg-sunken"
         onClick={saving ? undefined : save}
       >
-        {saving ? t("import.saving") : t("import.save")}
+        {saving ? t("import.saving") : view.given ? t("import.given.save") : t("import.save")}
       </Button>
     );
   }

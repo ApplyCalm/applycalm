@@ -1,12 +1,20 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { dropUnsent, keepUnsent, unsentFor } from "../../../src/renderer/cv-build/unsent.ts";
+import {
+  dropAllUnsent,
+  dropUnsent,
+  keepUnsent,
+  unsentFor,
+} from "../../../src/renderer/cv-build/unsent.ts";
 
-void test("a begun answer is there for its own question alone, until that is answered", () => {
-  keepUnsent("What did you study?", "Bot");
-  keepUnsent("What did you study?", "Botany");
-  assert.equal(unsentFor("What did you study?"), "Botany");
-  assert.equal(unsentFor("Where do you work?"), undefined);
-  dropUnsent();
-  assert.equal(unsentFor("What did you study?"), undefined);
+void test("each begun answer is there for its own question, until that is answered or all end", () => {
+  const [study, work] = ["What did you study?", "Where do you work?"];
+  keepUnsent(work, "At a book");
+  keepUnsent(study, "Bot");
+  keepUnsent(study, "Botany");
+  // Back from the second question, Next on the first one drops only its own.
+  dropUnsent(work);
+  assert.deepEqual([unsentFor(work), unsentFor(study)], [undefined, "Botany"]);
+  dropAllUnsent();
+  assert.equal(unsentFor(study), undefined);
 });

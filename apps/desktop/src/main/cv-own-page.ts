@@ -55,9 +55,14 @@ export async function readOwn(
 const isWeb = (address: string) =>
   URL.canParse(address) && /^https?:$/.test(new URL(address).protocol);
 
-/** Whose page `address` is, as far as it says: its site and the person it names. */
-export const whose = (address: string): string =>
-  `${new URL(address).host} ${personIn(address) ?? ""}`;
+/**
+ * Whose page `address` is, as far as it says: its site and the person it names, or the whole address
+ * where it names none, so a yes to one page is none to another person's.
+ */
+export const whose = (address: string): string => {
+  const person = personIn(address);
+  return person === undefined ? new URL(address).href : `${new URL(address).host} ${person}`;
+};
 
 interface Asks {
   readonly page: () => OwnPage | undefined;
@@ -89,6 +94,7 @@ export async function readsOwn(
   const read = await page.read();
   if ("refused" in read) return refused(read.refused);
   // The page can move on by itself while it is read, to one the person said no yes for.
+  if (!isWeb(read.address)) return refused("unreadable");
   if (ownPageRefused(read.address) || whose(read.address) !== whose(page.address))
     return refused("unreadable");
   return { kind: "read", page: read };

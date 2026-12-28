@@ -4,9 +4,8 @@ import { FileUp, Globe, type LucideIcon, MessageCircleQuestion } from "lucide-re
 import { use, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { BuildFor, BuildStart } from "../../shared/cv-build.ts";
-import { Notice } from "../cv-import/RunNotice.tsx";
 import { PageAddressContext } from "../frame/page-address.ts";
-import { PageLink } from "../workspace/PageLink.tsx";
+import { ImportOpen } from "./ImportOpen.tsx";
 import type { BuildSteps } from "./use-build.ts";
 
 interface WayProps {
@@ -48,7 +47,10 @@ export function StartChoices({ from, steps }: StartChoicesProps) {
     void steps.run(async () => {
       const started = await window.applycalm.startCvBuild({ start, from });
       setHeld(!started);
-      if (started && start === "file") address.go("#cv/import/build");
+      if (!started || start !== "file") return;
+      address.go("#cv/import/build");
+      // Its own page says when the system's window can't open.
+      await window.applycalm.chooseCvFiles();
     });
   const way = { busy: steps.busy };
   return (
@@ -56,13 +58,7 @@ export function StartChoices({ from, steps }: StartChoicesProps) {
       <h2 id="build-start" className="text-heading font-medium">
         {t("cvBuild.start.question")}
       </h2>
-      {held ? (
-        <Notice icon={FileUp} iconClass="text-attention" title={t("cvBuild.start.busy")}>
-          <div className="mt-2">
-            <PageLink to="cv/import" words={t("cvBuild.start.busyOpen")} />
-          </div>
-        </Notice>
-      ) : null}
+      {held ? <ImportOpen /> : null}
       <ul className="flex flex-col gap-3">
         <Way
           {...way}

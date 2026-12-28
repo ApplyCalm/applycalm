@@ -5,7 +5,7 @@ import type { StoredEntry, StoredProfile } from "@applycalm/core/profile";
 import type { ImportProposal, ProposedEntry } from "@applycalm/harness-bridge/tools/import";
 import type { ContactChoice, ImportReview, ReviewGroup } from "../shared/import-review.ts";
 import { type ImportJob, jobsOf, same } from "./cv-import-jobs.ts";
-import { type GivenText, joinedBy } from "./cv-given.ts";
+import { type GivenNotes, type GivenText, joinedBy } from "./cv-given.ts";
 
 export const CONTACT_FIELDS: readonly ContactChoice["field"][] = [
   "fullName",
@@ -39,13 +39,12 @@ function contactGiven(proposal: ImportProposal, profile: StoredProfile | undefin
   });
 }
 
-/** What a CV built with the agent was made from, and what of it that did not say. */
-export interface Given {
+/** What a CV built with the agent was made from, and what the review says beside its proposal. */
+export interface Given extends GivenNotes {
   readonly source: GivenText;
-  readonly unsaid: readonly string[];
 }
 
-const reviewEntry = (found: ProposedEntry) => ({
+const reviewEntry = (found: ProposedEntry, given: Given | undefined) => ({
   id: found.id,
   type: found.type,
   title: found.title,
@@ -53,20 +52,28 @@ const reviewEntry = (found: ProposedEntry) => ({
   text: found.bullets.join("\n"),
   skills: found.skills,
   files: found.files,
+  ...endAsked(given?.openEnds[found.id]),
 });
 
-/** A new job's own bullets and skills, as an entry the person can untick. */
-function detailsOf({ role, held }: ImportJob) {
+const endAsked = (askedEnd: string | undefined) => (askedEnd === undefined ? {} : { askedEnd });
+
+/**
+ * A new job's own bullets and skills, as an entry the person can untick. A CV built with the agent
+ * has one for every new job, so none is saved unasked.
+ */
+function detailsOf({ role, held }: ImportJob, given: Given | undefined) {
   if (role === undefined || held !== undefined) return [];
-  return role.bullets.length > 0 || role.skills.length > 0 ? [reviewEntry(role)] : [];
+  const says = role.bullets.length > 0 || role.skills.length > 0;
+  return says || given !== undefined ? [reviewEntry(role, given)] : [];
 }
 
 /** One heading for each job the save writes, or that the files' new entries join. */
 function groupsOf(
   entries: readonly ProposedEntry[],
   stored: readonly StoredEntry[],
+  given: Given | undefined,
 ): ReviewGroup[] {
-  return jobsOf(entries, stored).flatMap((job): ReviewGroup[] => {
+  return jobsOf(entries, stored, given?.under).flatMap((job): ReviewGroup[] => {
     const added = job.role !== undefined && job.held === undefined;
     if (!added && job.entries.length === 0) return [];
     // A job My profile holds shows as it holds it, since Save adds the entries to that one.
@@ -78,7 +85,10 @@ function groupsOf(
         from: shown?.startDate ?? null,
         to: shown?.endDate ?? null,
         known: job.held !== undefined,
-        entries: [...detailsOf(job), ...job.entries.map(reviewEntry)],
+        entries: [
+          ...detailsOf(job, given),
+          ...job.entries.map((found) => reviewEntry(found, given)),
+        ],
       },
     ];
   });
@@ -111,7 +121,7 @@ export function reviewOf(
   stored: readonly StoredEntry[],
   given?: Given,
 ): ImportReview {
-  const groups = groupsOf(proposal.entries, stored);
+  const groups = groupsOf(proposal.entries, stored, given);
   return {
     cvs: cvsOf(proposal, given),
     contact:

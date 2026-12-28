@@ -250,12 +250,18 @@ export function Stopped({ words }: { readonly words?: string | undefined }) {
 }
 
 /** Save failed, over the review the person can save again. It stays in sight as they scroll. */
-export function SaveFailed() {
+export function SaveFailed({ given = false }: { readonly given?: boolean }) {
   const { t } = useTranslation();
   return (
     <div className="sticky top-0 z-10">
-      <Notice icon={CircleAlert} iconClass="text-danger" title={t("import.saveFailed")}>
-        <p className="text-small text-ink-muted">{t("import.saveFailedHelp")}</p>
+      <Notice
+        icon={CircleAlert}
+        iconClass="text-danger"
+        title={given ? t("import.given.saveFailed") : t("import.saveFailed")}
+      >
+        <p className="text-small text-ink-muted">
+          {given ? t("import.given.saveFailedHelp") : t("import.saveFailedHelp")}
+        </p>
       </Notice>
     </div>
   );

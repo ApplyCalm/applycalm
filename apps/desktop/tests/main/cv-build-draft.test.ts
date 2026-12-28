@@ -60,7 +60,12 @@ void test("the parts go to the import by their site, and a part taken out goes n
     ],
   });
   const [first] = draft.parts;
-  assert.ok(first);
+  const left = givenBy(withoutPart(draft, first?.id ?? ""), WORDS);
+  assert.ok(left?.kind === "page");
+  assert.deepEqual(
+    left.texts.map(({ text }) => text),
+    ["Rana /x\nsite", "Rana /b\ntwo"],
+  );
   assert.equal(givenBy(withoutPart(reads(page("/a")), "1"), WORDS), undefined);
 });
 

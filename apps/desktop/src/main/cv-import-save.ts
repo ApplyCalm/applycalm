@@ -37,8 +37,23 @@ export class NoName extends Data.TaggedError("NoName")<{}> {}
 
 const TEMPLATE = "clean-classic";
 
+/** The entries of what is saved whose end the person has to give, a job with an entry kept too. */
+function endsAsked({ groups }: ReturnType<typeof reviewOf>, keep: readonly string[]): string[] {
+  return groups.flatMap(({ entries }) => {
+    const kept = entries.some(({ id }) => keep.includes(id));
+    return entries
+      .filter((one) => one.askedEnd !== undefined)
+      .filter(({ id, type }) => keep.includes(id) || (type === "role" && kept))
+      .map(({ id }) => id);
+  });
+}
+
 /** Fails unless every choice, entry and file in `input` is one the review offered. */
-function check(input: ImportSave, proposal: ImportProposal, offered: ReturnType<typeof reviewOf>) {
+function check(
+  input: ImportSave,
+  proposal: ImportProposal,
+  offered: ReturnType<typeof reviewOf>,
+): Effect.Effect<void, ChoiceRefused> {
   for (const [field, value] of Object.entries(input.contact)) {
     // With no name anywhere, the review asked the person to write one.
     if (field === "fullName" && offered.nameMissing && value.trim() !== "") continue;
@@ -56,6 +71,10 @@ function check(input: ImportSave, proposal: ImportProposal, offered: ReturnType<
       !input.keep.includes(edit.id) || (types.get(edit.id) !== "role" && edit.title.trim() === ""),
   );
   if (badEdit !== undefined) return Effect.fail(new ChoiceRefused({ what: badEdit.id }));
+  const unended = endsAsked(offered, input.keep).find(
+    (id) => !input.ends?.some((end) => end.id === id),
+  );
+  if (unended !== undefined) return Effect.fail(new ChoiceRefused({ what: unended }));
   const files = new Set(proposal.cvs.map((cv) => cv.file));
   const unread = input.cvs.find((cv) => !files.has(cv.file));
   return unread === undefined ? Effect.void : Effect.fail(new ChoiceRefused({ what: unread.file }));
@@ -96,6 +115,10 @@ function mergedProfile(
   return Effect.succeed(profile);
 }
 
+/** The entry with its end as the person gave it, where they were asked for one. */
+const ended = (found: ProposedEntry, { ends }: ImportSave): ProposedEntry =>
+  ends?.some(({ id, now }) => id === found.id && now) ? { ...found, endDate: null } : found;
+
 const asEntry = (found: ProposedEntry, roleId: number | null): Entry => ({
   type: found.type,
   org: found.org.trim(),
@@ -116,19 +139,27 @@ function edited(found: ProposedEntry, edits: ImportSave["edits"]): ProposedEntry
   return { ...found, title, bullets: edit.bullets, skills: edit.skills };
 }
 
-/** The row of a job: My profile's, or a new one, with its own details only if the person kept them. */
-const jobRow = (job: ImportJob, { keep, edits }: ImportSave) =>
+/**
+ * The row of a job: My profile's, or a new one, with its own details only if the person kept them. Of
+ * a CV built `given` a page or answers, a job they left out is saved only for an entry kept under it.
+ */
+const jobRow = (job: ImportJob, input: ImportSave, given: boolean) =>
   Effect.gen(function* () {
     if (job.held !== undefined) return job.held.id;
     if (job.role === undefined) return null;
-    const kept = keep.includes(job.role.id)
-      ? edited(job.role, edits)
-      : { ...job.role, bullets: [], skills: [] };
-    return yield* addEntry(asEntry(kept, null));
+    const { keep, edits } = input;
+    const own = keep.includes(job.role.id);
+    if (given && !own && !job.entries.some(({ id }) => keep.includes(id))) return null;
+    const kept = own ? edited(job.role, edits) : { ...job.role, bullets: [], skills: [] };
+    return yield* addEntry(asEntry(ended(kept, input), null));
   });
 
 /** Saves each job, then each kept entry under the job the review showed it under. */
-const saveEntries = (proposal: ImportProposal, input: ImportSave, held: StoredEntry[]) =>
+const saveEntries = (
+  proposal: ImportProposal,
+  input: ImportSave,
+  { held, given }: { readonly held: StoredEntry[]; readonly given: Given | undefined },
+) =>
   Effect.gen(function* () {
     // Each agent id's row: My profile's own, or the one saved now.
     const ids = new Map<string, number>();
@@ -136,11 +167,14 @@ const saveEntries = (proposal: ImportProposal, input: ImportSave, held: StoredEn
       const before = heldAs(found, held);
       if (before !== undefined) ids.set(found.id, before.id);
     }
-    for (const job of jobsOf(proposal.entries, held)) {
-      const roleId = yield* jobRow(job, input);
+    for (const job of jobsOf(proposal.entries, held, given?.under)) {
+      const roleId = yield* jobRow(job, input, given !== undefined);
       if (job.role !== undefined && roleId !== null) ids.set(job.role.id, roleId);
       for (const found of job.entries.filter((entry) => input.keep.includes(entry.id)))
-        ids.set(found.id, yield* addEntry(asEntry(edited(found, input.edits), roleId)));
+        ids.set(
+          found.id,
+          yield* addEntry(asEntry(ended(edited(found, input.edits), input), roleId)),
+        );
     }
     return ids;
   });
@@ -263,8 +297,9 @@ export const saveImport = (proposal: ImportProposal, input: ImportSave, original
       yield* check(input, proposal, offered);
       const profile = yield* mergedProfile(before, proposal, input.contact);
       yield* saveFilledProfile(profile);
-      const ids = yield* saveEntries(proposal, input, held);
-      const joins = joinedBy(originals.given?.source);
+      const { given } = originals;
+      const ids = yield* saveEntries(proposal, input, { held, given });
+      const joins = joinedBy(given?.source);
       if (joins !== undefined) return yield* joinCv(joins, ids, held);
       const keptOut = new Set(held.filter((row) => !row.useInCvs).map((row) => row.id));
       const saved: number[] = [];

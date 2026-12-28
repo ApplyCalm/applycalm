@@ -156,6 +156,16 @@ const entryChecks = (entries: readonly ReviewEntry[], get: Fields): Checked[] =>
     ];
   });
 
+/** The kept entries whose end the person has to give, and a job with an entry kept under it. */
+const endsAsked = (review: ImportReview, keep: readonly ReviewEntry[]): string[] =>
+  review.groups.flatMap(({ entries }) => {
+    const holds = entries.some((entry) => keep.includes(entry));
+    return entries
+      .filter((entry) => entry.askedEnd !== undefined)
+      .filter((entry) => keep.includes(entry) || (entry.type === "role" && holds))
+      .map(({ id }) => id);
+  });
+
 /** What Save sends from the review's fields, or what it cannot take, by its field. */
 export function readSave(review: ImportReview, get: Fields): SaveRead {
   const cvs = review.cvs.map((cv, at) => ({
@@ -174,6 +184,10 @@ export function readSave(review: ImportReview, get: Fields): SaveRead {
     ]),
     [FIELD.fullName, review.nameMissing ? nameProblem(fullName, IMPORT_MAX.fullName) : undefined],
     ...entryChecks(edited, get),
+    ...endsAsked(review, keep).map((id): Checked => [
+      FIELD.entryEnd(id),
+      get(FIELD.entryEnd(id)) === "" ? "required" : undefined,
+    ]),
   ];
   const problems = checks.flatMap(([field, problem]) =>
     problem === undefined ? [] : [[field, problem] as const],
@@ -189,5 +203,9 @@ export function readSave(review: ImportReview, get: Fields): SaveRead {
   ]);
   const ids = keep.map((entry) => entry.id);
   const edits = editsOf(edited, get);
-  return { input: { cvs, contact, keep: ids, ...(edits.length === 0 ? {} : { edits }) } };
+  const ends = endsAsked(review, keep).map((id) => {
+    return { id, now: get(FIELD.entryEnd(id)) === "now" };
+  });
+  const more = { ...(edits.length > 0 && { edits }), ...(ends.length > 0 && { ends }) };
+  return { input: { cvs, contact, keep: ids, ...more } };
 }
