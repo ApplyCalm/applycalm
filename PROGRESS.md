@@ -2,13 +2,13 @@
 
 ## Now
 
-`main` holds Find jobs (#545 and #546), the X on every browser tab (#548), long lists of jobs read past their first page (#549), the plus that opens a tab of the person's own (#550), Your turn, one page for everything that waits for the person (#551), small repairs (#552 and #553), My profile on the phone (#554), a CV built with the agent (#555), Look again for a saved search (#556), a save that no longer blocks another one (#557), a CV file from the phone (#558), one answer for the same question in several forms (#559), the new jobs of followed employers in Find jobs (#560) Find jobs on the phone (#561) and a window of `desktop:dev` that draws the app again (#562).
+`main` holds Find jobs (#545 and #546), the X on every browser tab (#548), long lists of jobs read past their first page (#549), the plus that opens a tab of the person's own (#550), Your turn, one page for everything that waits for the person (#551), small repairs (#552 and #553), My profile on the phone (#554), a CV built with the agent (#555), Look again for a saved search (#556), a save that no longer blocks another one (#557), a CV file from the phone (#558), one answer for the same question in several forms (#559), the new jobs of followed employers in Find jobs (#560), Find jobs on the phone (#561), a window of `desktop:dev` that draws the app again (#562) and an agent picker with a Done button (#563).
 
 In work:
 
-- The agent picker says how it ends (#563, `feat/picker-done`), as the owner asked on 2026-12-28: Done, a button that stays in sight, and one row for each model. The council read it twice, and its points are fixed. Next: the checks, then the merge.
+- The release run (`fix/release-run`). It started on `main` on 2026-12-28 and publishes nothing. Next: repair what fails there, one pull request at a time.
 
-After it comes the release run.
+After it come the open boxes of the roadmap that need nothing from the owner.
 
 Only the owner can do these: ten real applications, the signing certificates, five testers, and the phone app on a real phone.
 
@@ -34,6 +34,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-28 The end-to-end test of an unreadable list of Pi's models passes again. It had stood since before a pick of Codex in one application also made Codex the usual agent, so the test sets the model it asks about again.
 - 2026-12-28 The agent picker has a Done button, never covers its own button, keeps one height, and lists Codex's own model once.
 - 2026-12-28 A new check follows every import of the app's page, file by file and into the packages, and refuses one that reaches a module of Node. The empty dev window had passed every check.
 - 2026-12-28 The window of `bun run desktop:dev` draws the app again. Since the first list of jobs in Find jobs the page loaded files of the core that write to the disk, which a build leaves out and the dev server does not. The end-to-end test of the dev build now opens the app's own page from Vite.
@@ -63,4 +64,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-28 On Your turn the shared answer that goes out is the one on show, also with Try again, nothing the person typed is lost, and the next question comes up at its top. Forms with one result share a line.
 - 2026-12-28 Your turn joins no question about the right to work, where the person works or lives, who they are, or what they write for one employer, by words of each subject in 40 languages.
 - 2026-12-28 A press on Your turn no longer lands on a row that came down as the end of the list went away.
-- 2026-12-28 Your turn asks what several forms share once and sends one answer to each employer that is ticked, with a line for each on what came of it. A press that comes with the person's own scroll is no longer dropped there.
