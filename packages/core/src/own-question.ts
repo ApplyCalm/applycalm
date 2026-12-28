@@ -1,6 +1,9 @@
 // Whether a question of a form is about that one job or about who the person is, so that its answer
 // goes to no other form (DESIGN.md, Your turn). Plain code decides it from the words alone. What is
 // in doubt counts as such a question: a name, a place or a date can stand for any of the three.
+import { dateWords } from "./own-question-dates.ts";
+import { OWN_SECRETS } from "./own-question-secrets.ts";
+import { OWN_SUBJECTS } from "./own-question-subjects.ts";
 import { OWN_WORDS } from "./own-question-words.ts";
 
 /** What is known of a job whose form asks. */
@@ -57,13 +60,13 @@ function finderOf(word: string, alone: boolean): string {
   return `${before}${text}${whole ? "(?= )" : ""}`;
 }
 
-const oneOf = (words: readonly string[]): RegExp =>
-  new RegExp(
-    words
-      .map((word) => (word.startsWith("=") ? finderOf(word.slice(1), true) : finderOf(word, false)))
-      .join("|"),
-    "u",
-  );
+/** What finds `word` as the tables of words write it (own-question-words.ts). */
+function written(word: string): string {
+  if (word.startsWith("^")) return `^ ${plain(word)}(?= )`;
+  return word.startsWith("=") ? finderOf(word.slice(1), true) : finderOf(word, false);
+}
+
+const oneOf = (words: readonly string[]): RegExp => new RegExp(words.map(written).join("|"), "u");
 
 const once = <T>(make: () => T): (() => T) => {
   let made: { readonly value: T } | undefined;
@@ -72,7 +75,17 @@ const once = <T>(make: () => T): (() => T) => {
 
 // Every language is looked for, as a posting in one can have its form in another.
 const ownWords = once(() =>
-  oneOf(Object.values(OWN_WORDS).flatMap(({ job, person }) => [...parts(job), ...parts(person)])),
+  oneOf(
+    [
+      ...Object.values(OWN_WORDS).flatMap(({ job, person }) => [job, person]),
+      ...Object.values(OWN_SUBJECTS).flatMap(({ permit, place, letter }) => [
+        permit,
+        place,
+        letter,
+      ]),
+      ...Object.values(OWN_SECRETS),
+    ].flatMap(parts),
+  ),
 );
 
 const LANGUAGES = Object.keys(OWN_WORDS);
@@ -91,20 +104,8 @@ const countries = once(() => {
   return oneOf([...new Set(names)]);
 });
 
-/** Every month's and weekday's name in each language, as "March" and "mars". */
-const dates = once(() => {
-  const days = Array.from({ length: 12 }, (_, month) => new Date(Date.UTC(2023, month, month + 1)));
-  const names = LANGUAGES.flatMap((language) =>
-    (["month", "weekday"] as const).flatMap((what) => {
-      const format = new Intl.DateTimeFormat(language, { [what]: "long", timeZone: "UTC" });
-      return days.map((day) => format.format(day));
-    }),
-  );
-  // "May" is a month and begins many questions. Its capital tells it apart inside a line.
-  return oneOf(
-    [...new Set(names)].filter((name) => plain(name) !== "may").map((name) => `=${name}`),
-  );
-});
+// "May" is a month and begins many questions. Its capital tells it apart inside a line.
+const dates = once(() => oneOf(dateWords(LANGUAGES).filter((name) => plain(name) !== "may")));
 
 const cities = once(
   () =>
@@ -150,16 +151,50 @@ function headed(words: readonly string[]): boolean {
   return long.length > 0 && long.every((word) => CAPITAL.test(word));
 }
 
+/** The codes of the currencies, as "EUR", which a form writes beside an amount. */
+const currencies = once(() => new Set(Intl.supportedValuesOf("currency")));
+
+const isNamed = (word: string): boolean =>
+  CAPITAL.test(word) &&
+  !NO_NAME.test(word) &&
+  !currencies().has(word) &&
+  !languageNames().has(word);
+
+const isCity = (word: string): boolean => cities().has(plain(word));
+
+/** What stands before a part of a question: a bracket or a quote, or any other mark. */
+const ASIDE = /[\p{Ps}\p{Pi}"]/u;
+const MARKS = /([\n.!?:;*\p{Ps}\p{Pe}\p{Pi}\p{Pf}"¿¡]+)/u;
+
+/**
+ * Whether a later part of a question opens with a name, as "(Oslo)" does. A capital alone tells it
+ * in a bracket. After another mark a sentence can begin, so there it has to stand alone or be a city.
+ */
+function opensNamed(line: string, mark: string): boolean {
+  const [first, ...rest] = wordsIn(line);
+  if (first === undefined || !isNamed(first)) return false;
+  return ASIDE.test(mark) || rest.length === 0 || isCity(first);
+}
+
+/** Whether a part of `question` after its first words opens with a name. */
+function namesLater(question: string): boolean {
+  const parted = question.split(MARKS);
+  const begins = parted.findIndex((part, at) => at % 2 === 0 && wordsIn(part).length > 0);
+  return parted.some(
+    (part, at) => at % 2 === 0 && at > begins && opensNamed(part, parted[at - 1] ?? ""),
+  );
+}
+
 /** Whether a word of `line` after its first is written as a name is. */
 function namesSome(line: string): boolean {
   const words = wordsIn(line);
   const loose = headed(words) || GERMAN.test(` ${plain(line)} `);
   return words.some((word, at) => {
-    if (at === 0 || !CAPITAL.test(word) || NO_NAME.test(word) || languageNames().has(word))
-      return false;
-    if (!loose) return true;
-    const before = words[at - 1] ?? "";
-    return WHERE.test(before) || cities().has(plain(word));
+    if (at === 0) return false;
+    const where = WHERE.test(words[at - 1] ?? "");
+    // A person can write a city in small letters too.
+    if (!isNamed(word)) return where && isCity(word);
+    return !loose || where || isCity(word);
   });
 }
 
@@ -178,13 +213,14 @@ const namesJob = (text: string, { company, role, location }: AskingJob): boolean
 
 /** Whether `question` is about one job or about who the person is. `jobs` are all that wait. */
 export function isOwnQuestion(question: string, jobs: readonly AskingJob[]): boolean {
-  const written = question.normalize("NFKC").replaceAll(/\p{Cf}/gu, "");
+  const asks = question.normalize("NFKC").replaceAll(/\p{Cf}/gu, "");
   const text = ` ${plain(question)} `;
   return (
-    ADDRESS.test(written) ||
-    YEAR_OR_DAY.test(digits(written)) ||
+    ADDRESS.test(asks) ||
+    YEAR_OR_DAY.test(digits(asks)) ||
     jobs.some((job) => namesJob(text, job)) ||
     [ownWords, dates, countries].some((words) => words().test(text)) ||
-    written.split(/[\n.!?:;*\p{Ps}\p{Pe}\p{Pi}\p{Pf}"¿¡]+/u).some(namesSome)
+    asks.split(MARKS).some(namesSome) ||
+    namesLater(asks)
   );
 }

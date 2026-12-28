@@ -6,6 +6,24 @@ import { listApplications } from "./applications.ts";
 import { waitingQuestions } from "./questions.ts";
 import { questionKey } from "./same-question.ts";
 
+/**
+ * `asked`, where only the first of several equal questions of one application joins those of others,
+ * as one answer goes to a form once. The next can join once that one has its answer.
+ */
+function onceForEach<Q extends { readonly application: number; readonly same?: string }>(
+  asked: readonly Q[],
+): readonly (Omit<Q, "same"> & { readonly same?: string })[] {
+  const joined = new Set<string>();
+  return asked.map((one) => {
+    const { same, ...alone } = one;
+    if (same === undefined) return one;
+    const key = `${String(one.application)} ${same}`;
+    if (joined.has(key)) return alone;
+    joined.add(key);
+    return one;
+  });
+}
+
 /** Every question of `applications` that waits for the person, the one asked first first. */
 export const askedQuestions = (applications: ReadonlySet<number>) =>
   Effect.gen(function* () {
@@ -29,5 +47,5 @@ export const askedQuestions = (applications: ReadonlySet<number>) =>
         }),
       ),
     );
-    return asked.flat().toSorted((a, b) => a.at.localeCompare(b.at));
+    return onceForEach(asked.flat()).toSorted((a, b) => a.at.localeCompare(b.at));
   });

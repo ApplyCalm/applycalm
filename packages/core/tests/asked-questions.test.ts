@@ -47,6 +47,27 @@ void test("the same question of two applications shares what no other question h
     );
   }));
 
+void test("two questions of one application are one form's, so the first alone joins another", () =>
+  inFolder(async (folder) => {
+    const twice = await asks(folder, NOW, [
+      { question: NOTICE },
+      { question: `${NOTICE} (required)` },
+    ]);
+    const other = await asks(folder, NOW + MINUTE, [{ question: `${NOTICE} *` }]);
+    const asked = await inStore(folder, askedQuestions(new Set([twice, other])));
+    const [first, second, third] = asked.map(({ same }) => same);
+    assert.ok(first !== undefined);
+    assert.deepEqual([second, third], [undefined, first]);
+    // Once the first has its answer, the second can join.
+    const answer = { number: 1, text: "One month", save: false };
+    await atTime(folder, NOW, answerQuestion(twice, answer));
+    const left = await inStore(folder, askedQuestions(new Set([twice, other])));
+    assert.deepEqual(
+      left.map(({ same }) => same),
+      [first, first],
+    );
+  }));
+
 void test("a question with an answer, and an application that is gone, wait no more", () =>
   inFolder(async (folder) => {
     const application = await asks(folder, NOW, [{ question: NOTICE }]);

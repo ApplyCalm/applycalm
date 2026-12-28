@@ -53,17 +53,25 @@ void test("other words, signs that count, fields, choices and languages are othe
     key("How many years of C++ do you have?"),
     key("How many years of C# do you have?"),
   );
-  assert.notEqual(key("Is a work permit required?"), key("Is a work permit?"));
+  joins("Is a car required?", "is a car  required");
+  assert.notEqual(key("Is a car required?"), key("Is a car?"));
+  joins("Do you have 1.5 years of it?", "Do you have 1.5 years of it? *");
+  const years = ["1.5", "1-5", "1/5", "15", "1 5"].map((of) =>
+    key(`Do you have ${of} years of it?`),
+  );
+  assert.equal(new Set(years).size, years.length);
   assert.notEqual(
     key("¿Cuántos años tiene de estudios?", { language: "es" }),
     key("¿Cuántos anos tiene de estudios?", { language: "es" }),
   );
   const choices = (...options: string[]) => key("What is your notice period?", { options });
   assert.notEqual(choices("One month", "Two months"), plain);
+  assert.ok(choices("One month", "Two months") !== undefined);
   assert.equal(choices("One month", "Two months"), choices("two  months", "One month"));
   assert.notEqual(choices("One month", "Two months"), choices("One month", "Three months"));
   assert.notEqual(choices("1 year", "2 years"), choices("<1 year", "2 years"));
   assert.notEqual(key("Status?", { language: "de" }), key("Status?", { language: "en" }));
+  assert.ok(key("Status?", { language: "en-GB" }) !== undefined);
   assert.equal(key("Status?", { language: "en-GB" }), key("Status?", { language: "en-US" }));
 });
 
@@ -96,9 +104,6 @@ const TOGETHER: Readonly<Record<string, readonly string[]>> = {
     "Earliest Start Date",
     "How long is your notice period?",
     "What is your highest level of education?",
-    "Do you require visa sponsorship?",
-    "Will you now or in the future require sponsorship for a work visa?",
-    "Do you have a valid work permit?",
     "Years of Experience",
     "Total years of work experience",
     "LinkedIn profile",
@@ -126,9 +131,7 @@ const TOGETHER: Readonly<Record<string, readonly string[]>> = {
     "Gehaltsvorstellung (brutto/Jahr)",
     "Haben Sie einen Führerschein?",
     "Wie viele Jahre Berufserfahrung haben Sie?",
-    "Benötigen Sie ein Visum?",
     "Welche Sprachen sprechen Sie?",
-    "Haben Sie eine gültige Arbeitserlaubnis?",
     "Sind Sie bereit zu reisen?",
     "Höchster Bildungsabschluss",
   ],
@@ -137,7 +140,6 @@ const TOGETHER: Readonly<Record<string, readonly string[]>> = {
     "Combien d'années d'expérience avez-vous ?",
     "Quelle est votre durée de préavis ?",
     "Quand pouvez-vous commencer ?",
-    "Avez-vous un permis de travail valide ?",
     "Avez-vous le permis de conduire ?",
     "Quel est votre niveau d'anglais ?",
     "Quelles langues parlez-vous ?",
@@ -149,7 +151,6 @@ const TOGETHER: Readonly<Record<string, readonly string[]>> = {
     "¿Cuándo puede empezar?",
     "¿Cuál es su disponibilidad?",
     "¿Cuántos años de experiencia tiene?",
-    "¿Tiene permiso de trabajo?",
     "¿Tiene carné de conducir?",
     "Pretensiones salariales",
     "¿Qué idiomas habla?",
@@ -167,7 +168,6 @@ const TOGETHER: Readonly<Record<string, readonly string[]>> = {
     "Qual è la Sua aspettativa salariale?",
     "Quando può iniziare?",
     "Qual è il suo preavviso?",
-    "Ha un permesso di lavoro valido?",
     "Quanti anni di esperienza ha?",
     "Ha la patente di guida?",
     "Retribuzione desiderata",
@@ -206,7 +206,6 @@ const TOGETHER: Readonly<Record<string, readonly string[]>> = {
     "ما هو الراتب المتوقع؟",
     "كم سنة من الخبرة لديك؟",
     "متى يمكنك البدء؟",
-    "هل لديك تصريح عمل ساري؟",
     "ما هي اللغات التي تتحدثها؟",
     "كم راتبك الحالي؟",
     "ما هو مستوى لغتك الإنجليزية؟",
@@ -288,8 +287,12 @@ void test("a question any form can ask joins, in each language and way of writin
       assert.ok(key(question, { language }) !== undefined, `${language}: ${question}`);
 });
 
+// The subjects have a test of their own in every language (own-question.test.ts).
 const ALONE: Readonly<Record<string, readonly string[]>> = {
   en: [
+    "Do you require visa sponsorship?",
+    "Will you now or in the future require sponsorship for a work visa?",
+    "Do you have a valid work permit?",
     "Why do you want to work at Kestrel?",
     "Why do you want to work here?",
     "Why do you want to join us?",

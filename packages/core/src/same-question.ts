@@ -1,6 +1,7 @@
 // Whether two forms ask the same question, so that one answer can go to both (DESIGN.md, Your turn).
-// Only what is certain is joined, and plain code decides it: the same words, the same kind of field,
-// the same choices and the same language.
+// Only what is certain is joined, and plain code decides it: the same words, the same choices and the
+// same language. The agent gives no choices for a field that takes several, so it counts as one for
+// free text (docs/log/next.md, 1154).
 import { OWN_WORDS } from "./own-question-words.ts";
 import { type AskingJob, isOwnQuestion, knowsLanguage } from "./own-question.ts";
 
@@ -26,7 +27,8 @@ const NEEDED_LAST = new RegExp(`[(\\[{【*|:?؟.–—\\n-]\\s*(?:${NEEDED})[\\s
 const NEEDED_FIRST = new RegExp(`^\\s*[(\\[{【*]\\s*(?:${NEEDED})\\s*[)\\]}】*:]`, "iu");
 const ARABIC_MARKS = /[\u064B-\u0652\u0670\u0640]/gu;
 // A sign that is part of a word's meaning stays, as in "C++", "C#" and "50%".
-const SIGNS = /[^\p{L}\p{M}\p{N}\p{S}#%&@]+/gu;
+// So does one between two digits, as "1.5 years" is another than "1-5 years".
+const SIGNS = /(?<=\p{N})([^\p{L}\p{M}\p{N}\s]+)(?=\p{N})|[^\p{L}\p{M}\p{N}\p{S}#%&@]+/gu;
 
 /** `question` without the form's own word that it has to be answered. */
 const withoutNote = (question: string): string =>
@@ -39,7 +41,11 @@ const withoutNote = (question: string): string =>
 
 /** The words of a form's question, without what one form writes otherwise than another. */
 const wordsOf = (question: string): string =>
-  question.replaceAll(ARABIC_MARKS, "").replaceAll(SIGNS, " ").trim().toLowerCase();
+  question
+    .replaceAll(ARABIC_MARKS, "")
+    .replaceAll(SIGNS, (_, between: string | undefined) => between ?? " ")
+    .trim()
+    .toLowerCase();
 
 /** A choice as it is compared. Its marks stay, as "<1 year" is another than "1 year". */
 export const plainChoice = (option: string): string =>
@@ -52,7 +58,8 @@ export const plainChoice = (option: string): string =>
 
 /**
  * What every form that asks this question shares, or undefined for one that stands alone: about its
- * own job, about who the person is, or in a language whose words ApplyCalm does not know. `jobs` are
+ * own job, about who the person is, about what only they fill in, or in a language whose words
+ * ApplyCalm does not know. `jobs` are
  * all whose forms ask something, as a question can name any of them.
  */
 export function questionKey(asked: FormQuestion, jobs: readonly AskingJob[]): string | undefined {
