@@ -174,6 +174,8 @@ void test("a page in a tab the person opened keeps the set, and an empty tab doe
   assert.deepEqual(keeps(), [false, false]);
   states.set(tab, { ...blank, shown: 0, tabs: [first, { ...empty, loading: true }] });
   assert.deepEqual(keeps(), [true, true], "its page is on the way, behind the one on show");
+  states.set(tab, { ...blank, shown: 0, tabs: [first, { ...empty, failed: true }] });
+  assert.deepEqual(keeps(), [true, true], "its page did not open, and the person can ask again");
   states.set(tab, { ...both, shown: 0 });
   assert.deepEqual([keeps(), ownOnShow(states, tab)], [[true, true], false]);
   tabOwners.leaveOwner(1);

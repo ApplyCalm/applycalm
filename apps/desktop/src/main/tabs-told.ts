@@ -30,9 +30,12 @@ interface Hearing {
   readonly pageClosed: (left?: number) => void;
 }
 
-/** Whether `one` is a tab the person opened that has no page yet, nor one on its way. */
-export const isBlank = ({ id, address, loading }: TabState["tabs"][number]): boolean =>
-  address === "" && loading !== true && tabOwners.isOwn(id);
+/**
+ * Whether `one` is a tab the person opened that has no page yet, nor one on its way, nor one that did
+ * not open, which they can ask for again.
+ */
+export const isBlank = ({ id, address, loading, failed }: TabState["tabs"][number]): boolean =>
+  address === "" && loading !== true && failed !== true && tabOwners.isOwn(id);
 
 /** Whether `tab` holds pages, besides its first one and empty tabs the person opened. */
 export const holdsMore = <T extends Told>(states: States<T>, tab: T): boolean =>
