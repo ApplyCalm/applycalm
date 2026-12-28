@@ -16,11 +16,12 @@ import { Notice } from "../parts/Notice.tsx";
 import { Outside } from "../parts/Outside.tsx";
 import { Page } from "../parts/Page.tsx";
 import { Words } from "../parts/Words.tsx";
-import { cvList } from "../phone.ts";
+import { cvList, link } from "../phone.ts";
 import type { Screens } from "../screens.ts";
 import { QUIET_MS, useCovers, useCvs, useHeld, useLink } from "../use.ts";
 import { useAfterInitial } from "./ApplicationRow.tsx";
 import { TooOld } from "./cv/NoCv.tsx";
+import { addWords } from "./cvs/add-words.ts";
 import { CvRow } from "./cvs/CvRow.tsx";
 import { LoadingRows } from "./LoadingRows.tsx";
 import { whyOld } from "./pinned.ts";
@@ -57,7 +58,7 @@ function List({ rows }: { readonly rows: readonly ListedCv[] }) {
       </Card>
       <Outside>
         <Words size="meta" tone="inkMuted">
-          {t("cvs.addThere")}
+          {addWords(t, link.carries("addCvOwnFile"))}
         </Words>
       </Outside>
     </>

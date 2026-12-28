@@ -62,7 +62,7 @@ interface FilePress {
   readonly kind: "file";
   readonly name: string;
   readonly mark: string;
-  /** What the CV names the file by if it has it, once only the CV tells. */
+  /** What the CV names the file by if it has it. Undefined when the phone could not tell. */
   readonly digest: string | undefined;
 }
 
@@ -133,8 +133,9 @@ function toldOfFile(
   { mark: now, file }: PhoneCv,
 ): CvTold | undefined {
   // A computer from before the digest names none, and then only the name and the change tell.
-  const same = file?.digest === undefined ? now !== mark && file?.goes : file.digest === digest;
-  const has = file?.name === name && (came === "done" || same === true);
+  const named = file?.digest !== undefined && digest !== undefined;
+  const same = named ? file.digest === digest : came === "done" || (now !== mark && file?.goes);
+  const has = file?.name === name && same === true;
   if (has && file.goes) return "fileAdded";
   if (has && now !== mark) return "fileHeld";
   // Another change took it away since, and the CV shows where that stands.
@@ -309,6 +310,12 @@ export class OpenCv {
     try {
       const { came, digest } = await file.send({ id: this.#id, mark }, picked);
       this.#fileCame({ kind: "file", name, mark, digest }, came);
+    } catch (error) {
+      // Its words can name the file, which stays out of the phone's log.
+      console.error(`A CV file was not sent (${error instanceof Error ? error.name : "unknown"}).`);
+      file.end();
+      // The CV tells whether the computer has it after all.
+      this.#fileCame({ kind: "file", name, mark, digest: undefined }, "unknown");
     } finally {
       this.#file = undefined;
       this.#way.leaves();

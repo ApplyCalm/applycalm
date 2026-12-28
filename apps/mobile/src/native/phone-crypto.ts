@@ -6,6 +6,8 @@ import {
   aesEncryptAsync,
   AESEncryptionKey,
   AESSealedData,
+  CryptoDigestAlgorithm,
+  digest,
   getRandomBytes,
 } from "expo-crypto";
 import { nobleCrypto } from "../link/noble-crypto.ts";
@@ -36,5 +38,8 @@ const open: LinkCrypto["open"] = async (key, { nonce, associated, data }) => {
     return undefined;
   }
 };
+
+export const sha256Of = async (bytes: Uint8Array): Promise<Uint8Array> =>
+  new Uint8Array(await digest(CryptoDigestAlgorithm.SHA256, new Uint8Array(bytes)));
 
 export const phoneCrypto = nobleCrypto({ randomBytes: getRandomBytes, seal, open });

@@ -15,7 +15,7 @@ import type { PageShown } from "../../../mobile/src/live/page-shown.ts";
 import { START } from "../../../mobile/src/live/typed.ts";
 import { LiveTabs } from "../../../mobile/src/live/tabs.ts";
 import { TestBox } from "../../../mobile/tests/link/test-box.ts";
-import { testCrypto } from "../../../mobile/tests/link/test-crypto.ts";
+import { testCrypto, testDigest } from "../../../mobile/tests/link/test-crypto.ts";
 import { until } from "./until.ts";
 
 export const clock: Clock = {
@@ -137,7 +137,7 @@ export async function startPhone(own: KeyPair, invite: Invite) {
   const safe = new TestBox();
   const { key, hosts, port } = invite;
   await new KeptComputer(safe).write({ ownKey: own.privateKey, key, hosts, port });
-  const link = new PhoneLink({ crypto: testCrypto, clock }, safe);
+  const link = new PhoneLink({ crypto: testCrypto, digest: testDigest, clock }, safe);
   const taps = tapsOf(link);
   const tabs = new LiveTabs(link, clock);
   const cut = new Set<number>();
