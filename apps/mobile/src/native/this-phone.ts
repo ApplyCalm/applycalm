@@ -19,5 +19,8 @@ export const phoneLanguage = (): Language => firstOf(getLocales());
 /** The same for a part that stays, as Android changes the language of an app that runs. */
 export const usePhoneLanguage = (): Language => firstOf(useLocales());
 
+/** The currency of the region the phone is set to, where it names one. */
+export const phoneCurrency = (): string | undefined => getLocales()[0]?.currencyCode ?? undefined;
+
 /** The day a week begins on here, from 0 for Sunday. Monday where the phone does not say. */
 export const firstWeekday = (): number => (getCalendars()[0]?.firstWeekday ?? 2) - 1;

@@ -10,8 +10,14 @@ export function currencyName(code: string, language: Language): string {
   return name === undefined || name === code ? code : `${name} (${code})`;
 }
 
-/** The currencies whose name or code holds what the person typed, by name. */
-export const currenciesWith = (typed: string, language: Language) =>
-  Object.keys(NAMES[language])
+/** The currencies whose name or code holds what the person typed: those of `first`, and the others by
+ * name. */
+export const currenciesWith = (typed: string, language: Language, first: readonly string[] = []) =>
+  [
+    ...new Set([
+      ...first.filter((code) => code in NAMES[language]),
+      ...Object.keys(NAMES[language]),
+    ]),
+  ]
     .map((id) => ({ id, label: currencyName(id, language) }))
     .filter(({ label }) => plain(label).includes(plain(typed)));

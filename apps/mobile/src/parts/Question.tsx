@@ -1,11 +1,15 @@
+import ChevronDown from "lucide-react-native/icons/chevron-down";
 import { ScrollView, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { useBeside } from "../theme/look.tsx";
 import { SPACE } from "../theme/tokens.ts";
 import { Button } from "./Button.tsx";
+import { Fade } from "./Fade.tsx";
+import { Icon } from "./Icon.tsx";
 import { Said } from "./Said.tsx";
 import { Sheet } from "./Sheet.tsx";
 import { SheetTitle } from "./SheetTitle.tsx";
+import { useMoreBelow } from "./use-more-below.ts";
 import { Words } from "./Words.tsx";
 
 interface QuestionProps {
@@ -17,6 +21,21 @@ interface QuestionProps {
   readonly failed?: string | undefined;
   readonly onYes: () => void;
   readonly onNo: () => void;
+}
+
+/** The sign that a sheet goes on under its edge, where its buttons are. */
+function More() {
+  return (
+    <>
+      <Fade height={SPACE.xxl * 2} on="raised" />
+      <View
+        pointerEvents="none"
+        style={{ position: "absolute", bottom: SPACE.xs, start: 0, end: 0, alignItems: "center" }}
+      >
+        <Icon icon={ChevronDown} size="alone" tone="link" />
+      </View>
+    </>
+  );
 }
 
 /** A question over the screen, before something that cannot be taken back at once. */
@@ -31,9 +50,15 @@ export function Question(props: QuestionProps) {
       <Button label={t("action.cancel")} onPress={onNo} />
     </View>
   );
+  const { more, ...reads } = useMoreBelow();
   return (
     <Sheet onClose={onNo}>
-      <ScrollView alwaysBounceVertical={false} style={{ flexGrow: 0, flexShrink: 1 }}>
+      <ScrollView
+        {...reads}
+        alwaysBounceVertical={false}
+        scrollEventThrottle={16}
+        style={{ flexGrow: 0, flexShrink: 1 }}
+      >
         <View style={{ gap: SPACE.m, padding: SPACE.xl, paddingBottom: SPACE.s }}>
           <SheetTitle>{title}</SheetTitle>
           <Words tone="inkMuted">{help}</Words>
@@ -41,6 +66,8 @@ export function Question(props: QuestionProps) {
         </View>
         {roomy ? null : buttons}
       </ScrollView>
+      {/* Without it a long question at huge text looks as if it had no buttons. */}
+      {more && !roomy ? <More /> : null}
       {roomy ? buttons : null}
     </Sheet>
   );

@@ -37,6 +37,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-28 The phone's profile stays readable at the largest text, its questions show that they go on, and its list of currencies begins with the likely ones.
 - 2026-12-28 No form of My profile, on the computer or the phone, saves over a newer version unseen: each names what it was opened on, a job's end counts as one fact, and a new row whose answer was lost is known by all it says (Next 1120 and 1122).
 - 2026-12-28 The phone's form of a CV names its way to My profile, and a question about a removal goes when the computer can't be reached.
 - 2026-12-28 The phone has My profile, opened from its CVs tab, with a form for each part and for a new row. A form that changed on the computer offers the computer's version, in the CV's form too, and asks before what was typed goes (Next 948).
@@ -66,4 +67,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-28 The browser pane names the tab the agent is in over a page of the person's own, and an empty, refused or failed page says what to do next (Next 890, the walk of the screens).
 - 2026-12-28 An archived application's browser tabs go off show as another application opens (Next 890).
 - 2026-12-28 The waiting-line tests open an application from its own row in the sidebar, no longer from the Workspace row too.
-- 2026-12-28 A form held in a tab the person opened leaves the first tab to the agent, and the tabs an archived application left stay out of a new one (Next 890, council round 2).
