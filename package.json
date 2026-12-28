@@ -22,7 +22,8 @@
     "desktop:build": "bun apps/desktop/scripts/build.ts",
     "desktop:dev": "bun apps/desktop/scripts/dev.ts",
     "desktop:e2e": "bun apps/desktop/scripts/build.ts --test && bun apps/desktop/scripts/e2e.ts",
-    "desktop:e2e:visual": "bun apps/desktop/scripts/build.ts --test && bun apps/desktop/scripts/e2e.ts measured"
+    "desktop:e2e:visual": "bun apps/desktop/scripts/build.ts --test && bun apps/desktop/scripts/e2e.ts measured",
+    "release:check": "bun apps/desktop/scripts/release-check.ts"
   },
   "devDependencies": {
     "@types/bun": "1.4.5",
