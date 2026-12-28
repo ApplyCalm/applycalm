@@ -3,7 +3,7 @@
 // place to the next, so it holds whichever of them had the job first.
 import { Clock, Context, Effect, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
-import { ApplicationStatus } from "./applications.ts";
+import { ApplicationStatus } from "./application-status.ts";
 import { jobAddress, plainAddress, sharedIn } from "./job-address.ts";
 import { nameOf, type NamedJob, samePlace } from "./same-job.ts";
 

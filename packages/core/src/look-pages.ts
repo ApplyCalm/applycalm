@@ -4,6 +4,7 @@ import { Clock, Effect, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 import { goesOnFrom, plainAddress } from "./job-address.ts";
 import { soughtIn, Wish, WISHES_MAX } from "./job-groups.ts";
+import { PageTrouble } from "./look-kinds.ts";
 import { ListGoesOn } from "./look-more.ts";
 import { SearchNotFound } from "./searches.ts";
 
@@ -16,20 +17,6 @@ export interface FoundPage {
   /** Why the page fits, in the agent's words. */
   readonly why: string;
 }
-
-/**
- * Why a page was not read as it was to be looked at again. `needsYes`: the person has not said yes
- * for lists on its site. One that asks for a password has a mark of its own.
- */
-export const PageTrouble = Schema.Literals([
-  "notOpened",
-  "noTab",
-  "unreadable",
-  "private",
-  "noList",
-  "needsYes",
-]);
-export type PageTrouble = typeof PageTrouble.Type;
 
 const StoredPage = Schema.Struct({
   id: Schema.Int,

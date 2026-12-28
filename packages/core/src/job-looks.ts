@@ -3,28 +3,15 @@
 // what its page showed, and never the agent's.
 import { Clock, Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
-import { jobsOf, keepJobs, type Line, type ReadJob } from "./found-jobs.ts";
+import { jobsOf, keepJobs, type ReadJob } from "./found-jobs.ts";
 import { Filter, soughtIn, type Verdict, Wish } from "./job-groups.ts";
 import { freshIn } from "./job-standing.ts";
+import { type Line, LookStage } from "./look-kinds.ts";
 import { ListGoesOn } from "./look-more.ts";
 import { countRead, forgetVerdicts, type PageAt, pageRead, pagesOf } from "./look-pages.ts";
 import { addSearch, SearchNotFound } from "./searches.ts";
 
-export { Line, type ReadJob } from "./found-jobs.ts";
-
-/**
- * How far a look came. `new` is one whose person has opened no page yet, `searching` one whose web
- * search is at work, and `stopped` one the person ended, or the app when it closed.
- */
-export const LookStage = Schema.Literals([
-  "new",
-  "searching",
-  "reading",
-  "judging",
-  "done",
-  "stopped",
-  "failed",
-]);
+export type { ReadJob } from "./found-jobs.ts";
 
 /** What the judging turn says of a job. */
 export interface JudgedJob {
