@@ -11,6 +11,7 @@ import { View } from "react-native";
 import { jobCvs, type Picks } from "../finds/cvs-of-jobs.ts";
 import { canPress } from "../finds/open-look.ts";
 import type { ListedCv } from "../jobs/cv-list.ts";
+import type { Connection } from "../link/phone-link.ts";
 import { Button } from "../parts/Button.tsx";
 import { Card } from "../parts/Card.tsx";
 import { Notice } from "../parts/Notice.tsx";
@@ -26,9 +27,10 @@ import { useBeside } from "../theme/look.tsx";
 import { SPACE } from "../theme/tokens.ts";
 import { type LookNow, useCvs, useLink, useLook } from "../use.ts";
 import { recipientWords } from "./finds/job-words.ts";
+import { MayBeOld, TicksGone } from "./finds/LookPinned.tsx";
 import { StartCvs } from "./finds/StartCvs.tsx";
 import { LoadingRows } from "./LoadingRows.tsx";
-import { OldBanner } from "./Unreached.tsx";
+import { Away, isOutdated, OutdatedNotice } from "./Unreached.tsx";
 
 interface How {
   readonly adjust: boolean;
@@ -88,20 +90,6 @@ function Goes({ agent }: Pick<PhoneLook, "agent">) {
   );
 }
 
-/** What each application still asks, and that nothing is sent before Submit. */
-function Asks({ many }: { readonly many: number }) {
-  const { t } = useTranslation();
-  const asks = [
-    t("findJobs.start.each", { count: many }),
-    t("findJobs.start.submit", { count: many }),
-  ];
-  return (
-    <Words size="small" tone="inkMuted">
-      {asks.join(" ")}
-    </Words>
-  );
-}
-
 /** Without a CV nothing starts, and only the computer adds one. */
 function NoCvs({ failed }: { readonly failed: boolean }) {
   const { t } = useTranslation();
@@ -135,8 +123,22 @@ function Trouble({ told }: Pick<LookNow, "told">) {
   );
 }
 
-interface FormProps {
+/** What stays over the yes: that the list may be old, and a tick its job lost meanwhile. */
+function Over({ now, connection }: OverProps) {
+  return (
+    <>
+      <MayBeOld {...{ connection }} shown={now} open={now.open} />
+      <TicksGone count={now.tickGone} open={now.open} />
+    </>
+  );
+}
+
+interface OverProps {
   readonly now: LookNow;
+  readonly connection: Connection;
+}
+
+interface FormProps extends OverProps {
   readonly look: PhoneLook;
   readonly jobs: readonly PhoneFound[];
   readonly cvs: readonly ListedCv[];
@@ -144,9 +146,8 @@ interface FormProps {
 }
 
 /** The whole yes, with Start at the bottom edge. */
-function Form({ now, look, jobs, cvs, off }: FormProps) {
+function Form({ now, connection, look, jobs, cvs, off }: FormProps) {
   const { t } = useTranslation();
-  const view = useLink();
   const [picks, setPicks] = useState<Picks>(new Map());
   const [how, setHow] = useState<How>({ adjust: true, goOn: true });
   const { agent } = look;
@@ -163,15 +164,12 @@ function Form({ now, look, jobs, cvs, off }: FormProps) {
     void open.press({ kind: "start", yes });
   };
   const isStarting = sending === "start";
-  const away = view.state === "paired" && view.connection === "away";
   // Huge text leaves no room for it over the button, so it scrolls with the page.
   const roomy = useBeside() === "row";
   const goes = <Goes agent={agent} />;
   return (
     <Page
-      pinned={
-        off && !isStarting && now.old ? <OldBanner {...{ away }} text={t("job.old")} /> : null
-      }
+      pinned={<Over {...{ now, connection }} />}
       footer={
         <View style={{ gap: SPACE.s }}>
           {/* Nobody presses Start without having it in view. */}
@@ -180,6 +178,7 @@ function Form({ now, look, jobs, cvs, off }: FormProps) {
           <Button
             kind="main"
             label={isStarting ? t("findJobs.start.starting") : t("findJobs.start.yes")}
+            busy={isStarting}
             disabled={off || agent === null}
             onPress={starts}
           />
@@ -190,6 +189,8 @@ function Form({ now, look, jobs, cvs, off }: FormProps) {
         <Words size="title" weight="bold" heading>
           {t("findJobs.start.title", { count: many, n: String(many) })}
         </Words>
+        {/* Where it is read before anything else of the yes. */}
+        <Words>{t("findJobs.start.submit", { count: many })}</Words>
         {many < 2 ? null : <Words tone="inkMuted">{t("findJobs.start.inTurn")}</Words>}
       </Outside>
       <StartCvs
@@ -199,7 +200,9 @@ function Form({ now, look, jobs, cvs, off }: FormProps) {
       <Questions {...{ many, how, off }} onChange={setHow} />
       <Outside>
         {roomy ? null : goes}
-        <Asks many={many} />
+        <Words size="small" tone="inkMuted">
+          {t("findJobs.start.each", { count: many })}
+        </Words>
       </Outside>
     </Page>
   );
@@ -209,6 +212,8 @@ function Form({ now, look, jobs, cvs, off }: FormProps) {
 export function PrepareJobs({ route, navigation }: NativeStackScreenProps<Screens, "prepareJobs">) {
   const { t } = useTranslation();
   const now = useLook(route.params.search, false);
+  const view = useLink();
+  const connection = view.state === "paired" ? view.connection : "away";
   const { rows, trouble } = useCvs();
   const { look, ticks, told } = now;
   const isOver = told?.kind === "started" || now.trouble === "gone";
@@ -221,6 +226,12 @@ export function PrepareJobs({ route, navigation }: NativeStackScreenProps<Screen
     if (isCvGone) cvList.again();
   }, [isCvGone]);
   const jobs = (look?.jobs ?? []).filter(({ id }) => ticks.some((tick) => tick.id === id));
+  if (isOutdated(connection))
+    return (
+      <Page>
+        <OutdatedNotice app={connection} />
+      </Page>
+    );
   if (look === undefined || isOver) return <Page>{null}</Page>;
   if (jobs.length === 0)
     return (
@@ -235,9 +246,15 @@ export function PrepareJobs({ route, navigation }: NativeStackScreenProps<Screen
         </Notice>
       </Page>
     );
-  if (rows === undefined && trouble === undefined)
+  if (rows === undefined && connection === "away")
     return (
       <Page>
+        <Away />
+      </Page>
+    );
+  if (rows === undefined && trouble === undefined)
+    return (
+      <Page pinned={<Over {...{ now, connection }} />}>
         <LoadingRows label={t("cvs.loading")} />
       </Page>
     );
@@ -247,5 +264,5 @@ export function PrepareJobs({ route, navigation }: NativeStackScreenProps<Screen
         <NoCvs failed={rows === undefined} />
       </Page>
     );
-  return <Form {...{ now, look, jobs }} cvs={rows} off={!canPress(now)} />;
+  return <Form {...{ now, connection, look, jobs }} cvs={rows} off={!canPress(now)} />;
 }

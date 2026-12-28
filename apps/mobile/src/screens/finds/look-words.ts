@@ -82,7 +82,34 @@ export interface Ended {
   readonly help?: string;
   /** The person goes on at the computer. */
   readonly there?: true;
+  /** The person goes on in My profile, on this phone. */
+  readonly profile?: true;
 }
+
+/** What goes on with a search: Look again here, a new web search, or the search at the computer. */
+type Next = "again" | "search" | "there";
+
+/** Look again reads the pages from before, so it is no second try at a web search. */
+const nextOf = ({ again, searched }: PhoneLook): Next =>
+  searched ? "search" : again ? "again" : "there";
+
+/** What the person does once they changed something first. */
+const thenWords = (t: TFunction, next: Next): string =>
+  next === "again"
+    ? t("finds.then.again")
+    : next === "search"
+      ? t("finds.then.search")
+      : t("finds.then.there");
+
+/** What the person does with nothing to change first. */
+const goWords = (t: TFunction, next: Next): string =>
+  next === "again"
+    ? t("finds.go.again")
+    : next === "search"
+      ? t("finds.go.search")
+      : t("finds.go.there");
+
+const thereUnless = (next: Next) => (next === "again" ? {} : { there: true as const });
 
 /** Why a phone's Look again read nothing. A later computer can send a word this phone does not know. */
 function refusedWords(t: TFunction, refused: string): Ended {
@@ -96,36 +123,127 @@ function refusedWords(t: TFunction, refused: string): Ended {
   return { title, help: t("finds.failed") };
 }
 
-function limitWords(t: TFunction, resetsAt: string | null, { now, language }: Now): string {
-  if (resetsAt === null) return t("finds.limit");
+/** When the usage limit resets, and what the person does then. */
+function limitWords(t: TFunction, { resetsAt, next }: Limit, { now, language }: Now): string {
+  if (resetsAt === null) return [t("finds.limit.unknown"), thenWords(t, next)].join(" ");
   const at = Date.parse(resetsAt);
-  if (at <= now) return t("finds.limitOver");
-  const sameDay = dayNumber(at) === dayNumber(now);
-  const when = new Intl.DateTimeFormat(LOCALE[language], {
-    hour: "numeric",
-    minute: "2-digit",
-    ...(sameDay ? {} : { day: "numeric", month: "long" }),
-  }).format(at);
-  return t("finds.limitAt", { when });
+  if (at <= now) return [t("finds.limit.over"), goWords(t, next)].join(" ");
+  const as = (style: Intl.DateTimeFormatOptions) =>
+    new Intl.DateTimeFormat(LOCALE[language], style).format(at);
+  const time = as({ hour: "numeric", minute: "2-digit" });
+  const resets =
+    dayNumber(at) === dayNumber(now)
+      ? t("finds.limit.today", { time })
+      : t("finds.limit.on", { date: as({ day: "numeric", month: "long" }), time });
+  return [resets, t("finds.kept"), thenWords(t, next)].join(" ");
+}
+
+interface Limit extends Pick<PhoneLook, "resetsAt"> {
+  readonly next: Next;
+}
+
+/** What is wrong with the AI, by the computer's own word for it (its shared/import.ts). */
+const AI_TROUBLE: ReadonlyMap<string, "signedOut" | "missing" | "setup" | "failed" | "noAnswer"> =
+  new Map([
+    ["signedOut", "signedOut"],
+    ["cliSignedOut", "signedOut"],
+    ["codexMissing", "missing"],
+    ["cliMissing", "missing"],
+    ["signInLocked", "setup"],
+    ["serverName", "setup"],
+    ["homeChanged", "setup"],
+    ["folderUnusable", "setup"],
+    ["accountFolderChanged", "setup"],
+    ["openCodeEffort", "setup"],
+    ["piEffort", "setup"],
+    ["cliEffort", "setup"],
+    ["openCodeCleanup", "failed"],
+    ["openCodeFailed", "failed"],
+    ["piFailed", "failed"],
+    ["cliFailed", "failed"],
+    ["noAnswer", "noAnswer"],
+  ]);
+
+/** Why the AI did not do its work. A later computer can send a word this phone does not know. */
+function aiWords(t: TFunction, problem: string, next: Next): Ended {
+  const trouble = AI_TROUBLE.get(problem);
+  const then = thenWords(t, next);
+  const goes = [t("finds.kept"), goWords(t, next)].join(" ");
+  const there = thereUnless(next);
+  if (trouble === "signedOut")
+    return {
+      title: t("finds.end.signedOut"),
+      help: [t("finds.end.signIn"), then].join(" "),
+      there: true,
+    };
+  if (trouble === "missing")
+    return {
+      title: t("finds.end.missing"),
+      help: [t("finds.end.missingHelp"), then].join(" "),
+      there: true,
+    };
+  if (trouble === "setup")
+    return {
+      title: t("finds.end.setup"),
+      // It is at the computer already, unless the way on is here.
+      help: [t("finds.end.setupHelp"), ...(next === "there" ? [] : [then])].join(" "),
+      there: true,
+    };
+  if (trouble === "failed")
+    return {
+      title: t("finds.end.failed"),
+      help: [goes, t("finds.end.failedHelp")].join(" "),
+      ...there,
+    };
+  if (trouble === "noAnswer") return { title: t("finds.end.noAnswer"), help: goes, ...there };
+  return { title: t("finds.end.stopped"), help: goes, ...there };
+}
+
+/** Why a web search gave no page. Only the computer searches again. */
+function searchWords(t: TFunction, look: PhoneLook): Ended | undefined {
+  const { problem } = look;
+  if (problem === "noResults")
+    return { title: t("finds.end.noResults"), help: t("finds.end.noResultsHelp"), there: true };
+  if (look.now === "noPages")
+    return { title: t("finds.noPages"), help: t("finds.noPagesHelp"), there: true };
+  const then = thenWords(t, "search");
+  if (problem === "offline")
+    return {
+      title: t("finds.end.offline"),
+      help: [t("finds.end.offlineHelp"), then].join(" "),
+      there: true,
+    };
+  if (problem === "noSearch")
+    return {
+      title: t("finds.end.noSearch"),
+      help: [t("finds.end.noSearchHelp"), then].join(" "),
+      there: true,
+    };
+  if (problem !== "searchKey") return undefined;
+  return { title: t("finds.end.searchKey"), help: t("finds.end.searchKeyHelp"), there: true };
 }
 
 /** Why the last work gave less than asked. */
 function problemWords(t: TFunction, look: PhoneLook, now: Now): Ended | undefined {
   const { problem, resetsAt } = look;
+  const next = nextOf(look);
   if (look.now === "asks")
     return { title: t("findJobs.needsYes"), help: t("finds.provider"), there: true };
-  if (problem === "usageLimit")
-    return { title: t("finds.limitTitle"), help: limitWords(t, resetsAt, now) };
-  if (problem === "noProfile")
-    return { title: t("findJobs.state.noProfileTitle"), help: t("finds.noProfile"), there: true };
+  if (problem === "usageLimit") {
+    const help = limitWords(t, { resetsAt, next }, now);
+    return { title: t("finds.limitTitle"), help, ...thereUnless(next) };
+  }
+  if (problem === "noProfile") {
+    const help = [t("finds.noProfile"), thenWords(t, next)].join(" ");
+    return { title: t("findJobs.state.noProfileTitle"), help, profile: true };
+  }
   if (problem === "noList")
     return { title: t("finds.noList"), help: t("finds.noListHelp"), there: true };
-  if (look.now === "noPages")
-    return { title: t("finds.noPages"), help: t("finds.noPagesHelp"), there: true };
-  if (look.now !== "cut") return undefined;
-  if (problem === null)
-    return { title: t("findJobs.state.stoppedTitle"), help: t("finds.stopped") };
-  return { title: t("findJobs.cutShort"), help: t("finds.cut") };
+  const ofSearch = searchWords(t, look);
+  if (ofSearch !== undefined || look.now !== "cut") return ofSearch;
+  if (problem !== null) return aiWords(t, problem, next);
+  const help = [t("finds.kept"), goWords(t, next)].join(" ");
+  return { title: t("findJobs.state.stoppedTitle"), help, ...thereUnless(next) };
 }
 
 /** Why the reading of the last list ended before its end, for no press of the person's here. */
@@ -162,6 +280,21 @@ export function newsWords(t: TFunction, look: PhoneLook): string | undefined {
       ? t("findAgain.new", { count: fresh, n: String(fresh) })
       : t("findAgain.newSoFar", { count: fresh, n: String(fresh) });
   return round.whole ? t("finds.nothingNew") : t("findAgain.noneSoFar");
+}
+
+/** How many of the new jobs are in Left out for another reason than a no, or nothing where none is. */
+export function newsOutWords(t: TFunction, look: PhoneLook): string | undefined {
+  if (newsWords(t, look) === undefined) return undefined;
+  const out = look.jobs.filter(({ fresh, no, group }) => fresh && !no && group === "out").length;
+  return out === 0 ? undefined : t("findAgain.newLeftOut", { count: out, n: String(out) });
+}
+
+/** When a web search began, as it can take minutes. */
+export function startedWords(t: TFunction, look: PhoneLook, language: Language) {
+  if (look.now !== "searching" || look.opening === true || look.lookedAt === null) return undefined;
+  const style = { hour: "numeric", minute: "2-digit" } as const;
+  const time = new Intl.DateTimeFormat(LOCALE[language], style).format(Date.parse(look.lookedAt));
+  return t("finds.startedAt", { time });
 }
 
 /** Why a page was not read, with what the person does about it. */

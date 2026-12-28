@@ -112,6 +112,7 @@ export function phoneLook(look: Stored, { opening, refused, agent }: LookNow): P
     site: pageUrl === null ? null : hostOf(pageUrl),
     lookedAt: searched ? look.searchedAt : look.lookedAt,
     ...(opening ? { opening } : {}),
+    ...(searched ? { searched } : {}),
     endedAt: look.endedAt,
     at: look.againAt,
     of: look.againOf,
@@ -124,6 +125,7 @@ export function phoneLook(look: Stored, { opening, refused, agent }: LookNow): P
     ...(lookedAgain(look) ? { round } : {}),
     again: pages.some(({ readAt }) => readAt !== null),
     missed: waits.map((page) => ({
+      id: String(page.id),
       title: page.title,
       site: opensAt(page).site,
       why: page.signIn || page.trouble === null ? "signIn" : page.trouble,

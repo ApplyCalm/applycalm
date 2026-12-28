@@ -3,7 +3,7 @@ import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { NeedsYou } from "@applycalm/core/phone-link/messages";
 import SearchCheck from "lucide-react-native/icons/search-check";
 import { useTranslation } from "react-i18next";
-import { isolated } from "../../isolated.ts";
+import { joined } from "../../isolated.ts";
 import { Card } from "../../parts/Card.tsx";
 import { AFTER_SQUARE, LinkRow, Square } from "../../parts/LinkRow.tsx";
 import type { Screens } from "../../screens.ts";
@@ -31,8 +31,11 @@ export function NewJobs({ fresh }: NewJobsProps) {
           key={search}
           strong
           mark={mark}
-          label={t("finds.inSearch", { count, n: String(count), name: isolated(name) })}
-          note={lookedWords(t, lookedAt, now)}
+          label={name}
+          note={joined(
+            [t("findAgain.waiting", { count, n: String(count) }), lookedWords(t, lookedAt, now)],
+            now.language,
+          )}
           onPress={() => navigation.navigate("foundJobs", { search })}
         />
       ))}
