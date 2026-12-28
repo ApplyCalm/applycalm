@@ -308,7 +308,7 @@ async function stop(
 ): Promise<string> {
   let ending = "";
   try {
-    // Asked for in CI alone (.github/workflows/macos.yml), since each picture takes a moment.
+    // Asked for by the release check alone (release-check.ts), since each picture takes a moment.
     if (env["APPLYCALM_E2E_PICTURES"] === "1") await keepPictures(browser, userData);
   } finally {
     ending = await closed(child, browser);

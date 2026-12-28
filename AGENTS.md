@@ -30,19 +30,22 @@ Ask every decision with your question tool (`AskUserQuestion` in Claude Code). N
 
 ## Commands
 
-| Command                      | What it does                                                                                                        |
-| :--------------------------- | :------------------------------------------------------------------------------------------------------------------ |
-| `bun install`                | Installs the packages and points git at the hooks in `.githooks/`                                                   |
-| `bun run check`              | Runs every check: format, lint, types, all tests and repository rules. CI runs it on every pull request             |
-| `bun run check:changed`      | The same quick checks, and only the tests linked to what changed. The commit hook runs it                           |
-| `bun run fmt`                | Formats every file. Run it before `bun run check`                                                                   |
-| `bun run test`               | Runs the unit tests alone                                                                                           |
-| `bun run test:speed`         | Runs the guard unit and speed tests directly                                                                        |
-| `bun run typecheck:spikes`   | Typechecks the archived Phase 0 spikes under `spikes/`                                                              |
-| `bun run desktop:build`      | Builds the desktop app into `apps/desktop/dist/pack`. `--mac`, `--win` or `--linux` makes that system's installers  |
-| `bun run desktop:dev`        | Runs the desktop app for development: the page with hot reload, and the main process restarted on change            |
-| `bun run desktop:e2e`        | Builds a test copy of the desktop app and runs its functional end-to-end tests on Electron's Node in the background |
-| `bun run desktop:e2e:visual` | Builds a test copy of the desktop app and runs the `apps/desktop/tests/e2e/measured.e2e.ts` visual regression pass  |
+| Command                      | What it does                                                                                                                             |
+| :--------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------- |
+| `bun install`                | Installs the packages and points git at the hooks in `.githooks/`                                                                        |
+| `bun run check`              | Runs every check: format, lint, types, all tests and repository rules. CI runs it on every pull request                                  |
+| `bun run check:changed`      | The same quick checks, and only the tests linked to what changed. The commit hook runs it                                                |
+| `bun run fmt`                | Formats every file. Run it before `bun run check`                                                                                        |
+| `bun run test`               | Runs the unit tests alone                                                                                                                |
+| `bun run test:speed`         | Runs the guard unit and speed tests directly                                                                                             |
+| `bun run typecheck:spikes`   | Typechecks the archived Phase 0 spikes under `spikes/`                                                                                   |
+| `bun run desktop:build`      | Builds the desktop app into `apps/desktop/dist/pack`. `--mac`, `--win` or `--linux` makes that system's installers                       |
+| `bun run desktop:dev`        | Runs the desktop app for development: the page with hot reload, and the main process restarted on change                                 |
+| `bun run desktop:e2e`        | Builds a test copy of the desktop app and runs its functional end-to-end tests on Electron's Node in the background                      |
+| `bun run desktop:e2e:visual` | Builds a test copy of the desktop app and runs the `apps/desktop/tests/e2e/measured.e2e.ts` visual regression pass                       |
+| `bun run release:check`      | Packs the installers of all three systems on this Mac, starts the Mac and Linux ones and runs the guard release suite. Publishes nothing |
+
+**Run it here, not on GitHub's machines.** The Mac tests run on this Mac, and what needs Linux runs in a Docker container on it. Before a release, `bun run release:check` packs and starts the installers and runs the guard release suite, all here. The only GitHub jobs a merge needs are the seven quick ones the branch rules name. Go on with other work while they run, and never wait for any other. The owner ordered this on 2026-12-28, after GitHub gave no Mac for hours.
 
 Work on a branch and open a pull request. The branch rules on `main` refuse a direct push, a force push and a pull request with a failing check. Merge by rebase so every commit keeps its message.
 
@@ -75,7 +78,7 @@ Each rule ends with the check that enforces it, or with "by eye". Before each co
 
 **Any site comes first.** ApplyCalm must fill the form of any website that has a job, in one general way with the agent's help. Never tie an ability to a system it knows: a playbook is a hint. Leave the open items under Next in `PROGRESS.md` until this works on real forms. Take one only when it blocks that or risks an unwanted submission, data loss or a privacy leak. The owner chose this on 2026-12-22.
 
-**Test only what changed.** Run the tests of what you touched or added and of any other system linked with it, never the whole app for one change. That is the changed unit tests, the end-to-end file of the new behaviour, and another one only when you can name the line of yours it could break: one to three files as a rule. Commit and hand over first, so that reviews start while the end-to-end tests run. The `Verified:` line names only what had run by then, and the pull request names the rest. The same goes for every sub-agent, so write it in its brief. GitHub runs every unit test and its own end-to-end set once for each pull request. The owner ordered this on 2026-12-27.
+**Test only what changed.** Run the tests of what you touched or added and of any other system linked with it, never the whole app for one change. That is the changed unit tests, the end-to-end file of the new behaviour, and another one only when you can name the line of yours it could break: one to three files as a rule. Commit and hand over first, so that reviews start while the end-to-end tests run. The `Verified:` line names only what had run by then, and the pull request names the rest. The same goes for every sub-agent, so write it in its brief. GitHub runs every unit test once for each pull request. The owner ordered this on 2026-12-27.
 
 **Keep the owner informed.** Before long work, say in a sentence or two what you plan to do. Then write a short line only when a major part begins, the plan changes or something slow starts. The owner chose this on 2026-12-22.
 

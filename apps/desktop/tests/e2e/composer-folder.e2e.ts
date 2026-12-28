@@ -99,7 +99,8 @@ void test(
       await toFitCard(page, say, { link, form });
       const field = page.locator("#composer");
       await field.fill("Please review.");
-      const row = page.locator(`a[href$="workspace/${shownId(page)}"]`);
+      // The count beside the application's name is a link of its own to the same page.
+      const row = page.locator(`a[href$="workspace/${shownId(page)}"]:not([data-sign])`);
       await dropFolder(page, row, await samples(page, userData));
       await shown(page.getByRole("dialog"), { timeout: 5000 });
       await page.getByRole("checkbox", { name: /Map.PNG/u }).click();

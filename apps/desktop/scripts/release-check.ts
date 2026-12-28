@@ -1,0 +1,155 @@
+// Runs on this Mac all that a release needs and publishes nothing: it packs the installers of the
+// three systems, starts the Mac ones here and the Linux ones in a Docker container, runs the guard
+// release suite and puts the finished files in apps/desktop/dist/release (docs/RELEASING.md).
+//   bun run release:check                everything
+//   bun run release:check v0.1.0         the same, once the tag was checked
+//   bun run release:check linux guard    these steps alone
+import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { formSuites } from "./guard-suite.ts";
+
+const desktop = join(dirname(fileURLToPath(import.meta.url)), "..");
+const repository = join(desktop, "..", "..");
+const packed = (system: string): string => join(desktop, "dist", `pack-${system}`);
+
+function run(command: string, args: readonly string[], input?: string): void {
+  const { status, signal, error } = spawnSync(command, args, {
+    cwd: repository,
+    stdio: [input === undefined ? "ignore" : "pipe", "inherit", "inherit"],
+    ...(input === undefined ? {} : { input }),
+  });
+  if (error !== undefined) throw error;
+  if (status !== 0) throw new Error(`${command} ended with ${String(status ?? signal)}.`);
+}
+
+const script = (name: string, ...args: string[]) =>
+  run(process.execPath, [join("apps", "desktop", "scripts", name), ...args]);
+
+const IMAGE = "applycalm-linux-start";
+// Ubuntu for Intel processors, as the packages are, with Bun, a screen and the libraries the
+// AppImage expects. Chromium's sandbox refuses to start as root, so the app gets a person.
+const UBUNTU = `FROM oven/bun:1.4.5@sha256:3aa040e5445efa09d75bb428a64ba50db13e2b3ac9b6b0c7f145615f62b2ee18 AS bun
+FROM ubuntu:24.04@sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690a5521a22e7904249ed82f09
+COPY --from=bun /usr/local/bin/bun /usr/local/bin/bun
+RUN apt-get update && apt-get install --yes --no-install-recommends sudo xvfb xauth libgtk-3-0t64 libnss3 libasound2t64 libgbm1
+RUN useradd --create-home person && echo "person ALL=(ALL) NOPASSWD: ALL" > /etc/sudoers.d/person
+USER person
+`;
+
+function startOnLinux(): void {
+  const platform = ["--platform", "linux/amd64"];
+  run("docker", ["build", "--quiet", ...platform, "--tag", IMAGE, "-"], UBUNTU);
+  run("docker", [
+    "run",
+    "--rm",
+    // xvfb-run waits for a signal that never reaches it as a container's first process.
+    "--init",
+    ...platform,
+    "--shm-size=1g",
+    // Docker's own filter refuses the namespaces Chromium builds its sandbox from.
+    "--security-opt=seccomp=unconfined",
+    "--env=CI=1",
+    `--volume=${repository}:/work:ro`,
+    "--workdir=/work",
+    IMAGE,
+    "xvfb-run",
+    "-a",
+    "bun",
+    "apps/desktop/scripts/start-installer.ts",
+    "apps/desktop/dist/pack-linux",
+  ]);
+}
+
+/** One line for each file of `folder`, as `shasum -a 256 -c` reads them. */
+export function checksums(folder: string): string {
+  const line = (name: string) => {
+    const sum = createHash("sha256").update(readFileSync(join(folder, name)));
+    return `${sum.digest("hex")}  ${name}\n`;
+  };
+  return readdirSync(folder).toSorted().map(line).join("");
+}
+
+function collect(): void {
+  const release = join(desktop, "dist", "release");
+  rmSync(release, { recursive: true, force: true });
+  mkdirSync(release, { recursive: true });
+  for (const folder of ["mac", "linux", "win"].map(packed)) {
+    const files = readdirSync(folder).filter((name) => /\.(dmg|zip|deb|AppImage|exe)$/.test(name));
+    for (const name of files) copyFileSync(join(folder, name), join(release, name));
+  }
+  // The photo decoder's licence asks for its source beside every copy of the app.
+  script("decoder-sources.ts", release);
+  writeFileSync(join(release, "SHA256SUMS.txt"), checksums(release));
+}
+
+const STEPS = {
+  mac: () => {
+    script("build.ts", "--mac");
+    script("start-installer.ts", packed("mac"));
+  },
+  linux: () => {
+    script("build.ts", "--linux");
+    startOnLinux();
+  },
+  // Nothing on a Mac starts a Windows app, so docs/RELEASING.md says how that is checked.
+  windows: () => script("build.ts", "--win"),
+  guard: () => {
+    script("build.ts", "--test");
+    // Each test then leaves a picture of its app as it ended, for whoever reads a failure.
+    process.env["APPLYCALM_E2E_PICTURES"] = "1";
+    script("e2e.ts", ...formSuites(join(desktop, "tests", "e2e")));
+  },
+} as const;
+
+type Step = keyof typeof STEPS;
+const isStep = (name: string): name is Step => Object.hasOwn(STEPS, name);
+const ALL = Object.keys(STEPS).filter(isStep);
+
+export interface Plan {
+  readonly tag: string | undefined;
+  readonly steps: readonly Step[];
+  /** Whether the files are put together, which only a run of every step may do. */
+  readonly whole: boolean;
+}
+
+/** What the words after the command ask for: a tag, some of the steps, or nothing for all. */
+export function planOf(args: readonly string[]): Plan {
+  const tags = args.filter((word) => /^v\d/.test(word));
+  const steps = args.filter(isStep);
+  const unknown = args.find((word) => !tags.includes(word) && !isStep(word));
+  if (unknown !== undefined)
+    throw new Error(`The release check knows no "${unknown}". It has ${ALL.join(", ")}.`);
+  if (tags.length > 1) throw new Error("A release has one tag.");
+  const [tag] = tags;
+  if (tag !== undefined && steps.length > 0) throw new Error("A tag needs every step.");
+  return steps.length === 0
+    ? { tag, steps: ALL, whole: true }
+    : { tag, steps: ALL.filter((name) => steps.includes(name)), whole: false };
+}
+
+/** Runs each of `steps`, also after one that failed, and answers the names of those that did. */
+function failedOf(steps: readonly Step[]): string[] {
+  return steps.filter((name) => {
+    const began = Date.now();
+    const minutes = () => `${((Date.now() - began) / 60_000).toFixed(1)} min`;
+    try {
+      STEPS[name]();
+      console.log(`[passed] ${name}, ${minutes()}`);
+      return false;
+    } catch (error) {
+      console.error(`[failed] ${name}, ${minutes()}:`, error);
+      return true;
+    }
+  });
+}
+
+if (import.meta.main) {
+  const { tag, steps, whole } = planOf(process.argv.slice(2));
+  if (tag !== undefined) script("release-tag.ts", tag);
+  const failed = failedOf(steps);
+  if (failed.length > 0) throw new Error(`The release check failed in ${failed.join(", ")}.`);
+  if (whole) collect();
+}

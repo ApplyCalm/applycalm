@@ -6,7 +6,7 @@
 
 In work:
 
-- The release run on `main`. It publishes nothing. The first two runs of 2026-12-28 found three old tests, which #564 and `fix/release-run-2` repair, and GitHub had no Mac for most of the second. Next: start a new run once the last repair is merged, and repair what fails there, one pull request at a time.
+- The release check on this Mac, `bun run release:check`. The owner ordered on 2026-12-28 to stop waiting for GitHub's machines, which had no free Mac for hours. It packs the three systems' installers, starts the Mac ones here and the Linux ones in Docker, runs the guard release suite and publishes nothing. Next: get it through to its end on `main` and repair what fails, one pull request at a time.
 
 After it come picking a day in the calendar a page draws (Next 1193) and the open boxes of the roadmap that need nothing from the owner.
 
@@ -34,6 +34,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-28 One command checks a release on this Mac, `bun run release:check`, as the owner no longer wants to wait for GitHub's machines. It packs the installers of all three systems, opens the Mac ones in the background with a data folder of their own and the Linux ones in a Docker container, and runs the guard release suite. The two workflows that needed a Mac at GitHub are gone. Its first run found a test of a folder dropped on the sidebar that took the application's count for its row.
 - 2026-12-28 The question about a tab beside another application's page has its end-to-end test again: a window in use stays there for a minute once its application was marked as applied (`profile-windows`).
 - 2026-12-28 The release run's test of a tab beside another application's page says what the app does since #557: an untouched window goes as the next application takes the tabs, and one the person typed in keeps them, until they move it to another profile (`profile-windows`).
 - 2026-12-28 An act that stops because a form waits as its read-only box is reached ends at once, where the app stood still before.
@@ -63,4 +64,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-28 The question about followed employers keeps its ticks when it comes again, and a look again that read no page says how many jobs of employers joined.
 - 2026-12-28 A job's standing is read in a fifth of a second where it took one or two in a big workspace. An application counts at every address of its job, a no to one opening leaves another with the same words alone, and the page of followed employers hears of an application that begins or is deleted.
 - 2026-12-28 The question about followed employers says that new jobs are compared with the profile and which pages open, a comparison says how many are new, and a failure to read the employers has Try again.
-- 2026-12-28 A no, its undo, a dismissal and a start hold for a job in every list and on the page of followed employers, whichever had it first. On a look again with pages, the jobs of employers are compared once whatever comes of the pages, and wait at a card or a Stop.

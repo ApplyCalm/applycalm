@@ -31,15 +31,16 @@ A change to what the agent may press, to its tools or to how its AI harness is l
 
 GitHub runs these jobs on every pull request. Click a failed one to read what it refused.
 
-| Job                            | What it asks for                                                                                                                                 |
-| :----------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `check`                        | Everything `bun run check` runs on your computer                                                                                                 |
-| `tests-changed`                | A change to code adds or changes a test                                                                                                          |
-| `red-check`                    | At least one changed test fails on the old code, which shows that it tests your change                                                           |
-| `coverage`                     | Each package's tests cover at least its recorded share of the code                                                                               |
-| `audit`, `dependency-review`   | No package with a known security hole                                                                                                            |
-| `secrets`, CodeQL, `workflows` | No key or password in the files, no unsafe code and no unsafe CI job                                                                             |
-| `end-to-end on macOS`          | The app still fills forms, holds a submission and hands the tab over. GitHub doesn't require it, but a maintainer reads a failure before merging |
+| Job                            | What it asks for                                                                       |
+| :----------------------------- | :------------------------------------------------------------------------------------- |
+| `check`                        | Everything `bun run check` runs on your computer                                       |
+| `tests-changed`                | A change to code adds or changes a test                                                |
+| `red-check`                    | At least one changed test fails on the old code, which shows that it tests your change |
+| `coverage`                     | Each package's tests cover at least its recorded share of the code                     |
+| `audit`, `dependency-review`   | No package with a known security hole                                                  |
+| `secrets`, CodeQL, `workflows` | No key or password in the files, no unsafe code and no unsafe CI job                   |
+
+GitHub runs no end-to-end test. Run the file of what you changed on your own computer, and say in the pull request what you ran.
 
 Some changes can't have a failing test, such as a rename or a fix to a sentence. Write a line in the pull request that starts with `Exemption:` and gives the reason. A maintainer then adds the label `refactor`, `tests-only`, `text-only` or `spike`.
 

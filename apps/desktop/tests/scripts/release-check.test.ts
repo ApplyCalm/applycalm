@@ -1,0 +1,39 @@
+import assert from "node:assert/strict";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { checksums, planOf } from "../../scripts/release-check.ts";
+
+const ALL = ["mac", "linux", "windows", "guard"];
+
+void test("a run with no words does every step and puts the files together", () => {
+  assert.deepEqual(planOf([]), { tag: undefined, steps: ALL, whole: true });
+  assert.deepEqual(planOf(["v0.1.0"]), { tag: "v0.1.0", steps: ALL, whole: true });
+});
+
+void test("a run of some steps does those alone and makes no release", () => {
+  assert.deepEqual(planOf(["guard", "linux"]), {
+    tag: undefined,
+    steps: ["linux", "guard"],
+    whole: false,
+  });
+});
+
+void test("a word it does not know, two tags or a tag for some of the steps stops the run", () => {
+  assert.throws(() => planOf(["gaurd"]), /knows no "gaurd"/);
+  assert.throws(() => planOf(["v1.0.0", "v2.0.0"]), /one tag/);
+  assert.throws(() => planOf(["v1.0.0", "guard"]), /every step/);
+});
+
+void test("each file of a release gets its checksum, in the form shasum reads", (t) => {
+  const folder = mkdtempSync(join(tmpdir(), "applycalm-sums-"));
+  t.after(() => rmSync(folder, { recursive: true, force: true }));
+  writeFileSync(join(folder, "b.zip"), "b");
+  writeFileSync(join(folder, "a.dmg"), "a");
+  assert.equal(
+    checksums(folder),
+    "ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb  a.dmg\n" +
+      "3e23e8160039594a33894f6564e1b1348bbd7a0088d42c4acb73eeaed59c009d  b.zip\n",
+  );
+});
