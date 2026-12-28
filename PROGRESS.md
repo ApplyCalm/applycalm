@@ -6,7 +6,7 @@
 
 In work:
 
-- The agent picker says how it ends (#563, `feat/picker-done`), as the owner asked on 2026-12-28: Done, a button that stays in sight, and one row for each model. The council and a design walk have read it, and their points are being fixed. Next: a second round, then the merge.
+- The agent picker says how it ends (#563, `feat/picker-done`), as the owner asked on 2026-12-28: Done, a button that stays in sight, and one row for each model. The council read it twice, and its points are fixed. Next: the checks, then the merge.
 
 After it comes the release run.
 

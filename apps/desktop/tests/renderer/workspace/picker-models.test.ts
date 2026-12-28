@@ -56,6 +56,8 @@ void test("the row of Codex's own model follows Codex, whatever was picked befor
   const follows = { account: null, model: null };
   assert.deepEqual(changeFor({ ...agent, model: "luna" }, row), follows);
   assert.deepEqual(changeFor({ ...agent, cli: "claude", model: "claude/opus" }, row), follows);
+  // Also where the same model was saved by its name, as earlier versions did.
+  assert.deepEqual(changeFor(agent, row), follows);
   // As a first fallback, or where new applications start with another agent.
   assert.deepEqual(changeFor({ ...agent, model: null }, row, undefined, true), follows);
 });

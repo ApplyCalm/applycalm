@@ -117,7 +117,9 @@ export function changeFor(
 ): Partial<Agent> | undefined {
   const latest: Picked = pending ?? agent;
   const account = setupOf(item.source.id);
-  if (selected(latest, item)) {
+  // Saved by its name, Codex's own model does not follow Codex yet.
+  const named = item.own === true && latest.model === item.value;
+  if (selected(latest, item) && !named) {
     if (!unset || pending !== undefined) return undefined;
     // Named whole, as the next click compares with this pick before Settings has it.
     if (item.kind === "account") return { account, model: agent.model };
