@@ -30,7 +30,14 @@ import {
   type Shows,
   turn,
 } from "./find-again-setup.ts";
-import { type Given, gives, judged, LIST, SITE } from "./find-flow-setup.ts";
+import { type Given, gives, judged, LIST, SITE, started } from "./find-flow-setup.ts";
+import {
+  asks,
+  following,
+  KESTREL_AT,
+  lists as listing,
+  row as rowOf,
+} from "./find-followed-setup.ts";
 
 const strict = { onExcessProperty: "error" } as const;
 const readLook = Schema.decodeUnknownSync(PhoneLook, strict);
@@ -96,6 +103,26 @@ void test(
       assert.ok(!JSON.stringify(shown).includes(`"${kept}"`), kept);
   },
 );
+
+void test("a list of followed employers comes whole, with no page to look at", LIMIT, async () => {
+  const on = await following({
+    turns: [turn(listing([rowOf(1, "Map Tester")])), turn(judged(2))],
+  });
+  const search = started(await on.flow.here(asks(on.employers.slice(0, 1))));
+  const found = await on.look(search);
+  const listed = readLooks(phoneLooks((await on.workspace(listLooks)).map(listedLook)));
+  assert.deepEqual(
+    listed.looks.map(({ site, jobs, fresh, pages }) => [site, jobs, fresh, pages]),
+    [[null, 2, 2, 0]],
+  );
+  const now = { opening: false, refused: undefined, agent: null };
+  const shown = readLook(phoneLook(found, now)) ?? assert.fail("It is there");
+  assert.deepEqual([shown.site, shown.again, shown.missed], [null, false, []]);
+  assert.deepEqual(
+    shown.jobs.map(({ sites }) => sites),
+    ["k-2", "k-1"].map((job) => [{ site: "jobs.lever.co", address: `${KESTREL_AT}/${job}` }]),
+  );
+});
 
 void test("no list is read in the middle of a yes that starts its jobs", LIMIT, async () => {
   const { read, now, workspace, search } = await withPhone({ [LIST]: [1] });

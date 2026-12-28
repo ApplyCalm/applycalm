@@ -25,7 +25,10 @@ const hostOf = (address: string): string => URL.parse(address)?.host ?? "";
 
 /** Every search as a row, less what a phone shows nowhere. */
 export const phoneLooks = (looks: readonly ListedLook[]): PhoneLooks => ({
-  looks: looks.map(({ early, ...look }) => ({ ...look, ...(early ? { early } : {}) })),
+  looks: looks.map(({ early, follows: _follows, ...look }) => ({
+    ...look,
+    ...(early ? { early } : {}),
+  })),
 });
 
 /** The searches with jobs the person has not seen. One a look is at work on is still to come. */
