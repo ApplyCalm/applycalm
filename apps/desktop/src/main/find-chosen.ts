@@ -75,12 +75,11 @@ export function startsChosen(options: ChosenOptions): Chosen {
     return { kind: "started", count };
   };
   const goesOn = async (application: number) => {
-    // Its page has the button to go on, once the person removed the phone that asked for it.
-    const still = phones.get(application);
-    if (still?.() === false) return;
+    // Taken before anything is asked, so a start of the app that knows of no phone finds it over.
     const run = await workspace(takeGoOn(application));
-    // One refused has the button on its page.
-    if (run !== undefined) await goOnAt(application, run, still);
+    const still = phones.get(application);
+    // One refused, or of a phone the person removed, has the button on its page.
+    if (run !== undefined && still?.() !== false) await goOnAt(application, run, still);
   };
   return {
     start: (chosen, asker = THE_PAGE) =>

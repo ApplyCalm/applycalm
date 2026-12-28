@@ -154,6 +154,7 @@ async function deskOn(run: Workspace, setTime: (time: number) => Promise<void>) 
     limited,
     first,
     second,
+    restarted: () => opened(run, state),
   };
 }
 
@@ -205,4 +206,15 @@ void test("the phone is asked for once more as the turn starts", () =>
     await ring();
     assert.deepEqual(state.went, []);
     await leftToPerson(run, first);
+  }));
+
+void test("a restart brings back no yes of a phone that was removed before the limit", () =>
+  desk(async ({ run, state, limited, first, restarted }) => {
+    // The person removes the phone while the agent works, and the run then ends at the limit.
+    state.allowed = false;
+    await limited(first);
+    const { chosen } = restarted();
+    await chosen.resume();
+    assert.equal(await run(limitYesOf(first)), undefined);
+    assert.deepEqual(state.failures, []);
   }));
