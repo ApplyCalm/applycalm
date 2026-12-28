@@ -7,14 +7,16 @@ import type { PickedFile } from "./cv-file.ts";
 /** A file as the phone's own code gives it (native/pick-file.ts). */
 interface OnPhone {
   /** How long the phone says it is. Android can say nothing, or too little. */
-  readonly size: () => number | null;
+  readonly size: number | undefined;
+  /** Makes the copy that `open` opens, where the phone made none for the app. */
+  readonly copy?: () => Promise<void>;
   readonly open: () => {
     /** It can give fewer than `length`, and gives none at the end. */
     readonly readBytes: (length: number) => Promise<Uint8Array>;
     readonly close: () => void;
   };
-  /** Deletes the copy an iPhone made for the app. */
-  readonly drop?: () => void;
+  /** Deletes the app's copy, or what there is of it. */
+  readonly drop: () => void;
 }
 
 /** Runs `tidies`, whose failure takes nothing from what was read. The error can name the file, so the
@@ -53,21 +55,22 @@ async function readUpTo(file: ReturnType<OnPhone["open"]>): Promise<Uint8Array |
 
 /** Reads a picked file once. Whatever comes of it, no copy of it stays with the app. */
 export async function readPicked({
-  size,
+  size = 0,
+  copy,
   open,
   drop,
 }: OnPhone): Promise<Awaited<PickedFile["reading"]>> {
   try {
-    const said = size() ?? 0;
-    if (said > CV_FILE_BYTES_MAX) return "tooBig";
+    if (size > CV_FILE_BYTES_MAX) return "tooBig";
+    await copy?.();
     const bytes = await readUpTo(open());
     // Some apps that keep files give nothing where they said there is something.
-    return bytes.length === 0 && said > 0 ? "unread" : bytes;
+    return bytes.length === 0 && size > 0 ? "unread" : bytes;
   } catch {
     // The card says that the phone could not read it, over the button that picks one again.
     return "unread";
   } finally {
-    if (drop !== undefined) tidily("The copy of a picked file was not deleted.", drop);
+    tidily("The copy of a picked file was not deleted.", drop);
   }
 }
 
@@ -84,7 +87,7 @@ function lettersOf(text: string): readonly string[] {
 }
 
 /** What the file is called on the computer: its own `name`, shorter where that is too long and with the
- * same ending, or `otherwise` where it has none. */
+ * same ending, or `otherwise` where nothing of it is left. */
 export function fileNameOf(name: string, otherwise: string): string {
   if (name.trim() === "") return otherwise;
   if (name.length <= FILE_NAME_MAX) return name;
@@ -94,5 +97,5 @@ export function fileNameOf(name: string, otherwise: string): string {
     if (short.length + letter.length + ending.length > FILE_NAME_MAX) break;
     short += letter;
   }
-  return short + ending;
+  return short === "" ? otherwise : short + ending;
 }

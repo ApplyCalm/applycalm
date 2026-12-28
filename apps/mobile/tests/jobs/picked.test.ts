@@ -9,7 +9,7 @@ import { fileNameOf, readPicked } from "../../src/jobs/picked.ts";
 function onPhone(bytes: Uint8Array, atOnce = Infinity) {
   const seen = { read: 0, closed: 0, dropped: 0 };
   const file = {
-    size: (): number | null => bytes.length,
+    size: bytes.length as number | undefined,
     open: () => ({
       readBytes: async (length: number) => {
         const part = bytes.subarray(seen.read, seen.read + Math.min(length, atOnce));
@@ -28,7 +28,8 @@ function onPhone(bytes: Uint8Array, atOnce = Infinity) {
 }
 const BYTES = Uint8Array.from({ length: 1000 }, (_, at) => at % 251);
 const TIDY = { closed: 1, dropped: 1 };
-const tooLong = () => CV_FILE_BYTES_MAX + 1;
+const cloudIsAway = () => Promise.reject(new Error("The cloud is away"));
+const noCopy = () => assert.fail("No copy is made");
 const breaks = () => {
   throw new Error("Rana.pdf can't be removed");
 };
@@ -40,9 +41,9 @@ void test("a file is read whole, however little each read gives, and its copy go
 });
 
 void test("no more of a file is read than tells that it is too large, whatever its size says", async () => {
-  for (const said of [null, 5]) {
+  for (const size of [undefined, 5]) {
     const { file, seen } = onPhone(new Uint8Array(CV_FILE_BYTES_MAX * 2), 4_000_000);
-    assert.equal(await readPicked({ ...file, size: () => said }), "tooBig");
+    assert.equal(await readPicked({ ...file, size }), "tooBig");
     assert.deepEqual(seen, { read: CV_FILE_BYTES_MAX + 1, ...TIDY });
   }
   const { file, seen } = onPhone(new Uint8Array(CV_FILE_BYTES_MAX + 1));
@@ -57,7 +58,10 @@ void test("a copy that can't be deleted takes nothing from what was read, and is
   try {
     const { file } = onPhone(BYTES);
     assert.deepEqual(await readPicked({ ...file, drop: breaks }), BYTES);
-    assert.equal(await readPicked({ ...file, size: tooLong, drop: breaks }), "tooBig");
+    assert.equal(
+      await readPicked({ ...file, size: CV_FILE_BYTES_MAX + 1, drop: breaks }),
+      "tooBig",
+    );
     const open = () => ({ ...onPhone(BYTES).file.open(), close: breaks });
     assert.deepEqual(await readPicked({ ...file, open }), BYTES);
     // The log of the phone gets no name of a file.
@@ -76,8 +80,25 @@ void test("a file the phone can't read is told as such, closed and deleted", asy
   assert.deepEqual(seen, { read: 0, ...TIDY });
   assert.equal(await readPicked({ ...file, open: breaks }), "unread");
   // It says that it has something, and gives nothing.
-  assert.equal(await readPicked({ ...onPhone(new Uint8Array()).file, size: () => 9 }), "unread");
+  assert.equal(await readPicked({ ...onPhone(new Uint8Array()).file, size: 9 }), "unread");
   assert.deepEqual(await readPicked(onPhone(new Uint8Array()).file), new Uint8Array());
+});
+
+void test("a file that another app hands over is copied first, and the copy always goes", async () => {
+  const { file, seen } = onPhone(BYTES);
+  const copied = Promise.withResolvers<void>();
+  const reading = readPicked({ ...file, copy: () => copied.promise });
+  await Promise.resolve();
+  // It can take a while to come from a cloud, and nothing is there to open before.
+  assert.deepEqual(seen, { read: 0, closed: 0, dropped: 0 });
+  copied.resolve();
+  assert.deepEqual(await reading, BYTES);
+  assert.deepEqual(seen, { read: 1000, ...TIDY });
+  const failed = onPhone(BYTES);
+  assert.equal(await readPicked({ ...failed.file, copy: cloudIsAway }), "unread");
+  assert.deepEqual(failed.seen, { read: 0, closed: 0, dropped: 1 });
+  // One that says it is too large is not fetched at all.
+  assert.equal(await readPicked({ ...file, size: CV_FILE_BYTES_MAX + 1, copy: noCopy }), "tooBig");
 });
 
 void test("a name is as the person gave it while the computer takes it", () => {
@@ -90,6 +111,8 @@ void test("a name is as the person gave it while the computer takes it", () => {
 void test("a longer name keeps its ending, and no letter of it is cut in two", () => {
   assert.equal(fileNameOf(`${"a".repeat(300)}.docx`, "My CV"), `${"a".repeat(250)}.docx`);
   assert.equal(fileNameOf("a".repeat(300), "My CV"), "a".repeat(FILE_NAME_MAX));
+  // Its first letter alone is longer than a name may be.
+  assert.equal(fileNameOf(`e${"\u0301".repeat(300)}.pdf`, "My CV"), "My CV");
   // Each takes more than one place, and one of them would lie across the limit.
   for (const letter of ["😀", "e\u0301", "ب\u0651\u064E", "👩\u200d💻"]) {
     const name = fileNameOf(`a${letter.repeat(200)}.pdf`, "My CV");
