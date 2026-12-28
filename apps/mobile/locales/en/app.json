@@ -678,7 +678,7 @@
       "notKept": "Your computer did not add this file. Choose it again.",
       "held": "Your computer has {{file}}, but employers get ApplyCalm’s PDF, because this CV changed after that. You can choose your file under File employers get.",
       "other": "Your file {{file}} is on its way to another CV. Choose one here after that.",
-      "asIs": "Employers get this file as it is. This CV and My profile stay as they are.",
+      "asIs": "A file you add here goes to employers as it is. This CV and My profile stay the same.",
       "unnamed": "My CV"
     }
   },
