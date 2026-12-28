@@ -12,12 +12,11 @@ import {
   keepAsked,
   keepJobs,
   keepProblem,
-  listEmployers,
   type ListProblem,
-  putJobBack,
+  newJob,
   stopFollowing,
   type StoredEmployer,
-  takeJob,
+  storedEmployers,
 } from "@applycalm/core/followed-employers";
 import { Effect } from "effect";
 import type { FollowState, StartFoundResult } from "../shared/scout.ts";
@@ -126,7 +125,7 @@ const employerIn =
   async (addresses: readonly string[]) => {
     const board = addresses.map((each) => boardAt(stands.from(each))).find((each) => each);
     if (board === undefined) return undefined;
-    const all = await workspace(listEmployers);
+    const all = await workspace(storedEmployers);
     return { board, followed: all.some((each) => listKey(each) === listKey(board)) };
   };
 
@@ -136,22 +135,27 @@ const stateOf = (employer: { readonly followed: boolean } | undefined): FollowSt
 };
 
 /** Starts an application on a new job, once however often it is pressed. */
-const startsFound =
-  ({ workspace, start, changed }: JobScoutOptions, stands: ReturnType<typeof standsAt>) =>
-  async (id: number): Promise<StartFoundResult> => {
-    const job = await workspace(takeJob(id));
-    if (job === undefined) return { kind: "gone" };
+function startsFound(
+  { workspace, start, changed }: JobScoutOptions,
+  stands: ReturnType<typeof standsAt>,
+) {
+  // The jobs whose application is being made. From then on it tells itself that they are started.
+  const making = new Set<number>();
+  return async (id: number): Promise<StartFoundResult> => {
+    if (making.has(id)) return { kind: "gone" };
+    making.add(id);
     try {
+      const job = await workspace(newJob(id));
+      if (job === undefined) return { kind: "gone" };
       const started = await start(stands.to(jobPage(job, job.job)), { roleTitle: job.title });
       if (started.kind !== "started") throw new Error("A found job's address is no link");
       return { kind: "started", application: String(started.application) };
-    } catch (error) {
-      await workspace(putJobBack(id));
-      throw error;
     } finally {
+      making.delete(id);
       changed();
     }
   };
+}
 
 export function jobScout(options: JobScoutOptions): JobScout {
   const { workspace, changed } = options;
@@ -195,7 +199,7 @@ export function jobScout(options: JobScoutOptions): JobScout {
       return follow({ ...board, name: company.trim() || nameOf(board), words: "" });
     },
     stop: async (id) => {
-      const employer = (await workspace(listEmployers)).find((each) => each.id === id);
+      const employer = (await workspace(storedEmployers)).find((each) => each.id === id);
       // A second press finds it stopped, which is what it asks for.
       const gone = Effect.catchTag(stopFollowing(id), "EmployerNotFound", () => Effect.void);
       await workspace(gone);

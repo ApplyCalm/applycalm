@@ -8,7 +8,7 @@ import {
   keepFacts,
 } from "@applycalm/core/followed-looks";
 import { keepJobs } from "@applycalm/core/found-jobs";
-import { lookOf, type ReadJob } from "@applycalm/core/job-looks";
+import { lookOf, type ReadJob, toJudge } from "@applycalm/core/job-looks";
 import type { LookHere, LookStarted } from "../shared/find-jobs.ts";
 import type { FindFlowOptions } from "./find-flow.ts";
 import { refused } from "./find-here.ts";
@@ -116,11 +116,24 @@ async function chosen(options: Options, { employers, to }: Followed) {
   return { jobs: await toCompare(employers.map(Number)) };
 }
 
+/**
+ * The jobs of the list that nobody judged yet and that are none of `jobs`. A comparison that stopped
+ * left them, for employers and an AI this press may not name, and the list has a press for them.
+ */
+async function leftBefore({ workspace }: Options, search: number, jobs: readonly ReadJob[]) {
+  const named = new Set(jobs.map(({ address }) => address));
+  const others = (await workspace(toJudge(search))).filter(
+    ({ address, places }) =>
+      ![address, ...places.map((place) => place.address)].some((at) => named.has(at)),
+  );
+  return new Set(others.map(({ id }) => id));
+}
+
 /** Puts them in their list, and gives what is left to do from there on. */
 export async function beginsFollowed(
   options: Options,
   { wishes, followed }: { readonly wishes: readonly string[]; readonly followed: Followed },
-  judgesIn: (search: number) => Rest,
+  judgesIn: (search: number, left: ReadonlySet<number>) => Rest,
 ): Promise<LookStarted | Begins> {
   const { workspace } = options;
   const chose = await chosen(options, followed);
@@ -129,7 +142,8 @@ export async function beginsFollowed(
   const search = await workspace(ensureFollowedLook(followed.name, wishes));
   const found = await workspace(beginFollowed(search, chose.jobs));
   options.followedChanged();
-  const compares = comparesJobs(options, search, chose.jobs, judgesIn(search));
+  const left = await leftBefore(options, search, chose.jobs);
+  const compares = comparesJobs(options, search, chose.jobs, judgesIn(search, left));
   const rest: Rest = async (how) => {
     const ended = await compares(how);
     return found === 0 && ended.stage === "done" ? { stage: "done", problem: "nothingNew" } : ended;
@@ -160,11 +174,13 @@ export async function joinsFollowed(
     throw new Error("Jobs of followed employers go into their own list alone");
   const chose = await chosen(options, followed);
   if ("kind" in chose) return chose;
-  const { jobs } = chose;
-  if (jobs.length === 0) return { judges, joins: false };
+  if (chose.jobs.length === 0) return { judges, joins: false };
   return {
     joins: true,
     judges: async (how) => {
+      // One that a page gave meanwhile has what the page said, and was read there.
+      const { notYet } = followedJobs(workspace, options.standIn);
+      const jobs = await notYet(chose.jobs);
       await workspace(countMore(search, await workspace(keepJobs(search, jobs))));
       changed();
       followedChanged();

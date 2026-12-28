@@ -2,6 +2,7 @@
 // (T3_FEATURES §1). `searchApplications` in threads.ts is the search box, another thing.
 import { Data, Effect, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
+import { keepRefused } from "./job-standing.ts";
 import { ensureApplication } from "./threads.ts";
 
 export class SearchNotFound extends Data.TaggedError("SearchNotFound")<{ readonly id: number }> {
@@ -97,6 +98,7 @@ export const removeSearch = (id: number) =>
     const sql = yield* SqlClient.SqlClient;
     const removing = Effect.gen(function* () {
       yield* ensureSearch(id);
+      yield* keepRefused(id);
       yield* sql`UPDATE thread_state SET search_id = NULL WHERE search_id = ${id}`;
       yield* sql`DELETE FROM search_agents WHERE search_id = ${id}`;
       yield* sql`DELETE FROM job_places WHERE search_id = ${id}`;

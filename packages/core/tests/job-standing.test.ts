@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Effect } from "effect";
-import type { SqlClient } from "effect/sql";
+import { SqlClient } from "effect/sql";
 import { addApplication } from "../src/applications.ts";
 import {
   dismissJob,
@@ -13,7 +13,7 @@ import {
   listEmployers,
   newPostings,
   stopFollowing,
-  takeJob,
+  newJob,
 } from "../src/followed-employers.ts";
 import { beginFollowed, ensureFollowedLook } from "../src/followed-looks.ts";
 import { addLook, beginRead, keepRead, listLooks, lookOf, toStart } from "../src/job-looks.ts";
@@ -32,7 +32,7 @@ const FORM = "https://jobs.lever.example/Kestrel-Maps/k-1/apply";
 function placeOf(address: string): string | undefined {
   const { host, pathname } = new URL(address);
   const [board = "", job] = pathname.split("/").slice(1);
-  if (host !== "jobs.lever.example" || job === undefined) return undefined;
+  if (!host.endsWith("lever.example") || job === undefined) return undefined;
   return keyOf({ system: "lever", board, job });
 }
 const on = <A, E>(folder: string, effect: Effect.Effect<A, E, SqlClient.SqlClient>) =>
@@ -115,7 +115,7 @@ void test("a no in a list holds for a job the employer's list gives only later, 
     await on(folder, keepJobs(employer, [EDITOR]));
     assert.deepEqual(await newOnes(folder), []);
     assert.deepEqual(await on(folder, newPostings), []);
-    assert.equal(await on(folder, takeJob(1)), undefined);
+    assert.equal(await on(folder, newJob(1)), undefined);
     await on(folder, removeSearch(search));
     assert.deepEqual(await newOnes(folder), []);
   }));
@@ -151,7 +151,7 @@ void test("a job with an application is started under every address of it, whoev
       assert.deepEqual(await on(folder, toStart(search, [row?.id ?? 0])), []);
     }
     assert.deepEqual(await newOnes(folder), []);
-    assert.equal(await on(folder, takeJob(1)), undefined);
+    assert.equal(await on(folder, newJob(1)), undefined);
   }));
 
 void test("two addresses of one job on an employer's system are one row", () =>
@@ -163,6 +163,7 @@ void test("two addresses of one job on an employer's system are one row", () =>
     assert.equal(others.length, 0);
   }));
 
+const boardAt = (job: number) => `https://board.example.com/${String(job)}`;
 const NAMED = { company: "Kestrel Maps", place: "Berlin" };
 
 void test("a followed job that joins a refused or an applied row is so on the employers' page", () =>
@@ -189,20 +190,81 @@ void test("a followed job that joins a refused or an applied row is so on the em
     assert.deepEqual(await newOnes(folder), []);
   }));
 
-void test("a repost under a new id stays refused, though the AI read the pay of the first", () =>
+void test("a job applied to on a job site is started by its employer's address alone, in every list", () =>
   inFolder(async (folder) => {
-    const { search } = await listWith(folder, [jobAt(PAGE, { ...NAMED, pay: "€60,000" })]);
+    const board = "https://board.example.com/1";
+    const both = await listWith(folder, [jobAt(board, NAMED), jobAt(PAGE, NAMED)]);
+    assert.equal(both.fresh, 1);
+    // Another list has the employer's address, and says nothing of whose job it is.
+    const other = await listWith(folder, [jobAt(FORM)]);
+    const application = await applies(folder, board);
+    const [row] = await rowsOf(folder, other.search);
+    assert.deepEqual([row?.application, row?.came], [application, "in_progress"]);
+    assert.deepEqual(await on(folder, toStart(other.search, [row?.id ?? 0])), []);
+    const employer = await follows(folder);
+    await on(folder, keepJobs(employer, [EDITOR]));
+    assert.deepEqual(await newOnes(folder), []);
+  }));
+
+void test("a no to a job leaves its employer's other opening with the same words alone", () =>
+  inFolder(async (folder) => {
+    const employer = await follows(folder);
+    const second = { ...EDITOR, job: "k-2" };
+    await on(folder, keepJobs(employer, [EDITOR, second]));
+    // The system shows the other one on the same host or on another of its own.
+    for (const host of ["jobs", "boards"]) {
+      const { search } = await listWith(folder, [jobAt(PAGE, NAMED)]);
+      const [first] = await rowsOf(folder, search);
+      assert.ok(first !== undefined);
+      await on(folder, sayNo(search, first.id, true));
+      const other = jobAt(`https://${host}.lever.example/kestrel-maps/k-2`, NAMED);
+      assert.equal(await readsInto(folder, search, [other]), 1);
+      assert.deepEqual(await refusedIn(folder, search), [true, false]);
+    }
+    assert.deepEqual(
+      (await on(folder, newPostings)).map(({ job }) => job),
+      ["k-2"],
+    );
+  }));
+
+void test("a job site's repost stays refused, though the AI read the pay of the first", () =>
+  inFolder(async (folder) => {
+    const { search } = await listWith(folder, [jobAt(boardAt(1), { ...NAMED, pay: "€60,000" })]);
     await on(folder, sayNo(search, 1, true));
-    const anew = jobAt("https://jobs.lever.example/kestrel-maps/k-9", NAMED);
-    assert.equal(await on(folder, beginFollowed(search, [anew])), 0);
+    assert.equal(await readsInto(folder, search, [jobAt(boardAt(2), NAMED)]), 0);
     assert.deepEqual(await refusedIn(folder, search), [true]);
-    // It is refused in every other list too, as its place is.
-    const other = await listWith(folder, [jobAt(anew.address)]);
-    assert.deepEqual(await refusedIn(folder, other.search), [true]);
     // One whose page says another pay is a new job.
-    const better = jobAt("https://jobs.lever.example/kestrel-maps/k-10", {
-      ...NAMED,
-      pay: "€90,000",
+    assert.equal(
+      await readsInto(folder, search, [jobAt(boardAt(3), { ...NAMED, pay: "€90,000" })]),
+      1,
+    );
+  }));
+
+void test("a no from before the app kept places outlives its list", () =>
+  inFolder(async (folder) => {
+    const { search } = await listWith(folder, [jobAt(PAGE)]);
+    await on(folder, sayNo(search, 1, true));
+    const forgets = Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* sql`DELETE FROM refused_jobs`;
     });
-    assert.equal(await readsInto(folder, search, [better]), 1);
+    await on(folder, forgets);
+    await on(folder, removeSearch(search));
+    const later = await listWith(folder, [jobAt(FORM)]);
+    assert.deepEqual(await refusedIn(folder, later.search), [true]);
+  }));
+
+void test("a job is new again once its application is deleted, as it is in the lists", () =>
+  inFolder(async (folder) => {
+    const employer = await follows(folder);
+    await on(folder, keepJobs(employer, [EDITOR]));
+    assert.equal((await on(folder, newJob(1)))?.job, "k-1");
+    const application = await applies(folder, PAGE);
+    assert.equal(await on(folder, newJob(1)), undefined);
+    const deletes = Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* sql`DELETE FROM applications WHERE id = ${application}`;
+    });
+    await on(folder, deletes);
+    assert.equal((await newOnes(folder)).length, 1);
   }));

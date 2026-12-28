@@ -20,6 +20,17 @@ export const PlaceOf = Context.Reference<(address: string) => string | undefined
   { defaultValue: () => () => undefined },
 );
 
+/** What an application says of which job it is, as one text, or that there is no such application. */
+export const jobSaid = (application: number) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const rows = yield* sql`
+      SELECT source_url, apply_url, company, role_title, location FROM applications
+      WHERE id = ${application}
+    `;
+    return JSON.stringify(rows);
+  });
+
 const hostOf = (address: string): string => URL.parse(address)?.host ?? address;
 
 const Applied = Schema.Struct({
@@ -31,6 +42,15 @@ const Applied = Schema.Struct({
   place: Schema.String,
   status: ApplicationStatus,
 });
+
+/** An address up to what a site adds to its page, which one job's addresses share. */
+const pageOf = (address: string): string => address.split(/[?#]/u, 1)[0]?.toLowerCase() ?? address;
+
+/** Keeps the addresses on a page of `pages`, as no other is one of theirs and a list holds thousands. */
+const onPagesOf = (pages: readonly string[]) => {
+  const own = new Set(pages.map(pageOf));
+  return (address: string): boolean => own.has(pageOf(address));
+};
 
 /**
  * Finds what `rows` hold for an address, the last of them where several do. A link the person pasted
@@ -64,9 +84,11 @@ const applied = Effect.gen(function* () {
   });
   const applications = yield* list();
   if (applications.every(({ place, link }) => place !== "" || link === null)) return applications;
-  const said = yield* sql<{ readonly address: string; readonly place: string }>`
+  const placed = yield* sql<{ readonly address: string; readonly place: string }>`
     SELECT address, place FROM found_jobs WHERE place <> '' ORDER BY id DESC
   `;
+  const isTheirs = onPagesOf(applications.flatMap(({ link }) => link ?? []));
+  const said = placed.filter(({ address }) => isTheirs(address));
   const placeAt = byAddress(
     said.map(({ address, place }) => [address, place]),
     sharedIn(said.map(({ address }) => address)),
@@ -91,24 +113,22 @@ export const addressesOf = ({ address, places }: Met): readonly string[] => [
 export const onOtherSites = (one: readonly string[], other: readonly string[]): boolean =>
   new Set(one.map(hostOf)).isDisjointFrom(new Set(other.map(hostOf)));
 
+type Applied = typeof Applied.Type;
+type Places = ReadonlyMap<string, number>;
+
 /**
- * Finds the latest application of a job, by its addresses, by its place on its employer's system, or
- * else by its words on another site, or nothing.
+ * Finds the latest of `applications` for a job, by its addresses, by its place on its employer's
+ * system, or else by its words on another site, or nothing. `jobs` are those it is asked for.
  */
-export const appliedTo = (jobs: readonly Met[]) =>
-  Effect.gen(function* () {
-    const applications = yield* applied;
+const finderIn =
+  (applications: readonly Applied[], jobs: readonly Met[]) =>
+  (placed: Places, placeOf: (address: string) => string | undefined) => {
+    const isTheirs = onPagesOf(applications.flatMap(({ addresses }) => addresses));
     const at = byAddress(
       applications.flatMap(({ id, addresses }) =>
         addresses.map((address) => [address, id] as const),
       ),
-      sharedIn(jobs.flatMap(addressesOf)),
-    );
-    const placeOf = yield* PlaceOf;
-    const placed = new Map(
-      applications.flatMap(({ id, addresses }) =>
-        addresses.map((address) => [placeOf(address), id] as const),
-      ),
+      sharedIn(jobs.flatMap(addressesOf).filter(isTheirs)),
     );
     const byPlace = (address: string) => {
       const place = placeOf(address);
@@ -118,7 +138,9 @@ export const appliedTo = (jobs: readonly Met[]) =>
     const byId = new Map(applications.map((each) => [each.id, each]));
     return (job: Met) => {
       const own = addressesOf(job);
-      const known = own.flatMap((address) => [at(address) ?? [], byPlace(address) ?? []].flat());
+      const known = own.flatMap((address) =>
+        [(isTheirs(address) ? at(address) : undefined) ?? [], byPlace(address) ?? []].flat(),
+      );
       if (known.length > 0) return byId.get(Math.max(...known));
       const name = nameOf(job);
       const named = name === undefined ? [] : (byName.get(name) ?? []);
@@ -126,29 +148,66 @@ export const appliedTo = (jobs: readonly Met[]) =>
         ({ place, addresses }) => samePlace(job.place, place) && onOtherSites(addresses, own),
       );
     };
+  };
+
+/**
+ * The place of every job that has one of `applications`, with the latest: where the application is,
+ * and every other place a list met that job at.
+ */
+const placesApplied = (applications: readonly Applied[]) =>
+  Effect.gen(function* () {
+    const placeOf = yield* PlaceOf;
+    const placesOf = (addresses: readonly string[]) =>
+      addresses.flatMap((address) => placeOf(address) ?? []);
+    const own = new Map(
+      applications.flatMap(({ id, addresses }) =>
+        placesOf(addresses).map((place) => [place, id] as const),
+      ),
+    );
+    if (applications.length === 0) return own;
+    const rows = (yield* everyRow).filter((row) => placesOf(addressesOf(row)).length > 0);
+    const applicationOf = finderIn(applications, rows)(own, placeOf);
+    const all = new Map(own);
+    for (const row of rows) {
+      const id = applicationOf(row)?.id;
+      if (id === undefined) continue;
+      for (const place of placesOf(addressesOf(row)))
+        all.set(place, Math.max(id, all.get(place) ?? 0));
+    }
+    return all;
+  });
+
+/** Finds the latest application of each of `jobs`, or nothing. */
+export const appliedTo = (jobs: readonly Met[]) =>
+  Effect.gen(function* () {
+    const applications = yield* applied;
+    const placeOf = yield* PlaceOf;
+    return finderIn(applications, jobs)(yield* placesApplied(applications), placeOf);
   });
 
 /** Every address the jobs of a list were met at. */
 export const allAddresses = (jobs: readonly Met[]): ReadonlySet<string> =>
   new Set(jobs.flatMap(addressesOf));
 
-/** Every address of the jobs the person said no to in a list. */
-const refusedAddresses = Effect.gen(function* () {
-  const sql = yield* SqlClient.SqlClient;
-  const rows = yield* sql<{ readonly address: string }>`
-    SELECT address FROM found_jobs WHERE said_no_at IS NOT NULL
-    UNION SELECT p.address FROM job_places p JOIN found_jobs f ON f.id = p.job_id
-      WHERE f.said_no_at IS NOT NULL
-  `;
-  return rows.map(({ address }) => address);
-});
+/** Every address of the jobs the person said no to in a list, or in that of `search` alone. */
+const refusedAddresses = (search?: number) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const own = search === undefined ? sql`1` : sql`f.search_id = ${search}`;
+    const rows = yield* sql<{ readonly address: string }>`
+      SELECT f.address FROM found_jobs f WHERE f.said_no_at IS NOT NULL AND ${own}
+      UNION SELECT p.address FROM job_places p JOIN found_jobs f ON f.id = p.job_id
+        WHERE f.said_no_at IS NOT NULL AND ${own}
+    `;
+    return rows.map(({ address }) => address);
+  });
 
 /** The places of the jobs they said no to anywhere. */
 const refusedPlaces = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const placeOf = yield* PlaceOf;
   const kept = yield* sql<{ readonly place: string }>`SELECT place FROM refused_jobs`;
-  const inLists = (yield* refusedAddresses).flatMap((address) => placeOf(address) ?? []);
+  const inLists = (yield* refusedAddresses()).flatMap((address) => placeOf(address) ?? []);
   return new Set([...kept.map(({ place }) => place), ...inLists]);
 });
 
@@ -178,6 +237,9 @@ const placesAt = (addresses: readonly string[]) =>
 export const refuseAt = (addresses: readonly string[]) =>
   Effect.flatMap(placesAt(addresses), refuse);
 
+/** Keeps each no of the list of `search`, which is about to go, by the place of its job. */
+export const keepRefused = (search: number) => Effect.flatMap(refusedAddresses(search), refuseAt);
+
 const Row = Schema.Struct({
   id: Schema.Int,
   search: Schema.Int,
@@ -190,22 +252,25 @@ const Row = Schema.Struct({
   fresh: Schema.BooleanFromBit,
 });
 
-/** Every job of every list, with no more than what tells whose it is. */
-const everyRow = Effect.gen(function* () {
-  const sql = yield* SqlClient.SqlClient;
-  const list = SqlSchema.findAll({
-    Request: Schema.Void,
-    Result: Row,
-    execute: () => sql`
+/** The jobs of every list, or job `id` alone, with no more than what tells whose each is. */
+const rowsOf = (id?: number) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const own = id === undefined ? sql`1` : sql`f.id = ${id}`;
+    const list = SqlSchema.findAll({
+      Request: Schema.Void,
+      Result: Row,
+      execute: () => sql`
       SELECT f.id, f.search_id AS search, f.address, f.title, f.company, f.place,
         (SELECT json_group_array(json_object('address', p.address)) FROM job_places p
-          WHERE p.job_id = f.id) AS others,
+          WHERE p.search_id = f.search_id AND p.job_id = f.id) AS others,
         f.said_no_at IS NULL AND f.found_at > COALESCE(l.seen_at, '') AS fresh
-      FROM found_jobs f JOIN job_looks l ON l.search_id = f.search_id
+      FROM found_jobs f JOIN job_looks l ON l.search_id = f.search_id WHERE ${own}
     `,
+    });
+    return (yield* list()).map(({ others, ...row }) => ({ ...row, places: others }));
   });
-  return (yield* list()).map(({ others, ...row }) => ({ ...row, places: others }));
-});
+const everyRow = rowsOf();
 
 /** How many jobs of each list came since the person had it in view, but for those they refused. */
 export const freshIn = Effect.gen(function* () {
@@ -219,18 +284,8 @@ export const freshIn = Effect.gen(function* () {
 
 /** The places of every job the person refused or has an application for, as far as any list says. */
 export const closedPlaces = Effect.gen(function* () {
-  const placeOf = yield* PlaceOf;
-  const placesOf = (addresses: readonly string[]) =>
-    addresses.flatMap((address) => placeOf(address) ?? []);
-  const own = (yield* applied).flatMap(({ addresses }) => placesOf(addresses));
-  const rows = (yield* everyRow).filter((row) => placesOf(addressesOf(row)).length > 0);
-  const applicationOf = yield* appliedTo(rows);
-  const joined = rows.filter((row) => applicationOf(row) !== undefined);
-  return new Set([
-    ...(yield* refusedPlaces),
-    ...own,
-    ...joined.flatMap((row) => placesOf(addressesOf(row))),
-  ]);
+  const started = yield* placesApplied(yield* applied);
+  return new Set([...(yield* refusedPlaces), ...started.keys()]);
 });
 
 /**
@@ -243,15 +298,16 @@ export const sayNo = (search: number, job: number, no: boolean) =>
     const placeOf = yield* PlaceOf;
     const said_no_at = no ? new Date(yield* Clock.currentTimeMillis).toISOString() : null;
     const saying = Effect.gen(function* () {
-      const rows = (yield* everyRow).map((row) => ({
+      // A no needs its own row alone.
+      const rows = (yield* rowsOf(no ? job : undefined)).map((row) => ({
         ...row,
         at: addressesOf(row).flatMap((address) => placeOf(address) ?? []),
       }));
       const own = rows.find((row) => row.id === job && row.search === search);
       if (own === undefined) return;
-      const same = no
-        ? [own]
-        : rows.filter((row) => row === own || row.at.some((place) => own.at.includes(place)));
+      const same = rows.filter(
+        (row) => row === own || row.at.some((place) => own.at.includes(place)),
+      );
       for (const { id } of same)
         yield* sql`UPDATE found_jobs SET ${sql.update({ said_no_at })} WHERE id = ${id}`;
       const places = same.flatMap(({ at }) => at);

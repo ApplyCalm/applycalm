@@ -31,7 +31,7 @@ async function shownEmployers(
   { waiting }: FollowedJobs,
 ): Promise<readonly FollowedEmployer[]> {
   const all = await workspace(listEmployers);
-  const waits = await waiting();
+  const waits = await waiting(all);
   return all.map(({ id, system, name, words, readAt, dueAt, problem, jobs, left }) => ({
     id: String(id),
     system,
@@ -42,7 +42,12 @@ async function shownEmployers(
     problem,
     left,
     waiting: waits.get(id) ?? 0,
-    jobs: jobs.map((job) => ({ ...job, id: String(job.id) })),
+    jobs: jobs.map((job) => ({
+      id: String(job.id),
+      title: job.title,
+      place: job.place,
+      foundAt: job.foundAt,
+    })),
   }));
 }
 

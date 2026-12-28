@@ -4,11 +4,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { addLook, lookOf } from "@applycalm/core/job-looks";
+import { seeList } from "@applycalm/core/look-again";
 import { agreeToSite, forgetSite } from "@applycalm/core/look-sites";
 import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
 import type { PageRead } from "../../src/main/find-page.ts";
 import { CODEX, type Given, HERE, judged, pageOf, started } from "./find-flow-setup.ts";
-import { asks, following, lists, row } from "./find-followed-setup.ts";
+import { asks, following, german, KESTREL_AT, lists, row } from "./find-followed-setup.ts";
 
 const MAPS_AT = "https://jobs.example.com/maps";
 const turn = (call: Parameters<typeof fakeHarness>[0][number]) => () => fakeHarness([call]);
@@ -82,6 +83,54 @@ void test("the jobs of employers are compared once, also where no page of the li
     [["unreadable", true]],
   );
   assert.equal(await waits(), 0);
+});
+
+void test("only the jobs that joined are new where no page could be read", async () => {
+  const { flow, look, workspace, search, again, page } = await withPage([
+    TESTER_READ,
+    turn(judged(2)),
+  ]);
+  const { endedAt } = await look(search);
+  await workspace(seeList(search, endedAt ?? ""));
+  page.reads = () => ({ refused: "unreadable" });
+  await flow.here(again);
+  const { jobs } = await look(search);
+  assert.deepEqual(titlesOf(jobs.filter(({ fresh }) => fresh)), ["Map Editor", "Map Tester"]);
+});
+
+void test("what a page said of a job that also waits from its employer stays, and is read once", async () => {
+  const told: string[] = [];
+  const hears = (call: Parameters<typeof fakeHarness>[0][number]) => () =>
+    fakeHarness([call], {}, (task) => {
+      told.push(task);
+      return Promise.resolve();
+    });
+  const of = { pay: "EUR 65,000", facts: [german] };
+  const { flow, look, search, again, page, waits } = await withPage([
+    hears(lists([row(1, "Editor 7", of)])),
+    hears(lists([row(1, "Map Tester")])),
+    hears(judged(2)),
+  ]);
+  // The page lists the editor's job by its own address on the employer's system.
+  page.reads = (had) =>
+    pageOf([7, 1], {
+      address: MAPS_AT,
+      had,
+      at: (job) =>
+        job === 7 ? `${KESTREL_AT}/k-1` : `https://jobs.example.com/job/${String(job)}`,
+      about: "EUR 65,000, You need German",
+    });
+  await flow.here(again);
+  const { jobs, found, stage } = await look(search);
+  const editor = jobs.find(({ address }) => address === `${KESTREL_AT}/k-1`);
+  assert.deepEqual(
+    [editor?.title, editor?.pay, editor?.facts, editor?.verdict],
+    ["Editor 7", "EUR 65,000", [german], "look"],
+  );
+  assert.deepEqual([found, stage, await waits()], [2, "done", 0]);
+  const [, employers = ""] = told;
+  assert.match(employers, /Map Tester/);
+  assert.doesNotMatch(employers, /Map Editor/);
 });
 
 void test("the jobs wait while a site's card does, and its yes compares the same ones once", async () => {

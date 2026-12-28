@@ -17,5 +17,6 @@ export default Effect.gen(function* () {
     FROM employer_jobs j JOIN followed_employers e ON e.id = j.employer_id
     WHERE j.state = 'dismissed'
   `;
-  yield* sql`UPDATE employer_jobs SET state = 'new' WHERE state = 'dismissed'`;
+  // Its application tells of a started one, for as long as there is one.
+  yield* sql`UPDATE employer_jobs SET state = 'new' WHERE state IN ('dismissed', 'started')`;
 });

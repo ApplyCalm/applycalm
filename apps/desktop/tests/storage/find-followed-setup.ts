@@ -77,6 +77,9 @@ export async function following(given: Given = {}) {
   const jobs = followedJobs(on.workspace);
   const shown = async () =>
     (await on.workspace(listEmployers)).flatMap((each) => each.jobs.map(({ title }) => title));
-  const waits = async () => [...(await jobs.waiting()).values()].reduce((sum, n) => sum + n, 0);
+  const waits = async () => {
+    const waiting = await jobs.waiting(await on.workspace(listEmployers));
+    return [...waiting.values()].reduce((sum, n) => sum + n, 0);
+  };
   return { ...on, employers, jobs, shown, waits };
 }
