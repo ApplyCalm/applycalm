@@ -18,6 +18,7 @@ const job = (given: Partial<SortedJob> = {}): SortedJob => ({
   wishes: { [REMOTE]: "yes", [PAY]: "yes" },
   facts: [],
   verdict: "good",
+  no: false,
   ...given,
 });
 const filter = (keep: Filter["keep"], label = "German"): Filter => ({ label, keep });
@@ -118,4 +119,9 @@ void test("a question counts only the jobs still in the list", () => {
     plus: 0,
   });
   assert.equal(questionOf([far, job()], WISHES, [filter("ask")]), undefined);
+});
+
+void test("a job the person said no to is left out for that, whatever else holds of it", () => {
+  const refused = job({ no: true, wishes: { [WISHES[0]?.text ?? ""]: "no" }, verdict: "out" });
+  assert.deepEqual(groupOf(refused, WISHES, []), { group: "out", because: "saidNo" });
 });

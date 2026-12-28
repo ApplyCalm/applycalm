@@ -48,6 +48,7 @@ import jobLooks from "./migrations/0043_job_looks.ts";
 import lookPages from "./migrations/0044_look_pages.ts";
 import listEnds from "./migrations/0045_list_ends.ts";
 import cvDrafts from "./migrations/0046_cv_drafts.ts";
+import lookAgain from "./migrations/0047_look_again.ts";
 import cliModel from "./migrations/0018_cli_model.ts";
 import piModel from "./migrations/0017_pi_model.ts";
 import openCodeModel from "./migrations/0016_opencode_model.ts";
@@ -101,6 +102,7 @@ const MIGRATIONS = {
   "0044_look_pages": lookPages,
   "0045_list_ends": listEnds,
   "0046_cv_drafts": cvDrafts,
+  "0047_look_again": lookAgain,
 };
 const migrations = SqliteMigrator.fromRecord(MIGRATIONS);
 

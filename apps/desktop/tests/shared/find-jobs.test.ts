@@ -8,6 +8,7 @@ import {
   JobRowIdSchema,
   LookHereSchema,
   NewLookSchema,
+  SayNoSchema,
   SetFilterSchema,
   StartChosenSchema,
   WISH_MAX,
@@ -44,8 +45,14 @@ void test("a wish is some words on one line, and a look has at most a dozen", ()
 });
 
 void test("the page never gives an address to read, only the site whose card it shows", () => {
-  const ask = { search: null, page: null, wishes: [], agreed: null, more: false };
+  const rest = { more: false, again: false, skip: [] };
+  const ask = { search: null, page: null, wishes: [], agreed: null, ...rest };
   assert.ok(takes(LookHereSchema, ask));
+  // What is looked at again is a search, and the pages to leave are named by their numbers.
+  assert.ok(takes(LookHereSchema, { ...ask, search: "4", again: true, skip: ["2"] }));
+  assert.ok(!takes(LookHereSchema, { ...ask, again: true }));
+  const skip = ["https://jobs.example.com/list"];
+  assert.ok(!takes(LookHereSchema, { ...ask, search: "4", again: true, skip }));
   const to = { provider: "codex", model: null };
   const agreed = { site: "jobs.example.com", to };
   assert.ok(takes(LookHereSchema, { ...ask, search: "4", agreed }));
@@ -59,9 +66,18 @@ void test("the page never gives an address to read, only the site whose card it 
 });
 
 void test("a job is opened by its number, and the list's own page by none", () => {
-  assert.ok(takes(JobRowIdSchema, { search: "4", job: "2" }));
-  assert.ok(takes(JobRowIdSchema, { search: "4", job: null }));
-  assert.ok(!takes(JobRowIdSchema, { search: "4", job: "https://jobs.example.com/1" }));
+  const address = "https://jobs.example.com/1";
+  assert.ok(takes(JobRowIdSchema, { search: "4", job: "2", place: null }));
+  assert.ok(takes(JobRowIdSchema, { search: "4", job: "2", place: "7" }));
+  assert.ok(takes(JobRowIdSchema, { search: "4", job: null, place: null }));
+  assert.ok(!takes(JobRowIdSchema, { search: "4", job: address, place: null }));
+  assert.ok(!takes(JobRowIdSchema, { search: "4", job: "2", place: address }));
+});
+
+void test("a no names a job of a search by its number", () => {
+  assert.ok(takes(SayNoSchema, { search: "4", job: "2", no: true }));
+  assert.ok(!takes(SayNoSchema, { search: "4", job: null, no: true }));
+  assert.ok(!takes(SayNoSchema, { search: "4", job: "2" }));
 });
 
 void test("the page answers a question or sets a filter, and never opens a question itself", () => {

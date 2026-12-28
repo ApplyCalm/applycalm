@@ -83,7 +83,9 @@ export const useSeen = (): Visits => readVisits(useSyncExternalStore(watch, kept
 export function useSeesLook({ id, endedAt }: Pick<Look, "id" | "endedAt">): void {
   const shown = usePageShown();
   useEffect(() => {
-    if (shown && endedAt !== null) keep(withVisit(visitsNow(), lookKey(id), endedAt));
+    if (!shown || endedAt === null) return;
+    keep(withVisit(visitsNow(), lookKey(id), endedAt));
+    window.applycalm.seeLook(id).catch((error: unknown) => window.reportError(error));
   }, [shown, id, endedAt]);
 }
 

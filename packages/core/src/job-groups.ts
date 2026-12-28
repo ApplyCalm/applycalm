@@ -51,9 +51,11 @@ export interface SortedJob {
   readonly facts: readonly (typeof Fact.Type)[];
   /** Null until the judging turn came to it. */
   readonly verdict: typeof Verdict.Type | null;
+  /** Whether the person said no to it. */
+  readonly no: boolean;
 }
 
-type Because = { readonly wish: string } | Filter | "judged";
+type Because = { readonly wish: string } | Filter | "judged" | "saidNo";
 export type Grouped =
   | { readonly group: "good" }
   | { readonly group: "look"; readonly missing: readonly string[] }
@@ -72,6 +74,7 @@ export function groupOf(
   wishes: readonly Wish[],
   filters: readonly Filter[],
 ): Grouped {
+  if (job.no) return { group: "out", because: "saidNo" };
   const sought = wishes.filter(({ on }) => on).map(({ text }) => text);
   const against = sought.find((text) => job.wishes[text] === "no");
   if (against !== undefined) return { group: "out", because: { wish: against } };

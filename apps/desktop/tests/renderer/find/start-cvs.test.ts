@@ -17,6 +17,9 @@ const job = (id: string, cv: string | null): FoundJob => ({
   gap: null,
   cv,
   application: null,
+  no: false,
+  fresh: false,
+  sites: [{ place: null, site: "jobs.example.com" }],
 });
 const cv = (id: string) => ({ id, name: `CV ${id}`, title: "" });
 const CVS = [cv("7"), cv("8")];

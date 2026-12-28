@@ -32,10 +32,16 @@ export interface FindHere {
   readonly openList: () => void;
   /** Opens a page the web search listed for `search`, and reads it into that search. */
   readonly lookAt: (search: string, page: string) => void;
+  /** Looks again at every page `search` was read from, beside its list. */
+  readonly lookAgain: (search: string) => void;
   readonly pressing: boolean;
   /** The listed page that opens now. */
-  readonly opening: string | undefined;
+  readonly opening?: string | undefined;
+  /** The search whose page opens now to be looked at again. */
+  readonly again?: string | undefined;
   readonly refusal: Refusal | undefined;
+  /** Presses once more what was refused. */
+  readonly retry: () => void;
   readonly dismiss: () => void;
   readonly asks: AsksSite | undefined;
   /** The AI a list goes to. */
@@ -45,7 +51,15 @@ export interface FindHere {
 /** Undefined where no page of the app can be read, as on a preview of the design. */
 export const FindHereContext = createContext<FindHere | undefined>(undefined);
 
-const NOTHING_YET: LookHere = { search: null, page: null, wishes: [], agreed: null, more: false };
+const NOTHING_YET: LookHere = {
+  search: null,
+  page: null,
+  wishes: [],
+  agreed: null,
+  more: false,
+  again: false,
+  skip: [],
+};
 
 /** What a press asks for on the page at `route`. A new search starts with the profile's wishes. */
 async function askOf(route: string, tongue: Tongue): Promise<LookHere> {
@@ -154,17 +168,24 @@ function useOpensList(clear: () => void, refuses: (why: Refusal) => void) {
     const search = lookInRoute(address.current());
     clear();
     if (search === undefined || search === NEW_LOOK) return;
-    window.applycalm.openLookJob({ search, job: null }).catch((error: unknown) => {
+    window.applycalm.openLookJob({ search, job: null, place: null }).catch((error: unknown) => {
       window.reportError(error);
       refuses({ kind: "failed" });
     });
   }, [address, clear, refuses]);
 }
 
+/** What a press opens by itself: a listed page, or each page of a search looked at again. */
+interface Opens {
+  readonly opening?: string | undefined;
+  readonly again?: string | undefined;
+}
+
 /** The one press at work, the site it asks a yes for, and why it read nothing. */
 function usePressing() {
   const address = use(PageAddressContext);
-  const [at, setAt] = useState<{ readonly opening: string | undefined }>();
+  /** The last press, with what it opens. */
+  const [last, setLast] = useState<Opens & { readonly pressing: boolean }>({ pressing: false });
   const { asked, setCard, leaves } = useCard();
   const [refusal, setRefusal] = useState<Refusal>();
   const inFlight = useRef(false);
@@ -187,17 +208,17 @@ function usePressing() {
     ),
   );
   const run = useCallback(
-    async (from: string, asks: () => Promise<LookHere>, opening?: string) => {
+    async (from: string, asks: () => Promise<LookHere>, opens: Opens = {}) => {
       if (inFlight.current) return;
       inFlight.current = true;
-      setAt({ opening });
+      setLast({ ...opens, pressing: true });
       clear();
       const before = lefts.current;
       // The person may have gone to another page while this one was read.
       const stays = () => ({
         route: address.current() === from,
         // The app moves the browser itself to a listed page, and tells when the person left it.
-        page: opening !== undefined || lefts.current === before,
+        page: opens.opening !== undefined || opens.again !== undefined || lefts.current === before,
       });
       let agreed = false;
       const refuses = (why: Refusal) => {
@@ -210,20 +231,43 @@ function usePressing() {
         if (result.kind === "looking") {
           if (stays().route) address.go(lookHash(result.search));
         } else if (result.kind !== "ask") refuses(result);
-        else if (shownHere(result, stays())) setCard({ ask, about: result, from });
+        else if (shownHere(result, stays()))
+          setCard({ ask: { ...ask, page: result.page }, about: result, from });
       } catch (error) {
         window.reportError(error);
         refuses({ kind: "failed" });
       } finally {
         inFlight.current = false;
-        setAt(undefined);
+        setLast({ ...opens, pressing: false });
       }
     },
     [address, clear, setCard],
   );
   const openList = useOpensList(clear, setRefusal);
-  const [pressing, opening] = [at !== undefined, at?.opening];
-  return { pressing, opening, asked, refusal, clear, run, openList };
+  return { last, asked, refusal, clear, run, openList };
+}
+
+type Pressing = ReturnType<typeof usePressing>;
+
+/** The card of the site a press waits at, with what its two answers do. */
+function useAsks({ asked, run, clear }: Pick<Pressing, "asked" | "run" | "clear">) {
+  return useMemo((): AsksSite | undefined => {
+    if (asked === undefined) return undefined;
+    const { ask, about, from } = asked;
+    const { page, search, skip } = ask;
+    const opens = ask.again ? { again: search ?? undefined } : { opening: page ?? undefined };
+    const yes = (to: ShownAgent) => Promise.resolve({ ...ask, agreed: { site: about.site, to } });
+    // The other pages of a look again are looked at all the same.
+    const others = { ...ask, page: null, skip: [...skip, ...(page === null ? [] : [page])] };
+    return {
+      ...about,
+      onYes: (to) => void run(from, () => yes(to), opens),
+      onNo: () => {
+        if (ask.again) void run(from, () => Promise.resolve(others), opens);
+        else clear();
+      },
+    };
+  }, [asked, run, clear]);
 }
 
 /** The press on Find jobs here, with the card of a site it asks a yes for. */
@@ -232,7 +276,7 @@ export function useFindHere() {
   const language = useLanguage();
   const locale = useLocale();
   const address = use(PageAddressContext);
-  const { pressing, opening, asked, refusal, clear, run, openList } = usePressing();
+  const { last, asked, refusal, clear, run, openList } = usePressing();
   const press = useCallback(() => {
     const from = address.current();
     void run(from, () => askOf(from, { t, language, locale }));
@@ -245,19 +289,25 @@ export function useFindHere() {
   const lookAt = useCallback(
     (search: string, page: string) => {
       const ask = { ...NOTHING_YET, search, page };
-      void run(address.current(), () => Promise.resolve(ask), page);
+      void run(address.current(), () => Promise.resolve(ask), { opening: page });
     },
     [address, run],
   );
-  const asks = useMemo((): AsksSite | undefined => {
-    if (asked === undefined) return undefined;
-    const { ask, about, from } = asked;
-    const yes = (to: ShownAgent) => Promise.resolve({ ...ask, agreed: { site: about.site, to } });
-    return {
-      ...about,
-      onYes: (to) => void run(from, () => yes(to), ask.page ?? undefined),
-      onNo: clear,
-    };
-  }, [asked, run, clear]);
-  return { press, more, openList, lookAt, pressing, opening, refusal, dismiss: clear, asks };
+  const lookAgain = useCallback(
+    (search: string) => {
+      // From the start page its list opens first.
+      if (address.current() !== lookHash(search)) address.go(lookHash(search));
+      const ask = { ...NOTHING_YET, search, again: true };
+      void run(address.current(), () => Promise.resolve(ask), { again: search });
+    },
+    [address, run],
+  );
+  const retry = useCallback(() => {
+    if (last.again === undefined) press();
+    else lookAgain(last.again);
+  }, [last, press, lookAgain]);
+  const asks = useAsks({ asked, run, clear });
+  const dismiss = clear;
+  const at = { ...(last.pressing ? last : { pressing: false }), refusal, asks };
+  return { ...at, press, more, openList, lookAt, lookAgain, retry, dismiss };
 }

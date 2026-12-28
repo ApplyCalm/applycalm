@@ -6,6 +6,7 @@ import {
   CircleStop,
   ExternalLink,
   LoaderCircle,
+  RefreshCw,
   RotateCcw,
   Trash2,
 } from "lucide-react";
@@ -21,6 +22,7 @@ import { useSearchActions } from "../frame/SearchActions.tsx";
 import { looksNow } from "../frame/visits.ts";
 import { useLocale } from "../i18n.ts";
 import { whenWords } from "../when-words.ts";
+import { FindHereContext } from "./find-here.ts";
 import { lookHash } from "./find-route.ts";
 import { useLooks } from "./use-looks.ts";
 
@@ -97,28 +99,64 @@ interface LookRowProps {
   readonly onRemove: (search: string, anchor: HTMLElement) => void;
 }
 
-function LookRow({ look, onOpen, onRemove }: LookRowProps) {
+/** How many jobs a search has, after those the person has not seen. */
+function JobCount({ look: { jobs, fresh } }: Pick<LookRowProps, "look">) {
   const { t } = useTranslation();
   const locale = useLocale();
-  const { id, name, site, jobs } = look;
+  return (
+    <span className="flex items-center gap-2">
+      {fresh === 0 ? null : (
+        <span className="rounded-chip bg-lit px-1.5 py-0.5 text-meta font-medium text-link">
+          {t("findAgain.waiting", { count: fresh, n: count(fresh, locale) })}
+        </span>
+      )}
+      {t("findJobs.jobs", { count: jobs, n: count(jobs, locale) })}
+    </span>
+  );
+}
+
+/** Looks again at the pages of a search, or opens its page where none can be looked at again. */
+function RowPress({ look, onOpen }: Pick<LookRowProps, "look" | "onOpen">) {
+  const { t } = useTranslation();
+  const here = use(FindHereContext);
+  const { id, name, site, again } = look;
+  if (looksNow(look)) return null;
+  if (again && here !== undefined)
+    return (
+      <Button
+        size="small"
+        icon={RefreshCw}
+        aria-label={t("findAgain.pressNamed", { name: isolated(name) })}
+        disabled={here.pressing}
+        onClick={() => here.lookAgain(id)}
+      >
+        {t("findAgain.press")}
+      </Button>
+    );
+  return site === null ? null : (
+    <Button
+      size="small"
+      icon={ExternalLink}
+      aria-label={t("findJobs.pageOf", { name: isolated(name) })}
+      onClick={() => onOpen(id)}
+    >
+      {t("findJobs.look.page")}
+    </Button>
+  );
+}
+
+function LookRow({ look, onOpen, onRemove }: LookRowProps) {
+  const { t } = useTranslation();
+  const { id, name, jobs } = look;
   return (
     <Row
       href={lookHash(id)}
       name={name}
       about={<About look={look} />}
-      end={jobs === 0 ? undefined : t("findJobs.jobs", { count: jobs, n: count(jobs, locale) })}
+      end={jobs === 0 ? undefined : <JobCount look={look} />}
       button={
         <div className="flex items-center gap-1 px-4 py-2">
-          {site === null || looksNow(look) ? null : (
-            <Button
-              size="small"
-              icon={ExternalLink}
-              aria-label={t("findJobs.pageOf", { name: isolated(name) })}
-              onClick={() => onOpen(id)}
-            >
-              {t("findJobs.look.page")}
-            </Button>
-          )}
+          <RowPress look={look} onOpen={onOpen} />
           <IconButton
             icon={Trash2}
             name={t("findJobs.removeSearch", { name: isolated(name) })}
@@ -157,7 +195,7 @@ function useListPage() {
   const open = (search: string) => {
     setFailed(false);
     const opens = async () => {
-      const opened = await window.applycalm.openLookJob({ search, job: null });
+      const opened = await window.applycalm.openLookJob({ search, job: null, place: null });
       if (opened) address.go(lookHash(search));
       setFailed(!opened);
     };

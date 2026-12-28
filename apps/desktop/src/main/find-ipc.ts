@@ -1,8 +1,10 @@
 // The IPC handlers of the page that finds jobs (rule 26; ARCHITECTURE §6.6). The page names a
 // search and a job by their ids alone, and never gives the address an application starts on.
+import { sayNo } from "@applycalm/core/found-jobs";
 import { addLook, listLooks, lookOf, setFilter, setWish } from "@applycalm/core/job-looks";
+import { seeList } from "@applycalm/core/look-again";
 import { forgetSite, listSites, siteAgreed } from "@applycalm/core/look-sites";
-import { type BrowserWindow, net } from "electron";
+import { type BrowserWindow, net, type WebContents } from "electron";
 import { Effect, Schema } from "effect";
 import { CHANNELS } from "../shared/bridge.ts";
 import { profileOr } from "../shared/browser-profiles.ts";
@@ -15,6 +17,7 @@ import {
   type PageShown,
   NewLookSchema,
   PageRowIdSchema,
+  SayNoSchema,
   SearchWebSchema,
   SetFilterSchema,
   SetWishSchema,
@@ -25,9 +28,10 @@ import { SearchIdSchema, searchNameOf } from "../shared/searches.ts";
 import { type ChosenOptions, startsChosen } from "./find-chosen.ts";
 import { type FindFlow, type FindFlowOptions, findFlow } from "./find-flow.ts";
 import { followsList, listTabOf } from "./find-more.ts";
-import { asksToSignIn, readList } from "./find-page.ts";
+import { asksToSignIn, type OpenPage, readList } from "./find-page.ts";
 import { opensListed } from "./find-listed.ts";
-import type { ListTabs } from "./find-open.ts";
+import type { ListTabs, OpenHow } from "./find-open.ts";
+import type { Shown } from "./find-tabs.ts";
 import { profileToJudge } from "./find-turns.ts";
 import { listedLook, shownLook } from "./find-view.ts";
 import { listTellsOf, watched, watchOf } from "./find-watch.ts";
@@ -36,7 +40,10 @@ import type { TabUsers } from "./job-readers.ts";
 
 interface FindServices
   extends
-    Omit<FindFlowOptions, "page" | "openPage" | "online" | "changed" | "told" | "agentOf">,
+    Omit<
+      FindFlowOptions,
+      "page" | "openPage" | "openBehind" | "online" | "changed" | "told" | "agentOf"
+    >,
     Pick<ChosenOptions, "goOnAt" | "agentOf"> {
   readonly find: ListTabs;
   /** The applications at work, whose start and page reads this uses. */
@@ -57,10 +64,12 @@ export interface ServedFinds {
 /** The person opens a job of the list, or the list's own page once more. */
 const openRow = async (
   { workspace, find, settings }: Pick<FindServices, "workspace" | "find" | "settings">,
-  { search, job }: typeof JobRowIdSchema.Type,
+  { search, job, place }: typeof JobRowIdSchema.Type,
 ) => {
   const { jobs, pageUrl, profile } = await workspace(lookOf(Number(search)));
-  const address = job === null ? pageUrl : jobs.find(({ id }) => id === Number(job))?.address;
+  const row = jobs.find(({ id }) => id === Number(job));
+  const at = place === null ? row : row?.places.find(({ id }) => id === Number(place));
+  const address = job === null ? pageUrl : at?.address;
   // The person may have removed that profile since.
   return address ? find.openJob(address, profileOr(settings(), profile ?? undefined)) : false;
 };
@@ -76,8 +85,8 @@ const sinceProfile = (look: Effect.Success<ReturnType<typeof lookOf>>) =>
 const webOf = ({ find, settings }: Pick<FindServices, "find" | "settings">) => ({
   online: () => net.isOnline(),
   // The person may have removed that profile since.
-  openPage: (address: string, profile: string | null, stop?: AbortSignal) =>
-    find.openPage(address, profileOr(settings(), profile ?? undefined), stop),
+  openPage: (address: string, profile: string | null, how?: OpenHow) =>
+    find.openPage(address, profileOr(settings(), profile ?? undefined), how),
 });
 
 /** Opens a page the web search listed for the person to look at, or says why it did not. */
@@ -123,6 +132,13 @@ function serveChoices(
     await workspace(setWish(Number(search), text, on));
     changed();
   });
+  handle(window, FIND_CHANNELS.sayNo, SayNoSchema, async ({ search, job, no }) => {
+    await workspace(sayNo(Number(search), Number(job), no));
+    changed();
+  });
+  handle(window, FIND_CHANNELS.seen, SearchIdSchema, async (search) => {
+    if (await workspace(seeList(Number(search)))) changed();
+  });
   handle(window, FIND_CHANNELS.setFilter, SetFilterSchema, async ({ search, label, keep }) => {
     await workspace(setFilter(Number(search), { label, keep }));
     changed();
@@ -135,13 +151,11 @@ function serveSites(window: BrowserWindow, workspace: FindServices["workspace"])
   handle(window, FIND_CHANNELS.forgetSite, SiteHostSchema, (site) => workspace(forgetSite(site)));
 }
 
-/** The page on show, with the one read of its list. */
-const pageOf = ({ find, jobs, workspace, failed }: FindServices): FindFlowOptions["page"] => {
+/** A page of the browser, with the one read of its list. */
+const pageOf = ({ jobs, workspace, failed }: FindServices) => {
   const { readOnce } = jobs;
   const agreed = (site: string) => workspace(siteAgreed(site));
-  return () => {
-    const shown = find.onShow();
-    if (shown === undefined) return undefined;
+  return (shown: Shown<WebContents>): OpenPage => {
     return {
       ...shown,
       tab: shown.page,
@@ -160,6 +174,27 @@ const pageOf = ({ find, jobs, workspace, failed }: FindServices): FindFlowOption
   };
 };
 
+/** The browser as a look uses it: the page on show, and one that opens for a look again. */
+function pagesOf(services: FindServices): Pick<FindFlowOptions, "page" | "openBehind"> {
+  const { find, settings } = services;
+  const pageAt = pageOf(services);
+  return {
+    page: () => {
+      const shown = find.onShow();
+      return shown && pageAt(shown);
+    },
+    openBehind: async (address, profile, how) => {
+      // The person may have removed that profile since.
+      const opened = await find.openBehind(
+        address,
+        profileOr(settings(), profile ?? undefined),
+        how,
+      );
+      return typeof opened === "string" ? opened : { ...opened, page: pageAt(opened.shown) };
+    },
+  };
+}
+
 /** Answers the page that finds jobs, and counts each look the app left at work as stopped. */
 export function serveFinds(window: BrowserWindow, services: FindServices): ServedFinds {
   const { workspace, jobs, look: told, failed } = services;
@@ -167,13 +202,7 @@ export function serveFinds(window: BrowserWindow, services: FindServices): Serve
     if (!window.isDestroyed()) window.webContents.send(channel);
   };
   const changed = () => tell(FIND_CHANNELS.changed);
-  const flow = findFlow({
-    ...services,
-    changed,
-    ...webOf(services),
-    told,
-    page: pageOf(services),
-  });
+  const flow = findFlow({ ...services, ...webOf(services), ...pagesOf(services), changed, told });
   const chosen = startsChosen({ ...services, start: jobs.start });
   handle(window, FIND_CHANNELS.list, Schema.Undefined, async () =>
     (await workspace(listLooks)).map(listedLook),

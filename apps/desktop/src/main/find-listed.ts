@@ -4,7 +4,8 @@ import { lookOf } from "@applycalm/core/job-looks";
 import { Effect } from "effect";
 import type { LookHere, LookStarted } from "../shared/find-jobs.ts";
 import type { PageHold } from "./find-hold.ts";
-import type { PageOpened } from "./find-open.ts";
+import type { NotOpened, OpenHow, PageOpened, ListBehind } from "./find-open.ts";
+import type { OpenPage } from "./find-page.ts";
 import type { Workspace } from "./workspace.ts";
 
 export interface OpensListed {
@@ -13,24 +14,33 @@ export interface OpensListed {
   readonly openPage: (
     address: string,
     profile: string | null,
-    stop?: AbortSignal,
+    how?: OpenHow,
   ) => Promise<PageOpened>;
+  /**
+   * Opens a list anew in a tab of its own, for a look again that goes on by itself. The tab the
+   * person looks at stays on show, unless it is the one the look read last, `after` which this comes.
+   */
+  readonly openBehind: (
+    address: string,
+    profile: string | null,
+    how: { readonly stop: AbortSignal; readonly after: number | undefined },
+  ) => Promise<(ListBehind & { readonly page: OpenPage }) | NotOpened>;
 }
 
 /** Opens the page `page` of `search`, or says why it did not. One that is gone opens nothing. */
 export async function opensListed(
-  { workspace, openPage }: OpensListed,
+  { workspace, openPage }: Pick<OpensListed, "workspace" | "openPage">,
   { search, page }: { readonly search: string | null; readonly page: string },
-  stop?: AbortSignal,
+  how: OpenHow = {},
 ): Promise<PageOpened> {
   const gone = Effect.succeed(undefined);
   const look = await workspace(
     Effect.catchTag(lookOf(Number(search)), "SearchNotFound", () => gone),
   );
   const listed = look?.pages.find(({ id }) => id === Number(page));
-  if (stop?.aborted) return "cancelled";
+  if (how.stop?.aborted) return "cancelled";
   if (look === undefined || listed === undefined) return "notOpened";
-  return openPage(listed.address, look.profile, stop);
+  return openPage(listed.address, look.profile, how);
 }
 
 /** A press on Read its jobs at work: which search it is for, and how it ends. */
@@ -73,12 +83,12 @@ export function listedPages(options: OpensListed) {
   };
   /** Opens the page of `ask`. Their yes to its site finds it open, and never another. */
   const open = async (
-    { search, page, agreed }: LookHere & { readonly page: string },
+    { search, page, agreed, again }: LookHere & { readonly page: string },
     stop: AbortSignal,
   ): Promise<PageOpened> => {
     if (agreed !== null) return stillHeld(held, { search, page });
     drop();
-    const opened = await opensListed(options, { search, page }, stop);
+    const opened = await opensListed(options, { search, page }, { stop, anew: again });
     if (typeof opened !== "string") held = { search, page, hold: opened };
     return opened;
   };

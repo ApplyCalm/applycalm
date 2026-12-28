@@ -24,13 +24,15 @@ import { whenWords } from "../when-words.ts";
 import { FILLED } from "../workspace/composer-look.ts";
 import { useTabState } from "../workspace/LiveBrowser.tsx";
 import { ADD_CHIP, ADD_ITEM, Chip, Chips } from "./Chips.tsx";
+import { FindHereContext } from "./find-here.ts";
 import { FIND_ROUTE } from "./find-route.ts";
 import type { Chip as Used, FoundList, Offer } from "./found-list.ts";
 import { stoppedEarly, wayOn } from "./list-end.ts";
 import { offersPage } from "./list-page.ts";
-import { rowsHavePage } from "./page-list.ts";
+import { canLookAgain, rowsHavePage } from "./page-list.ts";
 import { Turning } from "./Turning.tsx";
 import type { LookActions } from "./look-actions.ts";
+import { AgainButton } from "./LookedAgain.tsx";
 
 interface ListHeaderProps {
   readonly title: string;
@@ -73,10 +75,14 @@ export function ListHeader({ title, search, end }: ListHeaderProps) {
 
 /** What the look does now, or what it read, in a line under its name. */
 function statusWords(t: TFunction, look: Look, unjudged: number, locale: Locale) {
-  const { stage, site: host, elsewhere, jobs, total, goesOn, pagesRead } = look;
+  const { stage, site: host, elsewhere, jobs, total, goesOn, pagesRead, againAt, againOf } = look;
   if (stage === "searching") return t("findPages.searching");
   if (host === null) return undefined;
   const site = isolated(host);
+  if (stage === "reading" && againAt !== null && againOf !== null && (goesOn ?? "more") === "more")
+    return againOf === 1
+      ? t("findAgain.lookingAt", { site })
+      : t("findAgain.lookingPage", { at: count(againAt, locale), of: count(againOf, locale) });
   if (stage === "reading" && goesOn === null) return t("findJobs.look.reading", { site });
   if (stage === "reading" && goesOn !== "more") return t("findJobs.look.readingLast", { site });
   if (stage === "reading")
@@ -205,11 +211,15 @@ function Status({ look, list, actions }: LookHeadProps) {
   const { now } = useFrameData();
   // The browser says itself when it does not answer.
   const onShow = useTabState(window.reportError)?.address;
+  const opening = use(FindHereContext)?.again === look.id;
   const opens = offersPage(look, onShow) && !rowsHavePage(look.pages);
   const { stage, lookedAt } = look;
-  const does = statusWords(t, look, list.unjudged, locale);
+  const does = opening ? t("findAgain.opening") : statusWords(t, look, list.unjudged, locale);
   const words =
-    does === undefined || (stage !== "searching" && stage !== "reading") || lookedAt === null
+    does === undefined ||
+    opening ||
+    (stage !== "searching" && stage !== "reading") ||
+    lookedAt === null
       ? does
       : t("findJobs.look.since", {
           what: does,
@@ -220,7 +230,7 @@ function Status({ look, list, actions }: LookHeadProps) {
       className={words === undefined && !opens ? "hidden" : "flex min-h-8 items-center gap-2 px-4"}
     >
       <div role="status" className="flex min-w-0 flex-1 items-center gap-2 text-small">
-        {lookWorks(look) ? <Turning /> : null}
+        {lookWorks(look) || opening ? <Turning /> : null}
         {words === undefined ? null : (
           <span className="min-w-0 text-ink-muted wrap-anywhere">{words}</span>
         )}
@@ -237,6 +247,7 @@ function Status({ look, list, actions }: LookHeadProps) {
 export function LookHead({ look, list, actions }: LookHeadProps) {
   const { t } = useTranslation();
   const working = lookWorks(look);
+  const opening = use(FindHereContext)?.again === look.id;
   const goesOn = wayOn({ ...look, jobs: look.jobs.length })?.kind === "more";
   const { chips, offers } = list;
   const add =
@@ -255,9 +266,10 @@ export function LookHead({ look, list, actions }: LookHeadProps) {
       {t("findJobs.look.stop")}
     </Button>
   );
+  const again = canLookAgain(look) ? <AgainButton look={look} /> : undefined;
   return (
     <div className="flex shrink-0 flex-col gap-2 border-b border-line pb-3">
-      <ListHeader title={look.name} search={look.id} end={working ? stop : undefined} />
+      <ListHeader title={look.name} search={look.id} end={working || opening ? stop : again} />
       <Status look={look} list={list} actions={actions} />
       {working ? <WhileAtWork look={look} /> : null}
       {goesOn ? <Says>{t("findJobs.look.moreAtEnd")}</Says> : null}

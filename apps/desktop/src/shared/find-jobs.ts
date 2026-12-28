@@ -2,6 +2,7 @@
 import { Fact, Filter, Holds, Verdict, Wish, WISHES_MAX } from "@applycalm/core/job-groups";
 import { Line, LookStage } from "@applycalm/core/job-looks";
 import { ListGoesOn } from "@applycalm/core/look-more";
+import { PageTrouble } from "@applycalm/core/look-pages";
 import { Schema } from "effect";
 import { RefusedReasonSchema } from "./import.ts";
 import { ApplicationIdSchema } from "./job.ts";
@@ -13,14 +14,28 @@ export const CHOSEN_MAX = 10;
 export const WISH_MAX = 200;
 export { WISHES_MAX } from "@applycalm/core/job-groups";
 export const LABEL_MAX = 60;
+/** More pages than any search has. */
+const PAGES_AGAIN_MAX = 1000;
 
 const RowId = Schema.String.check(Schema.isPattern(/^\d{1,9}$/));
 /** A page a web search listed for a search. */
 export const PageRowIdSchema = Schema.Struct({ search: SearchIdSchema, page: RowId });
 export type PageRowId = typeof PageRowIdSchema.Type;
 /** A job of a list, or null for the page the list was read from. */
-export const JobRowIdSchema = Schema.Struct({ search: SearchIdSchema, job: Schema.NullOr(RowId) });
+export const JobRowIdSchema = Schema.Struct({
+  search: SearchIdSchema,
+  job: Schema.NullOr(RowId),
+  /** Another site the job is on, or null for the first one. */
+  place: Schema.NullOr(RowId),
+});
 export type JobRowId = typeof JobRowIdSchema.Type;
+/** The person says no to a job of a list, or takes that back. */
+export const SayNoSchema = Schema.Struct({
+  search: SearchIdSchema,
+  job: RowId,
+  no: Schema.Boolean,
+});
+export type SayNo = typeof SayNoSchema.Type;
 
 const FoundJobSchema = Schema.Struct({
   id: Schema.String,
@@ -37,6 +52,12 @@ const FoundJobSchema = Schema.Struct({
   cv: Schema.NullOr(RowId),
   /** The application that stands on this job already. */
   application: Schema.NullOr(ApplicationIdSchema),
+  /** Whether the person said no to it. */
+  no: Schema.Boolean,
+  /** Whether it is new since they saw the list before its last look. */
+  fresh: Schema.Boolean,
+  /** The sites it is on, each once, the first one with no id. */
+  sites: Schema.Array(Schema.Struct({ place: Schema.NullOr(RowId), site: Schema.String })),
 });
 export type FoundJob = typeof FoundJobSchema.Type;
 
@@ -53,6 +74,10 @@ const ListedPageSchema = Schema.Struct({
   last: Schema.Boolean,
   /** Whether it asked for a password when it was to be read. */
   signIn: Schema.Boolean,
+  /** Whether the person opened it by themselves, and no web search listed it. */
+  own: Schema.Boolean,
+  /** Why it was not read when it was last to be looked at again. */
+  trouble: Schema.NullOr(PageTrouble),
 });
 export type ListedPage = typeof ListedPageSchema.Type;
 
@@ -107,6 +132,9 @@ const LookSchema = Schema.Struct({
   leftOnPage: Schema.Int,
   /** Whether its last step was a web search for pages, so its stage and problem are that search's. */
   searched: Schema.Boolean,
+  /** Which page of how many its last look again came to, or null where its last look was none. */
+  againAt: Schema.NullOr(Schema.Int),
+  againOf: Schema.NullOr(Schema.Int),
   /** Whether its pages were found with other words than the person looks for now. */
   otherWords: Schema.Boolean,
   pages: Schema.Array(ListedPageSchema),
@@ -131,6 +159,10 @@ const ListedLookSchema = Schema.Struct({
   site: Schema.NullOr(Schema.String),
   lookedAt: Schema.NullOr(Schema.String),
   jobs: Schema.Int,
+  /** How many jobs came since the person had its list in view. */
+  fresh: Schema.Int,
+  /** Whether it has a page that can be looked at again. */
+  again: Schema.Boolean,
   pages: Schema.Int,
 });
 export type ListedLook = typeof ListedLookSchema.Type;
@@ -177,9 +209,13 @@ export const LookHereSchema = Schema.Struct({
   ),
   /** Whether they asked for the next jobs of the page the search was read from. */
   more: Schema.Boolean,
+  /** Whether every page the search was read from is looked at again, `page` first if it names one. */
+  again: Schema.Boolean,
+  /** The pages of that whose site's card the person said no to just now. */
+  skip: Schema.Array(RowId).check(Schema.isMaxLength(PAGES_AGAIN_MAX)),
 }).check(
-  // A listed page is one of a search.
-  Schema.makeFilter(({ search, page }) => page === null || search !== null),
+  // A listed page is one of a search, and so is what is looked at again.
+  Schema.makeFilter(({ search, page, again }) => (page === null && !again) || search !== null),
 );
 export type LookHere = typeof LookHereSchema.Type;
 
@@ -213,6 +249,8 @@ const LookStartedSchema = Schema.Union([
     /** The page on show, in its own words. */
     title: Schema.String,
     address: Schema.String,
+    /** The listed page that is, or null for one the person opened. */
+    page: Schema.NullOr(RowId),
   }),
   Schema.Struct({ kind: Schema.Literal("refused"), why: Refused }),
   /** Another list is still being read. */
@@ -285,6 +323,8 @@ export const FIND_CHANNELS = {
   addWish: "find:add-wish",
   setFilter: "find:filter",
   open: "find:open",
+  sayNo: "find:no",
+  seen: "find:seen",
   start: "find:start",
   sites: "find:sites",
   forgetSite: "find:forget-site",
@@ -317,6 +357,9 @@ export interface FindBridge {
   readonly setLookFilter: (set: SetFilter) => Promise<void>;
   /** Opens a job's own page or the list's in the browser, or gives false when it did not open. */
   readonly openLookJob: (job: JobRowId) => Promise<boolean>;
+  readonly sayNo: (no: SayNo) => Promise<void>;
+  /** The person has the list of a search in view, so none of its jobs waits for them any more. */
+  readonly seeLook: (search: string) => Promise<void>;
   readonly startChosen: (chosen: StartChosen) => Promise<ChosenStarted>;
   /** The sites whose lists of jobs the person let the AI read. */
   readonly listSites: () => Promise<readonly string[]>;

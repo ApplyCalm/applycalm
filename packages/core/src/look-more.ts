@@ -7,7 +7,7 @@ import { SqlClient } from "effect/sql";
  * Why the reading of a list ended. `more`: it had its jobs, or was cut off, and there may be more.
  * `end`: the page shows no way on. `byHand`: the way on did not work, so it takes the person's own
  * press. `taken`: the person used the page. `away`: the page went or changed. `signIn`: it asks for a
- * password. `empty`: the next page showed no job.
+ * password. `empty`: the next page showed no job. `seen`: a look again met jobs from before.
  */
 export const ListGoesOn = Schema.Literals([
   "more",
@@ -17,6 +17,7 @@ export const ListGoesOn = Schema.Literals([
   "away",
   "signIn",
   "empty",
+  "seen",
 ]);
 export type ListGoesOn = typeof ListGoesOn.Type;
 

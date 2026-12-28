@@ -9,7 +9,7 @@ import { count } from "../format.ts";
 import { useLocale } from "../i18n.ts";
 import type { SettingsState } from "../use-settings.ts";
 import { searchesWeb } from "./can-search.ts";
-import { nextPage, searchEnded, unreadIn } from "./page-list.ts";
+import { lookedAgain, missedIn, nextPage, pagesShown, searchEnded, unreadIn } from "./page-list.ts";
 import { PageRow } from "./PageRow.tsx";
 import { SearchNote } from "./SearchNote.tsx";
 import { SearchTrouble } from "./SearchTrouble.tsx";
@@ -103,6 +103,7 @@ function Folded({ look, state }: FoundPagesProps) {
   const locale = useLocale();
   const id = useId();
   const unread = unreadIn(look.pages);
+  const missed = lookedAgain(look) ? missedIn(look.pages) : 0;
   const [picked, setPicked] = useState<boolean>();
   // What the person picked holds until the pages have changed.
   const working = lookWorks(look);
@@ -111,7 +112,7 @@ function Folded({ look, state }: FoundPagesProps) {
     setWorked(working);
     setPicked(undefined);
   }
-  const open = picked ?? unread > 0;
+  const open = picked ?? unread + missed > 0;
   return (
     <section aria-label={t("findPages.folded")} data-part="found-pages">
       <h2>
@@ -123,10 +124,12 @@ function Folded({ look, state }: FoundPagesProps) {
           className={`flex w-full items-center gap-2 px-4 py-3 text-start text-body font-medium hover:bg-lit ${FOCUS}`}
         >
           <Icon icon={open ? ChevronDown : ChevronRight} pointing={!open} />
-          {unread === 0
-            ? t("findPages.folded")
-            : t("findPages.foldedUnread", { count: unread, n: count(unread, locale) })}
-          {unread === 0 ? (
+          {missed > 0
+            ? t("findAgain.foldedUnread", { count: missed, n: count(missed, locale) })
+            : unread === 0
+              ? t("findPages.folded")
+              : t("findPages.foldedUnread", { count: unread, n: count(unread, locale) })}
+          {unread + missed === 0 ? (
             <span className="text-small font-normal text-ink-muted">
               {count(look.pages.length, locale)}
             </span>
@@ -165,7 +168,7 @@ export function FoundPages({ look, state }: FoundPagesProps) {
   const { t } = useTranslation();
   const locale = useLocale();
   if (look.stage === "new") return <Instead look={look} state={state} />;
-  if (look.pages.length === 0) return null;
+  if (pagesShown(look.pages).length === 0) return null;
   if (look.jobs.length > 0) return <Folded look={look} state={state} />;
   return (
     <section aria-labelledby="found-pages" data-part="found-pages">

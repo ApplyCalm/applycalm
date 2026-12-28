@@ -121,6 +121,8 @@ void test("a new look is a job search of the app, with its wishes and nothing re
       pageRead: false,
       searched: false,
       searchedAt: null,
+      againAt: null,
+      againOf: null,
       otherWords: false,
       pages: [],
       jobs: [],
@@ -146,6 +148,9 @@ void test("a page read keeps its jobs in their order, its count and the question
         fits: null,
         gap: null,
         cv: null,
+        no: false,
+        fresh: false,
+        places: [],
         application: null,
       })),
     );

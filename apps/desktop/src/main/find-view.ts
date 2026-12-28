@@ -45,8 +45,10 @@ export const endedEarly = ({
   (goesOn === "byHand" || goesOn === "away" || goesOn === "signIn" || goesOn === "empty");
 
 export const listedLook = (look: Listed): ListedLook => {
-  const { id, name, pageUrl, lookedAt, jobs, pages } = look;
-  return { id: String(id), name, now: nowOf(look), site: siteOf(pageUrl), lookedAt, jobs, pages };
+  const { id, name, pageUrl, lookedAt, jobs, fresh, pages } = look;
+  const site = siteOf(pageUrl);
+  const again = look.read > 0;
+  return { id: String(id), name, now: nowOf(look), site, lookedAt, jobs, fresh, again, pages };
 };
 
 /** What the sidebar says of a search's look, or null for a search with none. */
@@ -57,6 +59,15 @@ export function searchLook(look: Listed | undefined): SavedSearch["look"] {
   const now = nowOf(look);
   const about = now === "pages" ? pages : (compared ?? found);
   return { now, jobs, about, early: endedEarly(look), lookedAt, endedAt };
+}
+
+/** The sites a job is on, each once, by the address it has there. */
+function sitesOf({ address, places }: Stored["jobs"][number]) {
+  const all = [
+    { place: null, site: siteOf(address) ?? "" },
+    ...places.map(({ id, address: at }) => ({ place: String(id), site: siteOf(at) ?? "" })),
+  ];
+  return all.filter(({ site }, at) => all.findIndex((each) => each.site === site) === at);
 }
 
 /** The look as the page draws it, with the provider it `asks` a yes for, if any. */
@@ -78,8 +89,9 @@ export const shownLook = (look: Stored, asks: Look["provider"]): Look | null => 
       id: String(page),
       site: siteOf(address),
     })),
-    jobs: jobs.map(({ application, cv, ...job }) => ({
+    jobs: jobs.map(({ application, cv, places, ...job }) => ({
       ...job,
+      sites: sitesOf({ ...job, application, cv, places }),
       id: String(job.id),
       cv: cv === null ? null : String(cv),
       application: application === null ? null : String(application),

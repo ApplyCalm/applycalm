@@ -16,8 +16,10 @@ import { lookHash } from "./find-route.ts";
 import { answersTo, foundList, type FoundList } from "./found-list.ts";
 import { FoundPages } from "./FoundPages.tsx";
 import { JobGroup, LeftOut, type RowActions } from "./JobRows.tsx";
+import { JustRefused } from "./JustRefused.tsx";
 import { type LookActions, useLookActions } from "./look-actions.ts";
 import { ListStopped, MoreJobs } from "./ListEnd.tsx";
+import { LookedAgain } from "./LookedAgain.tsx";
 import { LookHead } from "./LookHead.tsx";
 import { Begun, LookNotice, Unjudged } from "./LookNotice.tsx";
 import { NewJobs } from "./NewJobs.tsx";
@@ -185,6 +187,7 @@ function Says({ look, list, state, actions, gave, toJobs }: SaysProps) {
       ) : (
         <LookNotice look={look} list={list} state={state} actions={actions} />
       )}
+      <LookedAgain look={look} state={state} onSee={toJobs} />
       <ListStopped look={look} openPage={actions.openPage} />
       {ended && unjudged > 0 ? <Unjudged list={list} actions={actions} /> : null}
       {gave === undefined ? null : <NewJobs {...gave} onSee={toJobs} />}
@@ -215,6 +218,27 @@ function useInView({ searched, stage, endedAt }: Look) {
   return { scroller, groups, toJobs };
 }
 
+/** The no to a job, and the line that says what came of the last one. */
+function useNo({ jobs }: Look, actions: LookActions) {
+  const [last, setLast] = useState<string>();
+  const sayNo: RowActions["sayNo"] = (job, no) => {
+    setLast(no ? job : undefined);
+    actions.sayNo(job, no);
+  };
+  // Once it was taken back, there is nothing to say of it.
+  const job = jobs.find(({ id, no }) => no && id === last);
+  const says =
+    job === undefined ? null : (
+      <JustRefused
+        key={job.id}
+        job={job}
+        onUndo={() => sayNo(job.id, false)}
+        onDismiss={() => setLast(undefined)}
+      />
+    );
+  return { sayNo, says };
+}
+
 interface LookPaneProps {
   readonly look: Look;
   readonly state: SettingsState;
@@ -237,7 +261,8 @@ export function LookPane({ look, state, cover }: LookPaneProps) {
     return () => cover(false);
   }, [asks, cover]);
   const gave = look.stage === "reading" ? undefined : gaveJobs(look);
-  const rows = { chosen, tick, openJob: actions.openJob, fresh: gave?.jobs };
+  const { sayNo, says } = useNo(look, actions);
+  const rows = { chosen, tick, openJob: actions.openJob, sayNo };
   const { scroller, groups, toJobs } = useInView(look);
   return (
     <>
@@ -257,6 +282,7 @@ export function LookPane({ look, state, cover }: LookPaneProps) {
           <Groups look={look} list={list} rows={rows} />
         </div>
       </div>
+      {says}
       {made === undefined ? null : <Begun made={made} onDismiss={() => setMade(undefined)} />}
       {look.jobs.length === 0 ? null : (
         <Foot chosen={chosen.length} gone={gone} onStart={() => setAsks(jobs)} />

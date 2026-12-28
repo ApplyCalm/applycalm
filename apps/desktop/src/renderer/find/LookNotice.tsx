@@ -178,7 +178,8 @@ export function LookNotice(props: NoticeProps) {
     );
   if (stage !== "done") return null;
   if (unjudged > 0) return <Unjudged list={list} actions={actions} />;
-  if (problem === "nothingNew")
+  // A look again says so itself, with what to do next.
+  if (problem === "nothingNew" && look.againOf === null)
     return (
       <Notice
         icon={FileSearch}

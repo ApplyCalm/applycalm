@@ -1959,7 +1959,7 @@
       "yes": "Read this list",
       "profile": "Your profile goes there too, without your name and contact details, to compare the jobs with it.",
       "more": "More about this",
-      "refuses": "ApplyCalm starts to read only when you press Find jobs here or Read its jobs, and stops when you use the page. It refuses a page whose address says it holds messages, people or your account. An address can’t always tell, so look at the page before you press."
+      "refuses": "ApplyCalm starts to read only when you press Find jobs here, Read its jobs or Look again, and stops when you use the page. It refuses a page whose address says it holds messages, people or your account. An address can’t always tell, so look at the page before you press."
     },
     "look": {
       "list": "The jobs found",
@@ -2220,6 +2220,49 @@
       "earlier": "The pages from before are below.",
       "kept": "What you look for is saved"
     }
+  },
+  "findAgain": {
+    "press": "Look again",
+    "pressNamed": "Look again for “{{name}}”",
+    "opening": "Opening its page…",
+    "lookingAt": "Looking again on {{site}}",
+    "lookingPage": "Looking again, page {{at}} of {{of}}",
+    "new_one": "{{n}} new job. The rest you have seen.",
+    "new_other": "{{n}} new jobs. The rest you have seen.",
+    "newSoFar_one": "{{n}} new job so far",
+    "newSoFar_other": "{{n}} new jobs so far",
+    "newMost": "{{n}} new jobs, the most for one look. Press Look again to go on.",
+    "none_one": "You have seen every job ApplyCalm found on this page. Look again another day, or find more pages now.",
+    "none_other": "You have seen every job ApplyCalm found on these {{n}} pages. Look again another day, or find more pages now.",
+    "noneRead_one": "The {{n}} page ApplyCalm could read shows nothing new.",
+    "noneRead_other": "The {{n}} pages ApplyCalm could read show nothing new.",
+    "unread_one": "{{n}} page could not be looked at. Its row under Pages says why.",
+    "unread_other": "{{n}} pages could not be looked at. Their rows under Pages say why.",
+    "remaining_one": "{{n}} page is left to look at.",
+    "remaining_other": "{{n}} pages are left to look at.",
+    "goOn": "The jobs found so far are in the list. To go on, press Look again.",
+    "stoppedAtSeen": "ApplyCalm stopped at jobs you have seen. There may be more after them.",
+    "foldedUnread_one": "Pages, {{n}} needs a look",
+    "foldedUnread_other": "Pages, {{n}} need a look",
+    "waiting_one": "{{n}} new",
+    "waiting_other": "{{n}} new",
+    "trouble": {
+      "notOpened": "It didn’t open. Check your internet connection, then read it again.",
+      "noTab": "The browser had no room for it. Close a tab, then read it again.",
+      "unreadable": "It could not be read. Open it to see why, then read it again.",
+      "private": "Its address says it holds messages, people or account details now, so ApplyCalm didn’t read it.",
+      "noList": "It shows no jobs now. Open it to see why.",
+      "needsYes": "ApplyCalm needs your yes for this site first. Press Read again."
+    },
+    "no": "Not for me: {{title}}",
+    "saidNo": "You said no",
+    "saidNoTo_one": "you said no to {{n}}",
+    "saidNoTo_other": "you said no to {{n}}",
+    "undo": "Undo",
+    "undoNamed": "Undo your no to {{title}}",
+    "moved": "{{title}} is in Left out now. This search won’t show it as new again.",
+    "listedOn": "Listed on",
+    "openOn": "Open {{title}} on {{site}}"
   },
   "picker": {
     "search": "Search",

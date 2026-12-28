@@ -22,11 +22,26 @@ export function FindHereProvider({
   readonly children: ReactNode;
 }) {
   const here = useFindHere();
-  const { asks, press, more, openList, lookAt, pressing, opening, refusal, dismiss } = here;
-  const value = useMemo(
-    () => ({ press, more, openList, lookAt, pressing, opening, refusal, dismiss, asks, agent }),
-    [press, more, openList, lookAt, pressing, opening, refusal, dismiss, asks, agent],
-  );
+  const { asks, press, more, openList, lookAt, lookAgain, retry, dismiss } = here;
+  const { pressing, opening, again, refusal } = here;
+  const value = useMemo(() => {
+    const presses = { press, more, openList, lookAt, lookAgain, retry, dismiss };
+    return { ...presses, pressing, opening, again, refusal, asks, agent };
+  }, [
+    press,
+    more,
+    openList,
+    lookAt,
+    lookAgain,
+    retry,
+    dismiss,
+    pressing,
+    opening,
+    again,
+    refusal,
+    asks,
+    agent,
+  ]);
   return <FindHereContext value={value}>{children}</FindHereContext>;
 }
 
@@ -135,7 +150,8 @@ function useRefusalWords(refusal: Refusal | undefined): string | undefined {
 /** Whether the same press on the same page can come to more. */
 const helpsAgain = (refusal: Refusal): boolean =>
   refusal.kind === "failed" ||
-  (refusal.kind === "refused" && ["agentAtWork", "unreadable"].includes(refusal.why));
+  (refusal.kind === "refused" &&
+    ["agentAtWork", "unreadable", "notOpened", "noTab"].includes(refusal.why));
 
 /** Under the toolbar: why the page was not read. */
 export function FindHereRow() {
@@ -170,7 +186,7 @@ export function FindHereRow() {
         </Button>
       ) : null}
       {refusal !== undefined && helpsAgain(refusal) ? (
-        <Button size="small" icon={RotateCcw} disabled={here.pressing} onClick={here.press}>
+        <Button size="small" icon={RotateCcw} disabled={here.pressing} onClick={here.retry}>
           {t("findJobs.tryAgain")}
         </Button>
       ) : null}

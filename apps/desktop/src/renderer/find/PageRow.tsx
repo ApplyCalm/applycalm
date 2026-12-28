@@ -27,6 +27,20 @@ function PageState({ page, at }: { readonly page: ListedPage; readonly at: strin
     : t("findPages.read", { count: page.jobs, n: count(page.jobs, locale) });
 }
 
+/** Why a page could not be looked at again, and what helps. */
+function Trouble({ why }: { readonly why: NonNullable<ListedPage["trouble"]> }) {
+  const { t } = useTranslation();
+  const words: Record<typeof why, string> = {
+    notOpened: t("findAgain.trouble.notOpened"),
+    noTab: t("findAgain.trouble.noTab"),
+    unreadable: t("findAgain.trouble.unreadable"),
+    private: t("findAgain.trouble.private"),
+    noList: t("findAgain.trouble.noList"),
+    needsYes: t("findAgain.trouble.needsYes"),
+  };
+  return words[why];
+}
+
 function stopsOpening(search: string): void {
   window.applycalm.stopLook(search).catch((error: unknown) => window.reportError(error));
 }
@@ -88,6 +102,11 @@ export function PageRow({ page, look, next, open, opens }: PageRowProps) {
         </p>
       )}
       {page.signIn ? <p className="text-small">{t("findPages.signIn")}</p> : null}
+      {page.trouble === null || at !== undefined ? null : (
+        <p className="text-small">
+          <Trouble why={page.trouble} />
+        </p>
+      )}
       <div className="mt-1 flex flex-wrap gap-2">
         {opening ? (
           <Button size="small" icon={X} onClick={() => stopsOpening(look.id)}>

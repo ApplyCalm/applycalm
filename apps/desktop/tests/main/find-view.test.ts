@@ -53,7 +53,14 @@ void test("a reading that stopped short of the list's end is told, unless the pe
 
 void test("the sidebar and the start page hear how it ended and how many jobs that is about", () => {
   const AT = "2026-12-27T09:00:00.000Z";
-  const row = { id: 4, name: "Maps", pageUrl: "https://jobs.example.com/list", jobs: 40 };
+  const row = {
+    id: 4,
+    name: "Maps",
+    pageUrl: "https://jobs.example.com/list",
+    jobs: 40,
+    fresh: 0,
+    read: 1,
+  };
   const look = { ...row, ...READ, lookedAt: AT, searchedAt: null, endedAt: AT };
   assert.deepEqual(searchLook(look), {
     now: "found",
@@ -72,4 +79,20 @@ void test("the sidebar and the start page hear how it ended and how many jobs th
   assert.equal(searchLook(undefined), null);
   const { now, site } = listedLook({ ...look, stage: "stopped", problem: "asks" });
   assert.deepEqual([now, site], ["asks", "jobs.example.com"]);
+});
+
+void test("the start page hears of the new jobs, and whether there is a page to look at again", () => {
+  const row = { id: 4, name: "Maps", pageUrl: "https://jobs.example.com/list", jobs: 40 };
+  const look = {
+    ...row,
+    ...READ,
+    fresh: 5,
+    read: 2,
+    lookedAt: null,
+    searchedAt: null,
+    endedAt: null,
+  };
+  const { fresh, again } = listedLook(look);
+  assert.deepEqual([fresh, again], [5, true]);
+  assert.equal(listedLook({ ...look, read: 0 }).again, false);
 });

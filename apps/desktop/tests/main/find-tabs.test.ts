@@ -28,6 +28,7 @@ function browser(first: number) {
       open: async (url) => void shows(tab, url.href),
       openSource: async () => true,
       show: () => undefined,
+      close: async () => undefined,
     };
     made.push(tab);
     return tab;
@@ -67,4 +68,71 @@ void test("a list read in an application's tab goes on beside its jobs, in that 
   } finally {
     tabOwners.forget(first.page.id);
   }
+});
+
+/** The tabs of no application, which open a page in a tab after the others as the engine does. */
+function strip(addresses: readonly string[], onShow: number, opens = true) {
+  const states = new Map<ListTab, TabState>();
+  const names = addresses.map((address, at) => ({ id: at + 1, address, title: "", visit: 1 }));
+  const shows = (now: typeof names, shown: number) =>
+    states.set(tab, { ...OFF, address: "", look: "system", shown, tabs: now });
+  const now = () => states.get(tab)?.tabs ?? [];
+  const tab: ListTab = {
+    profile: "work",
+    page: { id: 9700 },
+    open: async (url) => void shows([{ id: 1, address: url.href, title: "", visit: 2 }], 0),
+    openSource: async (url) => {
+      if (opens) {
+        const made = { id: 50, address: url.href, title: "Openings", visit: 1 };
+        shows([...now(), made], now().length);
+      }
+      return opens;
+    },
+    show: (at) => void shows([...now()], at),
+    close: async (id) => {
+      shows(
+        now().filter((one) => one.id !== id),
+        0,
+      );
+    },
+  };
+  shows(names, onShow);
+  const tabs = findTabs({
+    tabs: { made: () => undefined, persons: () => tab },
+    now: () => undefined,
+    onFirst: () => false,
+    follow: () => undefined,
+    states,
+    personDrives: () => true,
+    pageOf: (id) => ({ id, getURL: () => now().find((one) => one.id === id)?.address ?? "" }),
+    profiles: { of: () => "work", give: async () => async () => undefined },
+  });
+  const shown = () => now()[states.get(tab)?.shown ?? 0]?.id;
+  return { tabs, shown, ids: () => now().map(({ id }) => id) };
+}
+const NEXT = "https://orchard.example.com/jobs";
+
+void test("the next list of a look again takes the place of the one before it, and closes again", async () => {
+  const { tabs, shown, ids } = strip([LIST, "https://board.example.com/jobs"], 1);
+  const opened = await tabs.openBehind(NEXT, "work", 2);
+  assert.deepEqual([opened?.page.id, shown(), ids()], [50, 50, [1, 2, 50]]);
+  const now = opened?.now();
+  assert.deepEqual([now?.address, now?.title, now?.profile], [NEXT, "Openings", "work"]);
+  await opened?.closes();
+  assert.deepEqual(ids(), [1, 2]);
+  assert.equal(opened?.now(), undefined);
+});
+
+void test("a posting the person looks at stays on show while the next list opens behind it", async () => {
+  const { tabs, shown, ids } = strip([LIST, "https://jobs.example.com/job/4"], 1);
+  const opened = await tabs.openBehind(NEXT, "work", 1);
+  assert.deepEqual([opened?.page.id, shown(), ids()], [50, 2, [1, 2, 50]]);
+});
+
+void test("a list that opened in the empty first tab leaves it, and one with no room opens nothing", async () => {
+  const { tabs, ids } = strip([""], 0);
+  const opened = await tabs.openBehind(NEXT, "work", undefined);
+  await opened?.closes();
+  assert.deepEqual([opened?.page.id, ids()], [1, [1]]);
+  assert.equal(await strip([LIST], 0, false).tabs.openBehind(NEXT, "work", 1), undefined);
 });

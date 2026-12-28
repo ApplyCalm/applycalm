@@ -99,6 +99,7 @@ export const removeSearch = (id: number) =>
       yield* ensureSearch(id);
       yield* sql`UPDATE thread_state SET search_id = NULL WHERE search_id = ${id}`;
       yield* sql`DELETE FROM search_agents WHERE search_id = ${id}`;
+      yield* sql`DELETE FROM job_places WHERE search_id = ${id}`;
       yield* sql`DELETE FROM found_jobs WHERE search_id = ${id}`;
       yield* sql`DELETE FROM look_pages WHERE search_id = ${id}`;
       yield* sql`DELETE FROM job_looks WHERE search_id = ${id}`;
