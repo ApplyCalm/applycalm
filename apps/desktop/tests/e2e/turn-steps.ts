@@ -6,12 +6,12 @@ import { noteLinked } from "@applycalm/core/asked-link";
 import { handOff } from "@applycalm/core/fill";
 import { chooseCv, proposeCv } from "@applycalm/core/fit";
 import { keepSiteAnswer } from "@applycalm/core/portal";
-import { askQuestion } from "@applycalm/core/questions";
+import { askQuestion, type QuestionAsk } from "@applycalm/core/questions";
 import { append, askSite, endRun, proposeRoute, startRun, waitingAsk } from "@applycalm/core/runs";
 import { storageLayer } from "@applycalm/core/storage";
-import { keepTailoring } from "@applycalm/core/tailor";
+import { approveTailoring, keepTailoring } from "@applycalm/core/tailor";
 import { Effect } from "effect";
-import type { SqlClient } from "effect/sql";
+import { SqlClient } from "effect/sql";
 import type { Page } from "playwright-core";
 
 // Made-up data only (AGENTS.md, rule 8).
@@ -219,13 +219,73 @@ export const seedQuestions = (folder: string) =>
     }),
   );
 
-/** What two employers ask in the same words, each card with the same options at the same place. */
-export const SAME = { question: "Do you have a driving licence?", options: ["Yes", "No"] };
+/** What several employers ask in the same words, save for the marks of each form. */
+export const NOTICE = "What is your notice period?";
+
+/** One whose form is being filled, as its CV is approved, and which asked `questions` there. */
+const filling = (folder: string, job: Job, questions: readonly QuestionAsk[]) =>
+  Effect.gen(function* () {
+    const id = yield* further(folder, job, ({ id: application, run }) =>
+      Effect.gen(function* () {
+        yield* proposeCv(run, { cv: 1, reasons: ["It fits"], fit: { strengths: [], gaps: [] } });
+        yield* chooseCv(application, 1, "en");
+        yield* keepTailoring(run, []);
+      }),
+    );
+    yield* approveTailoring(id, [], "resume.pdf");
+    const fill = yield* startRun(id, "codex");
+    for (const question of questions) yield* askQuestion(fill, question);
+    yield* endRun(fill, "ended");
+    return id;
+  });
+
+/** Three forms that ask the same, two of them with one draft, and one that asks something else too. */
+export const seedNotice = (folder: string) =>
+  inWorkspace(
+    folder,
+    Effect.gen(function* () {
+      return {
+        harbour: yield* filling(folder, HARBOUR, [{ question: NOTICE, draft: "One month" }]),
+        quarry: yield* filling(folder, QUARRY, [
+          { question: `${NOTICE} *`, draft: "4 weeks, or less if needed" },
+          { question: QUESTIONS[QUARRY.company] ?? "" },
+        ]),
+        paper: yield* filling(folder, PAPER, [
+          { question: `${NOTICE} (required)`, draft: "One month" },
+        ]),
+      };
+    }),
+  );
+
+/** One more form that asks it, of which the open page hears nothing. */
+export const asksNotice = (folder: string) =>
+  inWorkspace(folder, filling(folder, MAPS, [{ question: NOTICE, draft: "Two months" }]));
+
+/** Has the database refuse what is kept for `application`, or keep it again. */
+export const refusesToKeep = (folder: string, application: number, on: boolean) =>
+  inWorkspace(
+    folder,
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* on
+        ? sql`
+            CREATE TRIGGER refuses_to_keep BEFORE UPDATE ON agent_runs
+            WHEN NEW.application_id = ${sql.literal(String(application))}
+            BEGIN SELECT RAISE(ABORT, 'refused by the test'); END
+          `
+        : sql`DROP TRIGGER refuses_to_keep`;
+    }),
+  );
+
+/** What each employer asks of its own job, with the same options at the same place of its card. */
+export const SAME = { options: ["Yes", "No"] };
 
 const withSame = (folder: string, job: Job) =>
-  further(folder, job, ({ run }) => askQuestion(run, { ...SAME, draft: "" }));
+  further(folder, job, ({ run }) =>
+    askQuestion(run, { ...SAME, question: `Can you work at ${job.company}?`, draft: "" }),
+  );
 
-/** The same question of three applications, so its card stands at one place until the last. */
+/** A question of three applications, so its card stands at one place until the last. */
 export const seedSame = (folder: string) =>
   inWorkspace(
     folder,

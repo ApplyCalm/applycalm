@@ -1,30 +1,17 @@
 // What came of the person's last answer on Your turn, over the page until they close it.
-import { Icon, IconButton } from "@applycalm/ui";
+import { IconButton } from "@applycalm/ui";
 import type { TFunction } from "i18next";
-import { Check, CircleAlert, type LucideIcon, X } from "lucide-react";
+import { Check, CircleAlert, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { count, isolated } from "../format.ts";
 import { useFrameData } from "../frame/frame-data.ts";
 import type { WaitingJob } from "../frame/waiting-now.ts";
 import { useLocale } from "../i18n.ts";
+import { FormsSaid, type FormsSaidProps } from "./FormsSaid.tsx";
+import { SaidLine } from "./SaidLine.tsx";
 import { type Answered, type Follows, followsNow, type SiteAnswers } from "./use-site-answers.ts";
 
 const nameOf = ({ company, role }: WaitingJob): string => isolated(company === "" ? role : company);
-
-interface LineProps {
-  readonly icon: LucideIcon;
-  readonly tone: string;
-  readonly words: string;
-}
-
-function Line({ icon, tone, words }: LineProps) {
-  return (
-    <p className="flex items-start gap-2 text-body">
-      <Icon icon={icon} className={`mt-1 ${tone}`} />
-      <span className="min-w-0 text-pretty wrap-anywhere">{words}</span>
-    </p>
-  );
-}
 
 const DONE = { icon: Check, tone: "text-success" };
 const TROUBLE = { icon: CircleAlert, tone: "text-attention" };
@@ -47,11 +34,13 @@ function Yes({ yes }: Pick<Answered, "yes">) {
     const many = nexts.filter((one) => one === next).length;
     if (many === 0) return null;
     const words = yesWords(t, next, many, count(many, locale));
-    return <Line key={next} {...DONE} words={words} />;
+    return <SaidLine key={next} {...DONE} words={words} />;
   });
 }
 
-function Lines({ said }: { readonly said: Answered }) {
+type Shared = Pick<FormsSaidProps, "shared">;
+
+function Lines({ said, shared }: Shared & { readonly said: Answered }) {
   const { t } = useTranslation();
   const lines = [
     ["approved", DONE, (name: string) => t("turn.said.approved", { name })],
@@ -69,9 +58,10 @@ function Lines({ said }: { readonly said: Answered }) {
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-1 self-center">
       <Yes yes={said.yes} />
+      <FormsSaid forms={said.forms} shared={shared} />
       {lines.flatMap(([what, look, words]) =>
         said[what].map((row) => (
-          <Line key={`${what} ${row.id}`} {...look} words={words(nameOf(row))} />
+          <SaidLine key={`${what} ${row.id}`} {...look} words={words(nameOf(row))} />
         )),
       )}
     </div>
@@ -82,7 +72,11 @@ function Lines({ said }: { readonly said: Answered }) {
  * Always there for a screen reader, which hears only what comes into a part it knows. It stays in
  * sight at the top of a list the person scrolled, as the button they pressed can be at its end.
  */
-export function AnswerSaid({ said, dismiss }: Pick<SiteAnswers, "said" | "dismiss">) {
+export function AnswerSaid({
+  said,
+  dismiss,
+  shared,
+}: Shared & Pick<SiteAnswers, "said" | "dismiss">) {
   const { t } = useTranslation();
   return (
     <div
@@ -96,7 +90,7 @@ export function AnswerSaid({ said, dismiss }: Pick<SiteAnswers, "said" | "dismis
           data-kept=""
           className="flex items-start gap-3 rounded-card border border-line-strong bg-raised p-3"
         >
-          <Lines said={said} />
+          <Lines said={said} shared={shared} />
           <IconButton icon={X} name={t("turn.said.dismiss")} onClick={dismiss} />
         </div>
       )}

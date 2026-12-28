@@ -78,7 +78,7 @@ function Answered({ item }: QuestionProps) {
 }
 
 /** The saved answer the draft came from, so the person can compare the two before they send. */
-function Original({ text, language: code }: NonNullable<QuestionProps["item"]["original"]>) {
+export function Original({ text, language: code }: NonNullable<QuestionProps["item"]["original"]>) {
   const { t } = useTranslation();
   const language = useLanguage();
   const known = code !== UNKNOWN_LANGUAGE;

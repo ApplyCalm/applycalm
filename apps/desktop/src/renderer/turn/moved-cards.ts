@@ -18,20 +18,29 @@ export interface Stand {
   readonly y: number;
   readonly width: number;
   readonly asks: string;
+  /** How far its list was scrolled down then. */
+  readonly scrolled: number;
 }
+
+const far = (by: number): boolean => Math.abs(by) > SLACK;
 
 /** Whether a card that stood at `before`, or nowhere, is another thing under the pointer now. */
 export function hasMoved(before: Stand | undefined, now: Stand): boolean {
   if (before === undefined || before.asks !== now.asks) return true;
-  const by = [now.x - before.x, now.y - before.y, now.width - before.width];
-  return by.some((moved) => Math.abs(moved) > SLACK);
+  const down = now.y - before.y;
+  // The person's own scroll can carry a card before the browser tells of it, in time for a press.
+  const besideScroll = down + now.scrolled - before.scrolled;
+  return far(now.x - before.x) || far(now.width - before.width) || (far(down) && far(besideScroll));
 }
 
 const standsIn = (list: HTMLElement) =>
   new Map(
     [...list.querySelectorAll(CARDS)].map((card) => {
       const { x, y, width } = card.getBoundingClientRect();
-      return [card, { x, y, width, asks: card.getAttribute(KEPT) ?? "" }] as const;
+      return [
+        card,
+        { x, y, width, asks: card.getAttribute(KEPT) ?? "", scrolled: list.scrollTop },
+      ] as const;
     }),
   );
 

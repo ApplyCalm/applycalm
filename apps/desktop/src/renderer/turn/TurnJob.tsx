@@ -2,7 +2,7 @@
 // there. It has no message box, so whatever needs more leads to the application.
 import { Icon } from "@applycalm/ui";
 import { AppWindow, LoaderCircle } from "lucide-react";
-import { useCallback, useId, useMemo } from "react";
+import { type ReactNode, useCallback, useId, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { useOpenDialogs, DialogOpenContext } from "../frame/covered.ts";
 import type { TurnKind, WaitingJob } from "../frame/waiting-now.ts";
@@ -37,6 +37,10 @@ interface TurnJobProps {
   readonly answers: Pick<SiteAnswers, "onCard" | "note">;
   /** Its page is open beside the list. */
   readonly open?: boolean;
+  /** Its questions that another card of the page asks, by their numbers. */
+  readonly hides?: ReadonlySet<number> | undefined;
+  /** What stands under the card of one of its questions. */
+  readonly beside?: ((question: number) => ReactNode) | undefined;
 }
 
 function Card({ item }: { readonly item: FeedItem }) {
@@ -105,7 +109,7 @@ function cardKey(item: FeedItem): string {
 }
 
 /** In the card's place while the application is read. */
-function Reading() {
+export function Reading() {
   const { t } = useTranslation();
   return (
     <p role="status" className={`${CARD} flex items-center gap-2 text-body text-ink-muted`}>
@@ -115,15 +119,16 @@ function Reading() {
   );
 }
 
-interface CardsProps extends Pick<TurnJobProps, "row" | "kind"> {
+interface CardsProps extends Pick<TurnJobProps, "row" | "kind" | "hides" | "beside"> {
   readonly application: Application | undefined;
   readonly failed: boolean;
 }
 
-function Cards({ row, kind, application, failed }: CardsProps) {
+function Cards({ row, kind, application, failed, hides, beside }: CardsProps) {
   const { t } = useTranslation();
   if (application === undefined && !failed) return <Reading />;
-  const { due, cards } = failed || application === undefined ? UNREAD : cardsOf(application, kind);
+  const { due, cards } =
+    failed || application === undefined ? UNREAD : cardsOf(application, kind, hides);
   if (cards.length === 0)
     return !due ? null : (
       <p role={failed ? "alert" : undefined} className="text-body text-ink-muted">
@@ -135,6 +140,7 @@ function Cards({ row, kind, application, failed }: CardsProps) {
       {cards.map((item) => (
         <div key={`${row.id} ${cardKey(item)}`} data-kept="">
           <Card item={item} />
+          {item.kind === "question" && item.number !== undefined ? beside?.(item.number) : null}
         </div>
       ))}
     </WaitingNow>
@@ -159,7 +165,8 @@ function Whose({ row, id }: { readonly row: WaitingJob; readonly id: string }) {
   );
 }
 
-export function TurnJob({ row, kind, state, opens, answers, open = false }: TurnJobProps) {
+export function TurnJob(props: TurnJobProps) {
+  const { row, kind, state, opens, answers, open = false, hides, beside } = props;
   const { id } = row;
   const heading = useId();
   const job = useJob(id, state.settings);
@@ -191,7 +198,10 @@ export function TurnJob({ row, kind, state, opens, answers, open = false }: Turn
                   className={`flex flex-col gap-3 rounded-card outline-none ${open ? "bg-lit ring-8 ring-lit" : ""}`}
                 >
                   <Whose row={row} id={heading} />
-                  <Cards {...{ row, kind, application }} failed={activity !== undefined} />
+                  <Cards
+                    {...{ row, kind, application, hides, beside }}
+                    failed={activity !== undefined}
+                  />
                   {job.retry}
                 </article>
               </Comparing>

@@ -38,12 +38,17 @@ export function waitingCards(
 
 /**
  * The cards of `application` for its row on the page. None are "due" once it waits for this no
- * more, as after the last answer, while its row stays until the list is read again.
+ * more, as after the last answer, while its row stays until the list is read again. A question among
+ * `hides`, which the page asks for several forms at once, has no card here.
  */
 export function cardsOf(
   { feed, waiting }: Pick<Application, "feed" | "waiting">,
   kind: Exclude<TurnKind, "rest">,
+  hides: ReadonlySet<number> = new Set(),
 ): { readonly due: boolean; readonly cards: readonly FeedItem[] } {
   const due = waiting !== undefined && kindOf({ waiting }) === kind;
-  return { due, cards: waitingCards(feed, kind) };
+  const cards = waitingCards(feed, kind).filter(
+    (item) => item.kind !== "question" || !hides.has(item.number ?? 0),
+  );
+  return { due, cards };
 }

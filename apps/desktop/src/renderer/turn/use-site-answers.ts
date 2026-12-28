@@ -5,6 +5,7 @@ import type { JobView, SiteAnswer } from "../../shared/job.ts";
 import type { WaitingJob } from "../frame/waiting-now.ts";
 import type { AskedAt } from "./address-ticks.ts";
 import { answerIn, type SiteOutcome } from "./asked-address.ts";
+import type { FormCame } from "./use-shared-answers.ts";
 
 /** What the application does after a yes: goes on, waits its turn, or has its form for the person. */
 export type Follows = "goesOn" | "waits" | "form" | "nothing";
@@ -31,6 +32,8 @@ export interface Answered {
   /** Those whose CV the person approved, and whose question or card they answered. */
   readonly approved: readonly WaitingJob[];
   readonly answered: readonly WaitingJob[];
+  /** What came of one answer for each form it went to. */
+  readonly forms: readonly FormCame[];
 }
 
 const NOTHING: Answered = {
@@ -42,6 +45,7 @@ const NOTHING: Answered = {
   unread: [],
   approved: [],
   answered: [],
+  forms: [],
 };
 
 /** What follows the yes `view` keeps. A yes to a site asked about again starts no turn by itself. */
@@ -58,11 +62,11 @@ function followsYes(view: JobView, { domain, asked }: SiteAnswer): Follows {
 }
 
 /** What follows now, as the application can have come into the `line` since it was read. */
-export const followsNow = (
-  next: Follows,
+export const followsNow = <T extends string>(
+  next: T,
   application: string,
   line: { readonly entries: readonly { readonly application: string }[] } | undefined,
-): Follows =>
+): T | "waits" =>
   next === "goesOn" && line?.entries.some((entry) => entry.application === application)
     ? "waits"
     : next;
@@ -135,6 +139,8 @@ export interface SiteAnswers {
   readonly onCard: (row: WaitingJob, answer: Omit<SiteAnswer, "application">) => void;
   /** Says that the person's approval or answer for `row` was kept. */
   readonly note: (row: WaitingJob, what: "approved" | "answered") => void;
+  /** Says what came of one answer for several forms. */
+  readonly tell: (forms: readonly FormCame[]) => void;
   readonly dismiss: () => void;
 }
 
@@ -180,6 +186,7 @@ export function useSiteAnswers(ended: (rows: readonly WaitingJob[]) => void): Si
     (row, what) => setSaid({ ...NOTHING, [what]: [row] }),
     [],
   );
+  const tell: SiteAnswers["tell"] = useCallback((forms) => setSaid({ ...NOTHING, forms }), []);
   const onCard: SiteAnswers["onCard"] = useCallback(
     (row, answer) =>
       void send([
@@ -194,6 +201,7 @@ export function useSiteAnswers(ended: (rows: readonly WaitingJob[]) => void): Si
     answer: (rows, confirmed) => void send(rows.flatMap(sentOf(confirmed))),
     onCard,
     note,
+    tell,
     dismiss: () => setSaid(undefined),
   };
 }
