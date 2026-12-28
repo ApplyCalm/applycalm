@@ -11,6 +11,8 @@ const REPORTS = new Set(["ping", "cspReport"]);
 // A form can go in more than one request, as its file does first. What the page saves by itself
 // longer than this after the press is no part of it.
 const LATER_WITHIN_MS = 60_000;
+// After its last answer the form may still follow its file, as long as a page has to say thanks.
+const FOLLOWS_WITHIN_MS = 10_000;
 
 /** A request that sends something, as it leaves. */
 interface Leaves {
@@ -28,38 +30,51 @@ interface Leaves {
 export const sendsNothing = ({ method, type = "", url }: Left): boolean =>
   READS.has(method) || REPORTS.has(type) || counts(url);
 
+/** Whether one of `sent`, each by its id with its tab, left `tab`. */
+const isIn = (sent: ReadonlyMap<number, number>, tab: number): boolean =>
+  [...sent.values()].includes(tab);
+
 export function onTheirWay() {
   // Chromium numbers each request once for every session, so profiles never share an id.
   const tabs = new Map<number, number>();
   // When something last left each tab on a press of the person's.
   const began = new Map<number, number>();
-  // The tab of each press whose watch goes on, by what the watch knows it by.
-  const followed = new Map<object, number>();
+  // The tabs answered so short a time ago, and what left them in it, which begins no such time anew:
+  // a page that saves for ever would keep its tab for ever.
+  const quiet = new Map<number, ReturnType<typeof setTimeout>>();
+  const late = new Map<number, number>();
   const hearers = new Set<() => void>();
   const tell = () => {
     for (const hear of hearers) hear();
+  };
+  const rests = (tab: number) => {
+    clearTimeout(quiet.get(tab));
+    const over = () => {
+      quiet.delete(tab);
+      tell();
+    };
+    quiet.set(tab, setTimeout(over, FOLLOWS_WITHIN_MS));
   };
   return {
     left: ({ id, tab, pressed, at }: Leaves): void => {
       if (pressed) began.set(tab, at);
       if (at - (began.get(tab) ?? -Infinity) <= LATER_WITHIN_MS) tabs.set(id, tab);
+      else if (quiet.has(tab)) late.set(id, tab);
     },
     /** Its site answered, or it failed. */
     over: (id: number): void => {
-      if (tabs.delete(id)) tell();
+      const tab = tabs.get(id);
+      if (tab !== undefined) rests(tab);
+      // One moved on after a newer press is in both.
+      const [now, then] = [tabs.delete(id), late.delete(id)];
+      if (now || then) tell();
     },
     /**
-     * What `press` sent is followed in `tab` from now on. A form can go as its file first, so
-     * nothing may be on its way for a moment before the form itself is.
+     * Whether a close of `tab` could drop a form: something it sent has no answer yet, or had one so
+     * short a time ago that the form may still follow its file.
      */
-    follow: (press: object, tab: number): void => void followed.set(press, tab),
-    /** The watch of `press` is over. */
-    ended: (press: object): void => {
-      if (followed.delete(press)) tell();
-    },
-    /** Whether a press in `tab` is still followed. */
-    follows: (tab: number): boolean => [...followed.values()].includes(tab),
-    /** Calls `hear` after each answer and each end of a watch, until what it gives back is run. */
+    holds: (tab: number): boolean => isIn(tabs, tab) || quiet.has(tab) || isIn(late, tab),
+    /** Calls `hear` after each answer and as a tab `holds` no more, until what it gives is run. */
     onOver: (hear: () => void) => {
       hearers.add(hear);
       return () => void hearers.delete(hear);

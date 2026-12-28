@@ -19,7 +19,13 @@ const none: Stays = () => false;
 export const heldIn =
   ({ sized }: Pick<TabViews, "sized">): Stays =>
   (id) =>
-    id === sized?.page || way.anyOf([id]) || way.follows(id);
+    id === sized?.page || way.holds(id);
+
+/** The page `shown` in the window, while the person types there or its application is at work. */
+export const usedNow =
+  (shown: number | undefined): Stays =>
+  (id) =>
+    id === shown && (startedIn(id) || tabOwners.ownerOf(id) !== undefined);
 
 /**
  * The result and any popups it opened leave together, even after the job settled. One that `stays`
@@ -45,14 +51,20 @@ export function closeOtherSources(
 /**
  * Closes the pages opened to look at for another application than `application`. The first tab
  * shows at once in place of one of them, so what the person opens next never loads in a page on its
- * way out. It is then `moved`.
+ * way out. It is then `moved`. One that `stays` is left there.
  */
 export function leaveSources(
   tabs: TabViews & { shown: number },
   application: number | undefined,
   moved: () => void,
+  stays: Stays = none,
 ): void {
-  leave(tabs, (pages) => closeOtherSources(pages, application, heldIn(tabs)), moved);
+  const held = heldIn(tabs);
+  leave(
+    tabs,
+    (pages) => closeOtherSources(pages, application, (id) => held(id) || stays(id)),
+    moved,
+  );
 }
 
 type Pages = readonly Pick<WebContents, "id" | "close">[];
@@ -78,16 +90,21 @@ export const closeOwn = (
     return goes && tabOwners.lastOwnerOf(id) !== application && !stays(id);
   });
 
-/** Closes both kinds of the applications that left work, but `application`, unless one `stays`. */
-export const closeOver = (pages: Pages, application: number | undefined, stays: Stays): number[] =>
-  closeThose(
-    pages,
-    (id) =>
-      tabOwners.isBeside(id) &&
-      tabOwners.ownerOf(id) === undefined &&
-      tabOwners.lastOwnerOf(id) !== application &&
-      !stays(id),
-  );
+/**
+ * Closes both kinds of the applications that left work, but `application`, unless one `stays`. So
+ * goes one with nothing typed in it that was held as the first of these `pages` went to another
+ * application than its own.
+ */
+export function closeOver(pages: Pages, application: number | undefined, stays: Stays): number[] {
+  const [first] = pages;
+  const has = first && tabOwners.ownerOf(first.id);
+  return closeThose(pages, (id) => {
+    const owner = tabOwners.ownerOf(id);
+    const goes = owner === undefined || (owner !== has && !startedIn(id));
+    const other = tabOwners.isBeside(id) && tabOwners.lastOwnerOf(id) !== application;
+    return other && goes && !stays(id);
+  });
+}
 
 /** `closeOwn` as the tabs pass to `application`. The first shows in place of one that goes. */
 export function leaveOwn(
@@ -98,15 +115,17 @@ export function leaveOwn(
   leave(tabs, (pages) => closeOwn(pages, application, heldIn(tabs)), moved);
 }
 
-/** `closeOver` in the same way, but for those whose minute still `runs`. */
+/** `closeOver` in the same way, but for those whose minute still `runs` or that are used now. */
 export function leaveOver(
   tabs: TabViews & { shown: number },
   application: number | undefined,
   runs: Stays,
   moved: () => void,
 ): void {
-  const held = heldIn(tabs);
-  leave(tabs, (pages) => closeOver(pages, application, (id) => held(id) || runs(id)), moved);
+  const view = tabs.bounds === undefined ? undefined : tabs.views[tabs.shown];
+  const each = [heldIn(tabs), usedNow(view && pageOf(view)?.id), runs];
+  const stays = (id: number) => each.some((one) => one(id));
+  leave(tabs, (pages) => closeOver(pages, application, stays), moved);
 }
 
 /** Has `closes` close some of the pages, and shows the first tab where the one on show goes. */

@@ -16,7 +16,10 @@ export const UNDO_MS = 60_000;
 
 interface Tab {
   readonly page: { readonly id: number };
-  readonly closeOtherSources: (application: number | undefined) => void;
+  readonly closeOtherSources: (
+    application: number | undefined,
+    stays?: (id: number) => boolean,
+  ) => void;
   readonly closeOver: (open: number | undefined, runs: (id: number) => boolean) => void;
 }
 
@@ -65,39 +68,40 @@ export function undoing<T extends Tab>(
   );
 }
 
-/** Closes what is over in `tab` of the pages to look at. */
-function looks<T extends Tab>({ states, open }: LeftBrowser<T>, tab: T): void {
+/** Closes what is over in `tab` of the pages to look at, but one that `stays`. */
+function looks<T extends Tab>(
+  { states, open }: LeftBrowser<T>,
+  tab: T,
+  stays?: (id: number) => boolean,
+): void {
   const left = leftBy(tab);
   const used = pagesIn(states, tab).some(
     ({ id }) =>
       left !== undefined && tabOwners.keepsAsked(id, left) && (runs(id) || runs(tab.page.id)),
   );
-  if (!used) tab.closeOtherSources(open());
+  if (!used) tab.closeOtherSources(open(), stays);
 }
 
+/** Whether `id` is a page to look at of the application at work that has `tab`. */
+const isTheirs =
+  ({ page }: Tab) =>
+  (id: number): boolean => {
+    const owner = tabOwners.ownerOf(page.id);
+    return owner !== undefined && tabOwners.sourceOf(id) === owner;
+  };
+
 /**
- * Closes the pages to look at of every application but the open one, and what is over of those that
- * left work: as one just did, the person goes to another page of the app, a phone let a page go or
- * nothing sent there is on its way any more.
+ * Closes what is over of the applications that left work, as one just did, a minute ended, a phone
+ * let a page go or nothing sent there is on its way any more. An application at work keeps the pages
+ * to look at in its own tabs until the person goes elsewhere.
  */
 export function closeLeft<T extends Tab>(browser: LeftBrowser<T>): void {
   if (browser.window.isDestroyed()) return;
   for (const tab of browser.tabs.all()) {
-    looks(browser, tab);
+    looks(browser, tab, isTheirs(tab));
     tab.closeOver(browser.open(), runs);
   }
 }
-
-/** Whether the leave `leave` left a page that Undo would bring back. */
-const keeps = <T extends Tab>(browser: LeftBrowser<T>, leave: number): boolean =>
-  browser.tabs.all().some((tab) =>
-    pagesIn(browser.states, tab).some((one) => {
-      // A page to look at is bound to no application, so the first one tells of its leave.
-      const at = [one.id, tab.page.id].find((id) => tabOwners.leaveOf(id) === leave);
-      const left = at === undefined ? undefined : tabOwners.lastOwnerOf(at);
-      return left !== undefined && bringsBack(one, left);
-    }),
-  );
 
 /** Starts the minute of the leave `leave`. */
 function starts<T extends Tab>(browser: LeftBrowser<T>, leave: number): void {
@@ -110,7 +114,8 @@ function starts<T extends Tab>(browser: LeftBrowser<T>, leave: number): void {
 
 /**
  * Starts the minute of each application as it leaves work, and of each tab opened for one after it.
- * What it gives back is for when the person goes to another page of the app.
+ * What it gives back closes what is over as the person goes to another page of the app, with the
+ * pages to look at of every application but the open one.
  */
 export function undoPages<T extends Tab>(
   browser: LeftBrowser<T> & {
@@ -119,13 +124,15 @@ export function undoPages<T extends Tab>(
 ): () => void {
   const stops = [
     tabOwners.onLeave((leave, opened) => {
+      starts(browser, leave);
       // A tab just opened shows no page yet, and nothing else is over because of it.
-      if (opened) return starts(browser, leave);
-      if (keeps(browser, leave)) starts(browser, leave);
-      closeLeft(browser);
+      if (!opened) closeLeft(browser);
     }),
     onAnswered(() => closeLeft(browser)),
   ];
   browser.window.once("closed", () => stops.forEach((stop) => stop()));
-  return () => closeLeft(browser);
+  return () => {
+    for (const tab of browser.tabs.all()) looks(browser, tab);
+    closeLeft(browser);
+  };
 }
