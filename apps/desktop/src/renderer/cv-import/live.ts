@@ -173,8 +173,8 @@ export function endOf({ id }: ReviewEntry, get: Fields): string {
   return chosen === "other" ? latinDigits(get(FIELD.entryEndYear(id)).trim()) : chosen;
 }
 
-/** What is wrong with the end of `entry`, by the field the person mends it in. */
-function endCheck(entry: ReviewEntry, get: Fields): Checked {
+/** What is wrong with the end of `entry` now, by the field the person mends it in. */
+export function endCheck(entry: ReviewEntry, get: Fields): Checked {
   const { id, from } = entry;
   if (get(FIELD.entryEnd(id)) !== "other")
     return [FIELD.entryEnd(id), endOf(entry, get) === "" ? "required" : undefined];

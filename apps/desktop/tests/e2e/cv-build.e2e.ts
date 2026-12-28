@@ -157,7 +157,19 @@ async function answers({ page, say, language, picture }: Way) {
   await shown(words(page, person.answer), { timeout: STEP_MS });
   // A phone number runs from left to right, whichever digits it is written in.
   const [phone = ""] = person.reach.split(/[,،]/u);
-  await shown(main(page).locator("bdi[dir=ltr]").getByText(phone, { exact: true }));
+  const ends = await main(page)
+    .locator("[dir=ltr]")
+    .getByText(phone, { exact: true })
+    .evaluate((node) => {
+      const at = (from: number) => {
+        const range = document.createRange();
+        range.setStart(node.firstChild ?? node, from);
+        range.setEnd(node.firstChild ?? node, from + 1);
+        return range.getBoundingClientRect().left;
+      };
+      return [at(1), at((node.textContent?.length ?? 1) - 1)] as const;
+    });
+  assert.ok(ends[0] < ends[1], "the first digit stands at the left of the last");
   await picture("answers");
 }
 

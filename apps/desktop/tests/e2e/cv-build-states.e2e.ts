@@ -131,6 +131,7 @@ async function saysWhenItEnded({ page, say, language, picture }: Way) {
   await button(page, say("import.given.save")).click();
   await shown(asked.getByText(say("import.given.endBeforeStart")), { timeout: STEP_MS });
   await year.fill(language === "ar" ? "٢٠٢٣" : "2023");
+  await shown(asked.getByText(say("import.given.endBeforeStart")), { state: "hidden" });
   await picture("end-year");
   await button(page, say("import.given.save")).click();
   await shown(words(page, say("cvBuild.offer.title")), { timeout: STEP_MS });
