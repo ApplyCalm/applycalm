@@ -933,9 +933,6 @@ The numbers from 1006 to 1009 are left for other branches.
 1013. Show that a full strip of tabs goes on past its edge, with a fade or arrows (`Tabs` in `BrowserPane.tsx`).
 1014. Keep room for the message under a button of an empty browser tab, so the button stays where it is as the message comes (`EmptyPane.tsx`).
 
-1100. Done. Look again at a search: one press opens every page it was read from, reads each until it shows jobs from before, and says how many are new. A no is remembered, a job on two sites is one row, and a job with an application says so by any of its links (step 3 of Next 884).
-1101. Give a job that joined a refused one of its own site a row of its own once the person takes the no back. It stays a second address of that row now (`twinOf` in `found-jobs.ts`).
-1102. Say of a list on an address in the person's own network that Look again opens public sites only. It says to check the internet connection now (`offWeb` in `find-open.ts`).
 The numbers from 1015 to 1039 are left for other branches.
 
 1040. Let an untouched page close with no question after the agent pressed a link that led there. The mark of a started form can land on that page (`job-fill.ts`).
@@ -986,3 +983,7 @@ The numbers from 1126 to 1129 are left for other branches.
 1132. Close the pages in the tabs an archived application's person opened with the plus after a while. They stay until another application gets the tabs (`undo-pages.ts`).
 1133. Have the room of the line count only the tabs that can make way. It counts free ones with another page beside the first, which never do, so a seventh set can open and stay (`kept-tabs.ts`).
 The numbers from 1067 to 1099 are left for other branches.
+
+1100. Done. Look again at a search: one press opens every page it was read from, reads each until it shows jobs from before, and says how many are new. A no is remembered, a job on two sites is one row, and a job with an application says so by any of its links (step 3 of Next 884).
+1101. Give a job that joined a refused one of its own site a row of its own once the person takes the no back. It stays a second address of that row now (`twinOf` in `found-jobs.ts`).
+1102. Say of a list on an address in the person's own network that Look again opens public sites only. It says to check the internet connection now (`offWeb` in `find-open.ts`).
