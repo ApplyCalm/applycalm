@@ -48,9 +48,12 @@ async function withoutYes(workspace: PhoneFindOptions["workspace"], search: numb
   };
 }
 
-/** Why a press read nothing, or undefined where it did or the person stopped it. */
-function whyOf(came: LookStarted, isNoneAgreed: boolean): string | undefined {
-  if (came.kind === "looking") return undefined;
+/**
+ * Why a press on `search` read nothing, or undefined where it did, where the person stopped it, or
+ * where the computer is at work on that very search, which says for itself what comes of it.
+ */
+function whyOf(search: string, came: LookStarted, isNoneAgreed: boolean): string | undefined {
+  if (came.kind === "looking" || (came.kind === "busy" && came.search === search)) return undefined;
   if (isNoneAgreed) return "needsYes";
   if (came.kind !== "refused") return "busy";
   return came.why === "cancelled" ? undefined : came.why;
@@ -74,7 +77,7 @@ async function looksAgain(
     const ask = { search, page: null, wishes: [], agreed: null, more: false, again: true, skip };
     const came = await flow.here(ask);
     if (came.kind !== "ask" || came.page === null)
-      return { began: came.kind === "looking", why: whyOf(came, skip.length === count) };
+      return { began: came.kind === "looking", why: whyOf(search, came, skip.length === count) };
     // An address with a yes led to a site with none, whose card only the computer shows.
     flow.lets({ search, page: came.page });
     skip.push(came.page);

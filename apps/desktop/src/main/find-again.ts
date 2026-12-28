@@ -9,6 +9,7 @@ import {
   leavesAgain,
   nextAgain,
   noneRead,
+  noteLed,
   noteTrouble,
   pagesAgain,
 } from "@applycalm/core/look-again";
@@ -88,6 +89,7 @@ async function notesUnread(
   // The tab it asks in is that page's, once the person has signed in there.
   if (came.kind === "signIn")
     return passwords.notes({ search: String(search), page: String(id) }, came.page);
+  if (came.kind === "ask") await workspace(noteLed(search, id, came.address));
   const trouble: PageTrouble | undefined = came.kind === "ask" ? "needsYes" : TROUBLE[came.why];
   if (trouble !== undefined) await workspace(noteTrouble(search, id, trouble));
   changed();
@@ -162,8 +164,7 @@ async function opensNext(
   // With no yes for it, a site does not see the person come, with their sign-in there.
   const { to, site } = opensAt(next);
   if (!(await workspace(siteAgreed(site)))) {
-    const { title, address } = next;
-    return { came: { kind: "ask", site, title, address } };
+    return { came: { kind: "ask", site, title: next.title, address: to } };
   }
   const profile = next.profile ?? (await workspace(lookOf(search))).profile;
   const opened = await openBehind(to, profile, { stop, after: last.tab });
@@ -332,6 +333,9 @@ async function opensFirst(
     on.list = isTheirs ? undefined : list;
     return readHere(options, ask, opened);
   });
+  // Also for a card nobody says yes to, after which the list names its site.
+  if (read.kind === "ask")
+    await options.workspace(noteLed(Number(ask.search), Number(ask.page), read.address));
   const { list } = on;
   const page = options.page();
   const isGone = read.kind === "refused" && read.why === "away";

@@ -101,10 +101,12 @@ export interface LookNow extends Pick<PhoneLook, "agent"> {
 /** The search as a phone draws it. */
 export function phoneLook(look: Stored, { opening, refused, agent }: LookNow): PhoneLook {
   const { id, name, pageUrl, pages, problem, searched, stage } = look;
-  const { missed, ...round } = roundOf(look);
-  const waits = lookedAgain(look)
-    ? missed
-    : pages.filter((page) => page.readAt !== null && waitsIn(page));
+  const { read, remaining, whole } = roundOf(look);
+  const isAgain = lookedAgain(look);
+  // One that nobody could read yet waits whatever the last look again came to.
+  const waits = pages.filter(
+    (page) => waitsIn(page) && (!isAgain || page.inLook || page.readAt === null),
+  );
   return {
     id: String(id),
     name,
@@ -122,7 +124,7 @@ export function phoneLook(look: Stored, { opening, refused, agent }: LookNow): P
     resetsAt: look.resetsAt,
     ...(refused === undefined ? {} : { refused }),
     goesOn: stage === "done" && !searched ? look.goesOn : null,
-    ...(lookedAgain(look) ? { round } : {}),
+    ...(isAgain ? { round: { read, remaining, whole } } : {}),
     again: pages.some(({ readAt }) => readAt !== null),
     missed: waits.map((page) => ({
       id: String(page.id),
