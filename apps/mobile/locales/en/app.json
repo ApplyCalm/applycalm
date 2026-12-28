@@ -648,7 +648,8 @@
     "removeFile": "Your file {{file}} goes with it.",
     "goneHere": "You removed it. Applications that used it keep their copy.",
     "fileUnread": "Your file can’t be opened on your computer right now. Open this CV there to check it.",
-    "old": "Not connected. This may be out of date, and nothing can be changed."
+    "old": "Not connected. This may be out of date, and nothing can be changed.",
+    "openProfile": "Open My profile"
   },
   "start": {
     "open": "Start an application",
