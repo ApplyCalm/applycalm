@@ -13,6 +13,7 @@ import {
 import type { Effect } from "effect";
 import type { ListedLook } from "../shared/find-jobs.ts";
 import { lookedAgain, roundOf, waitsIn } from "../shared/look-round.ts";
+import { opensAt } from "./find-again.ts";
 import { nowOf } from "./find-view.ts";
 import { listedStatus } from "./listed-status.ts";
 
@@ -69,7 +70,8 @@ function foundJob(job: StoredJob, at: Grouped): PhoneFound {
 
 const ORDER: readonly Group[] = ["good", "look", "open", "out"];
 
-/** The jobs group by group, and in each the new ones first, as the desktop's list has them. */
+/** The jobs group by group, and in each the new ones first, as the desktop's list has them. Where
+ * there are more than a phone gets, the old ones go first. */
 function sorted({ jobs, wishes, filters }: Stored) {
   const all = jobs.map((job) => foundJob(job, groupOf(job, wishes, filters)));
   const inGroup = (group: Group) =>
@@ -78,7 +80,11 @@ function sorted({ jobs, wishes, filters }: Stored) {
       .toSorted((one, other) => Number(other.fresh) - Number(one.fresh));
   const groups = ORDER.map(inGroup);
   const [good = 0, look = 0, open = 0, out = 0] = groups.map(({ length }) => length);
-  return { counts: { good, look, open, out }, jobs: groups.flat().slice(0, JOBS_ON_PHONE) };
+  const shown = groups.flat();
+  const kept = new Set(
+    shown.toSorted((one, other) => Number(other.fresh) - Number(one.fresh)).slice(0, JOBS_ON_PHONE),
+  );
+  return { counts: { good, look, open, out }, jobs: shown.filter((job) => kept.has(job)) };
 }
 
 const inUse = ({ label, keep }: Filter) =>
@@ -117,10 +123,10 @@ export function phoneLook(look: Stored, { opening, refused, agent }: LookNow): P
     goesOn: stage === "done" && !searched ? look.goesOn : null,
     ...(lookedAgain(look) ? { round } : {}),
     again: pages.some(({ readAt }) => readAt !== null),
-    missed: waits.map(({ title, address, signIn, trouble }) => ({
-      title,
-      site: hostOf(address),
-      why: signIn || trouble === null ? "signIn" : trouble,
+    missed: waits.map((page) => ({
+      title: page.title,
+      site: opensAt(page).site,
+      why: page.signIn || page.trouble === null ? "signIn" : page.trouble,
     })),
     filters: [
       ...look.wishes.flatMap(({ text, on }) => (on ? [{ wish: text }] : [])),

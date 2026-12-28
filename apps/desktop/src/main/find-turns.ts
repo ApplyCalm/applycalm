@@ -140,3 +140,10 @@ export function judgingTurn(
   };
   return turnOf(options, turn, how);
 }
+
+/** A look that ended for want of a profile is one to compare, once the person added their work. */
+export const sinceProfile = (look: Stored) =>
+  Effect.gen(function* () {
+    if (look.problem !== "noProfile" || (yield* profileToJudge) === undefined) return look;
+    return { ...look, stage: "done", problem: null } as const;
+  });

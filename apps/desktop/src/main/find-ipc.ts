@@ -38,7 +38,7 @@ import { opensListed } from "./find-listed.ts";
 import { tellsOf } from "./find-hold.ts";
 import type { ListTabs, OpenHow } from "./find-open.ts";
 import type { Shown } from "./find-tabs.ts";
-import { profileToJudge } from "./find-turns.ts";
+import { sinceProfile } from "./find-turns.ts";
 import { listedLook, shownLook } from "./find-view.ts";
 import { listTellsOf, watched, watchOf } from "./find-watch.ts";
 import { followedJobs } from "./followed-jobs.ts";
@@ -47,7 +47,7 @@ import type { TabUsers } from "./job-readers.ts";
 import { jobsTold } from "./jobs-told.ts";
 import type { LimitWatch } from "./limit-watch.ts";
 import { PHONE_FINDS } from "./phone-calls.ts";
-import { phoneFind, type PhoneFindOptions } from "./phone-find.ts";
+import { phoneFind, type PhoneFindOptions, pressedHere } from "./phone-find.ts";
 import { newJobsIn } from "./phone-looks.ts";
 import type { ServedPhones } from "./phones-ipc.ts";
 import { systemsStandIn } from "./test-run.ts";
@@ -100,13 +100,6 @@ const openRow = async (
   // The person may have removed that profile since.
   return address ? find.openJob(address, profileOr(settings(), profile ?? undefined)) : false;
 };
-
-/** A look that ended for want of a profile is one to compare, once the person added their work. */
-const sinceProfile = (look: Effect.Success<ReturnType<typeof lookOf>>) =>
-  Effect.gen(function* () {
-    if (look.problem !== "noProfile" || (yield* profileToJudge) === undefined) return look;
-    return { ...look, stage: "done", problem: null } as const;
-  });
 
 /** What a web search needs: whether there is internet, and the way to a page it listed. */
 const webOf = ({ find, settings }: Pick<FindServices, "find" | "settings">) => ({
@@ -338,15 +331,15 @@ export function serveFinds(
     tell(CHANNELS.searchesChanged);
     return String(id);
   });
-  servePages(window, services, flow, () => tell(CHANNELS.searchesChanged));
+  const own = pressedHere(flow, phones);
+  servePages(window, services, own, () => tell(CHANNELS.searchesChanged));
   handle(window, FIND_CHANNELS.here, LookHereSchema, async (ask) => {
-    phones.pressed(ask.search);
-    const answer = await flow.here(ask);
+    const answer = await own.here(ask);
     // A press on a page with no search open made one, which the sidebar names at once.
     if (answer.kind === "looking" && answer.search !== ask.search) tell(CHANNELS.searchesChanged);
     return answer;
   });
-  serveWork(window, flow);
+  serveWork(window, own);
   // Here, as an AI at work on it has to end first.
   handle(window, CHANNELS.removeSearch, SearchIdSchema, async (search) => {
     await flow.remove(search);
