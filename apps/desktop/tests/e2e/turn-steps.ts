@@ -257,6 +257,27 @@ export const seedNotice = (folder: string) =>
     }),
   );
 
+/** What two employers ask with the same choices, each form in its own case. */
+export const LICENCE = "Do you have a driver's licence?";
+
+const asksBoth = (folder: string, job: Job, yes: string, no: string) =>
+  filling(folder, job, [
+    { question: NOTICE, draft: "One month" },
+    { question: LICENCE, draft: yes, options: [yes, no] },
+  ]);
+
+/** Two forms that ask the same two questions, with drafts that agree on both. */
+export const seedLicence = (folder: string) =>
+  inWorkspace(
+    folder,
+    Effect.gen(function* () {
+      return {
+        harbour: yield* asksBoth(folder, HARBOUR, "Yes", "No"),
+        quarry: yield* asksBoth(folder, QUARRY, "YES", "NO"),
+      };
+    }),
+  );
+
 /** One more form that asks it, of which the open page hears nothing. */
 export const asksNotice = (folder: string) =>
   inWorkspace(folder, filling(folder, MAPS, [{ question: NOTICE, draft: "Two months" }]));

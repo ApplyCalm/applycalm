@@ -16,24 +16,29 @@ import type { SiteAnswers } from "./use-site-answers.ts";
 interface PlaceProps {
   readonly at: number;
   readonly total: number;
+  /** It counts cards, where the tabs count applications. */
+  readonly cards?: boolean;
+  /** Nobody goes on while an answer is on its way. */
+  readonly off?: boolean;
   readonly onMove: (to: number) => void;
 }
 
 /** Which of how many it is, with the way to the one before and after it. */
-export function Place({ at, total, onMove }: PlaceProps) {
+export function Place({ at, total, cards = false, off = false, onMove }: PlaceProps) {
   const { t } = useTranslation();
   const locale = useLocale();
   const [first, last] = [at === 0, at === total - 1];
+  const place = { at: count(at + 1, locale), total: count(total, locale) };
   return (
     <div data-part="place" className="flex flex-wrap items-center gap-2">
       <p className="me-auto text-small text-ink-muted tabular-nums">
-        {t("turn.place", { at: count(at + 1, locale), total: count(total, locale) })}
+        {cards ? t("turn.card", place) : t("turn.place", place)}
       </p>
       <Button
         size="small"
         icon={ChevronLeft}
         pointing
-        disabled={first}
+        disabled={first || off}
         onClick={() => onMove(at - 1)}
       >
         {t("turn.previous")}
@@ -42,7 +47,7 @@ export function Place({ at, total, onMove }: PlaceProps) {
         size="small"
         icon={ChevronRight}
         pointing
-        disabled={last}
+        disabled={last || off}
         onClick={() => onMove(at + 1)}
       >
         {t("turn.next")}

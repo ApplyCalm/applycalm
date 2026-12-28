@@ -1,23 +1,28 @@
-// One question that several forms ask, with one place for the answer and a tick for each employer it
-// goes to. A press on a choice picks it, and the button alone sends, as it says to how many forms.
-import { Button, CheckboxField, ContentText, Icon, TextField } from "@applycalm/ui";
-import { AppWindow, MessageCircleQuestion, Send } from "lucide-react";
-import { useId } from "react";
+// One question that several forms ask, with one place for the answer and a tick for each form the
+// agent uses it in. A press on a choice picks it, and the button alone gives the answer, as it says
+// for how many forms.
+import { Button, ContentText, Icon, TextField } from "@applycalm/ui";
+import { Check, MessageCircleQuestion } from "lucide-react";
+import { type RefObject, useId, useRef } from "react";
+import { flushSync } from "react-dom";
 import { useTranslation } from "react-i18next";
-import type { AskedQuestion } from "../../shared/asked-questions.ts";
-import { ANSWER_MAX } from "../../shared/job.ts";
 import { count } from "../format.ts";
 import type { WaitingJob } from "../frame/waiting-now.ts";
 import { useLocale } from "../i18n.ts";
 import { CARD, HEADING } from "../workspace/Cards.tsx";
-import { offReasonOf } from "../workspace/composer-send.ts";
-import { PageLink } from "../workspace/PageLink.tsx";
 import { Original } from "../workspace/QuestionCard.tsx";
 import { QuestionOptions } from "../workspace/QuestionOptions.tsx";
-import { useOffReason } from "../workspace/use-off-reason.ts";
 import { useNames } from "./form-names.ts";
-import { askKey, type DraftFor, draftsFor, type TogetherStep } from "./question-steps.ts";
+import {
+  askKey,
+  comparedIn,
+  type DraftFor,
+  draftsFor,
+  type TogetherStep,
+} from "./question-steps.ts";
 import { ownWords, type SharedDraft, sharedDrafts } from "./shared-drafts.ts";
+import { SharedFoot } from "./SharedFoot.tsx";
+import { SharedForms } from "./SharedForms.tsx";
 
 interface SharedQuestionProps {
   readonly step: TogetherStep;
@@ -26,49 +31,83 @@ interface SharedQuestionProps {
   readonly draft: SharedDraft | undefined;
   /** The forms that asked as the card came up, by askKey. */
   readonly seen: ReadonlySet<string>;
-  readonly sending: boolean;
+  /** How many forms are done while the answer is on its way. */
+  readonly done: number | undefined;
+  /** An answer that failed goes to its form once more. */
+  readonly retrying: boolean;
   readonly send: (text: string, save: boolean) => void;
 }
 
-const rowOf = (rows: readonly WaitingJob[], ask: AskedQuestion) =>
-  rows.find(({ id }) => id === ask.application);
-
 interface DraftsProps extends Pick<SharedQuestionProps, "rows"> {
   readonly drafts: readonly DraftFor[];
-  readonly mine: string | undefined;
-  readonly onPick: (draft: Pick<DraftFor, "text"> & Partial<DraftFor>) => void;
+  readonly mine: readonly string[];
+  /** Whether these words are the answer now. */
+  readonly inUse: (text: string) => boolean;
+  readonly onPick: (text: string, draft?: DraftFor) => void;
+}
+
+/** Why there is a list, as the agent's drafts and the person's own words differ in other ways. */
+function useWhy({ drafts }: Pick<DraftsProps, "drafts">): string {
+  const { t } = useTranslation();
+  if (drafts.length === 0) return t("turn.together.kept");
+  if (drafts.some(({ own }) => own)) return t("turn.together.mixed");
+  return drafts.length === 1 ? t("turn.together.oneDraft") : t("turn.together.drafts");
 }
 
 /** The answers there are for each employer, to start from one. None is in the field unseen. */
-function Drafts({ drafts, rows, mine, onPick }: DraftsProps) {
+function Drafts({ drafts, rows, mine, inUse, onPick }: DraftsProps) {
   const { t } = useTranslation();
   const names = useNames(rows);
   const heading = useId();
-  if (drafts.length === 0 && mine === undefined) return null;
-  const all = [
-    ...drafts.map((draft) => ({
-      draft,
-      name: draft.asks.every((ask) => ownWords(ask) !== undefined)
-        ? t("turn.together.yoursFor", { name: names(draft.asks) })
-        : t("turn.together.draftFor", { name: names(draft.asks) }),
-    })),
-    ...(mine === undefined ? [] : [{ draft: { text: mine }, name: t("turn.together.mine") }]),
-  ];
+  const why = useWhy({ drafts });
+  const listed = drafts.map((draft) => {
+    const [many, by] = [draft.asks.length, names(draft.asks)];
+    const name = draft.own
+      ? t("turn.together.yoursFor", { count: many, names: by })
+      : t("turn.together.draftFor", { count: many, names: by });
+    const [first] = draft.asks;
+    const key = `${String(draft.own)} ${first === undefined ? "" : askKey(first)}`;
+    return { key, name, text: draft.text, pick: () => onPick(draft.text, draft) };
+  });
+  const before = mine
+    .filter((text) => !drafts.some((draft) => draft.own && draft.text === text.trim()))
+    .map((text) => ({
+      key: `mine ${text}`,
+      name: t("turn.together.mine"),
+      text,
+      pick: () => onPick(text),
+    }));
+  const all = [...listed, ...before];
+  if (all.length === 0) return null;
   return (
     <section aria-labelledby={heading} data-part="drafts" className="flex flex-col gap-2">
       <h3 id={heading} className="text-small font-medium text-pretty">
-        {drafts.length === 0 ? t("turn.together.kept") : t("turn.together.drafts")}
+        {why}
       </h3>
       <ul className="flex flex-col divide-y divide-line rounded-control border border-line">
-        {all.map(({ draft, name }) => (
-          <li key={name} className="flex flex-wrap items-start justify-between gap-3 px-3 py-2">
+        {all.map(({ key, name, text, pick }, at) => (
+          <li key={key} className="flex flex-wrap items-start justify-between gap-3 px-3 py-2">
             <div className="min-w-0 flex-1 basis-60">
-              <p className="text-small text-ink-muted wrap-anywhere">{name}</p>
-              <ContentText className="text-body wrap-anywhere">{draft.text}</ContentText>
+              <p id={`${heading}-for-${at}`} className="text-small text-ink-muted wrap-anywhere">
+                {name}
+              </p>
+              <ContentText className="text-body wrap-anywhere">{text}</ContentText>
             </div>
-            <Button size="small" onClick={() => onPick(draft)}>
-              {t("turn.together.use")}
-            </Button>
+            {inUse(text) ? (
+              <p className="flex min-h-8 items-center gap-1.5 text-small text-ink-muted">
+                <Icon icon={Check} className="text-success" />
+                {t("turn.together.inUse")}
+              </p>
+            ) : (
+              <Button
+                size="small"
+                id={`${heading}-use-${at}`}
+                aria-labelledby={`${heading}-use-${at} ${heading}-for-${at}`}
+                onClick={pick}
+              >
+                {t("turn.together.use")}
+              </Button>
+            )}
           </li>
         ))}
       </ul>
@@ -76,155 +115,100 @@ function Drafts({ drafts, rows, mine, onPick }: DraftsProps) {
   );
 }
 
-type FormsProps = Pick<SharedQuestionProps, "step" | "rows" | "seen" | "sending">;
-
-/** Every employer whose form asks, each with its own tick and the way to its application. */
-function Forms({ step, rows, seen, sending }: FormsProps) {
-  const { t } = useTranslation();
-  const hint = useId();
-  return (
-    <fieldset aria-describedby={hint} data-part="goes-to" className="flex min-w-0 flex-col gap-1">
-      <legend className="text-small font-medium">{t("turn.together.goesTo")}</legend>
-      <p id={hint} className="text-small text-pretty text-ink-muted">
-        {t("turn.together.goesToHint")}
-      </p>
-      <ul className="mt-1 flex flex-col divide-y divide-line">
-        {step.asks.map((ask) => {
-          const row = rowOf(rows, ask);
-          if (row === undefined) return null;
-          const { company, role } = row;
-          const key = askKey(ask);
-          const name = (
-            <span className="wrap-anywhere">
-              <bdi className="text-body font-medium">{company === "" ? role : company}</bdi>
-              {company === "" ? null : (
-                <span className="block text-small text-ink-muted">
-                  <bdi>{role}</bdi>
-                </span>
-              )}
-              {seen.has(key) ? null : (
-                <span className="block text-small text-pretty text-attention">
-                  {t("turn.together.since")}
-                </span>
-              )}
-            </span>
-          );
-          return (
-            <li
-              key={key}
-              data-application={row.id}
-              className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2"
-            >
-              <CheckboxField
-                label={name}
-                checked={step.to.includes(ask)}
-                disabled={sending}
-                onCheckedChange={(on) => sharedDrafts.tick(ask, on)}
-              />
-              <PageLink
-                icon={AppWindow}
-                to={`workspace/${row.id}`}
-                words={t("turn.openApplication")}
-              />
-            </li>
-          );
-        })}
-      </ul>
-    </fieldset>
-  );
-}
-
-interface FootProps extends Pick<SharedQuestionProps, "sending"> {
-  readonly many: number;
-  readonly text: string;
-  readonly save: boolean;
-  readonly onSave: (save: boolean) => void;
-}
-
-/** Whether to save the answer, asked once, and the button that says to how many forms it goes. */
-function Foot({ many, text, save, onSave, sending }: FootProps) {
-  const { t } = useTranslation();
-  const locale = useLocale();
-  const none = { off: undefined, busy: sending, reading: false, pastRoom: false };
-  const why = useOffReason(
-    offReasonOf({ ...none, pictured: false, max: ANSWER_MAX }, text),
-    ANSWER_MAX,
-  );
-  const empty = text.trim() === "" ? t("turn.together.writeFirst") : undefined;
-  const n = count(many, locale);
-  const words =
-    many === 0
-      ? t("turn.together.sendNone")
-      : sending
-        ? t("turn.together.sending", { count: many, n })
-        : t("turn.together.send", { count: many, n });
-  const off = why ?? empty;
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <CheckboxField
-        label={t("question.save")}
-        checked={save}
-        disabled={sending}
-        onCheckedChange={onSave}
-      />
-      <Button
-        type="submit"
-        kind="main"
-        icon={Send}
-        pointing
-        className="ms-auto"
-        title={off}
-        aria-busy={sending}
-        disabled={many === 0 || off !== undefined}
-      >
-        {words}
-      </Button>
-    </div>
-  );
-}
-
 /** What the field holds: the person's words, or the draft that every ticked form shares. */
 function useAnswer({ step, draft, seen }: Pick<SharedQuestionProps, "step" | "draft" | "seen">) {
-  const { agreed, differ } = draftsFor(step.to, (ask) => ownWords(ask) ?? ask.draft);
+  const { same, asks, to } = step;
+  const { agreed, differ } = draftsFor(step, (ask) => {
+    const own = ownWords(ask);
+    return { text: own ?? ask.draft, own: own !== undefined };
+  });
+  const compared = comparedIn(asks);
   // The forms offer the same choices, in the words of the first.
-  const options = step.asks[0]?.options ?? [];
+  const options = asks[0]?.options ?? [];
   const text = draft?.text ?? agreed;
   // A field takes other words from outside only as a new one, and typing makes none.
-  const field = draft?.field ?? `agreed ${agreed}`;
-  const change = (next: Partial<SharedDraft>) => sharedDrafts.draft(step.same, seen, next);
-  const pick: DraftsProps["onPick"] = ({ text: picked, asks }) => {
-    const theirs = [...differ.map((one) => one.text), ...options, agreed, draft?.mine, ""];
-    const from = asks?.[0];
-    change({
-      text: picked,
-      from: from === undefined ? undefined : askKey(from),
-      // What the person wrote stays to go back to.
-      mine: theirs.includes(text.trim()) ? draft?.mine : text,
-      field: `picked ${picked}`,
-    });
-  };
-  const from = step.asks.find((ask) => askKey(ask) === draft?.from);
-  const origin =
-    from ?? (draft?.field === undefined && differ.length === 0 ? step.to[0] : undefined);
+  const start = `agreed ${agreed}`;
+  const field = draft?.field ?? start;
+  const from = field === start ? to[0] : asks.find((ask) => askKey(ask) === draft?.from);
   return {
     text,
     options,
     differ,
     field,
-    pick,
-    write: (words: string) => change({ text: words, field }),
-    onSave: (save: boolean) => change({ save }),
-    original: origin?.original,
+    chosen: options.find((option) => compared(option) === compared(text)),
+    inUse: (words: string) => compared(words) === compared(text),
+    pick: (words: string, of?: DraftFor) => {
+      const [first] = of?.own === false ? of.asks : [];
+      sharedDrafts.put(same, seen, words, first && askKey(first));
+    },
+    write: (words: string) => sharedDrafts.write(same, seen, words, field),
+    onSave: (save: boolean) => sharedDrafts.save(same, seen, save),
+    // Words the person wrote on a form's own card came from no saved answer.
+    original:
+      from === undefined || text.trim() === "" || ownWords(from) !== undefined
+        ? undefined
+        : from.original,
   };
 }
 
-function AnswerForm(props: SharedQuestionProps & { readonly prompt: string }) {
-  const { step, rows, draft, seen, sending, send, prompt } = props;
+interface ChoicesProps {
+  /** The id of the question's words. */
+  readonly prompt: string;
+  readonly options: readonly string[];
+  readonly chosen: string | undefined;
+  readonly sending: boolean;
+  readonly onPick: (option: string) => void;
+}
+
+/** What the forms offer. On a form's own card a press sends at once, so a line says it does not here. */
+function Choices({ prompt, options, chosen = "", sending, onPick }: ChoicesProps) {
   const { t } = useTranslation();
-  const { text, options, differ, field, pick, write, onSave, original } = useAnswer(props);
+  return (
+    <div className="flex flex-col gap-1">
+      <QuestionOptions
+        labelledBy={prompt}
+        options={options}
+        chosen={chosen}
+        disabled={sending}
+        onPick={onPick}
+      />
+      <p className="text-small text-pretty text-ink-muted">{t("turn.together.onlyPicks")}</p>
+    </div>
+  );
+}
+
+/** Puts the focus where the picked words stand now, as the button that picked them is gone. */
+const focusPicked = (form: RefObject<HTMLFormElement | null>) =>
+  form.current?.querySelector<HTMLElement>("[data-choice][aria-pressed=true], textarea")?.focus();
+
+function AnswerForm(props: SharedQuestionProps & { readonly prompt: string }) {
+  const { step, rows, draft, seen, done, retrying, send, prompt } = props;
+  const { t } = useTranslation();
+  const form = useRef<HTMLFormElement>(null);
+  const { text, options, chosen, differ, field, inUse, pick, write, onSave, original } =
+    useAnswer(props);
   const save = draft?.save ?? false;
+  const sending = done !== undefined;
+  const free = options.length === 0;
+  // A pick changes this part, so it stands under all that is picked, and nothing moves under a press.
+  const start = (
+    <>
+      <Drafts
+        drafts={differ}
+        rows={rows}
+        mine={draft?.mine ?? []}
+        inUse={inUse}
+        onPick={(words, of) => {
+          flushSync(() => pick(words, of));
+          focusPicked(form);
+        }}
+      />
+      {original === undefined ? null : <Original {...original} />}
+    </>
+  );
   return (
     <form
+      ref={form}
       data-part="answer"
       className="mt-3"
       onSubmit={(event) => {
@@ -232,28 +216,20 @@ function AnswerForm(props: SharedQuestionProps & { readonly prompt: string }) {
         send(text.trim(), save);
       }}
     >
-      {original === undefined ? null : <Original {...original} />}
       <fieldset disabled={sending} className="flex min-w-0 flex-col gap-4">
-        <Drafts drafts={differ} rows={rows} mine={draft?.mine} onPick={pick} />
-        {options.length === 0 ? null : (
-          <QuestionOptions
-            labelledBy={prompt}
-            options={options}
-            chosen={text}
-            disabled={sending}
-            onPick={(option) => pick({ text: option })}
-          />
-        )}
+        {free ? start : <Choices {...{ prompt, options, chosen, sending }} onPick={pick} />}
         <TextField
           key={field}
-          label={options.length === 0 ? t("question.answer") : t("question.other")}
-          defaultValue={options.includes(text) ? "" : text}
+          label={free ? t("question.answer") : t("question.other")}
+          defaultValue={chosen === undefined ? text : ""}
+          description={t("turn.together.files")}
           multiline
-          rows={options.length === 0 ? 3 : 2}
+          rows={free ? 3 : 2}
           onChange={write}
         />
-        <Forms {...{ step, rows, seen, sending }} />
-        <Foot many={step.to.length} {...{ text, save, sending }} onSave={onSave} />
+        {free ? null : start}
+        <SharedForms {...{ step, rows, seen, sending }} />
+        <SharedFoot many={step.to.length} {...{ text, save, done, retrying, onSave }} />
       </fieldset>
     </form>
   );
