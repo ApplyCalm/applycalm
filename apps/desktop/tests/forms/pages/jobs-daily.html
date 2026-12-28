@@ -2,7 +2,8 @@
 <!-- A made-up list of jobs that has new ones on top "today". The address says which of the two
      lists it is and in which language, and a test begins today with a mark in the page's storage,
      as the next day of a real board would. One job of the second list is one of the first list's
-     under another link, and the first list posts one of its jobs anew. -->
+     under another link, and the first list posts one of its jobs anew. Another mark says that the
+     person's sign-in ran out, so the list goes to a sign-in by itself once it has loaded. -->
 <html lang="en">
   <head>
     <meta charset="utf-8" />
@@ -40,6 +41,8 @@
     </main>
     <script>
       const [name, language] = location.search.slice(1).split("-");
+      if (localStorage.getItem("signed out") !== null)
+        addEventListener("load", () => setTimeout(() => location.assign("board-posting"), 300));
       const arabic = language === "ar";
       const LISTS = {
         en: {

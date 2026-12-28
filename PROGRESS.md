@@ -37,6 +37,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-28 An end-to-end test looks again at lists that send themselves to a sign-in, and the test of Try again shows that a second try ran.
 - 2026-12-28 The last review of the look again: a list that sends itself to its sign-in no longer ends the look, two lists that share a part are both read to their end, new jobs with no room keep their list open, and a page taken off meanwhile never opens.
 - 2026-12-28 The end-to-end test of a click in a list's page says that the browser's bar names the comparison and takes no press.
 - 2026-12-28 A look again opens the address the person's yes was for, where a listed one leads to another site.
@@ -66,4 +67,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-28 Two end-to-end tests of the opened page follow the later rules: the X of a page the person used asks first, and an archived application's page may stay open out of sight for Undo.
 - 2026-12-28 The end-to-end test of Hand back from elsewhere waits for the name the second turn types, as that turn opens the form again and empties it.
 - 2026-12-28 Undo of an archive brings back the page opened from the site card with what was typed, also after the person went to another page, and a new end-to-end file tests that the next in the line starts after an X, an archive and a delete (Next 1130).
-- 2026-12-28 The first review of the small repairs: two more clock tests read a stand-in clock, many marks in a hint are compared with half as many and with words, and each test of the temp folder stands alone.

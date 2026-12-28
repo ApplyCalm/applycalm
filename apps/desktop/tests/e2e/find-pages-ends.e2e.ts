@@ -161,11 +161,13 @@ async function triesSame(page: Page, say: Say, title: string) {
     .getByRole("button", { name: new RegExp(`^${say("findPages.look")}`, "u") })
     .click();
   await shown(closed, { timeout: STEP_MS });
+  // The alert of the first try goes as the second one begins, so the next one is of that.
+  await closed.evaluate((alert) => alert.setAttribute("data-try", "first"));
   await page
     .locator("[data-part=find-here-trouble]")
     .getByRole("button", { name: say("findJobs.tryAgain") })
     .click();
-  await shown(closed, { timeout: STEP_MS });
+  await shown(closed.and(page.locator(":not([data-try])")), { timeout: STEP_MS });
 }
 
 void test(
