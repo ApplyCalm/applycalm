@@ -60,7 +60,13 @@ const StepSchema = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("question"), at: Schema.Int, asks: Asks }),
   /** Every question was reached, and the answers can go to the agent. */
   Schema.Struct({ kind: Schema.Literal("answers"), asks: Asks }),
-  Schema.Struct({ kind: Schema.Literal("done") }),
+  Schema.Struct({
+    kind: Schema.Literal("done"),
+    /** The agent looked for questions and had none. */
+    none: Schema.optionalKey(Schema.Boolean),
+    /** How many things were left out of it, as no page or answer says them. */
+    leftOut: Schema.optionalKey(Schema.Int),
+  }),
 ]);
 export type BuildStep = typeof StepSchema.Type;
 
@@ -87,9 +93,15 @@ const PageYesSchema = Schema.Struct({
 export const ReadPartSchema = Schema.Struct({ agreed: Schema.NullOr(PageYesSchema) });
 export type ReadPart = typeof ReadPartSchema.Type;
 
+/** What came of a press that sends: `importOpen` as the person's own files are in the import. */
+const BuildSentSchema = Schema.Literals(["sent", "importOpen", "nothing"]);
+export type BuildSent = typeof BuildSentSchema.Type;
+export const parseBuildSent = Schema.decodeUnknownSync(BuildSentSchema);
+
 /** What a press on Read this page came to. */
 export const PartReadSchema = Schema.Union([
-  Schema.Struct({ kind: Schema.Literal("read") }),
+  /** `again`: the page was there already, and took its own place. */
+  Schema.Struct({ kind: Schema.Literal("read"), again: Schema.Boolean }),
   /** The card for this site and person comes first. */
   Schema.Struct({
     kind: Schema.Literal("ask"),
@@ -141,14 +153,15 @@ export const BUILD_CHANNELS = {
 } as const;
 
 export interface BuildBridge {
-  readonly getCvBuild: () => Promise<BuildState>;
+  /** The CV as it stands, opened from what a CV is for, or for itself. */
+  readonly getCvBuild: (from: BuildFor) => Promise<BuildState>;
   /** Starts a CV with the agent. False while the import still holds one of the person's. */
   readonly startCvBuild: (start: StartBuild) => Promise<boolean>;
   /** Has ApplyCalm read the page on show. Nothing of it goes to the agent yet. */
   readonly readCvPage: (read: ReadPart) => Promise<PartRead>;
   readonly dropCvPage: (id: string) => Promise<void>;
   /** Gives the pages or the answers to the CV import, which has `to` sort them. */
-  readonly sendCvBuild: (to: Agent) => Promise<boolean>;
+  readonly sendCvBuild: (to: Agent) => Promise<BuildSent>;
   /** Has the agent look for what the CV is missing. */
   readonly askCvBuild: (to: Agent) => Promise<void>;
   readonly confirmCvBuild: () => Promise<void>;

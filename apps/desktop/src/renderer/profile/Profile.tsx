@@ -75,9 +75,11 @@ function FromCv() {
   return (
     <div className="flex flex-col items-start gap-3">
       <p className="text-body">{t("profile.fromCv")}</p>
-      <PageLink kind="main" size="usual" icon={FilePlus} to="cv/import" words={t("cvs.add")} />
       <p className="text-body">{t("cvBuild.offerCv")}</p>
-      <BuildLink />
+      <div className="flex flex-wrap gap-2">
+        <PageLink kind="main" size="usual" icon={FilePlus} to="cv/import" words={t("cvs.add")} />
+        <BuildLink />
+      </div>
     </div>
   );
 }

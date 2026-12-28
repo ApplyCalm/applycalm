@@ -1,24 +1,28 @@
 // The answers before they go to the agent, each with a way to change it.
 import { Button, ContentText } from "@applycalm/ui";
 import { Pencil, WandSparkles } from "lucide-react";
-import { use, useEffect, useRef } from "react";
+import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import type { BuildAsk } from "../../shared/cv-build.ts";
-import { defaultAgent } from "../../shared/fallback.ts";
-import { ImportAgent, useImportPick } from "../cv-import/ImportAgent.tsx";
-import { PageAddressContext } from "../frame/page-address.ts";
+import { useImportPick } from "../cv-import/ImportAgent.tsx";
 import type { SettingsState } from "../use-settings.ts";
 import { useAskWords } from "./ask-words.ts";
+import { ImportOpen } from "./ImportOpen.tsx";
+import { SaysPhone } from "./SaysPhone.tsx";
 import type { BuildSteps } from "./use-build.ts";
 import { useGoesTo } from "./use-goes-to.ts";
+import { useSend } from "./use-send.ts";
+import { WhoGets } from "./WhoGets.tsx";
 
 interface AnswersStepProps {
   readonly state: SettingsState;
   readonly asks: readonly BuildAsk[];
+  /** The CV they add to is saved already. */
+  readonly adds: boolean;
   readonly steps: BuildSteps;
 }
 
-function Answered({ asks, steps }: Omit<AnswersStepProps, "state">) {
+function Answered({ asks, steps }: Pick<AnswersStepProps, "asks" | "steps">) {
   const { t } = useTranslation();
   const wordsOf = useAskWords();
   return (
@@ -26,14 +30,15 @@ function Answered({ asks, steps }: Omit<AnswersStepProps, "state">) {
       {asks.map((ask, at) => {
         const { question } = wordsOf(ask);
         return (
-          <li key={question} className="flex items-start gap-4 px-4 py-3">
+          // Two questions can be asked in the same words.
+          <li key={`${at} ${question}`} className="flex items-start gap-4 px-4 py-3">
             <div className="flex min-w-0 flex-1 flex-col gap-1">
               <p dir="auto" className="text-small text-ink-muted">
                 {question}
               </p>
               {typeof ask.answer === "string" ? (
                 <ContentText className="text-body wrap-anywhere whitespace-pre-wrap">
-                  {ask.answer}
+                  <SaysPhone text={ask.answer} />
                 </ContentText>
               ) : (
                 <p className="text-body">{t("cvBuild.answers.skipped")}</p>
@@ -56,19 +61,14 @@ function Answered({ asks, steps }: Omit<AnswersStepProps, "state">) {
   );
 }
 
-export function AnswersStep({ state, asks, steps }: AnswersStepProps) {
+export function AnswersStep({ state, asks, adds, steps }: AnswersStepProps) {
   const { t } = useTranslation();
-  const address = use(PageAddressContext);
   const pick = useImportPick(state);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus(), []);
   const goesTo = useGoesTo(state.settings);
   const none = !asks.some(({ answer }) => typeof answer === "string");
-  const send = () =>
-    void steps.run(async () => {
-      if (await window.applycalm.sendCvBuild(defaultAgent(state.settings)))
-        address.go("#cv/import/build");
-    });
+  const { send, held } = useSend(state, steps);
   return (
     <section aria-labelledby="build-answers" className="flex flex-col gap-6">
       <div className="flex flex-col gap-1">
@@ -87,12 +87,8 @@ export function AnswersStep({ state, asks, steps }: AnswersStepProps) {
       <Answered asks={asks} steps={steps} />
       {none ? null : (
         <>
-          <ImportAgent
-            state={state}
-            onPick={pick.onPick}
-            name={t("cvBuild.agent")}
-            applies={t("cvBuild.agentApplies")}
-          />
+          <WhoGets {...{ state, pick }} first={!adds} />
+          {held ? <ImportOpen /> : null}
           <div className="flex flex-col items-start gap-2">
             <Button
               kind="main"
@@ -100,9 +96,9 @@ export function AnswersStep({ state, asks, steps }: AnswersStepProps) {
               disabled={steps.busy || pick.saving}
               onClick={send}
             >
-              {t("cvBuild.answers.send")}
+              {adds ? t("cvBuild.answers.send") : t("cvBuild.answers.make")}
             </Button>
-            <p className="text-small text-pretty text-ink-muted">{goesTo}</p>
+            {adds ? null : <p className="text-small text-pretty text-ink-muted">{goesTo}</p>}
           </div>
         </>
       )}

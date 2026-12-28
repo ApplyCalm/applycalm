@@ -10,10 +10,11 @@ export function ImportUnderWay({ status }: { readonly status: NonNullable<Import
   const words = {
     reading: t("import.elsewhereReads"),
     waits: t("import.elsewhereWaits"),
+    building: t("cvBuild.elsewhereBuilding"),
     asking: t("cvBuild.elsewhereAsking"),
     build: t("cvBuild.elsewhereBuild"),
   };
-  const builds = status === "asking" || status === "build";
+  const builds = status !== "reading" && status !== "waits";
   return (
     <div role="status" className="flex flex-col items-start gap-3">
       <p className="text-body">{words[status]}</p>

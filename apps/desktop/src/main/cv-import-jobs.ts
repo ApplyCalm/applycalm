@@ -82,7 +82,14 @@ const startKey = (job: Placing) => {
 const latest = (jobs: readonly Placing[]) =>
   jobs.toSorted((a, b) => startKey(b).localeCompare(startKey(a)))[0];
 
-function jobsAt(org: string, here: readonly ProposedEntry[], stored: readonly StoredEntry[]) {
+/** The job of My profile an entry goes under, by the entry's id, where that is known. */
+export type Under = Readonly<Record<string, number>>;
+
+function jobsAt(
+  org: string,
+  here: readonly ProposedEntry[],
+  { stored, under }: { readonly stored: readonly StoredEntry[]; readonly under: Under },
+) {
   const heldRoles = stored.filter(
     (entry) => entry.type === "role" && same(entry.org) === same(org),
   );
@@ -101,6 +108,11 @@ function jobsAt(org: string, here: readonly ProposedEntry[], stored: readonly St
   const jobs = [...proposed, ...others];
   const loose: ProposedEntry[] = [];
   for (const found of here) {
+    const own = jobs.find(({ held }) => held !== undefined && held.id === under[found.id]);
+    if (own !== undefined) {
+      own.entries.push(found);
+      continue;
+    }
     if (found.type === "role" || heldAs(found, stored) !== undefined) continue;
     const job = UNDER_A_JOB.has(found.type)
       ? (latest(jobs.filter((placing) => holds(placing.dates, found))) ?? latest(jobs))
@@ -118,6 +130,7 @@ function jobsAt(org: string, here: readonly ProposedEntry[], stored: readonly St
 export function jobsOf(
   entries: readonly ProposedEntry[],
   stored: readonly StoredEntry[],
+  under: Under = {},
 ): ImportJob[] {
   // Each organisation keeps the spelling the files first give it.
   const orgs = new Map<string, string>();
@@ -126,7 +139,7 @@ export function jobsOf(
     jobsAt(
       name.trim(),
       entries.filter((found) => same(found.org) === key),
-      stored,
+      { stored, under },
     ),
   );
 }

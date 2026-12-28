@@ -50,7 +50,7 @@ const read = (given: ImportProposal, words = WORDS, known: readonly string[] = [
 
 void test("what the text says stays as it is, and nothing is named as left out", () => {
   const given = proposal([ROLE]);
-  assert.deepEqual(read(given), { proposal: given, unsaid: [] });
+  assert.deepEqual(read(given), { proposal: given, unsaid: [], openEnds: {} });
 });
 
 void test("a line, a skill, a summary and a contact detail nobody wrote go, and are named", () => {
@@ -81,17 +81,97 @@ void test("a job at an employer the text never names goes whole, and the CV list
   assert.deepEqual(unsaid, ["Kestrel Bank"]);
 });
 
-/** What stays of a start date in a text that also holds `words`. */
-const dated = (startDate: string, words: string) =>
-  read(proposal([{ ...ROLE, startDate }]), `${WORDS}\n${words}`).proposal.entries[0]?.startDate;
+/** What stays of a start date in a text that says only `words` of any date. */
+const dated = (startDate: string, words: string, language = "en") =>
+  read(
+    proposal([{ ...ROLE, startDate }], { language }),
+    `Support engineer at Orchard Lane\n${words}`,
+  ).proposal.entries[0]?.startDate;
 
 void test("a date stays as far as the text writes it, in names, numbers and other digits", () => {
-  assert.equal(dated("2021-03", ""), "2021-03");
-  assert.equal(dated("2021-07", ""), "2021", "no month but March is written");
-  assert.equal(dated("2018-11", ""), null);
-  assert.equal(dated("2018-11", "11/2018"), "2018-11");
-  assert.equal(dated("2018-11", "2018"), "2018");
-  assert.equal(dated("2019-05", "مايو ٢٠١٩"), "2019-05");
+  const written: readonly (readonly [string, string])[] = [
+    ["2021-03", "Mar 2021 to now"],
+    ["2021-03", "March 15, 2021"],
+    ["2021-03", "15 March 2021"],
+    ["2021-03", "March to June 2021"],
+    ["2021-03", "2021 March"],
+    ["2021-03", "03/2021"],
+    ["2021-03", "2021 / 03"],
+    ["2021-03", "03/15/2021"],
+    ["2021-03", "15.03.2021"],
+    ["2019-05", "مايو ٢٠١٩"],
+    ["2021-03", "آذار 2021"],
+    ["2021-04", "إبريل 2021"],
+    ["2021-08", "غشت 2021"],
+    ["2021-07", "جويلية 2021"],
+  ];
+  for (const [date, words] of written) assert.equal(dated(date, words), date, words);
+  assert.equal(dated("2021-03", "2021"), "2021");
+  assert.equal(dated("2018-11", "Mar 2021"), null);
+});
+
+void test("a month counts only beside its own year", () => {
+  assert.equal(dated("2021-03", "2021 to 2023, then from March 2024"), "2021");
+  assert.equal(dated("2019-03", "2019 - March 2021"), "2019");
+  assert.equal(dated("2021-05", "2021. I may write more."), "2021");
+  assert.equal(dated("2021-03", "2021, marketing"), "2021");
+});
+
+const ended = (endDate: string, words: string) => {
+  const { proposal: kept, openEnds } = read(
+    proposal([{ ...ROLE, startDate: null, endDate }]),
+    `Support engineer at Orchard Lane\n${words}`,
+  );
+  return [kept.entries[0]?.endDate, openEnds["orchard"]];
+};
+
+void test("the short end of a range is read, and an end nobody wrote is asked about", () => {
+  assert.deepEqual(ended("2021", "2019-21"), ["2021", undefined]);
+  assert.deepEqual(ended("2021", "2019–21"), ["2021", undefined]);
+  assert.deepEqual(ended("2021", "'19 to '21"), ["2021", undefined]);
+  // Never "to now": the person says how it stands.
+  assert.deepEqual(ended("2021", "2019 for two years"), ["2021", "2021"]);
+  assert.deepEqual(ended("1921", "2019-21"), ["1921", "1921"]);
+});
+
+/** Whether `part` stays as a skill in a text that also holds `words`. */
+const said = (part: string, words: string) =>
+  read(proposal([{ ...ROLE, bullets: [], skills: [part] }]), `${WORDS}\n${words}`).proposal
+    .entries[0]?.skills.length === 1;
+
+void test("marks that change what a word means are compared with it", () => {
+  const stands: readonly (readonly [string, string])[] = [
+    ["C++", "C++, and Go"],
+    ["C#", "(C#)"],
+    ["$1.5M", "Raised $1.5M."],
+    ["40%", "calls fell by ٤٠٪"],
+    ["1,500 shops", "for 1,500 shops,"],
+  ];
+  for (const [part, words] of stands) assert.ok(said(part, words), part);
+  const made: readonly (readonly [string, string])[] = [
+    ["C#", "C++"],
+    ["C", "C++"],
+    ["$15M", "$1.5M"],
+    ["15%", "1.5%"],
+    ["40%", "40 people"],
+    ["1,500 shops", "15,00 shops"],
+  ];
+  for (const [part, words] of made) assert.ok(!said(part, words), part);
+});
+
+/** The email and the phone number that stay of those two. */
+const reached = (email: string, phone: string) => {
+  const kept = read(proposal([ROLE], { contact: { ...contact, email, phone } }));
+  return [kept.proposal.cvs[0]?.contact.email, kept.proposal.cvs[0]?.contact.phone];
+};
+
+void test("an email and a phone number are taken only as they are written", () => {
+  assert.deepEqual(reached("Rana@example.com", "+442079460000"), [
+    "Rana@example.com",
+    "+442079460000",
+  ]);
+  assert.deepEqual(reached("ra.na@example.com", "+44 20 7946 000"), [null, null]);
+  assert.deepEqual(reached("ana@example.com", "20 7946 0000"), [null, null]);
 });
 
 void test("the name of a job the person has counts as said in an answer about it", () => {

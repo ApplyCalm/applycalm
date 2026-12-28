@@ -31,6 +31,8 @@ export const BuildDraftSchema = Schema.Struct({
   asks: Schema.Array(BuildAskSchema),
   /** The question on show, or as many as there are once all were reached. */
   at: Schema.Int,
+  /** How many things the saves left out, as no text says them. */
+  leftOut: Schema.Int,
 });
 export type BuildDraft = typeof BuildDraftSchema.Type;
 
@@ -49,6 +51,7 @@ export const newDraft = (start: BuildStart, from: BuildFor): BuildDraft => ({
   cv: null,
   asks: start === "nothing" ? OPENING : [],
   at: 0,
+  leftOut: 0,
 });
 
 /** `draft` with the part read, which takes the place of the same page read before. */

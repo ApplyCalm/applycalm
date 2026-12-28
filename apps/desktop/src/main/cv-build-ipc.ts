@@ -7,6 +7,7 @@ import {
   BUILD_CHANNELS,
   type BuildAsk,
   BuildAnswerSchema,
+  BuildForSchema,
   BuildPlaceSchema,
   PartIdSchema,
   ReadPartSchema,
@@ -21,6 +22,7 @@ import { asksToSignIn } from "./find-page.ts";
 import type { FindTabs } from "./find-tabs.ts";
 import { handle } from "./ipc.ts";
 import type { TabUsers } from "./job-readers.ts";
+import type { SettingsKeeper } from "./settings-store.ts";
 
 interface BuildServices extends Omit<CvBuildOptions, "page" | "words" | "changed" | "keep"> {
   readonly find: Pick<FindTabs, "onShow">;
@@ -58,13 +60,16 @@ const wordsIn = ({ t }: i18n) => ({
   },
 });
 
-export type ServedBuild = Pick<CvBuild, "saved" | "status" | "quit">;
+export interface ServedBuild extends Pick<CvBuild, "saved" | "status" | "quit"> {
+  /** Whether a quit now would lose the pages read or the answers, as they could not be written. */
+  readonly loses: () => boolean;
+}
 
 /** Serves the one CV built with the agent, once it has back what it held before a restart. */
 export async function serveCvBuild(
   window: BrowserWindow,
   text: i18n,
-  services: BuildServices & { readonly told: () => void },
+  services: BuildServices & Pick<SettingsKeeper, "onSaved"> & { readonly told: () => void },
 ): Promise<ServedBuild> {
   const { workspace, failed, told } = services;
   const drafts = draftsOf({ workspace, part: "build", schema: BuildDraftSchema, failed });
@@ -78,9 +83,10 @@ export async function serveCvBuild(
       told();
     },
   });
+  services.onSaved(build.settingsSaved);
   const before = await drafts.load();
   if (before !== undefined) build.restore(before);
-  handle(window, BUILD_CHANNELS.get, Schema.Undefined, build.get);
+  handle(window, BUILD_CHANNELS.get, BuildForSchema, build.get);
   handle(window, BUILD_CHANNELS.start, StartBuildSchema, build.start);
   handle(window, BUILD_CHANNELS.read, ReadPartSchema, build.read);
   handle(window, BUILD_CHANNELS.drop, PartIdSchema, build.drop);
@@ -95,6 +101,7 @@ export async function serveCvBuild(
   return {
     saved: build.saved,
     status: build.status,
+    loses: () => !drafts.safe(),
     quit: async () => {
       await build.quit();
       await drafts.settled();

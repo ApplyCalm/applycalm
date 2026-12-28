@@ -6,7 +6,7 @@ import type { ImportProposal, ProposedEntry } from "@applycalm/harness-bridge/to
 import { answersTurn, pageTurn } from "@applycalm/harness-bridge/tools/cv-build-task";
 import { startImportTools } from "@applycalm/harness-bridge/tools/server";
 import { Schema } from "effect";
-import { heldAs } from "./cv-import-jobs.ts";
+import { heldAs, same } from "./cv-import-jobs.ts";
 import { onOneLine, type ToolTurn } from "./cv-import-run.ts";
 import { onlySaid } from "./cv-said.ts";
 
@@ -40,9 +40,10 @@ export const joinedBy = (given: GivenText | undefined): number | undefined =>
 const namesIn = (given: GivenText): readonly string[] =>
   given.kind === "page" ? given.texts.map(({ name }) => name) : [given.name];
 
+/** The jobs the person has, without those they keep out of their CVs, which no agent hears of. */
 const jobsIn = (stored: readonly StoredEntry[]) =>
   stored
-    .filter(({ type }) => type === "role")
+    .filter(({ type, useInCvs }) => type === "role" && useInCvs)
     .map(({ org, title, startDate, endDate }) => ({ org, title, startDate, endDate }));
 
 /** The turn that sorts `given`. Only the answers' turn hears which jobs the person has. */
@@ -75,22 +76,65 @@ function asOneCv({ cvs, entries }: ImportProposal, name: string): ImportProposal
   return { cvs: [{ ...first, file: name, entryIds }], entries };
 }
 
+/** What the review of a CV built with the agent has to say beside its proposal. */
+export const GivenNotesSchema = Schema.Struct({
+  /** What the agent gave that the page or the answers don't say. */
+  unsaid: Schema.Array(Schema.String),
+  /** The end the agent gave of an entry, by its id, where the text writes none. */
+  openEnds: Schema.Record(Schema.String, Schema.String),
+  /** The job of My profile an entry adds lines to, by the entry's id. */
+  under: Schema.Record(Schema.String, Schema.Int),
+});
+export type GivenNotes = typeof GivenNotesSchema.Type;
+
+/** An id of its own for the lines an entry adds to its job. */
+const moreOf = (id: string): string => `${id.slice(0, 58)}-more`;
+
+/** What `given` holds that no line of `held` says, as the import tells one line from another. */
+const newIn = (given: readonly string[], held: readonly string[]): string[] =>
+  given.filter((one) => !held.some((line) => same(line) === same(one)));
+
 /**
- * A job My profile holds already, as entries under it: the import adds no line to a job that is
- * there, so what an answer says of one would be lost.
+ * The job My profile holds that `entry` is, with the new lines the entry gives of it as an entry of
+ * their own. The import adds nothing to a job that is there, so they would be lost otherwise.
  */
-function underHeld(entry: ProposedEntry, stored: readonly StoredEntry[]): ProposedEntry[] {
-  if (entry.type !== "role" || heldAs(entry, stored) === undefined) return [entry];
-  const [line] = entry.bullets;
-  if (line === undefined && entry.skills.length === 0) return [];
-  return [{ ...entry, type: "achievement", title: (line ?? entry.title).slice(0, 200) }];
+function underHeld(entry: ProposedEntry, stored: readonly StoredEntry[]) {
+  const held = entry.type === "role" ? heldAs(entry, stored) : undefined;
+  if (held === undefined) return { entries: [entry], under: [] };
+  const there = [held, ...stored.filter(({ roleId }) => roleId === held.id)];
+  const lines = there.flatMap(({ bullets }) => bullets);
+  const bullets = newIn(entry.bullets, lines);
+  const skills = newIn(
+    entry.skills,
+    there.flatMap((one) => one.skills),
+  );
+  const job = { ...entry, bullets: [], skills: [] };
+  if (bullets.length === 0 && skills.length === 0) return { entries: [job], under: [] };
+  const id = moreOf(entry.id);
+  const title = (bullets[0] ?? entry.title).slice(0, 200);
+  const more: ProposedEntry = {
+    ...job,
+    id,
+    title,
+    bullets,
+    skills,
+    type: "achievement",
+    startDate: null,
+    endDate: null,
+  };
+  return { entries: [job, more], under: [[id, held.id] as const] };
 }
 
-/** A proposal, with what of it `given` doesn't say left out and named. */
+/** A proposal with only what `given` says, and what the review says beside it. */
 export interface GivenFound {
   readonly proposal: ImportProposal;
-  readonly unsaid: readonly string[];
+  readonly notes: GivenNotes;
 }
+
+const reaches = (proposal: ImportProposal): boolean => {
+  const { email, phone, location } = proposal.cvs[0]?.contact ?? {};
+  return [email, phone, location].some(Boolean);
+};
 
 /** What the review shows of `proposal`, or nothing when no part of it stands in `given`. */
 export function foundIn(
@@ -105,12 +149,23 @@ export function foundIn(
   const jobs = given.kind === "page" ? [] : jobsIn(stored);
   const known = jobs.flatMap(({ org, title }) => [org, title]);
   const said = onlySaid(asOneCv(proposal, given.name), { words: texts.join("\n"), known });
-  const adds = joinedBy(given) !== undefined;
-  const entries = adds
-    ? said.proposal.entries.flatMap((entry) => underHeld(entry, stored))
-    : said.proposal.entries;
-  const contact = said.proposal.cvs[0]?.contact;
-  const reaches = [contact?.email, contact?.phone, contact?.location].some(Boolean);
-  if (entries.length === 0 && !(adds && reaches)) return undefined;
-  return { proposal: { ...said.proposal, entries }, unsaid: said.unsaid };
+  const { cvs, entries } = said.proposal;
+  if (entries.length === 0 && !(joinedBy(given) !== undefined && reaches(said.proposal)))
+    return undefined;
+  const placed = entries.map((entry) => underHeld(entry, stored));
+  const under = Object.fromEntries(placed.flatMap((one) => one.under));
+  const all = placed.flatMap((one) => one.entries);
+  // A job My profile holds has its own end.
+  const held = new Set(entries.filter((one) => heldAs(one, stored)).map(({ id }) => id));
+  const openEnds = Object.fromEntries(
+    Object.entries(said.openEnds).filter(([id]) => !held.has(id)),
+  );
+  const withMore = (id: string) => (moreOf(id) in under ? [id, moreOf(id)] : [id]);
+  return {
+    proposal: {
+      cvs: cvs.map((cv) => ({ ...cv, entryIds: cv.entryIds.flatMap(withMore) })),
+      entries: all,
+    },
+    notes: { unsaid: said.unsaid, openEnds, under },
+  };
 }

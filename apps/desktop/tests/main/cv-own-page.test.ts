@@ -45,7 +45,7 @@ async function press({ page = {}, yes = null, had = [] }: Scene) {
   return { came, read };
 }
 
-void test("nothing is read before the person says that the page is theirs", async () => {
+void test("no text of the page is kept or sent before the person says that it is theirs", async () => {
   const { came, read } = await press({});
   assert.deepEqual(came, {
     kind: "ask",
@@ -97,4 +97,29 @@ void test("a page that moved on to another person's as it was read gives nothing
   const moved = { address: OMAR, title: "Omar Example", text: "Work", cut: false };
   const { came } = await press({ page: { read: () => Promise.resolve(moved) }, had: [RANA] });
   assert.deepEqual(came, { kind: "refused", why: "unreadable" });
+});
+
+const at = (rest: string) => `https://people.example.com${rest}`;
+
+void test("an address that names no person in its path is asked about again for each page", async () => {
+  for (const [mine, other] of [
+    ["/rana", "/omar"],
+    ["/profile?id=12", "/profile?id=13"],
+    ["/profile/view?id=12", "/profile/view?id=13"],
+    ["/#/people/rana", "/#/people/omar"],
+    ["/in/rana-example/?of=1", "/in/rana-example/?of=2"],
+  ] as const) {
+    const again = await press({ page: { address: at(mine) }, had: [at(mine)] });
+    assert.equal(again.came.kind, "read", mine);
+    const next = await press({ page: { address: at(other) }, had: [at(mine)] });
+    assert.deepEqual([next.came.kind, next.read], ["ask", 0], other);
+  }
+});
+
+void test("a page with no address any more once it was read could not be read", async () => {
+  for (const address of ["", "about:blank"]) {
+    const gone = { address, title: "", text: "Work", cut: false };
+    const { came } = await press({ page: { read: () => Promise.resolve(gone) }, had: [RANA] });
+    assert.deepEqual(came, { kind: "refused", why: "unreadable" });
+  }
 });

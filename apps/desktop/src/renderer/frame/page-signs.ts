@@ -101,6 +101,7 @@ export function importSign(
 ): NavigationSign | undefined {
   if (!status) return undefined;
   if (status === "reading") return { kind: "works", words: t("frame.signs.importReads") };
+  if (status === "building") return { kind: "works", words: t("cvBuild.signBuilding") };
   if (status === "asking") return { kind: "works", words: t("cvBuild.signAsking") };
   const words = status === "build" ? t("cvBuild.signBuild") : t("frame.signs.importWaits");
   return { kind: "count", count: count(1, locale), words };

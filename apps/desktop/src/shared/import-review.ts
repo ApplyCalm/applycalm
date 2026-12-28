@@ -34,6 +34,8 @@ export const ReviewEntrySchema = Schema.Struct({
   text: Schema.String,
   skills: Schema.Array(Schema.String),
   files: Schema.Array(Schema.String),
+  /** The end the agent gave where the page or the answers write none, which the person settles. */
+  askedEnd: Schema.optionalKey(Schema.String),
 });
 export type ReviewEntry = typeof ReviewEntrySchema.Type;
 
@@ -105,6 +107,12 @@ export const ImportSaveSchema = Schema.Struct({
   keep: Schema.Array(Text(64)).check(Schema.isMaxLength(500)),
   /** Left out when the person edited no entry. */
   edits: Schema.optionalKey(Schema.Array(EntryEditSchema).check(Schema.isMaxLength(500))),
+  /** Whether each entry whose end was asked about goes on now, or ended when the agent said. */
+  ends: Schema.optionalKey(
+    Schema.Array(Schema.Struct({ id: Text(64), now: Schema.Boolean })).check(
+      Schema.isMaxLength(500),
+    ),
+  ),
 });
 export type ImportSave = typeof ImportSaveSchema.Type;
 

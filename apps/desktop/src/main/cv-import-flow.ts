@@ -11,7 +11,14 @@ import type { Agent } from "../shared/job.ts";
 import type { Settings } from "../shared/settings.ts";
 import type { TurnStop } from "./codex-provider.ts";
 import type { ReadCvFile, ReadSource } from "./cv-files.ts";
-import { foundIn, type GivenText, givenTurn, isGiven, joinedBy } from "./cv-given.ts";
+import {
+  foundIn,
+  type GivenNotes,
+  type GivenText,
+  givenTurn,
+  isGiven,
+  joinedBy,
+} from "./cv-given.ts";
 import { type Given, reviewOf } from "./cv-import-review.ts";
 import {
   type ConfirmedProvider,
@@ -90,14 +97,14 @@ export interface ImportFlow {
 export interface Found {
   readonly proposal: ImportProposal;
   readonly files: readonly ReadSource[];
-  /** For a CV built with the agent, what it gave that its page or answers don't say. */
-  readonly unsaid?: readonly string[] | undefined;
+  /** For a CV built with the agent, what the review says beside the proposal. */
+  readonly notes?: GivenNotes | undefined;
 }
 
 /** The page or the answers `found` was made from, or undefined for files. */
-const givenOf = ({ files, unsaid = [] }: Found): Given | undefined => {
+const givenOf = ({ files, notes }: Found): Given | undefined => {
   const source = files.find(isGiven);
-  return source && { source, unsaid };
+  return source && { source, unsaid: [], openEnds: {}, under: {}, ...notes };
 };
 
 /** What the review shows of `found`, beside what the profile holds. */
@@ -166,7 +173,7 @@ export async function agentTurn<O extends { readonly kind: "found" }>(
 
 const isFile = (source: ReadSource): source is ReadCvFile => !isGiven(source);
 
-type Sorted = Extract<FindOutcome, { readonly kind: "found" }> & Pick<Found, "unsaid">;
+type Sorted = Extract<FindOutcome, { readonly kind: "found" }> & Pick<Found, "notes">;
 
 /** The one turn on the page or the answers of a CV built with the agent. */
 async function sortGiven(
@@ -199,7 +206,7 @@ async function readEntries(
       : sortGiven(options, given, harness, stop);
   const outcome = await agentTurn(options, agent, reads, agreed);
   if (outcome.kind !== "found") return outcome;
-  const found: Found = { proposal: outcome.proposal, files: [...files], unsaid: outcome.unsaid };
+  const found: Found = { proposal: outcome.proposal, files: [...files], notes: outcome.notes };
   const review = await reviewFor(options.workspace, found);
   if (addsNothing(files, review)) return { kind: "nothing" } as const;
   return { kind: "found", found, review } as const;

@@ -69,10 +69,10 @@ export const parseImportState = Schema.decodeUnknownSync(ImportStateSchema);
 
 /**
  * What a sign for the import would say: the AI reads, or something waits for the person. A CV built
- * with the agent (cv-build.ts) says that the agent looks for questions, or that it waits.
+ * with the agent (cv-build.ts) says that the agent makes it, looks for questions, or that it waits.
  */
 export const ImportStatusSchema = Schema.NullOr(
-  Schema.Literals(["reading", "waits", "asking", "build"]),
+  Schema.Literals(["reading", "waits", "building", "asking", "build"]),
 );
 export type ImportStatus = typeof ImportStatusSchema.Type;
 export const parseImportStatus = Schema.decodeUnknownSync(ImportStatusSchema);

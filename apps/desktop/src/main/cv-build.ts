@@ -4,9 +4,11 @@
 import { statusOf, AT_WORK } from "@applycalm/core/applications";
 import { listCvs } from "@applycalm/core/cvs";
 import { Effect } from "effect";
+import { isDeepStrictEqual } from "node:util";
 import type {
   BuildAnswer,
   BuildFor,
+  BuildSent,
   BuildState,
   BuildStep,
   PartRead,
@@ -36,7 +38,7 @@ import {
   openRuns,
   type PendingProvider,
 } from "./cv-import-flow.ts";
-import type { KeptImport } from "./cv-import-kept.ts";
+import { agentWatch, type KeptImport } from "./cv-import-kept.ts";
 import { providerQuestion } from "./cv-import-run.ts";
 import { type OwnPage, readsOwn, whose } from "./cv-own-page.ts";
 import type { TurnHow } from "./find-turns.ts";
@@ -45,7 +47,10 @@ import type { Workspace } from "./workspace.ts";
 
 export interface CvBuildOptions extends AgentTurnOptions {
   readonly workspace: Workspace;
-  readonly imports: Pick<KeptImport, "give" | "given" | "find" | "status" | "startOver">;
+  readonly imports: Pick<
+    KeptImport,
+    "give" | "given" | "find" | "status" | "startOver" | "settled"
+  >;
   readonly page: () => OwnPage | undefined;
   readonly words: BuildWords;
   readonly changed: () => void;
@@ -62,30 +67,45 @@ type Asking =
   | ({ readonly kind: "ended"; readonly ask?: PendingProvider } & Pick<Ended, "ended" | "ran">);
 
 export interface CvBuild {
-  readonly get: () => Promise<BuildState>;
+  /** The CV as it stands. A page opened from what a CV is for names that, or null for itself. */
+  readonly get: (from: BuildFor) => Promise<BuildState>;
   readonly start: (start: StartBuild) => boolean;
   readonly read: (read: ReadPart) => Promise<PartRead>;
   readonly drop: (id: string) => void;
-  readonly send: (to: Agent) => boolean;
+  readonly send: (to: Agent) => BuildSent;
   readonly ask: (to: Agent) => Promise<void>;
   readonly confirm: () => Promise<void>;
   readonly stop: () => void;
   readonly answer: (answer: BuildAnswer) => void;
   readonly back: (at: number) => void;
   readonly finish: () => void;
-  readonly end: () => void;
-  /** The import saved `cvs`, from what this gave it or from the person's files. */
-  readonly saved: (cvs: readonly number[]) => void;
+  /** Forgets it all, once a save under way has ended. */
+  readonly end: () => Promise<void>;
+  /**
+   * The import saved `cvs`, from what this gave it or from the person's files, and left out that many
+   * things the text does not say.
+   */
+  readonly saved: (cvs: readonly number[], unsaid: number) => void;
+  /** Hears that Settings changed. What the page says of an AI goes once they name another. */
+  readonly settingsSaved: () => void;
   readonly restore: (draft: BuildDraft) => void;
   readonly status: () => ImportStatus;
   readonly quit: () => Promise<void>;
+}
+
+/** The end of a CV, until the person leaves it. */
+interface Done extends Pick<BuildDraft, "from" | "cv" | "leftOut"> {
+  /** The agent looked for questions and had none. */
+  readonly none: boolean;
 }
 
 /** The draft, the end of it, and each change to it, of which the page hears. */
 function inHand({ changed, keep }: Pick<CvBuildOptions, "changed" | "keep">) {
   let draft: BuildDraft | undefined;
   /** What the CV that is done was for, until the person leaves its end. */
-  let done: Pick<BuildDraft, "from" | "cv"> | undefined;
+  let done: Done | undefined;
+  /** Counts what was begun, so what comes late of the one before lands in no new one. */
+  let nth = 0;
   const set = (next: BuildDraft | undefined) => {
     draft = next;
     if (next !== undefined) done = undefined;
@@ -95,17 +115,26 @@ function inHand({ changed, keep }: Pick<CvBuildOptions, "changed" | "keep">) {
   return {
     now: () => draft,
     done: () => done,
+    nth: () => nth,
     set,
+    begin: (next: BuildDraft) => {
+      nth += 1;
+      set(next);
+    },
     /** Applies `change` to the draft there is. */
     change: (change: (draft: BuildDraft) => BuildDraft) => {
       if (draft !== undefined) set(change(draft));
     },
-    finish: () => {
+    /** The CV is done, for want of anything to ask when there was `none`. */
+    finish: (none = false) => {
       if (draft === undefined) return;
-      done = { from: draft.from, cv: draft.cv };
+      const { from, cv, leftOut } = draft;
+      nth += 1;
+      done = { from, cv, leftOut, none };
       set(undefined);
     },
     end: () => {
+      nth += 1;
       done = undefined;
       set(undefined);
     },
@@ -137,7 +166,7 @@ async function look(
   if (turned.kind !== "found") return { kind: "ended", ended: turned, ran };
   const gaps = turned.found.map((ask) => ({ about: "gap", ...ask }) as const);
   const asks = [...(cv.reachable ? [] : [{ about: "reach" } as const]), ...gaps];
-  if (asks.length === 0) hand.finish();
+  if (asks.length === 0) hand.finish(true);
   else hand.change((draft) => ({ ...draft, asks, at: 0 }));
   return undefined;
 }
@@ -146,6 +175,7 @@ async function look(
 function asksOf(hand: InHand, options: CvBuildOptions) {
   const { changed, failed } = options;
   const runs = openRuns();
+  const switched = agentWatch(() => options.agentOf(undefined));
   let asking: Asking | undefined;
   const move = (next: Asking | undefined) => {
     asking = next;
@@ -191,11 +221,27 @@ function asksOf(hand: InHand, options: CvBuildOptions) {
       if (ask === undefined || !currentQuestion(options, ask, agent)) move(undefined);
       else await run(agent, (stop) => keepYes(options, ask, stop));
     },
+    settingsSaved: () => {
+      const other = switched();
+      if (asking?.kind !== "ended") return;
+      const { ask, ended } = asking;
+      const over = ask
+        ? !currentQuestion(options, ask, options.agentOf(undefined))
+        : other && ended?.kind !== "nothing";
+      if (over) move(undefined);
+    },
     quit: runs.quit,
   };
 }
 
 type Asks = ReturnType<typeof asksOf>;
+
+/** The last page of a CV, or the first once that was left. */
+function ends(done: Done | undefined): BuildStep {
+  if (done === undefined) return { kind: "start" };
+  const { none, leftOut } = done;
+  return { kind: "done", ...(none ? { none } : {}), ...(leftOut > 0 ? { leftOut } : {}) };
+}
 
 /** Where the person stands, with the CV and what it is for as they are now. */
 async function stateOf(
@@ -207,7 +253,7 @@ async function stateOf(
   const of = draft ?? hand.done();
   const asking = asks.now();
   const step = (): BuildStep => {
-    if (draft === undefined) return { kind: of === undefined ? "start" : "done" };
+    if (draft === undefined) return ends(hand.done());
     if (imports.given() !== undefined) return { kind: "import" };
     const now = stepIn(draft);
     if (now.kind !== "offer" || asking === undefined) return now;
@@ -246,7 +292,7 @@ async function readsPart(
   hand: InHand,
   press: ReadPart,
 ): Promise<PartRead> {
-  const before = hand.now();
+  const [before, nth] = [hand.now(), hand.nth()];
   if (before === undefined) return { kind: "refused", why: "noPage" };
   // The pages the person said yes to for this CV, by site and person.
   const yes = new Set(before.parts.map(({ address }) => whose(address)));
@@ -254,38 +300,58 @@ async function readsPart(
   const read = await readsOwn({ page, agent, agreed: (one) => yes.has(one) }, press);
   if (read.kind !== "read") return read;
   const draft = hand.now();
-  // The person started again meanwhile.
-  if (draft === undefined || draft.start !== before.start)
-    return { kind: "refused", why: "unreadable" };
+  // The person started again meanwhile, or the CV was saved.
+  if (draft === undefined || hand.nth() !== nth) return { kind: "refused", why: "unreadable" };
   const next = withPart(draft, read.page);
   if (next === undefined) return { kind: "refused", why: "full" };
   hand.set(next);
-  return { kind: "read" };
+  return { kind: "read", again: next.parts.length === draft.parts.length };
+}
+
+/** Gives what the person had read or answered to the import, which has `to` read it. */
+function sends({ imports, words, changed, failed }: CvBuildOptions, hand: InHand, to: Agent) {
+  const draft = hand.now();
+  const given = draft && givenBy(draft, words);
+  if (given === undefined) return "nothing";
+  if (!imports.give(given)) return "importOpen";
+  changed();
+  // The import's page shows the run, and each way it can end.
+  void imports.find(to).catch(failed);
+  return "sent";
+}
+
+/** Goes on with the saved CV, or ends where its answers were saved, or it was removed meanwhile. */
+function goesOn(hand: InHand, [cv]: readonly number[], unsaid: number): void {
+  const before = hand.now() ?? newDraft("file", null);
+  const draft = { ...before, leftOut: before.leftOut + unsaid };
+  if (before.cv === null && cv !== undefined) {
+    hand.begin({ ...draft, cv, parts: [], asks: [], at: 0 });
+    return;
+  }
+  hand.set({ ...draft, cv: cv ?? null });
+  hand.finish();
 }
 
 export function cvBuild(options: CvBuildOptions): CvBuild {
-  const { imports, words, failed } = options;
+  const { imports } = options;
   const hand = inHand(options);
   const asks = asksOf(hand, options);
   return {
-    get: () => stateOf(options, hand, asks),
+    get: (from) => {
+      const draft = hand.now();
+      if (from !== null && draft !== undefined && !isDeepStrictEqual(draft.from, from))
+        hand.set({ ...draft, from });
+      return stateOf(options, hand, asks);
+    },
     start: ({ start, from }) => {
       if (imports.status() !== null) return false;
       asks.forget();
-      hand.set(newDraft(start, from));
+      hand.begin(newDraft(start, from));
       return true;
     },
     read: (press) => readsPart(options, hand, press),
     drop: (id) => hand.change((draft) => withoutPart(draft, id)),
-    send: (to) => {
-      const draft = hand.now();
-      const given = draft && givenBy(draft, words);
-      if (given === undefined || !imports.give(given)) return false;
-      options.changed();
-      // The import's page shows the run, and each way it can end.
-      void imports.find(to).catch(failed);
-      return true;
-    },
+    send: (to) => sends(options, hand, to),
     ask: asks.ask,
     confirm: asks.confirm,
     stop: asks.stop,
@@ -300,8 +366,10 @@ export function cvBuild(options: CvBuildOptions): CvBuild {
       asks.forget();
       hand.finish();
     },
-    end: () => {
+    end: async () => {
       asks.forget();
+      // A save that ends after this would bring the CV back, or leave its review behind.
+      await imports.settled();
       if (imports.given() !== undefined) {
         // Each does nothing where the other belongs.
         imports.startOver("review");
@@ -309,12 +377,8 @@ export function cvBuild(options: CvBuildOptions): CvBuild {
       }
       hand.end();
     },
-    saved: (cvs) => {
-      const draft = hand.now() ?? newDraft("file", null);
-      const [cv] = cvs;
-      if (draft.cv !== null || cv === undefined) hand.finish();
-      else hand.set({ ...draft, cv, parts: [], asks: [], at: 0 });
-    },
+    saved: (cvs, unsaid) => goesOn(hand, cvs, unsaid),
+    settingsSaved: asks.settingsSaved,
     restore: hand.set,
     status: () => {
       if (asks.now()?.kind === "asking") return "asking";
