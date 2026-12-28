@@ -81,8 +81,8 @@ export interface TabOwners {
   readonly onLeave: (hear: LeaveHeard) => () => void;
   /**
    * Which leave `tabId` was left in, by how many there were. One opened after its application left
-   * has a leave of its own, from its opening. None once the application is back at work or gone for
-   * good, or another one has the tab.
+   * has a leave of its own, from its opening. None once the application is back at work, or another
+   * one has the tab.
    */
   readonly leaveOf: (tabId: number) => number | undefined;
   /**
@@ -259,10 +259,6 @@ function leaves({ owners, last }: Pick<ReturnType<typeof ownersOf>, "owners" | "
     for (const tabId of tabs) numbers.set(tabId, count);
     for (const hear of hearers) hear(count, opened);
   };
-  const forget = (tabId: number) => {
-    left.delete(tabId);
-    numbers.delete(tabId);
-  };
   return {
     left,
     calls: {
@@ -276,10 +272,13 @@ function leaves({ owners, last }: Pick<ReturnType<typeof ownersOf>, "owners" | "
       },
       leaveOf: (tabId: number) => (owners.has(tabId) ? undefined : numbers.get(tabId)),
     },
-    forget,
-    /** Those of one gone for good, which come back no more. */
+    forget: (tabId: number) => {
+      left.delete(tabId);
+      numbers.delete(tabId);
+    },
+    /** Those of one gone for good come back no more. What is there still has its minute. */
     forgetOwner: (application: number) => {
-      for (const [tabId, owner] of left) if (owner === application) forget(tabId);
+      for (const [tabId, owner] of left) if (owner === application) left.delete(tabId);
     },
     /** A tab opened beside one whose application left comes back with that one. */
     passesOn: (openerTabId: number, childTabId: number) => {

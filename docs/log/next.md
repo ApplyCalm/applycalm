@@ -991,3 +991,8 @@ The numbers from 1126 to 1129 are left for other branches.
 1132. Done. The pages in the tabs an archived application's person opened with the plus close a minute after the archive, and so do the windows its pages opened. Undo within that minute brings them back (`undo-pages.ts`).
 1133. Have the room of the line count only the tabs that can make way. It counts free ones with another page beside the first, which never do, so a seventh set can open and stay (`kept-tabs.ts`).
 1134. Done. A save on one of the app's connections to its file no longer freezes the app for five seconds and fails while another connection saves. Every transaction runs from its start to its end with nothing let in between (`connection` in `storage.ts`).
+1135. Have a check refuse a transaction that waits for a promise. Only a comment does now, and no code waits there today (`connection` in `storage.ts`). The callers that still keep their fiber from giving way around a transaction alone need that no more.
+1136. Close a window that a page opened before its set of tabs had an application as the set passes on. It is of no application, so it never goes (`child-tabs.ts`).
+1137. Bring a window with something typed, which stayed in another application's strip, back to its own application's with Undo. It is its own again then, but stands in that strip until the person closes it.
+1138. Keep a tab from the plus with something typed in it as its set passes to another application, as a window in the same state is kept (`closeOwn` in `child-tabs.ts`).
+1139. Give a window opened from a site card's page after the archive a minute of its own, and look at each site card's page by itself. One the person used keeps every one of the set (`undo-pages.ts`).

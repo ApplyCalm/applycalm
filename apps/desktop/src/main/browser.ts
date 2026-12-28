@@ -389,8 +389,9 @@ function tabsOnShow(
     const stay = application === open.now();
     open.set(application);
     opens(application);
-    wentTo();
     follow(stay);
+    // After it, so a page the person left is on show no more.
+    wentTo();
   });
   atEachBind(window, follow);
   return {

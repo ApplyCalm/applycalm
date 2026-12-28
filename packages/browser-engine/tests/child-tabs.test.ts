@@ -1,7 +1,7 @@
 // Which pages the person opened to look at close as they leave their application (ARCHITECTURE §5).
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
-import { closeOtherSources, closeOver, closeOwn, heldIn } from "../src/child-tabs.ts";
+import { closeOtherSources, closeOver, closeOwn, heldIn, usedNow } from "../src/child-tabs.ts";
 import { way } from "../src/on-their-way.ts";
 import { forgetStarted, markStarted } from "../src/page-started.ts";
 import { tabOwners } from "../src/tab-owners.ts";
@@ -118,17 +118,17 @@ void test("a window that a page of the first tab opened stays as the set passes 
   assert.deepEqual(each(), [[], [POPUP]]);
 });
 
-void test("a page whose form is on its way stays until the watch of its press is over", () => {
+void test("a page of an application that left stays while a form may follow its file, and then goes", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
   tabOwners.bindPrimary(AGENTS, 1);
   tabOwners.inheritChild(AGENTS, POPUP);
-  tabOwners.bindSource(RESULT, 1);
-  const press = {};
+  tabOwners.leaveOwner(1);
+  // No watch follows a form there, as the tab is no application's.
   way.left({ id: 71, tab: POPUP, pressed: true, at: Date.now() });
-  way.follow(press, POPUP);
   assert.deepEqual(passes(2), []);
   way.over(71);
   assert.deepEqual(passes(2), [], "its file went, and the form itself may follow");
-  way.ended(press);
+  t.mock.timers.tick(10_000);
   assert.deepEqual(passes(2), [POPUP]);
 });
 
@@ -150,8 +150,31 @@ void test("a tab whose time is over closes also with something typed there, and 
   forgetStarted(document(POPUP));
 });
 
-void test("a window opened before the first application of the set stays with it", () => {
+void test("a window opened before the set had an application is of none, so no pass closes it", () => {
   tabOwners.inheritChild(AGENTS, POPUP);
   tabOwners.bindPrimary(AGENTS, 1);
-  assert.deepEqual(passes(1), []);
+  assert.deepEqual(each(), [[], []]);
+});
+
+void test("a window left beside another application's page goes at the next look, unless something was typed there", () => {
+  tabOwners.bindPrimary(AGENTS, 1);
+  tabOwners.inheritChild(AGENTS, POPUP);
+  assert.deepEqual(over(3), [], "it stands beside its own application's page");
+  tabOwners.bindPrimary(AGENTS, 2);
+  assert.deepEqual([over(1), over(2)], [[], [POPUP]]);
+  markStarted(document(POPUP));
+  assert.deepEqual(over(2), []);
+  forgetStarted(document(POPUP));
+});
+
+void test("the page on show stays as its time ends while the person types there, or its application works", () => {
+  tabOwners.bindPrimary(AGENTS, 1);
+  tabOwners.inheritChild(AGENTS, POPUP);
+  const stays = () => [POPUP, OPENED, undefined].map((shown) => usedNow(shown)(POPUP));
+  assert.deepEqual(stays(), [true, false, false]);
+  tabOwners.leaveOwner(1);
+  assert.deepEqual(stays(), [false, false, false], "nothing was typed there");
+  markStarted(document(POPUP));
+  assert.deepEqual(stays(), [true, false, false]);
+  forgetStarted(document(POPUP));
 });

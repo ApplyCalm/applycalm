@@ -253,7 +253,7 @@ void test("each leave of a tab is one of its own, until its application is back 
   owners.leaveOwner(2);
   assert.deepEqual(heard, [1, 2, 3]);
   owners.forgetOwner(2);
-  assert.equal(owners.leaveOf(10), undefined);
+  assert.equal(owners.leaveOf(10), 3, "what is there has its minute, though it comes back no more");
   stop();
   owners.bindPrimary(10, 3);
   owners.leaveOwner(3);
@@ -306,7 +306,7 @@ void test("a tab opened once a posting closed has its leave, and no return bring
   owners.leaveOwner(1);
   owners.forgetOwner(1);
   owners.inheritChild(10, 11);
-  assert.deepEqual([owners.leaveOf(10), owners.leaveOf(11)], [undefined, 2]);
+  assert.deepEqual([owners.leaveOf(10), owners.leaveOf(11)], [1, 2]);
   assert.equal(owners.returnOwner(1), false);
   assert.equal(owners.ownerOf(11), undefined);
 });

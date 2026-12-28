@@ -110,7 +110,8 @@ export interface BrowserTab extends KeyTab, TabLooks {
   readonly openSource: (address: URL, application?: number, asked?: string) => Promise<boolean>;
   /** Opens an empty tab of the person's own and shows it, or gives false with too many open. */
   readonly openNew: () => boolean;
-  readonly closeOtherSources: (application: number | undefined) => void;
+  /** Closes the pages to look at of another application than `application`, but one that `stays`. */
+  readonly closeOtherSources: (application: number | undefined, stays?: Stays) => void;
   /**
    * Closes the person's own tabs of another application and the windows its pages opened, as these
    * tabs pass to `application`.
@@ -518,7 +519,7 @@ export function openTab(window: BrowserWindow, options: TabOptions): BrowserTab 
       return openIn(tabs, child, address).then(() => true);
     },
     openNew: () => openNew(tabs, () => isolatedView(options, own)),
-    closeOtherSources: (application) => leaveSources(tabs, application, () => report(tabs)),
+    closeOtherSources: (to, stays) => leaveSources(tabs, to, () => report(tabs), stays),
     closeOtherOwn: (to) => leaveOwn(tabs, to, () => report(tabs)),
     closeOver: (open, runs) => leaveOver(tabs, open, runs, () => report(tabs)),
     back: () => onShown((shown) => goesBy(shown, -1)),

@@ -1,7 +1,7 @@
 // What the person sent and no site answered yet, which keeps an application in its browser profile
 // (ARCHITECTURE §4.1). It must end by itself, or the person could never change the profile.
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { type TestContext, test } from "node:test";
 import { onTheirWay, sendsNothing } from "../src/on-their-way.ts";
 
 const TAB = 1;
@@ -59,22 +59,81 @@ void test("a request that only asks for a page or counts a visit sends nothing",
   assert.equal(sendsNothing({ ...left, type: "ping" }), true);
 });
 
-void test("a press is followed past its first answer until its watch ends, which is told once", () => {
+/** What is on its way, with `at` for the seconds since the start, as the clock of the test tells. */
+function timed(mock: TestContext["mock"]) {
+  mock.timers.enable({ apis: ["setTimeout"] });
   const way = onTheirWay();
+  let now = 0;
+  let next = 0;
   let heard = 0;
   way.onOver(() => (heard += 1));
-  const press = {};
-  way.follow(press, TAB);
-  way.left({ id: 11, tab: TAB, pressed: true, at: 0 });
-  way.over(11);
-  assert.deepEqual([way.anyOf([TAB]), way.follows(TAB), way.follows(OTHER)], [false, true, false]);
-  way.follow(press, OTHER);
-  assert.deepEqual(
-    [way.follows(TAB), way.follows(OTHER)],
-    [false, true],
-    "the form left from there",
-  );
-  way.ended(press);
-  way.ended(press);
-  assert.deepEqual([way.follows(OTHER), heard], [false, 2]);
+  return {
+    way,
+    heard: () => heard,
+    at: (seconds: number) => {
+      mock.timers.tick(seconds * 1000 - now);
+      now = seconds * 1000;
+    },
+    leaves: (pressed: boolean) => {
+      next += 1;
+      way.left({ id: next, tab: TAB, pressed, at: now });
+      return next;
+    },
+  };
+}
+
+void test("a tab stays while the form may still follow its file, however long the file took, and until the form is answered", (t) => {
+  const { way, at, leaves, heard } = timed(t.mock);
+  const file = leaves(true);
+  at(65);
+  way.over(file);
+  assert.deepEqual([way.anyOf([TAB]), way.holds(TAB), way.holds(OTHER)], [false, true, false]);
+  at(65.1);
+  const form = leaves(false);
+  at(90);
+  assert.equal(way.holds(TAB), true, "no site answered the form yet");
+  const before = heard();
+  way.over(form);
+  assert.deepEqual([way.holds(TAB), heard() - before], [false, 1]);
+});
+
+void test("a tab goes once ten seconds passed after its last answer, which is told", (t) => {
+  const { way, at, leaves, heard } = timed(t.mock);
+  assert.equal(way.holds(TAB), false);
+  const [file, form] = [leaves(true), leaves(true)];
+  assert.equal(way.holds(TAB), true);
+  at(1);
+  way.over(file);
+  at(5);
+  way.over(form);
+  at(14.9);
+  assert.deepEqual([way.holds(TAB), heard()], [true, 2]);
+  at(15);
+  assert.deepEqual([way.holds(TAB), heard()], [false, 3]);
+});
+
+void test("a page that saves for ever holds its tab for no longer than what came of the press", (t) => {
+  const { way, at, leaves } = timed(t.mock);
+  way.over(leaves(true));
+  const held = [];
+  for (let seconds = 5; seconds <= 90; seconds += 5) {
+    at(seconds);
+    way.over(leaves(false));
+    if (way.holds(TAB)) held.push(seconds);
+  }
+  assert.equal(held.at(-1), 65);
+});
+
+void test("a request that the site moves on after a newer press holds its tab no longer than one of that press", (t) => {
+  const { way, at, leaves } = timed(t.mock);
+  const file = leaves(true);
+  at(65);
+  way.over(file);
+  const form = leaves(false);
+  const newer = leaves(true);
+  way.left({ id: form, tab: TAB, pressed: false, at: 65_000 });
+  way.over(form);
+  way.over(newer);
+  at(75);
+  assert.equal(way.holds(TAB), false);
 });
