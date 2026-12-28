@@ -19,6 +19,8 @@ interface QuestionProps {
   readonly danger?: boolean;
   /** Why the yes did not work, in words. */
   readonly failed?: string | undefined;
+  /** The yes can't be pressed now, as the button that asked can't. */
+  readonly off?: boolean;
   readonly onYes: () => void;
   readonly onNo: () => void;
 }
@@ -40,13 +42,13 @@ function More() {
 
 /** A question over the screen, before something that cannot be taken back at once. */
 export function Question(props: QuestionProps) {
-  const { title, help, yes, danger = false, failed, onYes, onNo } = props;
+  const { title, help, yes, danger = false, failed, off = false, onYes, onNo } = props;
   const { t } = useTranslation();
   // Huge text leaves no room over fixed buttons, so they come after the text there.
   const roomy = useBeside() === "row";
   const buttons = (
     <View style={{ gap: SPACE.m, padding: SPACE.xl, paddingTop: SPACE.m }}>
-      <Button label={yes} kind={danger ? "danger" : "main"} onPress={onYes} />
+      <Button label={yes} kind={danger ? "danger" : "main"} disabled={off} onPress={onYes} />
       <Button label={t("action.cancel")} onPress={onNo} />
     </View>
   );

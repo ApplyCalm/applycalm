@@ -12,6 +12,7 @@ import {
   type NeedsYou,
 } from "@applycalm/core/phone-link/messages";
 import type { Schema } from "effect";
+import * as Hex from "effect/encoding/Hex";
 import { type CallOver, type CallTools, ComputerCall } from "./call.ts";
 import { type CallEnd, Calls } from "./calls.ts";
 import { type Kept, KeptComputer, type SafeBox } from "./kept.ts";
@@ -157,6 +158,9 @@ export class PhoneLink {
   /** The computer's time now, whatever the phone's own clock says. Undefined if it named none. */
   readonly computerNow = (): number | undefined =>
     this.#ahead === undefined ? undefined : this.#ahead + this.#tools.clock.steady();
+
+  /** What the computer names a file of `bytes` by, SHA-256 in hex. */
+  readonly digest = (bytes: Uint8Array): string => Hex.encode(this.#tools.crypto.sha256(bytes));
 
   /** An answer is of a kind this app does not know, so it is as old as for a message it cannot read. */
   readonly outdated = (): void => {

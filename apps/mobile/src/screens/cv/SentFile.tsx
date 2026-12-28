@@ -9,6 +9,7 @@ import { Card } from "../../parts/Card.tsx";
 import { Marked } from "../../parts/Marked.tsx";
 import { Option } from "../../parts/Option.tsx";
 import { Words } from "../../parts/Words.tsx";
+import { link } from "../../phone.ts";
 import type { Screens } from "../../screens.ts";
 import { SPACE } from "../../theme/tokens.ts";
 import type { CvNow } from "../../use.ts";
@@ -24,8 +25,10 @@ interface SentFileProps {
 /** The CV has no file of the person's, with the way to add one. */
 function MadeAlone(props: SentFileProps) {
   const { t } = useTranslation();
+  // The card says itself that the computer is too old for a file from here.
+  const note = link.carries("addCvOwnFile") ? { note: t("cvs.noOwn") } : {};
   return (
-    <Card title={t("cvs.sent")} note={t("cvs.noOwn")}>
+    <Card title={t("cvs.sent")} {...note}>
       <View style={{ gap: SPACE.l, padding: SPACE.l }}>
         <View>
           <Words weight="strong">{t("sentFile.made")}</Words>

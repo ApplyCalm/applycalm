@@ -4,7 +4,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { FIRST_CALLS } from "@applycalm/core/phone-link/messages";
 import { typing } from "../../src/jobs/cv-draft.ts";
-import { OpenCv } from "../../src/jobs/open-cv.ts";
+import { CvDesk } from "../../src/jobs/cv-desk.ts";
+import type { OpenCv } from "../../src/jobs/open-cv.ts";
 import { here, LIMIT } from "../link/phone-here.ts";
 import { until } from "../link/test-computer.ts";
 import { allowed, answers, comesBack, FILE, MAPS, openedCv } from "./cv-here.ts";
@@ -346,8 +347,7 @@ void test("a form nobody changed sends nothing, and one the person drops is gone
 void test("the person hears why a CV did not open, and can ask again", LIMIT, () =>
   here(async (at) => {
     const guest = await allowed(at);
-    const cv = new OpenCv("4", at.link);
-    at.link.listen(cv.follow);
+    const cv = new CvDesk(at.link).cv("4");
     cv.listen(() => undefined);
     await refuse(guest, await callTo(guest, "cvToEdit"));
     await until(() => cv.shown().trouble === "failed");
@@ -361,7 +361,7 @@ void test("the person hears why a CV did not open, and can ask again", LIMIT, ()
 void test("a computer from before the CVs on a phone says so", LIMIT, () =>
   here(async (at) => {
     await allowed(at, FIRST_CALLS);
-    const cv = new OpenCv("4", at.link);
+    const cv = new CvDesk(at.link).cv("4");
     cv.listen(() => undefined);
     await until(() => cv.shown().trouble === "updateComputer");
   }),
