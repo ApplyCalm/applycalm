@@ -1,6 +1,6 @@
 // The phone app's own code for the searches for jobs against the whole app (ARCHITECTURE §8): a list
 // read at the computer, a look again from the phone while the person is elsewhere, a site whose yes
-// was taken back, a no, and the one yes that puts two jobs in the phone's waiting line. No screen of
+// was taken back, a new name, a no, and the one yes that puts two jobs in the phone's waiting line. No screen of
 // the phone app runs here. The AI is the scripted stand-in, and the list is a made-up page of this
 // computer (AGENTS.md, rule 8).
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts phone-find
@@ -90,6 +90,19 @@ async function needsYes(way: Way, { open, settled }: Search): Promise<void> {
   );
 }
 
+/** A new name given at the computer reaches the search the person has open on the phone. */
+async function hearsItsName({ page }: Way, { row, settled }: Search): Promise<void> {
+  const named = { search: row.id, name: "Maps by the sea" };
+  await page.evaluate((change) => window.applycalm.renameSearch(change), named);
+  await settled("the new name", ({ look }) => look?.name === named.name);
+}
+
+/** The computer removes the search, and the phone keeps nothing of it on show. */
+async function hearsItWent({ page }: Way, { row, open }: Search): Promise<void> {
+  await page.evaluate((search) => window.applycalm.removeSearch(search), row.id);
+  await until("the end of the search", () => open.shown().trouble === "gone" || undefined);
+}
+
 /** A no and its Undo, then the one yes for two jobs with a CV each. */
 async function startsTwo(way: Way, link: PhoneLink, { row, open, settled }: Search): Promise<void> {
   const office = open.shown().look?.jobs.find(({ title }) => title === titleOf(way, "office"));
@@ -162,7 +175,9 @@ void test("the person looks again and starts two jobs from the phone", LIMIT, as
     assert.ok(first?.sites[0]?.address.startsWith(new URL(BOARD).origin));
     await looksAgain(link, search);
     await needsYes(way, search);
+    await hearsItsName(way, search);
     await startsTwo(way, link, search);
+    await hearsItWent(way, search);
   } finally {
     writeFileSync(end, "");
     link.back();

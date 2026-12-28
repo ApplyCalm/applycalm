@@ -1092,8 +1092,8 @@
       "there": "Open this search on your computer to go on."
     },
     "limit": {
-      "today": "It resets today at {{time}}.",
-      "on": "It resets on {{date}} at {{time}}.",
+      "today": "The limit resets today at {{time}}.",
+      "on": "The limit resets on {{date}} at {{time}}.",
       "unknown": "Wait until the limit resets. The AI didn’t say when.",
       "over": "The limit has reset."
     },

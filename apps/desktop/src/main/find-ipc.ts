@@ -5,6 +5,7 @@ import { sayNo } from "@applycalm/core/job-standing";
 import { seeList } from "@applycalm/core/look-again";
 import { dropPage } from "@applycalm/core/look-pages";
 import { forgetSite, listSites, siteAgreed } from "@applycalm/core/look-sites";
+import { renameSearch } from "@applycalm/core/searches";
 import { type BrowserWindow, net, type WebContents } from "electron";
 import type { NeedsYou } from "@applycalm/core/phone-link/messages";
 import { Effect, Schema } from "effect";
@@ -28,7 +29,7 @@ import {
   StartChosenSchema,
 } from "../shared/find-jobs.ts";
 import { SCOUT_CHANNELS } from "../shared/scout.ts";
-import { SearchIdSchema, searchNameOf } from "../shared/searches.ts";
+import { RenameSearchSchema, SearchIdSchema, searchNameOf } from "../shared/searches.ts";
 import { checkStill } from "./asker.ts";
 import { type Chosen, type ChosenOptions, startsChosen } from "./find-chosen.ts";
 import { type FindFlow, type FindFlowOptions, findFlow } from "./find-flow.ts";
@@ -156,6 +157,29 @@ function serveWork(window: BrowserWindow, flow: FindFlow) {
   handle(window, FIND_CHANNELS.stop, SearchIdSchema, (search, asker) => {
     checkStill(asker);
     return flow.stop(search);
+  });
+}
+
+interface Naming extends Pick<FindServices, "workspace">, Tells {
+  readonly flow: Pick<FindFlow, "remove">;
+  /** Tells the sidebar. */
+  readonly told: () => void;
+}
+
+/** A search gets another name, or goes, which a phone that has it open hears too. */
+function serveNames(window: BrowserWindow, { flow, workspace, told, ...tells }: Naming) {
+  const { changed, followedChanged } = tells;
+  handle(window, CHANNELS.renameSearch, RenameSearchSchema, async ({ search, name }) => {
+    await workspace(renameSearch(Number(search), name));
+    told();
+    changed();
+  });
+  // Here, as an AI at work on it has to end first.
+  handle(window, CHANNELS.removeSearch, SearchIdSchema, async (search) => {
+    await flow.remove(search);
+    told();
+    changed();
+    followedChanged();
   });
 }
 
@@ -340,14 +364,9 @@ export function serveFinds(
     return answer;
   });
   serveWork(window, own);
-  // Here, as an AI at work on it has to end first.
-  handle(window, CHANNELS.removeSearch, SearchIdSchema, async (search) => {
-    await flow.remove(search);
-    tell(CHANNELS.searchesChanged);
-    followedChanged();
-  });
-  serveSites(window, workspace);
   const both = { changed, followedChanged };
+  serveNames(window, { flow, workspace, told: () => tell(CHANNELS.searchesChanged), ...both });
+  serveSites(window, workspace);
   serveChoices(window, { workspace }, both);
   serveStart(window, chosen, both);
   void Promise.all([flow.start(), chosen.resume()]).catch(failed);

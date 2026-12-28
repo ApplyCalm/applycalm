@@ -3,18 +3,11 @@ import type { BrowserWindow } from "electron";
 import { Schema } from "effect";
 import { followSettings, searchAgents } from "@applycalm/core/search-agents";
 import { listLooks } from "@applycalm/core/job-looks";
-import {
-  addSearch,
-  listSearches,
-  moveSearch,
-  putInSearch,
-  renameSearch,
-} from "@applycalm/core/searches";
+import { addSearch, listSearches, moveSearch, putInSearch } from "@applycalm/core/searches";
 import { CHANNELS } from "../shared/bridge.ts";
 import {
   MoveSearchSchema,
   PutInSearchSchema,
-  RenameSearchSchema,
   SearchAgentPickSchema,
   SearchIdSchema,
   SearchNameSchema,
@@ -49,10 +42,6 @@ export function serveSearches(window: BrowserWindow, services: JobServices): voi
     const id = await workspace(addSearch(name));
     send(CHANNELS.searchesChanged);
     return String(id);
-  });
-  handle(window, CHANNELS.renameSearch, RenameSearchSchema, async ({ search, name }) => {
-    await workspace(renameSearch(Number(search), name));
-    send(CHANNELS.searchesChanged);
   });
   handle(window, CHANNELS.moveSearch, MoveSearchSchema, async ({ search, before }) => {
     await workspace(moveSearch(Number(search), searchNumber(before)));

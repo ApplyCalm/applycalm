@@ -135,7 +135,7 @@ function limitWords(t: TFunction, { resetsAt, next }: Limit, { now, language }: 
     dayNumber(at) === dayNumber(now)
       ? t("finds.limit.today", { time })
       : t("finds.limit.on", { date: as({ day: "numeric", month: "long" }), time });
-  return [resets, t("finds.kept"), thenWords(t, next)].join(" ");
+  return [t("finds.kept"), resets, thenWords(t, next)].join(" ");
 }
 
 interface Limit extends Pick<PhoneLook, "resetsAt"> {
