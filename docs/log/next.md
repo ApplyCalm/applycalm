@@ -932,7 +932,6 @@ The numbers from 1006 to 1009 are left for other branches.
 1012. Mark the agent's tab in the strip, so the person sees which one it works in without reading the driving mark (`Tabs` in `BrowserPane.tsx`).
 1013. Show that a full strip of tabs goes on past its edge, with a fade or arrows (`Tabs` in `BrowserPane.tsx`).
 1014. Keep room for the message under a button of an empty browser tab, so the button stays where it is as the message comes (`EmptyPane.tsx`).
-The numbers from 1015 to 1099 are left for other branches.
 
 1100. Done. Look again at a search: one press opens every page it was read from, reads each until it shows jobs from before, and says how many are new. A no is remembered, a job on two sites is one row, and a job with an application says so by any of its links (step 3 of Next 884).
 The numbers from 1015 to 1039 are left for other branches.
@@ -984,3 +983,4 @@ The numbers from 1126 to 1129 are left for other branches.
 1131. Close the windows that pages of an archived application's first tab opened as another application gets the tabs. They stand in its strip now (`child-tabs.ts`).
 1132. Close the pages in the tabs an archived application's person opened with the plus after a while. They stay until another application gets the tabs (`undo-pages.ts`).
 1133. Have the room of the line count only the tabs that can make way. It counts free ones with another page beside the first, which never do, so a seventh set can open and stay (`kept-tabs.ts`).
+The numbers from 1067 to 1099 are left for other branches.
