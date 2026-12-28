@@ -53,7 +53,7 @@ function laidOut(source: CvSource, tailorable: TailorableCv, changes: readonly A
   const entries = source.entries.map((entry) => {
     const shown = tailorable.entries.find((found) => found.id === entry.id);
     if (shown === undefined) return entry;
-    const name = nameLine(entry).map((text): ChangedLine => ({ text }));
+    const name = nameLine(entry, source.entries).map((text): ChangedLine => ({ text }));
     const keys = [...name, ...changedLines(shown, changes)].map((line) => {
       const key = `\u0000${lines.size}`;
       lines.set(key, line);

@@ -5,16 +5,14 @@
 // The AI is a scripted stand-in, and the page is a made-up one of this computer (AGENTS.md, rule 8).
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts cv-build
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import type { Page } from "playwright-core";
 import { startedSites, startFormServer } from "../forms/server.ts";
 import {
   fakeTasksFile,
   freshFolder,
   LIMIT,
-  type RunningApp,
   setPageSize,
   shown,
   startApp,
@@ -30,9 +28,19 @@ import {
   SITE,
 } from "./cv-build-steps.ts";
 import { type Language, scriptTurns } from "./find-jobs-steps.ts";
-import { attachmentShot } from "./fit-steps.ts";
 import { firstTurnCalls, send, siteCard, toldTasks } from "./job-steps.ts";
-import { messagesOf, type Say } from "./messages.ts";
+import {
+  button,
+  link,
+  LOOK,
+  main,
+  picturesIn,
+  readPress,
+  type Way,
+  WINDOW,
+  words,
+} from "./cv-build-way.ts";
+import { messagesOf } from "./messages.ts";
 import { opens, siteTab } from "./profile-steps.ts";
 import { goTo } from "./sign-steps.ts";
 import { until } from "./until.ts";
@@ -40,29 +48,12 @@ import { until } from "./until.ts";
 const neverInFront = watchFront();
 const forms = await startFormServer();
 after(() => forms.close());
-const shots = join(import.meta.dirname, "../../dist/e2e/cv-build");
-rmSync(shots, { recursive: true, force: true });
-mkdirSync(shots, { recursive: true });
+const pictures = picturesIn("cv-build");
 
 const pageAt = (language: Language) =>
   forms.pageUrl(`person-${language}`).replace("127.0.0.1", SITE);
 startedSites.push(new URL(pageAt("en")).origin);
-const WINDOW = { width: 1280, height: 760 };
 const SORTED = "sorted";
-
-const main = (page: Page) => page.locator("main");
-const button = (page: Page, name: string) => main(page).getByRole("button", { name, exact: true });
-const link = (page: Page, name: string) => main(page).getByRole("link", { name, exact: true });
-const words = (page: Page, text: string) => main(page).getByText(text, { exact: true });
-const readPress = (page: Page) => page.locator("[data-part=read-page]:not(:disabled)");
-
-interface Way {
-  readonly app: RunningApp;
-  readonly page: Page;
-  readonly say: Say;
-  readonly language: Language;
-  readonly picture: (name: string) => Promise<unknown>;
-}
 
 /** The CVs page of a person with none offers it, and the first choice opens the browser. */
 async function begins({ page, say, picture }: Way) {
@@ -164,6 +155,9 @@ async function answers({ page, say, language, picture }: Way) {
   await box.fill(person.answer);
   await button(page, say("cvBuild.asks.last")).click();
   await shown(words(page, person.answer), { timeout: STEP_MS });
+  // A phone number runs from left to right, whichever digits it is written in.
+  const [phone = ""] = person.reach.split(/[,،]/u);
+  await shown(main(page).locator("bdi[dir=ltr]").getByText(phone, { exact: true }));
   await picture("answers");
 }
 
@@ -194,10 +188,6 @@ async function finishes({ page, say, language, picture }: Way) {
   );
 }
 
-const LOOK = { en: "light", ar: "dark" } as const;
-const pictures = (page: Page, language: Language) => (name: string) =>
-  attachmentShot(page, join(shots, `${language}-${LOOK[language]}-${name}.png`));
-
 for (const language of ["en", "ar"] as const)
   void test(
     `in ${language}, the agent builds a CV from the person's page and asks what is missing`,
@@ -221,129 +211,6 @@ for (const language of ["en", "ar"] as const)
         await finishes(way);
       } finally {
         await way.app.close();
-      }
-    },
-  );
-
-const readsNow = async ({ page, say }: Way, path: string) => {
-  const { href } = new URL(path, forms.pageUrl("employer"));
-  await opens(page, say, href);
-  // The press works while a page loads, so the one before could be read.
-  await until(`${href} on show`, async () => {
-    const state = await page.evaluate(() => window.applycalm.getTabState());
-    return state?.address === href && !state.loading ? true : undefined;
-  });
-  await shown(readPress(page), { timeout: STEP_MS });
-  await readPress(page).click();
-};
-
-/** Each page that can't be read says why, and what to do next. No address of a real site opens. */
-async function refuses(way: Way) {
-  const { page, say, picture } = way;
-  // The name of the site leads to this computer, where nothing answers it.
-  await button(page, say("cvBuild.page.linkedIn")).click();
-  await shown(words(page, say("cvBuild.page.notOpened")), { timeout: STEP_MS });
-  const state = await page.evaluate(() => window.applycalm.getTabState());
-  assert.equal(state?.address, "https://www.linkedin.com/in/me/");
-  await picture("not-opened");
-  await readsNow(way, "/messaging/");
-  await shown(words(page, say("cvBuild.page.refused.private")), { timeout: STEP_MS });
-  await picture("refused-private");
-  await readsNow(way, "/person-sends#sign-in");
-  await shown(words(page, say("cvBuild.page.refused.signIn")), { timeout: STEP_MS });
-  await picture("refused-sign-in");
-  await opens(page, say, forms.pageUrl("slow"));
-  await shown(words(page, say("cvBuild.page.loading")), { timeout: STEP_MS });
-  assert.equal(await readPress(page).count(), 1, "what is on show can be read all the same");
-  await picture("loading");
-}
-
-/** A stopped run and one that found nothing keep the page, each with one way on. */
-async function triesAgain(way: Way) {
-  const { page, say, language, picture } = way;
-  await readsNow(way, `/person-${language}`);
-  const card = page.locator("[data-part=own-page-card]");
-  await card.getByRole("button", { name: say("cvBuild.card.yes") }).click();
-  await shown(button(page, say("cvBuild.page.continue")), { timeout: STEP_MS });
-  await button(page, say("cvBuild.page.continue")).click();
-  await button(page, say("import.stop")).click();
-  await shown(words(page, say("import.given.stopped")), { timeout: STEP_MS });
-  await picture("stopped");
-  await button(page, say("import.given.find")).click();
-  await shown(words(page, say("import.given.nothing")), { timeout: STEP_MS });
-  assert.equal(
-    await button(page, say("import.given.find")).count(),
-    0,
-    "one button reads it again",
-  );
-  await picture("nothing-found");
-  await button(page, say("import.given.findAgain")).click();
-  await shown(button(page, say("import.given.save")), { timeout: STEP_MS });
-}
-
-/** An end the page does not write waits for the person's word before Save takes it. */
-async function saysWhenItEnded({ page, say, picture }: Way) {
-  await button(page, say("import.given.save")).click();
-  const asked = page.locator("[data-part=end-asked]");
-  await shown(asked.getByText(say("import.given.endNeeded")), { timeout: STEP_MS });
-  const inSight = await asked.evaluate((node) => {
-    const { top, bottom } = node.getBoundingClientRect();
-    return top >= 0 && bottom <= window.innerHeight && node.contains(document.activeElement);
-  });
-  assert.ok(inSight, "Save leads to the question it waits for");
-  await picture("end-asked");
-  await asked.getByRole("radio", { name: say("import.given.endNow") }).click();
-  await button(page, say("import.given.save")).click();
-  await shown(words(page, say("cvBuild.offer.title")), { timeout: STEP_MS });
-}
-
-/** With nothing to ask it says so, and Start again asks before it forgets. */
-async function endsWithNone({ page, say, picture }: Way) {
-  await button(page, say("cvBuild.startOver")).click();
-  await shown(page.getByRole("alertdialog").getByText(say("cvBuild.startOverBody")));
-  await picture("start-again");
-  await page.getByRole("button", { name: say("cvBuild.startOverKeep") }).click();
-  await button(page, say("cvBuild.offer.ask")).click();
-  await shown(words(page, say("cvBuild.done.none")), { timeout: STEP_MS });
-  await picture("no-questions");
-  const setup = () =>
-    page.evaluate(async () => (await window.applycalm.getSettings()).settings.setup);
-  assert.equal(await setup(), "cvs", "building a CV is a part of the set-up");
-  await link(page, say("cvBuild.done.setup")).click();
-  await shown(page.locator('[data-screen="setup/preferences"]'), { timeout: STEP_MS });
-}
-
-for (const language of ["en", "ar"] as const)
-  void test(
-    `in ${language}, each page that can't be read and each run that gave nothing leads on, from the set-up and back`,
-    LIMIT,
-    async () => {
-      const userData = freshFolder(`cv-build-states-${language}`);
-      const say = messagesOf(language);
-      const { host } = new URL(forms.pageUrl("employer"));
-      scriptTurns(userData, [
-        { calls: [], waits: true },
-        { calls: [] },
-        pageTurnOf(language, host, { endDate: "2024", phone: true }),
-        { calls: [{ name: "ac_cv_ask", arguments: { questions: [] } }] },
-      ]);
-      const settings = { language, appearance: LOOK[language], setup: "cvs" } as const;
-      const app = await startApp(userData, settings, { siteHere: "www.linkedin.com" });
-      const { page } = app;
-      const way: Way = { app, page, say, language, picture: pictures(page, language) };
-      try {
-        await setPageSize(page, WINDOW);
-        await goTo(page, "#setup/cvs");
-        await shown(link(page, say("cvBuild.build")), { timeout: STEP_MS });
-        await way.picture("setup");
-        await link(page, say("cvBuild.build")).click();
-        await button(page, say("cvBuild.start.pageGo")).click();
-        await refuses(way);
-        await triesAgain(way);
-        await saysWhenItEnded(way);
-        await endsWithNone(way);
-      } finally {
-        await app.close();
       }
     },
   );

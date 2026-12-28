@@ -72,6 +72,7 @@ void test(
     assert.equal(app.build.send(app.agent()), "sent");
     const { review: added } = await reviewOf(app);
     assert.deepEqual([added.cvs, added.contact], [[], []]);
+    assert.deepEqual(added.unsaid, [], "the job's own dates are no omission");
     const [entry] = added.groups.flatMap(({ entries }) => entries);
     assert.equal(entry?.text, "wrote the help pages people read first");
     await app.kept.save({ cvs: [], contact: {}, keep: [entry?.id ?? ""] });
@@ -114,8 +115,8 @@ void test(
     await readsPage(first);
     const { id } = await reviewOf(first);
     first.kept.keep({ review: id, field: "cv-0-name", value: "Help desk" });
-    assert.equal(first.kept.loses(), undefined, "a quit loses nothing, so it asks nothing");
     await first.closes();
+    assert.equal(first.kept.loses(), undefined, "a quit loses nothing, so it asks nothing");
 
     const second = await appIn(folder, { turns: [ASKS] });
     assert.equal((await stepOf(second)).kind, "import");

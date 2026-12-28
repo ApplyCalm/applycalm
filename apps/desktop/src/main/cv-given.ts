@@ -87,8 +87,16 @@ export const GivenNotesSchema = Schema.Struct({
 });
 export type GivenNotes = typeof GivenNotesSchema.Type;
 
-/** An id of its own for the lines an entry adds to its job. */
-const moreOf = (id: string): string => `${id.slice(0, 58)}-more`;
+/** Gives each entry's addition to its job an id that no entry of `entries` has. */
+function moreIds(entries: readonly ProposedEntry[]) {
+  const taken = new Set(entries.map(({ id }) => id));
+  return (id: string): string => {
+    let more = `${id.slice(0, 50)}-more`;
+    for (let at = 2; taken.has(more); at += 1) more = `${id.slice(0, 50)}-more-${at}`;
+    taken.add(more);
+    return more;
+  };
+}
 
 /** What `given` holds that no line of `held` says, as the import tells one line from another. */
 const newIn = (given: readonly string[], held: readonly string[]): string[] =>
@@ -98,7 +106,11 @@ const newIn = (given: readonly string[], held: readonly string[]): string[] =>
  * The job My profile holds that `entry` is, with the new lines the entry gives of it as an entry of
  * their own. The import adds nothing to a job that is there, so they would be lost otherwise.
  */
-function underHeld(entry: ProposedEntry, stored: readonly StoredEntry[]) {
+function underHeld(
+  entry: ProposedEntry,
+  stored: readonly StoredEntry[],
+  moreOf: ReturnType<typeof moreIds>,
+) {
   const held = entry.type === "role" ? heldAs(entry, stored) : undefined;
   if (held === undefined) return { entries: [entry], under: [] };
   const there = [held, ...stored.filter(({ roleId }) => roleId === held.id)];
@@ -111,7 +123,8 @@ function underHeld(entry: ProposedEntry, stored: readonly StoredEntry[]) {
   const job = { ...entry, bullets: [], skills: [] };
   if (bullets.length === 0 && skills.length === 0) return { entries: [job], under: [] };
   const id = moreOf(entry.id);
-  const title = (bullets[0] ?? entry.title).slice(0, 200);
+  // With skills alone it has the job's own title, which prints as no line (cv-printable.ts).
+  const title = bullets[0]?.slice(0, 200) ?? held.title;
   const more: ProposedEntry = {
     ...job,
     id,
@@ -147,12 +160,12 @@ export function foundIn(
       ? given.texts.map(({ text }) => text)
       : given.answers.map(({ answer }) => answer);
   const jobs = given.kind === "page" ? [] : jobsIn(stored);
-  const known = jobs.flatMap(({ org, title }) => [org, title]);
-  const said = onlySaid(asOneCv(proposal, given.name), { words: texts.join("\n"), known });
+  const said = onlySaid(asOneCv(proposal, given.name), { words: texts.join("\n"), jobs });
   const { cvs, entries } = said.proposal;
   if (entries.length === 0 && !(joinedBy(given) !== undefined && reaches(said.proposal)))
     return undefined;
-  const placed = entries.map((entry) => underHeld(entry, stored));
+  const moreOf = moreIds(entries);
+  const placed = entries.map((entry) => underHeld(entry, stored, moreOf));
   const under = Object.fromEntries(placed.flatMap((one) => one.under));
   const all = placed.flatMap((one) => one.entries);
   // A job My profile holds has its own end.
@@ -160,10 +173,12 @@ export function foundIn(
   const openEnds = Object.fromEntries(
     Object.entries(said.openEnds).filter(([id]) => !held.has(id)),
   );
-  const withMore = (id: string) => (moreOf(id) in under ? [id, moreOf(id)] : [id]);
+  const idsOf = new Map(
+    entries.map(({ id }, at) => [id, placed[at]?.entries.map((one) => one.id) ?? []]),
+  );
   return {
     proposal: {
-      cvs: cvs.map((cv) => ({ ...cv, entryIds: cv.entryIds.flatMap(withMore) })),
+      cvs: cvs.map((cv) => ({ ...cv, entryIds: cv.entryIds.flatMap((id) => idsOf.get(id) ?? []) })),
       entries: all,
     },
     notes: { unsaid: said.unsaid, openEnds, under },

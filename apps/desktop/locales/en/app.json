@@ -3083,6 +3083,10 @@
       "endGiven": "In {{date}}, as the agent thinks",
       "endNow": "It still goes on",
       "endNeeded": "Choose one before you save.",
+      "endOther": "Another year",
+      "endYear": "The year it ended",
+      "endBeforeStart": "It ended before it began. Check the year.",
+      "keptOut": "You keep this job out of your CVs, so what is new here stays out too. It is saved in My profile alone.",
       "jobOnly": "This job is saved with its title and dates alone, as you keep something under it."
     }
   },

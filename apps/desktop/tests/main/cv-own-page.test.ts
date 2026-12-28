@@ -123,3 +123,9 @@ void test("a page with no address any more once it was read could not be read", 
     assert.deepEqual(came, { kind: "refused", why: "unreadable" });
   }
 });
+
+void test("a yes to a page is none for the same address with no lock", async () => {
+  const plain = RANA.replace("https:", "http:");
+  const { came, read } = await press({ page: { address: plain }, had: [RANA] });
+  assert.deepEqual([came.kind, read], ["ask", 0]);
+});

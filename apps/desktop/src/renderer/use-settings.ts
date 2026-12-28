@@ -18,6 +18,10 @@ export interface SettingsState {
   readonly saveWith: (save: Save) => Promise<boolean>;
 }
 
+/** Shows the settings as they are, once a press named another agent than they do by now. */
+export const showsAnew = ({ saveWith }: Pick<SettingsState, "saveWith">): Promise<boolean> =>
+  saveWith(async () => (await window.applycalm.getSettings()).settings);
+
 /** The person's settings, and a way to change them that the main process saves. */
 export function useSettings(initial: Settings): SettingsState {
   const { i18n } = useTranslation();

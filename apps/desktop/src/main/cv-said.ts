@@ -13,8 +13,8 @@ import { plain, saysEmail, saysPhone, standsWhole } from "./cv-plain.ts";
 interface Said {
   /** The text itself. */
   readonly words: string;
-  /** Names that count as said too, as those of the jobs an answer adds to. */
-  readonly known: readonly string[];
+  /** The jobs an answer can add to. Their names and dates count as said too. */
+  readonly jobs: readonly Pick<ProposedEntry, "org" | "title" | "startDate" | "endDate">[];
 }
 
 // What changes what a word means: C++ and C#, $1.5M and $15M. A Latin word of a few letters is one
@@ -29,8 +29,9 @@ const markedIn = (part: string): string[] =>
     .filter((word) => MARKED.test(word));
 
 /** Tells what the text says, and notes each part it doesn't. */
-function reader({ words: text, known }: Said, language: string) {
+function reader({ words: text, jobs }: Said, language: string) {
   const words = plain(text);
+  const known = jobs.flatMap(({ org, title }) => [org, title]);
   const unsaid: string[] = [];
   const openEnds: Record<string, string> = {};
   const isSaid = (part: string) =>
@@ -66,17 +67,25 @@ function reader({ words: text, known }: Said, language: string) {
 type Reader = ReturnType<typeof reader>;
 
 /** The entry as the text says it, or nothing without its name or, for a job, its employer. */
-function entrySaid(entry: ProposedEntry, { holds, start, end }: Reader): ProposedEntry[] {
+function entrySaid(
+  entry: ProposedEntry,
+  { holds, start, end }: Reader,
+  { jobs }: Said,
+): ProposedEntry[] {
   const { id, title, org, bullets, skills } = entry;
   if (!holds(title) || title.trim() === "") return [];
   const atOrg = holds(org);
   if (!atOrg && entry.type === "role") return [];
+  // The agent was told that job's dates to copy, so they are none of its own.
+  const own = jobs.filter((job) => same(job.org) === same(org) && same(job.title) === same(title));
+  const starts = own.some(({ startDate }) => startDate === entry.startDate);
+  const ends = own.some(({ endDate }) => endDate === entry.endDate);
   return [
     {
       ...entry,
       org: atOrg ? org : "",
-      startDate: start(entry.startDate),
-      endDate: end(id, entry.endDate),
+      startDate: starts ? entry.startDate : start(entry.startDate),
+      endDate: ends ? entry.endDate : end(id, entry.endDate),
       bullets: bullets.filter(holds),
       skills: skills.filter(holds),
     },
@@ -114,7 +123,7 @@ export interface OnlySaid {
 /** `proposal` with only what `said` says. */
 export function onlySaid(proposal: ImportProposal, said: Said): OnlySaid {
   const reads = reader(said, proposal.cvs[0]?.language ?? "en");
-  const entries = proposal.entries.flatMap((entry) => entrySaid(entry, reads));
+  const entries = proposal.entries.flatMap((entry) => entrySaid(entry, reads, said));
   const left = new Set(entries.map(({ id }) => id));
   const cvs = proposal.cvs.map((cv) => ({
     ...cvSaid(cv, reads),

@@ -417,8 +417,10 @@ function givesOf(hand: InHand, reads: Reads, saves: Saves, { flow }: KeptOptions
 export function keptImport(given: KeptOptions): KeptImport {
   const { flow } = given;
   const drafts = draftsOf(given);
+  // The disk still has all of what comes back, also when that fails or the app closes meanwhile.
+  let restoring = false;
   const changed = () => {
-    drafts.write(hand);
+    if (!restoring) drafts.write(hand);
     given.changed();
   };
   const options: KeptOptions = { ...given, changed };
@@ -431,7 +433,9 @@ export function keptImport(given: KeptOptions): KeptImport {
     ...gives,
     restore: async (draft) => {
       drafts.had();
+      restoring = true;
       await gives.restore(draft);
+      restoring = false;
     },
     open: opensOf(hand, reads, saves, flow),
     status: () => statusIn(hand.phase(), gives.given()),

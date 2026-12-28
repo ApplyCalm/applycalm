@@ -56,12 +56,12 @@ const isWeb = (address: string) =>
   URL.canParse(address) && /^https?:$/.test(new URL(address).protocol);
 
 /**
- * Whose page `address` is, as far as it says: its site and the person it names, or the whole address
+ * Whose page `address` is, as far as it says: its origin and the person it names, or the whole address
  * where it names none, so a yes to one page is none to another person's.
  */
 export const whose = (address: string): string => {
   const person = personIn(address);
-  return person === undefined ? new URL(address).href : `${new URL(address).host} ${person}`;
+  return person === undefined ? new URL(address).href : `${new URL(address).origin} ${person}`;
 };
 
 interface Asks {

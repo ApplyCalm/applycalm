@@ -37,6 +37,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-28 What a CV built with the agent adds to a job kept out of CVs stays out of them and goes to no agent, its review comes back after a start that failed, a job can end in a year the person writes, and Ask me works again after the agent changed elsewhere (Next 883, council round 2).
 - 2026-12-28 A question about a CV that holds only blanks is dropped, and spaces around one make it no other question (Next 883, council round 2).
 - 2026-12-28 The tests of a CV built with the agent remove their folders as each test ends (Next 883).
 - 2026-12-28 A question about a CV is dropped when an address in it goes on with a slash, a question mark or a mark for a part of a page (Next 883).
@@ -66,4 +67,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-28 Two tests of how long the reader of questions reads count the guard's reads on a clock of their own, so a slow computer of GitHub's fails neither.
 - 2026-12-28 Your turn says what came of each answer in sight and whether the agent goes on now or when its turn comes, marks the row whose page is open, closes that page by its name, and a notification of an address goes to its row.
 - 2026-12-28 Your turn sets an address apart when the person refused its site before in the application, and takes an employer's name as found only where it stands as a part of its own, so a word such as new, green or jobs no longer speaks for an address.
-- 2026-12-28 Your turn takes no press on a card or a row for half a second after it came up or moved, and a page of a site that opens from there stays covered as long, so a double click never answers or sends anything unread.

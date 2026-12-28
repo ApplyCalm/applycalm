@@ -34,6 +34,9 @@ export const ReviewEntrySchema = Schema.Struct({
   text: Schema.String,
   skills: Schema.Array(Schema.String),
   files: Schema.Array(Schema.String),
+  /** For a CV built with the agent, the entry's dates as Save writes them. */
+  from: Schema.optionalKey(Schema.NullOr(Schema.String)),
+  to: Schema.optionalKey(Schema.NullOr(Schema.String)),
   /** The end the agent gave where the page or the answers write none, which the person settles. */
   askedEnd: Schema.optionalKey(Schema.String),
 });
@@ -48,6 +51,8 @@ export const ReviewGroupSchema = Schema.Struct({
   to: Schema.NullOr(Schema.String),
   /** Whether My profile already holds the job, so the save adds no job, only its new entries. */
   known: Schema.Boolean,
+  /** The person keeps the job out of their CVs, and so what a CV built with the agent adds to it. */
+  keptOut: Schema.optionalKey(Schema.Boolean),
   entries: Schema.Array(ReviewEntrySchema),
 });
 export type ReviewGroup = typeof ReviewGroupSchema.Type;
@@ -87,6 +92,11 @@ const EntryEditSchema = Schema.Struct({
   skills: Schema.Array(Text(IMPORT_MAX.skill)).check(Schema.isMaxLength(IMPORT_MAX.skills)),
 });
 
+const EndSchema = Schema.Union([
+  Schema.Literals(["ended", "now"]),
+  Schema.String.check(Schema.isPattern(/^\d{4}$/)),
+]);
+
 /** What the person keeps of the review when they press Save: names, choices and ticked entries. */
 export const ImportSaveSchema = Schema.Struct({
   cvs: Schema.Array(
@@ -107,11 +117,9 @@ export const ImportSaveSchema = Schema.Struct({
   keep: Schema.Array(Text(64)).check(Schema.isMaxLength(500)),
   /** Left out when the person edited no entry. */
   edits: Schema.optionalKey(Schema.Array(EntryEditSchema).check(Schema.isMaxLength(500))),
-  /** Whether each entry whose end was asked about goes on now, or ended when the agent said. */
+  /** How each entry stands whose end was asked about: "ended" when the agent said, or "now", or a year. */
   ends: Schema.optionalKey(
-    Schema.Array(Schema.Struct({ id: Text(64), now: Schema.Boolean })).check(
-      Schema.isMaxLength(500),
-    ),
+    Schema.Array(Schema.Struct({ id: Text(64), end: EndSchema })).check(Schema.isMaxLength(500)),
   ),
 });
 export type ImportSave = typeof ImportSaveSchema.Type;

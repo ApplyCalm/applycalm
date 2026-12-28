@@ -48,6 +48,18 @@ function endsAsked({ groups }: ReturnType<typeof reviewOf>, keep: readonly strin
   });
 }
 
+/** The id of an end `input` gives that the review can't take, or of one it lacks. */
+function badEnd({ keep, ends = [] }: ImportSave, offered: ReturnType<typeof reviewOf>) {
+  const asked = endsAsked(offered, keep);
+  const entries = offered.groups.flatMap((group) => group.entries);
+  const unfit = ends.find(({ id, end }) => {
+    const from = entries.find((entry) => entry.id === id)?.from?.slice(0, 4) ?? "";
+    // The two words sort after every year.
+    return !asked.includes(id) || end < from;
+  });
+  return unfit?.id ?? asked.find((id) => !ends.some((end) => end.id === id));
+}
+
 /** Fails unless every choice, entry and file in `input` is one the review offered. */
 function check(
   input: ImportSave,
@@ -71,9 +83,7 @@ function check(
       !input.keep.includes(edit.id) || (types.get(edit.id) !== "role" && edit.title.trim() === ""),
   );
   if (badEdit !== undefined) return Effect.fail(new ChoiceRefused({ what: badEdit.id }));
-  const unended = endsAsked(offered, input.keep).find(
-    (id) => !input.ends?.some((end) => end.id === id),
-  );
+  const unended = badEnd(input, offered);
   if (unended !== undefined) return Effect.fail(new ChoiceRefused({ what: unended }));
   const files = new Set(proposal.cvs.map((cv) => cv.file));
   const unread = input.cvs.find((cv) => !files.has(cv.file));
@@ -116,8 +126,11 @@ function mergedProfile(
 }
 
 /** The entry with its end as the person gave it, where they were asked for one. */
-const ended = (found: ProposedEntry, { ends }: ImportSave): ProposedEntry =>
-  ends?.some(({ id, now }) => id === found.id && now) ? { ...found, endDate: null } : found;
+function ended(found: ProposedEntry, { ends }: ImportSave): ProposedEntry {
+  const end = ends?.find(({ id }) => id === found.id)?.end;
+  if (end === undefined || end === "ended") return found;
+  return { ...found, endDate: end === "now" ? null : end };
+}
 
 const asEntry = (found: ProposedEntry, roleId: number | null): Entry => ({
   type: found.type,
@@ -170,11 +183,13 @@ const saveEntries = (
     for (const job of jobsOf(proposal.entries, held, given?.under)) {
       const roleId = yield* jobRow(job, input, given !== undefined);
       if (job.role !== undefined && roleId !== null) ids.set(job.role.id, roleId);
-      for (const found of job.entries.filter((entry) => input.keep.includes(entry.id)))
-        ids.set(
-          found.id,
-          yield* addEntry(asEntry(ended(edited(found, input.edits), input), roleId)),
-        );
+      // What a page or an answer adds to a job kept out of CVs stays out of them with it.
+      const out = given !== undefined && job.held?.useInCvs === false;
+      for (const found of job.entries.filter((entry) => input.keep.includes(entry.id))) {
+        const entry = asEntry(ended(edited(found, input.edits), input), roleId);
+        const id = yield* addEntry({ ...entry, useInCvs: !out });
+        if (!out) ids.set(found.id, id);
+      }
     }
     return ids;
   });

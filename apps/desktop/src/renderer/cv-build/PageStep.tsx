@@ -18,7 +18,7 @@ import type { TabState } from "../../shared/browser.ts";
 import { useImportPick } from "../cv-import/ImportAgent.tsx";
 import { FindHereContext } from "../find/find-here.ts";
 import { CoveredContext } from "../frame/covered.ts";
-import type { SettingsState } from "../use-settings.ts";
+import { type SettingsState, showsAnew } from "../use-settings.ts";
 import { AgentPane } from "../workspace/AgentPane.tsx";
 import { LiveBrowserPane, useTabState } from "../workspace/LiveBrowser.tsx";
 import { canSavePage } from "../workspace/save-page.ts";
@@ -101,10 +101,11 @@ function OpenPage() {
 }
 
 /** What a press came to, which goes once the browser shows another page. */
-function useReading(steps: BuildSteps, page: string) {
+function useReading({ state, steps }: Pick<PageStepProps, "state" | "steps">, page: string) {
   const [came, setCame] = useState<{ readonly of: string; readonly result: PartRead }>();
   const [reading, setReading] = useState(false);
   const { run } = steps;
+  const { saveWith } = state;
   const read = useCallback(
     (agreed: ReadPart["agreed"]) => {
       setCame(undefined);
@@ -112,9 +113,11 @@ function useReading(steps: BuildSteps, page: string) {
       void run(async () => {
         const result = await window.applycalm.readCvPage({ agreed });
         setCame({ of: page, result });
+        if (result.kind === "refused" && result.why === "agentChanged")
+          await showsAnew({ saveWith });
       }).finally(() => setReading(false));
     },
-    [run, page],
+    [run, page, saveWith],
   );
   const result = came?.of === page ? came.result : undefined;
   return {
@@ -224,7 +227,7 @@ function SendParts({ state, parts, steps, again }: SendPartsProps) {
           {t("cvBuild.page.continue")}
         </Button>
         <p className="text-small text-pretty text-ink-muted">
-          {[t("cvBuild.page.kept"), goesTo].join(" ")}
+          {parts.some(({ sent }) => sent) ? goesTo : [t("cvBuild.page.kept"), goesTo].join(" ")}
         </p>
       </div>
     </>
@@ -272,7 +275,10 @@ export function PageStep({ state, parts, steps, trouble }: PageStepProps) {
   const { t } = useTranslation();
   // The browser says itself when it does not answer.
   const tab = tabWithPage(useTabState(window.reportError));
-  const { reading, asks, refused, again, read, notNow } = useReading(steps, tab?.address ?? "");
+  const { reading, asks, refused, again, read, notNow } = useReading(
+    { state, steps },
+    tab?.address ?? "",
+  );
   useEffect(() => {
     document.querySelector<HTMLElement>("[data-part=browser] [data-part=address]")?.focus();
   }, []);
