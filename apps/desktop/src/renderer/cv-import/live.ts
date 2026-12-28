@@ -14,7 +14,7 @@ import {
   type ReviewEntry,
 } from "../../shared/import-review.ts";
 import type { ImportState } from "../../shared/import-state.ts";
-import { type Fields, linesOf, skillsOf } from "../profile/form-values.ts";
+import { type Fields, linesOf, skillsOf } from "@applycalm/core/profile-forms";
 import type { ImportFile, ImportView } from "./view.ts";
 
 const KINDS = { pdf: "PDF", docx: "DOCX" } as const;

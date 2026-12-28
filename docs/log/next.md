@@ -932,7 +932,10 @@ The numbers from 1006 to 1009 are left for other branches.
 1012. Mark the agent's tab in the strip, so the person sees which one it works in without reading the driving mark (`Tabs` in `BrowserPane.tsx`).
 1013. Show that a full strip of tabs goes on past its edge, with a fade or arrows (`Tabs` in `BrowserPane.tsx`).
 1014. Keep room for the message under a button of an empty browser tab, so the button stays where it is as the message comes (`EmptyPane.tsx`).
+The numbers from 1015 to 1119 are left for other branches.
 
+1120. Name the mark of what they were opened on in the desktop's forms of My profile, as its form of a CV does, so that one left open there saves nothing over a change from the phone (`profile-ipc.ts`, `profile-seen.ts` in core).
+1121. Keep the month of a job's or a study's dates when only another field of its form changes. The form shows the year alone and its save writes the year alone, on the desktop and the phone (`editedRole` in `profile-view.ts`).
 The numbers from 1015 to 1039 are left for other branches.
 
 1040. Let an untouched page close with no question after the agent pressed a link that led there. The mark of a started form can land on that page (`job-fill.ts`).

@@ -1,6 +1,6 @@
 // Reads the fields of what the person looks for, on My profile and wherever else they stand.
-import { LINE_MAX, LINES_MAX, type Preferences } from "@applycalm/core/preferences";
-import { type Fields, latinDigits, linesOf, type Problem, type Read } from "./form-values.ts";
+import { LINE_MAX, LINES_MAX, type Preferences } from "./preferences.ts";
+import { type Fields, latinDigits, linesOf, type Problem, type Read } from "./profile-forms.ts";
 
 export type PreferenceField = "roles" | "places" | "salaryLow" | "salaryHigh" | "currency";
 

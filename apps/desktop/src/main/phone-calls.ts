@@ -2,13 +2,15 @@
 // call runs what the app's own page runs, with the same schema on its input, but for these:
 // `cvPage` and `cvPicture` draw a page of a PDF, `listApplications` says after which row its part
 // begins, `startJob` takes a link alone, so the person's own agent for new applications works on it,
-// `renamePhone` changes the name that Settings shows for the phone that asks, and for no other, and
-// `saveCv`, `chooseCvSent` and `removeCv` name what the phone showed of the CV, or change nothing.
+// `renamePhone` changes the name that Settings shows for the phone that asks, and for no other,
+// `getProfile` holds no line of a job or an entry, which `profileRow` gives for one of them, and
+// each change of a CV or of the profile names what the phone showed of it, or changes nothing.
 //
 // Those on a tab need a phone that holds it (phone-live.ts), and Send it sends a form the person
-// reads there. None of them deletes an application, searches for a job, picks an agent, or changes
-// the profile, the providers or any other setting. A change here is the owner's to read line by line
-// (AGENTS.md, rule 28).
+// reads there. `removeCv` and `removeFromProfile` are the two that delete something. None of them
+// deletes an application, reads or changes a saved answer by itself, starts an import, searches for a
+// job, picks an agent, or changes the providers or any other setting. A change here is the owner's to
+// read line by line (AGENTS.md, rule 28).
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
 import { listKin } from "@applycalm/core/forks";
 import { ListAsked } from "@applycalm/core/phone-link/applications";
@@ -84,6 +86,20 @@ export const PHONE_CVS = {
   save: "phone:saveCv",
   send: "phone:chooseCvSent",
   remove: "phone:removeCv",
+} satisfies Record<string, string>;
+
+/** Those on the person's profile, which phone-profile.ts carries out. */
+export const PHONE_PROFILE = {
+  read: "phone:getProfile",
+  row: "phone:profileRow",
+  contact: "phone:saveContact",
+  preferences: "phone:savePreferences",
+  job: "phone:saveJob",
+  work: "phone:saveJobWork",
+  entry: "phone:saveEntry",
+  study: "phone:saveStudy",
+  certification: "phone:saveCertification",
+  remove: "phone:removeFromProfile",
 } satisfies Record<string, string>;
 
 /** The phone's Mark as applied. It moves an application nowhere else, so it archives none. */
@@ -179,6 +195,16 @@ const LISTED: ReadonlyMap<CallName, Listed> = new Map<CallName, Listed>([
   ["saveCv", { channel: PHONE_CVS.save }],
   ["chooseCvSent", { channel: PHONE_CVS.send }],
   ["removeCv", { channel: PHONE_CVS.remove }],
+  ["getProfile", { channel: PHONE_PROFILE.read }],
+  ["profileRow", { channel: PHONE_PROFILE.row }],
+  ["saveContact", { channel: PHONE_PROFILE.contact }],
+  ["savePreferences", { channel: PHONE_PROFILE.preferences }],
+  ["saveJob", { channel: PHONE_PROFILE.job }],
+  ["saveJobWork", { channel: PHONE_PROFILE.work }],
+  ["saveEntry", { channel: PHONE_PROFILE.entry }],
+  ["saveStudy", { channel: PHONE_PROFILE.study }],
+  ["saveCertification", { channel: PHONE_PROFILE.certification }],
+  ["removeFromProfile", { channel: PHONE_PROFILE.remove }],
   ["answerQuestion", { channel: CHANNELS.answerQuestion }],
   ["answerSite", { channel: CHANNELS.answerSite, only: FirstSiteAnswer }],
   ["openAskedSite", { channel: CHANNELS.openAskedSite }],

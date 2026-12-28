@@ -1,6 +1,6 @@
 // Reads the set-up's preferences, which the profile's contact facts hold today.
 import type { Contact, SetupFacts } from "../../shared/profile.ts";
-import { type Fields, readContact } from "../profile/form-values.ts";
+import { type Fields, readContact } from "@applycalm/core/profile-forms";
 
 /** The facts the step shows, with the name while there is no profile. */
 const SHOWN: readonly string[] = ["name", "place", "notice", "rightToWork", "languages"];

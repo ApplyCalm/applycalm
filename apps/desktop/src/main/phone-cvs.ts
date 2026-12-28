@@ -46,7 +46,7 @@ const ownOf = (folder: string, id: number) =>
   Effect.flatMap(originalOf(id), (file) => withBytes(folder, file));
 
 /** Reads all of `reading` at one moment. */
-const atOnce = <A, E, R>(reading: Effect.Effect<A, E, R>) =>
+export const atOnce = <A, E, R>(reading: Effect.Effect<A, E, R>) =>
   Effect.flatMap(SqlClient.SqlClient, (sql) =>
     sql.withTransaction(reading).pipe(Effect.provideService(SqlClient.BeginTransaction, "BEGIN")),
   );

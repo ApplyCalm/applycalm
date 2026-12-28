@@ -2,7 +2,7 @@
 // picture the main process answers with (ARCHITECTURE §7, step 4).
 import { CV_TEMPLATES, type CvTemplate, templateOf } from "@applycalm/resume-engine/templates";
 import { Effect, Schema, SchemaTransformation } from "effect";
-import { ENTRY_TEXT_MAX } from "./profile.ts";
+import { ENTRY_TEXT_MAX } from "@applycalm/core/profile-inputs";
 
 const Text = (max: number) => Schema.String.check(Schema.isMaxLength(max));
 const Lines = (max: number, each: number) =>

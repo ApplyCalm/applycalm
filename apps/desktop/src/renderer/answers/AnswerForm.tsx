@@ -8,7 +8,7 @@ import { ANSWER_TEXT_MAX, type AnswerEdit, type SavedAnswer } from "../../shared
 import { ChoicesContext } from "../choices.ts";
 import { count } from "../format.ts";
 import { useLocale } from "../i18n.ts";
-import type { Fields, Read } from "../profile/form-values.ts";
+import type { Fields, Read } from "@applycalm/core/profile-forms";
 import { FormPage } from "../profile/FormPage.tsx";
 import { type Save, SaveRow, useSubmit } from "../profile/use-submit.tsx";
 import type { SettingsState } from "../use-settings.ts";

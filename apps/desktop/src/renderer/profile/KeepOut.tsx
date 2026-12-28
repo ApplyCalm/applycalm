@@ -2,7 +2,8 @@
 // save goes through, and that the app first names the CVs that will change and asks.
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { CvUse, EntryInput } from "../../shared/profile.ts";
+import type { CvUse } from "../../shared/profile.ts";
+import type { EntryInput } from "@applycalm/core/profile-inputs";
 import { ConfirmDialog } from "@applycalm/ui";
 import { isolated } from "../format.ts";
 import { cvsLosing } from "./keep-out.ts";

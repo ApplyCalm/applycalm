@@ -9,20 +9,22 @@ import type {
 } from "@applycalm/core/profile";
 import type {
   Certification,
-  CertificationInput,
   Contact,
-  ContactInput,
   Entry,
-  EntryInput,
   Job,
-  JobInput,
-  JobWorkInput,
   OtherEntry,
   Profile,
   SetupFacts,
   Study,
-  StudyInput,
 } from "../shared/profile.ts";
+import type {
+  CertificationInput,
+  ContactInput,
+  EntryInput,
+  JobInput,
+  JobWorkInput,
+  StudyInput,
+} from "@applycalm/core/profile-inputs";
 
 const yearOf = (date: string | null): number | undefined =>
   date === null ? undefined : Number(date.slice(0, 4));

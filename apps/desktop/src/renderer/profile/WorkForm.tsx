@@ -1,9 +1,10 @@
 import { useTranslation } from "react-i18next";
-import { type Job, type JobWorkInput, WORK_TEXT_MAX } from "../../shared/profile.ts";
+import type { Job } from "../../shared/profile.ts";
+import { type JobWorkInput, WORK_TEXT_MAX } from "@applycalm/core/profile-inputs";
 import { TextField } from "@applycalm/ui";
 import type { SettingsState } from "../use-settings.ts";
 import { OwnerLine } from "./EntryForm.tsx";
-import { readWork, skillsText } from "./form-values.ts";
+import { readWork, skillsText } from "@applycalm/core/profile-forms";
 import { FormPage } from "./FormPage.tsx";
 import { type Save, SaveRow, useProblemText, useSubmit } from "./use-submit.tsx";
 

@@ -4,10 +4,11 @@ import { Check } from "lucide-react";
 import { type FormEvent, type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { count, year } from "../format.ts";
-import { ENTRY_TEXT_MAX } from "../../shared/profile.ts";
+import { ENTRY_TEXT_MAX } from "@applycalm/core/profile-inputs";
 import { useLocale } from "../i18n.ts";
 import { Button } from "@applycalm/ui";
-import { type Fields, fieldsOf, type Problem, type Read } from "./form-values.ts";
+import type { Fields, Problem, Read } from "@applycalm/core/profile-forms";
+import { fieldsOf } from "./form-values.ts";
 import { saveGate, type Saved } from "./save-gate.ts";
 
 /** Saves what the form read. Undefined on a preview page, which saves nothing. */

@@ -2,7 +2,7 @@ import { Check, Files, FileText, Pencil } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import type { ReviewEntry } from "../../shared/import-review.ts";
-import { type Fields, skillsOf } from "../profile/form-values.ts";
+import { type Fields, skillsOf } from "@applycalm/core/profile-forms";
 import { Button, CheckboxField, ContentText, Icon, PAGE_ICON, TextField } from "@applycalm/ui";
 import { FIELD } from "../../shared/import-fields.ts";
 import type { ProblemsByField } from "./live.ts";

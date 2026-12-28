@@ -6,9 +6,9 @@ import type {
   EntryInput,
   JobInput,
   JobWorkInput,
-  Profile as ProfileData,
   StudyInput,
-} from "../../shared/profile.ts";
+} from "@applycalm/core/profile-inputs";
+import type { Profile as ProfileData } from "../../shared/profile.ts";
 import type { SettingsState } from "../use-settings.ts";
 import { CertificationForm } from "./CertificationForm.tsx";
 import { ContactForm } from "./ContactForm.tsx";

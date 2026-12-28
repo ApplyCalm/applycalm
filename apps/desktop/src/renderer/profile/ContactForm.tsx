@@ -1,10 +1,11 @@
 import { useTranslation } from "react-i18next";
 import { AppFrame } from "../frame/AppFrame.tsx";
 import { useFrameData } from "../frame/frame-data.ts";
-import type { Contact, ContactInput } from "../../shared/profile.ts";
+import type { Contact } from "../../shared/profile.ts";
+import type { ContactInput } from "@applycalm/core/profile-inputs";
 import { PageHeader, TextField } from "@applycalm/ui";
 import type { SettingsState } from "../use-settings.ts";
-import { readContact } from "./form-values.ts";
+import { readContact } from "@applycalm/core/profile-forms";
 import { type Save, SaveRow, useProblemText, useSubmit } from "./use-submit.tsx";
 
 interface ContactFormProps {

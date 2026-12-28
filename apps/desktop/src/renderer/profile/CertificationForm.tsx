@@ -1,10 +1,11 @@
 import { useTranslation } from "react-i18next";
 import { isolated, year } from "../format.ts";
 import { useLocale } from "../i18n.ts";
-import type { Certification, CertificationInput } from "../../shared/profile.ts";
+import type { Certification } from "../../shared/profile.ts";
+import type { CertificationInput } from "@applycalm/core/profile-inputs";
 import { TextField } from "@applycalm/ui";
 import type { SettingsState } from "../use-settings.ts";
-import { readCertification } from "./form-values.ts";
+import { readCertification } from "@applycalm/core/profile-forms";
 import { FormPage } from "./FormPage.tsx";
 import { Removal, type Removing } from "./Removal.tsx";
 import { type Save, SaveRow, useProblemText, useSubmit } from "./use-submit.tsx";

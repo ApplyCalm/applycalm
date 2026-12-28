@@ -50,13 +50,12 @@ import type {
 import type {
   CertificationInput,
   ContactInput,
-  SetupFacts,
   EntryInput,
   JobInput,
   JobWorkInput,
-  Profile,
   StudyInput,
-} from "./profile.ts";
+} from "@applycalm/core/profile-inputs";
+import type { SetupFacts, Profile } from "./profile.ts";
 import type { KeptRecord, Move } from "./record.ts";
 import type { CliProvider } from "@applycalm/harness-bridge/cli/provider";
 import type {

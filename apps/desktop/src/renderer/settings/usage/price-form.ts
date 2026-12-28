@@ -1,7 +1,7 @@
 // The prices the person types for a model, in US dollars for a million tokens, read as T3 Code reads
 // its own (usagePriceForm.ts): a cache price left empty takes the price of what is read.
 import type { UsagePrice } from "../../../shared/usage.ts";
-import { latinDigits } from "../../profile/form-values.ts";
+import { latinDigits } from "@applycalm/core/profile-forms";
 
 export const RATES = ["input", "output", "cacheRead", "cacheWrite"] as const;
 export type Rate = (typeof RATES)[number];

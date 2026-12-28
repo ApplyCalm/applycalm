@@ -1,20 +1,13 @@
-// What My profile shows, and what its forms send to the main process (rule 26).
+// What My profile shows, and what the set-up sends to the main process (rule 26). What the forms of
+// My profile send is in core's profile-inputs.ts, as a phone sends it too.
 import { Preferences } from "@applycalm/core/preferences";
+import { RowIdSchema } from "@applycalm/core/profile-inputs";
 import { Schema } from "effect";
 
-/** Bounds on what the page may send, so a page that misbehaves cannot fill the disk. */
+/** Bounds on what the set-up may send, as profile-inputs.ts in core has them for the forms. */
 const Line = Schema.String.check(Schema.isMaxLength(200));
 const Named = Line.check(Schema.isNonEmpty());
 const Lines = Schema.Array(Line).check(Schema.isMaxLength(50));
-/** A year in Latin digits. The form turns Arabic digits into these before it sends. */
-const Year = Schema.String.check(Schema.isPattern(/^\d{4}$/));
-/** A job's own lines: an import keeps up to 30 of 1,000 characters on it (tools/import.ts). */
-export const WORK_TEXT_MAX = 30 * 1000 + 29;
-/** An import keeps as many lines on an entry, so its form saves an entry an import wrote. */
-export const ENTRY_TEXT_MAX = WORK_TEXT_MAX;
-/** A row's id, as the page holds it. */
-const Id = Schema.String.check(Schema.isPattern(/^\d{1,15}$/));
-
 export const EntryViewSchema = Schema.Struct({
   id: Schema.String,
   name: Schema.String,
@@ -107,20 +100,6 @@ export const ProfileViewSchema = Schema.Struct({
 });
 export type Profile = typeof ProfileViewSchema.Type;
 
-/** The contact facts form, with an empty text for a fact the person left out. */
-export const ContactInputSchema = Schema.Struct({
-  name: Named,
-  headline: Line,
-  email: Line,
-  phone: Line,
-  place: Line,
-  notice: Line,
-  links: Lines,
-  rightToWork: Lines,
-  languages: Lines,
-});
-export type ContactInput = typeof ContactInputSchema.Type;
-
 /** The facts the set-up's Preferences show. The profile keeps every other one as it is. */
 export const SetupFactsSchema = Schema.Struct({
   /** Asked for only while there is no profile. */
@@ -132,71 +111,5 @@ export const SetupFactsSchema = Schema.Struct({
 });
 export type SetupFacts = typeof SetupFactsSchema.Type;
 
-const jobFields = {
-  company: Named,
-  role: Named,
-  /** No year: the person works there now. */
-  to: Schema.NullOr(Year),
-};
-
-/** A new job, with the year it started, or the job to change, which an import may have left undated. */
-export const JobInputSchema = Schema.Union([
-  Schema.Struct({ jobId: Schema.Null, from: Year, ...jobFields }),
-  Schema.Struct({ jobId: Id, from: Schema.NullOr(Year), ...jobFields }),
-]);
-export type JobInput = typeof JobInputSchema.Type;
-
-const entryFields = {
-  name: Named,
-  text: Schema.String.check(Schema.isMaxLength(ENTRY_TEXT_MAX)),
-  skills: Lines,
-  useInCvs: Schema.Boolean,
-  /**
-   * The CVs the person was told will stop showing the entry, when the form keeps it out of CVs.
-   * Left out, they were told of none.
-   */
-  losing: Schema.optionalKey(Schema.Array(Id).check(Schema.isMaxLength(500))),
-};
-
-/**
- * An entry the form saves: a new one under its job, or the one it changes. Only an entry an
- * import saved has no job, and it can be changed but not added.
- */
-export const EntryInputSchema = Schema.Union([
-  Schema.Struct({ jobId: Id, entryId: Schema.NullOr(Id), ...entryFields }),
-  Schema.Struct({ jobId: Schema.Null, entryId: Id, ...entryFields }),
-]);
-export type EntryInput = typeof EntryInputSchema.Type;
-
-/** The lines and skills kept on a job itself, which the job's own row edits. */
-export const JobWorkInputSchema = Schema.Struct({
-  jobId: Id,
-  text: Schema.String.check(Schema.isMaxLength(WORK_TEXT_MAX)),
-  skills: Lines,
-});
-export type JobWorkInput = typeof JobWorkInputSchema.Type;
-
-export const StudyInputSchema = Schema.Struct({
-  /** The study to change, or null for a new one. */
-  studyId: Schema.NullOr(Id),
-  what: Named,
-  where: Named,
-  from: Schema.NullOr(Year),
-  to: Schema.NullOr(Year),
-});
-export type StudyInput = typeof StudyInputSchema.Type;
-
-export const CertificationInputSchema = Schema.Struct({
-  /** The certification to change, or null for a new one. */
-  certificationId: Schema.NullOr(Id),
-  name: Named,
-  issuer: Line,
-  year: Schema.NullOr(Year),
-});
-export type CertificationInput = typeof CertificationInputSchema.Type;
-
-/** The row of the profile to remove. A job's entries go with it, as the owner chose on 2026-12-02. */
-export const RemoveInputSchema = Id;
-
 export const parseProfileView = Schema.decodeUnknownSync(ProfileViewSchema);
-export const parseJobId = Schema.decodeUnknownSync(Id);
+export const parseJobId = Schema.decodeUnknownSync(RowIdSchema);

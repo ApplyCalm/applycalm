@@ -21,10 +21,9 @@ import type {
   EntryInput,
   JobInput,
   JobWorkInput,
-  Profile,
-  SetupFacts,
   StudyInput,
-} from "../shared/profile.ts";
+} from "@applycalm/core/profile-inputs";
+import type { Profile, SetupFacts } from "../shared/profile.ts";
 import {
   certificationEntry,
   editedCertification,
@@ -76,6 +75,14 @@ export const saveSetupFacts = (input: SetupFacts) =>
       const profile = storedSetupFacts(input, yield* loadProfile);
       if (profile === undefined) return yield* new NoProfileName();
       return yield* saveFilledProfile(profile);
+    }),
+  );
+
+/** Saves the contact facts form, and keeps the preferences saved before. */
+export const saveContact = (input: ContactInput) =>
+  thenRead(
+    Effect.gen(function* () {
+      yield* saveProfile(storedProfile(input, yield* loadProfile));
     }),
   );
 
@@ -181,14 +188,7 @@ export interface ProfileStore {
 export function openProfileStore(workspace: Workspace): ProfileStore {
   return {
     read: () => workspace(readProfile),
-    saveContact: (input) =>
-      workspace(
-        thenRead(
-          Effect.gen(function* () {
-            yield* saveProfile(storedProfile(input, yield* loadProfile));
-          }),
-        ),
-      ),
+    saveContact: (input) => workspace(saveContact(input)),
     savePreferences: (input) => workspace(savePreferences(input)),
     saveSetupFacts: (input) => workspace(saveSetupFacts(input)),
     saveJob: (input) => workspace(saveJob(input)),

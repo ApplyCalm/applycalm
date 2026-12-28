@@ -8,7 +8,7 @@ import {
   readJob,
   readStudy,
   readWork,
-} from "../../../src/renderer/profile/form-values.ts";
+} from "../src/profile-forms.ts";
 
 /** A form's fields as the page reads them: a missing field reads as empty. */
 const fields =
