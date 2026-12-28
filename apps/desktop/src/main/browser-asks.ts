@@ -27,6 +27,7 @@ export const askedByBrowser = async (
   },
   // Before the runs are served no turn starts.
   betweenTurns: ((step) => runs()?.betweenTurns(step) ?? step()) satisfies OneAtATime["inTurn"],
+  undoes: (application: number) => runs()?.archivedFrom.has(application) ?? false,
   personUses: (application: number) => runs()?.used(application),
   keptTabMoved: (application: number) => runs()?.keptTabMoved(application),
   keepsPage: ((tab, page) =>

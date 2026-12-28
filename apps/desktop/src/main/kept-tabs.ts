@@ -73,6 +73,8 @@ export interface TabSets<T extends Tabs> {
   readonly alone: (tabs: T) => boolean;
   /** Whether the person has a page they opened there, as from the site card or with the plus. */
   readonly looked: (tabs: T) => boolean;
+  /** Whether Undo can still bring back the application that left `tabs`, with what was typed there. */
+  readonly undoing: (tabs: T) => boolean;
   /** Hears that `application` has `tabs` from now on, whose pages of another one close. */
   readonly given: (tabs: T, application: number | undefined) => void;
 }
@@ -166,6 +168,8 @@ function shelf<T extends Tabs>(sets: TabSets<T>, holds: Holds, opened: Opened<T>
   const free = (one: T) => isFree(one.page) && !sets.looked(one);
   /** Whether no page there waits for the person, nor one opened from it. */
   const spent = (one: T) => free(one) && opened(one.page).every(isFree);
+  // What Undo can bring back goes only where nothing else can.
+  const spares = (from: readonly T[]) => from.find((one) => !sets.undoing(one)) ?? from[0];
   const drop = (one: T) => {
     tabs.splice(tabs.indexOf(one), 1);
     if (now.agents === one) now.agents = undefined;
@@ -176,11 +180,12 @@ function shelf<T extends Tabs>(sets: TabSets<T>, holds: Holds, opened: Opened<T>
     now,
     free,
     spent,
+    spares,
     /** Makes a set for `application`, in the place of one that is `spent` once there are enough. */
     add: (application: number | undefined, mayDrop: (one: T) => boolean = () => true) => {
       const goes = (one: T) => mayDrop(one) && spent(one) && sets.alone(one);
       const spare = tabs.length > MOST_KEPT ? tabs.filter(goes) : [];
-      const old = spare.find((one) => one !== now.agents) ?? spare[0];
+      const old = spares([...spare.filter((one) => one !== now.agents), ...spare]);
       if (old !== undefined) drop(old);
       const made = sets.open(sets.profileOf(application));
       tabs.push(made);
@@ -190,6 +195,24 @@ function shelf<T extends Tabs>(sets: TabSets<T>, holds: Holds, opened: Opened<T>
       for (const one of tabs.filter((each) => each.profile === profile)) drop(one);
     },
   };
+}
+
+/** Chooses the tabs of an application's turn: its own, or free ones, until it needs new ones. */
+function choice<T extends Tabs>(
+  sets: TabSets<T>,
+  { tabs, now, free, spares }: ReturnType<typeof shelf<T>>,
+  { fits, of }: ReturnType<typeof tabsOf<T>>,
+) {
+  const fitting = (from: readonly T[], application: number) =>
+    spares(from.filter((one) => free(one) && fits(one, application)));
+  const next = (application: number) => {
+    const own = of(application);
+    if (own !== undefined) return own;
+    const one = fitting(now.agents === undefined ? tabs : [now.agents, ...tabs], application);
+    // There is room for one more set, so what Undo can bring back stays.
+    return one !== undefined && sets.undoing(one) && tabs.length <= MOST_KEPT ? undefined : one;
+  };
+  return { fitting, next };
 }
 
 /**
@@ -203,14 +226,13 @@ export function keptTabs<T extends Tabs>(
   opened: Opened<T>,
   whose: Whose<T>,
 ): KeptTabs<T> {
-  const { tabs, now, free, spent, add, leave } = shelf(sets, holds, opened);
-  const { fits, of, onShow } = tabsOf(tabs, whose, sets.profileOf);
+  const shelved = shelf(sets, holds, opened);
+  const { tabs, now, free, spent, add, leave } = shelved;
+  const found = tabsOf(tabs, whose, sets.profileOf);
+  const { of, onShow } = found;
+  const { fitting, next } = choice(sets, shelved, found);
   const heldBeside = (running: number | undefined) =>
     tabs.filter((one) => !free(one) && ownerOf(one) !== running);
-  const next = (application: number) => {
-    const suits = (one: T | undefined) => one !== undefined && free(one) && fits(one, application);
-    return of(application) ?? (suits(now.agents) ? now.agents : tabs.find(suits));
-  };
   const persons = (application: number | undefined, shows?: T) => {
     const own = of(application);
     if (own !== undefined) return own;
@@ -225,7 +247,7 @@ export function keptTabs<T extends Tabs>(
     const spare =
       tabs.length <= MOST_KEPT || application === undefined
         ? undefined
-        : tabs.find((one) => others(one) && free(one) && fits(one, application));
+        : fitting(tabs.filter(others), application);
     const made = spare ?? add(application, others);
     if (application !== undefined) tabOwners.bindPersons(made.page.id, application);
     sets.given(made, application);

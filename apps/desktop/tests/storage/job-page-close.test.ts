@@ -64,7 +64,7 @@ const withRuns = (
     const runs = sharedRuns(asked, readers);
     const starting = oneAtATime();
     const page = { sends: false, started: false, visit: 1, used: 0, hangs: false };
-    const closing = pageClosing(runs, starting);
+    const closing = pageClosing(runs, starting, () => undefined);
     const press = async (yesTo: number | null = null, tab = TAB) => {
       let closed = false;
       const said = await closing.closesPage(
@@ -168,6 +168,27 @@ void test("another application may have the tab once no page of this one is left
     assert.equal(holdsPage(runs, APPLICATION), true, "the tab beside it may hold a form");
     closing.pageLetGo(APPLICATION);
     assert.equal(holdsPage(runs, APPLICATION), false);
+  }));
+
+void test("the line is asked for the next one only once the tab holds no page the person used", () =>
+  withRuns(async ({ runs, starting }) => {
+    tabOwners.markAsked(TAB, FORM);
+    tabOwners.personUsed(TAB);
+    const held: boolean[] = [];
+    const { closesPage } = pageClosing(runs, starting, () =>
+      held.push(tabOwners.keepsAsked(TAB, APPLICATION)),
+    );
+    const page = {
+      visit: () => 1,
+      started: () => true,
+      sending: () => false,
+      used: () => undefined,
+      close: () => Promise.resolve(true),
+    };
+    assert.deepEqual(await closesPage({ tab: TAB, yesTo: null }, page), { asks: 1 });
+    assert.deepEqual(held, [], "the question comes first");
+    assert.equal(await closesPage({ tab: TAB, yesTo: 1 }, page), "closed");
+    assert.deepEqual(held, [false]);
   }));
 
 void test("a fill asked for before the page closed takes no tab after it", () =>

@@ -37,6 +37,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-28 Each archive has a minute of its own in which Undo brings back what was typed, from wherever it was archived, the next application leaves those tabs alone while there is room, and the X on a first tab with an opened form asks the line again (council round 1).
 - 2026-12-28 Two end-to-end tests of the opened page follow the later rules: the X of a page the person used asks first, and an archived application's page may stay open out of sight for Undo.
 - 2026-12-28 The end-to-end test of Hand back from elsewhere waits for the name the second turn types, as that turn opens the form again and empties it.
 - 2026-12-28 Undo of an archive brings back the page opened from the site card with what was typed, also after the person went to another page, and a new end-to-end file tests that the next in the line starts after an X, an archive and a delete (Next 1130).
@@ -66,4 +67,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-28 A form begun in the browser of a new application keeps its tab from another application's turn while it shows (Next 1010).
 - 2026-12-28 Hand back stands once in the browser: under the words of an empty or crashed tab that name it, and else in the toolbar.
 - 2026-12-28 The plus beside the browser's tabs opens a tab of the person's own, by a press or mod+T, and "No page open" has a button for the job's page or its form's (Next 890).
-- 2026-12-28 The made-up job list of the end-to-end tests picks its way on by name and no longer calls a function the address names, which code scanning flagged.

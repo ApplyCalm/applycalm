@@ -4,56 +4,12 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { forgetStarted, markStarted } from "@applycalm/browser-engine/page-started";
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
-import { formsBeside, keptTabs, MOST_KEPT, waitsApart } from "../../src/main/kept-tabs.ts";
-
-const pageOf = (id: number) => ({ id, isDestroyed: () => false });
+import { formsBeside, MOST_KEPT, waitsApart } from "../../src/main/kept-tabs.ts";
+import { browser } from "./kept-tabs-browser.ts";
 
 /** One form of each application on each tab, but none of the first one's on the tab 9301. */
 const heldForms = (application: number, tabId = 0): ReadonlySet<string> =>
   new Set(application === 1 && tabId === 9301 ? [] : [`${application} on ${tabId}`]);
-
-/** Tabs whose pages count up from `first`, where the applications in `waiting` keep theirs. */
-function browser(first: number) {
-  const waiting = new Set<number>();
-  const popups = new Map<number, number[]>();
-  /** The application whose page each tab shows. */
-  const shows = new Map<number, number>();
-  /** The browser profile of each application that is not in the first one. */
-  const profiles = new Map<number | undefined, string>();
-  const closed: number[] = [];
-  /** The first pages beside which the person looks at another one. */
-  const looked = new Set<number>();
-  /** Which application each first page was given to, in order. */
-  const given: [number, number | undefined][] = [];
-  let made = 0;
-  const tabs = keptTabs(
-    {
-      open: (profile) => ({ profile, page: pageOf(first + (made += 1) - 1) }),
-      close: ({ page }) => {
-        closed.push(page.id);
-        tabOwners.forget(page.id);
-      },
-      profileOf: (application) => profiles.get(application) ?? "1",
-      alone: ({ page }) => !popups.has(page.id),
-      looked: ({ page }) => looked.has(page.id),
-      given: ({ page }, application) => void given.push([page.id, application]),
-    },
-    (application) => waiting.has(application),
-    ({ id }) => (popups.get(id) ?? []).map(pageOf),
-    ({ id }) => shows.get(id),
-  );
-  /** A turn of `application` starts and binds its page, as its reader does. */
-  const turn = (application: number) => {
-    tabs.take(application);
-    const { id } = tabs.agents().page;
-    tabOwners.bindPrimary(id, application);
-    return id;
-  };
-  const end = () => {
-    for (const { page } of tabs.all()) tabOwners.forget(page.id);
-  };
-  return { tabs, waiting, popups, looked, given, shows, profiles, closed, turn, end };
-}
 
 void test("the next application works in the same tab until a page waits for the person there", () => {
   const { tabs, waiting, turn, end } = browser(9100);
@@ -439,6 +395,44 @@ void test("the tabs of a profile the person removed close, the agent's too", () 
       tabs.all().map(({ profile }) => profile),
       ["1", "1"],
     );
+  } finally {
+    end();
+  }
+});
+
+void test("while there is room, no turn takes the tabs of an application that Undo can bring back", () => {
+  const { waiting, undoing, turn, end } = browser(10_500);
+  try {
+    turn(1);
+    tabOwners.leaveOwner(1);
+    undoing.add(10_500);
+    assert.equal(turn(2), 10_501, "though the agent worked there last");
+    assert.equal(turn(3), 10_501);
+    // Its minute is over, so the place is free again.
+    waiting.add(3);
+    undoing.delete(10_500);
+    assert.equal(turn(4), 10_500);
+  } finally {
+    end();
+  }
+});
+
+void test("with every set held, the next one takes such tabs, and another free one before them", () => {
+  const { tabs, waiting, undoing, turn, end } = browser(10_600);
+  try {
+    const all = Array.from({ length: MOST_KEPT + 1 }, (_, at) => at + 1);
+    for (const application of all) {
+      waiting.add(application);
+      turn(application);
+    }
+    assert.equal(tabs.room(99), false);
+    tabOwners.leaveOwner(1);
+    undoing.add(10_600);
+    assert.equal(tabs.room(99), true, "an archive makes room in the line at once");
+    waiting.delete(3);
+    assert.equal(turn(99), 10_602, "another free one goes first");
+    waiting.add(99);
+    assert.equal(turn(98), 10_600);
   } finally {
     end();
   }

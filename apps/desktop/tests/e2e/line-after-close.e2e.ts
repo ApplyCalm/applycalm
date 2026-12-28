@@ -63,9 +63,11 @@ async function begins({ page }: RunningApp, nth: number) {
 async function typesOnForm(app: RunningApp) {
   const { page } = app;
   const card = await siteCard(page, say, FORM);
+  // Each application's form has the same address, so the new page is the one not there before.
+  const before = new Set(pagesAt(app, FORM));
   await card.getByRole("button", { name: say("site.open"), exact: true }).click();
   await shown(tabs(page).nth(1).getByText("Field engineer"), { timeout: STEP_MS });
-  const form = await until("opened form", () => pagesAt(app, FORM).at(-1));
+  const form = await until("opened form", () => pagesAt(app, FORM).find((one) => !before.has(one)));
   const field = form.getByRole("textbox", { name: "Full name" });
   await field.click();
   await field.pressSequentially(NAME);
@@ -142,7 +144,10 @@ void test(
         await closes(app, 0);
       });
       await typesOnForm(app);
+      const before = pagesAt(app, FORM).length;
       await next(9, () => archives(app, held[1] ?? ""));
+      // Every set was held, so the page of the archived one made way at once.
+      assert.equal(pagesAt(app, FORM).length, before - 1);
       await typesOnForm(app);
       await next(10, () =>
         page.evaluate((id) => window.applycalm.deleteApplication(id), held[2] ?? ""),
@@ -166,15 +171,26 @@ void test(
       await goesTo(page, "#workspace");
       await shown(browserBar(page).getByText(say("browser.noPage")), { timeout: STEP_MS });
       assert.equal(await page.evaluate((one) => window.applycalm.undoArchive(one), id), true);
-      await goesTo(page, `#workspace/${id}`);
-      await shown(tabs(page).nth(1), { timeout: STEP_MS });
-      const [form] = pagesAt(app, FORM);
-      assert.equal(await form?.getByRole("textbox", { name: "Full name" }).inputValue(), NAME);
-      // Archived for good, it makes room for the next one, among whose tabs it never stands.
-      await archives(app, id);
+      const typed = async () => {
+        await goesTo(page, `#workspace/${id}`);
+        await shown(tabs(page).nth(1), { timeout: STEP_MS });
+        const [form] = pagesAt(app, FORM);
+        return form?.getByRole("textbox", { name: "Full name" }).inputValue();
+      };
+      assert.equal(await typed(), NAME);
+      // Archived again, it keeps its tabs from the next one, as there is room for others.
       await begins(app, 2);
-      await asked(app, await until("next application", () => shownId(page) || undefined));
-      await until("close of the page left", () => pagesAt(app, FORM).length === 0 || undefined);
+      const second = await until("next application", () => shownId(page) || undefined);
+      await archives(app, id);
+      await begins(app, 3);
+      await asked(
+        app,
+        await until("the one after", () =>
+          shownId(page) === second ? undefined : shownId(page) || undefined,
+        ),
+      );
+      assert.equal(await page.evaluate((one) => window.applycalm.undoArchive(one), id), true);
+      assert.equal(await typed(), NAME);
     } finally {
       await app.close();
     }

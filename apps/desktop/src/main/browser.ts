@@ -62,7 +62,7 @@ import {
   tabTells,
   type Tells,
 } from "./tabs-told.ts";
-import { closeLooked } from "./undo-pages.ts";
+import { undoing, undoPages } from "./undo-pages.ts";
 
 function serveNavigation(
   window: BrowserWindow,
@@ -185,6 +185,8 @@ export interface BrowserOptions extends FormPageOptions, NewTabOptions, PageClos
   readonly keptTabMoved: (application: number) => void;
   /** Whether the page of `application` waits for the person, so no other's turn may use its tabs. */
   readonly holdsPage: (application: number) => boolean;
+  /** Whether the person archived `application` since the app started, which Undo can take back. */
+  readonly undoes: (application: number) => boolean;
   /** The person pressed in a page of `application`, or moved it from the browser bar. */
   readonly personUses: (application: number) => void;
   /** A page closed, so another application may have room now, or the tab of the one it `left`. */
@@ -325,17 +327,25 @@ function madeTab(
 }
 
 /** What the tabs kept for later are told by. */
-const factsOf = (states: States) => ({
+const factsOf = (states: States, undoes: BrowserOptions["undoes"]) => ({
   alone: (tab: BrowserTab) => !holdsMore(states, tab),
   // A list of jobs stays as a page looked at does, while the applications made from it work, and so
   // does a page in a tab the person opened.
   looked: (tab: BrowserTab) =>
     showsList(states, tab) || looksIn(states)(tab) || ownPages(states, tab),
+  undoing: (tab: BrowserTab) => undoing(states, undoes, tab),
   given: (tab: BrowserTab, to?: number) => {
     tab.closeOtherSources(to);
     tab.closeOtherOwn(to);
   },
 });
+
+/** Runs `follow` as each tab gets its application, until the window closes. */
+const atEachBind = (window: BrowserWindow, follow: () => void) =>
+  void window.once(
+    "closed",
+    tabOwners.onBind(() => follow()),
+  );
 
 /** The tabs of the window, one set on show at a time, whose state goes to `send`. */
 function tabsOnShow(
@@ -357,7 +367,7 @@ function tabsOnShow(
     if (on === undefined) shown = undefined;
     send(on);
   });
-  const sets = { open: make, close, profileOf: profiles.of, ...factsOf(states) };
+  const sets = { open: make, close, profileOf: profiles.of, ...factsOf(states, options.undoes) };
   const tabs = keptTabs(sets, holdsPage, (page) => childPagesOf(page), pageUser);
   /** Shows the tabs the open application has now. Those on show `stay` unless it just came. */
   const follow = (stay = true) => {
@@ -374,15 +384,15 @@ function tabsOnShow(
     const application = open.now();
     if (application !== undefined) onSwitch(application);
   };
+  const wentTo = undoPages({ window, tabs, states, open: open.now });
   followApplication(window, (application) => {
     const stay = application === open.now();
     open.set(application);
     opens(application);
-    closeLooked({ window, tabs, states, open: open.now });
+    wentTo();
     follow(stay);
   });
-  const stop = tabOwners.onBind(() => follow());
-  window.once("closed", stop);
+  atEachBind(window, follow);
   return {
     tabs,
     persons: () => {
@@ -481,7 +491,7 @@ export function serveBrowser(
     return picture === undefined || moves !== before ? null : picture;
   });
   options.profiles.serve(profilePages({ ...onShow, states, byPerson }));
-  const liveTabs = tabsForPhone({ window, tabs, states, points, byPerson, turned });
+  const liveTabs = tabsForPhone({ ...onShow, window, states, points, byPerson, turned });
   looksSmall = serveFloating(window, liveTabs);
   handle(window, CHANNELS.getTabState, Schema.Undefined, () => latest);
   return {

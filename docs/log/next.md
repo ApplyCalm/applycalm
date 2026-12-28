@@ -962,4 +962,7 @@ The numbers from 1055 to 1059 are left for other branches.
 1066. Lead back to Your turn after a sign-in or another step in the application, and keep the ticks of the addresses when the person leaves the page (`TurnScreen.tsx`).
 The numbers from 1067 to 1129 are left for other branches.
 
-1130. Done. A page the person opened from a site card and typed in comes back with Undo of an archive, also when they went to another page meanwhile. It closes a minute later, or as another application gets its tabs (`undo-pages.ts`).
+1130. Done. A page the person opened from a site card and typed in comes back with Undo of an archive, wherever they are by then. It closes a minute after the archive, or as another application gets its tabs once no other set is free (`undo-pages.ts`).
+1131. Close the windows that pages of an archived application's first tab opened as another application gets the tabs. They stand in its strip now (`child-tabs.ts`).
+1132. Close the pages in the tabs an archived application's person opened with the plus after a while. They stay until another application gets the tabs (`undo-pages.ts`).
+1133. Have the room of the line count only the tabs that can make way. It counts free ones with another page beside the first, which never do, so a seventh set can open and stay (`kept-tabs.ts`).
