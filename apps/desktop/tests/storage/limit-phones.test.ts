@@ -76,8 +76,16 @@ async function desk(body: (at: Awaited<ReturnType<typeof deskOn>>) => Promise<vo
   }
 }
 
-async function deskOn(run: Workspace, setTime: (time: number) => Promise<void>) {
-  const state = { allowed: true, went: [] as number[], failures: [] as unknown[] };
+/** What the starts of the app share: the phone, and what went on. */
+interface Shared {
+  allowed: boolean;
+  readonly went: number[];
+  readonly failures: unknown[];
+  readonly began: number[];
+}
+
+/** One start of the app, which knows of no phone from before. */
+function opened(run: Workspace, state: Shared) {
   const { later, ring: runsOut } = timers();
   // Each turn that goes on, to its end, which the watch does not wait for.
   const turns: Promise<void>[] = [];
@@ -86,6 +94,7 @@ async function deskOn(run: Workspace, setTime: (time: number) => Promise<void>) 
   };
   const watch = limitWatch({
     workspace: run,
+    yesPhones: new Map(),
     agentOf: () => AGENT,
     signedInSince: async () => false,
     tabNow: () => ({ user: undefined, formHeld: false, persons: () => false }),
@@ -103,13 +112,12 @@ async function deskOn(run: Workspace, setTime: (time: number) => Promise<void>) 
     await runsOut();
     await Promise.all(turns);
   };
-  const began: number[] = [];
   const chosen = startsChosen({
     workspace: run,
     settings: () => SETTINGS,
     agentOf: () => AGENT,
     goOnAt: watch.wait,
-    changed: (application) => began.push(application),
+    changed: (application) => state.began.push(application),
     start: async (address, { roleTitle = null, search = null, yes }) => {
       assert.ok(yes);
       const job = { company: null, roleTitle, location: null, sourceUrl: address } as const;
@@ -117,6 +125,12 @@ async function deskOn(run: Workspace, setTime: (time: number) => Promise<void>) 
       return { kind: "started", application: await run(addedByYes(yes, addedTo(search, adds))) };
     },
   });
+  return { watch, ring, chosen };
+}
+
+async function deskOn(run: Workspace, setTime: (time: number) => Promise<void>) {
+  const state: Shared = { allowed: true, went: [], failures: [], began: [] };
+  const { watch, ring, chosen } = opened(run, state);
   /** Ends a run of `application` at the limit, which the app then hears of. */
   const limited = async (application: number) => {
     const turn = await run(startRun(application, "codex"));
@@ -130,8 +144,17 @@ async function deskOn(run: Workspace, setTime: (time: number) => Promise<void>) 
     await listed(run),
     phoneAsker(() => state.allowed, 4),
   );
-  const [first = 0, second = 0] = began;
-  return { run, state, watch, setTime, ring, limited, first, second };
+  const [first = 0, second = 0] = state.began;
+  return {
+    run,
+    state,
+    watch,
+    setTime,
+    ring,
+    limited,
+    first,
+    second,
+  };
 }
 
 void test("a job a phone started goes on at the reset while the phone is allowed", () =>

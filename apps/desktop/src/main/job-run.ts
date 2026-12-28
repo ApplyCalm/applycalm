@@ -75,6 +75,7 @@ import { type Endings, endings } from "./job-remove.ts";
 import type { Resumed } from "./job-resume.ts";
 import { stoppedEnd, type TurnEnd, turnEnd } from "./job-turn-end.ts";
 import type { KeptPages } from "./kept-tabs.ts";
+import type { YesPhones } from "./limit-stands.ts";
 import { latestRequest } from "./current-request.ts";
 import { type OneAtATime, oneAtATime } from "./one-at-a-time.ts";
 import type { AskedSteps, StepWork } from "./step-asks.ts";
@@ -116,6 +117,8 @@ export interface JobRunOptions
   readonly underWay?: UnderWay;
   /** Whether the sign-in `agent` runs with changed since `at` (signed-in-since.ts). */
   readonly signedInSince?: (agent: RunAgent, at: string) => Promise<boolean>;
+  /** The phones whose yes waits for a reset (limit-watch.ts). */
+  readonly yesPhones?: YesPhones;
   /** What tells from now on whether the person allows the paired `phone`, or nothing once not. */
   readonly phoneAllowed?: (phone: number) => Promise<(() => boolean) | undefined>;
 }

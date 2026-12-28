@@ -7,6 +7,7 @@ import { setupsOf } from "../shared/setups.ts";
 import { accountUse, runAccount } from "./codex-accounts.ts";
 import type { PickedCodex } from "./import-harness.ts";
 import type { JobRunOptions } from "./job-run.ts";
+import type { YesPhones } from "./limit-stands.ts";
 import type { HarnessId } from "./run-agent.ts";
 
 /**
@@ -89,6 +90,8 @@ export interface HeardLimits {
   readonly onHeard: (listener: () => void) => void;
   /** Forgets them for `accounts` of `provider`, which someone signed in to or out of. */
   readonly forgetsLimits: (provider: HarnessId, accounts: readonly (string | null)[]) => void;
+  /** The phones whose yes waits for a reset, for the watch of the resets and for the runs. */
+  readonly yesPhones: YesPhones;
 }
 
 interface Hearable extends Pick<JobRunOptions, "harness"> {
@@ -122,6 +125,7 @@ export function hearing<T extends Hearable>(setup: T, now?: () => number): T & H
     harness,
     heard: () => heard.listed(providers.data, settings()),
     onHeard: (listener) => void listeners.push(listener),
+    yesPhones: new Map(),
     forgetsLimits: (provider, accounts) =>
       heard.forgets(provider, (home) =>
         accounts.some((id) => tellerOf(providers.data, settings(), provider, id) === home),
