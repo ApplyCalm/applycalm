@@ -16,6 +16,7 @@ import type { Playbook } from "@applycalm/harness-bridge/playbooks";
 import { type BrowserWindow, clipboard, shell, type WebContents } from "electron";
 import { Schema } from "effect";
 import { ApprovalAnswerSchema, StepModePickSchema } from "../shared/approval-answer.ts";
+import { AskedApplicationsSchema } from "../shared/asked-questions.ts";
 import { CHANNELS } from "../shared/bridge.ts";
 import {
   type AgentMessage,
@@ -43,6 +44,7 @@ import {
   PicturedMessageSchema,
 } from "../shared/job-pictures.ts";
 import { givenAnswer } from "./answer-words.ts";
+import { askedOf } from "./asked-questions.ts";
 import { type Asker, checkStill, queueOf, THE_PAGE } from "./asker.ts";
 import { askedBy } from "./fill-control.ts";
 import { MoveSchema } from "../shared/record.ts";
@@ -463,6 +465,9 @@ export function serveJobs(window: BrowserWindow, services: JobServices): void {
       (current) => answeredQuestion(services, queueOf(answering, asker), given, current),
       asker,
     );
+  handle(window, CHANNELS.getAskedQuestions, AskedApplicationsSchema, (applications) =>
+    askedOf(workspace, applications),
+  );
   handle(window, CHANNELS.answerQuestion, QuestionAnswerSchema, (reply, asker) =>
     answered({ application: reply.application, ...givenAnswer(reply) }, asker),
   );

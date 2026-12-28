@@ -35,6 +35,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-28 ApplyCalm tells the same question of several forms by its words, its kind of field, its choices and its language, in 39 languages, and never joins one about the job, the employer, a place, a date or who the person is.
 - 2026-12-28 The phone knows a CV file that arrived by its checksum too, and one that breaks on the way ends with a message in place of a Stop that does nothing.
 - 2026-12-28 A file picked on Android is copied into the app first, so one that comes as a stream from a cloud or a mail app arrives too, and Stop works while it comes.
 - 2026-12-28 A phone that reads a CV waits for every file of its own still being checked for it, also when a later one was done first.
@@ -64,4 +65,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-28 A phone number in Arabic digits reads from its first digit in an answer about a CV, and what was wrong with a year a job ended goes once it is mended (Next 883).
 - 2026-12-28 What a CV built with the agent adds to a job kept out of CVs stays out of them and goes to no agent, its review comes back after a start that failed, a job can end in a year the person writes, and Ask me works again after the agent changed elsewhere (Next 883, council round 2).
 - 2026-12-28 A question about a CV that holds only blanks is dropped, and spaces around one make it no other question (Next 883, council round 2).
-- 2026-12-28 The tests of a CV built with the agent remove their folders as each test ends (Next 883).

@@ -1,0 +1,67 @@
+// Whether two forms ask the same question, so that one answer can go to both (DESIGN.md, Your turn).
+// Only what is certain is joined, and plain code decides it: the same words, the same kind of field,
+// the same choices and the same language.
+import { OWN_WORDS } from "./own-question-words.ts";
+import { type AskingJob, isOwnQuestion, knowsLanguage } from "./own-question.ts";
+
+export interface FormQuestion {
+  readonly question: string;
+  /** What the form offers, for a field that takes one of a list. */
+  readonly options?: readonly string[] | undefined;
+  /** Only Yes or No answers it, as its words name something private. */
+  readonly yesNo?: boolean | undefined;
+  /** False where the agent said that it is about this job alone. */
+  readonly saveable?: boolean | undefined;
+  /** The language of the application, or null while nobody knows it. */
+  readonly language: string | null;
+}
+
+const NEEDED = Object.values(OWN_WORDS)
+  .flatMap(({ needed }) => needed.split(", "))
+  // The longest first, so "required field" goes whole.
+  .toSorted((a, b) => b.length - a.length)
+  .join("|");
+// The form's note stands apart from the question: in brackets, or after a star, a mark or a line.
+const NEEDED_LAST = new RegExp(`[(\\[{【*|:?؟.–—\\n-]\\s*(?:${NEEDED})[\\s)\\]}】*.!]*$`, "iu");
+const NEEDED_FIRST = new RegExp(`^\\s*[(\\[{【*]\\s*(?:${NEEDED})\\s*[)\\]}】*:]`, "iu");
+const ARABIC_MARKS = /[\u064B-\u0652\u0670\u0640]/gu;
+// A sign that is part of a word's meaning stays, as in "C++", "C#" and "50%".
+const SIGNS = /[^\p{L}\p{M}\p{N}\p{S}#%&@]+/gu;
+
+/** `question` without the form's own word that it has to be answered. */
+const withoutNote = (question: string): string =>
+  question
+    .normalize("NFKC")
+    .replaceAll(/\p{Cf}/gu, "")
+    .replace(NEEDED_LAST, " ")
+    .replace(NEEDED_FIRST, " ")
+    .trim();
+
+/** The words of a form's question, without what one form writes otherwise than another. */
+const wordsOf = (question: string): string =>
+  question.replaceAll(ARABIC_MARKS, "").replaceAll(SIGNS, " ").trim().toLowerCase();
+
+/** A choice as it is compared. Its marks stay, as "<1 year" is another than "1 year". */
+const plainChoice = (option: string): string =>
+  option
+    .normalize("NFKC")
+    .replaceAll(/\p{Cf}/gu, "")
+    .replaceAll(/\s+/gu, " ")
+    .trim()
+    .toLowerCase();
+
+/**
+ * What every form that asks this question shares, or undefined for one that stands alone: about its
+ * own job, about who the person is, or in a language whose words ApplyCalm does not know. `jobs` are
+ * all whose forms ask something, as a question can name any of them.
+ */
+export function questionKey(asked: FormQuestion, jobs: readonly AskingJob[]): string | undefined {
+  const { question, options = [], yesNo, saveable, language } = asked;
+  if (yesNo === true || saveable === false) return undefined;
+  if (language === null || !knowsLanguage(language)) return undefined;
+  const asks = withoutNote(question);
+  const words = wordsOf(asks);
+  if (words === "" || isOwnQuestion(asks, jobs)) return undefined;
+  const choices = [...new Set(options.map(plainChoice))].toSorted();
+  return JSON.stringify([new Intl.Locale(language).language, words, choices]);
+}

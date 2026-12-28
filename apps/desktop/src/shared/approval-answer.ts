@@ -3,6 +3,7 @@
 import { ASK_ANSWER_MAX } from "@applycalm/harness-bridge/asks";
 import { Schema } from "effect";
 import { ApprovalRequest, StepMode } from "./approvals.ts";
+import type { AskedQuestion } from "./asked-questions.ts";
 import { ApplicationIdSchema } from "./job.ts";
 
 // In the questions' own order. An id is the agent's, and one such as `__proto__` names no safe key.
@@ -29,4 +30,8 @@ export interface ApprovalCalls {
   readonly answerApproval: (application: string, given: ApprovalGiven) => Promise<void>;
   /** Keeps the mode the person picked for an application, from its agent's next step on. */
   readonly pickStepMode: (pick: StepModePick) => Promise<void>;
+  /** The questions `applications` wait with, each with what the same one of another form has. */
+  readonly getAskedQuestions: (
+    applications: readonly string[],
+  ) => Promise<readonly AskedQuestion[]>;
 }
