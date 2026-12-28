@@ -8,6 +8,7 @@ import {
   type ItemGroup,
   keepFavorites,
   preferred,
+  selected,
 } from "../../../src/renderer/workspace/picker-models.ts";
 import { pendingPicks } from "../../../src/renderer/workspace/pending-picks.ts";
 
@@ -37,6 +38,17 @@ void test("choosing the displayed model leaves the application following Setting
 void test("a setting that names no agent yet takes the agent its picker starts from", () => {
   assert.deepEqual(changeFor(agent, model, undefined, true), { account: null, model: "sol" });
   assert.equal(changeFor(agent, model, agent, true), undefined);
+});
+
+void test("Codex's own model is the one in use while the person picked no other", () => {
+  const own: Agent = { ...agent, model: null };
+  const row: Item = { ...model, own: true };
+  assert.equal(selected(own, row), true);
+  assert.equal(selected(own, model), false);
+  // Pressed again, it still follows Codex, and does not fix the model of today.
+  assert.equal(changeFor(own, row), undefined);
+  assert.equal(selected({ ...own, cli: "claude", model: "claude/opus" }, row), false);
+  assert.equal(selected({ ...own, model: "luna" }, row), false);
 });
 
 const onAccount = (id: string): Item => ({

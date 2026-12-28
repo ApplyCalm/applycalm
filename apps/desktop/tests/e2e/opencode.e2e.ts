@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { plantOpenCode } from "../../../../packages/harness-bridge/tests/opencode/installation.ts";
 import type { Page } from "playwright-core";
 import { test } from "node:test";
-import { addToMenu, pickAgent, runsRow, toMessageBox } from "./agent-menu.ts";
+import { addToMenu, pickAgent, pickCodex, runsRow, toMessageBox } from "./agent-menu.ts";
 import {
   freshFolder,
   openScreen,
@@ -55,7 +55,7 @@ for (const [language, appearance] of [
       await chooseModel(page, say, bin, language + "-" + appearance);
       assert.match(readFileSync(join(folder, "settings.json"), "utf8"), /openai\/sample/);
       await page.goto("applycalm://app/index.html#workspace/new");
-      await pickAgent(page, say("composer.ownCodex"));
+      await pickCodex(page, say);
       await page.goto("applycalm://app/index.html#settings/codex");
       // This computer has no Codex signed in, so its page says that nothing starts until it is.
       await shown(runsRow(page).getByText(say("settings.providers.runsNotReady")));
@@ -104,7 +104,7 @@ void test(`OpenCode names the recipients before a search or import in ar`, LIMIT
     // The application keeps OpenCode once the person picks Codex for a new one.
     const application = shownId(page);
     await page.goto("applycalm://app/index.html#workspace/new");
-    await pickAgent(page, say("composer.ownCodex"));
+    await pickCodex(page, say);
     await page.goto(`applycalm://app/index.html#workspace/${application}`);
     await shown(picker.filter({ hasText: openCode.model }), { timeout: 3000 });
   } finally {
@@ -126,7 +126,7 @@ async function retrySearch(
   await page.screenshot({ path: join(shots, language + "-job.png") });
   await picker.click();
   const popup = page.locator("[data-part=agent-popup]");
-  const own = popup.getByRole("option", { name: say("composer.ownCodex") });
+  const own = popup.getByRole("option", { name: say("settings.providers.modelDefault") });
   await shown(own);
   await page.screenshot({ path: join(shots, language + "-picker.png") });
   await own.click();

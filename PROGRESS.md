@@ -6,6 +6,9 @@
 
 In work:
 
+- The window of `desktop:dev` draws the app again (#562, `fix/dev-window`). It waits for its checks.
+- The agent picker says how it ends (`feat/picker-done`), as the owner asked on 2026-12-28: Done, a button that stays in sight, and one row for each model. Next: the council and a design walk.
+After them comes the release run.
 - The empty window of `bun run desktop:dev` (`fix/dev-window`, #562).
 
 After it comes the release run. Every feature before it is built.
@@ -34,6 +37,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-28 The agent picker has a Done button, never covers its own button, keeps one height, and lists Codex's own model once.
 - 2026-12-28 A new check follows every import of the app's page, file by file and into the packages, and refuses one that reaches a module of Node. The empty dev window had passed every check.
 - 2026-12-28 The window of `bun run desktop:dev` draws the app again. Since the first list of jobs in Find jobs the page loaded files of the core that write to the disk, which a build leaves out and the dev server does not. The end-to-end test of the dev build now opens the app's own page from Vite.
 - 2026-12-28 A job chosen in a list keeps the AI its yes was for, also when the search gets another one as it starts. Removing a phone stops no look of the computer and ends no wait asked for there, whichever came first (CodeRabbit's review of Find jobs on the phone).
@@ -63,4 +67,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-28 Your turn joins no question about the right to work, where the person works or lives, who they are, or what they write for one employer, by words of each subject in 40 languages.
 - 2026-12-28 A press on Your turn no longer lands on a row that came down as the end of the list went away.
 - 2026-12-28 Your turn asks what several forms share once and sends one answer to each employer that is ticked, with a line for each on what came of it. A press that comes with the person's own scroll is no longer dropped there.
-- 2026-12-28 The branch of the shared question holds the migration of the look again as main does.

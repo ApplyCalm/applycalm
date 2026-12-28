@@ -170,7 +170,7 @@ void test(
       assert.deepEqual(await app.page.evaluate(markFacts), WANTED);
       await button.click();
       const own = say("composer.ownCodex");
-      const option = app.page.getByRole("option", { name: own });
+      const option = app.page.getByRole("option", { name: own, exact: true });
       await shown(option);
       await option.click();
       await app.page.keyboard.press("Escape");

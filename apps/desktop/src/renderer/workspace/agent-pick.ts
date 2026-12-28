@@ -84,6 +84,13 @@ export function agentWords(
 /** Whether a speed is Codex's Fast, by its id or by `fast`, its id in an older catalog. */
 export const isFast = (speed: string | null): boolean => speed === "priority" || speed === "fast";
 
+/** What Codex's list says of the model the agent runs, its own when none is picked. */
+export function codexModel(view: CodexView, { model }: Agent) {
+  const overview = ready(view);
+  const id = model ?? overview?.ownModel;
+  return overview?.models.find((item) => item.id === id);
+}
+
 /** A check that answered with Codex's state, which may list models. */
 export const ready = (view: CodexView): CodexOverview | undefined =>
   typeof view === "string" || ["missing", "error", "homeChanged"].includes(view.state)

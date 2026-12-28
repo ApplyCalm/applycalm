@@ -5,6 +5,7 @@ import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import type { Page } from "playwright-core";
 import { plantOpenCode } from "../../../../packages/harness-bridge/tests/opencode/installation.ts";
+import { plantPi } from "../../../../packages/harness-bridge/tests/pi/installation.ts";
 import { MODELS_LATER, PICKS_LATER } from "../../src/renderer/preview/data/picker.ts";
 import { ACCOUNTS } from "../../src/renderer/preview/data/providers.ts";
 import {
@@ -56,11 +57,9 @@ for (const source of ["pi", "openCode"] as const) {
       const choice =
         source === "pi" ? { piModel: id } : { openCode: { source: "direct" as const, model: id } };
       const folder = freshFolder("favorite-" + source);
-      const app = await startApp(folder, {
-        language: "en",
-        appearance: "light",
-        ...choice,
-      });
+      const settings = { language: "en", appearance: "light", ...choice } as const;
+      // Pi lists a model once its provider has a key.
+      const app = await startApp(folder, settings, { OPENAI_API_KEY: "synthetic" });
       const say = messagesOf("en");
       const { page } = app;
       try {
@@ -69,15 +68,15 @@ for (const source of ["pi", "openCode"] as const) {
         await trigger(page).click();
         const picker = menu(page);
         await picker.getByRole("button", { name: say("composer.favorite", { model: id }) }).click();
-        await picker.getByRole("option", { name: say("composer.ownCodex") }).click();
+        await picker.getByRole("option", { name: say("settings.providers.modelDefault") }).click();
         await shown(trigger(page).filter({ hasText: say("composer.ownCodex") }));
         await page.keyboard.press("Escape");
         await shown(picker, { state: "hidden" });
-        if (source === "openCode") {
-          const bin = join(providerRootOf(folder), "bin");
-          plantOpenCode(bin);
-          writeFileSync(join(bin, "connected"), "");
-        }
+        // Codex is the usual agent now, so only a tool that is here still lists its model.
+        const bin = join(providerRootOf(folder), "bin");
+        if (source === "openCode") plantOpenCode(bin);
+        else plantPi(bin);
+        writeFileSync(join(bin, "connected"), "");
         await trigger(page).click();
         await shown(activeTab(page, say("composer.favorites")));
         await picker.getByRole("option", { name: id }).click();

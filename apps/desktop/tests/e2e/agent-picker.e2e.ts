@@ -32,6 +32,7 @@ import {
 } from "./app.ts";
 import { firstTurnCalls, runsShown, send, stopNote } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
+import { buttonInSight, pressDone } from "./picker-steps.ts";
 
 const neverInFront = watchFront();
 const forms = await startFormServer();
@@ -66,11 +67,6 @@ const lineOf = (page: Page) => page.locator("[data-part=agent-changed]");
 async function openPicker(page: Page, group: string): Promise<void> {
   await pickerOf(page).click();
   await shown(menuOf(page).getByText(group, { exact: true }));
-}
-
-async function closePicker(page: Page): Promise<void> {
-  await page.keyboard.press("Escape");
-  await shown(menuOf(page), { state: "hidden" });
 }
 
 /** The left and right edges of the one part a selector finds. */
@@ -278,6 +274,7 @@ async function previewIn(page: Page, say: Say, name: string): Promise<void> {
   await page.screenshot({ path: join(shots, `${name}-line.png`) });
   await openPicker(page, say("composer.reasoning"));
   await shown(speedOf(page, say));
+  await page.screenshot({ path: join(shots, `${name}-menu.png`) });
   // A menu taller than the room over the picker scrolls there, and never moves beside it.
   assert.deepEqual(await menuPlace(page), { inPane: true, overBrowser: false });
   assert.deepEqual(await menuOverBox(page), { asWide: true, over: true });
@@ -286,27 +283,27 @@ async function previewIn(page: Page, say: Say, name: string): Promise<void> {
   assert.deepEqual(await cutItems(page), [LONG_ACCOUNT.name, WIDE]);
   assert.deepEqual(await cutAtStart(page), []);
   assert.deepEqual(await untoldItems(page), []);
-  // The first row is short, and Codex's own model is told by its row in the list.
+  // Codex's own model has one row, which its note tells, and no second one named after Codex.
   const models = page.locator("[data-part=agent-popup] [data-part=agent-models]");
-  await shown(
-    models.getByRole("option", {
-      name: say("settings.providers.modelDefault"),
-      exact: true,
-    }),
-  );
+  const pointer = models.getByRole("option", { name: say("settings.providers.modelDefault") });
+  assert.equal(await pointer.count(), 0);
+  assert.equal(await buttonInSight(page), true);
   await shown(
     models.getByRole("option", {
       name: `GPT-6.2-Sol ${say("composer.ownModel")}`,
       exact: true,
     }),
   );
-  await page.screenshot({ path: join(shots, `${name}-menu.png`) });
   // The person's own Codex takes its own model, and keeps the reasoning and speed picked.
   await menuOf(page)
-    .getByRole("option", { name: say("composer.ownCodex") })
+    .getByRole("option", { name: say("composer.ownCodex"), exact: true })
     .click();
   const own = pickerOf(page).getByText(say("composer.ownCodex"));
   await shown(own);
+  // The button and the ticked row name the model Codex runs by itself.
+  await shown(pickerOf(page).getByText("GPT-6.2-Sol", { exact: true }));
+  const ticked = models.getByRole("option", { name: "GPT-6.2-Sol", selected: true });
+  assert.equal(await ticked.count(), 1);
   assert.equal(await pickerOf(page).getByText("gpt-6.2-astra").count(), 0);
   await shown(pickerOf(page).getByText(say("settings.providers.effort.high")));
   await menuOf(page)
@@ -317,7 +314,7 @@ async function previewIn(page: Page, say: Say, name: string): Promise<void> {
   await pickBare(page, say, name);
   await pickSlow(page, say, name);
   await pickWide(page, say, name);
-  await closePicker(page);
+  await pressDone(page, say);
 }
 
 async function previewsIn(language: Language, appearance: Appearance): Promise<void> {
@@ -391,14 +388,14 @@ for (const [language, appearance] of [
         assert.deepEqual(await menuPlace(page), { inPane: true, overBrowser: false });
         await shown(menuOf(page).getByText(say("composer.nextTurn")));
         // The test app has no Codex, so the account's models cannot be read.
-        await shown(menuOf(page).getByText(say("composer.modelsFailed")), { timeout: STEP_MS });
+        await shown(menuOf(page).getByText(say("composer.codexMissing")), { timeout: STEP_MS });
         // With no model read there is no level to pick, so no heading stands over an empty column.
         const reasoning = menuOf(page).getByText(say("composer.reasoning"), { exact: true });
         assert.equal(await reasoning.count(), 0);
         await page.screenshot({ path: join(shots, `live-${language}-menu.png`) });
         await menuOf(page).getByRole("option", { name: WORK.name }).click();
         await shown(pickerOf(page).getByText(WORK.name, { exact: true }));
-        await closePicker(page);
+        await pressDone(page, say);
         // The turn at work keeps the agent it started with.
         assert.equal(await lineOf(page).count(), 0);
         await stop.click();
@@ -419,7 +416,7 @@ for (const [language, appearance] of [
         assert.equal(await stoppingOf(page, say).isDisabled(), true);
         await openPicker(page, say("composer.account"));
         assert.deepEqual(await menuPlace(page), { inPane: true, overBrowser: false });
-        await closePicker(page);
+        await pressDone(page, say);
         await box.fill("");
         writeFileSync(lands, "");
         await shown(stopNote(page, say).nth(1), { timeout: STEP_MS });

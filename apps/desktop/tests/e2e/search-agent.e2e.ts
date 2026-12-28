@@ -10,7 +10,7 @@ import { storageLayer } from "@applycalm/core/storage";
 import { Effect } from "effect";
 import type { Page } from "playwright-core";
 import { plantCli } from "../../../../packages/harness-bridge/tests/cli/tool.ts";
-import { pickAgent } from "./agent-menu.ts";
+import { pickCodex } from "./agent-menu.ts";
 import {
   freshFolder,
   LIMIT,
@@ -81,7 +81,7 @@ async function picksAnother(page: Page, say: Say, words: Readonly<Record<string,
   const search = await page.evaluate(async () => (await window.applycalm.listSearches())[0]?.id);
   await page.goto(`applycalm://app/index.html#workspace/new/${search ?? ""}`);
   await shown(page.getByText(say("training.cli", words)));
-  await pickAgent(page, say("composer.ownCodex"));
+  await pickCodex(page, say);
   await shown(page.getByText(say("training.cli", words)), { state: "hidden" });
   // The line names the model that the search keeps as the menu does.
   const keeps = say("limits.withModel", { name: "Claude Code", model: "Opus" });

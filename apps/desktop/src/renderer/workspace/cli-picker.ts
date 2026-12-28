@@ -61,6 +61,9 @@ export function cliNotes(
   };
 }
 
+/** Claude Code's pointer at its own default, which is no model, so T3 Code leaves it out as well. */
+const POINTER = "claude/default";
+
 export function cliChoices(
   source: string,
   props: ModelProps,
@@ -77,7 +80,8 @@ export function cliChoices(
   ];
   const saved = favorites.flatMap((entry) => (entry.source === source ? [entry.model] : []));
   const prefix = `${cliOfSource(source) ?? ""}/`;
-  return [...new Set([...inUse, ...names.keys(), ...saved])].flatMap((value) =>
+  const offered = [...names.keys()].filter((id) => id !== POINTER);
+  return [...new Set([...inUse, ...offered, ...saved])].flatMap((value) =>
     value
       ? [
           {

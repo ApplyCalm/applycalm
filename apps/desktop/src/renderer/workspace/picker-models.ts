@@ -10,9 +10,9 @@ import { type Coloured, colourIn } from "../colour-in.ts";
 import { providerName } from "../settings/providers/provider-words.ts";
 import type { PickChoice, PickPart } from "./AgentTraits.tsx";
 import { isCodexSource, pendingPicks, sourceOf } from "./pending-picks.ts";
-import { modelRows, onAccount, ready } from "./agent-pick.ts";
+import { codexModel, onAccount } from "./agent-pick.ts";
 import { cliChoices, cliNotes, type CliPicker, cliStatus, useCliPicker } from "./cli-picker.ts";
-import { type AccountStatus, type Catalogs, useCatalogs } from "./codex-catalogs.ts";
+import { type AccountStatus, useCatalogs } from "./codex-catalogs.ts";
 import {
   directChoices,
   type DirectPicker,
@@ -25,6 +25,7 @@ import { useInMenu } from "./in-menu.ts";
 import { toolInUse } from "./tool-in-use.ts";
 import { addedTo, cliOfSource, entrySource, keyOf, onSetup, setupOf } from "./sources.ts";
 import { type FavoriteModel, useFavorites } from "./model-favorites.ts";
+import { onlyAccount, useGroups } from "./picker-groups.ts";
 import { starredGroups } from "./starred-models.ts";
 
 export interface Source {
@@ -91,9 +92,12 @@ function useSources(props: ModelProps, cli: CliPicker): Source[] {
   return sources.map((source) => ({ ...source, colour: colourIn(props, keyOf(source.id)) }));
 }
 
+/** With no model picked, the one in use is Codex's own: its row in the list, or else the first. */
+const namesModel = ({ model }: Agent, { value, own }: Item) =>
+  model === null ? value === "" || own === true : value === model;
+
 export const selected = (agent: Agent, item: Item) =>
-  item.source.id === sourceOf(agent) &&
-  (item.kind === "account" || item.value === (agent.model ?? ""));
+  item.source.id === sourceOf(agent) && (item.kind === "account" || namesModel(agent, item));
 
 export function preferred<T extends { readonly id: string }>(
   items: readonly T[],
@@ -240,10 +244,12 @@ export function useModelBrowser(
   const [tab, browse] = useState<string>();
   const picks = usePending(props);
   const holdsStar = (id: string) => favorites.entries.some((entry) => entry.source === id);
-  const active = preferred(sources, current).filter(
-    ({ id }) => everyAccount || id === current || id === tab || holdsStar(id),
-  );
-  const { catalogs, statusOf } = useCatalogs(read, active, open);
+  const inUse = ({ id }: Source) => everyAccount || id === current || id === tab || holdsStar(id);
+  const active = preferred(sources, current).filter(inUse);
+  // The only Codex account has no row of its own, so its models are the way back to it.
+  const only = onlyAccount(sources);
+  const reads = sources.filter((source) => inUse(source) || source.id === only);
+  const { catalogs, statusOf } = useCatalogs(read, preferred(reads, current), open);
   const direct = useDirectPicker(props, open, favorites.entries);
   const choices = (source: Source) => toolRows(source, props, { cli, direct }, favorites.entries);
   const groups = useInMenu(useGroups(props, sources, catalogs, choices), props, favorites.entries);
@@ -252,8 +258,9 @@ export function useModelBrowser(
   const initial = favorites.entries.length ? "favorites" : "all";
   const view =
     tab && ["all", "favorites", ...sources.map(({ id }) => id)].includes(tab) ? tab : initial;
-  const { searchGroups, shown } = visibleGroups(groups, current, active, view);
+  const { searchGroups, shown } = visibleGroups(groups, { current, only, reads, view });
   const catalog = catalogs[current] ?? "loading";
+  const notes = cliNotes(props.agent, cli);
   const check = view === "all" ? current : view;
   const visible = view === "favorites" ? saved : sources.filter(({ id }) => id === check);
   const inView = view === "all" ? sources : visible;
@@ -269,7 +276,8 @@ export function useModelBrowser(
   );
   return {
     catalog,
-    ...cliNotes(props.agent, cli),
+    ...notes,
+    modelName: notes.modelName ?? codexModel(catalog, props.agent)?.displayName,
     tool: toolInUse(props.agent, cli, direct),
     ...said,
     sources,
@@ -295,16 +303,22 @@ const withStatus = (directStatus: ViewStatus, searchDirect: ViewStatus) => ({
   searchStatus: combinedStatus(searchDirect.status, searchDirect.codex),
 });
 
+interface InView {
+  readonly current: string;
+  /** The only Codex account, whose models show beside those of another provider in use. */
+  readonly only: string | undefined;
+  readonly reads: readonly Source[];
+  readonly view: string;
+}
+
 function visibleGroups(
   groups: ReturnType<typeof useGroups>,
-  current: string,
-  active: readonly Source[],
-  view: string,
+  { current, only, reads, view }: InView,
 ) {
   const all = [
     groups.accounts,
     ...groups.models
-      .filter(({ id }) => id === current || !isCodexSource(id))
+      .filter(({ id }) => id === current || id === only || !isCodexSource(id))
       .map((group) =>
         group.id === current && isCodexSource(current) ? { ...group, label: groups.label } : group,
       ),
@@ -312,7 +326,7 @@ function visibleGroups(
   const searchGroups = [
     groups.accounts,
     ...preferred(groups.models, current, view).filter(
-      (group) => active.some(({ id }) => id === group.id) || !isCodexSource(group.id),
+      (group) => reads.some(({ id }) => id === group.id) || !isCodexSource(group.id),
     ),
   ];
   return {
@@ -322,61 +336,3 @@ function visibleGroups(
 }
 
 export type ModelBrowser = ReturnType<typeof useModelBrowser>;
-
-function useGroups(
-  props: ModelProps,
-  sources: readonly Source[],
-  catalogs: Catalogs,
-  providerChoices: (source: Source) => PickChoice[],
-) {
-  const { t } = useTranslation();
-  const choices = (source: Source): PickChoice[] => {
-    if (source.kind !== "model") return providerChoices(source);
-    const reading = catalogs[source.id] ?? "loading";
-    if (reading === "loading") return [];
-    const overview = ready(reading);
-    const model = source.id === sourceOf(props.agent) ? props.agent.model : null;
-    const { named, listed, missing } = modelRows(overview, model);
-    return [
-      {
-        value: "",
-        label:
-          named === null
-            ? t("settings.providers.modelDefault")
-            : t("settings.providers.modelDefaultNamed", { model: named }),
-      },
-      ...listed.map((item) => ({
-        value: item.id,
-        label: item.name,
-        fromCodex: true,
-        ...(item.own ? { own: true, note: t("composer.ownModel") } : {}),
-      })),
-      ...(missing === null ? [] : [{ value: missing, label: missing, fromCodex: true }]),
-    ];
-  };
-  const accounts: ItemGroup = {
-    id: "accounts",
-    label: t("composer.account"),
-    items: sources
-      .filter((source) => source.kind === "model")
-      .map((source) => ({
-        key: `account:${source.id}`,
-        source,
-        kind: "account",
-        value: source.id,
-        label: source.name,
-        typed: source.id !== "codex",
-      })),
-  };
-  const models = sources.map((source): ItemGroup => ({
-    id: source.id,
-    label: source.name,
-    items: choices(source).map((choice) => ({
-      ...choice,
-      key: `${source.id}:${choice.value}`,
-      source,
-      kind: source.kind,
-    })),
-  }));
-  return { accounts, models, label: t("composer.model") };
-}

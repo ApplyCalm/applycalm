@@ -68,7 +68,8 @@ interface RowEndProps {
 
 /** What a row says after its name: a note such as "default", and its key. */
 function RowEnd({ item, picked, starred, shortcut }: RowEndProps) {
-  const noted = item.note !== undefined && !picked;
+  // The picked row's check, a star and a note each need the room of the key in a narrow picker.
+  const full = picked || starred || item.note !== undefined;
   return (
     <>
       <Note choice={item} picked={picked} room={NOTE_ROOM} />
@@ -76,7 +77,7 @@ function RowEnd({ item, picked, starred, shortcut }: RowEndProps) {
         <kbd
           aria-hidden="true"
           data-shortcut={shortcut}
-          className={`hidden shrink-0 rounded-chip border border-line bg-surface px-1 font-sans text-meta text-ink-muted after:content-[attr(data-shortcut)] ${starred || noted ? "@min-[26rem]:inline" : KEY_ROOM}`}
+          className={`hidden shrink-0 rounded-chip border border-line bg-surface px-1 font-sans text-meta text-ink-muted after:content-[attr(data-shortcut)] ${full ? "@min-[26rem]:inline" : KEY_ROOM}`}
         />
       ) : null}
     </>

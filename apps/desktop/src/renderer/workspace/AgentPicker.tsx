@@ -23,10 +23,10 @@ import {
 import { isCodexSource, sourceOf, usePickResult } from "./pending-picks.ts";
 import { AgentList } from "./AgentList.tsx";
 import { AgentName } from "./AgentName.tsx";
-import { EffortColumn, type PickPart, SpeedSegments, wrapTab } from "./AgentTraits.tsx";
+import { EffortColumn, type PickPart, wrapTab } from "./AgentTraits.tsx";
 import { AntigravityMark, ClaudeMark, CodexMark, GrokMark, KiroMark } from "./ProviderMark.tsx";
 import type { Marks } from "./ProviderRail.tsx";
-import { PickerNotice } from "./PickerNotice.tsx";
+import { PickerFoot } from "./PickerFoot.tsx";
 import { useMarkFits } from "./mark-room.ts";
 import { useAsked } from "./menu-ask.ts";
 import { agentTraits, agentWords, pickedEffort, ready } from "./agent-pick.ts";
@@ -139,24 +139,6 @@ function usePickerKeys(keys: PickerKeys) {
 }
 
 /**
- * Keep the search box and provider buttons still as a search or tab narrows the list.
- */
-function usePickerSearch(popup: RefObject<HTMLDivElement | null>) {
-  const search = useSearch();
-  const [height, setHeight] = useState<number | null>(null);
-  const setQuery = (next: string) => {
-    // offsetHeight rounds to a whole pixel, which would still move the box half of one.
-    setHeight(popup.current?.getBoundingClientRect().height ?? null);
-    search.setQuery(next);
-  };
-  const setOpen = (next: boolean) => {
-    if (!next) setHeight(null);
-    search.setOpen(next);
-  };
-  return { ...search, setQuery, setOpen, height };
-}
-
-/**
  * Gives the focus to the levels of a picked model once the agent has it, as T3 Code's focusEffort.
  * The app takes a pick a moment later, and until then the column holds the old model's levels.
  */
@@ -230,8 +212,13 @@ function PickerButton(props: ButtonProps) {
   const unset = none ?? props.gone;
   const own = providerOf(agent);
   const setup = addedTo(added, own).find(({ id }) => id === agent.account);
+  const overview = ready(catalog);
+  // With no model picked, the button names the one Codex runs, as the list ticks its row.
   const words = onCodex
-    ? agentWords(agent, added.accounts, ready(catalog))
+    ? {
+        ...agentWords(agent, added.accounts, overview),
+        model: agent.model ?? overview?.ownModel ?? null,
+      }
     : { ...agent, name: setup?.name ?? null };
   const provider = providerName(t, own);
   const needsProvider =
@@ -276,7 +263,6 @@ interface PopupProps {
   readonly choices: Omit<ChoicesProps, "searchRef">;
   readonly trigger: RefObject<HTMLButtonElement | null>;
   readonly popupRef: RefObject<HTMLDivElement | null>;
-  readonly height: number | null;
 }
 
 /**
@@ -285,43 +271,61 @@ interface PopupProps {
  */
 const OVER_BOX = {
   side: "top",
+  offset: 0,
   gap: "mb-1",
   collisionAvoidance: { align: "shift", fallbackAxisSide: "none" },
 } as const;
-/** In a dialog the picker opens downwards, and covers its own field where its list needs the room. */
-const IN_DIALOG = {
+/** As a field it opens under its button, or over it with more room there, and never covers it. */
+const AT_FIELD = {
   side: "bottom",
-  gap: "mt-1",
-  collisionAvoidance: { side: "shift", align: "shift", fallbackAxisSide: "none" },
+  offset: 4,
+  gap: "",
+  collisionAvoidance: { side: "flip", align: "shift", fallbackAxisSide: "none" },
 } as const;
+
+/** The box the picker is a part of, or its own button where it stands alone. */
+const boxOf = (trigger: HTMLElement | null) =>
+  trigger?.closest("form, [data-part=agent-field]") ?? trigger;
+
+/** The picker's height with its gaps, which holds T3 Code's 346 px of list over a usual foot. */
+const ROOM = 488;
+
+/** Scrolls the page until its box is at the top, where neither side of it has room for the picker. */
+function makeRoom(box: Element | null): void {
+  if (box === null) return;
+  const { top, bottom } = box.getBoundingClientRect();
+  if (Math.max(top, innerHeight - bottom) < ROOM) box.scrollIntoView({ block: "start" });
+}
 
 /**
  * The open picker, over the message box. The page waits inert behind it, as behind a dialog
  * (Question 82), and the search box has the keys when it opens.
  */
-function PickerPopup({ name, choices, trigger, popupRef, height }: PopupProps) {
+function PickerPopup({ name, choices, trigger, popupRef }: PopupProps) {
   const { t } = useTranslation();
   const searchRef = useRef<HTMLInputElement>(null);
-  const place = choices.applies === undefined ? OVER_BOX : IN_DIALOG;
+  const place = choices.applies === undefined ? OVER_BOX : AT_FIELD;
   const { hold, release } = useInertBehind();
   // One ref for the popup's life, so the page behind does not turn live and inert at each render.
   const attach = useCallback(
     (shown: HTMLDivElement | null) => {
       popupRef.current = shown;
+      if (shown !== null && place === AT_FIELD) makeRoom(boxOf(trigger.current));
       const letGo = hold(shown);
       return () => {
         popupRef.current = null;
         letGo?.();
       };
     },
-    [hold, popupRef],
+    [hold, popupRef, place, trigger],
   );
   return (
     <Popover.Portal container={document.body}>
       <Popover.Positioner
-        anchor={() => trigger.current?.closest("form, [data-part=agent-field]") ?? trigger.current}
+        anchor={() => boxOf(trigger.current)}
         align="end"
         side={place.side}
+        sideOffset={place.offset}
         collisionAvoidance={place.collisionAvoidance}
         className="z-60"
       >
@@ -336,10 +340,7 @@ function PickerPopup({ name, choices, trigger, popupRef, height }: PopupProps) {
             release();
             return true;
           }}
-          style={
-            height === null ? undefined : { minHeight: `min(${height}px, var(--available-height))` }
-          }
-          className={`@container ${place.gap} flex max-h-(--available-height) w-(--anchor-width) flex-col overflow-hidden rounded-card border border-line bg-raised text-ink shadow-menu outline-none`}
+          className={`@container ${place.gap} flex h-120 max-h-(--available-height) w-(--anchor-width) flex-col overflow-hidden rounded-card border border-line bg-raised text-ink shadow-menu outline-none`}
         >
           <AgentChoices {...choices} searchRef={searchRef} />
         </Popover.Popup>
@@ -356,7 +357,7 @@ export function AgentPicker(props: AgentPickerProps) {
   const { agent, readCatalog, onPick, name, none, gone, modelFirst, applies, starts } = props;
   const popup = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
-  const search = usePickerSearch(popup);
+  const search = useSearch();
   const browser = useModelBrowser(props, readCatalog, search.open);
   const levels = useLevelsAfterPick(agent, popup);
   const keys = usePickerKeys({
@@ -406,7 +407,6 @@ export function AgentPicker(props: AgentPickerProps) {
         }}
         trigger={trigger}
         popupRef={popup}
-        height={search.height}
       />
     </Popover.Root>
   );
@@ -417,7 +417,6 @@ export function AgentPicker(props: AgentPickerProps) {
  * in a column beside the models, and its speed in the foot, over the note.
  */
 function AgentChoices(input: ChoicesProps) {
-  const { t } = useTranslation();
   const { onPick, failed } = usePickResult(input.onPick);
   const props = { ...input, onPick };
   const onCodex = isCodexSource(sourceOf(props.agent));
@@ -427,7 +426,7 @@ function AgentChoices(input: ChoicesProps) {
   const speed = overview === undefined || unset ? null : agentTraits(overview, props.agent).speed;
   return (
     <>
-      {/* In a short window each column scrolls, and the foot stays in sight. */}
+      {/* The foot takes what it needs and each column scrolls, so a pick or a search moves nothing. */}
       <div className="flex min-h-0 flex-1">
         <AgentList {...props} />
         {unset ? null : tool && used ? (
@@ -443,23 +442,11 @@ function AgentChoices(input: ChoicesProps) {
           <EffortColumn
             row={pickedEffort(overview, props.agent)}
             onPick={props.onPick}
-            model={
-              overview?.models.find(
-                (model) => model.id === (props.agent.model ?? overview.ownModel),
-              )?.displayName
-            }
+            model={props.browser.modelName}
           />
         )}
       </div>
-      <div className="flex shrink-0 flex-col gap-1 border-t border-line bg-sunken p-1">
-        {speed === null ? null : <SpeedSegments row={speed} onPick={props.onPick} />}
-        {failed ? (
-          <p role="alert" className="px-2 text-small text-danger">
-            {failed === "gone" ? t("composer.pickGone") : t("settings.saveFailed")}
-          </p>
-        ) : null}
-        <PickerNotice {...props} />
-      </div>
+      <PickerFoot {...props} speed={speed} failed={failed} />
     </>
   );
 }

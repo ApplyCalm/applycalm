@@ -288,7 +288,8 @@
         "medium": "Medium",
         "high": "High",
         "xhigh": "Extra high",
-        "max": "Max"
+        "max": "Max",
+        "persistent": "Persistent"
       },
       "speed": {
         "standard": "Standard",
@@ -2522,7 +2523,7 @@
       "long": "You can write up to {{max}} characters"
     },
     "agent": "Agent",
-    "ownCodex": "Your Codex",
+    "ownCodex": "Codex",
     "removedAccount": "Removed account",
     "account": "Account",
     "model": "Model",
@@ -2555,6 +2556,7 @@
     "nextTurn": "A model you pick also starts new applications and CV imports. Here it applies from the agent's next turn.",
     "searchesKeep": "A job search with its own agent keeps that one.",
     "codexMissing": "ApplyCalm can’t find Codex on this computer.",
+    "pickDone": "Done",
     "pickGone": "Nothing changed, because that choice is no longer offered. Choose again."
   },
   "side": {

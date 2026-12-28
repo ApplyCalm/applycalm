@@ -31,6 +31,25 @@ interface AgentListProps {
   readonly onClose: () => void;
 }
 
+/**
+ * Brings the picked row into sight once the list is read, as the models of another provider may
+ * stand over it. The model's row comes after its account's.
+ */
+function usePickedInSight(status: ModelBrowser["status"]) {
+  const list = useRef<HTMLDivElement>(null);
+  const reading = status === "loading";
+  useEffect(() => {
+    if (reading) return undefined;
+    // The picker has its place and its height a frame after it opens.
+    const frame = requestAnimationFrame(() => {
+      const picked = list.current?.querySelectorAll("[role=option][aria-selected=true]");
+      [...(picked ?? [])].at(-1)?.scrollIntoView({ block: "nearest" });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [reading]);
+  return list;
+}
+
 /** What a pick of an item does: the agent takes it, and the picker stays open. */
 function usePick(props: AgentListProps) {
   const latest = useRef<{ view: string; query: string } | undefined>(undefined);
@@ -56,7 +75,9 @@ function usePick(props: AgentListProps) {
       (browser.view !== "favorites" || !browser.favorites.has(favoriteOf(item)))
     )
       browser.browse(item.source.id);
-    if (item.kind !== "account") props.onModelPicked(item.value || null, setupOf(item.source.id));
+    // Codex's own model stays unnamed when it is picked again.
+    const model = selected(props.agent, item) ? props.agent.model : item.value || null;
+    if (item.kind !== "account") props.onModelPicked(model, setupOf(item.source.id));
   };
   return (item: Item | undefined) => {
     if (item && !item.unavailable) void choose(item);
@@ -272,6 +293,7 @@ export function AgentList(props: AgentListProps) {
     props.searchRef,
   );
   const pick = usePick(props);
+  const rows = usePickedInSight(browser.status);
   const select = (id: string) => {
     browser.browse(id);
     props.search.setQuery("");
@@ -303,6 +325,7 @@ export function AgentList(props: AgentListProps) {
         filter={null}
       >
         <div
+          ref={rows}
           data-part="agent-models"
           onKeyDownCapture={(event) => searchKeys(event, props.onClose)}
           className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto p-1"

@@ -50,7 +50,7 @@ export function PickerNotice({ browser, agent, search, applies, starts }: Notice
   const { tool } = browser;
   const retired = lostLevel(tool?.model?.reasoningEfforts, agent.effort ?? undefined);
   return (
-    <div className="px-2 py-1 text-meta text-ink-muted">
+    <div className="px-2 text-meta text-ink-muted">
       {retired ? <p role="alert">{t("settings.providers.effortRetired")}</p> : null}
       <p>
         {applies ?? starts ?? t("composer.nextTurn")}
