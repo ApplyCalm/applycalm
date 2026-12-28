@@ -7,7 +7,7 @@
 In work:
 
 - The release run on `main`. It publishes nothing. The first one, of 2026-12-28, has found two old tests so far, which #564 repaired. Next: read the second one and repair what fails there, one pull request at a time.
-- Read-only boxes (`fix/read-only-boxes`): one that opens with the focus is filled, and one that only a calendar fills is named to the person at once. After it: pick a day in the calendar a page draws (Next 1193).
+- Read-only boxes (`fix/read-only-boxes`): one that opens with the focus is filled, and one that only a calendar fills is named to the person when the agent hands over. After it: pick a day in the calendar a page draws (Next 1193).
 
 After it come the open boxes of the roadmap that need nothing from the owner.
 
@@ -35,6 +35,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-28 A read-only box that holds an answer already, a list that loads its choices as it opens and a page that goes away as its box is reached each wait for the person as any typing does, and a page that only asks for days is no longer taken for a form, all from the council's second look at #565.
 - 2026-12-28 Going to a read-only box is a step of its own: what the page sends for it waits for the person, the guard judges the box again once it opens, and nothing is typed while a form waits. The council found the first version sent, typed and hung there.
 - 2026-12-28 Fill a box that is read-only until it has the focus, and name one that only a calendar fills to the person at once, where the agent used to wait five seconds and hear only of a timeout.
 - 2026-12-28 The test of a search that ends early waits for the profile's wishes before it opens a site, and the restart test checks again that Stop is gone, both from the council's second look at #564.
@@ -64,4 +65,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-28 One odd field in an employer's public list costs a job that field alone, and a text whose script never ends is read as fast as any other. A second press on the undo of a follow changes nothing.
 - 2026-12-28 Find jobs compares the new jobs of the employers the person follows in a list of their own, at one press that asks whose and says who gets them. A no or a start there and on the employers' page is one thing, and a row can follow its employer (Next 1170).
 - 2026-12-28 ApplyCalm tells the same question of several forms by its words, its kind of field, its choices and its language, in 39 languages, and never joins one about the job, the employer, a place, a date or who the person is.
-- 2026-12-28 A shared answer on Your turn stays on its card until every form it is for has an answer, and the card, Send and Try again all go by what stands there. No Try again stands for an application that was put aside.

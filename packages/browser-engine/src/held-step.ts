@@ -290,6 +290,10 @@ const both = (one: FormAnswers | null, other: FormAnswers | null): FormAnswers |
     values: [...one.values, ...other.values],
   };
 
+/** What tells of either of two forms, where one or none may have all it requires. */
+const either = (one: FormAnswers | null | undefined, other: FormAnswers | null | undefined) =>
+  one === undefined ? other : other === undefined ? one : both(one, other);
+
 /** Whether `field` holds `text`, also when it can't be read. */
 const mayHold = (field: ElementHandle, text: string): Promise<boolean> =>
   field.inputValue({ timeout: HEARD_MS }).then(
@@ -327,7 +331,7 @@ export async function typedChange<A>(
       throw cause;
     }
   };
-  const file = last === undefined ? own : own === undefined ? last : both(last, own);
+  const file = either(last, own);
   if (file !== undefined) return heldChange(field, working, types, async () => wholeOn(page, file));
   working.stillAtWork();
   return asAgent(page, types);
@@ -335,7 +339,8 @@ export async function typedChange<A>(
 
 /**
  * Runs `move`, which gives `field` the focus or takes it with no text typed, as `typedChange` runs the
- * typing of `text` there: a page may send its form for either once it has all it requires.
+ * typing of `text` there: a page may send its form for either once it has all it requires, as it
+ * stands or with that text.
  */
 export async function focusChange<A>(
   field: ElementHandle,
@@ -344,7 +349,7 @@ export async function focusChange<A>(
   move: () => Promise<A>,
 ): Promise<A> {
   const { page } = working;
-  const file = wholeOf(await formRead(field, text));
+  const file = either(wholeOf(await formRead(field, null)), wholeOf(await formRead(field, text)));
   if (file !== undefined) return heldChange(field, working, move, async () => wholeOn(page, file));
   working.stillAtWork();
   return asAgent(page, move);

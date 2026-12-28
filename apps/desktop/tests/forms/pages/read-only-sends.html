@@ -16,6 +16,33 @@
         <label>Cake name <input name="cake_name" value="Mira Haddad" required /></label>
         <label>Cake day <input name="cake_day" readonly /></label>
       </form>
+      <form data-sends="opened" data-hears="focusin" method="post" action="/applications">
+        <label>Jam name <input name="jam_name" value="Mira Haddad" required /></label>
+        <label>Jam day <input name="jam_day" readonly data-opens="text" /></label>
+      </form>
+      <form data-sends="cleared" data-hears="focusin" method="post" action="/applications">
+        <label>Egg name <input name="egg_name" value="Mira Haddad" required /></label>
+        <label>Egg day <input name="egg_day" value="Monday" readonly required /></label>
+      </form>
+      <form data-sends="leaves" data-hears="focusin" method="post" action="/applications">
+        <label>Honey name <input name="honey_name" value="Mira Haddad" required /></label>
+        <label>Honey day <input name="honey_day" readonly /></label>
+      </form>
+      <!-- Its list loads its options from the address that its whole form goes to. -->
+      <form data-sends="shared" data-hears="change" method="post" action="/applications">
+        <label
+          >Loaf kind <input name="loaf_kind" role="combobox" readonly data-asks="shared"
+        /></label>
+        <label><input type="checkbox" name="loaf_yes" required /> Loaf agreed</label>
+      </form>
+      <!-- It is never whole, and asks its site something as its box is reached. -->
+      <form method="post" action="/applications">
+        <label>Roll name <input name="roll_name" /></label>
+        <label>Roll town <input name="roll_town" required /></label>
+        <label
+          >Roll day <input name="roll_day" readonly data-opens="text" data-asks="days"
+        /></label>
+      </form>
       <form data-sends="gone" data-hears="focusout" method="post" action="/applications">
         <label>Pie name <input name="pie_name" value="Mira Haddad" required /></label>
         <label>Pie day <input name="pie_day" readonly /></label>
@@ -39,12 +66,19 @@
         const { sends } = form?.dataset ?? {};
         if (sends === undefined || form.dataset.hears !== type || !whole(form)) return;
         // A box the page has gone to shows no day, and the form goes without one.
-        if (["reached", "gone"].includes(sends) && !target.readOnly) return;
+        if (["reached", "gone", "opened", "leaves"].includes(sends) && target.name.endsWith("name"))
+          return;
         const body = new FormData(form);
-        if (sends === "moves") location.assign(`/links?${new URLSearchParams(body)}`);
+        if (["moves", "leaves"].includes(sends))
+          location.assign(`/links?${new URLSearchParams(body)}`);
         else void fetch(`/typed/${sends}`, { method: "POST", body }).catch(() => undefined);
       };
       for (const type of ["change", "focusin", "focusout"]) document.addEventListener(type, hears);
+      for (const box of document.querySelectorAll("[data-asks]"))
+        box.addEventListener("focus", () => {
+          const body = JSON.stringify({ asks: box.name });
+          void fetch(`/typed/${box.dataset.asks}`, { method: "POST", body }).catch(() => undefined);
+        });
       for (const box of document.querySelectorAll("[data-opens]"))
         box.addEventListener("focus", () => {
           box.type = box.dataset.opens;
