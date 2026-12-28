@@ -75,8 +75,9 @@ for (const [language, appearance] of [
         assert.equal(await card.getByRole("alert").count(), 0);
         await card.getByRole("button", { name: say("site.confirm") }).click();
         await shown(page.getByText(say("run.ended.noCv")), { timeout: STEP_MS });
-        const add = page.locator("[data-part=run-fixes]").getByRole("link");
-        assert.deepEqual(await add.allTextContents(), [say("cvs.add")]);
+        const ways = page.locator("[data-part=run-fixes]").getByRole("link");
+        assert.deepEqual(await ways.allTextContents(), [say("cvs.add"), say("cvBuild.build")]);
+        const add = ways.first();
         await add.scrollIntoViewIfNeeded();
         await page.screenshot({ path: join(shots, `${name}-no-cv.png`) });
         await add.click();

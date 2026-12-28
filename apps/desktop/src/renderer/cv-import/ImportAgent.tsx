@@ -23,22 +23,26 @@ export function useImportPick(state: SettingsState) {
 interface ImportAgentProps {
   readonly state: SettingsState;
   readonly onPick: PickPart;
+  /** What it does on another page than the import's, and what a pick there means. */
+  readonly name?: string;
+  readonly applies?: string;
 }
 
 /** The agent that reads the CVs, which the person can change before they press Read my CVs. */
-export function ImportAgent({ state, onPick }: ImportAgentProps) {
+export function ImportAgent({ state, onPick, ...own }: ImportAgentProps) {
   const { t } = useTranslation();
+  const { name = t("import.agent"), applies = t("import.agentApplies") } = own;
   return (
     <div data-part="agent-field" className="flex flex-col gap-2">
       {/* The picker's own button says the same to a screen reader. */}
       <p aria-hidden="true" className="text-small font-medium">
-        {t("import.agent")}
+        {name}
       </p>
       <SettingsAgentPicker
         agent={defaultAgent(state.settings)}
         settings={state.settings}
-        name={t("import.agent")}
-        applies={t("import.agentApplies")}
+        name={name}
+        applies={applies}
         onPick={onPick}
       />
     </div>

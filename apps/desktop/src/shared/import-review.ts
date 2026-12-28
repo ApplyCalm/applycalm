@@ -11,9 +11,14 @@ export const ReviewCvSchema = Schema.Struct({
   language: Schema.String,
   name: Schema.String,
   title: Schema.String,
+  /** For a CV built with the agent, the summary it gets. An import's shows on the CV's page. */
+  summary: Schema.optionalKey(Schema.String),
 });
 
-/** A contact fact the files, or the files and My profile, give differently. */
+/**
+ * A contact fact the files, or the files and My profile, give differently. For a CV built with the
+ * agent it is each new one, which an empty choice leaves out.
+ */
 export const ContactChoiceSchema = Schema.Struct({
   field: Schema.Literals(["fullName", "email", "phone", "location"]),
   choices: Schema.Array(Schema.String),
@@ -53,6 +58,8 @@ export const ImportReviewSchema = Schema.Struct({
   newSkills: Schema.Array(Schema.String),
   /** No file and no profile gives the person's name, so the review asks for it. */
   nameMissing: Schema.Boolean,
+  /** For a CV built with the agent, what it gave that the page or the answers don't say. */
+  unsaid: Schema.optionalKey(Schema.Array(Schema.String)),
 });
 export type ImportReview = typeof ImportReviewSchema.Type;
 
@@ -151,6 +158,8 @@ export const SavedSchema = Schema.Struct({
   application: Schema.optionalKey(Schema.Int),
   /** The search of Find jobs the CV was added from, or null for the start of Find jobs. */
   find: Schema.optionalKey(Schema.NullOr(Schema.Int)),
+  /** The CV is built with the agent, which goes on with it. */
+  build: Schema.optionalKey(Schema.Literal(true)),
 });
 export type Saved = typeof SavedSchema.Type;
 

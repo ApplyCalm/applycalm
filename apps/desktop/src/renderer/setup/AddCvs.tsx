@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { BuildLink } from "../cv-build/BuildLink.tsx";
 import type { ImportParts } from "../cv-import/ImportPage.tsx";
 import { ImportScreen } from "../cv-import/ImportScreen.tsx";
 import type { SettingsState } from "../use-settings.ts";
@@ -16,6 +17,12 @@ export function AddCvs({ state, onNext }: AddCvsProps) {
   const around = ({ action, body }: ImportParts) => (
     <>
       {body}
+      {action === null ? (
+        <div className="flex flex-col items-start gap-3">
+          <p className="text-body">{t("cvBuild.offerCv")}</p>
+          <BuildLink />
+        </div>
+      ) : null}
       <StepActions onSkip={onNext}>{action}</StepActions>
     </>
   );

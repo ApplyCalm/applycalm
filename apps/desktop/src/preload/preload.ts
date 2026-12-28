@@ -72,6 +72,7 @@ import { parseMatchedIds, parseThreadStates } from "../shared/threads.ts";
 import { parseBackupChoice } from "../shared/backup.ts";
 import { agentCalls } from "./agent-calls.ts";
 import { cvChoiceCalls } from "./cv-choice.ts";
+import { buildCalls } from "./cv-build.ts";
 import { importCalls } from "./cv-import.ts";
 import { formCalls } from "./form-calls.ts";
 import { findBridge } from "./find-jobs.ts";
@@ -88,6 +89,7 @@ const bridge: ApplyCalmBridge & FollowUpBridge & ScoutBridge = {
   ...agentCalls,
   ...cvChoiceCalls,
   ...importCalls,
+  ...buildCalls,
   ...profilesBridge,
   ...providerCalls,
   ...tabPictureCalls,

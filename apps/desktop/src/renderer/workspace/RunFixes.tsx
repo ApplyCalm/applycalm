@@ -4,6 +4,7 @@ import { Bot, Download, FilePlus, Settings, SquarePen, UserRound } from "lucide-
 import { type ReactNode, useContext } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@applycalm/ui";
+import { BuildLink } from "../cv-build/BuildLink.tsx";
 import { importFrom } from "../cv-import/import-route.ts";
 import { PageAddressContext } from "../frame/page-address.ts";
 import { providerName } from "../settings/providers/provider-words.ts";
@@ -43,7 +44,12 @@ function FixButton({ fix, off, picker }: FixButtonProps) {
   const address = useContext(PageAddressContext);
   if (fix.kind === "addCv") {
     const to = importFrom(address.current());
-    return <PageLink kind="main" size="usual" icon={FilePlus} to={to} words={t("cvs.add")} />;
+    return (
+      <>
+        <PageLink kind="main" size="usual" icon={FilePlus} to={to} words={t("cvs.add")} />
+        <BuildLink />
+      </>
+    );
   }
   if (fix.kind === "profile") return <ProfileLink />;
   if (fix.kind === "newJob")

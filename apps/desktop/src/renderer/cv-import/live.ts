@@ -19,12 +19,18 @@ import type { ImportFile, ImportView } from "./view.ts";
 
 const KINDS = { pdf: "PDF", docx: "DOCX" } as const;
 
+/** What the row is: a file of a kind, or what a CV built with the agent is made from. */
+function kindOf({ kind }: CvFileRow): Pick<ImportFile, "kind" | "given"> {
+  if (kind === undefined) return {};
+  return kind === "page" || kind === "answers" ? { given: kind } : { kind: KINDS[kind] };
+}
+
 /** The files as the page shows them. While the agent runs, each file read is being sorted. */
 export function filesOf(rows: readonly CvFileRow[], running: boolean): ImportFile[] {
   return rows.map((row) => ({
     id: row.id,
     name: row.name,
-    ...(row.kind === undefined ? {} : { kind: KINDS[row.kind] }),
+    ...kindOf(row),
     ...(row.size === null ? {} : { kilobytes: Math.ceil(row.size / 1024) }),
     state: running && row.state === "read" ? "sorting" : row.state,
   }));
@@ -66,7 +72,8 @@ export function viewOf({ files: rows, phase, opening, stopping }: ImportState): 
     return files.length === 0 ? { step: "choose", ...more } : { step: "ready", files, ...more };
   }
   const { id, review, values, saveFailed, saving } = phase;
-  const given = new Set(rows.map(({ name }) => name));
+  const from = files.find(({ given }) => given !== undefined)?.given;
+  const given = new Set(from === undefined ? rows.map(({ name }) => name) : []);
   for (const { file } of review.cvs) given.delete(file);
   return {
     step: "review",
@@ -74,6 +81,7 @@ export function viewOf({ files: rows, phase, opening, stopping }: ImportState): 
     review,
     values,
     leftOut: [...given],
+    ...(from === undefined ? {} : { given: from }),
     ...(saveFailed ? { saveFailed: true } : {}),
     ...(saving ? { saving: true } : {}),
   };
@@ -172,9 +180,10 @@ export function readSave(review: ImportReview, get: Fields): SaveRead {
   );
   if (problems.length > 0) return { problems: Object.fromEntries(problems) };
   const contact = Object.fromEntries([
-    ...review.contact.flatMap(({ field }) => {
+    ...review.contact.flatMap(({ field, choices }) => {
       const chosen = get(FIELD.contact(field));
-      return chosen === "" ? [] : [[field, chosen]];
+      // An empty choice, where the review offers one, leaves the fact out.
+      return chosen === "" && !choices.includes("") ? [] : [[field, chosen]];
     }),
     ...(review.nameMissing ? [["fullName", fullName]] : []),
   ]);

@@ -3,6 +3,7 @@ import { type ReactNode, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { CvTemplate } from "@applycalm/resume-engine/templates";
 import { AppFrame } from "../frame/AppFrame.tsx";
+import { BuildLink } from "../cv-build/BuildLink.tsx";
 import { ImportUnderWay } from "../cv-import/ImportUnderWay.tsx";
 import { useFrameData } from "../frame/frame-data.ts";
 import { count, dayMonth, isolated, sinceShort } from "../format.ts";
@@ -226,7 +227,11 @@ function NoCvs() {
         {cvImport ? (
           <ImportUnderWay status={cvImport} />
         ) : (
-          <p className="text-body text-ink-muted">{t("cvs.none")}</p>
+          <>
+            <p className="text-body text-ink-muted">{t("cvs.none")}</p>
+            <p className="text-body">{t("cvBuild.offerCv")}</p>
+            <BuildLink kind="main" />
+          </>
         )}
       </div>
     </div>
@@ -259,9 +264,11 @@ export function Cvs({ route, view, readAgain, now, state, ...actions }: CvsProps
     <AppFrame screen={route} current="cv" state={state}>
       <div className="flex min-w-0 flex-1 flex-col">
         <PageHeader title={t("frame.cv")}>
+          {/* With no CV yet, or one under way, the page's own button leads there. */}
+          {cvImport || view?.open === undefined ? null : <BuildLink />}
           <Button
             // An import under way comes first, and its own button on the page leads to it.
-            kind={cvImport ? "quiet" : "main"}
+            kind={cvImport || view?.open === undefined ? "quiet" : "main"}
             icon={Plus}
             onClick={() => {
               location.hash = `${base}cv/import`;

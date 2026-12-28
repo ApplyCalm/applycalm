@@ -16,11 +16,16 @@ export type ReadState =
   | "tooMany"
   | "added";
 
+/** What a CV built with the agent is made from, in the place of files. */
+export type GivenKind = "page" | "answers";
+
 export interface ImportFile {
   readonly id: string;
   readonly name: string;
   /** Left out for a file that is neither. */
   readonly kind?: "PDF" | "DOCX";
+  /** The person's page or their answers, which are no file. */
+  readonly given?: GivenKind;
   /** Left out for a file that never opened. */
   readonly kilobytes?: number;
   readonly state: ReadState;
@@ -83,6 +88,7 @@ export type ImportView =
       readonly values: Readonly<Record<string, string>>;
       /** The names of the files no CV came from. */
       readonly leftOut: readonly string[];
+      readonly given?: GivenKind;
       /** Save failed, and what the person changed is still on the page. */
       readonly saveFailed?: true;
       /** Save is under way, so nothing may change the review or set it aside. */

@@ -101,7 +101,9 @@ export function importSign(
 ): NavigationSign | undefined {
   if (!status) return undefined;
   if (status === "reading") return { kind: "works", words: t("frame.signs.importReads") };
-  return { kind: "count", count: count(1, locale), words: t("frame.signs.importWaits") };
+  if (status === "asking") return { kind: "works", words: t("cvBuild.signAsking") };
+  const words = status === "build" ? t("cvBuild.signBuild") : t("frame.signs.importWaits");
+  return { kind: "count", count: count(1, locale), words };
 }
 
 /** Both of two things that wait on the person, in words, or the one there is. */

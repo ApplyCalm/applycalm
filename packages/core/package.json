@@ -6,6 +6,7 @@
   "type": "module",
   "exports": {
     "./cvs": "./src/cvs.ts",
+    "./cv-drafts": "./src/cv-drafts.ts",
     "./approved-files": "./src/approved-files.ts",
     "./cv-originals": "./src/cv-originals.ts",
     "./cv-seen": "./src/cv-seen.ts",

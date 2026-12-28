@@ -8,7 +8,7 @@ import {
   sendOriginal,
   withOriginals,
 } from "@applycalm/core/cv-originals";
-import { addCv } from "@applycalm/core/cvs";
+import { addCv, listCvs, updateCv } from "@applycalm/core/cvs";
 import {
   addEntry,
   type Entry,
@@ -26,7 +26,8 @@ import type {
 import { Data, Effect } from "effect";
 import type { ImportSave } from "../shared/import-review.ts";
 import { heldAs, type ImportJob, jobsOf, same } from "./cv-import-jobs.ts";
-import { CONTACT_FIELDS, reviewOf } from "./cv-import-review.ts";
+import { joinedBy } from "./cv-given.ts";
+import { CONTACT_FIELDS, type Given, reviewOf } from "./cv-import-review.ts";
 
 /** The page sent a choice, an entry or a file the review did not offer. Nothing is saved. */
 export class ChoiceRefused extends Data.TaggedError("ChoiceRefused")<{ readonly what: string }> {}
@@ -66,12 +67,17 @@ function mergedProfile(
   proposal: ImportProposal,
   chosen: ImportSave["contact"],
 ) {
-  const given = (field: keyof ImportSave["contact"]) =>
-    chosen[field]?.trim() ??
-    [before?.[field], ...proposal.cvs.map((cv) => cv.contact[field])].find((value) =>
-      value?.trim(),
-    ) ??
-    null;
+  const given = (field: keyof ImportSave["contact"]) => {
+    // The person left it out, which only the review of a CV built with the agent offers.
+    if (chosen[field]?.trim() === "") return before?.[field] ?? null;
+    return (
+      chosen[field]?.trim() ??
+      [before?.[field], ...proposal.cvs.map((cv) => cv.contact[field])].find((value) =>
+        value?.trim(),
+      ) ??
+      null
+    );
+  };
   const fullName = given("fullName");
   if (fullName === null) return Effect.fail(new NoName());
   const links = [...(before?.links ?? []), ...proposal.cvs.flatMap((cv) => cv.contact.links)];
@@ -143,7 +149,21 @@ const saveEntries = (proposal: ImportProposal, input: ImportSave, held: StoredEn
 export interface Originals {
   readonly folder: string;
   readonly files: readonly GivenCvFile[];
+  /** What a CV built with the agent was made from, in the place of files. */
+  readonly given?: Given | undefined;
 }
+
+/** Shows the new entries of `ids` at the end of CV `cv`, or nothing once the person removed it. */
+const joinCv = (cv: number, ids: ReadonlyMap<string, number>, held: readonly StoredEntry[]) =>
+  Effect.gen(function* () {
+    const saved = (yield* listCvs).find(({ id }) => id === cv);
+    if (saved === undefined) return [];
+    const { id, lastUsedAt: _used, updatedAt: _updated, ...rest } = saved;
+    const before = new Set([...rest.entryIds, ...held.map((entry) => entry.id)]);
+    const added = [...new Set(ids.values())].filter((entry) => !before.has(entry));
+    if (added.length > 0) yield* updateCv(id, { ...rest, entryIds: [...rest.entryIds, ...added] });
+    return [id];
+  });
 
 /** Whether `read` says no contact fact other than the one `profile` holds, as an old phone. */
 const saysHeld = (read: ProposedCv, profile: Profile) =>
@@ -239,11 +259,13 @@ export const saveImport = (proposal: ImportProposal, input: ImportSave, original
     Effect.gen(function* () {
       const before = yield* loadProfile;
       const held = yield* listEntries;
-      const offered = reviewOf(proposal, before, held);
+      const offered = reviewOf(proposal, before, held, originals.given);
       yield* check(input, proposal, offered);
       const profile = yield* mergedProfile(before, proposal, input.contact);
       yield* saveFilledProfile(profile);
       const ids = yield* saveEntries(proposal, input, held);
+      const joins = joinedBy(originals.given?.source);
+      if (joins !== undefined) return yield* joinCv(joins, ids, held);
       const keptOut = new Set(held.filter((row) => !row.useInCvs).map((row) => row.id));
       const saved: number[] = [];
       for (const kept of input.cvs) {

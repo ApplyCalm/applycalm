@@ -81,6 +81,8 @@ const PAGES = {
   "jobs-ar": {},
   "jobs-drawn": {},
   "jobs-more": {},
+  "person-en": {},
+  "person-ar": {},
   "mail-us": {},
   "who-asks": {},
   "told-scheme": {},

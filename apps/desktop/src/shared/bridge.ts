@@ -16,6 +16,7 @@ import type { ErrorsBridge } from "./errors.ts";
 import type { JobLinkBridge } from "./job-link.ts";
 import type { CvFileRow, DroppedFile } from "./import.ts";
 import type { FindResult, ImportSave, SaveResult } from "./import-review.ts";
+import type { BuildBridge } from "./cv-build.ts";
 import type { ImportBridge, StartFrom } from "./import-state.ts";
 import type {
   BrowserActivity,
@@ -254,6 +255,7 @@ export interface ApplyCalmBridge
   extends
     ApprovalCalls,
     BackupBridge,
+    BuildBridge,
     CvChoiceCalls,
     AgentPicks,
     ErrorsBridge,

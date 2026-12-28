@@ -10,14 +10,16 @@ import type { FindResult, ImportReview, ImportSave, SaveResult } from "../shared
 import type { Agent } from "../shared/job.ts";
 import type { Settings } from "../shared/settings.ts";
 import type { TurnStop } from "./codex-provider.ts";
-import type { ReadCvFile } from "./cv-files.ts";
-import { reviewOf } from "./cv-import-review.ts";
+import type { ReadCvFile, ReadSource } from "./cv-files.ts";
+import { foundIn, type GivenText, givenTurn, isGiven, joinedBy } from "./cv-given.ts";
+import { type Given, reviewOf } from "./cv-import-review.ts";
 import {
   type ConfirmedProvider,
   findEntries,
   type FindOutcome,
   providerQuestion,
   reasonOf,
+  toolTurn,
   type Unfound,
 } from "./cv-import-run.ts";
 import { ChoiceRefused, NoName, saveImport } from "./cv-import-save.ts";
@@ -61,12 +63,16 @@ export interface ImportFlow {
   /** The agent of a press, taken once as the person presses and handed to the run it starts. */
   readonly agent: () => RunAgent;
   /** One run with `agent`, or none when the page named `to` or Settings name another by now. */
-  readonly find: (files: readonly ReadCvFile[], agent: RunAgent, to?: Agent) => Promise<FindResult>;
+  readonly find: (files: readonly ReadSource[], agent: RunAgent, to?: Agent) => Promise<FindResult>;
   /** Keeps the provider the last Read my CVs asked about, then finds again. */
-  readonly confirmProvider: (files: readonly ReadCvFile[], agent: RunAgent) => Promise<FindResult>;
+  readonly confirmProvider: (files: readonly ReadSource[], agent: RunAgent) => Promise<FindResult>;
   readonly save: (input: ImportSave) => Promise<FlowSaved>;
   /** What the last run found, set beside My profile as it is now, or undefined with nothing. */
   readonly review: () => Promise<ImportReview | undefined>;
+  /** What the last run found, or undefined with nothing. */
+  readonly found: () => Found | undefined;
+  /** Takes back what a run found before the app closed, for its review. */
+  readonly restore: (found: Found) => void;
   /** Whether the last run's question about a provider still holds. */
   readonly asks: () => boolean;
   /**
@@ -80,11 +86,25 @@ export interface ImportFlow {
   readonly quit: () => Promise<void>;
 }
 
+/** What a run found, with the files it read. */
+export interface Found {
+  readonly proposal: ImportProposal;
+  readonly files: readonly ReadSource[];
+  /** For a CV built with the agent, what it gave that its page or answers don't say. */
+  readonly unsaid?: readonly string[] | undefined;
+}
+
+/** The page or the answers `found` was made from, or undefined for files. */
+const givenOf = ({ files, unsaid = [] }: Found): Given | undefined => {
+  const source = files.find(isGiven);
+  return source && { source, unsaid };
+};
+
 /** What the review shows of `found`, beside what the profile holds. */
-const reviewFor = (workspace: Workspace, found: ImportProposal) =>
+const reviewFor = (workspace: Workspace, found: Found) =>
   workspace(
     Effect.gen(function* () {
-      return reviewOf(found, yield* loadProfile, yield* listEntries);
+      return reviewOf(found.proposal, yield* loadProfile, yield* listEntries, givenOf(found));
     }),
   );
 
@@ -144,19 +164,45 @@ export async function agentTurn<O extends { readonly kind: "found" }>(
   return { kind: outcome.kind, ask: { provider: outcome.provider, account, file, revision } };
 }
 
+const isFile = (source: ReadSource): source is ReadCvFile => !isGiven(source);
+
+type Sorted = Extract<FindOutcome, { readonly kind: "found" }> & Pick<Found, "unsaid">;
+
+/** The one turn on the page or the answers of a CV built with the agent. */
+async function sortGiven(
+  { workspace, runs }: ImportFlowOptions,
+  given: GivenText,
+  harness: Harness<unknown>,
+  stop: AbortSignal,
+): Promise<Sorted | Unfound> {
+  const ended = await toolTurn(givenTurn(given, await workspace(listEntries)), harness, runs, stop);
+  if (ended.kind !== "found") return ended;
+  const found = foundIn(given, ended.found, await workspace(listEntries));
+  return found === undefined ? { kind: "nothing" } : { kind: "found", ...found };
+}
+
+/** Whether a review of answers about a saved CV has nothing to show, as the profile has it all. */
+const addsNothing = (files: readonly ReadSource[], { groups, contact }: ImportReview): boolean =>
+  joinedBy(files.find(isGiven)) !== undefined && groups.length === 0 && contact.length === 0;
+
 async function readEntries(
   options: ImportFlowOptions,
   agent: RunAgent,
-  files: readonly ReadCvFile[],
+  files: readonly ReadSource[],
   { stop, ...agreed }: Agreed & { readonly stop: AbortSignal },
 ) {
-  const texts = files.map(({ name, text }) => ({ name, text }));
-  const reads = (harness: Harness<unknown>): Promise<FindOutcome> =>
-    findEntries(texts, harness, options.runs, stop);
+  const given = files.find(isGiven);
+  const texts = files.filter(isFile).map(({ name, text }) => ({ name, text }));
+  const reads = (harness: Harness<unknown>): Promise<Sorted | Unfound> =>
+    given === undefined
+      ? findEntries(texts, harness, options.runs, stop)
+      : sortGiven(options, given, harness, stop);
   const outcome = await agentTurn(options, agent, reads, agreed);
-  return outcome.kind === "found"
-    ? { ...outcome, review: await reviewFor(options.workspace, outcome.proposal) }
-    : outcome;
+  if (outcome.kind !== "found") return outcome;
+  const found: Found = { proposal: outcome.proposal, files: [...files], unsaid: outcome.unsaid };
+  const review = await reviewFor(options.workspace, found);
+  if (addsNothing(files, review)) return { kind: "nothing" } as const;
+  return { kind: "found", found, review } as const;
 }
 
 /** What a Save came to. Which files gave no CV is for the import that holds them to say. */
@@ -186,7 +232,7 @@ interface Pressed {
 /** Why `files` go to no AI, or undefined when they go to `agent`. */
 function notSent(
   options: ImportFlowOptions,
-  files: readonly ReadCvFile[],
+  files: readonly ReadSource[],
   agent: RunAgent,
   { to, confirmed }: Pressed,
 ): FindResult | undefined {
@@ -200,19 +246,20 @@ function notSent(
   return { kind: "agentChanged", now: shownAgent(now) };
 }
 
-/** What a run found, with the files it read. */
-interface Found {
-  readonly proposal: ImportProposal;
-  readonly files: readonly ReadCvFile[];
-}
+/** Whether the question `ask` still holds, if there is one. */
+const stillAsks = (options: ImportFlowOptions, ask: PendingProvider | undefined): boolean =>
+  ask !== undefined && currentQuestion(options, ask, options.agentOf(undefined));
 
 /** Saves what the person kept of `found`, and each CV's own file with it. */
 async function saveFound(
   { workspace, folder }: Pick<ImportFlowOptions, "workspace" | "folder">,
-  { proposal, files }: Found,
+  found: Found,
   input: ImportSave,
 ): Promise<FlowSaved> {
-  const originals = { folder, files: files.map((file) => ({ ...file, hasText: true })) };
+  const { proposal, files } = found;
+  const given = givenOf(found);
+  const own = files.filter(isFile).map((file) => ({ ...file, hasText: true }));
+  const originals = { folder, files: own, given };
   const saved = await workspace(Effect.result(saveImport(proposal, input, originals)));
   if (Result.isSuccess(saved)) return { kind: "saved", cvs: saved.success };
   if (saved.failure instanceof ChoiceRefused) return { kind: "refused" };
@@ -231,14 +278,11 @@ export function importFlow(options: ImportFlowOptions): ImportFlow {
     asked = undefined;
   };
 
-  /** Ends the run at work and starts the next before anything is awaited, so a Stop reaches it. */
-  const begin = (): AbortSignal => {
-    reset();
-    return runs.next();
-  };
+  // Ends the run at work and starts the next before anything is awaited, so a Stop reaches it.
+  const begin = (): AbortSignal => (reset(), runs.next());
 
   const look = async (
-    files: readonly ReadCvFile[],
+    files: readonly ReadSource[],
     agent: RunAgent,
     stop: AbortSignal,
     pressed: Pressed,
@@ -253,7 +297,7 @@ export function importFlow(options: ImportFlowOptions): ImportFlow {
       return providerQuestion(asked.provider);
     }
     if (answer.kind === "refused" || answer.kind === "nothing") return answer;
-    found = { proposal: answer.proposal, files: [...files] };
+    found = answer.found;
     return { kind: "found", review: answer.review };
   };
 
@@ -281,8 +325,10 @@ export function importFlow(options: ImportFlowOptions): ImportFlow {
     find: (files, agent, to) => runs.track(look(files, agent, begin(), { to })),
     confirmProvider,
     save,
-    review: async () => found && (await reviewFor(options.workspace, found.proposal)),
-    asks: () => asked !== undefined && currentQuestion(options, asked, options.agentOf(undefined)),
+    review: async () => found && (await reviewFor(options.workspace, found)),
+    found: () => found,
+    restore: (before) => void (found = before),
+    asks: () => stillAsks(options, asked),
     reset,
     stop: reset,
     quit: runs.quit,

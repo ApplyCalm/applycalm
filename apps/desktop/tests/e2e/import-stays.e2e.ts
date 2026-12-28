@@ -71,7 +71,10 @@ async function fromApplication(page: Page, say: Say): Promise<void> {
   const card = await siteCard(page, say, FORM);
   await card.getByRole("button", { name: say("site.confirm") }).click();
   await shown(page.getByText(say("run.ended.noCv")), { timeout: STEP_MS });
-  await page.locator("[data-part=run-fixes]").getByRole("link").click();
+  await page
+    .locator("[data-part=run-fixes]")
+    .getByRole("link", { name: say("cvs.add") })
+    .click();
   await shown(page.locator('[data-screen="cv/import/1"]'), { timeout: STEP_MS });
 }
 

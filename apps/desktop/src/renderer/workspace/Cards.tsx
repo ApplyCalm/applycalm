@@ -13,6 +13,7 @@ import {
 import { Fragment, useContext, useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { whoseWord } from "../cv-file.ts";
+import { BuildLink } from "../cv-build/BuildLink.tsx";
 import { importFrom } from "../cv-import/import-route.ts";
 import { count, isolated } from "../format.ts";
 import { PageAddressContext } from "../frame/page-address.ts";
@@ -109,14 +110,17 @@ function ProposedGone({ name, left }: { readonly name: string; readonly left: nu
   return (
     <div className="mt-1 flex flex-col items-start gap-2">
       <p className="text-body">{t("fit.noneLeft", { cv })}</p>
-      <Button
-        icon={Plus}
-        onClick={() => {
-          location.hash = importFrom(address.current());
-        }}
-      >
-        {t("cvs.add")}
-      </Button>
+      <div className="flex flex-wrap gap-2">
+        <Button
+          icon={Plus}
+          onClick={() => {
+            location.hash = importFrom(address.current());
+          }}
+        >
+          {t("cvs.add")}
+        </Button>
+        <BuildLink />
+      </div>
     </div>
   );
 }

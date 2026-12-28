@@ -165,7 +165,7 @@ const joined = (line: string): string => line.replaceAll(/\s*[\r\n]\s*/g, " ").t
  * The proposal with every bullet on one line. A file wraps a long line, and the agent may copy the
  * break with it, which My profile's form would read as two bullets and renumber the ones below.
  */
-function onOneLine(proposal: ImportProposal): ImportProposal {
+export function onOneLine(proposal: ImportProposal): ImportProposal {
   const entries = proposal.entries.map((entry) => ({
     ...entry,
     bullets: entry.bullets.map(joined).filter((line) => line !== ""),

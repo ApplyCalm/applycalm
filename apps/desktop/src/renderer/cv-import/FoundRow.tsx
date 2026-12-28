@@ -7,7 +7,10 @@ import { Button, CheckboxField, ContentText, Icon, PAGE_ICON, TextField } from "
 import { FIELD } from "../../shared/import-fields.ts";
 import type { ProblemsByField } from "./live.ts";
 import { useProblemWords } from "./problem-words.ts";
-import { sourceOf } from "./view.ts";
+import { listed } from "../format.ts";
+import { useLanguage } from "../i18n.ts";
+import { SourceIcon } from "./ReadingFiles.tsx";
+import { type GivenKind, sourceOf } from "./view.ts";
 
 /** Which found entry is open for editing, and how one opens, or all close with undefined. */
 export interface EntryEditing {
@@ -21,18 +24,29 @@ export interface RowFields {
   readonly change: (name: string, value: string) => void;
 }
 
+interface SourceProps {
+  readonly files: readonly string[];
+  /** For a CV built with the agent, what it was made from. */
+  readonly given: GivenKind | undefined;
+}
+
 /** Where the agent found the entry: both files, merged into one, one of them, or no word. */
-function Source({ files }: { readonly files: readonly string[] }) {
+function Source({ files, given }: SourceProps) {
   const { t } = useTranslation();
+  const language = useLanguage();
   const source = sourceOf(files);
   if (source === undefined) return null;
   const both = "both" in source;
+  const only = both ? t("import.bothFiles") : t("import.onlyIn", { file: source.only });
+  const words = given ? t("import.given.from", { file: listed([...files], language) }) : only;
   return (
     <span className="flex min-w-0 items-center gap-1.5 text-small text-ink-muted">
-      <Icon icon={both ? Files : FileText} className={PAGE_ICON.pink} />
-      <bdi className="min-w-0 truncate">
-        {"only" in source ? t("import.onlyIn", { file: source.only }) : t("import.bothFiles")}
-      </bdi>
+      {given ? (
+        <SourceIcon given={given} />
+      ) : (
+        <Icon icon={both ? Files : FileText} className={PAGE_ICON.pink} />
+      )}
+      <bdi className="min-w-0 truncate">{words}</bdi>
     </span>
   );
 }
@@ -110,12 +124,14 @@ interface FoundRowProps extends RowFields {
   /** The name the row shows: the entry's name, or for a new job's own lines, words about them. */
   readonly name: string;
   readonly editing: EntryEditing;
+  readonly given?: GivenKind | undefined;
   /** What Save found wrong, by field. */
   readonly problems: ProblemsByField;
 }
 
 /** One entry the agent found: ticked to keep it, and open in place to edit it. */
-export function FoundRow({ entry, name, editing, problems, fields, change }: FoundRowProps) {
+export function FoundRow(props: FoundRowProps) {
+  const { entry, name, editing, problems, fields, change, given } = props;
   const { t } = useTranslation();
   const keep = FIELD.keep(entry.id);
   const open = editing.open === entry.id;
@@ -140,7 +156,7 @@ export function FoundRow({ entry, name, editing, problems, fields, change }: Fou
           {/* Open, the row says where the entry came from first, so Done ends it. */}
           {open ? (
             <>
-              <Source files={entry.files} />
+              <Source files={entry.files} given={given} />
               <EntryFields
                 entry={entry}
                 name={name}
@@ -153,7 +169,7 @@ export function FoundRow({ entry, name, editing, problems, fields, change }: Fou
           ) : (
             <>
               <EntryFacts entry={entry} fields={fields} />
-              <Source files={entry.files} />
+              <Source files={entry.files} given={given} />
             </>
           )}
         </div>

@@ -1,7 +1,7 @@
 // The pages whose list no agent reads (ARCHITECTURE §6.6).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { isPrivatePage } from "../src/private-page.ts";
+import { isPrivatePage, ownPageRefused, personIn } from "../src/private-page.ts";
 
 const at = (path: string) => `https://jobs.example.com${path}`;
 const refused = (addresses: readonly string[]) => {
@@ -157,4 +157,51 @@ void test("a word that only holds the one for jobs opens no private page", () =>
       "/en/jobs/security",
     ].map(at),
   );
+});
+
+void test("a page about the person may be read for their CV, and nothing around it", () => {
+  const own = [
+    "/in/rana-example/",
+    "/in/rana-example/details/experience/",
+    "/@rana",
+    "/profile",
+    "/me",
+    "/people/rana-example",
+    "/users/rana?tab=repositories",
+    "/about",
+    "/",
+  ].map(at);
+  for (const address of own) assert.ok(!ownPageRefused(address), address);
+  const around = [
+    "/messaging/thread/2/",
+    "/mynetwork/",
+    "/in/rana-example/connections",
+    "/connections",
+    "/feed/",
+    "/search/results/people/",
+    "/in/rana-example/recent-activity/comments",
+    "/settings/profile",
+    "/account",
+    "/login",
+    "/#/messages/4",
+    "/app?view=/account/settings",
+    "/notifications",
+  ].map(at);
+  for (const address of around) assert.ok(ownPageRefused(address), address);
+  for (const address of ["https://mail.example.com/", "https://accounts.example.com/me"])
+    assert.ok(ownPageRefused(address), address);
+  assert.ok(ownPageRefused("https://web.whatsapp.com/"));
+});
+
+void test("one person's page is told from another's by its address, on any site", () => {
+  const people = {
+    "/in/rana-example/": "in/rana-example",
+    "/in/rana-example/details/experience/": "in/rana-example",
+    "/in/Omar-Example": "in/omar-example",
+    "/@rana/work": "@rana",
+    "/profile/12": "profile/12",
+    "/profile": undefined,
+    "/about": undefined,
+  };
+  for (const [path, person] of Object.entries(people)) assert.equal(personIn(at(path)), person);
 });

@@ -67,8 +67,13 @@ export const ImportStateSchema = Schema.Struct({
 export type ImportState = typeof ImportStateSchema.Type;
 export const parseImportState = Schema.decodeUnknownSync(ImportStateSchema);
 
-/** What a sign for the import would say: the AI reads, or something waits for the person. */
-export const ImportStatusSchema = Schema.NullOr(Schema.Literals(["reading", "waits"]));
+/**
+ * What a sign for the import would say: the AI reads, or something waits for the person. A CV built
+ * with the agent (cv-build.ts) says that the agent looks for questions, or that it waits.
+ */
+export const ImportStatusSchema = Schema.NullOr(
+  Schema.Literals(["reading", "waits", "asking", "build"]),
+);
 export type ImportStatus = typeof ImportStatusSchema.Type;
 export const parseImportStatus = Schema.decodeUnknownSync(ImportStatusSchema);
 
@@ -78,9 +83,14 @@ const IdSchema = Schema.Int.check(Schema.isGreaterThan(0));
  * What the CV is for: the application that waits for one, or a search of Find jobs, whose start has
  * no search yet. It is null as the person opens the import for itself.
  */
-export const ImportForSchema = Schema.NullOr(
+export const PlainForSchema = Schema.NullOr(
   Schema.Union([IdSchema, Schema.Struct({ find: Schema.NullOr(IdSchema) })]),
 );
+/** The same, or a CV built with the agent, which goes on after the Save (cv-build.ts). */
+export const ImportForSchema = Schema.Union([
+  PlainForSchema,
+  Schema.Struct({ build: Schema.Literal(true) }),
+]);
 export type ImportFor = typeof ImportForSchema.Type;
 
 /** What Start over leaves: a review, for its files, or the files, for none. */
