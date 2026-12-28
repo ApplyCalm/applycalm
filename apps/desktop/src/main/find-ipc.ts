@@ -20,6 +20,7 @@ import {
   PageRowIdSchema,
   SayNoSchema,
   SearchWebSchema,
+  SeenLookSchema,
   SetFilterSchema,
   SetWishSchema,
   SiteHostSchema,
@@ -141,8 +142,8 @@ function serveChoices(
     await workspace(dropPage(Number(search), Number(page)));
     changed();
   });
-  handle(window, FIND_CHANNELS.seen, SearchIdSchema, async (search) => {
-    if (await workspace(seeList(Number(search)))) changed();
+  handle(window, FIND_CHANNELS.seen, SeenLookSchema, async ({ search, ended }) => {
+    if (await workspace(seeList(Number(search), ended))) changed();
   });
   handle(window, FIND_CHANNELS.setFilter, SetFilterSchema, async ({ search, label, keep }) => {
     await workspace(setFilter(Number(search), { label, keep }));

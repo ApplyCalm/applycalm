@@ -153,6 +153,12 @@ const opensLists = <T extends ListTab, P extends Page>(
     // One they look at stays as it is, also when nobody used it yet.
     const again = old === seen?.id ? undefined : old;
     const staysOn = how !== "on show" && seen?.address !== "" && seen?.id !== how.after;
+    const isNew = (id: number) => !before.includes(id);
+    // With no new tab it opens in the one that was on show.
+    const opensAt = () =>
+      again ?? names().find(({ id }) => isNew(id))?.id ?? seen?.id ?? tab.page.id;
+    /** Hears of a press while the page still opens, when its moves are none of the person's. */
+    let early: Uses | undefined;
     let opens = false;
     await lists.holds(tab, address, async () => {
       if (again !== undefined) tab.show(at(again));
@@ -160,17 +166,21 @@ const opensLists = <T extends ListTab, P extends Page>(
         again === undefined ? opensIn(states, tab, url) : tab.open(url).then(() => true);
       // The new page is on show at once, so theirs comes back before anything is drawn.
       if (staysOn && at(seen?.id) >= 0) tab.show(at(seen?.id));
+      const making = at(opensAt()) < 0 ? undefined : pageOf(opensAt());
+      early = making && uses(making, url.href);
       opens = await opening;
     });
-    const isNew = (id: number) => !before.includes(id);
-    const own = again ?? names().find(({ id }) => isNew(id))?.id ?? tab.page.id;
+    const own = opensAt();
     const page = at(own) < 0 ? undefined : pageOf(own);
+    const pressed = early?.why() === "taken" ? "taken" : undefined;
+    early?.end();
     if (!opens || page === undefined) return undefined;
-    const used = uses(page, url.href);
+    const since = uses(page, url.href);
+    const used: Uses = { why: () => pressed ?? since.why(), end: since.end };
     opened.notes(own, url.href, used);
     // The look opened it, nobody used it, and the new one took its place on show.
-    if (old !== undefined && again === undefined && !staysOn && old !== tab.page.id)
-      await tab.close(old);
+    const isFree = old !== undefined && opened.unused(url.href, [old]) === old;
+    if (isFree && again === undefined && !staysOn && old !== tab.page.id) await tab.close(old);
     return {
       page,
       state: () => {

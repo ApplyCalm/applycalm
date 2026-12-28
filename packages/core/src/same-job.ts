@@ -15,16 +15,27 @@ const KINDS = new Set(
     .concat("ug"),
 );
 
-// The note that a job is open to every gender, as "(m/w/d)", which some sites leave out.
-const FOR_ALL = /[([]\s*\p{L}(?:\s*[/|*]\s*(?:\p{L}|div))+\s*[)\]]/giu;
+// The note that a job is open to every gender, as "(m/w/d)", which some sites leave out. It names men
+// and women in one of these pairs. "(B/C)" is a driving licence, and "(D/F)" two languages.
+const NOTE = /[([]\s*(\p{L}+(?:\s*[/|*]\s*\p{L}+)+)\s*[)\]]/gu;
+const PAIRS = ["m w", "m f", "m v", "m k", "m z", "m n", "h f", "h m", "м ж"].map((pair) =>
+  pair.split(" "),
+);
+const GENDERS = new Set(["div", "d", "x", "i", ...PAIRS.flat()]);
+
+function isForAll(note: string): boolean {
+  const parts = note.split(/[\s/|*]+/u);
+  const pairs = PAIRS.some((pair) => pair.every((part) => parts.includes(part)));
+  return pairs && parts.every((part) => GENDERS.has(part));
+}
 
 /** `text` in small letters without the marks over them, as one site writes "Zurich" for "Zürich". */
 const plain = (text: string): string =>
   text
     .normalize("NFKD")
     .toLowerCase()
-    .replaceAll(FOR_ALL, " ")
-    .replaceAll(/\p{M}|ـ/gu, "");
+    .replaceAll(/\p{M}|ـ/gu, "")
+    .replaceAll(NOTE, (all: string, note: string) => (isForAll(note) ? " " : all));
 
 // "C++" and "C#" are two words.
 const WORD = /[\p{L}\p{N}+#]+/gu;

@@ -26,6 +26,8 @@ export type NotOpened = "noTab" | "notOpened" | "away" | "cancelled";
 export interface ListIn {
   readonly tab: number;
   readonly left: () => Left | undefined;
+  /** Closes that tab, unless it was there before or the person used it. */
+  readonly closes: () => Promise<void>;
 }
 /** A page that opened. One opened anew says which tab it is in. */
 export interface OpenedPage extends PageHold {
@@ -47,8 +49,6 @@ export type Left = "taken" | "away";
 export interface ListBehind extends ListIn {
   /** Stands no more once the page went on to another one by itself. */
   readonly hold: PageHold;
-  /** Closes that tab, unless it was there before or the person used it. */
-  readonly closes: () => Promise<void>;
 }
 
 /** Why a list did not open behind: the person took its tab meanwhile, or as for any page. */
@@ -264,7 +264,8 @@ export function listTabsOf(options: Tabs): ListTabs {
       address,
       stop === undefined ? {} : { stop },
     );
-    const list = made && { tab: made.page.id, left: made.left };
+    const list = made && { tab: made.page.id, left: made.left, closes: made.closes };
+    if (opened === "cancelled") await list?.closes();
     const isThere = list !== undefined && list.left() === undefined && idOnShow() === list.tab;
     if (opened === "away" && isThere) return { ...WENT_ON, list };
     if (typeof opened === "string") return opened;

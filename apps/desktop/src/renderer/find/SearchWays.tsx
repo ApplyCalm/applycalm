@@ -44,10 +44,17 @@ interface SearchWaysProps {
 const neverSearched = ({ searched, pages }: Look): boolean =>
   !searched && pages.every(({ own }) => own);
 
-function WriteFirst({ onWrite }: { readonly onWrite: () => void }) {
+interface WriteFirstProps {
+  readonly onWrite: () => void;
+  /** The menu of the AI, where another one can help. */
+  readonly agent: ReactNode;
+}
+
+function WriteFirst({ onWrite, agent }: WriteFirstProps) {
   const { t } = useTranslation();
   return (
-    <div>
+    <div className="flex flex-col items-start gap-3">
+      {agent}
       <Button size="small" icon={PencilLine} onClick={onWrite}>
         {t("findAgain.write")}
       </Button>
@@ -71,8 +78,10 @@ export function SearchWays({ look, state, wordsFirst, menu, onSite }: SearchWays
         <ChangeWords look={look} web={web} settings={settings} onClose={() => setChanges(false)} />
       </div>
     );
+  const agent = menu || !can ? <LookAgent state={state} onPick={pick.onPick} /> : null;
   // Nothing was ever written, so to write it is the one way on.
-  if (look.wishes.length === 0) return <WriteFirst onWrite={() => setChanges(true)} />;
+  if (look.wishes.length === 0)
+    return <WriteFirst onWrite={() => setChanges(true)} agent={agent} />;
   const again = (
     <Button
       size="small"
@@ -99,7 +108,7 @@ export function SearchWays({ look, state, wordsFirst, menu, onSite }: SearchWays
     <div className="@container/ways flex flex-col gap-3">
       <SearchTrouble web={web} />
       <WordsNow look={look} />
-      {menu || !can ? <LookAgent state={state} onPick={pick.onPick} /> : null}
+      {agent}
       <Side three={onSite !== undefined}>
         {wordsFirst ? words : again}
         <Side three={onSite !== undefined}>

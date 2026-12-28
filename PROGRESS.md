@@ -35,6 +35,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-28 CodeRabbit's review of the look again: jobs with other driving licences stay two, a long page is never called seen with a part of it unread, a press while a list opens takes its tab, and a Stop closes the tabs nobody used.
 - 2026-12-28 The notes of the look again stand in their place, after its change of the database got the next number.
 - 2026-12-28 An end-to-end test looks again at lists that send themselves to a sign-in, and the test of Try again shows that a second try ran.
 - 2026-12-28 The last review of the look again: a list that sends itself to its sign-in no longer ends the look, two lists that share a part are both read to their end, new jobs with no room keep their list open, and a page taken off meanwhile never opens.
@@ -64,4 +65,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-28 Any answer to an address ends the trouble that the browser pane shows, also once the person went to another tab meanwhile.
 - 2026-12-28 Each archive has a minute of its own in which Undo brings back what was typed, from wherever it was archived, the next application leaves those tabs alone while there is room, and the X on a first tab with an opened form asks the line again (council round 1).
 - 2026-12-28 Two end-to-end tests of the opened page follow the later rules: the X of a page the person used asks first, and an archived application's page may stay open out of sight for Undo.
-- 2026-12-28 The end-to-end test of Hand back from elsewhere waits for the name the second turn types, as that turn opens the form again and empties it.

@@ -24,6 +24,33 @@ void test("the person's use of a list that still opens ends the look, and keeps 
   );
 });
 
+void test("a Stop closes the tabs the look opened and nobody used", async () => {
+  let stop: (() => void) | undefined;
+  const { flow, look, again, seen, search } = await searched(
+    { [LIST]: [1], [ORCHARD]: [1], [SAFFRON]: [1] },
+    {
+      behind: lists({ [ORCHARD]: [1] }),
+      turns: [
+        NOTHING,
+        () => {
+          stop?.();
+          return NOTHING();
+        },
+      ],
+    },
+  );
+  stop = () => void seen.stop?.();
+  await flow.here(again);
+  assert.equal((await look(search)).stage, "stopped");
+  assert.deepEqual(
+    [seen.opened, seen.closed.toSorted()],
+    [
+      [LIST, ORCHARD],
+      [LIST, ORCHARD],
+    ],
+  );
+});
+
 const up = (last: number, first = 1) =>
   Array.from({ length: last - first + 1 }, (_none, at) => first + at).toReversed();
 
@@ -97,14 +124,18 @@ void test("a new job of another shape under a known one on top is read on from",
   assert.deepEqual([found.found, found.goesOn, seen.shown], [1, "end", 1]);
 });
 
-void test("each list is handed on with the browser profile it was read in", async () => {
+void test("each list opens in the browser profile it was read in, and keeps it", async () => {
   const { flow, look, again, seen, search } = await searched(
     { [LIST]: [1], [ORCHARD]: [1] },
     { profiles: { [LIST]: "work", [ORCHARD]: "home" }, turns: [NOTHING, NOTHING] },
   );
   await flow.here(again);
-  await look(search);
+  const { pages } = await look(search);
   assert.deepEqual(seen.profiles, ["work", "home"]);
+  assert.deepEqual(
+    pages.map(({ profile }) => profile),
+    ["work", "home"],
+  );
 });
 
 void test("a page that could not be read is read alone in the same look, and joins its count", async () => {
@@ -118,7 +149,7 @@ void test("a page that could not be read is read alone in the same look, and joi
   await flow.here(again);
   assert.equal((await look(search)).pages[1]?.trouble, "needsYes");
   await workspace(agreeToSite(new URL(ORCHARD).host));
-  await workspace(seeList(search));
+  await workspace(seeList(search, (await look(search)).endedAt ?? ""));
   await flow.here({ ...again, again: false, page: "2" });
   const found = await look(search);
   assert.deepEqual([found.found, found.againOf, found.goesOn], [2, 2, "seen"]);

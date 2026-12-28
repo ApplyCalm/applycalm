@@ -1,11 +1,12 @@
 // When the person last saw each application of the sidebar, kept in the page's storage as T3 Code
 // keeps threadLastVisitedAtById, so a row can say that something waits there since.
-import { useEffect, useSyncExternalStore } from "react";
+import { use, useEffect, useSyncExternalStore } from "react";
 import { Option, Schema } from "effect";
 import type { Look } from "../../shared/find-jobs.ts";
 import type { LookNow, SavedSearch } from "../../shared/searches.ts";
 import { usePageShown } from "../page-shown.ts";
 import type { Listed } from "../preview/model.ts";
+import { CoveredContext } from "./covered.ts";
 
 const VISITS = "applycalm.visits";
 
@@ -79,13 +80,16 @@ export function lookUnseen(
 
 export const useSeen = (): Visits => readVisits(useSyncExternalStore(watch, kept));
 
-/** Counts the list of a look that ended as seen, once the person has it in view. */
+/** Counts the list of a look that ended as seen, once the person has it in view and not Settings. */
 export function useSeesLook({ id, endedAt }: Pick<Look, "id" | "endedAt">, sees: boolean): void {
-  const shown = usePageShown();
+  const covered = use(CoveredContext);
+  const shown = usePageShown() && !covered;
   useEffect(() => {
     if (!shown || !sees || endedAt === null) return;
     keep(withVisit(visitsNow(), lookKey(id), endedAt));
-    window.applycalm.seeLook(id).catch((error: unknown) => window.reportError(error));
+    window.applycalm
+      .seeLook({ search: id, ended: endedAt })
+      .catch((error: unknown) => window.reportError(error));
   }, [shown, sees, id, endedAt]);
 }
 

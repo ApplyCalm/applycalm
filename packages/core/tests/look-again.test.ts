@@ -59,6 +59,11 @@ async function reads(
 const lookNow = (folder: string, search: number) => inStore(folder, lookOf(search));
 const freshIn = async (folder: string, search: number) =>
   (await lookNow(folder, search)).jobs.flatMap(({ title, fresh }) => (fresh ? [title] : []));
+/** The person sees the list as the look that ended last left it. */
+const sees = async (folder: string, search: number, at: number) => {
+  const { endedAt } = await lookNow(folder, search);
+  return atTime(folder, NOW + at * MINUTE, seeList(search, endedAt ?? ""));
+};
 const waiting = async (folder: string) => (await inStore(folder, listLooks))[0]?.fresh;
 
 void test("a page the person opened by themselves is one to look at again once it was read", () =>
@@ -111,9 +116,8 @@ void test("a job is new until the person sees the list, and marked so until the 
     await reads(folder, search, [1, 2]);
     const first = ["Editor 1", "Editor 2"];
     assert.deepEqual([await waiting(folder), await freshIn(folder, search)], [2, first]);
-    const sees = (at: number) => atTime(folder, NOW + at * MINUTE, seeList(search));
-    assert.equal(await sees(1), true);
-    assert.equal(await sees(2), false);
+    assert.equal(await sees(folder, search, 1), true);
+    assert.equal(await sees(folder, search, 2), false);
     assert.equal(await waiting(folder), 0);
     await reads(folder, search, [3], { at: 3 });
     // The person did not come in between, so both looks count.
@@ -122,7 +126,7 @@ void test("a job is new until the person sees the list, and marked so until the 
     assert.deepEqual(await freshIn(folder, search), ["Editor 3", "Editor 4"]);
     await inStore(folder, sayNo(search, 4, true));
     assert.equal(await waiting(folder), 1);
-    await sees(5);
+    await sees(folder, search, 5);
     assert.deepEqual(await freshIn(folder, search), ["Editor 3", "Editor 4"]);
     await reads(folder, search, [], { at: 6 });
     assert.deepEqual(await freshIn(folder, search), []);
@@ -224,7 +228,7 @@ void test("a look says which pages it came to, how each ended and which it could
     assert.equal((await inStore(folder, listLooks))[0]?.missed, 1);
     // Reading that page alone goes on with the same look, so its new jobs stay marked.
     const alone = { ...both, at: 2, begins: false };
-    await atTime(folder, NOW + 6 * MINUTE, seeList(search));
+    await sees(folder, search, 6);
     await reads(folder, search, [4], { address: second, at: 7, ends: "seen", again: alone });
     assert.deepEqual(await freshIn(folder, search), [
       "Editor 1",
@@ -251,8 +255,18 @@ void test("a list is not seen while a look at it is at work", () =>
     await reads(folder, search, [1]);
     const from = { address: LIST, title: "Map jobs", profile: "work" };
     await atTime(folder, NOW + MINUTE, beginRead(search, from));
-    assert.equal(await atTime(folder, NOW + 2 * MINUTE, seeList(search)), false);
+    assert.equal(await sees(folder, search, 2), false);
     assert.equal(await waiting(folder), 1);
+  }));
+
+void test("jobs of a look that ended while the person saw the one before it still wait for them", () =>
+  inFolder(async (folder) => {
+    const search = await inStore(folder, addLook("Maps", ["Maps"]));
+    await reads(folder, search, [1]);
+    const { endedAt } = await lookNow(folder, search);
+    await reads(folder, search, [2], { at: 1 });
+    assert.equal(await atTime(folder, NOW + 2 * MINUTE, seeList(search, endedAt ?? "")), false);
+    assert.equal(await waiting(folder), 2);
   }));
 
 void test("a page taken off a search leaves the jobs it gave", () =>

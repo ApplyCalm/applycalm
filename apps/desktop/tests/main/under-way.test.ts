@@ -32,6 +32,11 @@ void test("a quit waits for work that began while it waited, and a failure ends 
   assert.equal(work.size, 0);
 });
 
+void test("what the person says of a job, a page or a list of a search is waited for", () => {
+  for (const channel of [FIND_CHANNELS.sayNo, FIND_CHANNELS.dropPage, FIND_CHANNELS.seen])
+    assert.equal(workOf(channel), pageWork);
+});
+
 void test("a call that keeps the person's words is waited for, and a read is not", () => {
   for (const channel of [
     CHANNELS.approveCv,

@@ -343,6 +343,10 @@ export const FIND_CHANNELS = {
   show: "find:show",
 } as const;
 
+/** A list the person has in view: the search, and when the look that left it so ended. */
+export const SeenLookSchema = Schema.Struct({ search: SearchIdSchema, ended: Schema.String });
+export type SeenLook = typeof SeenLookSchema.Type;
+
 /** The part of what the preload script gives the page that finds jobs. */
 export interface FindBridge {
   readonly listLooks: () => Promise<readonly ListedLook[]>;
@@ -371,8 +375,8 @@ export interface FindBridge {
   readonly sayNo: (no: SayNo) => Promise<void>;
   /** Takes a page off a search, which keeps the jobs it gave. */
   readonly dropLookPage: (page: PageRowId) => Promise<void>;
-  /** The person has the list of a search in view, so none of its jobs waits for them any more. */
-  readonly seeLook: (search: string) => Promise<void>;
+  /** The person has that list of a search in view, so none of its jobs waits for them any more. */
+  readonly seeLook: (seen: SeenLook) => Promise<void>;
   readonly startChosen: (chosen: StartChosen) => Promise<ChosenStarted>;
   /** The sites whose lists of jobs the person let the AI read. */
   readonly listSites: () => Promise<readonly string[]>;

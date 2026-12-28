@@ -6,7 +6,16 @@ import { dropPage } from "@applycalm/core/look-pages";
 import { ProviderNotConfirmed } from "@applycalm/harness-bridge/codex/lockdown";
 import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
 import { jobOn, lists, NOTHING, ORCHARD, SAFFRON, searched, turn } from "./find-again-setup.ts";
-import { type Given, gives, judged, LIST, pageOf, PROVIDER, SITE } from "./find-flow-setup.ts";
+import {
+  type Given,
+  gives,
+  judged,
+  LIST,
+  longPage,
+  pageOf,
+  PROVIDER,
+  SITE,
+} from "./find-flow-setup.ts";
 
 const range = (first: number, last: number) =>
   Array.from({ length: last - first + 1 }, (_none, at) => first + at);
@@ -89,6 +98,18 @@ void test("new jobs cut off for want of room keep the list open, as those taken 
   // The next press reads the four that had no room.
   await flow.here(again);
   assert.equal((await look(search)).jobs.length, 2 + 34 + 4);
+});
+
+void test("a page longer than one turn is given is not said to be seen with jobs in the rest of it", async () => {
+  const { flow, look, again, other, search } = await searched(
+    { [LIST]: [1] },
+    { turns: [NOTHING], shows: () => ({ ends: "end" }) },
+  );
+  // The agent finds none in the first part, and a known job stands last.
+  other.read = (had) => longPage([2, 1], { had });
+  await flow.here(again);
+  const found = await look(search);
+  assert.deepEqual([found.stage, found.problem, found.goesOn], ["done", null, "more"]);
 });
 
 /** A job of another kind of address from its third on. */
