@@ -8,6 +8,7 @@ import { count } from "../format.ts";
 import { useLanguage, useLocale } from "../i18n.ts";
 import { nameOfLanguage } from "../language-names.ts";
 import { useAskWords } from "./ask-words.ts";
+import { dropUnsent, keepUnsent, unsentFor } from "./unsent.ts";
 import type { BuildSteps } from "./use-build.ts";
 
 interface QuestionStepProps {
@@ -64,8 +65,10 @@ interface PressesProps {
 
 function Presses({ at, written, last, steps: { run, busy } }: PressesProps) {
   const { t } = useTranslation();
-  const goes = (answer: string | null) =>
-    void run(() => window.applycalm.answerCvBuild({ at, answer }));
+  const goes = async (answer: string | null) => {
+    // One that failed on its way is still what the person wrote.
+    if (await run(() => window.applycalm.answerCvBuild({ at, answer }))) dropUnsent();
+  };
   return (
     <div className="flex flex-wrap items-center gap-2">
       <Button
@@ -73,11 +76,11 @@ function Presses({ at, written, last, steps: { run, busy } }: PressesProps) {
         icon={ArrowRight}
         pointing
         disabled={busy || written === ""}
-        onClick={() => goes(written)}
+        onClick={() => void goes(written)}
       >
         {last ? t("cvBuild.asks.last") : t("cvBuild.asks.next")}
       </Button>
-      <Button disabled={busy} onClick={() => goes(null)}>
+      <Button disabled={busy} onClick={() => void goes(null)}>
         {t("cvBuild.asks.skip")}
       </Button>
       {at === 0 ? null : (
@@ -98,10 +101,10 @@ export function QuestionStep({ at, asks, cv, steps }: QuestionStepProps) {
   const language = useLanguage();
   const wordsOf = useAskWords();
   const ask = asks[at];
-  const before = ask?.answer ?? "";
+  const { question, why } = ask === undefined ? { question: "", why: "" } : wordsOf(ask);
+  const [before] = useState(() => unsentFor(question) ?? ask?.answer ?? "");
   const [answer, setAnswer] = useState(before);
   if (ask === undefined) return null;
-  const { question, why } = wordsOf(ask);
   const last = asks.every((one, place) => place === at || one.answer !== undefined);
   // The import copies the words as they are, so an answer in another language would stay in it.
   const other = cv !== null && cv.language.split("-")[0] !== language;
@@ -123,7 +126,10 @@ export function QuestionStep({ at, asks, cv, steps }: QuestionStepProps) {
             ? t("cvBuild.asks.language", { language: nameOfLanguage(cv.language, language) })
             : t("cvBuild.asks.hint")
         }
-        onChange={setAnswer}
+        onChange={(text) => {
+          keepUnsent(question, text);
+          setAnswer(text);
+        }}
       />
       <Presses {...{ at, steps, last }} written={answer.trim()} />
     </section>
