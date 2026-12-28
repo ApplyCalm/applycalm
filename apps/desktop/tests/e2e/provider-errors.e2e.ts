@@ -58,8 +58,13 @@ void test(
 void test("a refused Codex identifier explains the failed save in ar", LIMIT, async () => {
   const home = realpathSync(freshFolder("long-home-ar"));
   writeFileSync(join(home, "test-login"), "apiKey");
-  writeFileSync(join(home, "plain-model"), "");
-  writeFileSync(join(home, "long-model"), "");
+  writeFileSync(
+    join(home, "test-models"),
+    JSON.stringify([
+      { model: "plain", displayName: "Plain", isDefault: true },
+      { model: "x".repeat(201), displayName: "Long", isDefault: false },
+    ]),
+  );
   const app = await startApp(
     freshFolder("long-job-ar"),
     {
@@ -77,7 +82,7 @@ void test("a refused Codex identifier explains the failed save in ar", LIMIT, as
     await send(page, say, link);
     await page.locator("[data-part=agent-picker]").click();
     const menu = page.locator("[data-part=agent-popup]");
-    await menu.getByRole("option").filter({ hasText: "Plain" }).click();
+    await menu.getByRole("option").filter({ hasText: "Long" }).click();
     await shown(menu.getByText(say("settings.saveFailed")), { timeout: 4000 });
     await attachmentShot(page, join(shots, "ar-pick.png"));
     assert.deepEqual(errors, []);
