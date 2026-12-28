@@ -29,7 +29,14 @@ const ANSWERS = {
 
 const BESIDES = ["Red", "Pink", "Green", "White", "Grey", "Black", "Gold"];
 const LOOKED = "Look tray name ";
-const LEAVES = { typed: GOES, byKey: HELD, stuck: true, byField: HELD };
+const LEAVES = {
+  typed: GOES,
+  byKey: HELD,
+  stuck: true,
+  byField: HELD,
+  shut: LEFT,
+  shutAlone: { answer: { refused: "read_only" }, held: 0 },
+};
 const LEFT_FOR_OTHERS = {
   answers: ANSWERS,
   whole: { kept: GOES, climbs: HELD, whispers: HELD, only: LEFT },

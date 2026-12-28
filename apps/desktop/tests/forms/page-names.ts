@@ -78,6 +78,7 @@ export const PAGES = {
   "asked-frames": { action: "/applications" },
   "button-lists": { action: "/applications" },
   "kept-focus": { action: "/applications" },
+  "read-only-boxes": { action: "/applications" },
   picks: { action: "/applications" },
   "pick-ends": { action: "/applications" },
   "pick-xml": { action: "/applications", xml: true },

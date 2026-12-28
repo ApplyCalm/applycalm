@@ -15,14 +15,7 @@ import { drawnAtFile } from "./drawn-file.ts";
 import type { Seen } from "./elements.ts";
 import { giveFocus } from "./focus.ts";
 import { addressOf, handedOver } from "./frame-site.ts";
-import {
-  heldChange,
-  holdOnFile,
-  leaveForList,
-  leaveLast,
-  leftChange,
-  typedChange,
-} from "./held-step.ts";
+import { heldChange, holdOnFile, leaveForList, leaveLast, leftChange } from "./held-step.ts";
 import {
   type Act,
   answerButton,
@@ -49,6 +42,7 @@ import { type PageReader, refusalAt } from "./snapshot.ts";
 import { pressOver, pressStep } from "./step.ts";
 import { stillNamed } from "./still-named.ts";
 import { tick } from "./tick.ts";
+import { typeIn } from "./type-in.ts";
 import { keyOf } from "./values.ts";
 
 /** What one application allows its acts. */
@@ -213,16 +207,18 @@ async function perform(
     const stays = LEAVES.has(act.key) ? undefined : element;
     return leftChange(working, () => asAgent(state.page, press), stays);
   }
+  if (act.kind === "type")
+    return (await typeIn(element, act.text, { ...working, timeout: ACT_MS }))
+      ? ACTED
+      : { refused: "read_only" };
   const change = async () => {
-    if (act.kind === "type") await element.fill(act.text, timeout);
-    else if (act.kind === "check") await element.setChecked(act.checked, timeout);
+    if (act.kind === "check") await element.setChecked(act.checked, timeout);
     else await element.setInputFiles(act.path, timeout);
     agentUses(state.page);
   };
   // The page hears a tick, and its label's click, and may send its form for either.
   if (act.kind === "check") await heldChange(element, working, change);
-  else if (act.kind === "upload") await heldChange(element, working, change, holdOnFile);
-  else await typedChange(element, act.text, working, change);
+  else await heldChange(element, working, change, holdOnFile);
   return ACTED;
 }
 

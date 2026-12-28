@@ -171,6 +171,8 @@ const ACT_REFUSALS = {
     "The page does not show that answer as you asked: the button is off, or the list does not hold the option, as the press did not hold. Read the page again. When it shows the answer, go on. Otherwise leave the question to the person, and name it when you hand over or end your turn.",
   focus_taken:
     "The page keeps the keyboard in another part of it, as a notice about cookies does until it is answered, so nobody can use that field from the keyboard now. Go on with the other fields, since you can still type into them and tick them. Name this field, and the notice when the read shows one, to the person when you hand over or end your turn. It does not hold back the handover.",
+  read_only:
+    "That box takes no typing now: the page fills it itself, as from a calendar it opens for the person, or is still working on it. When the page was still loading something, read it again and try once more. Otherwise leave the box to the person, with no question for it, since no answer would let you type there. Go on with the other fields, and name the box, with what belongs in it when you know that, to the person when you hand over or end your turn. It does not hold back the handover.",
   not_a_file_field: "That element is not a file field. Upload only to a file field of the form.",
   outside_application_folder:
     "That file is outside the application's folder. Name a file by its path in the folder, such as cv.pdf.",

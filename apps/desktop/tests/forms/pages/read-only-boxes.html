@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Driver - Orchard Lane</title>
+  </head>
+  <body>
+    <main>
+      <h1>Apply for Driver</h1>
+      <form method="post" action="/applications">
+        <label>Email <input id="email" /></label>
+        <label>Start date <input id="start" readonly /></label>
+        <div id="calendar" role="dialog" aria-label="Calendar" hidden>
+          <button type="button">12</button>
+        </div>
+        <label>First name <input id="first" readonly /></label>
+        <label>Town <input id="town" readonly /></label>
+        <label>Old notes <input id="old" disabled /></label>
+      </form>
+    </main>
+    <script>
+      const byId = (id) => document.getElementById(id);
+      // Only a day of its calendar fills this one.
+      let opened = 0;
+      byId("start").addEventListener("focus", () => {
+        opened += 1;
+        byId("calendar").hidden = false;
+      });
+      byId("start").addEventListener("blur", () => {
+        byId("calendar").hidden = true;
+      });
+      // These keep the browser from filling them by itself, and open once a person goes there.
+      byId("first").addEventListener("focus", ({ target }) => target.removeAttribute("readonly"));
+      byId("town").addEventListener("focus", ({ target }) =>
+        setTimeout(() => target.removeAttribute("readonly"), 50),
+      );
+      window.kept = () => ({
+        email: byId("email").value,
+        start: byId("start").value,
+        first: byId("first").value,
+        town: byId("town").value,
+        opened,
+        calendar: !byId("calendar").hidden,
+      });
+    </script>
+  </body>
+</html>
