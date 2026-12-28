@@ -26,6 +26,18 @@ export const noteTrouble = (search: number, row: number, trouble: PageTrouble) =
   });
 
 /**
+ * Notes that the page `row` of `search` led to `address`, whose site needs the person's yes, so the
+ * list names that site and the next look asks for its yes before it opens anything.
+ */
+export const noteLed = (search: number, row: number, address: string) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    yield* sql`
+      UPDATE look_pages SET led_to = ${address} WHERE id = ${row} AND search_id = ${search}
+    `;
+  });
+
+/**
  * The addresses of the jobs that are from before for the list of page `row`: those the search had
  * once that list was last read down to them. A later look that stopped early left the rest unread.
  * For a list no look did that with yet, they are those the search had at `from`, as the person

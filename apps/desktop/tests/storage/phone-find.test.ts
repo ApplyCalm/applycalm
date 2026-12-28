@@ -6,6 +6,7 @@ import { test } from "node:test";
 import { endLook, listLooks, lookOf, setFilter } from "@applycalm/core/job-looks";
 import { sayNo } from "@applycalm/core/job-standing";
 import { seeList } from "@applycalm/core/look-again";
+import { asksSignIn, keepPages } from "@applycalm/core/look-pages";
 import { agreeToSite, forgetSite } from "@applycalm/core/look-sites";
 import {
   JOBS_ON_PHONE,
@@ -198,7 +199,9 @@ void test("a press the computer was before leaves the computer's look alone", LI
   const asked = phones.again(id, asker);
   const own = flow.here(again);
   await asked;
-  while ((await read()).refused === undefined) await new Promise((next) => setImmediate(next));
+  while ((await read()).opening === true) await new Promise((next) => setImmediate(next));
+  // What it met is this very search at work, which says for itself how it goes.
+  assert.equal((await read()).refused, undefined);
   now.allowed = false;
   phones.phonesChanged();
   opening.resolve();
@@ -208,23 +211,63 @@ void test("a press the computer was before leaves the computer's look alone", LI
 
 void test("an address with a yes that leads to a site with none is passed too", LIMIT, async () => {
   const led = "https://elsewhere.example.com/jobs";
-  const { phones, asker, id, over } = await withPhone(
+  const { phones, asker, id, over, seen } = await withPhone(
     { [LIST]: [1], [ORCHARD]: [1] },
     {
       behind: lists({ [ORCHARD]: [1] }),
-      turns: [NOTHING],
-      atSettled: (seen) => {
-        if (seen.onShow === LIST) seen.onShow = led;
+      turns: [NOTHING, NOTHING],
+      atSettled: (now) => {
+        if (now.onShow === LIST) now.onShow = led;
       },
     },
   );
   await phones.again(id, asker);
-  const shown = await over();
-  assert.deepEqual(
-    shown.missed.map(({ why }) => why),
-    ["needsYes"],
-  );
+  const names = [[new URL(led).host, "needsYes"]];
+  const missed = async () => (await over()).missed.map(({ site, why }) => [site, why]);
+  assert.deepEqual(await missed(), names);
+  // The next press knows where it leads, and calls neither site.
+  seen.opened.length = 0;
+  await phones.again(id, asker);
+  assert.deepEqual(await missed(), names);
+  assert.deepEqual(seen.opened, [ORCHARD]);
 });
+
+void test("a later page that leads to a site with no yes names that site too", LIMIT, async () => {
+  const led = "https://elsewhere.example.com/jobs";
+  const { phones, asker, id, over, seen } = await withPhone(
+    { [LIST]: [1], [ORCHARD]: [1] },
+    { behind: { [ORCHARD]: lists({ [led]: [1] })[led] ?? {} }, turns: [NOTHING, NOTHING] },
+  );
+  await phones.again(id, asker);
+  const sites = async () => (await over()).missed.map(({ site }) => site);
+  assert.deepEqual(await sites(), [new URL(led).host]);
+  seen.opened.length = 0;
+  await phones.again(id, asker);
+  assert.deepEqual(await sites(), [new URL(led).host]);
+  assert.deepEqual(seen.opened, [LIST]);
+});
+
+void test(
+  "a listed page that asked for a password at its first reading says so",
+  LIMIT,
+  async () => {
+    const { phones, asker, id, over, read, search, workspace } = await withPhone(
+      { [LIST]: [1] },
+      { turns: [NOTHING] },
+    );
+    await workspace(keepPages(search, [{ address: ORCHARD, title: "Orchard", why: "" }]));
+    assert.deepEqual((await read()).missed, []);
+    const { pages } = await workspace(lookOf(search));
+    await workspace(asksSignIn(search, pages.find(({ address }) => address === ORCHARD)?.id ?? 0));
+    const waits = [[new URL(ORCHARD).host, "signIn"]];
+    const missed = ({ missed: of }: Awaited<ReturnType<typeof read>>) =>
+      of.map(({ site, why }) => [site, why]);
+    assert.deepEqual(missed(await read()), waits);
+    // A look again at the pages read before leaves it waiting.
+    await phones.again(id, asker);
+    assert.deepEqual(missed(await over()), waits);
+  },
+);
 
 void test(
   "a phone the person removed starts no look, and ends the one it began",

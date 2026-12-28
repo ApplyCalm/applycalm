@@ -46,7 +46,7 @@ const StoredPage = Schema.Struct({
   /** Whether the person opened it by themselves, and no web search listed it. */
   own: Schema.BooleanFromBit,
   trouble: Schema.NullOr(PageTrouble),
-  /** The browser profile it was read in, and the address its site led to then. */
+  /** The browser profile it was read in, and the address its site led to last. */
   profile: Schema.NullOr(Schema.String),
   ledTo: Schema.NullOr(Schema.String),
   /** How its last reading ended, or null where that did not come to an end. */
