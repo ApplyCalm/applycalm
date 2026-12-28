@@ -73,18 +73,22 @@ export function answered(field: Field, { address, opens, moved }: Answer): Field
 }
 
 interface Hears<A> {
+  /** The app answered, whichever tab is on show by then. */
+  readonly came: () => void;
   readonly answered: (answer: A) => void;
   readonly failed: () => void;
 }
 
 /**
  * Tells what came of `sent` while the person still is at the tab they sent it from, by the `stay` of
- * now. Later it is of no tab on show, and a failure goes to the developer console.
+ * now. Later it is of no tab on show, so only that an answer `came` is told, and a failure goes to
+ * the developer console.
  */
 export async function whileAt<A>(stay: () => number, sent: Promise<A>, hears: Hears<A>) {
   const from = stay();
   try {
     const answer = await sent;
+    hears.came();
     if (stay() === from) hears.answered(answer);
   } catch (error) {
     if (stay() === from) hears.failed();

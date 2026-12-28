@@ -84,7 +84,9 @@ void test("an answer or a failure is heard only while the person is at the tab i
   const hears = {
     answered: (opens: boolean) => heard.push(`${opens}`),
     failed: () => heard.push("failed"),
+    came: () => (came += 1),
   };
+  let came = 0;
   let stay = 1;
   const now = () => stay;
   await whileAt(now, Promise.resolve(true), hears);
@@ -97,4 +99,9 @@ void test("an answer or a failure is heard only while the person is at the tab i
   late[1].reject(new Error("The window is gone"));
   await Promise.all(waits);
   assert.equal(heard.length, 2, "nothing of them reaches the tab they went to");
+  assert.equal(
+    came,
+    2,
+    "each answer ends the trouble of the pane, a late one too, and no failure does",
+  );
 });
