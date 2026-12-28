@@ -97,9 +97,14 @@ void test("a press in the first page while it opens ends the look there, and one
     { [LIST]: [1], [ORCHARD]: [1] },
     { used: "taken", turns: [NOTHING] },
   );
-  await first.flow.here(first.again);
+  const { turns } = first.seen;
+  assert.equal(started(await first.flow.here(first.again)), first.search);
   const found = await first.look(first.search);
   assert.deepEqual([first.seen.opened, found.goesOn], [[LIST], "taken"]);
+  // Nothing of it goes to the AI, and both pages are left.
+  assert.equal(first.seen.turns, turns);
+  assert.deepEqual([found.stage, found.found, found.againOf], ["done", 0, 2]);
+  assert.equal(first.seen.watches - first.seen.followed, 0);
   const second = await searched(
     { [LIST]: [1], [ORCHARD]: [1] },
     { used: "taken", behind: lists({ [ORCHARD]: [1] }), turns: [NOTHING] },
@@ -111,6 +116,17 @@ void test("a press in the first page while it opens ends the look there, and one
   await second.flow.here({ ...second.again, page: asked.page, agreed });
   await second.look(second.search);
   assert.deepEqual(second.seen.opened, [LIST, ORCHARD]);
+});
+
+void test("a press in the list read last while the next one opens ends the look", async () => {
+  const { flow, look, again, seen, search } = await searched(THREE, {
+    atBehind: (now) => void (now.used = "taken"),
+    turns: [NOTHING],
+  });
+  await flow.here(again);
+  const found = await look(search);
+  assert.deepEqual([found.stage, found.goesOn], ["done", "taken"]);
+  assert.deepEqual([seen.opened, seen.closed, seen.held], [[LIST, ORCHARD], [ORCHARD], 0]);
 });
 
 void test("a list read by hand after its sign-in is the later page that asked for it", async () => {

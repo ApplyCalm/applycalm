@@ -272,13 +272,14 @@ function JobRow({ row, actions }: { readonly row: ListRow; readonly actions: Row
   return (
     <li
       data-part="found-job"
+      data-job={job.id}
       className={`flex items-start gap-2 border-b border-line py-3 ps-4 pe-2 ${on ? "bg-lit" : ""}`}
     >
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <Tick job={job} actions={actions} />
         <div className="flex flex-col gap-1 ps-6">
           <p className="text-small text-ink-muted wrap-anywhere">
-            {job.fresh && actions.marked ? (
+            {job.fresh && !job.no && actions.marked ? (
               <span className="me-2 rounded-chip bg-lit px-1.5 py-0.5 text-meta font-medium text-link">
                 {t("findPages.isNew")}
               </span>

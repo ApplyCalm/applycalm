@@ -65,6 +65,29 @@ void test("a job on two sites is one row with both places, and counts once", () 
     await inStore(folder, removeSearch(search));
   }));
 
+const titled = (job: ReadJob, title: string) => ({ ...job, title });
+
+void test("two jobs that ask for other driving licences stay two on two sites", () =>
+  inFolder(async (folder) => {
+    const search = await added(folder);
+    await reads(folder, search, [titled(JOB, "Driver (B/C)")]);
+    assert.equal(await reads(folder, search, [titled(ON_BOARD, "Driver (C/D)")], "board"), 1);
+    assert.equal((await jobsNow(folder, search)).length, 2);
+  }));
+
+void test("an application from a followed link has the place its job's list said", () =>
+  inFolder(async (folder) => {
+    const first = await added(folder);
+    await reads(folder, first, [JOB]);
+    const link = `${JOB.address}?utm_source=mail`;
+    const { company, title: roleTitle } = JOB;
+    const from = { ...KESTREL, company, roleTitle, sourceUrl: link };
+    await inStore(folder, addApplication(from));
+    const other = await added(folder);
+    await reads(folder, other, [ON_BOARD], "board");
+    assert.equal((await jobsNow(folder, other))[0]?.application, 1);
+  }));
+
 void test("two jobs of one site stay two, and so does one that is like both of them", () =>
   inFolder(async (folder) => {
     const search = await added(folder);

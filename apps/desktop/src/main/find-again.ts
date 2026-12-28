@@ -53,6 +53,8 @@ interface Round {
 interface LastTab extends Pick<ListBehind, "tab" | "closes"> {
   /** How the person took it, if they did. */
   readonly took: (() => Left | undefined) | undefined;
+  /** Whether it stays as the next page opens, as the first one does. */
+  readonly stays: boolean;
 }
 
 /** What to note of a page that was not read, or nothing where the press itself ended. */
@@ -98,7 +100,11 @@ async function wentOn(page: OpenPage, hold: Pick<PageHold, "stands">, stop: Abor
 
 type Workspace = Pick<FindFlowOptions, "workspace">;
 
-const lastOf = ({ left, ...tab }: ListBehind): LastTab => ({ ...tab, took: left });
+const lastOf = ({ left, ...tab }: ListBehind): LastTab => ({
+  ...tab,
+  took: left,
+  stays: false,
+});
 
 /** How the person took the list read last, if they did. A page may also go on by itself. */
 function tookLast({ goesOn }: Look, { took }: LastTab): Left | undefined {
@@ -155,7 +161,13 @@ async function opensNext(
   if (typeof opened === "string")
     return stop.aborted ? "stopped" : { came: { kind: "refused", why: opened } };
   if (!("hold" in opened)) return { took: opened.left };
-  last.closes().catch(failed);
+  const before = last.took?.();
+  if (before !== undefined) {
+    opened.hold.end();
+    await opened.closes();
+    return { took: before };
+  }
+  if (!last.stays) last.closes().catch(failed);
   const { hold, page } = opened;
   const row = { search: String(search), page: String(next.id) };
   const ask = { ...row, wishes: [], agreed: null, more: false, again: true, skip: [] };
@@ -183,9 +195,19 @@ async function opensNext(
 const stillIn = ({ pages }: Look, rest: readonly PageAgain[]): readonly PageAgain[] =>
   rest.filter(({ id }) => pages.some((page) => page.id === id));
 
+/** `rest`, after which a Stop closes the `tab` the look opened, unless the person used it. */
+const closesAtStop =
+  (tab: LastTab, rest: Rest, failed: FindFlowOptions["failed"]): Rest =>
+  async (how) => {
+    const ended = await rest(how);
+    if ("ask" in ended) return { ...ended, rest: closesAtStop(tab, ended.rest, failed) };
+    if (ended.stage === "stopped") tab.closes().catch(failed);
+    return ended;
+  };
+
 /** The steps of a look again: what it gives reads the page that is open, and then opens the rest. */
 function looksAgain({ options, passwords, judges }: Omit<AgainOptions, "listed">) {
-  const { workspace, changed } = options;
+  const { workspace, changed, failed } = options;
   /** Reads the list of the page `id`, and goes on with the next one. */
   const reads = async (round: Round, id: number, { page, read, watch }: HereRead) => {
     const { search, at, of, from, begins, counted } = round;
@@ -201,7 +223,8 @@ function looksAgain({ options, passwords, judges }: Omit<AgainOptions, "listed">
     const list = { read, later: false, known: false, follow };
     const known = { before, had, fresh: found - counted, noList };
     const next = goesOn({ ...round, begins: false });
-    return readsList(options, search, { ...list, again: known }, next);
+    const rest = readsList(options, search, { ...list, again: known }, next);
+    return closesAtStop(round.last, rest, failed);
   };
   const goesOn =
     (round: Round): Rest =>
@@ -329,9 +352,19 @@ export async function beginsAgain(
     const one = { ...ask, page: String(id), again: true, agreed };
     const { page, list } = await opensFirst({ options, listed }, one, stop);
     if (page.kind === "ask") return { ...page, page: one.page };
+    const took = page.kind === "read" ? list?.left() : undefined;
+    if (page.kind === "read" && took !== undefined) {
+      // They used it while it opened, so nothing of it goes to the AI.
+      page.watch.end();
+      if (round.begins) await workspace(noneRead(search, round));
+      await workspace(leavesAgain(search, took));
+      changed();
+      return { kind: "looking", search: String(search) };
+    }
     if (page.kind === "read") {
       // Its tab stays, and the next list comes on show in its place.
-      const last = { tab: page.page.tabId, took: list?.left, closes: () => Promise.resolve() };
+      const closes = list?.closes ?? (() => Promise.resolve());
+      const last = { tab: page.page.tabId, took: list?.left, stays: true, closes };
       const rest = pages.slice(at + 1);
       const reads = looksAgain(parts);
       const begins = () => reads({ ...round, search, at: first + at, last, rest }, id, page);

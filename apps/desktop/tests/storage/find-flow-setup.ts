@@ -212,6 +212,8 @@ const nothingSeen = () => ({
   onShow: undefined as string | undefined,
   /** Another tab they went to. */
   tab: undefined as object | undefined,
+  /** How the person used the tab of the first page. */
+  used: undefined as Left | undefined,
   /** The pages held now. */
   held: 0,
   /** Has the person take the tab of the list followed now. */
@@ -229,6 +231,8 @@ const opensIn =
   (seen: Seen, { opens, opening, atOpen, used }: Given): FindFlowOptions["openPage"] =>
   async (address, profile, { stop } = {}) => {
     seen.address = undefined;
+    seen.used = used;
+    const closes = async () => void seen.closed.push(address);
     seen.opened.push(address);
     seen.profiles.push(profile);
     atOpen?.();
@@ -241,7 +245,7 @@ const opensIn =
     seen.onShow = address;
     seen.held += 1;
     return {
-      list: { tab: TAB, left: () => used },
+      list: { tab: TAB, left: () => seen.used, closes },
       stands: () => seen.address === undefined,
       end: () => {
         seen.held -= 1;
@@ -265,7 +269,7 @@ const opensBehind =
       seen.held -= 1;
     };
     return {
-      page: { ...pageFor(seen, given), address, ...page },
+      page: { ...pageFor(seen, given), address, profile: profile ?? "work", ...page },
       hold: { stands: () => page.wentOn !== true, end },
       tab: seen.opened.length,
       left: () => undefined,

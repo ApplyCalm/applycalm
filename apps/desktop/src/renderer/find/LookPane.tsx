@@ -1,7 +1,7 @@
 // The pane of one search: its head, what it has to say, the one question, the list and its foot.
 import { Button, FOCUS } from "@applycalm/ui";
 import type { TFunction } from "i18next";
-import { use, useEffect, useRef, useState } from "react";
+import { type RefObject, use, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { CHOSEN_MAX, type FoundJob, type Look } from "../../shared/find-jobs.ts";
 import { startsWith } from "../../shared/shown-agent.ts";
@@ -222,13 +222,33 @@ function useInView({ searched, stage, endedAt, againOf, id }: Look) {
   return { scroller, groups, toJobs };
 }
 
-/** The no to a job, and the line that says what came of the last one. */
-function useNo({ jobs }: Look, actions: LookActions) {
+/** Gives the keys to the row of the job `id`, or to the list where that row is folded away. */
+function focusRow(list: HTMLElement, id: string) {
+  const row = [...list.querySelectorAll<HTMLElement>("[data-job]")].find(
+    ({ dataset }) => dataset["job"] === id,
+  );
+  row?.querySelector<HTMLElement>("input, button")?.focus();
+  if (!row?.contains(document.activeElement)) list.focus({ preventScroll: true });
+}
+
+/**
+ * The no to a job, and the line that says what came of the last one. The button of an Undo or of that
+ * line goes at its press, so the keys go to the job that came back, or to the list.
+ */
+function useNo({ jobs }: Look, actions: LookActions, list: RefObject<HTMLElement | null>) {
   const [last, setLast] = useState<string>();
+  const undone = useRef<string>(undefined);
   const sayNo: RowActions["sayNo"] = (job, no) => {
     setLast(no ? job : undefined);
+    undone.current = no ? undefined : job;
     actions.sayNo(job, no);
   };
+  useEffect(() => {
+    const back = jobs.find(({ id, no }) => id === undone.current && !no);
+    if (back === undefined || list.current === null) return;
+    undone.current = undefined;
+    focusRow(list.current, back.id);
+  }, [jobs, list]);
   // Once it was taken back, there is nothing to say of it.
   const job = jobs.find(({ id, no }) => no && id === last);
   const says =
@@ -237,7 +257,10 @@ function useNo({ jobs }: Look, actions: LookActions) {
         key={job.id}
         job={job}
         onUndo={() => sayNo(job.id, false)}
-        onDismiss={() => setLast(undefined)}
+        onDismiss={() => {
+          setLast(undefined);
+          list.current?.focus({ preventScroll: true });
+        }}
       />
     );
   return { sayNo, says };
@@ -268,9 +291,9 @@ export function LookPane({ look, state, cover }: LookPaneProps) {
     return () => cover(false);
   }, [asks, cover]);
   const gave = look.stage === "reading" ? undefined : gaveJobs(look);
-  const { sayNo, says } = useNo(look, actions);
-  const rows = { chosen, tick, openJob: actions.openJob, sayNo, marked: newIn(look).marked };
   const { scroller, groups, toJobs } = useInView(look);
+  const { sayNo, says } = useNo(look, actions, groups);
+  const rows = { chosen, tick, openJob: actions.openJob, sayNo, marked: newIn(look).marked };
   return (
     <>
       <LookHead look={look} list={list} actions={actions} />

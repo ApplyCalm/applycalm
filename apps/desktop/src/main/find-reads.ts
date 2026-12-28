@@ -67,6 +67,8 @@ interface Stand {
   gave: boolean;
   /** The links that page or part brought. */
   brought: ReadonlySet<string>;
+  /** Whether a page was longer than a turn is given, and its first part gave no way to the rest. */
+  unread: boolean;
   /** How many pages and parts with nothing but jobs from before the press it passed. */
   passed: number;
   /** Why the reading ended. */
@@ -92,6 +94,7 @@ const beginsWith = ({ read, later, known, again }: ToRead): Stand => ({
   presses: 0,
   gave: false,
   brought: new Set(),
+  unread: false,
   passed: 0,
   ends: undefined,
   before: again?.before,
@@ -226,13 +229,19 @@ async function comesNext(
     if (hasThem) return { ends: (await ahead?.after({ had, stop })) ?? "more" };
     const ends = endsThere(at);
     if (ends !== undefined) return { ends };
-    // The agent was given the first part of a long page alone.
+    // The agent was given the first part of a long page alone. With no new job in it, another read
+    // would give the same part.
+    at.unread ||= at.now.page.cut && kept.left > 0 && kept.fresh === 0;
     if (at.now.page.cut && kept.left > 0 && kept.fresh > 0)
       return ahead === undefined ? { ends: "more" } : ahead.again({ had, stop });
     if (at.again !== undefined && meetsSeen(at)) return { ends: "seen" };
   }
   return showsMore(options, search, at, goesOn);
 }
+
+/** Why the list ended, which a look again never calls read to its end with a part of it unread. */
+const endedBy = ({ unread, again }: Stand, ends: ListGoesOn): ListGoesOn =>
+  unread && again !== undefined && (ends === "seen" || ends === "end") ? "more" : ends;
 
 /** Whether turns read the list as far as it was to be read, and it had no job the look had not. */
 const foundNothing = ({ fresh, before, ends }: Stand): boolean =>
@@ -283,7 +292,7 @@ export function readsList(
         changed();
       } else if (!wasKnown || next.ends !== "end") {
         // The person's use of the page is why it ended, whatever stood there.
-        at.ends = at.left ?? next.ends;
+        at.ends = at.left ?? endedBy(at, next.ends);
         await workspace(endRead(search, at.ends));
         changed();
         return undefined;

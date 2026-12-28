@@ -110,16 +110,14 @@ function News({ look, list, onSee }: Omit<LookedAgainProps, "state">) {
   const out = newLeftOut(list);
   const { found } = look;
   const { whole } = roundOf(look);
-  const isMost = found >= JOBS_MAX;
+  const isMost = found >= JOBS_MAX && !whole;
   const n = count(fresh, locale);
   const says =
     fresh === 0
       ? t("findAgain.noneSoFar")
-      : isMost
-        ? t("findAgain.newMost", { n: count(found, locale) })
-        : whole
-          ? t("findAgain.new", { count: fresh, n })
-          : t("findAgain.newSoFar", { count: fresh, n });
+      : whole
+        ? t("findAgain.new", { count: fresh, n })
+        : t("findAgain.newSoFar", { count: fresh, n });
   return (
     <div data-part="looked-again" className="flex items-center justify-between gap-3">
       <div role="status" className="flex min-w-0 flex-col gap-1 text-body">
@@ -129,7 +127,14 @@ function News({ look, list, onSee }: Omit<LookedAgainProps, "state">) {
             {t("findAgain.newLeftOut", { count: out, n: count(out, locale) })}
           </p>
         )}
-        {isMost ? <PagesLeft look={look} /> : null}
+        {isMost ? (
+          <>
+            <p className="text-small text-ink-muted">
+              {t("findAgain.newMost", { max: count(JOBS_MAX, locale) })}
+            </p>
+            <PagesLeft look={look} />
+          </>
+        ) : null}
       </div>
       {fresh === 0 ? null : (
         <Button size="small" icon={ListChecks} onClick={onSee}>

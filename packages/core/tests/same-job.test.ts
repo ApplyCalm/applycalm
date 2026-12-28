@@ -34,6 +34,16 @@ void test("one place with more said of it has a mark after its name, or is anoth
   assert.ok(at("New York", "New-York, NY"));
 });
 
+const titled = (title: string) => ({ ...JOB, title });
+
+void test("a note for every gender says nothing of the job, and a licence or a language does", () => {
+  for (const note of ["(m/w/d)", "[F/M/X]", "(h/f)", "(m/ž)", "(м/ж)", "(m|w|div)", "(M/V)"])
+    assert.ok(sameJob(titled("Driver"), titled(`Driver ${note}`)), note);
+  for (const kind of ["(B/C)", "(C/D)", "(D/F)", "(C/E)", "(A/B)", "(L/M)"])
+    assert.ok(!sameJob(titled("Driver"), titled(`Driver ${kind}`)), kind);
+  assert.ok(!sameJob(titled("Driver (B/C)"), titled("Driver (C/D)")));
+});
+
 void test("a letter with a mark over it is that letter, as some sites leave the mark out", () => {
   const other = { title: "Frontend Engineer", company: "Kestrel Maps", place: "Zurich" };
   assert.ok(sameJob({ ...JOB, place: "Zürich, Schweiz" }, other));

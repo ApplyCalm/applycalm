@@ -2229,7 +2229,7 @@
     "new_other": "{{n}} new jobs. The rest you have seen.",
     "newSoFar_one": "{{n}} new job so far",
     "newSoFar_other": "{{n}} new jobs so far",
-    "newMost": "{{n}} new jobs, the most for one look. Press Look again to go on.",
+    "newMost": "One look takes {{max}} new jobs at most. To go on, press Look again.",
     "none_one": "You have seen every job ApplyCalm found on this page. Look again another day, or find more pages now.",
     "none_other": "You have seen every job ApplyCalm found on these {{n}} pages. Look again another day, or find more pages now.",
     "remaining_one": "{{n}} page is left to look at.",

@@ -85,6 +85,11 @@ async function saysNo(way: Way): Promise<void> {
   await picture("said-no");
   await line.getByText(say("findAgain.undo"), EXACT).click();
   await shown(line, { state: "detached" });
+  await until("the keys on the job that came back", async () =>
+    (await jobRow(page, office).evaluate((row) => row.contains(document.activeElement)))
+      ? true
+      : undefined,
+  );
   await no.click();
   await shown(line);
   await main(page)
@@ -95,6 +100,15 @@ async function saysNo(way: Way): Promise<void> {
   assert.equal(await jobRow(page, office).getByRole("checkbox").count(), 0);
   await jobRow(page, office).scrollIntoViewIfNeeded();
   await picture("left-out");
+  await line.getByRole("button", { name: say("findJobs.here.dismiss"), ...EXACT }).click();
+  await shown(line, { state: "detached" });
+  assert.ok(
+    await page.evaluate(
+      () => document.activeElement?.querySelector("[data-part=found-job]") !== null,
+    ),
+    "the keys stay in the list",
+  );
+  assert.ok(await page.evaluate(() => document.activeElement !== document.body));
 }
 
 /** The next day: one press on the start page looks at both lists, while the person is elsewhere. */

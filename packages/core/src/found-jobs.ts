@@ -50,12 +50,29 @@ const hostOf = (address: string): string => URL.parse(address)?.host ?? address;
 
 const Applied = Schema.Struct({
   id: Schema.Int,
+  link: Schema.NullOr(Schema.String),
   addresses: Schema.fromJsonString(Schema.Array(Schema.String)),
   title: Schema.String,
   company: Schema.String,
   place: Schema.String,
   status: ApplicationStatus,
 });
+
+/**
+ * Finds what `rows` hold for an address, the last of them where several do. A link the person pasted
+ * may follow them, so addresses are compared without that, where it tells no two of the `shared` apart.
+ */
+function byAddress<A>(
+  rows: readonly (readonly [string, A])[],
+  shared: ReadonlySet<string>,
+): (address: string) => A | undefined {
+  const plain = new Map(rows.map(([address, held]) => [plainAddress(address), held]));
+  const short = new Map(rows.map(([address, held]) => [jobAddress(address), held]));
+  return (address) => {
+    const key = jobAddress(address);
+    return shared.has(key) ? plain.get(plainAddress(address)) : short.get(key);
+  };
+}
 
 /** The applications there are, with where each one's job is as far as any list said it. */
 const applied = Effect.gen(function* () {
@@ -65,14 +82,24 @@ const applied = Effect.gen(function* () {
     Result: Applied,
     execute: () => sql`
       SELECT a.id, a.status, COALESCE(a.role_title, '') AS title, COALESCE(a.company, '') AS company,
-        COALESCE(a.location,
-          (SELECT f.place FROM found_jobs f WHERE f.address = a.source_url LIMIT 1), '') AS place,
+        COALESCE(a.location, '') AS place, a.source_url AS link,
         (SELECT json_group_array(value) FROM json_each(json_array(a.source_url, a.apply_url))
           WHERE value IS NOT NULL) AS addresses
       FROM applications a ORDER BY a.id
     `,
   });
-  return yield* list();
+  const applications = yield* list();
+  if (applications.every(({ place, link }) => place !== "" || link === null)) return applications;
+  const said = yield* sql<{ readonly address: string; readonly place: string }>`
+    SELECT address, place FROM found_jobs WHERE place <> '' ORDER BY id DESC
+  `;
+  const placeAt = byAddress(
+    said.map(({ address, place }) => [address, place]),
+    sharedIn(said.map(({ address }) => address)),
+  );
+  return applications.map((each) =>
+    each.place === "" && each.link !== null ? { ...each, place: placeAt(each.link) ?? "" } : each,
+  );
 });
 
 interface Met extends NamedJob {
@@ -91,24 +118,18 @@ const onOtherSites = (one: readonly string[], other: readonly string[]): boolean
 
 /**
  * Finds the latest application of a job, by its addresses or else by its words on another site, or
- * nothing. A link the person pasted follows them too, so both are compared without that, where it
- * tells no two of these `jobs` apart.
+ * nothing.
  */
 const appliedTo = (jobs: readonly Met[]) =>
   Effect.gen(function* () {
     const applications = yield* applied;
-    const [plain, short] = [new Map<string, number>(), new Map<string, number>()];
-    for (const { id, addresses } of applications)
-      for (const address of addresses) {
-        plain.set(plainAddress(address), id);
-        short.set(jobAddress(address), id);
-      }
+    const at = byAddress(
+      applications.flatMap(({ id, addresses }) =>
+        addresses.map((address) => [address, id] as const),
+      ),
+      sharedIn(jobs.flatMap(addressesOf)),
+    );
     const byName = Map.groupBy(applications, (each) => nameOf(each));
-    const shared = sharedIn(jobs.flatMap(addressesOf));
-    const at = (address: string): number | undefined => {
-      const key = jobAddress(address);
-      return shared.has(key) ? plain.get(plainAddress(address)) : short.get(key);
-    };
     const byId = new Map(applications.map((each) => [each.id, each]));
     return (job: Met) => {
       const own = addressesOf(job);

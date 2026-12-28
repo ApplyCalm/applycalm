@@ -77,6 +77,32 @@ const NEXT = "https://orchard.example.com/jobs";
 const changedIn = (names: readonly TabName[], id: number | undefined, change: Partial<TabName>) =>
   names.map((one) => (one.id === id ? { ...one, ...change } : one));
 
+/** The person's presses. One that came before a watch of its tab began is lost. */
+function presses() {
+  const hears: ((id: number) => void)[] = [];
+  return {
+    press: (id: number) => hears.forEach((heard) => heard(id)),
+    uses: ({ id }: { readonly id: number }) => {
+      let why: "taken" | undefined;
+      hears.push((pressed) => (why = pressed === id ? "taken" : why));
+      return { why: () => why, end: () => undefined };
+    },
+  };
+}
+
+/** `names` without the tab `id`, and the place of the one on show among them. */
+function closedIn(names: readonly TabName[], id: number, onShow: number) {
+  const rest = names.filter((one) => one.id !== id);
+  const seen = names[onShow]?.id;
+  return [
+    rest,
+    Math.max(
+      0,
+      rest.findIndex((one) => one.id === seen),
+    ),
+  ] as const;
+}
+
 /** The tabs of no application, which open a page in a tab after the others as the engine does. */
 function strip(addresses: readonly string[], onShow: number, opens = true) {
   const states = new Map<ListTab, TabState>();
@@ -86,6 +112,7 @@ function strip(addresses: readonly string[], onShow: number, opens = true) {
   const now = () => states.get(tab)?.tabs ?? [];
   const onShowNow = () => states.get(tab)?.shown ?? 0;
   let last = 49;
+  const cues: { opening?: (() => void) | undefined } = {};
   /** The addresses loaded in tabs that were there, by the id of each. */
   const loads: [number | undefined, string][] = [];
   const tab: ListTab = {
@@ -102,25 +129,17 @@ function strip(addresses: readonly string[], onShow: number, opens = true) {
         last += 1;
         const made = { id: last, address: `${url.href}?all`, title: "Openings", visit: 1 };
         shows([...now(), made], now().length);
+        // The look of the app can keep a new page waiting before it loads.
+        queueMicrotask(() => cues.opening?.());
+        await new Promise(setImmediate);
       }
       return opens;
     },
     show: (at) => void shows([...now()], at),
-    close: async (id) => {
-      const seen = now()[onShowNow()]?.id;
-      const left = now().filter((one) => one.id !== id);
-      shows(
-        left,
-        Math.max(
-          0,
-          left.findIndex((one) => one.id === seen),
-        ),
-      );
-    },
+    close: async (id) => void shows(...closedIn(now(), id, onShowNow())),
   };
   shows(names, onShow);
-  /** The tabs the person used. */
-  const used = new Set<number>();
+  const { press, uses } = presses();
   const tabs = findTabs({
     tabs: { made: () => undefined, persons: () => tab },
     now: () => undefined,
@@ -130,12 +149,21 @@ function strip(addresses: readonly string[], onShow: number, opens = true) {
     personDrives: () => true,
     pageOf: (id) => ({ id, getURL: () => now().find((one) => one.id === id)?.address ?? "" }),
     profiles: { of: () => "work", give: async () => async () => undefined },
-    uses: ({ id }) => ({ why: () => (used.has(id) ? "taken" : undefined), end: () => undefined }),
+    uses,
   });
   const shown = () => now()[onShowNow()]?.id;
   /** The engine tells that the page of the tab `id` could not even begin to load. */
   const fails = (id: number) => shows(changedIn(now(), id, { failed: true }), onShowNow());
-  return { tabs, shown, used, loads, fails, show: tab.show, ids: () => now().map(({ id }) => id) };
+  return {
+    tabs,
+    shown,
+    press,
+    cues,
+    loads,
+    fails,
+    show: tab.show,
+    ids: () => now().map(({ id }) => id),
+  };
 }
 
 void test("the next list of a look again takes the place of the one before it, and closes again", async () => {
@@ -165,15 +193,36 @@ void test("a list whose page never began to load says that it failed, on show or
 });
 
 void test("a tab the person used stays, with what they typed there", async () => {
-  const { tabs, ids, used } = strip([LIST], 0);
+  const { tabs, ids, press } = strip([LIST], 0);
   const opened = await tabs.openList(NEXT, "work", { after: 1 });
-  used.add(50);
+  press(50);
   assert.equal(opened?.left(), "taken");
   await opened?.closes();
   assert.deepEqual(ids(), [1, 50]);
   // Nor does the list load there again.
   await tabs.openList(NEXT, "work", { after: undefined });
   assert.deepEqual(ids(), [1, 50, 51]);
+});
+
+void test("a press while the list still opens takes its tab, and one in the tab it replaces keeps that", async () => {
+  const { tabs, ids, press, cues } = strip([LIST], 0);
+  cues.opening = () => press(50);
+  const opened = await tabs.openList(NEXT, "work", "on show");
+  assert.equal(opened?.left(), "taken");
+  await opened?.closes();
+  assert.deepEqual(ids(), [1, 50]);
+  cues.opening = undefined;
+  await tabs.openList(NEXT, "work", "on show");
+  // The tab of the look before is theirs from the moment the next one opens.
+  cues.opening = () => press(51);
+  await tabs.openList(NEXT, "work", "on show");
+  assert.deepEqual(ids(), [1, 50, 51, 52]);
+});
+
+void test("a list that opens in an empty tab on show is in that one", async () => {
+  const { tabs, loads } = strip(["", ""], 1);
+  const opened = await tabs.openList(NEXT, "work", "on show");
+  assert.deepEqual([opened?.page.id, loads], [2, [[2, NEXT]]]);
 });
 
 void test("a list the person opened by themselves never loads anew in their tab", async () => {

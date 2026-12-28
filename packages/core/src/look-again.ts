@@ -81,21 +81,22 @@ export const noneRead = (search: number, { from, of }: { readonly from: string; 
 
 /**
  * Counts every job of the list as seen by the person, who has it in view, and answers whether one
- * of them was not. While a look is at work, what it finds is still to come. The marks of those new
- * since the last look stay until the next one.
+ * of them was not. The list they saw is that of the look which ended at `ended`. While another one is
+ * at work, or once it ended meanwhile, what it finds is still to come. The marks of those new since
+ * the last look stay until the next one.
  */
-export const seeList = (search: number) =>
+export const seeList = (search: number, ended: string) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const fresh = yield* sql`
       SELECT 1 FROM found_jobs j JOIN job_looks l ON l.search_id = j.search_id
-      WHERE l.search_id = ${search} AND l.ended_at IS NOT NULL
+      WHERE l.search_id = ${search} AND l.ended_at = ${ended}
         AND j.found_at > COALESCE(l.seen_at, '') LIMIT 1
     `;
     const seen_at = yield* momentNow;
     yield* sql`
       UPDATE job_looks SET ${sql.update({ seen_at })}
-      WHERE search_id = ${search} AND ended_at IS NOT NULL
+      WHERE search_id = ${search} AND ended_at = ${ended}
     `;
     return fresh.length > 0;
   });
