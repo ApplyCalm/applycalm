@@ -1,8 +1,6 @@
 // A CV built with the agent on a fresh workspace with real SQLite and a scripted AI, for its tests.
 // Made-up data only (AGENTS.md, rule 8).
 import assert from "node:assert/strict";
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type FakeCall, fakeHarness } from "@applycalm/harness-bridge/fake-harness";
 import type { Harness } from "@applycalm/harness-bridge/harness";
@@ -17,6 +15,7 @@ import { runAgent, shownAgent } from "../../src/main/run-agent.ts";
 import { settingsKeeper } from "../../src/main/settings-store.ts";
 import { openWorkspace, type Workspace } from "../../src/main/workspace.ts";
 import type { ImportState } from "../../src/shared/import-state.ts";
+import { tempFolder } from "../temp-folder.ts";
 
 export const SITE = "people.example.com";
 export const ADDRESS = `https://${SITE}/in/rana-example/`;
@@ -164,7 +163,7 @@ export async function appIn(folder: string, scene: Scene = {}) {
 }
 
 export type App = Awaited<ReturnType<typeof appIn>>;
-export const newFolder = () => mkdtempSync(join(tmpdir(), "applycalm-cv-build-"));
+export const newFolder = () => tempFolder("cv-build");
 export const stepOf = async ({ build }: App) => (await build.get(null)).step;
 export const turnOver = () => new Promise((next) => setImmediate(next));
 
