@@ -1,8 +1,8 @@
 // The phone app's own code for the searches for jobs against the whole app (ARCHITECTURE §8): a list
 // read at the computer, a look again from the phone while the person is elsewhere, a site whose yes
-// was taken back, a new name, another AI, a no, and the one yes that puts two jobs in the phone's waiting line. No screen of
-// the phone app runs here. The AI is the scripted stand-in, and the list is a made-up page of this
-// computer (AGENTS.md, rule 8).
+// was taken back, a new name, another AI, a job of a followed employer dismissed there, a no, and the
+// one yes that puts two jobs in the phone's waiting line. No screen of the phone app runs here. The AI
+// is the scripted stand-in, and the list is a made-up page of this computer (AGENTS.md, rule 8).
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts phone-find
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -96,6 +96,17 @@ async function hearsItsName({ page }: Way, { row, settled }: Search): Promise<vo
   const named = { search: row.id, name: "Maps by the sea" };
   await page.evaluate((change) => window.applycalm.renameSearch(change), named);
   await settled("the new name", ({ look }) => look?.name === named.name);
+}
+
+/** What the person does on the page of followed employers can change a row the phone shows. */
+async function hearsOfTheirJobs({ page }: Way, link: PhoneLink): Promise<void> {
+  const at = () => {
+    const view = link.view();
+    return view.state === "paired" ? view.newJobs?.at : undefined;
+  };
+  const before = at();
+  await page.evaluate(() => window.applycalm.dismissFoundJob("1"));
+  await until("word of the change", () => (at() === before ? undefined : true));
 }
 
 /** Another AI picked for the search at the computer reaches the phone, and so does the way back. */
@@ -194,6 +205,7 @@ void test("the person looks again and starts two jobs from the phone", LIMIT, as
     await needsYes(way, search);
     await hearsItsName(way, search);
     await hearsItsAgent(way, search);
+    await hearsOfTheirJobs(way, link);
     await startsTwo(way, link, search);
     await hearsItWent(way, search);
   } finally {

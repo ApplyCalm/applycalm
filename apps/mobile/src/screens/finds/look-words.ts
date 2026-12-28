@@ -52,15 +52,15 @@ export function rowStands(t: TFunction, look: ListedLook): Standing | undefined 
   return now === "cut" || early ? { how: "cut", text: t("findJobs.cutShort") } : undefined;
 }
 
-/** Where a search was read, and when. */
+/** Where a search was read, and when. The jobs of followed employers are of no page. */
 export function rowLooked(t: TFunction, look: ListedLook, now: Now): string {
   const { site, lookedAt, pages, read } = look;
-  if (site === null)
+  if (site === null && lookedAt === null)
     return pages === 0
       ? t("findJobs.notYet")
       : t("findPages.toLookAt", { count: pages, n: String(pages) });
   const when = lookedWords(t, lookedAt, now);
-  return read > 1 ? when : joined([site, when], now.language);
+  return site === null || read > 1 ? when : joined([site, when], now.language);
 }
 
 /** What the computer does for the search now, while it is at work. */
@@ -69,7 +69,7 @@ export function worksWords(t: TFunction, look: PhoneLook): string {
   const site = isolated(host ?? "");
   if (opening === true) return t("findAgain.opening");
   if (now === "searching") return t("findPages.searching");
-  if (now === "comparing" && look.goesOn === null && counts.open > 0)
+  if (now === "comparing" && (host === null || (look.goesOn === null && counts.open > 0)))
     return t("findJobs.look.judging", { count: counts.open, n: String(counts.open) });
   if (now === "comparing") return t("findJobs.look.readingLast", { site });
   if (at === null || of === null) return t("findJobs.look.reading", { site });

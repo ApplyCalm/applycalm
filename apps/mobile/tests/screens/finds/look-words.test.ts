@@ -59,6 +59,31 @@ void test("a row says first that the search works, waits or stopped early", () =
   );
 });
 
+void test("a list of followed employers has no page, and says when it was looked at all the same", () => {
+  const theirs = {
+    id: "3",
+    name: "New jobs",
+    site: null,
+    now: "compared",
+    jobs: 3,
+    fresh: 1,
+  } as const;
+  const row = { ...theirs, read: 0, missed: 0, pages: 0 };
+  assert.equal(rowLooked(t, { ...row, lookedAt: at(28) }, NOW), "Looked today");
+  assert.equal(rowLooked(t, { ...row, lookedAt: null }, NOW), "No list read yet");
+  const counts = { good: 0, look: 0, open: 3, out: 0 };
+  assert.equal(
+    works({ now: "comparing", site: null, counts }),
+    "Comparing 3 jobs with your profile",
+  );
+  // Its last job is compared, and there is no site to name.
+  const none = { ...counts, open: 0 };
+  assert.equal(
+    works({ now: "comparing", site: null, counts: none }),
+    "Comparing 0 jobs with your profile",
+  );
+});
+
 void test("a look at work says which page of how many", () => {
   assert.equal(works({ now: "ended", opening: true }), "Opening its page…");
   assert.equal(works({ now: "reading", at: 1, of: 1 }), "Looking again on jobs.example.com");

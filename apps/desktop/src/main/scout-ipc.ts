@@ -4,7 +4,6 @@ import { changeWords, dismissJob, listEmployers } from "@applycalm/core/followed
 import { allAddresses, jobsOf } from "@applycalm/core/found-jobs";
 import type { BrowserWindow } from "electron";
 import { Schema } from "effect";
-import { FIND_CHANNELS } from "../shared/find-jobs.ts";
 import { ApplicationIdSchema } from "../shared/job.ts";
 import {
   ChangeWordsSchema,
@@ -51,14 +50,21 @@ async function shownEmployers(
   }));
 }
 
-/** Answers the page, and looks for the lists due now and then each hour. */
-export function serveScout(window: BrowserWindow, services: ScoutServices): void {
+/**
+ * Answers the page, and looks for the lists due now and then each hour. `looksChanged` tells the page
+ * and the phones that something of a list in Find jobs changed.
+ */
+export function serveScout(
+  window: BrowserWindow,
+  services: ScoutServices,
+  looksChanged: () => void,
+): void {
   const { workspace } = services;
   const changed = () => {
     if (window.isDestroyed()) return;
     window.webContents.send(SCOUT_CHANNELS.changed);
     // Each row of a list says whether its employer is followed, and what the person said of its job.
-    window.webContents.send(FIND_CHANNELS.changed);
+    looksChanged();
   };
   const standIn = systemsStandIn(process.env, APPLYCALM_TEST_BUILD);
   const scout = jobScout({ ...services, changed, standIn });

@@ -2,13 +2,13 @@
 
 ## Now
 
-`main` holds Find jobs (#545 and #546), the X on every browser tab (#548), long lists of jobs read past their first page (#549), the plus that opens a tab of the person's own (#550), Your turn, one page for everything that waits for the person (#551), small repairs (#552 and #553), My profile on the phone (#554), a CV built with the agent (#555), Look again for a saved search (#556), a save that no longer blocks another one (#557), a CV file from the phone (#558) and one answer for the same question in several forms (#559).
+`main` holds Find jobs (#545 and #546), the X on every browser tab (#548), long lists of jobs read past their first page (#549), the plus that opens a tab of the person's own (#550), Your turn, one page for everything that waits for the person (#551), small repairs (#552 and #553), My profile on the phone (#554), a CV built with the agent (#555), Look again for a saved search (#556), a save that no longer blocks another one (#557), a CV file from the phone (#558), one answer for the same question in several forms (#559) and the new jobs of followed employers in Find jobs (#560).
 
-In work, each on a branch of its own:
+In work:
 
-- The new jobs of followed employers in Find jobs (`feat/followed-in-list`), and after it Find jobs on the phone (`feat/find-on-phone`). Both had their last review.
+- Find jobs on the phone (`feat/find-on-phone`), the last feature before the release run. It had its last review.
 
-After them comes the release run.
+After it comes the release run.
 
 Only the owner can do these: ten real applications, the signing certificates, five testers, and the phone app on a real phone.
 
@@ -34,14 +34,15 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-28 The phone shows the list of followed employers' jobs too, says when it was looked at, and hears when one of them is dismissed or an employer is followed at the computer.
 - 2026-12-28 Find jobs on the phone after its second review: a phone that was removed starts nothing at the reset of a usage limit, not from the line, not straight away and not after a restart of the app. A page that led to a site with no yes, or that asked for a password, says so by the right name. The phone names only buttons that are there. It hears when a search gets another AI.
-- 2026-12-28 2026-12-28 A phone with a search open hears that it got another name or was removed at the computer.
-- 2026-12-28 2026-12-28 The phone says why a search ended in words of its own for each cause, and names Look again only where that button does the work over (Next 1184 is new).
-- 2026-12-28 2026-12-28 The phone tells rightly whether a lost press on a search came, and tells the computer again of a list the person saw.
-- 2026-12-28 2026-12-28 A phone gets the new jobs of a long search before its old ones, and a page that waits for a yes names the site it opens at.
-- 2026-12-28 2026-12-28 Look again on the phone no longer gets stuck after a failure, its Stop counts from the first moment, and it leaves the computer's own look alone.
-- 2026-12-28 2026-12-28 The first page of a look again opens at the site that has the person's yes, as the later ones do.
-- 2026-12-28 2026-12-28 An application a phone started no longer goes on at a usage limit's reset once the person removed that phone, also when it waits in the line.
+- 2026-12-28 A phone with a search open hears that it got another name or was removed at the computer.
+- 2026-12-28 The phone says why a search ended in words of its own for each cause, and names Look again only where that button does the work over (Next 1184 is new).
+- 2026-12-28 The phone tells rightly whether a lost press on a search came, and tells the computer again of a list the person saw.
+- 2026-12-28 A phone gets the new jobs of a long search before its old ones, and a page that waits for a yes names the site it opens at.
+- 2026-12-28 Look again on the phone no longer gets stuck after a failure, its Stop counts from the first moment, and it leaves the computer's own look alone.
+- 2026-12-28 The first page of a look again opens at the site that has the person's yes, as the later ones do.
+- 2026-12-28 An application a phone started no longer goes on at a usage limit's reset once the person removed that phone, also when it waits in the line.
 - 2026-12-28 The phone shows the searches for jobs from Needs you, with each job's fit and address, and starts up to ten with one yes. A press whose answer was lost is asked about first, so no job starts twice (Next 1180).
 - 2026-12-28 An allowed phone may list and open the searches for jobs, look again at one, stop that, say no to a job and start up to ten with one yes. The first yes for a site stays at the computer, and a removed phone ends the look it began.
 - 2026-12-28 A look again at the list of followed employers compares no job an earlier Stop left of an employer that is not ticked, and a Stop leaves the employers' jobs waiting. Two openings with the same words stay two jobs on two hosts of one system, and an application counts for its own (CodeRabbit's review).
@@ -63,4 +64,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-28 ApplyCalm tells the same question of several forms by its words, its kind of field, its choices and its language, in 40 languages, and never joins one about the job, the employer, a place, a date or who the person is.
 - 2026-12-28 The phone knows a CV file that arrived by its checksum too, and one that breaks on the way ends with a message in place of a Stop that does nothing.
 - 2026-12-28 A file picked on Android is copied into the app first, so one that comes as a stream from a cloud or a mail app arrives too, and Stop works while it comes.
-- 2026-12-28 A phone that reads a CV waits for every file of its own still being checked for it, also when a later one was done first.

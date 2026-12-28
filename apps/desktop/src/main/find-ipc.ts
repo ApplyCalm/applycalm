@@ -48,7 +48,7 @@ import type { Shown } from "./find-tabs.ts";
 import { sinceProfile } from "./find-turns.ts";
 import { listedLook, shownLook } from "./find-view.ts";
 import { listTellsOf, watched, watchOf } from "./find-watch.ts";
-import { followedJobs } from "./followed-jobs.ts";
+import { type FollowedJobs, followedJobs } from "./followed-jobs.ts";
 import { handle, handlePhone } from "./ipc.ts";
 import { type PickServices, pickSearchAgent } from "./job-agent.ts";
 import type { TabUsers } from "./job-readers.ts";
@@ -94,6 +94,8 @@ interface FindServices
 }
 
 export interface ServedFinds {
+  /** Tells the page and the phones that something of a list changed. */
+  readonly changed: () => void;
   /** Hears that an application changed, as one may have ended at a usage limit. */
   readonly jobChanged: (application?: number) => void;
   /** What a phone hears of the searches, once something of one changed or is new. */
@@ -361,6 +363,24 @@ async function newJobs(
   return changes === 0 && fresh.length === 0 ? undefined : { at: changes, fresh };
 }
 
+/** The searches as the page lists and shows them. */
+function serveLists(
+  window: BrowserWindow,
+  workspace: FindServices["workspace"],
+  { flow, followed }: { readonly flow: FindFlow; readonly followed: FollowedJobs },
+) {
+  handle(window, FIND_CHANNELS.list, Schema.Undefined, async () =>
+    (await workspace(listLooks)).map(listedLook),
+  );
+  handle(window, FIND_CHANNELS.get, SearchIdSchema, async (id) => {
+    const search = Number(id);
+    const gone = Effect.catchTag(lookOf(search), "SearchNotFound", () => Effect.succeed(null));
+    const look = await workspace(gone);
+    const shown = look && (await workspace(sinceProfile(look)));
+    return shown && shownLook(shown, flow.asks(search), await followed.standing());
+  });
+}
+
 /** Answers the page that finds jobs, and counts each look the app left at work as stopped. */
 export function serveFinds(
   window: BrowserWindow,
@@ -377,16 +397,7 @@ export function serveFinds(
   const chosen = startsChosen({ ...services, start: jobs.start, goOnAt: services.limits.wait });
   const jobTold = jobsTold(workspace, followedChanged);
   const phones = servePhones(services, { flow, started: chosen.settled, changed });
-  handle(window, FIND_CHANNELS.list, Schema.Undefined, async () =>
-    (await workspace(listLooks)).map(listedLook),
-  );
-  handle(window, FIND_CHANNELS.get, SearchIdSchema, async (id) => {
-    const search = Number(id);
-    const gone = Effect.catchTag(lookOf(search), "SearchNotFound", () => Effect.succeed(null));
-    const look = await workspace(gone);
-    const shown = look && (await workspace(sinceProfile(look)));
-    return shown && shownLook(shown, flow.asks(search), await followed.standing());
-  });
+  serveLists(window, workspace, { flow, followed });
   handle(window, FIND_CHANNELS.add, NewLookSchema, async ({ wishes }) => {
     const id = await workspace(addLook(searchNameOf(wishes), wishes));
     changed();
@@ -410,6 +421,7 @@ export function serveFinds(
   serveStart(window, chosen, both);
   void Promise.all([flow.start(), chosen.resume()]).catch(failed);
   return {
+    changed,
     jobChanged: (application) => {
       void chosen.jobChanged(application).catch(failed);
       if (application !== undefined) void jobTold(application).catch(failed);
