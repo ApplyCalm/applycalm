@@ -173,10 +173,11 @@ const send = (folder: string, input: Input<"send">, asker: Asker) =>
 async function readSent(
   name: string,
   bytes: Uint8Array,
+  over: AbortSignal,
 ): Promise<GivenCvFile | "tooBig" | "notCv" | "unopened"> {
   const kind = kindOf(bytes);
   if (kind === undefined) return "notCv";
-  const read = await readAttachment(kind, bytes);
+  const read = await readAttachment(kind, bytes, over);
   const reason = "reason" in read ? read.reason : undefined;
   if (reason === "expanded") return "tooBig";
   return reason === "unreadable" ? "unopened" : { name, kind, bytes, hasText: reason !== "noText" };
@@ -217,7 +218,7 @@ async function give(
     }
   }
   return checks.during({ id: part.id, phone: asker.phone }, async () => {
-    const given = await inTime(readSent(part.name, whole));
+    const given = await inTime((over) => readSent(part.name, whole, over));
     if (typeof given === "string") return given;
     const keeping = Effect.as(keepOriginal(folder, cv, given), "done" as const);
     return workspace(orGone(withOriginals(folder, changed(part, asker, keeping))));

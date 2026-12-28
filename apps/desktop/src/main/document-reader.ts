@@ -43,5 +43,9 @@ async function read(kind: "pdf" | "docx", bytes: Uint8Array): Promise<typeof Rep
   }
 }
 
-export const readAttachment = (kind: "pdf" | "docx", bytes: Uint8Array) =>
-  reads.inTurn(() => read(kind, bytes));
+/** Reads the document once those before it were read. One whose `over` ended by then is not read. */
+export const readAttachment = (kind: "pdf" | "docx", bytes: Uint8Array, over?: AbortSignal) =>
+  reads.inTurn(async () => {
+    over?.throwIfAborted();
+    return read(kind, bytes);
+  });

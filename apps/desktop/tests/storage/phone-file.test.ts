@@ -13,7 +13,7 @@ import { zip } from "../../../../packages/resume-engine/src/zip.ts";
 import { Schema } from "effect";
 import { phoneAsker, Refused, THE_PAGE } from "../../src/main/asker.ts";
 import { readAttachment } from "../../src/main/document-reader.ts";
-import { CHECK_MS, FileChecks, FileParts } from "../../src/main/phone-file.ts";
+import { CHECK_MS, FileChecks, FileParts, inTime } from "../../src/main/phone-file.ts";
 import { CALL_MS } from "../../../mobile/src/link/calls.ts";
 import { scriptedPhone } from "../scripted-phone.ts";
 import { asks, OWN, PROFILE, withPhoneAndCv } from "./phone-cvs-setup.ts";
@@ -326,10 +326,25 @@ void test("a file that waits too long for its check is given up before the phone
     } finally {
       mock.timers.reset();
     }
-    // The place it had in the line comes to nothing.
-    await readAttachment("pdf", PDF);
     assert.equal(holds(folder), false);
   }));
+
+void test("a read that was given up is not made once its turn comes", async () => {
+  mock.timers.enable({ apis: ["setTimeout"] });
+  try {
+    const before = readAttachment("pdf", PDF);
+    let read: ReturnType<typeof readAttachment> | undefined;
+    const given = inTime((over) => (read = readAttachment("pdf", PDF, over)));
+    mock.timers.tick(CHECK_MS);
+    await assert.rejects(given, Refused);
+    await before;
+    // A phone could fill the line with files nobody waits for any more.
+    await assert.rejects(read ?? assert.fail(), Refused);
+  } finally {
+    mock.timers.reset();
+  }
+  assert.ok("text" in (await readAttachment("pdf", PDF)));
+});
 
 void test("what is said late of a first part drops that file alone", () =>
   withPhoneAndCv(async ({ opened, cv, served, desk }) => {

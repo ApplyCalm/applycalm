@@ -113,13 +113,18 @@ export class FileChecks {
   }
 }
 
-/** `reading`, unless it takes longer than the phone can wait. */
-export async function inTime<T>(reading: Promise<T>): Promise<T> {
+/** What `reads` gives, unless it takes longer than the phone can wait. A read still in line then is
+ * never made. */
+export async function inTime<T>(reads: (over: AbortSignal) => Promise<T>): Promise<T> {
   const late = Promise.withResolvers<never>();
-  const why = new Refused("The file waited too long to be read.");
-  const timer = setTimeout(() => late.reject(why), CHECK_MS);
+  const over = new AbortController();
+  const timer = setTimeout(() => {
+    const why = new Refused("The file waited too long to be read.");
+    over.abort(why);
+    late.reject(why);
+  }, CHECK_MS);
   try {
-    return await Promise.race([reading, late.promise]);
+    return await Promise.race([reads(over.signal), late.promise]);
   } finally {
     clearTimeout(timer);
   }
