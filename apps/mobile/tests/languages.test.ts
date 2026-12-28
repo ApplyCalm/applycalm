@@ -49,7 +49,7 @@ function textsOf(messages: object): string[] {
 }
 
 /** A number has no direction, so the word after it gives the message its own. */
-const afterNumber = (text: string) => text.replace(/^\{\{number\}\} /, "");
+const afterNumber = (text: string) => text.replace(/^\{\{n(?:umber)?\}\} /, "");
 
 void test("every message starts in its own script, which gives it its direction on a phone", () => {
   for (const [messages, script] of [

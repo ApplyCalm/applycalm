@@ -2,6 +2,8 @@
 import { useIsFocused } from "@react-navigation/native";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { AppState } from "react-native";
+import type { LooksShown } from "./finds/look-list.ts";
+import type { LookShown, OpenLook } from "./finds/open-look.ts";
 import { CvPages } from "./jobs/cv-pages.ts";
 import { approval, sendsSame } from "./jobs/cv-review.ts";
 import { writtenFromRight } from "./languages.ts";
@@ -25,6 +27,8 @@ import {
   link,
   livePage,
   liveTabs,
+  lookDesk,
+  lookList,
   myProfile,
   profileDesk,
   settings,
@@ -126,6 +130,33 @@ export function useCv(id: string): CvNow {
 
 /** The file that goes from the phone to a CV now, whichever that is. */
 export const useFileOnItsWay = () => useSyncExternalStore(cvDesk.way.listen, cvDesk.way.file);
+
+const leavesLooks = () => lookList.watched(false);
+/** Every search for jobs, kept new for as long as the screen is before the person. */
+export function useLooks(): LooksShown {
+  const watched = useBefore(leavesLooks);
+  useEffect(() => {
+    lookList.watched(watched);
+    return leavesLooks;
+  }, [watched]);
+  return useSyncExternalStore(lookList.listen, lookList.shown);
+}
+
+/** One search as the phone last read it. Its `list` counts as seen while it is before the person. */
+export type LookNow = LookShown & { readonly open: OpenLook };
+export function useLook(search: string, list: boolean): LookNow {
+  const open = lookDesk.look(search);
+  const leaves = useCallback(() => {
+    if (list) open.inView(false);
+  }, [open, list]);
+  const watched = useBefore(leaves);
+  const shown = useSyncExternalStore(open.listen, open.shown);
+  useEffect(() => {
+    if (list) open.inView(watched);
+    return leaves;
+  }, [open, list, watched, leaves]);
+  return { ...shown, open };
+}
 
 const leavesProfile = () => myProfile.watched(false);
 /** The person's profile, read as they come to the screen. */

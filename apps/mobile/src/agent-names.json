@@ -1,0 +1,17 @@
+{
+  "names": {
+    "codex": "Codex",
+    "claude": "Claude Code",
+    "antigravity": "Antigravity",
+    "opencode": "OpenCode",
+    "grok": "Grok Build",
+    "kiro": "Kiro",
+    "pi": "Pi"
+  },
+  "vendors": {
+    "claude": "Anthropic",
+    "antigravity": "Google",
+    "grok": "xAI",
+    "kiro": "Amazon"
+  }
+}
