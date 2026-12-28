@@ -117,6 +117,7 @@ const job: FoundJob = {
   gap: null,
   cv: null,
   application: null,
+  came: null,
   no: false,
   fresh: false,
   sites: [],

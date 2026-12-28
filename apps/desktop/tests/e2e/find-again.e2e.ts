@@ -4,28 +4,13 @@
 // stand-in, and both lists are made-up pages of this computer (AGENTS.md, rule 8).
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts find-again
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import type { Page } from "playwright-core";
-import { startedSites, startFormServer } from "../forms/server.ts";
-import {
-  fakeTasksFile,
-  freshFolder,
-  LIMIT,
-  type RunningApp,
-  setPageSize,
-  shown,
-  startApp,
-  STEP_MS,
-  watchFront,
-} from "./app.ts";
+import { freshFolder, LIMIT, setPageSize, shown, startApp, STEP_MS, watchFront } from "./app.ts";
 import {
   jobRow,
-  judgedTurn,
-  type Language,
   listCard,
-  listedTurn,
   openList,
   pressAndAgree,
   savePerson,
@@ -33,89 +18,32 @@ import {
   SITE,
 } from "./find-jobs-steps.ts";
 import { attachmentShot } from "./fit-steps.ts";
-import { toldTasks } from "./job-steps.ts";
-import { messagesOf, type Say } from "./messages.ts";
+import { messagesOf } from "./messages.ts";
+import {
+  BOARD,
+  button,
+  CAREERS,
+  ended,
+  EXACT,
+  forms,
+  isolated,
+  judges,
+  listTabs,
+  main,
+  numbered,
+  reads,
+  titleOf,
+  tomorrow,
+  turnsBegun,
+  type Way,
+} from "./find-again-steps.ts";
 import { goTo } from "./sign-steps.ts";
 import { until } from "./until.ts";
 
-const EXACT = { exact: true } as const;
 const neverInFront = watchFront();
-const forms = await startFormServer();
 after(() => forms.close());
-const LISTS = forms.pageUrl("jobs-daily");
-const BOARD = LISTS.replace("127.0.0.1", SITE);
-// The app finds two sites here, this one by its number.
-const CAREERS = LISTS;
-startedSites.push(new URL(BOARD).origin);
 const shots = join(import.meta.dirname, "../../dist/e2e/find-again");
 mkdirSync(shots, { recursive: true });
-
-const WORDS = {
-  en: {
-    editor: ["Map Editor", "Kestrel Maps", "Berlin"],
-    office: ["Office Manager", "Kestrel Maps", "Vienna"],
-    tiles: ["Tile Engineer", "Orchard Lane", "Leeds"],
-    ui: ["UI Engineer", "Tallbird Health", "Remote"],
-    again: ["Map Editor (m/w/d)", "Kestrel Maps GmbH", "Berlin, Germany"],
-    data: ["Data Editor", "Orchard Lane", "Leeds"],
-  },
-  ar: {
-    editor: ["محرّرة خرائط", "خرائط العاصفة", "القاهرة"],
-    office: ["مديرة مكتب", "خرائط العاصفة", "الجيزة"],
-    tiles: ["مهندسة خرائط", "بستان الحي", "طنطا"],
-    ui: ["مهندسة واجهات", "عيادات النخيل", "عن بُعد"],
-    again: ["محررة خرائط", "خرائط العاصفة", "القاهرة، مصر"],
-    data: ["محرّرة بيانات", "بستان الحي", "طنطا"],
-  },
-} as const;
-type Name = keyof (typeof WORDS)["en"];
-
-const jobsOf = (language: Language, names: readonly Name[]) =>
-  names.map((name) => {
-    const [title, company, place] = WORDS[language][name];
-    const fits = { text: title, quote: title };
-    return { title, company, place, verdict: "good" as const, fits, gap: null };
-  });
-/** The turn that reads those jobs, for a search that names no wish. */
-const reads = (language: Language, names: readonly Name[], given: object = {}) => ({
-  ...listedTurn(jobsOf(language, names), []),
-  ...given,
-});
-const judges = (language: Language, names: readonly Name[]) => judgedTurn(jobsOf(language, names));
-
-interface Way {
-  readonly userData: string;
-  readonly app: RunningApp;
-  readonly page: Page;
-  readonly say: Say;
-  readonly language: Language;
-  readonly picture: (name: string) => Promise<unknown>;
-}
-
-const main = (page: Page) => page.locator("main");
-const button = (page: Page, name: string) => main(page).getByRole("button", { name, ...EXACT });
-const titleOf = ({ language }: Way, name: Name) => WORDS[language][name][0];
-const isolated = (text: string) => `\u2068${text}\u2069`;
-const numbered = ({ say, language }: Way, key: string, many: number) =>
-  say(`${key}_${new Intl.PluralRules(language).select(many)}`, { n: String(many) });
-
-const ended = ({ page, say }: Way) =>
-  // The card of a reading the person ended has one more.
-  shown(button(page, say("findAgain.press")).first(), { timeout: STEP_MS });
-const listTabs = (app: RunningApp): readonly Page[] =>
-  (app.page.context().browser()?.contexts() ?? [])
-    .flatMap((each) => each.pages())
-    .filter((each) => each.url().includes("/jobs-daily"));
-const turnsBegun = ({ userData }: Way, count: number) =>
-  until(`turn ${String(count)}`, () => {
-    const begun = existsSync(fakeTasksFile(userData)) ? toldTasks(userData).length : 0;
-    return begun >= count ? true : undefined;
-  });
-
-/** Has the list on show have its new jobs from its next load on, as on the next day. */
-async function tomorrow({ app }: Way): Promise<void> {
-  for (const tab of listTabs(app)) await tab.evaluate(() => localStorage.setItem("today", "yes"));
-}
 
 /** The first day: both lists are read into one search, each on the person's press. */
 async function readsBoth(way: Way): Promise<void> {
@@ -133,6 +61,7 @@ async function readsBoth(way: Way): Promise<void> {
   await shown(jobRow(page, titleOf(way, "tiles")), { timeout: STEP_MS });
   await ended(way);
   assert.equal(await main(page).locator("[data-part=found-page]").count(), 2);
+  await picture("two-pages");
   await tomorrow(way);
 }
 
@@ -232,17 +161,31 @@ async function findsNothing(way: Way): Promise<void> {
   await shown(none, { timeout: STEP_MS });
   await shown(main(page).getByText(numbered(way, "findAgain.none", 2)));
   // The card names a next step, so its button stands there, once.
-  assert.equal(await button(page, say("findPages.change")).count(), 1);
+  assert.equal(await button(page, say("findAgain.write")).count(), 1);
   await picture("nothing-new");
-  await page.evaluate((host) => window.applycalm.forgetSite(host), new URL(CAREERS).host);
+}
+
+/** A site whose yes the person took back gets its card again, which waits while they are elsewhere. */
+async function asksAgain(way: Way): Promise<void> {
+  const { page, say, picture } = way;
+  await page.evaluate((host) => window.applycalm.forgetSite(host), new URL(BOARD).host);
   await button(page, say("findAgain.press")).click();
-  const row = main(page)
-    .locator("[data-part=found-page]")
-    .filter({
-      hasText: say("findAgain.trouble.needsYes"),
-    });
-  await shown(row, { timeout: STEP_MS });
-  await shown(main(page).getByText(numbered(way, "findAgain.unread", 1)));
+  await shown(listCard(page), { timeout: STEP_MS });
+  await picture("site");
+  await goTo(page, "#find");
+  const search = main(page).getByRole("region", { name: say("findJobs.searches") });
+  await shown(search.getByText(say("findJobs.needsYes")));
+  await picture("start-asks");
+  await search.getByRole("link").first().click();
+  // Not now leaves that page, and the other one is looked at all the same.
+  await listCard(page)
+    .getByRole("button", { name: say("findJobs.site.no") })
+    .click();
+  const missed = main(page).locator("[data-part=missed-pages]");
+  await shown(missed.getByText(numbered(way, "findAgain.unread", 1), EXACT), { timeout: STEP_MS });
+  await shown(main(page).getByText(numbered(way, "findAgain.none", 1)));
+  const row = missed.locator("[data-part=found-page]");
+  await shown(row.getByText(say("findAgain.trouble.needsYes")));
   await picture("needs-yes");
   await row
     .getByRole("button", { name: new RegExp(`^${say("findPages.lookAgain")}`, "u") })
@@ -250,8 +193,10 @@ async function findsNothing(way: Way): Promise<void> {
   const card = listCard(page);
   await shown(card, { timeout: STEP_MS });
   await card.getByRole("button", { name: say("findJobs.site.yes") }).click();
-  await shown(row, { state: "detached", timeout: STEP_MS });
+  await shown(missed, { state: "detached", timeout: STEP_MS });
   await ended(way);
+  // It was read in the same look, which now speaks of both pages.
+  await shown(main(page).getByText(numbered(way, "findAgain.none", 2)), { timeout: STEP_MS });
 }
 
 /** A click in the page that is read ends the look, with the pages left and the way on. */
@@ -265,13 +210,17 @@ async function takesPage(way: Way): Promise<void> {
   assert.ok(board);
   await board.locator("h1").click();
   await shown(main(page).getByText(say("findJobs.state.takenTitle"), EXACT), { timeout: STEP_MS });
-  await shown(main(page).getByText(numbered(way, "findAgain.remaining", 1), EXACT), {
+  await shown(main(page).getByText(numbered(way, "findAgain.remaining", 2), EXACT), {
     timeout: STEP_MS,
   });
   await picture("taken");
-  // However often the lists were looked at, each stands in one tab.
-  const open = listTabs(app).map((tab) => tab.url());
-  assert.equal(open.length, new Set(open).size, open.join(" "));
+  // The person's own tab, and one for each list however often it was looked at.
+  assert.ok(
+    listTabs(app).length <= 3,
+    listTabs(app)
+      .map((tab) => tab.url())
+      .join(" "),
+  );
 }
 
 for (const { language, appearance } of [
@@ -316,6 +265,7 @@ for (const { language, appearance } of [
         await looksAgain(way, end);
         await seesNew(way);
         await findsNothing(way);
+        await asksAgain(way);
         await takesPage(way);
         writeFileSync(taken, "");
         await ended(way);

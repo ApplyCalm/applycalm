@@ -154,6 +154,20 @@ async function readsNone(
   assert.deepEqual([tabsAt(page, noted), tabsAt(page, empty.address)], [1, 0]);
 }
 
+/** Try again asks for the page that did not open once more, and never for the list on show. */
+async function triesSame(page: Page, say: Say, title: string) {
+  const closed = page.getByRole("alert").filter({ hasText: say("findPages.notOpened") });
+  await pageRow(page, title)
+    .getByRole("button", { name: new RegExp(`^${say("findPages.look")}`, "u") })
+    .click();
+  await shown(closed, { timeout: STEP_MS });
+  await page
+    .locator("[data-part=find-here-trouble]")
+    .getByRole("button", { name: say("findJobs.tryAgain") })
+    .click();
+  await shown(closed, { timeout: STEP_MS });
+}
+
 void test(
   "a page the person leaves while it opens is not read, and Stop ends one",
   LIMIT,
@@ -163,9 +177,10 @@ void test(
     // This page never ends loading, so what the person does meets it on its way.
     const slow = { address: at("slow"), title: "Slow board", why: "" };
     const empty = { address: at("jobs-drawn"), title: "Careers at Orchard Lane", why: "" };
-    const says = `I found two: ${JSON.stringify([slow, empty])}`;
+    const gone = { address: "http://gone.example/jobs", title: "Closed board", why: "" };
+    const says = `I found three: ${JSON.stringify([slow, empty, gone])}`;
     scriptTurns(userData, [
-      { calls: [], finds: [[slow.address, empty.address]], says },
+      { calls: [], finds: [[slow.address, empty.address, gone.address]], says },
       listedTurn([], []),
       listedTurn([], []),
     ]);
@@ -198,6 +213,8 @@ void test(
       await opens(page, say, at("jobs-en"));
       await unread();
       await shown(page.getByRole("alert").filter({ hasText: say("findPages.away") }));
+      await triesSame(page, say, gone.title);
+      await unread();
       await look.click();
       const row = pageRow(page, slow.title);
       await shown(row.getByText(say("findPages.opening")));

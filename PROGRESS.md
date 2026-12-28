@@ -37,6 +37,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-28 A job in Find jobs whose application was sent or put away says so, where its row said nothing, and an end-to-end test stops a look again, restarts the app and goes on.
 - 2026-12-28 The first review of the look again: each page keeps what was from before, so a look cut short goes on where it stopped, a page the person uses is theirs at once, and one card says which pages could not be read and why.
 - 2026-12-28 The look again after its first run in the app: a list that is open loads anew in its tab, a press in the page ends the whole look, and the card for nothing new has the ways on.
 - 2026-12-28 Look again at a saved search with one press: each page it was read from opens and is read until it shows jobs from before, a no is remembered, a job on two sites is one row, and the start page says how many jobs are new.
@@ -66,4 +67,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-28 The first review of the small repairs: a new tab takes the focus only from where it was pressed, a late answer or failure of an address reaches no other tab, and a change of the browser profile starts the address field anew (Next 1050 and 1051).
 - 2026-12-28 The part Now names what main holds, what is in work, what comes after and what only the owner can do.
 - 2026-12-28 The test of many marks inside a hint compares the read of 32,000 with that of 16,000, so a count of the lines run no longer fails it.
-- 2026-12-28 Four small repairs in the browser pane: a tab whose first page did not open stays, a crashed page that won't open again keeps Hand back, a late answer about an address stays out of the next tab, and the plus leaves the focus where the person went (Next 1048 to 1051).

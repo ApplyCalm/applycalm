@@ -118,6 +118,8 @@ void test("a job knows its application by any of its addresses, and by its words
     );
     const applicationIn = async (of: number) => (await jobsNow(folder, of))[0]?.application;
     assert.equal(await applicationIn(search), application);
+    // It also says how far that came, as an application that was sent is on no list of the frame.
+    assert.equal((await jobsNow(folder, search))[0]?.came, "in_progress");
     // The way to apply that the agent found counts too.
     const other = await added(folder);
     const own = { ...JOB, address: "https://kestrel.example/careers/7", place: "Remote" };

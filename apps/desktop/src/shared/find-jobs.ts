@@ -4,6 +4,7 @@ import { Line, LookStage } from "@applycalm/core/job-looks";
 import { ListGoesOn } from "@applycalm/core/look-more";
 import { PageTrouble } from "@applycalm/core/look-pages";
 import { Schema } from "effect";
+import { StatusSchema } from "./applications.ts";
 import { RefusedReasonSchema } from "./import.ts";
 import { ApplicationIdSchema } from "./job.ts";
 import { LookNowSchema, SearchIdSchema } from "./searches.ts";
@@ -52,6 +53,8 @@ const FoundJobSchema = Schema.Struct({
   cv: Schema.NullOr(RowId),
   /** The application that stands on this job already. */
   application: Schema.NullOr(ApplicationIdSchema),
+  /** The status that has. */
+  came: Schema.NullOr(StatusSchema),
   /** Whether the person said no to it. */
   no: Schema.Boolean,
   /** Whether it is new since they saw the list before its last look. */

@@ -163,8 +163,9 @@ export function FindHereRow() {
   if (here === undefined || says === undefined) return null;
   return (
     <div data-part="find-here-trouble" className={ROW}>
-      <Icon icon={CircleAlert} className="me-1 text-attention" />
-      <p role="alert" className="min-w-0 flex-1">
+      {/* Words of two lines begin level with the button beside them. */}
+      <Icon icon={CircleAlert} className="me-1 mt-2 self-start text-attention" />
+      <p role="alert" className="min-w-0 flex-1 self-start py-1.5">
         {says}
       </p>
       {refusal?.kind === "busy" ? (
@@ -187,7 +188,13 @@ export function FindHereRow() {
         </Button>
       ) : null}
       {refusal !== undefined && helpsAgain(refusal) ? (
-        <Button size="small" icon={RotateCcw} disabled={here.pressing} onClick={here.retry}>
+        <Button
+          size="small"
+          icon={RotateCcw}
+          className="self-start"
+          disabled={here.pressing}
+          onClick={here.retry}
+        >
           {t("findJobs.tryAgain")}
         </Button>
       ) : null}
