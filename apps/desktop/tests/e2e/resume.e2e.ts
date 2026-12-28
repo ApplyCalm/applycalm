@@ -96,6 +96,7 @@ async function during<T>(
       await shown(page.getByText(say("run.ended.askedNothing"), { exact: true }), {
         timeout: STEP_MS,
       });
+      await shown(page.getByRole("button", { name: say("run.continue"), exact: true }));
       assert.equal(await page.getByText(say("run.ended.notStarted"), { exact: true }).count(), 0);
       return shownId(page);
     });

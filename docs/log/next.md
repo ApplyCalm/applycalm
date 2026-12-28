@@ -1037,5 +1037,5 @@ The numbers from 1164 to 1169 are left for other branches.
 1188. Done.
 1189. Keep the agent picker open when a pick fails to save just after Done. The button then shows the agent from before and nothing says why (`PickerFoot.tsx`). Escape does the same, on `main` too.
 1190. Say which model is Codex's own in the smallest window, where a row of the agent picker has no room for the note "default" (`AgentRow.tsx`). A screen reader hears it.
-1191. Decide what a star on the model that is Codex's default today does. A pick there may keep that model by its name, so it no longer follows Codex when Codex changes its default (`starred-models.ts`, `changeFor` in `picker-models.ts`).
+1191. Decide what a star on Codex's default model means once Codex has another default. A pick of that starred row follows Codex while the model is the default (`changeFor` in `picker-models.ts`). The star itself keeps the model's name (`starred-models.ts`), so later the same row picks the old model by its name.
 1192. Leave the agent picker's list where the person scrolled it when the window is resized or a pick is refused. The list goes back to the picked row then (`usePickedInSight` in `AgentList.tsx`).
