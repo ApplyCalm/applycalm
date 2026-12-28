@@ -104,6 +104,29 @@ void test("a new application is added in its browser profile before its first tu
     assert.equal(order.length, 6);
   }));
 
+void test("a phone's link takes no browser profile, and a job it chose in a list has the list's", () =>
+  inWorkspace(async (workspace, folder) => {
+    const from: unknown[] = [];
+    const next: NextTurns = {
+      workspace,
+      folder,
+      changed: () => undefined,
+      playbooks: [],
+      appLanguage: () => "en",
+      adds: (adding, at) => {
+        from.push(at);
+        return workspace(adding);
+      },
+      runTurn: async () => false,
+      runIfIdle: async () => false,
+    };
+    const by = { phone: 4, allowed: () => true };
+    await startJob(next, LINKS[0] ?? "", { by });
+    assert.deepEqual(from, []);
+    await startJob(next, LINKS[1] ?? "", { by, profile: "work" });
+    assert.deepEqual(from, [{ profile: "work" }]);
+  }));
+
 void test("text that is no link starts nothing", () => {
   assert.deepEqual(linkToRun("Orchard Lane, support engineer"), { kind: "notLink" });
   assert.deepEqual(linkToRun("file:///Users/rana/cv.pdf"), { kind: "notLink" });

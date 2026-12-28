@@ -7,8 +7,12 @@ import {
   type Grouped,
   groupOf,
   questionOf,
+  type Why,
+  whyLeftOut,
 } from "@applycalm/core/job-groups";
 import { CHOSEN_MAX, type FoundJob, type Look, type SetFilter } from "../../shared/find-jobs.ts";
+
+export { namesPay } from "@applycalm/core/job-groups";
 
 type LeftOut = Extract<Grouped, { group: "out" }>["because"];
 
@@ -103,39 +107,19 @@ export const answersTo = ({ count, must, plus }: CountedFact): readonly Answer[]
   { keep: "show", out: 0 },
 ];
 
-/** Why a job is left out: its own row `requires` a thing, only `mentions` it, or is `silent`. */
-export interface Why {
-  readonly kind: "saidNo" | "unfit" | "against" | "requires" | "mentions" | "silent";
-  /** The wish or the thing, in the words of the list, and empty where it is about the whole job. */
-  readonly what: string;
-}
+export const whyOf = ({ job, because }: ListRow): Why | undefined =>
+  because && whyLeftOut(job, because);
 
-export function whyOf({ job, because }: ListRow): Why | undefined {
-  if (because === undefined) return undefined;
-  if (because === "saidNo") return { kind: "saidNo", what: "" };
-  if (because === "judged") return { kind: "unfit", what: "" };
-  if ("wish" in because) return { kind: "against", what: because.wish };
-  const { label, keep } = because;
-  if (keep === "only") return { kind: "silent", what: label };
-  const demands = job.facts.some((fact) => fact.label === label && fact.kind === "must");
-  return { kind: demands ? "requires" : "mentions", what: label };
-}
+const same = (one: Why, other: Why) => one.kind === other.kind && one.what === other.what;
 
 /** Each reason of `rows` once, with how many it holds for, the most common first. */
 export function whysOf(rows: readonly ListRow[]): readonly (Why & { readonly count: number })[] {
   const whys = rows.flatMap((row) => whyOf(row) ?? []);
-  const same = (one: Why, other: Why) => one.kind === other.kind && one.what === other.what;
   return whys
     .filter((why, at) => whys.findIndex((each) => same(each, why)) === at)
     .map((why) => ({ ...why, count: whys.filter((each) => same(each, why)).length }))
     .toSorted((a, b) => b.count - a.count);
 }
-
-/** Whether one of `wishes` names a pay, which is the one wish with a number that long. */
-export const namesPay = (wishes: readonly string[]): boolean =>
-  wishes.some((wish) =>
-    /\p{N}{3}/u.test(wish.replaceAll(/(?<=\p{N})[.,'’٬ \u00a0](?=\p{N})/gu, "")),
-  );
 
 /** A tick of the person's, and whether its job stood in Left out as they ticked it. */
 export interface Ticked {

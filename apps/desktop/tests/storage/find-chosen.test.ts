@@ -10,6 +10,7 @@ import { addedByYes, yesOf } from "@applycalm/core/job-yes";
 import { removeCv } from "@applycalm/core/remove-cv";
 import { endRun, startRun } from "@applycalm/core/runs";
 import { addedTo } from "@applycalm/core/searches";
+import { phoneAsker, Refused } from "../../src/main/asker.ts";
 import { type ChosenOptions, startsChosen } from "../../src/main/find-chosen.ts";
 import type { StartsAs } from "../../src/main/job-start.ts";
 import { runAgent } from "../../src/main/run-agent.ts";
@@ -80,7 +81,8 @@ async function listOn() {
   const search = await readInto(workspace);
   const { jobs, cvs } = await judgedOn(workspace, search);
   const sent: string[] = [];
-  const profiles: (string | undefined)[] = [];
+  /** The browser profile and the phone each application started with. */
+  const began: (readonly [string | undefined, number | undefined])[] = [];
   const told: number[] = [];
   const waits: (readonly [number, number])[] = [];
   const changes: Promise<void>[] = [];
@@ -94,7 +96,7 @@ async function listOn() {
     workspace,
     start: async (address: string, { roleTitle = null, search: into = null, ...as }: StartsAs) => {
       sent.push(address);
-      profiles.push(as.profile);
+      began.push([as.profile, as.by?.phone]);
       assert.ok(as.yes);
       const job = {
         company: null,
@@ -133,7 +135,7 @@ async function listOn() {
     waits,
     changes,
     now,
-    profiles,
+    began,
     cvs,
     reopened,
   };
@@ -173,10 +175,13 @@ void test("a job that got its application while the ones before it started is no
 });
 
 void test("each yes to a list starts its jobs in the browser profile the list was read in", async () => {
-  const { chosen, ask, profiles } = await listOn();
+  const { chosen, ask, began } = await listOn();
   await chosen.start(ask([0, 1]));
   await chosen.start(ask([2]));
-  assert.deepEqual(profiles, ["work", "work", "work"]);
+  assert.deepEqual(
+    began.map(([profile]) => profile),
+    ["work", "work", "work"],
+  );
 });
 
 void test("the yes is kept with each application, with the CV and what the list said is missing", async () => {
@@ -220,6 +225,46 @@ void test("a yes pressed twice starts each job once", async () => {
   const counts = await Promise.all([chosen.start(ask([0, 1])), chosen.start(ask([0, 1]))]);
   assert.deepEqual(counts, [count(2), count(0)]);
   assert.deepEqual(sent, [at(1), at(2)]);
+});
+
+void test("the jobs a phone chose start as that phone's, and those of the computer as nobody's", async () => {
+  const { chosen, ask, began } = await listOn();
+  await chosen.start(
+    ask([0]),
+    phoneAsker(() => true, 4),
+  );
+  await chosen.start(ask([1]));
+  assert.deepEqual(began, [
+    ["work", 4],
+    ["work", undefined],
+  ]);
+});
+
+void test("a phone removed in the middle of its yes starts no more, and none waits for a limit", async () => {
+  const { workspace, chosen, ask, sent, told, waits, now } = await listOn();
+  let allowed = true;
+  now.started = () => {
+    allowed = false;
+  };
+  const phone = phoneAsker(() => allowed, 4);
+  await assert.rejects(chosen.start(ask([0, 1, 2], true), phone), Refused);
+  assert.deepEqual(sent, [at(1)]);
+  const [application = 0] = told;
+  const run = await workspace(startRun(application, "codex"));
+  await workspace(endRun(run, "failed", { kind: "ended", reason: "usageLimit", resetsAt: RESET }));
+  await chosen.jobChanged(application);
+  assert.deepEqual(waits, []);
+  await assert.rejects(chosen.start(ask([1]), phone), Refused);
+  assert.equal(sent.length, 1);
+});
+
+void test("the same yes sent again by a phone that heard no answer starts nothing twice", async () => {
+  const { chosen, ask, sent } = await listOn();
+  const phone = phoneAsker(() => true, 4);
+  const lost = chosen.start(ask([0, 1]), phone);
+  await chosen.settled();
+  assert.equal(sent.length, 2);
+  assert.deepEqual([await lost, await chosen.start(ask([0, 1]), phone)], [count(2), count(0)]);
 });
 
 void test("a job goes on after a limit only by that yes, and once for each run", async () => {

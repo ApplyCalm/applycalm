@@ -3,6 +3,7 @@
 import { Option, Schema } from "effect";
 import type { Packed } from "./channel.ts";
 import { Application, Between, Id } from "./fields.ts";
+import { NewJobs } from "./find-jobs.ts";
 import { FromWatcher, type Picture, readPicture, ToWatcher, writePicture } from "./live-tab.ts";
 import { PhoneName } from "./phone-name.ts";
 import { LinkRefused } from "./refused.ts";
@@ -145,6 +146,8 @@ const NeedsYou = Schema.Struct({
       }),
     ),
   ),
+  /** What is new in the searches for jobs. Left out until something is. */
+  newJobs: Schema.optionalKey(NewJobs),
 });
 export type NeedsYou = typeof NeedsYou.Type;
 
@@ -235,6 +238,13 @@ export const CallName = Schema.Literals([
   "saveStudy",
   "saveCertification",
   "removeFromProfile",
+  "listLooks",
+  "getLook",
+  "lookAgain",
+  "stopLook",
+  "sayNo",
+  "seeLook",
+  "startChosen",
 ]);
 export type CallName = typeof CallName.Type;
 

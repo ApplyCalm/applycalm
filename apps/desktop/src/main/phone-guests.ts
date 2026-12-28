@@ -15,7 +15,7 @@ import { Effect, type Schema } from "effect";
 import { phoneAsker } from "./asker.ts";
 import { oneAtATime } from "./one-at-a-time.ts";
 import type { Caller, PhoneCall } from "./phone-calls.ts";
-import { cut, type Guest, isGone, leavesTab, newGuest, tell } from "./phone-guest.ts";
+import { cut, type Guest, isGone, leavesTab, newGuest, sameKey, tell } from "./phone-guest.ts";
 import type { Caller as Visitor, Visit } from "./phone-listener.ts";
 import type { PhoneLive } from "./phone-live.ts";
 import { type NeedsOptions, PhoneNeeds } from "./phone-needs.ts";
@@ -230,6 +230,11 @@ export class PhoneGuests {
     const message = { type: "jobChanged", application: String(application) } as const;
     for (const guest of guests) void tell(guest, message).catch(this.#options.failed);
     void this.#tellNeeds();
+  }
+
+  /** Tells every phone that something of the searches for jobs changed, with what waits. */
+  looksChanged(): void {
+    if (this.#welcomed().length > 0) void this.#tellNeeds();
   }
 
   /**
@@ -456,11 +461,7 @@ export class PhoneGuests {
   /** Refuses the caller. While the person is asked about the same phone, it only ends. */
   async #turnDown(guest: Guest): Promise<void> {
     const asker = this.#asker;
-    const same =
-      asker?.key !== undefined &&
-      guest.key !== undefined &&
-      Buffer.compare(asker.key, guest.key) === 0;
-    if (same && asker !== guest) cut(guest);
+    if (asker !== undefined && asker !== guest && sameKey(asker, guest)) cut(guest);
     else await this.#refuse(guest);
   }
 

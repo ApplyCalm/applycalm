@@ -88,6 +88,30 @@ export function groupOf(
     : { group: "look", missing };
 }
 
+/** Why a job is left out: its own row `requires` a thing, only `mentions` it, or is `silent`. */
+export interface Why {
+  readonly kind: "saidNo" | "unfit" | "against" | "requires" | "mentions" | "silent";
+  /** The wish or the thing, in the words of the list, and empty where it is about the whole job. */
+  readonly what: string;
+}
+
+/** `because` of a job with those `facts`, as a row says it. */
+export function whyLeftOut({ facts }: Pick<SortedJob, "facts">, because: Because): Why {
+  if (because === "saidNo") return { kind: "saidNo", what: "" };
+  if (because === "judged") return { kind: "unfit", what: "" };
+  if ("wish" in because) return { kind: "against", what: because.wish };
+  const { label, keep } = because;
+  if (keep === "only") return { kind: "silent", what: label };
+  const demands = facts.some((fact) => fact.label === label && fact.kind === "must");
+  return { kind: demands ? "requires" : "mentions", what: label };
+}
+
+/** Whether one of `wishes` names a pay, which is the one wish with a number that long. */
+export const namesPay = (wishes: readonly string[]): boolean =>
+  wishes.some((wish) =>
+    /\p{N}{3}/u.test(wish.replaceAll(/(?<=\p{N})[.,'’٬ \u00a0](?=\p{N})/gu, "")),
+  );
+
 export interface CountedFact {
   readonly label: string;
   readonly count: number;

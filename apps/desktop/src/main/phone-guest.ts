@@ -55,6 +55,10 @@ export function cut(guest: Guest): void {
 /** Asked again after a wait, in which the phone can have left. */
 export const isGone = ({ gone }: Guest): boolean => gone;
 
+/** Whether both hold the key of one phone. */
+export const sameKey = ({ key: one }: Guest, { key: other }: Guest): boolean =>
+  one !== undefined && other !== undefined && Buffer.compare(one, other) === 0;
+
 /** Sends `message`, unless the phone is gone. */
 export async function tell(
   { end, gone }: Guest,

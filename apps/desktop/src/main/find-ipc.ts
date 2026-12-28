@@ -6,6 +6,7 @@ import { seeList } from "@applycalm/core/look-again";
 import { dropPage } from "@applycalm/core/look-pages";
 import { forgetSite, listSites, siteAgreed } from "@applycalm/core/look-sites";
 import { type BrowserWindow, net, type WebContents } from "electron";
+import type { NeedsYou } from "@applycalm/core/phone-link/messages";
 import { Effect, Schema } from "effect";
 import { CHANNELS } from "../shared/bridge.ts";
 import { profileOr } from "../shared/browser-profiles.ts";
@@ -28,6 +29,7 @@ import {
 } from "../shared/find-jobs.ts";
 import { SCOUT_CHANNELS } from "../shared/scout.ts";
 import { SearchIdSchema, searchNameOf } from "../shared/searches.ts";
+import { checkStill } from "./asker.ts";
 import { type Chosen, type ChosenOptions, startsChosen } from "./find-chosen.ts";
 import { type FindFlow, type FindFlowOptions, findFlow } from "./find-flow.ts";
 import { followsList, listTabOf } from "./find-more.ts";
@@ -40,9 +42,13 @@ import { profileToJudge } from "./find-turns.ts";
 import { listedLook, shownLook } from "./find-view.ts";
 import { listTellsOf, watched, watchOf } from "./find-watch.ts";
 import { followedJobs } from "./followed-jobs.ts";
-import { handle } from "./ipc.ts";
+import { handle, handlePhone } from "./ipc.ts";
 import type { TabUsers } from "./job-readers.ts";
 import { jobsTold } from "./jobs-told.ts";
+import { PHONE_FINDS } from "./phone-calls.ts";
+import { phoneFind, type PhoneFindOptions } from "./phone-find.ts";
+import { newJobsIn } from "./phone-looks.ts";
+import type { ServedPhones } from "./phones-ipc.ts";
 import { systemsStandIn } from "./test-run.ts";
 
 interface FindServices
@@ -71,6 +77,10 @@ interface FindServices
 export interface ServedFinds {
   /** Hears that an application changed, as one may have ended at a usage limit. */
   readonly jobChanged: (application?: number) => void;
+  /** What a phone hears of the searches, once something of one changed or is new. */
+  readonly newJobs: () => Promise<NeedsYou["newJobs"]>;
+  /** Hears that the person may allow a phone no more. */
+  readonly phonesChanged: () => void;
   /** Ends the look at work, and starts none after. */
   readonly quit: () => Promise<void>;
 }
@@ -142,6 +152,17 @@ interface Tells {
   readonly followedChanged: () => void;
 }
 
+/** What has the AI go on with a search, and what stops it. */
+function serveWork(window: BrowserWindow, flow: FindFlow) {
+  handle(window, FIND_CHANNELS.judge, SearchIdSchema, flow.judge);
+  handle(window, FIND_CHANNELS.addWish, AddWishSchema, flow.addWish);
+  handle(window, FIND_CHANNELS.confirm, SearchIdSchema, flow.confirm);
+  handle(window, FIND_CHANNELS.stop, SearchIdSchema, (search, asker) => {
+    checkStill(asker);
+    return flow.stop(search);
+  });
+}
+
 /** What the person turns on and off in a list. */
 function serveChoices(
   window: BrowserWindow,
@@ -152,7 +173,8 @@ function serveChoices(
     await workspace(setWish(Number(search), text, on));
     changed();
   });
-  handle(window, FIND_CHANNELS.sayNo, SayNoSchema, async ({ search, job, no }) => {
+  handle(window, FIND_CHANNELS.sayNo, SayNoSchema, async ({ search, job, no }, asker) => {
+    checkStill(asker);
     await workspace(sayNo(Number(search), Number(job), no));
     changed();
     followedChanged();
@@ -161,7 +183,8 @@ function serveChoices(
     await workspace(dropPage(Number(search), Number(page)));
     changed();
   });
-  handle(window, FIND_CHANNELS.seen, SeenLookSchema, async ({ search, ended }) => {
+  handle(window, FIND_CHANNELS.seen, SeenLookSchema, async ({ search, ended }, asker) => {
+    checkStill(asker);
     if (await workspace(seeList(Number(search), ended))) changed();
   });
   handle(window, FIND_CHANNELS.setFilter, SetFilterSchema, async ({ search, label, keep }) => {
@@ -172,9 +195,9 @@ function serveChoices(
 
 /** The one yes to the jobs the person chose. */
 function serveStart(window: BrowserWindow, chosen: Chosen, { changed, followedChanged }: Tells) {
-  handle(window, FIND_CHANNELS.start, StartChosenSchema, async (ask) => {
+  handle(window, FIND_CHANNELS.start, StartChosenSchema, async (ask, asker) => {
     try {
-      return await chosen.start(ask);
+      return await chosen.start(ask, asker);
     } finally {
       // One that fails midway started those before it.
       changed();
@@ -242,20 +265,60 @@ function pagesOf(services: FindServices): Pick<FindFlowOptions, "page" | "openBe
   };
 }
 
-/** Answers the page that finds jobs, and counts each look the app left at work as stopped. */
-export function serveFinds(window: BrowserWindow, services: FindServices): ServedFinds {
-  const { workspace, jobs, look: told, failed } = services;
+/** The searches as a phone reads them and looks again, and what each phone hears of them. */
+function servePhones(
+  { workspace, agentOf, failed }: FindServices,
+  { flow, started, changed }: Pick<PhoneFindOptions, "flow" | "started" | "changed">,
+) {
+  const phones = phoneFind({ workspace, agentOf, flow, started, changed, failed });
+  handlePhone(PHONE_FINDS.look, SearchIdSchema, phones.read);
+  handlePhone(PHONE_FINDS.again, SearchIdSchema, phones.again);
+  return phones;
+}
+
+/** Tells the page on a channel, and it and the phones that a search changed, which it counts. */
+function newsOf(window: BrowserWindow, tellsPhones: () => void) {
+  let changes = 0;
   const tell = (channel: string) => {
     if (!window.isDestroyed()) window.webContents.send(channel);
   };
-  const changed = () => tell(FIND_CHANNELS.changed);
-  const followedChanged = () => tell(SCOUT_CHANNELS.changed);
+  return {
+    tell,
+    changes: () => changes,
+    changed: () => {
+      changes += 1;
+      tell(FIND_CHANNELS.changed);
+      tellsPhones();
+    },
+    followedChanged: () => tell(SCOUT_CHANNELS.changed),
+  };
+}
+
+/** What a phone hears of the searches, after `changes` of them since the app started. */
+async function newJobs(
+  workspace: FindServices["workspace"],
+  changes: number,
+): Promise<NeedsYou["newJobs"]> {
+  const fresh = newJobsIn((await workspace(listLooks)).map(listedLook));
+  return changes === 0 && fresh.length === 0 ? undefined : { at: changes, fresh };
+}
+
+/** Answers the page that finds jobs, and counts each look the app left at work as stopped. */
+export function serveFinds(
+  window: BrowserWindow,
+  services: FindServices,
+  phonesNow: () => Pick<ServedPhones, "looksChanged"> | undefined,
+): ServedFinds {
+  const { workspace, jobs, look: told, failed } = services;
+  const news = newsOf(window, () => phonesNow()?.looksChanged());
+  const { tell, changed, changes, followedChanged } = news;
   const standIn = systemsStandIn(process.env, APPLYCALM_TEST_BUILD);
   const followed = followedJobs(workspace, standIn);
   const browser = { ...webOf(services), ...pagesOf(services) };
   const flow = findFlow({ ...services, ...browser, standIn, changed, followedChanged, told });
   const chosen = startsChosen({ ...services, start: jobs.start });
   const jobTold = jobsTold(workspace, followedChanged);
+  const phones = servePhones(services, { flow, started: chosen.settled, changed });
   handle(window, FIND_CHANNELS.list, Schema.Undefined, async () =>
     (await workspace(listLooks)).map(listedLook),
   );
@@ -274,15 +337,13 @@ export function serveFinds(window: BrowserWindow, services: FindServices): Serve
   });
   servePages(window, services, flow, () => tell(CHANNELS.searchesChanged));
   handle(window, FIND_CHANNELS.here, LookHereSchema, async (ask) => {
+    phones.pressed(ask.search);
     const answer = await flow.here(ask);
     // A press on a page with no search open made one, which the sidebar names at once.
     if (answer.kind === "looking" && answer.search !== ask.search) tell(CHANNELS.searchesChanged);
     return answer;
   });
-  handle(window, FIND_CHANNELS.judge, SearchIdSchema, flow.judge);
-  handle(window, FIND_CHANNELS.addWish, AddWishSchema, flow.addWish);
-  handle(window, FIND_CHANNELS.confirm, SearchIdSchema, flow.confirm);
-  handle(window, FIND_CHANNELS.stop, SearchIdSchema, flow.stop);
+  serveWork(window, flow);
   // Here, as an AI at work on it has to end first.
   handle(window, CHANNELS.removeSearch, SearchIdSchema, async (search) => {
     await flow.remove(search);
@@ -298,8 +359,11 @@ export function serveFinds(window: BrowserWindow, services: FindServices): Serve
     jobChanged: (application) => {
       void chosen.jobChanged(application).catch(failed);
       if (application !== undefined) void jobTold(application).catch(failed);
-      changed();
+      // The phones hear of an application by themselves.
+      tell(FIND_CHANNELS.changed);
     },
+    newJobs: () => newJobs(workspace, changes()),
+    phonesChanged: phones.phonesChanged,
     quit: flow.quit,
   };
 }

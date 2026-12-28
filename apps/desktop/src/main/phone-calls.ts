@@ -7,12 +7,13 @@
 // each change of a CV or of the profile names what the phone showed of it, or changes nothing.
 // `addCvOwnFile` takes the bytes of a file the person picked on the phone, in parts, as a phone can
 // name no file of this computer.
+// `getLook` gives a search for jobs as a phone draws it, and `lookAgain` passes each site with no yes.
 //
 // Those on a tab need a phone that holds it (phone-live.ts), and Send it sends a form the person
 // reads there. `removeCv` and `removeFromProfile` are the two that delete something. None of them
-// deletes an application, reads or changes a saved answer by itself, starts an import, searches for a
-// job, picks an agent, or changes the providers or any other setting. A change here is the owner's to
-// read line by line (AGENTS.md, rule 28).
+// deletes an application or a search, reads or changes a saved answer by itself, starts an import,
+// searches the web, says yes for a site's lists, picks an agent, or changes the providers or any other
+// setting. A change here is the owner's to read line by line (AGENTS.md, rule 28).
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
 import { listKin } from "@applycalm/core/forks";
 import { ListAsked } from "@applycalm/core/phone-link/applications";
@@ -25,6 +26,7 @@ import { CHANNELS } from "../shared/bridge.ts";
 import { parseSavedPdf } from "../shared/cv-sheet.ts";
 import { CvSwitchesSchema } from "../shared/cv-ask.ts";
 import { parseCvRows } from "../shared/cvs.ts";
+import { FIND_CHANNELS, parseLooks } from "../shared/find-jobs.ts";
 import {
   ApplicationIdSchema,
   CvRevision,
@@ -36,6 +38,7 @@ import { LINE_CHANNELS } from "../shared/waiting-line.ts";
 import { type Asker, Refused } from "./asker.ts";
 import { type JobRead, phoneJob, type TabsNow } from "./phone-job.ts";
 import { phoneCvList, phoneList } from "./phone-list.ts";
+import { phoneLooks } from "./phone-looks.ts";
 import type { PhoneSeat } from "./phone-seat.ts";
 
 /** What the phone's view is read from, besides the page's answer. */
@@ -103,6 +106,12 @@ export const PHONE_PROFILE = {
   study: "phone:saveStudy",
   certification: "phone:saveCertification",
   remove: "phone:removeFromProfile",
+} satisfies Record<string, string>;
+
+/** Those on the person's searches for jobs, which phone-find.ts carries out. */
+export const PHONE_FINDS = {
+  look: "phone:getLook",
+  again: "phone:lookAgain",
 } satisfies Record<string, string>;
 
 /** The phone's Mark as applied. It moves an application nowhere else, so it archives none. */
@@ -209,6 +218,16 @@ const LISTED: ReadonlyMap<CallName, Listed> = new Map<CallName, Listed>([
   ["saveStudy", { channel: PHONE_PROFILE.study }],
   ["saveCertification", { channel: PHONE_PROFILE.certification }],
   ["removeFromProfile", { channel: PHONE_PROFILE.remove }],
+  [
+    "listLooks",
+    { channel: FIND_CHANNELS.list, bare: true, told: (answer) => phoneLooks(parseLooks(answer)) },
+  ],
+  ["getLook", { channel: PHONE_FINDS.look }],
+  ["lookAgain", { channel: PHONE_FINDS.again }],
+  ["stopLook", { channel: FIND_CHANNELS.stop }],
+  ["sayNo", { channel: FIND_CHANNELS.sayNo }],
+  ["seeLook", { channel: FIND_CHANNELS.seen }],
+  ["startChosen", { channel: FIND_CHANNELS.start }],
   ["answerQuestion", { channel: CHANNELS.answerQuestion }],
   ["answerSite", { channel: CHANNELS.answerSite, only: FirstSiteAnswer }],
   ["openAskedSite", { channel: CHANNELS.openAskedSite }],

@@ -123,6 +123,7 @@
     "./phone-link/job": "./src/phone-link/job.ts",
     "./phone-link/applications": "./src/phone-link/applications.ts",
     "./phone-link/cvs": "./src/phone-link/cvs.ts",
+    "./phone-link/find-jobs": "./src/phone-link/find-jobs.ts",
     "./phone-link/profile": "./src/phone-link/profile.ts",
     "./phone-link/invite": "./src/phone-link/invite.ts",
     "./phone-link/phone-name": "./src/phone-link/phone-name.ts",
