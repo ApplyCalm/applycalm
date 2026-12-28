@@ -27,7 +27,6 @@
     "KHR": "Cambodian Riel",
     "CAD": "Canadian Dollar",
     "CVE": "Cape Verdean Escudo",
-    "XCG": "Caribbean guilder",
     "KYD": "Cayman Islands Dollar",
     "XAF": "Central African CFA Franc",
     "XPF": "CFP Franc",
@@ -55,7 +54,7 @@
     "GIP": "Gibraltar Pound",
     "GTQ": "Guatemalan Quetzal",
     "GNF": "Guinean Franc",
-    "GYD": "Guyanese Dollar",
+    "GYD": "Guyanaese Dollar",
     "HTG": "Haitian Gourde",
     "HNL": "Honduran Lempira",
     "HKD": "Hong Kong Dollar",
@@ -117,8 +116,8 @@
     "SAR": "Saudi Riyal",
     "RSD": "Serbian Dinar",
     "SCR": "Seychellois Rupee",
-    "SLE": "Sierra Leonean Leone",
     "SGD": "Singapore Dollar",
+    "SLE": "SLE",
     "SBD": "Solomon Islands Dollar",
     "SOS": "Somali Shilling",
     "ZAR": "South African Rand",
@@ -150,6 +149,7 @@
     "VES": "Venezuelan Bolívar",
     "VND": "Vietnamese Dong",
     "XOF": "West African CFA Franc",
+    "XCG": "XCG",
     "YER": "Yemeni Rial",
     "ZMW": "Zambian Kwacha"
   },
@@ -255,7 +255,6 @@
     "KES": "شلن كينيي",
     "ILS": "شيكل إسرائيلي جديد",
     "PYG": "غواراني باراغواي",
-    "XCG": "غيلدر كاريبي",
     "VUV": "فاتو فانواتو",
     "BIF": "فرنك بروندي",
     "KMF": "فرنك جزر القمر",
@@ -292,7 +291,6 @@
     "HNL": "ليمبيرا هنداروس",
     "RON": "ليو روماني",
     "MDL": "ليو مولدوفي",
-    "SLE": "ليون سيراليوني",
     "BAM": "مارك البوسنة والهرسك قابل للتحويل",
     "AZN": "مانات أذربيجان",
     "TMT": "مانات تركمانستان",
@@ -305,6 +303,8 @@
     "KPW": "وون كوريا الشمالية",
     "JPY": "ين ياباني",
     "CNY": "يوان صيني",
-    "EUR": "يورو"
+    "EUR": "يورو",
+    "SLE": "SLE",
+    "XCG": "XCG"
   }
 }

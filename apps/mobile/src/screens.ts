@@ -1,4 +1,5 @@
 // The screens of the app and what each is opened with.
+import type { FormOf } from "./profile/forms.ts";
 
 /** Settings and the pages it opens, before and after a computer is connected. */
 export type SettingsScreens = {
@@ -27,4 +28,8 @@ export type Screens = SettingsScreens & {
   readonly cvLanguage: { readonly id: string };
   readonly cvEntries: { readonly id: string };
   readonly cvSkills: { readonly id: string };
+  /** My profile, one of its forms, and the list the salary's currency is picked from. */
+  readonly profile: undefined;
+  readonly profileForm: { readonly of: FormOf };
+  readonly profileCurrency: undefined;
 };

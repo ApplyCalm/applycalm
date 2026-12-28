@@ -116,6 +116,8 @@ export class OpenCv {
   /** A read under way, and whether another one has to follow it. */
   #reading = false;
   #again = false;
+  /** The person comes back from My profile, so the form takes what the next read brings. */
+  #renews = false;
   /** A press whose outcome the next read tells. */
   #pressed: Pressed | undefined;
 
@@ -165,6 +167,19 @@ export class OpenCv {
 
   readonly write = (draft: CvDraft): void => {
     if (this.#shown.draft !== undefined) this.#show({ draft });
+  };
+
+  /** Shows the computer's CV in place of what the person changed. They said yes to that. */
+  readonly takeTheirs = (): void => {
+    const { draft, sending } = this.#shown;
+    if (draft !== undefined && sending === undefined)
+      this.#show({ draft: draftOf(draft.base), told: undefined });
+  };
+
+  /** Takes what the person just changed in My profile into the form, and keeps what they typed in it. */
+  readonly renew = (): void => {
+    this.#renews = true;
+    this.look();
   };
 
   /** Closes the form without a save. */
@@ -256,6 +271,8 @@ export class OpenCv {
     }
     const told = pressed === undefined ? this.#shown.told : toldOf(pressed, cv);
     const { draft } = this.#shown;
+    const renewed = this.#renews && pressed === undefined && draft !== undefined;
+    this.#renews = false;
     this.#show({
       cv,
       old: !this.#open,
@@ -263,6 +280,7 @@ export class OpenCv {
       end: undefined,
       told,
       ...over,
+      ...(renewed ? { draft: { ...onto(draft, cv), clashed: draft.clashed } } : {}),
       ...(pressed !== undefined && (told === "saved" || told === "savedMade")
         ? { draft: undefined }
         : {}),

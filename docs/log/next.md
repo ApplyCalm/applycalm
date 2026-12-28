@@ -873,7 +873,7 @@ The numbers from 648 to 684 and from 687 to 694 are left for other branches.
 945. Say on the phone why a Word file can't be shown beside the choice of the file employers get. "See your file" is left out there with no reason (`SentFile.tsx`).
 946. Drop the small pictures of the phone's CVs tab as the connection comes back. One of a CV that changed meanwhile stays until the person leaves the tab (`cv-covers.ts`).
 947. Show no clash on the phone for two orders of a CV's skills that print the same. The computer keeps an order only where it differs from the entries' (`merged` in `cv-draft.ts`).
-948. Give the phone's form of a CV that changed on the computer a button that takes the computer's version. The note says to go back and press Discard now, a step in words where the computer has the button "Use the newer CV" (`CvEdit.tsx`).
+948. Done. The phone's forms of a CV and of My profile have Use the computer's version when it changed on the computer, which asks before what the person typed goes (`Clash.tsx`).
 949. Clear the sidebar's warning of a signed-out AI also when the person stopped a run in which the AI had answered. A tool that is signed out can write words too, so the run's words alone don't tell (`told-by-runs.ts`).
 950. Say "Try again" on the phone once a CV was added to an application that waited for one. The phone still says that a CV is missing (`endedOf` in `phone-job.ts`).
 951. Give the command line a word for an application that goes on by itself at its limit's reset. It says "Waits its turn" now, as its answer has no field for the time. Once such a wait lapsed, `start --wait` ends with the old failure, and has to say that the app asks before it goes on (`command/stage.ts`).
@@ -936,6 +936,9 @@ The numbers from 1015 to 1119 are left for other branches.
 
 1120. Name the mark of what they were opened on in the desktop's forms of My profile, as its form of a CV does, so that one left open there saves nothing over a change from the phone (`profile-ipc.ts`, `profile-seen.ts` in core).
 1121. Keep the month of a job's or a study's dates when only another field of its form changes. The form shows the year alone and its save writes the year alone, on the desktop and the phone (`editedRole` in `profile-view.ts`).
+1122. Keep what the person typed on the phone's form of a CV when that CV is removed on the computer meanwhile, as the forms of My profile do. The form closes now (`open-cv.ts`).
+1123. Read the phone's open CVs and forms with one shared class. `OpenCv` and `OpenForm` read, press and tell of a press in the same way (`open-cv.ts`, `open-form.ts`).
+1124. Say on the forms of My profile, on both devices, that a change ends the use of the person's own file for the CVs that print it. Only the CV's own pages say so now (`cv-originals.ts`).
 The numbers from 1015 to 1039 are left for other branches.
 
 1040. Let an untouched page close with no question after the agent pressed a link that led there. The mark of a started form can land on that page (`job-fill.ts`).

@@ -1,9 +1,8 @@
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { TFunction } from "i18next";
-import Plus from "lucide-react-native/icons/plus";
 import { useTranslation } from "react-i18next";
-import { Pressable, View } from "react-native";
+import { View } from "react-native";
 import { joined } from "../../isolated.ts";
 import {
   type CvDraft,
@@ -16,16 +15,16 @@ import {
 } from "../../jobs/cv-draft.ts";
 import type { Language } from "../../languages.ts";
 import { nameOfLanguage } from "../../language-names.ts";
+import { AddRow } from "../../parts/AddRow.tsx";
 import { Card } from "../../parts/Card.tsx";
-import { Icon } from "../../parts/Icon.tsx";
 import { LinkRow } from "../../parts/LinkRow.tsx";
 import { Option } from "../../parts/Option.tsx";
 import { Outside } from "../../parts/Outside.tsx";
 import { Said } from "../../parts/Said.tsx";
 import { Words } from "../../parts/Words.tsx";
 import type { Screens } from "../../screens.ts";
-import { useColours, useLanguage } from "../../theme/look.tsx";
-import { SPACE, TOUCH } from "../../theme/tokens.ts";
+import { useLanguage } from "../../theme/look.tsx";
+import { SPACE } from "../../theme/tokens.ts";
 import { OrderCard } from "./OrderCard.tsx";
 import { Theirs } from "./TextPart.tsx";
 
@@ -104,36 +103,14 @@ export function TemplatePart({ draft, write, off }: PartProps) {
   );
 }
 
-/** The row under the entries that opens those the CV does not show. */
-function AddEntry({ off, onPress }: { readonly off: boolean; readonly onPress: () => void }) {
-  const { t } = useTranslation();
-  const colours = useColours();
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityState={{ disabled: off }}
-      disabled={off}
-      onPress={onPress}
-      style={({ pressed }) => ({
-        minHeight: TOUCH,
-        flexDirection: "row",
-        alignItems: "center",
-        gap: SPACE.m,
-        paddingHorizontal: SPACE.l,
-        paddingVertical: SPACE.m,
-        backgroundColor: pressed ? colours.lit : undefined,
-      })}
-    >
-      <Icon icon={Plus} tone="link" />
-      <Words tone="link" weight="strong">
-        {t("cvs.addEntry")}
-      </Words>
-    </Pressable>
-  );
+interface EntriesProps extends PartProps {
+  /** Opens My profile, where the person changes what an entry says. */
+  readonly onProfile: () => void;
 }
 
-/** The entries of My profile that the CV shows, in its order, and the way to add another. */
-export function EntriesPart({ draft, write, off }: PartProps) {
+/** The entries of My profile that the CV shows, in its order, with the ways to add another and to change
+ * what one says. */
+export function EntriesPart({ draft, write, off, onProfile }: EntriesProps) {
   const { t } = useTranslation();
   const language = useLanguage();
   const navigation = useOpens();
@@ -156,8 +133,13 @@ export function EntriesPart({ draft, write, off }: PartProps) {
         }
       >
         {base.choices.length === rows.length ? null : (
-          <AddEntry off={off} onPress={() => navigation.navigate("cvEntries", { id: base.id })} />
+          <AddRow
+            label={t("cvs.addEntry")}
+            off={off}
+            onPress={() => navigation.navigate("cvEntries", { id: base.id })}
+          />
         )}
+        <LinkRow label={t("profile.title")} disabled={off} onPress={onProfile} />
       </OrderCard>
       {lost.length === 0 ? null : (
         <Outside>
