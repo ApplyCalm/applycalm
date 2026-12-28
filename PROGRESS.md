@@ -2,14 +2,14 @@
 
 ## Now
 
-`main` holds Find jobs (#545 and #546), the X on every browser tab (#548), long lists of jobs read past their first page (#549), the plus that opens a tab of the person's own (#550), Your turn, one page for everything that waits for the person (#551), small repairs (#552 and #553), My profile on the phone (#554) and a CV built with the agent (#555).
+`main` holds Find jobs (#545 and #546), the X on every browser tab (#548), long lists of jobs read past their first page (#549), the plus that opens a tab of the person's own (#550), Your turn, one page for everything that waits for the person (#551), small repairs (#552 and #553), My profile on the phone (#554), a CV built with the agent (#555), Look again for a saved search (#556), a save that no longer blocks another one (#557) and a CV file from the phone (#558).
 
 In work, each on a branch of its own:
 
-- Look again, for a saved search of jobs (`feat/look-again`).
-- A save that no longer blocks another one, and the pages an application left behind (`fix/lock-and-left`).
+- One answer for the same question in several forms (`feat/one-answer`).
+- The new jobs of followed employers in Find jobs (`feat/followed-in-list`), and after it Find jobs on the phone (`feat/find-on-phone`). Both had their last review, and their builders have the last list.
 
-After them come one answer for the same question in several forms, Find jobs on the phone, followed employers in the same list, a CV file from the phone, and then the release run.
+After them comes the release run.
 
 Only the owner can do these: ten real applications, the signing certificates, five testers, and the phone app on a real phone.
 
