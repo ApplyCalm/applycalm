@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { chmodSync, existsSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { Effect, Scheduler } from "effect";
+import { Effect, ManagedRuntime, Scheduler } from "effect";
 import { SqlClient } from "effect/sql";
 import { DATABASE_FILE, storageLayer } from "../src/storage.ts";
 import { inFolder, plain, run } from "./folder.ts";
@@ -158,6 +158,49 @@ void test("connections of one process that open a new file at once wait for no o
     const [first, ...others] = await Promise.all([opened(), opened(), opened()]);
     assert.ok(first.length > 0);
     assert.deepEqual(others, [first, first]);
+  }));
+
+/** Adds three entries at `org` to My profile, the last two in a transaction within the first's. */
+const addThree = (org: string) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const lists = { verified_bullets_json: "[]", skills_json: "[]" };
+    const add = (title: string) =>
+      sql`INSERT INTO experience_items ${sql.insert({ type: "role", org, title, ...lists })}`;
+    yield* sql.withTransaction(
+      Effect.andThen(add("Clerk"), sql.withTransaction(Effect.andThen(add("Lead"), add("Head")))),
+    );
+  });
+
+void test("a transaction on one connection of the process never keeps another waiting, however soon its fiber would give way", () =>
+  inFolder(async (folder) => {
+    const [main, tools] = [storageLayer(folder), storageLayer(folder)].map((layer) =>
+      ManagedRuntime.make(layer),
+    );
+    assert.ok(main !== undefined && tools !== undefined);
+    try {
+      await Promise.all([main.runPromise(Effect.void), tools.runPromise(Effect.void)]);
+      const soon = Effect.provideService(Scheduler.MaxOpsBeforeYield, 1);
+      const saved = await Promise.allSettled([
+        main.runPromise(soon(addThree("Kestrel Maps"))),
+        tools.runPromise(soon(addThree("Heron Books"))),
+      ]);
+      assert.deepEqual(
+        saved.map(({ status }) => status),
+        ["fulfilled", "fulfilled"],
+      );
+      const orgs = Effect.flatMap(
+        SqlClient.SqlClient,
+        (sql) => sql`SELECT org, COUNT(*) AS entries FROM experience_items GROUP BY org`,
+      );
+      assert.deepEqual(plain(await main.runPromise(orgs)), [
+        { org: "Heron Books", entries: 3 },
+        { org: "Kestrel Maps", entries: 3 },
+      ]);
+    } finally {
+      await main.dispose();
+      await tools.dispose();
+    }
   }));
 
 void test("attachments track extracted characters separately from original bytes", () =>

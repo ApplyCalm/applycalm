@@ -21,16 +21,11 @@ import { endedEarly, runsOf } from "./runs.ts";
 export const Message = Schema.Struct({ text: Schema.String, sentAt: Schema.String });
 export type Message = typeof Message.Type;
 
-/**
- * Runs `step` in one transaction. No other fiber runs from its start to its end, as one let in
- * could write on another connection while this one holds the store (keepPictures).
- */
+/** Runs `step` in one transaction. */
 export const whole = <A, E, R>(step: Effect.Effect<A, E, R>) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
-    return yield* sql
-      .withTransaction(step)
-      .pipe(Effect.provideService(Scheduler.PreventSchedulerYield, true));
+    return yield* sql.withTransaction(step);
   });
 
 /**

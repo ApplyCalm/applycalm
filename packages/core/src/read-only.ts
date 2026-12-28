@@ -2,10 +2,9 @@
 // only a workspace of this build's own version is read (ARCHITECTURE §9, the command line tool).
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { SqliteClient } from "@effect/sql-sqlite-node";
 import { Data, Effect, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
-import { DATABASE_FILE, MIGRATION_NAMES } from "./storage.ts";
+import { connection, DATABASE_FILE, MIGRATION_NAMES } from "./storage.ts";
 
 /** Why a workspace is not read: there is none yet, or another build of ApplyCalm wrote it. */
 export class WorkspaceUnread extends Data.TaggedError("WorkspaceUnread")<{
@@ -42,5 +41,5 @@ export const readWorkspace = <A, E>(
     const sql = yield* SqlClient.SqlClient;
     return yield* sql.withTransaction(Effect.andThen(ofThisBuild, reading));
   });
-  return read.pipe(Effect.provide(SqliteClient.layer({ filename, readonly: true })));
+  return read.pipe(Effect.provide(connection({ filename, readonly: true })));
 };

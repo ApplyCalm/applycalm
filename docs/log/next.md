@@ -990,3 +990,4 @@ The numbers from 1126 to 1129 are left for other branches.
 1131. Close the windows that pages of an archived application's first tab opened as another application gets the tabs. They stand in its strip now (`child-tabs.ts`).
 1132. Close the pages in the tabs an archived application's person opened with the plus after a while. They stay until another application gets the tabs (`undo-pages.ts`).
 1133. Have the room of the line count only the tabs that can make way. It counts free ones with another page beside the first, which never do, so a seventh set can open and stay (`kept-tabs.ts`).
+1134. Done. A save on one of the app's connections to its file no longer freezes the app for five seconds and fails while another connection saves. Every transaction runs from its start to its end with nothing let in between (`connection` in `storage.ts`).
