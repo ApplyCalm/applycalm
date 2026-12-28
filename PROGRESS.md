@@ -2,14 +2,12 @@
 
 ## Now
 
-`main` holds Find jobs (#545 and #546), the X on every browser tab (#548), long lists of jobs read past their first page (#549), the plus that opens a tab of the person's own (#550) and Your turn, one page for everything that waits for the person (#551).
+`main` holds Find jobs (#545 and #546), the X on every browser tab (#548), long lists of jobs read past their first page (#549), the plus that opens a tab of the person's own (#550), Your turn, one page for everything that waits for the person (#551), small repairs (#552 and #553), My profile on the phone (#554) and a CV built with the agent (#555).
 
 In work, each on a branch of its own:
 
 - Look again, for a saved search of jobs (`feat/look-again`).
-- My profile on the phone (`feat/phone-profile`).
-- A CV built with the agent, Next 883 (`feat/cv-agent`).
-- Small repairs: clock tests, the tests' temp folders and Next 1040 to 1054 (`fix/small-repairs`).
+- A save that no longer blocks another one, and the pages an application left behind (`fix/lock-and-left`).
 
 After them come one answer for the same question in several forms, Find jobs on the phone, followed employers in the same list, a CV file from the phone, and then the release run.
 
@@ -37,6 +35,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-28 The notes of the look again stand in their place, after its change of the database got the next number.
 - 2026-12-28 An end-to-end test looks again at lists that send themselves to a sign-in, and the test of Try again shows that a second try ran.
 - 2026-12-28 The last review of the look again: a list that sends itself to its sign-in no longer ends the look, two lists that share a part are both read to their end, new jobs with no room keep their list open, and a page taken off meanwhile never opens.
 - 2026-12-28 The end-to-end test of a click in a list's page says that the browser's bar names the comparison and takes no press.
@@ -66,4 +65,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-28 Each archive has a minute of its own in which Undo brings back what was typed, from wherever it was archived, the next application leaves those tabs alone while there is room, and the X on a first tab with an opened form asks the line again (council round 1).
 - 2026-12-28 Two end-to-end tests of the opened page follow the later rules: the X of a page the person used asks first, and an archived application's page may stay open out of sight for Undo.
 - 2026-12-28 The end-to-end test of Hand back from elsewhere waits for the name the second turn types, as that turn opens the form again and empties it.
-- 2026-12-28 Undo of an archive brings back the page opened from the site card with what was typed, also after the person went to another page, and a new end-to-end file tests that the next in the line starts after an X, an archive and a delete (Next 1130).

@@ -967,7 +967,15 @@ The numbers from 1067 to 1079 are left for other branches.
 1081. Tell two people apart whose addresses share a part, as `/people/engineering/alice` and `/people/engineering/bob`. The yes to one page about the person holds for the other now, as `/in/rana/details/…` has to stay one person (`personIn` in `private-page.ts`).
 1082. Keep a line that an import of files adds to a job kept out of CVs out of them too. A CV built with the agent does so since its second council round, and the import of files still saves such a line as one for CVs (`saveEntries` in `cv-import-save.ts`).
 
-The numbers from 1083 to 1119 are left for other branches.
+The numbers from 1083 to 1099 are left for other branches.
+
+1100. Done. Look again at a search: one press opens every page it was read from, reads each until it shows jobs from before, and says how many are new. A no is remembered, a job on two sites is one row, and a job with an application says so by any of its links (step 3 of Next 884).
+1101. Give a job that joined a refused one of its own site a row of its own once the person takes the no back. It stays a second address of that row now (`twinOf` in `found-jobs.ts`).
+1102. Say of a list on an address in the person's own network that Look again opens public sites only. It says to check the internet connection now (`offWeb` in `find-open.ts`).
+1103. Keep the posting the person looks at on show when the next page of a look again is in another browser profile. The pane goes to the tabs of that profile now (`standsIn` in `find-tabs.ts`).
+1104. Say on a page's row under Pages why the reading of its list stopped early, once a look again came to a later page. Only the last page's reason is told now (`PageRow.tsx`).
+
+The numbers from 1105 to 1119 are left for other branches.
 
 1120. Done. The desktop's forms of My profile and their Remove name the mark of what they were opened on, so one left open there saves nothing over a change from the phone (`profile-changes.ts`, `use-row-form.tsx`).
 1121. Keep the month of a job's or a study's dates when only another field of its form changes. The form shows the year alone and its save writes the year alone, on the desktop and the phone (`editedRole` in `profile-view.ts`).
@@ -982,10 +990,3 @@ The numbers from 1126 to 1129 are left for other branches.
 1131. Close the windows that pages of an archived application's first tab opened as another application gets the tabs. They stand in its strip now (`child-tabs.ts`).
 1132. Close the pages in the tabs an archived application's person opened with the plus after a while. They stay until another application gets the tabs (`undo-pages.ts`).
 1133. Have the room of the line count only the tabs that can make way. It counts free ones with another page beside the first, which never do, so a seventh set can open and stay (`kept-tabs.ts`).
-The numbers from 1067 to 1099 are left for other branches.
-
-1100. Done. Look again at a search: one press opens every page it was read from, reads each until it shows jobs from before, and says how many are new. A no is remembered, a job on two sites is one row, and a job with an application says so by any of its links (step 3 of Next 884).
-1101. Give a job that joined a refused one of its own site a row of its own once the person takes the no back. It stays a second address of that row now (`twinOf` in `found-jobs.ts`).
-1102. Say of a list on an address in the person's own network that Look again opens public sites only. It says to check the internet connection now (`offWeb` in `find-open.ts`).
-1103. Keep the posting the person looks at on show when the next page of a look again is in another browser profile. The pane goes to the tabs of that profile now (`standsIn` in `find-tabs.ts`).
-1104. Say on a page's row under Pages why the reading of its list stopped early, once a look again came to a later page. Only the last page's reason is told now (`PageRow.tsx`).

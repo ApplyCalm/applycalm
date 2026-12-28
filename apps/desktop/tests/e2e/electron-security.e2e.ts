@@ -4,7 +4,8 @@
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import type { Frame, Page } from "playwright-core";
-import { type PageName, startFormServer } from "../forms/server.ts";
+import type { PageName } from "../forms/page-names.ts";
+import { startFormServer } from "../forms/server.ts";
 import {
   freshFolder,
   LIMIT,
