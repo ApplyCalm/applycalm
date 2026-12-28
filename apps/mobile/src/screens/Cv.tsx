@@ -64,7 +64,7 @@ export function Cv({ route, navigation }: NativeStackScreenProps<Screens, "cv">)
       <Head cv={cv} />
       {/* A changed CV prints other pages, and another file has its own. */}
       <FirstPage key={cv.mark} {...{ cv, open, old }} />
-      <SentFile {...{ cv, open, off }} />
+      <SentFile {...{ cv, now, off }} />
       <UsedBy used={cv.usedBy} />
     </Page>
   );

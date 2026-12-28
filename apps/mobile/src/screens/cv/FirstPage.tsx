@@ -64,8 +64,15 @@ function Picture({ pages, cv: { mark }, open, old, onOpen }: PictureProps) {
       </View>
     );
   if (shown.none === "noPicture") return <Instead text={t("job.pages.noneHelp")} />;
-  if (page === undefined && offline) return <Instead text={t("cvs.pageLater")} />;
   const shape = { aspectRatio: page === undefined ? SHEET : page.width / page.height };
+  // It keeps the page's room, or what the person was at further down would move out of sight, as when
+  // Android puts the app away for its box of files.
+  if (page === undefined && offline)
+    return (
+      <View style={{ ...shape, justifyContent: "center" }}>
+        <Instead text={t("cvs.pageLater")} />
+      </View>
+    );
   if (page === undefined)
     return (
       <View

@@ -3,7 +3,6 @@
 // never a path.
 import { basename } from "node:path";
 import {
-  type GivenCvFile,
   heldPath,
   keepOriginal,
   listOriginals,
@@ -24,20 +23,9 @@ interface Place {
 }
 
 /**
- * The file a person calls `name` as a CV keeps it, or why it is turned away. It takes what an import
+ * Keeps the file at `path` as CV `cv`'s own, which then goes to employers. It takes what an import
  * takes, and a scan too, as nothing here needs its text.
  */
-export async function readGiven(
-  name: string,
-  bytes: Uint8Array,
-): Promise<GivenCvFile | "notCv" | "unopened"> {
-  const kind = kindOf(bytes);
-  if (kind === undefined) return "notCv";
-  const { state } = await readDocument(kind, bytes);
-  return state === "unopened" ? state : { name, kind, bytes, hasText: state === "read" };
-}
-
-/** Keeps the file at `path` as CV `cv`'s own, which then goes to employers. */
 export async function attachOwnFile(
   { workspace, folder }: Place,
   cv: number,
@@ -51,8 +39,12 @@ export async function attachOwnFile(
     return "unopened";
   }
   if (!("bytes" in chosen)) return "tooBig";
-  const given = await readGiven(basename(path), chosen.bytes);
-  if (typeof given === "string") return given;
+  const { bytes } = chosen;
+  const kind = kindOf(bytes);
+  if (kind === undefined) return "notCv";
+  const { state } = await readDocument(kind, bytes);
+  if (state === "unopened") return "unopened";
+  const given = { name: basename(path), kind, bytes, hasText: state === "read" };
   await workspace(withOriginals(folder, keepOriginal(folder, cv, given)));
   return "added";
 }

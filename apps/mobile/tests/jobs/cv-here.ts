@@ -1,6 +1,6 @@
 // A phone with a CV of the person's on the computer, against the real connection. The test plays
 // the computer. Made-up data only (AGENTS.md, rule 8).
-import type { CvChange, PhoneCv, PhoneCvs } from "@applycalm/core/phone-link/cvs";
+import type { CvChange, CvFileAnswer, PhoneCv, PhoneCvs } from "@applycalm/core/phone-link/cvs";
 import { type CallName, FIRST_CALLS } from "@applycalm/core/phone-link/messages";
 import { type CvShown, OpenCv } from "../../src/jobs/open-cv.ts";
 import { connection, type Here, here, NAME } from "../link/phone-here.ts";
@@ -14,6 +14,7 @@ export const CV_CALLS = [
   "cvPicture",
   "saveCv",
   "chooseCvSent",
+  "addCvOwnFile",
   "removeCv",
 ];
 export const FILE = { name: "Rana.pdf", kind: "pdf", hasText: true, goes: true } as const;
@@ -58,7 +59,7 @@ export async function comesBack(at: Here, count = 2): Promise<Guest> {
 export async function answers(
   guest: Guest,
   [name, count]: readonly [CallName, number],
-  value: PhoneCv | PhoneCvs | CvChange | null,
+  value: PhoneCv | PhoneCvs | CvChange | CvFileAnswer | null,
 ) {
   const call = await callTo(guest, name, count);
   await guest.end.send({ type: "answer", id: call.id, done: true, value });

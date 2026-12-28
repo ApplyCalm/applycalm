@@ -42,6 +42,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-28 A read of a list that a move of its page cut off is no longer noted as an error of the app.
 - 2026-12-28 A Stop while the first page of a look again is read closes its tab, where nobody used it.
 - 2026-12-28 CodeRabbit's review of the look again: jobs with other driving licences stay two, a long page is never called seen with a part of it unread, a press while a list opens takes its tab, and a Stop closes the tabs nobody used.
+- 2026-12-28 The phone gives a CV that exists a PDF or Word file: it shows how far the sending is, can stop it, asks before it replaces a file, says why one was not added, and keeps no copy.
 - 2026-12-28 An allowed phone may give a CV a PDF or Word file, in parts that the computer puts together in memory and checks by the rules of its own Add your file.
 - 2026-12-28 The notes of the look again stand in their place, after its change of the database got the next number.
 - 2026-12-28 An end-to-end test looks again at lists that send themselves to a sign-in, and the test of Try again shows that a second try ran.
@@ -64,4 +65,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-28 “Build it with the agent” makes a CV from a page about the person, a file or their answers, through the import's review, and then asks what is missing (Next 883).
 - 2026-12-28 The agent can ask what a new CV is missing, at most four questions, with a tool that has no page and saves nothing (Next 883).
 - 2026-12-28 The set-up's Preferences save nothing over a change from the phone, a form takes each newer version it is offered, and no way on the phone from a form to a CV loses what was typed.
-- 2026-12-28 The phone's profile stays readable at the largest text, its questions show that they go on, and its list of currencies begins with the likely ones.

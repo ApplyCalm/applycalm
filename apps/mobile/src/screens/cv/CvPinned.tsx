@@ -12,19 +12,23 @@ import { useLanguage } from "../../theme/look.tsx";
 import { QUIET_MS, type CvNow, useHeld, useLink } from "../../use.ts";
 import { Clash } from "../Clash.tsx";
 import { isOutdated, OldBanner, OutdatedBanner } from "../Unreached.tsx";
+import { whyNoFile } from "./file-words.ts";
 
-function toldWords(t: TFunction, told: CvTold, { cv, draft }: CvNow): string {
+function toldWords(t: TFunction, told: CvTold, { cv, draft, file }: CvNow): string {
   if (told === "notRemoved") {
-    const file = cv?.file?.name;
-    return file === undefined
+    const own = cv?.file?.name;
+    return own === undefined
       ? t("cvs.told.notRemoved")
-      : t("cvs.told.notRemovedFile", { file: isolated(file) });
+      : t("cvs.told.notRemovedFile", { file: isolated(own) });
   }
   if (told === "saved") return t("cvs.told.saved");
   if (told === "savedMade") return t("cvs.told.savedMade");
   if (told === "changedSince") {
     return draft === undefined ? t("cvs.told.changedSince") : t("cvs.told.nothingLeft");
   }
+  if (told === "fileAdded")
+    return t("cvs.file.added", { file: isolated(file?.name ?? cv?.file?.name ?? "") });
+  if (told === "fileChanged") return t("cvs.file.changed");
   if (told === "notTaken") return t("job.told.notTaken");
   return told === "lost" ? t("job.told.lost") : t("cvs.told.notArrived");
 }
@@ -69,10 +73,13 @@ export function CvPinned({ now, onForm = false }: CvPinnedProps) {
   const view = useLink();
   const connection = view.state === "paired" ? view.connection : "away";
   const closed = useHeld(connection !== "open", QUIET_MS);
-  const slow = useHeld(now.sending !== undefined && connection === "open", QUIET_MS);
-  const { cv, draft, told, trouble, sending, open } = now;
+  const { cv, draft, trouble, sending, open } = now;
+  // The card of the file says how far it is, and why it was not added.
+  const presses = sending !== undefined && sending !== "file";
+  const slow = useHeld(presses && connection === "open", QUIET_MS);
+  const told = whyNoFile(t, now.told) === undefined ? now.told : undefined;
   const lost = told === "lost";
-  const saved = told === "saved" || told === "savedMade";
+  const saved = told === "saved" || told === "savedMade" || told === "fileAdded";
   const away = connection === "away";
   // The CV is gone, and what the person typed is all that is left of it.
   if (onForm && now.end === "gone")
