@@ -118,7 +118,7 @@ The open items of [PROGRESS.md](../../PROGRESS.md), by the numbers its text, the
 114. Done on main 56455c16. See Next 261 for the write lock.
 115. Done.
 116. Done.
-117. Investigate exit timeouts during concurrent checks. Three composer suites on Next 278, fill-posted on Next 123 and fill and held-line on PR 373 passed separately.
+117. Investigate exit timeouts during concurrent checks. Three composer suites on Next 278, fill-posted on Next 123 and fill and held-line on PR 373 passed separately. On 2026-12-28 `own-tab` and `line-after-close` ran three times side by side on `main` and on the branch of Next 1134, at a load of 40 to 126. `main` ended 6 of 51 tests so and the branch none, though an earlier run of the branch ended 6 of 17 so. Every step of those tests had passed.
 118. Isolate the name in the edit links' accessible names, which join it bare (`Profile.tsx`, `Sections.tsx`), and keep a name that itself holds Unicode's isolate or override marks from closing the isolate early (`isolated` in `format.ts`) (council of `dialog-names`; both older than it).
 119. Done. The confirmation holds the provider's address and a changed ChatGPT address, on every thread.
 120. Done. Each setting named here is off, emptied or shown harmless in Codex's source, and the record scripts read headers too.
@@ -996,3 +996,5 @@ The numbers from 1126 to 1129 are left for other branches.
 1137. Bring a window with something typed, which stayed in another application's strip, back to its own application's with Undo. It is its own again then, but stands in that strip until the person closes it.
 1138. Keep a tab from the plus with something typed in it as its set passes to another application, as a window in the same state is kept (`closeOwn` in `child-tabs.ts`).
 1139. Give a window opened from a site card's page after the archive a minute of its own, and look at each site card's page by itself. One the person used keeps every one of the set (`undo-pages.ts`).
+1140. Don't count a list as seen while the dialog that starts its jobs lies over it, as a look may end meanwhile (`useSeesLook` in `visits.ts`, `LookPane.tsx`).
+1141. Take the place of an application that names none from the newest list that has its address. It comes from the oldest now (`applied` in `found-jobs.ts`).
