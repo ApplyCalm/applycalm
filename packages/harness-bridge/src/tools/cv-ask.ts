@@ -49,8 +49,8 @@ const LINKS = [
   /\b(?:www\.|mailto:)/iu,
   /[^\s@]+@[^\s@]+\.[^\s@]+/u,
   /(?<!\d)\d{1,3}(?:\.\d{1,3}){3}(?!\d)/u,
-  // A host with a path or a port. "Node.js/React" names two tools.
-  /[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)*\.(?!js\b)[\p{L}\p{N}-]{2,}(?::\d|\/[^\s/])/iu,
+  // A host with more of an address after it. "Node.js/React" names two tools.
+  /[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)*\.(?!js\b)[\p{L}\p{N}-]{2,}(?::\d|\/|[?#][\p{L}\p{N}])/iu,
 ];
 const leadsAway = (words: string): boolean => LINKS.some((link) => link.test(words));
 

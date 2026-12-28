@@ -37,6 +37,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-28 A question about a CV is dropped when an address in it goes on with a slash, a question mark or a mark for a part of a page (Next 883).
 - 2026-12-28 A CV built with the agent asks again for every page that names no person, takes figures, marks and months only as the text writes them, asks when a job ended, keeps nothing after Start again, and leads on from every stop, failure and empty find (Next 883, council round 1 and the walk).
 - 2026-12-28 A question about a CV never asks whether the person holds a passport or the like, never holds a link, and may name a tool such as ASP.NET (Next 883, council round 1).
 - 2026-12-28 A begun answer to a question about a CV is still there after a look at another page (Next 883).
@@ -66,4 +67,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-28 Your turn takes no press on a card or a row for half a second after it came up or moved, and a page of a site that opens from there stays covered as long, so a double click never answers or sends anything unread.
 - 2026-12-28 Your turn after its first review: a double click never answers for the next address, the page beside the list has its own application's browser profile, each notification leads to what was pressed, and every wait has a card or a row
 - 2026-12-28 Your turn shows each address on one line where it fits, says when an address had an answer from elsewhere already, and has an end-to-end test from the first address to the empty page.
-- 2026-12-28 Your turn shows everything that waits for the person on one page, by kind: several employer addresses take one press after a tick for each, a doubtful one stands apart, and the next thing comes by itself.
