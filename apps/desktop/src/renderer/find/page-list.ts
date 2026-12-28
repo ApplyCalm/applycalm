@@ -20,6 +20,10 @@ export const comparedTheirs = ({
 }: Pick<Look, "follows" | "stage" | "againOf" | "goesOn" | "searched">): boolean =>
   follows && stage === "done" && againOf === null && goesOn === null && !searched;
 
+/** Whether a look again came to its end with no page read, so its new jobs are of followed employers. */
+export const readNone = (look: Pick<Look, "stage" | "againOf" | "pages">): boolean =>
+  lookedAgain(look) && roundOf(look).read === 0;
+
 /** What came of the pages of the last look again. */
 export function roundOf({ pages, againOf }: Pick<Look, "pages" | "againOf">) {
   const met = pages.filter(({ inLook }) => inLook);

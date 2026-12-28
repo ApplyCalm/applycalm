@@ -9,6 +9,7 @@ import {
   lookedAgain,
   nextPage,
   nothingNew,
+  readNone,
   roundOf,
   rowsHavePage,
   searchEnded,
@@ -106,6 +107,15 @@ void test("a look again says how it ended until the next step", () => {
   assert.ok(lookedAgain({ stage: "done", againOf: 2 }));
   assert.ok(!lookedAgain({ stage: "done", againOf: null }));
   assert.ok(!lookedAgain({ stage: "reading", againOf: 2 }));
+});
+
+void test("a look again that read no page says so, and one that read any does not", () => {
+  const missed = page("1", { jobs: 2, inLook: true, trouble: "unreadable" });
+  const seen = page("2", { jobs: 2, inLook: true, goesOn: "seen" });
+  assert.ok(readNone({ stage: "done", againOf: 1, pages: [missed] }));
+  assert.ok(!readNone({ stage: "done", againOf: 2, pages: [missed, seen] }));
+  // A comparison alone looks at none.
+  assert.ok(!readNone({ stage: "done", againOf: null, pages: [missed] }));
 });
 
 void test("what came of a look counts its own pages alone", () => {

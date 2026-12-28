@@ -61,9 +61,9 @@ void test("Find jobs here is off while the list that is open is read or compared
 
 void test("the question about employers comes again where their jobs would go to another AI", () => {
   const changed = { kind: "refused", why: "agentChanged" } as const;
-  assert.ok(asksAnew({ ...changed, followed: true }));
-  assert.ok(!asksAnew({ ...changed, followed: false }));
-  assert.ok(!asksAnew(changed));
-  assert.ok(!asksAnew({ kind: "refused", why: "away", followed: true }));
-  assert.ok(!asksAnew(undefined));
+  // It still has the employers they ticked.
+  assert.deepEqual(asksAnew({ ...changed, employers: ["2"] }), ["2"]);
+  assert.equal(asksAnew(changed), undefined);
+  assert.equal(asksAnew({ kind: "refused", why: "away", employers: ["2"] }), undefined);
+  assert.equal(asksAnew(undefined), undefined);
 });

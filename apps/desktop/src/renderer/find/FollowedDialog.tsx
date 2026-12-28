@@ -14,7 +14,7 @@ import { count } from "../format.ts";
 import { useLocale } from "../i18n.ts";
 import { PageLink } from "../workspace/PageLink.tsx";
 import { lookHash } from "./find-route.ts";
-import { type TheirList, waitingJobs } from "./followed-ask.ts";
+import { isTicked, type TheirList, waitingJobs } from "./followed-ask.ts";
 import { recipientOf } from "./recipient.ts";
 import { Turning } from "./Turning.tsx";
 import { type CompareTrouble, useCompare } from "./use-compare.ts";
@@ -58,13 +58,13 @@ function Trouble({ trouble }: { readonly trouble: CompareTrouble | undefined }) 
 
 interface ChoiceProps {
   readonly employers: readonly FollowedEmployer[];
-  readonly off: ReadonlySet<string>;
+  readonly ticked: ReadonlySet<string>;
   readonly disabled: boolean;
   readonly onChange: (employer: string, on: boolean) => void;
 }
 
 /** The employers with new jobs, each with how many. */
-function Choice({ employers, off, disabled, onChange }: ChoiceProps) {
+function Choice({ employers, ticked, disabled, onChange }: ChoiceProps) {
   const { t } = useTranslation();
   const locale = useLocale();
   return (
@@ -83,7 +83,7 @@ function Choice({ employers, off, disabled, onChange }: ChoiceProps) {
                 </span>
               </>
             }
-            checked={!off.has(id)}
+            checked={ticked.has(id)}
             disabled={disabled}
             onCheckedChange={(on) => onChange(id, on)}
           />
@@ -138,8 +138,8 @@ interface FollowedDialogProps {
   readonly list?: TheirList | undefined;
   /** The AI the jobs go to. */
   readonly agent: StartsWith;
-  /** Whether it comes again, as the AI it named is no longer the one at work. */
-  readonly changed?: boolean;
+  /** The employers they had ticked, where it comes again as another AI is at work than it said. */
+  readonly named?: readonly string[] | undefined;
   readonly onClose: () => void;
 }
 
@@ -240,21 +240,19 @@ function Body({
   return "failed" in followed ? <Unread again={() => void again()} /> : children;
 }
 
-export function FollowedDialog({ list, agent, changed = false, onClose }: FollowedDialogProps) {
+export function FollowedDialog({ list, agent, named, onClose }: FollowedDialogProps) {
   const { t } = useTranslation();
   const cancel = useRef<HTMLButtonElement>(null);
   const { followed, again } = useFollowed();
-  const [off, setOff] = useState<ReadonlySet<string>>(new Set());
+  const [picks, setPicks] = useState<ReadonlyMap<string, boolean>>(new Map());
   const { starting, trouble, press } = useCompare(list, agent, onClose);
   const pages = list?.pages === true;
   const isRead = followed !== undefined && "employers" in followed;
   const employers = isRead ? followed.employers : [];
   const waits = employers.filter(({ waiting }) => waiting > 0);
-  const chosen = waits.filter(({ id }) => !off.has(id));
+  const chosen = waits.filter(({ id }) => isTicked(id, picks, named));
   const ticked = waitingJobs({ employers: chosen });
   const many = waits.length === 0 ? undefined : Math.min(ticked, JOBS_MAX);
-  const change = (id: string, on: boolean) =>
-    setOff(new Set(on ? [...off].filter((each) => each !== id) : [...off, id]));
   return (
     <Dialog
       open
@@ -277,10 +275,15 @@ export function FollowedDialog({ list, agent, changed = false, onClose }: Follow
     >
       <Body followed={followed} again={again}>
         <Asks employers={employers} ticked={ticked} pages={pages} agent={agent}>
-          <Choice employers={waits} off={off} disabled={starting} onChange={change} />
+          <Choice
+            employers={waits}
+            ticked={new Set(chosen.map(({ id }) => id))}
+            disabled={starting}
+            onChange={(id, on) => setPicks(new Map([...picks, [id, on]]))}
+          />
         </Asks>
       </Body>
-      <Trouble trouble={trouble ?? (changed ? { kind: "agentChanged" } : undefined)} />
+      <Trouble trouble={trouble ?? (named && { kind: "agentChanged" })} />
     </Dialog>
   );
 }
