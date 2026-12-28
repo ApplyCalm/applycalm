@@ -30,8 +30,8 @@ export function hasMoved(before: Stand | undefined, now: Stand): boolean {
   if (before === undefined || before.asks !== now.asks) return true;
   const down = now.y - before.y;
   // The person's own scroll can carry a card before the browser tells of it, in time for a press.
-  // Where the list got shorter than it was scrolled, the browser scrolled it back, and not they.
-  const own = before.scrolled > now.room + 1 ? 0 : now.scrolled - before.scrolled;
+  // In a list of another length the browser scrolls too, to its end or to keep a card in place.
+  const own = now.room === before.room ? now.scrolled - before.scrolled : 0;
   const besideScroll = down + own;
   return far(now.x - before.x) || far(now.width - before.width) || (far(down) && far(besideScroll));
 }

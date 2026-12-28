@@ -36,6 +36,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 ## Log
 
 - 2026-12-28 ApplyCalm tells the same question of several forms by its words, its kind of field, its choices and its language, in 39 languages, and never joins one about the job, the employer, a place, a date or who the person is.
+- 2026-12-28 A press on Your turn no longer lands on a row that came down as one in the middle of the list went away.
 - 2026-12-28 On Your turn the shared answer that goes out is the one on show, also with Try again, nothing the person typed is lost, and the next question comes up at its top. Forms with one result share a line.
 - 2026-12-28 Your turn joins no question about the right to work, where the person works or lives, who they are, or what they write for one employer, by words of each subject in 40 languages.
 - 2026-12-28 A press on Your turn no longer lands on a row that came down as the end of the list went away.
@@ -64,4 +65,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-28 The end-to-end test of a click in a list's page says that the browser's bar names the comparison and takes no press.
 - 2026-12-28 A look again opens the address the person's yes was for, where a listed one leads to another site.
 - 2026-12-28 A job in Find jobs whose application was sent or put away says so, where its row said nothing, and an end-to-end test stops a look again, restarts the app and goes on.
-- 2026-12-28 The first review of the look again: each page keeps what was from before, so a look cut short goes on where it stopped, a page the person uses is theirs at once, and one card says which pages could not be read and why.
