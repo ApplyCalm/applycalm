@@ -4,7 +4,9 @@ import { setTimeout } from "node:timers/promises";
 import { Schema } from "effect";
 import { chromium } from "playwright-core";
 
-const STEP_MS = 60_000;
+// A Mac with Apple silicon translates the whole Intel app the first time it starts, which took
+// longer than a minute on a busy one.
+const STEP_MS = 180_000;
 
 /** Resolves with the DevTools address Chromium prints once the app listens on its port. */
 function devTools(child: ChildProcess): Promise<string> {

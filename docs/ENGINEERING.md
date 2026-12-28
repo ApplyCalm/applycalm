@@ -275,8 +275,8 @@ A pull request merges only when all of these hold:
 1. Type checks and lint pass.
 2. Unit and property tests pass, with coverage at or above each package's floor (`coverage`).
 3. `tests-changed` and `red-check` pass, or a maintainer has labelled an exemption.
-4. Integration and end-to-end tests pass, in both languages. The `macOS` job runs the guard, fill, hold and takeover tests on every pull request that changes code, and is no required check yet. Of the rest, run by hand only those of what changed and what is linked to it (AGENTS.md).
-5. The guard release suite passes, if the change touches the guard.
+4. Integration and end-to-end tests pass, in both languages. They run on this Mac, and only those of what changed and what is linked to it (AGENTS.md). GitHub runs none, as the owner chose on 2026-12-28.
+5. The guard release suite passes, if the change touches the guard: `bun run release:check guard`, on this Mac.
 6. `bun audit`, secret scanning, CodeQL, the workflow check and the dependency review pass.
 7. Every council finding is confirmed and fixed, or dismissed in writing.
 8. The owner reads and merges a pull request that changes anything listed in [AGENTS.md](../AGENTS.md), rule 31, or under guard-related changes in §4.5. An agent may merge any other once gates 1 to 7 pass, as the owner chose on 2026-12-22. Until every phase of the [roadmap](./ROADMAP.md) is built, an agent may merge these too, by the exception in AGENTS.md. A second person's approval becomes required for guard-related changes as soon as there is a second maintainer.

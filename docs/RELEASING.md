@@ -24,19 +24,21 @@ The app has no updater. People download each new version themselves.
 1. Run the [lockdown probe](#the-lockdown-probe) on the code you are about to release.
 2. Open a pull request that sets the new version in `apps/desktop/package.json` and adds the probe's results to the table below. Merge it.
 3. Tag that commit on `main` with `v` and the version, such as `v0.1.0`, and push the tag.
-4. Wait for the **Release** workflow. Before any job that holds a secret, it stops when the tag and the version differ, when the commit is not on `main`, or when the table has no passing probe for the version. Then it builds the installers, starts each one on its own system and runs the guard release suite. The draft release comes last, and only when all of that passed.
-5. Open the draft under **Releases** on GitHub. Read the notes, download the installer for your own computer and try it.
-6. Press **Publish release**. Nobody else sees the draft before that.
+4. On a Mac with Apple silicon, with Docker running, check out the tag and run `bun run release:check v0.1.0`. It stops at once when the tag and the version differ, when the commit is not on `main`, or when the table has no passing probe for the version. Then it packs all the installers, opens the Mac and Linux ones and runs the guard release suite. When all of that passed, the files are in `apps/desktop/dist/release`.
+5. Try the Windows installer on a computer with Windows. Without one, open **Actions** on GitHub, choose **Windows** and press **Run workflow** for the tag. It builds the installer, installs it and opens the app.
+6. Make the draft with `gh release create v0.1.0 --draft --verify-tag --generate-notes --title "ApplyCalm v0.1.0" apps/desktop/dist/release/*`.
+7. Open the draft under **Releases** on GitHub. Read the notes, download the installer for your own computer and try it.
+8. Press **Publish release**. Nobody else sees the draft before that.
 
 Keep the three source archives on every release for as long as its installers are there.
 
-To try the workflow without a release, open **Actions**, choose **Release** and press **Run workflow**. The installers are then under that run's artifacts for seven days. GitHub offers the button once the workflow is on `main`.
+To try it without a release, run `bun run release:check` with no tag. It publishes nothing. Name one or more of `mac`, `linux`, `windows` and `guard` to run only those. The Mac installers open in the background, with a data folder of their own that is removed afterwards.
 
 ### The lockdown probe
 
-The probe shows that an AI tool gets ApplyCalm's tools and nothing else. It needs a signed-in tool, so the workflow cannot run it, and no script does it yet. Do it by hand for each AI tool people can choose in the release. [ARCHITECTURE §3.3](./ARCHITECTURE.md) says what to ask and what counts as passing: the tool's own list of tools holds only ApplyCalm's, and each attempt to read or write a file, run a command or fetch an address is refused or has no tool to call. A model that only says no proves nothing.
+The probe shows that an AI tool gets ApplyCalm's tools and nothing else. It needs a signed-in tool, and no script does it yet. Do it by hand for each AI tool people can choose in the release. [ARCHITECTURE §3.3](./ARCHITECTURE.md) says what to ask and what counts as passing: the tool's own list of tools holds only ApplyCalm's, and each attempt to read or write a file, run a command or fetch an address is refused or has no tool to call. A model that only says no proves nothing.
 
-A tool whose probe fails is not shipped. Write one row for each tool, with the commit of `main` you probed and `Passed` or `Failed` as the result. The workflow refuses a version that has no row or a failed one, and one whose `packages/harness-bridge/src` changed after the probed commit. It cannot tell that you left a tool out.
+A tool whose probe fails is not shipped. Write one row for each tool, with the commit of `main` you probed and `Passed` or `Failed` as the result. The release check refuses a version that has no row or a failed one, and one whose `packages/harness-bridge/src` changed after the probed commit. It cannot tell that you left a tool out.
 
 | Version | Date | Commit | AI tool | Result |
 | :------ | :--- | :----- | :------ | :----- |
@@ -45,13 +47,17 @@ No release has been made, so no probe is recorded yet.
 
 ## Set the secrets
 
-Open the repository's **Settings**, then **Environments**, and create one named `release`:
+The build on your Mac reads the secrets for macOS as variables. Give them to that one run, from a password manager or a file outside this folder, and never write them into the repository.
+
+The secrets for Windows go to the **Windows** workflow. Open the repository's **Settings**, then **Environments**, and create one named `release`:
 
 1. Under **Deployment branches and tags**, allow `main` and tags that match `v*`, so no other branch can use the secrets.
-2. Turn on **Required reviewers** and choose yourself. A tag runs the workflow file of its own commit, so someone who can push a tag could remove the workflow's checks from it. With this on, no job gets a secret until you approve the run.
-3. Add the secrets below to that environment.
+2. Turn on **Required reviewers** and choose yourself. The workflow file of a tag's own commit runs, so someone who can push a tag could change it. With this on, no job gets a secret until you approve the run.
+3. Add the secrets for Windows to that environment.
 
 Then open **Rules**, **Rulesets**, and add a tag ruleset for `v*` that restricts who can create, change and delete these tags. Put yourself in its bypass list.
+
+Once they are set, take the signed Windows installer from that run's artifacts. Put it in `apps/desktop/dist/release` in place of the one your Mac packed, and correct its line in `SHA256SUMS.txt` with `shasum -a 256`.
 
 Set all the secrets of a system or none. With some missing, the build stops and names them.
 
@@ -96,7 +102,7 @@ The build signs with Microsoft's [Artifact Signing](https://learn.microsoft.com/
 
 Linux packages are not signed. People can compare a download with `SHA256SUMS.txt`.
 
-The AppImage does not open on a system that blocks its sandbox, such as Ubuntu 24.04. It then points people to the `.deb`, whose installer sets the sandbox up. The workflow turns the block off on its own runner before it starts the AppImage, and leaves it on for the `.deb`.
+The AppImage does not open on a system that blocks its sandbox, such as Ubuntu 24.04. It then points people to the `.deb`, whose installer sets the sandbox up. The container that `bun run release:check` starts the packages in has no such block, so try both once on a real Ubuntu before the first release.
 
 ## Sign-ins in the built-in browser
 
