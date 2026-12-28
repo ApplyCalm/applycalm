@@ -42,6 +42,7 @@ import { listTellsOf, watched, watchOf } from "./find-watch.ts";
 import { followedJobs } from "./followed-jobs.ts";
 import { handle } from "./ipc.ts";
 import type { TabUsers } from "./job-readers.ts";
+import { jobsTold } from "./jobs-told.ts";
 import { systemsStandIn } from "./test-run.ts";
 
 interface FindServices
@@ -254,6 +255,7 @@ export function serveFinds(window: BrowserWindow, services: FindServices): Serve
   const browser = { ...webOf(services), ...pagesOf(services) };
   const flow = findFlow({ ...services, ...browser, standIn, changed, followedChanged, told });
   const chosen = startsChosen({ ...services, start: jobs.start });
+  const jobTold = jobsTold(workspace, followedChanged);
   handle(window, FIND_CHANNELS.list, Schema.Undefined, async () =>
     (await workspace(listLooks)).map(listedLook),
   );
@@ -295,6 +297,7 @@ export function serveFinds(window: BrowserWindow, services: FindServices): Serve
   return {
     jobChanged: (application) => {
       void chosen.jobChanged(application).catch(failed);
+      if (application !== undefined) void jobTold(application).catch(failed);
       changed();
     },
     quit: flow.quit,

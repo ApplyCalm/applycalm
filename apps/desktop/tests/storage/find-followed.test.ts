@@ -162,8 +162,15 @@ void test("a no in the list takes the job off the employers' page, and an undo b
 });
 
 void test("a job with an application is started in the list and on the employers' page", async () => {
+  const told: string[] = [];
   const { flow, look, workspace, employers, shown } = await following({
-    turns: [() => fakeHarness([lists([row(1, "Garden Planner")])]), () => fakeHarness([judged(3)])],
+    turns: [
+      () =>
+        fakeHarness([lists([row(1, "Map Tester")])], {}, async (task) => {
+          told.push(task);
+        }),
+      () => fakeHarness([judged(3)]),
+    ],
   });
   // They applied on a job site, whose address is another one.
   const applied = await workspace(
@@ -179,6 +186,45 @@ void test("a job with an application is started in the list and on the employers
   const planner = jobs.find(({ title }) => title === "Garden Planner");
   assert.deepEqual([planner?.application, planner?.came], [applied, "applied"]);
   assert.deepEqual((await shown()).toSorted(), ["Map Editor", "Map Tester"]);
+  // What it says is not read any more.
+  assert.match(told[0] ?? "", /Map Tester/);
+  assert.doesNotMatch(told[0] ?? "", /Garden Planner/);
+});
+
+void test("a press compares what its dialog named, and leaves what an earlier one left to the list", async () => {
+  const limit = new CodexTurnFailed({ message: "", limit: {} });
+  const told: string[] = [];
+  const hears = (call: Parameters<typeof fakeHarness>[0][number]) => () =>
+    fakeHarness([call], {}, async (task) => {
+      told.push(task);
+    });
+  const { flow, look, employers } = await following({
+    turns: [
+      () => fakeHarness([], { fails: limit }),
+      hears(lists([row(1, "Garden Planner")])),
+      hears(judged(1)),
+      hears(judged(2)),
+    ],
+  });
+  const search = started(await flow.here(asks(employers.slice(0, 1))));
+  assert.equal((await look(search)).stage, "failed");
+  await flow.here(asks(employers.slice(1)));
+  const { jobs, stage } = await look(search);
+  assert.deepEqual(
+    [stage, jobs.map(({ title, verdict }) => [title, verdict])],
+    [
+      "done",
+      [
+        ["Map Tester", null],
+        ["Map Editor", null],
+        ["Garden Planner", "look"],
+      ],
+    ],
+  );
+  assert.ok(told.length === 2 && told.every((task) => !/Map (?:Tester|Editor)/u.test(task)));
+  // The list's own press compares those.
+  await flow.judge(String(search));
+  assert.ok((await look(search)).jobs.every(({ verdict }) => verdict === "look"));
 });
 
 void test("the AI is told neither the list's own name nor a job that joined a row", async () => {
@@ -221,7 +267,7 @@ void test("the AI is told neither the list's own name nor a job that joined a ro
   const { found, jobs } = await look(search);
   assert.deepEqual([found, jobs.length], [1, 3]);
   assert.ok(told.length === 2 && told.every((task) => task.includes("Map Tester")));
-  assert.ok(told.every((task) => !/Lumen at|my boss|Map Editor/u.test(task)));
+  assert.ok(told.every((task) => !/at Lumen|my boss|Map Editor/u.test(task)));
   // That employer's own page follows the no.
   assert.deepEqual(
     [await waits(), (await shown()).toSorted()],

@@ -997,6 +997,8 @@ The numbers from 1134 to 1169 are left for other branches.
 1173. Name the new jobs in the dialog that compares them, by their titles under each employer. It gives their number alone (`FollowedDialog.tsx`).
 1174. Leave out the empty browser beside a list that needs no address, as that of followed employers before a page was read into it (`ListScreen.tsx`).
 1175. Give the button that follows an employer another icon than the one of a feed (`JobRows.tsx`).
+1176. Close an employer's own posting on the page of followed employers when the person applied to it on a job site, also where no list has a row that joins the two. The name tells it in a list alone now (`job-standing.ts`).
+1177. Give Greenhouse's form inside an employer's own page (`embed/job_app?for=…&token=…`) its place, so an application there counts for the job everywhere (`job-systems.ts`).
 1134. Done. A save on one of the app's connections to its file no longer freezes the app for five seconds and fails while another connection saves. Every transaction runs from its start to its end with nothing let in between (`connection` in `storage.ts`).
 1135. Have a check refuse a transaction that waits for a promise. Only a comment does now, and no code waits there today (`connection` in `storage.ts`). The callers that still keep their fiber from giving way around a transaction alone need that no more.
 1136. Close a window that a page opened before its set of tabs had an application as the set passes on. It is of no application, so it never goes (`child-tabs.ts`).

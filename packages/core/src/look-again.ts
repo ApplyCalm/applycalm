@@ -58,11 +58,21 @@ export const leavesAgain = (search: number, why: ListGoesOn) =>
     yield* sql`UPDATE job_looks SET goes_on = ${why} WHERE search_id = ${search}`;
   });
 
-/** A look again pressed for at `from` could read none of its `of` pages, and ended. */
-export const noneRead = (search: number, { from, of }: { readonly from: string; of: number }) =>
+interface NoneRead {
+  /** When the person pressed for it. */
+  readonly from: string;
+  /** How many pages it had. */
+  readonly of: number;
+  /** Whether jobs of followed employers join the list now, so those are the new ones there. */
+  readonly joins?: boolean;
+}
+
+/** A look again could read none of its pages, and ended. */
+export const noneRead = (search: number, { from, of, joins = false }: NoneRead) =>
   Effect.gen(function* () {
     yield* forgetAsked;
     const sql = yield* SqlClient.SqlClient;
+    if (joins) yield* sql`UPDATE job_looks SET new_since = seen_at WHERE search_id = ${search}`;
     const ended = {
       stage: "done",
       searched: 0,

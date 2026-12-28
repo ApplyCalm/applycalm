@@ -8,11 +8,13 @@ import { join } from "node:path";
 import { after, test } from "node:test";
 import { addApplication } from "@applycalm/core/applications";
 import { changeWords, listEmployers } from "@applycalm/core/followed-employers";
+import { PlaceOf } from "@applycalm/core/job-standing";
 import { storageLayer } from "@applycalm/core/storage";
 import { Effect, Layer } from "effect";
 import { SqlClient, SqlError } from "effect/sql";
 import { TestClock } from "effect/testing";
 import { jobScout, MOST_JOBS } from "../../src/main/job-scout.ts";
+import { placeOn } from "../../src/main/job-systems.ts";
 import { testFolder } from "./folder.ts";
 import { allowLocalSite } from "./local-sites.ts";
 
@@ -80,10 +82,11 @@ function posts(board: string, titles: readonly string[]): void {
 /** A scout of a new workspace whose clock reads `clock.now`, and what it started. */
 function scouting(clock: { now: number }, fails = false) {
   const folder = mkdtempSync(join(runs, "job-scout-"));
+  const placeOf = placeOn(standIn);
   const workspace = <A, E>(effect: Effect.Effect<A, E, SqlClient.SqlClient>) =>
     Effect.runPromise(
       TestClock.setTime(clock.now).pipe(
-        Effect.andThen(effect),
+        Effect.andThen(Effect.provideService(effect, PlaceOf, placeOf)),
         Effect.provide(Layer.merge(storageLayer(folder), TestClock.layer())),
       ),
     );
@@ -95,7 +98,9 @@ function scouting(clock: { now: number }, fails = false) {
     start: async (address, { roleTitle }) => {
       if (fails) throw new Error("The workspace is full");
       started.push({ address, role: roleTitle });
-      return { kind: "started", application: 7 };
+      const job = { company: null, location: null, status: "in_progress" } as const;
+      const adds = addApplication({ ...job, roleTitle: roleTitle ?? null, sourceUrl: address });
+      return { kind: "started", application: await workspace(adds) };
     },
   });
   const employer = async () => {
@@ -306,13 +311,22 @@ void test(
   "Start opens the job's page on the system once, with the title the list gave",
   LIMIT,
   async () => {
-    const { scout, started, titles, job } = await withNewJob("starts");
+    const { workspace, scout, started, titles, job } = await withNewJob("starts");
     const both = await Promise.all([scout.start(job.id), scout.start(job.id)]);
     assert.deepEqual(both.map(({ kind }) => kind).toSorted(), ["gone", "started"]);
     assert.deepEqual(started, [
       { address: `${standIn}/boards.greenhouse.io/starts/jobs/2`, role: "Orchard Keeper" },
     ]);
     assert.deepEqual(await titles(), []);
+    assert.deepEqual(await scout.start(job.id), { kind: "gone" });
+    // Once they delete the application, the job is new again.
+    await workspace(
+      Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        yield* sql`DELETE FROM applications`;
+      }),
+    );
+    assert.deepEqual(await titles(), ["Orchard Keeper"]);
   },
 );
 

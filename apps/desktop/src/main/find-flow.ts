@@ -124,7 +124,7 @@ function stepsOf(options: FindFlowOptions, search: number) {
       const fresh = await workspace(keepPages(search, turned.found.pages));
       return fresh === 0 ? failedBy("noPages") : { stage: "done" };
     };
-  return { searches, reads, judges: judges(new Set()) };
+  return { searches, reads, judges: judges(new Set()), judgesBut: judges };
 }
 
 interface Work {
@@ -277,7 +277,7 @@ async function comparesFollowed(
 ): Promise<LookStarted> {
   const agent = options.agentOf(undefined);
   const own = { ...options, agentOf: () => agent };
-  const begun = await beginsFollowed(own, ask, (id) => stepsOf(own, id).judges);
+  const begun = await beginsFollowed(own, ask, (id, left) => stepsOf(own, id).judgesBut(left));
   if (begun.kind !== "begins") return begun;
   work.begin(begun.search, begun.rest);
   return looking(begun.search);

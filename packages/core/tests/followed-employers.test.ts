@@ -14,9 +14,8 @@ import {
   keepProblem,
   listEmployers,
   nextRead,
-  putJobBack,
   stopFollowing,
-  takeJob,
+  newJob,
 } from "../src/followed-employers.ts";
 import { atTime, failure, inStore, NOW } from "./filling.ts";
 import { inFolder } from "./folder.ts";
@@ -97,7 +96,7 @@ void test("a job the employer took down leaves the list, and is not new again wh
     const keeper = (await inStore(folder, listEmployers))[0]?.jobs[0];
     await atTime(folder, NOW + 2 * DAY, keepJobs(id, []));
     assert.deepEqual(await titles(folder), []);
-    assert.equal(await inStore(folder, takeJob(keeper?.id ?? 0)), undefined);
+    assert.equal(await inStore(folder, newJob(keeper?.id ?? 0)), undefined);
     // The new one is still new, under its new title, and the old one is still old.
     await atTime(folder, NOW + 3 * DAY, keepJobs(id, [PLANNER, { ...KEEPER, title: "Keeper" }]));
     assert.deepEqual(await titles(folder), ["Keeper"]);
@@ -156,7 +155,7 @@ void test("the words the person chose limit the new jobs, and say how many they 
     assert.ok((await failure(folder, changeWords(99, "x"))) instanceof EmployerNotFound);
   }));
 
-void test("a dismissed job and one that started an application never come back", () =>
+void test("a new job says where it is, and a dismissed one never comes back", () =>
   inFolder(async (folder) => {
     const id = await readOnce(folder);
     const all = [PLANNER, KEEPER, EDITOR];
@@ -164,20 +163,13 @@ void test("a dismissed job and one that started an application never come back",
     const [editor, keeper] = (await inStore(folder, listEmployers))[0]?.jobs ?? [];
     assert.ok(editor !== undefined && keeper !== undefined);
     await inStore(folder, dismissJob(keeper.id));
-    assert.deepEqual(await inStore(folder, takeJob(editor.id)), {
-      system: "greenhouse",
-      board: "orchardlane",
-      job: "103",
-      title: "Map Editor, Gardens",
-    });
-    // A second press, or one on a dismissed job, takes nothing.
-    assert.equal(await inStore(folder, takeJob(editor.id)), undefined);
-    assert.equal(await inStore(folder, takeJob(keeper.id)), undefined);
+    const found = await inStore(folder, newJob(editor.id));
+    assert.deepEqual(
+      [found?.system, found?.board, found?.job, found?.title],
+      ["greenhouse", "orchardlane", "103", "Map Editor, Gardens"],
+    );
+    assert.equal(await inStore(folder, newJob(keeper.id)), undefined);
     await atTime(folder, NOW + 2 * DAY, keepJobs(id, all));
-    assert.deepEqual(await titles(folder), []);
-    // A start that failed puts its job back, and only that one.
-    await inStore(folder, putJobBack(editor.id));
-    await inStore(folder, putJobBack(keeper.id));
     assert.deepEqual(await titles(folder), ["Map Editor, Gardens"]);
   }));
 

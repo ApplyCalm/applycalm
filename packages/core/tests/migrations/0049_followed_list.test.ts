@@ -48,7 +48,9 @@ void test("jobs found before have no words, and no list from before takes those 
         yield* sql`
           INSERT INTO employer_jobs (employer_id, job, title, place, found_at, state)
           VALUES (1, 'k-1', 'Map Editor', 'Berlin', '2026-12-28T09:00:00.000Z', 'new'),
-            (1, 'k-2', 'Map Tester', 'Leeds', '2026-12-28T09:00:00.000Z', 'dismissed')
+            (1, 'k-2', 'Map Tester', 'Leeds', '2026-12-28T09:00:00.000Z', 'dismissed'),
+            (1, 'k-3', 'Map Painter', 'York', '2026-12-28T09:00:00.000Z', 'started'),
+            (1, 'k-4', 'Map Seller', 'York', '2026-12-28T09:00:00.000Z', 'known')
         `;
       }),
     );
@@ -64,6 +66,9 @@ void test("jobs found before have no words, and no list from before takes those 
       jobs: [
         { job: "k-1", state: "new", words: "" },
         { job: "k-2", state: "new", words: "" },
+        // Its application tells that it is started.
+        { job: "k-3", state: "new", words: "" },
+        { job: "k-4", state: "known", words: "" },
       ],
       looks: [{ search_id: 1, follows: 0 }],
       // The one they dismissed stays so, by the one name a job has everywhere.
