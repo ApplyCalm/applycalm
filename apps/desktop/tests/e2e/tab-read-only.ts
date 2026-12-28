@@ -12,8 +12,8 @@ const inFrame = ({ page }: Tab, script: string): Promise<unknown> =>
   page.mainFrame.executeJavaScript(script);
 
 /** Takes `asked` on `name`, and gives how many forms then wait and how many ended meanwhile. */
-async function acts(tab: Tab, name: string, asked: (ref: string) => Act) {
-  const answer = await takeOn(tab, name, asked);
+async function acts(tab: Tab, name: string, asked: (ref: string) => Act, taken?: AbortSignal) {
+  const answer = await takeOn(tab, name, asked, { taken });
   await inFrame(tab, 'fetch("/links").then(() => null)');
   const seen = { answer, held: sitesOf(tab).length, ended: tab.ends.splice(0).length };
   // While an act counts as running, no press of the person's sends anything.
@@ -24,8 +24,14 @@ async function acts(tab: Tab, name: string, asked: (ref: string) => Act) {
   return seen;
 }
 
-const types = (tab: Tab, name: string, text: string) =>
-  acts(tab, name, (ref) => ({ kind: "type", ref, text }));
+/** Types in `name`. The app gives the person the tab once a form waits, which stops the act. */
+async function types(tab: Tab, name: string, text: string) {
+  const taken = new AbortController();
+  tab.waiting.push(() => taken.abort());
+  const seen = await acts(tab, name, (ref) => ({ kind: "type", ref, text }), taken.signal);
+  tab.waiting.splice(0);
+  return seen;
+}
 
 const valueOf = (tab: Tab, name: string) =>
   inFrame(tab, `document.querySelector("[name=${name}]").value`);

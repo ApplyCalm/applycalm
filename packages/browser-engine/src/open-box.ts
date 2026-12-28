@@ -1,11 +1,12 @@
 // Goes to a box that is read-only, before the agent types in it (act.ts). Some pages keep one so until
 // it has the focus, so that the browser fills nothing in by itself, and others for good, as a date box
 // that only its calendar fills. A change here is the owner's to read line by line (AGENTS.md, rule 28).
+import { setTimeout } from "node:timers/promises";
 import type { WebContents } from "electron";
 import type { ElementHandle } from "playwright-core";
 import { listOpens, triedIn } from "./agent-press.ts";
 import { agentUses } from "./box-owner.ts";
-import { waitNodeSlice, type WaitState } from "./combobox-probe.ts";
+import type { WaitState } from "./combobox-probe.ts";
 import { giveFocus } from "./focus.ts";
 import { blur, focusChange, untilLeft } from "./held-step.ts";
 import { postsRefused } from "./posts.ts";
@@ -82,6 +83,7 @@ export async function openBox(
   // A page that goes away with its form answers nothing more until the person says what becomes of it.
   const came = await untilLeft<Opened, Opened>(working, opens, "answer_not_kept");
   // The move that made it go hears of that a moment later, and counts as the agent's until then.
-  while (agentActsOn(page)) await waitNodeSlice(POLL_MS, ended);
+  // No stop cuts this wait short, as the form that waits stops the act by itself.
+  while (agentActsOn(page)) await setTimeout(POLL_MS);
   return came;
 }
