@@ -118,7 +118,8 @@ type Places = ReadonlyMap<string, number>;
 
 /**
  * Finds the latest of `applications` for a job, by its addresses, by its place on its employer's
- * system, or else by its words on another site, or nothing. `jobs` are those it is asked for.
+ * system, or else by its words on another site, or nothing. By its words it is no job that a system
+ * tells apart from it. `jobs` are those it is asked for.
  */
 const finderIn =
   (applications: readonly Applied[], jobs: readonly Met[]) =>
@@ -134,6 +135,8 @@ const finderIn =
       const place = placeOf(address);
       return place === undefined ? undefined : placed.get(place);
     };
+    const isPlaced = (addresses: readonly string[]) =>
+      addresses.some((address) => placeOf(address) !== undefined);
     const byName = Map.groupBy(applications, (each) => nameOf(each));
     const byId = new Map(applications.map((each) => [each.id, each]));
     return (job: Met) => {
@@ -145,7 +148,10 @@ const finderIn =
       const name = nameOf(job);
       const named = name === undefined ? [] : (byName.get(name) ?? []);
       return named.findLast(
-        ({ place, addresses }) => samePlace(job.place, place) && onOtherSites(addresses, own),
+        ({ place, addresses }) =>
+          samePlace(job.place, place) &&
+          onOtherSites(addresses, own) &&
+          !(isPlaced(own) && isPlaced(addresses)),
       );
     };
   };

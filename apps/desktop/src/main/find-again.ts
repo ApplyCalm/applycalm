@@ -350,7 +350,9 @@ export async function beginsAgain(
   const endsUnread = async (took?: Left) => {
     if (round.begins) await workspace(noneRead(search, { ...round, joins }));
     if (took !== undefined) await workspace(leavesAgain(search, took));
-    if (joins) return { kind: "begins", rest: finishes(options, search, judges) } as const;
+    // After a Stop they go on waiting.
+    if (joins && !stop.aborted)
+      return { kind: "begins", rest: finishes(options, search, judges) } as const;
     changed();
     return { kind: "looking", search: String(search) } as const;
   };

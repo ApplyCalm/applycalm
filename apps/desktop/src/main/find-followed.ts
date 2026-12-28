@@ -158,22 +158,24 @@ export interface Joined {
 }
 
 /**
- * Has `judges` also take the new jobs of the employers `ask` names, if it names any. They come into the
- * list as their comparison begins, after its pages. So whatever comes of those, the person's one yes
- * compares them once, and until then they wait where they did.
+ * Has the comparison also take the new jobs of the employers `ask` names, if it names any. They come
+ * into the list as it begins, after its pages. So whatever comes of those, the person's one yes compares
+ * them once, and until then they wait where they did.
  */
 export async function joinsFollowed(
   options: Options,
   { search: id, followed }: LookHere,
-  judges: Rest,
+  judgesBut: (left: ReadonlySet<number>) => Rest,
 ): Promise<LookStarted | Joined> {
   const { workspace, changed, followedChanged } = options;
-  if (followed === undefined) return { judges, joins: false };
   const search = Number(id);
-  if (!(await workspace(lookOf(search))).follows)
+  if (!(await workspace(lookOf(search))).follows) {
+    if (followed === undefined) return { judges: judgesBut(new Set()), joins: false };
     throw new Error("Jobs of followed employers go into their own list alone");
-  const chose = await chosen(options, followed);
+  }
+  const chose = followed === undefined ? { jobs: [] } : await chosen(options, followed);
   if ("kind" in chose) return chose;
+  const judges = judgesBut(await leftBefore(options, search, chose.jobs));
   if (chose.jobs.length === 0) return { judges, joins: false };
   return {
     joins: true,

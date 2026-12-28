@@ -34,6 +34,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-28 A look again at the list of followed employers compares no job an earlier Stop left of an employer that is not ticked, and a Stop leaves the employers' jobs waiting. Two openings with the same words stay two jobs on two hosts of one system, and an application counts for its own (CodeRabbit's review).
 - 2026-12-28 The question about followed employers keeps its ticks when it comes again, and a look again that read no page says how many jobs of employers joined.
 - 2026-12-28 A job's standing is read in a fifth of a second where it took one or two in a big workspace. An application counts at every address of its job, a no to one opening leaves another with the same words alone, and the page of followed employers hears of an application that begins or is deleted.
 - 2026-12-28 The question about followed employers says that new jobs are compared with the profile and which pages open, a comparison says how many are new, and a failure to read the employers has Try again.
@@ -63,4 +64,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-28 Two saves at the same moment, one by the app and one by the agent's tools, no longer freeze the app for five seconds and fail: every transaction on the workspace's file runs to its end before anything else in the app goes on (Next 1134).
 - 2026-12-28 A read of a list that a move of its page cut off is no longer noted as an error of the app.
 - 2026-12-28 A Stop while the first page of a look again is read closes its tab, where nobody used it.
-- 2026-12-28 CodeRabbit's review of the look again: jobs with other driving licences stay two, a long page is never called seen with a part of it unread, a press while a list opens takes its tab, and a Stop closes the tabs nobody used.
