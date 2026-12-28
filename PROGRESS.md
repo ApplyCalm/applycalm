@@ -37,6 +37,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-28 A look again opens the address the person's yes was for, where a listed one leads to another site.
 - 2026-12-28 A job in Find jobs whose application was sent or put away says so, where its row said nothing, and an end-to-end test stops a look again, restarts the app and goes on.
 - 2026-12-28 The first review of the look again: each page keeps what was from before, so a look cut short goes on where it stopped, a page the person uses is theirs at once, and one card says which pages could not be read and why.
 - 2026-12-28 The look again after its first run in the app: a list that is open loads anew in its tab, a press in the page ends the whole look, and the card for nothing new has the ways on.
@@ -66,4 +67,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-28 The first review of the small repairs: two more clock tests read a stand-in clock, many marks in a hint are compared with half as many and with words, and each test of the temp folder stands alone.
 - 2026-12-28 The first review of the small repairs: a new tab takes the focus only from where it was pressed, a late answer or failure of an address reaches no other tab, and a change of the browser profile starts the address field anew (Next 1050 and 1051).
 - 2026-12-28 The part Now names what main holds, what is in work, what comes after and what only the owner can do.
-- 2026-12-28 The test of many marks inside a hint compares the read of 32,000 with that of 16,000, so a count of the lines run no longer fails it.

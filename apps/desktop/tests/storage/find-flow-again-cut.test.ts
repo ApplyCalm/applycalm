@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { seeList } from "@applycalm/core/look-again";
 import { agreeToSite, forgetSite } from "@applycalm/core/look-sites";
-import { NOTHING, ORCHARD, SAFFRON, searched, turn } from "./find-again-setup.ts";
+import { lists, NOTHING, ORCHARD, SAFFRON, searched, turn } from "./find-again-setup.ts";
 import { gives, judged, LIST, pageOf, SITE, started } from "./find-flow-setup.ts";
 
 void test("the person's use of a list that still opens ends the look, and keeps its tab", async () => {
@@ -123,6 +123,29 @@ void test("a page that could not be read is read alone in the same look, and joi
   const found = await look(search);
   assert.deepEqual([found.found, found.againOf, found.goesOn], [2, 2, "seen"]);
   assert.equal(found.jobs.filter(({ fresh }) => fresh).length, 4);
+});
+
+void test("a page whose site leads to another one opens where the person's yes is, and only with it", async () => {
+  const MOVED = "https://careers.example.org/orchard";
+  const { flow, look, workspace, again, seen, search } = await searched(
+    { [LIST]: [1], [ORCHARD]: [1] },
+    {
+      behind: { ...lists({ [MOVED]: [1] }), [ORCHARD]: lists({ [MOVED]: [1] })[MOVED] ?? {} },
+      turns: [NOTHING, NOTHING, NOTHING, NOTHING, NOTHING],
+    },
+  );
+  await workspace(agreeToSite(new URL(MOVED).host));
+  await flow.here(again);
+  assert.equal((await look(search)).pages[1]?.ledTo, MOVED);
+  seen.opened.length = 0;
+  await flow.here(again);
+  await look(search);
+  assert.deepEqual(seen.opened, [LIST, MOVED]);
+  await workspace(forgetSite(new URL(MOVED).host));
+  seen.opened.length = 0;
+  await flow.here(again);
+  assert.equal((await look(search)).pages[1]?.trouble, "needsYes");
+  assert.deepEqual(seen.opened, [LIST]);
 });
 
 void test("a look that can read none of its pages ends, and says it of each", async () => {
