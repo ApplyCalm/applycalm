@@ -51,6 +51,18 @@ void test("a Stop closes the tabs the look opened and nobody used", async () => 
   );
 });
 
+void test("a Stop while the first page is read closes its tab, and no turn begins", async () => {
+  const { flow, again, other, seen } = await searched({ [LIST]: [1], [ORCHARD]: [1] });
+  other.read = (had) => {
+    void seen.stop?.();
+    return pageOf([1], { had });
+  };
+  const { turns } = seen;
+  assert.deepEqual(await flow.here(again), { kind: "refused", why: "cancelled" });
+  await flow.settled();
+  assert.deepEqual([seen.opened, seen.closed, seen.turns], [[LIST], [LIST], turns]);
+});
+
 const up = (last: number, first = 1) =>
   Array.from({ length: last - first + 1 }, (_none, at) => first + at).toReversed();
 
