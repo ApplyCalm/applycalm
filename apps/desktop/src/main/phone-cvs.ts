@@ -1,26 +1,37 @@
 // What a phone the person allowed does with their own CVs (ARCHITECTURE §8). A change names the mark
 // of the CV the phone showed, which is compared in the transaction that saves it.
 import {
+  keepOriginal,
   originalBytes,
   originalOf,
   sendOriginal,
   sweepOriginals,
+  withOriginals,
 } from "@applycalm/core/cv-originals";
 import { cvSeen } from "@applycalm/core/cv-seen";
-import { usersOfCv } from "@applycalm/core/cvs";
+import { type CvNotFound, usersOfCv } from "@applycalm/core/cvs";
 import { listKin } from "@applycalm/core/forks";
-import type { CvChange, CvPicture, PhoneCv } from "@applycalm/core/phone-link/cvs";
+import {
+  CV_FILE_BYTES_MAX,
+  type CvChange,
+  type CvFileAnswer,
+  type CvPicture,
+  type PhoneCv,
+} from "@applycalm/core/phone-link/cvs";
 import { CvPageAsked } from "@applycalm/core/phone-link/job";
 import { removeCv } from "@applycalm/core/remove-cv";
 import { Effect, Schema } from "effect";
 import { SqlClient } from "effect/sql";
 import { CvEditInputSchema, CvIdSchema, CvMarkSchema, CvSentInputSchema } from "../shared/cvs.ts";
 import { listListedApplications } from "./applications-view.ts";
-import { type Asker, checkStill, queueOf } from "./asker.ts";
+import { type Asker, checkStill, queueOf, Refused } from "./asker.ts";
 import { cvToEdit, saveCvEdit } from "./cv-edit.ts";
+import { mayBeCv } from "./cv-files.ts";
+import { readGiven } from "./cv-own-file.ts";
 import { type Makes, wordsOn } from "./cv-page.ts";
 import type { CvsSources } from "./cvs-view.ts";
 import { pageDrawings } from "./one-at-a-time.ts";
+import { FilePart } from "./phone-file.ts";
 import { phoneList } from "./phone-list.ts";
 
 /** What each call takes, with the limits of the desktop's own forms. */
@@ -29,6 +40,7 @@ export const PhoneCvInputs = {
   picture: Schema.Struct({ ...CvSentInputSchema.fields, page: CvPageAsked.fields.page }),
   save: CvEditInputSchema,
   send: Schema.Struct({ ...CvSentInputSchema.fields, mark: CvMarkSchema }),
+  give: FilePart,
   remove: Schema.Struct({ id: CvIdSchema, mark: CvMarkSchema }),
 };
 type Original = Effect.Success<ReturnType<typeof originalOf>>;
@@ -113,10 +125,10 @@ async function picture(
  * Runs `change` on the CV when it is still as the phone showed it. An entry that left the CVs since
  * is a change too, as the phone still offers it.
  */
-const changed = <E>(
+const changed = <E, A = never>(
   { id, mark: shown }: Input<"remove">,
   asker: Asker,
-  change: Effect.Effect<CvChange, E, SqlClient.SqlClient>,
+  change: Effect.Effect<CvChange | A, E, SqlClient.SqlClient>,
 ) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
@@ -129,6 +141,8 @@ const changed = <E>(
 
 const since = () => Effect.succeed("changedSince" as const);
 const gone = () => Effect.succeed("gone" as const);
+const orGone = <A, E, R>(doing: Effect.Effect<A, E | CvNotFound, R>) =>
+  Effect.catchTag(doing, "CvNotFound", gone);
 
 const save = (input: Input<"save">, asker: Asker) =>
   changed(input, asker, saveCvEdit(input)).pipe(
@@ -144,6 +158,39 @@ const send = (folder: string, input: Input<"send">, asker: Asker) =>
     const choice = there ? Effect.as(sendOriginal(cv, input.own), "done" as const) : since();
     return yield* changed(input, asker, choice);
   }).pipe(Effect.catchTag("CvNotFound", gone));
+
+/**
+ * Takes one part of a file for the CV, and keeps the file as the CV's own once all of it is here.
+ * What can be told from the first part is told then, so that no large file is sent for nothing.
+ */
+async function give(
+  { workspace, folder }: CvsSources,
+  part: Input<"give">,
+  asker: Asker,
+): Promise<CvFileAnswer> {
+  const { parts } = asker;
+  if (parts === undefined) throw new Refused("Only a phone sends a file in parts.");
+  checkStill(asker);
+  const cv = Number(part.id);
+  // Nothing may wait before the part is taken, or two of them could change places.
+  const refuses = part.size > CV_FILE_BYTES_MAX ? "tooBig" : mayBeCv(part.bytes) ? null : "notCv";
+  if (part.from === 0 && refuses !== null) {
+    parts.drop();
+    return refuses;
+  }
+  const whole = parts.take(part);
+  if (whole === "apart") return whole;
+  if (whole === "more") {
+    if (part.from > 0) return whole;
+    const now = await workspace(orGone(changed(part, asker, Effect.succeed(whole))));
+    if (now !== whole) parts.drop();
+    return now;
+  }
+  const given = await readGiven(part.name, whole);
+  if (typeof given === "string") return given;
+  const keeping = Effect.as(keepOriginal(folder, cv, given), "done" as const);
+  return workspace(orGone(withOriginals(folder, changed(part, asker, keeping))));
+}
 
 /** Removes the CV, then its own file, as the CVs page does. */
 async function remove(
@@ -168,5 +215,6 @@ export const phoneCvs = (sources: CvsSources, makes: Makes) => ({
     sources.workspace(save(input, asker)),
   send: (input: Input<"send">, asker: Asker): Promise<CvChange> =>
     sources.workspace(send(sources.folder, input, asker)),
+  give: (part: Input<"give">, asker: Asker) => give(sources, part, asker),
   remove: (input: Input<"remove">, asker: Asker) => remove(sources, input, asker),
 });

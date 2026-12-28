@@ -22,6 +22,16 @@ import type { DrawnPage } from "../../src/shared/pdf-page.ts";
 import type { ScriptedPhone } from "../scripted-phone.ts";
 import { type Desk, paired, withPhones } from "./phone-desk.ts";
 
+/** The calls on the CVs that only a phone makes, with the channel each reaches. */
+export const CV_CALLS = {
+  addCvOwnFile: PHONE_CVS.give,
+  chooseCvSent: PHONE_CVS.send,
+  cvPicture: PHONE_CVS.picture,
+  cvToEdit: PHONE_CVS.open,
+  removeCv: PHONE_CVS.remove,
+  saveCv: PHONE_CVS.save,
+};
+
 const strict = { onExcessProperty: "error" } as const;
 export const readList = Schema.decodeUnknownSync(PhoneCvs, strict);
 const readCv = Schema.decodeUnknownSync(PhoneCv, strict);
@@ -93,6 +103,7 @@ function servedCvs(calls: PhoneCalls, workspace: Desk["workspace"], folder: stri
   serve(PHONE_CVS.picture, PhoneCvInputs.picture, served.picture);
   serve(PHONE_CVS.save, PhoneCvInputs.save, served.save);
   serve(PHONE_CVS.send, PhoneCvInputs.send, served.send);
+  serve(PHONE_CVS.give, PhoneCvInputs.give, served.give);
   serve(PHONE_CVS.remove, PhoneCvInputs.remove, served.remove);
   return { served, printed, drawn, faults, drawing };
 }
@@ -141,13 +152,14 @@ export function asks(phone: ScriptedPhone) {
 
 type Made = Awaited<ReturnType<typeof withCv>> &
   ReturnType<typeof servedCvs> &
-  ReturnType<typeof asks>;
+  ReturnType<typeof asks> &
+  Awaited<ReturnType<typeof paired>> & { readonly desk: Desk };
 
 /** Runs `body` with a phone the person allowed and one CV on the computer. */
 export const withPhoneAndCv = (body: (made: Made) => Promise<void>) =>
   withPhones(async (desk) => {
     const made = await withCv(desk);
     const calls = servedCvs(desk.calls, made.workspace, made.folder);
-    const { phone } = await paired(desk, "Rana’s phone");
-    await body({ ...made, ...calls, ...asks(phone) });
+    const { phone, invite } = await paired(desk, "Rana’s phone");
+    await body({ ...made, ...calls, ...asks(phone), desk, phone, invite });
   });

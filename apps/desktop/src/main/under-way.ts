@@ -150,6 +150,7 @@ const KEEPS: ReadonlySet<string> = new Set([
   RENAME_PHONE,
   PHONE_CVS.save,
   PHONE_CVS.send,
+  PHONE_CVS.give,
   PHONE_CVS.remove,
   PHONE_PROFILE.contact,
   PHONE_PROFILE.preferences,

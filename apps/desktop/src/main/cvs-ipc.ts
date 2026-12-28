@@ -47,6 +47,7 @@ function servePhoneCvs(sources: CvsSources): void {
   handlePhone(PHONE_CVS.picture, PhoneCvInputs.picture, calls.picture);
   handlePhone(PHONE_CVS.save, PhoneCvInputs.save, calls.save);
   handlePhone(PHONE_CVS.send, PhoneCvInputs.send, calls.send);
+  handlePhone(PHONE_CVS.give, PhoneCvInputs.give, calls.give);
   handlePhone(PHONE_CVS.remove, PhoneCvInputs.remove, calls.remove);
 }
 

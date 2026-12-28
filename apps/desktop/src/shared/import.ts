@@ -1,16 +1,18 @@
 // CV import's files: what the page sends when the person drops files, and what it is shown of each
 // (ARCHITECTURE §7, step 1). The text stays in the main process, for the agent (rule 26).
+import { CV_FILE_BYTES_MAX } from "@applycalm/core/phone-link/cvs";
 import { Schema } from "effect";
 
 /** The most CVs one import takes, as many as the agent's proposal may hold. */
 export const CV_FILES_MAX = 10;
-/** The largest file read, 10 MiB: a CV of text is far smaller, and a scan is refused anyway. */
-export const CV_FILE_BYTES_MAX = 10 * 1024 * 1024;
+/** The largest file read. A CV of text is far smaller, and a scan is refused anyway. */
+export { CV_FILE_BYTES_MAX };
 
 /** How much of a file past the size limit is read: enough to tell a PDF. */
 export const HEAD_BYTES = 8;
 
-const FileName = Schema.String.check(Schema.isNonEmpty(), Schema.isMaxLength(255));
+/** What the person calls a file. */
+export const FileName = Schema.String.check(Schema.isNonEmpty(), Schema.isMaxLength(255));
 
 /** A file the person dropped, with its bytes. One past the limit is sent by its size and head. */
 export const DroppedFileSchema = Schema.Union([

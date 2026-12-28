@@ -5,6 +5,8 @@
 // `renamePhone` changes the name that Settings shows for the phone that asks, and for no other,
 // `getProfile` holds no line of a job or an entry, which `profileRow` gives for one of them, and
 // each change of a CV or of the profile names what the phone showed of it, or changes nothing.
+// `addCvOwnFile` takes the bytes of a file the person picked on the phone, in parts, as a phone can
+// name no file of this computer.
 //
 // Those on a tab need a phone that holds it (phone-live.ts), and Send it sends a form the person
 // reads there. `removeCv` and `removeFromProfile` are the two that delete something. None of them
@@ -85,6 +87,7 @@ export const PHONE_CVS = {
   picture: "phone:cvPicture",
   save: "phone:saveCv",
   send: "phone:chooseCvSent",
+  give: "phone:addCvOwnFile",
   remove: "phone:removeCv",
 } satisfies Record<string, string>;
 
@@ -194,6 +197,7 @@ const LISTED: ReadonlyMap<CallName, Listed> = new Map<CallName, Listed>([
   ["cvPicture", { channel: PHONE_CVS.picture }],
   ["saveCv", { channel: PHONE_CVS.save }],
   ["chooseCvSent", { channel: PHONE_CVS.send }],
+  ["addCvOwnFile", { channel: PHONE_CVS.give }],
   ["removeCv", { channel: PHONE_CVS.remove }],
   ["getProfile", { channel: PHONE_PROFILE.read }],
   ["profileRow", { channel: PHONE_PROFILE.row }],

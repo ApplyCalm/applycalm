@@ -15,7 +15,7 @@ import { Effect, type Schema } from "effect";
 import { phoneAsker } from "./asker.ts";
 import { oneAtATime } from "./one-at-a-time.ts";
 import type { Caller, PhoneCall } from "./phone-calls.ts";
-import { cut, type Guest, isGone, leavesTab, tell } from "./phone-guest.ts";
+import { cut, type Guest, isGone, leavesTab, newGuest, tell } from "./phone-guest.ts";
 import type { Caller as Visitor, Visit } from "./phone-listener.ts";
 import type { PhoneLive } from "./phone-live.ts";
 import { type NeedsOptions, PhoneNeeds } from "./phone-needs.ts";
@@ -116,18 +116,7 @@ export class PhoneGuests {
     });
     this.#calls += 1;
     const call = this.#calls;
-    const guest: Guest = {
-      call,
-      end,
-      known,
-      key: undefined,
-      phone: undefined,
-      welcome: false,
-      needs: undefined,
-      tabs: undefined,
-      seat: undefined,
-      gone: false,
-    };
+    const guest = newGuest({ call, end, known });
     return {
       receive: async (frame) => {
         await end.receive(frame);
@@ -393,7 +382,8 @@ export class PhoneGuests {
     if (this.#closed || underWay >= CALLS_AT_ONCE) return tell(guest, refused);
     this.#underWay.set(phone, underWay + 1);
     try {
-      const value = await this.#options.makeCall(call, { asker: phoneAsker(still, phone), seat });
+      const asker = { ...phoneAsker(still, phone), parts: guest.parts };
+      const value = await this.#options.makeCall(call, { asker, seat });
       const answer = { type: "answer", id, done: true } as const;
       await tell(guest, value === undefined ? answer : { ...answer, value });
     } catch {
