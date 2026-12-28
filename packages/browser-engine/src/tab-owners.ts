@@ -57,6 +57,11 @@ export interface TabOwners {
   readonly lastOwnerOf: (tabId: number) => number | undefined;
   /** The same as `ownerOf`, or undefined while the person alone used the tab: what they open is not read there. */
   readonly turnOf: (tabId: number) => number | undefined;
+  /**
+   * Whether `tabId` is a tab beside the first one, opened by a page there or by the person, whose
+   * application left work. None that shows a page to look at is.
+   */
+  readonly leftWindow: (tabId: number) => boolean;
   /** Whether `tabId` is a child (popup) tab rather than the primary tab. */
   readonly isChild: (tabId: number) => boolean;
   /** The applications bound to a child tab. */
@@ -69,8 +74,11 @@ export interface TabOwners {
   readonly forgetOwner: (application: number) => void;
   /** Removes those of an application that left work, until `returnOwner` brings them back. */
   readonly leaveOwner: (application: number) => void;
-  /** Calls `hear` after each such leave that left tabs, until what it gives back is run. */
-  readonly onLeave: (hear: () => void) => () => void;
+  /**
+   * Calls `hear` after each such leave that left tabs, with its number as `leaveOf` gives it, until
+   * what it gives back is run.
+   */
+  readonly onLeave: (hear: (leave: number) => void) => () => void;
   /**
    * Which leave `tabId` was left in, by how many there were. None once its application is back at
    * work or gone for good, or another one has the tab.
@@ -231,7 +239,7 @@ function ownersOf() {
 function leaves(owners: Map<number, number>) {
   const left = new Map<number, number>();
   const numbers = new Map<number, number>();
-  const hearers = new Set<() => void>();
+  const hearers = new Set<(leave: number) => void>();
   let count = 0;
   return {
     left,
@@ -241,13 +249,17 @@ function leaves(owners: Map<number, number>) {
         if (tabs.length === 0) return;
         count += 1;
         for (const tabId of tabs) numbers.set(tabId, count);
-        for (const hear of hearers) hear();
+        for (const hear of hearers) hear(count);
       },
-      onLeave: (hear: () => void) => {
+      onLeave: (hear: (leave: number) => void) => {
         hearers.add(hear);
         return () => void hearers.delete(hear);
       },
       leaveOf: (tabId: number) => (left.has(tabId) ? numbers.get(tabId) : undefined),
+    },
+    forget: (tabId: number) => {
+      left.delete(tabId);
+      numbers.delete(tabId);
     },
   };
 }
@@ -272,7 +284,7 @@ export function createTabOwners(): TabOwners {
   const children = new Set<number>();
   const looked = lookedAt(children);
   const filled = filledIn();
-  const { left, calls } = leaves(owners);
+  const { left, calls, forget: forgetLeave } = leaves(owners);
   const theirs = ownTabs();
   const { persons, ...binds } = bindings((tabId, application) => {
     children.delete(tabId);
@@ -298,6 +310,11 @@ export function createTabOwners(): TabOwners {
     ownerOf: (tabId) => owners.get(tabId),
     lastOwnerOf: (tabId) => last.get(tabId),
     turnOf: (tabId) => (persons.has(tabId) ? undefined : owners.get(tabId)),
+    leftWindow: (tabId) =>
+      children.has(tabId) &&
+      looked.calls.sourceOf(tabId) === undefined &&
+      last.has(tabId) &&
+      !owners.has(tabId),
     isChild: (tabId) => children.has(tabId),
     childOwners: () =>
       new Set([...owners].flatMap(([tabId, owner]) => (children.has(tabId) ? [owner] : []))),
@@ -309,7 +326,7 @@ export function createTabOwners(): TabOwners {
       looked.forget(tabId);
       filled.forget(tabId);
       children.delete(tabId);
-      left.delete(tabId);
+      forgetLeave(tabId);
       persons.delete(tabId);
       theirs.forget(tabId);
     },

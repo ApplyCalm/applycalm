@@ -15,7 +15,11 @@ afterEach(() => {
 function closes(next: number | undefined, held?: number) {
   const closed: number[] = [];
   const pages = all.map((id) => ({ id, close: () => void closed.push(id) }));
-  assert.deepEqual(closeOtherSources(pages, next, held), closed, "it tells which it closed");
+  assert.deepEqual(
+    closeOtherSources(pages, next, (id) => id === held),
+    closed,
+    "it tells which it closed",
+  );
   return closed;
 }
 
@@ -53,10 +57,14 @@ void test("a page opened from the site card closes once its application left wor
 });
 
 /** The tabs that close as the set passes to the application `to`. */
-function passes(to: number | undefined) {
+function passes(to: number | undefined, held?: number) {
   const closed: number[] = [];
   const pages = all.map((id) => ({ id, close: () => void closed.push(id) }));
-  assert.deepEqual(closeOwn(pages, to), closed, "it tells which it closed");
+  assert.deepEqual(
+    closeOwn(pages, to, (id) => id === held),
+    closed,
+    "it tells which it closed",
+  );
   return closed;
 }
 
@@ -74,5 +82,24 @@ void test("the tabs the person opened close as their set passes to another appli
   tabOwners.inheritChild(AGENTS, OPENED);
   tabOwners.markOwn(OPENED);
   assert.deepEqual([tabOwners.ownerOf(OPENED), passes(1)], [undefined, []]);
-  assert.deepEqual(passes(undefined), [RESULT, OPENED]);
+  assert.deepEqual(passes(undefined), [RESULT, OPENED, POPUP]);
+  assert.deepEqual(passes(2, OPENED), [RESULT, POPUP], "one a phone holds stays");
+});
+
+void test("a window that a page of the first tab opened closes with the set once its application left work", () => {
+  tabOwners.bindPrimary(AGENTS, 1);
+  tabOwners.inheritChild(AGENTS, POPUP);
+  assert.deepEqual(passes(2), [], "its application is at work");
+  tabOwners.leaveOwner(1);
+  assert.deepEqual(passes(1), []);
+  tabOwners.bindPrimary(AGENTS, 2);
+  assert.deepEqual(passes(2), [POPUP]);
+  tabOwners.returnOwner(1);
+  assert.deepEqual(passes(2), [], "Undo of the archive brought it back");
+});
+
+void test("a window opened before the first application of the set stays with it", () => {
+  tabOwners.inheritChild(AGENTS, POPUP);
+  tabOwners.bindPrimary(AGENTS, 1);
+  assert.deepEqual(passes(1), []);
 });

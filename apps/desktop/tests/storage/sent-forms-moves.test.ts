@@ -180,3 +180,17 @@ void test("undoing an archive brings the application back with its tabs, once", 
   assert.deepEqual([tab, tab + 1].map(tabOwners.ownerOf), [application + 1, application]);
   assert.equal(await undo(), false, "it is back already");
 });
+
+void test("an application moved back to work by its status is no archive that Undo takes back", async () => {
+  const tab = 750;
+  const { application, jobs, choose, undo } = await atWork(tab);
+  await choose("archived");
+  // These runs have no browser to give the first tab back to.
+  tabOwners.bindPrimary(tab, application + 1);
+  assert.equal(jobs.archivedFrom.has(application), true);
+  await choose("needsYou");
+  assert.equal(jobs.archivedFrom.has(application), false);
+  await choose("applied");
+  assert.equal(await undo(), false);
+  await jobs.quit();
+});

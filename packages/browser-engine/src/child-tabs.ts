@@ -2,25 +2,39 @@
 // (ARCHITECTURE §4.5, Next 14). Imports Electron as types only so snapshot.ts stays pure for Bun tests.
 import type { WebContents } from "electron";
 import { type RelayChildren, type RelayTab, relayTabOf } from "./relay.ts";
+import { stillSending } from "./send-watch.ts";
 import { tabOwners } from "./tab-owners.ts";
 import { arrange, pageOf, type TabViews } from "./tab-views.ts";
 
+/** Which pages stay whatever else holds for them, by their ids. */
+export type Stays = (id: number) => boolean;
+
+const none: Stays = () => false;
+
 /**
- * The result and any popups it opened leave together, even after the job settled. The page `held`
- * stays, as the person may be typing in it on their phone. So does one of a site card that they
- * used, while its application has the first of these `pages`. Gives the ids of those it closes,
- * which go a moment later.
+ * The page a phone holds, as the person may be typing in it there, and one whose form is on its way
+ * to an employer, which a close would drop.
+ */
+const heldIn =
+  ({ sized }: TabViews): Stays =>
+  (id) =>
+    id === sized?.page || stillSending([id]);
+
+/**
+ * The result and any popups it opened leave together, even after the job settled. One that `stays`
+ * is left there, and so is one of a site card that the person used, while its application has the
+ * first of these `pages`. Gives the ids of those it closes, which go a moment later.
  */
 export function closeOtherSources(
   pages: readonly Pick<WebContents, "id" | "close">[],
   application: number | undefined,
-  held?: number,
+  stays: Stays = none,
 ): number[] {
   const [first] = pages;
   const owner = first && tabOwners.ownerOf(first.id);
   const leaves = pages.filter(({ id }) => {
     const source = tabOwners.sourceOf(id);
-    if (id === held || source === undefined || source === application) return false;
+    if (source === undefined || source === application || stays(id)) return false;
     return source !== owner || !tabOwners.keepsAsked(id, source);
   });
   for (const page of leaves) page.close();
@@ -37,28 +51,38 @@ export function leaveSources(
   application: number | undefined,
   moved: () => void,
 ): void {
-  leave(tabs, (pages) => closeOtherSources(pages, application, tabs.sized?.page), moved);
+  leave(tabs, (pages) => closeOtherSources(pages, application, heldIn(tabs)), moved);
 }
 
-/** Closes the tabs the person opened by themselves in another application than `application`. */
+/**
+ * Closes the tabs the person opened by themselves in another application than `application`. The
+ * windows its pages opened go too, once it left work. One that `stays` is left there.
+ */
 export function closeOwn(
   pages: readonly Pick<WebContents, "id" | "close">[],
   application: number | undefined,
+  stays: Stays = none,
 ): number[] {
-  const leaves = pages.filter(
-    ({ id }) => tabOwners.isOwn(id) && tabOwners.lastOwnerOf(id) !== application,
-  );
+  const leaves = pages.filter(({ id }) => {
+    const goes = tabOwners.isOwn(id) || tabOwners.leftWindow(id);
+    return goes && tabOwners.lastOwnerOf(id) !== application && !stays(id);
+  });
   for (const page of leaves) page.close();
   return leaves.map(({ id }) => id);
 }
 
-/** Closes those as the tabs pass to `application`, and shows the first in place of one of them. */
+/**
+ * Closes those as the tabs pass to `application`, or as their time is over, and shows the first in
+ * place of one of them, which is then `moved`.
+ */
 export function leaveOwn(
   tabs: TabViews & { shown: number },
   application: number | undefined,
   moved: () => void,
+  stays: Stays = none,
 ): void {
-  leave(tabs, (pages) => closeOwn(pages, application), moved);
+  const held = heldIn(tabs);
+  leave(tabs, (pages) => closeOwn(pages, application, (id) => held(id) || stays(id)), moved);
 }
 
 /** Has `closes` close some of the pages, and shows the first tab where the one on show goes. */

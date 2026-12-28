@@ -2,16 +2,16 @@
 // the application back (ARCHITECTURE §4.5).
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
-import { closeOtherSources } from "@applycalm/browser-engine/child-tabs";
+import { closeOtherSources, closeOwn } from "@applycalm/browser-engine/child-tabs";
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
 import { closeLeft, undoing, UNDO_MS, undoPages } from "../../src/main/undo-pages.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
-const [FIRST, OPENED] = [8951, 8952];
+const [FIRST, OPENED, PLUS, WINDOW] = [8951, 8952, 8953, 8954];
 const PAGE = "https://jobs.example/apply";
 const ends: (() => void)[] = [];
 afterEach(() => {
-  for (const id of [FIRST, OPENED]) tabOwners.forget(id);
+  for (const id of [FIRST, OPENED, PLUS, WINDOW]) tabOwners.forget(id);
   for (const end of ends.splice(0)) end();
 });
 
@@ -21,14 +21,32 @@ function browser(used = true) {
   tabOwners.bindSource(OPENED, 1);
   tabOwners.markAsked(OPENED, { application: 1, address: PAGE });
   if (used) tabOwners.personUsed(OPENED);
+  return browserOf([FIRST, OPENED]);
+}
+
+/** Application 1 with a page in a tab the person opened, and a window a page of its first tab did. */
+function besides() {
+  tabOwners.bindPrimary(FIRST, 1);
+  for (const id of [PLUS, WINDOW]) tabOwners.inheritChild(FIRST, id);
+  tabOwners.markOwn(PLUS);
+  return browserOf([FIRST, PLUS, WINDOW]);
+}
+
+/** One set of tabs that holds the pages `ids`, with application 1 open. */
+function browserOf(ids: readonly number[]) {
   const closed: number[] = [];
-  const pages = [FIRST, OPENED].map((id) => ({ id, close: () => void closed.push(id) }));
+  const close = (id: number) => {
+    if (!closed.includes(id)) closed.push(id);
+  };
+  const pages = ids.map((id) => ({ id, close: () => close(id) }));
   /** The page a phone holds. */
   const phone: { holds?: number } = {};
   const tab = {
     page: { id: FIRST },
     closeOtherSources: (application?: number) =>
-      void closeOtherSources(pages, application, phone.holds),
+      void closeOtherSources(pages, application, (id) => id === phone.holds),
+    closeOtherOwn: (application?: number, stays?: (id: number) => boolean) =>
+      void closeOwn(pages, application, (id) => id === phone.holds || stays?.(id) === true),
   };
   let open: number | undefined = 1;
   const names = pages.map(({ id }) => ({ id, address: PAGE, title: "", visit: 1 }));
@@ -167,4 +185,72 @@ void test("the page of an application whose posting closed goes within the minut
   tabOwners.forgetOwner(1);
   t.mock.timers.tick(UNDO_MS);
   assert.deepEqual(closed, [OPENED], "though the person stays where they are");
+});
+
+void test("the tabs the person opened and the windows of an archived application close a minute after it", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const { closed, goes, states, tab } = besides();
+  goes(2);
+  assert.deepEqual(closed, [], "its application is at work");
+  tabOwners.leaveOwner(1);
+  goes(undefined);
+  t.mock.timers.tick(UNDO_MS - 1);
+  assert.deepEqual(closed, [], "Undo can bring the application back");
+  assert.equal(
+    undoing(states, () => true, tab),
+    true,
+    "another application takes other tabs while it can",
+  );
+  t.mock.timers.tick(1);
+  assert.deepEqual(closed, [PLUS, WINDOW]);
+});
+
+void test("those of an application that Undo brought back stay, and so do those the person looks at", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const { closed, goes } = besides();
+  tabOwners.leaveOwner(1);
+  goes(2);
+  tabOwners.returnOwner(1);
+  t.mock.timers.tick(UNDO_MS);
+  assert.deepEqual(closed, []);
+  goes(1);
+  tabOwners.leaveOwner(1);
+  t.mock.timers.tick(UNDO_MS);
+  assert.deepEqual(closed, [], "the archived application is open");
+  goes(undefined);
+  assert.deepEqual(closed, [PLUS, WINDOW]);
+});
+
+void test("a tab a phone holds as the minute ends closes once the phone lets it go", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const { phone, closed, goes, ...now } = besides();
+  goes(undefined);
+  phone.holds = PLUS;
+  tabOwners.leaveOwner(1);
+  t.mock.timers.tick(UNDO_MS);
+  assert.deepEqual(closed, [WINDOW]);
+  delete phone.holds;
+  closeLeft(now);
+  assert.deepEqual(closed, [WINDOW, PLUS]);
+});
+
+void test("a window of an application that left work closes also beside the page of another one", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const { closed, goes } = besides();
+  tabOwners.forget(PLUS);
+  tabOwners.bindPrimary(FIRST, 2);
+  goes(2);
+  tabOwners.leaveOwner(1);
+  t.mock.timers.tick(UNDO_MS - 1);
+  assert.deepEqual(closed, []);
+  t.mock.timers.tick(1);
+  assert.deepEqual(closed, [WINDOW]);
+});
+
+void test("no minute starts where an archive leaves nothing that Undo brings back", (t) => {
+  const timers = t.mock.method(globalThis, "setTimeout");
+  const { closed } = browser(false);
+  tabOwners.leaveOwner(1);
+  assert.equal(timers.mock.callCount(), 0);
+  assert.deepEqual(closed, [], "the application is open");
 });

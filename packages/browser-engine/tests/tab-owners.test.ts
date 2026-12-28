@@ -236,7 +236,10 @@ void test("a tab the person opened, and each a page there opens, has their appli
 void test("each leave of a tab is one of its own, until its application is back or another has the tab", () => {
   const owners = createTabOwners();
   const heard: (number | undefined)[] = [];
-  const stop = owners.onLeave(() => heard.push(owners.leaveOf(10)));
+  const stop = owners.onLeave((leave) => {
+    assert.equal(leave, owners.leaveOf(10));
+    heard.push(leave);
+  });
   owners.bindPrimary(10, 1);
   assert.equal(owners.leaveOf(10), undefined);
   owners.leaveOwner(1);
@@ -255,4 +258,17 @@ void test("each leave of a tab is one of its own, until its application is back 
   owners.bindPrimary(10, 3);
   owners.leaveOwner(3);
   assert.equal(heard.length, 3);
+});
+
+void test("a tab beside the first one is a left window from its application's leave of work until it is back", () => {
+  const owners = createTabOwners();
+  const left = () => [10, 11, 12].filter(owners.leftWindow);
+  owners.bindPrimary(10, 1);
+  owners.inheritChild(10, 11);
+  owners.bindSource(12, 1);
+  assert.deepEqual(left(), [], "it is at work");
+  owners.leaveOwner(1);
+  assert.deepEqual(left(), [11], "neither the first tab nor a page to look at is one");
+  owners.returnOwner(1);
+  assert.deepEqual(left(), []);
 });
