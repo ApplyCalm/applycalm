@@ -1,7 +1,6 @@
 // What Settings knows of the usage limits, which the tools tell of as they work. Made-up data only.
 import assert from "node:assert/strict";
-import { mkdtempSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { setImmediate } from "node:timers/promises";
@@ -17,6 +16,7 @@ import { signInChanged } from "../../src/main/limit-sign-ins.ts";
 import { type UsageState, watchUsage } from "../../src/renderer/settings/usage/use-usage.ts";
 import { sameLimit } from "../../src/shared/limits.ts";
 import type { Settings } from "../../src/shared/settings.ts";
+import { tempFolder } from "../temp-folder.ts";
 import { toolsOf } from "./tools-of.ts";
 
 const NOON = Date.UTC(2026, 11, 3, 12);
@@ -126,7 +126,7 @@ void test("a limit is forgotten once it reset, and one of a removed account is n
 });
 
 void test("a new sign-in forgets the limits of the account it took the place of alone", async () => {
-  const data = mkdtempSync(join(tmpdir(), "applycalm-sign-in-"));
+  const data = tempFolder("sign-in");
   const providers = {
     data,
     searchRoots: { pathDirs: [], home: data, appDirs: [], platform: "darwin" },
@@ -186,7 +186,7 @@ void test("two agents share a limit when they use one account, whatever its mode
 
 void test("a scripted turn can tell of the usage limits, or end at one", async () => {
   const limitAt = { said: "You've hit your usage limit.", resetsAt: at(2) };
-  const file = join(mkdtempSync(join(tmpdir(), "applycalm-limits-")), "fake.json");
+  const file = join(tempFolder("limits"), "fake.json");
   writeFileSync(file, JSON.stringify({ turns: [{ calls: [], limits: [WEEK], limitAt }] }));
   const turns = await fakeTurns({ APPLYCALM_FAKE_HARNESS: file }, true);
   const heard: unknown[] = [];

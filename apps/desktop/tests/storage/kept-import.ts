@@ -1,7 +1,6 @@
 // The CV import the main process keeps, on a fresh workspace with a made-up CV and a scripted AI.
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ProviderNotConfirmed } from "@applycalm/harness-bridge/codex/lockdown";
 import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
@@ -13,6 +12,7 @@ import { settingsKeeper } from "../../src/main/settings-store.ts";
 import { openWorkspace } from "../../src/main/workspace.ts";
 import type { ImportState } from "../../src/shared/import-state.ts";
 import type { Settings } from "../../src/shared/settings.ts";
+import { tempFolder } from "../temp-folder.ts";
 
 export const LIMIT = { timeout: 20_000 };
 // Made-up data only (AGENTS.md, rule 8), the CV engine's own test file.
@@ -65,7 +65,7 @@ export function importOn(
   harness: () => ReturnType<typeof fakeHarness>,
   starts: Settings = SETTINGS,
 ) {
-  const folder = mkdtempSync(join(tmpdir(), "applycalm-import-kept-"));
+  const folder = tempFolder("import-kept");
   const workspace = openWorkspace(join(folder, "workspace"));
   const settings = settingsKeeper(join(folder, "settings.json"), starts);
   const flow = importFlow({

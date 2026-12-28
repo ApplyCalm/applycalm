@@ -1,8 +1,6 @@
 // A look for jobs on made-up pages, with real SQLite and the scripted harness, for its tests. Made-up
 // data only (AGENTS.md, rule 8).
 import assert from "node:assert/strict";
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { listedPage } from "@applycalm/browser-engine/listed-page";
 import { lookOf } from "@applycalm/core/job-looks";
@@ -17,6 +15,7 @@ import { runAgent } from "../../src/main/run-agent.ts";
 import { settingsKeeper } from "../../src/main/settings-store.ts";
 import { openWorkspace } from "../../src/main/workspace.ts";
 import type { Settings } from "../../src/shared/settings.ts";
+import { tempFolder } from "../temp-folder.ts";
 
 export const SITE = "jobs.example.com";
 export const LIST = `https://${SITE}/search?q=maps`;
@@ -284,7 +283,7 @@ const followedIn =
   };
 
 export async function flowOn(given: Given = {}) {
-  const folder = mkdtempSync(join(tmpdir(), "applycalm-find-flow-"));
+  const folder = tempFolder("find-flow");
   const workspace = openWorkspace(join(folder, "workspace"));
   if (given.profile !== false) await workspace(addsProfile);
   const settings = settingsKeeper(join(folder, "settings.json"), given.settings ?? SETTINGS);

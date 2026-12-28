@@ -1,13 +1,5 @@
 import assert from "node:assert/strict";
-import {
-  existsSync,
-  mkdtempSync,
-  readFileSync,
-  renameSync,
-  truncateSync,
-  writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, readFileSync, renameSync, truncateSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -22,6 +14,7 @@ import { heldJournal } from "../../src/main/held-journal.ts";
 import { settleLastQuit } from "../../src/main/last-quit.ts";
 import { openWorkspace } from "../../src/main/workspace.ts";
 import { CV_FILE_BYTES_MAX } from "../../src/shared/import.ts";
+import { tempFolder } from "../temp-folder.ts";
 
 // Made-up CVs only (AGENTS.md, rule 8), the CV engine's own test files.
 const fixture = (name: string) =>
@@ -33,7 +26,7 @@ await messages.init({ lng: "en", resources: {} });
 
 /** A workspace with Rana's CV, saved before the app kept files, and a folder for files to add. */
 async function withCv() {
-  const folder = mkdtempSync(join(tmpdir(), "applycalm-own-file-"));
+  const folder = tempFolder("own-file");
   const workspace = openWorkspace(join(folder, "workspace"));
   await workspace(
     saveProfile({

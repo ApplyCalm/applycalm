@@ -3,7 +3,6 @@ import {
   chmodSync,
   existsSync,
   mkdirSync,
-  mkdtempSync,
   readdirSync,
   readFileSync,
   realpathSync,
@@ -28,6 +27,7 @@ import {
   type PickedCodex,
 } from "../../src/main/import-harness.ts";
 import type { Settings } from "../../src/shared/settings.ts";
+import { tempFolder } from "../temp-folder.ts";
 
 const CALLS = [{ name: "ac_profile_import_propose", arguments: { cvs: [], entries: [] } }];
 
@@ -41,7 +41,7 @@ const TURN = {
 };
 
 function fileWith(text: string): string {
-  const file = join(mkdtempSync(join(tmpdir(), "applycalm-fake-")), "fake.json");
+  const file = join(tempFolder("fake"), "fake.json");
   writeFileSync(file, text);
   return file;
 }
@@ -99,14 +99,14 @@ void test("desktopCodexEnv adds the usual user CLI folders without duplicates", 
 });
 
 void test("a person's build writes no task down, whatever the variable says", () => {
-  const file = join(mkdtempSync(join(tmpdir(), "applycalm-tasks-")), "tasks.jsonl");
+  const file = join(tempFolder("tasks"), "tasks.jsonl");
   assert.equal(fakeTaskLog({ APPLYCALM_FAKE_TASKS: file }, false), undefined);
   assert.equal(fakeTaskLog({}, true), undefined);
   assert.equal(fakeTaskLog({ APPLYCALM_FAKE_TASKS: "" }, true), undefined);
 });
 
 void test("a test build writes each fake turn's task as one line of the file the variable names", async () => {
-  const file = join(mkdtempSync(join(tmpdir(), "applycalm-tasks-")), "tasks.jsonl");
+  const file = join(tempFolder("tasks"), "tasks.jsonl");
   const write = fakeTaskLog({ APPLYCALM_FAKE_TASKS: file }, true);
   assert.notEqual(write, undefined);
   await write?.('Read this job.\n{"link":"https://jobs.example.com/a"}');
@@ -121,14 +121,14 @@ void test("a test build writes each fake turn's task as one line of the file the
 });
 
 void test("a person's build writes no reply down, whatever the variable says", () => {
-  const file = join(mkdtempSync(join(tmpdir(), "applycalm-replies-")), "replies.jsonl");
+  const file = join(tempFolder("replies"), "replies.jsonl");
   assert.equal(fakeReplyLog({ APPLYCALM_FAKE_REPLIES: file }, false), undefined);
   assert.equal(fakeReplyLog({}, true), undefined);
   assert.equal(fakeReplyLog({ APPLYCALM_FAKE_REPLIES: "" }, true), undefined);
 });
 
 void test("a turn may end on the test's cue, a file the test makes once it is ready", async () => {
-  const cue = join(mkdtempSync(join(tmpdir(), "applycalm-cue-")), "fit-ends");
+  const cue = join(tempFolder("cue"), "fit-ends");
   const turns = [{ calls: CALLS, endsWhen: cue }];
   assert.deepEqual(await scriptedTurns(turns), turns);
   let appeared = false;
@@ -144,13 +144,13 @@ void test("a turn may end on the test's cue, a file the test makes once it is re
 });
 
 void test("a cue already made ends the wait at once", async () => {
-  const cue = join(mkdtempSync(join(tmpdir(), "applycalm-cue-")), "made");
+  const cue = join(tempFolder("cue"), "made");
   writeFileSync(cue, "");
   await fileAppears(cue, new AbortController().signal);
 });
 
 void test("a stopped turn's wait for its cue fails, so nothing waits on after it", async () => {
-  const cue = join(mkdtempSync(join(tmpdir(), "applycalm-cue-")), "never-made");
+  const cue = join(tempFolder("cue"), "never-made");
   const stop = new AbortController();
   const waiting = fileAppears(cue, stop.signal);
   stop.abort();
@@ -158,7 +158,7 @@ void test("a stopped turn's wait for its cue fails, so nothing waits on after it
 });
 
 void test("a run with no Codex found fails as missing, and starts no codex from the PATH", async () => {
-  const bin = mkdtempSync(join(tmpdir(), "applycalm-no-codex-"));
+  const bin = tempFolder("no-codex");
   const started = join(bin, "started");
   writeFileSync(join(bin, "codex"), `#!/bin/sh\n/usr/bin/touch ${JSON.stringify(started)}\n`);
   chmodSync(join(bin, "codex"), 0o755);
@@ -178,7 +178,7 @@ async function codexHomeOfRun(
   home: string | undefined,
   picked?: { readonly home: string | undefined },
 ): Promise<string> {
-  const bin = mkdtempSync(join(tmpdir(), "applycalm-codex-home-"));
+  const bin = tempFolder("codex-home");
   const noted = join(bin, "noted");
   const program = join(bin, "codex");
   // The app server reads ApplyCalm's first line before it stops, as Codex does. Under Bun, a run
@@ -308,7 +308,7 @@ void test("a turn that nothing holds is stopped at once", async () => {
 });
 
 void test("a stopped turn may hold its end until the test's cue, a file the test makes", async () => {
-  const cue = join(mkdtempSync(join(tmpdir(), "applycalm-cue-")), "stop-lands");
+  const cue = join(tempFolder("cue"), "stop-lands");
   const { landed, stop } = await stoppedAtWork([{ calls: [], waits: true, stopsWhen: cue }]);
   assert.equal(landed(), false);
   writeFileSync(cue, "");
@@ -317,7 +317,7 @@ void test("a stopped turn may hold its end until the test's cue, a file the test
 });
 
 void test("a held stop lands as the app quits, so a test that never gives its cue leaves no app", async () => {
-  const cue = join(mkdtempSync(join(tmpdir(), "applycalm-cue-")), "stop-lands");
+  const cue = join(tempFolder("cue"), "stop-lands");
   const quit = new AbortController();
   const turns = [{ calls: [], waits: true, stopsWhen: cue }];
   const { landed, stop } = await stoppedAtWork(turns, quit.signal);
@@ -337,7 +337,7 @@ void test("a held stop lands as the app quits, so a test that never gives its cu
 
 /** A home the person named, just added as Settings keeps it, beside a data folder of its own. */
 async function namedHomeAdded() {
-  const root = realpathSync(mkdtempSync(join(tmpdir(), "applycalm-home-check-")));
+  const root = realpathSync(tempFolder("home-check"));
   const data = join(root, "data");
   mkdirSync(data);
   mkdirSync(join(root, "home"), { mode: 0o700 });
@@ -350,7 +350,7 @@ async function namedHomeAdded() {
 
 void test("a run in a named home that is no longer the private folder added starts no Codex", async () => {
   const { home, holds } = await namedHomeAdded();
-  const bin = mkdtempSync(join(tmpdir(), "applycalm-home-check-bin-"));
+  const bin = tempFolder("home-check-bin");
   const started = join(bin, "started");
   const program = join(bin, "codex");
   const firstLine = `if [ "$1" = "app-server" ]; then read -r _; fi`;

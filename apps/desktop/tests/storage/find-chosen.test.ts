@@ -1,8 +1,6 @@
 // The one yes that starts the jobs a person chose (ARCHITECTURE §6.6). Made-up data only
 // (AGENTS.md, rule 8).
 import assert from "node:assert/strict";
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { addApplication } from "@applycalm/core/applications";
@@ -17,6 +15,7 @@ import type { StartsAs } from "../../src/main/job-start.ts";
 import { runAgent } from "../../src/main/run-agent.ts";
 import { openWorkspace, type Workspace } from "../../src/main/workspace.ts";
 import type { Settings } from "../../src/shared/settings.ts";
+import { tempFolder } from "../temp-folder.ts";
 
 const at = (job: number) => `https://jobs.example.com/job/${job}`;
 const JOBS = [1, 2, 3].map((job) => ({
@@ -77,7 +76,7 @@ const asksIn =
   });
 
 async function listOn() {
-  const workspace = openWorkspace(join(mkdtempSync(join(tmpdir(), "applycalm-chosen-")), "data"));
+  const workspace = openWorkspace(join(tempFolder("chosen"), "data"));
   const search = await readInto(workspace);
   const { jobs, cvs } = await judgedOn(workspace, search);
   const sent: string[] = [];

@@ -11,6 +11,7 @@ import { jobTurn } from "@applycalm/harness-bridge/tools/job-task";
 import { Effect } from "effect";
 import { SqlClient } from "effect/sql";
 import { runAgent } from "../../src/main/run-agent.ts";
+import { tempFolder } from "../temp-folder.ts";
 import { JOB, LINK, ORCHARD } from "./approved-fill.ts";
 import { emptyServer } from "./job-run-setup.ts";
 import { type Beside, besideIn, onSite, takeBack } from "./side-chat-setup.ts";
@@ -234,7 +235,9 @@ void test("a delete of the application waits for the question's end, and takes t
     await at.ask(PAY);
     await at.jobs.remove(at.application, async () => {
       assert.deepEqual(await at.chat(), [{ state: "stopped", why: null, answer: null }]);
-      await at.workspace(deleteApplication(at.folder, at.application, `${at.folder}-aside`));
+      await at.workspace(
+        deleteApplication(at.folder, at.application, tempFolder("side-chats-aside")),
+      );
     });
     assert.deepEqual(await at.chat(), []);
     assert.equal(await at.ask(PAY).catch(() => "gone"), "gone");

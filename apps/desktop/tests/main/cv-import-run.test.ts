@@ -1,7 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, readdirSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { readdirSync } from "node:fs";
 import { test } from "node:test";
 import { CodexGone } from "@applycalm/harness-bridge/codex/client";
 import { ProviderNotConfirmed, ServerNameTaken } from "@applycalm/harness-bridge/codex/lockdown";
@@ -17,6 +15,7 @@ import { AccountFolderChanged, CodexHomeChanged } from "../../src/main/codex-acc
 import { UnusableHome } from "../../src/main/codex-sessions.ts";
 import { findEntries, providerLabel, reasonOf } from "../../src/main/cv-import-run.ts";
 import { SignInLocked } from "../../src/main/sign-in-file.ts";
+import { tempFolder } from "../temp-folder.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
 const FILES = [{ name: "rana-support.pdf", text: "Rana Example\nSupport engineer, Orchard Lane" }];
@@ -34,7 +33,7 @@ const PROPOSAL: ImportProposal = {
   ],
   entries: [],
 };
-const runs = () => mkdtempSync(join(tmpdir(), "applycalm-import-runs-"));
+const runs = () => tempFolder("import-runs");
 /** A run no one stops. */
 const going = () => new AbortController().signal;
 

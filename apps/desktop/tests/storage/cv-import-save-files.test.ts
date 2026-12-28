@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { listOriginals, sendOriginal } from "@applycalm/core/cv-originals";
@@ -12,6 +11,7 @@ import type { ImportProposal } from "@applycalm/harness-bridge/tools/import";
 import { Effect } from "effect";
 import type { SqlClient } from "effect/sql";
 import { saveImport } from "../../src/main/cv-import-save.ts";
+import { tempFolder } from "../temp-folder.ts";
 
 // Made-up data only (AGENTS.md, rule 8): Maya imports an English and an Arabic design CV.
 const EN = "maya-design.pdf";
@@ -51,7 +51,7 @@ const INPUT = {
 /** Runs `body` on the workspace's SQLite file in `folder`, as the app does. */
 const run = <A, E>(folder: string, body: Effect.Effect<A, E, SqlClient.SqlClient>) =>
   Effect.runPromise(Effect.provide(body, storageLayer(folder)));
-const fresh = () => mkdtempSync(join(tmpdir(), "applycalm-import-files-"));
+const fresh = () => tempFolder("import-files");
 const bytesOf = (text: string) => new TextEncoder().encode(text);
 const GIVEN = [
   { name: EN, kind: "pdf" as const, bytes: bytesOf("%PDF-1.7 Maya's own design"), hasText: true },
