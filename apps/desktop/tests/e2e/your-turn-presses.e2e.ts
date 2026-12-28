@@ -8,7 +8,7 @@ import type { Locator, Page } from "playwright-core";
 import { HOLD_MS } from "../../src/renderer/workspace/more-menu.ts";
 import { startFormServer } from "../forms/server.ts";
 import { closeForms, stopClock } from "./approval-steps.ts";
-import { LIMIT, shown, shownWhen, STEP_MS, watchFront } from "./app.ts";
+import { LIMIT, setPageSize, shown, shownWhen, STEP_MS, watchFront } from "./app.ts";
 import { appWith } from "./fit-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 import { goTo } from "./sign-steps.ts";
@@ -118,6 +118,43 @@ void test("a double click on a yes leaves the next address unanswered", LIMIT, a
     await page.mouse.click(...(await middle(yesTo(page, say, next))), { clickCount: 2 });
     await refuses(page, say, next);
     assert.deepEqual(await said(page, tallbird), ["true"]);
+  } finally {
+    await app.close();
+  }
+});
+
+/** Says no to the address of `id` from elsewhere, as the phone does, so the page shows no message. */
+const refusedElsewhere = (page: Page, id: number) =>
+  page.evaluate(async (application) => {
+    const { runs } = await window.applycalm.getJob(application);
+    const card = runs.flatMap(({ events }) => events).findLast(({ kind }) => kind === "site");
+    if (card?.kind !== "site") throw new Error("It asks about no address");
+    const { domain, at: asked } = card;
+    await window.applycalm.answerSite({ application, domain, asked, confirmed: false });
+  }, String(id));
+
+void test("a row that comes down as the end of the list goes takes no press", LIMIT, async () => {
+  const app = await appWith("your-turn-end", "en", TURNS);
+  const { page, userData } = app;
+  const say = messagesOf("en");
+  const no = (id: number) =>
+    addressOf(page, id).getByRole("button", { name: say("site.reject"), exact: true });
+  try {
+    const { lumen, local } = await seedAddresses(userData, LOCAL);
+    await setPageSize(page, { width: 1280, height: 520 });
+    await goTo(page, "#applications/turn");
+    await shown(no(local), { timeout: STEP_MS });
+    await turnPage(page).evaluate((list) => list.scrollTo(0, list.scrollHeight));
+    const at = await middle(no(local));
+    await stands(page);
+    await stopClock(page);
+    await refusedElsewhere(page, local);
+    await shown(addressOf(page, local), { state: "detached", timeout: STEP_MS });
+    // The list is shorter, so the browser scrolls it back and the row above comes to this place.
+    const box = await no(lumen).boundingBox();
+    assert.ok(box && at[1] > box.y && at[1] < box.y + box.height, JSON.stringify({ at, box }));
+    await page.mouse.click(...at);
+    await refuses(page, say, lumen);
   } finally {
     await app.close();
   }
