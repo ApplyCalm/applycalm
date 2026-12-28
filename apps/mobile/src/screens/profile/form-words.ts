@@ -171,7 +171,8 @@ export const clashing = (t: TFunction, kind: Kind, { fields, theirs }: FormDraft
   fieldsFor(t, kind, fields).flatMap(({ name, label }) => {
     if (theirs[name] === undefined) return [];
     // The switch stands for the end of the job, which is a year on the other side.
-    return [name === "current" ? t("profile.to") : label];
+    if (name === "current") return [t("profile.to")];
+    return [name === "salaryPer" ? t("profile.salary") : label];
   });
 
 interface Mending {

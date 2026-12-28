@@ -125,6 +125,24 @@ void test(
     }),
 );
 
+void test("the same CV opened again over its unsaved form leaves what was typed there", LIMIT, () =>
+  openedCv(async ({ guest, cv, shown }) => {
+    types(cv, "Teacher");
+    // My profile, opened from the form, leads to the CV's page, whose Edit opens the form again.
+    cv.look();
+    await answers(guest, ["cvToEdit", 2], { ...NEXT, title: "Map maker" });
+    await shown((now) => now.cv?.mark === NEXT.mark);
+    cv.edit();
+    const { draft } = cv.shown();
+    assert.deepEqual([draft?.form.title, draft?.base.mark], ["Teacher", MAPS.mark]);
+    // One nobody changed opens on the CV as it is now.
+    cv.drop();
+    cv.edit();
+    cv.edit();
+    assert.equal(cv.shown().draft?.form.title, "Map maker");
+  }),
+);
+
 void test("a form dropped before the CV came again takes nothing into the next one", LIMIT, () =>
   openedCv(async ({ guest, cv, shown }) => {
     types(cv, "Teacher");

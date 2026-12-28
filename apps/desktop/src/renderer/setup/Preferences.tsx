@@ -1,10 +1,11 @@
 import { AppWindow } from "lucide-react";
-import { type FormEvent, useState } from "react";
+import type { FormEvent } from "react";
 import { useTranslation } from "react-i18next";
-import type { Contact, SetupFacts } from "../../shared/profile.ts";
+import type { MarkedProfile, SetupFacts } from "../../shared/profile.ts";
 import { Button, TextField } from "@applycalm/ui";
 import { fieldsOf } from "../profile/form-values.ts";
-import type { Problem } from "@applycalm/core/profile-forms";
+import { useNewer } from "../profile/use-newer.ts";
+import { type Opened, useRowForm } from "../profile/use-row-form.tsx";
 import { useProblemText } from "../profile/use-submit.tsx";
 import { AppearanceRow, LanguageRow, SaveFailed } from "../settings/GeneralSettings.tsx";
 import { ReadFailed } from "../ReadFailed.tsx";
@@ -14,11 +15,11 @@ import { PreferencesFields } from "./PreferencesFields.tsx";
 import { readSetupFacts } from "./preferences.ts";
 import { StepActions, StepHeading } from "./Step.tsx";
 
-type Loaded = { readonly contact: Contact | undefined } | "failed";
+type Loaded = { readonly profile: MarkedProfile } | "failed";
 
-async function readContact(): Promise<Loaded> {
+async function readProfile(): Promise<Loaded> {
   try {
-    return { contact: (await window.applycalm.getProfile()).contact };
+    return { profile: await window.applycalm.getProfile() };
   } catch (error) {
     // The step says the profile was not read. The cause goes to the developer console.
     console.error(error);
@@ -35,7 +36,8 @@ interface PreferencesProps {
 /** The interface language, and what applications ask about the person's work (Journey A step 5). */
 export function Preferences({ state, onDone }: PreferencesProps) {
   const { t } = useTranslation();
-  const { loaded, again } = useRead(readContact);
+  const { loaded, setLoaded, again } = useRead(readProfile);
+  const { there, taken, refused, onTake } = useNewer((profile) => setLoaded({ profile }));
   return (
     <>
       <StepHeading title={t("setup.preferences.title")}>{t("setup.preferences.intro")}</StepHeading>
@@ -55,48 +57,69 @@ export function Preferences({ state, onDone }: PreferencesProps) {
           <StepActions onSkip={onDone} />
         </>
       ) : null}
-      {typeof loaded === "object" ? <WorkForm contact={loaded.contact} onDone={onDone} /> : null}
+      {typeof loaded === "object" ? (
+        <WorkForm
+          // The fields start anew on a newer version.
+          key={taken}
+          opened={{
+            of: { kind: "contact" },
+            profile: loaded.profile,
+            there,
+            onTake,
+            // The contact facts are never removed, so nothing leads here.
+            onLeave: onDone,
+          }}
+          {...{ refused, onDone }}
+        />
+      ) : null}
     </>
   );
 }
 
-function WorkForm({
-  contact,
-  onDone,
-}: Pick<PreferencesProps, "onDone"> & { readonly contact: Contact | undefined }) {
+interface WorkFormProps extends Pick<PreferencesProps, "onDone"> {
+  readonly opened: Opened;
+  /** Nothing was saved, as the facts changed since the step showed them. */
+  readonly refused: () => Promise<void>;
+}
+
+function WorkForm({ opened, refused, onDone }: WorkFormProps) {
   const { t } = useTranslation();
   const problem = useProblemText();
-  const [name, setName] = useState<Problem>();
-  const [failed, setFailed] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const save = async (input: SetupFacts) => {
-    setSaving(true);
-    try {
-      await window.applycalm.saveSetupFacts(input);
+  const { contact } = opened.profile;
+  const { problems, failed, onSubmit, clash } = useRowForm<SetupFacts, "name">(
+    (get) => {
+      const read = readSetupFacts(get, contact);
+      return "nothing" in read ? { problems: {} } : read;
+    },
+    async (input) => {
+      if (typeof (await window.applycalm.saveSetupFacts(input)) === "string") {
+        await refused();
+        return "stays";
+      }
       onDone();
-    } catch (error) {
-      // The form says nothing was saved. The cause goes to the developer console.
-      console.error(error);
-      setFailed(true);
-      setSaving(false);
-    }
-  };
+      return undefined;
+    },
+    opened,
+  );
   const submit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (saving) return;
-    setFailed(false);
-    const read = readSetupFacts(fieldsOf(event.currentTarget), contact);
-    setName("problems" in read ? read.problems.name : undefined);
-    if ("nothing" in read) onDone();
-    else if ("input" in read) void save(read.input);
+    if ("nothing" in readSetupFacts(fieldsOf(event.currentTarget), contact)) {
+      event.preventDefault();
+      onDone();
+    } else onSubmit(event);
   };
   return (
     <form noValidate onSubmit={submit} className="flex flex-col gap-5">
       <h3 className="text-heading font-medium">{t("setup.preferences.work")}</h3>
       {contact === undefined ? (
-        <TextField name="name" label={t("contact.name")} defaultValue="" error={problem(name)} />
+        <TextField
+          name="name"
+          label={t("contact.name")}
+          defaultValue=""
+          error={problem(problems.name)}
+        />
       ) : null}
       <PreferencesFields contact={contact} />
+      {clash}
       {failed ? (
         <p role="alert" className="text-small text-danger">
           {t("profile.saveFailed")}

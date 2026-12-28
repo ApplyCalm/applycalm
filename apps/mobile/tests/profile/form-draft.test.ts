@@ -71,3 +71,27 @@ void test("a job's end is one fact: one side's change of it is taken whole", () 
   assert.deepEqual([same.theirs, same.clashed], [{}, false]);
   assert.equal(isChanged(typing(draftOf(jobNow(NOW_THERE)), { to: "2020" })), false);
 });
+
+const PAY: FormBase = {
+  ...BASE,
+  fields: { roles: "", salaryLow: "30000", salaryHigh: "", currency: "GBP", salaryPer: "year" },
+};
+const payNow = (fields: Record<string, string>): FormBase => ({
+  ...PAY,
+  fields: { ...PAY.fields, ...fields },
+  mark: "b",
+});
+
+void test("a salary is one fact, so no form holds one that nobody wrote", () => {
+  const typed = typing(draftOf(PAY), { salaryLow: "40000" });
+  const next = onto(typed, payNow({ currency: "EGP", salaryPer: "month" }));
+  const { salaryLow, currency, salaryPer } = next.fields;
+  assert.deepEqual([salaryLow, currency, salaryPer], ["40000", "GBP", "year"]);
+  assert.deepEqual([Object.keys(next.theirs), next.clashed], [["salaryPer"], true]);
+  // One the person did not touch comes whole from the computer.
+  const other = onto(typing(draftOf(PAY), { roles: "Guide" }), payNow({ currency: "EGP" }));
+  assert.deepEqual([other.fields["currency"], other.theirs], ["EGP", {}]);
+  // A currency or a period with no amount is no salary.
+  const none = { salaryLow: "", currency: "", salaryPer: "year" };
+  assert.equal(isChanged(typing(draftOf(payNow(none)), { salaryPer: "month" })), false);
+});

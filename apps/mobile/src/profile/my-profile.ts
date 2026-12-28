@@ -52,8 +52,8 @@ export class MyProfile {
     if (now === this.#watched) return;
     this.#watched = now;
     if (now) this.#changed();
-    // What was said about a form is read by now.
-    else this.heard();
+    // What was said about a form is read by now, unless it leads to CVs one after another.
+    else if ((this.#shown.told?.stopped ?? []).length === 0) this.heard();
   };
 
   /** The person asks for it again. */

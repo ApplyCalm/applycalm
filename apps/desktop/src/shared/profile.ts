@@ -127,6 +127,5 @@ export const SetupFactsSchema = Schema.Struct({
 });
 export type SetupFacts = typeof SetupFactsSchema.Type;
 
-export const parseProfileView = Schema.decodeUnknownSync(ProfileViewSchema);
 export const parseMarkedProfile = Schema.decodeUnknownSync(MarkedProfileSchema);
 export const parseProfileChange = Schema.decodeUnknownSync(ProfileChange);

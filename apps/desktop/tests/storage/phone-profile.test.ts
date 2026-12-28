@@ -289,6 +289,19 @@ void test("the computer's own page names marks too, of its parts, its rows and t
     assert.equal(await served.contact(late, THE_PAGE), "changedSince");
   }));
 
+void test("the set-up's facts are saved over no change the step has not shown", () =>
+  withPhoneAndProfile(async ({ workspace, served, now }) => {
+    const { marks } = await workspace(readMarked);
+    const facts = { place: "York", notice: "", rightToWork: [], languages: [] };
+    await workspace(saveContact({ ...CONTACT, place: "Hull" }));
+    const late = { ...facts, mark: marks.contact };
+    assert.equal(await served.setup(late, THE_PAGE), "changedSince");
+    assert.equal((await now()).contact?.place, "Hull");
+    const { mark } = { mark: (await workspace(readMarked)).marks.contact };
+    assert.deepEqual(await served.setup({ ...facts, mark }, THE_PAGE), SAVED);
+    assert.equal((await now()).contact?.place, "York");
+  }));
+
 void test("a person with no profile yet starts it on the phone", () =>
   withPhoneAndProfile(async ({ workspace, whole, value, now }) => {
     await workspace(

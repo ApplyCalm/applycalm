@@ -55,7 +55,7 @@ import type {
   JobWorkInput,
   StudyInput,
 } from "@applycalm/core/profile-inputs";
-import type { SetupFacts, Profile, Marked, MarkedProfile } from "./profile.ts";
+import type { SetupFacts, Marked, MarkedProfile } from "./profile.ts";
 import type { ProfileChange } from "@applycalm/core/phone-link/profile";
 import type { KeptRecord, Move } from "./record.ts";
 import type { CliProvider } from "@applycalm/harness-bridge/cli/provider";
@@ -317,8 +317,9 @@ export interface ApplyCalmBridge
   readonly saveContact: (input: Marked<ContactInput>) => Promise<ProfileChange>;
   /** Saves what the person looks for, once their contact facts are saved. */
   readonly savePreferences: (input: Marked<Preferences>) => Promise<ProfileChange>;
-  /** Saves the facts the set-up's Preferences show, and leaves the profile's others as they are. */
-  readonly saveSetupFacts: (input: SetupFacts) => Promise<Profile>;
+  /** Saves the facts the set-up's Preferences show, and leaves the profile's others as they are. It
+   * names the mark of the contact facts. */
+  readonly saveSetupFacts: (input: Marked<SetupFacts>) => Promise<ProfileChange>;
   /** Adds or changes a job. */
   readonly saveJob: (input: Marked<JobInput>) => Promise<ProfileChange>;
   /** Adds or changes an entry. */

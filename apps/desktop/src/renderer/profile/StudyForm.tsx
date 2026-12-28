@@ -35,7 +35,7 @@ export function StudyForm({ route, state, opened, study, save, removing }: Study
         removing={removing}
         id={study.id}
         label={t("study.remove")}
-        title={t("remove.title", { name: isolated(study.what) })}
+        title={t("remove.title", { name: isolated(removing.called.name) })}
       />
     );
   return (

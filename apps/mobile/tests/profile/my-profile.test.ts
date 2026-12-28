@@ -46,6 +46,13 @@ void test("what a form did is said as the person comes back from it, until they 
     assert.equal(profile.shown().told?.how, "saved");
     profile.watched(false);
     assert.equal(profile.shown().told, undefined);
+    // One that leads to CVs stays while the person looks at them one after another.
+    profile.tells({ how: "saved", stopped: [{ id: "7", name: "Maps" }] });
+    profile.watched(true);
+    profile.watched(false);
+    assert.equal(profile.shown().told?.stopped.length, 1);
+    profile.heard();
+    assert.equal(profile.shown().told, undefined);
   }),
 );
 

@@ -83,23 +83,66 @@ async function leftOpen(page: Page, opens: ReturnType<typeof profileOn>["opens"]
   await shown(clash.getByText("Hill End", { exact: true }));
   assert.equal(await notice.inputValue(), "Two months");
   assert.equal((await there(page)).contact?.notice, undefined);
-  // Enter in a field is the form's usual Save, which never chooses between the two.
+  // Enter in a field is the form's usual Save, which never chooses between the two. The card takes the
+  // focus anew once that save was refused.
   await notice.press("Enter");
+  const focused = () =>
+    page.evaluate(() => document.activeElement?.getAttribute("data-part") === "profile-clash");
+  await until("the second refusal", async () => (await focused()) || undefined);
   assert.equal((await there(page)).contact?.place, "Hill End");
   await attachmentShot(page, join(shots, "en-left-open.png"));
-  await clash.getByRole("button", { name: say("profile.clash.take") }).click();
-  await until(
-    "the newer version",
-    async () => (await place.inputValue()) === "Hill End" || undefined,
-  );
-  assert.equal(await notice.inputValue(), "");
+  const takes = async (to: string) => {
+    await clash.getByRole("button", { name: say("profile.clash.take") }).click();
+    await until("the newer version", async () => (await place.inputValue()) === to || undefined);
+    assert.equal(await notice.inputValue(), "");
+  };
+  await takes("Hill End");
+  // The phone changes it again and again, and the person takes each one after a single refusal.
+  for (const to of ["Port Merrow", "Quay Street"]) {
+    await notice.fill("Three months");
+    await moves(to);
+    await save.click();
+    await shown(clash.getByText(to, { exact: true }));
+    await takes(to);
+  }
   await notice.fill("Three months");
-  await moves("Port Merrow");
+  await moves("Old Town");
   await save.click();
-  await shown(clash.getByText("Port Merrow", { exact: true }));
+  await shown(clash.getByText("Old Town", { exact: true }));
   await clash.getByRole("button", { name: say("cvs.clash.over") }).click();
   await shown(page.getByText("Three months", { exact: true }));
-  assert.equal((await there(page)).contact?.place, "Hill End");
+  assert.equal((await there(page)).contact?.place, "Quay Street");
+  await setUpAgain(page, () => moves("Stone Bridge"));
+}
+
+/** The set-up opened again asks for the same facts, and saves nothing over the phone's change either. */
+async function setUpAgain(page: Page, moves: () => Promise<void>): Promise<void> {
+  const say = messagesOf("en");
+  const place = page.getByLabel(say("profile.place"), { exact: true });
+  const notice = page.getByLabel(say("profile.notice"), { exact: true });
+  const finish = page.getByRole("button", { name: say("setup.preferences.finish") });
+  await page.goto("applycalm://app/index.html#setup/preferences");
+  await shown(finish);
+  await notice.fill("Four months");
+  await moves();
+  await finish.click();
+  const clash = page.locator("[data-part=profile-clash]");
+  await shown(clash.getByText("Stone Bridge", { exact: true }));
+  assert.equal((await there(page)).contact?.place, "Stone Bridge");
+  assert.equal(await notice.inputValue(), "Four months");
+  await attachmentShot(page, join(shots, "en-set-up.png"));
+  await clash.getByRole("button", { name: say("profile.clash.take") }).click();
+  await until(
+    "the newer place",
+    async () => (await place.inputValue()) === "Stone Bridge" || undefined,
+  );
+  await notice.fill("Four months");
+  await finish.click();
+  await until(
+    "the save",
+    async () => (await there(page)).contact?.notice === "Four months" || undefined,
+  );
+  assert.equal((await there(page)).contact?.place, "Stone Bridge");
 }
 
 /** The names the phone has for the currencies are those of the app's own page. */

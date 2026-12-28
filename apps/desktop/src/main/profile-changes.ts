@@ -26,7 +26,7 @@ import {
 import { Effect, Schema } from "effect";
 import { SqlClient } from "effect/sql";
 import { CvMarkSchema } from "../shared/cvs.ts";
-import type { ProfileMarks } from "../shared/profile.ts";
+import { type ProfileMarks, SetupFactsSchema } from "../shared/profile.ts";
 import { type Asker, checkStill } from "./asker.ts";
 import {
   readProfile,
@@ -37,6 +37,7 @@ import {
   saveJob,
   saveJobWork,
   savePreferences,
+  saveSetupFacts,
   saveStudy,
 } from "./profile-store.ts";
 import type { Workspace } from "./workspace.ts";
@@ -49,6 +50,7 @@ const { certificationId: _certification, ...certification } = CertificationInput
  * none. */
 export const ProfileChangeInputs = {
   contact: Schema.Struct({ ...ContactInputSchema.fields, mark }),
+  setup: Schema.Struct({ ...SetupFactsSchema.fields, mark }),
   preferences: Schema.Struct({ ...Preferences.fields, mark }),
   job: Schema.Union([NewJobSchema, Schema.Struct({ ...EditedJobSchema.fields, mark })]),
   work: Schema.Struct({ ...JobWorkInputSchema.fields, mark }),
@@ -94,7 +96,7 @@ export const readMarked = Effect.gen(function* () {
   return { ...(yield* readProfile), marks };
 });
 
-type Fault = Effect.Error<ReturnType<typeof saveEntry>>;
+type Fault = Effect.Error<ReturnType<typeof saveEntry | typeof saveSetupFacts>>;
 type Change = Effect.Effect<unknown, Fault, SqlClient.SqlClient>;
 interface Marked {
   /** The mark of it now, or undefined when it is not there. */
@@ -154,6 +156,11 @@ export function profileChanges(workspace: Workspace, removed: () => Promise<void
     contact: (input: Input<"contact">, asker: Asker) => {
       const now = Effect.map(loadProfile, contactSeen);
       return changes(asker, { now, shown: input.mark }, saveContact(input));
+    },
+    /** The set-up shows some of the contact facts, and names the mark of them all. */
+    setup: (input: Input<"setup">, asker: Asker) => {
+      const now = Effect.map(loadProfile, contactSeen);
+      return changes(asker, { now, shown: input.mark }, saveSetupFacts(input));
     },
     preferences: ({ mark: shown, ...given }: Input<"preferences">, asker: Asker) => {
       const now = Effect.map(loadProfile, preferencesSeen);

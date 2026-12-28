@@ -6,7 +6,7 @@ import type { SettingsState } from "../use-settings.ts";
 import { Profile } from "./Profile.tsx";
 import { ProfilePages } from "./ProfilePages.tsx";
 import { formShowing, profileSaves } from "./saves.ts";
-import type { Found } from "./use-row-form.tsx";
+import { useNewer } from "./use-newer.ts";
 
 type Loaded = { readonly profile: MarkedProfile } | { readonly failed: true };
 
@@ -33,13 +33,7 @@ export function ProfileScreen({
   useEffect(() => form.shown(), [form]);
   // Root gives each address its own screen, so the profile is read again after each save.
   const { loaded, setLoaded, again } = useRead(readProfile);
-  const [there, setThere] = useState<Found & { readonly profile: MarkedProfile }>();
-  /** The refused save whose newer version the person took, so each one draws the form anew. */
-  const [taken, setTaken] = useState(0);
-  const refused = async () => {
-    const profile = await window.applycalm.getProfile();
-    setThere((before) => ({ profile, save: (before?.save ?? 0) + 1 }));
-  };
+  const { there, taken, refused, onTake } = useNewer((profile) => setLoaded({ profile }));
   // The person's phone can change the profile meanwhile. A form keeps what the person typed.
   const listed = route === "profile";
   useEffect(() => {
@@ -58,12 +52,6 @@ export function ProfileScreen({
       />
     );
   const path = route.split("/").slice(1);
-  const onTake = () => {
-    if (there === undefined) return;
-    setLoaded({ profile: there.profile });
-    setTaken(there.save);
-    setThere(undefined);
-  };
   return (
     <ProfilePages
       // The fields start anew on a newer version.

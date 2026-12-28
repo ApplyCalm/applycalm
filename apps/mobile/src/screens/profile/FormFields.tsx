@@ -1,3 +1,4 @@
+import { readPreferences } from "@applycalm/core/preference-form";
 import type { Problem } from "@applycalm/core/profile-forms";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
@@ -23,6 +24,7 @@ import { useLanguage } from "../../theme/look.tsx";
 import { SPACE } from "../../theme/tokens.ts";
 import { TextPart, Theirs } from "../cv/TextPart.tsx";
 import { fieldsFor, type FormField, problemWords } from "./form-words.ts";
+import { salaryWords } from "./profile-words.ts";
 
 /** The most characters of a text of one line, as the computer takes it. */
 const LINE = 200;
@@ -38,16 +40,21 @@ interface FieldProps {
 }
 
 /** What the computer has for a field that is no text of the person's own. */
-function theirWords(t: TFunction, field: FormField, value: string, language: Language): string {
+function theirWords(t: TFunction, field: FormField, value: string): string {
   // The end of a job, which one side says with the switch and the other with a year.
   if (field.name === "current") {
     if (value === "") return value;
     return value === "on" ? t("profile.current") : t("profile.leftIn", { year: value });
   }
   if (field.type === "box") return value === "on" ? t("profile.yes") : t("profile.no");
-  if (field.type === "per") return value === "month" ? t("profile.month") : t("profile.yearly");
-  if (field.type === "currency" && value !== "") return currencyName(value, language);
   return value;
+}
+
+/** The salary the computer has, which the form stands on since the clash. */
+function theirPay(t: TFunction, { base }: FormDraft, language: Language): string {
+  const read = readPreferences((name) => base.fields[name] ?? "");
+  const salary = "input" in read ? read.input.salary : undefined;
+  return (salary && salaryWords(t, salary, language)) ?? "";
 }
 
 /** A part with no text field of its own, which the page moves to as it does to one. */
@@ -172,7 +179,13 @@ function Field(props: FieldProps) {
   return (
     <Mended tries={props.tries}>
       <Part {...props} />
-      {theirs === undefined ? null : <Theirs text={theirWords(t, field, theirs, language)} />}
+      {theirs === undefined ? null : (
+        <Theirs
+          text={
+            field.name === "salaryPer" ? theirPay(t, draft, language) : theirWords(t, field, theirs)
+          }
+        />
+      )}
     </Mended>
   );
 }

@@ -7,7 +7,7 @@ export interface FormDraft {
   readonly base: FormBase;
   readonly fields: Fields;
   /** What the computer has of each fact that the person and someone there both changed. That of a job's
-   * end stands under `current`, and is "on" or a year. */
+   * end stands under `current`, and is "on" or a year. That of a salary stands under `salaryPer`. */
   readonly theirs: Partial<Fields>;
   /** The computer turned a press away, as it has another version, and the person's own words still
    * differ from that. */
@@ -29,14 +29,32 @@ export const typing = (draft: FormDraft, change: Fields): FormDraft => ({
   fields: { ...draft.fields, ...change },
 });
 
-/** The names of what a form says, one for each fact. The end of a job is one fact in two fields: the
- * switch says that the person still works there, and its last year counts while that is off. */
-const factsOf = (fields: Fields): readonly string[] =>
-  Object.keys(fields).filter((name) => name !== "to" || !("current" in fields));
+/** The facts that take several fields, under the field that stands for them. The end of a job is the
+ * switch that the person still works there, or its last year. A salary is its amounts, their currency
+ * and the period. */
+const TOGETHER: Readonly<Record<string, readonly string[]>> = {
+  current: ["to"],
+  salaryPer: ["salaryLow", "salaryHigh", "currency"],
+};
 
-/** What `fields` say of the fact `name`: of a job's end "on" while it goes on, or else its year. */
-const says = (fields: Fields, name: string): string =>
-  (name === "current" && fields["current"] !== "on" ? fields["to"] : fields[name]) ?? "";
+/** The names of what a form says, one for each fact. */
+function factsOf(fields: Fields): readonly string[] {
+  const parts = new Set(
+    Object.entries(TOGETHER).flatMap(([name, others]) => (name in fields ? others : [])),
+  );
+  return Object.keys(fields).filter((name) => !parts.has(name));
+}
+
+/** What `fields` say of the fact `name`: of a job's end "on" while it goes on, or else its year, and
+ * nothing of a salary with no amount. */
+function says(fields: Fields, name: string): string {
+  const said = (field: string) => fields[field] ?? "";
+  if (name === "current") return said("current") === "on" ? "on" : said("to");
+  if (name !== "salaryPer") return said(name);
+  const amounts = [said("salaryLow").trim(), said("salaryHigh").trim()];
+  if (amounts.every((amount) => amount === "")) return "";
+  return JSON.stringify([...amounts, said("currency"), said("salaryPer")]);
+}
 
 export const isChanged = ({ base, fields }: Pick<FormDraft, "base" | "fields">): boolean =>
   factsOf(fields).some((name) => says(fields, name) !== says(base.fields, name));
@@ -51,8 +69,7 @@ export function onto(draft: FormDraft, now: FormBase): FormDraft {
     const typed = says(fields, name);
     const [before, there] = [says(base.fields, name), says(now.fields, name)];
     if (typed === before) continue;
-    next[name] = fields[name] ?? "";
-    if (name === "current") next["to"] = fields["to"] ?? "";
+    for (const field of [name, ...(TOGETHER[name] ?? [])]) next[field] = fields[field] ?? "";
     if (there !== typed && (there !== before || theirs[name] !== undefined)) both[name] = there;
   }
   const clashed = isChanged({ base: now, fields: next });

@@ -6,7 +6,6 @@ import type { PhoneLink } from "../link/phone-link.ts";
 import { draftOf, type FormDraft, isChanged, onto } from "./form-draft.ts";
 import {
   baseOf,
-  type Fields,
   type FormBase,
   type FormOf,
   isKept,
@@ -91,8 +90,8 @@ export class OpenForm {
   #reading = false;
   #again = false;
   #pressed: Pressed | undefined;
-  /** What the person typed for a row that is gone, which its form as a new one opens with. */
-  #typed: FormDraft | undefined;
+  /** The form becomes the one of a new row, and takes what stands on the screen once it opens. */
+  #turns = false;
 
   /** `done` hears of a save or a removal that worked, also once the form is off the screen. */
   constructor(of: FormOf, link: PhoneLink, done: (done: FormDone) => void) {
@@ -147,8 +146,9 @@ export class OpenForm {
     const { draft, anew } = this.#shown;
     if (draft === undefined || anew === undefined) return;
     this.#of = anew;
-    this.#typed = draft;
-    this.#show({ end: undefined, anew: undefined, told: undefined, old: true });
+    this.#turns = true;
+    const typed = { ...draft, theirs: {}, clashed: false };
+    this.#show({ draft: typed, end: undefined, anew: undefined, told: undefined, old: true });
     this.look();
   };
 
@@ -210,7 +210,7 @@ export class OpenForm {
   /** What the form is about is not there any more. What was typed is of use unless the person asked to
    * remove it. A new entry whose job is gone can't be added again. */
   #gone(press: Press | undefined): void {
-    const draft = press?.kind === "remove" ? undefined : (this.#shown.draft ?? this.#typed);
+    const draft = press?.kind === "remove" ? undefined : this.#shown.draft;
     const anew = draft && !isNew(this.#of) ? newOf(this.#of, draft.base) : undefined;
     this.#show({ draft, sending: undefined, told: undefined, end: "gone", anew });
   }
@@ -283,12 +283,12 @@ export class OpenForm {
     return this.#listeners.size > 0 && this.#shown.end === undefined;
   }
 
-  /** The form as it opens on `now`, with what the person typed for a row that is gone. */
+  /** The form as it opens on `now`, with what stands on the screen for a row that is gone. */
   #opens(now: FormBase): FormDraft {
-    const typed = this.#typed;
-    this.#typed = undefined;
-    const fields: Fields = typed?.fields ?? now.fields;
-    return { ...draftOf({ ...now, skills: typed?.base.skills ?? now.skills }), fields };
+    const typed = this.#turns ? this.#shown.draft : undefined;
+    this.#turns = false;
+    if (typed === undefined) return draftOf(now);
+    return { ...draftOf({ ...now, skills: typed.base.skills }), fields: typed.fields };
   }
 
   /** What a read brought. It tells of `pressed`, whose call was over before the read began. */
@@ -306,7 +306,7 @@ export class OpenForm {
       }
       return;
     }
-    const draft = this.#typed === undefined ? this.#shown.draft : undefined;
+    const draft = this.#turns ? undefined : this.#shown.draft;
     if (draft === undefined || pressed === undefined) {
       this.#show({ ...read, draft: draft ?? this.#opens(now) });
       return;
