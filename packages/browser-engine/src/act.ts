@@ -15,7 +15,7 @@ import { drawnAtFile } from "./drawn-file.ts";
 import type { Seen } from "./elements.ts";
 import { giveFocus } from "./focus.ts";
 import { addressOf, handedOver } from "./frame-site.ts";
-import { heldChange, holdOnFile, leaveForList, leaveLast, leftChange } from "./held-step.ts";
+import { heldChange, holdOnFile, leaveForList, leftChange, typedChange } from "./held-step.ts";
 import {
   type Act,
   answerButton,
@@ -27,7 +27,7 @@ import {
   onlyTheirs,
   pressedByBrowser,
 } from "./guard/act.ts";
-import { keyPicks, leavesFirst } from "./leaves-first.ts";
+import { keyPicks, stepsFirst } from "./leaves-first.ts";
 import { controlOfRef } from "./labelled-control.ts";
 import { withElement } from "./links.ts";
 import { mark } from "./marks.ts";
@@ -42,7 +42,6 @@ import { type PageReader, refusalAt } from "./snapshot.ts";
 import { pressOver, pressStep } from "./step.ts";
 import { stillNamed } from "./still-named.ts";
 import { tick } from "./tick.ts";
-import { typeIn } from "./type-in.ts";
 import { keyOf } from "./values.ts";
 
 /** What one application allows its acts. */
@@ -207,18 +206,16 @@ async function perform(
     const stays = LEAVES.has(act.key) ? undefined : element;
     return leftChange(working, () => asAgent(state.page, press), stays);
   }
-  if (act.kind === "type")
-    return (await typeIn(element, act.text, { ...working, timeout: ACT_MS }))
-      ? ACTED
-      : { refused: "read_only" };
   const change = async () => {
-    if (act.kind === "check") await element.setChecked(act.checked, timeout);
+    if (act.kind === "type") await element.fill(act.text, timeout);
+    else if (act.kind === "check") await element.setChecked(act.checked, timeout);
     else await element.setInputFiles(act.path, timeout);
     agentUses(state.page);
   };
   // The page hears a tick, and its label's click, and may send its form for either.
   if (act.kind === "check") await heldChange(element, working, change);
-  else await heldChange(element, working, change, holdOnFile);
+  else if (act.kind === "upload") await heldChange(element, working, change, holdOnFile);
+  else await typedChange(element, act.text, working, change);
   return ACTED;
 }
 
@@ -264,6 +261,8 @@ interface OnElement {
   readonly shownNow: PageReader["shownNow"];
   /** The act left the field typed in last, and the page was read again since. */
   readonly left?: boolean;
+  /** The act went to its box, which was read-only, and the page was read again since. */
+  readonly opened?: boolean;
 }
 
 /** `on` as the page shows it now, or nothing when its element is gone or has another name. */
@@ -342,18 +341,10 @@ async function stoppedNow(
   return stopped === undefined ? undefined : { refused: stopped };
 }
 
-/**
- * Leaves the field typed in last before the act of `on`, and then takes that act from its first check
- * on, as the page may show or ask something else since. Nothing when no field had to be left.
- */
-async function leftLast(element: ElementHandle, on: OnElement): Promise<ActResult | undefined> {
-  const left = await leaveLast(workingOf(on), element);
-  if (left === undefined) return undefined;
-  // What the page then sent waits for the person, and so does the act.
-  if (left === "stopped") return { refused: "answer_not_kept" };
+/** Takes the act of `on` from its first check on, as the page may show or ask something else since. */
+async function again(element: ElementHandle, on: OnElement): Promise<ActResult> {
   const now = await onNow(on);
-  if (now === undefined) return { refused: "unknown_element" };
-  return actOnElement(element, { ...now, left: true });
+  return now === undefined ? { refused: "unknown_element" } : actOnElement(element, now);
 }
 
 async function actOnElement(
@@ -399,11 +390,8 @@ async function actOnElement(
   if ("refused" in chosen) return chosen;
   const stopped = await stoppedNow(element, on, at, chosen.option);
   if (stopped !== undefined) return stopped;
-  // The page may send as the field is left, so not before the person's yes.
-  if (on.left !== true && leavesFirst(on.act, control)) {
-    const left = await leftLast(element, on);
-    if (left !== undefined) return left;
-  }
+  const first = await stepsFirst(element, { ...on, control }, workingOf(on));
+  if (first !== undefined) return "refused" in first ? first : again(element, { ...on, ...first });
   stillAtWork(on.ended, on.mayDrive);
   // The person may take the tab while a press or a tick waits for its page.
   if (on.act.kind === "check" && ticks) return tick(element, on.act.checked, workingOf(on));

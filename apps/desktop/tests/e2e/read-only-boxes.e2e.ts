@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import { startFormServer } from "../forms/server.ts";
 import { freshFolder, LIMIT } from "./app.ts";
-import { actsInHost } from "./tab-host-run.ts";
+import { actsInHost, typedSendsInHost } from "./tab-host-run.ts";
 
 const forms = await startFormServer();
 after(() => forms.close());
@@ -20,18 +20,18 @@ void test("a read-only box is refused as one, unless it opens with the focus", L
   const page = forms.pageUrl("read-only-boxes");
   const { answers, kept } = await actsInHost(freshFolder("read-only-boxes"), page, [
     type("Email", "rana.haddad@example.com"),
-    type("Start date", "2027-02-01"),
     type("First name", "Rana"),
     type("Town", "Cork"),
     type("Old notes", "None"),
+    type("Start date", "2027-02-01"),
   ]);
   assert.deepEqual(answers, [
     { acted: true },
-    { refused: "read_only" },
     { acted: true },
     { acted: true },
     // One that is switched off is no read-only box, and may still be switched on.
     { failed: "Timeout 5000ms exceeded." },
+    { refused: "read_only" },
   ]);
   assert.deepEqual(kept, {
     email: "rana.haddad@example.com",
@@ -42,4 +42,33 @@ void test("a read-only box is refused as one, unless it opens with the focus", L
     // It is left again, so its calendar lies over nothing.
     calendar: false,
   });
+});
+
+// A form that waits for the person, so that the act that made its page send it ends there.
+const WAITS = {
+  answer: { handoff: "button_needs_human", pagePosted: true, kept: false },
+  held: 1,
+  // It waits still once the act is over.
+  ended: 0,
+};
+
+void test("what a page sends as a read-only box is reached or left waits", LIMIT, async (t) => {
+  const own = await startFormServer();
+  t.after(() => own.close());
+  const address = own.pageUrl("read-only-sends");
+  const saw = await typedSendsInHost(freshFolder("read-only-sends"), address, "typed-shut");
+  assert.deepEqual(saw, {
+    itself: WAITS,
+    reached: WAITS,
+    gone: WAITS,
+    beside: WAITS,
+    // The box would have opened, but nothing is typed once a form waits.
+    opens: WAITS,
+    first: "",
+    // Its page makes it a password as it opens.
+    theirs: { answer: { refused: "sensitive_field" }, held: 0, ended: 0 },
+    nickname: "",
+    moves: WAITS,
+  });
+  assert.deepEqual(own.typed, []);
 });

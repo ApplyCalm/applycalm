@@ -333,6 +333,23 @@ export async function typedChange<A>(
   return asAgent(page, types);
 }
 
+/**
+ * Runs `move`, which gives `field` the focus or takes it with no text typed, as `typedChange` runs the
+ * typing of `text` there: a page may send its form for either once it has all it requires.
+ */
+export async function focusChange<A>(
+  field: ElementHandle,
+  text: string,
+  working: Working & { readonly page: WebContents },
+  move: () => Promise<A>,
+): Promise<A> {
+  const { page } = working;
+  const file = wholeOf(await formRead(field, text));
+  if (file !== undefined) return heldChange(field, working, move, async () => wholeOn(page, file));
+  working.stillAtWork();
+  return asAgent(page, move);
+}
+
 /** Runs `leave`, which takes the focus from a field, while what `on` tells of waits. */
 async function heldLeave<A>(on: HeldOn, working: Working, leave: () => Promise<A>): Promise<A> {
   try {
@@ -385,8 +402,11 @@ async function mayHaveFocus(field: ElementHandle): Promise<boolean> {
 /** Takes the focus from `field`, by the browser's own call. */
 export async function blur(field: ElementHandle): Promise<void> {
   const kit = await field.evaluateHandle(kitOnPage);
-  await field.evaluate((node, { call }: Kit) => void call("HTMLElement", "blur", node), kit);
-  await kit.dispose();
+  try {
+    await field.evaluate((node, { call }: Kit) => void call("HTMLElement", "blur", node), kit);
+  } finally {
+    await kit.dispose();
+  }
 }
 
 /** Takes the focus from the field `last`, or gives it to `next` once nothing reaches that field. */
@@ -414,11 +434,13 @@ export async function leaveForList(
 /**
  * Takes the focus from the field the agent typed in last, before an act on `next` of another kind. A
  * page may save an answer only once its field is left, which is no doing of the act. All but that
- * answer waits meanwhile. Gives whether something was stopped, or nothing when no field was left.
+ * answer waits meanwhile. Gives whether something was stopped, or nothing when no field was left. An
+ * act that leaves `next` too, where it is that very field, says so by `itself`.
  */
 export async function leaveLast(
   working: Working & { readonly page: WebContents },
   next: ElementHandle,
+  itself = false,
 ): Promise<"goesOn" | "stopped" | undefined> {
   const { page } = working;
   const last = typedLastOn.get(page);
@@ -426,7 +448,7 @@ export async function leaveLast(
   working.stillAtWork();
   // Reading the form runs in the page, which can send as it is read, so the hold starts before.
   agentPressed(page, Date.now(), { answers: true, form: null }, reachedFrom(page));
-  const read = await lastForm(page, next);
+  const read = await lastForm(page, itself ? undefined : next);
   // A field left before has nothing more to tell.
   if (read === undefined || !(await mayHaveFocus(last.field))) return undefined;
   const tells = read && (await toldOnLeaving(page, last.field, read));

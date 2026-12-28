@@ -35,6 +35,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-28 Going to a read-only box is a step of its own: what the page sends for it waits for the person, the guard judges the box again once it opens, and nothing is typed while a form waits. The council found the first version sent, typed and hung there.
 - 2026-12-28 Fill a box that is read-only until it has the focus, and name one that only a calendar fills to the person at once, where the agent used to wait five seconds and hear only of a timeout.
 - 2026-12-28 The test of a search that ends early waits for the profile's wishes before it opens a site, and the restart test checks again that Stop is gone, both from the council's second look at #564.
 - 2026-12-28 The test of a search that ends early opens its list on a site again. Words alone have searched the web since Find jobs looks for pages itself, which stopped guard part 3 of the release run of 2026-12-28.
@@ -64,4 +65,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-28 Find jobs compares the new jobs of the employers the person follows in a list of their own, at one press that asks whose and says who gets them. A no or a start there and on the employers' page is one thing, and a row can follow its employer (Next 1170).
 - 2026-12-28 ApplyCalm tells the same question of several forms by its words, its kind of field, its choices and its language, in 39 languages, and never joins one about the job, the employer, a place, a date or who the person is.
 - 2026-12-28 A shared answer on Your turn stays on its card until every form it is for has an answer, and the card, Send and Try again all go by what stands there. No Try again stands for an application that was put aside.
-- 2026-12-28 Your turn reads the choices of a question too, joins none about sex, age or origin in 40 languages, and an ordinary word of an employer's name no longer keeps questions apart.
