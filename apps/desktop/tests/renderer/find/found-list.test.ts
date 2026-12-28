@@ -7,6 +7,7 @@ import {
   answersTo,
   foundList,
   namesPay,
+  newIn,
   stillTicked,
   ticked,
   untickedBy,
@@ -234,4 +235,10 @@ void test("the new jobs of a group come first", () => {
     list.good.map(({ job: { id } }) => id),
     ["2", "4", "1", "3"],
   );
+});
+
+void test("new jobs are counted, and marked while others stand beside them", () => {
+  const [old, fresh] = [job("1"), job("2", { fresh: true })];
+  assert.deepEqual(newIn(look([old, fresh])), { count: 1, marked: true });
+  assert.deepEqual(newIn(look([fresh])), { count: 1, marked: false });
 });

@@ -22,7 +22,7 @@ const pagesIn = (states: States, tab: ListTab) =>
 export const showsList = (states: States, tab: ListTab): boolean =>
   lists.shows(tab, pagesIn(states, tab));
 
-type Page = Pick<WebContents, "getURL">;
+type Page = Pick<WebContents, "getURL" | "reload">;
 
 export interface Shown<P extends Page> {
   readonly page: P;
@@ -104,14 +104,25 @@ interface BehindWays<T extends ListTab, P extends Page> {
   readonly shownOn: (tab: T, on: Pick<Shown<P>, "page" | "title">) => Shown<P>;
 }
 
-/** Opens `url` in `tab`, and at once brings back the tab the person looks at, unless it is `after`. */
-async function opensUnder(
-  states: States,
+/**
+ * Opens `url` in `tab`, and at once brings back the tab the person looks at, unless it is `after`. A
+ * page that is open there loads anew, as it may show its list as it was yesterday.
+ */
+async function opensUnder<P extends Page>(
+  { states, pageOf }: Pick<Tabs<ListTab, P>, "states" | "pageOf">,
   tab: ListTab,
   { url, after }: { readonly url: URL; readonly after: number | undefined },
 ): Promise<boolean> {
   const { tabs: before = [], shown = 0 } = states.get(tab) ?? {};
   const seen = before[shown];
+  const open = before.findIndex(({ address }) => address === url.href);
+  const name = before[open];
+  const there = name && pageOf(name.id);
+  if (there !== undefined) {
+    if (seen === undefined || seen.id === after) tab.show(open);
+    there.reload();
+    return true;
+  }
   const opened = opensIn(states, tab, url);
   // The new tab is there at once, and comes on show.
   if (seen !== undefined && seen.id !== after && seen.address !== "") {
@@ -136,10 +147,13 @@ const behindWith =
     const before = names();
     let opened = false;
     await lists.holds(tab, address, async () => {
-      opened = await opensUnder(states, tab, { url, after });
+      opened = await opensUnder({ states, pageOf }, tab, { url, after });
     });
     const isNew = names().length > before.length;
-    const own = names().find(({ id }) => !isNew || !before.some((one) => one.id === id));
+    const own = isNew
+      ? names().find(({ id }) => !before.some((one) => one.id === id))
+      : (names().find((one) => one.address === url.href) ??
+        names().find(({ id }) => id === tab.page.id));
     const page = own && pageOf(own.id);
     if (!opened || own === undefined || !page) return undefined;
     const nameNow = () => names().find(({ id }) => id === own.id);

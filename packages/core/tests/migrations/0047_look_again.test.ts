@@ -12,7 +12,7 @@ import savedSearches from "../../src/migrations/0024_saved_searches.ts";
 import jobLooks from "../../src/migrations/0043_job_looks.ts";
 import lookPages from "../../src/migrations/0044_look_pages.ts";
 import listEnds from "../../src/migrations/0045_list_ends.ts";
-import lookAgain from "../../src/migrations/0046_look_again.ts";
+import lookAgain from "../../src/migrations/0047_look_again.ts";
 import { DATABASE_FILE } from "../../src/storage.ts";
 import { inFolder, plain, run } from "../folder.ts";
 
@@ -72,7 +72,7 @@ void test("a list from before can be looked at again where its first page is kno
       const jobs = yield* sql`SELECT found_at, said_no_at FROM found_jobs`;
       return { pages: plain(pages), looks: plain(looks), jobs: plain(jobs) };
     });
-    const after = layerOf(folder, { ...EARLIER, "0046_look_again": lookAgain });
+    const after = layerOf(folder, { ...EARLIER, "0047_look_again": lookAgain });
     const none = { page_id: null, seen_at: null, again_of: null };
     assert.deepEqual(await run(after, read), {
       pages: [{ search_id: 1, address: list, title: list, jobs: 1, own: 1 }],

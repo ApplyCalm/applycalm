@@ -35,17 +35,24 @@ function companyOf(text: string): readonly string[] {
 
 const begins = (words: readonly string[], other: readonly string[]) =>
   words.every((word, at) => word === other[at]);
-const equal = (words: readonly string[], other: readonly string[]) =>
-  words.length > 0 && words.length === other.length && begins(words, other);
+
+/** The title and the company as every site writes them, or nothing where a list lacks one of them. */
+export function nameOf({
+  title,
+  company,
+}: Pick<NamedJob, "title" | "company">): string | undefined {
+  const [role, by] = [wordsOf(title), companyOf(company)];
+  return role.length === 0 || by.length === 0 ? undefined : `${role.join(" ")}\n${by.join(" ")}`;
+}
 
 /** Whether one place is the other with more said of it, as "Berlin" and "Berlin, Germany" are. */
-function samePlace(one: string, other: string): boolean {
+export function samePlace(one: string, other: string): boolean {
   const [short, long] = [wordsOf(one), wordsOf(other)].toSorted((a, b) => a.length - b.length);
   if (short === undefined || long === undefined) return false;
   return short.length === 0 ? long.length === 0 : begins(short, long);
 }
 
-export const sameJob = (one: NamedJob, other: NamedJob): boolean =>
-  equal(wordsOf(one.title), wordsOf(other.title)) &&
-  equal(companyOf(one.company), companyOf(other.company)) &&
-  samePlace(one.place, other.place);
+export function sameJob(one: NamedJob, other: NamedJob): boolean {
+  const name = nameOf(one);
+  return name !== undefined && name === nameOf(other) && samePlace(one.place, other.place);
+}

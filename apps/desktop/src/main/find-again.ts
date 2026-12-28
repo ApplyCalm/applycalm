@@ -184,22 +184,24 @@ export async function beginsAgain(
   const search = Number(ask.search);
   const before = allAddresses((await workspace(lookOf(search))).jobs);
   const pages = await toLookAt(options, ask);
-  let last: LookStarted = refused("cancelled");
+  let unread: LookStarted = refused("cancelled");
   for (const [at, { id }] of pages.entries()) {
     const one = { ...ask, page: String(id) };
     const page = await listed.reads(one, stop, (opened) => readHere(options, one, opened));
     if (page.kind === "ask") return { ...page, page: one.page };
     if (page.kind === "read") {
-      const round = { search, at: at + 1, of: pages.length, begins: true, before };
+      // Its tab stays, and the next list comes on show in its place.
+      const last = { tab: page.page.tabId, closes: () => Promise.resolve() };
+      const round = { search, at: at + 1, of: pages.length, begins: true, before, last };
       const reads = looksAgain(options, judges);
       const rest = pages.slice(at + 1);
       const begins = () => reads({ ...round, rest }, id, page);
       return { kind: "begins", rest: await watched(page.watch, begins) };
     }
-    last = refused(page.kind === "signIn" ? "signIn" : page.why);
+    unread = refused(page.kind === "signIn" ? "signIn" : page.why);
     if (page.kind === "signIn") await passwords.notes(one, page.page);
-    else if (page.why === "away" || page.why === "cancelled") return last;
+    else if (page.why === "away" || page.why === "cancelled") return unread;
     else await notesUnread(options, search, { id, came: page });
   }
-  return last;
+  return unread;
 }

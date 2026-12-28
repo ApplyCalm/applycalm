@@ -22,7 +22,9 @@ export const looksFor = ({ wishes }: Look): boolean => wishes.some(({ on }) => o
 function WordsNow({ look }: { readonly look: Look }) {
   const { t } = useTranslation();
   const says = !looksFor(look)
-    ? t("findPages.allOff")
+    ? look.wishes.length === 0
+      ? t("findAgain.noWords")
+      : t("findPages.allOff")
     : look.otherWords && look.pages.length > 0
       ? t("findPages.otherWords")
       : undefined;
@@ -64,7 +66,7 @@ export function SearchWays({ look, state, wordsFirst, menu, onSite }: SearchWays
       disabled={!can || opens || pick.saving || web.asking || !looksFor(look)}
       onClick={() => void web.ask({ search: look.id, wishes: [] })}
     >
-      {t("findPages.again")}
+      {look.pages.every(({ own }) => own) ? t("findAgain.web") : t("findPages.again")}
     </Button>
   );
   const words = (

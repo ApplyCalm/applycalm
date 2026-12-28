@@ -159,6 +159,7 @@ const pageOf = ({ jobs, workspace, failed }: FindServices) => {
     return {
       ...shown,
       tab: shown.page,
+      tabId: shown.page.id,
       asksSignIn: () => readOnce(shown.page, (reader) => asksToSignIn(reader, failed)),
       read: (had) => readOnce(shown.page, (reader) => readList(reader, had, failed)),
       watches: () => watchOf(listTellsOf(shown.page), shown.address),

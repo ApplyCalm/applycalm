@@ -5,7 +5,6 @@ import {
   CircleAlert,
   CircleStop,
   ExternalLink,
-  LoaderCircle,
   RefreshCw,
   RotateCcw,
   Trash2,
@@ -24,6 +23,7 @@ import { useLocale } from "../i18n.ts";
 import { whenWords } from "../when-words.ts";
 import { FindHereContext } from "./find-here.ts";
 import { lookHash } from "./find-route.ts";
+import { Turning } from "./Turning.tsx";
 import { useLooks } from "./use-looks.ts";
 
 interface RowProps {
@@ -58,8 +58,6 @@ function Row({ href, name, about, end, button }: RowProps) {
   );
 }
 
-const TURNS = "animate-spin text-link motion-reduce:animate-none";
-
 /** What a look does or where it was, and first that it stopped early or needs the person's yes. */
 function About({ look }: { readonly look: ListedLook }) {
   const { t } = useTranslation();
@@ -67,7 +65,7 @@ function About({ look }: { readonly look: ListedLook }) {
   const frame = useFrameData();
   const { now, site, lookedAt, pages } = look;
   const mark = looksNow(look)
-    ? { icon: LoaderCircle, tone: TURNS, words: t("findJobs.atWork") }
+    ? { icon: undefined, tone: "", words: t("findJobs.atWork") }
     : now === "asks"
       ? { icon: CircleAlert, tone: "text-attention", words: t("findJobs.needsYes") }
       : now === "cut"
@@ -85,7 +83,7 @@ function About({ look }: { readonly look: ListedLook }) {
   if (mark === undefined) return looked;
   return (
     <span className="flex items-center gap-1.5">
-      <Icon icon={mark.icon} className={mark.tone} />
+      {mark.icon === undefined ? <Turning /> : <Icon icon={mark.icon} className={mark.tone} />}
       {looksNow(look) ? mark.words : [mark.words, looked].join(" · ")}
     </span>
   );

@@ -166,6 +166,8 @@ void test("the tab of a list closes as the next one opens", async () => {
   await flow.here(again);
   const found = await look(search);
   assert.deepEqual([found.problem, seen.closed], ["nothingNew", [ORCHARD]]);
+  // Each comes in the place of the one before it, the first of which was on show.
+  assert.deepEqual(seen.after, [7, 2]);
 });
 
 void test("a site with no yes shows its card, and a no leaves the other lists to look at", async () => {
@@ -273,4 +275,24 @@ void test("one press takes forty new jobs from all its lists together", async ()
   const found = await look(search);
   assert.deepEqual([found.found, found.goesOn, found.againAt], [40, "more", 2]);
   assert.deepEqual(seen.opened, [LIST, ORCHARD]);
+});
+
+void test("a press in the page while the agent reads its last jobs leaves the other lists too", async () => {
+  let leaves: (() => void) | undefined;
+  const { flow, look, again, seen, search } = await searched(
+    { [LIST]: [1], [ORCHARD]: [1] },
+    {
+      turns: [
+        () => {
+          leaves?.();
+          return fakeHarness([gives(0)]);
+        },
+      ],
+    },
+  );
+  leaves = () => seen.leaves?.("taken");
+  const { opened } = seen;
+  await flow.here(again);
+  const found = await look(search);
+  assert.deepEqual([found.goesOn, found.againAt, opened], ["taken", 1, [LIST]]);
 });

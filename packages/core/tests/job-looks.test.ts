@@ -149,7 +149,7 @@ void test("a page read keeps its jobs in their order, its count and the question
         gap: null,
         cv: null,
         no: false,
-        fresh: false,
+        fresh: true,
         places: [],
         application: null,
       })),
