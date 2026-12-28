@@ -9,6 +9,7 @@ import {
   lookedWords,
   newsOutWords,
   newsWords,
+  notAnewWords,
   rowLooked,
   rowStands,
   startedWords,
@@ -69,6 +70,8 @@ void test("a look that ended says why, and whether the person goes on at the com
   assert.equal(ends({ refused: "needsYes" })?.there, true);
   const page = { id: "4", title: "Jobs", site: "jobs.example.com", why: "needsYes" } as const;
   assert.equal(ends({ refused: "needsYes", missed: [page] }), undefined);
+  // A page that asks for a password says nothing of the yes.
+  assert.equal(ends({ refused: "needsYes", missed: [{ ...page, why: "signIn" }] })?.there, true);
   assert.equal(ends({ refused: "ofLater" })?.title, "The pages were not looked at");
   assert.equal(ends({ now: "asks" })?.there, true);
   assert.equal(ends({ now: "cut" })?.title, "Stopped");
@@ -107,9 +110,50 @@ void test("a search with no page read, or that searched the web, never names Loo
     }
   const web = { searched: true, again: true } as const;
   assert.equal(cut("offline", web).title, "Your computer had no internet connection");
-  assert.match(cut("noSearch", web).help ?? "", /OpenCode\. After that, search again there\.$/);
+  assert.match(
+    cut("noSearch", web).help ?? "",
+    /OpenCode\. After that, search again in ApplyCalm on your computer\.$/,
+  );
   assert.equal(cut("searchKey", web).title, "The search was stopped");
   assert.equal(ends({ now: "noPages", problem: "noResults", ...web })?.there, true);
+});
+
+void test("with the last page taken off, nothing names the Look again that is not there", () => {
+  for (const goesOn of ["away", "taken", "signIn"] as const) {
+    assert.match(ends({ goesOn })?.help ?? "", /press Look again/i, goesOn);
+    const last = ends({ goesOn, again: false });
+    assert.doesNotMatch(last?.help ?? "", /Look again/, goesOn);
+    assert.equal(last?.there, true, goesOn);
+  }
+  // What came of the last press on it is over with it.
+  for (const refused of ["busy", "away", "failed", "needsYes"])
+    assert.equal(ends({ refused, again: false }), undefined, refused);
+});
+
+void test("a way on at the computer names the computer in its own sentence", () => {
+  for (const [language, computer] of [
+    ["en", /your computer/],
+    ["ar", /حاسوبك/],
+  ] as const) {
+    const say: TFunction = wordsIn(language).t;
+    for (const words of [
+      say("finds.then.search"),
+      say("finds.then.there"),
+      say("finds.go.search"),
+      say("finds.go.there"),
+    ])
+      assert.match(words, computer);
+  }
+});
+
+void test("a search on show that the computer gives no more says why", () => {
+  assert.equal(notAnewWords(t, undefined), undefined);
+  assert.equal(notAnewWords(t, "gone"), undefined);
+  assert.equal(notAnewWords(t, "failed")?.again, true);
+  const old = notAnewWords(t, "updateComputer");
+  // Asking again brings nothing before the update.
+  assert.equal(old?.again, false);
+  assert.match(old?.text ?? "", /needs an update.*Update it, then open this app again\.$/);
 });
 
 void test("a profile with no work leads to My profile on this phone", () => {

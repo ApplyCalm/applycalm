@@ -92,6 +92,12 @@ export class OpenLook {
     if (!this.#reading) void this.#read();
   };
 
+  /** The person asks for a search again that did not come. */
+  readonly again = (): void => {
+    this.#show({ trouble: undefined });
+    this.look();
+  };
+
   /** The person sees the list, or something else over it. */
   readonly inView = (now: boolean): void => {
     const returns = now && !this.#inView && this.#shown.look !== undefined && !this.#reading;

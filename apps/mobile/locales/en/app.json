@@ -1053,9 +1053,9 @@
     "notLooked": "The pages were not looked at",
     "failed": "Something went wrong on your computer. Press Look again to try once more.",
     "needsYes": "ApplyCalm needs your yes for each of these sites first. Give it on your computer: open this search and press Look again there.",
-    "signIn": "The site asks for a password. Sign in there on your computer, then press Look again.",
+    "signIn": "The site asks for a password. Sign in there on your computer.",
     "busyThere": "ApplyCalm was at work on another search. Press Look again.",
-    "away": "Someone used or closed the page on your computer. Press Look again to go on.",
+    "away": "Someone used or closed the page on your computer.",
     "taken": "The search stopped early",
     "provider": "Your computer asks whether the jobs may go to the AI service in its settings. Answer there.",
     "limitTitle": "Your AI reached its usage limit",
@@ -1083,8 +1083,8 @@
     "kept": "What was found so far is kept.",
     "then": {
       "again": "After that, press Look again.",
-      "search": "After that, search again there.",
-      "there": "After that, open this search there to go on."
+      "search": "After that, search again in ApplyCalm on your computer.",
+      "there": "After that, open this search on your computer to go on."
     },
     "go": {
       "again": "Press Look again to go on.",

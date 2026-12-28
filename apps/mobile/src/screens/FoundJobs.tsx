@@ -49,7 +49,7 @@ function NoLook({ now: { trouble, open }, away, onBack }: NoLookProps) {
       title={t("finds.notOpened")}
       help={t("finds.failedHelp")}
     >
-      <Button kind="main" label={t("action.again")} onPress={open.look} />
+      <Button kind="main" label={t("action.again")} onPress={open.again} />
     </Notice>
   );
 }
