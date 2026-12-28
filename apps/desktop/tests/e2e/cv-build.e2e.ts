@@ -245,6 +245,13 @@ async function answersTwo({ page, say, picture }: Way) {
   await shown(words(page, say("cvBuild.asks.contact")), { timeout: STEP_MS });
   await picture("opening-question");
   await box.fill("Rana Example, rana@example.com, Leeds");
+  // A look at another page loses nothing of a begun answer.
+  const here = new URL(page.url()).hash;
+  await goTo(page, "#profile");
+  await shown(page.locator('[data-screen="profile"]'), { timeout: STEP_MS });
+  await goTo(page, here);
+  await shown(words(page, say("cvBuild.asks.contact")), { timeout: STEP_MS });
+  assert.equal(await box.inputValue(), "Rana Example, rana@example.com, Leeds");
   await button(page, say("cvBuild.asks.next")).click();
   await shown(words(page, say("cvBuild.asks.work")), { timeout: STEP_MS });
   await box.fill(

@@ -2,6 +2,7 @@ import { Button, ConfirmDialog } from "@applycalm/ui";
 import { RotateCcw } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { dropUnsent } from "./unsent.ts";
 
 /** Forgets the pages read and the answers, and asks first. A saved CV stays. */
 export function StartOver({ onAsks }: { readonly onAsks?: (asks: boolean) => void }) {
@@ -24,6 +25,7 @@ export function StartOver({ onAsks }: { readonly onAsks?: (asks: boolean) => voi
         cancel={t("cvBuild.startOverKeep")}
         onConfirm={() => {
           setAsking(false);
+          dropUnsent();
           window.applycalm.endCvBuild().catch((error: unknown) => window.reportError(error));
         }}
       >
