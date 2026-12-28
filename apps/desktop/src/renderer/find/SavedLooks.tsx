@@ -63,14 +63,24 @@ function About({ look }: { readonly look: ListedLook }) {
   const { t } = useTranslation();
   const locale = useLocale();
   const frame = useFrameData();
-  const { now, site, lookedAt, pages } = look;
-  const mark = looksNow(look)
-    ? { icon: undefined, tone: "", words: t("findJobs.atWork") }
-    : now === "asks"
-      ? { icon: CircleAlert, tone: "text-attention", words: t("findJobs.needsYes") }
-      : now === "cut"
-        ? { icon: CircleStop, tone: "text-ink-muted", words: t("findJobs.cutShort") }
-        : undefined;
+  const here = use(FindHereContext);
+  const { id, now, site, lookedAt, pages, read, missed, early } = look;
+  const needsYes = { icon: CircleAlert, tone: "text-attention", words: t("findJobs.needsYes") };
+  const cut = { icon: CircleStop, tone: "text-ink-muted", words: t("findJobs.cutShort") };
+  const works = here?.again === id || looksNow(look);
+  const opens = here?.again === id ? t("findAgain.opening") : t("findJobs.atWork");
+  const mark = works
+    ? { icon: undefined, tone: "", words: opens }
+    : now === "asks" || here?.asks?.search === id
+      ? needsYes
+      : missed > 0
+        ? {
+            ...needsYes,
+            words: t("findAgain.needsLook", { count: missed, n: count(missed, locale) }),
+          }
+        : now === "cut" || early
+          ? cut
+          : undefined;
   const { when } = lookedAt === null ? {} : whenWords(t, new Date(lookedAt), frame.now, locale);
   const none =
     pages === 0
@@ -79,12 +89,14 @@ function About({ look }: { readonly look: ListedLook }) {
   const looked =
     site === null || when === undefined
       ? none
-      : t("findJobs.looked", { site: isolated(site), when });
+      : read > 1
+        ? t("findAgain.pagesLooked", { count: read, n: count(read, locale), when })
+        : t("findJobs.looked", { site: isolated(site), when });
   if (mark === undefined) return looked;
   return (
     <span className="flex items-center gap-1.5">
       {mark.icon === undefined ? <Turning /> : <Icon icon={mark.icon} className={mark.tone} />}
-      {looksNow(look) ? mark.words : [mark.words, looked].join(" · ")}
+      {works ? mark.words : [mark.words, looked].join(" · ")}
     </span>
   );
 }
@@ -117,9 +129,9 @@ function JobCount({ look: { jobs, fresh } }: Pick<LookRowProps, "look">) {
 function RowPress({ look, onOpen }: Pick<LookRowProps, "look" | "onOpen">) {
   const { t } = useTranslation();
   const here = use(FindHereContext);
-  const { id, name, site, again } = look;
+  const { id, name, site, read } = look;
   if (looksNow(look)) return null;
-  if (again && here !== undefined)
+  if (read > 0 && here !== undefined)
     return (
       <Button
         size="small"

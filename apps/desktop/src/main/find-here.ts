@@ -18,7 +18,7 @@ import { stillShown } from "./stand-in.ts";
 export const refused = (why: LookRefused) => ({ kind: "refused", why }) as const;
 
 /** The search a press reads into, or nothing for a new one or one the person removed meanwhile. */
-const openLook = (search: number | null) =>
+export const openLook = (search: number | null) =>
   search === null
     ? Effect.succeed(undefined)
     : Effect.catchTag(lookOf(search), "SearchNotFound", () => Effect.succeed(undefined));

@@ -22,7 +22,7 @@ export function NewJobs({ title, count: many, onSee }: NewJobsProps) {
         {t("findPages.newJobs", { count: many, n: count(many, locale), page: isolated(title) })}
       </p>
       <Button size="small" icon={ListChecks} onClick={onSee}>
-        {t("findPages.seeJobs")}
+        {many === 1 ? t("findAgain.seeJob") : t("findPages.seeJobs")}
       </Button>
     </div>
   );

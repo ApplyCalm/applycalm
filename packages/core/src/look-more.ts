@@ -1,6 +1,6 @@
 // What stands after the part of a list a press read, once ApplyCalm shows more of the list by itself
 // (ARCHITECTURE §6.6).
-import { Effect, Schema } from "effect";
+import { Clock, Effect, Schema } from "effect";
 import { SqlClient } from "effect/sql";
 
 /**
@@ -51,10 +51,21 @@ export const leftList = (search: number, why: ListGoesOn) =>
     `;
   });
 
-/** The reading of the list ended, and the jobs it gave are compared next. */
+/**
+ * The reading of the list ended, and the jobs it gave are compared next. Its page keeps how. Once it
+ * was read down to jobs from before, or for the first time, those it has by now are "before" for a
+ * look again. After a look again that stopped sooner the earlier ones are, or it would end there.
+ */
 export const endRead = (search: number, goesOn: ListGoesOn) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
+    const now = new Date(yield* Clock.currentTimeMillis).toISOString();
+    const isDone = goesOn === "end" || goesOn === "seen" ? 1 : 0;
+    yield* sql`
+      UPDATE look_pages SET goes_on = ${goesOn},
+        done_at = CASE WHEN ${isDone} OR done_at IS NULL THEN ${now} ELSE done_at END
+      WHERE id = (SELECT page_id FROM job_looks WHERE search_id = ${search})
+    `;
     const ended = { stage: "judging", goes_on: goesOn };
     yield* sql`UPDATE job_looks SET ${sql.update(ended)} WHERE search_id = ${search}`;
   });

@@ -9,7 +9,7 @@ import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
 import type { ConfirmedProvider } from "../../src/main/cv-import-run.ts";
 import { findFlow, type FindFlowOptions } from "../../src/main/find-flow.ts";
 import type { Asked, ListNext } from "../../src/main/find-more.ts";
-import type { NotOpened } from "../../src/main/find-open.ts";
+import type { NotBehind, NotOpened } from "../../src/main/find-open.ts";
 import type { Held, OpenPage, PageRead } from "../../src/main/find-page.ts";
 import { runAgent } from "../../src/main/run-agent.ts";
 import { settingsKeeper } from "../../src/main/settings-store.ts";
@@ -148,9 +148,13 @@ export interface Given {
   /** What stands after a list the look has enough of. */
   readonly after?: "more" | "end";
   /** The pages of a look again after its first one, by their address, or why one does not open. */
-  readonly behind?: Readonly<Record<string, Partial<OpenPage> | NotOpened>>;
+  readonly behind?: Readonly<Record<string, Partial<OpenPage> | NotBehind>>;
   /** Runs as one of those opens. */
   readonly atBehind?: (seen: Seen) => void;
+  /** Whether the page on show is the listed one opened last. */
+  readonly follows?: boolean;
+  /** The browser profile each page is open in, by its address. */
+  readonly profiles?: Readonly<Record<string, string>>;
   /** Why a listed page does not open. */
   readonly opens?: NotOpened;
   /** Holds the opening of a listed page until this ends, or a Stop. */
@@ -186,6 +190,8 @@ const nothingSeen = () => ({
   opened: [] as string[],
   /** Which tab each of them took the place of, in a look again. */
   after: [] as (number | undefined)[],
+  /** The browser profile each page opened in. */
+  profiles: [] as (string | null)[],
   /** The tabs that closed again. */
   closed: [] as string[],
   failures: [] as unknown[],
@@ -193,6 +199,8 @@ const nothingSeen = () => ({
   told: [] as string[],
   /** Where the person went in the browser since. */
   address: undefined as string | undefined,
+  /** The listed page opened last. */
+  onShow: undefined as string | undefined,
   /** Another tab they went to. */
   tab: undefined as object | undefined,
   /** The pages held now. */
@@ -207,8 +215,9 @@ type Seen = ReturnType<typeof nothingSeen>;
 /** Opens a listed page as the browser does: held, until the person goes to another one. */
 const opensIn =
   (seen: Seen, { opens, opening, atOpen }: Given): FindFlowOptions["openPage"] =>
-  async (address, _profile, { stop } = {}) => {
+  async (address, profile, { stop } = {}) => {
     seen.opened.push(address);
+    seen.profiles.push(profile);
     atOpen?.();
     const stopped = new Promise((resolve) =>
       stop?.addEventListener("abort", resolve, { once: true }),
@@ -216,6 +225,7 @@ const opensIn =
     await Promise.race([opening, ...(opening === undefined ? [] : [stopped])]);
     if (stop?.aborted) return "cancelled";
     if (opens !== undefined) return opens;
+    seen.onShow = address;
     seen.held += 1;
     return {
       stands: () => seen.address === undefined,
@@ -228,13 +238,14 @@ const opensIn =
 /** Opens a page of a look again in a tab of its own, as a page of the browser that is not on show. */
 const opensBehind =
   (seen: Seen, given: Given): FindFlowOptions["openBehind"] =>
-  async (address, _profile, { stop, after }) => {
+  async (address, profile, { stop, after }) => {
     seen.opened.push(address);
+    seen.profiles.push(profile);
     seen.after.push(after);
     given.atBehind?.(seen);
     if (stop.aborted) return "cancelled";
     const page = given.behind?.[address] ?? {};
-    if (typeof page === "string") return page;
+    if (typeof page === "string" || "left" in page) return page;
     seen.held += 1;
     const end = () => {
       seen.held -= 1;
@@ -243,6 +254,7 @@ const opensBehind =
       page: { ...pageFor(seen, given), address, ...page },
       hold: { stands: () => true, end },
       tab: seen.opened.length,
+      left: () => undefined,
       closes: async () => {
         seen.closed.push(address);
       },
@@ -337,10 +349,12 @@ export async function flowOn(given: Given = {}) {
     settings: after(given.atSettings, settings.current),
     recipientRevision: settings.recipientRevision,
     workspace,
-    page: () =>
-      given.noPage
-        ? undefined
-        : { ...page, address: seen.address ?? page.address, tab: seen.tab ?? page.tab },
+    page: () => {
+      if (given.noPage) return undefined;
+      const address = seen.address ?? (given.follows ? seen.onShow : undefined) ?? page.address;
+      const profile = given.profiles?.[address] ?? page.profile;
+      return { ...page, address, profile, tab: seen.tab ?? page.tab };
+    },
     openPage: opensIn(seen, given),
     openBehind: opensBehind(seen, given),
     online: after(given.atOnline, () => given.offline !== true),

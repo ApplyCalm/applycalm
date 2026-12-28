@@ -50,7 +50,7 @@ const reading = async (folder: string) => {
 void test("the jobs of every page of a press count together, and each page is noted", () =>
   inFolder(async (folder) => {
     const search = await reading(folder);
-    await inStore(folder, keepRead(search, { ...read([1, 2], 90), readsOn: true }));
+    await inStore(folder, keepRead(search, { ...read([1, 2], 90), room: 40 }));
     const first = await inStore(folder, lookOf(search));
     // It may go on until the app knows better, so a stop or a crash leaves the way on.
     assert.deepEqual(
@@ -59,7 +59,7 @@ void test("the jobs of every page of a press count together, and each page is no
     );
     await inStore(folder, nextPage(search, pageAt(2)));
     // The second page repeats a job, and does not say how many there are.
-    await inStore(folder, keepRead(search, { ...read([2, 3]), later: true, readsOn: true }));
+    await inStore(folder, keepRead(search, { ...read([2, 3]), later: true, room: 40 }));
     await inStore(folder, endRead(search, "end"));
     const look = await inStore(folder, lookOf(search));
     assert.deepEqual(
@@ -96,7 +96,7 @@ void test("the person's press in the page is noted at once, and what was read is
     const search = await reading(folder);
     await inStore(folder, leftList(search, "taken"));
     assert.equal((await inStore(folder, lookOf(search))).goesOn, "taken");
-    await inStore(folder, keepRead(search, { ...read([1]), readsOn: true }));
+    await inStore(folder, keepRead(search, { ...read([1]), room: 40 }));
     const kept = await inStore(folder, lookOf(search));
     assert.deepEqual([kept.goesOn, kept.jobs.length], ["taken", 1]);
     // Once the reading has ended, the tab says nothing more of it.
@@ -141,7 +141,7 @@ void test("a listed page read again keeps the jobs its later parts gave", () =>
 void test("a list the app left as it closed may go on", () =>
   inFolder(async (folder) => {
     const search = await reading(folder);
-    await inStore(folder, keepRead(search, { ...read([1]), readsOn: true }));
+    await inStore(folder, keepRead(search, { ...read([1]), room: 40 }));
     await atTime(folder, NOW, stopLeftLooks);
     const { stage, goesOn } = await inStore(folder, lookOf(search));
     assert.deepEqual([stage, goesOn], ["stopped", "more"]);

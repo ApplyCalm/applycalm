@@ -45,11 +45,14 @@ export function nameOf({
   return role.length === 0 || by.length === 0 ? undefined : `${role.join(" ")}\n${by.join(" ")}`;
 }
 
-/** Whether one place is the other with more said of it, as "Berlin" and "Berlin, Germany" are. */
+/**
+ * Whether one place is the other with more said of it, as "Berlin" and "Berlin, Germany" are. One
+ * that nobody says proves nothing.
+ */
 export function samePlace(one: string, other: string): boolean {
   const [short, long] = [wordsOf(one), wordsOf(other)].toSorted((a, b) => a.length - b.length);
   if (short === undefined || long === undefined) return false;
-  return short.length === 0 ? long.length === 0 : begins(short, long);
+  return short.length > 0 && begins(short, long);
 }
 
 export function sameJob(one: NamedJob, other: NamedJob): boolean {

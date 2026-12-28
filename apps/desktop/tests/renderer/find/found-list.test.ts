@@ -8,6 +8,7 @@ import {
   foundList,
   namesPay,
   newIn,
+  newLeftOut,
   stillTicked,
   ticked,
   untickedBy,
@@ -241,4 +242,8 @@ void test("new jobs are counted, and marked while others stand beside them", () 
   const [old, fresh] = [job("1"), job("2", { fresh: true })];
   assert.deepEqual(newIn(look([old, fresh])), { count: 1, marked: true });
   assert.deepEqual(newIn(look([fresh])), { count: 1, marked: false });
+  const refused = job("3", { fresh: true, no: true });
+  const unfit = job("4", { fresh: true, verdict: "out" });
+  assert.equal(newIn(look([old, fresh, refused, unfit])).count, 2);
+  assert.equal(newLeftOut(foundList(look([old, fresh, refused, unfit]))), 1);
 });

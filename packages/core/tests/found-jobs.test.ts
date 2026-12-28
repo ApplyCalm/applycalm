@@ -149,6 +149,18 @@ void test("the words of an application count where the list that gave it says th
       (await jobsNow(folder, other)).map((job) => job.application),
       [application, null],
     );
+    // With no place on either side, the same words may be another city's job.
+    const nowhere = { ...named, sourceUrl: "https://elsewhere.example.com/7" };
+    await inStore(folder, addApplication({ ...nowhere, roleTitle: "Tile Engineer" }));
+    const silent = {
+      ...ON_BOARD,
+      title: "Tile Engineer",
+      place: "",
+      address: "https://b.example/1",
+    };
+    const fourth = await added(folder);
+    await reads(folder, fourth, [silent], "b");
+    assert.equal((await jobsNow(folder, fourth))[0]?.application, null);
     // One site tells its own jobs apart by their links.
     const third = await added(folder);
     await reads(folder, third, [{ ...JOB, address: "https://jobs.example.com/5" }]);

@@ -38,8 +38,10 @@ export interface ToRead {
 
 /** A look again, which ends at the jobs from before it (find-again.ts). */
 export interface Again {
-  /** The addresses of the jobs the search had as the person pressed. */
+  /** The addresses of the jobs from before for this list, where its reading ends. */
   readonly before: ReadonlySet<string>;
+  /** Those of every job the search had as the person pressed, some of it from a look cut short. */
+  readonly had: ReadonlySet<string>;
   /** How many new jobs the pages before this one gave. */
   readonly fresh: number;
   /** Goes on past a page that shows no jobs now. */
@@ -68,8 +70,10 @@ interface Stand {
   ends: ListGoesOn | undefined;
   /** The jobs the look had as the person pressed, once a turn read a page. */
   before: ReadonlySet<string> | undefined;
-  /** Whether the reading ends where the list comes to those. */
-  readonly again: boolean;
+  /** What a look again knows, whose reading ends where the list comes to those. */
+  readonly again: Again | undefined;
+  /** The addresses of the jobs its turns found. */
+  readonly found: Set<string>;
   /** Why the tab is the person's again, once it is. */
   left: ListGoesOn | undefined;
   readonly seen: Set<string>;
@@ -88,7 +92,8 @@ const beginsWith = ({ read, later, known, again }: ToRead): Stand => ({
   passed: 0,
   ends: undefined,
   before: again?.before,
-  again: again !== undefined,
+  again,
+  found: new Set(),
   left: undefined,
   seen: new Set([read.address]),
 });
@@ -131,13 +136,14 @@ async function readsPage(
   const leftOnPage = full || page.cut ? Math.max(left, beyond) : beyond;
   at.gave ||= taken.size > 0;
   const none = jobs.length === 0 && !page.had && at.came === "as it was";
-  const readsOn = !none && !full && at.fresh + taken.size < JOBS_MAX;
+  for (const { address } of jobs) at.found.add(address);
+  // One that is on another site too is not new, which only the list knows.
+  const room = none || full ? 0 : JOBS_MAX - at.fresh;
   const met = new Set(look.filters.map(({ label }) => label));
   const asks = [...new Set(found.questions).difference(met)].slice(0, ASKED_MAX - at.asked);
   at.asked += asks.length;
-  const kept = { ...found, questions: asks, jobs, onPage, leftOnPage, later: at.later, readsOn };
-  // Also with none to list, as the page may have jobs with no link of their own. One that is on
-  // another site too is not new.
+  const kept = { ...found, questions: asks, jobs, onPage, leftOnPage, later: at.later, room };
+  // Also with none to list, as the page may have jobs with no link of their own.
   at.fresh += await workspace(keepRead(search, kept));
   return none ? { over: "noList" } : { fresh: taken.size, left: leftOnPage, full };
 }
@@ -183,12 +189,15 @@ function endsThere(at: Stand): ListGoesOn | undefined {
     at.passed += 1;
     return at.passed > KNOWN_MAX ? "more" : undefined;
   }
+  // A look cut short had them, and what comes after them was not read yet.
+  if (at.again !== undefined && !at.brought.isDisjointFrom(at.again.had)) return undefined;
   return at.came === "next page" && !at.now.page.had ? "empty" : "end";
 }
 
 /** Whether the last job the page shows is one from before the press, as lists begin with the newest. */
-function meetsSeen({ now: { page }, before = new Set() }: Stand): boolean {
-  const jobs = page.jobLinks(before);
+function meetsSeen({ now: { page }, before = new Set(), found }: Stand): boolean {
+  // A new job may have an address of another shape than those before it.
+  const jobs = page.jobLinks(before.union(found));
   let last: string | undefined;
   for (let link = 1, to = page.address(link); to !== undefined; to = page.address(++link))
     if (jobs.has(to)) last = to;
@@ -213,7 +222,7 @@ async function comesNext(
     // The agent was given the first part of a long page alone.
     if (at.now.page.cut && kept.left > 0 && kept.fresh > 0)
       return ahead === undefined ? { ends: "more" } : ahead.again({ had, stop });
-    if (at.again && meetsSeen(at)) return { ends: at.left ?? "seen" };
+    if (at.again !== undefined && meetsSeen(at)) return { ends: "seen" };
   }
   return showsMore(options, search, at, goesOn);
 }
@@ -266,8 +275,9 @@ export function readsList(
         at.later = true;
         changed();
       } else if (!wasKnown || next.ends !== "end") {
-        at.ends = next.ends;
-        await workspace(endRead(search, next.ends));
+        // The person's use of the page is why it ended, whatever stood there.
+        at.ends = at.left ?? next.ends;
+        await workspace(endRead(search, at.ends));
         changed();
         return undefined;
       }

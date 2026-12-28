@@ -78,6 +78,10 @@ const ListedPageSchema = Schema.Struct({
   own: Schema.Boolean,
   /** Why it was not read when it was last to be looked at again. */
   trouble: Schema.NullOr(PageTrouble),
+  /** How its last reading ended, or null where that did not come to an end. */
+  goesOn: Schema.NullOr(ListGoesOn),
+  /** Whether the search's last look again came to it. */
+  inLook: Schema.Boolean,
 });
 export type ListedPage = typeof ListedPageSchema.Type;
 
@@ -156,13 +160,16 @@ const ListedLookSchema = Schema.Struct({
   id: SearchIdSchema,
   name: Schema.String,
   now: LookNowSchema,
+  /** Whether its last reading stopped before the end of a list. */
+  early: Schema.Boolean,
   site: Schema.NullOr(Schema.String),
   lookedAt: Schema.NullOr(Schema.String),
   jobs: Schema.Int,
   /** How many jobs came since the person had its list in view. */
   fresh: Schema.Int,
-  /** Whether it has a page that can be looked at again. */
-  again: Schema.Boolean,
+  /** How many of its pages can be looked at again, and how many its last look could not read. */
+  read: Schema.Int,
+  missed: Schema.Int,
   pages: Schema.Int,
 });
 export type ListedLook = typeof ListedLookSchema.Type;
@@ -324,6 +331,7 @@ export const FIND_CHANNELS = {
   setFilter: "find:filter",
   open: "find:open",
   sayNo: "find:no",
+  dropPage: "find:drop-page",
   seen: "find:seen",
   start: "find:start",
   sites: "find:sites",
@@ -358,6 +366,8 @@ export interface FindBridge {
   /** Opens a job's own page or the list's in the browser, or gives false when it did not open. */
   readonly openLookJob: (job: JobRowId) => Promise<boolean>;
   readonly sayNo: (no: SayNo) => Promise<void>;
+  /** Takes a page off a search, which keeps the jobs it gave. */
+  readonly dropLookPage: (page: PageRowId) => Promise<void>;
   /** The person has the list of a search in view, so none of its jobs waits for them any more. */
   readonly seeLook: (search: string) => Promise<void>;
   readonly startChosen: (chosen: StartChosen) => Promise<ChosenStarted>;

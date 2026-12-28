@@ -52,8 +52,8 @@ export interface KeptPage extends Omit<ReadPage, "full"> {
   readonly leftOnPage: number;
   /** Whether it goes on with a list whose jobs before it the look has. */
   readonly later?: boolean;
-  /** Whether more of the list is read next, before its jobs are judged. */
-  readonly readsOn?: boolean;
+  /** How many new jobs the press still takes. With fewer, more is read next before any is judged. */
+  readonly room?: number;
 }
 
 const StoredLook = Schema.Struct({
@@ -97,6 +97,8 @@ const StoredLook = Schema.Struct({
   /** Which page of how many its last look again came to, or null where it was none. */
   againAt: Schema.NullOr(Schema.Int),
   againOf: Schema.NullOr(Schema.Int),
+  /** When the person pressed for it. */
+  againFrom: Schema.NullOr(Schema.String),
 });
 
 /** The look of a job search, without its jobs. */
@@ -113,7 +115,7 @@ const storedLook = (search: number) =>
           l.pages_read AS pagesRead, l.goes_on AS goesOn, l.total, l.unlinked,
           l.on_page AS onPage, l.left_on_page AS leftOnPage, l.page_read AS pageRead, l.searched,
           l.searched_for AS searchedFor, l.searched_at AS searchedAt, l.again_at AS againAt,
-          l.again_of AS againOf
+          l.again_of AS againOf, l.again_from AS againFrom
         FROM job_looks l JOIN saved_searches s ON s.id = l.search_id WHERE s.id = ${id}
       `,
     });
@@ -147,6 +149,8 @@ const Listed = Schema.Struct({
   fresh: Schema.Int,
   /** How many of its pages were read, which can be looked at again. */
   read: Schema.Int,
+  /** How many of them its last look again could not read. */
+  missed: Schema.Int,
   /** How many pages a web search listed for it that nobody read yet. */
   pages: Schema.Int,
   /** Whether its last step was that search. */
@@ -168,6 +172,8 @@ export const listLooks = Effect.gen(function* () {
           AND j.found_at > COALESCE(l.seen_at, '')) AS fresh,
         (SELECT COUNT(*) FROM look_pages p
           WHERE p.search_id = s.id AND p.read_at IS NOT NULL) AS read,
+        (SELECT COUNT(*) FROM look_pages p WHERE p.search_id = s.id
+          AND p.noted_at >= l.again_from AND (p.sign_in = 1 OR p.trouble IS NOT NULL)) AS missed,
         (SELECT COUNT(*) FROM look_pages p
           WHERE p.search_id = s.id AND p.read_at IS NULL AND p.own = 0) AS pages
       FROM job_looks l JOIN saved_searches s ON s.id = l.search_id
@@ -211,7 +217,15 @@ interface PageToRead extends PageAt {
   readonly profile: string;
   readonly later?: boolean;
   /** Which page of how many a look again reads, whose new jobs count together. */
-  readonly again?: { readonly at: number; readonly of: number; readonly begins: boolean };
+  readonly again?: AgainAt;
+}
+
+/** Which page of how many a look again pressed for at `from` comes to, and if it is its first. */
+export interface AgainAt {
+  readonly at: number;
+  readonly of: number;
+  readonly from: string;
+  readonly begins: boolean;
 }
 
 /** Counts the page as looked at now, by its address, its title and its browser profile. */
@@ -222,20 +236,30 @@ export const beginRead = (search: number, { later = false, again, ...page }: Pag
     const sql = yield* SqlClient.SqlClient;
     const goesOn = again?.begins === false;
     if (!goesOn) yield* sql`UPDATE job_looks SET new_since = seen_at WHERE search_id = ${search}`;
+    const now = yield* momentNow;
+    const page_id = later ? undefined : yield* pageRead(search, page);
+    if (page_id !== undefined) {
+      const read = { profile: page.profile, led_to: page.address, goes_on: null, noted_at: now };
+      yield* sql`UPDATE look_pages SET ${sql.update(read)} WHERE id = ${page_id}`;
+      // What it finds from here on is new, also to the next look if this one stops early.
+      if (again !== undefined)
+        yield* sql`UPDATE look_pages SET done_at = COALESCE(done_at, ${now}) WHERE id = ${page_id}`;
+    }
     const begun = {
       stage: "reading",
       searched: 0,
-      ...(later ? {} : { page_id: yield* pageRead(search, page) }),
+      ...(page_id === undefined ? {} : { page_id }),
       problem: null,
       resets_at: null,
       page_url: page.address,
       page_title: page.title,
       profile: page.profile,
-      looked_at: yield* momentNow,
+      looked_at: now,
       ended_at: null,
       found: goesOn ? found : 0,
       again_at: again?.at ?? null,
       again_of: again?.of ?? null,
+      again_from: again?.from ?? null,
       pages_read: 1,
       goes_on: null,
       compared: null,
@@ -254,7 +278,7 @@ export const beginRead = (search: number, { later = false, again, ...page }: Pag
 export const keepRead = (search: number, page: KeptPage) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
-    const { jobs, questions, onPage, leftOnPage, later = false, readsOn = false } = page;
+    const { jobs, questions, onPage, leftOnPage, later = false, room = 0 } = page;
     const keeping = Effect.gen(function* () {
       const { filters, found, total, goesOn } = yield* storedLook(search);
       const fresh = yield* keepJobs(search, jobs);
@@ -262,7 +286,7 @@ export const keepRead = (search: number, page: KeptPage) =>
       const met = new Set(filters.map(({ label }) => label));
       const asked = [...new Set(questions)].filter((label) => !met.has(label));
       const kept = {
-        stage: readsOn ? "reading" : "judging",
+        stage: fresh < room ? "reading" : "judging",
         found: found + fresh,
         goes_on: goesOn ?? "more",
         // A site may say it on the first page of its list alone.
@@ -294,6 +318,7 @@ export const beginJudge = (search: number) =>
       searched: 0,
       again_at: null,
       again_of: null,
+      again_from: null,
       found: searched ? 0 : found,
       problem: null,
       resets_at: null,

@@ -73,9 +73,15 @@ export function ListHeader({ title, search, end }: ListHeaderProps) {
   );
 }
 
+interface Read {
+  readonly locale: Locale;
+  readonly now: Date;
+}
+
 /** What the look does now, or what it read, in a line under its name. */
-function statusWords(t: TFunction, look: Look, unjudged: number, locale: Locale) {
-  const { stage, site: host, elsewhere, jobs, total, goesOn, pagesRead, againAt, againOf } = look;
+function statusWords(t: TFunction, look: Look, unjudged: number, { locale, now }: Read) {
+  const { stage, site: host, elsewhere, jobs, total, goesOn, pagesRead } = look;
+  const { againAt, againOf, lookedAt } = look;
   if (stage === "searching") return t("findPages.searching");
   if (host === null) return undefined;
   const site = isolated(host);
@@ -94,7 +100,10 @@ function statusWords(t: TFunction, look: Look, unjudged: number, locale: Locale)
   if (jobs.length === 0) return site;
   const read = jobs.length;
   const n = count(read, locale);
-  if (elsewhere) return t("findJobs.look.readLast", { count: read, n, site });
+  if (elsewhere && lookedAt !== null) {
+    const { when } = whenWords(t, new Date(lookedAt), now, locale);
+    return t("findAgain.jobsLooked", { count: read, n, when });
+  }
   return total === null || total <= read
     ? t("findJobs.look.read", { count: read, n, site })
     : t("findJobs.look.readOf", { count: read, n, site, total: count(total, locale) });
@@ -212,9 +221,11 @@ function Status({ look, list, actions }: LookHeadProps) {
   // The browser says itself when it does not answer.
   const onShow = useTabState(window.reportError)?.address;
   const opening = use(FindHereContext)?.again === look.id;
-  const opens = offersPage(look, onShow) && !rowsHavePage(look.pages);
+  const opens = offersPage(look, onShow) && !rowsHavePage(look);
   const { stage, lookedAt } = look;
-  const does = opening ? t("findAgain.opening") : statusWords(t, look, list.unjudged, locale);
+  const does = opening
+    ? t("findAgain.opening")
+    : statusWords(t, look, list.unjudged, { locale, now });
   const words =
     does === undefined ||
     opening ||

@@ -40,6 +40,7 @@ export const CALLS: Record<keyof Window["applycalm"], true> = {
   addCvOwnFile: true,
   addSearch: true,
   sayNo: true,
+  dropLookPage: true,
   seeLook: true,
   searchWeb: true,
   openLookPage: true,

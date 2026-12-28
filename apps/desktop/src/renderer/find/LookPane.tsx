@@ -188,7 +188,7 @@ function Says({ look, list, state, actions, gave, toJobs }: SaysProps) {
       ) : (
         <LookNotice look={look} list={list} state={state} actions={actions} />
       )}
-      <LookedAgain look={look} state={state} onSee={toJobs} />
+      <LookedAgain look={look} list={list} state={state} onSee={toJobs} />
       <ListStopped look={look} openPage={actions.openPage} />
       {ended && unjudged > 0 ? <Unjudged list={list} actions={actions} /> : null}
       {gave === undefined ? null : <NewJobs {...gave} onSee={toJobs} />}
@@ -204,11 +204,14 @@ const waits = ({ stage, jobs, pages }: Look): boolean =>
   jobs.length === 0 && (stage === "reading" || (stage === "searching" && pages.length === 0));
 
 /** Brings the jobs into view on a press, and what a web search says of itself as it says it. */
-function useInView({ searched, stage, endedAt }: Look) {
+function useInView({ searched, stage, endedAt, againOf, id }: Look) {
   const scroller = useRef<HTMLDivElement>(null);
   const groups = useRef<HTMLDivElement>(null);
-  // Search again stands under the pages, and what comes of it over them.
-  const says = searched ? `${stage} ${endedAt ?? ""}` : undefined;
+  const opens = use(FindHereContext)?.again === id;
+  // Search again stands under the pages, and what comes of it over them. A look again says where it
+  // is and what it found there too, at its start and its end alone.
+  const at = againOf === null ? undefined : (endedAt ?? "at work");
+  const says = searched ? `${stage} ${endedAt ?? ""}` : opens ? "opens" : at;
   useEffect(() => {
     if (says !== undefined) scroller.current?.scrollTo({ top: 0 });
   }, [says]);
@@ -252,9 +255,10 @@ export function LookPane({ look, state, cover }: LookPaneProps) {
   const { t } = useTranslation();
   const { searches } = useFrameData();
   const list = foundList(look);
-  // A press on Look again brought them here, and what waited is still new beside what it finds.
-  const opens = use(FindHereContext)?.again === look.id;
-  useSeesLook(look, !opens);
+  // A press on Look again brought them here, and what waited is still new beside what it finds. The
+  // card of a site stands over the list.
+  const here = use(FindHereContext);
+  useSeesLook(look, here?.again !== look.id && here?.asks === undefined);
   const actions = useLookActions(look, list.unjudged);
   const { jobs, chosen, gone, tick, made, setMade, began } = useChosen(look, list);
   // The jobs as the person pressed, so one that gets its application meanwhile stays in the question.

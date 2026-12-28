@@ -32,8 +32,8 @@ import { nameWithSite, searchNameOf, searchNumber } from "../shared/searches.ts"
 import { linkOnly } from "../shared/shown-agent.ts";
 import { type AgentTurnOptions, currentQuestion, keepYes } from "./cv-import-flow.ts";
 import { providerLabel } from "./cv-import-run.ts";
-import { beginsAgain } from "./find-again.ts";
-import { followsFrom, readHere, refused } from "./find-here.ts";
+import { beginsAgain, missedPage } from "./find-again.ts";
+import { followsFrom, openLook, readHere, refused } from "./find-here.ts";
 import { listedPages, type OpensListed } from "./find-listed.ts";
 import type { OpenPage } from "./find-page.ts";
 import { searchingTurn } from "./find-pages.ts";
@@ -273,9 +273,11 @@ function starters(
   const { workspace } = options;
   const passwords = signIns(options);
   const here = async (ask: LookHere, stop: AbortSignal): Promise<LookStarted> => {
-    if (ask.again) return lookAgain(ask, stop);
     const { search, wishes } = ask;
     const known = searchNumber(search);
+    const look = await workspace(openLook(known));
+    if (ask.again || (look !== undefined && missedPage(look, ask) !== undefined))
+      return lookAgain(ask, stop);
     // The whole list goes to the AI at work now, which the site's card named, and to no other.
     const agent = options.agentOf(undefined);
     const own = { ...options, agentOf: () => agent };

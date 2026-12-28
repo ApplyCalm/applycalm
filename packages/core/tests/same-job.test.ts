@@ -16,8 +16,6 @@ void test("two sites write one job in their own way", () => {
   }
   const arabic = { title: "مُهندس واجهات", company: "دار الخرائط", place: "القاهرة، مصر" };
   assert.ok(sameJob(arabic, { ...arabic, title: "مهندس واجهات", place: "القاهرة" }));
-  // Neither says where it is.
-  assert.ok(sameJob({ ...JOB, place: "" }, { ...JOB, place: "" }));
 });
 
 void test("a job that differs in its title, company or place is another one", () => {
@@ -32,7 +30,9 @@ void test("a job that differs in its title, company or place is another one", ()
   ])
     assert.ok(!sameJob(JOB, other), JSON.stringify(other));
   assert.ok(!sameJob({ ...JOB, title: "C++ developer" }, { ...JOB, title: "C# developer" }));
-  // A list that names no company or title proves nothing.
+  // With no place on either side it may be two cities, and a list that names no company or title
+  // proves nothing either.
+  assert.ok(!sameJob({ ...JOB, place: "" }, { ...JOB, place: "" }));
   assert.ok(!sameJob({ ...JOB, company: "" }, { ...JOB, company: "" }));
   assert.ok(!sameJob({ ...JOB, title: "" }, { ...JOB, title: "" }));
   // A company may be called by nothing but such a word.

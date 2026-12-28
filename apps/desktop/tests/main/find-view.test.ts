@@ -12,6 +12,9 @@ const READ = {
   searched: false,
   goesOn: null,
   pages: 0,
+  fresh: 0,
+  read: 1,
+  missed: 0,
 } as const;
 const SEARCHED = { ...READ, found: 0, searched: true } as const;
 
@@ -79,20 +82,14 @@ void test("the sidebar and the start page hear how it ended and how many jobs th
   assert.equal(searchLook(undefined), null);
   const { now, site } = listedLook({ ...look, stage: "stopped", problem: "asks" });
   assert.deepEqual([now, site], ["asks", "jobs.example.com"]);
+  // The start page also hears what is new, what can be looked at again and what waits there.
+  const waits = listedLook({ ...look, fresh: 5, read: 2, missed: 1, goesOn: "taken" });
+  assert.deepEqual([waits.fresh, waits.read, waits.missed, waits.early], [5, 2, 1, true]);
+  assert.equal(listedLook(look).early, false);
 });
 
-void test("the start page hears of the new jobs, and whether there is a page to look at again", () => {
-  const row = { id: 4, name: "Maps", pageUrl: "https://jobs.example.com/list", jobs: 40 };
-  const look = {
-    ...row,
-    ...READ,
-    fresh: 5,
-    read: 2,
-    lookedAt: null,
-    searchedAt: null,
-    endedAt: null,
-  };
-  const { fresh, again } = listedLook(look);
-  assert.deepEqual([fresh, again], [5, true]);
-  assert.equal(listedLook({ ...look, read: 0 }).again, false);
+void test("once the person used the list, the jobs are compared and not read", () => {
+  for (const goesOn of ["taken", "away"] as const)
+    assert.equal(nowOf({ ...READ, stage: "reading", goesOn }), "comparing");
+  assert.equal(nowOf({ ...READ, stage: "reading", goesOn: "more" }), "reading");
 });

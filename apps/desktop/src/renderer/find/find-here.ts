@@ -18,6 +18,8 @@ export type Refusal =
 
 /** The site a press asks a yes for, with the page on show, and what answers it. */
 export interface AsksSite extends Omit<Asks, "kind"> {
+  /** The search that is looked at again, whose list alone shows the card. */
+  readonly search: string | undefined;
   /** Hears the AI the card named. */
   readonly onYes: (to: ShownAgent) => void;
   readonly onNo: () => void;
@@ -158,7 +160,11 @@ function useCard() {
     // Another card may stand there by now.
     if (now.current === card) setCard(undefined);
   }, [setCard]);
-  return { asked, setCard, leaves };
+  // The card of a look again waits at its list, which the start page says.
+  const leavesApp = useCallback(() => {
+    if (now.current?.ask.again !== true) setCard(undefined);
+  }, [setCard]);
+  return { asked, setCard, leaves, leavesApp };
 }
 
 /** Opens the page the open list was read from. */
@@ -181,6 +187,12 @@ interface Opens {
   readonly again?: string | undefined;
 }
 
+/** A press as it was made, with what it asks for. */
+interface Press extends Opens {
+  readonly pressing: boolean;
+  readonly asks?: () => Promise<LookHere>;
+}
+
 /** Why a press read nothing, with whether it was one on Look again. */
 const refusedBy = (why: Refusal, { again }: Opens): Refusal =>
   why.kind === "refused" ? { ...why, again: again !== undefined } : why;
@@ -189,8 +201,8 @@ const refusedBy = (why: Refusal, { again }: Opens): Refusal =>
 function usePressing() {
   const address = use(PageAddressContext);
   /** The last press, with what it opens. */
-  const [last, setLast] = useState<Opens & { readonly pressing: boolean }>({ pressing: false });
-  const { asked, setCard, leaves } = useCard();
+  const [last, setLast] = useState<Press>({ pressing: false });
+  const { asked, setCard, leaves, leavesApp } = useCard();
   const [refusal, setRefusal] = useState<Refusal>();
   const inFlight = useRef(false);
   /** How often the person left a page. */
@@ -204,18 +216,18 @@ function usePressing() {
       (where) => {
         lefts.current += 1;
         if (where === "browser") void leaves();
-        else setCard(undefined);
+        else leavesApp();
         // That they left the page is what it says, so it stands while the next one comes.
         setRefusal((now) => (where === "browser" && leftPage(now) ? now : undefined));
       },
-      [leaves, setCard],
+      [leaves, leavesApp],
     ),
   );
   const run = useCallback(
     async (from: string, asks: () => Promise<LookHere>, opens: Opens = {}) => {
       if (inFlight.current) return;
       inFlight.current = true;
-      setLast({ ...opens, pressing: true });
+      setLast({ ...opens, asks, pressing: true });
       clear();
       const before = lefts.current;
       // The person may have gone to another page while this one was read.
@@ -235,14 +247,14 @@ function usePressing() {
         if (result.kind === "looking") {
           if (stays().route) address.go(lookHash(result.search));
         } else if (result.kind !== "ask") refuses(refusedBy(result, opens));
-        else if (shownHere(result, stays()))
+        else if (opens.again !== undefined || shownHere(result, stays()))
           setCard({ ask: { ...ask, page: result.page }, about: result, from });
       } catch (error) {
         window.reportError(error);
         refuses({ kind: "failed" });
       } finally {
         inFlight.current = false;
-        setLast({ ...opens, pressing: false });
+        setLast({ ...opens, asks, pressing: false });
       }
     },
     [address, clear, setCard],
@@ -265,6 +277,7 @@ function useAsks({ asked, run, clear }: Pick<Pressing, "asked" | "run" | "clear"
     const others = { ...ask, page: null, skip: [...skip, ...(page === null ? [] : [page])] };
     return {
       ...about,
+      search: opens.again,
       onYes: (to) => void run(from, () => yes(to), opens),
       onNo: () => {
         if (ask.again) void run(from, () => Promise.resolve(others), opens);
@@ -307,11 +320,28 @@ export function useFindHere() {
     [address, run],
   );
   const retry = useCallback(() => {
-    if (last.again === undefined) press();
-    else lookAgain(last.again);
-  }, [last, press, lookAgain]);
+    const { asks: asksFor, opening, again } = last;
+    if (asksFor === undefined) return;
+    // The page they pressed for, and never the one on show in its place. A yes was for one card.
+    const same = async () => ({ ...(await asksFor()), agreed: null });
+    void run(address.current(), same, { opening, again });
+  }, [address, last, run]);
   const asks = useAsks({ asked, run, clear });
   const dismiss = clear;
-  const at = { ...(last.pressing ? last : { pressing: false }), refusal, asks };
-  return { ...at, press, more, openList, lookAt, lookAgain, retry, dismiss };
+  const { pressing } = last;
+  const [opening, again] = pressing ? [last.opening, last.again] : [];
+  return {
+    pressing,
+    opening,
+    again,
+    refusal,
+    asks,
+    press,
+    more,
+    openList,
+    lookAt,
+    lookAgain,
+    retry,
+    dismiss,
+  };
 }
