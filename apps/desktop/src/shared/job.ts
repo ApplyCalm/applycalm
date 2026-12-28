@@ -282,6 +282,8 @@ export const FeedEventSchema = Schema.Union([
     ashby: Schema.optionalKey(Schema.Literal(true)),
     /** The person took back their yes in Settings and asked for the card again. */
     again: Schema.optionalKey(Schema.Literal(true)),
+    /** On a copy's card, they took back their yes to the site for the one it came from. */
+    takenBack: Schema.optionalKey(Schema.Literal(true)),
     /** Whether a page the agent read for the job led to this site. Older cards say nothing. */
     linked: Schema.optionalKey(Schema.Boolean),
     ...at,

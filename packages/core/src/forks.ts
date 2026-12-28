@@ -12,7 +12,14 @@ import { suggestedAt } from "./message-reads.ts";
 import { countedRuns, cvStep } from "./page-waits.ts";
 import { closedBeforeApplying } from "./postings.ts";
 import { givenAnswers } from "./questions.ts";
-import { append, changeStatus, leftUndone, runsOf, type StoredRun } from "./runs.ts";
+import {
+  append,
+  changeStatus,
+  confirmedHosts,
+  leftUndone,
+  runsOf,
+  type StoredRun,
+} from "./runs.ts";
 import { renameApplication } from "./threads.ts";
 import { answersText } from "./tracking.ts";
 
@@ -87,7 +94,8 @@ const originOf = (id: number) =>
 /** The site card a fork of application `id` would wait on, or null when it would ask about none. */
 export const siteFor = (id: number) =>
   Effect.gen(function* () {
-    const card = siteCard(yield* runsOf(id), yield* originOf(id), yield* now).at(-1);
+    const way = { ...(yield* originOf(id)), confirmed: yield* confirmedHosts(id) };
+    const card = siteCard(yield* runsOf(id), way, yield* now).at(-1);
     return card?.kind === "site" ? card : null;
   });
 
@@ -182,7 +190,7 @@ export const forkWith = <E>(
     const forking = Effect.gen(function* () {
       const { route, address, name, ...own } = yield* originOf(id);
       const suggested = (yield* suggestedAt(id)) !== undefined;
-      const way = { route, address, suggested };
+      const way = { route, address, suggested, confirmed: yield* confirmedHosts(id) };
       const { events, numbers } = forkFeed(yield* runsOf(id), way, yield* now);
       const fork = yield* addApplication({ ...own, status: "needs_you" });
       yield* copyRow(id, fork);

@@ -207,6 +207,7 @@ void test("a look at another application keeps no call, and the open page hears 
 void test("a site card keeps whether the job's page or a link the agent read led there", async () => {
   for (const [host, named, linked] of [
     ["orchard-lane.example", [], true],
+    ["www.orchard-lane.example", [], true],
     ["forms.example", ["forms.example"], true],
     ["orchard-lane-careers.example", ["forms.example"], false],
   ] as const) {

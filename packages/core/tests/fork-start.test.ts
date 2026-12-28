@@ -2,6 +2,7 @@
 // 2026-12-25), and where they set messages aside with "Edit from here".
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { Effect } from "effect";
 import { listApplications } from "../src/applications.ts";
 import { noteLinked } from "../src/asked-link.ts";
 import { shownMessages, toldAfterSite } from "../src/attachments.ts";
@@ -12,7 +13,16 @@ import { markSuggested } from "../src/message-reads.ts";
 import { rewindTo } from "../src/message-rewind.ts";
 import { keepMessage, takeMessages, toldMessages } from "../src/messages.ts";
 import { handOffPortal, keepSiteAnswer } from "../src/portal.ts";
-import { addRunEvent, askSite, confirmedHosts, endRun, runsOf, startRun } from "../src/runs.ts";
+import {
+  addRunEvent,
+  askSite,
+  confirmedHosts,
+  endRun,
+  listConfirmedSites,
+  revokeConfirmedSite,
+  runsOf,
+  startRun,
+} from "../src/runs.ts";
 import { waitsForHandBack } from "../src/fill.ts";
 import {
   approve,
@@ -115,6 +125,30 @@ void test("a fork keeps whether a page led to the site, and that the agent found
     await yes(folder, made);
     await approve(folder, made, [0]);
     assert.deepEqual(await cameBy(folder, await fork(folder, made)), [true, false], "a fork's too");
+  }));
+
+/** What the site card of `made` says of a yes that was taken back, and of a page that led there. */
+const siteFacts = async (folder: string, made: number) =>
+  (await siteOf(folder, made)).flatMap((event) =>
+    event.kind === "site" ? [[event.takenBack, event.linked, event.again]] : [],
+  );
+
+void test("a fork says that the yes to its site was taken back, and so does a fork of it", () =>
+  inFolder(async (folder) => {
+    const id = await tailored(folder);
+    assert.deepEqual(await siteFacts(folder, await fork(folder, id)), [
+      [undefined, undefined, undefined],
+    ]);
+    const takesBack = Effect.gen(function* () {
+      for (const site of yield* listConfirmedSites) yield* revokeConfirmedSite(site.id);
+    });
+    await inStore(folder, takesBack);
+    const made = await fork(folder, id);
+    // Asked anew and not again, as a yes to it starts the work of any other fork.
+    assert.deepEqual(await siteFacts(folder, made), [[true, undefined, undefined]]);
+    assert.deepEqual(await siteFacts(folder, await fork(folder, made)), [
+      [true, undefined, undefined],
+    ]);
   }));
 
 void test("a fork of a job an agent suggested is none the person chose either", () =>

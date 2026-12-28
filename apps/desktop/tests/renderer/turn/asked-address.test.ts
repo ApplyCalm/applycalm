@@ -45,6 +45,25 @@ void test("a site whose yes was taken back, and an older card, say so", () => {
   assert.deepEqual(asked([older])?.doubts, ["notKnown"]);
 });
 
+void test("a site the person refused in any earlier card says so when it comes back", () => {
+  const no: FeedEvent = { kind: "siteAnswer", confirmed: false, at: at(6) };
+  const yes: FeedEvent = { ...no, confirmed: true };
+  const other = { ...ask, domain: "other.example", address: "https://other.example", at: at(8) };
+  const back = { ...ask, at: at(9) };
+  assert.deepEqual(asked([ask, no, back])?.doubts, ["refused"]);
+  assert.deepEqual(asked([ask, no, other, yes, back])?.doubts, ["refused"], "not only the last");
+  assert.deepEqual(asked([ask, no, { ...back, domain: `www.${HOST}` }])?.doubts, ["refused"]);
+  assert.deepEqual(asked([ask, no, other])?.doubts, ["noName"], "another site was not refused");
+  assert.deepEqual(asked([ask, yes, back])?.doubts, []);
+});
+
+void test("a job board the person fills themselves was not called another employer's site", () => {
+  const no: FeedEvent = { kind: "siteAnswer", confirmed: false, at: at(6) };
+  const back = { ...ask, at: at(9) };
+  assert.deepEqual(asked([{ ...ask, board: true }, no, back])?.doubts, []);
+  assert.deepEqual(asked([{ ...ask, framed: true }, no, back])?.doubts, []);
+});
+
 void test("a job board, a portal and a frame each keep a card of their own", () => {
   assert.equal(asked([{ ...ask, board: true }])?.kind, "board");
   assert.equal(asked([{ ...ask, portal: true }])?.kind, "portal");
