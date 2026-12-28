@@ -15,8 +15,10 @@ import type { SettingsState } from "../use-settings.ts";
 import { coversList, FindHereContext } from "./find-here.ts";
 import { lookHash } from "./find-route.ts";
 import { answersTo, foundList, type FoundList, newIn } from "./found-list.ts";
+import { FollowedWait } from "./FollowedAsk.tsx";
 import { FoundPages } from "./FoundPages.tsx";
 import { JobGroup, LeftOut, type RowActions } from "./JobRows.tsx";
+import { useFollow } from "./JustFollowed.tsx";
 import { JustRefused } from "./JustRefused.tsx";
 import { type LookActions, useLookActions } from "./look-actions.ts";
 import { ListStopped, MoreJobs } from "./ListEnd.tsx";
@@ -192,6 +194,7 @@ function Says({ look, list, state, actions, gave, toJobs }: SaysProps) {
       <ListStopped look={look} openPage={actions.openPage} />
       {ended && unjudged > 0 ? <Unjudged list={list} actions={actions} /> : null}
       {gave === undefined ? null : <NewJobs {...gave} onSee={toJobs} />}
+      <FollowedWait look={look} />
       {question === undefined ? null : (
         <Question key={question.label} fact={question} answer={actions.answer} />
       )}
@@ -266,6 +269,42 @@ function useNo({ jobs }: Look, actions: LookActions, list: RefObject<HTMLElement
   return { sayNo, says };
 }
 
+/** What the buttons of the rows do, the lines that say what came of them, and what went wrong. */
+function useRows(
+  look: Look,
+  actions: LookActions,
+  {
+    groups,
+    ...ticks
+  }: Pick<RowActions, "chosen" | "tick"> & {
+    readonly groups: RefObject<HTMLElement | null>;
+  },
+) {
+  const { t } = useTranslation();
+  const { sayNo, says } = useNo(look, actions, groups);
+  const following = useFollow(look, (job) => {
+    const list = groups.current;
+    if (list === null) return;
+    if (job === undefined) list.focus({ preventScroll: true });
+    else focusRow(list, job);
+  });
+  const { openJob } = actions;
+  const { follow } = following;
+  const rows: RowActions = { ...ticks, openJob, sayNo, follow, marked: newIn(look).marked };
+  return {
+    rows,
+    says: (
+      <>
+        {says}
+        {following.says}
+      </>
+    ),
+    trouble: following.failed ? (
+      <SaveNotice onDismiss={following.dismiss}>{t("employers.followFailed")}</SaveNotice>
+    ) : null,
+  };
+}
+
 interface LookPaneProps {
   readonly look: Look;
   readonly state: SettingsState;
@@ -292,12 +331,12 @@ export function LookPane({ look, state, cover }: LookPaneProps) {
   }, [asks, cover]);
   const gave = look.stage === "reading" ? undefined : gaveJobs(look);
   const { scroller, groups, toJobs } = useInView(look);
-  const { sayNo, says } = useNo(look, actions, groups);
-  const rows = { chosen, tick, openJob: actions.openJob, sayNo, marked: newIn(look).marked };
+  const { rows, says, trouble } = useRows(look, actions, { chosen, tick, groups });
   return (
     <>
       <LookHead look={look} list={list} actions={actions} />
       <Trouble actions={actions} />
+      {trouble}
       <SearchWaits search={look.id} />
       <div
         ref={scroller}

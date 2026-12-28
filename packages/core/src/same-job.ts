@@ -50,13 +50,16 @@ function companyOf(text: string): readonly string[] {
 const begins = (words: readonly string[], other: readonly string[]) =>
   words.every((word, at) => word === other[at]);
 
-/** The title and the company as every site writes them, or nothing where a list lacks one of them. */
+/**
+ * The title and the company as every site writes them, or nothing where a list lacks one of them. The
+ * address of a public list writes a company as one word, as "kestrelmaps".
+ */
 export function nameOf({
   title,
   company,
 }: Pick<NamedJob, "title" | "company">): string | undefined {
   const [role, by] = [wordsOf(title), companyOf(company)];
-  return role.length === 0 || by.length === 0 ? undefined : `${role.join(" ")}\n${by.join(" ")}`;
+  return role.length === 0 || by.length === 0 ? undefined : `${role.join(" ")}\n${by.join("")}`;
 }
 
 // A mark that ends a place's name. A dash or an apostrophe between two letters stands inside one, as

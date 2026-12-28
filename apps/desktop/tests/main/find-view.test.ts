@@ -15,6 +15,7 @@ const READ = {
   fresh: 0,
   read: 1,
   missed: 0,
+  follows: false,
 } as const;
 const SEARCHED = { ...READ, found: 0, searched: true } as const;
 

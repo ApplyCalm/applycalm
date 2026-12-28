@@ -176,10 +176,10 @@ export function LookNotice(props: NoticeProps) {
         </p>
         <PagesLeft look={look} />
         <div className="mt-2 flex flex-wrap gap-2 *:mt-0">
-          {unjudged > 0 || look.againOf === null ? (
+          {unjudged > 0 || (look.againOf === null && !look.follows) ? (
             <TryAgain actions={actions} unjudged={unjudged} />
           ) : null}
-          {look.againOf === null ? null : <AgainButton look={look} />}
+          {look.againOf === null && !look.follows ? null : <AgainButton look={look} />}
         </div>
       </Notice>
     );
@@ -193,7 +193,11 @@ export function LookNotice(props: NoticeProps) {
         iconClass="text-ink-muted"
         title={t("findJobs.state.nothingNewTitle")}
       >
-        <p className="text-small text-ink-muted">{t("findJobs.state.nothingNew")}</p>
+        <p className="text-small text-ink-muted">
+          {look.follows && look.page === null
+            ? t("findFollowed.allThere")
+            : t("findJobs.state.nothingNew")}
+        </p>
       </Notice>
     );
   return out.length > 0 && out.length === look.jobs.length ? (

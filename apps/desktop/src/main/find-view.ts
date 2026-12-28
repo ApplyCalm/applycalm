@@ -4,6 +4,7 @@ import { ASKS, type listLooks, type lookOf } from "@applycalm/core/job-looks";
 import type { Effect } from "effect";
 import { listedStatus } from "./listed-status.ts";
 import { type ListedLook, type Look, parseLook } from "../shared/find-jobs.ts";
+import type { FollowState } from "../shared/scout.ts";
 import type { LookNow, SavedSearch } from "../shared/searches.ts";
 
 type Stored = Effect.Success<ReturnType<typeof lookOf>>;
@@ -52,7 +53,8 @@ export const listedLook = (look: Listed): ListedLook => {
   const site = siteOf(pageUrl);
   const counts = { jobs, fresh, pages, read, missed };
   const early = endedEarly(look) || (look.stage === "done" && look.goesOn === "taken");
-  return { id: String(id), name, now: nowOf(look), early, site, lookedAt, ...counts };
+  const { follows } = look;
+  return { id: String(id), name, now: nowOf(look), early, site, lookedAt, follows, ...counts };
 };
 
 /** What the sidebar says of a search's look, or null for a search with none. */
@@ -74,8 +76,15 @@ function sitesOf({ address, places }: Pick<Stored["jobs"][number], "address" | "
   return all.filter(({ site }, at) => all.findIndex((each) => each.site === site) === at);
 }
 
-/** The look as the page draws it, with the provider it `asks` a yes for, if any. */
-export const shownLook = (look: Stored, asks: Look["provider"]): Look | null => {
+/**
+ * The look as the page draws it, with the provider it `asks` a yes for, if any. `employerAt` tells
+ * whether the employer at the addresses of a job can be followed, or is.
+ */
+export const shownLook = (
+  look: Stored,
+  asks: Look["provider"],
+  employerAt: (addresses: readonly string[]) => FollowState,
+): Look | null => {
   const { pageUrl, id, jobs, pages, problem, ...rest } = look;
   const site = siteOf(pageUrl);
   return parseLook({
@@ -105,6 +114,7 @@ export const shownLook = (look: Stored, asks: Look["provider"]): Look | null => 
       ...job,
       came: came && listedStatus(came),
       sites: sitesOf({ address: job.address, places }),
+      employer: employerAt([job.address, ...places.map(({ address }) => address)]),
       id: String(job.id),
       cv: cv === null ? null : String(cv),
       application: application === null ? null : String(application),

@@ -143,6 +143,7 @@ function useRefusalWords(refusal: Refusal | undefined): string | undefined {
     away: refusal.again ? t("findAgain.away") : t("findPages.away"),
     noWords: t("findPages.noWords"),
     agentChanged: t("findPages.agentChanged"),
+    nothingNew: t("findFollowed.nothingNew"),
   };
   return words[refusal.why];
 }

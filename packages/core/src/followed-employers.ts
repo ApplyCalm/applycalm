@@ -40,6 +40,8 @@ export interface FoundJob {
   readonly job: string;
   readonly title: string;
   readonly place: string;
+  /** What the list says of the job beside those, where it says more. */
+  readonly words?: string;
 }
 
 const HOUR = 60 * 60 * 1000;
@@ -103,6 +105,36 @@ const newJobs = Effect.gen(function* () {
     `,
   });
   return yield* list();
+});
+
+const NewPosting = Schema.Struct({
+  employer: Schema.Int,
+  system: JobSystem,
+  board: Schema.String,
+  name: Schema.String,
+  /** The words that limit the employer's jobs. */
+  limit: Schema.String,
+  job: Schema.String,
+  title: Schema.String,
+  place: Schema.String,
+  words: Schema.String,
+});
+export type NewPosting = typeof NewPosting.Type;
+
+/** The new jobs the person's words ask for, with whose each is and what its list says of it. */
+export const newPostings = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  const list = SqlSchema.findAll({
+    Request: Schema.Void,
+    Result: NewPosting,
+    execute: () => sql`
+      SELECT e.id AS employer, e.system, e.board, e.name, e.words AS "limit",
+        j.job, j.title, j.place, j.words
+      FROM employer_jobs j JOIN followed_employers e ON e.id = j.employer_id
+      WHERE j.state = 'new' AND j.listed = 1 ORDER BY j.found_at DESC, j.id DESC
+    `,
+  });
+  return (yield* list()).filter((posting) => matchesWords(posting, posting.limit));
 });
 
 /** Every employer with its new jobs the words ask for, and how many the words leave out. */
@@ -200,12 +232,14 @@ export const keepJobs = (id: number, jobs: readonly FoundJob[]) =>
       const now = yield* Clock.currentTimeMillis;
       const state = employer.readAt === null ? "known" : "new";
       yield* sql`UPDATE employer_jobs SET listed = 0 WHERE employer_id = ${id}`;
-      for (const { job, title, place } of jobs) {
-        const row = { employer_id: id, job, title, place, found_at: isoAt(now), state };
+      for (const { job, title, place, words: said = "" } of jobs) {
+        const words = state === "new" ? said : "";
+        const row = { employer_id: id, job, title, place, words, found_at: isoAt(now), state };
         yield* sql`
           INSERT INTO employer_jobs ${sql.insert(row)}
           ON CONFLICT (employer_id, job)
-          DO UPDATE SET title = excluded.title, place = excluded.place, listed = 1
+          DO UPDATE SET title = excluded.title, place = excluded.place, listed = 1,
+            words = CASE state WHEN 'new' THEN excluded.words ELSE '' END
         `;
       }
       const read = { read_at: isoAt(now), due_at: isoAt(now + DAY), failed: 0, problem: null };
@@ -271,4 +305,56 @@ export const putJobBack = (id: number) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     yield* sql`UPDATE employer_jobs SET state = 'new' WHERE id = ${id} AND state = 'started'`;
+  });
+
+/** A job by its employer's place on a system and its id there. */
+export interface JobAt extends Pick<Employer, "system" | "board"> {
+  readonly job: string;
+}
+
+const jobIdAt = ({ system, board, job }: JobAt) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const find = SqlSchema.findOneOption({
+      Request: Schema.Void,
+      Result: Schema.Struct({ id: Schema.Int }),
+      execute: () => sql`
+        SELECT j.id FROM employer_jobs j JOIN followed_employers e ON e.id = j.employer_id
+        WHERE e.system = ${system} AND e.board = ${board} AND j.job = ${job}
+      `,
+    });
+    return Option.getOrUndefined(yield* find())?.id;
+  });
+
+/** Where job `id` is, or undefined once its employer is followed no more. */
+export const jobPlace = (id: number) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const find = SqlSchema.findOneOption({
+      Request: Schema.Int,
+      Result: Schema.Struct({ system: JobSystem, board: Schema.String, job: Schema.String }),
+      execute: (key) => sql`
+        SELECT e.system, e.board, j.job
+        FROM employer_jobs j JOIN followed_employers e ON e.id = j.employer_id WHERE j.id = ${key}
+      `,
+    });
+    return Option.getOrUndefined(yield* find(id));
+  });
+
+/**
+ * Notes that the person said no to the job at `at` in a list, took that back, or started it there.
+ * Answers whether an employer they follow has it, as a job of any other is on no page of theirs.
+ */
+export const noteJob = (at: JobAt, what: "no" | "undone" | "started") =>
+  Effect.gen(function* () {
+    const id = yield* jobIdAt(at);
+    if (id === undefined) return false;
+    const [from, to] = {
+      no: ["new", "dismissed"],
+      undone: ["dismissed", "new"],
+      started: ["new", "started"],
+    }[what];
+    const sql = yield* SqlClient.SqlClient;
+    yield* sql`UPDATE employer_jobs SET state = ${to} WHERE id = ${id} AND state = ${from}`;
+    return true;
   });

@@ -1,0 +1,157 @@
+// The new jobs of followed employers, put through the two turns of a look (ARCHITECTURE §6.6). The
+// app has them from the employers' public lists, so no page is opened, and each stands in the list
+// whether or not the AI names it.
+import {
+  beginFollowed,
+  countMore,
+  ensureFollowedLook,
+  keepFacts,
+} from "@applycalm/core/followed-looks";
+import { keepJobs } from "@applycalm/core/found-jobs";
+import { lookOf, type ReadJob } from "@applycalm/core/job-looks";
+import type { LookHere, LookStarted } from "../shared/find-jobs.ts";
+import type { FindFlowOptions } from "./find-flow.ts";
+import { refused } from "./find-here.ts";
+import { endOf, type Rest } from "./find-steps.ts";
+import { type ListText, readingTurn } from "./find-turns.ts";
+import { followedJobs } from "./followed-jobs.ts";
+import { stillShown } from "./stand-in.ts";
+
+/** About as much as one turn is given of a page (listed-page.ts). */
+const TEXT_MAX = 60_000;
+/** How many questions about the postings one press asks. */
+const ASKED_MAX = 3;
+
+/** `jobs` as the agent reads a list, each with the number of its link. */
+export function listTextOf(jobs: readonly ReadJob[]): ListText {
+  const at = (link: number) => jobs[link - 1];
+  return {
+    text: jobs
+      .map(({ words }, index) => `- [${String(index + 1)}] ${words.replaceAll("\n", "\n  ")}`)
+      .join("\n"),
+    cut: false,
+    address: (link) => at(link)?.address,
+    wordsOf: (links) =>
+      new Map(
+        links.flatMap((link) => {
+          const words = at(link)?.words;
+          return words === undefined ? [] : [[link, words] as const];
+        }),
+      ),
+  };
+}
+
+/** `jobs` in parts that one turn can read. */
+export function inParts(
+  jobs: readonly ReadJob[],
+  most = TEXT_MAX,
+): readonly (readonly ReadJob[])[] {
+  const parts: ReadJob[][] = [];
+  let room = 0;
+  for (const job of jobs) {
+    // The number, the dash and the lines' indents.
+    const size = job.words.length + 20;
+    const part = parts.at(-1);
+    if (part === undefined || size > room) {
+      parts.push([job]);
+      room = most - size;
+    } else {
+      part.push(job);
+      room -= size;
+    }
+  }
+  return parts;
+}
+
+type Options = Omit<FindFlowOptions, "page">;
+
+/** Has the AI read what each of `jobs` says, and then compares them. */
+function comparesJobs(
+  options: Options,
+  search: number,
+  jobs: readonly ReadJob[],
+  judges: Rest,
+): Rest {
+  const { workspace, changed } = options;
+  const reads =
+    (parts: readonly (readonly ReadJob[])[], asked: number): Rest =>
+    async (how) => {
+      const [part, ...rest] = parts;
+      const [first] = part ?? [];
+      if (part === undefined || first === undefined) return judges(how);
+      const look = await workspace(lookOf(search));
+      const list = { address: first.address, title: look.name, page: listTextOf(part) };
+      const turned = await readingTurn(options, list, look, how);
+      // They are in the list without its answer, and the comparison reads their words too.
+      if (turned.kind === "nothing") return reads(rest, asked)(how);
+      if (turned.kind !== "found")
+        return endOf(turned, { rest: reads(parts, asked), stage: "judging" });
+      const { jobs: read, questions } = turned.found;
+      const most = ASKED_MAX - asked;
+      const more = await workspace(keepFacts(search, { jobs: read, questions, most }));
+      changed();
+      return reads(rest, asked + more)(how);
+    };
+  return reads(inParts(jobs), 0);
+}
+
+type Followed = NonNullable<LookHere["followed"]>;
+type Begins = { readonly kind: "begins"; readonly search: number; readonly rest: Rest };
+
+/** The new jobs of the employers the person chose, unless the AI is another than they were told. */
+async function chosen(options: Options, { employers, to }: Followed) {
+  if (!stillShown(options.agentOf(undefined), to)) return refused("agentChanged");
+  const { toCompare } = followedJobs(options.workspace, options.standIn);
+  return { jobs: await toCompare(employers.map(Number)) };
+}
+
+/** Puts them in their list, and gives what is left to do from there on. */
+export async function beginsFollowed(
+  options: Options,
+  { wishes, followed }: { readonly wishes: readonly string[]; readonly followed: Followed },
+  judgesIn: (search: number) => Rest,
+): Promise<LookStarted | Begins> {
+  const { workspace } = options;
+  const chose = await chosen(options, followed);
+  if ("kind" in chose) return chose;
+  if (chose.jobs.length === 0) return refused("nothingNew");
+  const search = await workspace(ensureFollowedLook(followed.name, wishes));
+  const found = await workspace(beginFollowed(search, chose.jobs));
+  // One that joined a job they said no to or started is that job on the employers' page too.
+  await followedJobs(workspace, options.standIn).settles(search);
+  const compares = comparesJobs(options, search, found === 0 ? [] : chose.jobs, judgesIn(search));
+  const rest: Rest = async (how) => {
+    const ended = await compares(how);
+    return found === 0 && ended.stage === "done" ? { stage: "done", problem: "nothingNew" } : ended;
+  };
+  return { kind: "begins", search, rest };
+}
+
+/**
+ * Puts those `ask` names, if it names any, in the list whose pages are looked at again, and gives what
+ * compares them with the new jobs of those pages.
+ */
+export async function joinsFollowed(
+  options: Options,
+  ask: LookHere,
+  judges: Rest,
+): Promise<LookStarted | { readonly judges: Rest }> {
+  const { workspace, changed } = options;
+  if (ask.followed === undefined) return { judges };
+  const search = Number(ask.search);
+  const chose = await chosen(options, ask.followed);
+  if ("kind" in chose) return chose;
+  const { jobs } = chose;
+  const found = await workspace(keepJobs(search, jobs));
+  await followedJobs(workspace, options.standIn).settles(search);
+  if (found === 0) return { judges };
+  changed();
+  const compares = comparesJobs(options, search, jobs, judges);
+  return {
+    judges: async (how) => {
+      // Its first page counted from none.
+      await workspace(countMore(search, found));
+      return compares(how);
+    },
+  };
+}

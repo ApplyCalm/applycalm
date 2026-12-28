@@ -81,9 +81,17 @@ interface Read {
 /** What the look does now, or what it read, in a line under its name. */
 function statusWords(t: TFunction, look: Look, unjudged: number, { locale, now }: Read) {
   const { stage, site: host, elsewhere, jobs, total, goesOn, pagesRead } = look;
-  const { againAt, againOf, lookedAt } = look;
+  const { againAt, againOf, lookedAt, follows } = look;
   if (stage === "searching") return t("findPages.searching");
-  if (host === null) return undefined;
+  if (stage === "judging")
+    return t("findJobs.look.judging", { count: unjudged, n: count(unjudged, locale) });
+  const n = count(jobs.length, locale);
+  const looked = lookedAt === null ? undefined : whenWords(t, new Date(lookedAt), now, locale).when;
+  // A list with no page read has its jobs from the employers' own lists.
+  if (host === null)
+    return follows && looked !== undefined
+      ? t("findAgain.jobsLooked", { count: jobs.length, n, when: looked })
+      : undefined;
   const site = isolated(host);
   if (stage === "reading" && againAt !== null && againOf !== null && (goesOn ?? "more") === "more")
     return againOf === 1
@@ -95,15 +103,10 @@ function statusWords(t: TFunction, look: Look, unjudged: number, { locale, now }
     return pagesRead > 1
       ? t("findJobs.look.readingNext", { site })
       : t("findJobs.look.readingMore", { site });
-  if (stage === "judging")
-    return t("findJobs.look.judging", { count: unjudged, n: count(unjudged, locale) });
   if (jobs.length === 0) return site;
   const read = jobs.length;
-  const n = count(read, locale);
-  if (elsewhere && lookedAt !== null) {
-    const { when } = whenWords(t, new Date(lookedAt), now, locale);
-    return t("findAgain.jobsLooked", { count: read, n, when });
-  }
+  if (elsewhere && looked !== undefined)
+    return t("findAgain.jobsLooked", { count: read, n, when: looked });
   return total === null || total <= read
     ? t("findJobs.look.read", { count: read, n, site })
     : t("findJobs.look.readOf", { count: read, n, site, total: count(total, locale) });
@@ -277,7 +280,7 @@ export function LookHead({ look, list, actions }: LookHeadProps) {
       {t("findJobs.look.stop")}
     </Button>
   );
-  const again = canLookAgain(look) ? <AgainButton look={look} /> : undefined;
+  const again = look.follows || canLookAgain(look) ? <AgainButton look={look} /> : undefined;
   return (
     <div className="flex shrink-0 flex-col gap-2 border-b border-line pb-3">
       <ListHeader title={look.name} search={look.id} end={working || opening ? stop : again} />

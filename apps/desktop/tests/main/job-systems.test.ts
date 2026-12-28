@@ -3,7 +3,7 @@
 // each system documents (AGENTS.md, rule 8).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { boardAt, feedOf, jobPage, jobsIn, nameOf } from "../../src/main/job-systems.ts";
+import { boardAt, feedOf, jobAt, jobPage, jobsIn, nameOf } from "../../src/main/job-systems.ts";
 
 const ORCHARD = { system: "greenhouse", board: "orchardlane" } as const;
 const MILLPOND = { system: "lever", board: "millpond" } as const;
@@ -106,7 +106,7 @@ void test("Lever's jobs must be on the employer's own page of Lever", () => {
     leverJob("0f3a-4", "javascript:alert(1)"),
   ];
   assert.deepEqual(jobsIn(MILLPOND, JSON.stringify(feed)), [
-    { job: "0f3a-1", title: "Orchard Keeper", place: "York" },
+    { job: "0f3a-1", title: "Orchard Keeper", place: "York", words: "Trees" },
   ]);
 });
 
@@ -161,4 +161,58 @@ void test("an employer reads by its board's name until the person has a better o
   assert.equal(nameOf({ system: "lever", board: "mill-pond_group" }), "Mill Pond Group");
   assert.equal(nameOf(KESTREL), "Kestrel Maps");
   assert.equal(nameOf({ system: "ashby", board: "UI labs" }), "UI labs");
+});
+
+void test("a job's page or form names the job, and a list or a page elsewhere names none", () => {
+  for (const [address, job] of [
+    [
+      "https://job-boards.greenhouse.io/OrchardLane/jobs/4011?gh_src=x",
+      { ...ORCHARD, job: "4011" },
+    ],
+    ["https://jobs.lever.co/millpond/0f3a-1/apply", { ...MILLPOND, job: "0f3a-1" }],
+  ] as const) {
+    const at = jobAt(address);
+    assert.deepEqual(at && { ...at, board: at.board.toLowerCase() }, job, address);
+  }
+  for (const address of [
+    "https://boards.greenhouse.io/orchardlane",
+    "https://boards.greenhouse.io/embed/job_app?for=orchardlane&token=4011",
+    "https://jobs.lever.co/millpond",
+    "https://jobs.lever.co/millpond/a.b",
+    "https://www.linkedin.com/jobs/view/4011",
+  ])
+    assert.equal(jobAt(address), undefined, address);
+});
+
+void test("Lever's list gives what a job asks for before what it says of the employer", () => {
+  const job = {
+    ...leverJob("0f3a-1", "https://jobs.lever.co/millpond/0f3a-1"),
+    categories: { location: "York", team: "Trees", commitment: "Full-time" },
+    workplaceType: "hybrid",
+    salaryRange: { currency: "GBP", interval: "per-year-salary", min: 32000, max: 38000.5 },
+    lists: [
+      { text: "You have", content: "<li>Two years of pruning</li><li>A licence &amp; a van</li>" },
+      { text: "Hidden", content: '<li style="display:none">a code word</li><script>x()</script>' },
+    ],
+    descriptionPlain: "Millpond grows\n\nfruit.",
+  };
+  assert.equal(
+    jobsIn(MILLPOND, JSON.stringify([job]))?.[0]?.words,
+    "Trees Full-time hybrid GBP 32,000 to 38,000.5 per year salary You have: Two years of pruning A licence & a van Hidden: Millpond grows fruit.",
+  );
+});
+
+void test("Ashby's list gives its description, and an odd one costs the job nothing", () => {
+  const jobs = [
+    ashbyJob("8c1d-1", {
+      employmentType: "FullTime",
+      workplaceType: "OnSite",
+      descriptionPlain: "Edits maps. ".repeat(600),
+    }),
+    ashbyJob("8c1d-2", { descriptionPlain: 7 }),
+  ];
+  const [first, second] = jobsIn(KESTREL, JSON.stringify({ jobs })) ?? [];
+  assert.equal(first?.words?.slice(0, 32), "Full Time On Site Edits maps. Ed");
+  assert.equal(first?.words?.length, 3000);
+  assert.deepEqual(second, { job: "8c1d-2", title: "Map Editor", place: "Remote" });
 });

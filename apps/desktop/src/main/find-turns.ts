@@ -1,5 +1,6 @@
 // The two turns of a look for jobs (ARCHITECTURE §6.6). The one that reads the page is told
 // nothing of the person but their wishes, and the one that judges the jobs has no browser.
+import type { ListedPage } from "@applycalm/browser-engine/listed-page";
 import { factsOf } from "@applycalm/core/job-groups";
 import type { JudgedJob, lookOf, ReadPage, toJudge } from "@applycalm/core/job-looks";
 import { cvsForAgent } from "@applycalm/core/fit";
@@ -10,10 +11,14 @@ import { Effect } from "effect";
 import type { Settings } from "../shared/settings.ts";
 import { type AgentTurnOptions, agentTurn } from "./cv-import-flow.ts";
 import { type ToolTurn, toolTurn } from "./cv-import-run.ts";
-import type { PageRead } from "./find-page.ts";
+import type { ListRead } from "./find-page.ts";
 import type { Agreed } from "./run-agent.ts";
 
-type Page = Exclude<PageRead, { readonly refused: unknown }>;
+/** A list as a turn reads it: its words with a number for each link, and where that leads. */
+export type ListText = Pick<ListedPage, "text" | "cut" | "address" | "wordsOf">;
+interface Page extends Pick<ListRead, "address" | "title"> {
+  readonly page: ListText;
+}
 type Stored = Effect.Success<ReturnType<typeof lookOf>>;
 type Jobs = Effect.Success<ReturnType<typeof toJudge>>;
 

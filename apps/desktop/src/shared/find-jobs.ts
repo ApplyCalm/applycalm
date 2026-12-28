@@ -7,7 +7,8 @@ import { Schema } from "effect";
 import { StatusSchema } from "./applications.ts";
 import { RefusedReasonSchema } from "./import.ts";
 import { ApplicationIdSchema } from "./job.ts";
-import { LookNowSchema, SearchIdSchema } from "./searches.ts";
+import { EMPLOYERS_MAX, EmployerIdSchema, FollowStateSchema } from "./scout.ts";
+import { LookNowSchema, SearchIdSchema, SearchNameSchema } from "./searches.ts";
 import { ShownAgentSchema } from "./shown-agent.ts";
 
 /** The most jobs one yes starts. */
@@ -59,6 +60,8 @@ const FoundJobSchema = Schema.Struct({
   no: Schema.Boolean,
   /** Whether it is new since they saw the list before its last look. */
   fresh: Schema.Boolean,
+  /** Whether its employer has a public list ApplyCalm can follow, or is followed. */
+  employer: FollowStateSchema,
   /** The sites it is on, each once, the first one with no id. */
   sites: Schema.Array(Schema.Struct({ place: Schema.NullOr(RowId), site: Schema.String })),
 });
@@ -144,6 +147,8 @@ const LookSchema = Schema.Struct({
   againOf: Schema.NullOr(Schema.Int),
   /** Whether its pages were found with other words than the person looks for now. */
   otherWords: Schema.Boolean,
+  /** Whether it takes the new jobs of the employers the person follows. */
+  follows: Schema.Boolean,
   pages: Schema.Array(ListedPageSchema),
   jobs: Schema.Array(FoundJobSchema),
 });
@@ -174,6 +179,8 @@ const ListedLookSchema = Schema.Struct({
   read: Schema.Int,
   missed: Schema.Int,
   pages: Schema.Int,
+  /** Whether it takes the new jobs of the employers the person follows. */
+  follows: Schema.Boolean,
 });
 export type ListedLook = typeof ListedLookSchema.Type;
 export const parseLooks = Schema.decodeUnknownSync(Schema.Array(ListedLookSchema));
@@ -223,6 +230,20 @@ export const LookHereSchema = Schema.Struct({
   again: Schema.Boolean,
   /** The pages of that whose site's card the person said no to just now. */
   skip: Schema.Array(RowId).check(Schema.isMaxLength(PAGES_AGAIN_MAX)),
+  /**
+   * The followed employers whose new jobs are compared, in the one list for them or with the pages
+   * of that list, the AI the person was told they go to, and what a new list is called.
+   */
+  followed: Schema.optionalKey(
+    Schema.Struct({
+      employers: Schema.Array(EmployerIdSchema).check(
+        Schema.isMinLength(1),
+        Schema.isMaxLength(EMPLOYERS_MAX),
+      ),
+      to: ShownAgentSchema,
+      name: SearchNameSchema,
+    }),
+  ),
 }).check(
   // A listed page is one of a search, and so is what is looked at again.
   Schema.makeFilter(({ search, page, again }) => (page === null && !again) || search !== null),
@@ -233,6 +254,7 @@ export type LookHere = typeof LookHereSchema.Type;
  * Why a page is not read, or for `noWords`, why the web is not searched. `otherPage`: it is not the
  * one whose next jobs the person asked for. `away`: they went to another while it opened or was read.
  * `cancelled`: they stopped that. `agentChanged`: the words would go to another AI than the page named.
+ * `nothingNew`: no followed employer has a new job by now.
  */
 const Refused = Schema.Literals([
   "noPage",
@@ -247,6 +269,7 @@ const Refused = Schema.Literals([
   "cancelled",
   "noWords",
   "agentChanged",
+  "nothingNew",
 ]);
 export type LookRefused = typeof Refused.Type;
 

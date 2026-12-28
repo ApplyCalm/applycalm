@@ -7,6 +7,7 @@ import {
   ExternalLink,
   RefreshCw,
   RotateCcw,
+  Scale,
   Trash2,
 } from "lucide-react";
 import { type ReactNode, use, useState } from "react";
@@ -23,6 +24,8 @@ import { useLocale } from "../i18n.ts";
 import { whenWords } from "../when-words.ts";
 import { FindHereContext } from "./find-here.ts";
 import { lookHash } from "./find-route.ts";
+import { waitingJobs } from "./followed-ask.ts";
+import { FollowedDialog } from "./FollowedDialog.tsx";
 import { Turning } from "./Turning.tsx";
 import { useLooks } from "./use-looks.ts";
 
@@ -64,7 +67,7 @@ function About({ look }: { readonly look: ListedLook }) {
   const locale = useLocale();
   const frame = useFrameData();
   const here = use(FindHereContext);
-  const { id, now, site, lookedAt, pages, read, missed, early } = look;
+  const { id, now, site, lookedAt, pages, read, missed, early, follows } = look;
   const needsYes = { icon: CircleAlert, tone: "text-attention", words: t("findJobs.needsYes") };
   const cut = { icon: CircleStop, tone: "text-ink-muted", words: t("findJobs.cutShort") };
   const works = here?.again === id || looksNow(look);
@@ -87,11 +90,13 @@ function About({ look }: { readonly look: ListedLook }) {
       ? t("findJobs.notYet")
       : t("findPages.toLookAt", { count: pages, n: count(pages, locale) });
   const looked =
-    site === null || when === undefined
-      ? none
-      : read > 1
-        ? t("findAgain.pagesLooked", { count: read, n: count(read, locale), when })
-        : t("findJobs.looked", { site: isolated(site), when });
+    follows && site === null && when !== undefined
+      ? t("findFollowed.looked", { when })
+      : site === null || when === undefined
+        ? none
+        : read > 1
+          ? t("findAgain.pagesLooked", { count: read, n: count(read, locale), when })
+          : t("findJobs.looked", { site: isolated(site), when });
   if (mark === undefined) return looked;
   return (
     <span className="flex items-center gap-1.5">
@@ -129,8 +134,9 @@ function JobCount({ look: { jobs, fresh } }: Pick<LookRowProps, "look">) {
 function RowPress({ look, onOpen }: Pick<LookRowProps, "look" | "onOpen">) {
   const { t } = useTranslation();
   const here = use(FindHereContext);
-  const { id, name, site, read } = look;
-  if (looksNow(look)) return null;
+  const { id, name, site, read, follows } = look;
+  // The row of the employers has the press that compares their new jobs.
+  if (looksNow(look) || (follows && read === 0)) return null;
   if (read > 0 && here !== undefined)
     return (
       <Button
@@ -179,20 +185,31 @@ function LookRow({ look, onOpen, onRemove }: LookRowProps) {
   );
 }
 
-/** The way to the employers the person follows, whose new jobs stand on a page of their own. */
-function EmployersRow() {
+/** The employers the person follows, and the press that compares their new jobs. */
+function EmployersRow({ onCompare }: { readonly onCompare: () => void }) {
   const { t } = useTranslation();
   const locale = useLocale();
   const { followed } = useFollowed();
   const many = followed !== undefined && "employers" in followed ? followed.employers.length : 0;
+  const waiting = waitingJobs(followed);
+  const employers = t("findJobs.employers", { count: many, n: count(many, locale) });
+  const wait =
+    waiting === 0
+      ? t("findFollowed.noneWait")
+      : t("findFollowed.toCompare", { count: waiting, n: count(waiting, locale) });
   return (
     <Row
       href={`#${EMPLOYERS_ROUTE}`}
       name={t("employers.title")}
-      about={
-        many === 0
-          ? t("findJobs.noEmployers")
-          : t("findJobs.employers", { count: many, n: count(many, locale) })
+      about={many === 0 ? t("findJobs.noEmployers") : [employers, wait].join(" · ")}
+      button={
+        waiting === 0 ? undefined : (
+          <div className="px-4 py-2">
+            <Button size="small" icon={Scale} aria-haspopup="dialog" onClick={onCompare}>
+              {t("findFollowed.press")}
+            </Button>
+          </div>
+        )
       }
     />
   );
@@ -222,6 +239,7 @@ export function SavedLooks({ settings }: { readonly settings: Settings }) {
   const { now, again } = useLooks();
   const { failed, open } = useListPage();
   const { searches } = useFrameData();
+  const [compares, setCompares] = useState(false);
   // The question of its folder's menu in the sidebar.
   const { ask, dialog } = useSearchActions(settings);
   const remove = (id: string, anchor: HTMLElement) => {
@@ -251,9 +269,10 @@ export function SavedLooks({ settings }: { readonly settings: Settings }) {
         {looks.map((look) => (
           <LookRow key={look.id} look={look} onOpen={open} onRemove={remove} />
         ))}
-        <EmployersRow />
+        <EmployersRow onCompare={() => setCompares(true)} />
       </ul>
       {dialog}
+      {compares ? <FollowedDialog agent={settings} onClose={() => setCompares(false)} /> : null}
     </section>
   );
 }

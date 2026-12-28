@@ -25,8 +25,8 @@ function hides(name: string, attributes: string): boolean {
   });
 }
 
-/** The words `page` shows, in lower case, without its tags and what it keeps hidden. */
-function wordsShown(page: string): string {
+/** The text `page` shows, without its tags and what it keeps hidden. */
+function textShown(page: string): string {
   const [first = "", ...parts] = page.replaceAll(SKIPPED, "").split("<");
   const shown = [first];
   // The hidden element being read, and how many of its name are open, itself among them.
@@ -49,9 +49,19 @@ function wordsShown(page: string): string {
     inside = undefined;
     shown.push(part.slice(tag.length));
   }
-  return plain(shown.join(""));
+  return shown.join("");
 }
+
+const NAMED = { amp: "&", lt: "<", gt: ">", quot: '"', "#39": "'", nbsp: " " } as const;
+const isNamed = (name: string): name is keyof typeof NAMED => name in NAMED;
+
+/** The text of a part of a posting, each line of its lists apart from the next. */
+export const shownIn = (html: string): string =>
+  textShown(html.replaceAll(/<\/?(?:li|p|div|br|h[1-6])(?=[\s/>])/gi, " $&"))
+    .replaceAll(/&(#?\w{2,4});/g, (mark, name: string) => (isNamed(name) ? NAMED[name] : mark))
+    .replaceAll(/\s+/g, " ")
+    .trim();
 
 /** Whether `page` shows `words`, however it spaces or capitalises them. */
 export const showsWords = (page: string, words: string): boolean =>
-  wordsShown(page).includes(plain(words));
+  plain(textShown(page)).includes(plain(words));

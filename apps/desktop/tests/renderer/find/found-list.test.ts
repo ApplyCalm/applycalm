@@ -36,6 +36,7 @@ const job = (id: string, given: Partial<FoundJob> = {}): FoundJob => ({
   no: false,
   fresh: false,
   sites: [{ place: null, site: "jobs.example.com" }],
+  employer: "none",
   ...given,
 });
 const look = (jobs: readonly FoundJob[], given: Partial<Look> = {}): Look => ({
@@ -63,6 +64,7 @@ const look = (jobs: readonly FoundJob[], given: Partial<Look> = {}): Look => ({
   againAt: null,
   againOf: null,
   otherWords: false,
+  follows: false,
   pages: [],
   jobs,
   ...given,

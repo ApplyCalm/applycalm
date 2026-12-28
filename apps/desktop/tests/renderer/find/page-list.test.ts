@@ -121,6 +121,7 @@ const job: FoundJob = {
   no: false,
   fresh: false,
   sites: [],
+  employer: "none",
 };
 
 void test("nothing is new only once the person has seen what an earlier look found too", () => {
