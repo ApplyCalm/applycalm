@@ -94,3 +94,25 @@ export const CvChange = Schema.Literals([
   "gone",
 ]);
 export type CvChange = typeof CvChange.Type;
+
+/** The largest CV file ApplyCalm takes, 10 MiB. */
+export const CV_FILE_BYTES_MAX = 10 * 1024 * 1024;
+/** The most of a file that goes in one message. It is small, so a slow connection still shows how far
+ * the file is and can be stopped. */
+export const FILE_PART_BYTES = 128 * 1024;
+
+/** What a part of a file from the phone came to. After any answer but `more` the computer holds
+ * nothing of the file. */
+export const CvFileAnswer = Schema.Literals([
+  /** The computer waits for the next part. */
+  "more",
+  ...CvChange.literals,
+  "tooBig",
+  /** Its bytes are of no PDF and no Word file. */
+  "notCv",
+  /** It is a PDF or a Word file that does not open. */
+  "unopened",
+  /** The part does not follow the last one the computer has, as after a new connection. */
+  "apart",
+]);
+export type CvFileAnswer = typeof CvFileAnswer.Type;

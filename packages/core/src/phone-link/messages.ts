@@ -223,6 +223,7 @@ export const CallName = Schema.Literals([
   "cvPicture",
   "saveCv",
   "chooseCvSent",
+  "addCvOwnFile",
   "removeCv",
   "getProfile",
   "profileRow",

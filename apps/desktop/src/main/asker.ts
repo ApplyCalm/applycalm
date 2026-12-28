@@ -1,6 +1,7 @@
 // Who asks for a call: the app's own page, or a phone the person allowed (ARCHITECTURE §8). A call
 // can wait its turn for a while, and a phone the person removes meanwhile may do nothing more.
 import type { OneAtATime } from "./one-at-a-time.ts";
+import type { FileParts } from "./phone-file.ts";
 
 export interface Asker {
   /** The paired phone that asks, or undefined for the app's own page. */
@@ -11,6 +12,8 @@ export interface Asker {
   readonly failed: (report: (error: unknown) => void) => (error: unknown) => void;
   /** Whether it may send a form of the tab `tab` now. A phone may of the one it holds alone. */
   readonly holds: (tab: number) => boolean;
+  /** What came of a file over the phone's connection. The app's own page sends none. */
+  readonly parts?: FileParts;
 }
 
 export const THE_PAGE: Asker = {

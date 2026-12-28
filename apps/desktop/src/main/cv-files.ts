@@ -55,6 +55,10 @@ const startsWith = (bytes: Uint8Array, mark: readonly number[]) =>
 // spreadsheet or a Pages file is a ZIP too.
 const WORD_BODY = "word/document.xml";
 
+/** Whether a file that begins with `head` can still be a PDF or a Word file. */
+export const mayBeCv = (head: Uint8Array): boolean =>
+  startsWith(head, PDF) || startsWith(head, ZIP);
+
 /** The kind of a file by its bytes, since its name may say anything. */
 export function kindOf(bytes: Uint8Array): CvKind | undefined {
   if (startsWith(bytes, PDF)) return "pdf";

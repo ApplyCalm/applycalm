@@ -33,6 +33,7 @@ import { StopJobSchema } from "../../src/shared/stop-job.ts";
 import { MoveSchema } from "../../src/shared/record.ts";
 import { inTime, scriptedPhone, type ScriptedPhone } from "../scripted-phone.ts";
 import { approvedFill, ORCHARD } from "./approved-fill.ts";
+import { CV_CALLS } from "./phone-cvs-setup.ts";
 import { PROFILE_CALLS } from "./phone-profile-setup.ts";
 import { type Desk, isAllowed, isRefused, liveWith, paired, withPhones } from "./phone-desk.ts";
 import { readOf, viewOf } from "./phone-view.ts";
@@ -59,16 +60,14 @@ const ON_TAB = ["takeControl", "handBack", "sendHeldForm", "goBack", "goForward"
 /** Every other call of plan part 4, with the channel each reaches. The page's own changes of a CV and of
  * the profile need name no mark a phone showed, so no phone may reach those. */
 const ALLOWED: Readonly<Record<string, string>> = {
+  ...CV_CALLS,
   ...PROFILE_CALLS,
   answerQuestion: CHANNELS.answerQuestion,
   answerSite: CHANNELS.answerSite,
   approveCv: CHANNELS.approveCv,
   askCvChanges: CHANNELS.askCvChanges,
   chooseCv: CHANNELS.chooseCv,
-  chooseCvSent: PHONE_CVS.send,
   cvPage: CV_PAGE,
-  cvPicture: PHONE_CVS.picture,
-  cvToEdit: PHONE_CVS.open,
   getJob: CHANNELS.getJob,
   goOnWithLine: LINE_CHANNELS.goOn,
   keepCvSwitches: CHANNELS.keepCvSwitches,
@@ -77,9 +76,7 @@ const ALLOWED: Readonly<Record<string, string>> = {
   moveApplication: CHANNELS.moveApplication,
   moveInLine: LINE_CHANNELS.move,
   openAskedSite: CHANNELS.openAskedSite,
-  removeCv: PHONE_CVS.remove,
   renamePhone: RENAME_PHONE,
-  saveCv: PHONE_CVS.save,
   savedCvPdf: CHANNELS.savedCvPdf,
   skipJob: CHANNELS.skipJob,
   startJob: START_LINK,
