@@ -32,6 +32,8 @@ interface Pressed {
   readonly still: () => boolean;
   /** No page of it is read yet. */
   opening: boolean;
+  /** It asked for a look, so one that opens is its own. */
+  asks: boolean;
   /** The person pressed Stop, also before the flow knows its pages. */
   stopped: boolean;
 }
@@ -75,6 +77,7 @@ async function looksAgain(
   for (;;) {
     if (press.stopped || !still()) return { began: false };
     const ask = { search, page: null, wishes: [], agreed: null, more: false, again: true, skip };
+    press.asks = true;
     const came = await flow.here(ask);
     if (came.kind !== "ask" || came.page === null)
       return { began: came.kind === "looking", why: whyOf(search, came, skip.length === count) };
@@ -140,7 +143,8 @@ function presses(options: PhoneFindOptions) {
       checkStill(asker);
       const busy = now?.opening ? now.search : flow.busy();
       if (busy !== undefined) return { kind: "busy", search: String(busy) };
-      const mine: Pressed = { search, still: asker.still, opening: true, stopped: false };
+      const by = { search, still: asker.still };
+      const mine: Pressed = { ...by, opening: true, asks: false, stopped: false };
       // Set before anything is waited for, so a second press finds it.
       now = mine;
       refusals.delete(search);
@@ -167,7 +171,7 @@ function presses(options: PhoneFindOptions) {
     },
     /** Ends the look of a phone the person allows no more. */
     phonesChanged: (): void => {
-      if (now !== undefined && !now.still()) void flow.stop(now.search).catch(failed);
+      if (now?.asks === true && !now.still()) void flow.stop(now.search).catch(failed);
     },
   };
 }

@@ -50,11 +50,12 @@ const ASKED: LookAsked = { kind: "looking" };
 async function withPhone(first: Shows, given: Given = {}, settings = SETTINGS) {
   const made = await searched(first, given);
   const { flow, workspace, seen, look, search } = made;
-  const now = { allowed: true, busy: false, started: Promise.resolve() };
+  const now = { allowed: true, busy: false, held: Promise.resolve(), started: Promise.resolve() };
   const failures: unknown[] = [];
   const phones = phoneFind({
     workspace: async (effect) => {
       if (now.busy) throw new Error("The workspace is busy");
+      await now.held;
       return workspace(effect);
     },
     flow,
@@ -330,6 +331,22 @@ void test("a look that began at the computer goes on when a phone is removed", L
   phones.phonesChanged();
   const ended = await look(search);
   assert.deepEqual([ended.stage, ended.problem], ["done", "nothingNew"]);
+});
+
+void test("a removed phone's press that opened nothing stops no look", LIMIT, async () => {
+  const { flow, phones, again, id, asker, now, look, search } = await withPhone(
+    { [LIST]: [1, 2] },
+    { turns: [NOTHING] },
+  );
+  const hold = Promise.withResolvers<void>();
+  now.held = hold.promise;
+  const asked = phones.again(id, asker);
+  const own = flow.here(again);
+  now.allowed = false;
+  phones.phonesChanged();
+  assert.deepEqual([(await own).kind, (await look(search)).stage], ["looking", "done"]);
+  hold.resolve();
+  await asked;
 });
 
 void test("a search that is gone reads as none, and no look of it begins", LIMIT, async () => {

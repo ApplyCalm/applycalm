@@ -3,17 +3,19 @@
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import { test } from "node:test";
+import { addedWith, agentChoiceOf } from "@applycalm/core/agent-choices";
 import { addApplication } from "@applycalm/core/applications";
 import { addCv } from "@applycalm/core/cvs";
 import { addLook, beginRead, keepJudged, keepRead, lookOf } from "@applycalm/core/job-looks";
 import { addedByYes, yesOf } from "@applycalm/core/job-yes";
 import { removeCv } from "@applycalm/core/remove-cv";
 import { endRun, startRun } from "@applycalm/core/runs";
+import { changeSearchAgent } from "@applycalm/core/search-agents";
 import { addedTo } from "@applycalm/core/searches";
 import { phoneAsker, Refused } from "../../src/main/asker.ts";
 import { type ChosenOptions, startsChosen } from "../../src/main/find-chosen.ts";
 import type { StartsAs } from "../../src/main/job-start.ts";
-import { runAgent } from "../../src/main/run-agent.ts";
+import { choiceOf, runAgent } from "../../src/main/run-agent.ts";
 import { openWorkspace, type Workspace } from "../../src/main/workspace.ts";
 import type { Settings } from "../../src/shared/settings.ts";
 import { tempFolder } from "../temp-folder.ts";
@@ -29,6 +31,7 @@ const JOBS = [1, 2, 3].map((job) => ({
   wishes: {},
   facts: [],
 }));
+const NEW = { company: null, location: null, status: "in_progress" } as const;
 const SETTINGS: Settings = { language: "en", appearance: "system" };
 const CODEX = { provider: "codex", model: null } as const;
 const count = (made: number) => ({ kind: "started", count: made });
@@ -89,6 +92,8 @@ async function listOn() {
   const now = {
     goesOn: true,
     agent: runAgent("", SETTINGS, undefined),
+    /** Runs as each application is about to be added. */
+    starting: async (): Promise<void> => undefined,
     /** Runs as each application started. */
     started: (): void => undefined,
   };
@@ -98,14 +103,10 @@ async function listOn() {
       sent.push(address);
       began.push([as.profile, as.by?.phone]);
       assert.ok(as.yes);
-      const job = {
-        company: null,
-        roleTitle,
-        location: null,
-        sourceUrl: address,
-        status: "in_progress",
-      } as const;
-      const application = await workspace(addedByYes(as.yes, addedTo(into, addApplication(job))));
+      await now.starting();
+      const adding = addedTo(into, addApplication({ ...NEW, roleTitle, sourceUrl: address }));
+      const withAgent = as.chosen === undefined ? adding : addedWith(as.chosen, adding);
+      const application = await workspace(addedByYes(as.yes, withAgent));
       now.started();
       return { kind: "started", application };
     },
@@ -301,4 +302,12 @@ void test("a job goes on after a limit only by that yes, and once for each run",
     [goes, run],
     [goes, next],
   ]);
+});
+
+void test("a job keeps the AI the yes was for, though its search gets another as it starts", async () => {
+  const { workspace, search, chosen, ask, told, now } = await listOn();
+  const own = choiceOf(now.agent);
+  now.starting = () => workspace(changeSearchAgent(search, { cliModel: "claude/opus" }, () => own));
+  assert.deepEqual(await chosen.start(ask([0])), count(1));
+  assert.deepEqual(await workspace(agentChoiceOf(told[0] ?? 0)), own);
 });
