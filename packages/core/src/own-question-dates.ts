@@ -3,6 +3,9 @@
 
 /** Names of months and days as a sentence bends them, where the language does. */
 const BENT: Readonly<Record<string, string>> = {
+  // "May" alone begins many questions, so what stands before it tells the month.
+  en: "=in may, =by may, =from may, =of may, =until may, =till may, =before may, =after may, =since may, =during may, =next may, =this may, =mid may, =early may, =late may",
+  az: "=may ayı, =may ayında, =mayda, =mayın",
   hr: "siječnj, veljač, ožujk, travnj, svibnj, lipnj, srpnj, rujn, listopad, =studenog, =studenoga, =studenom, prosinc, srijedu, subotu, nedjelju",
   cs: "lednu, ledna, únoru, února, březnu, března, dubnu, dubna, květnu, května, červnu, června, července, srpnu, srpna, říjnu, října, listopad, prosinci, prosince, pondělí, středu, sobotu, neděli",
   fi: "helmikuu, maaliskuu, huhtikuu, toukokuu, kesäkuu, heinäkuu, elokuu, syyskuu, lokakuu, marraskuu, joulukuu, tammikuu",
