@@ -42,6 +42,12 @@ const started = Schema.decodeUnknownOption(ChosenStarted);
 export const canPress = ({ look, old, sending, told }: LookShown): boolean =>
   look !== undefined && !old && sending === undefined && told?.kind !== "lost";
 
+/** A press whose answer was lost, with the search as it was then. */
+interface Lost {
+  readonly press: LookPress;
+  readonly before: PhoneLook;
+}
+
 export class OpenLook {
   readonly #search: string;
   readonly #link: PhoneLink;
@@ -51,10 +57,10 @@ export class OpenLook {
   #stale = true;
   /** Whether the list itself is before the person, and not the one yes over it. */
   #inView = false;
-  /** When the look ended whose list the person had in view last. */
+  /** When the look ended whose list the computer knows the person had in view. */
   #seen: string | undefined;
-  /** The press whose answer was lost, with the search as it was then. */
-  #lost: { readonly press: LookPress; readonly before: PhoneLook } | undefined;
+  #telling = false;
+  #lost: Lost | undefined;
 
   constructor(search: string, link: PhoneLink) {
     this.#search = search;
@@ -88,8 +94,11 @@ export class OpenLook {
 
   /** The person sees the list, or something else over it. */
   readonly inView = (now: boolean): void => {
+    const returns = now && !this.#inView && this.#shown.look !== undefined && !this.#reading;
     this.#inView = now;
-    this.#sees();
+    void this.#sees();
+    // They may have changed something elsewhere that tells of no search, as in My profile.
+    if (returns) this.look();
   };
 
   /** The person has read what was said about their last press. */
@@ -156,18 +165,20 @@ export class OpenLook {
     this.#reading = true;
     while (this.#stale && this.#listeners.size > 0 && this.#link.isOpen()) {
       this.#stale = false;
+      // A read from before the press never tells of it.
+      const lost = this.#lost;
       const end = await this.#link.ask("getLook", this.#search);
       // The connection ended, and the next one reads it anew.
       if (!this.#link.isOpen()) {
         this.#stale = true;
         break;
       }
-      this.#came(end);
+      this.#came(end, lost);
     }
     this.#reading = false;
   }
 
-  #came(end: CallEnd): void {
+  #came(end: CallEnd, lost: Lost | undefined): void {
     if (end.state !== "done") {
       this.#show({ trouble: end.state === "updateComputer" ? "updateComputer" : "failed" });
       return;
@@ -183,8 +194,7 @@ export class OpenLook {
       this.#show({ look: undefined, trouble: "gone", told: undefined, ticks: [], tickGone: 0 });
       return;
     }
-    const lost = this.#lost;
-    this.#lost = undefined;
+    if (lost !== undefined) this.#lost = undefined;
     const { ticks, leftOut } = stillTicked(this.#shown.ticks, look.jobs);
     this.#show({
       look,
@@ -194,19 +204,24 @@ export class OpenLook {
       tickGone: this.#shown.tickGone + leftOut,
       ...(lost === undefined ? {} : { told: toldAfter(lost.press, lost.before, look) }),
     });
-    this.#sees();
+    void this.#sees();
   }
 
   /** Tells the computer once that the person has these jobs in view, so none counts as new. */
-  #sees(): void {
+  async #sees(): Promise<void> {
     const { look, old } = this.#shown;
     if (!this.#inView || look === undefined || old || isAtWork(look) || look.jobs.length === 0)
       return;
     const { endedAt: ended } = look;
-    if (ended === null || ended === this.#seen) return;
+    if (ended === null || ended === this.#seen || this.#telling) return;
+    this.#telling = true;
+    const end = await this.#link.ask("seeLook", { search: this.#search, ended });
+    this.#telling = false;
+    // One that is lost goes again with the next read.
+    if (end.state !== "done") return;
     this.#seen = ended;
-    // One that is lost is told with the next look, as nobody waits for it.
-    void this.#link.ask("seeLook", { search: this.#search, ended });
+    // Another look may have ended meanwhile.
+    void this.#sees();
   }
 
   #show(change: Partial<LookShown>): void {

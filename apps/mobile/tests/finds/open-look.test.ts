@@ -5,10 +5,21 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { canPress } from "../../src/finds/open-look.ts";
 import type { LookPress } from "../../src/finds/told.ts";
+import { CALL_MS } from "../../src/link/calls.ts";
 import { LIMIT } from "../link/phone-here.ts";
 import { callsOf, callTo, refuse } from "../jobs/open-here.ts";
 import { until } from "../link/test-computer.ts";
-import { AGENT, answers, changed, comesBack, job, look, openedLook } from "./look-here.ts";
+import { LookDesk, REST_MS } from "../../src/finds/look-desk.ts";
+import {
+  AGENT,
+  answers,
+  carriedOut,
+  changed,
+  comesBack,
+  job,
+  look,
+  openedLook,
+} from "./look-here.ts";
 
 const TWO = look([job("1"), job("2")]);
 const START: LookPress = {
@@ -182,7 +193,7 @@ void test(
   "a change of a search is read, and a tick its job lost to a filter is counted",
   LIMIT,
   () =>
-    openedLook(TWO, async ({ guest, open, shown }) => {
+    openedLook(TWO, async ({ at, guest, open, shown }) => {
       open.tick("1");
       await guest.end.send(changed(1));
       const why = { kind: "requires", what: "German" } as const;
@@ -192,11 +203,14 @@ void test(
       // One ticked inside Left out stays.
       open.tick("1");
       await guest.end.send(changed(2));
-      await answers(guest, ["getLook", 3], look([job("2"), job("1", { group: "out", why })]));
-      await until(() => callsOf(guest, "getLook").length === 3);
-      assert.equal(open.shown().ticks.length, 1);
-
+      const third = look([job("2"), job("1", { group: "out", why })], { found: 3 });
+      await answers(guest, ["getLook", 3], third);
+      const after = await shown(({ look: read }) => read?.found === 3);
+      assert.equal(after.ticks.length, 1);
+      // What the computer repeats asks for nothing.
       await guest.end.send(changed(2));
+      await carriedOut(at, guest);
+      assert.equal(callsOf(guest, "getLook").length, 3);
     }),
 );
 
@@ -206,20 +220,96 @@ void test(
   () =>
     openedLook(
       look(TWO.jobs, { now: "reading", endedAt: null }),
-      async ({ guest, open, shown }) => {
+      async ({ at, guest, open, shown }) => {
         open.inView(true);
         assert.equal(callsOf(guest, "seeLook").length, 0);
         await guest.end.send(changed(1));
         await answers(guest, ["getLook", 2], TWO);
         assert.deepEqual(await answers(guest, ["seeLook", 1]), { search: "2", ended: TWO.endedAt });
         await guest.end.send(changed(2));
-        await answers(guest, ["getLook", 3], TWO);
-        await shown(({ look: now }) => now?.now === "ended");
+        await answers(guest, ["getLook", 3], { ...TWO, found: 3 });
+        await shown(({ look: now }) => now?.found === 3);
         open.inView(false);
         open.inView(true);
+        // They may have changed something elsewhere, so it is read as they return.
+        await answers(guest, ["getLook", 4], { ...TWO, found: 4 });
+        await shown(({ look: now }) => now?.found === 4);
+        await carriedOut(at, guest);
         assert.equal(callsOf(guest, "seeLook").length, 1);
       },
     ),
+);
+
+void test("a list the computer did not hear was seen is told of once more", LIMIT, () =>
+  openedLook(TWO, async ({ at, guest, open }) => {
+    open.inView(true);
+    await callTo(guest, "seeLook");
+    const again = await comesBack(at);
+    await answers(again, ["getLook", 1], TWO);
+    assert.deepEqual(await answers(again, ["seeLook", 1]), { search: "2", ended: TWO.endedAt });
+    await answers(again, ["getLook", 1], TWO);
+    await carriedOut(at, again);
+    assert.equal(callsOf(again, "seeLook").length, 1);
+  }),
+);
+
+void test("a lost Look again that read nothing is known by when it ended", LIMIT, () =>
+  openedLook(look([job("1")], { refused: "signIn" }), async ({ at, guest, open, shown }) => {
+    const before = { refused: "signIn" } as const;
+    const presses = open.press({ kind: "again" });
+    await callTo(guest, "lookAgain");
+    const second = await comesBack(at);
+    await presses;
+    // It says what it said before the press, so the press did not come.
+    await answers(second, ["getLook", 1], look([job("1")], before));
+    await shown(({ told }) => told?.kind === "notArrived");
+    const next = open.press({ kind: "again" });
+    await callTo(second, "lookAgain");
+    const third = await comesBack(at, 3);
+    await next;
+    // Every page asked for a sign-in: nothing was read, and the look ended.
+    const ended = { ...before, endedAt: "2026-12-28T09:00:00.000Z" };
+    await answers(third, ["getLook", 1], look([job("1")], ended));
+    assert.equal((await shown(({ old }) => !old)).told, undefined);
+  }),
+);
+
+void test("a read from before a lost press never tells of it", LIMIT, () =>
+  openedLook(TWO, async ({ at, guest, open, shown }) => {
+    open.look();
+    await callTo(guest, "getLook", 2);
+    const starts = open.press(START);
+    await callTo(guest, "startChosen");
+    // The answer to the press takes too long, and the connection stays.
+    at.clock.waiting.findLast(({ ms }) => ms === CALL_MS)?.run();
+    await starts;
+    assert.deepEqual(open.shown().told, { kind: "lost" });
+    await answers(guest, ["getLook", 2], { ...TWO, found: 3 });
+    assert.deepEqual((await shown(({ look: now }) => now?.found === 3)).told, { kind: "lost" });
+    await answers(guest, ["getLook", 3], look([job("1", { application: "8" }), job("2")]));
+    const now = await shown(({ told }) => told?.kind !== "lost");
+    assert.deepEqual(now.told, { kind: "started", count: 1 });
+  }),
+);
+
+void test("an application that changes while the searches rest is read with the next", LIMIT, () =>
+  openedLook(look([job("1", { application: "8" })]), async ({ at, guest }) => {
+    const desk = new LookDesk(at.link, at.clock);
+    const close = [desk.look("2"), desk.look("3")].map((one) => one.listen(() => undefined));
+    const asked = () => callsOf(guest, "getLook").map(({ input }) => input);
+    await answers(guest, ["getLook", 2], look([job("1", { application: "8" })]));
+    await answers(guest, ["getLook", 3], look([job("5", { application: "9" })], { id: "3" }));
+    await until(() => desk.look("3").shown().look);
+    await until(() => desk.look("2").shown().look);
+    await guest.end.send({ type: "jobChanged", application: "8" });
+    await until(() => at.clock.waiting.filter(({ ms }) => ms === REST_MS).length === 2);
+    await guest.end.send({ type: "jobChanged", application: "9" });
+    await carriedOut(at, guest);
+    const before = asked().length;
+    at.clock.pass(REST_MS);
+    await until(() => asked().slice(before).includes("3"));
+    for (const one of close) one();
+  }),
 );
 
 void test("a search that is gone says so and keeps no tick", LIMIT, () =>

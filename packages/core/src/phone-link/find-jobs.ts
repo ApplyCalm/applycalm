@@ -4,6 +4,9 @@
 import { Schema } from "effect";
 import { Application } from "./fields.ts";
 
+/** The most jobs one yes starts, at the computer and from a phone. */
+export const CHOSEN_MAX = 10;
+
 /** The most jobs of one search a phone gets. `counts` says how many there are. */
 export const JOBS_ON_PHONE = 300;
 

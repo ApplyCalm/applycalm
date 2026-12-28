@@ -1,8 +1,5 @@
 // The jobs of a search the person ticked, and which of the ticks stand once the list is another one.
-import type { PhoneFound } from "@applycalm/core/phone-link/find-jobs";
-
-/** The most jobs one yes starts (the desktop's shared/find-jobs.ts). */
-export const CHOSEN_MAX = 10;
+import { CHOSEN_MAX, type PhoneFound } from "@applycalm/core/phone-link/find-jobs";
 
 /** A tick of the person's, and whether its job stood in Left out as they ticked it. */
 export interface Ticked {

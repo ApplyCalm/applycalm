@@ -3,6 +3,7 @@ import { Fact, Filter, Holds, Verdict, Wish, WISHES_MAX } from "@applycalm/core/
 import { Line, LookStage } from "@applycalm/core/job-looks";
 import { ListGoesOn } from "@applycalm/core/look-more";
 import { PageTrouble } from "@applycalm/core/look-pages";
+import { CHOSEN_MAX } from "@applycalm/core/phone-link/find-jobs";
 import { Schema } from "effect";
 import { StatusSchema } from "./applications.ts";
 import { RefusedReasonSchema } from "./import.ts";
@@ -11,8 +12,7 @@ import { EMPLOYERS_MAX, EmployerIdSchema, FollowStateSchema } from "./scout.ts";
 import { LookNowSchema, SearchIdSchema, SearchNameSchema } from "./searches.ts";
 import { ShownAgentSchema } from "./shown-agent.ts";
 
-/** The most jobs one yes starts. */
-export const CHOSEN_MAX = 10;
+export { CHOSEN_MAX };
 export const WISH_MAX = 200;
 export { WISHES_MAX } from "@applycalm/core/job-groups";
 export const LABEL_MAX = 60;

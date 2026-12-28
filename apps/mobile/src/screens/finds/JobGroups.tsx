@@ -1,10 +1,9 @@
-import type { PhoneFound, PhoneLook } from "@applycalm/core/phone-link/find-jobs";
+import { CHOSEN_MAX, type PhoneFound, type PhoneLook } from "@applycalm/core/phone-link/find-jobs";
 import Monitor from "lucide-react-native/icons/monitor";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 import type { LookShown, OpenLook } from "../../finds/open-look.ts";
-import { CHOSEN_MAX } from "../../finds/ticks.ts";
 import { joined } from "../../isolated.ts";
 import { Button } from "../../parts/Button.tsx";
 import { Marked } from "../../parts/Marked.tsx";

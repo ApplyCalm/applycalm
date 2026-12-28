@@ -11,6 +11,8 @@ export const REST_MS = 10_000;
 export class LookDesk {
   readonly #link: PhoneLink;
   readonly #looks = new Map<string, OpenLook>();
+  /** The applications that changed since the last read for one. */
+  readonly #changed = new Set<string>();
   #resting = false;
 
   constructor(link: PhoneLink, clock: Clock) {
@@ -24,18 +26,27 @@ export class LookDesk {
     });
     link.onMessage((message) => {
       // The row of a started job says how far its application is.
-      if (message.type !== "jobChanged" || this.#resting) return;
-      const { application } = message;
-      const about = [...this.#looks.values()].filter((one) =>
-        one.shown().look?.jobs.some((job) => job.application === application),
-      );
-      if (about.length === 0) return;
+      if (message.type !== "jobChanged") return;
+      this.#changed.add(message.application);
+      if (this.#resting) return;
       this.#resting = true;
       clock.after(REST_MS, () => {
         this.#resting = false;
-        for (const look of about) look.look();
+        for (const look of this.#about()) look.look();
+        this.#changed.clear();
       });
     });
+  }
+
+  /** The searches with a job whose application changed. */
+  #about(): readonly OpenLook[] {
+    return [...this.#looks.values()].filter((one) =>
+      one
+        .shown()
+        .look?.jobs.some(
+          ({ application }) => application !== null && this.#changed.has(application),
+        ),
+    );
   }
 
   look(search: string): OpenLook {
