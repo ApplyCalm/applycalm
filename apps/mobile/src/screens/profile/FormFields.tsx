@@ -32,20 +32,25 @@ interface FieldProps {
   readonly draft: FormDraft;
   readonly off: boolean;
   readonly problem: string | undefined;
-  /** How often the person pressed Save while this was the first thing to mend. */
+  /** How often this was the first thing to mend, or to choose, which the page then moves to. */
   readonly tries: number;
   readonly write: (draft: FormDraft) => void;
 }
 
 /** What the computer has for a field that is no text of the person's own. */
 function theirWords(t: TFunction, field: FormField, value: string, language: Language): string {
+  // The end of a job, which one side says with the switch and the other with a year.
+  if (field.name === "current") {
+    if (value === "") return value;
+    return value === "on" ? t("profile.current") : t("profile.leftIn", { year: value });
+  }
   if (field.type === "box") return value === "on" ? t("profile.yes") : t("profile.no");
   if (field.type === "per") return value === "month" ? t("profile.month") : t("profile.yearly");
   if (field.type === "currency" && value !== "") return currencyName(value, language);
   return value;
 }
 
-/** A part with no field of its own, which the page moves to when it is the first thing to mend. */
+/** A part with no text field of its own, which the page moves to as it does to one. */
 function Mended({ tries, children }: Pick<FieldProps, "tries"> & { readonly children: ReactNode }) {
   const { part, brings } = useOverKeyboard();
   useEffect(() => {
@@ -59,13 +64,15 @@ function Mended({ tries, children }: Pick<FieldProps, "tries"> & { readonly chil
 }
 
 /** The salary's currency, which opens the list of all of them. */
-function Currency({ field, draft, off, problem, tries }: FieldProps) {
+function Currency({ field, draft, off, problem }: FieldProps) {
   const { t } = useTranslation();
   const language = useLanguage();
   const navigation = useNavigation<NativeStackNavigationProp<Screens>>();
   const code = draft.fields[field.name] ?? "";
+  const { salaryLow = "", salaryHigh = "" } = draft.fields;
+  const alone = code !== "" && `${salaryLow}${salaryHigh}`.trim() === "";
   return (
-    <Mended tries={tries}>
+    <>
       <Card title={field.label}>
         <LinkRow
           label={code === "" ? t("profile.noCurrency") : currencyName(code, language)}
@@ -80,7 +87,14 @@ function Currency({ field, draft, off, problem, tries }: FieldProps) {
           </Said>
         </Outside>
       )}
-    </Mended>
+      {alone ? (
+        <Outside>
+          <Words size="meta" tone="inkMuted">
+            {t("profile.currencyAlone")}
+          </Words>
+        </Outside>
+      ) : null}
+    </>
   );
 }
 
@@ -129,7 +143,7 @@ function Box({ field, draft, off, write }: FieldProps) {
 }
 
 function Text({ field, draft, off, problem, tries, write }: FieldProps) {
-  const { name, label, hint, type, keys } = field;
+  const { name, label, hint, type, keys, fills } = field;
   const long = type === "text";
   // Skills stand on one line and can be many, so their length is said and not cut off.
   const most = long || name === "skills" ? {} : { maxLength: LINE };
@@ -139,6 +153,7 @@ function Text({ field, draft, off, problem, tries, write }: FieldProps) {
       {...(hint === undefined ? {} : { hint })}
       short={!long}
       {...(keys === undefined ? {} : { keys })}
+      {...(fills === undefined ? {} : { fills })}
       editable={!off}
       value={draft.fields[name] ?? ""}
       theirs={draft.theirs[name]}
@@ -155,10 +170,10 @@ function Field(props: FieldProps) {
   if (field.type === "line" || field.type === "text") return <Text {...props} />;
   const Part = field.type === "box" ? Box : field.type === "per" ? Per : Currency;
   return (
-    <>
+    <Mended tries={props.tries}>
       <Part {...props} />
       {theirs === undefined ? null : <Theirs text={theirWords(t, field, theirs, language)} />}
-    </>
+    </Mended>
   );
 }
 
@@ -167,14 +182,22 @@ interface FormFieldsProps extends Pick<FieldProps, "draft" | "off" | "write"> {
   readonly problems: Partial<Record<string, Problem>>;
   /** How often the person pressed Save, after which what is missing is said. */
   readonly tries: number;
+  /** How often the computer had another version, after which the first field both changed is shown. */
+  readonly clashes: number;
 }
 
 /** The fields of the form `of`, one under the other. */
-export function FormFields({ of, draft, problems, tries, off, write }: FormFieldsProps) {
+export function FormFields(props: FormFieldsProps) {
+  const { of, draft, problems, tries, clashes, off, write } = props;
   const { t } = useTranslation();
   const language = useLanguage();
   const fields = fieldsFor(t, of.kind, draft.fields);
   const first = fields.find(({ name }) => problems[name] !== undefined)?.name;
+  const both = fields.find(({ name }) => draft.theirs[name] !== undefined)?.name;
+  const moves = (name: string) => {
+    if (first !== undefined) return name === first ? tries : 0;
+    return name === both ? clashes : 0;
+  };
   return fields.map((field) => {
     const { name, group } = field;
     const problem = tries === 0 ? undefined : problems[name];
@@ -193,7 +216,7 @@ export function FormFields({ of, draft, problems, tries, off, write }: FormField
         <Field
           {...{ field, draft, off, write }}
           problem={problem && problemWords(t, { name, problem }, language)}
-          tries={name === first ? tries : 0}
+          tries={moves(name)}
         />
       </View>
     );

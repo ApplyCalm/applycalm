@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { isolated } from "../format.ts";
 import { useLocale } from "../i18n.ts";
-import type { Entry, Job } from "../../shared/profile.ts";
+import type { Entry, Job, Marked } from "../../shared/profile.ts";
 import type { EntryInput } from "@applycalm/core/profile-inputs";
 import { askedAbout } from "./keep-out.ts";
 import { CheckboxField, Dot, TextField } from "@applycalm/ui";
@@ -11,7 +11,8 @@ import { FormPage } from "./FormPage.tsx";
 import { KeepOut, useKeepOut } from "./KeepOut.tsx";
 import { someYears } from "./parts.tsx";
 import { Removal, type Removing } from "./Removal.tsx";
-import { type Save, SaveRow, useProblemText, useSubmit } from "./use-submit.tsx";
+import { type Save, SaveRow, useProblemText } from "./use-submit.tsx";
+import { type Opened, useRowForm } from "./use-row-form.tsx";
 
 /** Where an entry is: under a job, or, for one an import saved, at a company with no job. */
 export type EntryOwner = { readonly job: Job } | { readonly company: string };
@@ -22,7 +23,8 @@ interface EntryFormProps {
   /** The entry to edit, or undefined for a new entry of the job. */
   readonly entry: Entry | undefined;
   readonly state: SettingsState;
-  readonly save: Save<EntryInput>;
+  readonly opened: Opened;
+  readonly save: Save<Marked<EntryInput>>;
   readonly removing?: Removing;
   /** The address asks for the dialog that keeps the entry out of CVs, as a preview page draws it. */
   readonly keepOutAsked?: boolean;
@@ -63,14 +65,14 @@ function placeOf(owner: EntryOwner, entry: Entry | undefined): EntryPlace {
 
 /** One entry of the profile, open to edit, or a new one under its job. */
 export function EntryForm(props: EntryFormProps) {
-  const { route, owner, entry, state, save, removing, keepOutAsked = false } = props;
+  const { route, owner, entry, state, opened, save, removing, keepOutAsked = false } = props;
   const { t } = useTranslation();
   const place = placeOf(owner, entry);
   const cvs = removing?.cvs ?? [];
   const asked = keepOutAsked ? askedAbout(place, entry, cvs) : undefined;
   const keeping = useKeepOut(asked, cvs);
   const read = (get: Fields) => readEntry(get, place, entry?.skills);
-  const { problems, failed, onSubmit, send } = useSubmit(read, save, keeping.ask);
+  const { problems, failed, onSubmit, send, clash } = useRowForm(read, save, opened, keeping.ask);
   const problem = useProblemText();
   const remove =
     entry === undefined || removing === undefined ? null : (
@@ -118,6 +120,7 @@ export function EntryForm(props: EntryFormProps) {
         defaultChecked={asked === undefined ? (entry?.useInCvs ?? true) : false}
       />
       <KeepOut keeping={keeping} send={send} />
+      {clash}
       <SaveRow label={t("entry.save")} failed={failed} remove={remove} />
     </FormPage>
   );

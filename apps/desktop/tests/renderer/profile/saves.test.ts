@@ -15,7 +15,8 @@ const CONTACT = {
   rightToWork: [],
   languages: [],
 };
-const PROFILE = { jobs: [], others: [], studies: [], certifications: [], skills: [], cvs: [] };
+const SAVED = { stopped: [] };
+const MARK = "a".repeat(64);
 
 type Saving =
   | "saveContact"
@@ -28,24 +29,49 @@ type Saving =
 
 function bridge(): Pick<ApplyCalmBridge, Saving | "removeFromProfile"> {
   return {
-    saveContact: () => Promise.resolve(PROFILE),
-    savePreferences: () => Promise.resolve(PROFILE),
-    saveJob: () => Promise.resolve("7"),
-    saveEntry: () => Promise.resolve(PROFILE),
-    saveJobWork: () => Promise.resolve(PROFILE),
-    saveStudy: () => Promise.resolve(PROFILE),
-    saveCertification: () => Promise.resolve(PROFILE),
-    removeFromProfile: () => Promise.resolve(PROFILE),
+    saveContact: () => Promise.resolve(SAVED),
+    savePreferences: () => Promise.resolve(SAVED),
+    saveJob: () => Promise.resolve(SAVED),
+    saveEntry: () => Promise.resolve(SAVED),
+    saveJobWork: () => Promise.resolve(SAVED),
+    saveStudy: () => Promise.resolve(SAVED),
+    saveCertification: () => Promise.resolve(SAVED),
+    removeFromProfile: () => Promise.resolve(SAVED),
   };
 }
 
+/** Keeps where the page goes. No save here is refused, unless a test says so. */
+const goesTo = (visits: string[], stillOpen = () => true) => ({
+  stillOpen,
+  go: (address: string) => visits.push(address),
+  refused: () => Promise.reject(new Error("Nothing was refused")),
+});
+
+void test("a save or a removal that changed nothing leaves the form and reads what is there now", async () => {
+  const visits: string[] = [];
+  for (const end of ["changedSince", "gone"] as const) {
+    let reads = 0;
+    const refuses = () => Promise.resolve(end);
+    const saves = profileSaves(
+      { ...bridge(), saveContact: refuses, removeFromProfile: refuses },
+      {
+        ...goesTo(visits),
+        refused: () => {
+          reads += 1;
+          return Promise.resolve();
+        },
+      },
+    );
+    assert.equal(await saves.contact?.({ ...CONTACT, mark: MARK }), "stays");
+    await saves.remove?.({ id: "4", mark: MARK });
+    assert.equal(reads, 2);
+  }
+  assert.deepEqual(visits, []);
+});
+
 void test("after a save on the screen still open, the page goes back to My profile", async () => {
   const visits: string[] = [];
-  const saves = profileSaves(
-    bridge(),
-    () => true,
-    (address) => visits.push(address),
-  );
+  const saves = profileSaves(bridge(), goesTo(visits));
   await saves.contact?.(CONTACT);
   await saves.preferences?.({ roles: [], places: [], remote: true });
   await saves.work?.({ jobId: "4", text: "Answered the tickets.", skills: [] });
@@ -58,22 +84,21 @@ void test("after a removal the page goes back to My profile, which no longer sho
   const saves = profileSaves(
     {
       ...bridge(),
-      removeFromProfile: (id) => {
+      removeFromProfile: ({ id }) => {
         removed.push(id);
-        return Promise.resolve(PROFILE);
+        return Promise.resolve(SAVED);
       },
     },
-    () => true,
-    (address) => visits.push(address),
+    goesTo(visits),
   );
-  await saves.remove?.("4");
+  await saves.remove?.({ id: "4", mark: MARK });
   assert.deepEqual({ removed, visits }, { removed: ["4"], visits: ["#profile"] });
 });
 
 void test("a save that ends after the person left and reopened the same form takes them nowhere", async () => {
   const form = formShowing("profile/contact", () => "#profile/contact");
   const visits: string[] = [];
-  const saves = profileSaves(bridge(), form.open, (address) => visits.push(address));
+  const saves = profileSaves(bridge(), goesTo(visits, form.open));
   const leave = form.shown();
   assert.equal(form.open(), true);
   // Leaving draws another screen. Coming back to the same address draws a new one.

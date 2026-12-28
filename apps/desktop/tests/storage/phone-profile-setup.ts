@@ -4,11 +4,13 @@ import assert from "node:assert/strict";
 import { addCv, listCvs } from "@applycalm/core/cvs";
 import { PhoneProfile, PhoneProfileRow } from "@applycalm/core/phone-link/profile";
 import { addEntry, type Entry, type Profile, saveProfile } from "@applycalm/core/profile";
+import { RowIdSchema } from "@applycalm/core/profile-inputs";
 import { Schema } from "effect";
 import type { Asker } from "../../src/main/asker.ts";
 import { checkedHandler } from "../../src/main/checked-handler.ts";
 import { PHONE_PROFILE, type PhoneCalls } from "../../src/main/phone-calls.ts";
-import { phoneProfile, PhoneProfileInputs } from "../../src/main/phone-profile.ts";
+import { phoneProfile } from "../../src/main/phone-profile.ts";
+import { ProfileChangeInputs, profileChanges } from "../../src/main/profile-changes.ts";
 import { readProfile } from "../../src/main/profile-store.ts";
 import { asks } from "./phone-cvs-setup.ts";
 import { type Desk, paired, withPhones } from "./phone-desk.ts";
@@ -64,9 +66,10 @@ export const PROFILE_CALLS: Readonly<Record<string, string>> = {
 /** The calls on the profile as profile-ipc.ts serves them. */
 function servedProfile(calls: PhoneCalls, workspace: Desk["workspace"]) {
   const removals: string[] = [];
-  const served = phoneProfile(workspace, async () => {
+  const changes = profileChanges(workspace, async () => {
     removals.push("removed");
   });
+  const served = { ...phoneProfile(workspace), ...changes };
   const serve = <T>(
     channel: string,
     input: Schema.ConstraintDecoder<T>,
@@ -76,15 +79,15 @@ function servedProfile(calls: PhoneCalls, workspace: Desk["workspace"]) {
     calls.serve(channel, (raw, asker) => handler(true, raw, asker));
   };
   serve(PHONE_PROFILE.read, Schema.Undefined, served.read);
-  serve(PHONE_PROFILE.row, PhoneProfileInputs.row, served.row);
-  serve(PHONE_PROFILE.contact, PhoneProfileInputs.contact, served.contact);
-  serve(PHONE_PROFILE.preferences, PhoneProfileInputs.preferences, served.preferences);
-  serve(PHONE_PROFILE.job, PhoneProfileInputs.job, served.job);
-  serve(PHONE_PROFILE.work, PhoneProfileInputs.work, served.work);
-  serve(PHONE_PROFILE.entry, PhoneProfileInputs.entry, served.entry);
-  serve(PHONE_PROFILE.study, PhoneProfileInputs.study, served.study);
-  serve(PHONE_PROFILE.certification, PhoneProfileInputs.certification, served.certification);
-  serve(PHONE_PROFILE.remove, PhoneProfileInputs.remove, served.remove);
+  serve(PHONE_PROFILE.row, RowIdSchema, served.row);
+  serve(PHONE_PROFILE.contact, ProfileChangeInputs.contact, served.contact);
+  serve(PHONE_PROFILE.preferences, ProfileChangeInputs.preferences, served.preferences);
+  serve(PHONE_PROFILE.job, ProfileChangeInputs.job, served.job);
+  serve(PHONE_PROFILE.work, ProfileChangeInputs.work, served.work);
+  serve(PHONE_PROFILE.entry, ProfileChangeInputs.entry, served.entry);
+  serve(PHONE_PROFILE.study, ProfileChangeInputs.study, served.study);
+  serve(PHONE_PROFILE.certification, ProfileChangeInputs.certification, served.certification);
+  serve(PHONE_PROFILE.remove, ProfileChangeInputs.remove, served.remove);
   return { served, removals };
 }
 
@@ -135,7 +138,7 @@ const there = (workspace: Desk["workspace"]) => ({
     (await workspace(listCvs)).find(({ id }) => String(id) === cv)?.entryIds.map(String),
 });
 
-type Made = Pick<Desk, "workspace"> &
+type Made = Pick<Desk, "workspace" | "data"> &
   Awaited<ReturnType<typeof filled>> &
   ReturnType<typeof servedProfile> &
   ReturnType<typeof there> &
@@ -163,6 +166,7 @@ export const withPhoneAndProfile = (body: (made: Made) => Promise<void>) =>
     const { call, value } = asks(phone);
     await body({
       workspace,
+      data: desk.data,
       ...ids,
       ...calls,
       ...there(workspace),

@@ -18,7 +18,7 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useColours } from "../theme/look.tsx";
+import { useBeside, useColours } from "../theme/look.tsx";
 import { HAIRLINE, MOST, SPACE, TOUCH, WIDEST } from "../theme/tokens.ts";
 import { Fade } from "./Fade.tsx";
 import { Outside } from "./Outside.tsx";
@@ -70,6 +70,8 @@ interface PageProps {
   readonly action?: ReactNode;
   /** What stays under the title bar while the rest scrolls. */
   readonly pinned?: ReactNode;
+  /** It can say much, so at huge text it scrolls with the rest and leaves room for that. */
+  readonly pinnedScrolls?: boolean;
   /** What stays at the bottom edge while the rest scrolls behind it. */
   readonly footer?: ReactNode;
   readonly children: ReactNode;
@@ -187,9 +189,39 @@ function Scroll({ ref, onScroll, onLayout, large, over, children }: ScrollProps)
   );
 }
 
+interface LooseProps {
+  /** The page, which goes to its top as the line grows, so that its first words are in view. */
+  readonly scroll: RefObject<ComponentRef<typeof ScrollView> | null>;
+  readonly children: ReactNode;
+}
+
+/** The pinned line of a page where it scrolls: from edge to edge, and no room while it says nothing. */
+function Loose({ scroll, children }: LooseProps) {
+  const heightRef = useRef(0);
+  const [height, setHeight] = useState(0);
+  return (
+    <View
+      onLayout={({ nativeEvent: { layout } }) => {
+        if (layout.height > heightRef.current) scroll.current?.scrollTo({ y: 0 });
+        heightRef.current = layout.height;
+        setHeight(layout.height);
+      }}
+      style={{
+        marginTop: -SPACE.l,
+        marginHorizontal: -SPACE.l,
+        marginBottom: height === 0 ? -SPACE.l : 0,
+      }}
+    >
+      {children}
+    </View>
+  );
+}
+
 /** A screen under its title bar. It scrolls when the text is large. On an iPhone it moves over the
  * keyboard, and app.tsx makes the room on Android. */
-export function Page({ large, action, pinned, footer, children }: PageProps) {
+export function Page(props: PageProps) {
+  const { large, action, pinned, pinnedScrolls = false, footer, children } = props;
+  const loose = useBeside() === "column" && pinnedScrolls;
   const colours = useColours();
   const { top } = useSafeAreaInsets();
   const [offset, setOffset] = useState<"top" | "scrolled" | "past">("top");
@@ -205,11 +237,12 @@ export function Page({ large, action, pinned, footer, children }: PageProps) {
     offsetRef.current = y;
     setOffset(y <= 0 ? "top" : y < titleRef.current ? "scrolled" : "past");
   };
-  const over = footer !== undefined;
   return (
     <View style={{ flex: 1, backgroundColor: colours.sunken }}>
       {large === undefined ? null : <View style={{ height: top }} />}
-      <View onLayout={({ nativeEvent }) => setNotice(nativeEvent.layout.height > 0)}>{pinned}</View>
+      <View onLayout={({ nativeEvent }) => setNotice(nativeEvent.layout.height > 0)}>
+        {loose ? null : pinned}
+      </View>
       {/* Without this line, text that scrolls under the bar looks cut off. */}
       <View
         ref={frame}
@@ -226,9 +259,10 @@ export function Page({ large, action, pinned, footer, children }: PageProps) {
           // Android tells of its keyboard before the page gets shorter, and its end stops it until then.
           onLayout={typed.roomChanged}
           large={large !== undefined}
-          over={over}
+          over={footer !== undefined}
         >
           <OverKeyboard value={typed}>
+            {loose ? <Loose {...{ scroll }}>{pinned}</Loose> : null}
             {large === undefined ? null : (
               <LargeTitle action={action} onHeight={measured}>
                 {large}
@@ -237,12 +271,12 @@ export function Page({ large, action, pinned, footer, children }: PageProps) {
             {children}
           </OverKeyboard>
         </Scroll>
-        {over ? <Fade height={SPACE.xl} /> : null}
+        {footer !== undefined ? <Fade height={SPACE.xl} /> : null}
         {large === undefined || offset !== "past" || notice ? null : (
           <SmallTitle>{large}</SmallTitle>
         )}
       </View>
-      {over ? <Footer>{footer}</Footer> : null}
+      {footer !== undefined ? <Footer>{footer}</Footer> : null}
     </View>
   );
 }

@@ -39,13 +39,30 @@ export const savePerson = (page: Page, language: Language) =>
   page.evaluate(async ({ name, company, role, did, roles, places, currency }) => {
     const nothing = { headline: "", email: "", phone: "", place: "", notice: "" };
     const none = { links: [], rightToWork: [], languages: [] };
-    await window.applycalm.saveContact({ name, ...nothing, email: "rana@example.com", ...none });
+    const { marks } = await window.applycalm.getProfile();
+    const mark = marks.contact;
+    await window.applycalm.saveContact({
+      name,
+      ...nothing,
+      email: "rana@example.com",
+      ...none,
+      mark,
+    });
     const job = { company, role, from: "2019", to: null };
-    const jobId = await window.applycalm.saveJob({ jobId: null, ...job });
+    await window.applycalm.saveJob({ jobId: null, ...job });
+    const [added] = (await window.applycalm.getProfile()).jobs;
+    if (added === undefined) throw new Error("The job was not saved.");
+    const jobId = added.id;
     const entry = { name: "Design system", text: did, skills: ["React"], useInCvs: true };
     await window.applycalm.saveEntry({ jobId, entryId: null, ...entry });
     const salary = { low: 70_000, currency, per: "year" as const };
-    await window.applycalm.savePreferences({ roles, places, remote: true, salary });
+    await window.applycalm.savePreferences({
+      roles,
+      places,
+      remote: true,
+      salary,
+      mark: marks.preferences,
+    });
   }, PERSON[language]);
 
 type Holds = "yes" | "no" | "unknown";

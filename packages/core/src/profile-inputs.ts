@@ -3,7 +3,8 @@ import { Schema } from "effect";
 
 /** Bounds on what a form may send, so a caller that misbehaves cannot fill the disk. */
 const Line = Schema.String.check(Schema.isMaxLength(200));
-const Named = Line.check(Schema.isNonEmpty());
+/** Something the person has to name, and not with blanks alone. */
+const Named = Line.check(Schema.isPattern(/\S/));
 const Lines = Schema.Array(Line).check(Schema.isMaxLength(50));
 /** A year in Latin digits. The form turns Arabic digits into these before it sends. */
 const Year = Schema.String.check(Schema.isPattern(/^\d{4}$/));
@@ -52,10 +53,14 @@ const entryFields = {
   skills: Lines,
   useInCvs: Schema.Boolean,
   /**
-   * The CVs the person was told will stop showing the entry, when the form keeps it out of CVs.
-   * Left out, they were told of none.
+   * The CVs the person was told will stop showing the entry, when the form keeps it out of CVs, by the
+   * names they read. Left out, they were told of none.
    */
-  losing: Schema.optionalKey(Schema.Array(RowIdSchema).check(Schema.isMaxLength(500))),
+  losing: Schema.optionalKey(
+    Schema.Array(Schema.Struct({ id: RowIdSchema, name: Schema.String })).check(
+      Schema.isMaxLength(500),
+    ),
+  ),
 };
 
 /** A new entry, which always has its job. */

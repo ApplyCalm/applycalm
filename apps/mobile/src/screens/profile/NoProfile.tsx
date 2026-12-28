@@ -1,6 +1,7 @@
 // What stands in the place of the profile, or of one of its forms, until it is here or why it is not.
 import CircleAlert from "lucide-react-native/icons/circle-alert";
 import MonitorUp from "lucide-react-native/icons/monitor-up";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 import { Button } from "../../parts/Button.tsx";
@@ -27,9 +28,11 @@ export function GoneRow({ onBack }: { readonly onBack: () => void }) {
 interface NoProfileProps {
   readonly trouble: FormNow["trouble"];
   readonly onAgain: () => void;
+  /** What stands there until it comes, in place of a turning mark. */
+  readonly loading?: ReactNode;
 }
 
-export function NoProfile({ trouble, onAgain }: NoProfileProps) {
+export function NoProfile({ trouble, onAgain, loading }: NoProfileProps) {
   const { t } = useTranslation();
   const view = useLink();
   const connection = view.state === "paired" ? view.connection : "away";
@@ -43,7 +46,9 @@ export function NoProfile({ trouble, onAgain }: NoProfileProps) {
         tone="attention"
         title={t("settings.updateComputer")}
         help={t("profile.tooOld")}
-      />
+      >
+        <Button kind="main" label={t("action.again")} onPress={onAgain} />
+      </Notice>
     );
   if (trouble !== undefined)
     return (
@@ -56,6 +61,7 @@ export function NoProfile({ trouble, onAgain }: NoProfileProps) {
         <Button kind="main" label={t("action.again")} onPress={onAgain} />
       </Notice>
     );
+  if (loading !== undefined) return loading;
   return (
     <View accessible accessibilityRole="progressbar" accessibilityLabel={t("profile.loading")}>
       <Spinner />

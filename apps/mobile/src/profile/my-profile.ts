@@ -8,13 +8,20 @@ import type { FormDone } from "./open-form.ts";
 export interface ProfileShown {
   /** Undefined until the computer gave it once. */
   readonly profile: PhoneProfile | undefined;
+  /** The phone asks for it now. */
+  readonly looking: boolean;
   /** Why the last look brought nothing. */
   readonly trouble: "failed" | "updateComputer" | undefined;
   /** What the form the person comes back from did. */
   readonly told: FormDone | undefined;
 }
 
-const NONE: ProfileShown = { profile: undefined, trouble: undefined, told: undefined };
+const NONE: ProfileShown = {
+  profile: undefined,
+  looking: false,
+  trouble: undefined,
+  told: undefined,
+};
 const decode = Schema.decodeUnknownOption(PhoneProfile);
 
 export class MyProfile {
@@ -56,8 +63,8 @@ export class MyProfile {
   };
 
   /** A form did what the person asked. */
-  readonly tells = (how: FormDone): void => {
-    this.#show({ told: how });
+  readonly tells = (done: FormDone): void => {
+    this.#show({ told: done });
     this.#changed();
   };
 
@@ -84,6 +91,7 @@ export class MyProfile {
     this.#reading = true;
     while (this.#stale && this.#watched && this.#open) {
       this.#stale = false;
+      this.#show({ looking: true });
       const end = await this.#link.ask("getProfile");
       // The connection ended, and the next one reads it anew.
       if (!this.#open) {
@@ -99,6 +107,7 @@ export class MyProfile {
       else this.#show({ trouble: end.state === "updateComputer" ? "updateComputer" : "failed" });
     }
     this.#reading = false;
+    if (this.#shown.looking) this.#show({ looking: false });
   }
 
   #show(change: Partial<ProfileShown>): void {

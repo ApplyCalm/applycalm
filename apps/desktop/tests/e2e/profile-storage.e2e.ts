@@ -131,8 +131,10 @@ void test("the main process refuses a profile message that fails its check", LIM
   try {
     await setPageSize(app.page, USUAL);
     const refused = await app.page.evaluate(async () => {
+      const { marks } = await window.applycalm.getProfile();
       const sent = [
         window.applycalm.saveContact({
+          mark: marks.contact,
           name: "",
           headline: "",
           email: "",
@@ -154,9 +156,10 @@ void test("the main process refuses a profile message that fails its check", LIM
         }),
       ];
       const settled = await Promise.allSettled(sent);
-      return settled.map((result) => result.status);
+      return settled.map((result) => (result.status === "rejected" ? result.status : result.value));
     });
-    assert.deepEqual(refused, ["rejected", "rejected", "rejected"]);
+    // The last one names a job that is not there.
+    assert.deepEqual(refused, ["rejected", "rejected", "gone"]);
     const say = messagesOf("en");
     await openProfile(app.page, say);
     await shown(main(app.page).getByText(say("profile.noContact")));

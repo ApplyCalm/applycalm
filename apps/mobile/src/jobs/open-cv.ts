@@ -101,10 +101,17 @@ function toldOf({ press, came }: Pressed, now: PhoneCv): CvTold | undefined {
 /** What a press came to that the computer's word alone tells, when the CV can't be read after it. */
 function endOf({ press, came }: Pressed): Partial<CvShown> | undefined {
   if (came === "refused") return { told: "notTaken" };
-  if (came === "gone") return { ...NOTHING, old: false, end: "gone" };
   if (came !== "done" || press.kind === "send") return undefined;
   if (press.kind === "save") return { told: "saved", draft: undefined };
   return { ...NOTHING, old: false, end: "removed" };
+}
+
+/** The form over the CV as it is `now`, once the person comes back from My profile. A part that both
+ * changed asks which of the two stays, as after a refused save. */
+function renewed(draft: CvDraft, now: PhoneCv): CvDraft {
+  const next = onto(draft, now);
+  const both = Object.keys(next.theirs).length > 0;
+  return { ...next, clashed: both || (draft.clashed && next.clashed) };
 }
 
 export class OpenCv {
@@ -116,8 +123,9 @@ export class OpenCv {
   /** A read under way, and whether another one has to follow it. */
   #reading = false;
   #again = false;
-  /** The person comes back from My profile, so the form takes what the next read brings. */
-  #renews = false;
+  /** The person comes back from My profile, so the form takes what the next read brings, or the one
+   * under way, which began after that. */
+  #renews: "next" | "now" | undefined;
   /** A press whose outcome the next read tells. */
   #pressed: Pressed | undefined;
 
@@ -178,12 +186,13 @@ export class OpenCv {
 
   /** Takes what the person just changed in My profile into the form, and keeps what they typed in it. */
   readonly renew = (): void => {
-    this.#renews = true;
+    this.#renews = "next";
     this.look();
   };
 
   /** Closes the form without a save. */
   readonly drop = (): void => {
+    this.#renews = undefined;
     if (this.#shown.draft !== undefined) this.#show({ draft: undefined });
   };
 
@@ -208,8 +217,8 @@ export class OpenCv {
 
   /** Sends what the person pressed, unless another press is under way or the CV is old. */
   async #press(press: Press): Promise<void> {
-    const { sending, old } = this.#shown;
-    if (old || sending !== undefined) return;
+    const { sending, old, end: over } = this.#shown;
+    if (old || sending !== undefined || over !== undefined) return;
     this.#show({ sending: press.kind, told: undefined });
     const end = await this.#link.ask(CALLS[press.kind], inputOf(press, this.#id));
     const came = end.state === "done" ? Option.getOrUndefined(readChange(end.value)) : "refused";
@@ -234,6 +243,7 @@ export class OpenCv {
     while (this.#again && this.#open && this.#wanted()) {
       this.#again = false;
       const pressed = this.#pressed;
+      if (this.#renews === "next") this.#renews = "now";
       const end = await this.#link.ask("cvToEdit", this.#id);
       if (end.state === "unknown") {
         this.#again = true;
@@ -260,19 +270,29 @@ export class OpenCv {
     return this.#listeners.size > 0 || this.#pressed !== undefined;
   }
 
+  /** The CV is not there any more. What the person typed stays, as nothing else holds it, unless they
+   * asked to remove the CV. */
+  #gone(press: Press | undefined): void {
+    const { draft } = this.#shown;
+    const keeps = press?.kind !== "remove" && draft !== undefined && isChanged(draft);
+    const typed = keeps ? draft : undefined;
+    this.#show({ ...NOTHING, old: false, end: "gone", draft: typed });
+  }
+
   /** What a read brought. It tells of `pressed`, whose call was over before the read began. */
   #took(cv: PhoneCv | null, pressed: Pressed | undefined): void {
     const over = pressed === undefined ? {} : { sending: undefined };
     if (cv === null) {
       const { press, came } = pressed ?? {};
       const removed = press?.kind === "remove" && (came === "done" || came === "unknown");
-      this.#show({ ...NOTHING, old: false, end: removed ? "removed" : "gone" });
+      if (removed) this.#show({ ...NOTHING, old: false, end: "removed" });
+      else this.#gone(press);
       return;
     }
     const told = pressed === undefined ? this.#shown.told : toldOf(pressed, cv);
     const { draft } = this.#shown;
-    const renewed = this.#renews && pressed === undefined && draft !== undefined;
-    this.#renews = false;
+    const renews = this.#renews === "now" && pressed === undefined;
+    if (this.#renews === "now") this.#renews = undefined;
     this.#show({
       cv,
       old: !this.#open,
@@ -280,7 +300,7 @@ export class OpenCv {
       end: undefined,
       told,
       ...over,
-      ...(renewed ? { draft: { ...onto(draft, cv), clashed: draft.clashed } } : {}),
+      ...(renews && draft !== undefined ? { draft: renewed(draft, cv) } : {}),
       ...(pressed !== undefined && (told === "saved" || told === "savedMade")
         ? { draft: undefined }
         : {}),
@@ -294,6 +314,12 @@ export class OpenCv {
    * computer's own word brings on every few seconds, or the person's Try again. */
   #missed(trouble: "failed" | "updateComputer"): void {
     const pressed = this.#pressed;
+    if (pressed?.came === "gone") {
+      this.#pressed = undefined;
+      this.#gone(pressed.press);
+      this.#show({ trouble });
+      return;
+    }
     const ended = pressed && endOf(pressed);
     if (ended === undefined) {
       this.#again = pressed !== undefined;

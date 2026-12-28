@@ -15,7 +15,7 @@ import { AskedRemoval } from "../profile/Removal.tsx";
 import { type Save, SaveRow, useProblemText, useSubmit } from "../profile/use-submit.tsx";
 import type { SettingsState } from "../use-settings.ts";
 import { readCv } from "./cv-values.ts";
-import { Elsewhere, type Found } from "./CvClash.tsx";
+import { CvElsewhere, type Found } from "./CvClash.tsx";
 import { OrderList } from "./OrderList.tsx";
 import { TemplatePicker } from "./TemplatePicker.tsx";
 
@@ -220,7 +220,7 @@ export function CvForm({ route, cv, state, save, remove, elsewhere, asked }: CvF
       <CvEntries shown={shown} choices={cv.choices} change={setEntries} />
       <CvSkills skills={skills} change={setSkillOrder} />
       <p className="text-small text-pretty text-ink-muted">{t("cvs.keepFile")}</p>
-      {elsewhere === undefined ? null : <Elsewhere {...elsewhere} opened={cv} onOver={over} />}
+      {elsewhere === undefined ? null : <CvElsewhere {...elsewhere} opened={cv} onOver={over} />}
       <SaveRow
         label={t("cvs.save")}
         failed={failed}

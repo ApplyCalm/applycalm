@@ -211,7 +211,7 @@ export const listOriginals = (workspace: string) =>
   });
 
 /** The CVs whose own file goes to employers as they stand now. */
-const cvsSendingOwn = Effect.gen(function* () {
+export const cvsSendingOwn = Effect.gen(function* () {
   const all = yield* Effect.forEach(yield* readRows, standing);
   return all.filter(({ goes }) => goes).map(({ cv }) => cv);
 });

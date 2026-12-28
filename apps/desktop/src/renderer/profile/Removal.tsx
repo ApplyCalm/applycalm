@@ -7,7 +7,7 @@ import { useTranslation } from "react-i18next";
 import type { CvUse } from "../../shared/profile.ts";
 import { Button, ConfirmDialog } from "@applycalm/ui";
 
-/** Removes a row of the profile by its id. Undefined on a preview page, which removes nothing. */
+/** Removes a row of the profile by its id, unless it changed since the page read it. Undefined on a preview page, which removes nothing. */
 export type Remove = ((id: string) => Promise<void>) | undefined;
 
 /** What an edit form needs to offer Remove. */
@@ -15,6 +15,8 @@ export interface Removing {
   readonly remove: Remove;
   /** Each CV and the rows it shows, so the dialog can name the CVs that lose a row. */
   readonly cvs: readonly CvUse[];
+  /** The entries under the row now, when it is a job. */
+  readonly entries: Named;
   /** The address asks for the dialog to be open, as a preview page draws it. */
   readonly asked: boolean;
 }

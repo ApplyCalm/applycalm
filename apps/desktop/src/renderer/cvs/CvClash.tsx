@@ -1,13 +1,11 @@
 // What the form of a CV says when the CV was changed or removed on another device after it was opened
 // (DESIGN.md, The CVs page). Nothing was saved, and the person chooses which of the two stays.
 import { cvSkills } from "@applycalm/core/cv-skills";
-import { Button, FOCUS, Icon } from "@applycalm/ui";
 import type { TFunction } from "i18next";
-import { CircleAlert } from "lucide-react";
-import { type ReactNode, useEffect, useId, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import type { CvToEdit } from "../../shared/cvs.ts";
 import type { Language } from "../../shared/languages.ts";
+import { Elsewhere, type ElsewhereWords } from "../Elsewhere.tsx";
 import { listed } from "../format.ts";
 import { useLanguage } from "../i18n.ts";
 import { nameOfLanguage } from "../language-names.ts";
@@ -48,107 +46,45 @@ function valueOf(t: TFunction, cv: CvToEdit, part: CvPart, language: Language): 
   return cv[part];
 }
 
-interface AnswerProps {
-  readonly title: string;
-  readonly help: string;
-  readonly children: ReactNode;
-}
-
-/**
- * The form's answer to one save that kept nothing, which starts anew with the next. It takes the focus, so that it is in view and read
- * aloud, and so that the next Enter lands on no field and no button.
- */
-function Answer({ title, help, children }: AnswerProps) {
-  const card = useRef<HTMLElement>(null);
-  const [name, about] = [useId(), useId()];
-  useEffect(() => {
-    card.current?.scrollIntoView({ block: "nearest" });
-    card.current?.focus({ preventScroll: true });
-  }, []);
-  return (
-    <section
-      ref={card}
-      tabIndex={-1}
-      aria-labelledby={name}
-      aria-describedby={about}
-      data-part="cv-clash"
-      className={`flex scroll-m-4 flex-col gap-3 rounded-card border border-line bg-raised p-4 text-body ${FOCUS}`}
-    >
-      <div className="flex items-start gap-2">
-        <span className="mt-0.5 text-attention">
-          <Icon icon={CircleAlert} />
-        </span>
-        <div className="flex min-w-0 flex-col gap-1">
-          <h2 id={name} className="font-medium">
-            {title}
-          </h2>
-          <p id={about} className="text-pretty">
-            {help}
-          </p>
-        </div>
-      </div>
-      {children}
-    </section>
-  );
-}
-
-/** What `newer` says for each part that is not as in `opened`. */
-function Newer({ opened, newer }: { readonly opened: CvToEdit; readonly newer: CvToEdit }) {
-  const { t } = useTranslation();
-  const language = useLanguage();
-  const parts = changedParts(opened, newer);
-  const named = names(t);
-  if (parts.length === 0) return <p className="text-pretty">{t("cvs.clash.elsewhere")}</p>;
-  return (
-    <>
-      <p>{t("cvs.clash.now")}</p>
-      <dl className="flex flex-col gap-2">
-        {parts.map((part) => (
-          <div key={part}>
-            <dt className="text-small text-ink-muted">{named[part]}</dt>
-            <dd className="wrap-anywhere">
-              <bdi>{valueOf(t, newer, part, language) || t("cvs.clash.none")}</bdi>
-            </dd>
-          </div>
-        ))}
-      </dl>
-    </>
-  );
-}
-
-interface ElsewhereProps extends Found {
+interface CvElsewhereProps extends Found {
   readonly opened: CvToEdit;
   /** Saves `form` over the newer CV, for the one press on the button that says so. */
   readonly onOver: (form: HTMLFormElement, newer: CvToEdit) => void;
 }
 
-/** The CV was changed or removed on another device, with the ways on. No button here submits the
- * form, as Enter in a field would press it. */
-export function Elsewhere({ there, opened, onTake, onLeave, onOver }: ElsewhereProps) {
+const cardWords = (t: TFunction): ElsewhereWords => ({
+  title: t("cvs.clash.title"),
+  help: t("cvs.clash.help"),
+  now: t("cvs.clash.now"),
+  elsewhere: t("cvs.clash.elsewhere"),
+  none: t("cvs.clash.none"),
+  take: t("cvs.clash.take"),
+  takeHelp: t("cvs.clash.takeHelp"),
+  over: t("cvs.clash.over"),
+  goneTitle: t("cvs.clash.goneTitle"),
+  goneHelp: t("cvs.clash.goneHelp"),
+  leave: t("cvs.clash.leave"),
+});
+
+/** The CV was changed or removed on another device, with the ways on. */
+export function CvElsewhere({ there, opened, onTake, onLeave, onOver }: CvElsewhereProps) {
   const { t } = useTranslation();
-  const { cv: newer } = there;
-  if (newer === null)
-    return (
-      <Answer key={there.save} title={t("cvs.clash.goneTitle")} help={t("cvs.clash.goneHelp")}>
-        <div>
-          <Button onClick={onLeave}>{t("cvs.clash.leave")}</Button>
-        </div>
-      </Answer>
-    );
+  const language = useLanguage();
+  const { cv: newer, save } = there;
+  const named = names(t);
   return (
-    <Answer key={there.save} title={t("cvs.clash.title")} help={t("cvs.clash.help")}>
-      <Newer {...{ opened, newer }} />
-      <div className="flex flex-wrap gap-2">
-        <Button onClick={() => onTake(newer)}>{t("cvs.clash.take")}</Button>
-        <Button
-          onClick={({ currentTarget: { form } }) => {
-            if (form !== null) onOver(form, newer);
-          }}
-        >
-          {t("cvs.clash.over")}
-        </Button>
-      </div>
-      <p className="text-small text-pretty text-ink-muted">{t("cvs.clash.takeHelp")}</p>
-    </Answer>
+    <Elsewhere
+      part="cv-clash"
+      {...{ save, onLeave }}
+      words={cardWords(t)}
+      said={
+        newer &&
+        changedParts(opened, newer).map(
+          (part) => [named[part], valueOf(t, newer, part, language)] as const,
+        )
+      }
+      onTake={() => newer && onTake(newer)}
+      onOver={(form) => newer && onOver(form, newer)}
+    />
   );
 }

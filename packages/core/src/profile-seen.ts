@@ -57,7 +57,7 @@ export interface Goes {
   readonly row: StoredEntry;
   /** The entries under it, when it is a job. */
   readonly under: readonly StoredEntry[];
-  /** The CVs that show it or one of those entries. */
+  /** The CVs that show it or one of those entries, always in one order. */
   readonly cvs: readonly StoredCv[];
 }
 
@@ -69,7 +69,8 @@ export function goesWith(
 ): Goes {
   const under = rows.filter((other) => other.roleId === row.id);
   const gone = new Set([row, ...under].map(({ id }) => id));
-  return { row, under, cvs: cvs.filter((cv) => cv.entryIds.some((id) => gone.has(id))) };
+  const losing = cvs.filter((cv) => cv.entryIds.some((id) => gone.has(id)));
+  return { row, under, cvs: losing.toSorted((one, other) => one.id - other.id) };
 }
 
 /** The mark of a removal, which covers all that the question before it names. */

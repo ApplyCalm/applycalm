@@ -1245,12 +1245,22 @@
     "addCertification": "Add certification",
     "noCertifications": "No certifications yet",
     "removeFailed": "This was not removed. Try again.",
-    "fromCv": "Do you have a CV as a PDF or DOCX? Add it, and the AI sorts it into this page. You check everything before it is saved."
+    "fromCv": "Do you have a CV as a PDF or DOCX? Add it, and the AI sorts it into this page. You check everything before it is saved.",
+    "clash": {
+      "title": "This changed after you opened it here",
+      "elsewhere": "The form’s own fields are as they were. Something that goes with it changed, such as the CVs that show it.",
+      "take": "Use the newer version",
+      "takeHelp": "Use the newer version drops what you typed here. Save mine over it drops the newer changes.",
+      "goneTitle": "This was removed after you opened it here",
+      "goneJob": "The job of this entry was removed after you opened it here",
+      "leave": "Go to My profile",
+      "no": "No"
+    }
   },
   "entry": {
     "name": "Name",
     "text": "What you did",
-    "textHint": "Write what you did and what came of it. A tailored CV says nothing its entries do not.",
+    "textHint": "Write what you did and what came of it. A tailored CV says only what its entries say.",
     "skills": "Skills",
     "skillsHint": "Separate the skills with commas",
     "useInCvs": "Let the agent use this entry in tailored CVs",

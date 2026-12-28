@@ -113,6 +113,13 @@ void test("a removal's mark covers the entries under a job and the CVs that show
     removalSeen(goesWith(JOB, rows, [CV, { ...CV, id: 8 }])),
     removalSeen(goesWith(JOB, rows, [])),
   ]);
+  // The CV used last comes first in their list, and a use changes nothing the question says.
+  const other = { ...CV, id: 8, name: "Trains" };
+  assert.deepEqual(goesWith(JOB, rows, [other, CV]).cvs, [CV, other]);
+  assert.equal(
+    removalSeen(goesWith(JOB, rows, [other, CV])),
+    removalSeen(goesWith(JOB, rows, [CV, other])),
+  );
   // What else a CV says is no part of what the question names.
   assert.equal(removalSeen(goesWith(JOB, rows, [{ ...CV, title: "Lead" }])), removalSeen(goes));
 });

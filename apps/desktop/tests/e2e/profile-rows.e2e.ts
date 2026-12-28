@@ -155,7 +155,10 @@ void test(
       await setPageSize(app.page, { width: 960, height });
       const jobId = await app.page.evaluate(async () => {
         const job = { company: "Orchard Lane", role: "Support engineer", from: "2021", to: null };
-        const id = await window.applycalm.saveJob({ jobId: null, ...job });
+        await window.applycalm.saveJob({ jobId: null, ...job });
+        const added = (await window.applycalm.getProfile()).jobs.find((one) => one.from === 2021);
+        if (added === undefined) throw new Error("The job was not saved.");
+        const { id } = added;
         const entry = { jobId: id, entryId: null, text: "", skills: [], useInCvs: true };
         const names = Array.from({ length: 30 }, (_, n) => `Help page ${n + 1}`);
         await Promise.all(names.map((name) => window.applycalm.saveEntry({ ...entry, name })));

@@ -339,7 +339,10 @@ const shownTwice = (folder: string) =>
       return {
         jobId: String(role),
         entryId: String(pages),
-        cvs: [String(support), String(writing)],
+        cvs: [
+          { id: String(support), name: "Support" },
+          { id: String(writing), name: "Writing" },
+        ],
       };
     }),
   );
@@ -355,7 +358,10 @@ const rowsOf = (profile: { cvs: readonly { name: string; rows: readonly string[]
 void test("an entry kept out of CVs leaves the CVs the person was told of", async () => {
   const folder = fresh();
   const { jobId, entryId, cvs } = await shownTwice(folder);
-  assert.deepEqual((await run(folder, readProfile)).cvs.map((cv) => cv.id).toSorted(), cvs);
+  assert.deepEqual(
+    (await run(folder, readProfile)).cvs.map((cv) => cv.id).toSorted(),
+    cvs.map((cv) => cv.id),
+  );
   const profile = await run(folder, saveEntry({ jobId, entryId, ...KEPT_OUT, losing: cvs }));
   assert.deepEqual(rowsOf(profile), { Support: [jobId], Writing: [] });
   assert.deepEqual(
