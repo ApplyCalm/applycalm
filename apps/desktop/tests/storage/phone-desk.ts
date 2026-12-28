@@ -32,6 +32,8 @@ interface Turns {
   line: WaitingLine;
   /** What is new in the searches for jobs. `looksChanged` tells of a change. */
   newJobs: NeedsYou["newJobs"];
+  /** How often it was read. */
+  newJobsRead: number;
   readonly busy: Set<number>;
   /** The applications whose tab the person has since its last turn, and how they came to it. */
   readonly page: Map<number, PagesHand>;
@@ -59,6 +61,7 @@ function quietTurns(workspace: Workspace, changed: (application: number) => void
   const turns: Turns = {
     line: nobody,
     newJobs: undefined,
+    newJobsRead: 0,
     busy: new Set(),
     page: new Map(),
     removed: async () => undefined,
@@ -73,7 +76,10 @@ function quietTurns(workspace: Workspace, changed: (application: number) => void
       changed,
     }),
     line: async () => turns.line,
-    newJobs: async () => turns.newJobs,
+    newJobs: async () => {
+      turns.newJobsRead += 1;
+      return turns.newJobs;
+    },
     removed: (phone: number) => turns.removed(phone),
   };
   const moment = () => {

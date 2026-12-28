@@ -1,11 +1,11 @@
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import CircleAlert from "lucide-react-native/icons/circle-alert";
 import SearchCheck from "lucide-react-native/icons/search-check";
-import type { PhoneLook } from "@applycalm/core/phone-link/find-jobs";
+import { CHOSEN_MAX, type PhoneLook } from "@applycalm/core/phone-link/find-jobs";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 import { canPress } from "../finds/open-look.ts";
-import { CHOSEN_MAX, isFree } from "../finds/ticks.ts";
+import { isFree } from "../finds/ticks.ts";
 import { isAtWork } from "../finds/told.ts";
 import type { Connection } from "../link/phone-link.ts";
 import { Button } from "../parts/Button.tsx";

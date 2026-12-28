@@ -4,10 +4,10 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { FIRST_CALLS } from "@applycalm/core/phone-link/messages";
 import { LookList } from "../../src/finds/look-list.ts";
-import { here, LIMIT, needs } from "../link/phone-here.ts";
+import { here, LIMIT } from "../link/phone-here.ts";
 import { until } from "../link/test-computer.ts";
 import { callsOf, callTo, refuse } from "../jobs/open-here.ts";
-import { allowed, answers, changed, comesBack } from "./look-here.ts";
+import { allowed, answers, carriedOut, changed, comesBack } from "./look-here.ts";
 
 const row = (name: string) => ({
   id: "2",
@@ -40,10 +40,22 @@ void test("the list is read as the person comes to it and each time a search cha
     await until(() => names(list) === "Maps, Berlin");
     // What the computer repeats every ten seconds asks for nothing.
     await guest.end.send(changed(1));
-    list.watched(false);
-    await guest.end.send(changed(2));
-    await guest.end.send(needs());
+    await carriedOut(at, guest);
     assert.equal(callsOf(guest, "listLooks").length, 2);
+  }),
+);
+
+void test("nothing is read for a list the person does not have before them", LIMIT, () =>
+  here(async (at) => {
+    const guest = await allowed(at);
+    const list = new LookList(at.link);
+    list.watched(true);
+    await answers(guest, ["listLooks", 1], { looks: [row("Maps")] });
+    await until(() => names(list) === "Maps");
+    list.watched(false);
+    await guest.end.send(changed(1));
+    await carriedOut(at, guest);
+    assert.equal(callsOf(guest, "listLooks").length, 1);
   }),
 );
 

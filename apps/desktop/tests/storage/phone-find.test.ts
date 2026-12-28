@@ -42,7 +42,7 @@ const ASKED: LookAsked = { kind: "looking" };
 async function withPhone(first: Shows, given: Given = {}, settings = SETTINGS) {
   const made = await searched(first, given);
   const { flow, workspace, seen, look, search } = made;
-  const now = { allowed: true, busy: false };
+  const now = { allowed: true, busy: false, started: Promise.resolve() };
   const failures: unknown[] = [];
   const phones = phoneFind({
     workspace: async (effect) => {
@@ -51,7 +51,7 @@ async function withPhone(first: Shows, given: Given = {}, settings = SETTINGS) {
     },
     flow,
     agentOf: () => runAgent("", settings, undefined),
-    started: () => Promise.resolve(),
+    started: () => now.started,
     changed: () => undefined,
     failed: (error) => failures.push(error),
   });
@@ -95,6 +95,16 @@ void test(
       assert.ok(!JSON.stringify(shown).includes(`"${kept}"`), kept);
   },
 );
+
+void test("no list is read in the middle of a yes that starts its jobs", LIMIT, async () => {
+  const { read, now, workspace, search } = await withPhone({ [LIST]: [1] });
+  const starts = Promise.withResolvers<void>();
+  now.started = starts.promise;
+  const reads = read();
+  await workspace(setFilter(search, { label: "German", keep: "only" }));
+  starts.resolve();
+  assert.deepEqual((await reads).filters.at(-1), { label: "German", keep: "only" });
+});
 
 void test("the agent named is the one its applications start with now", LIMIT, async () => {
   const settings = { ...SETTINGS, piModel: "anthropic/claude" };

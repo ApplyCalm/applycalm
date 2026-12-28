@@ -54,7 +54,9 @@ export function toldAfter(
   now: PhoneLook,
 ): LookTold | undefined {
   if (press.kind === "again") {
-    const began = isAtWork(now) || now.lookedAt !== before.lookedAt || now.refused !== undefined;
+    // One whose every page asked for a sign-in ends as well, and read nothing.
+    const ended = now.lookedAt !== before.lookedAt || now.endedAt !== before.endedAt;
+    const began = isAtWork(now) || ended || now.refused !== before.refused;
     return began ? undefined : { kind: "notArrived" };
   }
   if (press.kind === "stop") return isAtWork(now) ? { kind: "notArrived" } : undefined;

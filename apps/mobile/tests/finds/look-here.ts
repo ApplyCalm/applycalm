@@ -7,7 +7,7 @@ import type { LookShown, OpenLook } from "../../src/finds/open-look.ts";
 import { LookDesk } from "../../src/finds/look-desk.ts";
 import { connection, type Here, here, NAME, needs } from "../link/phone-here.ts";
 import { type Guest, until } from "../link/test-computer.ts";
-import { callTo } from "../jobs/open-here.ts";
+import { callsOf, callTo } from "../jobs/open-here.ts";
 
 const FIND_CALLS = [
   ...FIRST_CALLS,
@@ -95,6 +95,18 @@ export async function answers(
   const said = value === undefined ? {} : { value };
   await guest.end.send({ type: "answer", id: call.id, done: true, ...said });
   return call.input;
+}
+
+/**
+ * Ends once the phone carried out all that `guest` sent it, and `guest` heard every call that made.
+ * An answer comes after what was sent before it, and a call after those before it.
+ */
+export async function carriedOut({ link }: Here, guest: Guest): Promise<void> {
+  for (let round = 0; round < 2; round += 1) {
+    const last = link.ask("stopLook", "9");
+    await answers(guest, ["stopLook", callsOf(guest, "stopLook").length + 1]);
+    await last;
+  }
 }
 
 interface Opened {

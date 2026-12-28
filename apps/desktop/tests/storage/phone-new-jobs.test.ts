@@ -16,8 +16,10 @@ void test("a phone hears of new jobs with what waits, and once for each change o
       waiting: [],
       newJobs: { at: 1, fresh },
     });
-    // Nothing is new since, so the phone is told nothing.
+    // Nothing is new since, so the phone is told nothing. What it hears next is the news after it.
+    const before = turns.newJobsRead;
     access.looksChanged();
+    while (turns.newJobsRead === before) await new Promise((next) => setImmediate(next));
     turns.newJobs = { at: 2, fresh: [] };
     access.looksChanged();
     assert.deepEqual(await phone.next(), {
