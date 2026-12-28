@@ -16,18 +16,18 @@ export type Refusal =
       readonly kind: "refused";
       readonly why: LookRefused;
       readonly again?: boolean;
-      /** Whether the press named followed employers. */
-      readonly followed?: boolean;
+      /** The followed employers the press named, if any. */
+      readonly employers?: readonly string[] | undefined;
     }
   | { readonly kind: "busy"; readonly search: string }
   | { readonly kind: "failed" };
 
 /**
- * Whether the new jobs of followed employers would go to another AI than their question named. That
- * question then comes again, with the AI they go to now.
+ * The followed employers a press named whose new jobs would go to another AI than the question said, or
+ * undefined for any other end. That question then comes again, with the AI they go to now.
  */
-export const asksAnew = (refusal: Refusal | undefined): boolean =>
-  refusal?.kind === "refused" && refusal.why === "agentChanged" && refusal.followed === true;
+export const asksAnew = (refusal: Refusal | undefined): readonly string[] | undefined =>
+  refusal?.kind === "refused" && refusal.why === "agentChanged" ? refusal.employers : undefined;
 
 /** The site a press asks a yes for, with the page on show, and what answers it. */
 export interface AsksSite extends Omit<Asks, "kind"> {
@@ -216,7 +216,7 @@ interface Press extends Opens {
 /** Why a press read nothing, with whether it was one on Look again, and what it asked for. */
 const refusedBy = (why: Refusal, { again }: Opens, { followed }: LookHere): Refusal =>
   why.kind === "refused"
-    ? { ...why, again: again !== undefined, followed: followed !== undefined }
+    ? { ...why, again: again !== undefined, employers: followed?.employers }
     : why;
 
 /** The one press at work, the site it asks a yes for, and why it read nothing. */

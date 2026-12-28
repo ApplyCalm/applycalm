@@ -130,7 +130,7 @@ function useRefusalWords(refusal: Refusal | undefined): string | undefined {
   if (refusal.kind === "busy") return t("findJobs.here.busy");
   if (refusal.kind === "failed") return t("findJobs.here.failed");
   // They stopped it themselves, or its question comes again and says so.
-  if (refusal.why === "cancelled" || asksAnew(refusal)) return undefined;
+  if (refusal.why === "cancelled" || asksAnew(refusal) !== undefined) return undefined;
   const words = {
     noPage: t("findJobs.here.noPage"),
     otherPage: t("findJobs.here.otherPage"),

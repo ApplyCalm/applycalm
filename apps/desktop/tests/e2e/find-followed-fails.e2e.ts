@@ -6,8 +6,10 @@ import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { ensureFollowedLook } from "@applycalm/core/followed-looks";
+import { countMore, ensureFollowedLook } from "@applycalm/core/followed-looks";
+import { keepJobs, type ReadJob } from "@applycalm/core/found-jobs";
 import { beginRead, endLook, keepRead } from "@applycalm/core/job-looks";
+import { noneRead, noteTrouble } from "@applycalm/core/look-again";
 import { endRead } from "@applycalm/core/look-more";
 import { storageLayer } from "@applycalm/core/storage";
 import { Effect } from "effect";
@@ -27,18 +29,19 @@ const shots = join(import.meta.dirname, "../../dist/e2e/find-followed-fails");
 mkdirSync(shots, { recursive: true });
 const EXACT = { exact: true } as const;
 
-/** Reads a page with one job into the list of followed employers, as the person did before. */
-function readBefore(userData: string, language: Language, origin: string) {
-  const { painter, millpond } = WORDS[language];
-  const job = {
-    ...painter,
-    address: `${origin}/jobs.ashbyhq.com/millpond/m-1`,
-    company: millpond,
-    pay: "",
-    words: painter.title,
-    wishes: {},
-    facts: [],
-  };
+const jobOf = (
+  address: string,
+  job: { readonly title: string; readonly place: string },
+  company: string,
+): ReadJob => ({ ...job, address, company, pay: "", words: job.title, wishes: {}, facts: [] });
+
+/**
+ * Reads a page with one job into the list of followed employers, as the person did before. With
+ * `again`, they looked again since, no page could be read, and a job of an employer joined.
+ */
+function readBefore(userData: string, language: Language, origin: string, again = false) {
+  const { painter, editor, millpond, kestrel } = WORDS[language];
+  const job = jobOf(`${origin}/jobs.ashbyhq.com/millpond/m-1`, painter, millpond);
   const reading = Effect.gen(function* () {
     const search = yield* ensureFollowedLook("Maps", []);
     const page = { address: `${origin}/board`, title: "Map board", profile: "work" };
@@ -46,6 +49,13 @@ function readBefore(userData: string, language: Language, origin: string) {
     const counts = { total: null, unlinked: 0, onPage: 1, leftOnPage: 0 };
     yield* keepRead(search, { ...counts, jobs: [job], questions: [] });
     yield* endRead(search, "end");
+    yield* endLook(search, { stage: "done" });
+    if (!again) return search;
+    const from = new Date().toISOString();
+    yield* noteTrouble(search, 1, "unreadable");
+    yield* noneRead(search, { from, of: 1, joins: true });
+    const theirs = jobOf(`${origin}/jobs.lever.co/kestrel-maps/k-1`, editor, kestrel);
+    yield* countMore(search, yield* keepJobs(search, [theirs]));
     yield* endLook(search, { stage: "done" });
     return search;
   });
@@ -122,11 +132,16 @@ for (const [language, appearance] of [
         const answer = { kind: "refused", why: "agentChanged" };
         await says(page, ANSWERS + JSON.stringify({ channel: FIND_CHANNELS.here, answer }));
         await button(say("findAgain.press")).click({ timeout: STEP_MS });
-        const three = new Intl.PluralRules(language).select(3);
-        await dialog
-          .getByRole("button", { name: say(`findFollowed.compare_${three}`, { n: "3" }), ...EXACT })
-          .click();
+        const two = new Intl.PluralRules(language).select(2);
+        const compares = dialog.getByRole("button", {
+          name: say(`findFollowed.compare_${two}`, { n: "2" }),
+          ...EXACT,
+        });
+        await dialog.getByText(WORDS[language].orchard, EXACT).click();
+        await compares.click();
         await shown(dialog.getByText(say("findFollowed.agentChanged")));
+        // The one they had unticked stays so.
+        await shown(compares);
         assert.equal(await page.locator("[data-part=find-here-trouble]").count(), 0);
         await picture("changed");
         await dialog.getByRole("button", { name: say("findJobs.site.no"), ...EXACT }).click();
@@ -136,6 +151,36 @@ for (const [language, appearance] of [
       } catch (error) {
         await picture("failed");
         throw error;
+      } finally {
+        await app.close();
+        systems.close();
+      }
+    },
+  );
+
+for (const language of ["en", "ar"] as const)
+  void test(
+    `in ${language}, a look again that read no page says which jobs are new`,
+    LIMIT,
+    async () => {
+      const userData = freshFolder(`find-followed-unread-${language}`);
+      const systems = await standIn(language);
+      await followedBefore(userData, language);
+      const search = await readBefore(userData, language, systems.origin, true);
+      const cues = { APPLYCALM_JOB_SYSTEMS: systems.origin, siteHere: SITE };
+      const app = await startApp(userData, { language, appearance: "light" }, cues);
+      const { page } = app;
+      const say = messagesOf(language);
+      try {
+        await setPageSize(page, { width: 1280, height: 800 });
+        await goTo(page, `#find/${String(search)}`);
+        const many = new Intl.PluralRules(language);
+        // The page's own job, which they did not see yet, is of nobody they follow.
+        const one = say(`findFollowed.found_${many.select(1)}`, { n: "1" });
+        await shown(page.getByText(one, EXACT));
+        const missed = page.locator("[data-part=missed-pages]");
+        await shown(missed.getByText(say(`findAgain.unread_${many.select(1)}`, { n: "1" }), EXACT));
+        await attachmentShot(page, join(shots, `${language}-none-read.png`));
       } finally {
         await app.close();
         systems.close();

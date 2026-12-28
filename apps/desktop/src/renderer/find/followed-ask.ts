@@ -26,6 +26,16 @@ export const asksWhose = (
   waiting: number,
 ): boolean => follows && (waiting > 0 || !pages);
 
+/**
+ * Whether an employer is ticked in the question: as the person has it, or before that as they `named`
+ * it when the question was asked the last time, or else yes.
+ */
+export const isTicked = (
+  employer: string,
+  picks: ReadonlyMap<string, boolean>,
+  named: readonly string[] | undefined,
+): boolean => picks.get(employer) ?? named?.includes(employer) ?? true;
+
 /** How many new jobs of followed employers their list has not. */
 export const waitingJobs = (followed: Followed | undefined): number =>
   followed !== undefined && "employers" in followed

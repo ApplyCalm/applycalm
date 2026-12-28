@@ -13,7 +13,7 @@ import { FindHereContext } from "./find-here.ts";
 import { FollowedAskContext } from "./followed-ask.ts";
 import { type FoundList, newIn, newLeftOut } from "./found-list.ts";
 import { PageList } from "./FoundPages.tsx";
-import { comparedTheirs, lookedAgain, nothingNew, roundOf } from "./page-list.ts";
+import { comparedTheirs, lookedAgain, nothingNew, readNone, roundOf } from "./page-list.ts";
 import { SearchWays } from "./SearchWays.tsx";
 
 interface AgainProps {
@@ -111,9 +111,11 @@ function News({ look, list, onSee }: Omit<LookedAgainProps, "state">) {
   const { t } = useTranslation();
   const locale = useLocale();
   // Those of an earlier look that the person did not see yet are new to them too.
-  const { count: fresh, marked } = newIn(look);
+  const { count: all, marked } = newIn(look);
   const out = newLeftOut(list);
   const { found } = look;
+  // With no page read, the line is about the jobs of employers that joined.
+  const fresh = readNone(look) ? Math.min(all, found) : all;
   const theirs = comparedTheirs(look);
   const whole = theirs || roundOf(look).whole;
   const isMost = found >= JOBS_MAX && !whole;
@@ -121,7 +123,7 @@ function News({ look, list, onSee }: Omit<LookedAgainProps, "state">) {
   const says =
     fresh === 0
       ? t("findAgain.noneSoFar")
-      : theirs && !marked
+      : (theirs && !marked) || readNone(look)
         ? t("findFollowed.found", { count: fresh, n })
         : whole
           ? t("findAgain.new", { count: fresh, n })
@@ -161,8 +163,7 @@ export function LookedAgain(props: LookedAgainProps) {
   const { look, state } = props;
   if (comparedTheirs(look)) return newIn(look).count === 0 ? null : <News {...props} />;
   if (!lookedAgain(look)) return null;
-  // With no page read, the new jobs are those of employers.
-  const hasNews = roundOf(look).read > 0 || look.found > 0;
+  const hasNews = !readNone(look) || look.found > 0;
   return (
     <>
       {nothingNew(look) ? <NothingNew look={look} state={state} /> : null}

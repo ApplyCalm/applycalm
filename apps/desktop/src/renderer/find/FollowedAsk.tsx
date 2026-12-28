@@ -26,8 +26,8 @@ interface FollowedAskProps {
 export function FollowedAsk({ look, agent, cover, children }: FollowedAskProps) {
   const [pressed, setPressed] = useState(false);
   const here = use(FindHereContext);
-  const changed = look.follows && asksAnew(here?.refusal);
-  const isOpen = pressed || changed;
+  const named = look.follows ? asksAnew(here?.refusal) : undefined;
+  const isOpen = pressed || named !== undefined;
   const pages = canLookAgain(look);
   const asks = asksWhose({ follows: look.follows, pages }, waitingJobs(useFollowed().followed));
   const question = useMemo(
@@ -46,10 +46,10 @@ export function FollowedAsk({ look, agent, cover, children }: FollowedAskProps) 
         <FollowedDialog
           list={{ id: look.id, pages }}
           agent={agent}
-          changed={changed}
+          named={named}
           onClose={() => {
             setPressed(false);
-            if (changed) here?.dismiss();
+            if (named !== undefined) here?.dismiss();
           }}
         />
       ) : null}
