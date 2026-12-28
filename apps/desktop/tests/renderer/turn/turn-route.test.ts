@@ -30,6 +30,10 @@ void test("an address of the page names a place and what is open there", () => {
   assert.deepEqual(turnInRoute("applications/turn"), {});
   assert.deepEqual(turnInRoute("applications/turn/ready"), { kind: "ready" });
   assert.deepEqual(turnInRoute(turnRoute("addresses", "7")), { kind: "addresses", id: "7" });
+  assert.deepEqual(turnInRoute("applications/turn/addresses/see/7"), {
+    kind: "addresses",
+    see: "7",
+  });
   assert.deepEqual(turnInRoute("applications/turn/elsewhere"), {});
   assert.equal(turnInRoute("applications/7"), undefined);
   assert.equal(turnInRoute("applications/turned"), undefined);
@@ -42,9 +46,12 @@ void test("one that waits opens itself, and several open the page", () => {
 });
 
 void test("a notification opens its own kind while several wait, or else its application", () => {
-  const several = now(listed("4", "site"), listed("5", "question"));
+  const several = now(listed("4", "site"), listed("5", "question"), listed("6", "stopped"));
   assert.equal(placeOf(several, "5"), "applications/turn/questions/5");
-  assert.equal(placeOf(several, "4"), "applications/turn/addresses");
+  // Its row, and not the page of its site, which nobody pressed for.
+  assert.equal(placeOf(several, "4"), "applications/turn/addresses/see/4");
+  // What it needs is in the application alone.
+  assert.equal(placeOf(several, "6"), "workspace/6");
   assert.equal(placeOf(several, "9"), "workspace/9");
   assert.equal(placeOf(now(listed("5", "question")), "5"), "workspace/5");
 });
@@ -61,6 +68,7 @@ void test("an address's page that opens or closes leads to no other place", () =
   const list = askOf({ kind: "addresses" }, 0);
   assert.equal(askOf({ kind: "addresses", id: "7" }, 0), list);
   assert.notEqual(askOf({ kind: "addresses" }, 1), list);
+  assert.notEqual(askOf({ kind: "addresses", see: "7" }, 0), list);
   assert.notEqual(askOf({}, 0), list);
 });
 

@@ -338,7 +338,17 @@ function GroupedList({
     );
   return (
     <>
-      {shelf(pinned, Pin, t("applications.pinned"), "text-link")}
+      {pinned.length === 0 ? null : (
+        <SectionGroup
+          // With what waits pinned, no group of it is there to have the way to all of it.
+          beside={first === undefined ? <SeeWaiting /> : null}
+          icon={Pin}
+          tone="text-link"
+          heading={t("applications.pinned")}
+          rows={pinned}
+          {...list}
+        />
+      )}
       {groups.map((group) => (
         <Group
           key={group.status}

@@ -7,9 +7,12 @@ import { atWorkNow } from "../applications/live-record.ts";
 import { FIND_ROUTE } from "../find/find-route.ts";
 import { count } from "../format.ts";
 import { useFrameData } from "../frame/frame-data.ts";
+import { useLineWords } from "../frame/line-words.ts";
+import { RoomHolders } from "../frame/RoomHolders.tsx";
 import { useLocale } from "../i18n.ts";
 import { CARD } from "../workspace/Cards.tsx";
 import { PageLink } from "../workspace/PageLink.tsx";
+import { noRoomIn } from "./goes-on.ts";
 
 /** The application at work, by its name, with the way to watch it. */
 function Works({ id }: { readonly id: string }) {
@@ -35,11 +38,15 @@ function Works({ id }: { readonly id: string }) {
   );
 }
 
-/** Those in the line. After a restart they stand still until the person's Continue. */
+/**
+ * Those in the line. After a restart they stand still until the person's Continue, and without room
+ * for one more page until the person closes one of those named.
+ */
 function InLine() {
   const { t } = useTranslation();
   const locale = useLocale();
   const { line } = useFrameData();
+  const { noRoom } = useLineWords();
   const many = line?.entries.length ?? 0;
   if (many === 0) return null;
   const held = line?.entries.some(({ why }) => why === "restart") === true;
@@ -53,6 +60,12 @@ function InLine() {
             {t("line.goOn")}
           </Button>
         </>
+      ) : null}
+      {noRoomIn(line) ? (
+        <div>
+          <p className="text-small text-pretty text-ink-muted">{noRoom}</p>
+          <RoomHolders className="mt-1" />
+        </div>
       ) : null}
     </div>
   );

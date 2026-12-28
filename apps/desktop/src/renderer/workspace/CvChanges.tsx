@@ -8,6 +8,7 @@ import { asksToCompare, CompareRow } from "./CompareRow.tsx";
 import { ApprovedFile, CvFile } from "./CvFile.tsx";
 import { type CvKeep, useCvKeep } from "./cv-keep.ts";
 import { CvSheet } from "./CvSheet.tsx";
+import { useRunActions } from "./run-actions.ts";
 import { ProfileLink } from "./RunFixes.tsx";
 import { BringBackRow, BroughtRow, ChooseAnother } from "./ForkCvRow.tsx";
 import { Button, FOCUS } from "@applycalm/ui";
@@ -21,12 +22,15 @@ function failureWords(failure: CvKeep["failure"], t: TFunction) {
 /** Says that the comments sent have no answer yet, and which button of the feed sends them again. */
 function Unanswered({ press }: { readonly press: NonNullable<CvItem["unanswered"]> }) {
   const { t } = useTranslation();
+  const away = useRunActions()?.away === true && press !== "later";
   const words = {
     tryAgain: t("cv.unansweredTryAgain"),
     goOn: t("cv.unansweredGoOn"),
     later: t("cv.unansweredYet"),
   };
-  return <p className="text-small text-ink-muted">{words[press]}</p>;
+  return (
+    <p className="text-small text-ink-muted">{away ? t("cv.unansweredAway") : words[press]}</p>
+  );
 }
 
 interface ApprovalProps {

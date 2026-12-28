@@ -33,7 +33,8 @@ export function TurnTabs({ sections, shown, onPick }: TurnTabsProps) {
   const locale = useLocale();
   return (
     <nav aria-label={t("turn.kindsLabel")}>
-      <ul className="flex flex-wrap gap-1">
+      {/* The first name lines up with the text over it. */}
+      <ul className="-ms-3 flex flex-wrap gap-1">
         {sections.map(({ kind, rows }) => {
           const many = rows.length;
           const name = kindName(t, kind);

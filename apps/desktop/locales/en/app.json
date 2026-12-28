@@ -1612,6 +1612,7 @@
     "sendFailed": "The comments were not sent. Press Send comments to try again.",
     "unansweredTryAgain": "The agent has not answered your comments. Press Try again to send them again.",
     "unansweredGoOn": "The agent has not answered your comments. Press Continue to send them again.",
+    "unansweredAway": "The agent has not answered your comments. Open the application to send them again.",
     "unansweredYet": "The agent has not answered your comments yet.",
     "revising": "The agent is working on your comments. Its new changes will replace these.",
     "file": "File this employer gets",
@@ -2689,11 +2690,16 @@
       "rest": "Other steps"
     },
     "heads": {
-      "addresses": "Are these the real employers?",
+      "addresses_one": "Is this the employer's site?",
+      "addresses_other": "Are these the employers' sites?",
+      "sites_one": "A site that waits for your answer",
+      "sites_other": "Sites that wait for your answer",
       "changes": "Changes to your CV",
       "questions": "Questions from the form",
-      "ready": "Forms ready to submit",
-      "rest": "Other steps that need you"
+      "ready_one": "A form ready to submit",
+      "ready_other": "Forms ready to submit",
+      "rest_one": "Another step that needs you",
+      "rest_other": "Other steps that need you"
     },
     "hints": {
       "addresses": "The agent types nothing about you on a site before you say yes.",
@@ -2708,8 +2714,8 @@
     "check_other": "Check these closely",
     "changed": "This address changed after you ticked it. Look at the new one.",
     "closePage": "Close page",
-    "confirm_one": "Yes, this one is the employer",
-    "confirm_other": "Yes, these {{n}} are the employers",
+    "confirm_one": "Yes, this is the employer's site",
+    "confirm_other": "Yes, these {{n}} are the employers' sites",
     "confirmNone": "Tick an address first",
     "confirming": "Confirming",
     "doubts": {
@@ -2723,11 +2729,20 @@
       "noEmployer": "ApplyCalm does not know the employer's name yet."
     },
     "said": {
-      "yes_one": "{{n}} employer confirmed. The agent goes on there.",
-      "yes_other": "{{n}} employers confirmed. The agent goes on there.",
+      "yes_one": "{{n}} employer's site confirmed. The agent goes on there.",
+      "yes_other": "{{n}} employers' sites confirmed. The agent goes on there.",
+      "yesWaits_one": "{{n}} employer's site confirmed. The agent goes on there when its turn comes.",
+      "yesWaits_other": "{{n}} employers' sites confirmed. The agent goes on with each when its turn comes.",
+      "yesForm_one": "{{n}} employer's site confirmed again. Its form waits for you.",
+      "yesForm_other": "{{n}} employers' sites confirmed again. Their forms wait for you.",
+      "yesOnly_one": "{{n}} employer's site confirmed.",
+      "yesOnly_other": "{{n}} employers' sites confirmed.",
+      "approved": "The CV for {{name}} is approved.",
+      "answered": "ApplyCalm has your answer for {{name}}.",
       "no": "The agent types nothing on the site for {{name}}. It looks for the right one.",
       "changed": "The address for {{name}} changed before your answer. The new one waits for your yes.",
       "already": "The address for {{name}} had an answer already, so this one was not kept.",
+      "unread": "Your answer for {{name}} was sent, but this page couldn't read the application after it. Open the application to check.",
       "failed": "Your answer for {{name}} could not be saved. Try again.",
       "dismiss": "Close this message"
     },
@@ -2735,6 +2750,7 @@
     "previous": "Previous",
     "next": "Next",
     "openApplication": "Open application",
+    "reading": "Reading this application…",
     "unread": "This application could not be read here. Open it to go on.",
     "empty": {
       "title": "Nothing waits for you",

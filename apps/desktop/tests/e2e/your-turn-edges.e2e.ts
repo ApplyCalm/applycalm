@@ -43,6 +43,7 @@ import {
   seedAddresses,
   seedForm,
   seedQuestions,
+  TALLBIRD,
   turnPage,
 } from "./turn-steps.ts";
 
@@ -129,9 +130,23 @@ async function asksBeforeItGoes(app: RunningApp, say: Say) {
   assert.equal(await name.inputValue(), NAME, "the form stays with what was typed");
   await x.click();
   await asks.getByRole("button", { name: say("browser.closeYes"), exact: true }).click();
-  await shown(page.locator("[data-part=browser]").getByText(say("browser.noPage")), {
-    timeout: STEP_MS,
-  });
+  // The pane is there for the page alone, so it goes with the last one.
+  await shown(page.locator("[data-part=browser]"), { state: "detached", timeout: STEP_MS });
+}
+
+/** What the person typed over one address's page and did not send is not there over another's. */
+async function forgetsTyped(
+  page: Page,
+  say: Say,
+  { local, lumen }: Record<"local" | "lumen", number>,
+) {
+  await opens(page, say, local);
+  const field = page.locator("[data-part=browser] input[data-part=address]");
+  await shown(field, { timeout: STEP_MS });
+  await field.fill(NAME);
+  await opens(page, say, lumen);
+  await shown(addressOf(page, lumen).getByRole("alert"), { timeout: STEP_MS });
+  assert.notEqual(await field.inputValue(), NAME);
 }
 
 void test(
@@ -145,12 +160,16 @@ void test(
       const ids = await seedAddresses(userData, LOCAL);
       await changesOwnProfile(page, say, ids.local);
       await asksBeforeItGoes(app, say);
+      assert.ok(await hasFocus(page, say, ids.local), "the keys go back to the address");
       // The first tab is the agent's, and a form begun there goes no more easily.
+      await goTo(page, `#applications/turn/addresses/${ids.local}`);
       await types(page, say, LOCAL.form);
       await asksBeforeItGoes(app, say);
       // The address waits as before, and its page can be opened again.
       await openPage(page, say, ids.local).click();
       await siteTab(app, LOCAL.form);
+      assert.equal(await addressOf(page, ids.local).getAttribute("aria-current"), "true");
+      await forgetsTyped(page, say, ids);
     } finally {
       await app.close();
     }
@@ -200,11 +219,12 @@ void test(
         .getByRole("button", { name: say(to), exact: true })
         .click();
     try {
-      const { harbour, quarry } = await seedQuestions(userData);
+      const { harbour, quarry, tallbird } = await seedQuestions(userData);
       // The app hears of what another connection wrote once something of the application changes.
       for (const [index, [id, name]] of [
         [harbour, HARBOUR.role],
         [quarry, QUARRY.role],
+        [tallbird, TALLBIRD.role],
       ].entries()) {
         await page.evaluate((input) => window.applycalm.renameApplication(input), {
           application: String(id),
@@ -225,6 +245,15 @@ void test(
       await asks(HARBOUR);
       await steps("turn.next");
       await asks(QUARRY);
+      // An address leads to its row, and opens nothing of the site.
+      presses(tallbird);
+      await shownWhen(
+        page,
+        ({ id }) => document.activeElement?.getAttribute("data-application") === id,
+        { id: String(tallbird) },
+      );
+      await shown(addressOf(page, tallbird));
+      assert.equal(await page.locator("[data-part=browser]").count(), 0);
     } finally {
       await app.close();
     }
@@ -254,6 +283,27 @@ void test("a form whose site was taken back asks for that site on the page", LIM
 });
 
 void test(
+  "a form whose page is gone leads to its application, which has its buttons",
+  LIMIT,
+  async () => {
+    const app = await appWith("your-turn-gone", "en", TURNS);
+    const { page, userData } = app;
+    const say = messagesOf("en");
+    try {
+      const id = await seedForm(userData);
+      await goTo(page, "#applications/turn/rest");
+      const row = turnPage(page).locator(`li[data-application="${id}"]`);
+      await row.getByRole("link", { name: say("turn.openApplication") }).click();
+      await shownWhen(page, ({ to }) => location.hash === to, { to: `#workspace/${id}` });
+      const open = page.getByRole("button", { name: say("ready.openPage"), exact: true });
+      await shown(open.first(), { timeout: STEP_MS });
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+void test(
   "what the agent asks in a request of its own is answered on the page",
   LIMIT,
   async () => {
@@ -261,11 +311,17 @@ void test(
     const { page, say, userData } = app;
     try {
       await shown(cardOf(page), { timeout: STEP_MS });
-      await goTo(page, `#applications/turn/questions/${shownId(page)}`);
+      const id = shownId(page);
+      await goTo(page, `#applications/turn/questions/${id}`);
       const card = jobShown(page).locator("[data-part=approval]");
       await shown(card, { timeout: STEP_MS });
       await card.getByRole("button", { name: /Warm/ }).click();
       await card.getByRole("textbox").last().fill("made-up");
+      // They go to another place and come back, and the answers are as they left them.
+      await goTo(page, "#profile");
+      await goTo(page, `#applications/turn/questions/${id}`);
+      await shown(card, { timeout: STEP_MS });
+      assert.equal(await card.getByRole("textbox").last().inputValue(), "made-up");
       await card.getByRole("button", { name: say("question.send"), exact: true }).click();
       await shown(card, { state: "detached", timeout: STEP_MS });
       assert.deepEqual(heard(userData, ASKS.method), [

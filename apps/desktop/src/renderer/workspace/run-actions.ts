@@ -22,6 +22,8 @@ export interface RunActions {
   readonly openAskedSite?: (card: Omit<AskedSite, "application">) => Promise<boolean>;
   /** Try again would start no turn, so a run's end neither offers it nor tells the person to press it. */
   readonly retryOff?: boolean;
+  /** The card stands on a page without its feed and message box, so it names no button of theirs. */
+  readonly away?: boolean;
   /** Hand back is not offered, so a run the person took over does not tell them to press it. */
   readonly handBackOff?: boolean;
   /** The agent picked now can't do this job, so Try again waits for another one. */

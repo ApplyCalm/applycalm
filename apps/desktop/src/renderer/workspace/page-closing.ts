@@ -54,6 +54,13 @@ export const firstHasPage = (state: TabState | undefined): boolean =>
   ((state.tabs[0]?.address ?? "") !== "" ||
     (state.shown === 0 && tabWithPage(state) !== undefined));
 
+/**
+ * Whether the page of `tab` is the last of `tabs`. The first tab is the agent's and stays empty, and
+ * another empty one is there for a page the person opens next.
+ */
+export const isLastPage = (tabs: readonly Pick<Tab, "id" | "address">[], tab: number): boolean =>
+  tabs.every(({ id, address }, at) => id === tab || (at === 0 && address === ""));
+
 /** What keeps each of `tabs` open, read again at each change of a job and at a site's answer. */
 function useKept(tabs: readonly Tab[], heard: (kept: readonly KeptTab[]) => void) {
   const [kept, setKept] = useState<readonly KeptTab[]>([]);
@@ -97,6 +104,12 @@ const stillThere = (): boolean =>
   document.activeElement === document.body ||
   browserPane()?.contains(document.activeElement) === true;
 
+/** The X that had the focus goes with the page, and the next step is another address, or `next`. */
+function onClosed(next: (() => void) | undefined): void {
+  if (stillThere()) toAddress();
+  next?.();
+}
+
 /** Opens an empty tab, or gives why none opened. */
 async function opensTab(): Promise<"full" | "noTab" | undefined> {
   try {
@@ -119,8 +132,8 @@ function useOnce() {
   };
 }
 
-/** The close of the pages in the tabs of `state`. */
-export function usePageClosing(state: TabState | undefined): PageClosing {
+/** The close of the pages in the tabs of `state`. `onLast` runs once the person closed the last. */
+export function usePageClosing(state: TabState | undefined, onLast?: () => void): PageClosing {
   const tabs = state?.tabs ?? [];
   const [said, setSaid] = useState<Said>();
   const { kept, read } = useKept(tabs, (now) => {
@@ -136,12 +149,12 @@ export function usePageClosing(state: TabState | undefined): PageClosing {
     once(async () => {
       setSaid(undefined);
       const among = now.current?.tabs[0]?.id;
+      const last = isLastPage(now.current?.tabs ?? [], tab);
       try {
         const closed = await window.applycalm.closePage({ tab, yesTo });
         if (closed === "moved") return;
         if (closed === "closed") {
-          // The X that had the focus goes with the page, and the next step is another address.
-          if (now.current?.tabs[0]?.id === among && stillThere()) toAddress();
+          if (now.current?.tabs[0]?.id === among) onClosed(last ? onLast : undefined);
           return;
         }
         // What the pane says then, and its Reload, are about the tab on show.

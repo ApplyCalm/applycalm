@@ -160,6 +160,17 @@ const address = (folder: string, job: Job, linked = true) =>
     Effect.map(({ id }) => id),
   );
 
+/** One the person turned down before, which the agent asks about once more. */
+const refused = (folder: string, job: Job) =>
+  Effect.gen(function* () {
+    const id = yield* address(folder, job, false);
+    yield* answers(id, false);
+    const run = yield* startRun(id, "codex");
+    yield* asks({ id, run }, job.form, false);
+    yield* endRun(run, "ended");
+    return id;
+  });
+
 /** Every kind of thing that waits, by the application's id. `local` is a page the test can open. */
 export const seedWaiting = (folder: string, local: Job) =>
   inWorkspace(
@@ -169,7 +180,7 @@ export const seedWaiting = (folder: string, local: Job) =>
         orchard: yield* address(folder, ORCHARD),
         local: yield* address(folder, local),
         lumen: yield* address(folder, LUMEN),
-        tallbird: yield* address(folder, TALLBIRD, false),
+        tallbird: yield* refused(folder, TALLBIRD),
         seagull: yield* address(folder, SEAGULL, false),
         maps: yield* withChanges(folder),
         harbour: yield* withQuestion(folder, HARBOUR),
@@ -200,8 +211,8 @@ export const seedQuestions = (folder: string) =>
   inWorkspace(
     folder,
     Effect.gen(function* () {
-      yield* address(folder, TALLBIRD, false);
       return {
+        tallbird: yield* address(folder, TALLBIRD, false),
         harbour: yield* withQuestion(folder, HARBOUR),
         quarry: yield* withQuestion(folder, QUARRY),
       };

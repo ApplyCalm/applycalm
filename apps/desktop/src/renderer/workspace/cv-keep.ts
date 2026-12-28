@@ -109,13 +109,15 @@ function actionsOf(id: string, review: Review, current: Keeping, change: Change)
     done: Partial<Keeping> = {},
   ) => {
     change((now) => ({ ...now, saving: true, failure: null }));
-    const ended = (failure: Keeping["failure"]) =>
+    const ended = (failure: Keeping["failure"]) => {
       change((now) => ({ ...now, ...(failure ? {} : done), saving: false, failure }));
+      return failure === null;
+    };
     if (!revision) return ended(review);
     try {
-      ended((await act(revision)) ? null : review);
+      return ended((await act(revision)) ? null : review);
     } catch {
-      ended(failed);
+      return ended(failed);
     }
   };
   const approve = () => {
@@ -146,8 +148,13 @@ const keyOf = (id: string, proposal: number) => `${id} ${proposal}`;
 export const useMoved = (id: string, proposal: number): Keeping["moved"] =>
   useKept(keeps, keyOf(id, proposal))[0].moved;
 
-/** What the card of application `id` keeps from the current review. */
-export function useCvKeepOf(id: string, review: Review, reload: (() => void) | undefined): CvKeep {
+/** What the card of application `id` keeps from the current review. `approved` hears of a CV saved. */
+export function useCvKeepOf(
+  id: string,
+  review: Review,
+  reload: (() => void) | undefined,
+  approved?: () => void,
+): CvKeep {
   const [current, change] = useKept(keeps, keyOf(id, review.proposal));
   return useMemo<CvKeep>(() => {
     const { approve, send } = actionsOf(id, review, current, change);
@@ -171,7 +178,7 @@ export function useCvKeepOf(id: string, review: Review, reload: (() => void) | u
       comment: (by) => change((now) => ({ ...now, comments: by(now.comments) })),
       commented: review.takesComments && toSend(current.comments, review.offered).length > 0,
       approve: () => {
-        void approve();
+        void approve().then((saved) => (saved ? approved?.() : undefined));
       },
       send: () => {
         void send();
@@ -181,5 +188,5 @@ export function useCvKeepOf(id: string, review: Review, reload: (() => void) | u
       reload: failure === review ? reload : undefined,
       failure: failure !== null && typeof failure === "object" ? "changed" : failure,
     };
-  }, [current, change, id, review, reload]);
+  }, [current, change, id, review, reload, approved]);
 }

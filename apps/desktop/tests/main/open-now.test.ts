@@ -26,10 +26,16 @@ void test("a call made as the page goes to an application waits until the window
 
 void test("two calls wait each for their own application", async () => {
   const open = openNow();
-  const both = [open.comes(7), open.comes(8)];
-  open.set(7);
+  const told: string[] = [];
+  const tells = (id: number) =>
+    open.comes(id).then((came) => told.push(`${id} came ${String(came)}`));
+  const [seven, eight] = [tells(7), tells(8)];
   open.set(8);
-  assert.deepEqual(await Promise.all(both), [true, true]);
+  await eight;
+  assert.deepEqual(told, ["8 came true"], "the other one still waits");
+  open.set(7);
+  await seven;
+  assert.deepEqual(told, ["8 came true", "7 came true"]);
 });
 
 void test("an application the person left meanwhile never comes, and the call ends", async () => {

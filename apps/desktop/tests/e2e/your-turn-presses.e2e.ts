@@ -15,9 +15,11 @@ import { goTo } from "./sign-steps.ts";
 import {
   addressOf,
   asksDoubtful,
+  HARBOUR,
   type Job,
   jobShown,
   ORCHARD,
+  said as answerSaid,
   SAME,
   seedAddresses,
   seedSame,
@@ -67,15 +69,16 @@ void test("a double click on an answer leaves the next application's question", 
     const { harbour, quarry } = await seedSame(userData);
     await goTo(page, `#applications/turn/questions/${harbour}`);
     const [yes = "", no = ""] = SAME.options;
+    const kept = messagesOf("en")("turn.said.answered", { name: `\u2068${HARBOUR.company}\u2069` });
     const job = (id: number) => page.locator(`[data-part=turn-job][data-application="${id}"]`);
     const option = (id: number, name: string) => job(id).getByRole("button", { name, exact: true });
     const at = await middle(option(harbour, yes));
     await stands(page);
     await stopClock(page);
     await page.mouse.click(...at);
-    const next = await middle(option(quarry, yes));
-    assert.deepEqual(next, at, "the next answer came up under the pointer");
-    await page.mouse.click(...at, { clickCount: 2 });
+    // The line that says the answer was kept stands over the next one, so it comes a little lower.
+    await shown(answerSaid(page).getByText(kept, { exact: true }), { timeout: STEP_MS });
+    await page.mouse.click(...(await middle(option(quarry, yes))), { clickCount: 2 });
     await page.clock.runFor(HOLD_MS);
     await option(quarry, no).click();
     await shown(job(quarry), { state: "detached", timeout: STEP_MS });

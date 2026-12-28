@@ -11,7 +11,8 @@ import type { SettingsState } from "../use-settings.ts";
 import { type AddressJob, AddressRow, Doubts } from "./AddressRow.tsx";
 import { type AskedAt, changedSince, tickedIn, toggled, unticked } from "./address-ticks.ts";
 import { TurnJob } from "./TurnJob.tsx";
-import type { Opens } from "./use-opens.ts";
+import type { TurnPlace } from "./turn-route.ts";
+import { askedOf, type Opens } from "./use-opens.ts";
 import type { SiteAnswers } from "./use-site-answers.ts";
 
 interface GroupProps {
@@ -84,6 +85,13 @@ interface AddressesProps {
   readonly opens: Opens;
   readonly state: SettingsState;
   readonly ticking: ReturnType<typeof useTicks>;
+  readonly place: TurnPlace;
+}
+
+/** Why the row of `application` stands out, if it does. */
+function standsOut({ id, see }: TurnPlace, application: string) {
+  if (id === application) return "page";
+  return see === application ? "seen" : undefined;
 }
 
 export function useTicks() {
@@ -100,14 +108,15 @@ interface OneProps extends Omit<AddressesProps, "rows" | "state"> {
 }
 
 /** One address that can go with others in one yes. */
-function Reached({ row, answers, opens, ticking: { ticks, turn } }: OneProps) {
+function Reached({ row, answers, opens, place, ticking: { ticks, turn } }: OneProps) {
   const on = tickedIn([row], ticks).length > 0;
   return (
     <AddressRow
       row={row}
       changed={changedSince(row, ticks)}
       busy={answers.sending}
-      open={() => opens.address(row)}
+      on={standsOut(place, row.id)}
+      open={() => opens.address(askedOf(row))}
       tick={{ on, turn: () => turn(row) }}
       answers={<Refuse row={row} answers={answers} />}
     />
@@ -115,7 +124,7 @@ function Reached({ row, answers, opens, ticking: { ticks, turn } }: OneProps) {
 }
 
 /** One with a fact against it, which takes a yes of its own under the facts. */
-function Doubtful({ row, answers, opens, ticking: { ticks } }: OneProps) {
+function Doubtful({ row, answers, opens, place, ticking: { ticks } }: OneProps) {
   const { t } = useTranslation();
   const { sending, answer } = answers;
   return (
@@ -123,7 +132,8 @@ function Doubtful({ row, answers, opens, ticking: { ticks } }: OneProps) {
       row={row}
       changed={changedSince(row, ticks)}
       busy={sending}
-      open={() => opens.address(row)}
+      on={standsOut(place, row.id)}
+      open={() => opens.address(askedOf(row))}
       answers={
         <>
           <Refuse row={row} answers={answers} />
@@ -180,7 +190,14 @@ export function Addresses({ rows, state, ...rest }: AddressesProps) {
       {rows
         .filter((row) => !isPlain(row))
         .map((row) => (
-          <TurnJob key={row.id} row={row} kind="addresses" state={state} opens={rest.opens} />
+          <TurnJob
+            key={row.id}
+            {...{ row, state }}
+            kind="addresses"
+            opens={rest.opens}
+            answers={rest.answers}
+            open={rest.place.id === row.id}
+          />
         ))}
     </>
   );

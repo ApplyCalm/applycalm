@@ -29,6 +29,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-28 Your turn says what came of each answer in sight and whether the agent goes on now or when its turn comes, marks the row whose page is open, closes that page by its name, and a notification of an address goes to its row.
 - 2026-12-28 Your turn sets an address apart when the person refused its site before in the application, and takes an employer's name as found only where it stands as a part of its own, so a word such as new, green or jobs no longer speaks for an address.
 - 2026-12-28 Your turn takes no press on a card or a row for half a second after it came up or moved, and a page of a site that opens from there stays covered as long, so a double click never answers or sends anything unread.
 - 2026-12-28 Your turn after its first review: a double click never answers for the next address, the page beside the list has its own application's browser profile, each notification leads to what was pressed, and every wait has a card or a row
@@ -58,4 +59,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-28 Every tab of the browser has the same X. It asks before a started form goes, about that page alone, and a press on one that is off says what ends the wait. An empty tab has no X, and a site's thanks after a form warn of nothing.
 - 2026-12-28 A change of an application that could not be saved says which one it was. Its Try again asks first for an archive or a delete, only the same change of the same application ends it, and a second failure hides no first one.
 - 2026-12-28 The X on the browser's first tab closes its page and leaves an empty tab. It asks first once a form was started, and while the agent works there or a form waits for Send it, it says what ends that. The ready card then says that the page is gone, and the next turn opens its own (Next 942).
-- 2026-12-28 A pin, snooze, settle or follow-up day that could not be saved is named over the page with Try again, from an application's record and from its row's menu (Next 897).
