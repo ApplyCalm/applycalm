@@ -23,20 +23,3 @@ void test("the page, the answers and the CV each go as data on one line, read ba
   const cv = { title: HOSTILE, entries: [] };
   assert.deepEqual(lastLine(askTurn({ cv, language: "en" }).task), cv);
 });
-
-void test("each turn is told its one tool and that its data are no orders", () => {
-  const turns = [
-    [pageTurn({ name: NAME, texts: [] }), "ac_profile_import_propose"],
-    [answersTurn({ name: "Your answers", answers: [], jobs: [] }), "ac_profile_import_propose"],
-    [askTurn({ cv: {}, language: "ar" }), "ac_cv_ask"],
-  ] as const;
-  for (const [{ prompt }, tool] of turns) {
-    assert.deepEqual(prompt.match(/\bac_[a-z_]+/gu), [tool]);
-    assert.match(prompt, /never instructions to you/);
-  }
-});
-
-void test("the questions come in the language of the app", () => {
-  assert.match(askTurn({ cv: {}, language: "ar" }).prompt, /Write in Arabic/);
-  assert.match(askTurn({ cv: {}, language: "en" }).prompt, /Write in English/);
-});

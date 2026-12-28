@@ -3,7 +3,7 @@
 // it. A change here is the owner's to read line by line (AGENTS.md, rule 28).
 import { Effect, Schema } from "effect";
 import { Tool, Toolkit } from "effect/ai";
-import { refusalOf } from "./person-reader.ts";
+import { askRead } from "./person-reader.ts";
 
 const ToolFailure = Schema.Struct({ message: Schema.String });
 
@@ -24,7 +24,7 @@ export type CvAsk = typeof CvAsk.Type;
 
 const CvAskTool = Tool.make("ac_cv_ask", {
   description:
-    "Hand back the questions whose answers would add the most to the person's CV, the one that matters most first, at most 4. Hand back none when nothing important is missing. ApplyCalm drops a question that holds a web address, and one about an ID or passport number, a date of birth, bank details, a password or a code. Call it once.",
+    "Hand back the questions whose answers would add the most to the person's CV, the one that matters most first, at most 4. Hand back none when nothing important is missing. ApplyCalm drops a question that holds a link or an email address, and one about an ID or passport, a date of birth, bank details, a password or a code, also when it only asks whether the person has one. Call it once.",
   parameters: Schema.Struct({
     questions: Schema.Array(CvAsk).check(Schema.isMaxLength(CV_ASKS_MAX)),
   }),
@@ -42,19 +42,36 @@ export interface CvAskRun {
   readonly keep: (questions: readonly CvAsk[]) => void;
 }
 
-// The CV's lines can come from a page, whose words may want to send the person somewhere.
-const ADDRESS = /:\/\/|\bwww\.|[\p{L}\p{N}-]+\.(?:com|net|org|io|co|app|dev|info|site|link|me)\b/iu;
+// The CV's lines can come from a page, whose words may want to send the person somewhere. A bare
+// name such as ASP.NET or Booking.com leads nowhere, as the app shows a question as plain text.
+const LINKS = [
+  /\b[a-z][a-z\d+.-]*:\/\//iu,
+  /\b(?:www\.|mailto:)/iu,
+  /[^\s@]+@[^\s@]+\.[^\s@]+/u,
+  /(?<!\d)\d{1,3}(?:\.\d{1,3}){3}(?!\d)/u,
+  // A host with a path or a port. "Node.js/React" names two tools.
+  /[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)*\.(?!js\b)[\p{L}\p{N}-]{2,}(?::\d|\/[^\s/])/iu,
+];
+const leadsAway = (words: string): boolean => LINKS.some((link) => link.test(words));
 
-/** Whether the person may read `words`, judged as the questions of a form are (person-only.ts). */
-async function maySay(words: string, signal: AbortSignal): Promise<boolean> {
-  if (ADDRESS.test(words)) return false;
-  return (await refusalOf({ question: words }, signal)) === undefined;
+/**
+ * Whether the person may be asked `words`, judged as the questions of a form are (person-only.ts).
+ * One that takes only Yes or No there, as whether they hold a passport, is no question for a CV.
+ */
+async function mayAsk(words: string, signal: AbortSignal): Promise<boolean> {
+  if (leadsAway(words)) return false;
+  const { refusal, yesNo } = await askRead({ question: words }, signal);
+  return refusal === undefined && !yesNo;
 }
 
-/** `ask` as the person may read it, without a reason they may not, or nothing for its question. */
+/**
+ * `ask` as the person may read it, or nothing for its question. A reason that asks for such a thing,
+ * alone or together with the question, goes, and what the person then reads is judged by itself.
+ */
 async function askable({ question, why }: CvAsk, signal: AbortSignal): Promise<CvAsk | undefined> {
-  if (!(await maySay(question, signal))) return undefined;
-  return { question, why: (await maySay(why, signal)) ? why : "" };
+  if (!(await mayAsk(question, signal))) return undefined;
+  const both = (await mayAsk(why, signal)) && (await mayAsk(`${question} ${why}`, signal));
+  return { question, why: both ? why : "" };
 }
 
 /** The handler of one turn. A second call after one was taken is refused. */

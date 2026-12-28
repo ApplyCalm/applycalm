@@ -37,6 +37,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-28 A question about a CV never asks whether the person holds a passport or the like, never holds a link, and may name a tool such as ASP.NET (Next 883, council round 1).
 - 2026-12-28 A begun answer to a question about a CV is still there after a look at another page (Next 883).
 - 2026-12-28 “Build it with the agent” makes a CV from a page about the person, a file or their answers, through the import's review, and then asks what is missing (Next 883).
 - 2026-12-28 The agent can ask what a new CV is missing, at most four questions, with a tool that has no page and saves nothing (Next 883).
@@ -66,4 +67,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-28 Your turn shows each address on one line where it fits, says when an address had an answer from elsewhere already, and has an end-to-end test from the first address to the empty page.
 - 2026-12-28 Your turn shows everything that waits for the person on one page, by kind: several employer addresses take one press after a tick for each, a doubtful one stands apart, and the next thing comes by itself.
 - 2026-12-28 A site card keeps whether the job's page or a page the agent read has a link to the site it asks about, for the page that lists the addresses of several applications.
-- 2026-12-28 The browser pane calls a tab by one word in Arabic.

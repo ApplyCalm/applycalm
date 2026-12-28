@@ -67,12 +67,44 @@ void test("no question or reason asks for what only the person fills", async () 
   assert.deepEqual(kept, [[{ question: "What did you build?", why: "" }, DID]]);
 });
 
-void test("no question leads the person to an address a page put there", async () => {
-  const { kept } = await ask([
-    { question: "Can you confirm your work at https://evil.example.net/me?", why: "To check it." },
-    { question: "What did you build?", why: "See evil-example.com first." },
-  ]);
-  assert.deepEqual(kept, [[{ question: "What did you build?", why: "" }]]);
+void test("a question whether the person holds such a thing goes, as its box takes any words", async () => {
+  for (const held of [
+    { question: "Do you have a passport?", why: "Include the number." },
+    { question: "Do you hold a driver's licence?", why: "Some jobs ask for one." },
+    { question: "هل لديك جواز سفر؟", why: "اكتب رقمه." },
+  ])
+    assert.deepEqual((await ask([held, DID])).kept, [[DID]], held.question);
+});
+
+void test("a reason that completes a question into such a one goes with it", async () => {
+  const split = { question: "Which document do you have?", why: "Your passport number." };
+  const { kept } = await ask([split]);
+  assert.deepEqual(kept, [[{ ...split, why: "" }]]);
+});
+
+void test("no question leads the person to a link, whatever its ending", async () => {
+  for (const link of [
+    "https://evil.example.net/me",
+    "www.evil.example",
+    "bit.ly/3xYz",
+    "evil.example:8080",
+    "192.168.0.7",
+    "mailto:me",
+    "omar@evil.example",
+  ]) {
+    const led = { question: `What did you build at ${link}?`, why: "To check it." };
+    assert.deepEqual((await ask([led])).kept, [[]], link);
+    const why = { question: "What did you build?", why: `See ${link} first.` };
+    assert.deepEqual((await ask([why])).kept, [[{ ...why, why: "" }]], link);
+  }
+});
+
+void test("a name with a dot is a name, as those of tools and employers are", async () => {
+  const named = ["ASP.NET", "Socket.io", "Booking.com", "Node.js/React"].map((name) => ({
+    question: `What did you build with ${name}?`,
+    why: "It adds a line.",
+  }));
+  assert.deepEqual((await ask(named)).kept, [named]);
 });
 
 void test("a CV with nothing missing asks nothing, and a second call is refused", async () => {
