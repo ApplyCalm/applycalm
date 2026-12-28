@@ -202,6 +202,36 @@ void test("Lever's list gives what a job asks for before what it says of the emp
   );
 });
 
+void test("an odd field of Lever's or Ashby's job costs it that field alone", () => {
+  const odd = {
+    ...leverJob("0f3a-1", "https://jobs.lever.co/millpond/0f3a-1"),
+    categories: { location: "York", team: 4, commitment: "Full-time" },
+    // With no upper end.
+    salaryRange: { currency: "GBP", interval: "per-year-salary", min: 32000 },
+    lists: [{ text: "You have" }, { text: "You need", content: "<li>A van</li>" }],
+    descriptionPlain: "Millpond grows fruit.",
+  };
+  assert.equal(
+    jobsIn(MILLPOND, JSON.stringify([odd]))?.[0]?.words,
+    "Full-time You need: A van Millpond grows fruit.",
+  );
+  const ashby = ashbyJob("8c1d-1", { team: 7, descriptionPlain: "Edits maps." });
+  assert.equal(jobsIn(KESTREL, JSON.stringify({ jobs: [ashby] }))?.[0]?.words, "Edits maps.");
+});
+
+void test("a long part of a job's words leaves room for what it asks for", () => {
+  const long = {
+    ...leverJob("0f3a-1", "https://jobs.lever.co/millpond/0f3a-1"),
+    lists: [
+      { text: "You need", content: `<li>A van</li>${"<i></i>".repeat(100_000)}<li>Late</li>` },
+    ],
+    descriptionPlain: "Fruit. ".repeat(100_000),
+  };
+  const words = jobsIn(MILLPOND, JSON.stringify([long]))?.[0]?.words;
+  assert.equal(words?.slice(0, 35), "Trees You need: A van Fruit. Fruit.");
+  assert.equal(words?.length, 3000);
+});
+
 void test("Ashby's list gives its description, and an odd one costs the job nothing", () => {
   const jobs = [
     ashbyJob("8c1d-1", {

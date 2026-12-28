@@ -262,6 +262,15 @@ void test(
   },
 );
 
+void test("a second press on the undo of a follow changes nothing", LIMIT, async () => {
+  const { scout, workspace } = scouting({ now: NOW });
+  posts("undone", []);
+  const id = await scout.followJob([`${listOf("undone")}/jobs/1`], "Undone");
+  assert.ok(id !== undefined);
+  await Promise.all([scout.stop(id), scout.stop(id)]);
+  assert.deepEqual(await workspace(listEmployers), []);
+});
+
 void test("the scout stops asking when it cannot keep what it asked", LIMIT, async () => {
   const { scout, workspace, sweepAt } = scouting({ now: NOW });
   posts("full-1", []);

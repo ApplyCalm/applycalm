@@ -35,6 +35,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-28 One odd field in an employer's public list costs a job that field alone, and a text whose script never ends is read as fast as any other. A second press on the undo of a follow changes nothing.
 - 2026-12-28 Find jobs compares the new jobs of the employers the person follows in a list of their own, at one press that asks whose and says who gets them. A no or a start there and on the employers' page is one thing, and a row can follow its employer (Next 1170).
 - 2026-12-28 ApplyCalm tells the same question of several forms by its words, its kind of field, its choices and its language, in 39 languages, and never joins one about the job, the employer, a place, a date or who the person is.
 - 2026-12-28 A shared answer on Your turn stays on its card until every form it is for has an answer, and the card, Send and Try again all go by what stands there. No Try again stands for an application that was put aside.
@@ -64,4 +65,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-28 An allowed phone may give a CV a PDF or Word file, in parts that the computer puts together in memory and checks by the rules of its own Add your file.
 - 2026-12-28 The notes of the look again stand in their place, after its change of the database got the next number.
 - 2026-12-28 An end-to-end test looks again at lists that send themselves to a sign-in, and the test of Try again shows that a second try ran.
-- 2026-12-28 The last review of the look again: a list that sends itself to its sign-in no longer ends the look, two lists that share a part are both read to their end, new jobs with no room keep their list open, and a page taken off meanwhile never opens.
