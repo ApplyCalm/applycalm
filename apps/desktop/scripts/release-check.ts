@@ -148,8 +148,13 @@ function failedOf(steps: readonly Step[]): string[] {
 
 if (import.meta.main) {
   const { tag, steps, whole } = planOf(process.argv.slice(2));
-  if (tag !== undefined) script("release-tag.ts", tag);
+  if (tag !== undefined) {
+    script("release-tag.ts", tag);
+    run(process.execPath, ["install", "--frozen-lockfile", "--ignore-scripts"]);
+  }
   const failed = failedOf(steps);
   if (failed.length > 0) throw new Error(`The release check failed in ${failed.join(", ")}.`);
+  // The build took an hour from this folder, so the tag is checked again before its files count.
+  if (tag !== undefined) script("release-tag.ts", tag);
   if (whole) collect();
 }

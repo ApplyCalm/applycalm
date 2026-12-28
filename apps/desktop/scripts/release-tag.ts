@@ -1,5 +1,6 @@
-// Fails a release's tag before any job that holds a secret runs: when it names another version
-// than the app, when its commit is not on main, or when no lockdown probe of its code is recorded.
+// Fails a release's tag before anything is built from it: when it names another version
+// than the app, when the checkout differs from its commit, when that is not on main, or when no
+// lockdown probe of its code is recorded.
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -30,6 +31,19 @@ export function checkOnMain(commit: string, repository: string): void {
   if (status === 0) return;
   if (status === 1) throw new Error(`The tag's commit ${commit} is not on main.`);
   throw new Error(`Git could not compare ${commit} with origin/main: ${stderr}`);
+}
+
+/** The checkout must be the commit `tag` names, with no file changed or added since. */
+export function checkCheckout(tag: string, repository: string): void {
+  const tagged = gitIn(repository, "rev-parse", "--verify", "--quiet", `refs/tags/${tag}^{commit}`);
+  if (tagged.status !== 0) throw new Error(`Git knows no tag ${tag}.`);
+  const head = gitIn(repository, "rev-parse", "HEAD");
+  if (head.status !== 0 || head.stdout !== tagged.stdout)
+    throw new Error(`The checkout is not the commit of ${tag}.`);
+  const changed = gitIn(repository, "status", "--porcelain", "--untracked-files=all");
+  if (changed.status !== 0) throw new Error(`Git could not read the checkout: ${changed.stderr}`);
+  if (changed.stdout !== "")
+    throw new Error(`A release holds the files of its tag alone. Changed:\n${changed.stdout}`);
 }
 
 /** The code that starts each AI tool, takes its own tools away and gives it ApplyCalm's. */
@@ -69,6 +83,7 @@ if (import.meta.main) {
   const tag = process.argv[2] ?? "";
   checkTag(tag, read("../package.json"));
   const repository = fileURLToPath(new URL("../../..", import.meta.url));
+  checkCheckout(tag, repository);
   checkOnMain("HEAD", repository);
   checkProbe(tag, read("../../../docs/RELEASING.md"), repository);
 }

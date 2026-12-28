@@ -4,7 +4,13 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
-import { checkOnMain, checkProbe, checkTag, outsideHook } from "../../scripts/release-tag.ts";
+import {
+  checkCheckout,
+  checkOnMain,
+  checkProbe,
+  checkTag,
+  outsideHook,
+} from "../../scripts/release-tag.ts";
 
 void test("a release's tag is v and the app's version", () => {
   const manifest = '{ "version": "1.2.3" }';
@@ -42,6 +48,23 @@ void test("a tag's commit has to be on main", () => {
     const other = commit("Never merged");
     for (const merged of [first, second]) assert.doesNotThrow(() => checkOnMain(merged, folder));
     assert.throws(() => checkOnMain(other, folder), /not on main/);
+  } finally {
+    rmSync(folder, { recursive: true });
+  }
+});
+
+void test("a release is built from the tag's own commit, with no file changed or added", () => {
+  const { folder, git, commit } = madeRepository();
+  try {
+    commit("First");
+    git("tag", "v1.2.3");
+    assert.doesNotThrow(() => checkCheckout("v1.2.3", folder));
+    assert.throws(() => checkCheckout("v1.2.4", folder), /no tag v1\.2\.4/);
+    writeFileSync(join(folder, "added.ts"), "");
+    assert.throws(() => checkCheckout("v1.2.3", folder), /added\.ts/);
+    rmSync(join(folder, "added.ts"));
+    commit("Second");
+    assert.throws(() => checkCheckout("v1.2.3", folder), /not the commit of v1\.2\.3/);
   } finally {
     rmSync(folder, { recursive: true });
   }
