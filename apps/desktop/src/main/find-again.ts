@@ -371,6 +371,8 @@ export async function beginsAgain(
       return { kind: "begins", rest: await watched(page.watch, begins) };
     }
     unread = refused(page.kind === "signIn" ? "signIn" : page.why);
+    // A Stop closes its tab, as nobody used it, and one the person went away from stays.
+    if (page.kind === "refused" && page.why === "cancelled") await list?.closes();
     if (page.kind === "refused" && (page.why === "away" || page.why === "cancelled")) return unread;
     await notesUnread(parts, search, { id, came: page });
   }
