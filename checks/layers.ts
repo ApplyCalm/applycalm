@@ -53,7 +53,7 @@ function collectFromClause(tokens: readonly Token[], start: number): string | un
       return tokens[i + 1]?.text;
     } else if (
       depth === 0 &&
-      (isWord(token, "const") || isWord(token, "function") || isWord(token, "class"))
+      ["const", "function", "class", "interface"].some((word) => isWord(token, word))
     ) {
       return undefined;
     }
@@ -61,8 +61,7 @@ function collectFromClause(tokens: readonly Token[], start: number): string | un
   return undefined;
 }
 
-function collectSpecifiers(text: string): string[] {
-  const tokens = tokenize(text);
+function specifiersIn(tokens: readonly Token[]): string[] {
   const specs: string[] = [];
   for (let i = 0; i < tokens.length; i += 1) {
     const token = tokens[i];
@@ -81,6 +80,28 @@ function collectSpecifiers(text: string): string[] {
     }
   }
   return specs;
+}
+
+/** The files a page starts as workers, each named as `new URL("./file.ts", import.meta.url)`. */
+function workerSpecifiers(tokens: readonly Token[]): string[] {
+  return tokens.flatMap((token, at) => {
+    const [open, file, comma, base] = tokens.slice(at + 1, at + 5);
+    const named = isWord(token, "URL") && isPunct(open, "(") && file?.kind === "string";
+    return named && isPunct(comma, ",") && isWord(base, "import") ? [file.text] : [];
+  });
+}
+
+/** What a file still imports as it runs: an `import type` or `export type` is gone by then. */
+export function valueSpecifiers(text: string): string[] {
+  const tokens = tokenize(text);
+  const typesOnly = (at: number): boolean =>
+    (isWord(tokens[at], "import") || isWord(tokens[at], "export")) &&
+    isWord(tokens[at + 1], "type") &&
+    !isWord(tokens[at + 2], "from");
+  return [
+    ...specifiersIn(tokens.filter((_token, at) => !typesOnly(at))),
+    ...workerSpecifiers(tokens),
+  ];
 }
 
 function checkSpecifier(
@@ -129,7 +150,7 @@ export function findLayerFaults(
 ): Finding[] {
   const findings: Finding[] = [];
   for (const file of files) {
-    for (const specifier of collectSpecifiers(file.text)) {
+    for (const specifier of specifiersIn(tokenize(file.text))) {
       const found = checkSpecifier(file.path, specifier, exportsByPkg);
       if (found !== undefined) findings.push(found);
     }

@@ -10,6 +10,7 @@ import { findLayoutFaults, isAppCode } from "./logical-layout.ts";
 import { findMessageFaults, isMessageFile, isSourceFile } from "./messages.ts";
 import { changedFromMain, findMigrationFaults, MIGRATIONS } from "./migrations.ts";
 import { findHookFaults, findLanguageFaults } from "./one-language.ts";
+import { findPageImportFaults } from "./page-imports.ts";
 import { findPinFaults } from "./pins.ts";
 import { findScreenTextFaults, isScreenCode } from "./screen-text.ts";
 import { findSteadyTestFaults, isAppTest } from "./steady-tests.ts";
@@ -89,6 +90,12 @@ const findings: Finding[] = [
         .filter((file) => file.endsWith("package.json"))
         .map((path) => ({ path, text: read(path) })),
     ),
+  ),
+  ...findPageImportFaults(
+    files.filter(isLayerSource).map((path) => ({ path, text: read(path) })),
+    files
+      .filter((file) => file.endsWith("package.json"))
+      .map((path) => ({ path, text: read(path) })),
   ),
   ...findUnusedExports(
     files.filter((file) => /\.tsx?$/.test(file)).map((path) => ({ path, text: read(path) })),
