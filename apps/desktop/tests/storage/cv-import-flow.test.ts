@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { listOriginals } from "@applycalm/core/cv-originals";
@@ -16,6 +15,7 @@ import { settingsKeeper } from "../../src/main/settings-store.ts";
 import { openWorkspace, type Workspace } from "../../src/main/workspace.ts";
 import { defaultAgent } from "../../src/shared/fallback.ts";
 import type { Settings } from "../../src/shared/settings.ts";
+import { tempFolder } from "../temp-folder.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
 const FILE = "rana-support.pdf";
@@ -95,7 +95,7 @@ function flowOn(
   harness: (confirmed: ConfirmedProvider | undefined) => ReturnType<typeof fakeHarness>,
   reading?: () => void,
 ) {
-  const folder = mkdtempSync(join(tmpdir(), "applycalm-import-flow-"));
+  const folder = tempFolder("import-flow");
   for (const { id } of SETTINGS.codexAccounts ?? [])
     mkdirSync(join(folder, "codex-accounts", id), { recursive: true });
   const workspace = openWorkspace(join(folder, "workspace"));

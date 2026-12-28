@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { stampIn } from "../../src/main/known-stamps.ts";
 import type { Settings } from "../../src/shared/settings.ts";
+import { tempFolder } from "../temp-folder.ts";
 import { toolsOf } from "./tools-of.ts";
 
-const home = mkdtempSync(join(tmpdir(), "known-stamps-"));
+const home = tempFolder("known-stamps");
 const LANGUAGE = { language: "en", appearance: "system" } as const;
 const onPlatform = (platform: NodeJS.Platform, folder = home) => ({
   pathDirs: [],

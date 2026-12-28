@@ -1,7 +1,4 @@
 import assert from "node:assert/strict";
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { test } from "node:test";
 import { listCvs } from "@applycalm/core/cvs";
 import { addEntry, listEntries, loadProfile, saveProfile } from "@applycalm/core/profile";
@@ -10,6 +7,7 @@ import type { ImportProposal } from "@applycalm/harness-bridge/tools/import";
 import { Effect } from "effect";
 import type { SqlClient } from "effect/sql";
 import { ChoiceRefused, NoName, saveImport } from "../../src/main/cv-import-save.ts";
+import { tempFolder } from "../temp-folder.ts";
 
 // Made-up data only (AGENTS.md, rule 8): Maya imports an English and an Arabic design CV.
 const EN = "maya-design.pdf";
@@ -71,7 +69,7 @@ const INPUT = {
 /** Runs `body` on the workspace's SQLite file in `folder`, as the app does. */
 const run = <A, E>(folder: string, body: Effect.Effect<A, E, SqlClient.SqlClient>) =>
   Effect.runPromise(Effect.provide(body, storageLayer(folder)));
-const fresh = () => mkdtempSync(join(tmpdir(), "applycalm-import-save-"));
+const fresh = () => tempFolder("import-save");
 /** The files of an import whose files this test says nothing of. */
 const none = (folder: string) => ({ folder, files: [] });
 const saved = Effect.gen(function* () {

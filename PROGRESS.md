@@ -29,6 +29,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-28 A test that needs a folder in the computer's temp folder gets it from one helper, which removes it as the test ends. Sixteen files left theirs there (Next 1047).
 - 2026-12-28 Two tests of how long the reader of questions reads count the guard's reads on a clock of their own, so a slow computer of GitHub's fails neither.
 - 2026-12-28 Your turn says what came of each answer in sight and whether the agent goes on now or when its turn comes, marks the row whose page is open, closes that page by its name, and a notification of an address goes to its row.
 - 2026-12-28 Your turn sets an address apart when the person refused its site before in the application, and takes an employer's name as found only where it stands as a part of its own, so a word such as new, green or jobs no longer speaks for an address.
@@ -58,4 +59,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-28 A form the person began by hand keeps its tab from another application's turn, a page that hangs as it closes stops no turn for more than five seconds, and a saved change ends a failed undo of the same application.
 - 2026-12-28 The end-to-end test of the row menu expects a row with no company to be as high as the others, as #539 made it.
 - 2026-12-28 Every tab of the browser has the same X. It asks before a started form goes, about that page alone, and a press on one that is off says what ends the wait. An empty tab has no X, and a site's thanks after a form warn of nothing.
-- 2026-12-28 A change of an application that could not be saved says which one it was. Its Try again asks first for an archive or a delete, only the same change of the same application ends it, and a second failure hides no first one.

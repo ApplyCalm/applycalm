@@ -14,6 +14,7 @@ import { runAgent } from "../../src/main/run-agent.ts";
 import type { PickedCodex } from "../../src/main/import-harness.ts";
 import type { Settings } from "../../src/shared/settings.ts";
 import type { Workspace } from "../../src/main/workspace.ts";
+import { tempFolder } from "../temp-folder.ts";
 import { emptyServer, inWorkspace, setup, words } from "./job-run-setup.ts";
 
 const SETTINGS: Settings = { language: "en", appearance: "light" };
@@ -166,7 +167,9 @@ void test("a quit keeps the person's helper as cut off by it, and a delete waits
     await at.ask("Is it enough?");
     await at.jobs.remove(at.application, async () => {
       assert.deepEqual(await at.helpers(), ["turnEnded"]);
-      await at.workspace(deleteApplication(at.folder, at.application, `${at.folder}-aside`));
+      await at.workspace(
+        deleteApplication(at.folder, at.application, tempFolder("helper-runs-aside")),
+      );
     });
   });
 });

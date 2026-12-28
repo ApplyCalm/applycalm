@@ -1,7 +1,6 @@
 // The models a person typed for Codex, from the saved settings to a turn of a stand-in Codex.
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -12,6 +11,7 @@ import { codexChosen } from "../../src/main/run-settings.ts";
 import { typedTurns } from "../../src/main/typed-turns.ts";
 import type { Settings } from "../../src/shared/settings.ts";
 import { withTool } from "../../src/shared/tool-setup.ts";
+import { tempFolder } from "../temp-folder.ts";
 
 const STAND_IN = "../../../../packages/harness-bridge/tests/fixtures/codex/mock-server.ts";
 const ACCOUNT = "codex-00000000-0000-4000-8000-000000000001";
@@ -20,7 +20,7 @@ const NOT_LISTED = /ModelNotInCatalog/;
 
 /** A computer whose Codex is the stand-in, and the turns its settings give. */
 function computer() {
-  const data = mkdtempSync(join(tmpdir(), "run-settings-"));
+  const data = tempFolder("run-settings");
   const env = { PATH: process.env["PATH"] ?? "", HOME: data };
   let settings: Settings = {
     language: "en",

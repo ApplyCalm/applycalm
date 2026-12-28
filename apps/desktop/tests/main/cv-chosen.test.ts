@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { addChosen, readChosen } from "../../src/main/cv-chosen.ts";
 import { openCvImport } from "../../src/main/cv-files.ts";
 import { CV_FILE_BYTES_MAX } from "../../src/shared/import.ts";
+import { tempFolder } from "../temp-folder.ts";
 
 // Made-up CVs only (AGENTS.md, rule 8), the CV engine's own test files.
 const fixture = (name: string) =>
@@ -26,7 +26,7 @@ const fixture = (name: string) =>
       ),
     ),
   );
-const folder = () => mkdtempSync(join(tmpdir(), "applycalm-chosen-"));
+const folder = () => tempFolder("chosen");
 const place = (dir: string, name: string, bytes: Uint8Array) => {
   writeFileSync(join(dir, name), bytes);
   return join(dir, name);

@@ -3,13 +3,11 @@ import {
   chmodSync,
   existsSync,
   mkdirSync,
-  mkdtempSync,
   readFileSync,
   renameSync,
   rmdirSync,
   writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { ownTools } from "../../src/main/own-tools.ts";
@@ -18,9 +16,10 @@ import { SecretUnreadable, toolSecrets } from "../../src/main/tool-secrets.ts";
 import { checkTool, saveTool, type ToolSetupServices } from "../../src/main/tool-setup.ts";
 import { encryptionByFile } from "../../src/main/test-run.ts";
 import { showsDetails } from "../../src/shared/settings.ts";
+import { tempFolder } from "../temp-folder.ts";
 
 function computer() {
-  const data = mkdtempSync(join(tmpdir(), "tool-setup-"));
+  const data = tempFolder("tool-setup");
   const file = join(data, "settings.json");
   const keeper = settingsKeeper(file, { language: "en", appearance: "system" });
   const secrets = toolSecrets(join(data, "provider-secrets.json"), encryptionByFile(data));
