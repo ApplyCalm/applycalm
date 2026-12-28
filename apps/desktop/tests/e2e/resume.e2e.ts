@@ -12,7 +12,6 @@ import {
   freshFolder,
   LIMIT,
   shown,
-  shownWhen,
   startApp,
   STEP_MS,
   watchFront,
@@ -93,14 +92,11 @@ async function during<T>(
     const id = await during(userData, "ar", async (page) => {
       await send(page, say, LINK);
       await shown(page.getByRole("heading", { name: JOB.role }), { timeout: STEP_MS });
-      await shownWhen(
-        page,
-        ({ stop }) => document.querySelector(`button[aria-label="${String(stop)}"]`) === null,
-        { stop: say("composer.stop") },
-        { timeout: STEP_MS },
-      );
-      // Continue is for what a closed app left, so it does not show while the app stays open.
-      assert.equal(await page.getByRole("button", { name: say("run.continue") }).count(), 0);
+      // While the app stays open, the end of the turn says that the agent asked for nothing.
+      await shown(page.getByText(say("run.ended.askedNothing"), { exact: true }), {
+        timeout: STEP_MS,
+      });
+      assert.equal(await page.getByText(say("run.ended.notStarted"), { exact: true }).count(), 0);
       return shownId(page);
     });
     script(userData, [{ calls: CALLS.slice(3) }]);
@@ -109,6 +105,7 @@ async function during<T>(
       const goOn = page.getByRole("button", { name: say("run.continue"), exact: true });
       await shown(goOn, { timeout: STEP_MS });
       await shown(page.getByText(say("run.ended.notStarted"), { exact: true }));
+      assert.equal(await page.getByText(say("run.ended.askedNothing"), { exact: true }).count(), 0);
       assert.deepEqual(await endings(page), ["ended"]);
       await goOn.click();
       await siteCard(page, say, FORM);
