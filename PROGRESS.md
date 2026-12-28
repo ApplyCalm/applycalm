@@ -37,6 +37,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-28 Undo of an archive brings back the page opened from the site card with what was typed, also after the person went to another page, and a new end-to-end file tests that the next in the line starts after an X, an archive and a delete (Next 1130).
 - 2026-12-28 The first review of the small repairs: two more clock tests read a stand-in clock, many marks in a hint are compared with half as many and with words, and each test of the temp folder stands alone.
 - 2026-12-28 The first review of the small repairs: a new tab takes the focus only from where it was pressed, a late answer or failure of an address reaches no other tab, and a change of the browser profile starts the address field anew (Next 1050 and 1051).
 - 2026-12-28 The part Now names what main holds, what is in work, what comes after and what only the owner can do.
@@ -66,4 +67,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-28 The made-up job list of the end-to-end tests picks its way on by name and no longer calls a function the address names, which code scanning flagged.
 - 2026-12-28 The X of the browser tab with a job list ends the reading, keeps the jobs and offers the page again, now with an end-to-end test. Next 1000 to 1005 hold what the last review left for later.
 - 2026-12-28 A job list read in an application's own browser tab is read on past its first page. A press in the page counts from the first read on, a next page that asks to sign in says so, no link that signs the person out is pressed, and the whole list goes to the AI at work at the press.
-- 2026-12-28 A notice that says why the reading of a job list stopped has the only button for the next step, and the end-to-end tests cover a site that still loads, a list opened again and a next page with no job.

@@ -62,6 +62,7 @@ import {
   tabTells,
   type Tells,
 } from "./tabs-told.ts";
+import { closeLooked } from "./undo-pages.ts";
 
 function serveNavigation(
   window: BrowserWindow,
@@ -377,7 +378,7 @@ function tabsOnShow(
     const stay = application === open.now();
     open.set(application);
     opens(application);
-    for (const tab of tabs.all()) tab.closeOtherSources(application);
+    closeLooked({ window, tabs, states, open: open.now });
     follow(stay);
   });
   const stop = tabOwners.onBind(() => follow());

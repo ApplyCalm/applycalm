@@ -960,3 +960,6 @@ The numbers from 1055 to 1059 are left for other branches.
 1064. Line up the buttons of a doubtful address in Arabic with those of the other addresses, on one grid (`AddressRow.tsx`).
 1065. Say the title of an application once on Your turn. A CV card and a ready card have it three times (`TurnJob.tsx`).
 1066. Lead back to Your turn after a sign-in or another step in the application, and keep the ticks of the addresses when the person leaves the page (`TurnScreen.tsx`).
+The numbers from 1067 to 1129 are left for other branches.
+
+1130. Done. A page the person opened from a site card and typed in comes back with Undo of an archive, also when they went to another page meanwhile. It closes a minute later, or as another application gets its tabs (`undo-pages.ts`).
