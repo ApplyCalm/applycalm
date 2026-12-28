@@ -297,7 +297,11 @@ void test(
       await address.press("Enter");
       const onShow = tabs(page, say).locator("[aria-current]");
       await shown(onShow.getByText("Job Application"), { timeout: STEP_MS });
-      assert.deepEqual([tabsAt(page, FORM), tabsAt(page, form)], [1, 0]);
+      assert.equal(tabsAt(page, FORM), 1);
+      // The archived application's page may still be open out of sight, as Undo can bring it back for
+      // a minute (ARCHITECTURE §4.5). line-after-close covers its close.
+      assert.equal(await tabs(page, say).count(), 1);
+      assert.equal(await tabs(page, say).getByText("Field engineer").count(), 0);
     } finally {
       await app.close();
     }
@@ -370,6 +374,11 @@ void test("closing an opened page lets the next application start", LIMIT, async
     await tabs(page, say)
       .nth(1)
       .getByRole("button", { name: say("browser.closeTab") })
+      .click();
+    // The person clicked in that form, and a page they used asks before it closes.
+    await page
+      .getByRole("alertdialog")
+      .getByRole("button", { name: say("browser.closeYes"), exact: true })
       .click();
     await asks(page, seventh);
   } finally {
