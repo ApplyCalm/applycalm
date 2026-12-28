@@ -1,0 +1,53 @@
+# Builds the Windows installer, installs it and starts the app once. Someone starts it by hand, as
+# `bun run release:check` does the rest of a release on a Mac, where no Windows app starts
+# (docs/RELEASING.md).
+name: Windows
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  start:
+    name: build and start on Windows
+    permissions:
+      contents: read
+    runs-on: windows-2025
+    timeout-minutes: 60
+    # The signing secrets live in this environment. An unset secret is empty and signs nothing.
+    environment: release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # No cache here: another workflow could have written what a release would then ship.
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: "1.4.5"
+          no-cache: true
+      - name: Install from the lockfile
+        run: bun install --frozen-lockfile --ignore-scripts
+      - name: Build the installer
+        env:
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+          AZURE_SIGNING_ENDPOINT: ${{ secrets.AZURE_SIGNING_ENDPOINT }}
+          AZURE_SIGNING_ACCOUNT: ${{ secrets.AZURE_SIGNING_ACCOUNT }}
+          AZURE_SIGNING_PROFILE: ${{ secrets.AZURE_SIGNING_PROFILE }}
+          AZURE_SIGNING_PUBLISHER: ${{ secrets.AZURE_SIGNING_PUBLISHER }}
+        run: bun run desktop:build --win
+      - name: Install and start it
+        run: bun apps/desktop/scripts/start-installer.ts apps/desktop/dist/pack-win
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: installer-windows
+          path: apps/desktop/dist/pack-win/ApplyCalm-*.exe
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
