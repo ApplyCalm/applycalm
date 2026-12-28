@@ -10,6 +10,8 @@ const look = (id: string, site: string | null) => ({
   site,
   lookedAt: null,
   jobs: 1,
+  fresh: 0,
+  again: true,
   pages: 0,
 });
 

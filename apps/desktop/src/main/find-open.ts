@@ -8,7 +8,7 @@ import type { BrowserTab, TabState } from "@applycalm/browser-engine/tab";
 import type { WebContents } from "electron";
 import { holdOf, type PageHold, tellsOf } from "./find-hold.ts";
 import type { ListRead, PageRead } from "./find-page.ts";
-import { type FindTabs, findTabs } from "./find-tabs.ts";
+import { type FindTabs, findTabs, type Shown } from "./find-tabs.ts";
 
 /** How long the lookup of the page's host may take. */
 const LOOKUP_MS = 10_000;
@@ -24,10 +24,30 @@ export type NotOpened = "noTab" | "notOpened" | "away" | "cancelled";
 /** The page that opened, held until it is read, or why it did not. */
 export type PageOpened = PageHold | NotOpened;
 
+/** How a page opens: until `stop` aborts, and `anew` where a tab may show it as it was before. */
+export interface OpenHow {
+  readonly stop?: AbortSignal;
+  readonly anew?: boolean;
+}
+
+/** A list that opened in a tab of its own for a look that goes on by itself. */
+export interface ListBehind {
+  readonly hold: PageHold;
+  /** Its page's id. */
+  readonly tab: number;
+  /** Closes that tab, unless it was there before. */
+  readonly closes: () => Promise<void>;
+}
+
 /** The browser's tabs, and the way to a page a web search listed. */
-export interface ListTabs extends FindTabs {
+export interface ListTabs extends Omit<FindTabs, "openBehind"> {
   /** Opens it in a browser profile beside its list, and answers once it has loaded. */
-  readonly openPage: (address: string, profile: string, stop?: AbortSignal) => Promise<PageOpened>;
+  readonly openPage: (address: string, profile: string, how?: OpenHow) => Promise<PageOpened>;
+  readonly openBehind: (
+    address: string,
+    profile: string,
+    how: { readonly stop: AbortSignal; readonly after: number | undefined },
+  ) => Promise<(ListBehind & { readonly shown: Shown<WebContents> }) | NotOpened>;
 }
 
 type LoadingHold = ReturnType<typeof holdOf>;
@@ -142,6 +162,44 @@ type Tabs = Parameters<typeof findTabs<BrowserTab, WebContents>>[0] & {
   readonly profiles: { readonly resolveIn: (profile: string) => Resolve };
 };
 
+// Chromium's word for a load that another one took the place of.
+const ABORTED = -3;
+
+/** Opens a list in a tab of its own, whatever the pane shows. */
+const opensBehind =
+  (find: FindTabs, profiles: Tabs["profiles"]): ListTabs["openBehind"] =>
+  async (address, profile, { stop, after }) => {
+    let made: Awaited<ReturnType<FindTabs["openBehind"]>>;
+    let failed: string | undefined;
+    const opener: Opener = {
+      resolve: profiles.resolveIn(profile),
+      open: async (one) => {
+        made = await find.openBehind(one, profile, after);
+        made?.page.on("did-fail-load", (...failure) => {
+          const [, code, reason, , isMainFrame] = failure;
+          if (isMainFrame && code !== ABORTED) failed = reason;
+        });
+        return made !== undefined;
+      },
+      holds: (one) =>
+        made && holdOf({ address: one, tells: tellsOf(made.page), onShow: () => true }),
+      shown: () => {
+        if (made === undefined || made.page.isDestroyed()) return undefined;
+        const loading = made.loads();
+        return { loading, address: made.page.getURL(), ...(failed ? { failed } : {}) };
+      },
+      reload: () => undefined,
+    };
+    const hold = await opensPage(opener, address, { stop });
+    const { page, closes } = made ?? {};
+    if (typeof hold === "string" || page === undefined || closes === undefined) {
+      await closes?.();
+      return typeof hold === "string" ? hold : "notOpened";
+    }
+    const shown = made?.now();
+    return shown === undefined ? "notOpened" : { hold, tab: page.id, closes, shown };
+  };
+
 /** The browser's tabs as Find jobs needs them, with the way to a page a web search listed. */
 export function listTabsOf(options: Tabs): ListTabs {
   const find = findTabs(options);
@@ -167,21 +225,28 @@ export function listTabsOf(options: Tabs): ListTabs {
   const places = standsAt(() => shown()?.address);
   const isOpen = (address: string) =>
     states.get(own())?.tabs.some((one) => one.address === address) === true;
-  const openPage = async (address: string, profile: string, stop?: AbortSignal) => {
+  const openPage: ListTabs["openPage"] = async (address, profile, { stop, anew } = {}) => {
     const opened = await opensPage(
       {
         resolve: options.profiles.resolveIn(profile),
-        open: (one) => find.openJob(places.last(one, isOpen), profile),
+        open: async (one) => {
+          const at = places.last(one, isOpen);
+          const stood = isOpen(at);
+          const isThere = await find.openJob(at, profile);
+          // It may show the list as it was yesterday.
+          if (isThere && stood && anew) await own().reload();
+          return isThere;
+        },
         holds,
         shown,
         reload: () => own().reload(),
       },
       address,
-      { stop },
+      stop === undefined ? {} : { stop },
     );
     return typeof opened === "string" ? opened : places.follow(address, opened);
   };
-  return { ...find, openPage };
+  return { ...find, openPage, openBehind: opensBehind(find, options.profiles) };
 }
 
 /** How often a page is read again until it stays the same, and for how long, in milliseconds. */

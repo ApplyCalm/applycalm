@@ -48,8 +48,12 @@ function offersOf({ label, count, must, plus }: CountedFact): readonly Offer[] {
   ];
 }
 
+/** The new jobs first, and each kind in the order its pages showed them. */
+const newestFirst = (jobs: readonly FoundJob[]) =>
+  jobs.toSorted((one, other) => Number(other.fresh) - Number(one.fresh));
+
 export function foundList({ jobs, wishes, filters, stage }: Look): FoundList {
-  const rows = jobs.map((job) => ({ job, at: groupOf(job, wishes, filters) }));
+  const rows = newestFirst(jobs).map((job) => ({ job, at: groupOf(job, wishes, filters) }));
   const used = filters.filter(inUse);
   const free = factsOf(jobs).filter(({ label }) => !used.some((filter) => filter.label === label));
   return {
@@ -69,7 +73,7 @@ export function foundList({ jobs, wishes, filters, stage }: Look): FoundList {
       ...free.flatMap(offersOf),
     ],
     question: stage === "reading" ? undefined : questionOf(jobs, wishes, filters),
-    unjudged: jobs.filter(({ verdict }) => verdict === null).length,
+    unjudged: jobs.filter(({ verdict, no }) => verdict === null && !no).length,
   };
 }
 
@@ -88,13 +92,14 @@ export const answersTo = ({ count, must, plus }: CountedFact): readonly Answer[]
 
 /** Why a job is left out: its own row `requires` a thing, only `mentions` it, or is `silent`. */
 export interface Why {
-  readonly kind: "unfit" | "against" | "requires" | "mentions" | "silent";
-  /** The wish or the thing, in the words of the list, and empty for one that doesn't fit. */
+  readonly kind: "saidNo" | "unfit" | "against" | "requires" | "mentions" | "silent";
+  /** The wish or the thing, in the words of the list, and empty where it is about the whole job. */
   readonly what: string;
 }
 
 export function whyOf({ job, because }: ListRow): Why | undefined {
   if (because === undefined) return undefined;
+  if (because === "saidNo") return { kind: "saidNo", what: "" };
   if (because === "judged") return { kind: "unfit", what: "" };
   if ("wish" in because) return { kind: "against", what: because.wish };
   const { label, keep } = because;
@@ -141,7 +146,9 @@ export function ticked(
   id: string,
   jobs: readonly FoundJob[],
 ): readonly string[] {
-  const free = new Set(jobs.filter((job) => job.application === null).map((job) => job.id));
+  const free = new Set(
+    jobs.filter((job) => job.application === null && !job.no).map((job) => job.id),
+  );
   const kept = chosen.filter((each) => free.has(each));
   if (kept.includes(id)) return kept.filter((each) => each !== id);
   return free.has(id) && kept.length < CHOSEN_MAX ? [...kept, id] : kept;

@@ -17,7 +17,7 @@ export const finds = (told?: Told) => () =>
   fakeHarness([], { finds: [[LIST], [OTHER.address]], says: JSON.stringify([PAGE, OTHER]) }, told);
 
 /** What a press on Read its jobs asks for the first page. */
-export const LOOK = { page: "1", wishes: [], agreed: null, more: false };
+export const LOOK = { page: "1", wishes: [], agreed: null, more: false, again: false, skip: [] };
 
 /** The turn that reads a list, with an answer to each of the two wishes. */
 export function lists() {

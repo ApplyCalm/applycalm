@@ -28,10 +28,14 @@ export interface LookActions {
   /** Answers the question about the jobs with `label`. */
   readonly answer: (label: string, keep: SetFilter["keep"]) => void;
   readonly openPage: () => void;
-  readonly openJob: (job: string) => void;
+  /** Opens a job on the first site it is on, or at another `place`. */
+  readonly openJob: (job: string, place?: string | null) => void;
+  /** Says no to a job, or takes that back. */
+  readonly sayNo: (job: string, no: boolean) => void;
+  readonly lookAgain: () => void;
 }
 
-export function useLookActions({ id: search }: Look, unjudged: number): LookActions {
+export function useLookActions({ id: search, againOf }: Look, unjudged: number): LookActions {
   const here = use(FindHereContext);
   const [trouble, setTrouble] = useState<Trouble>();
   const [stopping, setStopping] = useState(false);
@@ -44,10 +48,11 @@ export function useLookActions({ id: search }: Look, unjudged: number): LookActi
   }, []);
   const save = (change: Promise<void>) => run("save", () => change.then(() => undefined));
   const goOn = (start: Promise<LookStarted>) => run("save", async () => stoppedBy(await start));
-  const open = (job: string | null) =>
+  const open = (job: string | null, place: string | null = null) =>
     run("open", async () =>
-      (await window.applycalm.openLookJob({ search, job })) ? undefined : "open",
+      (await window.applycalm.openLookJob({ search, job, place })) ? undefined : "open",
     );
+  const lookAgain = () => here?.lookAgain(search);
   const filter = (label: string, keep: SetFilter["keep"]) =>
     save(window.applycalm.setLookFilter({ search, label, keep }));
   const wish = (text: string, on: boolean) =>
@@ -62,6 +67,7 @@ export function useLookActions({ id: search }: Look, unjudged: number): LookActi
     },
     again: () => {
       if (unjudged > 0) goOn(window.applycalm.judgeLook(search));
+      else if (againOf !== null) lookAgain();
       else here?.press();
     },
     confirm: () => goOn(window.applycalm.confirmLook(search)),
@@ -71,5 +77,7 @@ export function useLookActions({ id: search }: Look, unjudged: number): LookActi
     answer: filter,
     openPage: () => open(null),
     openJob: open,
+    sayNo: (job, no) => save(window.applycalm.sayNo({ search, job, no })),
+    lookAgain,
   };
 }

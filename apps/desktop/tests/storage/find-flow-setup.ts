@@ -129,6 +129,8 @@ export const HERE = {
   wishes: WISHES,
   agreed: { site: SITE, to: CODEX },
   more: false,
+  again: false,
+  skip: [],
 };
 
 export interface Given {
@@ -145,6 +147,10 @@ export interface Given {
   readonly shows?: (ask: Asked, times: number, seen: Seen) => ListNext | Promise<ListNext>;
   /** What stands after a list the look has enough of. */
   readonly after?: "more" | "end";
+  /** The pages of a look again after its first one, by their address, or why one does not open. */
+  readonly behind?: Readonly<Record<string, Partial<OpenPage> | NotOpened>>;
+  /** Runs as one of those opens. */
+  readonly atBehind?: (seen: Seen) => void;
   /** Why a listed page does not open. */
   readonly opens?: NotOpened;
   /** Holds the opening of a listed page until this ends, or a Stop. */
@@ -178,6 +184,8 @@ const nothingSeen = () => ({
   followed: 0,
   changes: 0,
   opened: [] as string[],
+  /** The tabs that closed again. */
+  closed: [] as string[],
   failures: [] as unknown[],
   /** What the person heard of each look that ended. */
   told: [] as string[],
@@ -197,7 +205,7 @@ type Seen = ReturnType<typeof nothingSeen>;
 /** Opens a listed page as the browser does: held, until the person goes to another one. */
 const opensIn =
   (seen: Seen, { opens, opening, atOpen }: Given): FindFlowOptions["openPage"] =>
-  async (address, _profile, stop) => {
+  async (address, _profile, { stop } = {}) => {
     seen.opened.push(address);
     atOpen?.();
     const stopped = new Promise((resolve) =>
@@ -211,6 +219,29 @@ const opensIn =
       stands: () => seen.address === undefined,
       end: () => {
         seen.held -= 1;
+      },
+    };
+  };
+
+/** Opens a page of a look again in a tab of its own, as a page of the browser that is not on show. */
+const opensBehind =
+  (seen: Seen, given: Given): FindFlowOptions["openBehind"] =>
+  async (address, _profile, { stop }) => {
+    seen.opened.push(address);
+    given.atBehind?.(seen);
+    if (stop.aborted) return "cancelled";
+    const page = given.behind?.[address] ?? {};
+    if (typeof page === "string") return page;
+    seen.held += 1;
+    const end = () => {
+      seen.held -= 1;
+    };
+    return {
+      page: { ...pageFor(seen, given), address, ...page },
+      hold: { stands: () => true, end },
+      tab: seen.opened.length,
+      closes: async () => {
+        seen.closed.push(address);
       },
     };
   };
@@ -307,6 +338,7 @@ export async function flowOn(given: Given = {}) {
         ? undefined
         : { ...page, address: seen.address ?? page.address, tab: seen.tab ?? page.tab },
     openPage: opensIn(seen, given),
+    openBehind: opensBehind(seen, given),
     online: after(given.atOnline, () => given.offline !== true),
     changed: () => {
       seen.changes += 1;

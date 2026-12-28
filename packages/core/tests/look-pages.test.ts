@@ -56,7 +56,14 @@ async function searched(folder: string, names: readonly string[]) {
 }
 const pagesNow = async (folder: string, search: number) =>
   (await inStore(folder, lookOf(search))).pages.map(({ id: _id, ...rest }) => rest);
-const unread = { readAt: null, jobs: null, last: false, signIn: false };
+const unread = {
+  readAt: null,
+  jobs: null,
+  last: false,
+  signIn: false,
+  own: false,
+  trouble: null,
+};
 
 void test("a search keeps its pages in their order, six at most, and none is read yet", () =>
   inFolder(async (folder) => {
@@ -102,7 +109,7 @@ void test("a page read says how many jobs it gave, under its own title, wherever
     assert.deepEqual(second, { ...page("orchard"), ...unread, readAt: at, jobs: 0, last: true });
   }));
 
-void test("a page that is on no list changes none of them", () =>
+void test("a page that is on no list changes none of them, and is kept as the person's own", () =>
   inFolder(async (folder) => {
     const search = await searched(folder, ["kestrel"]);
     const other = {
@@ -112,8 +119,12 @@ void test("a page that is on no list changes none of them", () =>
       row: 999,
     };
     await inStore(folder, beginRead(search, other));
-    await inStore(folder, keepRead(search, read([JOB])));
-    assert.deepEqual(await pagesNow(folder, search), [{ ...page("kestrel"), ...unread }]);
+    await atTime(folder, NOW, keepRead(search, read([JOB])));
+    const { address, title } = other;
+    assert.deepEqual(await pagesNow(folder, search), [
+      { ...page("kestrel"), ...unread },
+      { address, title, why: "", ...unread, readAt: at, jobs: 1, last: true, own: true },
+    ]);
   }));
 
 void test("a new search puts its pages in place of those nobody read", () =>
@@ -215,12 +226,13 @@ void test("a page a sign-in led to counts for the one that asked, unless it is l
     const search = await searched(folder, ["kestrel", "orchard"]);
     const first = (await inStore(folder, lookOf(search))).pages[0]?.id ?? 0;
     const LED = "https://kestrel.example.com/all";
-    assert.equal(await reads(search, LED, first), undefined, "it asked for no password");
+    // It is a page of the person's own then, whose address stands for the title it has not.
+    assert.equal(await reads(search, LED, first), LED, "it asked for no password");
     await inStore(folder, asksSignIn(search, first));
     assert.equal(await reads(search, page("orchard").address, first), "Jobs at orchard");
     assert.equal(await reads(search, LED, first), "Jobs at kestrel");
     // It was read, so the next page in that tab is another one.
-    assert.equal(await reads(search, LED, first), undefined);
+    assert.equal(await reads(search, LED, first), LED);
   }));
 
 void test("a search that failed or that the app's end cut short is known as a search", () =>

@@ -30,6 +30,23 @@ function tellsJob(address: string): boolean {
 export const jobAddress = (address: string): string =>
   tellsJob(address) ? without(address, adds) : plainAddress(address);
 
+const PAGE_NUMBER = /^\d{1,4}$/;
+
+/**
+ * Whether `address` is the list at `from` on another page: the same but for small numbers in its
+ * query. A longer number may name a place or a company.
+ */
+export function goesOnFrom(from: string, address: string): boolean {
+  const [one, other] = [URL.parse(from), URL.parse(address)];
+  if (one === null || other === null) return false;
+  if (one.origin !== other.origin || one.pathname !== other.pathname) return false;
+  const names = new Set([...one.searchParams.keys(), ...other.searchParams.keys()]);
+  return [...names].every((name) => {
+    const [was, now] = [one, other].map((url) => url.searchParams.getAll(name).join(" "));
+    return was === now || [was, now].every((value) => !value || PAGE_NUMBER.test(value));
+  });
+}
+
 /** The short addresses of `addresses` that more than one plain address has. */
 export function sharedIn(addresses: Iterable<string>): ReadonlySet<string> {
   const plainOf = new Map<string, string>();

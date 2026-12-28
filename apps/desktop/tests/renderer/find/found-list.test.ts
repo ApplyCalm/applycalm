@@ -30,6 +30,9 @@ const job = (id: string, given: Partial<FoundJob> = {}): FoundJob => ({
   gap: null,
   cv: null,
   application: null,
+  no: false,
+  fresh: false,
+  sites: [{ place: null, site: "jobs.example.com" }],
   ...given,
 });
 const look = (jobs: readonly FoundJob[], given: Partial<Look> = {}): Look => ({
@@ -54,6 +57,8 @@ const look = (jobs: readonly FoundJob[], given: Partial<Look> = {}): Look => ({
   pagesRead: 1,
   goesOn: null,
   searched: false,
+  againAt: null,
+  againOf: null,
   otherWords: false,
   pages: [],
   jobs,
@@ -200,5 +205,33 @@ void test("a job an answer leaves out loses its tick, and one ticked there keeps
   assert.deepEqual(
     [foundList(look(jobs)), without].map((list) => untickedBy(ticks, list)),
     [0, 1],
+  );
+});
+
+void test("a job the person said no to is left out first of all, and is neither ticked nor compared", () => {
+  const refused = job("1", { no: true, verdict: null });
+  const list = foundList(look([refused, job("2", { wishes: { [PAY]: "no" } }), job("3")]));
+  assert.deepEqual(
+    list.out.map(({ job: { id }, because }) => [id, because]),
+    [
+      ["1", "saidNo"],
+      ["2", { wish: PAY }],
+    ],
+  );
+  assert.equal(list.unjudged, 0);
+  assert.deepEqual(
+    whysOf(list.out).map(({ kind }) => kind),
+    ["saidNo", "against"],
+  );
+  assert.deepEqual(ticked([], "1", [refused]), []);
+});
+
+void test("the new jobs of a group come first", () => {
+  const list = foundList(
+    look([job("1"), job("2", { fresh: true }), job("3"), job("4", { fresh: true })]),
+  );
+  assert.deepEqual(
+    list.good.map(({ job: { id } }) => id),
+    ["2", "4", "1", "3"],
   );
 });

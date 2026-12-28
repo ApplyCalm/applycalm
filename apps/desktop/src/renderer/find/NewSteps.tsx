@@ -31,7 +31,7 @@ function useKnownSites(): readonly KnownSite[] {
 const opens = ({ host, search }: KnownSite): Promise<boolean> =>
   search === null
     ? window.applycalm.openPage(host)
-    : window.applycalm.openLookJob({ search, job: null });
+    : window.applycalm.openLookJob({ search, job: null, place: null });
 
 function Sites() {
   const { t } = useTranslation();

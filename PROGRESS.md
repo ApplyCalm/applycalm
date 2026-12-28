@@ -37,6 +37,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-28 Look again at a saved search with one press: each page it was read from opens and is read until it shows jobs from before, a no is remembered, a job on two sites is one row, and the start page says how many jobs are new.
 - 2026-12-28 The kept draft of a CV built with the agent has the next number among the changes of the database.
 - 2026-12-28 A phone number in Arabic digits reads from its first digit in an answer about a CV, and what was wrong with a year a job ended goes once it is mended (Next 883).
 - 2026-12-28 What a CV built with the agent adds to a job kept out of CVs stays out of them and goes to no agent, its review comes back after a start that failed, a job can end in a year the person writes, and Ask me works again after the agent changed elsewhere (Next 883, council round 2).
@@ -66,4 +67,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-28 Four small repairs in the browser pane: a tab whose first page did not open stays, a crashed page that won't open again keeps Hand back, a late answer about an address stays out of the next tab, and the plus leaves the focus where the person went (Next 1048 to 1051).
 - 2026-12-28 A check refuses a test file that makes a folder in the temp folder and removes none.
 - 2026-12-28 A test that needs a folder in the computer's temp folder gets it from one helper, which removes it as the test ends. Sixteen files left theirs there (Next 1047).
-- 2026-12-28 Two tests of how long the reader of questions reads count the guard's reads on a clock of their own, so a slow computer of GitHub's fails neither.

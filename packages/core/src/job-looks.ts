@@ -3,11 +3,13 @@
 // what its page showed, and never the agent's.
 import { Clock, Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
-import { jobAddress, plainAddress, sharedIn } from "./job-address.ts";
-import { Fact, Filter, Holds, soughtIn, Verdict, Wish } from "./job-groups.ts";
+import { jobsOf, keepJobs, type Line, type ReadJob } from "./found-jobs.ts";
+import { Filter, soughtIn, type Verdict, Wish } from "./job-groups.ts";
 import { ListGoesOn } from "./look-more.ts";
 import { countRead, forgetVerdicts, type PageAt, pageRead, pagesOf } from "./look-pages.ts";
 import { addSearch, SearchNotFound } from "./searches.ts";
+
+export { Line, type ReadJob } from "./found-jobs.ts";
 
 /**
  * How far a look came. `new` is one whose person has opened no page yet, `searching` one whose web
@@ -22,26 +24,6 @@ export const LookStage = Schema.Literals([
   "stopped",
   "failed",
 ]);
-
-/** A line on why a job fits or what it lacks, with the posting's words it stands on. */
-export const Line = Schema.Struct({ text: Schema.String, quote: Schema.String });
-
-const Wishes = Schema.Record(Schema.String, Holds);
-const read = {
-  address: Schema.String,
-  title: Schema.String,
-  /** Each of these is empty when the list does not say it. */
-  company: Schema.String,
-  place: Schema.String,
-  pay: Schema.String,
-  words: Schema.String,
-};
-
-/** A job as the reading turn found it, each part checked against its page. */
-export interface ReadJob extends Schema.Struct.Type<typeof read> {
-  readonly wishes: typeof Wishes.Type;
-  readonly facts: readonly (typeof Fact.Type)[];
-}
 
 /** What the judging turn says of a job. */
 export interface JudgedJob {
@@ -73,66 +55,6 @@ export interface KeptPage extends Omit<ReadPage, "full"> {
   /** Whether more of the list is read next, before its jobs are judged. */
   readonly readsOn?: boolean;
 }
-
-const StoredJob = Schema.Struct({
-  id: Schema.Int,
-  ...read,
-  wishes: Schema.fromJsonString(Wishes),
-  facts: Schema.fromJsonString(Schema.Array(Fact)),
-  verdict: Schema.NullOr(Verdict),
-  fits: Schema.NullOr(Schema.fromJsonString(Line)),
-  gap: Schema.NullOr(Schema.fromJsonString(Line)),
-  /** The CV that fits it best, while the person has it. */
-  cv: Schema.NullOr(Schema.Int),
-});
-
-const Applied = Schema.Struct({ id: Schema.Int, address: Schema.String });
-
-/**
- * Finds the latest application on a job's address, or null. A link the person pasted follows them
- * too, so both are compared without that, where it tells no two of these `jobs` apart.
- */
-const appliedTo = (jobs: readonly { readonly address: string }[]) =>
-  Effect.gen(function* () {
-    const sql = yield* SqlClient.SqlClient;
-    const list = SqlSchema.findAll({
-      Request: Schema.Void,
-      Result: Applied,
-      execute: () => sql`
-        SELECT id, source_url AS address FROM applications
-        WHERE source_url IS NOT NULL ORDER BY id
-      `,
-    });
-    const [plain, short] = [new Map<string, number>(), new Map<string, number>()];
-    for (const { id, address } of yield* list()) {
-      plain.set(plainAddress(address), id);
-      short.set(jobAddress(address), id);
-    }
-    const shared = sharedIn(jobs.map(({ address }) => address));
-    return (address: string): number | null => {
-      const key = jobAddress(address);
-      return (shared.has(key) ? plain.get(plainAddress(address)) : short.get(key)) ?? null;
-    };
-  });
-
-/** Every job of a look, in the order its pages showed them. */
-const jobsOf = (search: number) =>
-  Effect.gen(function* () {
-    const sql = yield* SqlClient.SqlClient;
-    const list = SqlSchema.findAll({
-      Request: Schema.Int,
-      Result: StoredJob,
-      execute: (id) => sql`
-        SELECT id, address, title, company, place, pay, words, wishes_json AS wishes,
-          facts_json AS facts, verdict, fits_json AS fits, gap_json AS gap,
-          (SELECT c.id FROM cvs c WHERE c.id = found_jobs.cv_id AND c.removed_at IS NULL) AS cv
-        FROM found_jobs WHERE search_id = ${id} ORDER BY id
-      `,
-    });
-    const jobs = yield* list(search);
-    const applied = yield* appliedTo(jobs);
-    return jobs.map((job) => ({ ...job, application: applied(job.address) }));
-  });
 
 const StoredLook = Schema.Struct({
   id: Schema.Int,
@@ -172,6 +94,9 @@ const StoredLook = Schema.Struct({
   searchedFor: Schema.NullOr(Schema.String),
   /** When its last web search began. */
   searchedAt: Schema.NullOr(Schema.String),
+  /** Which page of how many its last look again came to, or null where it was none. */
+  againAt: Schema.NullOr(Schema.Int),
+  againOf: Schema.NullOr(Schema.Int),
 });
 
 /** The look of a job search, without its jobs. */
@@ -187,7 +112,8 @@ const storedLook = (search: number) =>
           l.profile, l.looked_at AS lookedAt, l.ended_at AS endedAt, l.found, l.compared,
           l.pages_read AS pagesRead, l.goes_on AS goesOn, l.total, l.unlinked,
           l.on_page AS onPage, l.left_on_page AS leftOnPage, l.page_read AS pageRead, l.searched,
-          l.searched_for AS searchedFor, l.searched_at AS searchedAt
+          l.searched_for AS searchedFor, l.searched_at AS searchedAt, l.again_at AS againAt,
+          l.again_of AS againOf
         FROM job_looks l JOIN saved_searches s ON s.id = l.search_id WHERE s.id = ${id}
       `,
     });
@@ -217,6 +143,10 @@ const Listed = Schema.Struct({
   compared: Schema.NullOr(Schema.Int),
   goesOn: Schema.NullOr(ListGoesOn),
   jobs: Schema.Int,
+  /** How many of them came since the person had the list in view. */
+  fresh: Schema.Int,
+  /** How many of its pages were read, which can be looked at again. */
+  read: Schema.Int,
   /** How many pages a web search listed for it that nobody read yet. */
   pages: Schema.Int,
   /** Whether its last step was that search. */
@@ -234,7 +164,12 @@ export const listLooks = Effect.gen(function* () {
         l.searched_at AS searchedAt, l.ended_at AS endedAt, l.found, l.compared, l.searched,
         l.goes_on AS goesOn,
         (SELECT COUNT(*) FROM found_jobs j WHERE j.search_id = s.id) AS jobs,
-        (SELECT COUNT(*) FROM look_pages p WHERE p.search_id = s.id AND p.read_at IS NULL) AS pages
+        (SELECT COUNT(*) FROM found_jobs j WHERE j.search_id = s.id AND j.said_no_at IS NULL
+          AND j.found_at > COALESCE(l.seen_at, '')) AS fresh,
+        (SELECT COUNT(*) FROM look_pages p
+          WHERE p.search_id = s.id AND p.read_at IS NOT NULL) AS read,
+        (SELECT COUNT(*) FROM look_pages p
+          WHERE p.search_id = s.id AND p.read_at IS NULL AND p.own = 0) AS pages
       FROM job_looks l JOIN saved_searches s ON s.id = l.search_id
       ORDER BY MAX(COALESCE(l.looked_at, ''), COALESCE(l.searched_at, '')) DESC, s.id DESC
     `,
@@ -275,14 +210,18 @@ const momentNow = Effect.map(Clock.currentTimeMillis, (now) => new Date(now).toI
 interface PageToRead extends PageAt {
   readonly profile: string;
   readonly later?: boolean;
+  /** Which page of how many a look again reads, whose new jobs count together. */
+  readonly again?: { readonly at: number; readonly of: number; readonly begins: boolean };
 }
 
 /** Counts the page as looked at now, by its address, its title and its browser profile. */
-export const beginRead = (search: number, { later = false, ...page }: PageToRead) =>
+export const beginRead = (search: number, { later = false, again, ...page }: PageToRead) =>
   Effect.gen(function* () {
-    yield* storedLook(search);
+    const { found } = yield* storedLook(search);
     yield* forgetAsked;
     const sql = yield* SqlClient.SqlClient;
+    const goesOn = again?.begins === false;
+    if (!goesOn) yield* sql`UPDATE job_looks SET new_since = seen_at WHERE search_id = ${search}`;
     const begun = {
       stage: "reading",
       searched: 0,
@@ -294,7 +233,9 @@ export const beginRead = (search: number, { later = false, ...page }: PageToRead
       profile: page.profile,
       looked_at: yield* momentNow,
       ended_at: null,
-      found: 0,
+      found: goesOn ? found : 0,
+      again_at: again?.at ?? null,
+      again_of: again?.of ?? null,
       pages_read: 1,
       goes_on: null,
       compared: null,
@@ -305,32 +246,10 @@ export const beginRead = (search: number, { later = false, ...page }: PageToRead
     yield* sql`UPDATE job_looks SET ${sql.update(begun)} WHERE search_id = ${search}`;
   });
 
-/** Keeps one job. A job whose words changed is judged again. */
-const keepJob = (search: number, { wishes, facts, ...job }: ReadJob) =>
-  Effect.gen(function* () {
-    const sql = yield* SqlClient.SqlClient;
-    const row = {
-      search_id: search,
-      ...job,
-      wishes_json: JSON.stringify(wishes),
-      facts_json: JSON.stringify(facts),
-    };
-    yield* sql`
-      INSERT INTO found_jobs ${sql.insert(row)}
-      ON CONFLICT (search_id, address) DO UPDATE SET
-        title = excluded.title, company = excluded.company, place = excluded.place,
-        pay = excluded.pay, wishes_json = excluded.wishes_json, facts_json = excluded.facts_json,
-        verdict = CASE words WHEN excluded.words THEN verdict END,
-        fits_json = CASE words WHEN excluded.words THEN fits_json END,
-        gap_json = CASE words WHEN excluded.words THEN gap_json END,
-        cv_id = CASE words WHEN excluded.words THEN cv_id END,
-        words = excluded.words
-    `;
-  });
-
 /**
  * Keeps what the reading turn found on a page, after which more is read or the jobs are judged. A
- * question the person has met already, answered or not, is not asked again.
+ * question the person has met already, answered or not, is not asked again. Answers how many of the
+ * jobs are new to the list.
  */
 export const keepRead = (search: number, page: KeptPage) =>
   Effect.gen(function* () {
@@ -338,9 +257,7 @@ export const keepRead = (search: number, page: KeptPage) =>
     const { jobs, questions, onPage, leftOnPage, later = false, readsOn = false } = page;
     const keeping = Effect.gen(function* () {
       const { filters, found, total, goesOn } = yield* storedLook(search);
-      const had = new Set((yield* jobsOf(search)).map(({ address }) => address));
-      for (const job of jobs) yield* keepJob(search, job);
-      const fresh = new Set(jobs.map(({ address }) => address)).difference(had).size;
+      const fresh = yield* keepJobs(search, jobs);
       yield* countRead(search, later ? { more: fresh } : { all: onPage });
       const met = new Set(filters.map(({ label }) => label));
       const asked = [...new Set(questions)].filter((label) => !met.has(label));
@@ -360,8 +277,9 @@ export const keepRead = (search: number, page: KeptPage) =>
         ]),
       };
       yield* sql`UPDATE job_looks SET ${sql.update(kept)} WHERE search_id = ${search}`;
+      return fresh;
     });
-    yield* sql.withTransaction(keeping);
+    return yield* sql.withTransaction(keeping);
   });
 
 /** Begins to compare the jobs nobody judged yet, with no page read. */
@@ -374,6 +292,8 @@ export const beginJudge = (search: number) =>
       stage: "judging",
       // It is no part of a web search before it, whose end was told already and counts pages.
       searched: 0,
+      again_at: null,
+      again_of: null,
       found: searched ? 0 : found,
       problem: null,
       resets_at: null,
@@ -383,9 +303,9 @@ export const beginJudge = (search: number) =>
     yield* sql`UPDATE job_looks SET ${sql.update(begun)} WHERE search_id = ${search}`;
   });
 
-/** The jobs of a look that nobody judged yet. */
+/** The jobs of a look that nobody judged yet, but for those the person said no to. */
 export const toJudge = (search: number) =>
-  Effect.map(jobsOf(search), (jobs) => jobs.filter(({ verdict }) => verdict === null));
+  Effect.map(jobsOf(search), (jobs) => jobs.filter(({ verdict, no }) => verdict === null && !no));
 
 /** Keeps what the judging turn says, by the id of each job. */
 export const keepJudged = (search: number, judged: ReadonlyMap<number, JudgedJob>) =>
@@ -486,8 +406,8 @@ export const setFilter = (search: number, filter: Filter) =>
     `;
   });
 
-/** The jobs of `ids` in this look that no application stands on yet. */
+/** The jobs of `ids` in this look that no application stands on yet, nor a no of the person's. */
 export const toStart = (search: number, ids: readonly number[]) =>
   Effect.map(jobsOf(search), (jobs) =>
-    jobs.filter(({ id, application }) => application === null && ids.includes(id)),
+    jobs.filter(({ id, application, no }) => application === null && !no && ids.includes(id)),
   );

@@ -17,7 +17,7 @@ export function useChosen(look: Look, list: FoundList) {
   const kept = stillTicked(ticks, list);
   // A job whose application started elsewhere meanwhile is no longer chosen.
   const jobs = look.jobs.filter(
-    ({ id, application }) => application === null && kept.some((each) => each.id === id),
+    ({ id, application, no }) => application === null && !no && kept.some((each) => each.id === id),
   );
   const chosen = jobs.map(({ id }) => id);
   const leftOut = (id: string) =>

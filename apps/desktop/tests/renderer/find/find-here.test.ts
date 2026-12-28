@@ -10,6 +10,7 @@ const ASK = {
   site: "jobs.example.com",
   title: "Openings",
   address: "https://jobs.example.com/jobs",
+  page: null,
 } as const;
 
 void test("an answer for a page the person left shows nothing on the next one", () => {

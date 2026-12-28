@@ -22,6 +22,7 @@ import { useTabState } from "../workspace/LiveBrowser.tsx";
 import { tabWithPage } from "../workspace/tab-with-page.ts";
 import { FindHereContext } from "./find-here.ts";
 import { FindHereStep } from "./FindHere.tsx";
+import { AgainButton, PagesLeft } from "./LookedAgain.tsx";
 import { type StoppedEarly, stoppedEarly, wayOn } from "./list-end.ts";
 import { leadsBack } from "./list-page.ts";
 
@@ -64,7 +65,9 @@ export function MoreJobs({ look }: { readonly look: Look }) {
       : t("findJobs.look.readMore", { count: left, n: count(left, locale) });
   const says =
     left === undefined
-      ? t("findJobs.look.mayGoOn")
+      ? way.kind === "seen"
+        ? t("findAgain.stoppedAtSeen")
+        : t("findJobs.look.mayGoOn")
       : t("findJobs.look.readSoFar", {
           n: count(onPage, locale),
           all: count(onPage + leftOnPage, locale),
@@ -96,11 +99,16 @@ interface ListStoppedProps {
 function useNextStep(look: Look, why: StoppedEarly, back: boolean): string {
   const { t } = useTranslation();
   if (lookWorks(look)) return t("findJobs.state.onceSorted");
+  if (goesOnAgain(look, why)) return t("findAgain.goOn");
   if (why === "byHand") return t("findJobs.state.byHand");
   if (why === "empty") return t("findJobs.state.empty");
   if (why === "signIn") return back ? t("findJobs.state.signInOpen") : t("findJobs.state.signIn");
   return back ? t("findJobs.state.goOnOpen") : t("findJobs.state.goOn");
 }
+
+/** Whether a look again goes on once the person presses for it, as they took its browser. */
+const goesOnAgain = ({ againOf }: Look, why: StoppedEarly): boolean =>
+  againOf !== null && (why === "taken" || why === "away");
 
 /** Why the reading stopped before the end of the list, and how the person has it go on. */
 export function ListStopped({ look, openPage }: ListStoppedProps) {
@@ -122,7 +130,9 @@ function Stopped({ look, openPage, why }: ListStoppedProps & { readonly why: Sto
     empty: t("findJobs.state.emptyTitle"),
   };
   // The next step waits until the jobs read before are sorted.
-  const step = back ? (
+  const step = goesOnAgain(look, why) ? (
+    <AgainButton look={look} className="mt-2" />
+  ) : back ? (
     <Button size="small" icon={ExternalLink} className="mt-2" onClick={openPage}>
       {t("findJobs.look.page")}
     </Button>
@@ -136,6 +146,7 @@ function Stopped({ look, openPage, why }: ListStoppedProps & { readonly why: Sto
       title={titles[why]}
     >
       <p className="text-small text-ink-muted">{says}</p>
+      <PagesLeft look={look} />
       {lookWorks(look) ? null : <div className="w-fit">{step}</div>}
     </Notice>
   );

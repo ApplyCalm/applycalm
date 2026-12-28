@@ -2,6 +2,25 @@
 // facts.
 import type { ListedPage, Look } from "../../shared/find-jobs.ts";
 
+/**
+ * The pages to show over the list. A single one the person opened by themselves is the list's own
+ * page, which its head names.
+ */
+export const pagesShown = (pages: readonly ListedPage[]): readonly ListedPage[] =>
+  pages.length === 1 && pages.every(({ own }) => own) ? [] : pages;
+
+/** Whether a page was read, so it can be looked at again. */
+export const canLookAgain = ({ pages }: Pick<Look, "pages">): boolean =>
+  pages.some(({ jobs }) => jobs !== null);
+
+/** Whether a look again has to say how it ended, with no other work since. */
+export const lookedAgain = ({ stage, againOf }: Pick<Look, "stage" | "againOf">): boolean =>
+  stage === "done" && againOf !== null;
+
+/** The pages the last look again could not read. */
+export const missedIn = (pages: readonly ListedPage[]): number =>
+  pages.filter(({ jobs, signIn, trouble }) => jobs !== null && (signIn || trouble !== null)).length;
+
 /** The page to read next. One that asks to sign in waits for the person, and the next one leads. */
 export const nextPage = (pages: readonly ListedPage[]): ListedPage | undefined =>
   pages.find(({ jobs, signIn }) => jobs === null && !signIn);
@@ -15,25 +34,19 @@ export const searchEnded = ({ searched, stage }: Pick<Look, "searched" | "stage"
 
 /** Whether a row of the pages opens what the list was read from, so nothing else has to. */
 export const rowsHavePage = (pages: readonly ListedPage[]): boolean =>
-  pages.some(({ last }) => last);
+  pagesShown(pages).some(({ last }) => last);
 
 interface Gave {
   readonly title: string;
   readonly count: number;
-  /** The new jobs, and none where every job of the list is new. */
-  readonly jobs: ReadonlySet<string>;
 }
 
-type Read = Pick<Look, "pages" | "searched" | "found"> & {
-  readonly jobs: readonly Pick<Look["jobs"][number], "id">[];
-};
+type Read = Pick<Look, "pages" | "searched" | "found" | "againOf">;
 
 /** The new jobs of the listed page read last, or undefined when it gave none. */
-export function gaveJobs({ pages, searched, found, jobs }: Read): Gave | undefined {
-  const last = pages.find((page) => page.last);
-  if (last === undefined || searched || found === 0) return undefined;
-  // A job keeps its id as it is read again, so the new ones have the highest.
-  const newest = jobs.map(({ id }) => id).toSorted((one, other) => Number(other) - Number(one));
-  const all = found >= jobs.length;
-  return { title: last.title, count: found, jobs: new Set(all ? [] : newest.slice(0, found)) };
+export function gaveJobs({ pages, searched, found, againOf }: Read): Gave | undefined {
+  const last = pagesShown(pages).find((page) => page.last);
+  // A look again says how many its pages gave together.
+  if (last === undefined || searched || found === 0 || againOf !== null) return undefined;
+  return { title: last.title, count: found };
 }

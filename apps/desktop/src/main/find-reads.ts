@@ -2,6 +2,7 @@
 // app shows more of it, and so on until the look has its jobs or something ends it. The jobs are
 // judged once, after that.
 import { JOBS_MAX } from "@applycalm/core/job-groups";
+import { allAddresses } from "@applycalm/core/found-jobs";
 import { keepRead, type LookEnd, lookOf } from "@applycalm/core/job-looks";
 import { endRead, leftList, type ListGoesOn, morePart, nextPage } from "@applycalm/core/look-more";
 import type { AgentTurnOptions } from "./cv-import-flow.ts";
@@ -29,8 +30,20 @@ export interface ToRead {
   readonly later: boolean;
   /** Whether the look has every job the page showed, so more is shown before a turn reads it. */
   readonly known: boolean;
+  /** What a look again at pages read before knows of the list, or nothing for another press. */
+  readonly again?: Again | undefined;
   /** Follows the list at `address` in its tab, or nothing when it stands in none of its own. */
   readonly follow: (address: string) => Promise<ListAhead | undefined>;
+}
+
+/** A look again, which ends at the jobs from before it (find-again.ts). */
+export interface Again {
+  /** The addresses of the jobs the search had as the person pressed. */
+  readonly before: ReadonlySet<string>;
+  /** How many new jobs the pages before this one gave. */
+  readonly fresh: number;
+  /** Goes on past a page that shows no jobs now. */
+  readonly noList: () => Promise<void>;
 }
 
 /** Where the reading of one press stands. */
@@ -55,22 +68,25 @@ interface Stand {
   ends: ListGoesOn | undefined;
   /** The jobs the look had as the person pressed, once a turn read a page. */
   before: ReadonlySet<string> | undefined;
+  /** Whether the reading ends where the list comes to those. */
+  readonly again: boolean;
   readonly seen: Set<string>;
 }
 
-const beginsWith = ({ read, later, known }: ToRead): Stand => ({
+const beginsWith = ({ read, later, known, again }: ToRead): Stand => ({
   now: read,
   came: "as it was",
   later,
   known,
-  fresh: 0,
+  fresh: again?.fresh ?? 0,
   asked: 0,
   presses: 0,
   gave: false,
   brought: new Set(),
   passed: 0,
   ends: undefined,
-  before: undefined,
+  before: again?.before,
+  again: again !== undefined,
   seen: new Set([read.address]),
 });
 
@@ -101,7 +117,7 @@ async function readsPage(
   const turned = await readingTurn(options, at.now, look, how);
   if (turned.kind !== "found") return { over: turned };
   const { full, ...found } = turned.found;
-  const had = addressesOf(look.jobs);
+  const had = allAddresses(look.jobs);
   at.before ??= had;
   const isNew = [...addressesOf(found.jobs)].filter((address) => !had.has(address));
   const taken = new Set(isNew.slice(0, JOBS_MAX - at.fresh));
@@ -110,16 +126,16 @@ async function readsPage(
   // An agent that gave fewer than it may left the other links out, as they are no jobs.
   const beyond = isNew.length - taken.size;
   const leftOnPage = full || page.cut ? Math.max(left, beyond) : beyond;
-  at.fresh += taken.size;
   at.gave ||= taken.size > 0;
   const none = jobs.length === 0 && !page.had && at.came === "as it was";
-  const readsOn = !none && !HAS_ITS_JOBS(at, { full });
+  const readsOn = !none && !full && at.fresh + taken.size < JOBS_MAX;
   const met = new Set(look.filters.map(({ label }) => label));
   const asks = [...new Set(found.questions).difference(met)].slice(0, ASKED_MAX - at.asked);
   at.asked += asks.length;
   const kept = { ...found, questions: asks, jobs, onPage, leftOnPage, later: at.later, readsOn };
-  // Also with none to list, as the page may have jobs with no link of their own.
-  await workspace(keepRead(search, kept));
+  // Also with none to list, as the page may have jobs with no link of their own. One that is on
+  // another site too is not new.
+  at.fresh += await workspace(keepRead(search, kept));
   return none ? { over: "noList" } : { fresh: taken.size, left: leftOnPage, full };
 }
 
@@ -137,7 +153,7 @@ async function showsMore(
   { ahead, stop }: Ahead,
 ): Promise<ListNext> {
   if (ahead === undefined) return { ends: "byHand" };
-  const had = addressesOf((await workspace(lookOf(search))).jobs);
+  const had = allAddresses((await workspace(lookOf(search))).jobs);
   const next = await ahead.next({ had, most: JOBS_MAX - at.presses, stop });
   at.presses += 1;
   if ("ends" in next) return next;
@@ -167,6 +183,15 @@ function endsThere(at: Stand): ListGoesOn | undefined {
   return at.came === "next page" && !at.now.page.had ? "empty" : "end";
 }
 
+/** Whether the last job the page shows is one from before the press, as lists begin with the newest. */
+function meetsSeen({ now: { page }, before = new Set() }: Stand): boolean {
+  const jobs = page.jobLinks(before);
+  let last: string | undefined;
+  for (let link = 1, to = page.address(link); to !== undefined; to = page.address(++link))
+    if (jobs.has(to)) last = to;
+  return last !== undefined && before.has(last);
+}
+
 /** What comes after the page `at` stands on, of which a turn `kept` what it found. */
 async function comesNext(
   options: ReadsOptions,
@@ -178,13 +203,14 @@ async function comesNext(
   if (kept !== undefined) {
     const hasThem = HAS_ITS_JOBS(at, kept);
     if (hasThem && (kept.left > 0 || ahead === undefined)) return { ends: "more" };
-    const had = addressesOf((await options.workspace(lookOf(search))).jobs);
+    const had = allAddresses((await options.workspace(lookOf(search))).jobs);
     if (hasThem) return { ends: (await ahead?.after({ had, stop })) ?? "more" };
     const ends = endsThere(at);
     if (ends !== undefined) return { ends };
     // The agent was given the first part of a long page alone.
     if (at.now.page.cut && kept.left > 0 && kept.fresh > 0)
       return ahead === undefined ? { ends: "more" } : ahead.again({ had, stop });
+    if (at.again && meetsSeen(at)) return { ends: "seen" };
   }
   return showsMore(options, search, at, goesOn);
 }
@@ -259,9 +285,11 @@ export function readsList(
     }
     if (over !== undefined && "ask" in over) return { ...over, lets };
     await ends();
-    if (over !== undefined) return over;
+    if (over?.problem === "noList" && begun.again !== undefined) await begun.again.noList();
+    else if (over !== undefined) return over;
     const ended = await judges(how);
-    return ended.stage === "done" && foundNothing(at)
+    // A look again counts the new jobs of all its pages itself.
+    return ended.stage === "done" && begun.again === undefined && foundNothing(at)
       ? { stage: "done", problem: "nothingNew" }
       : ended;
   };

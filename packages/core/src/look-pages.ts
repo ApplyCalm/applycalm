@@ -2,7 +2,7 @@
 // person has it read, and says then how many jobs it gave.
 import { Clock, Effect, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
-import { plainAddress } from "./job-address.ts";
+import { goesOnFrom, plainAddress } from "./job-address.ts";
 import { soughtIn, Wish, WISHES_MAX } from "./job-groups.ts";
 import { SearchNotFound } from "./searches.ts";
 
@@ -16,6 +16,20 @@ export interface FoundPage {
   readonly why: string;
 }
 
+/**
+ * Why a page was not read as it was to be looked at again. `needsYes`: the person has not said yes
+ * for lists on its site. One that asks for a password has a mark of its own.
+ */
+export const PageTrouble = Schema.Literals([
+  "notOpened",
+  "noTab",
+  "unreadable",
+  "private",
+  "noList",
+  "needsYes",
+]);
+export type PageTrouble = typeof PageTrouble.Type;
+
 const StoredPage = Schema.Struct({
   id: Schema.Int,
   address: Schema.String,
@@ -28,10 +42,12 @@ const StoredPage = Schema.Struct({
   last: Schema.BooleanFromBit,
   /** Whether it asked for a password when it was to be read. */
   signIn: Schema.BooleanFromBit,
+  /** Whether the person opened it by themselves, and no web search listed it. */
+  own: Schema.BooleanFromBit,
+  trouble: Schema.NullOr(PageTrouble),
 });
 
-/** The pages of a look in the order the search gave them, those nobody read first. */
-export const pagesOf = (search: number) =>
+const everyPage = (search: number) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const list = SqlSchema.findAll({
@@ -39,13 +55,22 @@ export const pagesOf = (search: number) =>
       Result: StoredPage,
       execute: (id) => sql`
         SELECT p.id, p.address, p.title, p.why, p.read_at AS readAt, p.jobs,
-          p.id IS l.page_id AS last, p.sign_in AS signIn
+          p.id IS l.page_id AS last, p.sign_in AS signIn, p.own, p.trouble
         FROM look_pages p JOIN job_looks l ON l.search_id = p.search_id
         WHERE p.search_id = ${id} ORDER BY p.read_at IS NOT NULL, p.id
       `,
     });
     return yield* list(search);
   });
+
+/**
+ * The pages of a look in the order they came, those nobody read first. One the person opened by
+ * themselves is a page of the search once it was read.
+ */
+export const pagesOf = (search: number) =>
+  Effect.map(everyPage(search), (pages) =>
+    pages.filter(({ own, readAt }) => !own || readAt !== null),
+  );
 
 const Stored = Schema.Struct({
   wishes: Schema.fromJsonString(Schema.Array(Wish)),
@@ -86,6 +111,8 @@ export const beginSearch = (search: number) =>
       const begun = {
         stage: "searching",
         searched: 1,
+        again_at: null,
+        again_of: null,
         searched_for: sought,
         problem: null,
         resets_at: null,
@@ -149,18 +176,58 @@ export interface PageAt {
   readonly after?: number | undefined;
 }
 
-/** The page of `search` that is read now, with the title it has itself, or null for one not listed. */
+const ReadLast = Schema.Struct({
+  id: Schema.NullOr(Schema.Int),
+  address: Schema.NullOr(Schema.String),
+});
+
+/** The page whose list goes on at `address`, where the app told the person to show more of it. */
+const listGoingOn = (search: number, address: string) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const find = SqlSchema.findAll({
+      Request: Schema.Int,
+      Result: ReadLast,
+      execute: (id) => sql`
+        SELECT page_id AS id, page_url AS address FROM job_looks
+        WHERE search_id = ${id} AND goes_on IN ('byHand', 'empty', 'end')
+      `,
+    });
+    const [last] = yield* find(search);
+    const goesOn = last !== undefined && last.address !== null;
+    return goesOn && goesOnFrom(last.address, address) ? last.id : null;
+  });
+
+/** Keeps a page the person opened by themselves, so its list can be looked at again. */
+const keepOwn = (search: number, { address, title }: PageAt) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const add = SqlSchema.findOne({
+      Request: Schema.Void,
+      Result: Schema.Struct({ id: Schema.Int }),
+      execute: () => {
+        const row = { search_id: search, address, title: title.trim() || address, why: "", own: 1 };
+        return sql`INSERT INTO look_pages ${sql.insert(row)} RETURNING id`;
+      },
+    });
+    return (yield* add()).id;
+  });
+
+/** The page of `search` that is read now, with the title it has itself. */
 export const pageRead = (search: number, { address, title, row, after }: PageAt) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
-    const pages = yield* pagesOf(search);
+    const pages = yield* everyPage(search);
     const same = plainAddress(address);
+    const at = pages.filter((each) => plainAddress(each.address) === same);
     const page =
       pages.find(({ id }) => id === row) ??
-      pages.find((each) => plainAddress(each.address) === same) ??
+      at.find(({ own }) => !own) ??
       // Once it was read, that tab may show any other page.
-      pages.find(({ id, signIn }) => id === after && signIn);
-    if (page === undefined) return null;
+      pages.find(({ id, signIn }) => id === after && signIn) ??
+      at[0];
+    if (page === undefined)
+      return (yield* listGoingOn(search, address)) ?? (yield* keepOwn(search, { address, title }));
     const own = title.trim();
     if (own !== "") yield* sql`UPDATE look_pages SET title = ${own} WHERE id = ${page.id}`;
     return page.id;
@@ -186,7 +253,7 @@ export const countRead = (
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const read_at = new Date(yield* Clock.currentTimeMillis).toISOString();
-    const read = { read_at, sign_in: 0 };
+    const read = { read_at, sign_in: 0, trouble: null };
     const count =
       "all" in jobs
         ? sql`MAX(COALESCE(jobs, 0), ${jobs.all})`

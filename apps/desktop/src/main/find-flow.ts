@@ -1,7 +1,6 @@
 // A look for jobs on the page the person has open (ARCHITECTURE §6.6): their press, the site's
 // card, the turn that reads the page and the one that judges its jobs, and before them the web
 // search that finds such pages. One runs at a time.
-import { onConfirmedSite } from "@applycalm/browser-engine/guard/site";
 import { JOBS_MAX } from "@applycalm/core/job-groups";
 import {
   addLook,
@@ -18,16 +17,13 @@ import {
   toJudge,
 } from "@applycalm/core/job-looks";
 import { beginSearch, keepPages } from "@applycalm/core/look-pages";
-import { agreeToSite, siteAgreed } from "@applycalm/core/look-sites";
 import { listSearches, removeSearch, renameSearch, SearchNotFound } from "@applycalm/core/searches";
 import { Effect } from "effect";
 import {
   type AddWish,
   type Look,
   type LookHere,
-  type LookRefused,
   type LookStarted,
-  onePage,
   type PageRowId,
   type SearchWeb,
   WISHES_MAX,
@@ -36,12 +32,13 @@ import { nameWithSite, searchNameOf, searchNumber } from "../shared/searches.ts"
 import { linkOnly } from "../shared/shown-agent.ts";
 import { type AgentTurnOptions, currentQuestion, keepYes } from "./cv-import-flow.ts";
 import { providerLabel } from "./cv-import-run.ts";
-import { listedPages, type Opened, type OpensListed } from "./find-listed.ts";
-import { readDrawn } from "./find-open.ts";
-import { type Held, type OpenPage, refusalOf } from "./find-page.ts";
+import { beginsAgain } from "./find-again.ts";
+import { followsFrom, readHere, refused } from "./find-here.ts";
+import { listedPages, type OpensListed } from "./find-listed.ts";
+import type { OpenPage } from "./find-page.ts";
 import { searchingTurn } from "./find-pages.ts";
 import { readsList, type ToRead } from "./find-reads.ts";
-import { leadsToSignIn, signIns } from "./find-sign-in.ts";
+import { signIns } from "./find-sign-in.ts";
 import { type Asked, endOf, failedBy, type Rest } from "./find-steps.ts";
 import { cvsToJudge, judgingTurn, profileToJudge, type TurnHow } from "./find-turns.ts";
 import { watched } from "./find-watch.ts";
@@ -202,69 +199,6 @@ function works({ workspace, changed, told, failed }: FindFlowOptions) {
   };
 }
 
-const refused = (why: LookRefused) => ({ kind: "refused", why }) as const;
-
-/** The search a press reads into, or nothing for a new one or one the person removed meanwhile. */
-const openLook = (search: number | null) =>
-  search === null
-    ? Effect.succeed(undefined)
-    : Effect.catchTag(lookOf(search), "SearchNotFound", () => Effect.succeed(undefined));
-
-/** Reads `page`, whose site the person said yes for, or says why there is no list of theirs. */
-async function readsFirst(page: OpenPage, had: ReadonlySet<string>, opened: Opened | undefined) {
-  const reads = () => page.read(had);
-  const read = await (opened === undefined ? reads() : readDrawn(reads, opened.hold, opened));
-  if ("refused" in read)
-    return read.refused === "signIn" ? ({ kind: "signIn", page } as const) : refused(read.refused);
-  // The page can move on by itself while it is read, to one the person said no yes for.
-  const moved = refusalOf(read.address);
-  if (moved !== undefined) return refused(moved);
-  if (!onConfirmedSite(read.address, [page.address])) return refused("unreadable");
-  return { kind: "read", read } as const;
-}
-
-/** Reads the page on show, once nothing speaks against it and the person said yes for its site. */
-async function readHere(
-  options: FindFlowOptions,
-  { search, agreed, more }: LookHere,
-  opened: Opened | undefined,
-) {
-  const { workspace, page: onShow, agentOf } = options;
-  const page = onShow();
-  const why = page === undefined ? "noPage" : refusalOf(page.address);
-  if (page === undefined || why === "noPage") return refused("noPage");
-  if (why !== undefined)
-    return (await leadsToSignIn(page, opened)) ? ({ kind: "signIn", page } as const) : refused(why);
-  const look = await workspace(openLook(searchNumber(search)));
-  if (more && (!look?.pageUrl || !onePage(page.address, look.pageUrl))) return refused("otherPage");
-  if (page.agentAtWork) return refused("agentAtWork");
-  const site = new URL(page.address).host;
-  // A card that named another AI than the one at work now is asked again.
-  const says = agreed?.site === site && stillShown(agentOf(undefined), agreed.to);
-  if (says) await workspace(agreeToSite(site));
-  else if (!(await workspace(siteAgreed(site)))) {
-    if (await page.asksSignIn()) return { kind: "signIn", page } as const;
-    const { title, address } = page;
-    return { kind: "ask", site, title, address } as const;
-  }
-  const had = new Set(look?.jobs.map(({ address }) => address));
-  // From here on the person's press in the page counts, also while it is read for the first time.
-  const watch = page.watches();
-  const first = await watched(
-    watch,
-    () => readsFirst(page, had, opened),
-    ({ kind }) => kind === "read",
-  );
-  if (first.kind !== "read") return first;
-  const { read } = first;
-  // What the page showed is in the list, so the press asks for what comes after it.
-  // The person may have shown more there themselves, which a turn reads first.
-  const { read: shown, left } = read.page.standing(had);
-  const isKnown = look?.pageRead === true && look.pageUrl === read.address;
-  const known = more && isKnown && shown > 0 && left === 0;
-  return { kind: "read", read, site, page, watch, later: more, known } as const;
-}
-
 /** Begins the first page of `id`, whose site joins a name that another search has too. */
 const beginsAt = (id: number, page: Parameters<typeof beginRead>[1]) =>
   Effect.gen(function* () {
@@ -275,21 +209,6 @@ const beginsAt = (id: number, page: Parameters<typeof beginRead>[1]) =>
     if (twin) yield* renameSearch(id, nameWithSite(name, new URL(page.address).host));
     return id;
   });
-
-/**
- * Follows the list the look read, in the tab `stays` leaves it in. What keeps it from a tab of its
- * own is told, and then the person shows more of it themselves.
- */
-const followsFrom =
-  ({ failed }: Pick<FindFlowOptions, "failed">, stays: Promise<Held | undefined>) =>
-  async (address: string) => {
-    try {
-      return (await stays)?.follow(address);
-    } catch (error) {
-      failed(error);
-      return undefined;
-    }
-  };
 
 const looking = (search: number) => ({ kind: "looking", search: String(search) }) as const;
 
@@ -318,48 +237,13 @@ async function confirms(
   return looking(id);
 }
 
-/** What each press of the person's starts, once no other look is at work. */
-function starters(
+/** The presses that change what is looked for, once no other look is at work. */
+function changers(
   options: FindFlowOptions,
   work: ReturnType<typeof works>,
-  listed: ReturnType<typeof listedPages>,
+  judge: (search: string) => Promise<LookStarted>,
 ) {
   const { workspace } = options;
-  const passwords = signIns(options);
-  const here = async (ask: LookHere, stop: AbortSignal): Promise<LookStarted> => {
-    const { search, wishes } = ask;
-    const known = searchNumber(search);
-    // The whole list goes to the AI at work now, which the site's card named, and to no other.
-    const agent = options.agentOf(undefined);
-    const own = { ...options, agentOf: () => agent };
-    const page = await listed.reads(ask, stop, (opened) => readHere(own, ask, opened));
-    if (page.kind === "signIn") {
-      await passwords.notes(ask, page.page);
-      return refused("signIn");
-    }
-    if (page.kind !== "read") return page;
-    const { read, site, later, known: shown, watch } = page;
-    const { stays, profile } = page.page;
-    const at = { ...read, profile, later, ...passwords.placeOf(ask, page.page) };
-    const begins = (id: number) => beginsAt(id, at);
-    const adds = Effect.flatMap(addLook(searchNameOf(wishes, read.title, site), wishes), begins);
-    // One the person removed meanwhile makes way for a new one.
-    const id = await watched(watch, () =>
-      workspace(
-        known === null ? adds : Effect.catchTag(begins(known), "SearchNotFound", () => adds),
-      ),
-    );
-    // The page is read already, so one that does not open beside its list ends nothing.
-    const follow = followsFrom(options, stays(watch));
-    work.begin(id, stepsOf(own, id).reads({ read, later, known: shown, follow }));
-    return looking(id);
-  };
-  const judge = async (search: string): Promise<LookStarted> => {
-    const id = Number(search);
-    await workspace(beginJudge(id));
-    work.begin(id, stepsOf(options, id).judges);
-    return looking(id);
-  };
   const addsWish = async ({ search, text }: AddWish): Promise<LookStarted> => {
     const id = Number(search);
     const { wishes } = await workspace(lookOf(id));
@@ -377,7 +261,65 @@ function starters(
     work.begin(begun.id, steps.searches(begun.sought));
     return looking(begun.id);
   };
-  return { searchWeb, here, judge, addsWish };
+  return { searchWeb, addsWish };
+}
+
+/** What each press of the person's starts, once no other look is at work. */
+function starters(
+  options: FindFlowOptions,
+  work: ReturnType<typeof works>,
+  listed: ReturnType<typeof listedPages>,
+) {
+  const { workspace } = options;
+  const passwords = signIns(options);
+  const here = async (ask: LookHere, stop: AbortSignal): Promise<LookStarted> => {
+    if (ask.again) return lookAgain(ask, stop);
+    const { search, wishes } = ask;
+    const known = searchNumber(search);
+    // The whole list goes to the AI at work now, which the site's card named, and to no other.
+    const agent = options.agentOf(undefined);
+    const own = { ...options, agentOf: () => agent };
+    const page = await listed.reads(ask, stop, (opened) => readHere(own, ask, opened));
+    if (page.kind === "signIn") {
+      await passwords.notes(ask, page.page);
+      return refused("signIn");
+    }
+    if (page.kind === "ask") return { ...page, page: ask.page };
+    if (page.kind !== "read") return page;
+    const { read, site, later, known: shown, watch } = page;
+    const { stays, profile } = page.page;
+    const at = { ...read, profile, later, ...passwords.placeOf(ask, page.page) };
+    const begins = (id: number) => beginsAt(id, at);
+    const adds = Effect.flatMap(addLook(searchNameOf(wishes, read.title, site), wishes), begins);
+    // One the person removed meanwhile makes way for a new one.
+    const id = await watched(watch, () =>
+      workspace(
+        known === null ? adds : Effect.catchTag(begins(known), "SearchNotFound", () => adds),
+      ),
+    );
+    // The page is read already, so one that does not open beside its list ends nothing.
+    const follow = followsFrom(options, stays(watch));
+    work.begin(id, stepsOf(own, id).reads({ read, later, known: shown, follow }));
+    return looking(id);
+  };
+  /** Looks at each list of the search anew, with the AI at work now. */
+  const lookAgain = async (ask: LookHere, stop: AbortSignal): Promise<LookStarted> => {
+    const search = Number(ask.search);
+    const agent = options.agentOf(undefined);
+    const own = { ...options, agentOf: () => agent };
+    const { judges } = stepsOf(own, search);
+    const begun = await beginsAgain({ options: own, listed, passwords, judges }, ask, stop);
+    if (begun.kind !== "begins") return begun;
+    work.begin(search, begun.rest);
+    return looking(search);
+  };
+  const judge = async (search: string): Promise<LookStarted> => {
+    const id = Number(search);
+    await workspace(beginJudge(id));
+    work.begin(id, stepsOf(options, id).judges);
+    return looking(id);
+  };
+  return { here, judge };
 }
 
 export function findFlow(options: FindFlowOptions): FindFlow {
@@ -397,13 +339,14 @@ export function findFlow(options: FindFlowOptions): FindFlow {
     const search = listed.busy();
     return search === undefined ? step() : Promise.resolve({ kind: "busy", search });
   };
-  const { searchWeb, here, judge, addsWish } = starters(options, work, listed);
+  const { here, judge } = starters(options, work, listed);
+  const { searchWeb, addsWish } = changers(options, work, judge);
   const never = new AbortController().signal;
   return {
     search: (ask) => free(() => inTurn(() => searchWeb(ask))),
     here: (ask) =>
       free(() =>
-        ask.page === null
+        ask.page === null && !ask.again
           ? inTurn(() => here(ask, never))
           : listed.pressed(ask, (stop) => inTurn(() => here(ask, stop))),
       ),

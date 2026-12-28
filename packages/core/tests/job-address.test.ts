@@ -1,7 +1,7 @@
 // One job has one address on each look (ARCHITECTURE §6.6). Made-up data only (AGENTS.md, rule 8).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { jobAddress, jobAddresses, plainAddress } from "../src/job-address.ts";
+import { goesOnFrom, jobAddress, jobAddresses, plainAddress } from "../src/job-address.ts";
 
 const at = (path: string) => `https://a.example.com${path}`;
 const cleaned = (...paths: readonly string[]) =>
@@ -36,4 +36,21 @@ void test("a job site's mark stays where nothing else in the address tells the j
   assert.equal(jobAddress(at("/opening/12?refId=101")), at("/opening/12"));
   assert.equal(jobAddress(at("/opening?gh_jid=12&refId=101")), at("/opening?gh_jid=12"));
   assert.equal(jobAddress(at("/list?refId=101#/opening/12")), at("/list#/opening/12"));
+});
+
+void test("a list goes on at an address that differs in small numbers alone", () => {
+  const list = "https://jobs.example.com/search?q=maps";
+  for (const next of [`${list}&page=2`, `${list}&start=25`, list])
+    assert.ok(goesOnFrom(list, next), next);
+  assert.ok(goesOnFrom(`${list}&page=2`, `${list}&page=3`));
+  for (const other of [
+    "https://jobs.example.com/search?q=atlas",
+    "https://board.example.com/search?q=maps&page=2",
+    "https://jobs.example.com/all?q=maps",
+    // A longer number may name a place.
+    `${list}&place=101282230`,
+    `${list}&sort=new`,
+    "not an address",
+  ])
+    assert.ok(!goesOnFrom(list, other), other);
 });

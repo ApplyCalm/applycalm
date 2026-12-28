@@ -3,8 +3,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  canLookAgain,
   gaveJobs,
+  lookedAgain,
+  missedIn,
   nextPage,
+  pagesShown,
   rowsHavePage,
   searchEnded,
   unreadIn,
@@ -19,9 +23,10 @@ const page = (id: string, given: Partial<ListedPage> = {}): ListedPage => ({
   jobs: null,
   last: false,
   signIn: false,
+  own: false,
+  trouble: null,
   ...given,
 });
-const jobs = (...ids: string[]) => ids.map((id) => ({ id }));
 
 void test("the page to read next is the first unread one that asks for no password", () => {
   const pages = [page("1", { signIn: true }), page("2"), page("3", { jobs: 4 })];
@@ -30,21 +35,45 @@ void test("the page to read next is the first unread one that asks for no passwo
   assert.equal(unreadIn(pages), 2);
 });
 
-void test("the jobs a listed page gave are the newest of the list, and are told by its title", () => {
-  const read = { found: 2, searched: false, jobs: jobs("9", "12", "10") };
+void test("the new jobs of a listed page are told by its title", () => {
+  const read = { found: 2, searched: false, againOf: null };
   const pages = [page("1"), page("2", { jobs: 3, last: true })];
-  const gave = gaveJobs({ ...read, pages });
-  assert.deepEqual([gave?.title, [...(gave?.jobs ?? [])].toSorted()], ["Openings 2", ["10", "12"]]);
-  // A page the person opened by themselves is no row, and a new search counts pages.
-  assert.equal(gaveJobs({ ...read, pages: [page("1")] }), undefined);
+  assert.deepEqual(gaveJobs({ ...read, pages }), { title: "Openings 2", count: 2 });
+  // The only page, which the person opened by themselves, is no row. A new search counts pages, and
+  // a look again the new jobs of all of them.
+  const own = [page("1", { jobs: 2, last: true, own: true })];
+  assert.equal(gaveJobs({ ...read, pages: own }), undefined);
+  assert.equal(gaveJobs({ ...read, pages, againOf: 2 }), undefined);
   assert.equal(gaveJobs({ ...read, pages, searched: true }), undefined);
   assert.equal(gaveJobs({ ...read, pages, found: 0 }), undefined);
 });
 
-void test("with every job new none is marked, as no other stands beside them", () => {
-  const pages = [page("2", { jobs: 2, last: true })];
-  const gave = gaveJobs({ found: 2, searched: false, jobs: jobs("1", "2"), pages });
-  assert.deepEqual([gave?.count, gave?.jobs.size], [2, 0]);
+void test("a page the person opened by themselves stands with the others, and alone in the head", () => {
+  const own = page("1", { jobs: 2, last: true, own: true });
+  assert.deepEqual(pagesShown([own]), []);
+  assert.ok(!rowsHavePage([own]));
+  assert.equal(pagesShown([own, page("2")]).length, 2);
+  assert.equal(pagesShown([page("2")]).length, 1);
+});
+
+void test("a search can be looked at again once a page of it was read", () => {
+  assert.ok(!canLookAgain({ pages: [page("1")] }));
+  assert.ok(canLookAgain({ pages: [page("1"), page("2", { jobs: 0 })] }));
+});
+
+void test("a look again says how it ended until the next step, with the pages it could not read", () => {
+  const done = { stage: "done", againOf: 2 } as const;
+  assert.ok(lookedAgain(done));
+  assert.ok(!lookedAgain({ ...done, againOf: null }));
+  assert.ok(!lookedAgain({ ...done, stage: "reading" }));
+  const pages = [
+    page("1", { jobs: 2, trouble: "notOpened" }),
+    page("2", { jobs: 2, signIn: true }),
+    page("3", { jobs: 2 }),
+    // Nobody looked at it before, so its own row says all.
+    page("4", { signIn: true }),
+  ];
+  assert.equal(missedIn(pages), 2);
 });
 
 void test("the pane's head leaves the page of the list to its own row", () => {

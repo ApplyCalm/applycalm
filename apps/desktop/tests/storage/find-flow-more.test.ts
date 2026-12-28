@@ -39,13 +39,10 @@ async function reads(first: readonly number[], given: Given) {
   const search = started(await made.flow.here(HERE));
   return { ...made, search, found: await made.look(search) };
 }
-const more = (search: number) => ({
-  search: String(search),
-  page: null,
-  wishes: [],
-  agreed: null,
-  more: true,
-});
+const more = (search: number) => {
+  const ask = { ...HERE, wishes: [], agreed: null, more: true };
+  return { ...ask, search: String(search) };
+};
 
 void test("a list is read page after page, and its jobs are compared once at the end", async () => {
   const asked: number[][] = [];

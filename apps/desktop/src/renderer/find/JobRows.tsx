@@ -1,6 +1,6 @@
 // The jobs of a list in their three groups, each with what fits and what is missing in the words
 // of its posting. A job the person started has no tick, and one left out says why.
-import { CheckboxField, FOCUS, Icon, IconButton } from "@applycalm/ui";
+import { Button, CheckboxField, FOCUS, Icon, IconButton } from "@applycalm/ui";
 import type { TFunction } from "i18next";
 import {
   BriefcaseBusiness,
@@ -8,9 +8,12 @@ import {
   ChevronDown,
   ChevronRight,
   CircleHelp,
+  CircleSlash,
   ExternalLink,
   type LucideIcon,
   Minus,
+  ThumbsDown,
+  Undo2,
 } from "lucide-react";
 import { type ReactNode, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -28,9 +31,8 @@ type Counted = ReturnType<typeof whysOf>[number];
 export interface RowActions {
   readonly chosen: readonly string[];
   readonly tick: (job: string) => void;
-  readonly openJob: (job: string) => void;
-  /** The jobs that came with the page read last, where others stand beside them. */
-  readonly fresh?: ReadonlySet<string> | undefined;
+  readonly openJob: (job: string, place?: string | null) => void;
+  readonly sayNo: (job: string, no: boolean) => void;
 }
 
 interface FactProps {
@@ -59,7 +61,7 @@ function FactLine({ icon, iconClass, means, quote, children }: FactProps) {
 /** Why a row is left out, in few words, or undefined where the gap says it. */
 function reasonOf(t: TFunction, row: ListRow): string | undefined {
   const why = whyOf(row);
-  if (why === undefined || why.kind === "unfit") return undefined;
+  if (why === undefined || why.kind === "unfit" || why.kind === "saidNo") return undefined;
   const words = { what: isolated(why.what) };
   if (why.kind === "against") return t("findJobs.look.against", words);
   if (why.kind === "silent") return t("findJobs.out.isSilent", words);
@@ -72,6 +74,7 @@ function reasonOf(t: TFunction, row: ListRow): string | undefined {
 function whyWords(t: TFunction, { kind, what, count: many }: Counted, locale: Locale): string {
   const words = { n: count(many, locale), what: isolated(what) };
   const all = {
+    saidNo: t("findAgain.saidNoTo", { count: many, ...words }),
     unfit: t("findJobs.out.unfit", { count: many, ...words }),
     against: t("findJobs.out.against", { count: many, ...words }),
     requires: t("findJobs.out.requires", { count: many, ...words }),
@@ -144,6 +147,13 @@ function Tick({ job, actions }: { readonly job: FoundJob; readonly actions: RowA
   const title = <bdi className="text-body font-medium wrap-anywhere">{job.title}</bdi>;
   const { chosen, tick } = actions;
   const on = chosen.includes(job.id);
+  if (job.application === null && job.no)
+    return (
+      <span className="flex items-center gap-2">
+        <Icon icon={CircleSlash} className="text-ink-muted" />
+        {title}
+      </span>
+    );
   if (job.application === null)
     return (
       <CheckboxField
@@ -173,6 +183,75 @@ function Tick({ job, actions }: { readonly job: FoundJob; readonly actions: RowA
   );
 }
 
+interface JobPartProps {
+  readonly job: FoundJob;
+  readonly actions: RowActions;
+}
+
+/** Each site a job is on, where that is more than one, with the way to it there. */
+function Sites({ job, actions }: JobPartProps) {
+  const { t } = useTranslation();
+  if (job.sites.length < 2) return null;
+  const title = isolated(job.title);
+  return (
+    <p className="flex flex-wrap items-center gap-x-2 text-small text-ink-muted">
+      {t("findAgain.listedOn")}
+      {job.sites.map(({ place, site }) => (
+        <button
+          key={site}
+          type="button"
+          aria-label={t("findAgain.openOn", { title, site: isolated(site) })}
+          onClick={() => actions.openJob(job.id, place)}
+          className={`rounded-chip text-link underline wrap-anywhere ${FOCUS}`}
+        >
+          <bdi>{site}</bdi>
+        </button>
+      ))}
+    </p>
+  );
+}
+
+/** That the person said no, with the way to take it back. */
+function SaidNo({ job, actions }: JobPartProps) {
+  const { t } = useTranslation();
+  if (!job.no || job.application !== null) return null;
+  return (
+    <p className="flex items-center gap-2 text-small text-ink-muted">
+      {t("findAgain.saidNo")}
+      <Button
+        size="small"
+        icon={Undo2}
+        aria-label={t("findAgain.undoNamed", { title: isolated(job.title) })}
+        onClick={() => actions.sayNo(job.id, false)}
+      >
+        {t("findAgain.undo")}
+      </Button>
+    </p>
+  );
+}
+
+/** The quiet buttons at the end of a row: the posting, and a no to it. */
+function RowEnd({ job, actions }: JobPartProps) {
+  const { t } = useTranslation();
+  const title = isolated(job.title);
+  return (
+    <div className="-mt-1.5 flex shrink-0 flex-col">
+      <IconButton
+        icon={ExternalLink}
+        name={t("findJobs.look.openJob", { title })}
+        onClick={() => actions.openJob(job.id)}
+      />
+      {job.application !== null || job.no ? null : (
+        <IconButton
+          icon={ThumbsDown}
+          name={t("findAgain.no", { title })}
+          onClick={() => actions.sayNo(job.id, true)}
+        />
+      )}
+    </div>
+  );
+}
+
 function JobRow({ row, actions }: { readonly row: ListRow; readonly actions: RowActions }) {
   const { t } = useTranslation();
   const { job, missing } = row;
@@ -192,22 +271,19 @@ function JobRow({ row, actions }: { readonly row: ListRow; readonly actions: Row
         <Tick job={job} actions={actions} />
         <div className="flex flex-col gap-1 ps-6">
           <p className="text-small text-ink-muted wrap-anywhere">
-            {actions.fresh?.has(job.id) === true ? (
+            {job.fresh ? (
               <span className="me-2 rounded-chip bg-lit px-1.5 py-0.5 text-meta font-medium text-link">
                 {t("findPages.isNew")}
               </span>
             ) : null}
             {about}
           </p>
+          <SaidNo job={job} actions={actions} />
+          <Sites job={job} actions={actions} />
           <Facts row={row} />
         </div>
       </div>
-      <IconButton
-        icon={ExternalLink}
-        name={t("findJobs.look.openJob", { title: isolated(job.title) })}
-        className="-mt-1.5"
-        onClick={() => actions.openJob(job.id)}
-      />
+      <RowEnd job={job} actions={actions} />
     </li>
   );
 }
