@@ -119,8 +119,11 @@ void test("a profile with no work leads to My profile on this phone", () => {
 
 const limit = (resetsAt: string | null) => plain(cut("usageLimit", { resetsAt }).help) ?? "";
 void test("a limit says when it resets as an application does", () => {
-  assert.match(limit(at(28)), /^It resets today at 8:00\sPM\. .* press Look again\.$/);
-  assert.match(limit(at(29)), /^It resets on December 29 at 8:00\sPM\./);
+  assert.match(
+    limit(at(28)),
+    /The limit resets today at 8:00\sPM\. After that, press Look again\.$/,
+  );
+  assert.match(limit(at(29)), /The limit resets on December 29 at 8:00\sPM\./);
   assert.match(limit(at(27)), /^The limit has reset\. Press Look again/);
   assert.match(limit(null), /^Wait until the limit resets\./);
 });
