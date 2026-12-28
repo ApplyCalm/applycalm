@@ -15,6 +15,7 @@ export function useEffortWords(): Readonly<Partial<Record<string, string>>> {
     high: t("settings.providers.effort.high"),
     xhigh: t("settings.providers.effort.xhigh"),
     max: t("settings.providers.effort.max"),
+    persistent: t("settings.providers.effort.persistent"),
   };
 }
 

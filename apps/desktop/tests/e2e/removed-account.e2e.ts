@@ -69,7 +69,9 @@ void test("a removed account's application starts on no other agent", LIMIT, asy
     assert.deepEqual(used, [true, false]);
     await picker.click();
     const list = page.locator("[data-part=agent-popup]");
-    const own = list.getByRole("option").filter({ hasText: say("composer.ownCodex") });
+    const own = list
+      .getByRole("option")
+      .filter({ hasText: say("settings.providers.modelDefault") });
     await shown(own);
     // No model of Codex is listed yet, but this row already gives it the details.
     await shown(list.getByText(say("settings.providers.codexSharing"), { exact: true }));

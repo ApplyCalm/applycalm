@@ -51,6 +51,14 @@ const onChoice = (page: Page, name: string) =>
     { name },
   );
 
+/** Waits until the focus is on Done, the picker's last stop. */
+const onDone = (page: Page, say: Say) =>
+  shown(
+    popupOf(page)
+      .getByRole("button", { name: say("composer.pickDone"), exact: true })
+      .and(page.locator(":focus")),
+  );
+
 /** The first of `levels` whose name starts with Low's first letter, as that letter moves on. */
 function byLowsLetter(say: Say, levels: readonly string[]): { letter: string; found: string } {
   const letter = effortOf(say, "low").charAt(0);
@@ -144,7 +152,7 @@ async function narrows(page: Page, say: Say): Promise<void> {
 /**
  * A model Enter picks gives the focus to its levels, the model in use too. Up, Down and a letter
  * move through them, and Tab goes round the picker's stops: the box, the picked level and each
- * speed.
+ * speed, and Done.
  */
 async function movesByKeys(page: Page, say: Say): Promise<void> {
   await pickerOf(page).click();
@@ -177,7 +185,11 @@ async function movesByKeys(page: Page, say: Say): Promise<void> {
   await page.keyboard.press("Tab");
   await onChoice(page, fast);
   await page.keyboard.press("Tab");
+  await onDone(page, say);
+  await page.keyboard.press("Tab");
   await inSearch(page);
+  await page.keyboard.press("Shift+Tab");
+  await onDone(page, say);
   await page.keyboard.press("Shift+Tab");
   await onChoice(page, fast);
   await page.keyboard.press("Shift+Tab");
@@ -206,11 +218,13 @@ async function roundWithoutSpeed(page: Page, say: Say): Promise<void> {
   await page.keyboard.press("ArrowDown");
   await onChoice(page, effortOf(say, "medium"));
   await page.keyboard.press("Tab");
+  await onDone(page, say);
+  await page.keyboard.press("Tab");
   await inSearch(page);
   await popupOf(page).getByText(say("composer.reasoning"), { exact: true }).click();
   await page.keyboard.press("Shift+Tab");
-  await onChoice(page, effortOf(say, "low"));
-  await page.keyboard.press("Escape");
+  await onDone(page, say);
+  await page.keyboard.press("Enter");
   await shown(popupOf(page), { state: "hidden" });
 }
 
@@ -244,25 +258,20 @@ async function levelsAfterLatePick(page: Page, say: Say): Promise<void> {
   assert.equal(await again.evaluate((field) => field === document.activeElement), true);
 }
 
-/**
- * Words typed while the account's models are read leave the picker room to grow as they come, so
- * the list shows them whole. Then the box stays where it stood as the list narrows again.
- */
-async function growsWithModels(page: Page, say: Say): Promise<void> {
+/** The picker is as tall while the account's models are read as once they come, or a search narrows them. */
+async function staysAsTall(page: Page, say: Say): Promise<void> {
   await openScreen(page, "workspace/kestrel/agentLater");
   await pickerOf(page).click();
   const search = await searchOf(page, say);
   await shown(popupOf(page).getByText(say("composer.checkingModels")));
-  // The accounts and models this finds stand taller than the list while the models are read.
+  const tall = await heightOf(page);
   await search.fill("t");
   await page.evaluate((values) => dispatchEvent(new CustomEvent(values.event, values)), {
     event: MODELS_LATER,
     detail: "models",
   });
   await shown(popupOf(page).getByRole("option", { name: SLOW }));
-  const list = popupOf(page).getByRole("listbox");
-  assert.equal(await list.evaluate((part) => part.scrollHeight <= part.clientHeight), true);
-  const tall = await heightOf(page);
+  assert.equal(await heightOf(page), tall);
   await search.fill(BARE.slice(-4));
   assert.deepEqual(await choicesOf(page), [BARE]);
   assert.equal(await heightOf(page), tall);
@@ -324,7 +333,7 @@ const STEPS = [
   ["the keys move between the models, the levels and the speeds", "keys", movesByKeys],
   ["Tab goes round a model with no speed", "round", roundWithoutSpeed],
   ["a model's levels take the focus once the app has the pick", "late", levelsAfterLatePick],
-  ["the picker grows as the models come while it searches", "grows", growsWithModels],
+  ["the picker keeps its height as the models come", "height", staysAsTall],
   ["letters typed as the picker opens all search", "typed", typedAsItOpens],
   ["a level clicked as the picker opens keeps the keys", "clicked", clickedAsItOpens],
 ] as const;

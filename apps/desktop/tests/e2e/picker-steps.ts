@@ -1,6 +1,8 @@
 // What the end-to-end tests of the searchable pickers share: the open search box, the inert page
 // behind a list, and a hold on the page's animation frames, the clock's stand-in (rule 19).
+import assert from "node:assert/strict";
 import type { Locator, Page } from "playwright-core";
+import { agentPicker } from "./agent-menu.ts";
 import { shown } from "./app.ts";
 import type { Say } from "./messages.ts";
 
@@ -47,3 +49,23 @@ export function holdFrames(): void {
 /** Whether `part` lies in an inert part of the page. */
 export const inert = (part: Locator) =>
   part.evaluate((element) => element.closest("[inert]") !== null);
+
+/** Closes the agent picker with Done, which leaves the pick on its button and the focus there. */
+export async function pressDone(page: Page, say: Say): Promise<void> {
+  const popup = page.locator("[data-part=agent-popup]");
+  const picked = await agentPicker(page).innerText();
+  await popup.getByRole("button", { name: say("composer.pickDone"), exact: true }).click();
+  await shown(popup, { state: "hidden" });
+  assert.equal(await agentPicker(page).innerText(), picked);
+  await shown(agentPicker(page).and(page.locator(":focus")));
+}
+
+/** Whether the open agent picker lies inside the window and leaves the whole of its button in sight. */
+export const buttonInSight = (page: Page) =>
+  agentPicker(page).evaluate((button) => {
+    const at = button.getBoundingClientRect();
+    const menu = document.querySelector("[data-part=agent-popup]")?.getBoundingClientRect();
+    if (menu === undefined) throw new Error("The picker is not open");
+    const inWindow = [at, menu].every((box) => box.top >= 0 && box.bottom <= innerHeight);
+    return inWindow && (menu.bottom <= at.top || menu.top >= at.bottom);
+  });

@@ -58,13 +58,37 @@ function FixInSettings({
   const name = providerName(t, missing ?? "codex");
   const account = changed && changedAccount !== null ? `/${changedAccount}` : "";
   return (
-    <div className="mx-2 not-last:mb-1">
-      <SettingsLink
-        onPress={close}
-        icon={missing === undefined ? Settings : Download}
-        page={missing === undefined ? `/codex${account}` : `/${missing}`}
-        words={missing === undefined ? t("run.fix.open", { name }) : t("run.fix.install", { name })}
-      />
+    <SettingsLink
+      onPress={close}
+      icon={missing === undefined ? Settings : Download}
+      page={missing === undefined ? `/codex${account}` : `/${missing}`}
+      words={missing === undefined ? t("run.fix.open", { name }) : t("run.fix.install", { name })}
+    />
+  );
+}
+
+/** What helps where models are missing. Side by side, as a short window has little room for it. */
+function Repairs({
+  direct,
+  searchRef,
+  close,
+}: Pick<StatusProps, "searchRef" | "close"> & { readonly direct: ModelBrowser["directStatus"] }) {
+  const { t } = useTranslation();
+  return (
+    <div className="mx-2 flex shrink-0 flex-wrap gap-1 not-last:mb-1 empty:hidden">
+      <FixInSettings direct={direct} close={close} />
+      {direct.retry ? (
+        <Button
+          size="small"
+          className="h-auto! min-h-8 text-start"
+          onClick={() => {
+            searchRef.current?.focus();
+            direct.retry?.();
+          }}
+        >
+          {t("settings.providers.openCode.retry")}
+        </Button>
+      ) : null}
     </div>
   );
 }
@@ -113,19 +137,7 @@ export function ModelsStatus({ browser, searching, groups, searchRef, close }: S
           <p>{t("settings.providers.openCode.unavailable")}</p>
         ) : null}
       </Combobox.Status>
-      <FixInSettings direct={direct} close={close} />
-      {direct.retry ? (
-        <Button
-          size="small"
-          className="mx-2 h-auto! min-h-8 self-start text-start not-last:mb-1"
-          onClick={() => {
-            searchRef.current?.focus();
-            direct.retry?.();
-          }}
-        >
-          {t("settings.providers.openCode.retry")}
-        </Button>
-      ) : null}
+      <Repairs direct={direct} searchRef={searchRef} close={close} />
     </>
   );
 }
