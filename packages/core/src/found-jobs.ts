@@ -2,10 +2,20 @@
 // are what its page showed, and never the agent's.
 import { Clock, Effect, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
-import { ApplicationStatus } from "./applications.ts";
-import { jobAddress, plainAddress, sharedIn } from "./job-address.ts";
 import { Fact, Holds, Verdict } from "./job-groups.ts";
-import { nameOf, type NamedJob, sameJob, samePlace } from "./same-job.ts";
+import {
+  addressesOf,
+  allAddresses,
+  appliedTo,
+  isRefused,
+  type Met,
+  onOtherSites,
+  PlaceOf,
+  refuseAt,
+} from "./job-standing.ts";
+import { sameJob } from "./same-job.ts";
+
+export { allAddresses } from "./job-standing.ts";
 
 /** A line on why a job fits or what it lacks, with the posting's words it stands on. */
 export const Line = Schema.Struct({ text: Schema.String, quote: Schema.String });
@@ -46,103 +56,6 @@ const StoredJob = Schema.Struct({
 /** Another address a job was met at. */
 const Place = Schema.Struct({ id: Schema.Int, job: Schema.Int, address: Schema.String });
 
-const hostOf = (address: string): string => URL.parse(address)?.host ?? address;
-
-const Applied = Schema.Struct({
-  id: Schema.Int,
-  link: Schema.NullOr(Schema.String),
-  addresses: Schema.fromJsonString(Schema.Array(Schema.String)),
-  title: Schema.String,
-  company: Schema.String,
-  place: Schema.String,
-  status: ApplicationStatus,
-});
-
-/**
- * Finds what `rows` hold for an address, the last of them where several do. A link the person pasted
- * may follow them, so addresses are compared without that, where it tells no two of the `shared` apart.
- */
-function byAddress<A>(
-  rows: readonly (readonly [string, A])[],
-  shared: ReadonlySet<string>,
-): (address: string) => A | undefined {
-  const plain = new Map(rows.map(([address, held]) => [plainAddress(address), held]));
-  const short = new Map(rows.map(([address, held]) => [jobAddress(address), held]));
-  return (address) => {
-    const key = jobAddress(address);
-    return shared.has(key) ? plain.get(plainAddress(address)) : short.get(key);
-  };
-}
-
-/** The applications there are, with where each one's job is as far as any list said it. */
-const applied = Effect.gen(function* () {
-  const sql = yield* SqlClient.SqlClient;
-  const list = SqlSchema.findAll({
-    Request: Schema.Void,
-    Result: Applied,
-    execute: () => sql`
-      SELECT a.id, a.status, COALESCE(a.role_title, '') AS title, COALESCE(a.company, '') AS company,
-        COALESCE(a.location, '') AS place, a.source_url AS link,
-        (SELECT json_group_array(value) FROM json_each(json_array(a.source_url, a.apply_url))
-          WHERE value IS NOT NULL) AS addresses
-      FROM applications a ORDER BY a.id
-    `,
-  });
-  const applications = yield* list();
-  if (applications.every(({ place, link }) => place !== "" || link === null)) return applications;
-  const said = yield* sql<{ readonly address: string; readonly place: string }>`
-    SELECT address, place FROM found_jobs WHERE place <> '' ORDER BY id DESC
-  `;
-  const placeAt = byAddress(
-    said.map(({ address, place }) => [address, place]),
-    sharedIn(said.map(({ address }) => address)),
-  );
-  return applications.map((each) =>
-    each.place === "" && each.link !== null ? { ...each, place: placeAt(each.link) ?? "" } : each,
-  );
-});
-
-interface Met extends NamedJob {
-  readonly address: string;
-  readonly places: readonly { readonly address: string }[];
-}
-
-const addressesOf = ({ address, places }: Met): readonly string[] => [
-  address,
-  ...places.map((place) => place.address),
-];
-
-/** Whether no address of `one` is on a site of `other`. A site tells two jobs of its own apart. */
-const onOtherSites = (one: readonly string[], other: readonly string[]): boolean =>
-  new Set(one.map(hostOf)).isDisjointFrom(new Set(other.map(hostOf)));
-
-/**
- * Finds the latest application of a job, by its addresses or else by its words on another site, or
- * nothing.
- */
-const appliedTo = (jobs: readonly Met[]) =>
-  Effect.gen(function* () {
-    const applications = yield* applied;
-    const at = byAddress(
-      applications.flatMap(({ id, addresses }) =>
-        addresses.map((address) => [address, id] as const),
-      ),
-      sharedIn(jobs.flatMap(addressesOf)),
-    );
-    const byName = Map.groupBy(applications, (each) => nameOf(each));
-    const byId = new Map(applications.map((each) => [each.id, each]));
-    return (job: Met) => {
-      const own = addressesOf(job);
-      const known = own.flatMap((address) => at(address) ?? []);
-      if (known.length > 0) return byId.get(Math.max(...known));
-      const name = nameOf(job);
-      const named = name === undefined ? [] : (byName.get(name) ?? []);
-      return named.findLast(
-        ({ place, addresses }) => samePlace(job.place, place) && onOtherSites(addresses, own),
-      );
-    };
-  });
-
 /** Every job of a look, in the order its pages showed them. */
 export const jobsOf = (search: number) =>
   Effect.gen(function* () {
@@ -173,15 +86,12 @@ export const jobsOf = (search: number) =>
       places: places.flatMap(({ id, job: of, address }) => (of === job.id ? { id, address } : [])),
     }));
     const applicationOf = yield* appliedTo(jobs);
+    const refused = yield* isRefused;
     return jobs.map((job) => {
       const { id: application = null, status: came = null } = applicationOf(job) ?? {};
-      return { ...job, application, came };
+      return { ...job, no: job.no || refused(addressesOf(job)), application, came };
     });
   });
-
-/** Every address the jobs of a list were met at. */
-export const allAddresses = (jobs: readonly Met[]): ReadonlySet<string> =>
-  new Set(jobs.flatMap(addressesOf));
 
 interface Kept extends Met {
   readonly id: number;
@@ -190,12 +100,21 @@ interface Kept extends Met {
 }
 
 /**
- * The job of the list that `job`, met at a new address, is: one from another site, where only one
- * is like it. One the person said no to counts on its own site too, as a site posts it anew.
+ * The job of the list that `job`, met at a new address, is: the one with the same place on its
+ * employer's system, or one from another site, where only one is like it. One the person said no to
+ * counts on its own site too, as a site posts it anew. A list that gives no pay can't tell those apart,
+ * as the AI may have read the pay of the first.
  */
-function twinOf(job: ReadJob, jobs: readonly Kept[]): Kept | undefined {
+function twinOf(
+  job: ReadJob,
+  jobs: readonly Kept[],
+  placeOf: (address: string) => string | undefined,
+): Kept | undefined {
+  const place = placeOf(job.address);
+  const there = jobs.find((each) => addressesOf(each).some((own) => placeOf(own) === place));
+  if (place !== undefined && there !== undefined) return there;
   const alike = jobs.filter((each) => sameJob(job, each));
-  const refused = alike.find(({ no, pay }) => no && pay === job.pay);
+  const refused = alike.find(({ no, pay }) => no && (job.pay === "" || pay === job.pay));
   if (refused !== undefined) return refused;
   const elsewhere = alike.filter((each) => onOtherSites([job.address], addressesOf(each)));
   return elsewhere.length === 1 ? elsewhere[0] : undefined;
@@ -231,28 +150,34 @@ const keepJob = (search: number, { wishes, facts, ...job }: ReadJob) =>
     return (yield* keep()).id;
   });
 
-/** Keeps `jobs` in the list of `search`, and answers how many of them it did not have. */
+/**
+ * Keeps `jobs` in the list of `search`, and answers how many of them are new there. One the person
+ * said no to elsewhere is not.
+ */
 export const keepJobs = (search: number, jobs: readonly ReadJob[]) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const had: Kept[] = [...(yield* jobsOf(search))];
+    const [placeOf, refused] = [yield* PlaceOf, yield* isRefused];
     let fresh = 0;
     for (const job of jobs) {
       const { address } = job;
       const isRow = had.some((each) => each.address === address);
       if (!isRow && allAddresses(had).has(address)) continue;
-      const twin = isRow ? undefined : twinOf(job, had);
+      const twin = isRow ? undefined : twinOf(job, had, placeOf);
       if (twin !== undefined) {
         const found_at = new Date(yield* Clock.currentTimeMillis).toISOString();
         const row = { job_id: twin.id, search_id: search, address, found_at };
         yield* sql`INSERT INTO job_places ${sql.insert(row)}`;
+        if (twin.no) yield* refuseAt([address]);
         had[had.indexOf(twin)] = { ...twin, places: [...twin.places, { address }] };
         continue;
       }
       const id = yield* keepJob(search, job);
       if (isRow) continue;
-      had.push({ ...job, id, places: [], no: false });
-      fresh += 1;
+      const no = refused([address]);
+      had.push({ ...job, id, places: [], no });
+      if (!no) fresh += 1;
     }
     return fresh;
   });
@@ -267,14 +192,4 @@ export const addressesBy = (search: number, until: string | null) =>
       UNION SELECT address FROM job_places WHERE search_id = ${search} AND ${by}
     `;
     return new Set(rows.map(({ address }) => address));
-  });
-
-/** The person says no to a job of the list, or takes that back. */
-export const sayNo = (search: number, job: number, no: boolean) =>
-  Effect.gen(function* () {
-    const sql = yield* SqlClient.SqlClient;
-    const said_no_at = no ? new Date(yield* Clock.currentTimeMillis).toISOString() : null;
-    yield* sql`
-      UPDATE found_jobs SET ${sql.update({ said_no_at })} WHERE id = ${job} AND search_id = ${search}
-    `;
   });

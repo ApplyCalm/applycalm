@@ -5,6 +5,7 @@ import { Clock, Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 import { jobsOf, keepJobs, type Line, type ReadJob } from "./found-jobs.ts";
 import { Filter, soughtIn, type Verdict, Wish } from "./job-groups.ts";
+import { freshIn } from "./job-standing.ts";
 import { ListGoesOn } from "./look-more.ts";
 import { countRead, forgetVerdicts, type PageAt, pageRead, pagesOf } from "./look-pages.ts";
 import { addSearch, SearchNotFound } from "./searches.ts";
@@ -147,8 +148,6 @@ const Listed = Schema.Struct({
   compared: Schema.NullOr(Schema.Int),
   goesOn: Schema.NullOr(ListGoesOn),
   jobs: Schema.Int,
-  /** How many of them came since the person had the list in view. */
-  fresh: Schema.Int,
   /** How many of its pages were read, which can be looked at again. */
   read: Schema.Int,
   /** How many of them its last look again could not read. */
@@ -161,7 +160,10 @@ const Listed = Schema.Struct({
   follows: Schema.BooleanFromBit,
 });
 
-/** Every look with how many jobs it holds, the one that read a page or searched last first. */
+/**
+ * Every look with how many jobs it holds and how many of them came since the person had it in view,
+ * the one that read a page or searched last first.
+ */
 export const listLooks = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const list = SqlSchema.findAll({
@@ -172,8 +174,6 @@ export const listLooks = Effect.gen(function* () {
         l.searched_at AS searchedAt, l.ended_at AS endedAt, l.found, l.compared, l.searched,
         l.goes_on AS goesOn, l.follows,
         (SELECT COUNT(*) FROM found_jobs j WHERE j.search_id = s.id) AS jobs,
-        (SELECT COUNT(*) FROM found_jobs j WHERE j.search_id = s.id AND j.said_no_at IS NULL
-          AND j.found_at > COALESCE(l.seen_at, '')) AS fresh,
         (SELECT COUNT(*) FROM look_pages p
           WHERE p.search_id = s.id AND p.read_at IS NOT NULL) AS read,
         (SELECT COUNT(*) FROM look_pages p WHERE p.search_id = s.id
@@ -184,7 +184,8 @@ export const listLooks = Effect.gen(function* () {
       ORDER BY MAX(COALESCE(l.looked_at, ''), COALESCE(l.searched_at, '')) DESC, s.id DESC
     `,
   });
-  return yield* list();
+  const fresh = yield* freshIn;
+  return (yield* list()).map((look) => ({ ...look, fresh: fresh.get(look.id) ?? 0 }));
 });
 
 /** Saves a job search with what the person looks for in it, and answers with its id. */

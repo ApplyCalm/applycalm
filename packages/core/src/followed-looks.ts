@@ -121,19 +121,3 @@ export const keepFacts = (
     });
     return yield* sql.withTransaction(keeping);
   });
-
-const RowAt = Schema.Struct({ search: Schema.Int, job: Schema.Int, address: Schema.String });
-
-/** Every address a job of any list was met at. */
-export const everyAddress = Effect.gen(function* () {
-  const sql = yield* SqlClient.SqlClient;
-  const list = SqlSchema.findAll({
-    Request: Schema.Void,
-    Result: RowAt,
-    execute: () => sql`
-      SELECT search_id AS search, id AS job, address FROM found_jobs
-      UNION ALL SELECT search_id, job_id, address FROM job_places
-    `,
-  });
-  return yield* list();
-});

@@ -2,7 +2,7 @@
 // (AGENTS.md, rule 8).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { sayNo } from "../src/found-jobs.ts";
+import { sayNo } from "../src/job-standing.ts";
 import {
   addLook,
   type AgainAt,

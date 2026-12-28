@@ -4,8 +4,10 @@
 // built here from the employer's name on the system and the job's id.
 import { addressToOpen } from "@applycalm/browser-engine/address";
 import type { FoundJob, JobAt, JobSystem } from "@applycalm/core/followed-employers";
+import { keyOf } from "@applycalm/core/job-standing";
 import { Option, Schema } from "effect";
 import { ashbyWords, leverWords } from "./listed-words.ts";
+import { standsAt } from "./system-stand-in.ts";
 
 /** An employer's place on a system, as its job list's address names it. */
 export interface Board {
@@ -157,6 +159,15 @@ export function jobAt(address: string): JobAt | undefined {
   const { system, board, job } = placeAt(address) ?? {};
   if (system === undefined || board === undefined || job === undefined) return undefined;
   return JOB_ID.test(job) ? { system, board, job } : undefined;
+}
+
+/** Tells the one name a job has everywhere, by the address of its page or form on such a system. */
+export function placeOn(standIn?: string): (address: string) => string | undefined {
+  const stands = standsAt(standIn);
+  return (address) => {
+    const job = jobAt(stands.from(address));
+    return job === undefined ? undefined : keyOf(job);
+  };
 }
 
 /** The employer whose job list, job or form `address` is, on a system with a public feed. */

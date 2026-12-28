@@ -12,6 +12,7 @@ import threadState from "../../src/migrations/0011_thread_state.ts";
 import applications from "../../src/migrations/0006_applications.ts";
 import cvs from "../../src/migrations/0005_cvs.ts";
 import profile from "../../src/migrations/0001_profile.ts";
+import { keyOf } from "../../src/job-standing.ts";
 import { DATABASE_FILE } from "../../src/storage.ts";
 import { inFolder, plain, run } from "../folder.ts";
 
@@ -42,11 +43,12 @@ void test("jobs found before have no words, and no list from before takes those 
         `;
         yield* sql`
           INSERT INTO followed_employers (id, system, board, name, due_at)
-          VALUES (1, 'lever', 'kestrel-maps', 'Kestrel Maps', '2026-12-28T09:00:00.000Z')
+          VALUES (1, 'lever', 'Kestrel-Maps', 'Kestrel Maps', '2026-12-28T09:00:00.000Z')
         `;
         yield* sql`
           INSERT INTO employer_jobs (employer_id, job, title, place, found_at, state)
-          VALUES (1, 'k-1', 'Map Editor', 'Berlin', '2026-12-28T09:00:00.000Z', 'new')
+          VALUES (1, 'k-1', 'Map Editor', 'Berlin', '2026-12-28T09:00:00.000Z', 'new'),
+            (1, 'k-2', 'Map Tester', 'Leeds', '2026-12-28T09:00:00.000Z', 'dismissed')
         `;
       }),
     );
@@ -54,11 +56,17 @@ void test("jobs found before have no words, and no list from before takes those 
       const sql = yield* SqlClient.SqlClient;
       const jobs = yield* sql`SELECT job, state, words FROM employer_jobs`;
       const looks = yield* sql`SELECT search_id, follows FROM job_looks`;
-      return { jobs: plain(jobs), looks: plain(looks) };
+      const refused = yield* sql`SELECT place FROM refused_jobs`;
+      return { jobs: plain(jobs), looks: plain(looks), refused: plain(refused) };
     });
     const after = layerOf(folder, { ...EARLIER, "0049_followed_list": followedList });
     assert.deepEqual(await run(after, read), {
-      jobs: [{ job: "k-1", state: "new", words: "" }],
+      jobs: [
+        { job: "k-1", state: "new", words: "" },
+        { job: "k-2", state: "new", words: "" },
+      ],
       looks: [{ search_id: 1, follows: 0 }],
+      // The one they dismissed stays so, by the one name a job has everywhere.
+      refused: [{ place: keyOf({ system: "lever", board: "kestrel-maps", job: "k-2" }) }],
     });
   }));
