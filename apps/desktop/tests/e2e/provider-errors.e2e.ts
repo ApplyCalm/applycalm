@@ -37,6 +37,12 @@ void test(
           id,
         ),
       );
+      // The pick of Codex above also made it the usual agent, so the configured model goes back.
+      const configured = await page.evaluate(
+        (model) => window.applycalm.changeSettings({ piModel: model, piEffort: "high" }),
+        piModel,
+      );
+      assert.deepEqual([configured.piModel, configured.piEffort], [piModel, "high"]);
       writeFileSync(program + ".ts.retired", "");
       await assert.rejects(page.evaluate(() => window.applycalm.getPiModels()));
       const result = await page.evaluate(
