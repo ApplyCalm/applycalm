@@ -232,3 +232,27 @@ void test("a tab the person opened, and each a page there opens, has their appli
   owners.forget(3);
   assert.equal(owners.isOwn(3), false);
 });
+
+void test("each leave of a tab is one of its own, until its application is back or another has the tab", () => {
+  const owners = createTabOwners();
+  const heard: (number | undefined)[] = [];
+  const stop = owners.onLeave(() => heard.push(owners.leaveOf(10)));
+  owners.bindPrimary(10, 1);
+  assert.equal(owners.leaveOf(10), undefined);
+  owners.leaveOwner(1);
+  owners.leaveOwner(1);
+  assert.deepEqual(heard, [1], "it left once");
+  owners.returnOwner(1);
+  assert.equal(owners.leaveOf(10), undefined);
+  owners.leaveOwner(1);
+  owners.bindPrimary(10, 2);
+  assert.equal(owners.leaveOf(10), undefined);
+  owners.leaveOwner(2);
+  assert.deepEqual(heard, [1, 2, 3]);
+  owners.forgetOwner(2);
+  assert.equal(owners.leaveOf(10), undefined);
+  stop();
+  owners.bindPrimary(10, 3);
+  owners.leaveOwner(3);
+  assert.equal(heard.length, 3);
+});

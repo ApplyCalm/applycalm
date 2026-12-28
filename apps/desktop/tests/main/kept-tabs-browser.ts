@@ -1,0 +1,51 @@
+// The browser the tests of the kept tabs play: sets of tabs with no page of Electron's.
+import { tabOwners } from "@applycalm/browser-engine/tab-owners";
+import { keptTabs } from "../../src/main/kept-tabs.ts";
+
+const pageOf = (id: number) => ({ id, isDestroyed: () => false });
+
+/** Tabs whose pages count up from `first`, where the applications in `waiting` keep theirs. */
+export function browser(first: number) {
+  const waiting = new Set<number>();
+  const popups = new Map<number, number[]>();
+  /** The application whose page each tab shows. */
+  const shows = new Map<number, number>();
+  /** The browser profile of each application that is not in the first one. */
+  const profiles = new Map<number | undefined, string>();
+  const closed: number[] = [];
+  /** The first pages beside which the person looks at another one. */
+  const looked = new Set<number>();
+  /** The first pages of the sets whose application Undo can bring back with what was typed. */
+  const undoing = new Set<number>();
+  /** Which application each first page was given to, in order. */
+  const given: [number, number | undefined][] = [];
+  let made = 0;
+  const tabs = keptTabs(
+    {
+      open: (profile) => ({ profile, page: pageOf(first + (made += 1) - 1) }),
+      close: ({ page }) => {
+        closed.push(page.id);
+        tabOwners.forget(page.id);
+      },
+      profileOf: (application) => profiles.get(application) ?? "1",
+      alone: ({ page }) => !popups.has(page.id),
+      looked: ({ page }) => looked.has(page.id),
+      undoing: ({ page }) => undoing.has(page.id),
+      given: ({ page }, application) => void given.push([page.id, application]),
+    },
+    (application) => waiting.has(application),
+    ({ id }) => (popups.get(id) ?? []).map(pageOf),
+    ({ id }) => shows.get(id),
+  );
+  /** A turn of `application` starts and binds its page, as its reader does. */
+  const turn = (application: number) => {
+    tabs.take(application);
+    const { id } = tabs.agents().page;
+    tabOwners.bindPrimary(id, application);
+    return id;
+  };
+  const end = () => {
+    for (const { page } of tabs.all()) tabOwners.forget(page.id);
+  };
+  return { tabs, waiting, popups, looked, undoing, given, shows, profiles, closed, turn, end };
+}

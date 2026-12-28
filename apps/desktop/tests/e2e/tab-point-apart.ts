@@ -198,6 +198,7 @@ function hostOn(window: BrowserWindow): Host {
       profileOf: () => FIRST_PROFILE,
       alone: () => true,
       looked: () => false,
+      undoing: () => false,
       given: () => undefined,
     },
     (application) => application === FILLED,

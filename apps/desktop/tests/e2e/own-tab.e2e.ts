@@ -8,12 +8,22 @@ import { after, test } from "node:test";
 import { startFormServer } from "../forms/server.ts";
 import { LIMIT, shown, STEP_MS, watchFront } from "./app.ts";
 import { FOUND } from "./close-words.ts";
-import { browserBar, findTab, tabPage, toFill, turnsIn, untilEnded } from "./fill-steps.ts";
-import { LOOKS } from "./gone-steps.ts";
+import {
+  browserBar,
+  findTab,
+  read,
+  tabPage,
+  toFill,
+  turnsIn,
+  type,
+  untilEnded,
+} from "./fill-steps.ts";
+import { LOOKS, toForm } from "./gone-steps.ts";
 import { firstTurnCalls, heard, send, shownId, siteCard } from "./job-steps.ts";
 import {
   address,
   appWith,
+  NAME,
   nameOn,
   opensOwn,
   strip,
@@ -29,6 +39,9 @@ after(() => forms.close());
 
 const FORM = forms.pageUrl("greenhouse");
 const ACCOUNT = forms.pageUrl("account");
+
+/** A second turn that fills in the form anew, with another name than the first one's. */
+const AGAIN = { calls: [toForm, read, type(`${NAME} *`, "Samira")], waits: true };
 
 /** What the agent's read of a page gave it, once it had one. */
 const reads = (userData: string) =>
@@ -267,10 +280,10 @@ void test(
   "Hand back of an application that is not on show leaves the agent's tab on show there",
   LIMIT,
   async () => {
-    const { app, page, say, userData } = await appWith(
+    const { app, page, say } = await appWith(
       "new-tab-elsewhere",
       LOOKS[0],
-      turnsIn("en", FORM, [WORKS, WORKS]),
+      turnsIn("en", FORM, [WORKS, AGAIN]),
     );
     try {
       await toFill(page, say, FORM);
@@ -279,8 +292,6 @@ void test(
         .click();
       await untilEnded(page, "ended: tookControl");
       const id = shownId(page);
-      const typed = () => heard(userData, "ac_browser_act").length;
-      const before = typed();
       await opensOwn(page, say, 2, 1);
       await types(page, say, ACCOUNT, "Orchard Lane account");
       const goes = (to: string) =>
@@ -293,9 +304,10 @@ void test(
       await page.evaluate((one) => window.applycalm.handBack(one), id);
       await goes(id);
       await untilTabs(page, 2, 0);
-      // The turn opens the form again, which empties it, so its own typing is waited for.
-      await until("the name typed again", () => typed() > before || undefined);
-      assert.equal(await nameOn(app, FORM), "Rana");
+      // The turn opens the form again, which empties it, and types a name of its own there.
+      await until("the name of the second turn", async () =>
+        (await nameOn(app, FORM)) === "Samira" ? true : undefined,
+      );
     } finally {
       await app.close();
     }

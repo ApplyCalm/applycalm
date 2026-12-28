@@ -52,7 +52,8 @@ type Turns = Pick<Runs, "working" | "driven" | "quitting"> & {
   readonly options: Pick<Runs["options"], "heldForms" | "changed">;
 };
 
-export function pageClosing(runs: Turns, starting: OneAtATime): PageClosing {
+/** `freed` hears that a first tab has no page any more, so the next in the line may have its tabs. */
+export function pageClosing(runs: Turns, starting: OneAtATime, freed: () => void): PageClosing {
   const { heldForms, changed } = runs.options;
   const keepsPage: PageClosing["keepsPage"] = (tab, { sending }) => {
     const application = tabOwners.ownerOf(tab);
@@ -79,7 +80,10 @@ export function pageClosing(runs: Turns, starting: OneAtATime): PageClosing {
           barMoved(runs, application);
           page.used();
         }
-        if (await closed(page)) tabOwners.emptied(tab);
+        if (await closed(page)) {
+          tabOwners.emptied(tab);
+          freed();
+        }
         if (application !== undefined) changed(application);
         return "closed";
       }),

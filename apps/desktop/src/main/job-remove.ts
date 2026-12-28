@@ -61,7 +61,8 @@ export function endings(
   return {
     quit: () => quitRuns(runs, starting),
     ...tabsGivenUp(runs, starting),
-    ...pageClosing(runs, starting),
+    // The news of the empty tab came before its owners let the page go, so the line looks again.
+    ...pageClosing(runs, starting, () => void line?.next().catch(runs.options.takeFailed)),
     pageCrashed: (tabId) => pageCrashed(runs, tabId),
     remove: (application, erase) => {
       const before = removed.get(application);

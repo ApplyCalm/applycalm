@@ -69,6 +69,13 @@ export interface TabOwners {
   readonly forgetOwner: (application: number) => void;
   /** Removes those of an application that left work, until `returnOwner` brings them back. */
   readonly leaveOwner: (application: number) => void;
+  /** Calls `hear` after each such leave that left tabs, until what it gives back is run. */
+  readonly onLeave: (hear: () => void) => () => void;
+  /**
+   * Which leave `tabId` was left in, by how many there were. None once its application is back at
+   * work or gone for good, or another one has the tab.
+   */
+  readonly leaveOf: (tabId: number) => number | undefined;
   /**
    * Binds `application`, back at work, to the tabs it left with that no other application took
    * since, and gives whether the primary tab is among them.
@@ -220,6 +227,31 @@ function ownersOf() {
   };
 }
 
+/** The tabs each application left with as it left work, until it is back or another one has them. */
+function leaves(owners: Map<number, number>) {
+  const left = new Map<number, number>();
+  const numbers = new Map<number, number>();
+  const hearers = new Set<() => void>();
+  let count = 0;
+  return {
+    left,
+    calls: {
+      leaveOwner: (application: number) => {
+        const tabs = handOver(application, owners, left);
+        if (tabs.length === 0) return;
+        count += 1;
+        for (const tabId of tabs) numbers.set(tabId, count);
+        for (const hear of hearers) hear();
+      },
+      onLeave: (hear: () => void) => {
+        hearers.add(hear);
+        return () => void hearers.delete(hear);
+      },
+      leaveOf: (tabId: number) => (left.has(tabId) ? numbers.get(tabId) : undefined),
+    },
+  };
+}
+
 /** What a tab still has of the forms done there, and how each is over. */
 function formsLeft(looked: ReturnType<typeof lookedAt>, filled: ReturnType<typeof filledIn>) {
   return {
@@ -240,8 +272,7 @@ export function createTabOwners(): TabOwners {
   const children = new Set<number>();
   const looked = lookedAt(children);
   const filled = filledIn();
-  // The tabs of each application that left work, until another has them.
-  const left = new Map<number, number>();
+  const { left, calls } = leaves(owners);
   const theirs = ownTabs();
   const { persons, ...binds } = bindings((tabId, application) => {
     children.delete(tabId);
@@ -255,6 +286,7 @@ export function createTabOwners(): TabOwners {
     ...looked.calls,
     ...filled.calls,
     ...theirs.calls,
+    ...calls,
     ...formsLeft(looked, filled),
     inheritChild: (openerTabId, childTabId) => {
       children.add(childTabId);
@@ -286,7 +318,6 @@ export function createTabOwners(): TabOwners {
       looked.forgetOwner(application);
       for (const [tabId, owner] of left) if (owner === application) left.delete(tabId);
     },
-    leaveOwner: (application) => void handOver(application, owners, left),
     returnOwner: (application) =>
       handOver(application, left, owners).some((tabId) => !children.has(tabId)),
   };
