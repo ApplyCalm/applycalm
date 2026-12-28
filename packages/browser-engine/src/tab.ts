@@ -20,7 +20,7 @@ import { boxIsPersons, byPerson, followHands, inheritHands } from "./box-owner.t
 import { watchBoxes } from "./boxes.ts";
 import { partitionOf } from "./browser-profiles.ts";
 import { presentAsChrome, sendHints } from "./chrome-agent.ts";
-import { leaveOwn, leaveSources, registerChildTab, type Stays } from "./child-tabs.ts";
+import { leaveOver, leaveOwn, leaveSources, registerChildTab, type Stays } from "./child-tabs.ts";
 import { crashedAddress, crashMark, followCrash } from "./crashed.ts";
 import { place, type PlaceDownload, placing } from "./downloads.ts";
 import { type Look, lookOf, setLook } from "./look.ts";
@@ -112,10 +112,12 @@ export interface BrowserTab extends KeyTab, TabLooks {
   readonly openNew: () => boolean;
   readonly closeOtherSources: (application: number | undefined) => void;
   /**
-   * Closes the person's own tabs of another application and the windows of one that left work, as
-   * these tabs pass to `application`, or as the time of those that no more `stays` is over.
+   * Closes the person's own tabs of another application and the windows its pages opened, as these
+   * tabs pass to `application`.
    */
-  readonly closeOtherOwn: (application: number | undefined, stays?: Stays) => void;
+  readonly closeOtherOwn: (application: number | undefined) => void;
+  /** Closes those of the applications that left work, but `open`, whose minute no more `runs`. */
+  readonly closeOver: (open: number | undefined, runs: Stays) => void;
   readonly back: () => void;
   readonly forward: () => void;
   readonly reload: () => void | Promise<void>;
@@ -517,7 +519,8 @@ export function openTab(window: BrowserWindow, options: TabOptions): BrowserTab 
     },
     openNew: () => openNew(tabs, () => isolatedView(options, own)),
     closeOtherSources: (application) => leaveSources(tabs, application, () => report(tabs)),
-    closeOtherOwn: (to, stays) => leaveOwn(tabs, to, () => report(tabs), stays),
+    closeOtherOwn: (to) => leaveOwn(tabs, to, () => report(tabs)),
+    closeOver: (open, runs) => leaveOver(tabs, open, runs, () => report(tabs)),
     back: () => onShown((shown) => goesBy(shown, -1)),
     forward: () => onShown((shown) => goesBy(shown, 1)),
     reload: () =>

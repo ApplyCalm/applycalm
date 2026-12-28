@@ -987,7 +987,7 @@ The numbers from 1105 to 1119 are left for other branches.
 The numbers from 1126 to 1129 are left for other branches.
 
 1130. Done. A page the person opened from a site card and typed in comes back with Undo of an archive, wherever they are by then. It closes a minute after the archive, or as another application gets its tabs once no other set is free (`undo-pages.ts`).
-1131. Done. The windows that pages of an archived application's first tab opened close as another application gets the tabs, so they stand in no other strip (`child-tabs.ts`).
+1131. Done. The windows that pages of an archived application's first tab opened close as another application gets the tabs, unless the person typed something there (`child-tabs.ts`).
 1132. Done. The pages in the tabs an archived application's person opened with the plus close a minute after the archive, and so do the windows its pages opened. Undo within that minute brings them back (`undo-pages.ts`).
 1133. Have the room of the line count only the tabs that can make way. It counts free ones with another page beside the first, which never do, so a seventh set can open and stay (`kept-tabs.ts`).
 1134. Done. A save on one of the app's connections to its file no longer freezes the app for five seconds and fails while another connection saves. Every transaction runs from its start to its end with nothing let in between (`connection` in `storage.ts`).

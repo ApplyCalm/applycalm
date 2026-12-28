@@ -76,13 +76,12 @@ export async function moved(
     const day = await services.workspace(firstReminder(services.settings()));
     const moving = Effect.tap(placeOf(id), () => moveApplication(id, to, day));
     const place = await services.workspace(moving);
-    if (to === "archived" && place.status !== to) services.runs.archivedFrom.set(id, place);
+    if (to !== "archived") services.runs.archivedFrom.delete(id);
+    else if (place.status !== to) services.runs.archivedFrom.set(id, place);
   };
   let kept = true;
   if (AT_WORK.includes(to)) {
     await move();
-    // It is back by itself, so its next leave of work is no archive that Undo takes back.
-    services.runs.archivedFrom.delete(id);
     services.runs.returnToWork(id);
   } else kept = await services.runs.leaveWork(id, move, latest);
   // The row menu should name a failed save only when the move itself failed.

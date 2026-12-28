@@ -181,16 +181,15 @@ void test("undoing an archive brings the application back with its tabs, once", 
   assert.equal(await undo(), false, "it is back already");
 });
 
-void test("an application moved back to work by its status is no archive that Undo takes back", async () => {
-  const tab = 750;
-  const { application, jobs, choose, undo } = await atWork(tab);
-  await choose("archived");
-  // These runs have no browser to give the first tab back to.
-  tabOwners.bindPrimary(tab, application + 1);
-  assert.equal(jobs.archivedFrom.has(application), true);
-  await choose("needsYou");
-  assert.equal(jobs.archivedFrom.has(application), false);
-  await choose("applied");
-  assert.equal(await undo(), false);
-  await jobs.quit();
-});
+for (const to of ["needsYou", "applied"] as const)
+  void test(`an archived application moved to ${to} by its status is no archive that Undo takes back`, async () => {
+    const tab = to === "needsYou" ? 750 : 760;
+    const { application, jobs, choose } = await atWork(tab);
+    await choose("archived");
+    // These runs have no browser to give the first tab back to.
+    tabOwners.bindPrimary(tab, application + 1);
+    assert.equal(jobs.archivedFrom.has(application), true);
+    await choose(to);
+    assert.equal(jobs.archivedFrom.has(application), false);
+    await jobs.quit();
+  });

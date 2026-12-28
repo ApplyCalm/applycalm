@@ -2,7 +2,12 @@
 // the application back (ARCHITECTURE §4.5).
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
-import { closeOtherSources, closeOwn } from "@applycalm/browser-engine/child-tabs";
+import {
+  closeOtherSources,
+  closeOver,
+  closeOwn,
+  heldIn,
+} from "@applycalm/browser-engine/child-tabs";
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
 import { closeLeft, undoing, UNDO_MS, undoPages } from "../../src/main/undo-pages.ts";
 
@@ -41,12 +46,28 @@ function browserOf(ids: readonly number[]) {
   const pages = ids.map((id) => ({ id, close: () => close(id) }));
   /** The page a phone holds. */
   const phone: { holds?: number } = {};
+  const held = () =>
+    heldIn({
+      sized:
+        phone.holds === undefined
+          ? undefined
+          : {
+              page: phone.holds,
+              phone: { width: 390, height: 700 },
+              before: { x: 0, y: 0, width: 1024, height: 768 },
+            },
+    });
   const tab = {
     page: { id: FIRST },
-    closeOtherSources: (application?: number) =>
-      void closeOtherSources(pages, application, (id) => id === phone.holds),
-    closeOtherOwn: (application?: number, stays?: (id: number) => boolean) =>
-      void closeOwn(pages, application, (id) => id === phone.holds || stays?.(id) === true),
+    closeOtherSources: (application?: number) => void closeOtherSources(pages, application, held()),
+    closeOver: (application: number | undefined, stays: (id: number) => boolean) =>
+      void closeOver(pages, application, (id) => held()(id) || stays(id)),
+  };
+  /** The set passes to `application`. */
+  const passes = (application: number) => {
+    tabOwners.bindPrimary(FIRST, application);
+    void closeOtherSources(pages, application, held());
+    void closeOwn(pages, application, held());
   };
   let open: number | undefined = 1;
   const names = pages.map(({ id }) => ({ id, address: PAGE, title: "", visit: 1 }));
@@ -62,7 +83,7 @@ function browserOf(ids: readonly number[]) {
     open = application;
     went();
   };
-  return { ...browserNow, tab, phone, closed, goes };
+  return { ...browserNow, tab, phone, closed, goes, passes };
 }
 
 void test("a page used in an archived application stays for a minute as the person goes elsewhere", (t) => {
@@ -253,4 +274,63 @@ void test("no minute starts where an archive leaves nothing that Undo brings bac
   tabOwners.leaveOwner(1);
   assert.equal(timers.mock.callCount(), 0);
   assert.deepEqual(closed, [], "the application is open");
+});
+
+void test("a tab opened after an application left work has a minute from its opening, and comes back with it", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  tabOwners.bindPrimary(FIRST, 1);
+  const { closed, goes } = browserOf([FIRST, PLUS]);
+  // Nothing stands there that Undo would bring back.
+  tabOwners.leaveOwner(1);
+  t.mock.timers.tick(UNDO_MS);
+  tabOwners.inheritChild(FIRST, PLUS);
+  tabOwners.markOwn(PLUS);
+  goes(2);
+  t.mock.timers.tick(UNDO_MS - 1);
+  assert.deepEqual(closed, []);
+  tabOwners.returnOwner(1);
+  t.mock.timers.tick(1);
+  goes(undefined);
+  assert.deepEqual([closed, tabOwners.ownerOf(PLUS)], [[], 1], "the person moved it back to work");
+});
+
+void test("one the person does not go back to closes as its own minute ends", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const { closed, goes } = besides();
+  tabOwners.forget(WINDOW);
+  tabOwners.leaveOwner(1);
+  t.mock.timers.tick(UNDO_MS - 1000);
+  tabOwners.inheritChild(FIRST, WINDOW);
+  goes(2);
+  t.mock.timers.tick(1000);
+  assert.deepEqual(closed, [PLUS]);
+  t.mock.timers.tick(UNDO_MS - 1000);
+  assert.deepEqual(closed, [PLUS, WINDOW]);
+});
+
+void test("the page of a site card opened after the archive has a minute from its opening", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  tabOwners.bindPrimary(FIRST, 1);
+  tabOwners.leaveOwner(1);
+  const { closed, goes } = browserOf([FIRST, OPENED]);
+  tabOwners.bindSource(OPENED, 1);
+  tabOwners.markAsked(OPENED, { application: 1, address: PAGE });
+  tabOwners.personUsed(OPENED);
+  goes(undefined);
+  t.mock.timers.tick(UNDO_MS - 1);
+  assert.deepEqual(closed, []);
+  t.mock.timers.tick(1);
+  assert.deepEqual(closed, [OPENED]);
+});
+
+void test("the page of a site card that stayed as the tabs went to another application closes once nothing holds it", () => {
+  const { phone, closed, goes, passes, ...now } = browser();
+  phone.holds = OPENED;
+  tabOwners.leaveOwner(1);
+  goes(2);
+  passes(2);
+  assert.deepEqual(closed, []);
+  delete phone.holds;
+  closeLeft(now);
+  assert.deepEqual(closed, [OPENED]);
 });

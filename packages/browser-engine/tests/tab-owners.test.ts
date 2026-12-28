@@ -260,15 +260,53 @@ void test("each leave of a tab is one of its own, until its application is back 
   assert.equal(heard.length, 3);
 });
 
-void test("a tab beside the first one is a left window from its application's leave of work until it is back", () => {
+void test("a tab a page or the person opened stands beside the first one, and a page to look at does not", () => {
   const owners = createTabOwners();
-  const left = () => [10, 11, 12].filter(owners.leftWindow);
+  const beside = () => [10, 11, 12, 13].filter(owners.isBeside);
+  owners.inheritChild(10, 13);
   owners.bindPrimary(10, 1);
   owners.inheritChild(10, 11);
   owners.bindSource(12, 1);
-  assert.deepEqual(left(), [], "it is at work");
+  assert.deepEqual(beside(), [11], "one opened before the first application is of none");
   owners.leaveOwner(1);
-  assert.deepEqual(left(), [11], "neither the first tab nor a page to look at is one");
+  assert.deepEqual(beside(), [11]);
+});
+
+void test("a tab opened beside one that was left has a leave of its own, and comes back with it", () => {
+  const owners = createTabOwners();
+  owners.bindPrimary(10, 1);
+  owners.leaveOwner(1);
+  const heard: (readonly [number, boolean])[] = [];
+  owners.onLeave((leave, opened) => heard.push([leave, opened]));
+  owners.inheritChild(10, 11);
+  owners.inheritChild(11, 12);
+  assert.deepEqual([owners.leaveOf(10), owners.leaveOf(11), owners.leaveOf(12)], [1, 2, 3]);
+  assert.deepEqual(heard, [
+    [2, true],
+    [3, true],
+  ]);
   owners.returnOwner(1);
-  assert.deepEqual(left(), []);
+  assert.deepEqual([10, 11, 12].map(owners.ownerOf), [1, 1, 1]);
+  assert.equal(owners.leaveOf(11), undefined);
+});
+
+void test("a page to look at that opens once its application left has a leave of its own too", () => {
+  const owners = createTabOwners();
+  owners.bindPrimary(10, 1);
+  owners.bindSource(11, 1);
+  assert.equal(owners.leaveOf(11), undefined, "it is at work");
+  owners.leaveOwner(1);
+  owners.bindSource(12, 1);
+  assert.equal(owners.leaveOf(12), 2);
+});
+
+void test("a tab opened once a posting closed has its leave, and no return brings it back", () => {
+  const owners = createTabOwners();
+  owners.bindPrimary(10, 1);
+  owners.leaveOwner(1);
+  owners.forgetOwner(1);
+  owners.inheritChild(10, 11);
+  assert.deepEqual([owners.leaveOf(10), owners.leaveOf(11)], [undefined, 2]);
+  assert.equal(owners.returnOwner(1), false);
+  assert.equal(owners.ownerOf(11), undefined);
 });

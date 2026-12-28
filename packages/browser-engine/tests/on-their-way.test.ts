@@ -58,3 +58,23 @@ void test("a request that only asks for a page or counts a visit sends nothing",
     assert.equal(sendsNothing({ ...left, method }), true, method);
   assert.equal(sendsNothing({ ...left, type: "ping" }), true);
 });
+
+void test("a press is followed past its first answer until its watch ends, which is told once", () => {
+  const way = onTheirWay();
+  let heard = 0;
+  way.onOver(() => (heard += 1));
+  const press = {};
+  way.follow(press, TAB);
+  way.left({ id: 11, tab: TAB, pressed: true, at: 0 });
+  way.over(11);
+  assert.deepEqual([way.anyOf([TAB]), way.follows(TAB), way.follows(OTHER)], [false, true, false]);
+  way.follow(press, OTHER);
+  assert.deepEqual(
+    [way.follows(TAB), way.follows(OTHER)],
+    [false, true],
+    "the form left from there",
+  );
+  way.ended(press);
+  way.ended(press);
+  assert.deepEqual([way.follows(OTHER), heard], [false, 2]);
+});

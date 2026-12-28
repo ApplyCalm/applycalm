@@ -65,6 +65,8 @@ void test("who gets tabs, by a turn or by the person, is told so the pages of th
     turn(1);
     tabOwners.leaveOwner(1);
     turn(2);
+    // Its next turn takes the tabs from no one.
+    turn(2);
     tabs.persons(3);
     tabs.persons(3);
     assert.deepEqual(given, [

@@ -1,7 +1,9 @@
 // Which pages the person opened to look at close as they leave their application (ARCHITECTURE §5).
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
-import { closeOtherSources, closeOwn } from "../src/child-tabs.ts";
+import { closeOtherSources, closeOver, closeOwn, heldIn } from "../src/child-tabs.ts";
+import { way } from "../src/on-their-way.ts";
+import { forgetStarted, markStarted } from "../src/page-started.ts";
 import { tabOwners } from "../src/tab-owners.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
@@ -56,26 +58,41 @@ void test("a page opened from the site card closes once its application left wor
   assert.deepEqual(closes(2), [RESULT, OPENED, POPUP]);
 });
 
+const phoneOn = (page: number) => ({
+  page,
+  phone: { width: 390, height: 700 },
+  before: { x: 0, y: 0, width: 1024, height: 768 },
+});
+
+/** The page of tab `id`, as the engine reads its history. */
+const document = (id: number) => ({
+  id,
+  navigationHistory: {
+    getAllEntries: () => [{ url: "https://jobs.example/apply" }],
+    getActiveIndex: () => 0,
+  },
+});
+
 /** The tabs that close as the set passes to the application `to`. */
 function passes(to: number | undefined, held?: number) {
   const closed: number[] = [];
   const pages = all.map((id) => ({ id, close: () => void closed.push(id) }));
   assert.deepEqual(
-    closeOwn(pages, to, (id) => id === held),
+    closeOwn(pages, to, heldIn({ sized: held === undefined ? undefined : phoneOn(held) })),
     closed,
     "it tells which it closed",
   );
   return closed;
 }
 
-void test("the tabs the person opened close as their set passes to another application, and no popup does", () => {
+void test("the tabs the person opened close as their set passes to another application, and so do the windows its pages opened", () => {
   tabOwners.bindPrimary(AGENTS, 1);
   tabOwners.inheritChild(AGENTS, POPUP);
   tabOwners.inheritChild(AGENTS, OPENED);
   tabOwners.markOwn(OPENED);
   tabOwners.inheritChild(OPENED, RESULT);
   assert.deepEqual(passes(1), []);
-  assert.deepEqual(passes(2), [RESULT, OPENED], "with those opened from them");
+  assert.deepEqual(passes(2), [RESULT, OPENED, POPUP], "with those opened from them");
   // One opened once the application left work is of that application still.
   tabOwners.forget(OPENED);
   tabOwners.leaveOwner(1);
@@ -86,16 +103,51 @@ void test("the tabs the person opened close as their set passes to another appli
   assert.deepEqual(passes(2, OPENED), [RESULT, POPUP], "one a phone holds stays");
 });
 
-void test("a window that a page of the first tab opened closes with the set once its application left work", () => {
+/** The same for application 1 and for another one. */
+const each = () => [passes(1), passes(2)];
+
+void test("a window that a page of the first tab opened stays as the set passes on only with something typed there", () => {
   tabOwners.bindPrimary(AGENTS, 1);
   tabOwners.inheritChild(AGENTS, POPUP);
-  assert.deepEqual(passes(2), [], "its application is at work");
+  assert.deepEqual(each(), [[], [POPUP]], "its application is at work");
   tabOwners.leaveOwner(1);
-  assert.deepEqual(passes(1), []);
-  tabOwners.bindPrimary(AGENTS, 2);
+  assert.deepEqual(each(), [[], [POPUP]], "it left work");
+  markStarted(document(POPUP));
+  assert.deepEqual(each(), [[], []]);
+  forgetStarted(document(POPUP));
+  assert.deepEqual(each(), [[], [POPUP]]);
+});
+
+void test("a page whose form is on its way stays until the watch of its press is over", () => {
+  tabOwners.bindPrimary(AGENTS, 1);
+  tabOwners.inheritChild(AGENTS, POPUP);
+  tabOwners.bindSource(RESULT, 1);
+  const press = {};
+  way.left({ id: 71, tab: POPUP, pressed: true, at: Date.now() });
+  way.follow(press, POPUP);
+  assert.deepEqual(passes(2), []);
+  way.over(71);
+  assert.deepEqual(passes(2), [], "its file went, and the form itself may follow");
+  way.ended(press);
   assert.deepEqual(passes(2), [POPUP]);
-  tabOwners.returnOwner(1);
-  assert.deepEqual(passes(2), [], "Undo of the archive brought it back");
+});
+
+/** The tabs that close as their time is over, with the application `open` in the window. */
+function over(open: number | undefined, stays = false) {
+  const closed: number[] = [];
+  const pages = all.map((id) => ({ id, close: () => void closed.push(id) }));
+  closeOver(pages, open, () => stays);
+  return closed;
+}
+
+void test("a tab whose time is over closes also with something typed there, and none of an application at work does", () => {
+  tabOwners.bindPrimary(AGENTS, 1);
+  tabOwners.inheritChild(AGENTS, POPUP);
+  markStarted(document(POPUP));
+  assert.deepEqual(over(2), []);
+  tabOwners.leaveOwner(1);
+  assert.deepEqual([over(1), over(2, true), over(2)], [[], [], [POPUP]]);
+  forgetStarted(document(POPUP));
 });
 
 void test("a window opened before the first application of the set stays with it", () => {

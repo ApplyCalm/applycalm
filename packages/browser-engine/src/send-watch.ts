@@ -5,7 +5,7 @@ import type { WebContents } from "electron";
 import { carryForm, followAnswers, formPosts, loadsForm } from "./form-answers.ts";
 import { frameLoads } from "./frame-loads.ts";
 import { framesOf } from "./frames.ts";
-import { onTheirWay, sendsNothing } from "./on-their-way.ts";
+import { sendsNothing, way } from "./on-their-way.ts";
 import {
   givesThanks,
   type Outcome,
@@ -120,7 +120,6 @@ const sendings = new WeakMap<WebContents, Sending>();
 // The form each press sent, by the look taken then. Once it is over, the press sends no other.
 const byPress = new WeakMap<Look, Sending>();
 const byRequest = new Map<number, Sending>();
-const way = onTheirWay();
 const loadsIn = new WeakMap<WebContents, ReturnType<typeof frameLoads>>();
 
 const answered = ({ open, until }: Sending): boolean => until !== undefined && open.size === 0;
@@ -240,6 +239,7 @@ type Ending = "applied" | "unclear" | "goesOn";
 async function endAs(sending: Sending, ending: Ending, shownAt: readonly string[] = []) {
   if (sending.over) return;
   sending.over = true;
+  way.ended(sending);
   for (const [id, one] of byRequest) if (one === sending) byRequest.delete(id);
   if (sendings.get(sending.page) === sending) sendings.delete(sending.page);
   // No site ever had it.
@@ -314,7 +314,10 @@ async function follow(sending: Sending): Promise<void> {
 /** Whether one of the tabs `tabs` sent something of the person's press that no site answered yet. */
 export const stillSending = (tabs: Iterable<number>): boolean => way.anyOf(tabs);
 
-/** Calls `hear` as a site answered something they sent, or it failed, until what it gives is run. */
+/**
+ * Calls `hear` as a site answered something they sent, it failed or the watch of its press ended,
+ * until what it gives is run.
+ */
 export const onAnswered = way.onOver;
 
 function joins(sending: Sending, page: WebContents, { id, frame }: Left, how: Leaving): void {
@@ -327,6 +330,7 @@ function joins(sending: Sending, page: WebContents, { id, frame }: Left, how: Le
     sending.page = page;
     sendings.set(page, sending);
   }
+  way.follow(sending, sending.page.id);
   sending.open.set(id, how.pressed);
   sending.loads ||= how.loads;
   if (how.letGo !== undefined) sending.held.add(how.letGo);
@@ -449,4 +453,5 @@ export async function sendOver(id: number, failed?: Failed): Promise<void> {
   if (failed !== "neverLeft") sending.reached = true;
   // One that never left may go again on the same press, which then asks.
   if (sending.reached) void endAs(sending, "unclear");
+  else way.ended(sending);
 }

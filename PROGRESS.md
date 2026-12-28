@@ -35,6 +35,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-28 A tab opened after an application left work comes back with it, with what was typed there, and has a minute of its own. A window with something typed stays as the tabs go to another application, and a page whose form goes in parts stays until all of it is sent.
 - 2026-12-28 The tabs a person opened in an application, and the windows its pages opened, close a minute after an archive when nobody goes back to it, and those windows stand in no other application's strip any more (Next 1131 and 1132).
 - 2026-12-28 Two saves at the same moment, one by the app and one by the agent's tools, no longer freeze the app for five seconds and fail: every transaction on the workspace's file runs to its end before anything else in the app goes on (Next 1140).
 - 2026-12-28 A read of a list that a move of its page cut off is no longer noted as an error of the app.
@@ -64,4 +65,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-28 The phone's profile stays readable at the largest text, its questions show that they go on, and its list of currencies begins with the likely ones.
 - 2026-12-28 No form of My profile, on the computer or the phone, saves over a newer version unseen: each names what it was opened on, a job's end counts as one fact, and a new row whose answer was lost is known by all it says (Next 1120 and 1122).
 - 2026-12-28 The phone's form of a CV names its way to My profile, and a question about a removal goes when the computer can't be reached.
-- 2026-12-28 The phone has My profile, opened from its CVs tab, with a form for each part and for a new row. A form that changed on the computer offers the computer's version, in the CV's form too, and asks before what was typed goes (Next 948).
