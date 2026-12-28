@@ -249,6 +249,8 @@ interface PaneProps {
    * profile and its form, and what the agent does there is not this pane's to say.
    */
   readonly beside?: string;
+  /** Runs as the person closes the last page there. */
+  readonly onLastClosed?: () => void;
 }
 
 function ActivityNotice() {
@@ -349,14 +351,15 @@ export function LiveBrowserPane(props: PaneProps) {
   const asked = handBack ? application : undefined;
   const drives = useBrowserControl(application, asked, state !== undefined);
   const { agent, control } = drives;
-  const address = useAddressField({ tabs, shown: state?.address ?? "", onTrouble, onAnswer });
+  const shown = state?.address ?? "";
+  const address = useAddressField({ tabs, beside, shown, onTrouble, onAnswer });
   const tab = state === undefined ? "" : pageOnShow(state);
   const placed = hasPlace(state, trouble);
   const more = useMore(placed, tab, onTrouble);
   const find = usePageFind(placed);
   const pointing = usePointing({ application, tab: tabs?.tabs[tabs.shown]?.id, placed }, onTrouble);
   const profile = usePaneProfile(application ?? beside, settings);
-  const closing = usePageClosing(tabs);
+  const closing = usePageClosing(tabs, props.onLastClosed);
   const fills = refillsAt({ tabs, control, trouble, refills, application });
   const area = { more, tab, tabs, onTrouble, application, fills };
   return (

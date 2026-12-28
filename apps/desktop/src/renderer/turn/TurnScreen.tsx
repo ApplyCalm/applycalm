@@ -1,11 +1,19 @@
 // Your turn (DESIGN.md): everything that waits for the person, over all applications, on one page and
 // by kind. After one is done the next of its kind comes, and after the last the next kind.
-import { IconButton, PageHeader } from "@applycalm/ui";
+import { Button, PageHeader } from "@applycalm/ui";
 import type { TFunction } from "i18next";
 import { X } from "lucide-react";
-import { type ReactNode, use, useEffect, useMemo, useRef, useState } from "react";
+import {
+  type ReactNode,
+  type RefObject,
+  use,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
-import { atWorkNow } from "../applications/live-record.ts";
 import { count } from "../format.ts";
 import { AppFrame } from "../frame/AppFrame.tsx";
 import { useFrameData } from "../frame/frame-data.ts";
@@ -20,6 +28,7 @@ import { LiveBrowserPane } from "../workspace/LiveBrowser.tsx";
 import { Addresses, useTicks } from "./Addresses.tsx";
 import { untilRead } from "./address-ticks.ts";
 import { AnswerSaid } from "./AnswerSaid.tsx";
+import { goesOn } from "./goes-on.ts";
 import { useMovedCards } from "./moved-cards.ts";
 import { NothingWaits } from "./NothingWaits.tsx";
 import { OneByOne } from "./OneByOne.tsx";
@@ -37,13 +46,21 @@ import {
 import { type Opens, useOpens } from "./use-opens.ts";
 import { type SiteAnswers, useSiteAnswers } from "./use-site-answers.ts";
 
-function headWords(t: TFunction, kind: TurnKind): { readonly head: string; readonly hint: string } {
+function headWords(t: TFunction, kind: TurnKind, rows: readonly WaitingJob[]) {
+  const many = rows.length;
+  // A job board, a portal or a frame is asked about in other words, on its own card.
+  const employers = rows.every(({ asked }) => asked?.kind === "site");
   const words = {
-    addresses: { head: t("turn.heads.addresses"), hint: t("turn.hints.addresses") },
+    addresses: {
+      head: employers
+        ? t("turn.heads.addresses", { count: many })
+        : t("turn.heads.sites", { count: many }),
+      hint: t("turn.hints.addresses"),
+    },
     changes: { head: t("turn.heads.changes"), hint: t("turn.hints.changes") },
     questions: { head: t("turn.heads.questions"), hint: t("turn.hints.questions") },
-    ready: { head: t("turn.heads.ready"), hint: t("turn.hints.ready") },
-    rest: { head: t("turn.heads.rest"), hint: t("turn.hints.rest") },
+    ready: { head: t("turn.heads.ready", { count: many }), hint: t("turn.hints.ready") },
+    rest: { head: t("turn.heads.rest", { count: many }), hint: t("turn.hints.rest") },
   };
   return words[kind];
 }
@@ -83,13 +100,10 @@ function HowMany({ many }: { readonly many: number }) {
   const { t } = useTranslation();
   const locale = useLocale();
   const { line, workingOn } = useFrameData();
-  const goesOn =
-    atWorkNow(line, workingOn) !== undefined ||
-    line?.entries.some(({ why }) => why !== "restart") === true;
   const waits = t("turn.waits", { count: many, n: count(many, locale) });
   return (
     <p className="text-body text-pretty">
-      {waits} {goesOn ? t("turn.goesOn") : null}
+      {waits} {goesOn(line, workingOn) ? t("turn.goesOn") : null}
     </p>
   );
 }
@@ -118,8 +132,8 @@ function Body({ place, waiting, answers, ticking, opens, state }: BodyProps) {
         <NothingWaits heading={heading} />
       </>
     );
-  const words = headWords(t, shown);
-  const common = { rows, opens, state };
+  const words = headWords(t, shown, rows);
+  const common = { rows, opens, state, answers };
   return (
     <>
       <HowMany many={waiting.length} />
@@ -130,7 +144,7 @@ function Body({ place, waiting, answers, ticking, opens, state }: BodyProps) {
         <p className="mt-1 text-body text-pretty text-ink-muted">{words.hint}</p>
       </div>
       {shown === "addresses" ? (
-        <Addresses {...common} answers={answers} ticking={ticking} />
+        <Addresses {...common} ticking={ticking} place={place} />
       ) : shown === "rest" ? (
         <OtherSteps rows={rows} />
       ) : (
@@ -140,36 +154,63 @@ function Body({ place, waiting, answers, ticking, opens, state }: BodyProps) {
   );
 }
 
+const rowIn = (list: HTMLElement | null, id: string | undefined) =>
+  [...(list?.querySelectorAll<HTMLElement>("[data-application]") ?? [])].find(
+    ({ dataset }) => dataset["application"] === id,
+  );
+
+/** Leads to the row of the address a notification told of, once for each press, as it is there. */
+function useSeen(
+  list: RefObject<HTMLElement | null>,
+  { see, ask }: { readonly see: string | undefined; readonly ask: string },
+) {
+  const seen = useRef<string>(undefined);
+  useEffect(() => {
+    if (see === undefined || seen.current === ask) return;
+    const row = rowIn(list.current, see);
+    if (row === undefined) return;
+    seen.current = ask;
+    row.scrollIntoView({ block: "nearest" });
+    row.focus({ preventScroll: true });
+  });
+}
+
 /**
  * Keeps the address whose page opened in sight in the narrower list, and gives the keys back to its
  * button once the page closed, as the button that closed it is gone by then.
  */
-function useAtAddress(beside: string | undefined) {
-  const list = useRef<HTMLDivElement>(null);
+function useAtAddress(list: RefObject<HTMLElement | null>, beside: string | undefined) {
   const before = useRef(beside);
   useEffect(() => {
     if (before.current === beside) return;
     const id = beside ?? before.current;
     before.current = beside;
-    const rows = list.current?.querySelectorAll<HTMLElement>("[data-application]") ?? [];
-    const row = [...rows].find(({ dataset }) => dataset["application"] === id);
+    const row = rowIn(list.current, id);
     row?.scrollIntoView({ block: "nearest" });
     if (beside === undefined && document.activeElement === document.body)
       row?.querySelector<HTMLElement>("[data-part=open-page]")?.focus({ preventScroll: true });
-  }, [beside]);
-  return list;
+  }, [list, beside]);
 }
 
-/** Closes the page of an address that asks no more, as its application goes on without it. */
-function useCloseAnswered(beside: string | undefined, waiting: readonly WaitingJob[] | undefined) {
+function useClosesPage() {
   const address = use(PageAddressContext);
+  return useCallback(() => address.go(`#${turnRoute("addresses")}`), [address]);
+}
+
+/**
+ * Closes the page of an address that asks no more, as its application goes on without it, and gives
+ * what closes it for the person.
+ */
+function useCloseAnswered(beside: string | undefined, waiting: readonly WaitingJob[] | undefined) {
+  const closes = useClosesPage();
   const gone =
     beside !== undefined &&
     waiting !== undefined &&
     !waiting.some(({ id, asked }) => id === beside && asked !== undefined);
   useEffect(() => {
-    if (gone) address.go(`#${turnRoute("addresses")}`);
-  }, [gone, address]);
+    if (gone) closes();
+  }, [gone, closes]);
+  return closes;
 }
 
 interface TurnScreenProps {
@@ -181,7 +222,6 @@ interface TurnScreenProps {
 export function TurnScreen({ route, place, state }: TurnScreenProps) {
   const { t } = useTranslation();
   const { base, listFailed, readAgain } = useFrameData();
-  const address = use(PageAddressContext);
   const listed = useWaitingNow();
   const ticking = useTicks();
   const answers = useSiteAnswers(ticking.drop);
@@ -189,26 +229,27 @@ export function TurnScreen({ route, place, state }: TurnScreenProps) {
   const { kept } = answers;
   const waiting = useMemo(() => listed && untilRead(listed, kept), [listed, kept]);
   const beside = place.kind === "addresses" ? place.id : undefined;
-  useCloseAnswered(beside, waiting);
+  const closes = useCloseAnswered(beside, waiting);
   const parent = { name: t("frame.applications"), href: `${base}applications` };
-  const list = useAtAddress(beside);
+  const list = useRef<HTMLDivElement>(null);
+  useAtAddress(list, beside);
+  useSeen(list, { see: place.see, ask: askOf(place, use(OpenedAgain)) });
   useMovedCards(list);
   const page = (
     <>
       <PageHeader title={t("turn.title")} parent={parent}>
         {beside === undefined ? null : (
-          <IconButton
-            icon={X}
-            name={t("turn.closePage")}
-            onClick={() => address.go(`#${turnRoute("addresses")}`)}
-          />
+          <Button size="small" icon={X} onClick={closes}>
+            {t("turn.closePage")}
+          </Button>
         )}
       </PageHeader>
       <div
         ref={list}
         data-part="your-turn"
         onClickCapture={onClickCapture}
-        className="relative min-h-0 flex-1 page-scroll overflow-y-auto"
+        // What the page scrolls to stays clear of the answer's line at its top.
+        className={`relative min-h-0 flex-1 page-scroll overflow-y-auto ${answers.said ? "scroll-pt-36" : ""}`}
       >
         <div className={`flex flex-col gap-4 ${beside ? "p-4" : "mx-auto max-w-4xl px-6 py-6"}`}>
           {listFailed === true && readAgain !== undefined ? (
@@ -224,7 +265,9 @@ export function TurnScreen({ route, place, state }: TurnScreenProps) {
     <AppFrame screen={route} current="applications" state={state}>
       {/* The one pane for both, so the list keeps its place and the focus as a page opens beside it. */}
       <AgentPane alone={beside === undefined}>{page}</AgentPane>
-      {beside === undefined ? null : <LiveBrowserPane settings={state.settings} beside={beside} />}
+      {beside === undefined ? null : (
+        <LiveBrowserPane settings={state.settings} beside={beside} onLastClosed={closes} />
+      )}
     </AppFrame>
   );
 }

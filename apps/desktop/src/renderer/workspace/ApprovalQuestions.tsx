@@ -1,11 +1,13 @@
 // The questions the agent's own setup asks before it goes on, as T3 Code's question panel draws
-// them (ComposerPendingUserInputPanel.tsx). The answers go to the agent, and nothing keeps them.
+// them (ComposerPendingUserInputPanel.tsx). The answers go to the agent, and only the page keeps them
+// until then (approval-draft.ts).
 import { ASK_ANSWER_MAX, type AskQuestion } from "@applycalm/harness-bridge/asks";
 import { Button, ContentText, TextField } from "@applycalm/ui";
 import { Send } from "lucide-react";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { WaitingApproval } from "../../shared/approvals.ts";
+import { useApprovalDraft } from "./approval-draft.ts";
 import { QuestionOptions } from "./QuestionOptions.tsx";
 import { useApprovalAnswer } from "./use-approval-answer.ts";
 
@@ -24,6 +26,8 @@ function Asked({ question, answer, onAnswer }: AskedProps) {
   const { header, options, other } = question;
   const details = new Map(options.map(({ label, description }) => [label, description]));
   const labels = [...details.keys()];
+  // What the person wrote before they left the card and came back.
+  const [wrote] = useState(() => (labels.includes(answer) ? "" : answer));
   return (
     <div className="mt-3 flex flex-col gap-2">
       {header.trim() === "" ? null : (
@@ -55,7 +59,7 @@ function Asked({ question, answer, onAnswer }: AskedProps) {
           key={picks}
           label={labels.length === 0 ? t("question.answer") : t("question.other")}
           detail={question.question}
-          defaultValue=""
+          defaultValue={picks === 0 ? wrote : ""}
           maxLength={ASK_ANSWER_MAX}
           onChange={onAnswer}
         />
@@ -72,8 +76,7 @@ interface ApprovalQuestionsProps {
 export function ApprovalQuestions({ waiting, questions }: ApprovalQuestionsProps) {
   const { t } = useTranslation();
   const { off, noYes, answer } = useApprovalAnswer(waiting);
-  // By place, as an id such as `constructor` would find what every object has.
-  const [answers, setAnswers] = useState<readonly string[]>(() => questions.map(() => ""));
+  const { answers, write } = useApprovalDraft(waiting, questions.length, off);
   const missing = answers.some((text) => text.trim() === "");
   return (
     <form
@@ -89,7 +92,7 @@ export function ApprovalQuestions({ waiting, questions }: ApprovalQuestionsProps
             key={index}
             question={question}
             answer={answers[index] ?? ""}
-            onAnswer={(text) => setAnswers((before) => before.with(index, text))}
+            onAnswer={(text) => write(index, text)}
           />
         ))}
         <div className="mt-4 flex flex-wrap gap-2">

@@ -33,6 +33,7 @@ import {
   jobShown,
   LUMEN,
   LUMEN_LATER,
+  MAPS,
   QUARRY,
   QUESTIONS,
   said,
@@ -95,7 +96,7 @@ async function countsAre(page: Page, expected: Awaited<ReturnType<typeof counts>
 }
 
 /** From the sidebar's count and from the list, both ways lead to the page of all that waits. */
-async function waysIn({ page, say, shot }: Way) {
+async function waysIn({ page, say, language, shot }: Way) {
   await goTo(page, "#applications");
   const see = page.locator("main").getByRole("link", { name: say("turn.see"), exact: true });
   await shown(see, { timeout: STEP_MS });
@@ -103,9 +104,8 @@ async function waysIn({ page, say, shot }: Way) {
   assert.equal(await see.getAttribute("href"), "#applications/turn");
   await shot("applications");
   await signOf(page, say, "applications").click();
-  await shown(turnPage(page).getByRole("heading", { name: say("turn.heads.addresses") }), {
-    timeout: STEP_MS,
-  });
+  const head = say(`turn.heads.addresses_${new Intl.PluralRules(language).select(5)}`);
+  await shown(turnPage(page).getByRole("heading", { name: head }), { timeout: STEP_MS });
   // The ready form comes from the agent's own run, and the rest were there before.
   await countsAre(page, { addresses: 5, changes: 1, questions: 2, ready: 1, rest: 1 });
 }
@@ -119,6 +119,7 @@ async function standsApart({ page, say, ids }: Way) {
   assert.ok(await button(page, say("turn.confirmNone")).isDisabled());
   assert.equal(await closely.locator("[data-part=address]").count(), 2);
   const doubtful = closely.locator(`[data-application="${ids.tallbird}"]`);
+  await shown(doubtful.getByText(say("turn.doubts.refused"), { exact: true }));
   await shown(doubtful.getByText(say("turn.doubts.notLinked"), { exact: true }));
   const name = say("turn.doubts.noName", { company: isolated(TALLBIRD.company) });
   await shown(doubtful.getByText(name, { exact: true }));
@@ -159,6 +160,7 @@ async function opensBeside({ app, page, say, ids, shot }: Way) {
   await shown(tabs.locator("[aria-current]").first(), { timeout: STEP_MS });
   const box = addressOf(page, ids.local).getByRole("checkbox");
   assert.equal(await box.getAttribute("aria-checked"), "true");
+  assert.equal(await turnPage(page).locator("[aria-current=true][data-part=address]").count(), 1);
   await shot("addresses-page");
   await page.getByRole("button", { name: say("turn.closePage"), exact: true }).click();
   await shown(page.locator("[data-part=browser]"), { state: "detached" });
@@ -190,15 +192,15 @@ async function confirmsTwo(way: Way) {
   await shot("addresses-narrow");
   await setPageSize(page, USUAL);
   await press.click();
-  const plural = new Intl.PluralRules(language).select(2);
-  const n = new Intl.NumberFormat(language).format(2);
-  await shown(said(page).getByText(say(`turn.said.yes_${plural}`, { n }), { exact: true }), {
-    timeout: STEP_MS,
-  });
+  // The agent goes on with the first, and the second waits for it.
+  const n = new Intl.NumberFormat(language).format(1);
+  for (const words of ["turn.said.yes_one", "turn.said.yesWaits_one"])
+    await shown(said(page).getByText(say(words, { n }), { exact: true }), { timeout: STEP_MS });
   for (const id of [ids.orchard, ids.local]) {
     await shown(addressOf(page, id), { state: "detached", timeout: STEP_MS });
     assert.deepEqual(await answersOf(page, id), [true]);
   }
+  await shot("addresses-said");
   await countsAre(page, { addresses: 3, changes: 1, questions: 2, ready: 1, rest: 1 });
 }
 
@@ -228,6 +230,8 @@ async function approvesCv({ page, say, ids, shot }: Way) {
   await button(page, say("turn.said.dismiss")).click();
   await shot("changes");
   await job.getByRole("button", { name: say("workspace.approveCv"), exact: true }).click();
+  const approved = say("turn.said.approved", { name: isolated(MAPS.company) });
+  await shown(said(page).getByText(approved, { exact: true }), { timeout: STEP_MS });
 }
 
 /** Next leads to the second question, and after its answer the first one is there again. */
@@ -247,6 +251,8 @@ async function answersBoth({ page, say, shot }: Way) {
     await job.getByRole("textbox", { name: say("question.answer") }).fill(answer);
     await job.getByRole("button", { name: say("question.send"), exact: true }).click();
     await shown(job.getByText(question), { state: "detached", timeout: STEP_MS });
+    const name = isolated(question === first ? HARBOUR.company : QUARRY.company);
+    await shown(said(page).getByText(say("turn.said.answered", { name }), { exact: true }));
   }
 }
 

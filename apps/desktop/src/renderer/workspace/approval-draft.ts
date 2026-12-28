@@ -1,0 +1,36 @@
+// The person's answers in a request of the agent's own, kept per application and request in the page
+// (kept.ts) until they are sent.
+import { useEffect, useRef } from "react";
+import { keptStore, useDraftKey, useKept } from "./kept.ts";
+import type { WaitingApproval } from "../../shared/approvals.ts";
+
+const NONE: readonly string[] = [];
+const drafts = keptStore(NONE, (answers) => answers.every((text) => text === ""));
+
+/**
+ * The answers to the `many` questions of a request, by place, as the person left them. They go once
+ * the card does with its answer `sent`. One that could not be sent turns the card on again.
+ */
+export function useApprovalDraft(
+  { run, number }: Pick<WaitingApproval, "run" | "number">,
+  many: number,
+  sent: boolean,
+) {
+  const owner = useDraftKey();
+  const [kept, change] = useKept(drafts, `${owner}/${run}:${number}`);
+  const left = useRef(false);
+  useEffect(() => {
+    left.current = sent;
+  }, [sent]);
+  useEffect(
+    () => () => {
+      if (left.current) change(() => NONE);
+    },
+    [change],
+  );
+  // By place, as an id such as `constructor` would find what every object has.
+  const answers = Array.from({ length: many }, (_, index) => kept[index] ?? "");
+  const write = (index: number, text: string) =>
+    change((now) => Array.from({ length: many }, (_, at) => (at === index ? text : now[at]) ?? ""));
+  return { answers, write };
+}

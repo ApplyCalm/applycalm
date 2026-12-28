@@ -11,6 +11,8 @@ import { ROW } from "./PointBar.tsx";
 interface FieldOptions {
   /** The tabs. What the person types in one stays out of another. */
   readonly tabs: Pick<TabState, "tabs" | "shown"> | undefined;
+  /** The application beside whose list the pane stands. What was typed for one is none of another's. */
+  readonly beside?: string | undefined;
   /** The tab's address, which the field shows until the person types. */
   readonly shown: string;
   readonly onTrouble: () => void;
@@ -27,18 +29,21 @@ interface AddressField {
 }
 
 /** The address the person types, kept as `address-draft.ts` says. */
-export function useAddressField({ tabs, shown, onTrouble, onAnswer }: FieldOptions): AddressField {
+export function useAddressField(options: FieldOptions): AddressField {
+  const { tabs, beside, shown, onTrouble, onAnswer } = options;
   const tab = tabs?.tabs[tabs.shown]?.id;
   const [draft, setDraft] = useState(NO_DRAFT);
   const [refused, setRefused] = useState(false);
   const [lastShown, setLastShown] = useState(shown);
   const [lastTab, setLastTab] = useState(tab);
+  const [lastBeside, setLastBeside] = useState(beside);
   // The first tab can come while the person types its address. The plus can bring the second with it.
   const came = lastTab === undefined && tabs?.shown === 0;
   const another = tab !== lastTab && tab !== undefined && !came;
   if (tab !== lastTab) setLastTab(tab);
+  if (beside !== lastBeside) setLastBeside(beside);
   if (shown !== lastShown) setLastShown(shown);
-  if (another) {
+  if (another || beside !== lastBeside) {
     setDraft(NO_DRAFT);
     setRefused(false);
   } else if (shown !== lastShown) setDraft(tabMoved(draft));

@@ -18,6 +18,7 @@ export function Doubts({ row }: { readonly row: AddressJob }) {
   const { t } = useTranslation();
   const words: Record<AddressDoubt, string> = {
     takenBack: t("turn.doubts.takenBack"),
+    refused: t("turn.doubts.refused"),
     found: t("turn.doubts.found"),
     notLinked: t("turn.doubts.notLinked"),
     notKnown: t("turn.doubts.notKnown"),
@@ -43,6 +44,8 @@ interface AddressRowProps {
   readonly tick?: { readonly on: boolean; readonly turn: () => void } | undefined;
   /** The person ticked another address of this application before. */
   readonly changed: boolean;
+  /** Its page is open beside the list, or a notification led to it. */
+  readonly on: "page" | "seen" | undefined;
   /** The answer to an earlier press is on its way. */
   readonly busy: boolean;
   readonly open: () => Promise<boolean>;
@@ -115,7 +118,7 @@ const BESIDE = "flex flex-col gap-3 @2xl:flex-row @2xl:items-center @2xl:gap-4";
  * them under each other, clear of the tick's box.
  */
 export function AddressRow(props: AddressRowProps) {
-  const { row, tick, changed, busy, open, answers, children } = props;
+  const { row, tick, changed, on, busy, open, answers, children } = props;
   const [job, host] = [useId(), useId()];
   const inset = tick === undefined ? "" : "ps-6 @2xl:ps-0";
   const actions = (
@@ -131,13 +134,15 @@ export function AddressRow(props: AddressRowProps) {
       data-part="address"
       data-application={row.id}
       data-kept={row.asked.at}
-      className="flex flex-col gap-3"
+      aria-current={on === "page" ? "true" : undefined}
+      tabIndex={-1}
+      className={`flex flex-col gap-3 outline-none ${on === undefined ? "" : "bg-lit"}`}
     >
       <div className={BESIDE}>
         <div className="min-w-0 @2xl:flex-1">
           <Whose {...{ row, tick, busy, job, host }} />
         </div>
-        <div className={`min-w-0 @2xl:flex-1 ${inset}`}>
+        <div className={`min-w-0 @2xl:flex-2 ${inset}`}>
           <Where {...{ row, changed, host }} />
         </div>
         {children === undefined ? actions : null}

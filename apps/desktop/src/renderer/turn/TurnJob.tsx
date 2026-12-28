@@ -1,7 +1,8 @@
 // One application on Your turn, with the card of its Workspace that waits and what that card can do
 // there. It has no message box, so whatever needs more leads to the application.
-import { AppWindow } from "lucide-react";
-import { useId, useMemo } from "react";
+import { Icon } from "@applycalm/ui";
+import { AppWindow, LoaderCircle } from "lucide-react";
+import { useCallback, useId, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { useOpenDialogs, DialogOpenContext } from "../frame/covered.ts";
 import type { TurnKind, WaitingJob } from "../frame/waiting-now.ts";
@@ -9,7 +10,7 @@ import type { Application, FeedItem } from "../preview/model.ts";
 import type { SettingsState } from "../use-settings.ts";
 import { ApprovalCard } from "../workspace/ApprovalCard.tsx";
 import { AttachmentPreview } from "../workspace/AttachmentPreview.tsx";
-import { ReadyCard } from "../workspace/Cards.tsx";
+import { CARD, ReadyCard } from "../workspace/Cards.tsx";
 import { Comparing } from "../workspace/CompareCvs.tsx";
 import { CvChanges } from "../workspace/CvChanges.tsx";
 import { CvKeepContext, useCvKeepOf } from "../workspace/cv-keep.ts";
@@ -25,6 +26,7 @@ import { TwoModelsContext, useTwoModels } from "../workspace/two-models.ts";
 import { WaitingNow, waitingNow } from "../workspace/use-approval-answer.ts";
 import { useAttachmentDialogs } from "../workspace/use-attachment-dialogs.ts";
 import type { Opens } from "./use-opens.ts";
+import type { SiteAnswers } from "./use-site-answers.ts";
 import { cardsOf } from "./waiting-cards.ts";
 
 interface TurnJobProps {
@@ -32,6 +34,9 @@ interface TurnJobProps {
   readonly kind: Exclude<TurnKind, "rest">;
   readonly state: SettingsState;
   readonly opens: Opens;
+  readonly answers: Pick<SiteAnswers, "onCard" | "note">;
+  /** Its page is open beside the list. */
+  readonly open?: boolean;
 }
 
 function Card({ item }: { readonly item: FeedItem }) {
@@ -44,17 +49,37 @@ function Card({ item }: { readonly item: FeedItem }) {
   return item.kind === "ready" ? <ReadyCard item={item} /> : null;
 }
 
+type On = Pick<TurnJobProps, "row" | "opens" | "answers">;
+
+/** The answers of the cards, each with a line that says it was kept, as its card goes at once. */
+function answersOn(
+  { answerQuestion, answerChoice, answerApproval }: RunActions,
+  { row, answers }: On,
+) {
+  const said = () => answers.note(row, "answered");
+  return {
+    answerSite: (answer) => answers.onCard(row, answer),
+    answerQuestion: async (...given) => {
+      const refused = await answerQuestion(...given);
+      if (refused === undefined) said();
+      return refused;
+    },
+    answerChoice: (...given) => answerChoice(...given).then(said),
+    ...(answerApproval && { answerApproval: (given) => answerApproval(given).then(said) }),
+  } satisfies Partial<RunActions>;
+}
+
 /**
  * The card's actions, where a form opens in the Workspace: the person reads and submits it there,
  * beside all the agent did.
  */
-function onTurn(
-  actions: RunActions,
-  { row, opens }: Pick<TurnJobProps, "row" | "opens">,
-): RunActions {
+function onTurn(actions: RunActions, on: On): RunActions {
+  const { row, opens } = on;
   return {
     ...actions,
-    openAskedSite: () => opens.address(row),
+    ...answersOn(actions, on),
+    away: true,
+    openAskedSite: (card) => opens.address({ application: row.id, ...card }),
     reviewForm: async () => {
       opens.form(row);
       // The Workspace shows the form's tab as it opens, and has this button for a tab that is gone.
@@ -71,6 +96,25 @@ function onTurn(
 /** An application that can't be read has no card, and its row may still be due. */
 const UNREAD = { due: true, cards: [] };
 
+/** What tells a card from the others of its application. Two can come within the same moment. */
+function cardKey(item: FeedItem): string {
+  if (item.kind === "question" && item.number !== undefined) return `question ${item.number}`;
+  if (item.kind === "approval" && item.waiting !== undefined)
+    return `approval ${item.waiting.run}:${item.waiting.number}`;
+  return `${item.kind} ${item.at.toISOString()}`;
+}
+
+/** In the card's place while the application is read. */
+function Reading() {
+  const { t } = useTranslation();
+  return (
+    <p role="status" className={`${CARD} flex items-center gap-2 text-body text-ink-muted`}>
+      <Icon icon={LoaderCircle} className="animate-spin text-link motion-reduce:animate-none" />
+      {t("turn.reading")}
+    </p>
+  );
+}
+
 interface CardsProps extends Pick<TurnJobProps, "row" | "kind"> {
   readonly application: Application | undefined;
   readonly failed: boolean;
@@ -78,7 +122,7 @@ interface CardsProps extends Pick<TurnJobProps, "row" | "kind"> {
 
 function Cards({ row, kind, application, failed }: CardsProps) {
   const { t } = useTranslation();
-  if (application === undefined && !failed) return null;
+  if (application === undefined && !failed) return <Reading />;
   const { due, cards } = failed || application === undefined ? UNREAD : cardsOf(application, kind);
   if (cards.length === 0)
     return !due ? null : (
@@ -89,7 +133,7 @@ function Cards({ row, kind, application, failed }: CardsProps) {
   return (
     <WaitingNow value={waitingNow(cards)}>
       {cards.map((item) => (
-        <div key={`${row.id} ${item.kind} ${item.at.toISOString()}`} data-kept="">
+        <div key={`${row.id} ${cardKey(item)}`} data-kept="">
           <Card item={item} />
         </div>
       ))}
@@ -115,7 +159,7 @@ function Whose({ row, id }: { readonly row: WaitingJob; readonly id: string }) {
   );
 }
 
-export function TurnJob({ row, kind, state, opens }: TurnJobProps) {
+export function TurnJob({ row, kind, state, opens, answers, open = false }: TurnJobProps) {
   const { id } = row;
   const heading = useId();
   const job = useJob(id, state.settings);
@@ -125,9 +169,11 @@ export function TurnJob({ row, kind, state, opens }: TurnJobProps) {
   const dialogs = useOpenDialogs();
   const twoModels = useTwoModels(view, state.settings);
   const live = useRunActionsFor(id, view, false, { attach, off, open: preview.open });
-  const actions = useMemo(() => onTurn(live, { row, opens }), [live, row, opens]);
+  const actions = useMemo(() => onTurn(live, { row, opens, answers }), [live, row, opens, answers]);
   const review = useMemo(() => reviewOf(view), [view]);
-  const keep = useCvKeepOf(id, review, reload);
+  const { note } = answers;
+  const approved = useCallback(() => note(row, "approved"), [note, row]);
+  const keep = useCvKeepOf(id, review, reload, approved);
   return (
     <RunActionsContext value={actions}>
       <CvKeepContext value={keep}>
@@ -137,10 +183,12 @@ export function TurnJob({ row, kind, state, opens }: TurnJobProps) {
               <Comparing key={id} application={id}>
                 <article
                   aria-labelledby={heading}
+                  aria-current={open ? "true" : undefined}
+                  tabIndex={-1}
                   data-part="turn-job"
                   data-application={id}
                   data-kept=""
-                  className="flex flex-col gap-3"
+                  className={`flex flex-col gap-3 rounded-card outline-none ${open ? "bg-lit ring-8 ring-lit" : ""}`}
                 >
                   <Whose row={row} id={heading} />
                   <Cards {...{ row, kind, application }} failed={activity !== undefined} />

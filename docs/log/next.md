@@ -932,3 +932,13 @@ The numbers from 1006 to 1009 are left for other branches.
 1012. Mark the agent's tab in the strip, so the person sees which one it works in without reading the driving mark (`Tabs` in `BrowserPane.tsx`).
 1013. Show that a full strip of tabs goes on past its edge, with a fade or arrows (`Tabs` in `BrowserPane.tsx`).
 1014. Keep room for the message under a button of an empty browser tab, so the button stays where it is as the message comes (`EmptyPane.tsx`).
+
+The numbers from 1015 to 1059 are left for other branches.
+
+1060. Follow a job board's redirect link to the employer when the page asks whether the job led there. Real boards link to a page of their own that sends on, so an employer's address stands among the doubtful ones now (`asked-link.ts`, `led-hosts.ts`). First of the lines up to 1066.
+1061. Say how many pages away from the job's own link still counts as a page of the job. Any page the agent read counts now (`asked-link.ts`).
+1062. Keep the hosts the job's pages led to over a restart. A card asked after it misses those read before (`led-hosts.ts`).
+1063. Say at the row of an address that its page failed to load after it opened. Only the browser pane says so now (`use-opens.ts`).
+1064. Line up the buttons of a doubtful address in Arabic with those of the other addresses, on one grid (`AddressRow.tsx`).
+1065. Say the title of an application once on Your turn. A CV card and a ready card have it three times (`TurnJob.tsx`).
+1066. Lead back to Your turn after a sign-in or another step in the application, and keep the ticks of the addresses when the person leaves the page (`TurnScreen.tsx`).
