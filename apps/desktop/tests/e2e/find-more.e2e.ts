@@ -274,8 +274,8 @@ for (const language of ["en", "ar"] as const)
       await shown(notice, { timeout: STEP_MS });
       await shown(main(page).getByText(say("findJobs.look.finishing"), EXACT));
       await shown(main(page).getByText(say("findJobs.state.onceSorted"), EXACT));
-      // It offers no press that can't be taken yet.
-      assert.equal(await button(page, say("findJobs.here.comparing")).count(), 0);
+      // The browser's bar says that the jobs are compared, and offers no press before that is done.
+      assert.ok(await button(page, say("findJobs.here.comparing")).isDisabled());
       assert.equal(await inNotice(way, "taken").getByRole("button").count(), 0);
       await picture("at-once");
       writeFileSync(end, "");
