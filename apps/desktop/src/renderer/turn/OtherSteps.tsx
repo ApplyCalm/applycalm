@@ -16,6 +16,7 @@ export function OtherSteps({ rows }: { readonly rows: readonly WaitingJob[] }) {
         <li
           key={row.id}
           data-application={row.id}
+          data-kept=""
           className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3 first:pt-0 last:pb-0"
         >
           <CompanyInitial company={row.company} />

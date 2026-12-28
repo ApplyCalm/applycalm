@@ -1,10 +1,9 @@
 // One application on Your turn, with the card of its Workspace that waits and what that card can do
 // there. It has no message box, so whatever needs more leads to the application.
 import { AppWindow } from "lucide-react";
-import { type MouseEvent, use, useId, useMemo, useRef } from "react";
+import { useId, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { useOpenDialogs, DialogOpenContext } from "../frame/covered.ts";
-import { type PageAddress, PageAddressContext } from "../frame/page-address.ts";
 import type { TurnKind, WaitingJob } from "../frame/waiting-now.ts";
 import type { Application, FeedItem } from "../preview/model.ts";
 import type { SettingsState } from "../use-settings.ts";
@@ -21,19 +20,18 @@ import { EmailDraftCard, PackCard } from "../workspace/PackCards.tsx";
 import { PageLink } from "../workspace/PageLink.tsx";
 import { QuestionCard } from "../workspace/QuestionCard.tsx";
 import { type RunActions, RunActionsContext } from "../workspace/run-actions.ts";
-import { keepClear } from "../workspace/second-click.ts";
 import { SiteCard } from "../workspace/SiteCard.tsx";
 import { TwoModelsContext, useTwoModels } from "../workspace/two-models.ts";
 import { WaitingNow, waitingNow } from "../workspace/use-approval-answer.ts";
 import { useAttachmentDialogs } from "../workspace/use-attachment-dialogs.ts";
+import type { Opens } from "./use-opens.ts";
 import { cardsOf } from "./waiting-cards.ts";
 
 interface TurnJobProps {
   readonly row: WaitingJob;
   readonly kind: Exclude<TurnKind, "rest">;
   readonly state: SettingsState;
-  /** Opens the page of its address beside the list. */
-  readonly open: (row: WaitingJob) => Promise<boolean>;
+  readonly opens: Opens;
 }
 
 function Card({ item }: { readonly item: FeedItem }) {
@@ -52,21 +50,19 @@ function Card({ item }: { readonly item: FeedItem }) {
  */
 function onTurn(
   actions: RunActions,
-  { row, open }: Pick<TurnJobProps, "row" | "open">,
-  address: PageAddress,
+  { row, opens }: Pick<TurnJobProps, "row" | "opens">,
 ): RunActions {
-  const toForm = () => address.go(`#workspace/${row.id}`);
   return {
     ...actions,
-    openAskedSite: () => open(row),
+    openAskedSite: () => opens.address(row),
     reviewForm: async () => {
-      toForm();
+      opens.form(row);
       // The Workspace shows the form's tab as it opens, and has this button for a tab that is gone.
       await actions.reviewForm();
       return true;
     },
     openForm: () => {
-      toForm();
+      opens.form(row);
       return actions.openForm();
     },
   };
@@ -93,7 +89,9 @@ function Cards({ row, kind, application, failed }: CardsProps) {
   return (
     <WaitingNow value={waitingNow(cards)}>
       {cards.map((item) => (
-        <Card key={`${row.id} ${item.kind} ${item.at.toISOString()}`} item={item} />
+        <div key={`${row.id} ${item.kind} ${item.at.toISOString()}`} data-kept="">
+          <Card item={item} />
+        </div>
       ))}
     </WaitingNow>
   );
@@ -117,31 +115,7 @@ function Whose({ row, id }: { readonly row: WaitingJob; readonly id: string }) {
   );
 }
 
-/**
- * The actions of an address's card, whose place the next address takes with its answer: the second
- * click of a double click must not answer for that one unread.
- */
-function useOwnYes(actions: RunActions) {
-  const pressed = useRef<DOMRect>(undefined);
-  const own = useMemo(
-    () => ({
-      ...actions,
-      answerSite: (answer: Parameters<RunActions["answerSite"]>[0]) => {
-        if (pressed.current !== undefined) keepClear(pressed.current);
-        actions.answerSite(answer);
-      },
-    }),
-    [actions],
-  );
-  const onClickCapture = ({ detail, target }: MouseEvent) => {
-    const button = target instanceof Element ? target.closest("button") : null;
-    // A key's press counts no clicks, and comes from no place on the page.
-    pressed.current = detail === 0 ? undefined : button?.getBoundingClientRect();
-  };
-  return { own, onClickCapture };
-}
-
-export function TurnJob({ row, kind, state, open }: TurnJobProps) {
+export function TurnJob({ row, kind, state, opens }: TurnJobProps) {
   const { id } = row;
   const heading = useId();
   const job = useJob(id, state.settings);
@@ -151,13 +125,11 @@ export function TurnJob({ row, kind, state, open }: TurnJobProps) {
   const dialogs = useOpenDialogs();
   const twoModels = useTwoModels(view, state.settings);
   const live = useRunActionsFor(id, view, false, { attach, off, open: preview.open });
-  const address = use(PageAddressContext);
-  const actions = useMemo(() => onTurn(live, { row, open }, address), [live, row, open, address]);
-  const { own, onClickCapture } = useOwnYes(actions);
+  const actions = useMemo(() => onTurn(live, { row, opens }), [live, row, opens]);
   const review = useMemo(() => reviewOf(view), [view]);
   const keep = useCvKeepOf(id, review, reload);
   return (
-    <RunActionsContext value={own}>
+    <RunActionsContext value={actions}>
       <CvKeepContext value={keep}>
         <DraftOwnerContext value={id}>
           <DialogOpenContext value={dialogs.opens}>
@@ -167,7 +139,7 @@ export function TurnJob({ row, kind, state, open }: TurnJobProps) {
                   aria-labelledby={heading}
                   data-part="turn-job"
                   data-application={id}
-                  onClickCapture={onClickCapture}
+                  data-kept=""
                   className="flex flex-col gap-3"
                 >
                   <Whose row={row} id={heading} />

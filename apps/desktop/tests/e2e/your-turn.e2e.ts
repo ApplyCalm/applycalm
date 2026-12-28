@@ -8,6 +8,7 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import type { Page } from "playwright-core";
+import { HOLD_MS } from "../../src/renderer/workspace/more-menu.ts";
 import { startFormServer } from "../forms/server.ts";
 import {
   LIMIT,
@@ -43,6 +44,7 @@ import {
   turnPage,
 } from "./turn-steps.ts";
 import { until } from "./until.ts";
+import { awayAfter, PAGE_THERE } from "./waits.ts";
 
 const neverInFront = watchFront();
 const forms = await startFormServer();
@@ -203,34 +205,15 @@ async function confirmsTwo(way: Way) {
 const yesTo = (page: Page, say: Say, id: number) =>
   addressOf(page, id).getByRole("button", { name: say("site.confirm"), exact: true });
 
-/** The second click of a double click lands on the next doubtful address, which it must not confirm. */
-async function clicksTwice({ page, say, ids }: Way) {
-  // From its top the list has nowhere to scroll as it gets shorter.
-  await turnPage(page).evaluate((list) => list.scrollTo(0, 0));
-  const box = await yesTo(page, say, ids.tallbird).boundingBox();
-  assert.ok(box);
-  // Where both buttons are, as the rows differ by a line at most.
-  const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-  await page.mouse.click(at.x, at.y);
-  await shown(addressOf(page, ids.tallbird), { state: "detached", timeout: STEP_MS });
-  const under = await yesTo(page, say, ids.seagull).evaluate(
-    (yes, { x, y }) => yes.contains(document.elementFromPoint(x, y)),
-    at,
-  );
-  assert.ok(under, "the next yes came up under the pointer");
-  await page.mouse.click(at.x, at.y, { clickCount: 2 });
-  await page.mouse.move(0, 0);
-  // An answer kept from that click would leave this no with nothing to say no to.
-  const no = addressOf(page, ids.seagull).getByRole("button", { name: say("site.reject") });
-  await no.click();
-  await shown(addressOf(page, ids.seagull), { state: "detached", timeout: STEP_MS });
-  assert.deepEqual(await answersOf(page, ids.seagull), [false]);
-}
-
 /** The doubtful ones take their own answers, the changed one a no, and the next kind comes by itself. */
 async function endsAddresses(way: Way) {
   const { page, say, ids } = way;
-  await clicksTwice(way);
+  await yesTo(page, say, ids.tallbird).click();
+  await shown(addressOf(page, ids.tallbird), { state: "detached", timeout: STEP_MS });
+  const seagull = addressOf(page, ids.seagull);
+  await seagull.getByRole("button", { name: say("site.reject"), exact: true }).click();
+  await shown(seagull, { state: "detached", timeout: STEP_MS });
+  assert.deepEqual(await answersOf(page, ids.seagull), [false]);
   const other = addressOf(page, ids.lumen);
   await other.getByRole("button", { name: say("site.reject"), exact: true }).click();
   const no = say("turn.said.no", { name: isolated(LUMEN.company) });
@@ -277,7 +260,8 @@ async function submitsForm({ app, page, say, shot, sent }: Way, ready: string) {
   await shown(review, { timeout: STEP_MS });
   await shot("ready");
   assert.equal(submits(), sent, "nothing was sent before the person's own press");
-  await review.click();
+  const away = await awayAfter(page, () => review.click(), PAGE_THERE);
+  assert.ok(away >= HOLD_MS - 1, `The form was under the pointer after ${away} ms`);
   await until("the application of the form", () => shownId(page) === ready || undefined);
   await tabPage(app, FORM).getByRole("button", { name: "Submit application" }).click();
   const next = page
