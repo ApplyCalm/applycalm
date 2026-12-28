@@ -36,7 +36,10 @@ export function JobForm({ route, state, opened, job, save, removing }: JobFormPr
         removing={removing}
         id={job.id}
         label={t("job.remove")}
-        title={t("remove.jobTitle", { role: isolated(job.role), company: isolated(job.company) })}
+        title={t("remove.jobTitle", {
+          role: isolated(removing.called.name),
+          company: isolated(removing.called.company),
+        })}
         entries={removing.entries}
       />
     );

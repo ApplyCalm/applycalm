@@ -275,6 +275,8 @@ void test(
       const gone = await shown(({ end }) => end === "gone");
       assert.deepEqual(gone.anew, { kind: "job", id: null });
       form.startAnew();
+      // The person types on while the computer is asked.
+      types(form, { company: "Hill Club" });
       await answers(guest, ["getProfile", 1], { ...PROFILE, jobs: [] });
       const now = await shown(({ old }) => !old);
       assert.deepEqual([now.end, now.draft?.fields["role"]], [undefined, "Lead"]);
@@ -282,7 +284,7 @@ void test(
       const { input } = await callTo(guest, "saveJob", 2);
       assert.deepEqual(input, {
         jobId: null,
-        company: "Sample Geo",
+        company: "Hill Club",
         role: "Lead",
         from: "2021",
         to: null,

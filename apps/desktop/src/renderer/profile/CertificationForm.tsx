@@ -45,7 +45,7 @@ export function CertificationForm({
         removing={removing}
         id={certification.id}
         label={t("certification.remove")}
-        title={t("remove.title", { name: isolated(certification.name) })}
+        title={t("remove.title", { name: isolated(removing.called.name) })}
       />
     );
   return (

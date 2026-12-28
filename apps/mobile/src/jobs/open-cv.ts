@@ -167,9 +167,11 @@ export class OpenCv {
   /** The person has read what was said about their last press. */
   readonly heard = (): void => this.#show({ told: undefined });
 
-  /** Opens the form on the CV as it is on show. */
+  /** Opens the form on the CV as it is on show. One with unsaved words goes on, as when the person came
+   * here by My profile from that very form. */
   readonly edit = (): void => {
-    const { cv } = this.#shown;
+    const { cv, draft } = this.#shown;
+    if (draft !== undefined && isChanged(draft)) return;
     if (cv !== undefined) this.#show({ draft: draftOf(cv), told: undefined });
   };
 

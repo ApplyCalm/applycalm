@@ -36,7 +36,7 @@ import {
   parsePictureAddress,
   parsePicturesAnswer,
 } from "../shared/job-pictures.ts";
-import { parseMarkedProfile, parseProfileChange, parseProfileView } from "../shared/profile.ts";
+import { parseMarkedProfile, parseProfileChange } from "../shared/profile.ts";
 import { parseRecord } from "../shared/record.ts";
 import {
   parseCliCatalog,
@@ -146,7 +146,7 @@ const bridge: ApplyCalmBridge & FollowUpBridge & ScoutBridge = {
   savePreferences: async (input) =>
     parseProfileChange(await ipcRenderer.invoke(CHANNELS.savePreferences, input)),
   saveSetupFacts: async (input) =>
-    parseProfileView(await ipcRenderer.invoke(CHANNELS.saveSetupFacts, input)),
+    parseProfileChange(await ipcRenderer.invoke(CHANNELS.saveSetupFacts, input)),
   saveJob: async (input) => parseProfileChange(await ipcRenderer.invoke(CHANNELS.saveJob, input)),
   saveEntry: async (input) =>
     parseProfileChange(await ipcRenderer.invoke(CHANNELS.saveEntry, input)),

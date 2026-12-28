@@ -15,6 +15,8 @@ export interface Removing {
   readonly remove: Remove;
   /** Each CV and the rows it shows, so the dialog can name the CVs that lose a row. */
   readonly cvs: readonly CvUse[];
+  /** What the row is called now, with the company of a job. */
+  readonly called: { readonly name: string; readonly company: string };
   /** The entries under the row now, when it is a job. */
   readonly entries: Named;
   /** The address asks for the dialog to be open, as a preview page draws it. */

@@ -2,6 +2,7 @@ import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import CircleAlert from "lucide-react-native/icons/circle-alert";
 import CircleCheck from "lucide-react-native/icons/circle-check";
 import MonitorUp from "lucide-react-native/icons/monitor-up";
+import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { isolated, joined } from "../isolated.ts";
 import { Banner } from "../parts/Banner.tsx";
@@ -24,51 +25,50 @@ import { isOutdated, OldBanner, OutdatedBanner } from "./Unreached.tsx";
 
 interface DoneProps {
   readonly told: FormDone;
-  /** Opens one CV, or the list of them. */
-  readonly onCvs: (id: string | undefined) => void;
+  readonly onCv: (id: string) => void;
 }
 
+/** How many CVs the line has buttons for. It names them all. */
+const MOST_CVS = 3;
+
 /** What a form did, and which CVs send ApplyCalm's PDF from then on, with the way to them. */
-function Done({ told: { how, stopped }, onCvs }: DoneProps) {
+function Done({ told: { how, stopped }, onCv }: DoneProps) {
   const { t } = useTranslation();
   const language = useLanguage();
-  const [cv, ...others] = stopped;
   const text = how === "saved" ? t("cvs.told.saved") : t("profile.told.removed");
   const names = joined(
     stopped.map(({ name }) => name),
     language,
   );
-  const one = others.length === 0 ? cv : undefined;
   return (
     <Banner
       icon={CircleCheck}
       tone="success"
-      text={cv === undefined ? text : `${text} ${t("profile.told.stopped", { names })}`}
+      text={stopped.length === 0 ? text : `${text} ${t("profile.told.stopped", { names })}`}
       onClose={myProfile.heard}
     >
-      {cv === undefined ? null : (
+      {stopped.slice(0, MOST_CVS).map(({ id, name }) => (
         <Button
-          label={
-            one === undefined ? t("cvs.back") : t("profile.openCv", { name: isolated(one.name) })
-          }
-          onPress={() => onCvs(one?.id)}
+          key={id}
+          label={t("profile.openCv", { name: isolated(name) })}
+          onPress={() => onCv(id)}
         />
-      )}
+      ))}
     </Banner>
   );
 }
 
-interface PinnedProps extends Pick<DoneProps, "onCvs"> {
+interface PinnedProps extends Pick<DoneProps, "onCv"> {
   readonly now: ProfileShown;
 }
 
 /** What a form did, and why the profile on show may be old. */
-function Pinned({ now: { profile, trouble, told }, onCvs }: PinnedProps) {
+function Pinned({ now: { profile, trouble, told }, onCv }: PinnedProps) {
   const { t } = useTranslation();
   const view = useLink();
   const connection = view.state === "paired" ? view.connection : "away";
   const closed = useHeld(connection !== "open", QUIET_MS);
-  const done = told === undefined ? null : <Done {...{ told, onCvs }} />;
+  const done = told === undefined ? null : <Done {...{ told, onCv }} />;
   if (profile === undefined) return done;
   if (isOutdated(connection)) return <OutdatedBanner app={connection} />;
   const tooOld = trouble === "updateComputer";
@@ -94,11 +94,9 @@ export function Profile({ navigation }: NativeStackScreenProps<Screens, "profile
   const { t } = useTranslation();
   const now = useProfile();
   const { profile, trouble, looking } = now;
-  const onCvs = (id: string | undefined) => {
-    myProfile.heard();
-    if (id === undefined) navigation.popToTop();
-    else navigation.navigate("cv", { id });
-  };
+  // It opens over what is there, as a form of a CV with unsaved words can stand under this page.
+  const onCv = (id: string) => navigation.navigate("cv", { id });
+  useEffect(() => myProfile.heard, []);
   const opens = (of: FormOf) => navigation.navigate("profileForm", { of });
   if (profile === undefined)
     return (
@@ -115,7 +113,7 @@ export function Profile({ navigation }: NativeStackScreenProps<Screens, "profile
     contact === undefined &&
     [jobs, others, studies, certifications].every((all) => all.length === 0);
   return (
-    <Page pinnedScrolls pinned={<Pinned {...{ now, onCvs }} />}>
+    <Page pinnedScrolls pinned={<Pinned {...{ now, onCv }} />}>
       <Outside>
         <Words tone="inkMuted">{nothing ? t("profile.fromCv") : t("profile.intro")}</Words>
       </Outside>

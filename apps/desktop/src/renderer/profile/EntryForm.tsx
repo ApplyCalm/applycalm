@@ -80,7 +80,7 @@ export function EntryForm(props: EntryFormProps) {
         removing={removing}
         id={entry.id}
         label={t("entry.remove")}
-        title={t("remove.title", { name: isolated(entry.name) })}
+        title={t("remove.title", { name: isolated(removing.called.name) })}
       />
     );
   return (

@@ -60,9 +60,13 @@ void test("what both sides changed is named, and the end of a job by its last ye
   if (base === null) throw new Error("The job is there");
   const theirs = { role: "Guide", current: "2024" };
   deepEqual(clashing(t, "job", { ...draftOf(base), theirs }), ["Role", "To"]);
+  const wishes = Option.getOrThrow(baseOf({ kind: "preferences" }, PROFILE));
+  if (wishes === null) throw new Error("The preferences are there");
+  const pay = { ...draftOf(wishes), theirs: { salaryPer: "pay" } };
+  deepEqual(clashing(t, "preferences", pay), ["Salary"]);
 });
 
-void test("only a row that can be added again has words for it", () => {
+void test("the button that adds a removed job or entry again names which it is", () => {
   equal(anewWords(t, "job"), "Add as a new job");
   equal(anewWords(t, "entry"), "Add as a new entry");
 });

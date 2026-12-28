@@ -57,9 +57,7 @@ const entryFields = {
    * names they read. Left out, they were told of none.
    */
   losing: Schema.optionalKey(
-    Schema.Array(Schema.Struct({ id: RowIdSchema, name: Schema.String })).check(
-      Schema.isMaxLength(500),
-    ),
+    Schema.Array(Schema.Struct({ id: RowIdSchema, name: Line })).check(Schema.isMaxLength(500)),
   ),
 };
 

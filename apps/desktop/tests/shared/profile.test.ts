@@ -76,6 +76,8 @@ void test("an entry's save names up to 500 CVs that lose it, and no more", () =>
   const kept = { ...ENTRY, entryId: "7", useInCvs: false };
   assert.equal(takes(EntryInputSchema, { ...kept, losing: losing(500) }), true);
   assert.equal(takes(EntryInputSchema, { ...kept, losing: losing(501) }), false);
+  const long = [{ id: "1", name: "a".repeat(201) }];
+  assert.equal(takes(EntryInputSchema, { ...kept, losing: long }), false);
 });
 
 void test("a name, a company, a role or an entry name that is empty or blank is refused", () => {

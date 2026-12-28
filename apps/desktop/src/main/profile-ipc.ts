@@ -3,7 +3,6 @@ import type { BrowserWindow } from "electron";
 import { Schema } from "effect";
 import { CHANNELS } from "../shared/bridge.ts";
 import { RowIdSchema } from "@applycalm/core/profile-inputs";
-import { SetupFactsSchema } from "../shared/profile.ts";
 import { fileWriters } from "./file-writers.ts";
 import { handle, handlePhone } from "./ipc.ts";
 import { markDrafts } from "./job-stash.ts";
@@ -11,7 +10,6 @@ import { PHONE_PROFILE } from "./phone-calls.ts";
 import { atOnce } from "./phone-cvs.ts";
 import { phoneProfile } from "./phone-profile.ts";
 import { ProfileChangeInputs, profileChanges, readMarked } from "./profile-changes.ts";
-import { saveSetupFacts } from "./profile-store.ts";
 import type { Workspace } from "./workspace.ts";
 
 export interface ProfileServices {
@@ -51,9 +49,7 @@ export function serveProfile(window: BrowserWindow, services: ProfileServices): 
   handle(window, CHANNELS.getProfile, Schema.Undefined, () => workspace(atOnce(readMarked)));
   handle(window, CHANNELS.saveContact, contact, calls.contact);
   handle(window, CHANNELS.savePreferences, preferences, calls.preferences);
-  handle(window, CHANNELS.saveSetupFacts, SetupFactsSchema, (input) =>
-    workspace(saveSetupFacts(input)),
-  );
+  handle(window, CHANNELS.saveSetupFacts, ProfileChangeInputs.setup, calls.setup);
   handle(window, CHANNELS.saveJob, job, calls.job);
   handle(window, CHANNELS.saveEntry, entry, calls.entry);
   handle(window, CHANNELS.saveJobWork, work, calls.work);

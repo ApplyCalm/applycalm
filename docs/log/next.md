@@ -937,6 +937,7 @@ The numbers from 1006 to 1009 are left for other branches.
 1122. Done. The phone's form of a CV keeps what the person typed when that CV is removed on the computer meanwhile (`open-cv.ts`).
 1123. Read the phone's open CVs and forms with one shared class. `OpenCv` and `OpenForm` read, press and tell of a press in the same way (`open-cv.ts`, `open-form.ts`).
 1124. Say on the desktop's forms of My profile, too, that a change ended the use of the person's own file for the CVs that print it. The answer to a save names them, and only the phone tells (`profile-changes.ts`).
+1125. Name the CVs whose own file stopped going to employers also for a save or a removal whose answer was lost. The phone finds the change on the computer and says that it is saved, and no more (`#finish` in `open-form.ts`).
 The numbers from 1015 to 1039 are left for other branches.
 
 1040. Let an untouched page close with no question after the agent pressed a link that led there. The mark of a started form can land on that page (`job-fill.ts`).

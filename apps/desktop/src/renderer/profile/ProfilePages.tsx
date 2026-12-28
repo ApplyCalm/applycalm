@@ -59,12 +59,33 @@ interface ProfilePagesProps {
 
 const NOWHERE = { onTake: () => undefined, onLeave: () => undefined };
 
-/** What the form of row `id` needs to remove it: all that goes with it now, and the mark of that. */
-function removingOf(id: string, { path, profile, saves, elsewhere }: ProfilePagesProps): Removing {
+/** What row `id` of `profile` is called, or undefined when it is not there. */
+function calledOf(id: string, profile: ShownProfile): Removing["called"] | undefined {
+  const job = profile.jobs.find((one) => one.id === id);
+  if (job !== undefined) return { name: job.role, company: job.company };
+  const rows = [
+    ...profile.jobs.flatMap(({ entries }) => entries),
+    ...profile.others,
+    ...profile.studies.map((study) => ({ id: study.id, name: study.what })),
+    ...profile.certifications,
+  ];
+  const row = rows.find((one) => one.id === id);
+  return row && { name: row.name, company: "" };
+}
+
+/** What the form of row `id` needs to remove it: all that goes with it now, and the mark of that. A row
+ * that is gone can't be removed. */
+function removingOf(
+  id: string,
+  { path, profile, saves, elsewhere }: ProfilePagesProps,
+): Removing | undefined {
   const latest = elsewhere?.there?.profile ?? profile;
+  const called = calledOf(id, latest);
+  if (called === undefined) return undefined;
   const { remove } = saves;
   const mark = latest.marks?.rows[id]?.removal;
   return {
+    called,
     remove: remove && (() => remove({ id, ...(mark === undefined ? {} : { mark }) })),
     cvs: latest.cvs,
     entries: latest.jobs.find((job) => job.id === id)?.entries ?? [],
@@ -76,7 +97,8 @@ function removingOf(id: string, { path, profile, saves, elsewhere }: ProfilePage
 function rowForm(id: string, props: ProfilePagesProps): ReactNode {
   const { route, state, profile, saves, elsewhere = NOWHERE } = props;
   const opened = { of: { kind: "row", id } as const, profile, ...elsewhere };
-  const shared = { route, state, opened, removing: removingOf(id, props) };
+  const removing = removingOf(id, props);
+  const shared = { route, state, opened, ...(removing === undefined ? {} : { removing }) };
   const keepOutAsked = props.path[1] === "keep-out";
   const job = profile.jobs.find((candidate) => candidate.id === id);
   if (job !== undefined) return <JobForm {...shared} job={job} save={saves.job} />;

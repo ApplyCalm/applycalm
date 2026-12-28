@@ -68,6 +68,7 @@ const atomically = <A, E>(change: Effect.Effect<A, E, SqlClient.SqlClient>) =>
 const thenRead = <E>(change: Effect.Effect<unknown, E, SqlClient.SqlClient>) =>
   atomically(Effect.andThen(change, readProfile));
 
+/** Saves the facts the set-up asks for, and leaves the profile's others as they are. */
 export const saveSetupFacts = (input: SetupFacts) =>
   thenRead(
     Effect.gen(function* () {
