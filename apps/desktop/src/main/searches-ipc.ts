@@ -1,20 +1,17 @@
 // IPC handlers for job searches, the named groups that hold applications (rule 26; T3_FEATURES §1).
 import type { BrowserWindow } from "electron";
 import { Schema } from "effect";
-import { followSettings, searchAgents } from "@applycalm/core/search-agents";
+import { searchAgents } from "@applycalm/core/search-agents";
 import { listLooks } from "@applycalm/core/job-looks";
 import { addSearch, listSearches, moveSearch, putInSearch } from "@applycalm/core/searches";
 import { CHANNELS } from "../shared/bridge.ts";
 import {
   MoveSearchSchema,
   PutInSearchSchema,
-  SearchAgentPickSchema,
-  SearchIdSchema,
   SearchNameSchema,
   searchNumber,
 } from "../shared/searches.ts";
 import { handle } from "./ipc.ts";
-import { pickSearchAgent } from "./job-agent.ts";
 import { searchLook } from "./find-view.ts";
 import type { JobServices } from "./job-ipc.ts";
 import { pickedAgent } from "./run-agent.ts";
@@ -50,14 +47,5 @@ export function serveSearches(window: BrowserWindow, services: JobServices): voi
   handle(window, CHANNELS.putInSearch, PutInSearchSchema, async ({ application, search }) => {
     await workspace(putInSearch(Number(application), searchNumber(search)));
     send(CHANNELS.jobChanged, application);
-  });
-  handle(window, CHANNELS.pickSearchAgent, SearchAgentPickSchema, async (pick) => {
-    const accepted = await pickSearchAgent(services, pick);
-    send(CHANNELS.searchesChanged);
-    return accepted;
-  });
-  handle(window, CHANNELS.dropSearchAgent, SearchIdSchema, async (search) => {
-    await workspace(followSettings(Number(search)));
-    send(CHANNELS.searchesChanged);
   });
 }
