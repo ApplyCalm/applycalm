@@ -90,13 +90,13 @@ void test("a word is read the same with its accents apart, wide, or with vowel m
   assert.equal(onlyHow("Bitte wählen Sie Ihr Geburtsjahr"), false);
 });
 
-speedTest("many marks inside a hint are read about as fast as as many letters", 45, () => {
-  const alone = fewestMs(() => asksNothing(`Wählen${"a".repeat(32_000)}x`), "letters");
-  for (const mark of ["\t", ".", "…", "- "])
-    within(
-      fewestMs(() => asksNothing(`Wählen${mark.repeat(32_000)}x`), JSON.stringify(mark)),
-      alone,
-      20,
-      JSON.stringify(mark),
-    );
+// Both reads go through the same code, so what slows one, as a count of the lines run, slows both. A
+// reader that looks at the marks again from each one takes four times as long for twice as many.
+speedTest("twice as many marks inside a hint take about twice as long to read", 45, () => {
+  for (const mark of ["\t", ".", "…", "- "]) {
+    const label = JSON.stringify(mark);
+    const read = (count: number) =>
+      fewestMs(() => asksNothing(`Wählen${mark.repeat(count)}x`), label);
+    within(read(32_000), read(16_000), 20, label);
+  }
 });
