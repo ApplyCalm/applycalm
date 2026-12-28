@@ -29,6 +29,13 @@ void test("a field only the person fills names ac_handoff only to a turn that ha
   assert.equal(actRefusal("drawn_list", false), actRefusal("drawn_list", true));
 });
 
+void test("a box that takes no typing is left to the person, and holds nothing back", () => {
+  for (const handsOver of [true, false]) {
+    assert.match(actRefusal("read_only", handsOver), /as from a calendar/);
+    assert.match(actRefusal("read_only", handsOver), /It does not hold back the handover\./);
+  }
+});
+
 // Asked before each step, the person answers when they can, and an agent that hears nothing useful
 // would try the same step in a loop or go round it (ARCHITECTURE §4.4).
 void test("a step the person was asked about tells the agent what to do next", () => {

@@ -23,6 +23,7 @@ export type YesRefusal = "waits_for_yes" | "not_allowed" | "no_yes_came" | "chan
  * regular file. `no_such_option`: the <select> has no option of that value or label.
  * `answer_not_kept`: a button or an option was pressed, and the page does not show it as the answer.
  * `focus_taken`: the page moved the focus on from the element, as a notice does until it is answered.
+ * `read_only`: the box takes no typing, also once it has the focus, as one that a calendar fills.
  */
 export type EngineRefusal =
   | "no_page"
@@ -32,4 +33,5 @@ export type EngineRefusal =
   | "no_such_option"
   | "field_changed"
   | "answer_not_kept"
-  | "focus_taken";
+  | "focus_taken"
+  | "read_only";

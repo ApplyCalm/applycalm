@@ -6,7 +6,8 @@
 
 In work:
 
-- The release run (`fix/release-run`). It started on `main` on 2026-12-28 and publishes nothing. Next: repair what fails there, one pull request at a time.
+- The release run on `main`. It publishes nothing. The first one, of 2026-12-28, has found two old tests so far, which #564 repaired. Next: read the second one and repair what fails there, one pull request at a time.
+- Read-only boxes (`fix/read-only-boxes`): one that opens with the focus is filled, and one that only a calendar fills is named to the person at once. After it: pick a day in the calendar a page draws (Next 1193).
 
 After it come the open boxes of the roadmap that need nothing from the owner.
 
@@ -34,6 +35,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-28 Fill a box that is read-only until it has the focus, and name one that only a calendar fills to the person at once, where the agent used to wait five seconds and hear only of a timeout.
 - 2026-12-28 The test of a search that ends early waits for the profile's wishes before it opens a site, and the restart test checks again that Stop is gone, both from the council's second look at #564.
 - 2026-12-28 The test of a search that ends early opens its list on a site again. Words alone have searched the web since Find jobs looks for pages itself, which stopped guard part 3 of the release run of 2026-12-28.
 - 2026-12-28 The restart test knows that a turn which asked for nothing offers Continue while the app is open. It stopped guard part 1 of the release run of 2026-12-28, as it still expected no Continue there.
@@ -63,4 +65,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-28 ApplyCalm tells the same question of several forms by its words, its kind of field, its choices and its language, in 39 languages, and never joins one about the job, the employer, a place, a date or who the person is.
 - 2026-12-28 A shared answer on Your turn stays on its card until every form it is for has an answer, and the card, Send and Try again all go by what stands there. No Try again stands for an application that was put aside.
 - 2026-12-28 Your turn reads the choices of a question too, joins none about sex, age or origin in 40 languages, and an ordinary word of an employer's name no longer keeps questions apart.
-- 2026-12-28 A press on Your turn no longer lands on a row that came down as one in the middle of the list went away.

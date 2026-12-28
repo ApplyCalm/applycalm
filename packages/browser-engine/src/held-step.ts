@@ -383,7 +383,7 @@ async function mayHaveFocus(field: ElementHandle): Promise<boolean> {
 }
 
 /** Takes the focus from `field`, by the browser's own call. */
-async function blur(field: ElementHandle): Promise<void> {
+export async function blur(field: ElementHandle): Promise<void> {
   const kit = await field.evaluateHandle(kitOnPage);
   await field.evaluate((node, { call }: Kit) => void call("HTMLElement", "blur", node), kit);
   await kit.dispose();

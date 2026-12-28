@@ -131,7 +131,8 @@
       <form data-sends="unmarked" method="post" action="/applications">
         <label>Favourite loaf <input name="loaf" /></label>
         <label>Favourite oven <input name="oven" /></label>
-        <label>Stuck oven <input name="stuck_oven" readonly /></label>
+        <label>Stuck oven <input name="stuck_oven" disabled /></label>
+        <label>Oven day <input name="oven_day" readonly /></label>
       </form>
       <!-- Keep each answer by itself, an answer typed once its field is left. -->
       <form data-sends="keepsTick" data-hears="change" method="post" action="/applications">

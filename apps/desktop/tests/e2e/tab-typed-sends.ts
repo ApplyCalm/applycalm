@@ -39,11 +39,17 @@ async function leaves(tab: Tab) {
   await types(tab, "Left town", "Old Mill Town");
   // This field takes no text, so the focus stays where it is.
   const stuck = await types(tab, "Stuck oven", "Dusk shift");
+  const byField = await types(tab, "Favourite loaf", "Rye");
+  await types(tab, "Left town", "Far Mill Town");
+  // This one may open once it has the focus, so the field before it is left.
+  const shut = await types(tab, "Oven day", "Monday");
   return {
     typed,
     byKey,
     stuck: "failed" in stuck.answer,
-    byField: await types(tab, "Favourite loaf", "Rye"),
+    byField,
+    shut,
+    shutAlone: await types(tab, "Oven day", "Monday"),
   };
 }
 
