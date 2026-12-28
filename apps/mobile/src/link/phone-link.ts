@@ -79,8 +79,13 @@ function hostsAfter(before: Computer["hosts"], said: Computer["hosts"]): Compute
   return [...said, ...before.filter(isTailscaleAddress)].slice(0, MOST_HOSTS);
 }
 
+interface PhoneTools extends CallTools {
+  /** SHA-256 by the phone's own code. That of `crypto` would hold up the app over a large file. */
+  readonly digest: (bytes: Uint8Array) => Promise<Uint8Array>;
+}
+
 export class PhoneLink {
-  readonly #tools: CallTools;
+  readonly #tools: PhoneTools;
   readonly #keep: KeptComputer;
   readonly #calls: Calls;
   readonly #listeners = new Set<() => void>();
@@ -105,7 +110,7 @@ export class PhoneLink {
   #listed = false;
   #stopWaiting: () => void = () => undefined;
 
-  constructor(tools: CallTools, box: SafeBox) {
+  constructor(tools: PhoneTools, box: SafeBox) {
     this.#tools = tools;
     this.#keep = new KeptComputer(box);
     this.#calls = new Calls(tools.clock);
@@ -160,7 +165,8 @@ export class PhoneLink {
     this.#ahead === undefined ? undefined : this.#ahead + this.#tools.clock.steady();
 
   /** What the computer names a file of `bytes` by, SHA-256 in hex. */
-  readonly digest = (bytes: Uint8Array): string => Hex.encode(this.#tools.crypto.sha256(bytes));
+  readonly digest = async (bytes: Uint8Array): Promise<string> =>
+    Hex.encode(await this.#tools.digest(bytes));
 
   /** An answer is of a kind this app does not know, so it is as old as for a message it cannot read. */
   readonly outdated = (): void => {

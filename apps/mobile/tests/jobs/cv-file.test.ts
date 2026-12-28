@@ -2,7 +2,7 @@
 // told of it. The test plays the computer. Made-up data only (AGENTS.md, rule 8).
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { test } from "node:test";
+import { mock, test } from "node:test";
 import { type CvFileAnswer, FILE_PART_BYTES } from "@applycalm/core/phone-link/cvs";
 import { Schema } from "effect";
 import { canStop } from "../../src/jobs/cv-file.ts";
@@ -120,7 +120,6 @@ void test("the person stops a file, and nothing more of it is sent", LIMIT, () =
     await guest.end.send({ type: "answer", id: first.id, done: true, value: "more" });
     void gives(cv, BYTES.subarray(0, 9));
     assert.deepEqual((await part(guest, 2, "done")).bytes.length, 9);
-    // The last part is all of this file, so a stop comes too late for it.
     await answers(guest, ["cvToEdit", 2], GIVEN);
     assert.equal((await shown(({ sending }) => sending === undefined)).told, "fileAdded");
   }),
@@ -180,6 +179,53 @@ void test("a file whose last answer was lost is told from the CV", LIMIT, async 
       assert.equal((await shown(({ sending }) => sending === undefined)).told, told);
     });
 });
+
+void test(
+  "a file that arrived is told as such only while the CV has that very file",
+  LIMIT,
+  async () => {
+    const small = BYTES.subarray(0, 9);
+    const [mine, other] = [{ digest: digestOf(small) }, { digest: digestOf(BYTES) }];
+    const ends = [
+      ["fileAdded", { ...NEXT, file: { ...FILE, ...mine } }],
+      ["fileHeld", { ...NEXT, file: { ...FILE, ...mine, goes: false } }],
+      // Another file of the same name took its place on the computer.
+      [undefined, { ...NEXT, file: { ...FILE, ...other } }],
+      [undefined, NEXT],
+      // A computer from before the digest.
+      ["fileAdded", GIVEN],
+    ] as const;
+    for (const [told, now] of ends)
+      await openedCv(async ({ guest, cv, shown }) => {
+        void gives(cv, small);
+        await part(guest, 1, "done");
+        await answers(guest, ["cvToEdit", 2], now);
+        assert.equal((await shown(({ sending }) => sending === undefined)).told, told);
+      });
+  },
+);
+
+void test(
+  "a file that breaks on the phone ends as one the CV did not get, and is reported",
+  LIMIT,
+  () =>
+    openedCv(async ({ guest, cv, desk, shown }) => {
+      const said = mock.method(console, "error", () => undefined);
+      try {
+        const reading = Promise.reject(new RangeError("Rana.pdf is out of range"));
+        await cv.give({ name: FILE.name, reading }, MAPS.mark);
+        assert.deepEqual([cv.shown().file?.step, desk.way.file()], ["looks", undefined]);
+        await answers(guest, ["cvToEdit", 2], MAPS);
+        assert.equal((await shown(({ sending }) => sending === undefined)).told, "fileNotKept");
+        assert.equal(callsOf(guest, "addCvOwnFile").length, 0);
+        // The log of the phone gets no name of a file.
+        const lines = said.mock.calls.map(({ arguments: words }) => words.join(" "));
+        assert.deepEqual(lines, ["A CV file was not sent (RangeError)."]);
+      } finally {
+        said.mock.restore();
+      }
+    }),
+);
 
 void test("a refusal of the computer is told as of any press", LIMIT, () =>
   openedCv(async ({ guest, cv, shown }) => {

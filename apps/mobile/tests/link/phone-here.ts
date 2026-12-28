@@ -7,7 +7,7 @@ import { PhoneLink } from "../../src/link/phone-link.ts";
 import { TestBox } from "./test-box.ts";
 import { TestClock } from "./test-clock.ts";
 import { type Guest, TestComputer, until } from "./test-computer.ts";
-import { testCrypto } from "./test-crypto.ts";
+import { testCrypto, testDigest } from "./test-crypto.ts";
 
 export const LIMIT = { timeout: 20_000 };
 const CALL_WAITS = [ANSWER_MS, QUIET_MS];
@@ -29,7 +29,7 @@ export interface Here {
 }
 
 export const phoneWith = (box: TestBox, clock: TestClock) =>
-  new PhoneLink({ crypto: testCrypto, clock }, box);
+  new PhoneLink({ crypto: testCrypto, digest: testDigest, clock }, box);
 
 export async function here(body: (at: Here) => Promise<void>): Promise<void> {
   const computer = new TestComputer();

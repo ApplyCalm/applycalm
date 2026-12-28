@@ -7,7 +7,7 @@ import { JobDesk } from "./jobs/desk.ts";
 import { LinePresses } from "./jobs/line-presses.ts";
 import type { Clock } from "./link/clock.ts";
 import { PhoneLink } from "./link/phone-link.ts";
-import { phoneCrypto } from "./native/phone-crypto.ts";
+import { phoneCrypto, sha256Of } from "./native/phone-crypto.ts";
 import { LivePage } from "./live/live-page.ts";
 import { LiveTabs } from "./live/tabs.ts";
 import { MyProfile } from "./profile/my-profile.ts";
@@ -24,7 +24,10 @@ const clock: Clock = {
   steady: () => performance.now(),
 };
 
-export const link = new PhoneLink({ crypto: phoneCrypto, clock }, safeBox("computer"));
+export const link = new PhoneLink(
+  { crypto: phoneCrypto, digest: sha256Of, clock },
+  safeBox("computer"),
+);
 export const landing = new Landing(clock);
 export const desk = new JobDesk(link);
 export const applicationList = new ApplicationList(link, clock);

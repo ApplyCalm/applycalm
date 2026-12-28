@@ -44,7 +44,7 @@ export type FileCame =
 
 interface Ended {
   readonly came: FileCame;
-  /** What the CV names the file by if it has it, once only the CV tells. */
+  /** What the CV names the file by if it has it, once the computer had all of it. */
   readonly digest?: string;
 }
 
@@ -124,8 +124,11 @@ export class CvFile {
     this.#tells({ name, step: "waits", share: 0 });
     const open = await Promise.race([this.#opens(), this.#stopping]);
     if (open !== "open") return { came: open };
-    const came = await this.#parts(cv, { name, bytes });
-    return came === "unknown" ? { came, digest: this.#link.digest(bytes) } : { came };
+    const [came, digest] = await Promise.all([
+      this.#parts(cv, { name, bytes }),
+      this.#link.digest(bytes),
+    ]);
+    return { came, digest };
   }
 
   async #parts(
