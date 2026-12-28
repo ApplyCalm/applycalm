@@ -10,8 +10,9 @@ const EMPTY = new Set(
 );
 // A tag's name and the rest of it, where a quoted value may hold a ">".
 const TAG = /^([/!?]?[a-z][a-z0-9-]*)((?:"[^"]*"|'[^']*'|[^>"'])*)>?/i;
-// A comment, or a script or style, where "<!--" starts none.
-const SKIPPED = /<(script|style)(?=[\s/>])[\s\S]*?<\/\1\s*>|<!--[\s\S]*?(?:-->|$)/gi;
+// A comment, or a script or style, where "<!--" starts none. One that never ends takes the rest, so no
+// text is searched for its end more than once.
+const SKIPPED = /<(script|style)(?=[\s/>])[\s\S]*?(?:<\/\1\s*>|$)|<!--[\s\S]*?(?:-->|$)/gi;
 const ATTRIBUTE = /([^\s=/"']+)(?:\s*=\s*("[^"]*"|'[^']*'|[^\s"']+))?/g;
 const UNSEEN = /display\s*:\s*none|visibility\s*:\s*hidden/i;
 

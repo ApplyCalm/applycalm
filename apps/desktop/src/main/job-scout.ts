@@ -19,6 +19,7 @@ import {
   type StoredEmployer,
   takeJob,
 } from "@applycalm/core/followed-employers";
+import { Effect } from "effect";
 import type { FollowState, StartFoundResult } from "../shared/scout.ts";
 import { type Board, boardAt, feedOf, jobPage, jobsIn, nameOf } from "./job-systems.ts";
 import type { StartResult, StartsAs } from "./job-start.ts";
@@ -195,7 +196,9 @@ export function jobScout(options: JobScoutOptions): JobScout {
     },
     stop: async (id) => {
       const employer = (await workspace(listEmployers)).find((each) => each.id === id);
-      await workspace(stopFollowing(id));
+      // A second press finds it stopped, which is what it asks for.
+      const gone = Effect.catchTag(stopFollowing(id), "EmployerNotFound", () => Effect.void);
+      await workspace(gone);
       if (employer !== undefined) notBefore.set(listKey(employer), Date.parse(employer.dueAt));
       changed();
     },
