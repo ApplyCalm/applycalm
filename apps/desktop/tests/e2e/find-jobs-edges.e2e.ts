@@ -27,6 +27,7 @@ import {
   listedTurn,
   MANY,
   openList,
+  personOf,
   pressAndAgree,
   savePerson,
   scriptTurns,
@@ -168,6 +169,9 @@ void test(
 /** Starts a search for `words` whose list the person opens on a site, so the web is not searched. */
 async function searches(page: Page, say: Say, words: string) {
   await goTo(page, "#find");
+  // The pay of the profile goes along with the words, once the page has read the profile.
+  const chips = main(page).getByRole("list", { name: say("findJobs.yours") });
+  await shown(chips.getByText(personOf("en").roles[0] ?? "", { exact: true }));
   await main(page).getByRole("textbox").first().fill(words);
   await button(page, say("findJobs.siteOpen")).click();
   await shown(main(page).getByRole("heading", { name: say("findJobs.state.newTitle") }));
