@@ -933,11 +933,6 @@ The numbers from 1006 to 1009 are left for other branches.
 1013. Show that a full strip of tabs goes on past its edge, with a fade or arrows (`Tabs` in `BrowserPane.tsx`).
 1014. Keep room for the message under a button of an empty browser tab, so the button stays where it is as the message comes (`EmptyPane.tsx`).
 
-1121. Keep the month of a job's or a study's dates when only another field of its form changes. The form shows the year alone and its save writes the year alone, on the desktop and the phone (`editedRole` in `profile-view.ts`).
-1122. Done. The phone's form of a CV keeps what the person typed when that CV is removed on the computer meanwhile (`open-cv.ts`).
-1123. Read the phone's open CVs and forms with one shared class. `OpenCv` and `OpenForm` read, press and tell of a press in the same way (`open-cv.ts`, `open-form.ts`).
-1124. Say on the desktop's forms of My profile, too, that a change ended the use of the person's own file for the CVs that print it. The answer to a save names them, and only the phone tells (`profile-changes.ts`).
-1125. Name the CVs whose own file stopped going to employers also for a save or a removal whose answer was lost. The phone finds the change on the computer and says that it is saved, and no more (`#finish` in `open-form.ts`).
 The numbers from 1015 to 1039 are left for other branches.
 
 1040. Let an untouched page close with no question after the agent pressed a link that led there. The mark of a started form can land on that page (`job-fill.ts`).
@@ -965,10 +960,17 @@ The numbers from 1055 to 1059 are left for other branches.
 1064. Line up the buttons of a doubtful address in Arabic with those of the other addresses, on one grid (`AddressRow.tsx`).
 1065. Say the title of an application once on Your turn. A CV card and a ready card have it three times (`TurnJob.tsx`).
 1066. Lead back to Your turn after a sign-in or another step in the application, and keep the ticks of the addresses when the person leaves the page (`TurnScreen.tsx`).
+
 The numbers from 1067 to 1119 are left for other branches.
 
 1120. Done. The desktop's forms of My profile and their Remove name the mark of what they were opened on, so one left open there saves nothing over a change from the phone (`profile-changes.ts`, `use-row-form.tsx`).
-The numbers from 1067 to 1129 are left for other branches.
+1121. Keep the month of a job's or a study's dates when only another field of its form changes. The form shows the year alone and its save writes the year alone, on the desktop and the phone (`editedRole` in `profile-view.ts`).
+1122. Done. The phone's form of a CV keeps what the person typed when that CV is removed on the computer meanwhile (`open-cv.ts`).
+1123. Read the phone's open CVs and forms with one shared class. `OpenCv` and `OpenForm` read, press and tell of a press in the same way (`open-cv.ts`, `open-form.ts`).
+1124. Say on the desktop's forms of My profile, too, that a change ended the use of the person's own file for the CVs that print it. The answer to a save names them, and only the phone tells (`profile-changes.ts`).
+1125. Name the CVs whose own file stopped going to employers also for a save or a removal whose answer was lost. The phone finds the change on the computer and says that it is saved, and no more (`#finish` in `open-form.ts`).
+
+The numbers from 1126 to 1129 are left for other branches.
 
 1130. Done. A page the person opened from a site card and typed in comes back with Undo of an archive, wherever they are by then. It closes a minute after the archive, or as another application gets its tabs once no other set is free (`undo-pages.ts`).
 1131. Close the windows that pages of an archived application's first tab opened as another application gets the tabs. They stand in its strip now (`child-tabs.ts`).
