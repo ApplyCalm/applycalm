@@ -3,7 +3,7 @@
 import { IconButton, PageHeader } from "@applycalm/ui";
 import type { TFunction } from "i18next";
 import { X } from "lucide-react";
-import { type ReactNode, use, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, use, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { atWorkNow } from "../applications/live-record.ts";
 import { count } from "../format.ts";
@@ -20,6 +20,7 @@ import { LiveBrowserPane } from "../workspace/LiveBrowser.tsx";
 import { Addresses, useTicks } from "./Addresses.tsx";
 import { untilRead } from "./address-ticks.ts";
 import { AnswerSaid } from "./AnswerSaid.tsx";
+import { useMovedCards } from "./moved-cards.ts";
 import { NothingWaits } from "./NothingWaits.tsx";
 import { OneByOne } from "./OneByOne.tsx";
 import { OpenedAgain } from "./opened-again.ts";
@@ -33,6 +34,7 @@ import {
   type TurnPlace,
   turnRoute,
 } from "./turn-route.ts";
+import { type Opens, useOpens } from "./use-opens.ts";
 import { type SiteAnswers, useSiteAnswers } from "./use-site-answers.ts";
 
 function headWords(t: TFunction, kind: TurnKind): { readonly head: string; readonly hint: string } {
@@ -97,11 +99,11 @@ interface BodyProps {
   readonly waiting: readonly WaitingJob[];
   readonly answers: SiteAnswers;
   readonly ticking: ReturnType<typeof useTicks>;
-  readonly open: (row: WaitingJob) => Promise<boolean>;
+  readonly opens: Opens;
   readonly state: SettingsState;
 }
 
-function Body({ place, waiting, answers, ticking, open, state }: BodyProps) {
+function Body({ place, waiting, answers, ticking, opens, state }: BodyProps) {
   const { t } = useTranslation();
   const ask = askOf(place, use(OpenedAgain));
   const { shown, pick } = usePlace(place.kind, ask, waiting);
@@ -117,7 +119,7 @@ function Body({ place, waiting, answers, ticking, open, state }: BodyProps) {
       </>
     );
   const words = headWords(t, shown);
-  const common = { rows, open, state };
+  const common = { rows, opens, state };
   return (
     <>
       <HowMany many={waiting.length} />
@@ -135,20 +137,6 @@ function Body({ place, waiting, answers, ticking, open, state }: BodyProps) {
         <OneByOne key={shown} {...common} kind={shown} asked={place.id} ask={ask} />
       )}
     </>
-  );
-}
-
-/** Opens an address's page beside the list. The main process opens it once the page is there. */
-function useOpenAddress() {
-  const address = use(PageAddressContext);
-  return useCallback(
-    async ({ id, asked }: WaitingJob) => {
-      if (asked === undefined) return false;
-      address.go(`#${turnRoute("addresses", id)}`);
-      const { domain, at } = asked;
-      return window.applycalm.openAskedSite({ application: id, domain, asked: at });
-    },
-    [address],
   );
 }
 
@@ -197,13 +185,14 @@ export function TurnScreen({ route, place, state }: TurnScreenProps) {
   const listed = useWaitingNow();
   const ticking = useTicks();
   const answers = useSiteAnswers(ticking.drop);
-  const open = useOpenAddress();
+  const { opens, onClickCapture } = useOpens();
   const { kept } = answers;
   const waiting = useMemo(() => listed && untilRead(listed, kept), [listed, kept]);
   const beside = place.kind === "addresses" ? place.id : undefined;
   useCloseAnswered(beside, waiting);
   const parent = { name: t("frame.applications"), href: `${base}applications` };
   const list = useAtAddress(beside);
+  useMovedCards(list);
   const page = (
     <>
       <PageHeader title={t("turn.title")} parent={parent}>
@@ -218,13 +207,14 @@ export function TurnScreen({ route, place, state }: TurnScreenProps) {
       <div
         ref={list}
         data-part="your-turn"
+        onClickCapture={onClickCapture}
         className="relative min-h-0 flex-1 page-scroll overflow-y-auto"
       >
         <div className={`flex flex-col gap-4 ${beside ? "p-4" : "mx-auto max-w-4xl px-6 py-6"}`}>
           {listFailed === true && readAgain !== undefined ? (
             <ReadFailed words={t("applications.readFailed")} again={readAgain} />
           ) : waiting === undefined ? null : (
-            <Body {...{ place, waiting, answers, ticking, open, state }} />
+            <Body {...{ place, waiting, answers, ticking, opens, state }} />
           )}
         </div>
       </div>

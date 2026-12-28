@@ -10,6 +10,7 @@ import { useLocale } from "../i18n.ts";
 import type { SettingsState } from "../use-settings.ts";
 import { TurnJob } from "./TurnJob.tsx";
 import { type InHand, rowShown, shownSince, type Since } from "./turn-route.ts";
+import type { Opens } from "./use-opens.ts";
 
 interface PlaceProps {
   readonly at: number;
@@ -55,11 +56,11 @@ interface OneByOneProps {
   /** The application the page was opened for, if any, and what led there. */
   readonly asked: string | undefined;
   readonly ask: string;
-  readonly open: (row: WaitingJob) => Promise<boolean>;
+  readonly opens: Opens;
   readonly state: SettingsState;
 }
 
-export function OneByOne({ rows, kind, asked, ask, open, state }: OneByOneProps) {
+export function OneByOne({ rows, kind, asked, ask, opens, state }: OneByOneProps) {
   const to: InHand | undefined = asked === undefined ? undefined : { id: asked, at: 0 };
   const [last, setLast] = useState<Since<InHand | undefined>>({ ask, shown: to });
   const from = shownSince(last, ask, to);
@@ -76,7 +77,7 @@ export function OneByOne({ rows, kind, asked, ask, open, state }: OneByOneProps)
   return (
     <>
       {rows.length === 1 ? null : <Place at={shown.at} total={rows.length} onMove={move} />}
-      <TurnJob key={row.id} row={row} kind={kind} open={open} state={state} />
+      <TurnJob key={row.id} row={row} kind={kind} opens={opens} state={state} />
     </>
   );
 }

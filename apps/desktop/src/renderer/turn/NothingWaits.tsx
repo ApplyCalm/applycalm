@@ -64,7 +64,7 @@ export function NothingWaits({ heading }: { readonly heading: (words: string) =>
   const at = atWorkNow(line, workingOn);
   const idle = at === undefined && (line?.entries.length ?? 0) === 0;
   return (
-    <div data-part="nothing-waits" className="flex flex-col gap-4">
+    <div data-part="nothing-waits" data-kept="" className="flex flex-col gap-4">
       <div className="flex items-start gap-2">
         <Icon icon={CircleCheck} className="mt-1 text-success" />
         {heading(t("turn.empty.title"))}

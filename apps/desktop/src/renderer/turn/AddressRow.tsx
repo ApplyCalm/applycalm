@@ -119,7 +119,7 @@ export function AddressRow(props: AddressRowProps) {
   const [job, host] = [useId(), useId()];
   const inset = tick === undefined ? "" : "ps-6 @2xl:ps-0";
   const actions = (
-    <div className={`flex flex-wrap items-center gap-2 ${inset}`}>
+    <div data-kept="" className={`flex flex-wrap items-center gap-2 ${inset}`}>
       <OpenPage open={open} describedBy={job} />
       {answers}
     </div>
@@ -130,6 +130,7 @@ export function AddressRow(props: AddressRowProps) {
       aria-labelledby={job}
       data-part="address"
       data-application={row.id}
+      data-kept={row.asked.at}
       className="flex flex-col gap-3"
     >
       <div className={BESIDE}>

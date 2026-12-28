@@ -208,6 +208,29 @@ export const seedQuestions = (folder: string) =>
     }),
   );
 
+/** What two employers ask in the same words, each card with the same options at the same place. */
+export const SAME = { question: "Do you have a driving licence?", options: ["Yes", "No"] };
+
+const withSame = (folder: string, job: Job) =>
+  further(folder, job, ({ run }) => askQuestion(run, { ...SAME, draft: "" }));
+
+/** The same question of three applications, so its card stands at one place until the last. */
+export const seedSame = (folder: string) =>
+  inWorkspace(
+    folder,
+    Effect.gen(function* () {
+      return {
+        harbour: yield* withSame(folder, HARBOUR),
+        quarry: yield* withSame(folder, QUARRY),
+        paper: yield* withSame(folder, PAPER),
+      };
+    }),
+  );
+
+/** One more address that a fact speaks against, of which the open page hears nothing. */
+export const asksDoubtful = (folder: string) =>
+  inWorkspace(folder, address(folder, SEAGULL, false));
+
 /** A form that was filled, whose page is open no more. */
 export const seedForm = (folder: string) =>
   inWorkspace(

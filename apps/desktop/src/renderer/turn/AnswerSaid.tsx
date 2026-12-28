@@ -80,7 +80,10 @@ export function AnswerSaid({ said, dismiss }: Pick<SiteAnswers, "said" | "dismis
   return (
     <div role="status" data-part="answer-said">
       {said === undefined ? null : (
-        <div className="flex items-start gap-3 rounded-card border border-line bg-raised p-3">
+        <div
+          data-kept=""
+          className="flex items-start gap-3 rounded-card border border-line bg-raised p-3"
+        >
           <Lines said={said} />
           <IconButton icon={X} name={t("turn.said.dismiss")} onClick={dismiss} />
         </div>
