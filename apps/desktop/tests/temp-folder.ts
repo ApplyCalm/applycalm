@@ -11,6 +11,6 @@ import { after } from "node:test";
  */
 export function tempFolder(name: string): string {
   const folder = mkdtempSync(join(tmpdir(), `applycalm-${name}-`));
-  after(() => rmSync(folder, { recursive: true, force: true }));
+  after(() => rmSync(folder, { recursive: true, force: true, maxRetries: 3 }));
   return folder;
 }

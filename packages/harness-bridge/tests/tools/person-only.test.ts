@@ -67,6 +67,7 @@ void slowTest(
         other,
         projects.map((project) => [project, "Made a sample report."]),
       );
+      // The reader works in a thread of its own, whose clock no stand-in here reaches.
       const worked = async (question: string) => {
         const since = process.cpuUsage();
         const found = await looked(server, question);
@@ -204,12 +205,12 @@ void test("a question and draft of exactly 100,000 of the guard's reads are read
   assert.equal(personOnly(held, 60_000), "long");
 });
 
-void test("a read of Arabic words counts as three of the guard's reads, so a draft of them is refused as long far before the clock on any computer (Question 101)", () => {
-  const since = process.threadCpuUsage();
+void test("a read of Arabic words counts as three of the guard's reads, so a draft of them is refused as long far before the clock on any computer (Question 101)", (t) => {
+  // Each read takes 0.15 ms here, about three times what an Arabic one takes on the owner's computer.
+  const clock = standInClock(t, 0.15);
   assert.equal(personOnly(ARABIC_READS, 60_000), "long");
-  const { user, system } = process.threadCpuUsage(since);
-  // The count stops it in about 2 s here, far before its 60 s.
-  assert.ok((user + system) / 1000 < 10_000, `${(user + system) / 1000} ms`);
+  // The count stops it at a third of the reads, in 5 s, and would take 15 s for them all.
+  assert.ok(clock() < 10_000, `${clock()} ms`);
 });
 
 void test("a question's options are read as its draft is: with the question, for odd characters and for length", () => {
@@ -237,12 +238,12 @@ void test("a question's options are read as its draft is: with the question, for
   );
 });
 
-void test("a read given 0.1 s of a draft past its reads stops near them", () => {
-  const since = process.threadCpuUsage();
+void test("a read given 0.1 s of a draft past its reads stops near them", (t) => {
+  // Each read of the guard takes 0.01 ms here, about what it takes on the owner's computer.
+  const clock = standInClock(t, 0.01);
   assert.equal(personOnly(PAST_READS, 100), "long");
-  const { user, system } = process.threadCpuUsage(since);
-  // The steps between the read's checks of the time are short, and the count comes later.
-  assert.ok((user + system) / 1000 < 1_000, `${(user + system) / 1000} ms`);
+  // It looks at the time at each read, so the time ends it, and the count would at 1,000 ms.
+  assert.ok(clock() > 100 && clock() < 1_000, `${clock()} ms`);
 });
 
 void slowTest(

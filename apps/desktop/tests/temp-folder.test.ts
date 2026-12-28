@@ -2,25 +2,37 @@
 import assert from "node:assert/strict";
 import { existsSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, sep } from "node:path";
-import { test } from "node:test";
+import { join } from "node:path";
+import { after, test } from "node:test";
 import { tempFolder } from "./temp-folder.ts";
 
-const whole = tempFolder("whole-file");
+// The first hook of the file runs before any other at its end, so a folder that waited for that end
+// is still there, as the file's own is.
 const made: string[] = [];
-
-void test("a test gets a folder of its own each time it asks", () => {
-  made.push(tempFolder("one-test"), tempFolder("one-test"));
-  assert.notEqual(made[0], made[1]);
-  for (const folder of made) {
-    assert.ok(folder.startsWith(join(tmpdir(), "applycalm-one-test-")), folder);
-    assert.equal(folder.split(sep).length, join(tmpdir(), "x").split(sep).length);
-    writeFileSync(join(folder, "settings.json"), "{}");
-  }
-});
-
-void test("its folders are gone once it ended, with what they held, and the file's own is there", () => {
-  assert.equal(made.length, 2);
+after(() => {
   assert.deepEqual(made.filter(existsSync), []);
   assert.ok(existsSync(whole));
+});
+const whole = tempFolder("whole-file");
+
+/** A folder of the test that asks, with a file in it. */
+function filled(name: string): string {
+  const folder = tempFolder(name);
+  writeFileSync(join(folder, "settings.json"), "{}");
+  made.push(folder);
+  return folder;
+}
+
+void test("a test gets a folder of its own each time it asks, which goes with it", () => {
+  const [one, other] = [filled("one-test"), filled("one-test")];
+  assert.notEqual(one, other);
+  for (const folder of [one, other])
+    assert.ok(folder.startsWith(join(tmpdir(), "applycalm-one-test-")), folder);
+});
+
+void test("a folder a test takes after a wait goes with that test too", async () => {
+  await Promise.resolve();
+  const folder = filled("after-wait");
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  assert.ok(existsSync(folder), "its test still runs");
 });

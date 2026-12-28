@@ -177,7 +177,7 @@ The accessibility scanner, the pictures and the other measures stay in the measu
 - `tests-changed` asks for no test when only a script under `apps/*/scripts/` or `packages/*/scripts/` changes, such as the build's.
 - The journey check trusts the title a line names. A new form of a record that adds no address of its own needs no line, and a dialog with no address has none.
 - The unused-code check reads no syntax, so an export whose name stands in its own file for another thing passes. On 2026-12-22 it let 237 exports pass that only their own file uses, most of them types and schemas.
-- The temp-folder check reads one file at a time and no syntax. A file that removes one of its folders and leaves another passes.
+- The temp-folder check reads one file at a time and no syntax. Any removal in a file counts, so one that removes one of its folders and leaves another passes, and so does one that removes only a file inside its folder, removes it only when no assertion failed, or has `rm(` in a string or as another object's method. It knows a folder by `mkdtemp(join(tmpdir()` alone, so one made in `/tmp`, in `realpathSync(tmpdir())` or with `path.join` passes too.
 - gitleaks is downloaded by version and checksum in the workflow. Dependabot does not update it.
 - The rule against a cast with `as` is checked only where the cast narrows a type unsafely.
 - The checks for rules 18 and 23 match text, so they read no syntax. The council's review of pull request 19 found holes in each, and these are still open:
