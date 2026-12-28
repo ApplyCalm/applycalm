@@ -29,6 +29,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-28 The driving mark names the agent's tab first, so a narrow bar still shows it (Next 890).
 - 2026-12-28 The browser pane names the tab the agent is in over a page of the person's own, and an empty, refused or failed page says what to do next (Next 890, the walk of the screens).
 - 2026-12-28 An archived application's browser tabs go off show as another application opens (Next 890).
 - 2026-12-28 The waiting-line tests open an application from its own row in the sidebar, no longer from the Workspace row too.
@@ -58,4 +59,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-28 A row of the sidebar that just moved lets the pointer through for half a second, also at the end of a scrolled list, in place of taking each part of a press away.
 - 2026-12-28 Eight small things in the web search for pages: a page found again keeps its sign-in mark, a removed search takes its question along, and the privacy page says that the AI's own search may open a site. Next 993 is new.
 - 2026-12-28 The end-to-end test of Find jobs opens each application by its own row, where it took the Workspace row, and the made-up AI answers the pay a posting shows.
-- 2026-12-28 A press meant for one application in the sidebar no longer opens another that came under the pointer a moment before, as in T3 Code. Next 992 is new.

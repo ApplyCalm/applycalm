@@ -66,13 +66,13 @@ async function besideTheAgent({ app, page, say, picture }: Looking) {
   assert.equal(await nameOn(app, FORM), "Rana", "the agent's form is as it was");
   // The bar is over the person's page, so it names the tab the agent is in.
   await shown(mark(page, say("browser.agentDrivingFirst")));
+  await picture("own-page");
   // Pointing is for the form's own tab, and the row says so.
   await browserBar(page)
     .getByRole("button", { name: say("point.start") })
     .click();
   const notYet = browserBar(page).getByText(say("point.notYet"));
   await shown(notYet, { timeout: STEP_MS });
-  await picture("own-page");
   await strip(page, say).first().getByRole("button").first().click();
   await untilTabs(page, 2, 0);
   await shown(mark(page, say("browser.agentDriving")));
