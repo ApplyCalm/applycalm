@@ -8,6 +8,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { CV_FILE_BYTES_MAX, CvFileAnswer, FILE_PART_BYTES } from "@applycalm/core/phone-link/cvs";
 import { saveProfile } from "@applycalm/core/profile";
+import { zip } from "../../../../packages/resume-engine/src/zip.ts";
 import { Schema } from "effect";
 import { phoneAsker, Refused, THE_PAGE } from "../../src/main/asker.ts";
 import { FileParts } from "../../src/main/phone-file.ts";
@@ -102,6 +103,34 @@ void test("a file that is too large, of another kind or damaged is turned away, 
     for (const [why, sent] of cases) assert.equal(await value("addCvOwnFile", sent), why);
     assert.equal(holds(folder), false);
     assert.equal((await opened(cv)).form.mark, mark);
+  }));
+
+void test("a small Word file that unpacks to more than a CV may have is turned away unread", () =>
+  withPhoneAndCv(async ({ opened, value, cv, folder }) => {
+    const { mark } = (await opened(cv)).form;
+    const body = Buffer.alloc(CV_FILE_BYTES_MAX + 1, " ");
+    const bomb = zip([{ name: "word/document.xml", data: body }]);
+    assert.ok(bomb.length < FILE_PART_BYTES);
+    const sent = part(bomb, { id: cv, mark, name: "Rana.docx" });
+    assert.equal(await value("addCvOwnFile", sent), "tooBig");
+    assert.equal(holds(folder), false);
+  }));
+
+void test("a CV with more text than an agent gets in one message is taken all the same", () =>
+  withPhoneAndCv(async ({ opened, value, cv }) => {
+    const { mark } = (await opened(cv)).form;
+    const words = "Drew train routes. ".repeat(1500);
+    const open =
+      '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">';
+    const body = `${open}<w:body><w:p><w:r><w:t>${words}</w:t></w:r></w:p></w:body></w:document>`;
+    const types = '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>';
+    const long = zip([
+      { name: "[Content_Types].xml", data: Buffer.from(types) },
+      { name: "word/document.xml", data: Buffer.from(body) },
+    ]);
+    const sent = part(long, { id: cv, mark, name: "Rana.docx" });
+    assert.equal(await value("addCvOwnFile", sent), "done");
+    assert.equal((await opened(cv)).read.file?.hasText, true);
   }));
 
 void test("a part that does not follow the last one drops the file", () =>

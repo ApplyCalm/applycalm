@@ -1,6 +1,7 @@
 import { memo, useMemo, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import { type GestureResponderEvent, Image, type LayoutChangeEvent, View } from "react-native";
+import { base64Of } from "../../base64.ts";
 import type { Finger } from "../../live/fingers.ts";
 import { WHOLE } from "../../live/lie.ts";
 import type { LivePage } from "../../live/live-page.ts";
@@ -8,16 +9,6 @@ import type { Frame, PageShown } from "../../live/page-shown.ts";
 import { Spinner } from "../../parts/Spinner.tsx";
 import { useColours } from "../../theme/look.tsx";
 import { OLD } from "../../theme/tokens.ts";
-
-/** Few enough bytes at a time for one call to take. */
-const CHUNK = 8192;
-
-function base64Of(bytes: Uint8Array): string {
-  let text = "";
-  for (let at = 0; at < bytes.length; at += CHUNK)
-    text += String.fromCharCode(...bytes.subarray(at, at + CHUNK));
-  return btoa(text);
-}
 
 interface DrawnProps {
   readonly frame: Frame;

@@ -2,6 +2,7 @@
 // of the CV the phone showed, which is compared in the transaction that saves it.
 import {
   keepOriginal,
+  type GivenCvFile,
   originalBytes,
   originalOf,
   sendOriginal,
@@ -26,10 +27,10 @@ import { CvEditInputSchema, CvIdSchema, CvMarkSchema, CvSentInputSchema } from "
 import { listListedApplications } from "./applications-view.ts";
 import { type Asker, checkStill, queueOf, Refused } from "./asker.ts";
 import { cvToEdit, saveCvEdit } from "./cv-edit.ts";
-import { mayBeCv } from "./cv-files.ts";
-import { readGiven } from "./cv-own-file.ts";
+import { kindOf, mayBeCv } from "./cv-files.ts";
 import { type Makes, wordsOn } from "./cv-page.ts";
 import type { CvsSources } from "./cvs-view.ts";
+import { readAttachment } from "./document-reader.ts";
 import { pageDrawings } from "./one-at-a-time.ts";
 import { FilePart } from "./phone-file.ts";
 import { phoneList } from "./phone-list.ts";
@@ -160,6 +161,22 @@ const send = (folder: string, input: Input<"send">, asker: Asker) =>
   }).pipe(Effect.catchTag("CvNotFound", gone));
 
 /**
+ * The file as the CV keeps it, or why it is turned away. It comes from outside this computer, so it is
+ * read apart from the app, with a limit on its time and on what it unpacks to.
+ */
+async function readSent(
+  name: string,
+  bytes: Uint8Array,
+): Promise<GivenCvFile | "tooBig" | "notCv" | "unopened"> {
+  const kind = kindOf(bytes);
+  if (kind === undefined) return "notCv";
+  const read = await readAttachment(kind, bytes);
+  const reason = "reason" in read ? read.reason : undefined;
+  if (reason === "expanded") return "tooBig";
+  return reason === "unreadable" ? "unopened" : { name, kind, bytes, hasText: reason !== "noText" };
+}
+
+/**
  * Takes one part of a file for the CV, and keeps the file as the CV's own once all of it is here.
  * What can be told from the first part is told then, so that no large file is sent for nothing.
  */
@@ -186,7 +203,7 @@ async function give(
     if (now !== whole) parts.drop();
     return now;
   }
-  const given = await readGiven(part.name, whole);
+  const given = await readSent(part.name, whole);
   if (typeof given === "string") return given;
   const keeping = Effect.as(keepOriginal(folder, cv, given), "done" as const);
   return workspace(orGone(withOriginals(folder, changed(part, asker, keeping))));
