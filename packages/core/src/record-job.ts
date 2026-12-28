@@ -1,6 +1,6 @@
 // The job a run read, kept for its application with the run's step as one change (ARCHITECTURE
 // §3.6).
-import { Data, Effect, Scheduler } from "effect";
+import { Data, Effect } from "effect";
 import { SqlClient } from "effect/sql";
 import { type JobRecord, recordJob } from "./applications.ts";
 import { addRunEvent } from "./runs.ts";
@@ -30,7 +30,5 @@ export const recordJobOfRun = (
       if (owner !== application) return yield* new RunOfAnotherApplication({ run, application });
       return yield* recordJob(workspace, application, job);
     });
-    return yield* sql
-      .withTransaction(recording)
-      .pipe(Effect.provideService(Scheduler.PreventSchedulerYield, true));
+    return yield* sql.withTransaction(recording);
   });

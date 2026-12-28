@@ -2,7 +2,7 @@
 import { mkdirSync, renameSync, rmdirSync } from "node:fs";
 import { join } from "node:path";
 import { removeFilesSync, writePrivateFileSync } from "./private-file.ts";
-import { Clock, Data, Effect, Option, Scheduler, Schema } from "effect";
+import { Clock, Data, Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 import { canonicalCode, LanguageCode } from "./languages.ts";
 
@@ -260,9 +260,7 @@ const Kept = Schema.Struct({
 export const recordJob = (workspace: string, id: number, job: JobRecord) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
-    return yield* sql
-      .withTransaction(keepJob(sql, workspace, id, job))
-      .pipe(Effect.provideService(Scheduler.PreventSchedulerYield, true));
+    return yield* sql.withTransaction(keepJob(sql, workspace, id, job));
   });
 
 const keepJob = (sql: SqlClient.SqlClient, workspace: string, id: number, job: JobRecord) =>

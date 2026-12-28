@@ -125,16 +125,23 @@ const settings = (filename: string) =>
     }),
   );
 
+/** Runs the migrations a file lacks. */
+const migrated = () => Layer.effectDiscard(SqliteMigrator.run({ loader: migrations }));
+
 /**
- * Runs the migrations a file lacks. A second connection in this process cannot wait for a writer
- * that yielded to it, so they run without a stop.
+ * A connection to a workspace's file, whose transactions run from BEGIN to COMMIT with no other
+ * fiber let in. One let in could wait in this same thread for the lock the transaction holds, so
+ * neither would go on until SQLite gives up after 5 s. So a transaction waits for no file or timer.
  */
-const migrated = () =>
+export const connection = (config: SqliteClient.SqliteClientConfig) =>
   Layer.effectDiscard(
-    SqliteMigrator.run({ loader: migrations }).pipe(
-      Effect.provideService(Scheduler.PreventSchedulerYield, true),
-    ),
-  );
+    Effect.map(SqlClient.SqlClient, (sql) => {
+      const { withTransaction } = sql;
+      const whole: typeof withTransaction = (work) =>
+        withTransaction(work).pipe(Effect.provideService(Scheduler.PreventSchedulerYield, true));
+      return Object.assign(sql, { withTransaction: whole });
+    }),
+  ).pipe(Layer.provideMerge(SqliteClient.layer(config)));
 
 const prepareDatabaseFiles = async (filename: string): Promise<void> => {
   await ensurePrivateFile(filename);
@@ -147,7 +154,7 @@ export const storageLayer = (folder: string) => {
   const filename = join(folder, DATABASE_FILE);
   return Layer.mergeAll(settings(filename), migrated()).pipe(
     Layer.provideMerge(
-      SqliteClient.layer({ filename }).pipe(
+      connection({ filename }).pipe(
         Layer.provide(Layer.effectDiscard(Effect.promise(() => prepareDatabaseFiles(filename)))),
       ),
     ),

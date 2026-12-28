@@ -35,6 +35,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-28 Two saves at the same moment, one by the app and one by the agent's tools, no longer freeze the app for five seconds and fail: every transaction on the workspace's file runs to its end before anything else in the app goes on (Next 1140).
 - 2026-12-28 A read of a list that a move of its page cut off is no longer noted as an error of the app.
 - 2026-12-28 A Stop while the first page of a look again is read closes its tab, where nobody used it.
 - 2026-12-28 CodeRabbit's review of the look again: jobs with other driving licences stay two, a long page is never called seen with a part of it unread, a press while a list opens takes its tab, and a Stop closes the tabs nobody used.
@@ -64,4 +65,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-28 The phone's form of a CV names its way to My profile, and a question about a removal goes when the computer can't be reached.
 - 2026-12-28 The phone has My profile, opened from its CVs tab, with a form for each part and for a new row. A form that changed on the computer offers the computer's version, in the CV's form too, and asks before what was typed goes (Next 948).
 - 2026-12-28 An allowed phone may read, add to, change and remove the person's profile, by the same forms and limits as the desktop, and saves nothing over a change it has not shown. My profile on the desktop reads again as its window comes to the front.
-- 2026-12-28 Any answer to an address ends the trouble that the browser pane shows, also once the person went to another tab meanwhile.
