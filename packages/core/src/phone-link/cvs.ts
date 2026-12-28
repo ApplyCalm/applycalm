@@ -100,6 +100,8 @@ export type CvChange = typeof CvChange.Type;
 
 /** The largest CV file ApplyCalm takes, 10 MiB. */
 export const CV_FILE_BYTES_MAX = 10 * 1024 * 1024;
+/** The longest name of a file it takes. */
+export const FILE_NAME_MAX = 255;
 /** The most of a file that goes in one message. It is small, so a slow connection still shows how far
  * the file is and can be stopped. */
 export const FILE_PART_BYTES = 128 * 1024;

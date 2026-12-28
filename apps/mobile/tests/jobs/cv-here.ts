@@ -2,7 +2,8 @@
 // the computer. Made-up data only (AGENTS.md, rule 8).
 import type { CvChange, CvFileAnswer, PhoneCv, PhoneCvs } from "@applycalm/core/phone-link/cvs";
 import { type CallName, FIRST_CALLS } from "@applycalm/core/phone-link/messages";
-import { type CvShown, OpenCv } from "../../src/jobs/open-cv.ts";
+import { CvDesk } from "../../src/jobs/cv-desk.ts";
+import type { CvShown, OpenCv } from "../../src/jobs/open-cv.ts";
 import { connection, type Here, here, NAME } from "../link/phone-here.ts";
 import { type Guest, until } from "../link/test-computer.ts";
 import { callTo } from "./open-here.ts";
@@ -35,10 +36,14 @@ export const MAPS: PhoneCv = {
   usedBy: { applications: [], total: 0, more: false },
 };
 
-/** A phone that is allowed by a computer which carries out `calls`. */
-export async function allowed(at: Here, calls: readonly string[] = CV_CALLS): Promise<Guest> {
+/** A phone that is allowed by a computer which carries out `calls`, on its `count`th connection. */
+export async function allowed(
+  at: Here,
+  calls: readonly string[] = CV_CALLS,
+  count = 1,
+): Promise<Guest> {
   at.link.pair(at.computer.invite(), NAME);
-  const guest = await at.computer.guest();
+  const guest = await at.computer.guest(count);
   await until(() => guest.heard.length > 0);
   await guest.end.allow({ ...at.computer.place, calls });
   await connection(at.link, "open");
@@ -70,6 +75,8 @@ interface Opened {
   readonly at: Here;
   readonly guest: Guest;
   readonly cv: OpenCv;
+  /** Every CV the phone has open. */
+  readonly desk: CvDesk;
   readonly shown: (fits: (shown: CvShown) => boolean) => Promise<CvShown>;
 }
 
@@ -77,15 +84,15 @@ interface Opened {
 export const openedCv = (body: (open: Opened) => Promise<void>): Promise<void> =>
   here(async (at) => {
     const guest = await allowed(at);
-    const cv = new OpenCv("4", at.link);
-    at.link.listen(cv.follow);
+    const desk = new CvDesk(at.link);
+    const cv = desk.cv("4");
     const close = cv.listen(() => undefined);
     const shown = (fits: (shown: CvShown) => boolean) =>
       until(() => (fits(cv.shown()) ? cv.shown() : undefined));
     try {
       await answers(guest, ["cvToEdit", 1], MAPS);
       await shown(({ old }) => !old);
-      await body({ at, guest, cv, shown });
+      await body({ at, guest, cv, desk, shown });
     } finally {
       close();
     }

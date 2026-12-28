@@ -8,9 +8,10 @@ import { test } from "node:test";
 import type { Page } from "playwright-core";
 import { CvCovers, coverOf } from "../../../mobile/src/jobs/cv-covers.ts";
 import { typing } from "../../../mobile/src/jobs/cv-draft.ts";
+import { CvDesk } from "../../../mobile/src/jobs/cv-desk.ts";
 import { CvList } from "../../../mobile/src/jobs/cv-list.ts";
 import { CvPages } from "../../../mobile/src/jobs/cv-pages.ts";
-import { type CvShown, OpenCv } from "../../../mobile/src/jobs/open-cv.ts";
+import type { CvShown } from "../../../mobile/src/jobs/open-cv.ts";
 import type { PhoneLink } from "../../../mobile/src/link/phone-link.ts";
 import { LIMIT, shown, watchFront } from "./app.ts";
 import { importTurn } from "./fit-steps.ts";
@@ -22,8 +23,7 @@ const neverInFront = watchFront();
 
 /** The CV `id` as the person has it open on the phone. */
 function opensCv(link: PhoneLink, id: string) {
-  const cv = new OpenCv(id, link);
-  link.listen(cv.follow);
+  const cv = new CvDesk(link).cv(id);
   cv.listen(() => undefined);
   const settled = (what: string, fits: (now: CvShown) => boolean = () => true) =>
     until(what, () => {

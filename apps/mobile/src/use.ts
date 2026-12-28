@@ -124,6 +124,9 @@ export function useCv(id: string): CvNow {
   return { ...useSyncExternalStore(open.listen, open.shown), open };
 }
 
+/** The file that goes from the phone to a CV now, whichever that is. */
+export const useFileOnItsWay = () => useSyncExternalStore(cvDesk.way.listen, cvDesk.way.file);
+
 const leavesProfile = () => myProfile.watched(false);
 /** The person's profile, read as they come to the screen. */
 export function useProfile(): ProfileShown {

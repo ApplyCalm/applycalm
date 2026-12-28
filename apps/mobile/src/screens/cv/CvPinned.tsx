@@ -28,6 +28,7 @@ function toldWords(t: TFunction, told: CvTold, { cv, draft, file }: CvNow): stri
   }
   if (told === "fileAdded")
     return t("cvs.file.added", { file: isolated(file?.name ?? cv?.file?.name ?? "") });
+  if (told === "fileHeld") return t("cvs.file.held", { file: isolated(file?.name ?? "") });
   if (told === "fileChanged") return t("cvs.file.changed");
   if (told === "notTaken") return t("job.told.notTaken");
   return told === "lost" ? t("job.told.lost") : t("cvs.told.notArrived");

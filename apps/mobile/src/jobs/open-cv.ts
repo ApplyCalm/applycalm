@@ -4,7 +4,7 @@ import { CvChange, PhoneCv } from "@applycalm/core/phone-link/cvs";
 import type { CallName } from "@applycalm/core/phone-link/messages";
 import { Option, Schema } from "effect";
 import type { PhoneLink } from "../link/phone-link.ts";
-import { CvFile, type FileCame, type FileSent, type Picked } from "./cv-file.ts";
+import { CvFile, type FileCame, type FileSent, type FileWay, type PickedFile } from "./cv-file.ts";
 import { type CvDraft, draftOf, isChanged, isSaved, onto, saveOf } from "./cv-draft.ts";
 
 /**
@@ -17,7 +17,9 @@ import { type CvDraft, draftOf, isChanged, isSaved, onto, saveOf } from "./cv-dr
  * - `lost`: the connection ended before the computer said whether it took the press.
  * - `notArrived`: the CV is as before, so it has not taken the press.
  * - `fileAdded`: the CV has the file from this phone, and employers get it.
+ * - `fileHeld`: the CV has it, and changed after that, so employers get ApplyCalm's PDF.
  * - `fileChanged`: as `changedSince`, so the CV did not get the file.
+ * - `fileNotKept`: the computer's answer was lost, and the CV is as before, so it did not get the file.
  * - The others that begin with `file` say why the CV did not get it, and it is as it was.
  */
 export type CvTold =
@@ -29,7 +31,9 @@ export type CvTold =
   | "lost"
   | "notArrived"
   | "fileAdded"
+  | "fileHeld"
   | "fileChanged"
+  | "fileNotKept"
   | "fileTooBig"
   | "fileNotCv"
   | "fileUnopened"
@@ -54,8 +58,16 @@ export interface CvShown {
   readonly draft: CvDraft | undefined;
 }
 
+interface FilePress {
+  readonly kind: "file";
+  readonly name: string;
+  readonly mark: string;
+  /** What the CV names the file by if it has it, once only the CV tells. */
+  readonly digest: string | undefined;
+}
+
 type Press =
-  | { readonly kind: "file"; readonly name: string; readonly mark: string }
+  | FilePress
   | { readonly kind: "save"; readonly draft: CvDraft }
   | { readonly kind: "send"; readonly own: boolean; readonly mark: string }
   | { readonly kind: "remove"; readonly mark: string };
@@ -111,18 +123,30 @@ function inputOf(press: Called, id: string) {
 /** Whether the CV is `now` as `press` leaves it. */
 function isDone(press: Press, now: PhoneCv): boolean {
   if (press.kind === "save") return isSaved(press.draft, now);
-  if (press.kind === "file")
-    return now.mark !== press.mark && now.file?.name === press.name && now.file.goes;
   return press.kind === "send" && now.file?.goes === press.own;
+}
+
+/** What to say of a file the computer took all of, once the CV was read after it. */
+function toldOfFile(
+  { name, mark, digest }: FilePress,
+  came: "done" | "unknown",
+  { mark: now, file }: PhoneCv,
+): CvTold | undefined {
+  // A computer from before the digest names none, and then only the name and the change tell.
+  const same = file?.digest === undefined ? now !== mark && file?.goes : file.digest === digest;
+  const has = file?.name === name && (came === "done" || same === true);
+  if (has && file.goes) return "fileAdded";
+  if (has && now !== mark) return "fileHeld";
+  // Another change took it away since, and the CV shows where that stands.
+  if (came === "done") return undefined;
+  return now === mark ? "fileNotKept" : "fileChanged";
 }
 
 /** What to say of a press, once the CV was read after it. */
 function toldOf({ press, came }: Pressed, now: PhoneCv): CvTold | undefined {
+  if (press.kind === "file" && came !== "refused")
+    return came === "done" || came === "unknown" ? toldOfFile(press, came, now) : "fileChanged";
   const done = came === "done" || (came === "unknown" && isDone(press, now));
-  if (press.kind === "file" && came !== "refused") {
-    if (done) return "fileAdded";
-    return now.mark === press.mark ? "fileCut" : "fileChanged";
-  }
   // The choice of the file shows where it stands.
   if (done) {
     if (press.kind !== "save") return undefined;
@@ -154,6 +178,7 @@ function renewed(draft: CvDraft, now: PhoneCv): CvDraft {
 export class OpenCv {
   readonly #id: string;
   readonly #link: PhoneLink;
+  readonly #way: FileWay;
   readonly #listeners = new Set<() => void>();
   #shown = NOTHING;
   #open: boolean;
@@ -167,10 +192,14 @@ export class OpenCv {
   #pressed: Pressed | undefined;
   /** The file on its way. */
   #file: CvFile | undefined;
+  /** The computer the CV is on is no longer this phone's. Another one can have a CV of the same number,
+   * and hears nothing of what was begun for this one. */
+  #over = false;
 
-  constructor(id: string, link: PhoneLink) {
+  constructor(id: string, link: PhoneLink, way: FileWay) {
     this.#id = id;
     this.#link = link;
+    this.#way = way;
     this.#open = link.isOpen();
   }
 
@@ -188,6 +217,11 @@ export class OpenCv {
 
   /** The connection may have opened or ended. */
   readonly follow = (): void => {
+    if (this.#over) return;
+    if (this.#link.view().state !== "paired") {
+      this.#ends();
+      return;
+    }
     const before = this.#open;
     this.#open = this.#link.isOpen();
     // A read that ended without an answer is made again here, and not at once.
@@ -260,19 +294,38 @@ export class OpenCv {
    * Gives the CV the file the person picked, as they saw the CV when they went to pick it, with
    * `mark`. The connection can have ended meanwhile, as Android puts the app away for its box.
    */
-  readonly give = async (picked: Picked, mark: string): Promise<void> => {
-    if (picked === "closed" || this.#shown.sending !== undefined || this.#shown.end !== undefined)
-      return;
-    if (typeof picked === "string") {
-      this.#show({ told: NOT_GIVEN[picked] });
+  readonly give = async (picked: PickedFile | "unread", mark: string): Promise<void> => {
+    const { sending, end } = this.#shown;
+    if (this.#over || sending !== undefined || end !== undefined) return;
+    if (picked === "unread") {
+      this.#show({ told: "fileUnread" });
       return;
     }
+    const { name } = picked;
+    if (!this.#way.takes({ cv: this.#id, name })) return;
     this.#show({ sending: "file", told: undefined });
-    this.#file = new CvFile(this.#link, (file) => this.#show({ file }));
-    const came = await this.#file.send({ id: this.#id, mark }, picked);
-    if (isNotGiven(came)) this.#show({ sending: undefined, told: NOT_GIVEN[came] });
-    else this.#came({ press: { kind: "file", name: picked.name, mark }, came });
+    const file = new CvFile(this.#link, (sent) => this.#show({ file: sent }));
+    this.#file = file;
+    try {
+      const { came, digest } = await file.send({ id: this.#id, mark }, picked);
+      this.#fileCame({ kind: "file", name, mark, digest }, came);
+    } finally {
+      this.#file = undefined;
+      this.#way.leaves();
+    }
   };
+
+  #fileCame(press: FilePress, came: FileCame): void {
+    if (this.#over) return;
+    if (isNotGiven(came)) {
+      this.#show({ sending: undefined, told: NOT_GIVEN[came] });
+      return;
+    }
+    const { file } = this.#shown;
+    if (file !== undefined && file.step !== "last")
+      this.#show({ file: { ...file, step: "looks" } });
+    this.#came({ press, came });
+  }
 
   readonly stopFile = (): void => this.#file?.stop();
 
@@ -292,6 +345,13 @@ export class OpenCv {
     this.#pressed = pressed;
     if (pressed.came === "unknown") this.#show({ told: "lost" });
     this.look();
+  }
+
+  #ends(): void {
+    this.#over = true;
+    this.#open = false;
+    this.#file?.end();
+    this.#show({ old: true, sending: undefined, told: undefined });
   }
 
   #start(): void {
