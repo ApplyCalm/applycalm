@@ -1,6 +1,6 @@
 // The IPC handlers of the job scout (rule 26; ARCHITECTURE §6.4). The page names an employer and a
 // job by their ids alone, and never gives the address an application starts on.
-import { changeWords, listEmployers } from "@applycalm/core/followed-employers";
+import { changeWords, dismissJob, listEmployers } from "@applycalm/core/followed-employers";
 import { allAddresses, jobsOf } from "@applycalm/core/found-jobs";
 import type { BrowserWindow } from "electron";
 import { Schema } from "effect";
@@ -85,7 +85,7 @@ export function serveScout(window: BrowserWindow, services: ScoutServices): void
     return started;
   });
   handle(window, SCOUT_CHANNELS.dismiss, FoundJobIdSchema, async (job) => {
-    await jobs.dismisses(Number(job));
+    await workspace(dismissJob(Number(job)));
     changed();
   });
   scoutHourly(scout);

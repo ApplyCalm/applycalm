@@ -45,6 +45,8 @@ export function startsChosen(options: ChosenOptions): Chosen {
     )) {
       const cv = cvOf.get(id);
       if (cv === undefined) continue;
+      // Two rows can be of one job, and one started on the employers' page meanwhile is started.
+      if ((await workspace(toStart(Number(search), [id]))).length === 0) continue;
       if (!stillShown(await agentIn(options, search), to)) return { kind: "agentChanged", count };
       const started = await start(address, {
         roleTitle: title,

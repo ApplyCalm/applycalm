@@ -295,6 +295,7 @@ void test("a copy of an earlier build's workspace opens with this build's migrat
      ALTER TABLE applications DROP COLUMN step_mode;
      DROP TABLE paired_devices;
      DROP TABLE follow_ups;
+     DROP TABLE refused_jobs;
      DROP TABLE employer_jobs;
      DROP TABLE followed_employers;
      ALTER TABLE thread_state DROP COLUMN name;

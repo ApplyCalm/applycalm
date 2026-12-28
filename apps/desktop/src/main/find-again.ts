@@ -17,6 +17,7 @@ import { siteAgreed } from "@applycalm/core/look-sites";
 import type { Effect } from "effect";
 import type { LookHere, LookStarted } from "../shared/find-jobs.ts";
 import type { FindFlowOptions } from "./find-flow.ts";
+import type { Joined } from "./find-followed.ts";
 import { followsFrom, type HereRead, type PageHere, readHere, refused } from "./find-here.ts";
 import type { PageHold } from "./find-hold.ts";
 import type { listedPages } from "./find-listed.ts";
@@ -207,7 +208,7 @@ const closesAtStop =
   };
 
 /** The steps of a look again: what it gives reads the page that is open, and then opens the rest. */
-function looksAgain({ options, passwords, judges }: Omit<AgainOptions, "listed">) {
+function looksAgain({ options, passwords, judges }: Omit<AgainOptions, "listed" | "joins">) {
   const { workspace, changed, failed } = options;
   /** Reads the list of the page `id`, and goes on with the next one. */
   const reads = async (round: Round, id: number, { page, read, watch }: HereRead) => {
@@ -304,11 +305,10 @@ async function toLookAt(
   return { pages, of: all.length, first, from, begins: true, counted: 0 };
 }
 
-interface AgainOptions {
+interface AgainOptions extends Joined {
   readonly options: FindFlowOptions;
   readonly listed: ReturnType<typeof listedPages>;
   readonly passwords: ReturnType<typeof signIns>;
-  readonly judges: Rest;
 }
 
 /** Opens the page `ask` names and reads it, and gives the tab it is in where that tells its use. */
@@ -342,10 +342,18 @@ export async function beginsAgain(
   ask: LookHere,
   stop: AbortSignal,
 ): Promise<LookStarted | { readonly kind: "begins"; readonly rest: Rest }> {
-  const { options } = parts;
+  const { options, joins, judges } = parts;
   const { workspace, changed } = options;
   const search = Number(ask.search);
   const { pages, first, ...round } = await toLookAt(options, await workspace(lookOf(search)), ask);
+  /** Ends the pages with none read, after which the jobs of followed employers are still compared. */
+  const endsUnread = async (took?: Left) => {
+    if (round.begins) await workspace(noneRead(search, round));
+    if (took !== undefined) await workspace(leavesAgain(search, took));
+    if (joins) return { kind: "begins", rest: finishes(options, search, judges) } as const;
+    changed();
+    return { kind: "looking", search: String(search) } as const;
+  };
   let unread: LookStarted = refused("cancelled");
   for (const [at, { id }] of pages.entries()) {
     // Their yes is for the page of its card, and says nothing of the next one.
@@ -357,10 +365,7 @@ export async function beginsAgain(
     if (page.kind === "read" && took !== undefined) {
       // They used it while it opened, so nothing of it goes to the AI.
       page.watch.end();
-      if (round.begins) await workspace(noneRead(search, round));
-      await workspace(leavesAgain(search, took));
-      changed();
-      return { kind: "looking", search: String(search) };
+      return endsUnread(took);
     }
     if (page.kind === "read") {
       // Its tab stays, and the next list comes on show in its place.
@@ -374,12 +379,11 @@ export async function beginsAgain(
     unread = refused(page.kind === "signIn" ? "signIn" : page.why);
     // A Stop closes its tab, as nobody used it, and one the person went away from stays.
     if (page.kind === "refused" && page.why === "cancelled") await list?.closes();
-    if (page.kind === "refused" && (page.why === "away" || page.why === "cancelled")) return unread;
+    if (page.kind === "refused" && page.why === "cancelled") return unread;
+    if (page.kind === "refused" && page.why === "away") return joins ? endsUnread("away") : unread;
     await notesUnread(parts, search, { id, came: page });
   }
-  if (pages.length === 0 || !round.begins) return unread;
+  if ((pages.length === 0 && !joins) || !round.begins) return unread;
   // The list says why of each, with what the person can do.
-  await workspace(noneRead(search, round));
-  changed();
-  return { kind: "looking", search: String(search) };
+  return endsUnread();
 }

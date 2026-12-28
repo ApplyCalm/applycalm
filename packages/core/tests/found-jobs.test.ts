@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { Effect } from "effect";
 import { SqlClient } from "effect/sql";
 import { addApplication } from "../src/applications.ts";
-import { sayNo } from "../src/found-jobs.ts";
+import { sayNo } from "../src/job-standing.ts";
 import {
   addLook,
   addWish,

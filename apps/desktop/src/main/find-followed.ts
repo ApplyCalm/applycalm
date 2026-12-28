@@ -65,7 +65,13 @@ export function inParts(
 
 type Options = Omit<FindFlowOptions, "page">;
 
-/** Has the AI read what each of `jobs` says, and then compares them. */
+/** What the AI is told the jobs are from. The person may give their list a name of their own. */
+const TITLE = "New jobs from the public lists of employers";
+
+/**
+ * Has the AI read what each of `jobs` says that is a row of its own and still open in the list, and
+ * then compares them. One that joined a row, or that they refused or applied to, needs no reading.
+ */
 function comparesJobs(
   options: Options,
   search: number,
@@ -80,7 +86,7 @@ function comparesJobs(
       const [first] = part ?? [];
       if (part === undefined || first === undefined) return judges(how);
       const look = await workspace(lookOf(search));
-      const list = { address: first.address, title: look.name, page: listTextOf(part) };
+      const list = { address: first.address, title: TITLE, page: listTextOf(part) };
       const turned = await readingTurn(options, list, look, how);
       // They are in the list without its answer, and the comparison reads their words too.
       if (turned.kind === "nothing") return reads(rest, asked)(how);
@@ -92,7 +98,12 @@ function comparesJobs(
       changed();
       return reads(rest, asked + more)(how);
     };
-  return reads(inParts(jobs), 0);
+  return async (how) => {
+    const rows = (await workspace(lookOf(search))).jobs;
+    const isOpen = ({ address }: ReadJob) =>
+      rows.some((row) => row.address === address && !row.no && row.application === null);
+    return reads(inParts(jobs.filter(isOpen)), 0)(how);
+  };
 }
 
 type Followed = NonNullable<LookHere["followed"]>;
@@ -117,9 +128,8 @@ export async function beginsFollowed(
   if (chose.jobs.length === 0) return refused("nothingNew");
   const search = await workspace(ensureFollowedLook(followed.name, wishes));
   const found = await workspace(beginFollowed(search, chose.jobs));
-  // One that joined a job they said no to or started is that job on the employers' page too.
-  await followedJobs(workspace, options.standIn).settles(search);
-  const compares = comparesJobs(options, search, found === 0 ? [] : chose.jobs, judgesIn(search));
+  options.followedChanged();
+  const compares = comparesJobs(options, search, chose.jobs, judgesIn(search));
   const rest: Rest = async (how) => {
     const ended = await compares(how);
     return found === 0 && ended.stage === "done" ? { stage: "done", problem: "nothingNew" } : ended;
@@ -127,31 +137,38 @@ export async function beginsFollowed(
   return { kind: "begins", search, rest };
 }
 
+/** What a look again at pages compares at its end, and whether jobs of followed employers are in it. */
+export interface Joined {
+  readonly judges: Rest;
+  readonly joins: boolean;
+}
+
 /**
- * Puts those `ask` names, if it names any, in the list whose pages are looked at again, and gives what
- * compares them with the new jobs of those pages.
+ * Has `judges` also take the new jobs of the employers `ask` names, if it names any. They come into the
+ * list as their comparison begins, after its pages. So whatever comes of those, the person's one yes
+ * compares them once, and until then they wait where they did.
  */
 export async function joinsFollowed(
   options: Options,
-  ask: LookHere,
+  { search: id, followed }: LookHere,
   judges: Rest,
-): Promise<LookStarted | { readonly judges: Rest }> {
-  const { workspace, changed } = options;
-  if (ask.followed === undefined) return { judges };
-  const search = Number(ask.search);
-  const chose = await chosen(options, ask.followed);
+): Promise<LookStarted | Joined> {
+  const { workspace, changed, followedChanged } = options;
+  if (followed === undefined) return { judges, joins: false };
+  const search = Number(id);
+  if (!(await workspace(lookOf(search))).follows)
+    throw new Error("Jobs of followed employers go into their own list alone");
+  const chose = await chosen(options, followed);
   if ("kind" in chose) return chose;
   const { jobs } = chose;
-  const found = await workspace(keepJobs(search, jobs));
-  await followedJobs(workspace, options.standIn).settles(search);
-  if (found === 0) return { judges };
-  changed();
-  const compares = comparesJobs(options, search, jobs, judges);
+  if (jobs.length === 0) return { judges, joins: false };
   return {
+    joins: true,
     judges: async (how) => {
-      // Its first page counted from none.
-      await workspace(countMore(search, found));
-      return compares(how);
+      await workspace(countMore(search, await workspace(keepJobs(search, jobs))));
+      changed();
+      followedChanged();
+      return comparesJobs(options, search, jobs, judges)(how);
     },
   };
 }

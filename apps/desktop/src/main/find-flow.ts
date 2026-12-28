@@ -57,6 +57,8 @@ export interface FindFlowOptions extends AgentTurnOptions, OpensListed {
   readonly standIn?: string | undefined;
   /** Tells the page that a look changed. */
   readonly changed: () => void;
+  /** Tells the page that other jobs of followed employers wait now. */
+  readonly followedChanged: () => void;
   /** Tells the person how a look ended, unless they stopped it. */
   readonly told: (told: LookTold) => void;
   readonly failed: (error: unknown) => void;
@@ -332,8 +334,7 @@ function starters(
     const own = { ...options, agentOf: () => agent };
     const joined = await joinsFollowed(own, ask, stepsOf(own, search).judges);
     if ("kind" in joined) return joined;
-    const { judges } = joined;
-    const begun = await beginsAgain({ options: own, listed, passwords, judges }, ask, stop);
+    const begun = await beginsAgain({ options: own, listed, passwords, ...joined }, ask, stop);
     if (begun.kind !== "begins") return begun;
     work.begin(search, begun.rest);
     return looking(search);

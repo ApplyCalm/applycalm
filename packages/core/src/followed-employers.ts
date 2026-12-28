@@ -1,8 +1,9 @@
 // The employers a person follows, and the new jobs of each one's public job list (ROADMAP, Phase 5;
 // ARCHITECTURE §6.4). The main process reads the lists. This keeps what they said and when each may
 // be asked for again.
-import { Clock, Data, Effect, Option, Schema } from "effect";
+import { Clock, Data, Effect, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
+import { closedPlaces, keyOf, refuse } from "./job-standing.ts";
 import { matchesWords } from "./job-words.ts";
 
 export class EmployerNotFound extends Data.TaggedError("EmployerNotFound")<{
@@ -85,29 +86,8 @@ const storedEmployers = Effect.gen(function* () {
   return yield* list();
 });
 
-const NewJob = Schema.Struct({
-  id: Schema.Int,
-  employer: Schema.Int,
-  title: Schema.String,
-  place: Schema.String,
-  foundAt: Schema.String,
-});
-
-/** The jobs that are new and still on their employer's list, the newest first. */
-const newJobs = Effect.gen(function* () {
-  const sql = yield* SqlClient.SqlClient;
-  const list = SqlSchema.findAll({
-    Request: Schema.Void,
-    Result: NewJob,
-    execute: () => sql`
-      SELECT id, employer_id AS employer, title, place, found_at AS foundAt FROM employer_jobs
-      WHERE state = 'new' AND listed = 1 ORDER BY found_at DESC, id DESC
-    `,
-  });
-  return yield* list();
-});
-
 const NewPosting = Schema.Struct({
+  id: Schema.Int,
   employer: Schema.Int,
   system: JobSystem,
   board: Schema.String,
@@ -118,24 +98,34 @@ const NewPosting = Schema.Struct({
   title: Schema.String,
   place: Schema.String,
   words: Schema.String,
+  foundAt: Schema.String,
 });
 export type NewPosting = typeof NewPosting.Type;
 
-/** The new jobs the person's words ask for, with whose each is and what its list says of it. */
-export const newPostings = Effect.gen(function* () {
+/**
+ * The jobs that are new and still on their employer's list, the newest first, with whose each is and
+ * what its list says of it. One the person refused or has an application for anywhere is not new.
+ */
+const newJobs = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const list = SqlSchema.findAll({
     Request: Schema.Void,
     Result: NewPosting,
     execute: () => sql`
-      SELECT e.id AS employer, e.system, e.board, e.name, e.words AS "limit",
-        j.job, j.title, j.place, j.words
+      SELECT j.id, e.id AS employer, e.system, e.board, e.name, e.words AS "limit",
+        j.job, j.title, j.place, j.words, j.found_at AS foundAt
       FROM employer_jobs j JOIN followed_employers e ON e.id = j.employer_id
       WHERE j.state = 'new' AND j.listed = 1 ORDER BY j.found_at DESC, j.id DESC
     `,
   });
-  return (yield* list()).filter((posting) => matchesWords(posting, posting.limit));
+  const closed = yield* closedPlaces;
+  return (yield* list()).filter((job) => !closed.has(keyOf(job)));
 });
+
+/** The new jobs the person's words ask for. */
+export const newPostings = Effect.map(newJobs, (jobs) =>
+  jobs.filter((job) => matchesWords(job, job.limit)),
+);
 
 /** Every employer with its new jobs the words ask for, and how many the words leave out. */
 export const listEmployers = Effect.gen(function* () {
@@ -262,40 +252,27 @@ export const keepProblem = (id: number, problem: ListProblem) =>
     return true;
   });
 
+/** The person says no to a job of an employer, which holds in every list too. */
 export const dismissJob = (id: number) =>
   Effect.gen(function* () {
-    const sql = yield* SqlClient.SqlClient;
-    yield* sql`UPDATE employer_jobs SET state = 'dismissed' WHERE id = ${id} AND state = 'new'`;
+    const job = (yield* newJobs).find((each) => each.id === id);
+    if (job !== undefined) yield* refuse([keyOf(job)]);
   });
 
-const TakenJob = Schema.Struct({
-  system: JobSystem,
-  board: Schema.String,
-  job: Schema.String,
-  title: Schema.String,
-});
-
 /**
- * Takes a new job off the list to start an application on it. A job already taken or dismissed, or
- * that its employer took down, gives undefined, so two presses start one application.
+ * Takes a new job off the list to start an application on it. One that is not new any more, as it was
+ * taken, refused or started in a list, or that its employer took down, gives undefined, so two presses
+ * start one application.
  */
 export const takeJob = (id: number) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
-    const find = SqlSchema.findOneOption({
-      Request: Schema.Int,
-      Result: TakenJob,
-      execute: (key) => sql`
-        SELECT e.system, e.board, j.job, j.title
-        FROM employer_jobs j JOIN followed_employers e ON e.id = j.employer_id
-        WHERE j.id = ${key} AND j.state = 'new' AND j.listed = 1
-      `,
-    });
     const taking = Effect.gen(function* () {
-      const found = Option.getOrUndefined(yield* find(id));
-      if (found !== undefined)
-        yield* sql`UPDATE employer_jobs SET state = 'started' WHERE id = ${id}`;
-      return found;
+      const found = (yield* newJobs).find((each) => each.id === id);
+      if (found === undefined) return undefined;
+      yield* sql`UPDATE employer_jobs SET state = 'started' WHERE id = ${id}`;
+      const { system, board, job, title } = found;
+      return { system, board, job, title };
     });
     return yield* sql.withTransaction(taking);
   });
@@ -311,50 +288,3 @@ export const putJobBack = (id: number) =>
 export interface JobAt extends Pick<Employer, "system" | "board"> {
   readonly job: string;
 }
-
-const jobIdAt = ({ system, board, job }: JobAt) =>
-  Effect.gen(function* () {
-    const sql = yield* SqlClient.SqlClient;
-    const find = SqlSchema.findOneOption({
-      Request: Schema.Void,
-      Result: Schema.Struct({ id: Schema.Int }),
-      execute: () => sql`
-        SELECT j.id FROM employer_jobs j JOIN followed_employers e ON e.id = j.employer_id
-        WHERE e.system = ${system} AND e.board = ${board} AND j.job = ${job}
-      `,
-    });
-    return Option.getOrUndefined(yield* find())?.id;
-  });
-
-/** Where job `id` is, or undefined once its employer is followed no more. */
-export const jobPlace = (id: number) =>
-  Effect.gen(function* () {
-    const sql = yield* SqlClient.SqlClient;
-    const find = SqlSchema.findOneOption({
-      Request: Schema.Int,
-      Result: Schema.Struct({ system: JobSystem, board: Schema.String, job: Schema.String }),
-      execute: (key) => sql`
-        SELECT e.system, e.board, j.job
-        FROM employer_jobs j JOIN followed_employers e ON e.id = j.employer_id WHERE j.id = ${key}
-      `,
-    });
-    return Option.getOrUndefined(yield* find(id));
-  });
-
-/**
- * Notes that the person said no to the job at `at` in a list, took that back, or started it there.
- * Answers whether an employer they follow has it, as a job of any other is on no page of theirs.
- */
-export const noteJob = (at: JobAt, what: "no" | "undone" | "started") =>
-  Effect.gen(function* () {
-    const id = yield* jobIdAt(at);
-    if (id === undefined) return false;
-    const [from, to] = {
-      no: ["new", "dismissed"],
-      undone: ["dismissed", "new"],
-      started: ["new", "started"],
-    }[what];
-    const sql = yield* SqlClient.SqlClient;
-    yield* sql`UPDATE employer_jobs SET state = ${to} WHERE id = ${id} AND state = ${from}`;
-    return true;
-  });

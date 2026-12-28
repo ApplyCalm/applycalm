@@ -151,6 +151,27 @@ void test("one yes starts each chosen job, in the list's order, in its search", 
   );
 });
 
+void test("a job that got its application while the ones before it started is not started twice", async () => {
+  const { workspace, chosen, ask, sent, now } = await listOn();
+  let during: Promise<unknown> | undefined;
+  now.started = () => {
+    now.started = () => undefined;
+    // They pressed Start for the last one on the page of its employer.
+    during = workspace(
+      addApplication({
+        company: null,
+        roleTitle: null,
+        location: null,
+        sourceUrl: at(3),
+        status: "in_progress",
+      }),
+    );
+  };
+  assert.deepEqual(await chosen.start(ask([0, 2])), count(1));
+  await during;
+  assert.deepEqual(sent, [at(1)]);
+});
+
 void test("each yes to a list starts its jobs in the browser profile the list was read in", async () => {
   const { chosen, ask, profiles } = await listOn();
   await chosen.start(ask([0, 1]));

@@ -4,100 +4,22 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { addApplication } from "@applycalm/core/applications";
+import { dismissJob, listEmployers } from "@applycalm/core/followed-employers";
 import {
-  followEmployer,
-  type FoundJob,
-  keepJobs,
-  listEmployers,
-} from "@applycalm/core/followed-employers";
-import { addLook, beginRead, keepRead, listLooks, lookOf } from "@applycalm/core/job-looks";
-import { agreeToSite } from "@applycalm/core/look-sites";
-import { addEntry } from "@applycalm/core/profile";
+  addLook,
+  beginRead,
+  endLook,
+  keepRead,
+  listLooks,
+  lookOf,
+} from "@applycalm/core/job-looks";
+import { sayNo } from "@applycalm/core/job-standing";
+import { renameSearch } from "@applycalm/core/searches";
 import { CodexTurnFailed } from "@applycalm/harness-bridge/codex/turn-failure";
 import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
 import { inParts, listTextOf } from "../../src/main/find-followed.ts";
-import { followedJobs } from "../../src/main/followed-jobs.ts";
-import type { Workspace } from "../../src/main/workspace.ts";
-import {
-  CODEX,
-  ENTRY,
-  flowOn,
-  type Given,
-  HERE,
-  judged,
-  pageOf,
-  started,
-} from "./find-flow-setup.ts";
-
-const KESTREL = {
-  system: "lever",
-  board: "kestrel-maps",
-  name: "Kestrel Maps",
-  words: "",
-} as const;
-const ORCHARD = {
-  system: "greenhouse",
-  board: "orchardlane",
-  name: "Orchard Lane",
-  words: "",
-} as const;
-const EDITOR: FoundJob = {
-  job: "k-1",
-  title: "Map Editor",
-  place: "Berlin",
-  words: "Pays EUR 60,000. You need German.",
-};
-const TESTER: FoundJob = { job: "k-2", title: "Map Tester", place: "Leeds" };
-const PLANNER: FoundJob = { job: "4001", title: "Garden Planner", place: "York" };
-const KESTREL_AT = "https://jobs.lever.co/kestrel-maps";
-
-/** Follows both employers, whose lists held nothing before those jobs. */
-async function followsBoth(workspace: Workspace) {
-  const ids: string[] = [];
-  for (const [employer, jobs] of [
-    [KESTREL, [EDITOR, TESTER]],
-    [ORCHARD, [PLANNER]],
-  ] as const) {
-    const id = await workspace(followEmployer(employer));
-    await workspace(keepJobs(id, []));
-    await workspace(keepJobs(id, jobs));
-    ids.push(String(id));
-  }
-  return ids;
-}
-const { agreed: _site, ...PRESS } = HERE;
-const asks = (employers: readonly string[], more: { readonly search?: string } = {}) => ({
-  ...PRESS,
-  agreed: null,
-  ...more,
-  followed: { employers, to: CODEX, name: "New jobs of employers you follow" },
-});
-const row = (link: number, title: string, more: object = {}) => ({
-  link,
-  title,
-  company: "",
-  place: "",
-  pay: "",
-  wishes: [{ holds: "unknown", quote: "" }],
-  facts: [],
-  ...more,
-});
-const lists = (jobs: readonly object[], questions: readonly string[] = []) => ({
-  name: "ac_jobs_listed",
-  arguments: { jobs, questions, total: null, unlinked: 0 },
-});
-const german = { label: "German", kind: "must", quote: "You need German" };
-
-async function following(given: Given = {}) {
-  const on = await flowOn(given);
-  await on.workspace(addEntry(ENTRY));
-  const employers = await followsBoth(on.workspace);
-  const jobs = followedJobs(on.workspace);
-  const shown = async () =>
-    (await on.workspace(listEmployers)).flatMap((each) => each.jobs.map(({ title }) => title));
-  const waits = async () => [...(await jobs.waiting()).values()].reduce((sum, n) => sum + n, 0);
-  return { ...on, employers, jobs, shown, waits };
-}
+import { CODEX, judged, started } from "./find-flow-setup.ts";
+import { asks, following, german, KESTREL_AT, lists, row } from "./find-followed-setup.ts";
 
 void test("a press compares the new jobs of the chosen employers in a list of their own", async () => {
   const told: string[] = [];
@@ -197,7 +119,7 @@ void test("the jobs stay in the list when the AI reaches its limit, and can be c
 });
 
 void test("a no in the list takes the job off the employers' page, and an undo brings it back", async () => {
-  const { flow, look, workspace, employers, jobs, shown } = await following({
+  const { flow, look, workspace, employers, shown } = await following({
     turns: [() => fakeHarness([lists([row(1, "Garden Planner")])]), () => fakeHarness([judged(3)])],
   });
   const search = started(await flow.here(asks(employers)));
@@ -224,18 +146,18 @@ void test("a no in the list takes the job off the employers' page, and an undo b
   const refused = async (id: number) =>
     (await workspace(lookOf(id))).jobs.flatMap(({ title, no }) => (no ? [title] : []));
 
-  await jobs.saysNo(search, planner, true);
-  await jobs.saysNo(search, editor.id, true);
+  await workspace(sayNo(search, planner, true));
+  await workspace(sayNo(search, editor.id, true));
   assert.deepEqual(await shown(), ["Map Tester"]);
   assert.deepEqual(await refused(other), ["Map Editor"]);
-  await jobs.saysNo(search, planner, false);
+  await workspace(sayNo(search, planner, false));
   assert.deepEqual((await shown()).toSorted(), ["Garden Planner", "Map Tester"]);
 
   const tester = (await workspace(listEmployers))
     .flatMap((employer) => employer.jobs)
     .find(({ title }) => title === "Map Tester");
   assert.ok(tester !== undefined);
-  await jobs.dismisses(tester.id);
+  await workspace(dismissJob(tester.id));
   assert.deepEqual((await refused(search)).toSorted(), ["Map Editor", "Map Tester"]);
 });
 
@@ -259,42 +181,52 @@ void test("a job with an application is started in the list and on the employers
   assert.deepEqual((await shown()).toSorted(), ["Map Editor", "Map Tester"]);
 });
 
-void test("a look again at a page of that list compares the new jobs of employers with the page's", async () => {
-  const at = "https://jobs.example.com/maps";
-  const { flow, look, workspace, employers } = await following({
+void test("the AI is told neither the list's own name nor a job that joined a row", async () => {
+  const told: string[] = [];
+  const hears = (call: Parameters<typeof fakeHarness>[0][number]) => () =>
+    fakeHarness([call], {}, (task) => {
+      told.push(task);
+      return Promise.resolve();
+    });
+  const { flow, look, workspace, employers, waits, shown } = await following({
     turns: [
-      () => fakeHarness([lists([row(1, "Garden Planner")])]),
-      () => fakeHarness([judged(1)]),
-      () => fakeHarness([lists([row(1, "Editor 1")])]),
-      () => fakeHarness([judged(1)]),
-      // The page shows nothing new. The other employer's jobs come after it.
-      () => fakeHarness([lists([])]),
-      () => fakeHarness([lists([row(1, "Map Tester")])]),
-      () => fakeHarness([judged(2)]),
+      hears(lists([row(1, "Garden Planner")])),
+      hears(judged(1)),
+      hears(lists([row(1, "Map Tester")])),
+      hears(judged(1, 3)),
     ],
-    page: {
-      address: at,
-      read: (had) => Promise.resolve(pageOf([1], { address: at, had })),
-    },
-    follows: true,
   });
-  await workspace(agreeToSite("jobs.example.com"));
   const search = started(await flow.here(asks(employers.slice(1))));
-  assert.equal((await look(search)).found, 1);
-  assert.equal(started(await flow.here({ ...HERE, search: String(search) })), search);
   await look(search);
-  const again = { ...asks(employers, { search: String(search) }), again: true };
-  const answer = await flow.here(again);
-  assert.deepEqual(answer, { kind: "looking", search: String(search) });
-  const { jobs, found, againOf, stage } = await look(search);
-  assert.ok(jobs.every(({ verdict }) => verdict === "look"));
-  assert.deepEqual([found, againOf, stage], [2, 1, "done"]);
-  assert.deepEqual(jobs.map(({ title }) => title).toSorted(), [
-    "Editor 1",
-    "Garden Planner",
-    "Map Editor",
-    "Map Tester",
-  ]);
+  await workspace(renameSearch(search, "Away from my boss at Lumen"));
+  // A job site has the editor's job too, and they said no to it there.
+  const page = { address: "https://gardens.example.com/jobs", title: "Jobs", profile: "work" };
+  await workspace(beginRead(search, page));
+  const met = {
+    address: "https://gardens.example.com/77",
+    title: "Map Editor",
+    company: "Kestrel Maps",
+    place: "Berlin",
+    pay: "EUR 60,000",
+    words: "Map Editor",
+    wishes: {},
+    facts: [],
+  };
+  const read = { questions: [], total: null, unlinked: 0, onPage: 1, leftOnPage: 0 };
+  await workspace(keepRead(search, { ...read, jobs: [met] }));
+  await workspace(endLook(search, { stage: "done" }));
+  await workspace(sayNo(search, 2, true));
+  told.length = 0;
+  started(await flow.here(asks(employers.slice(0, 1))));
+  const { found, jobs } = await look(search);
+  assert.deepEqual([found, jobs.length], [1, 3]);
+  assert.ok(told.length === 2 && told.every((task) => task.includes("Map Tester")));
+  assert.ok(told.every((task) => !/Lumen at|my boss|Map Editor/u.test(task)));
+  // That employer's own page follows the no.
+  assert.deepEqual(
+    [await waits(), (await shown()).toSorted()],
+    [0, ["Garden Planner", "Map Tester"]],
+  );
 });
 
 void test("each job's employer can be followed where its address is one of a public list", async () => {

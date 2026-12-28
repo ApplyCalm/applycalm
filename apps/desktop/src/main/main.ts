@@ -88,7 +88,7 @@ import { recoverWindow } from "./window-recovery.ts";
 import { SMALLEST } from "./window-place.ts";
 import type { ActiveTime } from "./active-time.ts";
 import { watchActive } from "./watch-active.ts";
-import { openWorkspace, type Workspace } from "./workspace.ts";
+import { openAppWorkspace, type Workspace } from "./app-workspace.ts";
 
 const keys = takePiKeys(process.env);
 const here = import.meta.dirname;
@@ -383,7 +383,7 @@ async function start(): Promise<void> {
   const window = await openWindow();
   if (fail === "moves") failOnMoves(window.webContents);
   const folder = await folderAtStart(app.getPath("userData"), caught.restoreUndone);
-  const workspace = openWorkspace(folder);
+  const workspace = openAppWorkspace(folder);
   // The tab is made before the runs are served, so a download asks them which application used it.
   let runs: JobRuns | undefined;
   const tell = tellingIn(window, { workspace, settings: settings.current, text, runs: () => runs });

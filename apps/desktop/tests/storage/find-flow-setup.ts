@@ -196,6 +196,8 @@ const nothingSeen = () => ({
   /** How many it began to follow. */
   followed: 0,
   changes: 0,
+  /** How often the page heard that fewer jobs of followed employers wait. */
+  joined: 0,
   opened: [] as string[],
   /** Which tab each of them took the place of, in a look again. */
   after: [] as (number | undefined)[],
@@ -379,6 +381,9 @@ export async function flowOn(given: Given = {}) {
     online: after(given.atOnline, () => given.offline !== true),
     changed: () => {
       seen.changes += 1;
+    },
+    followedChanged: () => {
+      seen.joined += 1;
     },
     told: ({ search, news, jobs, pages }) =>
       seen.told.push(`${search} ${news} ${news === "pages" ? pages : jobs}`),

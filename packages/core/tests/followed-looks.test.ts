@@ -2,27 +2,15 @@
 // the employers' page (ARCHITECTURE §6.4 and §6.6). Made-up data only (AGENTS.md, rule 8).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Effect } from "effect";
-import {
-  followEmployer,
-  type FoundJob,
-  jobPlace,
-  keepJobs,
-  listEmployers,
-  newPostings,
-  noteJob,
-  stopFollowing,
-  takeJob,
-} from "../src/followed-employers.ts";
+import { followEmployer, type FoundJob, keepJobs, newPostings } from "../src/followed-employers.ts";
 import {
   beginFollowed,
   countMore,
   ensureFollowedLook,
-  everyAddress,
   followedLook,
   keepFacts,
 } from "../src/followed-looks.ts";
-import { sayNo } from "../src/found-jobs.ts";
+import { sayNo } from "../src/job-standing.ts";
 import {
   addLook,
   beginRead,
@@ -65,51 +53,19 @@ const jobOf = ({ job, title, place, words = "" }: FoundJob): ReadJob => ({
   wishes: {},
   facts: [],
 });
-const at = (job: string) => ({ system: "lever", board: "Kestrel-Maps", job }) as const;
-const titles = async (folder: string) =>
-  (await inStore(folder, listEmployers)).flatMap(({ jobs }) => jobs.map(({ title }) => title));
 
 void test("a new job keeps what its list says of it, and one from before the follow does not", () =>
   inFolder(async (folder) => {
     const employer = await followed(folder, [EDITOR, OFFICE], "map");
     const whose = { employer, system: "lever", board: "kestrel-maps", name: "Kestrel Maps" };
-    const editor = { ...whose, limit: "map", ...EDITOR };
+    const foundAt = new Date(NOW + HOUR).toISOString();
+    const editor = { ...whose, id: 2, limit: "map", foundAt, ...EDITOR };
     // The words the person limits the employer by leave the other one out.
     assert.deepEqual(await inStore(folder, newPostings), [editor]);
     await atTime(folder, NOW + 2 * HOUR, keepJobs(employer, [{ ...EDITOR, words: "Draw more." }]));
     assert.deepEqual(await inStore(folder, newPostings), [{ ...editor, words: "Draw more." }]);
     await atTime(folder, NOW + 3 * HOUR, keepJobs(employer, []));
     assert.deepEqual(await inStore(folder, newPostings), []);
-  }));
-
-void test("a job said no to or started in a list is so on the employers' page, and an undo brings it back", () =>
-  inFolder(async (folder) => {
-    await followed(folder, [EDITOR, OFFICE]);
-    assert.equal(await inStore(folder, noteJob(at("k-1"), "no")), true);
-    assert.deepEqual(await titles(folder), ["Office Manager"]);
-    await inStore(folder, noteJob(at("k-1"), "undone"));
-    assert.deepEqual((await titles(folder)).toSorted(), ["Map Editor", "Office Manager"]);
-    await inStore(folder, noteJob(at("k-1"), "started"));
-    assert.deepEqual(await titles(folder), ["Office Manager"]);
-    // An undo of a no brings back no job that was started, nor one from before the follow.
-    await inStore(folder, noteJob(at("k-1"), "undone"));
-    await inStore(folder, noteJob(at("k-0"), "undone"));
-    assert.deepEqual(await titles(folder), ["Office Manager"]);
-    assert.equal(await inStore(folder, noteJob(at("k-9"), "no")), false);
-    const greenhouse = { ...at("k-1"), system: "greenhouse" } as const;
-    assert.equal(await inStore(folder, noteJob(greenhouse, "no")), false);
-  }));
-
-void test("a job names where it is, until its employer is followed no more", () =>
-  inFolder(async (folder) => {
-    const employer = await followed(folder, [EDITOR]);
-    const [job] = (await inStore(folder, listEmployers)).flatMap(({ jobs }) => jobs);
-    assert.ok(job !== undefined);
-    const place = { system: "lever", board: "kestrel-maps", job: "k-1" };
-    assert.deepEqual(await inStore(folder, jobPlace(job.id)), place);
-    assert.deepEqual(await inStore(folder, takeJob(job.id)), { ...place, title: "Map Editor" });
-    await inStore(folder, stopFollowing(employer));
-    assert.equal(await inStore(folder, jobPlace(job.id)), undefined);
   }));
 
 void test("one list takes the jobs of every followed employer, and a removed one makes way for the next", () =>
@@ -136,7 +92,8 @@ void test("one list takes the jobs of every followed employer, and a removed one
     );
     await inStore(folder, removeSearch(search));
     assert.equal(await inStore(folder, followedLook), undefined);
-    assert.notEqual(await inStore(folder, ensureFollowedLook("Followed", [])), undefined);
+    const next = await inStore(folder, ensureFollowedLook("Followed", []));
+    assert.equal((await inStore(folder, lookOf(next))).follows, true);
   }));
 
 void test("the jobs stand in the list at once, and only those since the person saw it are new", () =>
@@ -220,10 +177,17 @@ void test("a followed job and the same one of a job site are one row, whose no h
     };
     await inStore(folder, beginFollowed(search, [onSite]));
     assert.equal(await inStore(folder, beginFollowed(search, [jobOf(EDITOR)])), 0);
-    const addresses = Effect.map(everyAddress, (all) => all.map(({ address }) => address));
-    assert.deepEqual(await inStore(folder, addresses), [onSite.address, board.address]);
-    const [row] = (await inStore(folder, lookOf(search))).jobs;
+    const rows = async () => (await inStore(folder, lookOf(search))).jobs;
+    const [row] = await rows();
     assert.ok(row !== undefined);
+    assert.deepEqual(
+      [row.address, row.places.map(({ address }) => address)],
+      [onSite.address, [board.address]],
+    );
     await inStore(folder, sayNo(search, row.id, true));
     assert.equal(await inStore(folder, beginFollowed(search, [jobOf(EDITOR)])), 0);
+    assert.deepEqual(
+      (await rows()).map(({ no }) => no),
+      [true],
+    );
   }));

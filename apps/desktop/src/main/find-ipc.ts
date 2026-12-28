@@ -1,6 +1,7 @@
 // The IPC handlers of the page that finds jobs (rule 26; ARCHITECTURE §6.6). The page names a
 // search and a job by their ids alone, and never gives the address an application starts on.
 import { addLook, listLooks, lookOf, setFilter, setWish } from "@applycalm/core/job-looks";
+import { sayNo } from "@applycalm/core/job-standing";
 import { seeList } from "@applycalm/core/look-again";
 import { dropPage } from "@applycalm/core/look-pages";
 import { forgetSite, listSites, siteAgreed } from "@applycalm/core/look-sites";
@@ -38,7 +39,7 @@ import type { Shown } from "./find-tabs.ts";
 import { profileToJudge } from "./find-turns.ts";
 import { listedLook, shownLook } from "./find-view.ts";
 import { listTellsOf, watched, watchOf } from "./find-watch.ts";
-import { type FollowedJobs, followedJobs } from "./followed-jobs.ts";
+import { followedJobs } from "./followed-jobs.ts";
 import { handle } from "./ipc.ts";
 import type { TabUsers } from "./job-readers.ts";
 import { systemsStandIn } from "./test-run.ts";
@@ -47,7 +48,14 @@ interface FindServices
   extends
     Omit<
       FindFlowOptions,
-      "page" | "openPage" | "openBehind" | "online" | "changed" | "told" | "agentOf"
+      | "page"
+      | "openPage"
+      | "openBehind"
+      | "online"
+      | "changed"
+      | "followedChanged"
+      | "told"
+      | "agentOf"
     >,
     Pick<ChosenOptions, "goOnAt" | "agentOf"> {
   readonly find: ListTabs;
@@ -136,7 +144,7 @@ interface Tells {
 /** What the person turns on and off in a list. */
 function serveChoices(
   window: BrowserWindow,
-  { workspace, followed }: Pick<FindServices, "workspace"> & { readonly followed: FollowedJobs },
+  { workspace }: Pick<FindServices, "workspace">,
   { changed, followedChanged }: Tells,
 ) {
   handle(window, FIND_CHANNELS.setWish, SetWishSchema, async ({ search, text, on }) => {
@@ -144,7 +152,7 @@ function serveChoices(
     changed();
   });
   handle(window, FIND_CHANNELS.sayNo, SayNoSchema, async ({ search, job, no }) => {
-    await followed.saysNo(Number(search), Number(job), no);
+    await workspace(sayNo(Number(search), Number(job), no));
     changed();
     followedChanged();
   });
@@ -162,17 +170,15 @@ function serveChoices(
 }
 
 /** The one yes to the jobs the person chose. */
-function serveStart(
-  window: BrowserWindow,
-  { chosen, followed }: { readonly chosen: Chosen; readonly followed: FollowedJobs },
-  { changed, followedChanged }: Tells,
-) {
+function serveStart(window: BrowserWindow, chosen: Chosen, { changed, followedChanged }: Tells) {
   handle(window, FIND_CHANNELS.start, StartChosenSchema, async (ask) => {
-    const result = await chosen.start(ask);
-    await followed.settles(Number(ask.search));
-    changed();
-    followedChanged();
-    return result;
+    try {
+      return await chosen.start(ask);
+    } finally {
+      // One that fails midway started those before it.
+      changed();
+      followedChanged();
+    }
   });
 }
 
@@ -246,7 +252,7 @@ export function serveFinds(window: BrowserWindow, services: FindServices): Serve
   const standIn = systemsStandIn(process.env, APPLYCALM_TEST_BUILD);
   const followed = followedJobs(workspace, standIn);
   const browser = { ...webOf(services), ...pagesOf(services) };
-  const flow = findFlow({ ...services, ...browser, standIn, changed, told });
+  const flow = findFlow({ ...services, ...browser, standIn, changed, followedChanged, told });
   const chosen = startsChosen({ ...services, start: jobs.start });
   handle(window, FIND_CHANNELS.list, Schema.Undefined, async () =>
     (await workspace(listLooks)).map(listedLook),
@@ -269,7 +275,6 @@ export function serveFinds(window: BrowserWindow, services: FindServices): Serve
     const answer = await flow.here(ask);
     // A press on a page with no search open made one, which the sidebar names at once.
     if (answer.kind === "looking" && answer.search !== ask.search) tell(CHANNELS.searchesChanged);
-    if (ask.followed !== undefined) followedChanged();
     return answer;
   });
   handle(window, FIND_CHANNELS.judge, SearchIdSchema, flow.judge);
@@ -284,8 +289,8 @@ export function serveFinds(window: BrowserWindow, services: FindServices): Serve
   });
   serveSites(window, workspace);
   const both = { changed, followedChanged };
-  serveChoices(window, { workspace, followed }, both);
-  serveStart(window, { chosen, followed }, both);
+  serveChoices(window, { workspace }, both);
+  serveStart(window, chosen, both);
   void Promise.all([flow.start(), chosen.resume()]).catch(failed);
   return {
     jobChanged: (application) => {

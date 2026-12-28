@@ -94,6 +94,7 @@
     "./job-groups": "./src/job-groups.ts",
     "./job-looks": "./src/job-looks.ts",
     "./found-jobs": "./src/found-jobs.ts",
+    "./job-standing": "./src/job-standing.ts",
     "./look-again": "./src/look-again.ts",
     "./look-more": "./src/look-more.ts",
     "./look-pages": "./src/look-pages.ts",
