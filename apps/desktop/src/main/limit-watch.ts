@@ -41,9 +41,12 @@ export interface LimitWatchOptions extends Pick<JobRunOptions, "signedInSince"> 
 export interface LimitWatch {
   /**
    * Keeps the person's yes to go on with `application` at the reset of the limit `run` ended at,
-   * the run their page showed, and answers if it waits.
+   * the run their page showed, and answers if it waits. One by the yes of a phone stands only while
+   * `still` says that the phone is allowed.
    */
-  readonly wait: (application: number, run: number) => Promise<boolean>;
+  readonly wait: (application: number, run: number, still?: () => boolean) => Promise<boolean>;
+  /** Ends each yes of a phone the person allows no more, whether it waits or is in the line. */
+  readonly phonesChanged: () => Promise<void>;
   /** The person calls the wait off. The turn of `application` stays due. */
   readonly callOff: (application: number) => Promise<void>;
   /** Ends each wait whose time came while the app was closed, and waits for the others. */
@@ -68,8 +71,12 @@ function asksOf(options: LimitWatchOptions) {
   const now = () => workspace(Clock.currentTimeMillis);
   const resetOf = ({ application, afterRun }: Starts) =>
     atResetOf({ ...options, tab: () => tabNow(application) }, application, afterRun);
+  /** Whether the phone whose yes a wait is by is still allowed, by the run that ended at the limit. */
+  const phones = new Map<number, () => boolean>();
+  const phoneGone = ({ afterRun }: Starts) => phones.get(afterRun)?.() === false;
   /** Whether the turn of `one` could start on the agent it is due to run with. */
   const holds = async (one: Starts) => {
+    if (phoneGone(one)) return false;
     const { picked } = await workspace(storedJob(one.application));
     return resetOf(one).holds(agentOf(picked));
   };
@@ -78,6 +85,8 @@ function asksOf(options: LimitWatchOptions) {
   };
   return {
     now,
+    phones,
+    phoneGone,
     resetOf,
     holds,
     lapses,
@@ -100,10 +109,12 @@ function asksOf(options: LimitWatchOptions) {
   };
 }
 
+type Asks = ReturnType<typeof asksOf>;
+
 /** What becomes of one wait: it stands, it is over for the person to see, or it goes on. */
-function waitActs(options: LimitWatchOptions, again: () => Promise<void>) {
+function waitActs(options: LimitWatchOptions, asks: Asks, again: () => Promise<void>) {
   const { workspace, goOn, failed, gone } = options;
-  const { now, resetOf, holds, lapses, stands, alike, end } = asksOf(options);
+  const { now, resetOf, stands, alike, end } = asks;
   // The runs whose application goes on, whose turns can wait for a tab before one begins.
   const going = new Set<number>();
   // When each wait was to end at the last look, which an early end of its snooze leaves behind.
@@ -150,12 +161,28 @@ function waitActs(options: LimitWatchOptions, again: () => Promise<void>) {
       }
       return last.length === 0 ? undefined : Math.min(...last);
     },
-    wait: async (application: number, run: number) =>
-      (await holds({ application, afterRun: run })) && workspace(waitForReset(application, run)),
     used: async (application: number) => {
       const one = await workspace(limitWaitOf(application));
       if (one === undefined || going.has(one.afterRun)) return;
       if ((await workspace(dueTurn(application))) === "fill") await end(one);
+    },
+  };
+}
+
+/** How the person gives a yes, and what ends the yeses of a phone or an account. */
+function yesActs({ workspace }: Pick<LimitWatchOptions, "workspace">, asks: Asks) {
+  const { phones, phoneGone, holds, lapses } = asks;
+  return {
+    wait: async (application: number, run: number, still?: () => boolean) => {
+      // The person's own press at the computer takes the place of a phone's.
+      if (still === undefined) phones.delete(run);
+      else phones.set(run, still);
+      return (
+        (await holds({ application, afterRun: run })) && workspace(waitForReset(application, run))
+      );
+    },
+    phonesChanged: async () => {
+      for (const one of await workspace(limitYeses)) if (phoneGone(one)) await lapses(one);
     },
     signInChanged: async (ofAccount: (used: AgentUsed) => boolean) => {
       for (const one of await workspace(limitYeses)) {
@@ -187,7 +214,8 @@ function queue(failed: (error: unknown) => void) {
 
 export function limitWatch(options: LimitWatchOptions): LimitWatch {
   const { workspace, gone, failed, changed } = options;
-  const acts = waitActs(options, () => look());
+  const asks = asksOf(options);
+  const acts = { ...waitActs(options, asks, () => look()), ...yesActs(options, asks) };
   const steps = queue(failed);
   let started = false;
   let startedAt: number | undefined;
@@ -235,7 +263,8 @@ export function limitWatch(options: LimitWatchOptions): LimitWatch {
       return look();
     },
     look: () => look(),
-    wait: (application, run) => asked(application, () => acts.wait(application, run)),
+    wait: (application, run, still) => asked(application, () => acts.wait(application, run, still)),
+    phonesChanged: () => steps.adds(acts.phonesChanged),
     callOff: (application) => asked(application, () => workspace(endYes(application))),
     // Asked at every press in a page, and few are of one that waits.
     used: (application) =>

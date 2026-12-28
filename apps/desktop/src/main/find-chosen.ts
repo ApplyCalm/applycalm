@@ -12,8 +12,11 @@ import { agentIn, type StandIns, stillShown } from "./stand-in.ts";
 export interface ChosenOptions extends Pick<StandIns, "workspace" | "settings" | "agentOf"> {
   /** Starts the application of a link, as a link the person pastes does. */
   readonly start: (address: string, as: StartsAs) => Promise<StartResult>;
-  /** Keeps a yes to go on at the reset of the limit the run ended at, and answers if it waits. */
-  readonly goOnAt: (application: number, run: number) => Promise<boolean>;
+  /**
+   * Keeps a yes to go on at the reset of the limit the run ended at, and answers if it waits. A
+   * phone's stands only while `still` says that it is allowed.
+   */
+  readonly goOnAt: (application: number, run: number, still?: () => boolean) => Promise<boolean>;
   /** Tells the page that an application is new. */
   readonly changed: (application: number) => void;
 }
@@ -73,10 +76,11 @@ export function startsChosen(options: ChosenOptions): Chosen {
   };
   const goesOn = async (application: number) => {
     // Its page has the button to go on, once the person removed the phone that asked for it.
-    if (phones.get(application)?.() === false) return;
+    const still = phones.get(application);
+    if (still?.() === false) return;
     const run = await workspace(takeGoOn(application));
     // One refused has the button on its page.
-    if (run !== undefined) await goOnAt(application, run);
+    if (run !== undefined) await goOnAt(application, run, still);
   };
   return {
     start: (chosen, asker = THE_PAGE) =>
