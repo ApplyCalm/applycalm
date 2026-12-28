@@ -31,8 +31,11 @@ import { CvLanguage } from "./screens/CvLanguage.tsx";
 import { CvPages } from "./screens/CvPages.tsx";
 import { CvSkills } from "./screens/CvSkills.tsx";
 import { groupOf } from "./screens/group.ts";
+import { FoundJobs } from "./screens/FoundJobs.tsx";
 import { Languages } from "./screens/Languages.tsx";
 import { Live } from "./screens/Live.tsx";
+import { PrepareJobs } from "./screens/PrepareJobs.tsx";
+import { Searches } from "./screens/Searches.tsx";
 import { SettingsPage } from "./screens/Settings.tsx";
 import { Profile } from "./screens/Profile.tsx";
 import { ProfileCurrency } from "./screens/ProfileCurrency.tsx";
@@ -79,6 +82,19 @@ const profileScreens = (t: TFunction) => (
   </>
 );
 
+/** The searches for jobs, one of them, and the one yes to the jobs ticked in it. */
+const searchScreens = (t: TFunction) => (
+  <>
+    <Stack.Screen name="searches" component={Searches} options={{ title: t("findJobs.title") }} />
+    <Stack.Screen name="foundJobs" component={FoundJobs} options={{ title: t("finds.one") }} />
+    <Stack.Screen
+      name="prepareJobs"
+      component={PrepareJobs}
+      options={{ title: t("finds.prepare") }}
+    />
+  </>
+);
+
 /** The screens of a phone that has a computer. */
 const pairedScreens = (t: TFunction) => (
   <>
@@ -86,6 +102,7 @@ const pairedScreens = (t: TFunction) => (
     <Stack.Screen name="application" component={Application} options={{ title: t("job.title") }} />
     <Stack.Screen name="languages" component={Languages} options={{ title: t("fit.language") }} />
     <Stack.Screen name="cvPages" component={CvPages} options={{ title: t("sentFile.made") }} />
+    {searchScreens(t)}
     {cvScreens(t)}
     {profileScreens(t)}
     <Stack.Screen

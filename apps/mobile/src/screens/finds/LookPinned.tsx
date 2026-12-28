@@ -1,0 +1,101 @@
+import CircleAlert from "lucide-react-native/icons/circle-alert";
+import CircleCheck from "lucide-react-native/icons/circle-check";
+import CircleSlash from "lucide-react-native/icons/circle-slash";
+import { useTranslation } from "react-i18next";
+import type { LookShown, OpenLook } from "../../finds/open-look.ts";
+import type { LookTold } from "../../finds/told.ts";
+import { isolated } from "../../isolated.ts";
+import type { Connection } from "../../link/phone-link.ts";
+import { Banner } from "../../parts/Banner.tsx";
+import { Button } from "../../parts/Button.tsx";
+import { QUIET_MS, useHeld } from "../../use.ts";
+import { OldBanner } from "../Unreached.tsx";
+
+interface ToldProps {
+  readonly told: LookTold;
+  readonly open: OpenLook;
+  readonly off: boolean;
+  readonly onNeeds: () => void;
+  readonly onSearch: (search: string) => void;
+}
+
+/** What became of the person's last press on the search, with the way on. */
+function Told({ told, open, off, onNeeds, onSearch }: ToldProps) {
+  const { t } = useTranslation();
+  const close = { onClose: open.heard };
+  const warns = { icon: CircleAlert, tone: "attention" } as const;
+  if (told.kind === "lost") return <Banner {...warns} text={t("finds.lost")} />;
+  if (told.kind === "notArrived")
+    return <Banner {...warns} text={t("finds.notArrived")} {...close} />;
+  if (told.kind === "notTaken")
+    return <Banner {...warns} tone="danger" text={t("finds.notTaken")} {...close} />;
+  if (told.kind === "busy")
+    return (
+      <Banner {...warns} text={t("finds.busy")} {...close}>
+        <Button label={t("finds.busyOpen")} onPress={() => onSearch(told.search)} />
+      </Banner>
+    );
+  if (told.kind === "saidNo") {
+    const { job, title } = told;
+    return (
+      <Banner icon={CircleSlash} text={t("finds.moved", { title: isolated(title) })} {...close}>
+        <Button
+          label={t("findAgain.undo")}
+          disabled={off}
+          onPress={() => void open.press({ kind: "no", job, title, no: false })}
+        />
+      </Banner>
+    );
+  }
+  if (told.kind !== "started") return null;
+  return (
+    <Banner
+      icon={CircleCheck}
+      tone="success"
+      text={
+        told.count === 0
+          ? t("finds.startedNone")
+          : t("finds.startedNow", { count: told.count, n: String(told.count) })
+      }
+      {...close}
+    >
+      <Button label={t("finds.seeThem")} onPress={onNeeds} />
+    </Banner>
+  );
+}
+
+interface PinnedProps extends Omit<ToldProps, "told"> {
+  readonly connection: Connection;
+  readonly shown: LookShown;
+}
+
+/** What stays over a search: that it may be old, that a press is on its way, or what came of one. */
+export function LookPinned({ connection, shown, ...rest }: PinnedProps) {
+  const { t } = useTranslation();
+  const { look, trouble, sending, told, tickGone } = shown;
+  const closed = useHeld(connection !== "open", QUIET_MS);
+  const slow = useHeld(sending !== undefined, QUIET_MS);
+  const lost = told?.kind === "lost";
+  if (look === undefined) return null;
+  return (
+    <>
+      {closed ? (
+        <OldBanner away={connection === "away"} text={lost ? t("finds.lost") : t("job.old")} />
+      ) : trouble === "failed" ? (
+        <Banner icon={CircleAlert} tone="attention" text={t("finds.notGiven")}>
+          <Button label={t("action.again")} onPress={rest.open.look} />
+        </Banner>
+      ) : null}
+      {slow ? <Banner text={t("job.sending")} /> : null}
+      {told === undefined || (closed && lost) ? null : <Told {...rest} told={told} />}
+      {tickGone === 0 ? null : (
+        <Banner
+          icon={CircleAlert}
+          tone="attention"
+          text={t("findJobs.look.tickGone", { count: tickGone, n: String(tickGone) })}
+          onClose={rest.open.heard}
+        />
+      )}
+    </>
+  );
+}

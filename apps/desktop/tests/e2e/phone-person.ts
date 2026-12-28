@@ -64,7 +64,7 @@ interface Started {
   /** Whether the agent runs with the person's own setup. */
   readonly ownSetup?: boolean;
   readonly stepMode?: "ask" | "fill";
-  readonly start?: typeof HERE & { readonly main?: string };
+  readonly start?: typeof HERE & { readonly main?: string; readonly siteHere?: string };
 }
 
 /** A new application page with the person's CVs in the profile and their phone connected. */

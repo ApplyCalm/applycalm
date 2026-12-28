@@ -134,6 +134,7 @@ ApplyCalm can take an ordinary site for a portal. The card's second button, **No
 4. The phone also lists every application, and starts a new one from a job link the user pastes there. The owner chose this on 2026-12-25.
 5. The phone shows the user's CVs with their pages. The user can change one, give it a PDF or Word file from the phone, choose which file employers get and remove one there. Nothing is saved over a change on the desktop that the phone has not shown. The owner chose this on 2026-12-25 and the removal on 2026-12-27.
 6. The phone shows My profile. The user can read, add, change and remove their contact details, job preferences, jobs, entries, education and certifications there, with the same rule for a change on the desktop. A removal first names what goes and which CVs lose it. The owner chose this on 2026-12-26.
+7. The phone shows the user's searches for jobs. The user can open one, see how each job fits, look at its address in the phone's browser, say no to a job, look again for new ones, and start up to ten applications with the same one yes as on the desktop. The first yes for a site's lists and every sign-in stay on the desktop. The owner chose this on 2026-12-27 and Claude chose the details on 2026-12-28.
 
 ---
 

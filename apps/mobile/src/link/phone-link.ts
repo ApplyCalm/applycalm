@@ -42,6 +42,7 @@ interface Paired {
   readonly waiting: NeedsYou["waiting"] | undefined;
   readonly line?: NeedsYou["line"];
   readonly atWork?: NeedsYou["atWork"];
+  readonly newJobs?: NeedsYou["newJobs"];
   /** Whether that list is from before the connection was lost. */
   readonly old: boolean;
 }
@@ -261,7 +262,7 @@ export class PhoneLink {
 
   #showPaired(change: { connection?: Connection; said?: NeedsYou }): void {
     const before = this.#paired;
-    const { waiting, line, atWork } = change.said ?? before ?? {};
+    const { waiting, line, atWork, newJobs } = change.said ?? before ?? {};
     this.#paired = {
       state: "paired",
       connection: change.connection ?? before?.connection ?? "calling",
@@ -271,6 +272,7 @@ export class PhoneLink {
       waiting,
       ...(line === undefined ? {} : { line }),
       ...(atWork === undefined ? {} : { atWork }),
+      ...(newJobs === undefined ? {} : { newJobs }),
       old: before?.waiting !== undefined && !this.#listed,
     };
     if (this.#saving === undefined) this.#show(this.#paired);

@@ -1,4 +1,6 @@
 // The one connection and the one set of choices of this app, on the phone's own safe.
+import { LookDesk } from "./finds/look-desk.ts";
+import { LookList } from "./finds/look-list.ts";
 import { ApplicationList } from "./jobs/application-list.ts";
 import { CvCovers } from "./jobs/cv-covers.ts";
 import { CvDesk } from "./jobs/cv-desk.ts";
@@ -36,6 +38,8 @@ export const cvDesk = new CvDesk(link);
 export const cvCovers = new CvCovers(link.ask);
 export const myProfile = new MyProfile(link);
 export const profileDesk = new ProfileDesk(link, myProfile.tells);
+export const lookList = new LookList(link);
+export const lookDesk = new LookDesk(link, clock);
 export const linePresses = new LinePresses(link);
 export const liveTabs = new LiveTabs(link, clock);
 const cut = new Set<number>();

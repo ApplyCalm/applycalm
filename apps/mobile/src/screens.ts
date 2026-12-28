@@ -28,6 +28,10 @@ export type Screens = SettingsScreens & {
   readonly cvLanguage: { readonly id: string };
   readonly cvEntries: { readonly id: string };
   readonly cvSkills: { readonly id: string };
+  /** The searches for jobs, one of them, and the one yes to the jobs ticked in it. */
+  readonly searches: undefined;
+  readonly foundJobs: { readonly search: string };
+  readonly prepareJobs: { readonly search: string };
   /** My profile, one of its forms, and the list the salary's currency is picked from. */
   readonly profile: undefined;
   readonly profileForm: { readonly of: FormOf };

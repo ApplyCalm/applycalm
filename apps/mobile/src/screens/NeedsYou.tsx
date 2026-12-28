@@ -14,6 +14,7 @@ import { SPACE } from "../theme/tokens.ts";
 import { QUIET_MS, useComputerNow, useHeld, useLinePresses, useLink } from "../use.ts";
 import { ToldBanner } from "./application/Told.tsx";
 import { useAfterInitial } from "./ApplicationRow.tsx";
+import { NewJobs } from "./finds/NewJobs.tsx";
 import { atWorkBeside } from "./line-rows.ts";
 import { LineCard } from "./LineCard.tsx";
 import { LoadingRows } from "./LoadingRows.tsx";
@@ -85,9 +86,11 @@ function Lists({ view, now }: ListsProps) {
   const { connection, waiting, line, old } = view;
   const { sending } = useLinePresses();
   const atWork = atWorkBeside(view.atWork, line);
+  const fresh = view.newJobs?.fresh ?? [];
   return (
     <>
       <List waiting={waiting} now={now} />
+      {fresh.length === 0 ? null : <NewJobs fresh={fresh} />}
       {line === undefined ? null : (
         <LineCard
           line={line}
@@ -102,6 +105,7 @@ function Lists({ view, now }: ListsProps) {
           ))}
         </Card>
       )}
+      {fresh.length === 0 ? <NewJobs fresh={fresh} /> : null}
     </>
   );
 }

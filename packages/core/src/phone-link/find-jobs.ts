@@ -24,6 +24,7 @@ const Now = Schema.Literals([
   "ended",
 ]);
 
+export type LookNow = typeof Now.Type;
 
 const head = {
   id: RowId,
