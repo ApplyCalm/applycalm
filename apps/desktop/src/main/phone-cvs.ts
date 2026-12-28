@@ -32,7 +32,7 @@ import { type Makes, wordsOn } from "./cv-page.ts";
 import type { CvsSources } from "./cvs-view.ts";
 import { readAttachment } from "./document-reader.ts";
 import { pageDrawings } from "./one-at-a-time.ts";
-import { FilePart } from "./phone-file.ts";
+import { FileChecks, FilePart, inTime } from "./phone-file.ts";
 import { phoneList } from "./phone-list.ts";
 
 /** What each call takes, with the limits of the desktop's own forms. */
@@ -87,16 +87,22 @@ const readWhole = (id: string, sources: CvsSources) =>
     }),
   );
 
-async function open(sources: CvsSources, id: string, asker: Asker): Promise<PhoneCv | null> {
-  const { workspace, folder } = sources;
+interface WithChecks extends CvsSources {
+  readonly checks: FileChecks;
+}
+
+/** The CV, once no file of that phone's for it is being checked, so what the phone reads is final. */
+async function open(sources: WithChecks, id: string, asker: Asker): Promise<PhoneCv | null> {
+  const { workspace, folder, checks } = sources;
+  await checks.settled({ id, phone: asker.phone });
   const read = await workspace(readWhole(id, sources));
   const { file, bytes } = await workspace(withBytes(folder, read?.file));
   checkStill(asker);
   if (read === null || file === undefined) return read && read.form;
-  const { name, kind, hasText, goes } = file;
+  const { name, kind, hasText, goes, digest } = file;
   // The mark covers a file that can't be read now, and removing the CV removes it, so it is named.
   const unread = bytes === undefined ? { unread: true as const } : {};
-  return { ...read.form, file: { name, kind, hasText, goes, ...unread } };
+  return { ...read.form, file: { name, kind, hasText, goes, digest, ...unread } };
 }
 
 /** Page `page` of the CV's own file, or of the PDF ApplyCalm prints of it. */
@@ -181,7 +187,7 @@ async function readSent(
  * What can be told from the first part is told then, so that no large file is sent for nothing.
  */
 async function give(
-  { workspace, folder }: CvsSources,
+  { workspace, folder, checks }: WithChecks,
   part: Input<"give">,
   asker: Asker,
 ): Promise<CvFileAnswer> {
@@ -199,14 +205,23 @@ async function give(
   if (whole === "apart") return whole;
   if (whole === "more") {
     if (part.from > 0) return whole;
-    const now = await workspace(orGone(changed(part, asker, Effect.succeed(whole))));
-    if (now !== whole) parts.drop();
-    return now;
+    const { held } = parts;
+    let goesOn = false;
+    try {
+      const now = await workspace(orGone(changed(part, asker, Effect.succeed(whole))));
+      goesOn = now === whole;
+      return now;
+    } finally {
+      // Another file can have begun meanwhile, and stays.
+      if (!goesOn) parts.drop(held);
+    }
   }
-  const given = await readSent(part.name, whole);
-  if (typeof given === "string") return given;
-  const keeping = Effect.as(keepOriginal(folder, cv, given), "done" as const);
-  return workspace(orGone(withOriginals(folder, changed(part, asker, keeping))));
+  return checks.during({ id: part.id, phone: asker.phone }, async () => {
+    const given = await inTime(readSent(part.name, whole));
+    if (typeof given === "string") return given;
+    const keeping = Effect.as(keepOriginal(folder, cv, given), "done" as const);
+    return workspace(orGone(withOriginals(folder, changed(part, asker, keeping))));
+  });
 }
 
 /** Removes the CV, then its own file, as the CVs page does. */
@@ -224,14 +239,17 @@ async function remove(
 }
 
 /** The calls of a phone on the person's CVs, as cvs-ipc.ts serves them. */
-export const phoneCvs = (sources: CvsSources, makes: Makes) => ({
-  open: (id: string, asker: Asker) => open(sources, id, asker),
-  picture: (asked: Input<"picture">, asker: Asker) =>
-    queueOf(pageDrawings, asker).inTurn(() => picture(sources, asked, makes, asker)),
-  save: (input: Input<"save">, asker: Asker): Promise<CvChange> =>
-    sources.workspace(save(input, asker)),
-  send: (input: Input<"send">, asker: Asker): Promise<CvChange> =>
-    sources.workspace(send(sources.folder, input, asker)),
-  give: (part: Input<"give">, asker: Asker) => give(sources, part, asker),
-  remove: (input: Input<"remove">, asker: Asker) => remove(sources, input, asker),
-});
+export function phoneCvs(sources: CvsSources, makes: Makes) {
+  const withChecks = { ...sources, checks: new FileChecks() };
+  return {
+    open: (id: string, asker: Asker) => open(withChecks, id, asker),
+    picture: (asked: Input<"picture">, asker: Asker) =>
+      queueOf(pageDrawings, asker).inTurn(() => picture(sources, asked, makes, asker)),
+    save: (input: Input<"save">, asker: Asker): Promise<CvChange> =>
+      sources.workspace(save(input, asker)),
+    send: (input: Input<"send">, asker: Asker): Promise<CvChange> =>
+      sources.workspace(send(sources.folder, input, asker)),
+    give: (part: Input<"give">, asker: Asker) => give(withChecks, part, asker),
+    remove: (input: Input<"remove">, asker: Asker) => remove(sources, input, asker),
+  };
+}

@@ -3,6 +3,7 @@
 // real workspace, and the print and the drawing, which need windows, answer with what they were
 // given. Made-up data only (AGENTS.md, rule 8).
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -57,6 +58,7 @@ void test("a phone opens a CV with the entries it can show, the person's file an
     await workspace(chooseCv(application, Number(cv), "en"));
     const { read } = await opened(cv);
     const { mark, usedBy, ...rest } = read;
+    const digest = createHash("sha256").update(OWN).digest("hex");
     assert.match(mark, /^[0-9a-f]{64}$/);
     assert.deepEqual(rest, {
       id: cv,
@@ -71,7 +73,7 @@ void test("a phone opens a CV with the entries it can show, the person's file an
         { id: String(role), name: "Cartographer", org: "Sample Geo", skills: ["QGIS", "SQL"] },
         { id: String(courier), name: "Courier", org: "Sample Geo", skills: ["Driving"] },
       ],
-      file: { name: "Rana.docx", kind: "docx", hasText: true, goes: true },
+      file: { name: "Rana.docx", kind: "docx", hasText: true, goes: true, digest },
     });
     assert.deepEqual(
       usedBy.applications.map(({ application: id, company, role: at }) => [id, company, at]),

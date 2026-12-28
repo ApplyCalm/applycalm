@@ -61,6 +61,9 @@ export const PhoneCv = Schema.NullOr(
         hasText: Schema.Boolean,
         /** Whether employers get it, and not ApplyCalm's PDF. */
         goes: Schema.Boolean,
+        /** SHA-256 of its bytes in hex, by which a phone knows the file it sent. A computer from before
+         * this names none. */
+        digest: Schema.optionalKey(Schema.String),
         /** The computer has its record and can't read it now. It can't be shown or chosen, and goes with
          * the CV when that is removed. */
         unread: Schema.optionalKey(Schema.Literal(true)),

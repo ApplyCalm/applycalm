@@ -5,9 +5,14 @@ import { CV_FILE_BYTES_MAX, FILE_PART_BYTES } from "@applycalm/core/phone-link/c
 import { Schema } from "effect";
 import { CvIdSchema, CvMarkSchema } from "../shared/cvs.ts";
 import { FileName } from "../shared/import.ts";
+import { Refused } from "./asker.ts";
 
 const Count = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0));
 const BASE64_MAX = Math.ceil(FILE_PART_BYTES / 3) * 4;
+
+/** The longest a whole file waits for its turn and is read. A read of the CV can wait all of it, and the
+ * phone gives up on an answer after 30 seconds. */
+export const CHECK_MS = 20_000;
 
 /** One part of a file. Each says all of this again, so a part of another file never joins it. */
 export const FilePart = Schema.Struct({
@@ -20,6 +25,8 @@ export const FilePart = Schema.Struct({
   from: Count,
   bytes: Schema.String.check(Schema.isMaxLength(BASE64_MAX)).pipe(
     Schema.decodeTo(Schema.Uint8ArrayFromBase64),
+    // The last letters of base64 leave room for a byte or two more.
+    Schema.check(Schema.makeFilter((bytes) => bytes.length <= FILE_PART_BYTES)),
   ),
 });
 type FilePart = typeof FilePart.Type;
@@ -42,7 +49,8 @@ export class FileParts {
 
   /**
    * Adds `part`. It answers with all bytes of the file once this was the last one, and then holds
-   * nothing. A first part drops the file before it, and one that does not follow drops its own.
+   * nothing. A first part drops the file before it, and one that does not follow what is held drops
+   * that.
    */
   take(part: FilePart): Uint8Array | "more" | "apart" {
     const { id, mark, name, size, from, bytes } = part;
@@ -63,7 +71,56 @@ export class FileParts {
     return held.bytes;
   }
 
-  drop(): void {
-    this.#held = undefined;
+  /** The file being sent now, to name it to `drop` later. */
+  get held(): object | undefined {
+    return this.#held;
+  }
+
+  /** Drops `file`, or nothing once another took its place. */
+  drop(file = this.held): void {
+    if (this.#held === file) this.#held = undefined;
+  }
+}
+
+/** Whose file is being checked, and for which CV. */
+interface Sent {
+  readonly id: string;
+  readonly phone: number | undefined;
+}
+const nameOf = ({ id, phone }: Sent) => `${phone} ${id}`;
+
+/** The whole files that are checked now. A phone that lost the answer reads the CV to know what became
+ * of its file, so that read waits until the file was kept or turned away. */
+export class FileChecks {
+  readonly #running = new Map<string, Promise<unknown>>();
+
+  /** Runs `check`, which every `settled` of the same phone and CV waits for from now on. */
+  async during<T>(sent: Sent, check: () => Promise<T>): Promise<T> {
+    const name = nameOf(sent);
+    const checking = check();
+    const all = Promise.allSettled([this.#running.get(name), checking]);
+    this.#running.set(name, all);
+    try {
+      return await checking;
+    } finally {
+      if (this.#running.get(name) === all) this.#running.delete(name);
+    }
+  }
+
+  /** Ends once no file is checked for that CV. It never fails. */
+  async settled(sent: Sent): Promise<void> {
+    await this.#running.get(nameOf(sent));
+  }
+}
+
+/** `reading`, unless it takes longer than the phone can wait. */
+export async function inTime<T>(reading: Promise<T>): Promise<T> {
+  const late = Promise.withResolvers<never>();
+  const why = new Refused("The file waited too long to be read.");
+  const timer = setTimeout(() => late.reject(why), CHECK_MS);
+  try {
+    return await Promise.race([reading, late.promise]);
+  } finally {
+    clearTimeout(timer);
   }
 }

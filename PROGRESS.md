@@ -35,6 +35,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-28 The computer finishes checking a CV's file from a phone before that phone reads the CV again, so the phone hears what became of it. The CV names the file's checksum, and a late answer drops no other file.
 - 2026-12-28 A page stays for ten seconds after the last answer to what a press of the person's sent, so a form can follow its file, also in a tab of an application that left work. Every archive starts its minute, and the page the person types in stays while it is on show (council round 2).
 - 2026-12-28 A tab opened after an application left work comes back with it, with what was typed there, and has a minute of its own. A window with something typed stays as the tabs go to another application, and a page whose form goes in parts stays until all of it is sent.
 - 2026-12-28 The tabs a person opened in an application, and the windows its pages opened, close a minute after an archive when nobody goes back to it, and those windows stand in no other application's strip any more (Next 1131 and 1132).
@@ -64,4 +65,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-28 A begun answer to a question about a CV is still there after a look at another page (Next 883).
 - 2026-12-28 “Build it with the agent” makes a CV from a page about the person, a file or their answers, through the import's review, and then asks what is missing (Next 883).
 - 2026-12-28 The agent can ask what a new CV is missing, at most four questions, with a tool that has no page and saves nothing (Next 883).
-- 2026-12-28 The set-up's Preferences save nothing over a change from the phone, a form takes each newer version it is offered, and no way on the phone from a form to a CV loses what was typed.
